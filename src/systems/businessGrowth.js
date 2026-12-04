@@ -578,7 +578,10 @@ export function businessRunway(S, biz) {
      A construction company keeps its own account as its capital (v553) and its bills and build instalment are still named
      for the card, but its loss line is the month it actually settled like every other business. */
   const lastSettled = (() => {
-    const hist = Array.isArray(biz.history) ? biz.history : [];
+    /* a construction company's settled months live in its own treasury history, not in biz.history */
+    const hist = Array.isArray(biz.construction?.treasury?.history) && biz.construction.treasury.history.length
+      ? biz.construction.treasury.history
+      : (Array.isArray(biz.history) ? biz.history : []);
     for (let i = hist.length - 1; i >= 0; i--) {
       const n = Number(hist[i] && hist[i].net);
       if (Number.isFinite(n)) return n;
@@ -586,17 +589,23 @@ export function businessRunway(S, biz) {
     const n = Number(biz.lastPL && biz.lastPL.net);
     return Number.isFinite(n) ? n : 0;
   })();
-  /* v624 - A CONSTRUCTION COMPANY IS LEFT ON ITS OWN BURN UNTIL THE OWNER DECIDES. v586 pinned the portfolio row, the site
-     desk and the sentence to the company's own runway: bills plus the next instalment of its own build. That burn is a
-     forward number (what the account must pay next month), not a loss, so it is the one figure in this block that is not
-     the last settled month. Reported, not changed: switching it would break the row-and-desk invariant without his word. */
+  /* v624 - A CONSTRUCTION COMPANY LOSES WHAT ITS MONTH SETTLED, LIKE EVERY OTHER BUSINESS. v586 divided the account by the
+     company's own burn, which is the trading bills plus the next instalment of its own build. The build instalment is money
+     going into the company's own asset, not a loss, and the company's own line already says the build waits rather than the
+     company closing when it cannot pay. So the loss line and the countdown come from the last settled month, and the build
+     instalment is named on its own line, in its own words, in buildLine below. */
   if (company) {
     const rw = companyRunway(S, biz);
+    const equityC = runningCapital(biz);
+    const losingC = lastSettled < 0;
+    const buildLine = Number(rw.build) > 0
+      ? `Its own build asks the account for ${formatMoney(rw.build, S.country)} next month. That is money going into the build, not a loss.`
+      : '';
     return {
-      months: rw.months == null ? null : Math.floor(rw.months),
-      equity: rw.cash, lossPerMonth: rw.burn, losing: rw.burn > 0, lastNet: -rw.burn,
+      months: losingC ? Math.max(0, Math.floor(equityC / Math.abs(lastSettled))) : null,
+      equity: equityC, lossPerMonth: losingC ? Math.abs(lastSettled) : 0, losing: losingC, lastNet: lastSettled,
       tech: false, company: true, fund: 'account', window: (biz.construction?.treasury?.history || []).length,
-      bills: rw.bills, build: rw.build, line: rw.line, short: rw.short
+      bills: rw.bills, build: rw.build, line: rw.line, short: rw.short, buildLine
     };
   }
   /* v624 - the money it has left is the running capital, from the one function, and it is not clamped: a business that has
@@ -619,23 +628,30 @@ export function businessRunway(S, biz) {
    ten years is not a countdown the player can act on, so it says so instead of printing six figures of months. */
 export function businessRunwayText(S, biz) {
   const rw = businessRunway(S, biz);
-  /* v586 — a company's sentence is the company runway's own sentence, so the row and the card say the same thing about
-     the same burn */
-  if (rw.company) return { months: rw.months, short: rw.short || '', long: rw.line || '', equity: rw.equity, lossPerMonth: rw.lossPerMonth, company: true };
-  if (!rw.losing) return { months: null, short: '', long: '' };
+  /* v624 - a company reads the same sentence as every other business, and the build instalment is its own line under it
+     (rw.buildLine), so a build instalment is never printed as a loss. */
+  if (!rw.losing) return { months: null, short: '', long: '', build: rw.buildLine || '' };
   const basis = rw.tech ? 'reserve' : 'capital';
   /* v553 — a construction company's money is its account, and the sentence says so instead of calling the account "capital". */
   const funds = rw.company ? 'money in the account' : basis;
   const against = rw.company ? 'in the account' : `of ${basis}`;
-  if (rw.months === null) return { months: null, short: 'Losing money', long: '' };
+  if (rw.months === null) return { months: null, short: 'Losing money', long: '', build: rw.buildLine || '' };
   /* v624 - A BUSINESS WITH NOTHING LEFT HAS NOTHING TO COUNT DOWN. The line used to read "About 0 months of capital left, at
      the average loss of ... against 0 of capital": there is no runway to describe, the capital is already gone, and the
      sentence says that instead. */
   if (rw.equity <= 0) {
+    /* v624 - WHAT THE CODE ACTUALLY DOES, IN EACH CASE. A shop that settles a losing month with nothing left is closed and
+       sold (checkDistressAndDeath). A startup and a construction company are not: v576 made the reserve fund the startup and
+       left the next month to the owner, and the funding card is how he covers it. The copy says which one this business is,
+       because promising a closure that will not happen is worse than a wrong number. */
+    const covered = rw.tech || rw.company;
     return {
-      months: 0, equity: rw.equity, lossPerMonth: rw.lossPerMonth, tech: rw.tech,
+      months: 0, equity: rw.equity, lossPerMonth: rw.lossPerMonth, tech: rw.tech, company: rw.company,
       short: rw.tech ? 'Reserve gone' : rw.company ? 'Account empty' : 'Capital gone',
-      long: `Its ${funds} is gone: the losses have used up everything that was put in and left it ${formatMoney(Math.abs(rw.equity), S.country)} short, losing about ${formatMoney(rw.lossPerMonth, S.country)} a month. Nothing is left to see it through, so it closes on its next losing month.`
+      build: rw.buildLine || '',
+      long: covered
+        ? `Its ${funds} is gone: the losses have used up everything that was put in and left it ${formatMoney(Math.abs(rw.equity), S.country)} short, losing about ${formatMoney(rw.lossPerMonth, S.country)} a month. Nothing is left to carry the next month, so covering it is your call: the funding card is where you put money in, or you close it.`
+        : `Its ${funds} is gone: the losses have used up everything that was put in and left it ${formatMoney(Math.abs(rw.equity), S.country)} short, losing about ${formatMoney(rw.lossPerMonth, S.country)} a month. Nothing is left to see it through, so it closes on its next losing month.`
     };
   }
   /* v576 - what fund, over which months */
@@ -646,7 +662,7 @@ export function businessRunwayText(S, biz) {
   const long = rw.months > 120
     ? `It loses about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} ${against}: that is more than ten years at this rate, so the money is not what will stop it.`
     : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of ${funds} left, at the loss of ${window}. It lost ${formatMoney(rw.lossPerMonth, S.country)} last month against ${formatMoney(rw.equity, S.country)} ${against}: if nothing changes it closes on its own when that runs out, sold for half of what is left.`;
-  return { months: rw.months, short, long, equity: rw.equity, lossPerMonth: rw.lossPerMonth, tech: rw.tech };
+  return { months: rw.months, short, long, equity: rw.equity, lossPerMonth: rw.lossPerMonth, tech: rw.tech, company: !!rw.company, build: rw.buildLine || '' };
 }
 
 /* The death itself, in place — the record stays in the portfolio,
