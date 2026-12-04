@@ -526,7 +526,11 @@ function moneyHtml(S, biz, net, pl, hasPL) {
         return row('The money it has', money(S, reserve, country), reserve > 0 ? 'total' : 'neg',
           `its funding reserve${owed > 0 ? `, and ${money(S, owed, country)} of bills it could not pay` : ''}. Losses are paid from the reserve, and when it is empty the bills go unpaid, so this figure never goes below zero`);
       }
-      if (biz.construction && biz.construction.treasury) {
+      /* A ZERO ON A SHOP. A business with no site still carried an empty construction treasury, so a shop printed "The
+         company account, 0 EGP" as if it had one. The row is for a company that really runs a site, or for money that is
+         actually in it. */
+      const siteAccount = !!biz.construction && (biz.construction.sector === 'construction' || biz.typeId === 'enterprise_construction');
+      if (biz.construction && biz.construction.treasury && (siteAccount || Math.round(Number(biz.construction.treasury.balance) || 0) !== 0)) {
         const acct = Math.round(Number(biz.construction.treasury.balance) || 0);
         const owed = Math.max(0, Math.round(Number(biz.construction.treasury.arrears) || 0));
         return row('The company account', money(S, acct, country), acct >= 0 ? 'total' : 'neg',

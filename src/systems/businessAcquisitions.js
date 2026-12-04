@@ -549,7 +549,7 @@ export function renderForSaleHtml(S) {
       <strong class="biz-ask">${formatMoney(l.ask,S.country)}<small>Asking price</small></strong><details data-panel="acquisition_${escHtml(l.id)}"><summary>Review business &amp; purchase</summary>
       <div>Trading ${l.ageYears} year${l.ageYears === 1 ? '' : 's'} · repeat customers ${Math.round((Number(l.repeatRate ?? 0.5)) * 100)}% · seller: ${escHtml(l.sellerName)}</div>
       <div>Seller says it makes <strong>${formatMoney(l.statedAnnualProfit, S.country)}/year</strong> · Valuation <strong>${formatMoney(l.valuation, S.country)}</strong> · Ask <strong>${formatMoney(l.ask, S.country)}</strong>, ${askNote}</div>
-      <div class="muted" style="font-size:12px;">Staff who come with it: ${staffNames || 'none'} · Premises: ${escHtml(l.premises?.label || 'run from home')}${l.premises?.monthlyRentLocal ? ` (${formatMoney(l.premises.monthlyRentLocal, S.country)}/mo rent)` : ''}</div>
+      <div class="muted" style="font-size:12px;">Staff who come with it: ${staffNames || 'none'} · Premises: ${escHtml(l.premises?.label || 'its own premises')}${l.premises?.monthlyRentLocal ? ` (${formatMoney(l.premises.monthlyRentLocal, S.country)}/mo rent)` : ''}</div>
       ${diligenceBlock}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
         ${!(d && d.done) ? `<button class="btn btn-sm" data-action="biz-buy-diligence" data-listing="${escHtml(l.id)}">Due diligence (${formatMoney(l.diligenceCost, S.country)}, 1 month)</button>` : ''}

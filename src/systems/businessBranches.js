@@ -398,7 +398,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
       : franchisee
         ? ` ${franchisee.name} funds it and pays ${formatMoney(monthlyRoyalty, book)} a month in royalties (5% of the outlet's revenue, a real P&L line).`
         : '';
-  recordJournal(S, `Opened a ${type.label.toLowerCase()} of ${parent.name} in ${cityId} for ${formatMoney(costing.setupCost, book)}${costing.fundedByFranchisee ? ', paid by the franchisee, not by you' : ''}${isNewCity ? ', a new city where you have no presence, so it costs more and starts with few repeat customers (30% come back)' : `, repeat customers start at ${Math.round(repeatRate * 100)}%`}. It has its own premises (${branch.premises?.label || 'run from home'}), ${branch.staff.length} employee${branch.staff.length === 1 ? '' : 's'}${moved.length ? ` (including ${moved.join(', ')} moved from the parent)` : ''} and its own monthly P&L.${typeNote} ${hoursNote}`, 'milestone');
+  recordJournal(S, `Opened a ${type.label.toLowerCase()} of ${parent.name} in ${cityId} for ${formatMoney(costing.setupCost, book)}${costing.fundedByFranchisee ? ', paid by the franchisee, not by you' : ''}${isNewCity ? ', a new city where you have no presence, so it costs more and starts with few repeat customers (30% come back)' : `, repeat customers start at ${Math.round(repeatRate * 100)}%`}. It has its own premises (${branch.premises?.label || 'its own premises'}), ${branch.staff.length} employee${branch.staff.length === 1 ? '' : 's'}${moved.length ? ` (including ${moved.join(', ')} moved from the parent)` : ''} and its own monthly P&L.${typeNote} ${hoursNote}`, 'milestone');
   return {
     ok: true,
     msg: `${type.label} of ${parent.name} open in ${cityId}, ${costing.fundedByFranchisee ? `franchisee-funded (fee ${formatMoney(franchiseFee, book)}, royalty ${formatMoney(monthlyRoyalty, book)}/month)` : `${formatMoney(costing.setupCost, S.country)} setup`}${isNewCity ? ' (new city: 1.5x setup, repeat customers 30%)' : `, repeat customers ${Math.round(repeatRate * 100)}%`}. It settles its own P&L every month.${cityNote ? ' ' + cityNote : ''}`,
@@ -494,7 +494,7 @@ export function renderBranchesHtml(S, biz) {
       <div class="item-row" style="border-bottom:1px solid var(--hatch-widget-border, #ddd);padding:6px 0;">
         <div class="item-row-main">
           <strong>${escHtml(b.name)}</strong> · ${escHtml(branchTypeLabel(b.branchType))} · ${escHtml(b.city)}
-          <span class="muted">· ${(b.staff || []).length} employee${(b.staff || []).length === 1 ? '' : 's'} · repeat customers ${Math.round((Number(b.repeatRate ?? 0.5)) * 100)}% · premises: ${escHtml(b.premises?.label || 'run from home')}${b.premises?.monthlyRentLocal ? ` (${formatMoney(b.premises.monthlyRentLocal, S.country)}/mo)` : ''}</span>
+          <span class="muted">· ${(b.staff || []).length} employee${(b.staff || []).length === 1 ? '' : 's'} · repeat customers ${Math.round((Number(b.repeatRate ?? 0.5)) * 100)}% · premises: ${escHtml(b.premises?.label || 'its own premises')}${b.premises?.monthlyRentLocal ? ` (${formatMoney(b.premises.monthlyRentLocal, S.country)}/mo)` : ''}</span>
           <div class="muted" style="font-size:12px;">${plText}</div>
           <div class="muted" style="font-size:12px;">${managerText}</div>
           ${b.international?`<details data-panel="subsidiary_${escHtml(b.id)}"><summary>Manage subsidiary team &amp; products</summary>${renderStaffListHtml(S,b)}${renderPricingSectionHtml(S,b)}</details>`:''}
