@@ -309,6 +309,8 @@ export const EMPLOYER_FOUNDED = [
   ['Nubank (tech)', 2013], // real: Nubank 2013
   ['Clifford Chance', 1987], // real: merger of Coward Chance and Clifford-Turner 1987
   ['Baker McKenzie KSA', 2010], // safe later year
+  ['Dar Al Fouad', 1998], // real: Dar Al Fouad Hospital opened in 1998 (era agent, 4 Dec 2026), so it is not a 1997 employer
+  ['Bain Egypt', 2000], // safe later year: no sourced 1997 presence in Egypt (era agent, 4 Dec 2026)
   ['Valeo Egypt', 2000], // safe later year
   ['Valeo Cairo', 2000], // safe later year
   ['GEMS Wellington International School', 2005], // safe later year
@@ -331,5 +333,10 @@ export function employerFoundedYear(name) {
 }
 /* Meta was Facebook until 2021. */
 export function employerDisplayName(name, year) {
+  /* c38: the school was Heliopolis British International School until it moved to its present campus in 1998 and took the New Cairo name
+     (cdcegypt.com/index.php/projects/item/13-education/46-ncbis: "Originally founded in 1978 as the Heliopolis British International School"; the 1998 move is from grokipedia.com/page/new_cairo_british_international_school, one source). New Cairo itself was created by decree in 2000. */
+  if (name === 'New Cairo British International' && year < 1998) return 'Heliopolis British International School';
+  /* Intesa Sanpaolo took part in Bank of Alexandria from 2007 (alexbank.com/en/retail/our-group/who-we-are). */
+  if (name === 'Bank of Alexandria (Intesa)' && year < 2007) return 'Bank of Alexandria';
   return name === 'Meta' && year < 2021 ? 'Facebook (Meta)' : name;
 }

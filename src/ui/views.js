@@ -3369,9 +3369,12 @@ export function renderWorkTabHtml(S, uiState = {}) {
   ` : '';
 
   const q = String(uiState.jobQuery || '').trim().toLowerCase();
-  const onlyQual = !!uiState.jobOnlyQualified;
+  /* c38: the board lists what this person can apply for today. Roles they cannot do yet sit behind one button, not between the real ones. */
+  const showAll = !!uiState.jobShowAll;
+  const openJobs = allJobs.map((j, origIdx) => ({ ...j, origIdx })).filter(j => jobEligibility(S, j).eligible);
+  const openIdx = new Set(openJobs.map(j => j.origIdx));
   const filteredJobs = allJobs.map((j, origIdx) => ({ ...j, origIdx })).filter(j => {
-    if (onlyQual && !j.qualifiedByDegree) return false;
+    if (!showAll && !openIdx.has(j.origIdx)) return false;
     if (q && !(`${j.title} ${j.trackLabel} ${j.employer}`.toLowerCase().includes(q))) return false;
     return true;
   });
@@ -3396,13 +3399,13 @@ export function renderWorkTabHtml(S, uiState = {}) {
     ${!S.career.job&&S.player.age>=statutoryRetirementAge(S.country, S.player.gender)?`<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?(() => { const pv = retirementIncomePreview(S); return 'Next pension: '+esc(formatMoney(pv.monthly,S.country))+'/mo'+(pv.private>0?`<br><span class="muted">${esc(formatMoney(pv.state,S.country))} from the state and ${esc(formatMoney(pv.private,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired?'<button class="btn" data-action="retire">Retire</button>':''}</div>`:''}
     <div class="card">
       <div class="section-head">
-        <h3>${jailed ? `Local Job Market, ${esc(cObj.name)}` : `Local Job Market, ${esc(cObj.name)} (${filteredJobs.length}/${allJobs.length})`}</h3>
-        <span class="muted">${jailed ? 'Closed to you' : 'Job listings'}</span>
+        <h3>${jailed ? `Local Job Market, ${esc(cObj.name)}` : `Who is hiring in ${esc(cObj.name)}`}</h3>
+        <span class="muted">${jailed ? 'Closed to you' : (showAll ? `${allJobs.length} roles` : `${openJobs.length} you can apply for today`)}</span>
       </div>
       ${S.career.lastApplication ? `<p class="muted">Last application: <strong>${esc(S.career.lastApplication.title)}</strong> at ${esc(S.career.lastApplication.employer)}, ${S.career.lastApplication.hired ? '✓ Hired.' : esc(S.career.lastApplication.reason)}</p>` : ''}
       ${jailed ? '' : `<div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Job, track or firm" value="${esc(uiState.jobQuery || '')}">
-        <button type="button" class="btn btn-sm ${onlyQual ? 'btn-navy' : ''}" data-action="toggle-job-qual">${onlyQual ? '✓ Qualified Only' : 'Show Qualified Only'}</button>
+        ${(showAll || allJobs.length > openJobs.length) ? `<button type="button" class="btn btn-sm ${showAll ? 'btn-navy' : ''}" data-action="toggle-job-qual">${showAll ? 'Only roles open to me' : `Also show ${allJobs.length - openJobs.length} I cannot do yet`}</button>` : ''}
       </div>`}
       ${(() => {
         /* v2.18 purge — what every job in this country comes with, printed
@@ -3417,7 +3420,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
         if (jailed) return ''; /* no leave entitlement is worth printing to a man inside */
         return `<p class="muted">Annual leave: ${base} days · Sick leave: ${mc.sickDaysPaid} paid days · Medical insurance: ${esc(mc.note)}</p>`;
       })()}
-      ${jailed ? '<p class="muted">No listings while you are inside.</p>' : filteredJobs.slice(0, 35).map(j => renderMarketListingHtml(S, j)).join('')}
+      ${jailed ? '<p class="muted">No listings while you are inside.</p>' : filteredJobs.map(j => renderMarketListingHtml(S, j)).join('')}
     </div>
   `;
 }

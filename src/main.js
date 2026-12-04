@@ -464,7 +464,7 @@ const uiState = {
   reAffordableOnly: false,
   roomDetail: null,
   jobQuery: '',
-  jobOnlyQualified: false,
+  jobShowAll: false,
   ledgerFilter: 'all',
   journalType: 'all',
   journalQuery: '',
@@ -1815,7 +1815,7 @@ if (typeof document !== 'undefined') {
 
     /* ---- CAREER, EDUCATION, LICENSING BOARDS, VENTURES & GIGS ---- */
     if (action === 'toggle-job-qual') {
-      uiState.jobOnlyQualified = !uiState.jobOnlyQualified;
+      uiState.jobShowAll = !uiState.jobShowAll;
       renderApp();
       return;
     }
