@@ -50,12 +50,15 @@ export function premisesSize(biz) {
      a month for power, 44% of what its job took. Only a place that cooks, refrigerates or displays goods draws that;
      an office, a workshop, a depot or a yard draws lights, tools and machines. Each premises now carries its own
      intensity, and it is a stated assumption in both places. */
-  if (kind === 'home' || /home|kitchen at home|run from home/.test(label)) return { band: 0, area: 18, hours: 200, name: 'home', kwh: 0.10 };
-  if (/stall|kiosk|cart|market/.test(label)) return { band: 1, area: 12, hours: 220, name: 'stall', kwh: 0.15 };
-  if (/warehouse|depot|yard|factory|production|farm|estate/.test(label)) return { band: 3, area: 400, hours: 260, name: 'large', kwh: 0.05 };
-  if (/campus|office|studio|clinic|showroom/.test(label)) return { band: 3, area: 220, hours: 320, name: 'large', kwh: 0.05 };
-  if (/restaurant|centre|center|hotel/.test(label)) return { band: 3, area: 220, hours: 320, name: 'large', kwh: 0.153 };
-  return { band: 2, area: 70, hours: 300, name: 'shop', kwh: 0.153 };
+  /* v560 - THE FLOOR IT REALLY HAS. The label's default area was used even when the premises carried its own measured
+     floor, so a 45 m2 shop was billed as 70 m2. The premises' own area wins whenever it has one. */
+  const realArea = Number(biz?.premises?.areaM2) || 0;
+  if (kind === 'home' || /home|kitchen at home|run from home/.test(label)) return { band: 0, area: realArea || 18, hours: 200, name: 'home', kwh: 0.10 };
+  if (/stall|kiosk|cart|market/.test(label)) return { band: 1, area: realArea || 12, hours: 220, name: 'stall', kwh: 0.15 };
+  if (/warehouse|depot|yard|factory|production|farm|estate/.test(label)) return { band: 3, area: realArea || 400, hours: 260, name: 'large', kwh: 0.05 };
+  if (/campus|office|studio|clinic|showroom/.test(label)) return { band: 3, area: realArea || 220, hours: 320, name: 'large', kwh: 0.05 };
+  if (/restaurant|centre|center|hotel/.test(label)) return { band: 3, area: realArea || 220, hours: 320, name: 'large', kwh: 0.153 };
+  return { band: 2, area: realArea || 70, hours: 300, name: 'shop', kwh: 0.153 };
 }
 
 /* One function owns the overhead bill: the settlement and the screen both read it, so they cannot disagree.
@@ -85,7 +88,11 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
     try { const f = Number(eraFactor(country, S.year)); return f > 0 ? Math.max(0.01, Math.min(6, f)) : 1; } catch (e) { return 1; }
   })();
   /* the tariff is EGP a kWh in 2026 money: lift it to the year in Egypt, then price it in this country's money */
-  const tariffLocal = convertCurrency(OVERHEAD.commercialTariffPerKwh.rate * yearIndex, 'egy', country, S.year);
+  /* v560 - DEFLATE IN THE MONEY THE TARIFF IS STATED IN, THEN CONVERT. The deflator was the shop's own country's price
+     level, so an Egyptian tariff in 1997 money was deflated by a British price index and then converted: a UK shop paid
+     three times what a UK kilowatt hour cost. The tariff is Egyptian, so it is lifted to the year in Egypt and only then
+     turned into the shop's money. */
+  const tariffLocal = convertCurrency(OVERHEAD.commercialTariffPerKwh.rate * (() => { try { const f = Number(eraFactor('egy', S.year)); return f > 0 ? Math.max(0.01, Math.min(6, f)) : 1; } catch (e) { return 1; } })(), 'egy', country, S.year);
   const utilities = inBook(size.area * size.hours * (size.kwh ?? OVERHEAD.utilitiesPerSqmHour.rate) * tariffLocal);
   const premisesCost = Math.max(0, Math.round(Number(biz?.premises?.monthlyRentLocal) || 0));
   /* A shop that owns nothing still repairs something: the floor of the bill is a twelfth of the country's own salary. */
