@@ -7,7 +7,7 @@ import { getMarket, cityForDistrict, typicalLandForCity, inGreaterCairo, UNIT_TY
 import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict, landPriceRefusal, pairableLandRow } from '../data/egyptDevelopmentCosts.js';
 import { wageFactor, priceFactor, convertCurrency } from '../data/economy.js';
 import { formatMoney } from '../data/countries.js';
-import { nextId, walletMove, recordJournal, recordJournalCapped } from '../core/schema.js';
+import { nextId, walletMove, recordJournal, recordJournalCapped, moneyEvent } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract, accountBalance, companyBookCurrency } from './companyConstruction.js';
 import { settleSupermarketMonth } from './supermarketBusiness.js';
@@ -1208,7 +1208,7 @@ export function sellUnit(S, unitId) {
   const saleNow = unitSaleNow(S, u);
   if (!(saleNow > 0)) return { ok: false, msg: 'No sourced sale price for a ' + (u.kind || 'unit') + ' here, so it is not sold.' };
   u.sold = true; u.rented = false;
-  walletMove(S, saleNow, `Sold a ${u.sizeSqm} m² unit`, 'housing');
+  moneyEvent(S, saleNow, { line: m => `You sold the ${u.sizeSqm} m² unit for ${m}.`, label: `Sold a ${u.sizeSqm} m² unit`, category: 'housing' });
   return { ok: true, msg: `Sold for ${saleNow}.` };
 }
 
@@ -1234,7 +1234,11 @@ export function sellVacantIn(S, projectName, dry = false) {
   const total = list.reduce((n, u) => n + unitSaleNow(S, u), 0);
   if (!list.length) return { ok: false, msg: 'No vacant unit with a sourced sale price in that building.' };
   if (dry) return { ok: true, count: list.length, total };
-  for (const u of list) { const price = unitSaleNow(S, u); u.sold = true; u.rented = false; walletMove(S, price, `Sold a ${u.sizeSqm} m² unit`, 'housing'); }
+  /* one sale, one line: the card sells a building's vacant units in one press, so the record names the
+     count and the money once rather than one line per flat. */
+  let taken = 0;
+  for (const u of list) { const price = unitSaleNow(S, u); u.sold = true; u.rented = false; taken += price; }
+  moneyEvent(S, taken, { line: m => `You sold ${list.length} unit${list.length === 1 ? '' : 's'} in ${projectName} for ${m}.`, label: `Sold ${list.length} unit${list.length === 1 ? '' : 's'} in ${projectName}`, category: 'housing' });
   return { ok: true, count: list.length, total, msg: `Sold ${list.length} unit${list.length === 1 ? '' : 's'} for ${total}.` };
 }
 

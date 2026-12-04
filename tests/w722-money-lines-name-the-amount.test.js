@@ -135,6 +135,34 @@ for (const [kind, expect] of [['payday', /You borrowed 5,000 EGP from the corner
   fired['equipment purchase'] = 1;
 }
 
+/* The property sales, driven through a real build: one unit, then the whole building's vacant stock. */
+{
+  const { buyPlot, startProject, advancePropertyDevelopment, sellUnit, sellVacantIn } = await import('../src/systems/propertyDev.js');
+  const s = createNewLifeState({ country: 'egy', seed: 5 }); ensureExtendedState(s);
+  s.year = 2026; s.month = 3; s.player.age = 30; s.money.cash = 1e10;
+  const bought = buyPlot(s, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
+  assert.ok(bought.ok, bought.msg);
+  assert.ok(startProject(s, bought.plot.id, { unitTypeId: 'apartment' }).ok, 'the build starts');
+  const p = s.propertyDev.projects[0];
+  let months = 0; while (!p.done && months < 30) { advancePropertyDevelopment(s); months++; }
+  assert.ok(p.done, 'the build finishes');
+  const u = s.propertyDev.units[0];
+  let before = s.journal.length, cash = s.money.cash;
+  const one = sellUnit(s, u.id);
+  assert.ok(one.ok, one.msg);
+  assert.equal(s.journal.length, before + 1, 'a single unit sale writes one line');
+  assert.match(String(s.journal[0].text), /You sold the \d+ m² unit for [\d,]+ EGP\./, 'unit sale line names the amount');
+  assert.ok(s.money.cash > cash, 'the unit sale pays once');
+  const project = u.projectName || '';
+  before = s.journal.length; cash = s.money.cash;
+  const bulk = sellVacantIn(s, project);
+  assert.ok(bulk.ok, bulk.msg);
+  assert.equal(s.journal.length, before + 1, 'the sell-all-vacant press writes ONE line for the building');
+  assert.match(String(s.journal[0].text), /You sold \d+ units? in .+ for [\d,]+ EGP\./, 'building sale line names the count and the amount');
+  assert.equal(s.money.cash - cash, bulk.total, 'the building sale pays the total once, not per unit');
+  fired['property sale'] = 1;
+}
+
 const missing = Object.entries(fired).filter(([, n]) => n === 0).map(([k]) => k);
 assert.deepEqual(missing, [], 'money flows that never wrote a line naming the amount: ' + missing.join(', '));
 assert.deepEqual(noFigure, [], 'money lines without their figure:\n' + noFigure.slice(0, 10).join('\n'));
