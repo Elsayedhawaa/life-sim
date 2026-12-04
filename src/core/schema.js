@@ -587,6 +587,9 @@ export function hasHonoredParents(S){
  const HONOR=['helped_money','gift','supported_crisis','visited','kept_promise'];
  return ids.some(id=>(S.people?.[id]?.rel?.memories||[]).some(m=>HONOR.includes(m.kind)));
 }
+/* ONE OWNER for "legal residency or a second passport": the goal's last stage and the ambition both ask this. The ambition used to count
+   merely living abroad as done, so the Passport card read "Achieved (100%)" for a life on a visa whose citizenships were Egypt alone. */
+export function hasSecondStatusAbroad(S){return (S.legal?.citizenships||[]).length>1||S.legal?.residency?.kind==='permanent_resident';}
 export function ambitionProgress(S,rankPct=null){
  const kids=(S.relations?.childIds||[]).length,homes=(S.housing?.properties||[]).length;
  if(S.ambition==='family_dynasty'){
@@ -597,7 +600,7 @@ export function ambitionProgress(S,rankPct=null){
   return{pct:met*25,complete:met===4,reason:`${met}/4: ${q.map(([l,ok])=>`${ok?'✓':'○'} ${l}`).join(' · ')}. A chosen ambition's checklist, not a measure of a life.`};
  }
  if(S.ambition==='entrepreneur'){const n=S.career?.business?.employees||0;return{pct:Math.min(100,Math.round(n/6*100)),complete:n>=6,reason:`Team: ${n}/6 employees.`};}
- if(S.ambition==='global_passport'){const done=S.country!==S.homeCountry||(S.legal?.citizenships||[]).length>1||S.legal?.residency?.kind==='permanent_resident'&&S.country!==S.homeCountry;return{pct:done?100:0,complete:done,reason:done?'International-life goal reached.':'Live abroad or gain another citizenship.'};}
+ if(S.ambition==='global_passport'){const done=hasSecondStatusAbroad(S);return{pct:done?100:0,complete:done,reason:done?'International-life goal reached.':'Hold permanent residency or a second citizenship.'};}
  if(S.ambition==='balanced'){
  /* A REACHED GOAL IS ONE THE SAVE STILL HOLDS, not a tick stamped once. The rule lives in goalFacts; this asks it, so
     the balanced ambition cannot read 4/4 on a life that no longer holds the home or the work it counted. */

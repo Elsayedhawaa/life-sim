@@ -11,7 +11,7 @@
    ============================================================================ */
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary } from '../data/economy.js';
-import { computeNetWorthLocal, liquidFundsLocal, hasHonoredParents, ambitionProgress } from '../core/schema.js';
+import { computeNetWorthLocal, liquidFundsLocal, hasHonoredParents, ambitionProgress, hasSecondStatusAbroad } from '../core/schema.js';
 import { careerRankPct, ambitionStatus } from './storyLibrary.js';
 
 export function goalIsComplete(S, g) {
@@ -113,7 +113,7 @@ export function goalStageProgress(S, g) {
       case 'married_and_three_bonds': return S.relations.spouseIds.length > 0 && closeCircle >= 3;
       case 'has_passport': return (S.legal.passports || []).length > 0;
       case 'living_abroad': return S.country !== S.homeCountry;
-      case 'second_passport': return (S.legal.citizenships || []).length > 1 || S.legal.residency?.kind === 'permanent_resident';
+      case 'second_passport': return hasSecondStatusAbroad(S);
       case 'has_business': return !!S.career.business;
       case 'team_of_six': return (S.career.business?.employees || 0) >= 6;
       case 'is_married': return S.relations.spouseIds.length > 0;
@@ -144,6 +144,8 @@ export function refreshGoalsProgress(S) {
   const annualBenchmark = eraSalary(cObj.annualSalaryTiers2026.mid, S.country, S.year);
 
   for (const g of S.goals) {
+    /* The passport ambition was once stamped done by living abroad alone. A stamp the citizenships do not back is cleared, for this ambition only. */
+    if (g.id === 'g_ambition' && S.ambition === 'global_passport' && g.done && !hasSecondStatusAbroad(S)) { g.done = false; delete g.doneYear; delete g.doneAge; }
     if (g.done) continue;
     if (g.id === 'g_grad' && (S.education.degrees.length > 0 || (S.education.highSchoolScore != null && S.education.stage !== 'high'))) { /* the recorded exam result and the recorded stage change (graduated_high) are what complete school, not an age */
       g.done = true;
