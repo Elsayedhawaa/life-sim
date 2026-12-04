@@ -202,10 +202,14 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   const chainLevers = catalogueBiz
     ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) }
     : leversPre;
+  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers, unmanagedInDemand: true } : {});
+  /* v594 - THE SUPPLIER LINES GO ON THE MONTH AFTER THE MONTH EXISTS. They were written two lines above the const that
+     creates it, so `pl` was in its temporal dead zone: on any save where a supplier had missed a delivery the note array
+     was not empty, the line ran, and the whole month fold threw "Cannot access 'pl' before initialization". That took out
+     the month advance and the launch card together, because both come through this fold. */
   if (biz.supplierNotes && biz.supplierNotes.length) pl.supplierNotes = [...biz.supplierNotes];
   /* WHO HE BUYS FROM, ON THE MONTH. One short line, so the money tab can say it without a hunt. */
   try { const line = catalogSupplierLine(biz); if (line) pl.supplierLine = line; } catch (e) {}
-  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0 }, chainLevers, unmanagedInDemand: true } : {});
   const safeguards=tickBusinessSafety(S,biz);pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
   /* v2.17 W2 — the BASE other-costs line, captured before decisions
      (step 6), shocks (step 3.6) or monthEffects (step 5.5) add to it:
