@@ -161,7 +161,7 @@ export function tradeSaleOffer(S, bizRef, opts = {}) {
   ensureExtendedState(S);
   const biz = ensureExitState(S, resolveBusiness(S, bizRef));
   if (!biz) return { ok: false, msg: 'No business found.' };
-  const valuation = businessValuation(biz);
+  const valuation = businessValuation(biz,S);
   const repeatRate = Number(biz.repeatRate ?? 0.5);
   const profitable = biz.lastPL ? biz.lastPL.net > 0 : (biz.monthlyRev > biz.monthlyCost);
   const trend = biz.history && biz.history.length >= 2
@@ -249,7 +249,7 @@ export function acceptTradeSale(S, bizRef, offerArg) {
   if((biz.growth?.locations||[]).some(l=>l.site))return{ok:false,msg:'Merge separate site records before this exit.'};if((biz.familyCoOwners||[]).some(c=>c.equityPercent>0))return{ok:false,msg:'Resolve family stakes before this exit. Buy back their shares in Money.'};
   const staffCount = (biz.staff || []).length;
   for (const m of (biz.staff || [])) m.morale = clamp((Number(m.morale) || 0) + 5, 0, 100);
-  const valuation = businessValuation(biz);
+  const valuation = businessValuation(biz,S);
   const exit = settleBusinessExitDebt(S, biz, amount);
   removeFromPortfolio(S, biz);
   walletMove(S, exit.proceeds, `Trade sale, ${biz.name} sold to ${buyer}`, 'business');
@@ -292,7 +292,7 @@ export function managementBuyout(S, bizRef, opts = {}) {
     return { ok: false, msg: `${biz.name} has no manager. A management buyout needs a manager to buy it. Hire a manager first.` };
   }
   if((biz.growth?.locations||[]).some(l=>l.site))return{ok:false,msg:'Merge separate site records before this exit.'};if((biz.familyCoOwners||[]).some(c=>c.equityPercent>0))return{ok:false,msg:'Resolve family stakes before this exit. Buy back their shares in Money.'};
-  const valuation = businessValuation(biz);
+  const valuation = businessValuation(biz,S);
   const price = Math.round(valuation * MBO_DISCOUNT);
   const aff = managerAffordability(S, biz, price);
   if (!aff.canAfford) {
@@ -387,7 +387,7 @@ export function ipoBusiness(S, bizRef, opts = {}) {
       msg: `${biz.name} is too small to list: an IPO ${th.text}. Yours: ${missing.join('; ')}. Grow the business first.`
     };
   }
-  const valuation = businessValuation(biz);
+  const valuation = businessValuation(biz,S);
   const totalCost = Math.max(1000, Math.round(valuation * IPO_COST_RATE));
   const stage1 = Math.round(totalCost / 2);
   const stage2 = totalCost - stage1;
@@ -622,7 +622,7 @@ export function renderExitsHtml(S, biz) {
   if (!biz) return '';
   const b = ensureExitState(S, biz);
   if (!b) return '';
-  const valuation = businessValuation(b);
+  const valuation = businessValuation(b,S);
   const th = ipoThreshold(S, b);
   const fth = franchiseThreshold(S, b);
   const mgr = b.manager;

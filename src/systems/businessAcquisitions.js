@@ -179,7 +179,7 @@ export function makeForSaleListing(S, overrides = {}) {
      still starts with lastPL null, so flipping stays worthless. */
   draft.lastPL = { revenue: draft.monthlyRev, costs: Math.round(draft.monthlyRev - trueAnnualProfit / 12), tax: 0, net: Math.round(trueAnnualProfit / 12) };
   /* Valuation: the game's own formula, on this exact record shape. */
-  const valuation = businessValuation(draft);
+  const valuation = businessValuation(draft,S);
   /* The seller states the profit — and sellers exaggerate, by up to
      25%. The stated number is what the player sees; the valuation is
      built on the true one. */
