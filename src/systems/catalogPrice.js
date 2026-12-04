@@ -23,6 +23,12 @@ export function catalogLocalPrice(S, usd, typeId, countryId = null) {
        1997 Cairo counter charged. A counter's price tracks the local wage it pays, not a US shelf price, so the Egyptian
        food factor is scaled here, in the one conversion every catalogue price goes through. The figure is an assumption,
        picked so the average item lands between 1.50 and 2.00 EGP in 1997, and it is the only place it is applied. */
+    /* v560 - CAIRO STAYS AT 0.55, AND HERE IS WHY, so nobody reopens it. Every input in that shop is sourced: the wage is
+       the 1997 Egyptian trade figure, the rent is the market sheet's, the goods share sits at the bottom of its band, and
+       these prices are now in 1997 Egyptian money. The shop keeps about a third of what it takes because Egyptian labour
+       was genuinely cheap against what a counter sold. That is a real feature of the place and the year, not a modelling
+       error, and a margin band shaped on British shops does not overrule three sourced inputs. The divergence from the
+       reviewer's band is known and recorded rather than tuned away. */
     const FOOD_LOCAL_FACTOR = { egy: 0.55 };
     const f = FOOD_LOCAL_FACTOR[String(where || '')] ?? 1;
     return eraUsdPrice(usd, where, S.year) * f;

@@ -168,6 +168,8 @@ export function branchTypeSetupCost(S, biz, cityId, branchTypeRaw = 'shop') {
   const type = BRANCH_TYPES[branchTypeRaw] || BRANCH_TYPES.shop;
   const parent = resolveBusiness(S, biz);
   if (!parent) return null;
+  /* v560 - A BRANCH'S SET-UP IS QUOTED IN THE BRANCH'S OWN MONEY, not the player's. */
+  const book = parent.figuresCurrency || parent.country || S.country;
   const base = Math.round((parent.capitalInvested || 0) * type.setupShare);
   const isNewCity = !hasPresenceInCity(S, cityId);
   const setupCost = isNewCity ? Math.round(base * BRANCH_NEW_CITY_SETUP_MULT) : base;
@@ -180,10 +182,10 @@ export function branchTypeSetupCost(S, biz, cityId, branchTypeRaw = 'shop') {
     isNewCity,
     fundedByFranchisee,
     reason: fundedByFranchisee
-      ? `A franchisee funds the ${formatMoney(setupCost, S.country)} fit-out and pays you an upfront fee plus 5% of the outlet's revenue every month. You pay no setup cost${isNewCity ? ` (a new city where you have no presence, so the outlet starts with few repeat customers, 30% come back)` : ''}.`
+      ? `A franchisee funds the ${formatMoney(setupCost, book)} fit-out and pays you an upfront fee plus 5% of the outlet's revenue every month. You pay no setup cost${isNewCity ? ` (a new city where you have no presence, so the outlet starts with few repeat customers, 30% come back)` : ''}.`
       : isNewCity
-        ? `No presence in ${cityId}, setting up there costs ${BRANCH_NEW_CITY_SETUP_MULT}x the base setup (${formatMoney(base, S.country)} → ${formatMoney(setupCost, S.country)}) and the branch starts with almost no repeat customers there (30% come back).`
-        : `You already trade in ${cityId}, base setup ${formatMoney(setupCost, S.country)}, and the branch starts with repeat customers close to the parent's rate.`
+        ? `No presence in ${cityId}, setting up there costs ${BRANCH_NEW_CITY_SETUP_MULT}x the base setup (${formatMoney(base, book)} → ${formatMoney(setupCost, book)}) and the branch starts with almost no repeat customers there (30% come back).`
+        : `You already trade in ${cityId}, base setup ${formatMoney(setupCost, book)}, and the branch starts with repeat customers close to the parent's rate.`
   };
 }
 
@@ -350,7 +352,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     parent.franchisees.push(franchisee);
     franchisee.branchId = branch.id;
     parent.retainedCash = Math.round((parent.retainedCash || 0) + franchiseFee);
-    recordLedgerEntry(S, 0, `Franchise fee, ${franchisee.name} paid ${formatMoney(franchiseFee, S.country)} to ${parent.name} for the ${cityId} outlet, held in retained cash (not personal cash)`, 'business', 'business');
+    recordLedgerEntry(S, 0, `Franchise fee, ${franchisee.name} paid ${formatMoney(franchiseFee, book)} to ${parent.name} for the ${cityId} outlet, held in retained cash (not personal cash)`, 'business', 'business');
   }
   /* Premises through the premises system: the type's unit, first
      month's rent charged now, lease 12 months — the same rent the
@@ -384,12 +386,12 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     : type.id === 'kiosk'
       ? ' Cheap and small, one person, a market-stall pitch, a quarter of a shop\'s trade.'
       : franchisee
-        ? ` ${franchisee.name} funds it and pays ${formatMoney(monthlyRoyalty, S.country)} a month in royalties (5% of the outlet's revenue, a real P&L line).`
+        ? ` ${franchisee.name} funds it and pays ${formatMoney(monthlyRoyalty, book)} a month in royalties (5% of the outlet's revenue, a real P&L line).`
         : '';
-  recordJournal(S, `Opened a ${type.label.toLowerCase()} of ${parent.name} in ${cityId} for ${formatMoney(costing.setupCost, S.country)}${costing.fundedByFranchisee ? ', paid by the franchisee, not by you' : ''}${isNewCity ? ', a new city where you have no presence, so it costs more and starts with few repeat customers (30% come back)' : `, repeat customers start at ${Math.round(repeatRate * 100)}%`}. It has its own premises (${branch.premises?.label || 'run from home'}), ${branch.staff.length} employee${branch.staff.length === 1 ? '' : 's'}${moved.length ? ` (including ${moved.join(', ')} moved from the parent)` : ''} and its own monthly P&L.${typeNote} ${hoursNote}`, 'milestone');
+  recordJournal(S, `Opened a ${type.label.toLowerCase()} of ${parent.name} in ${cityId} for ${formatMoney(costing.setupCost, book)}${costing.fundedByFranchisee ? ', paid by the franchisee, not by you' : ''}${isNewCity ? ', a new city where you have no presence, so it costs more and starts with few repeat customers (30% come back)' : `, repeat customers start at ${Math.round(repeatRate * 100)}%`}. It has its own premises (${branch.premises?.label || 'run from home'}), ${branch.staff.length} employee${branch.staff.length === 1 ? '' : 's'}${moved.length ? ` (including ${moved.join(', ')} moved from the parent)` : ''} and its own monthly P&L.${typeNote} ${hoursNote}`, 'milestone');
   return {
     ok: true,
-    msg: `${type.label} of ${parent.name} open in ${cityId}, ${costing.fundedByFranchisee ? `franchisee-funded (fee ${formatMoney(franchiseFee, S.country)}, royalty ${formatMoney(monthlyRoyalty, S.country)}/month)` : `${formatMoney(costing.setupCost, S.country)} setup`}${isNewCity ? ' (new city: 1.5x setup, repeat customers 30%)' : `, repeat customers ${Math.round(repeatRate * 100)}%`}. It settles its own P&L every month.${cityNote ? ' ' + cityNote : ''}`,
+    msg: `${type.label} of ${parent.name} open in ${cityId}, ${costing.fundedByFranchisee ? `franchisee-funded (fee ${formatMoney(franchiseFee, book)}, royalty ${formatMoney(monthlyRoyalty, book)}/month)` : `${formatMoney(costing.setupCost, S.country)} setup`}${isNewCity ? ' (new city: 1.5x setup, repeat customers 30%)' : `, repeat customers ${Math.round(repeatRate * 100)}%`}. It settles its own P&L every month.${cityNote ? ' ' + cityNote : ''}`,
     branch,
     branchType: type.id,
     setupCost: costing.setupCost,
@@ -455,13 +457,15 @@ export function renderBranchesHtml(S, biz) {
   const parent = resolveBusiness(S, biz);
   if (!parent) return '';
   const branches = listBranches(S, parent);
+  /* v560 - EVERY FIGURE ON A BRANCH CARD IS THE BRANCH'S OWN MONEY. */
+  const bookOf = (b) => b?.figuresCurrency || b?.country || S.country;
   const knownCities = (getCountry(parent.country || S.country).cities || []).filter(c => c !== parent.city);
   const rows = branches.length === 0
     ? `<div class="muted">No branches yet, this business trades from one place (${escHtml(parent.city)}). Open a branch in another city below; a branch in a city where you have no presence costs 1.5x to set up and starts with few repeat customers (30% come back).</div>`
     : branches.map(b => {
       const pl = b.lastPL;
       const plText = pl
-        ? `Last month: revenue ${formatMoney(pl.revenue, S.country)} − costs ${formatMoney(pl.costs, S.country)} − tax ${formatMoney(pl.tax, S.country)} = net ${formatMoney(pl.net, S.country)}`
+        ? `Last month: revenue ${formatMoney(pl.revenue, bookOf(b))} − costs ${formatMoney(pl.costs, bookOf(b))} − tax ${formatMoney(pl.tax, bookOf(b))} = net ${formatMoney(pl.net, S.country)}`
         : 'No month settled yet. Its first P&L lands at the next monthly settlement.';
       /* v2.20 merge — the branch row reads the ALLOCATED hours, not
          the intent (same rule as the card's manager line): a branch
@@ -487,8 +491,8 @@ export function renderBranchesHtml(S, biz) {
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
           ${!b.manager ? `<button class="btn btn-sm" data-action="biz-branch-hire-manager" data-biz="${escHtml(b.id)}">Hire a manager</button>` : ''}
-          <button class="btn btn-sm" data-action="biz-branch-sell" data-biz="${escHtml(b.id)}">Sell (valuation ${formatMoney(businessValuation(b), S.country)})</button>
-          <button class="btn btn-sm" data-action="biz-branch-close" data-biz="${escHtml(b.id)}">Close (salvage ${formatMoney(Math.round((b.capitalInvested || 0) * 0.5), S.country)})</button>
+          <button class="btn btn-sm" data-action="biz-branch-sell" data-biz="${escHtml(b.id)}">Sell (valuation ${formatMoney(businessValuation(b), bookOf(b))})</button>
+          <button class="btn btn-sm" data-action="biz-branch-close" data-biz="${escHtml(b.id)}">Close (salvage ${formatMoney(Math.round((b.capitalInvested || 0) * 0.5), bookOf(b))})</button>
         </div>
       </div>`;
     }).join('');
@@ -508,8 +512,8 @@ export function renderBranchesHtml(S, biz) {
     const typeBtns = Object.values(BRANCH_TYPES).map(t => {
       const costing = branchTypeSetupCost(S, parent, c, t.id);
       const price = costing.fundedByFranchisee
-        ? `franchisee pays setup, you pay rent ${formatMoney((listCommercialPremises(S, c, parent.country || S.country, S.country) || []).find(u => u.unitId === t.premisesUnitId)?.monthlyRentLocal || 0, S.country)}`
-        : formatMoney(costing.setupCost, S.country);
+        ? `franchisee pays setup, you pay rent ${formatMoney((listCommercialPremises(S, c, parent.country || S.country, bookOf(parent)) || []).find(u => u.unitId === t.premisesUnitId)?.monthlyRentLocal || 0, bookOf(parent))}`
+        : formatMoney(costing.setupCost, bookOf(parent));
       return `<button class="btn btn-sm" data-action="biz-branch-open" data-biz="${escHtml(parent.id)}" data-city="${escHtml(c)}" data-branch-type="${escHtml(t.id)}" title="${escHtml(costing.reason)} ${escHtml(t.desc)}">${escHtml(t.label)} in ${escHtml(c)} (${escHtml(price)})</button>`;
     }).join(' ');
     return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">${typeBtns}</div>`;

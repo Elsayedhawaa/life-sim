@@ -256,7 +256,13 @@ function ensureDecisionState(S, biz) {
 function escHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-function fmt(S, n) { return formatMoney(Math.round(n || 0), S.country); }
+/* v560 - A SCREEN PRINTS IN THE BOOK ITS BUSINESS KEEPS, set once per screen (see businessOperations for the same rule). */
+let BOOK = null;
+function setBook(S, biz) {
+  BOOK = (biz && (biz.figuresCurrency || biz.country)) || (S && S.country) || null;
+  return BOOK;
+}
+function fmt(S, n) { return formatMoney(Math.round(n || 0), BOOK || (S && S.country)); }
 function nowIdx(S) { return businessMonthIndex(S); }
 function rev(S, biz) { return Math.max(0, Number(biz.monthlyRev) || 0); }
 function costBase(S, biz) {
@@ -433,6 +439,7 @@ export const SLICE_LEVER = {
 export function leverSpec(id) { return SLICE_LEVER[id] || null; }
 /* What the slice changes, in the model's own words and whole numbers only: no pound sign, no decimal on a screen. */
 export function leverPhrase(S, biz, id, pctOverride = null) {
+  setBook(S, biz);
   const spec = SLICE_LEVER[id];
   if (!spec) return '';
   const pct = Number(pctOverride != null ? pctOverride : spec.pct) || 0;
@@ -458,6 +465,7 @@ export function leverPhrase(S, biz, id, pctOverride = null) {
 /* v559 - A LEVER AND ITS NUMBER, and nothing else. The card prints the lever's name with the figure beside it; a slice
    that cannot move its lever has no number, so it has no row. No sentence explains a number on a player's screen. */
 export function leverFigure(S, biz, id, pctOverride = null) {
+  setBook(S, biz);
   const spec = SLICE_LEVER[id];
   if (!spec) return null;
   const pct = Number(pctOverride != null ? pctOverride : spec.pct) || 0;
@@ -1557,6 +1565,7 @@ export function decisionDef(id) { return DEFS.find(d => d.id === id) || null; }
    Public API
    ------------------------------------------------------------------ */
 export function decisionsForBusiness(S, biz) {
+  setBook(S, biz);
   if (!biz) return [];
   ensureDecisionState(S, biz);
   const group = decisionGroupForBusiness(biz);
@@ -1577,6 +1586,7 @@ export function decisionsForBusiness(S, biz) {
 }
 
 export function applyDecision(S, biz, decisionId, opts = {}) {
+  setBook(S, biz);
   if (!biz) return { ok: false, msg: 'No business selected.', promised: '' };
   ensureDecisionState(S, biz);
   const def = decisionDef(decisionId);
@@ -1664,6 +1674,7 @@ function resolveOneshot(S, biz, eff) {
 }
 
 export function applyDecisionEffects(S, biz) {
+  setBook(S, biz);
   const levers = { footfallShare: 0, ticketShare: 0, conversionShare: 0, goodsShare: 0, slices: [] };
   if (!biz) return { revenueDelta: 0, costDelta: 0, repeatRateDelta: 0, revenueMult: null, notes: [], levers };
   ensureDecisionState(S, biz);
@@ -1821,6 +1832,7 @@ export function foldDecisionEffectsIntoPL(S, pl, eff, taxOf = null) {
 }
 
 export function renderDecisionsHtml(S, biz) {
+  setBook(S, biz);
   if (!biz) return '';
   const list = decisionsForBusiness(S, biz);
   const group = decisionSectionLabel(biz);

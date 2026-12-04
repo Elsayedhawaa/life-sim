@@ -226,6 +226,7 @@ export function opsMonthlyUnits(biz) {
    fruit. The ticket is read from the parent's takings instead; a
    branch whose parent is gone falls back to its own. */
 export function opsPricingBusiness(S, biz) {
+  setBook(S, biz);
   if (biz && biz.isBranch && biz.parentBusinessId && S && Array.isArray(S.career?.businesses)) {
     const parent = S.career.businesses.find(b => b && b.id === biz.parentBusinessId);
     if (parent) return parent;
@@ -233,6 +234,7 @@ export function opsPricingBusiness(S, biz) {
   return biz;
 }
 export function opsAvgTicket(S, biz) {
+  setBook(S, biz);
   /* v556 — A SHOP IS PRICED FROM WHAT IT SELLS, NOT FROM ITS REVENUE DIVIDED BY A FIXED UNIT COUNT. A roastery on 12,000
      units a month against 42,266 of takings averaged 3.5 a cup, so its whole price list came out as 1 and 3. The ticket
      now comes from the type's own price: its catalogue for a venture that has one, the company's own unit price for an
@@ -250,9 +252,11 @@ export function opsAvgTicket(S, biz) {
 /* Cost of one unit of stock before the supplier's price: 45% of the
    average ticket (the goods cost less than they sell for). */
 export function opsBaseUnitCost(S, biz) {
+  setBook(S, biz);
   return Math.max(1, Math.round(opsAvgTicket(S, biz) * 0.45));
 }
 export function opsUnitCost(S, biz) {
+  setBook(S, biz);
   ensureOpsState(S, biz);
   return Math.max(1, Math.round(opsBaseUnitCost(S, biz) * (Number(biz.supplier?.priceMult) || 1)));
 }
@@ -283,6 +287,7 @@ export function addMonthEffect(biz, partial = {}) {
 }
 
 export function ensureOpsState(S, biz) {
+  setBook(S, biz);
   if (!biz) return null;
   const cat = operationsCatalogue(biz);
   if (typeof biz.stockLevel !== 'number' || Number.isNaN(biz.stockLevel)) biz.stockLevel = cat.monthlyUnits;
@@ -314,7 +319,15 @@ export function ensureOpsState(S, biz) {
 function escHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-function fmt(S, n) { return formatMoney(Number(n) || 0, S.country); }
+/* v560 - A SCREEN PRINTS IN THE BOOK ITS BUSINESS KEEPS. Every figure on these screens was formatted with the player's own
+   currency, so a Manchester branch's wages, rent and profit printed as Egyptian pounds. The book is set once per screen from
+   the business being shown, and fmt reads it: one place to be right, instead of two hundred call sites to change. */
+let BOOK = null;
+function setBook(S, biz) {
+  BOOK = (biz && (biz.figuresCurrency || biz.country)) || (S && S.country) || null;
+  return BOOK;
+}
+function fmt(S, n) { return formatMoney(Number(n) || 0, BOOK || (S && S.country)); }
 function nowIdx(S) { return businessMonthIndex(S); }
 function logOps(S, biz, text) {
   biz.opsLog.unshift({ year: S.year, month: S.month, text });
@@ -337,6 +350,7 @@ export const OPS_STOCK_PACKS = [
 ];
 
 export function orderStock(S, biz, qty, opts = {}) {
+  setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   if (!biz) return { ok: false, msg: 'No business selected.' };
@@ -369,6 +383,7 @@ export function orderStock(S, biz, qty, opts = {}) {
    at settlement (pricingEffectFor), so it always matches the list.
    ------------------------------------------------------------------ */
 export function pricingEffectFor(S, biz) {
+  setBook(S, biz);
   ensureOpsState(S, biz);
   /* v474: cafe and software studio price on the product catalogue; the old list no longer drives revenue (a saved move is carried over once). */
   if (hasCatalog(biz.typeId)) { migrateLegacyPrices(biz); return { revenueMult: 1, repeatRateDelta: 0, lines: [] }; }
@@ -393,6 +408,7 @@ export function pricingEffectFor(S, biz) {
 }
 
 export function setPrice(S, biz, itemId, dir) {
+  setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   if (!biz) return { ok: false, msg: 'No business selected.' };
@@ -471,6 +487,7 @@ export function setPrice(S, biz, itemId, dir) {
    cost and whether they arrive).
    ------------------------------------------------------------------ */
 export function chooseSupplier(S, biz, supplierId) {
+  setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   if (!biz) return { ok: false, msg: 'No business selected.' };
@@ -495,6 +512,7 @@ export function chooseSupplier(S, biz, supplierId) {
    a day off costs a little revenue next month and rests them.
    ------------------------------------------------------------------ */
 export function setOvertime(S, biz, staffId) {
+  setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   resetMonthlyTrackers(S, biz);
@@ -517,6 +535,7 @@ export function setOvertime(S, biz, staffId) {
 }
 
 export function giveDayOff(S, biz, staffId) {
+  setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   resetMonthlyTrackers(S, biz);
@@ -545,6 +564,7 @@ export function giveDayOff(S, biz, staffId) {
    (revenueAdd). Diminishing returns per channel per month.
    ------------------------------------------------------------------ */
 export function spendMarketing(S, biz, channelId) {
+  setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   resetMonthlyTrackers(S, biz);
@@ -575,6 +595,7 @@ export function spendMarketing(S, biz, channelId) {
    branch APIs), move (new city, W1's 0.30 repeat rule).
    ------------------------------------------------------------------ */
 export function maintainPremises(S, biz) {
+  setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   if (!biz) return { ok: false, msg: 'No business selected.' };
@@ -584,6 +605,7 @@ export function maintainPremises(S, biz) {
 }
 
 export function opsExpandBusiness(S, biz) {
+  setBook(S, biz);
   ensureExtendedState(S);
   const r = expandBusiness(S, biz);
   if (r && r.ok) biz.opsEngaged = true; /* a real expansion means the player operates this business now */
@@ -591,6 +613,7 @@ export function opsExpandBusiness(S, biz) {
 }
 
 export function opsOpenBranch(S, biz, cityId, opts = {}) {
+  setBook(S, biz);
   ensureExtendedState(S);
   const r = openBranch(S, biz, cityId, opts);
   if (r && r.ok) biz.opsEngaged = true; /* a real branch means the player operates this business now */
@@ -598,6 +621,7 @@ export function opsOpenBranch(S, biz, cityId, opts = {}) {
 }
 
 export function opsMoveCost(S, biz) {
+  setBook(S, biz);
   ensureOpsState(S, biz);
   return Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * 0.25 + (Number(biz.premises?.monthlyRentLocal) || 0)));
 }
@@ -606,6 +630,7 @@ export function opsMoveCost(S, biz) {
    puts it back on home premises: three things a player must see before the tap. This preview returns them in numbers, and
    moveBusiness refuses without opts.confirmedMove so no button can relocate a shop on one tap. */
 export function businessCityMovePreview(S, biz, newCity) {
+  setBook(S, biz);
   if (!biz) return { ok: false, msg: 'No business to move.' };
   const countryId = biz.country || S.country;
   const cities = getCountry(countryId).cities || [];
@@ -628,6 +653,7 @@ export function businessCityMovePreview(S, biz, newCity) {
 }
 
 export function moveBusiness(S, biz, newCity, opts = {}) {
+  setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   if (!biz) return { ok: false, msg: 'No business selected.' };
@@ -671,18 +697,21 @@ export function moveBusiness(S, biz, newCity, opts = {}) {
    the tax on withdrawal) is exactly as v2.14 shipped it.
    ------------------------------------------------------------------ */
 export function opsWithdrawCash(S, biz, amount) {
+  setBook(S, biz);
   ensureExtendedState(S);
   const r = withdrawBusinessCash(S, biz, amount);
   if (r && r.ok) biz.opsEngaged = true;
   return r;
 }
 export function opsReinvestCash(S, biz, amount) {
+  setBook(S, biz);
   ensureExtendedState(S);
   const r = reinvestBusinessCash(S, biz, amount);
   if (r && r.ok) biz.opsEngaged = true;
   return r;
 }
 export function opsPayDownDebt(S, biz, amount) {
+  setBook(S, biz);
   ensureExtendedState(S);
   const r = payExtraOnBusinessLoan(S, biz, amount);
   if (r && r.ok) biz.opsEngaged = true;
@@ -700,6 +729,7 @@ export function opsPayDownDebt(S, biz, amount) {
    deterministic testing; real play never sets it.
    ------------------------------------------------------------------ */
 export function applyOperationsEffects(S, biz, opts = {}) {
+  setBook(S, biz);
   if (!biz) return emptyMonthEffects();
   /* v2.17 merge — the stock/pricing/delivery system only runs for a
      business the player actually operates: taking any ops action sets
@@ -786,6 +816,7 @@ export function applyOperationsEffects(S, biz, opts = {}) {
    numbers, applies repeatRateDelta / moraleDelta to the business
    state, then clears monthEffects (consumed — one month only). */
 export function foldMonthEffectsIntoPL(S, biz, pl, eff) {
+  setBook(S, biz);
   if (!pl) return pl;
   if (!biz) return pl;
   const e = eff || biz.monthEffects || emptyMonthEffects();
@@ -827,6 +858,7 @@ export function foldMonthEffectsIntoPL(S, biz, pl, eff) {
    plain seven-section menu, as before.
    ------------------------------------------------------------------ */
 export function renderOperationsMenuHtml(S, biz, extras = {}) {
+  setBook(S, biz);
   if (!biz) return '';
   ensureOpsState(S, biz);
   const area=extras.area||'overview';
@@ -851,6 +883,7 @@ ${flat(renderMarketingSectionHtml(S,biz,extras))}<details><summary>Branches &amp
 }
 
 export function renderStockSectionHtml(S, biz) {
+  setBook(S, biz);
   if(!usesPhysicalStock(biz))return `<div class="muted" style="padding:10px">Service business · no stock orders. Prices, team and premises affect sales.</div>`;
   ensureOpsState(S, biz);
   const demand = opsMonthlyUnits(biz);
@@ -885,6 +918,7 @@ export function renderStockSectionHtml(S, biz) {
 }
 
 export function renderPricingSectionHtml(S, biz) {
+  setBook(S, biz);
   ensureOpsState(S, biz);
   const cat = operationsCatalogue(biz);
   const rows = cat.items.map(it => {
@@ -914,6 +948,7 @@ export function renderPricingSectionHtml(S, biz) {
 }
 
 export function renderSuppliersSectionHtml(S, biz, extras = {}) {
+  setBook(S, biz);
   if(!usesPhysicalStock(biz))return extras.groupSupplyHtml||'';
   ensureOpsState(S, biz);
   const rows = opsSuppliersFor(biz).map(sup => {
@@ -935,6 +970,7 @@ export function renderSuppliersSectionHtml(S, biz, extras = {}) {
 }
 
 export function renderStaffRotaSectionHtml(S, biz, extras = {}) {
+  setBook(S, biz);
   ensureOpsState(S, biz);
   resetMonthlyTrackers(S, biz);
   const staff = biz.staff || [];
@@ -985,6 +1021,7 @@ export function renderStaffRotaSectionHtml(S, biz, extras = {}) {
 }
 
 export function renderMarketingSectionHtml(S, biz, extras = {}) {
+  setBook(S, biz);
   ensureOpsState(S, biz);
   resetMonthlyTrackers(S, biz);
   /* v578 - A SPEND THAT CANNOT MOVE ANYTHING IS NOT OFFERED AS IF IT WOULD. A shop's takings come from its door: the people
@@ -1024,6 +1061,7 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
 }
 
 export function renderPremisesSectionHtml(S, biz, extras = {}) {
+  setBook(S, biz);
   ensureOpsState(S, biz);
   const cond = Math.round(Number(biz.premises?.conditionPct ?? 90));
   const repairCost = repairCostLocal(S, biz);
@@ -1065,6 +1103,7 @@ export function renderPremisesSectionHtml(S, biz, extras = {}) {
 }
 
 export function renderCashSectionHtml(S, biz, extras = {}) {
+  setBook(S, biz);
   ensureOpsState(S, biz);
   const retained = Math.round(Number(biz.retainedCash) || 0);
   const loan = getBusinessLoan(S, biz);
