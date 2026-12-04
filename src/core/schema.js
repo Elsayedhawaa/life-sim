@@ -325,7 +325,7 @@ export function createNewLifeState(opts = {}) {
       military: {
         applicable: !!(cObj.conscription?.enabled && gender === 'm'),
         status: (cObj.conscription?.enabled && gender === 'm') ? 'deferred_minor' : 'not_applicable',
-        // deferred_minor | deferred_student | active_duty | completed | exempt
+        // deferred_minor | deferred_student | liable | active_duty | completed | exempt
         monthsRemaining: 0,
         exemptionReason: null,
         travelPermitted: true
@@ -763,6 +763,17 @@ function pronounizeJournal(S, text) {
 }
 /* v387 REPEAT CAP (design call, mine): a note that can recur is written from a list of wordings, in turn, at most `max` times in one life.
    After that the event still happens, but the journal does not say it again. */
+/* A student deferment lasts only while he is a student. Military and National Service Act 127/1980, art. 8: the
+   postponement runs until the qualification it was granted for is obtained, and the age during the deferment may not
+   pass 28 (War Resisters' International's Egypt report, last revision 21 July 1998, puts the same rule for this era).
+   The education tick and the marriage readiness list both ask this one question, so no screen says "deferred student"
+   about a graduate, even before the state catches up. */
+export function studentDefermentLapsed(S) {
+  const mil = S?.legal?.military;
+  if (!mil || mil.status !== 'deferred_student') return false;
+  return (S.education?.degrees?.length || 0) > 0 || (S.player?.age || 0) >= 28;
+}
+
 export function recordJournalCapped(S, key, variants, category = 'life', max = 3) {
   if (!S || !variants || !variants.length) return;
   S.journalCaps ??= {};

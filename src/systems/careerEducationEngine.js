@@ -22,7 +22,7 @@ import {canonicalUniversityId,universitySectorLabel} from '../data/institutions.
 import { presentAbroadDestinations, studyAbroadOpen, restoreAbroadDecision } from './studyAbroadScenes.js';
 import { familyCoversUniversity,chargeFamilyEducation } from './educationFunding.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
-import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState } from '../core/schema.js';
+import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
 import { isInJail } from './jail.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge } from '../data/economy.js';
@@ -986,6 +986,32 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
 export function tickInternshipsMonthly(S){const edu=ensureEduExtras(S),now=S.year*12+S.month;for(const a of edu.internships){if(a.status!=='active'||a.lastMonth===now||now<=a.started)continue;const i=INTERNSHIPS.find(x=>x.id===a.id);a.lastMonth=now;if(!i)continue;if(S.country!==i.country){a.status='withdrawn';a.reason='Moved away from placement';continue;}const auth=canLegallyWorkInCurrentCountry(S);if(!auth.allowed||(auth.partTimeOnly&&careerHours(S)+20>20)||careerHours(S)+20>70){a.paused=true;continue;}a.paused=false;const pay=Math.round(convertCurrency(a.monthlyPay,a.payCountry,S.country,S.year));if(pay)walletMove(S,pay,i.label+' monthly worked pay','career');a.paidTotal+=a.monthlyPay;a.completedMonths++;S.player.vitals.stress=clamp(S.player.vitals.stress+2);if(a.completedMonths>=i.months){a.status='completed';edu.academicSkill=clamp((edu.academicSkill||55)+2);S.player.vitals.happiness=clamp(S.player.vitals.happiness+4);recordJournal(S,'Completed '+i.label+' after '+a.completedMonths+' worked months.','milestone');}}}
 export function tickUniversityAndConscriptionMonthly(S) {
   tickInternshipsMonthly(S);
+  /* A student deferment lasts only while he is a student. Military and National Service Act 127/1980, art. 8: the
+     postponement runs "until they obtain the qualification for which deferment was granted", and the age during the
+     deferment may not pass 28. War Resisters' International's Egypt report (last revision 21 July 1998) puts the same
+     rule for this era: "Postponement is possible for students for the duration of their studies or until they are 28".
+     A graduate is therefore not a deferred student any more, and neither is a student who has turned 28: he is simply
+     liable, and the call-up has not reached him yet. This runs before the graduation block below so the month he
+     graduates is still handled by the graduation path (draft, exemption, or the abroad deferral). */
+  const milLapse = S.legal.military;
+  if (milLapse && studentDefermentLapsed(S)) {
+    /* An exemption already on the record, or one he qualifies for now, wins: a man whose student deferment ends is not
+       put on the roll if the board would have exempted him anyway. Only a man with no exemption falls to liable. */
+    const lapseExemption = milLapse.exemptionReason ? { reason: milLapse.exemptionReason } : conscriptionExemptionFor(S);
+    if (lapseExemption) {
+      applyConscriptionExemption(S, lapseExemption.reason);
+      recordJournal(S, 'Your student deferment ended when you took your degree. The exemption on your record stands.', 'milestone');
+    } else {
+      milLapse.status = 'liable';
+      recordJournal(
+        S,
+        S.education.degrees.length > 0
+          ? 'Your student deferment ended when you took your degree. Your name is on the conscription roll now, waiting for the call-up.'
+          : 'You turned 28, so the student deferment ends there. Your name is on the conscription roll now, waiting for the call-up.',
+        'milestone'
+      );
+    }
+  }
   /* 1. University Progression on September / academic year rollover */
   const activeUni=S.education.university,now=S.year*12+S.month;
   if(activeUni){if(activeUni.elapsedMonths==null)activeUni.elapsedMonths=Math.max(0,((activeUni.yearInProgram||1)-1)*12);if(activeUni.progressMonth!==now){activeUni.elapsedMonths++;activeUni.progressMonth=now;}activeUni.yearInProgram=Math.min(activeUni.totalYears,Math.floor(activeUni.elapsedMonths/12)+1);}
@@ -1048,6 +1074,42 @@ export function tickUniversityAndConscriptionMonthly(S) {
 }
 
 /* Authentic Conscription Check (Egypt Male Tagneed, UAE/Singapore National Service) */
+/* The exemptions the board grants on facts about the man rather than on the yearly draw: the pre-1980 cohort, the only
+   son, dual nationality, and a medical fail. The draft below and the lapse of a student deferment both ask this one
+   question, so a man whose deferment ends falls to the exemption he already qualifies for before he falls to "liable".
+   The batch-surplus draw (the lots) stays in evaluateConscriptionCheck: that is a board decision made in a year, not
+   something a lapse triggers. */
+export function conscriptionExemptionFor(S) {
+  const mil = S.legal?.military;
+  if (!mil || !mil.applicable) return null;
+  const cObj = getCountry(S.homeCountry);
+  if (cObj.conscription?.startYear && S.year < cObj.conscription.startYear) return { reason: 'pre_law_cohort' };
+  if (S.homeCountry === 'egy') {
+    const hasBrother = S.relations.siblingIds.map(id => S.people[id]).some(sb => sb && sb.alive && sb.gender === 'm');
+    if (!hasBrother) return { reason: 'Only Son (Waheed Family Exemption)' };
+    if (S.legal.citizenships.length > 1) return { reason: 'Dual Nationality Security Exemption' };
+    if (S.player.vitals.health < 65) return { reason: 'Medical / Batch Surplus Exemption' };
+  }
+  return null;
+}
+
+function applyConscriptionExemption(S, reason) {
+  const mil = S.legal.military;
+  mil.status = 'exempt';
+  mil.exemptionReason = reason;
+  if (reason === 'pre_law_cohort') return;
+  mil.travelPermitted = true;
+  recordJournal(
+    S,
+    reason === 'Only Son (Waheed Family Exemption)'
+      ? 'Received a Final Military Exemption Certificate (Only-Son Family Exemption) at the mobilization board.'
+      : reason === 'Dual Nationality Security Exemption'
+        ? 'Granted Dual-Nationality Military Exemption.'
+        : 'Granted Medical / Batch Surplus Exemption at the military screening board!',
+    'visa'
+  );
+}
+
 export function evaluateConscriptionCheck(S) {
   const mil = S.legal.military;
   if (!mil.applicable) return;
@@ -1055,39 +1117,14 @@ export function evaluateConscriptionCheck(S) {
   if (S.country !== S.homeCountry) return; // Abroad deferral until return
 
   const cObj = getCountry(S.homeCountry);
-  if (cObj.conscription?.startYear && S.year < cObj.conscription.startYear) {
-    mil.status = 'exempt';
-    mil.exemptionReason = 'pre_law_cohort';
+  const exemption = conscriptionExemptionFor(S);
+  if (exemption) {
+    applyConscriptionExemption(S, exemption.reason);
     return;
   }
-
-  /* Check authentic Egyptian exemption rules: Only male child (Waheed), Dual Citizen, or Medical Myopia/Health */
-  const hasBrother = S.relations.siblingIds
-    .map(id => S.people[id])
-    .some(sb => sb && sb.alive && sb.gender === 'm');
-
-  if (S.homeCountry === 'egy') {
-    if (!hasBrother) {
-      mil.status = 'exempt';
-      mil.exemptionReason = 'Only Son (Waheed Family Exemption)';
-      mil.travelPermitted = true;
-      recordJournal(S, `Received a Final Military Exemption Certificate (Only-Son Family Exemption) at the mobilization board.`, 'visa');
-      return;
-    }
-    if (S.legal.citizenships.length > 1) {
-      mil.status = 'exempt';
-      mil.exemptionReason = 'Dual Nationality Security Exemption';
-      mil.travelPermitted = true;
-      recordJournal(S, `Granted Dual-Nationality Military Exemption.`, 'visa');
-      return;
-    }
-    if (S.player.vitals.health < 65 || chance(S, 0.22)) {
-      mil.status = 'exempt';
-      mil.exemptionReason = 'Medical / Batch Surplus Exemption';
-      mil.travelPermitted = true;
-      recordJournal(S, `Granted Medical / Batch Surplus Exemption at the military screening board!`, 'visa');
-      return;
-    }
+  if (S.homeCountry === 'egy' && chance(S, 0.22)) {
+    applyConscriptionExemption(S, 'Medical / Batch Surplus Exemption');
+    return;
   }
 
   /* Drafted into active service! */

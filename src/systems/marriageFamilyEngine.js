@@ -14,7 +14,7 @@ import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import {
   createPerson, nextId, recordJournal, walletMove, queueScene, moveBalance,
   deriveUnionType, newCoupleRecord, getCoupleForSpouse, setCoupleStage,
-  syncCoupleToLegacy, closeCouple
+  syncCoupleToLegacy, closeCouple, studentDefermentLapsed
 } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, goldPricePerGram, convertCurrency } from '../data/economy.js';
@@ -170,10 +170,11 @@ export function marriageSteadyStanding(S) {
 export function marriageMilitaryStanding(S) {
   const mil = S.legal.military || {};
   const relevant = S.country === 'egy' && !!mil.applicable;
+  const status = studentDefermentLapsed(S) ? (mil.exemptionReason ? 'exempt' : 'liable') : mil.status;
   return {
     relevant,
-    ok: !['deferred_minor', 'active_duty'].includes(mil.status),
-    status: mil.status,
+    ok: !['deferred_minor', 'active_duty'].includes(status),
+    status,
     monthsRemaining: mil.monthsRemaining || 0
   };
 }
@@ -212,6 +213,7 @@ export function marriageReadinessChecks(S, prof) {
     const label = {
       deferred_minor: 'Deferred as a minor',
       deferred_student: 'Deferred as a student',
+      liable: 'Liable for service, not yet called up',
       active_duty: `Serving now, ${military.monthsRemaining} month(s) left`,
       completed: 'Service completed',
       exempt: 'Exempt'
