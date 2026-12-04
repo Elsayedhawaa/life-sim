@@ -3586,7 +3586,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
         <h3>${jailed ? `Local Job Market, ${esc(cObj.name)}` : `Who is hiring in ${esc(cObj.name)}`}</h3>
         <span class="muted">${jailed ? 'Closed to you' : (showAll ? `${allJobs.length} roles` : `${openJobs.length} you can apply for today`)}</span>
       </div>
-      ${S.career.retired && !jailed ? `<p class="muted">You are retired: this board takes nobody back full-time. Work after retirement is possible and earns no further pension rights; the pension itself is paid.</p>` : ''}
+      ${S.career.retired && !jailed ? `<p class="muted">You are retired: this board takes nobody back full-time. If you take a post, your pension stops while you work.</p>` : ''}
       ${(() => {
         /* THE APPLICATION LINE SAYS WHAT HAPPENED AFTER IT. Hired is the outcome of the application, not the state of the
            man: read alone it contradicted a header that said he was between jobs. It carries its date and whether he is
@@ -4145,8 +4145,9 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
      player LIVES IN only when they own it. Living with parents, renting,
      or in employer housing is NOT ownership — even if the player owns
      other properties elsewhere (those live in the Portfolio below, with
-     their own owner actions). The old `|| properties[0]` fallback showed
-     a rented-out flat as "My Home" for a player living with parents. */
+     their own owner actions). The `|| properties[0]` fallback below still exists and applies only when the mode is 'owned'
+     and resolveCurrentHome finds nothing; in every other mode curProp is null, so a rented-out flat is never shown as
+     "My Home" for a player living with parents. */
   /* v2.9 item 9: resolve through resolveCurrentHome so a rented home is
      found too (was: owned-properties lookup, silent miss for every renter). */
   const livedInProp = resolveCurrentHome(S);

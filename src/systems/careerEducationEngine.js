@@ -2505,14 +2505,14 @@ export function jobEligibility(S, job) {
   const age = Number(S.player.age) || 0;
   /* v721 THE BOARD STOPS AT RETIREMENT. A flat ceiling of 70 offered a 70-year-old nine full-time
      posts. New full-time posts now end at the country's own retirement age for the life's year, and
-     a man already retired is offered none: work after retirement is possible and earns no further
-     pension rights (Egypt: Law 148/2019 art 1(10) and art 41; Labour Law 14/2025 arts 171-172). */
+     a man already retired is offered none: taking a post ends the retirement and the pension stops while he works (hireIntoJob).
+     (Egypt: Law 148/2019 art 1(10) and art 41; Labour Law 14/2025 arts 171-172). */
   const retireAge = statutoryRetirementAge(S.country, S.player.gender, S.year);
   const pastRetirement = age > Math.min(gate.ageMax, retireAge);
   const alreadyRetired = !!S.career?.retired;
   const ageMet = !pastRetirement && !alreadyRetired;
   const ageWhy = alreadyRetired
-    ? 'You are retired. This board takes nobody back full-time; work after retirement earns no further pension rights.'
+    ? 'You are retired. This board takes nobody back full-time. If you take a post, your pension stops while you work.'
     : (age > retireAge ? `This board stops taking new full-time applications at ${retireAge}, the retirement age in ${getCountry(S.country).name}.` : gate.why);
   const ageRow = { label: 'Age', met: ageMet, reason: ageMet ? `You are ${age}.` : ageWhy };
   /* When age is what closes the card it leads the list: a degree can be earned

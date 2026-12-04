@@ -37,7 +37,10 @@ function life(age, extra = {}) {
   assert.equal(e.eligible, false, 'a retired man is offered no full-time post');
   const text = String(V.renderWorkTabHtml(S, {})).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.ok(!/Taking a post ends your pension/.test(text), 'the old sentence is gone');
-  assert.ok(/earns no further pension rights/.test(text), 'the board says work adds no pension rights: ' + (text.match(/You are retired[^.]{0,160}/) || [''])[0]);
+  /* v223: the card says what taking a post does (the journal's own words), not a claim about pension rights it cannot show */
+  assert.ok(/If you take a post, your pension stops while you work\./.test(text), 'the board says a post stops the pension: ' + (text.match(/You are retired[^.]{0,200}/) || [''])[0]);
+  assert.ok(!/earns no further pension rights|the pension itself is paid/.test(text), 'the false claims are gone');
+  assert.ok(/If you take a post, your pension stops while you work\./.test(e.blockedBy.join(' ')), 'the blocked reason says the same: ' + e.blockedBy.join(' '));
 }
 
 console.log('v721 board retirement: all checks passed');
