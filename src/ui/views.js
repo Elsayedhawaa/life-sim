@@ -3675,21 +3675,6 @@ function renderEduAndLicensingHtml(S) {
              tab's own top card: it rendered twice. The top card owns it now;
              this card keeps only degrees, conscription, syndicate and
              postgrad, each section exactly once. */''}
-      ${edu.degrees.length > 0 ? `
-        <div class="item-row">
-          <div class="item-row-main">
-            <strong>Degrees Earned</strong>
-            <span>${esc(edu.degrees.map(d => esc(degreeProgramFor(S.country,d)?.label||d)).join(', '))} · Languages: ${esc(edu.languages.join(' · '))}</span>
-          </div>
-        </div>
-      ` : `
-        <div class="item-row">
-          <div class="item-row-main">
-            <strong>Degrees Earned</strong>
-            <span>No degree yet. · Languages: ${esc(edu.languages.join(' · '))}</span>
-          </div>
-        </div>
-      `}
       ${mil.applicable ? `
         <div class="item-row">
           <div class="item-row-main">
@@ -3717,7 +3702,7 @@ function renderEduAndLicensingHtml(S) {
           ${(!S.postgrad?.active&&!S.education.university)?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))&&postgradParentsCanPay(S,tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="family">Parents pay: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))}</button>`).join(''):''}
           ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))} at 6%, 60 payments after you finish</button>`).join(''):''}
           `}
-          <p class="muted">Tuition is paid once, by you or (30 and under, if their funds cover it) your parents. Doctorate requires a master’s. Save the fee shown to enrol. Completion gives a pay bonus.</p>
+          <p class="muted">Tuition is paid once, by you or your parents. Completing gives a pay bonus.</p>
         </div>
       ` : ''}
     </div>
