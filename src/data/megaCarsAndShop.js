@@ -1723,6 +1723,19 @@ export const SHOP_MEGA_CATALOG = [{"id":"sh_0","brand":"Siemens","name":"Euroset
    A row whose real first year really is 1960 cannot be told apart from the floor here; none is known. */
 export const SHOP_YEAR_FROM_FLOOR = 1960;
 export const SHOP_YEAR_FROM_ESTIMATED = new Set(SHOP_MEGA_CATALOG.filter(i => i.yearFrom === SHOP_YEAR_FROM_FLOOR).map(i => i.id));
+/* era-c1 0015: the floor rows are two different things, so they are listed apart. SHOP_YEAR_FROM_ESTIMATED above is their union and keeps its meaning for shopLaunchedIn.
+   TIMELESS = generic goods with no launch year to find (a "Home basics" bed frame, a bare "Persian-Style Rug", a bespoke closet, a local goldsmith's ring). For them
+   1960 reads "on sale from the game's first year", which is true. The generic brands are matched by name below; Home Centre is included because its rows are generic
+   designs sold by a store, not products with a launch.
+   UNSOURCED = named products whose first year is still to find (IKEA KIVIK, Gucci Marmont, ...), including named products that predate 1960 and so stay on the floor
+   legitimately (Hermes Kelly, Chanel Classic Flap). Only this list is work still to do. */
+const SHOP_TIMELESS_BRAND_RE = /^(home basics|home centre|sleepwell|kitchenmate|bathcare|cleanhome|safehome|generic|bespoke|custom|local goldsmith|local gallery|antique|auction)$/i;
+export const SHOP_YEAR_FROM_TIMELESS = new Set(SHOP_MEGA_CATALOG.filter(i => SHOP_YEAR_FROM_ESTIMATED.has(i.id) && SHOP_TIMELESS_BRAND_RE.test(i.brand)).map(i => i.id));
+export const SHOP_YEAR_FROM_UNSOURCED = new Set([...SHOP_YEAR_FROM_ESTIMATED].filter(id => !SHOP_YEAR_FROM_TIMELESS.has(id)));
+/* era-c1 0015: these four rows carry the DESIGN year the maker publishes, not a shop launch date: Roche Bobois Mah Jong 1971 (brochures.roche-bobois.com/mah-jong),
+   B&B Italia Camaleonda 1970 (shop.bebitalia.com Camaleonda page), Flos Arco 1962 (flos.com Arco page, moma.org/collection/works/1942), Artemide Tolomeo 1987
+   (artemide.net Tolomeo table page). The makers give no separate date for first sale, so read them as "designed in", not as a sourced launch. */
+export const SHOP_YEAR_FROM_DESIGN_YEAR = new Set(['sh_413', 'sh_415', 'sh_451', 'sh_452']);
 /* Launched in this year, by a recorded year, never by the floor. */
 export const shopLaunchedIn = (item, year) => item.yearFrom === year && !SHOP_YEAR_FROM_ESTIMATED.has(item.id);
 export const BNPL_PROVIDERS = {
