@@ -256,7 +256,13 @@ function ensureDecisionState(S, biz) {
 function escHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-function fmt(S, n) { return formatMoney(Math.round(n || 0), S.country); }
+/* v560 - A SCREEN PRINTS IN THE BOOK ITS BUSINESS KEEPS, set once per screen (see businessOperations for the same rule). */
+let BOOK = null;
+function setBook(S, biz) {
+  BOOK = (biz && (biz.figuresCurrency || biz.country)) || (S && S.country) || null;
+  return BOOK;
+}
+function fmt(S, n) { return formatMoney(Math.round(n || 0), BOOK || (S && S.country)); }
 function nowIdx(S) { return businessMonthIndex(S); }
 function rev(S, biz) { return Math.max(0, Number(biz.monthlyRev) || 0); }
 function costBase(S, biz) {
