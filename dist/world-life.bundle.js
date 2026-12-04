@@ -3289,6 +3289,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
         <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${c||Ed(b)}<div style="min-width:0"><div style="${p};font-weight:800;font-size:0.95rem;line-height:1.2">${k(e)}</div><div style="${h};font-size:0.78rem;line-height:1.35">${a}</div></div></div>
         <span style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;border:1.4px solid ${w[0]};color:${w[0]};white-space:nowrap">${k(w[1])}</span>
       </div>
+      ${i&&!String(a||"").includes(i)?`<div style="${h};font-size:0.8rem;padding-top:6px">${k(i)}</div>`:""}
       ${t.length?`<div style="display:grid;grid-template-columns:repeat(${t.length},1fr);gap:8px;padding:10px 0;margin-top:8px;border-top:1px solid rgba(20,20,19,0.14)">${t.map(M).join("")}</div>`:""}
       ${d?`<div style="padding-top:8px;font-size:0.8rem;color:#524C43">${d}</div>`:""}
       ${r.length?`<details><summary style="${p};font-weight:700;font-size:0.84rem;cursor:pointer">Requirements</summary>${v}</details>`:""}
