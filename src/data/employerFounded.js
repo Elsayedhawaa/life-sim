@@ -350,17 +350,31 @@ export const EMPLOYER_FOUNDED = [
   ['Brookfield', 1969], // real: Brascan Limited from June 1969 (earlier Brazilian Traction / Brazilian Light and Power, a Brazilian utility), bn.brookfield.com/share-information/brookfield-security-history; shown under its sourced names by employerDisplayName
 ];
 const BY_NAME = new Map(EMPLOYER_FOUNDED);
+/* era-c1 0019: ONE DISPLAY NAME PER BANK. The employer pools carry some banks under two or three spellings ("Mashreq Bank" and "Mashreq", "NBE (National Bank of Egypt)" and "National Bank of Egypt"), and the pick index landed on one or the other by year, so one bank read two ways on the same board. Each alias below resolves to the bank's full name as the pool already carries it; where the pool holds only a short form it stays (no long name is invented). The founding-year rows above stay keyed by the pool spelling, so the gate is unchanged. Sourced renames over time (HSBC Egypt, AlexBank, Citibank, Brookfield) are a separate rule in employerDisplayName. */
+export const BANK_ONE_NAME = [
+  ['Mashreq', 'Mashreq Bank'],
+  ['NBE (National Bank of Egypt)', 'National Bank of Egypt'],
+  ['CIB Egypt', 'CIB (Commercial International Bank)'],
+  ['Commercial International Bank (CIB)', 'CIB (Commercial International Bank)'],
+  ['RBC', 'Royal Bank of Canada'],
+  ['Royal Bank of Canada (RBC)', 'Royal Bank of Canada'],
+  ['BMO', 'BMO (Bank of Montreal)'],
+  ['SNB (Saudi National Bank)', 'Saudi National Bank (SNB)'],
+  ['Nubank (tech)', 'Nubank'],
+];
+const BANK_ALIAS = new Map(BANK_ONE_NAME);
 export function employerFoundedYear(name) {
   const y = BY_NAME.get(String(name || ''));
   return y == null ? null : y;
 }
 /* Meta was Facebook until 2021. */
 export function employerDisplayName(name, year) {
+  if (BANK_ALIAS.has(name)) name = BANK_ALIAS.get(name); /* era-c1 0019 */
   /* c38: the school was Heliopolis British International School until it moved to its present campus in 1998 and took the New Cairo name
      (cdcegypt.com/index.php/projects/item/13-education/46-ncbis: "Originally founded in 1978 as the Heliopolis British International School"; the 1998 move is from grokipedia.com/page/new_cairo_british_international_school, one source). New Cairo itself was created by decree in 2000. */
   if (name === 'New Cairo British International' && year < 1998) return 'Heliopolis British International School';
-  /* Intesa Sanpaolo took part in Bank of Alexandria from 2007 (alexbank.com/en/retail/our-group/who-we-are). */
-  if (name === 'Bank of Alexandria (Intesa)' && year < 2007) return 'Bank of Alexandria';
+  /* Bank of Alexandria: Intesa Sanpaolo took part from 2007 and the bank took the ALEXBANK identity in 2010 (alexbank.com/en/retail/our-group/who-we-are). The pools carry the one bank as three rows ("Bank of Alexandria", "Bank of Alexandria (Intesa)", "AlexBank"), so all three read by year: Bank of Alexandria to 2006, Bank of Alexandria (Intesa) 2007-2009, AlexBank from 2010 (era-c1 0019: before, 2007-2009 listed two names and 2010 on listed AlexBank beside Bank of Alexandria (Intesa)). */
+  if (name === 'Bank of Alexandria' || name === 'Bank of Alexandria (Intesa)' || name === 'AlexBank') return year < 2007 ? 'Bank of Alexandria' : year < 2010 ? 'Bank of Alexandria (Intesa)' : 'AlexBank';
   /* Mobinil became Orange on 8 Mar 2016 (english.ahram.org.eg/News/190478.aspx). */
   if (name === 'Orange Egypt' && year < 2016) return 'Mobinil';
   /* Click GSM was rebranded Vodafone Egypt in 2002 (web.vodafone.com.eg/en/about-this-report). */
@@ -368,8 +382,6 @@ export function employerDisplayName(name, year) {
   /* HSBC Bank Egypt: Hong Kong Egyptian Bank 1982-1993, Egyptian British Bank from Jan 1994, HSBC from April 2001 (about.hsbc.com.eg). */
   if (name === 'HSBC Egypt' && year < 1994) return 'Hong Kong Egyptian Bank';
   if (name === 'HSBC Egypt' && year < 2001) return 'Egyptian British Bank';
-  /* Bank of Alexandria took the ALEXBANK identity in 2010 (alexbank.com/en/retail/our-group/who-we-are). */
-  if (name === 'AlexBank' && year < 2010) return 'Bank of Alexandria';
   /* Islamic Bank of Britain opened in 2004 and was renamed Al Rayan Bank in December 2014 (alrayanbank.co.uk/values-and-heritage). */
   if (name === 'Al Rayan Bank' && year < 2015) return 'Islamic Bank of Britain';
   /* The Mena House was run by Oberoi from 1971 until the contract ended on 31 Dec 2012 (cosmopolis.ch/mena-house-hotel). */
