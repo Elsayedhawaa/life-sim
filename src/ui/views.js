@@ -3692,7 +3692,7 @@ function renderEduAndLicensingHtml(S) {
         <div class="exam-card" style="margin:12px 0 4px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-sizing:border-box;max-width:100%">
           <div style="width:100%;font-weight:800;font-size:0.95rem;color:#141413">Professional association and further study</div>
           <button class="btn btn-sm ${S.syndicate?.registered ? '' : 'btn-primary'}" data-action="register-syndicate" ${S.syndicate?.registered || S.money.cash<Math.round(convertCurrency(185,'usa',S.country,S.year)) ? 'disabled' : ''}>
-            ${S.syndicate?.registered ? `✓ ${esc(S.syndicate.name)}` : `Join professional association · ${esc(formatMoney(Math.round(convertCurrency(185,'usa',S.country,S.year)),S.country))}`}
+            ${S.syndicate?.registered ? `✓ ${esc(S.syndicate.name)}` : `Join professional association <span style="white-space:nowrap">· ${esc(formatMoney(Math.round(convertCurrency(185,'usa',S.country,S.year)),S.country))}</span>`}
           </button>
           ${S.postgrad?.active ? `<span class="hud-pill">Studying ${esc(S.postgrad.active.label)} (${S.postgrad.active.monthsLeft}m left)</span>` : `
             <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="masters_mba" ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') || S.education.university || S.money.cash<Math.round(convertCurrency(6200,'usa',S.country,S.year)) ? 'disabled' : ''}>
@@ -3730,7 +3730,7 @@ function renderEduAndLicensingHtml(S) {
                missing when the player is short. The row states the requirement, nothing more. */
             reqs: held ? [] : [{ met: (S.money.cash || 0) >= fee, text: 'Fee in cash' }, { met: !attempted, text: attempted ? 'Already sat this month' : 'Not sat this month' }],
             held, heldText: 'CERTIFIED', lock,
-            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit ${esc(ex.label)} · ${esc(formatMoney(fee, S.country))}</button>`,
+            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit ${esc(ex.label)} <span style="white-space:nowrap">· ${esc(formatMoney(fee, S.country))}</span></button>`,
           });
         }).join('')}
       </div>
@@ -3763,7 +3763,7 @@ function renderEduAndLicensingHtml(S) {
             title: lic.label, facts: `${lic.reqDegree || lic.reqLang ? 'Needs ' + [lic.reqDegree ? `${withArticle(degreeLabel(lic.reqDegree))} degree` : '', lic.reqLang ? `current ${lic.reqLang}` : ''].filter(Boolean).join(' and ') : 'Open to anyone'}${tier1 ? ' · Tier-1 UK or US licence: exam exempt' : ''}`,
             figs: held || lock ? [['FEE', `<span class="figs" style="color:#141413">${esc(formatMoney(fee, S.country))}</span>`]] : [],
             reqs, held, heldText: 'LICENSED', lock,
-            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">Sit ${esc(lic.label)} · ${esc(formatMoney(fee, S.country))}</button>`,
+            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">Sit ${esc(lic.label)} <span style="white-space:nowrap">· ${esc(formatMoney(fee, S.country))}</span></button>`,
           });
         }).join('')}
       </div>
