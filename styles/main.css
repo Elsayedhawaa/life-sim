@@ -3860,3 +3860,17 @@ div.bd-alert{cursor:default}
 /* opening pass: the step bar stays under the header instead of sliding beneath it, and the hero caption has a real scrim */
 .nl-sheet .nl-sticky-top { position: sticky; top: -22px; z-index: 5; background: var(--bg-card); margin: -22px -22px 6px; padding: 22px 22px 4px; }
 .nl-hero-caption { padding-top: 38px; background: linear-gradient(to bottom, transparent 0%, rgba(20, 20, 19, 0.62) 45%, rgba(20, 20, 19, 0.88) 100%); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+
+/* The life trajectory: one small chart per measure, drawn in code, painted with the page's own chart colours. */
+.traj-row{padding:6px 0 2px;border-top:1px solid var(--line-soft)}
+.traj .section-head + .traj-row{border-top:0}
+.traj-at{font-size:0.7rem}
+.traj-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.traj-now{text-align:right;white-space:nowrap}
+.traj-name{white-space:nowrap;font:700 0.78rem/1.2 'DM Sans',sans-serif;letter-spacing:0.02em}
+.traj-now{font-size:0.82rem;color:var(--ink-main)}
+.traj-svg{display:block;overflow:visible}
+.traj-grid{stroke:var(--chart-grid);stroke-width:1}
+.traj-zero{stroke:var(--ink-muted);stroke-width:1}
+.traj-tick{font:10px 'DM Mono',ui-monospace,monospace;fill:var(--ink-muted)}
+.traj-note{font-size:0.72rem;margin-top:4px}

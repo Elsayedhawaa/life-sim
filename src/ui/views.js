@@ -1071,33 +1071,57 @@ export function renderLifeTabHtml(S, uiState = {}) {
   const hist = S.telemetryHistory || [];
   let trajectoryHtml = '';
   if (hist.length >= 2) {
-    const wSvg = 760, hSvg = 104, padX = 28, padY = 14;
-    const minNW = Math.min(0, ...hist.map(h => h.netWorth));
-    const maxNW = Math.max(1000, ...hist.map(h => h.netWorth));
-    const clamp01 = v => Math.max(0, Math.min(1, v));
-    const polyFor = (fn) => hist.map((pt, idx) => {
-      const x = (padX + (idx / (hist.length - 1)) * (wSvg - padX * 2)).toFixed(1);
-      const y = (hSvg - padY - clamp01(fn(pt)) * (hSvg - padY * 2)).toFixed(1);
-      return `${x},${y}`;
-    }).join(' ');
-    trajectoryHtml = `
-      <div class="card">
-        <div class="section-head">
-          <h3>Multi-Decade 4D Life &amp; Estate Trajectory (Ages ${hist[0].age}–${hist[hist.length - 1].age})</h3>
-          <span class="muted mono" style="font-size:0.74rem">
-            <span style="color:var(--chart-green)">■ Vitality</span> ·
-            <span style="color:var(--chart-navy)">■ Intellect</span> ·
-            <span style="color:var(--chart-terracotta)">■ Kinship</span> ·
-            <span style="color:var(--chart-gold)">■ Net Worth</span>
-          </span>
-        </div>
-        <svg viewBox="0 0 ${wSvg} ${hSvg}" width="100%" height="96" role="img" aria-label="Life Trajectory Chart" style="background:var(--bg-chart);border:1px solid var(--line-soft);border-radius:8px;display:block">
-          <line x1="${padX}" y1="${hSvg / 2}" x2="${wSvg - padX}" y2="${hSvg / 2}" style="stroke:var(--chart-grid)" stroke-dasharray="4 3"/>
-          <polyline fill="none" style="stroke:var(--chart-green)" stroke-width="1.8" points="${polyFor(p => p.vitality / 100)}"/>
-          <polyline fill="none" style="stroke:var(--chart-navy)" stroke-width="1.8" points="${polyFor(p => p.intellect / 100)}"/>
-          <polyline fill="none" style="stroke:var(--chart-terracotta)" stroke-width="1.8" points="${polyFor(p => p.kinship / 100)}"/>
-          <polyline fill="none" style="stroke:var(--chart-gold)" stroke-width="2.2" stroke-dasharray="4 2" points="${polyFor(p => (p.netWorth - minNW) / Math.max(1, maxNW - minNW))}"/>
+    /* THE TRAJECTORY IS FOUR SMALL CHARTS, NOT ONE. Vitality, Intellect and Kinship all live between 0 and 100 and sat a few
+       pixels apart on one 96-pixel strip with no text on it, and net worth is a different unit altogether. Each measure now
+       has its own row with its own axis: a labelled floor and ceiling, a dashed midline for the 0 to 100 measures, the age
+       under every year the record holds, the latest figure beside its name, and a title on every point for the reader who
+       hovers. Layout and colours are the page's own. */
+    const wSvg = 340, hRow = 52, padL = 34, padR = 10, padT = 6, padB = 8;
+    const n = hist.length;
+    const xAt = (i) => padL + (i / (n - 1)) * (wSvg - padL - padR);
+    const compact = (v) => {
+      const a = Math.abs(v), sg = v < 0 ? '-' : '';
+      if (a >= 1e9) return `${sg}${(a / 1e9).toFixed(a >= 1e10 ? 0 : 1).replace(/\.0$/, '')}B`;
+      if (a >= 1e6) return `${sg}${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, '')}M`;
+      if (a >= 1e3) return `${sg}${Math.round(a / 1e3)}K`;
+      return `${sg}${Math.round(a)}`;
+    };
+    const nwVals = hist.map(h => Number(h.netWorth) || 0);
+    const nwMin = Math.min(0, ...nwVals), nwMax = Math.max(1000, ...nwVals);
+    const every = n > 9 ? Math.ceil(n / 9) : 1;
+    const axis = hist.map((h, i) => (i % every === 0 || i === n - 1)
+      ? `<text x="${xAt(i).toFixed(1)}" y="${hRow + 11}" text-anchor="middle" class="traj-tick">${esc(String(h.age))}</text>` : '').join('');
+    const row = (label, color, vals, lo, hi, fmt, last, dashMid) => {
+      const yAt = (v) => padT + (1 - (Math.max(lo, Math.min(hi, v)) - lo) / Math.max(1e-9, hi - lo)) * (hRow - padT - padB);
+      const pts = vals.map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`);
+      const zeroY = yAt(Math.max(lo, 0)).toFixed(1);
+      const dots = vals.map((v, i) => `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="${i === n - 1 ? 3.2 : 2}" style="fill:${color}"><title>${esc(label)}, age ${esc(String(hist[i].age))} (${esc(String(hist[i].year))}): ${esc(fmt(v))}</title></circle>`).join('');
+      return `<div class="traj-row">
+        <div class="traj-head"><span class="traj-name" style="color:${color}">${esc(label)}</span><span class="traj-now mono">${esc(fmt(vals[0]))} to ${esc(fmt(vals[n - 1]))}<br><span class="muted traj-at">${vals[n - 1] === vals[0] ? 'no change' : `${vals[n - 1] > vals[0] ? '+' : '-'}${esc(fmt(Math.abs(vals[n - 1] - vals[0])))}`}, age ${esc(String(hist[0].age))} to ${esc(String(hist[n - 1].age))}</span></span></div>
+        <svg viewBox="0 0 ${wSvg} ${hRow + (last ? 14 : 0)}" width="100%" role="img" aria-label="${esc(label)} by age" class="traj-svg">
+          <line x1="${padL}" y1="${yAt(hi).toFixed(1)}" x2="${wSvg - padR}" y2="${yAt(hi).toFixed(1)}" class="traj-grid"/>
+          ${dashMid ? `<line x1="${padL}" y1="${yAt((lo + hi) / 2).toFixed(1)}" x2="${wSvg - padR}" y2="${yAt((lo + hi) / 2).toFixed(1)}" class="traj-grid" stroke-dasharray="3 3"/>` : ''}
+          <line x1="${padL}" y1="${zeroY}" x2="${wSvg - padR}" y2="${zeroY}" class="traj-zero"/>
+          <text x="${padL - 5}" y="${(yAt(hi) + 3).toFixed(1)}" text-anchor="end" class="traj-tick">${esc(dashMid ? '100' : compact(hi))}</text>
+          <text x="${padL - 5}" y="${(yAt(lo) + 3).toFixed(1)}" text-anchor="end" class="traj-tick">${esc(lo < 0 ? compact(lo) : '0')}</text>
+          ${lo < 0 ? `<text x="${padL - 5}" y="${(yAt(0) + 3).toFixed(1)}" text-anchor="end" class="traj-tick">0</text>` : ''}
+          <polyline fill="none" style="stroke:${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(' ')}"/>
+          ${dots}
+          ${last ? axis : ''}
         </svg>
+      </div>`;
+    };
+    const pct = (v) => `${Math.round(v)}`;
+    trajectoryHtml = `
+      <div class="card traj">
+        <div class="section-head">
+          <h3>Your life by age (${hist[0].age} to ${hist[n - 1].age})</h3>
+        </div>
+        ${row('Vitality', 'var(--chart-green)', hist.map(h => Number(h.vitality) || 0), 0, 100, pct, false, true)}
+        ${row('Intellect', 'var(--chart-navy)', hist.map(h => Number(h.intellect) || 0), 0, 100, pct, false, true)}
+        ${row('Kinship', 'var(--chart-terracotta)', hist.map(h => Number(h.kinship) || 0), 0, 100, pct, false, true)}
+        ${row('Net worth', 'var(--chart-gold)', nwVals, nwMin, nwMax, (v) => formatMoney(v, S.country), true, false)}
+        <div class="muted traj-note">Age along the bottom, one point a year. The figures beside each name are the first and last year recorded.</div>
       </div>
     `;
   }
