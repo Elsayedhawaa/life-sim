@@ -33,7 +33,7 @@ const num = (n) => Math.round(n).toLocaleString('en-US');
   assert.ok(unpaid.label.includes(`GBP at ${rate})`) && fee.label.includes(`GBP at ${rate})`), 'the ledger lines name the book money and the rate: ' + unpaid.label);
   const costsBook = Number(unpaid.label.match(/\(([\d,]+) GBP/)[1].replace(/,/g, ''));
   assert.equal(Math.abs(unpaid.delta), Math.round(convertCurrency(costsBook, 'gbr', 'egy', 2026)), 'the ledger amount is the household figure, not the GBP one');
-  assert.equal(unpaid.balanceAfter, Math.round(convertCurrency(ed.debtLocal, 'gbr', 'egy', 2026)), 'the loan balance is household money');
+  assert.equal(fee.balanceAfter, Math.round(convertCurrency(ed.debtLocal, 'gbr', 'egy', 2026)), 'the loan balance after the last line is household money (v225: the costs line carries the balance after its own amount, see the v225 debt test)');
 }
 { // the second missed month: the warning prints the debt in both moneys
   const S = scene([['b2', 'Edinburgh', 'gbr']], 1000);

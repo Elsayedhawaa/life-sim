@@ -1336,7 +1336,7 @@ export function settleHouseholdMonth(S) {
           netDelta += toHome(pl.revenue);
           addIncome(toHome(pl.revenue), `Business revenue: ${biz.name}${rateNote(pl.revenue)}`);
           applyUnpaidWagesMorale(biz); /* W2: unpaid wages sink team morale −10 */
-          recordLedgerEntry(S, toHome(pl.costs), `Unpaid ${biz.name} costs, added to business debt (miss ${biz.misses})${rateNote(pl.costs)}`, 'debt', 'loan', toHome(biz.debtLocal));
+          recordLedgerEntry(S, toHome(pl.costs), `Unpaid ${biz.name} costs, added to business debt (miss ${biz.misses})${rateNote(pl.costs)}`, 'debt', 'loan', toHome(debtBefore + Math.max(0, pl.costs - (pl.fundingUsed || 0))));
           recordLedgerEntry(S, toHome(fee), `Late fee on ${biz.name} unpaid costs (miss ${biz.misses})${rateNote(fee)}`, 'debt', 'loan', toHome(biz.debtLocal));
           /* the covered branch says what the month cost the household; this one says what it put on the debt (a business abroad only, as noteRepatriation does) */
           if (bookCur !== S.country) recordJournal(S, `${biz.name} could not pay its bills this month. ${homeText(biz.debtLocal - debtBefore)} went onto its debt, the bills and a late fee.`, 'money');
