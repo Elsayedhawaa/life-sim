@@ -518,30 +518,34 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     ? `<div class="bd-note warn">${capFirst(blockedRoleParts(pl).join(', and '))}.</div>`
     : '';
   /* WHAT SET THE MONTH, AND THE FIGURE THAT PROVES IT. The month record names the limit (chain.limit) and carries the
-     three numbers that decide it: what sold, what the team could hand over, and the shelf. The line printed two of them and
-     a claim the two did not support: "sold 18,240, the team could hand over 19,200: the shelf ran out before the door did"
-     named a limit neither figure showed and never printed the shelf. The binder is now read from the record, and the shelf
-     is only said to have run out when nothing is left on it, because that is what running out means. Where the record names
-     a limit the figures do not prove, the line prints the figures and claims nothing. */
+     figures that decide it: what sold, what the team could hand over, and the shelf each line opened the month with
+     (items[].shelfBefore). This line read items[].stock, which the engine does not write on a month row, so the shelf it
+     printed was sold plus spoiled and the shop said "sold 12,601 items off a shelf of 14,828 ... the shelf ran out" with
+     2,227 of that shelf not sold. The shelf now comes from the month's own shelfBefore, the units left are the settle's
+     own arithmetic (what came in, less what sold, less what spoiled), and every figure printed reconciles with the
+     others on the line. "Ran out" prints only when nothing is left on the shelf. */
   const chainNote = (() => {
     const c = pl && pl.chain ? pl.chain : null;
     if (!c) return '';
     const sold = Math.round(Number(c.unitsMonth) || 0);
     const team = Math.round(Number(c.serviceUnits) || 0);
-    const items = Array.isArray(pl.items) ? pl.items : [];
-    const leftOnShelf = items.reduce((n, i) => n + (Number(i.stock) || 0), 0);
-    const shelfHad = items.length ? sold + items.reduce((n, i) => n + (Number(i.expired) || 0) + (Number(i.stock) || 0), 0) : 0;
     if (sold <= 0) return '';
+    const items = Array.isArray(pl.items) ? pl.items : [];
+    /* the shelf the month opened with, line by line, as the settle recorded it; a month settled before the shelf carries none */
+    const shelfHad = items.reduce((n, i) => n + (Number(i.shelfBefore) || 0), 0);
+    const spoiled = items.reduce((n, i) => n + (Number(i.expired) || 0), 0);
+    /* what the month leaves on the shelf, by the settle's own arithmetic: what came in, less what sold, less what spoiled */
+    const leftOnShelf = Math.max(0, shelfHad - sold - spoiled);
     const limit = String(c.limit || '');
-    const shelfWords = shelfHad > 0 ? `, and the shelf held ${num(shelfHad)}` : '';
-    let line = '';
-    if (limit === 'stock' && shelfHad > 0 && leftOnShelf === 0) line = `Sold ${num(sold)} items off a shelf of ${num(shelfHad)}, and the team could hand over ${num(team)}: the shelf ran out.`;
-    else if (limit === 'stock') line = `Sold ${num(sold)} items, the team could hand over ${num(team)}${shelfWords}.`;
-    else if (limit === 'service' || limit === 'staff') line = `Sold ${num(sold)} items, the team could hand over ${num(team)}${shelfWords}: the team set the month.`;
-    else if (limit === 'people') line = `Sold ${num(sold)} items, the team could hand over ${num(team)}${shelfWords}: the street set the month.`;
-    /* a limit this screen does not know still prints the month's own figures and claims nothing, so a new limit name in the
-       engine cannot make the line vanish */
-    else line = `Sold ${num(sold)} items, the team could hand over ${num(team)}${shelfWords}.`;
+    const shelfOff = shelfHad > 0 ? ` off a shelf of ${num(shelfHad)}` : '';
+    const spoiledWords = spoiled > 0 ? `, ${num(spoiled)} spoiled` : '';
+    const leftWords = shelfHad > 0 && leftOnShelf > 0 ? `, ${num(leftOnShelf)} left on the shelf` : '';
+    /* the limit is named only where the printed figures prove it: a shelf is called empty only when nothing is left on it */
+    const verdict = (limit === 'service' || limit === 'staff') ? ': the team set the month'
+      : limit === 'people' ? ': the street set the month'
+        : limit === 'stock' && shelfHad > 0 ? (leftOnShelf === 0 ? (spoiled > 0 ? ': nothing left on the shelf' : ': the shelf ran out') : '')
+          : '';
+    const line = `Sold ${num(sold)} items${shelfOff}${spoiledWords}, and the team could hand over ${num(team)}${leftWords}${verdict}.`;
     const rampShare = Number(c.rampShare);
     const ramp = rampShare > 0 && rampShare < 1
       ? ` The street does not know it yet: the door is at ${Math.round(rampShare * 100)}% of the trade it settles at, and a shop finds its regulars over ${OPENING_RAMP.monthsToFull} months.`
