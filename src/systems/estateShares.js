@@ -103,6 +103,18 @@ export function estateValue(S, deceasedId) {
   return { total: parts.reduce((n, p) => n + p.amount, 0), parts, country: d.residenceCountry || S.country };
 }
 
+/* The spouse's fixed net sum, by date of death (HMRC IHTM12122):
+   https://www.gov.uk/hmrc-internal-manuals/inheritance-tax-manual/ihtm12122 */
+export function statutoryLegacy(year, withIssue) {
+  const y = Number(year) || 0;
+  if (y < 1993) return withIssue ? 75000 : 125000;
+  if (y < 2009) return withIssue ? 125000 : 200000;
+  if (y < 2014) return withIssue ? 250000 : 450000;
+  if (y < 2020) return 250000;
+  if (y < 2023) return 270000;
+  return 322000;
+}
+
 /* THE WIFE'S DEFERRED MAHR IS A DEBT ON THE ESTATE, AND IT COMES FIRST.
    Dar al-Ifta, "Is the wife entitled to take her deferred mahr before the
    distribution of her husband's estate?" (2015): burial, then debts, then the
@@ -135,10 +147,18 @@ export function estateLawFor(S, deceasedId) {
   const religion = d?.religion || (deceasedId === 'player' ? S.player?.religion : null);
   const faraid = ['egy', 'sau', 'uae', 'tur', 'mys'].includes(country) && religion === 'muslim';
   if (faraid) return { ok: true, law: 'faraid', country };
-  return {
-    ok: false, law: 'unsupported', country,
-    reason: `This estate cannot be settled in ${country} yet: the shares a death divides by are recorded for Egypt, Saudi Arabia, the UAE, Turkey and Malaysia. Nothing has been transferred.`
-  };
+  /* England and Wales: S46 Administration of Estates Act 1925, as amended by
+     the Inheritance and Trustees' Powers Act 2014. The boundary, for whoever
+     reads this next: the game's single UK entry is England and Wales. Scotland
+     (Succession (Scotland) Act 1964) and Northern Ireland have their own rules
+     and are not modelled here. */
+  if (country === 'gbr') return { ok: true, law: 'england_wales', country };
+  /* A country whose succession law is not modelled here divides by the WILL,
+     not by fara'id and not by a limit that leaves the life with nothing to
+     print and a button that does nothing. The recorded plan decides; with
+     nobody named, the family does. A death outside the modelled laws still
+     settles, so the life still continues. */
+  return { ok: true, law: 'will', country };
 }
 
 /* The settlement the will screen, the death card and the hand-over all read.
@@ -168,6 +188,140 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     fixed += frac;
     lines.push({ id: person.id, name: person.fullName || person.firstName, relation, fraction: frac, amount: Math.round(distributable * frac) });
   };
+
+  /* One place that finishes a settlement: the pound of rounding goes on the
+     largest line, so the printed lines add to the printed estate. */
+  /* paidTarget is what the lines are meant to add to. It is the whole
+     distributable except where part of it is HELD rather than paid (a pre-2014
+     England and Wales life interest): that capital goes to no line at this
+     death, so adding the difference to the largest line would pay it out. */
+  const finish = (extra = {}, paidTarget = distributable) => {
+    const total = lines.reduce((n, l) => n + l.amount, 0);
+    const rounding = paidTarget - total;
+    if (rounding !== 0 && lines.length) {
+      const biggest = lines.reduce((a, b) => (b.amount > a.amount ? b : a));
+      biggest.amount += rounding;
+    }
+    const wifeLine = mahr.wifeId ? lines.find(l => l.id === mahr.wifeId) : null;
+    const primary = willPlan?.primaryHeirId ? (S.people?.[willPlan.primaryHeirId] || null) : null;
+    return {
+      ok: true, estate, pool, charityPct, charity, distributable, lines, law: law.law,
+      primaryHeirName: primary && primary.alive ? (primary.fullName || primary.firstName) : null,
+      total: estate.total, mahr,
+      widowTotal: (mahr.owed || 0) + (wifeLine ? wifeLine.amount : 0),
+      ...extra
+    };
+  };
+
+  /* ENGLAND AND WALES. The spouse takes the personal chattels, the fixed net
+     sum for the date of death, and half of the residue; the children take the
+     other half equally. Parents and siblings take nothing while a child is
+     alive. For a death before 1 October 2014 the spouse's half of the residue
+     is a LIFE INTEREST, not ownership (HMRC IHTM12121): the capital is held for
+     the children and she has the income from it for her life, so the capital
+     is not paid out at this death. Paying her that income is not built yet;
+     the capital is right and it passes to the children, not to her. */
+  if (law.law === 'england_wales') {
+    const kids = h.children;
+    if (h.spouse && kids.length === 0 && h.parents.length === 0) {
+      lines.push({ id: h.spouse.id, name: h.spouse.fullName || h.spouse.firstName,
+        relation: h.spouse.gender === 'f' ? 'wife' : 'husband', fraction: 1, amount: distributable });
+      return finish();
+    }
+    if (h.spouse) {
+      const legacy = Math.min(distributable, statutoryLegacy(S.year, kids.length > 0));
+      const afterLegacy = Math.max(0, distributable - legacy);
+      const spouseHalf = Math.round(afterLegacy / 2);
+      const held = S.year < 2014;
+      lines.push({
+        id: h.spouse.id, name: h.spouse.fullName || h.spouse.firstName,
+        relation: h.spouse.gender === 'f' ? 'wife' : 'husband',
+        fraction: distributable ? (legacy + (held ? 0 : spouseHalf)) / distributable : 0,
+        amount: legacy + (held ? 0 : spouseHalf), legacy, lifeInterest: held ? spouseHalf : 0
+      });
+      const kidsPool = afterLegacy - spouseHalf;
+      const each = kids.length ? Math.floor(kidsPool / kids.length) : 0;
+      for (const kid of kids) {
+        lines.push({
+          id: kid.id, name: kid.fullName || kid.firstName,
+          relation: (kid.gender || 'm') === 'f' ? 'daughter' : 'son',
+          fraction: distributable ? each / distributable : 0, amount: each,
+          heldFor: held ? Math.floor(spouseHalf / kids.length) : 0
+        });
+      }
+      return finish({
+        lifeInterest: held ? { ownerId: h.spouse.id, amount: spouseHalf, forIds: kids.map(k => k.id), sinceYear: S.year } : null
+      }, distributable - (held ? spouseHalf : 0));
+    }
+    const heirs = kids.length ? kids : h.parents;
+    if (!heirs.length) {
+      return { ok: false, reason: 'No spouse, no child and no living parent are recorded in this save, so the estate cannot be divided here.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0 };
+    }
+    const each = Math.floor(distributable / heirs.length);
+    for (const person of heirs) {
+      lines.push({
+        id: person.id, name: person.fullName || person.firstName,
+        relation: kids.length ? ((person.gender || 'm') === 'f' ? 'daughter' : 'son') : (person.role === 'mother' ? 'mother' : 'father'),
+        fraction: distributable ? each / distributable : 0, amount: each
+      });
+    }
+    return finish();
+  }
+
+  /* THE WILL. Where the country's law is not modelled, the recorded plan
+     decides: a named living heir takes the estate, and with nobody named it
+     goes to the family - the spouse half and the children the other half,
+     equally - because that is the division a player who wrote nothing would
+     expect. Either way there are shares to print and the life continues. */
+  if (law.law === 'will') {
+    const named = willPlan?.primaryHeirId ? (S.people?.[willPlan.primaryHeirId] || null) : null;
+    if (named && named.alive && named.id !== deceasedId) {
+      const relation = named.id === h.spouse?.id
+        ? (named.gender === 'f' ? 'wife' : 'husband')
+        : h.children.some(c => c.id === named.id) ? ((named.gender || 'm') === 'f' ? 'daughter' : 'son')
+        : named.role === 'mother' ? 'mother' : named.role === 'father' ? 'father' : 'named heir';
+      lines.push({ id: named.id, name: named.fullName || named.firstName, relation, fraction: 1, amount: distributable, byWill: true });
+      return finish({ willHeirId: named.id });
+    }
+    const spouseRelation = h.spouse ? (h.spouse.gender === 'f' ? 'wife' : 'husband') : null;
+    if (h.spouse && h.children.length) {
+      const half = Math.round(distributable / 2);
+      lines.push({ id: h.spouse.id, name: h.spouse.fullName || h.spouse.firstName, relation: spouseRelation,
+        fraction: distributable ? half / distributable : 0, amount: half, byWill: true });
+      const each = Math.floor((distributable - half) / h.children.length);
+      for (const kid of h.children) {
+        lines.push({ id: kid.id, name: kid.fullName || kid.firstName,
+          relation: (kid.gender || 'm') === 'f' ? 'daughter' : 'son',
+          fraction: distributable ? each / distributable : 0, amount: each, byWill: true });
+      }
+      return finish();
+    }
+    if (h.children.length) {
+      const each = Math.floor(distributable / h.children.length);
+      for (const kid of h.children) {
+        lines.push({ id: kid.id, name: kid.fullName || kid.firstName,
+          relation: (kid.gender || 'm') === 'f' ? 'daughter' : 'son',
+          fraction: distributable ? each / distributable : 0, amount: each, byWill: true });
+      }
+      return finish();
+    }
+    if (h.spouse) {
+      lines.push({ id: h.spouse.id, name: h.spouse.fullName || h.spouse.firstName, relation: spouseRelation,
+        fraction: 1, amount: distributable, byWill: true });
+      return finish();
+    }
+    if (h.parents.length) {
+      const each = Math.floor(distributable / h.parents.length);
+      for (const parent of h.parents) {
+        lines.push({ id: parent.id, name: parent.fullName || parent.firstName,
+          relation: parent.role === 'mother' ? 'mother' : 'father',
+          fraction: distributable ? each / distributable : 0, amount: each, byWill: true });
+      }
+      return finish();
+    }
+    return { ok: false, reason: 'No heir is recorded in this save: no will, no spouse, no child and no living parent, so the estate has nobody to divide it among.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0 };
+  }
+
   if (h.spouse) {
     /* A surviving WIFE takes 1/8 where there are children and 1/4 where there
        are none; a surviving HUSBAND takes 1/4 with children and 1/2 without. */
@@ -204,23 +358,5 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     for (const c of sons) push(c, 'son', residue * 2 / units);
     for (const c of daughters) push(c, 'daughter', residue / units);
   }
-  /* The printed shares must add to the printed estate: rounding of each
-     fraction leaves a pound or two, and it goes on the largest share rather
-     than vanishing from a column a player can add up by hand. */
-  const sum = lines.reduce((n, l) => n + l.amount, 0);
-  const rounding = distributable - sum;
-  if (rounding !== 0 && lines.length) {
-    const biggest = lines.reduce((a, b) => (b.amount > a.amount ? b : a));
-    biggest.amount += rounding;
-  }
-  const primary = willPlan?.primaryHeirId ? (S.people?.[willPlan.primaryHeirId] || null) : null;
-  /* The widow's total is what she takes from this estate: her debt plus her
-     share, printed as one figure so nobody has to add two lines to check it. */
-  const wifeLine = mahr.wifeId ? lines.find(l => l.id === mahr.wifeId) : null;
-  return {
-    ok: true, estate, pool, charityPct, charity, distributable, lines,
-    mahr, widowTotal: (mahr.owed || 0) + (wifeLine ? wifeLine.amount : 0),
-    primaryHeirName: primary && primary.alive ? (primary.fullName || primary.firstName) : null,
-    total: estate.total,
-  };
+  return finish();
 }

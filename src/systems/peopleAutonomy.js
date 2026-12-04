@@ -5,7 +5,7 @@ import {getCountry} from '../data/countries.js';
 import {personMind,rememberChoice} from './personMind.js';
 import {rememberDeed} from './soulEngine.js';
 import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from './socialEnergy.js';
-export const PEOPLE_REQUESTS={call:'Called to catch up.',help:'Could you help me with something?',money:'Could you lend a hand with my bills?',illness:'I am unwell. Can you check in?',fallout:'I need to clear the air with you.'};
+export const PEOPLE_REQUESTS={call:'Called to catch up.',help:'Could you help me with something? It would take some of your time.',money:'Could you lend a hand with my bills?',illness:'I am unwell. Can you check in?',fallout:'I need to clear the air with you.'};
 export function tickPeopleAutonomy(S){
  const now=S.year*12+S.month;let slots=2-Object.values(S.people).filter(p=>p?.mind?.pending&&p.role!=='spouse').length;
  for(const p of Object.values(S.people)){

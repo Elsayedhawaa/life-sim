@@ -10,7 +10,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
-  landlordSummary, marketStateFor, voidMonthCostLocal, homeSaleQuote
+  landlordSummary, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability
 } from '../systems/propertyLandlord.js';
 
 function esc(str) {
@@ -98,10 +98,13 @@ function renderTenantCardHtml(S, prop) {
         ${person ? `<br><span class="muted">Listed under People, Your tenants.</span>` : ''}
       </div>`;
   } else {
+    const afford = rentAffordability(S, prop);
     tenantLine = `
       <div style="margin:6px 0">
         <strong>No tenant right now.</strong>
-        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'}, no rent coming in, and the empty flat still costs <strong class="mono">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills. A new tenant is found automatically most months.</span>
+        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'}, no rent coming in, and the empty flat still costs <strong class="mono">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills.${afford.affordable
+          ? ' A new tenant is found automatically most months.'
+          : ` No tenant in ${esc(afford.countryName)} can pay this rent: it is priced above the local market, where the best pay on the board is ${esc(formatMoney(afford.topPayLocal, S.country))}/mo.`}</span>
       </div>`;
   }
 
@@ -133,7 +136,10 @@ function renderTenantCardHtml(S, prop) {
   const maintainCost = Math.max(250, Math.round((Number(prop.valueLocal) || 0) * 0.008));
   const actions = [];
   if (!t) {
-    actions.push(`<button class="btn btn-sm" data-action="landlord-find-tenant" data-id="${esc(prop.id)}"${st?.status==='pending'?' disabled':''}>Find a tenant now</button>`);
+    /* A BUTTON THAT CAN ONLY REFUSE IS WORSE THAN NO BUTTON. With no tenant in the country able to pay this rent, the search
+       button is not offered at all; the card's own line says why. */
+    const afford = rentAffordability(S, prop);
+    if (afford.affordable) actions.push(`<button class="btn btn-sm" data-action="landlord-find-tenant" data-id="${esc(prop.id)}"${st?.status==='pending'?' disabled':''}>Find a tenant now</button>`);
   }
   if (t && t.jobLost && !t.eviction) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-give-time" data-id="${esc(prop.id)}">Give them 3 months to find work</button>`);

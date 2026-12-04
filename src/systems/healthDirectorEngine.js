@@ -409,6 +409,10 @@ export function continueAsChild(S, childId) {
      off the gross and quietly pay the heirs a different share than the will
      panel and the death card showed. */
   const settlement = estateSettlement(S, 'player', { pool: distributable + estate.charity });
+  /* The journal names the law that divided this estate, so the page can say
+     "divided by your will" instead of pretending it was fara'id. */
+  const lawName = { faraid: "Sharia Al-Fara'id", england_wales: 'the law of England and Wales', will: 'your will' }[settlement.law];
+  if (lawName) recordJournal(S, `The estate was divided by ${lawName}.`, 'money');
   const settlementLines = settlement.ok ? settlement.lines : [];
   const perChildCashShare = (settlementLines.find(l => l.id === childId) || { amount: 0 }).amount;
   const netWorth = grossEstate;

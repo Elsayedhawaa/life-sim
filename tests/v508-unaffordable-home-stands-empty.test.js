@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+/* v508 - A HOME NO TENANT CAN PAY FOR STANDS EMPTY. The module is imported for real, in both the engine and the card. */
+const eng = await import('../src/systems/propertyLandlord.js');
+const ui = await import('../src/ui/propertyLandlord.js');
+const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+assert.equal(typeof eng.rentAffordability, 'function', 'rentAffordability is exported by the engine');
+assert.equal(typeof ui.renderLandlordSectionHtml, 'function', 'the card module loads with its import');
+function life(value) {
+  const S = createNewLifeState({ country: 'egy', seed: 508, birthYear: 1970 });
+  ensureExtendedState(S); S.year = 1997; S.month = 3; S.player.age = 27; S.money.cash = 1e6;
+  const p = { id: 'villa', name: 'Fixture villa', country: 'egy', nativeValue: value, valueLocal: value, nativeMonthlyRent: 1000, rentedOut: true, tenantMode: 'long_term', conditionPct: 100 };
+  S.housing.properties = [p];
+  return { S, p };
+}
+{ const { S, p } = life(10027692);
+  const a = eng.rentAffordability(S, p);
+  assert.equal(a.affordable, false, 'a 10m villa in 1997 is priced above a third of the top board pay');
+  const r = eng.findTenant(S, p);
+  assert.equal(r.ok, false); assert.match(r.msg, /priced above the local market/);
+  const html = ui.renderLandlordSectionHtml(S);
+  assert.ok(!html.includes('landlord-find-tenant'), 'no search button when it could only refuse'); }
+{ const { S, p } = life(60000);
+  assert.equal(eng.rentAffordability(S, p).affordable, true, 'a modest flat is affordable');
+  assert.equal(eng.findTenant(S, p).ok, true); }
+console.log('v508 ok');

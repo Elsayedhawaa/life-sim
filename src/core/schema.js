@@ -884,19 +884,38 @@ export function walletMove(S, deltaLocal, label, category = 'general') {
   return true;
 }
 
-export function computeNetWorthLocal(S) {
-  if (!S) return 0;
-  let total = playerDepositValue(S)+(Number(S.money.cash) || 0) + (Number(S.money.savings) || 0);
-  total-=Math.max(0,Number(S.housing?.playerLease?.rentArrears)||0);
-  for(const r of S.money.personalReceivables||[])if(r.status==='open'&&S.people[r.personId]?.alive)total+=convertCurrency(r.balance,r.country,S.country,S.year);
-  const circle=S.gamiya;if(circle?.active&&Number.isFinite(circle.paidTotal))total+=circle.receivedPot?-(Math.max(0,circle.totalMonths-circle.currentMonth)*circle.monthlyContribution+(circle.arrears||0)):circle.paidTotal;
-  const pen=S.career?.market?.pension;if(pen)total+=Math.max(0,Number(pen.pot)||0)+Math.max(0,Number(pen.paidOut?.remaining)||0);
-  for (const cd of S.money.certificates) {
-    total += Number(cd.principal) || 0;
-  }
-  for (const inv of (S.investments || [])) {
-    total += Math.max(0, Number(inv.valueLocal) || 0);
-  }
+/* ONE OWNER OF NET WORTH. netWorthLines is the list of named things the figure is made of, each keyed by a stable id (a home, a plot
+   or a company by its own id, never by its name) and valued in whole local currency units; computeNetWorthLocal is exactly their
+   sum, so a breakdown printed from these lines equals the header to the unit by construction. */
+/* ONE NAMING RULE FOR A COMPANY AND A SHOP INSIDE IT. The company prints its own name; a branch prints
+   "<parent> - <city>", the same separator every time. A branch is named "<parent>, <type> <city>" and the
+   older spelling used a dash, so the tail is stripped rather than the name being rewritten anywhere. */
+const BRANCH_NAME_WORDS = ['Second shop', 'Franchise outlet', 'Warehouse', 'Kiosk', 'Shop', 'Branch'];
+export function businessLineLabel(biz) {
+  const name = String(biz && biz.name || '').trim() || 'A company';
+  if (!biz || !biz.isBranch) return name;
+  const words = BRANCH_NAME_WORDS.map(w => w.replace(/ /g, '\\s+')).join('|');
+  const m = name.match(new RegExp('^(.*?)(?:\\s*,\\s*|\\s+[\u2014\u2013-]\\s+)(?:' + words + ')\\b(.*)$', 'i'));
+  if (!m) return name;
+  const parent = m[1].trim();
+  const city = String(biz.city || m[2] || '').trim();
+  if (!parent) return name;
+  return city ? parent + ' - ' + city : parent;
+}
+
+export function netWorthLines(S) {
+  const lines = [];
+  if (!S) return lines;
+  const put = (id, label, amount) => { const v = Math.round(Number(amount) || 0); if (v !== 0) lines.push({ id, label, value: v }); };
+  put('cash', 'Cash', Number(S.money.cash) || 0);
+  put('savings', 'Savings', Number(S.money.savings) || 0);
+  put('deposit', 'Tenancy deposit held', playerDepositValue(S));
+  put('rentArrears', 'Rent you owe', -Math.max(0,Number(S.housing?.playerLease?.rentArrears)||0));
+  { let owed = 0; for(const r of S.money.personalReceivables||[])if(r.status==='open'&&S.people[r.personId]?.alive)owed+=convertCurrency(r.balance,r.country,S.country,S.year); put('receivables','Money people owe you',owed); }
+  const circle=S.gamiya;if(circle?.active&&Number.isFinite(circle.paidTotal))put('gamiya',circle.receivedPot?'Gam\'iya still to pay':'Gam\'iya paid in',circle.receivedPot?-(Math.max(0,circle.totalMonths-circle.currentMonth)*circle.monthlyContribution+(circle.arrears||0)):circle.paidTotal);
+  const pen=S.career?.market?.pension;if(pen)put('pension','Pension',Math.max(0,Number(pen.pot)||0)+Math.max(0,Number(pen.paidOut?.remaining)||0));
+  put('certificates', 'Certificates', (S.money.certificates || []).reduce((n, cd) => n + (Number(cd.principal) || 0), 0));
+  put('investments', 'Investments', (S.investments || []).reduce((n, inv) => n + Math.max(0, Number(inv.valueLocal) || 0), 0));
   if ((S.money.goldGrams21k || 0) > 0) {
     /* v2.9 B10: value gold at the LIVE price — the same computation
        tickMegaSystemsMonthly uses for S.money._lastGoldUnitPrice — so a
@@ -907,45 +926,41 @@ export function computeNetWorthLocal(S) {
     const unitPrice = (Number.isFinite(liveGold) && liveGold > 0)
       ? liveGold
       : Number(S.money._lastGoldUnitPrice || 0);
-    total += unitPrice * S.money.goldGrams21k;
+    put('gold', 'Gold', unitPrice * S.money.goldGrams21k);
   }
   if (S.legal.blockedAccount) {
-    const a=S.legal.blockedAccount;total+=convertCurrency(Number(a.balanceLocal)||0,a.country||S.country,S.country,S.year);
+    const a=S.legal.blockedAccount;put('blockedAccount','Blocked account',convertCurrency(Number(a.balanceLocal)||0,a.country||S.country,S.country,S.year));
   }
   for (const prop of S.housing.properties) {
     /* GAME DESIGN: the unaccrued mark-up of an instalment plan is a future cost paid through the instalments, not a debt today. installmentMarkupShare (set at purchase, 0 on old saves) is its share of the remaining balance. */
     const equity = (Number(prop.valueLocal) || 0) - Math.max(0,Number(prop.installmentRemaining)||0) * (1 - Math.min(0.9, Math.max(0, Number(prop.installmentMarkupShare) || 0)));
-    total += equity;
+    put('home:' + prop.id, prop.name || 'A home', equity);
   }
   for (const land of (S.housing.lands || [])) {
-    total += Math.max(0, landValueNow(S, land));
+    put('land:' + land.id, land.name || 'A plot', Math.max(0, landValueNow(S, land)));
   }
-  for (const car of S.cars) {
-    total += Math.max(0, Number(car.valueLocal) || 0);
-  }
-  for (const item of (S.inventory || [])) {
-    if (item.appreciates) total += Math.max(0, Number(item.valueLocal) || 0);
-  }
-  for (const loan of S.money.loans) {
-    total -= Math.max(0, Number(loan.balance) || 0);
-  }
+  put('cars', 'Cars', S.cars.reduce((n, car) => n + Math.max(0, Number(car.valueLocal) || 0), 0));
+  put('collectibles', 'Collectibles', (S.inventory || []).reduce((n, item) => n + (item.appreciates ? Math.max(0, Number(item.valueLocal) || 0) : 0), 0));
+  put('loans', 'Loans owed', -S.money.loans.reduce((n, loan) => n + Math.max(0, Number(loan.balance) || 0), 0));
   /* The stake you own in the family company (service shares or inheritance) is yours; siblings' and parents' stakes are not, so nothing is counted twice. */
-  { const ff = S.familyFortune; if (ff && ff.own && ff.company && !ff.company.sold) total += Math.max(0, Math.round((Number(ff.companyLocal) || 0) * (Number(ff.own.player) || 0) / 100)); }
+  { const ff = S.familyFortune; if (ff && ff.own && ff.company && !ff.company.sold) put('familyStake', 'Family company stake', Math.max(0, Math.round((Number(ff.companyLocal) || 0) * (Number(ff.own.player) || 0) / 100))); }
   const businesses = S.career?.businesses?.length ? S.career.businesses : S.career?.business ? [S.career.business] : [];
   const seenBusinesses = new Set();
   for (const biz of businesses) {
     if (!biz || seenBusinesses.has(biz.id)) continue;
     seenBusinesses.add(biz.id);
     /* v624 - S goes in: a construction company is valued on its gear, brand, goodwill and its own account, the same parts its card and every sale read, so money moved into it is still his money. */
-    total += convertCurrency(ownedCompanyNetValue(biz,businessValuation({...biz,equityOwned:100},S)),biz.figuresCurrency||biz.country||S.country,S.country,S.year);
+    put('company:' + biz.id, businessLineLabel(biz), convertCurrency(ownedCompanyNetValue(biz,businessValuation({...biz,equityOwned:100},S)),biz.figuresCurrency||biz.country||S.country,S.country,S.year));
   }
-  for(const t of S.companyTrusts||[]){if(t.status!=='active')continue;const fraction=t.beneficiaries.filter(x=>x.personId==='player').reduce((n,x)=>n+x.fraction,0);total+=convertCurrency((ownedCompanyNetValue(t.company,businessValuation({...t.company,equityOwned:100},S))+t.cash-(t.estateDebt||0))*fraction,t.currency,S.country,S.year);}
-  for(const order of S.marriage?.divorceOrders||[])if(order.payer==='player')total-=convertCurrency(Math.max(0,order.arrears||0),order.country,S.country,S.year);
-  for (const cc of (S.creditCards || [])) {
-    total -= Math.max(0, Number(cc.balance) || 0);
-  }
-  for(const plan of S.bnplPlans||[])total-=Math.max(0,Number(plan.balanceRemaining??plan.monthlyPay*plan.monthsLeft)||0);
-  return Math.round(total);
+  for(const t of S.companyTrusts||[]){if(t.status!=='active')continue;const fraction=t.beneficiaries.filter(x=>x.personId==='player').reduce((n,x)=>n+x.fraction,0);put('trust:' + (t.id || t.company?.id), (t.company && t.company.name) || 'A company trust', convertCurrency((ownedCompanyNetValue(t.company,businessValuation({...t.company,equityOwned:100},S))+t.cash-(t.estateDebt||0))*fraction,t.currency,S.country,S.year));}
+  { let owed = 0; for(const order of S.marriage?.divorceOrders||[])if(order.payer==='player')owed+=convertCurrency(Math.max(0,order.arrears||0),order.country,S.country,S.year); put('divorceArrears','Divorce payments you owe',-owed); }
+  put('creditCards', 'Credit cards', -(S.creditCards || []).reduce((n, cc) => n + Math.max(0, Number(cc.balance) || 0), 0));
+  put('instalments', 'Buy-now-pay-later', -(S.bnplPlans || []).reduce((n, plan) => n + Math.max(0, Number(plan.balanceRemaining??plan.monthlyPay*plan.monthsLeft)||0), 0));
+  return lines;
+}
+
+export function computeNetWorthLocal(S) {
+  return netWorthLines(S).reduce((n, l) => n + l.value, 0);
 }
 
 /* ============================================================================

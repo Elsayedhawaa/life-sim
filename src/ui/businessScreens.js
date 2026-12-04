@@ -57,7 +57,7 @@ import { renderLots } from '../systems/companyLots.js';
 import { renderCompliance } from '../systems/companyCompliance.js';
 import { renderCompetition } from '../systems/companyCompetition.js';
 import { renderCustomers } from '../systems/companyCustomers.js';
-import { MONTH_NAMES } from '../core/schema.js';
+import { MONTH_NAMES, businessLineLabel } from '../core/schema.js';
 
 /* ---------------------------------------------------------------- words and figures */
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -74,6 +74,10 @@ const num = v => Math.round(Number(v) || 0).toLocaleString('en-US');
    screen printed 13,443, which is two conventions for one number. */
 const cost = (S, v, cur) => { const n = Math.round(Number(v) || 0); return n < 0 ? `+${Math.abs(n).toLocaleString('en-US')} ${code(cur || S.country)}` : money(S, Math.abs(n), cur); };
 const signed = (S, v, cur) => { const n = Math.round(Number(v) || 0); return n === 0 ? money(S, 0, cur) : `${n < 0 ? '−' : '+'}${Math.abs(n).toLocaleString('en-US')} ${code(cur || S.country)}`; };
+
+/* THE BRACKETS CARRY THE SIGN. A figure in home currency sits in brackets already, so a minus inside them printed the sign
+   twice and, at 0.7rem, printed it illegibly. One formatter: thousands separated, and a negative shown by its brackets. */
+const bracketMoney = (S, v, cur) => { const n = Math.round(Number(v) || 0); return n < 0 ? `(${money(S, -n, cur)})` : money(S, n, cur); };
 const monthShort = m => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Math.max(0, Math.min(11, (Number(m) || 1) - 1))];
 /* The settled month by name: "April 1997". A card that says only "Last month" cannot be checked against the ledger. */
 const monthName = (y, m) => `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Math.max(0, Math.min(11, (Number(m) || 1) - 1))]} ${Number(y) || ''}`.trim();
@@ -190,8 +194,8 @@ export function renderBusinessesScreen(S, listed, totals) {
       ? `data-action="biz-branch" data-biz="${esc(biz.parentBusinessId || '')}" data-branch="${esc(biz.id)}"`
       : `data-action="biz-open" data-biz="${esc(biz.id)}"`;
     return `<button class="bd-biz${biz.isBranch ? ' is-branch' : ''}" ${open}>
-      <span class="bd-biz-name">${esc(biz.name)}<small>${esc(meta)}</small></span>
-      <span class="bd-biz-fig"><strong class="${hasPL ? (m.net < 0 ? 'neg' : 'pos') : ''}">${hasPL ? signed(S, inOwn(biz, m.net), ownOf(biz)) : '—'}</strong>${hasPL && ownOf(biz) !== S.country ? `<small class="bd-biz-home">(${signed(S, inHome(biz, m.net), S.country)})</small>` : ''}${left ? `<small>${esc(left)}</small>` : ''}</span>
+      <span class="bd-biz-name">${esc(businessLineLabel(biz))}<small>${esc(meta)}</small></span>
+      <span class="bd-biz-fig"><strong class="${hasPL ? (m.net < 0 ? 'neg' : 'pos') : ''}">${hasPL ? signed(S, inOwn(biz, m.net), ownOf(biz)) : '—'}</strong>${hasPL && ownOf(biz) !== S.country ? `<small class="bd-biz-home">${bracketMoney(S, inHome(biz, m.net), S.country)}</small>` : ''}${left ? `<small>${esc(left)}</small>` : ''}</span>
     </button>`;
   }).join('');
 
@@ -220,7 +224,7 @@ export function renderBusinessesScreen(S, listed, totals) {
       const loss = Math.max(0, Math.round(-(Number(f.m.net) || 0)));
       const second = (Number(f.biz.fundingStage) || 0) === 2;
       const word = f.biz.tech ? 'reserve' : 'account';
-      return `<button class="bd-alert" data-action="biz-open" data-biz="${esc(f.biz.id)}">${esc(f.biz.name)}: no runway. It loses ${money(S, loss)} a month and its ${word} does not cover it${second ? ', and this is the second warning' : ''}. Fund it or shut it down.</button>`;
+      return `<button class="bd-alert" data-action="biz-open" data-biz="${esc(f.biz.id)}">${esc(businessLineLabel(f.biz))}: no runway. It loses ${money(S, loss)} a month and its ${word} does not cover it${second ? ', and this is the second warning' : ''}. Fund it or shut it down.</button>`;
     }).join('');
 
   return `<div class="bd">
@@ -274,7 +278,7 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
   return `<div class="bd">
     <div class="bd-head">
       <button class="bd-back" data-action="biz-back" aria-label="All businesses">‹ Portfolio</button>
-      <h2>${esc(biz.name)}</h2>
+      <h2>${esc(businessLineLabel(biz))}</h2>
       <p class="bd-meta">${esc(meta)}</p>
     </div>
     <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}">
@@ -1288,7 +1292,7 @@ function placesHtml(S, biz, pl) {
       const inOwn = v => book === own ? (Number(v) || 0) : convertCurrency(Number(v) || 0, book, own, S.year);
       const inHome = v => own === S.country ? (Number(v) || 0) : convertCurrency(Number(v) || 0, own, S.country, S.year);
       const kind = branchTypeLabel(br.branchType);
-      return `<button class="bd-biz is-branch" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}"><span class="bd-biz-name">${esc(br.name)}<small>${esc([br.city || '', kind].filter(Boolean).join(' · '))}</small></span><span class="bd-biz-fig"><strong class="${bm.hasPL ? (inOwn(bm.net) < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, inOwn(bm.net), own) : '—'}</strong>${bm.hasPL && own !== S.country ? `<small class="bd-biz-home">(${signed(S, inHome(bm.net), S.country)})</small>` : ''}</span></button>`;
+      return `<button class="bd-biz is-branch" data-action="biz-branch" data-biz="${esc(biz.id)}" data-branch="${esc(br.id)}"><span class="bd-biz-name">${esc(businessLineLabel(br))}<small>${esc([br.city || '', kind].filter(Boolean).join(' · '))}</small></span><span class="bd-biz-fig"><strong class="${bm.hasPL ? (inOwn(bm.net) < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, inOwn(bm.net), own) : '—'}</strong>${bm.hasPL && own !== S.country ? `<small class="bd-biz-home">${bracketMoney(S, inHome(bm.net), S.country)}</small>` : ''}</span></button>`;
     }).join('') : ''}
     <button class="bd-link" data-action="biz-tab" data-area="more-premises">Rent, move, repair</button>`;
 }
@@ -1677,11 +1681,11 @@ function closeBranchControlHtml(S, branch) {
     return `${sectionHead('Close this branch')}
       <div class="bd-note">Closing sells the fittings for salvage and pays the branch's unpaid bills out of it. Everyone on its roster is let go with severance under the country's law. The parent business is untouched.</div>
       ${row('People on the roster', num(staff))}
-      <button class="bd-cta is-ghost" data-action="biz-branch-close" data-biz="${esc(branch.id)}">Close ${esc(branch.name)}</button>`;
+      <button class="bd-cta is-ghost" data-action="biz-branch-close" data-biz="${esc(branch.id)}">Close ${esc(businessLineLabel(branch))}</button>`;
   }
   return `${sectionHead('Close this branch')}
     <div class="bd-confirm">
-      <div class="bd-confirm-head">Close ${esc(branch.name)}?</div>
+      <div class="bd-confirm-head">Close ${esc(businessLineLabel(branch))}?</div>
       ${row('People on the roster', num(staff), '', 'each paid severance under the country\'s law')}
       <div class="bd-confirm-acts">
         <button class="bd-cta" data-action="biz-branch-close-confirm" data-biz="${esc(branch.id)}">Close it</button>
@@ -1702,7 +1706,7 @@ export function renderBranchScreen(S, parent, branch, area = 'overview') {
   return `<div class="bd">
     <div class="bd-head">
       ${backTo}
-      <h2>${esc(branch.name)}</h2>
+      <h2>${esc(businessLineLabel(branch))}</h2>
       <p class="bd-meta">${esc([branch.city || '', branchKindWord(branch), 'Branch'].filter(Boolean).join(' · '))}</p>
     </div>
     <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}"><div><span>${hasPL && pl ? `Last month, ${esc(monthName(pl.year, pl.month))}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net, country) : '—'}</strong></div></div>
@@ -2059,7 +2063,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${districtQuote.ok && districtQuote.district ? districtMonth : opens(headMonth)}`}
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
     ${owned.map(b => { const bm = monthOf(S, b).net; return `<button class="bd-biz" data-action="biz-open" data-biz="${esc(b.id)}">
-      <span class="bd-biz-name">${esc(b.name)}<small>${esc([b.city || '', b.isBranch ? 'Branch' : ''].filter(Boolean).join(' · '))}</small></span>
+      <span class="bd-biz-name">${esc(businessLineLabel(b))}<small>${esc([b.city || '', b.isBranch ? 'Branch' : ''].filter(Boolean).join(' · '))}</small></span>
       <span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong><small>${bm.hasPL ? 'last month' : 'no month yet'}</small></span>
     </button>`; }).join('')}` : ''}
     ${company ? ventureViabilityWarningHtml(S, bp, ev) : ''}

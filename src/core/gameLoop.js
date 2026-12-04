@@ -1,4 +1,6 @@
 import { queueChildhoodDecisions, restoreChildhoodScene } from '../systems/childhoodScenes.js';
+import { refreshGoalsProgress } from '../systems/goalFacts.js';
+export { refreshGoalsProgress };
 import {restoreSpouseConversation,spouseConversationCurrent} from '../systems/spouseAutonomy.js';
 import { discretionaryLock } from './discretionary.js';
 import {restoreCourtshipScene,courtshipSceneCurrent} from '../systems/courtshipLife.js';
@@ -27,7 +29,7 @@ import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
    ========================================================================== */
 
 import { chance } from './rng.js';
-import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, ensureExtendedState, syncPlayerCareerMirror, liquidFundsLocal } from './schema.js';
+import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, syncPlayerCareerMirror, liquidFundsLocal } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
@@ -298,45 +300,6 @@ export function recordFinanceHistorySnapshot(S) {
 }
 
 /* Evaluate starter & ambition goals cleanly on every turn */
-export function refreshGoalsProgress(S) {
-  if (!S || !Array.isArray(S.goals)) return;
-  const cObj = getCountry(S.country);
-  const netWorth = computeNetWorthLocal(S);
-  const annualBenchmark = eraSalary(cObj.annualSalaryTiers2026.mid, S.country, S.year);
-
-  for (const g of S.goals) {
-    if (g.done) continue;
-    if (g.id === 'g_grad' && (S.education.degrees.length > 0 || (S.education.highSchoolScore != null && S.education.stage !== 'high'))) { /* the recorded exam result and the recorded stage change (graduated_high) are what complete school, not an age */
-      g.done = true;
-    }
-    if (g.id === 'g_income' && ((S.career.employed && (S.career.job?.monthlyGross || 0) > 0) || S.career.business)) {
-      g.done = true;
-    }
-    if (g.id === 'g_home' && S.housing.properties.length > 0) {
-      g.done = true;
-    }
-    const closeCircle = Object.values(S.people).filter(p => p && p.alive && p.id !== 'player' && p.rel?.affection >= 75).length;
-    if (g.id === 'g_family' && (S.relations.spouseIds.length > 0 || (closeCircle >= 3 && (S.player?.age ?? 0) >= 18))) { /* opening pass: a child's close circle is the household they were born into, not a goal they finished; it completed at age 1 in about four lives in nine */
-      g.done = true;
-    }
-    if (g.id === 'g_ambition') {
-      if(ambitionProgress(S,careerRankPct(S)).complete)g.done=true;
-    }
-    /* v2.12 item 1 — a save-for-this goal is done when the money is saved:
-       liquid funds (cash + savings) reach the goal's target price. */
-    if (g.kind === 'save_property' && !g.done && liquidFundsLocal(S) >= (g.target || 0)) {
-      g.done = true;
-    }
-    /* v2.13 — stamp WHEN a goal completed, on the transition only (goals
-       already done keep no stamp, so nothing is ever backdated or guessed).
-       The progress system needs the stamp: a goal that completes at age 0
-       is birth circumstance (g_family completes on the first advance
-       because a newborn's family already counts as a trusted circle), not
-       something the player did, and must not earn the Goal Completed
-       milestone. */
-    if (g.done) { g.doneYear = S.year; g.doneAge = S.player ? S.player.age : 0; }
-  }
-}
 
 function emitHistoricalHeadlineIfAny(S) {
   const cObj = getCountry(S.country);
@@ -470,6 +433,10 @@ export function advanceSingleTurn(S) {
   } else {
     /* ---- MONTHLY ADULTHOOD TURN ---- */
     S.pacing = 'monthly';
+    /* NET WORTH, THE MONTH BEFORE. The value of every line net worth is made of (netWorthLines), taken once, here, before this
+       turn moves anything, keyed by stable ids. The Finance tab prints the month's change line by line against it. It is not
+       written anywhere else, and never mid-turn. */
+    { const nwl = netWorthLines(S); S.netWorthLastMonth = { year: S.year, month: S.month, lines: Object.fromEntries(nwl.map(l => [l.id, l.value])), labels: Object.fromEntries(nwl.map(l => [l.id, l.label])) }; }
     S.month += 1;
     let crossedNewYear = false;
     if (S.month > 12) {

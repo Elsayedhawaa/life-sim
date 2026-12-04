@@ -230,7 +230,7 @@ export function renderTurnResultCardHtml(S, uiState) {
        run as briefs, two columns on wide screens. Every line still passes
        countryLevelNarrative, verbatim journal text as before.
      - The cash block becomes "The Markets"; currency conversions are
-       "Currency desk" notes inside it. The numbers do not change.
+       a "Currency" note inside it. The numbers do not change.
      - Fraunces (--font-display, vendored for the storybook theme) sets the
        masthead and headline; body text keeps the UI font. */
   const dateline = [S.city, getCountry(rc).name].filter(Boolean).join(', ');

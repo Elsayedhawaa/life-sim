@@ -61,6 +61,20 @@ function anchorBoost(country, trackId, rungMult) {
    A track anchored to a published figure is left exactly where it was: those
    numbers are sourced in this file and are not ours to nudge. The sector table is
    a GAME BALANCE choice, not a claim about real wages; no source is behind it. */
+/* BEFORE YOU REPORT A PAY TIE (second audit pass, deploy 24). Two different
+   things look identical on the board and only the arithmetic separates them:
+   1. a shared default, which is a real fault, and
+   2. two bands a tenth of a percent apart that round to the same whole unit.
+   Egypt 1998, measured: Assistant Teacher (teaching 0.88 x 0.85 = 0.7480) and
+   Telegraph Operator (0.78 x 1 x 0.96 sector x 0.94 role = 0.7488) both print
+   389 a month; Junior Analyst / Teller (1.25734) and Junior Business Analyst
+   (1.25832) both print 654. Neither pair shares an input.
+   The ties that ARE exact come from the anchored exemption below, which skips
+   the sector and role factor wherever a figure is sourced: on a 22-year-old 2020
+   board five tech cards share one gross (8,623), at 2030 six share one (38,381).
+   That is a chosen exemption, not a default.
+   tests/w-b1-screen-copy.test.js recomputes every card from its own band; run it
+   before changing a pay number. */
 const SECTOR_PAY = { tech: 1.12, finance: 1.10, legal: 1.06, energy: 1.04, health: 1.02, engineering: 1.0, construction: 0.97, general: 0.96, public: 0.95, education: 0.94, logistics: 0.93, media: 0.92, retail: 0.90, hospitality: 0.88 };
 const TRACK_SECTOR = [
   ['software', 'tech'], ['web_development', 'tech'], ['mobile_app', 'tech'], ['cloud', 'tech'], ['ai_', 'tech'], ['cyber', 'tech'], ['data_', 'tech'],

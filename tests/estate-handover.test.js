@@ -17,11 +17,11 @@ const { estateSettlement, estateLawFor } = await import('../src/systems/estateSh
 function build(country, religion) {
   const S = ensureExtendedState(createNewLifeState({ seed: 12, country, birthYear: 1940 }));
   S.year = 2024; S.month = 6; S.player.religion = religion; S.money.cash = 900000; S.money.savings = 600000;
-  const wife = createPerson(S, { firstName: 'Nour', familyName: S.player.familyName, gender: 'f', role: 'wife', age: 74 });
+  const wife = createPerson(S, { firstName: 'Nour', familyName: S.player.familyName, gender: 'f', role: 'wife', birthYear: S.year - 74 });
   S.people[wife.id] = wife; S.relations.spouseIds = [wife.id];
-  const son = createPerson(S, { firstName: 'Karim', familyName: S.player.familyName, gender: 'm', role: 'child', age: 40 });
+  const son = createPerson(S, { firstName: 'Karim', familyName: S.player.familyName, gender: 'm', role: 'child', birthYear: S.year - 40 });
   son.alive = true; S.people[son.id] = son; S.relations.childIds.push(son.id);
-  const daughter = createPerson(S, { firstName: 'Salma', familyName: S.player.familyName, gender: 'f', role: 'child', age: 38 });
+  const daughter = createPerson(S, { firstName: 'Salma', familyName: S.player.familyName, gender: 'f', role: 'child', birthYear: S.year - 38 });
   daughter.alive = true; S.people[daughter.id] = daughter; S.relations.childIds.push(daughter.id);
   S.willPlan = { charityPct: 0, primaryHeirId: null, draftedYear: S.year };
   S.player.alive = false; S.gameOver = true; S.player.deathCause = 'natural causes';
@@ -59,18 +59,23 @@ function build(country, religion) {
   assert.equal(expected.lines.reduce((n, l) => n + l.amount, 0), expected.distributable, 'the paid lines add to what was divided');
 }
 
-/* 2. A country whose shares are not recorded: one line naming the limit, the
-   life keeps everything, and the refusal answers the same twice. */
+/* 2. A country whose shares are not modelled divides by the will: the family
+   takes it, the life continues, and no line tells the player the estate
+   cannot be settled. */
 {
-  const { S, son } = build('gbr', 'christian');
-  assert.equal(estateLawFor(S, 'player').ok, false);
-  const snap = () => JSON.stringify({ legacy: S.legacyContinued, biz: S.career.businesses, cash: S.money.cash });
-  const before = snap();
-  assert.equal(continueAsChild(S, son.id), null, 'the hand-over refuses');
-  assert.equal(snap(), before, 'nothing moved: no legacy flag, no business transfer, no cash');
-  assert.ok((S.journal || []).some(j => /cannot be settled in gbr yet/.test(String(j.text || ''))), 'the refusal names the limit in a line the player sees');
-  assert.equal(continueAsChild(S, son.id), null, 'the same answer twice');
-  assert.equal(snap(), before, 'still nothing moved');
+  const { S, wife, son, daughter } = build('usa', 'christian');
+  assert.equal(estateLawFor(S, 'player').law, 'will');
+  const st = estateSettlement(S, 'player');
+  assert.ok(st.ok, 'the shares are computable before anything moves');
+  assert.equal(st.lines.length, 3, 'the spouse and both children take a line');
+  const half = Math.round(st.distributable / 2);
+  assert.equal(st.lines.find(l => l.id === wife.id).amount, half, 'the spouse takes half');
+  assert.equal(st.lines.find(l => l.id === son.id).amount, st.lines.find(l => l.id === daughter.id).amount, 'the children share the other half equally');
+  assert.equal(st.lines.reduce((n, l) => n + l.amount, 0), st.distributable, 'the paid lines add to what was divided');
+  const next = continueAsChild(S, son.id);
+  assert.ok(next, 'the life continues');
+  assert.ok(!(S.journal || []).some(j => /cannot be settled/.test(String(j.text || ''))), 'no line tells the player the estate cannot be settled');
+  assert.ok((S.journal || []).some(j => /divided by your will/.test(String(j.text || ''))), 'the journal names the law that divided it');
 }
 
 /* 3. The deferred mahr is a debt off the top, paid once, and the charity base

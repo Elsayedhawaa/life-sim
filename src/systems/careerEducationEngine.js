@@ -69,12 +69,12 @@ function buildHighSchoolStrategyScene(S) {
       key: 'high_school_strategy',
       category: 'career',
       title: 'Secondary school: choose your study routine',
-      text: `In this simulation, your school years lead to an admission score at 18. A harder routine improves your prospects but adds stress. You can change your routine in Education.`,
+      text: `Your school years lead to an admission score at 18. A harder routine improves your prospects but adds stress.${canFamilyAffordTutor ? ' A tutor costs money, and your family can cover it, which lifts the score further.' : ' Tutoring costs money your family does not have, so the harder routines here are your own work.'} You can change your routine in Education.`,
       choices: [
         {
           label: canFamilyAffordTutor
-            ? `Study hard + enroll in ${tutorLabel} (Family covers fees; high academic boost, +stress)`
-            : `Study relentlessly on your own & library past-papers (+academic score, +stress)`,
+            ? `Study hard with ${tutorLabel}`
+            : `Study hard on your own with past papers`,
           effect: (st) => {
             st.education.studyEffort = 'hard';
             if(canFamilyAffordTutor)hireTutor(st);
@@ -410,7 +410,7 @@ export function presentUniversityMajorPicker(S, uni) {
   const aff = universityAffordability(S, uni);
 
   const choices = majors.map(m => ({
-    label: `${m.label} (${m.level}, ${m.years} yrs, ${formatMoney(annualUniversityBudget(S,uni,m.id),S.country)}/yr budget, entry index ${tansikCutoffFor(S.country, uni, m.id, S.year).cutoff}/100 at ${uni.name}. You scored ${score}%)`,
+    label: `${m.label} (${m.level}, ${m.years} yrs, ${formatMoney(annualUniversityBudget(S,uni,m.id),S.country)}/yr budget). Entry index ${tansikCutoffFor(S.country, uni, m.id, S.year).cutoff}/100 at ${uni.name}. Your score: ${score}%.`,
     available: st => universityAffordability(st, uni,m.id).status !== 'cannot',
     lockReason: universityAffordability(S, uni, m.id).line + ' Options: a scholarship (Education tab), a cheaper university, or work first.',
     effect: (st) => {
@@ -1196,7 +1196,10 @@ const ERA_TRACK_START = {
   cybersecurity: 2005, cybersecurity_analyst: 2005, data_science: 2008, social_media_management: 2007,
   ai_ml: 2010, ai_automation: 2015, last_mile_delivery_ops: 2014,
   ev_technician: 2012, automotive_ev: 2010, fintech_product: 2012, ecommerce_growth: 2012,
-  ecommerce_operations: 1998, bpo: 2003
+  ecommerce_operations: 1998, bpo: 2003,
+  /* v705: a solar installer is not a 1997 Cairo post. The track's own era-pay note
+     already called it "a young trade" before 2005; now the row is absent until then. */
+  renewable_energy: 2005
 };
 /* v625 ERA PAY (design calls, mine, disclosed): the era title above changes the job's name but the listing kept pricing it as
    the modern occupation. In 1997 Cairo that put a junior statistician (1,106 EGP) above a junior software engineer (728), a
@@ -1302,7 +1305,15 @@ export function getMergedCareerTracks(year = 2026) {
 
 /* Titles for the researched modern tracks. A track's field is the label up to its first "&" or comma ("Real Estate Development", not "Real"); a field is never turned into a job by gluing a rank onto it.
    Tracks that name an occupation rather than a field use that occupation's own ranks. */
-const EXTRA_TRACK_RANKS = { aviation_pilot: ['First Officer', 'Senior First Officer', 'Captain', 'Senior Captain'] };
+const EXTRA_TRACK_RANKS = {
+  aviation_pilot: ['First Officer', 'Senior First Officer', 'Captain', 'Senior Captain'],
+  /* v705: these four tracks were gluing their label onto a rank ("Junior 5-Star Resort
+     Specialist", "Junior Cinema Specialist"). Each now uses the occupation's own ranks. */
+  diplomacy_policy: ['Attaché', 'Second Secretary', 'First Secretary', 'Counsellor'],
+  media_film: ['Production Assistant', 'Assistant Producer', 'Producer', 'Executive Producer'],
+  hospitality_luxury: ['Guest Relations Associate', 'Front Office Supervisor', 'Rooms Division Manager', 'General Manager'],
+  renewable_solar: ['Solar Installation Technician', 'Solar Crew Lead', 'Solar Project Supervisor', 'Solar Operations Manager'],
+};
 export function extraTrackField(label) { return String(label || '').split('&')[0].split(',')[0].trim(); }
 export function extraTrackTitles(et) {
   if (EXTRA_TRACK_RANKS[et.id]) return EXTRA_TRACK_RANKS[et.id];
@@ -1462,6 +1473,80 @@ export const JOB_EMPLOYER_SECTORS={
  surgery:'hospitals',pediatrics:'hospitals',cardiology:'hospitals',nursing:'hospitals',pharmacy:'hospitals',dentistry:'dental',psychology:'hospitals',veterinary:'veterinary',physiotherapy:'hospitals',prosecutor:'government',architect:'architecture',civil_eng:'engineering',
  petroleum_energy:'oil_gas',renewable_solar:'emerging_renewables',islamic_finance:'banking',sovereign_pe:'banking',urban_masterplan:'architecture',aviation_pilot:'aviation',radiology_imaging:'hospitals',cardiology_surg:'hospitals',biotech_genomics:'healthcare',fintech_product:'tech',supply_chain_ports:'logistics',hospitality_luxury:'hotels',semiconductor_vlsi:'tech',robotics_automation:'manufacturing',quant_risk:'banking',international_arb:'law',diplomacy_policy:'government',media_film:'media',telecom_5g:'telecom',agritech_food:'manufacturing',real_estate_dev:'engineering',edtech_curriculum:'schools',clinical_psych:'hospitals',automotive_ev:'emerging_ev',mining_minerals:'mining',ecommerce_growth:'emerging_ecommerce',aerospace_sat:'engineering',sports_medicine:'hospitals'
 };
+/* v705 AN EMPLOYER HOLDS ONLY THE WORK IT DOES (second audit pass, realism review).
+   The employer pool is chosen by a sector bucket, and two buckets are too coarse to
+   be believable: 'government' put a Junior Foreign Service Specialist at the Ministry
+   of Health, and 'media' put a Junior Cinema Specialist at Al-Ahram, a newspaper. The
+   rule now reads the employer's own name:
+     - a ministry or public body holds the work its name names, and a body whose field
+       cannot be read holds only the plain civil-service track;
+     - a newspaper holds print and reporting work, not film; a broadcaster or a studio
+       holds film; a hotel holds hotel work.
+   A track with no employer that can hold it is not offered at all: a shorter board that
+   reads true beats a longer one that does not. (Design call: the field words below are
+   mine, read off the employer names already in the data.) */
+const GOV_FIELD_TRACKS = {
+  health: ['medicine', 'nursing', 'pharmacy', 'psychology', 'physiotherapy', 'radiology_imaging', 'cardiology', 'cardiology_surg', 'pediatrics', 'surgery', 'dentistry', 'clinical_psych', 'sports_medicine', 'biotech_genomics'],
+  foreign: ['diplomacy_policy'],
+  education: ['teaching', 'academia', 'edtech_curriculum'],
+  justice: ['law', 'prosecutor', 'international_arb'],
+  finance: ['finance', 'accounting', 'investment', 'islamic_finance', 'quant_risk', 'business'],
+  petroleum: ['petroleum_energy'],
+  telecom: ['telecom_5g', 'software', 'cybersecurity', 'cybersecurity_analyst'],
+  transport: ['supply_chain_ports', 'civil_eng'],
+  agriculture: ['agritech_food'],
+  electricity: ['renewable_energy'],
+  housing: ['civil_eng', 'architect', 'urban_masterplan'],
+  culture: ['media', 'media_film'],
+  planning: ['urban_masterplan', 'civil_eng'],
+  manpower: ['hr'],
+  defence: ['government'],
+};
+const GOV_NAME_FIELD = [
+  [/health|hospital|medical/i, 'health'],
+  [/foreign/i, 'foreign'],
+  [/education|school|universit/i, 'education'],
+  [/justice|prosecut|attorney|court/i, 'justice'],
+  [/financ|econom|tax|treasur/i, 'finance'],
+  [/petroleum|oil|gas/i, 'petroleum'],
+  [/communication|telecom|information technology/i, 'telecom'],
+  [/transport|railway|road/i, 'transport'],
+  [/agricultur/i, 'agriculture'],
+  [/electric|energy|renewab/i, 'electricity'],
+  [/housing|construction|urban/i, 'housing'],
+  [/culture|antiquit|tourism/i, 'culture'],
+  [/planning/i, 'planning'],
+  [/manpower|labour|labor/i, 'manpower'],
+  [/defen[cs]e|military|army/i, 'defence'],
+];
+const PRINT_EMPLOYER_RE = /ahram|youm7|shorouk|newspaper|press|gazette|herald|journal|publisher|cnbc|bloomberg|bbc|cnn|sky news|al arabiya|al jazeera|news channel|news network|\btimes\b|\bpost\b|tribune|chronicle|observer|\bdaily\b|economist|forbes|reuters|financial times/i;
+const SCREEN_EMPLOYER_RE = /tv|television|radio|broadcast|ertu|cinema|film|studio|pictures|production/i;
+const HOTEL_EMPLOYER_RE = /hotel|resort|hilton|marriott|m[o\u00f6]venpick|sheraton|four seasons|ritz|hyatt|rotana|intercontinental/i;
+export function employerCanHold(name, trackId) {
+  const n = String(name || ''), t = String(trackId || '');
+  if (!n) return false;
+  /* The name rules only touch the three families where a bucket is too coarse to be
+     believable. Every other track keeps its sector pool untouched. */
+  if (['media', 'media_film', 'journalism'].includes(t)) {
+    /* A newspaper, a wire service or a news channel cannot hold film production. */
+    if (PRINT_EMPLOYER_RE.test(n)) return t !== 'media_film';
+    return true;
+  }
+  if (['hospitality', 'hospitality_luxury', 'tourism'].includes(t)) {
+    if (HOTEL_EMPLOYER_RE.test(n)) return true;
+    if (/bank|ministry|authority|stock exchange|sovereign fund/i.test(n)) return false;
+    return true;
+  }
+  if (/central bank|bank of |stock exchange|investment authority|sovereign fund/i.test(n)) {
+    return (GOV_FIELD_TRACKS.finance || []).includes(t);
+  }
+  if (/ministry|authority|government|municipal|council|directorate/i.test(n)) {
+    const field = (GOV_NAME_FIELD.find(([re]) => re.test(n)) || [])[1];
+    if (!field) return ['government', 'entry'].includes(t);
+    return (GOV_FIELD_TRACKS[field] || []).includes(t);
+  }
+  return true;
+}
 const ERA_NEUTRAL_EMPLOYER={accounting:'Local Accounting Practice',banking:'Regional Bank',law:'Local Law Practice',legal:'Local Law Practice',trades:'Local Trades Contractor',consulting:'Independent Consulting Practice',retail:'Regional Retail Chain',fmcg:'Regional Consumer Goods Firm',tech:'Regional Computing Firm'};
 export function employerCandidates(country,year,trackId,industry){
  const sector=JOB_EMPLOYER_SECTORS[trackId]||industry||trackId;
@@ -1475,6 +1560,7 @@ export function employerCandidates(country,year,trackId,industry){
  names=names.map(n=>employerDisplayName(n,year)); /* v416: Meta reads Facebook (Meta) before 2021 */
  if(['engineering','civil_eng','urban_masterplan','real_estate_dev'].includes(trackId))names=names.filter(n=>/construction|bechtel|contract|hassan|orascom|r[oö]nesans|en.?ka|roshn|vinci|bouygues|skanska|aec|arup|tata projects|larsen|obayashi|shimizu|taisei|hyundai.*construct|samsung.*c.?t/i.test(n));
  if(trackId==='prosecutor')names=names.filter(n=>/prosecut|justice|attorney|court/i.test(n));
+ names=names.filter(n=>employerCanHold(n,trackId));
  return names;
 }
 /* An employer that dismissed you after formal warnings does not hire you straight back. GAME DESIGN (not a real-world figure): 5 years after a dismissal, 3 after a redundancy (the length of a crisis). */

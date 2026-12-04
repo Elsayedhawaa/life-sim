@@ -2,6 +2,7 @@ import { cardsOnOffer, cardTierHeader } from '../data/cardEra.js';
 import { lenderCreditScore, familyNameCreditPoints, familyNameInterviewPoints } from '../systems/familyName.js';
 import { holdsDegree } from '../systems/qualifications.js';
 import { discretionaryLock } from '../core/discretionary.js';
+import { listPhrase } from '../core/listPhrase.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
 import { hasFortune, syncParentHoldings, isFortuneParent, askPreview, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal } from '../systems/familyFortune.js';
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
@@ -66,7 +67,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
    ========================================================================== */
 
 import { computeLifeReflection } from '../systems/lifeReflection.js';
-import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents } from '../core/schema.js';
+import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, netWorthLines, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents } from '../core/schema.js';
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
 import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel } from '../data/countries.js';
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
@@ -167,6 +168,9 @@ import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome, LIFE_CHAPTERS } from '../systems/storyLibrary.js';
+import { goalProgressDetail, goalStageProgress } from '../systems/goalFacts.js';
+/* Re-exported so a view keeps its own import surface; the one implementation is goalFacts.js. */
+export { goalProgressDetail, goalStageProgress };
 import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, childcareMonthlyCost, resolveCurrentHome, livingBasketPreview, livingBasketBreakdown, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows } from '../systems/economyEngine.js';
 import { vitalCauseRows, rentCauseRows, salaryCauseRows, relationshipCauseRows } from '../systems/causeChains.js';
 import { storyLines } from '../systems/lifeStory.js';
@@ -627,6 +631,22 @@ function renderSubtabs(tabId, subtabs, currentSub) {
   `;
 }
 
+/* ONE CAREER STATE, ONE PLACE. The header pill reads this and nothing else decides it, so a man between jobs cannot read one
+   state in the header and another on the Career tab, and a retired man is not still Founder of anything. The order is the
+   order of the world: prison, a soldier, a man in work is his post, a retired man is retired even if the company he founded
+   still trades under his name, and only then a founder, a student, a schoolchild, and a man looking for work. */
+export function careerStatusWord(S) {
+  const c = S?.career || {};
+  if (isInJail(S)) return `In prison until ${S.legal.jail.untilYear}`;
+  if (S?.legal?.military?.status === 'active_duty') return `Military Service (${S.legal.military.monthsRemaining}m left)`;
+  if (c.employed && c.job) return `${c.job.title} · ${c.job.employer}`;
+  if (c.retired) return 'Retired';
+  if (c.business) return `Founder · ${c.business.name}`;
+  if (S?.education?.university) return `Student · ${S.education.university.name}`;
+  if (Number(S?.player?.age) < 18) return Number(S?.player?.age) < 6 ? 'Before school' : `${S.education.schoolName || 'School Student'}`;
+  return 'Seeking Next Step';
+}
+
 export function renderHudHtml(S, flashKeys) {
   ensureExtendedState(S);
   const p = S.player;
@@ -639,21 +659,7 @@ export function renderHudHtml(S, flashKeys) {
     ? `${MONTH_NAMES[(S.month - 1) % 12].slice(0, 3)} ${S.year}`
     : `Year ${S.year}`;
 
-  const statusPill = isInJail(S)
-    ? `In prison until ${S.legal.jail.untilYear}`
-    : S.legal.military.status === 'active_duty'
-    ? `Military Service (${S.legal.military.monthsRemaining}m left)`
-    : S.career.employed && S.career.job
-    ? `${S.career.job.title} · ${S.career.job.employer}`
-    : S.career.business
-    ? `Founder · ${S.career.business.name}`
-    : S.education.university
-    ? `Student · ${S.education.university.name}`
-    : S.player.age < 18
-    ? (S.player.age < 6 ? 'Before school' : `${S.education.schoolName || 'School Student'}`)
-    : S.career.retired
-    ? 'Retired'
-    : 'Seeking Next Step';
+  const statusPill = careerStatusWord(S);
 
   const calmScore = Math.max(0, 100 - (p.vitals.stress || 0));
   const macro = getMacroEconomicRegime(S.country, S.year);
@@ -1102,12 +1108,20 @@ export function renderLifeTabHtml(S, uiState = {}) {
       if (a >= 1e3) return `${sg}${Math.round(a / 1e3)}K`;
       return `${sg}${Math.round(a)}`;
     };
-    const nwVals = hist.map(h => Number(h.netWorth) || 0);
+    /* NET WORTH HAS ONE HISTORY: S.financeHistory (the same record the Finance tab charts), with the current year read live, so the
+       last point here is the header's number. telemetryHistory is written mid-turn, before the year settles, and is not read for money. */
+    const nwSrc = [...(Array.isArray(S.financeHistory) ? S.financeHistory : [])
+      .filter(h => h && Number(h.year) >= Number(hist[0].year) && Number(h.year) < Number(S.year))
+      .sort((a, b) => Number(a.year) - Number(b.year)).map(h => ({ year: Number(h.year), age: Number(h.age), v: Number(h.netWorth) || 0 })),
+      { year: Number(S.year), age: Number(S.player.age), v: computeNetWorthLocal(S) }];
+    const nwVals = nwSrc.map(h => h.v);
     const nwMin = Math.min(0, ...nwVals), nwMax = Math.max(1000, ...nwVals);
-    const every = n > 9 ? Math.ceil(n / 9) : 1;
-    const axis = hist.map((h, i) => (i % every === 0 || i === n - 1)
-      ? `<text x="${xAt(i).toFixed(1)}" y="${hRow + 11}" text-anchor="middle" class="traj-tick">${esc(String(h.age))}</text>` : '').join('');
-    const row = (label, color, vals, lo, hi, fmt, last, dashMid) => {
+    const row = (label, color, vals, lo, hi, fmt, last, dashMid, srcIn) => {
+      const hist = srcIn || (S.telemetryHistory || []), n = hist.length;
+      const xAt = (i) => padL + (i / Math.max(1, n - 1)) * (wSvg - padL - padR);
+      const every = n > 9 ? Math.ceil(n / 9) : 1;
+      const axis = hist.map((h, i) => (i % every === 0 || i === n - 1)
+        ? `<text x="${xAt(i).toFixed(1)}" y="${hRow + 11}" text-anchor="middle" class="traj-tick">${esc(String(h.age))}</text>` : '').join('');
       const yAt = (v) => padT + (1 - (Math.max(lo, Math.min(hi, v)) - lo) / Math.max(1e-9, hi - lo)) * (hRow - padT - padB);
       const pts = vals.map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`);
       const zeroY = yAt(Math.max(lo, 0)).toFixed(1);
@@ -1136,7 +1150,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
         ${row('Vitality', 'var(--chart-green)', hist.map(h => Number(h.vitality) || 0), 0, 100, pct, false, true)}
         ${row('Intellect', 'var(--chart-navy)', hist.map(h => Number(h.intellect) || 0), 0, 100, pct, false, true)}
         ${row('Kinship', 'var(--chart-terracotta)', hist.map(h => Number(h.kinship) || 0), 0, 100, pct, false, true)}
-        ${row('Net worth', 'var(--chart-gold)', nwVals, nwMin, nwMax, (v) => formatMoney(v, S.country), true, false)}
+        ${row('Net worth', 'var(--chart-gold)', nwVals, nwMin, nwMax, (v) => formatMoney(v, S.country), true, false, nwSrc)}
         <div class="muted traj-note">Age along the bottom, one point a year. The figures beside each name are the first and last year recorded.</div>
       </div>
     `;
@@ -1416,118 +1430,6 @@ function renderStakesDashboardHtml(S) {
 /* v2.9 (B3) — S.goals was written and never shown. The Timeline now renders
    every goal with live progress, plus the Legacy Score while still alive
    (the same score the death summary computes). */
-export function goalProgressDetail(S, g) {
-  const r = goalProgressRaw(S, g);
-  /* v399 FIX. A goal that is not done never shows 100%: when the raw figure says 100 but a step is still open (three close bonds but no
-     marriage on the family goal), show the share of steps done instead. */
-  if (!g.done && r.pct >= 100) { const st = goalStageProgress(S, g); const open = st.filter(x => x.state !== 'done').length; if (open && st.length) return { ...r, pct: Math.round(((st.length - open) / st.length) * 100) }; }
-  return r;
-}
-function goalProgressRaw(S, g) {
-  const cObj = getCountry(S.country);
-  const netWorth = computeNetWorthLocal(S);
-  const closeCircle = Object.values(S.people).filter(p => p && p.alive && p.id !== 'player' && p.rel?.affection >= 75).length;
-  if (g.done) return { pct: 100, text: 'Done' };
-  /* v2.12 item 1 — a save-for-this goal is measured against live liquid
-     funds (cash + savings) versus the listing price it was set for. */
-  if (g.kind === 'save_property') {
-    const saved = liquidFundsLocal(S);
-    const target = Math.max(1, g.target || 1);
-    const pct = Math.min(100, Math.round((saved / target) * 100));
-    return {
-      pct,
-      text: saved >= (g.target || 0)
-        ? `Saved ${formatMoney(saved, S.country)}, enough to buy it`
-        : `Saved ${formatMoney(saved, S.country)} of ${formatMoney(g.target || 0, S.country)}`
-    };
-  }
-  if (g.id === 'g_grad') {
-    if (S.education.degrees.length > 0) return { pct: 100, text: 'Degree earned' };
-    if (S.education.highSchoolScore != null) return { pct: Math.round(S.education.highSchoolScore), text: S.education.university ? `Exam score ${S.education.highSchoolScore}%, passed, and you are studying at ${S.education.university.name}` : `Exam score ${S.education.highSchoolScore}%, secondary school is complete` };
-    /* Progress is the share of the school years (6 to 18) actually lived: nothing before school starts, never an invented flat figure. */
-    if (S.player.age < 6) return { pct: 0, text: 'Not in school yet. It starts at six' };
-    /* v399 FIX: an adult with no exam score no longer reads "Still in school (infancy), age 29 of 18". */
-    if (S.player.age >= 18) return { pct: 0, text: `Secondary exams not taken yet, age ${S.player.age}` };
-    return { pct: Math.max(0, Math.min(90, Math.round(((S.player.age - 6) / 12) * 100))), text: `Still in school (${S.education.stage.replace('_', ' ')}), age ${S.player.age} of 18` };
-  }
-  if (g.id === 'g_income') {
-    const gross = S.career.job?.monthlyGross || 0;
-    if (gross > 0) return { pct: 70, text: `Earning ${formatMoney(gross, S.country)}/mo, keep the job to make it self-sustaining` };
-    return { pct: 0, text: 'No income yet, find work or start a business' };
-  }
-  if (g.id === 'g_home') {
-    if (S.housing.properties.length > 0) return { pct: 100, text: `${S.housing.properties.length} ${S.housing.properties.length === 1 ? 'home' : 'homes'} owned` };
-    if (S.housing.mode === 'rent') return { pct: 50, text: 'Renting a home of your own. Buying would finish this goal' };
-    return { pct: 0, text: ((S.player?.age ?? 0) < 18 ? 'No home of your own yet. You live with your family until you are 18' : 'No home of your own yet. Rent or buy on the Real Estate tab') };
-  }
-  if (g.id === 'g_family') {
-    const spouse = S.relations.spouseIds.length > 0;
-    return { pct: Math.min(100, Math.round((closeCircle / 3) * 100)), text: spouse ? `Married · ${Math.min(3, closeCircle)}/3 close bonds` : `${Math.min(3, closeCircle)}/3 close bonds, marry or build deep friendships` };
-  }
-  if (g.id === 'g_ambition') {
-    const a=ambitionStatus(S);return{pct:a.pct,text:a.reason};
-  }
-  return { pct: 0, text: 'In progress' };
-}
-
-/* v2.10 — evaluate one goal stage against live state. `check` is the key
-   stored on the stage in buildStarterGoals; the done-rules in gameLoop.js
-   are untouched — this only reads the same live state for display. */
-export function goalStageProgress(S, g) {
-  const cObj = getCountry(S.country);
-  const netWorth = computeNetWorthLocal(S);
-  const closeCircle = Object.values(S.people).filter(p => p && p.alive && p.id !== 'player' && p.rel?.affection >= 75).length;
-  const annualBenchmark = eraSalary(cObj.annualSalaryTiers2026.mid, S.country, S.year);
-  const furnished = (S.housing.properties || []).some(p => p.furnishedRooms && Object.keys(p.furnishedRooms).length > 0);
-  /* v2.12 item 1 — save-goal stages read the same live liquid funds. */
-  const liquid = liquidFundsLocal(S);
-  const saveTarget = Math.max(1, g.target || 1);
-  const check = (key) => {
-    switch (key) {
-      case 'balanced_work': return ['g_grad','g_income'].every(id=>S.goals.some(g=>g.id===id&&g.done));
-      case 'balanced_home': return S.goals.some(g=>g.id==='g_home'&&g.done);
-      case 'balanced_circle': return S.goals.some(g=>g.id==='g_family'&&g.done);
-      case 'save_quarter': return liquid >= saveTarget * 0.25;
-      case 'save_half': return liquid >= saveTarget * 0.5;
-      case 'save_full': return liquid >= saveTarget;
-      case 'in_school': return S.player.age >= 6 && !!S.education.schoolId;
-      case 'exams_taken': return S.education.highSchoolScore != null;
-      case 'has_degree': return S.education.degrees.length > 0 || (S.education.highSchoolScore != null && S.education.stage !== 'high');
-      case 'has_work': return !!(S.career.employed || S.career.job || S.career.business || (S.career.yearsExperience || 0) > 0 || S.career.retired);
-      case 'has_pay': return (S.career.job?.monthlyGross || 0) > 0 || !!S.career.business || (S.career.yearsExperience || 0) > 0;
-      case 'year_in_work': return (S.career.yearsExperience || 0) >= 1 || (S.career.job?.monthsInRole || 0) >= 12;
-      case 'has_savings': return (S.money.savings || 0) > 0;
-      case 'has_own_home': return ['rent', 'owned'].includes(S.housing.mode) || S.housing.properties.length > 0 || !!S.housing.currentHomeId;
-      case 'owns_home': return S.housing.properties.length > 0;
-      case 'home_furnished': return furnished;
-      case 'one_close_bond': return closeCircle >= 1;
-      case 'married_or_three_bonds': return S.relations.spouseIds.length > 0 || closeCircle >= 3;
-      case 'married_and_three_bonds': return S.relations.spouseIds.length > 0 && closeCircle >= 3;
-      case 'has_passport': return (S.legal.passports || []).length > 0;
-      case 'living_abroad': return S.country !== S.homeCountry;
-      case 'second_passport': return (S.legal.citizenships || []).length > 1 || S.legal.residency?.kind === 'permanent_resident';
-      case 'has_business': return !!S.career.business;
-      case 'team_of_six': return (S.career.business?.employees || 0) >= 6;
-      case 'is_married': return S.relations.spouseIds.length > 0;
-      case 'married_or_widowed': return S.relations.spouseIds.length > 0 || (S.relations.widowedSpouseIds || []).length > 0;
-      case 'honored_parents': return hasHonoredParents(S);
-      case 'has_child': return S.relations.childIds.length > 0;
-      case 'top_of_career_track': return (careerRankPct(S) ?? 0) >= 100;
-      case 'worth_3x_salary': return netWorth >= annualBenchmark * 3;
-      case 'worth_6x_salary': return netWorth >= annualBenchmark * 6;
-      default: return false;
-    }
-  };
-  /* A stage is done when its own condition holds, not because the goal around it closed: a finished goal used to tick every step, so a single man read "A married household with three close bonds" as done. */
-  const stages = (g.stages || []).map(st => ({ ...st, done: check(st.check) }));
-  let currentSeen = false;
-  for (const st of stages) {
-    if (st.done) st.state = 'done';
-    else if (!currentSeen) { st.state = 'current'; currentSeen = true; }
-    else st.state = 'locked';
-  }
-  return stages;
-}
 
 /* Adult life goals, the Legacy Score and the milestone ladder (first job, first home) are not shown to a child. Data keeps accruing underneath. */
 const ADULT_PANEL_MIN_AGE = 16;
@@ -1723,14 +1625,40 @@ export function renderLegacyScreenHtml(S) {
         const charity = st.charity > 0
           ? `<div class="lp-line"><span>Charitable bequest (${esc(String(st.charityPct))}% of the estate, taken first)</span><span class="mono">−${esc(money(st.charity))}</span></div>`
           : '';
-        const heirs = st.lines.map(l => `<div class="lp-line"><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)</span><span class="mono">${esc(money(l.amount))}</span></div>`).join('');
-        const check = st.lines.reduce((n, l) => n + l.amount, 0) + st.charity;
+        const heirs = st.lines.map(l => `<div class="lp-line"><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)${l.legacy ? ' including the fixed sum' : ''}${l.lifeInterest ? ', plus the income of the half held for the children for life' : ''}</span><span class="mono">${esc(money(l.amount))}</span></div>`).join('');
+        /* The wife's deferred mahr is a debt on the estate and leaves it before
+           the shares, so it prints above them; her total is the debt plus her
+           share, on one line, so nobody has to add two numbers to check it. */
+        const mahrWife = st.mahr && st.mahr.owed > 0 ? st.lines.find(l => l.id === st.mahr.wifeId) : null;
+        const mahrRow = st.mahr && st.mahr.owed > 0
+          ? `<div class="lp-line"><span>Deferred mahr to ${esc(mahrWife ? mahrWife.name : 'his wife')}, paid before the shares</span><span class="mono">−${esc(money(st.mahr.owed))}</span></div>`
+          : '';
+        const widowRow = st.mahr && st.mahr.owed > 0
+          ? `<div class="lp-line"><span><strong>${esc(mahrWife ? mahrWife.name : 'His wife')}'s total (mahr and her share)</strong></span><span class="mono"><strong>${esc(money(st.widowTotal))}</strong></span></div>`
+          : '';
+        /* A death before 1 October 2014 in England and Wales leaves the
+           survivor half the residue as income for life; the capital is not paid
+           at this death, so it prints as a line of its own instead of landing
+           in the rounding line as if it were paid to someone. */
+        const life = st.lifeInterest && st.lifeInterest.amount > 0 ? st.lifeInterest : null;
+        const lifeNames = life ? life.forIds.map(id => (st.lines.find(l => l.id === id) || {}).name).filter(Boolean) : [];
+        const lifeOwner = life ? ((st.lines.find(l => l.id === life.ownerId) || {}).name || 'the survivor') : '';
+        const lifeRow = life
+          ? `<div class="lp-line"><span>Held for ${esc(lifeNames.join(' and '))} (${(st.distributable ? life.amount / st.distributable * 100 : 0).toFixed(2)}%), the income of it to ${esc(lifeOwner)} for life; the capital is not paid now</span><span class="mono">${esc(money(life.amount))}</span></div>`
+          : '';
+        /* The mahr and the held capital both leave the estate without going to
+           an heir line, so the column check counts them too. */
+        const check = st.lines.reduce((n, l) => n + l.amount, 0) + st.charity
+          + (st.mahr && st.mahr.owed > 0 ? st.mahr.owed : 0) + (life ? life.amount : 0);
         return `<div class="lp-estate">
           <div class="lp-lines-label">The estate</div>
           ${parts}
           <div class="lp-line"><span><strong>Estate</strong></span><span class="mono"><strong>${esc(money(st.estate.total))}</strong></span></div>
           ${charity}
+          ${mahrRow}
           ${heirs}
+          ${lifeRow}
+          ${widowRow}
           <div class="lp-line"><span><strong>${st.charity > 0 ? 'Divided among the heirs' : 'Total to the heirs'}</strong></span><span class="mono"><strong>${esc(money(st.distributable))}</strong></span></div>
           ${check === st.estate.total ? '' : `<div class="lp-line"><span class="muted">Rounding</span><span class="mono">${esc(money(st.estate.total - check))}</span></div>`}
         </div>`;
@@ -1741,12 +1669,31 @@ export function renderLegacyScreenHtml(S) {
           /* The page states the rule it divided by and prints the numbers. It does not tell the player which allowances it
              left out, which laws it did not model, or that the figures are an approximation: the shares on the page are the
              answer, and a note about what is missing is a note to the developer. */
-          const sharia = ['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim';
-          if (!sharia) return '';
+          const st = sum.estate;
+          if (!st || !st.ok) return '';
+          if (st.law === 'will') {
+            const named = st.lines.find(l => l.byWill && l.fraction === 1);
+            if (named) return `<p class="lp-fineprint">The estate is divided by your will: ${esc(named.name)} takes it.</p>`;
+            const rels = new Set(st.lines.map(l => l.relation));
+            let text = 'You named no heir, so the estate is divided among your family';
+            if (rels.has('wife') || rels.has('husband')) text += ': half to your spouse, and the other half shared equally among your children';
+            else if (rels.has('son') || rels.has('daughter')) text += ': your children share it equally';
+            else text += ': your parents share it equally';
+            return `<p class="lp-fineprint">${esc(text)}.</p>`;
+          }
+          if (st.law === 'england_wales') {
+            const fixed = st.lines.find(l => l.legacy);
+            return `<p class="lp-fineprint">${fixed
+              ? `The shares are England and Wales: ${esc(formatMoney(fixed.legacy, S.country))} and half of the rest to your ${esc(fixed.relation)}, the other half shared equally by the children.`
+              : 'The shares are England and Wales: the children share the estate equally.'}</p>`;
+          }
+          if (st.law !== 'faraid') return '';
           return `<p class="lp-fineprint">The shares are Sharia Al-Fara\'id: 1/8 to a surviving wife (1/4 to a surviving husband), 1/6 to each surviving parent, the rest to the children at 2:1, with up to a third to charity taken first.</p>`;
         })()}
       </div>
-      ${sum.livingChildren.length > 0 ? `
+      ${sum.estate && sum.estate.ok === false ? `
+        <p class="muted lp-no-heir">${esc(sum.estate.reason || 'This estate cannot be divided, so the life cannot continue.')}</p>
+      ` : sum.livingChildren.length > 0 ? `
         <div class="lp-continues">
           <div class="lp-continues-label">The shelf continues, choose who carries the story:</div>
           <div class="scene-choices">
@@ -2407,7 +2354,7 @@ function renderChildrenSubtabHtml(S) {
   `;
 }
 
-function renderPersonRequest(S,p){const m=personMind(S,p);if(!canContactPerson(S,p))return '<p class="muted">Taking space · Not accepting contact</p>';const q=m.pending;if(!q||p.role==='spouse')return '';return `<div class="person-request"><p>${esc(PEOPLE_REQUESTS[q.kind]||q.kind)}${q.kind==='money'?` · ${esc(formatMoney(peopleRequestAmount(S,p),S.country))}`:''}</p><button class="btn btn-sm" data-action="people-decision" data-id="${p.id}" data-accept="yes">${q.kind==='call'?'Answer':'Help'}</button> <button class="btn btn-sm" data-action="people-decision" data-id="${p.id}" data-accept="no">Not now</button></div>`;}
+function renderPersonRequest(S,p){const m=personMind(S,p);if(!canContactPerson(S,p))return '<p class="muted">Taking space · Not accepting contact</p>';const q=m.pending;if(!q||p.role==='spouse')return '';return `<div class="person-request"><p>${esc(PEOPLE_REQUESTS[q.kind]||q.kind)}${q.kind==='money'?` · ${esc(formatMoney(peopleRequestAmount(S,p),S.country))}`:''}</p><button class="btn btn-sm" data-action="people-decision" data-id="${p.id}" data-accept="yes">${q.kind==='call'?'Answer':q.kind==='help'?'Make the time':'Help'}</button> <button class="btn btn-sm" data-action="people-decision" data-id="${p.id}" data-accept="no">Not now</button></div>`;}
 /* v619 - A SPEND FROM A PERSON CARD IS TWO TAPS. The home buttons spent 37,450 EGP on one tap and carried no price, and
    the retirement pledge is a monthly commitment taken the same way. The first tap names the amount, the second spends it;
    the pending choice lives in this module, not in the save, so a reload forgets it. */
@@ -3133,6 +3080,7 @@ function renderMarketListingHtml(S,j){
  return `<div class="job-card" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin:10px 0;box-sizing:border-box;max-width:100%;overflow:hidden">
   <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="display:flex;gap:10px;align-items:center;min-width:0">${sectorIconHtml(j.track)}<div style="min-width:0"><div style="font-weight:800;${ink}">${esc(j.title)}</div><div style="${sub};font-size:0.82rem">${esc(j.employer)}</div></div></div><span style="flex:none;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;color:${chip[1]};border:1.3px solid ${chip[1]};border-radius:999px;padding:2px 9px;text-transform:uppercase">${chip[0]}</span></div>
   <div style="display:flex;gap:12px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(20,20,19,0.18)">${stat('GROSS / MO',esc(formatMoney(pay.gross,S.country)))}${stat('NET / MO',esc(formatMoney(pay.net,S.country)))}${stat('HOURS / WK',esc(String(detail.hoursPerWeek)))}</div><div style="margin-top:6px;font-size:0.68rem;font-weight:700;letter-spacing:0.04em;opacity:0.75">PAY PRICED AT ${esc(String(pay.year ?? S.year))}</div>
+  ${/* The card prints two pay figures; this says where the difference went, in the payslip's own numbers. */ (()=>{const t=pay.incomeTax||0,si=pay.socialSecurity||0;if(!(t>0)&&!(si>0))return '';const parts=[];if(t>0)parts.push(`income tax ${formatMoney(t,S.country)}`);if(si>0)parts.push(`social insurance ${formatMoney(si,S.country)}`);return `<div style="margin-top:3px;${sub};font-size:0.72rem">Net is what is left after ${parts.join(' and ')} a month.</div>`;})()}
   ${!elig.eligible?`<div style="${sub};font-size:0.8rem;margin-top:8px">${blocked?'Blocked':'Not yet'}: ${esc((rows.find(r=>r.state===(blocked?'blocked':'missing'))||{}).reason||elig.blockedBy[0]||'Not eligible')}</div>`:''}
   <details style="margin-top:8px"><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Role and requirements${missing+blocked?` (${missing+blocked} you do not meet yet)`:''}</summary>
    <div style="margin-top:8px"><div style="${lab}">WHAT YOU DO</div><div style="${ink};font-size:0.84rem;padding-top:3px">${esc(detail.involves)}</div><div style="${sub};font-size:0.8rem;padding-top:3px">${esc(detail.contract)} · ${esc(detail.shift)}</div>${detail.nextRung?`<div style="${sub};font-size:0.8rem;padding-top:3px">Next step: ${esc(detail.nextRung.title)}, after ${detail.nextRung.minExp} years of experience.</div>`:''}</div>
@@ -3173,7 +3121,7 @@ export function renderPayslipHtml(S, job, cObj, isCit) {
       <div style="margin-top:6px;font-size:0.86rem">
         ${slip.withheld ? `<div class="text-bad"><strong>No pay this month, withheld.</strong> <span class="muted">Your employer cannot legally pay you while your work authorisation in ${esc(cObj.name)} is not valid. Fix the visa and pay resumes; the Finance tab shows no salary line this month either.</span></div>` : ''}
         ${slip.payFrozen ? `<div class="text-gold" style="margin-top:4px"><strong>Pay frozen.</strong> <span class="muted">${esc(slip.freezeNote)}</span></div>` : ''}
-        ${!slip.withheld && slip.salaryMult !== 1 ? `<div class="muted" style="margin-top:4px">${/* v2.29 copy: grammar for one vs several world events */ (slip.salaryEventNames || []).length <= 1 ? `Pay is at ${Math.round(slip.salaryMult * 100)}% while ${esc((slip.salaryEventNames || []).join(', '))} lasts.` : `Pay is at ${Math.round(slip.salaryMult * 100)}% while these world events last: ${esc((slip.salaryEventNames || []).join(', '))}.`}</div>` : ''}
+        ${!slip.withheld && slip.salaryMult !== 1 ? `<div class="muted" style="margin-top:4px">${/* v2.29 copy: grammar for one vs several world events; the names are said as one list, not a comma run */ (slip.salaryEventNames || []).length <= 1 ? `Pay is at ${Math.round(slip.salaryMult * 100)}% while ${esc(listPhrase(slip.salaryEventNames))} lasts.` : `Pay is at ${Math.round(slip.salaryMult * 100)}% while these world events last: ${esc(listPhrase(slip.salaryEventNames))}.`}</div>` : ''}
         ${/* v395 PAYSLIP AS A TABLE. DESIGN CALL (mine): the lines are rows with the amount on the right in mono, a rule above the net line. All text and figures are the engine's own. */''}
         <div class="payslip-slip" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:8px 14px;box-sizing:border-box;max-width:100%;overflow:hidden">
         ${(() => {
@@ -3504,7 +3452,17 @@ export function renderWorkTabHtml(S, uiState = {}) {
         <h3>${jailed ? `Local Job Market, ${esc(cObj.name)}` : `Who is hiring in ${esc(cObj.name)}`}</h3>
         <span class="muted">${jailed ? 'Closed to you' : (showAll ? `${allJobs.length} roles` : `${openJobs.length} you can apply for today`)}</span>
       </div>
-      ${S.career.lastApplication ? `<p class="muted">Last application: <strong>${esc(S.career.lastApplication.title)}</strong> at ${esc(S.career.lastApplication.employer)}, ${S.career.lastApplication.hired ? '✓ Hired.' : esc(S.career.lastApplication.reason)}</p>` : ''}
+      ${(() => {
+        /* THE APPLICATION LINE SAYS WHAT HAPPENED AFTER IT. Hired is the outcome of the application, not the state of the
+           man: read alone it contradicted a header that said he was between jobs. It carries its date and whether he is
+           still in that post, from the same employment state the header reads. */
+        const a = S.career.lastApplication;
+        if (!a) return '';
+        const when = `${MONTH_NAMES[(Number(a.month) || 1) - 1] || ''} ${a.year}`.trim();
+        const stillThere = a.hired && S.career.employed && S.career.job && S.career.job.employer === a.employer && S.career.job.title === a.title;
+        const outcome = a.hired ? `✓ Hired in ${esc(when)}, ${stillThere ? 'still in the post' : 'not in the post now'}` : esc(a.reason);
+        return `<p class="muted">Last application: <strong>${esc(a.title)}</strong> at ${esc(a.employer)}, ${outcome}.</p>`;
+      })()}
       ${jailed ? '' : `<div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Job, track or firm" value="${esc(uiState.jobQuery || '')}">
         ${(showAll || allJobs.length > openJobs.length) ? `<button type="button" class="btn btn-sm ${showAll ? 'btn-navy' : ''}" data-action="toggle-job-qual">${showAll ? 'Only roles open to me' : `Also show ${allJobs.length - openJobs.length} I cannot do yet`}</button>` : ''}
@@ -4858,7 +4816,6 @@ function financeGroupedBarSvg(S, buckets, opts) {
   const gw = plotW / buckets.length;
   const barW = Math.max(6, Math.min(30, gw * 0.30));
   const yFor = v => (padT + plotH - (v / maxV) * plotH).toFixed(1);
-  const every = buckets.length > 12 ? Math.ceil(buckets.length / 12) : 1;
   const bars = buckets.map((b, i) => {
     const cx = padL + gw * (i + 0.5);
     const inH = Math.max(0, (b.income / maxV) * plotH);
@@ -4867,16 +4824,19 @@ function financeGroupedBarSvg(S, buckets, opts) {
       <g data-bucket="${esc(b.label)}" data-income="${Math.round(b.income)}" data-expenses="${Math.round(b.expenses)}">
         <rect x="${(cx - barW - 2).toFixed(1)}" y="${yFor(b.income)}" width="${barW.toFixed(1)}" height="${inH.toFixed(1)}" style="fill:var(--chart-green)" rx="2"/>
         <rect x="${(cx + 2).toFixed(1)}" y="${yFor(b.expenses)}" width="${barW.toFixed(1)}" height="${exH.toFixed(1)}" style="fill:var(--chart-terracotta)" rx="2"/>
-        ${b.income > 0 ? `<text x="${(cx - barW / 2 - 2).toFixed(1)}" y="${(Number(yFor(b.income)) - 4).toFixed(1)}" font-size="8.5" style="fill:var(--chart-green)" text-anchor="middle">${esc(formatMoney(b.income, S.country, true))}</text>` : ''}
-        ${b.expenses > 0 ? `<text x="${(cx + barW / 2 + 2).toFixed(1)}" y="${(Number(yFor(b.expenses)) - 4).toFixed(1)}" font-size="8.5" style="fill:var(--chart-terracotta)" text-anchor="middle">${esc(formatMoney(b.expenses, S.country, true))}</text>` : ''}
-        ${i % every === 0 ? `<text x="${cx.toFixed(1)}" y="${H - 7}" font-size="9" style="fill:var(--ink-secondary)" text-anchor="middle">${esc(b.label)}</text>` : ''}
       </g>`;
   }).join('');
   return `
     <svg viewBox="0 0 ${W} ${H}" width="100%" height="180" role="img" aria-label="${esc(opts.ariaLabel)}" style="background:var(--bg-chart);border:1px solid var(--line-soft);border-radius:8px;display:block">
       <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" style="stroke:var(--chart-grid)"/>
       ${bars}
-    </svg>`;
+    </svg>${(() => {
+      /* Labels are page text at a readable size, not svg text scaled down with the chart: first, highest and last period only. */
+      const hi = buckets.reduce((bi, b, i) => (b.income > buckets[bi].income ? i : bi), 0);
+      const picks = [...new Set([0, hi, buckets.length - 1])].sort((x, y) => x - y);
+      const part = (b) => `${esc(b.label)}: ${b.income > 0 ? `in ${esc(formatMoney(b.income, S.country))}` : ''}${b.income > 0 && b.expenses > 0 ? ', ' : ''}${b.expenses > 0 ? `out ${esc(formatMoney(b.expenses, S.country))}` : ''}${b.income <= 0 && b.expenses <= 0 ? 'nothing' : ''}`;
+      return `<div class="chart-labels" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:0.78rem;margin-top:4px;color:var(--ink-secondary)">${picks.map(i => `<span>${part(buckets[i])}</span>`).join('')}</div>`;
+    })()}`;
 }
 
 function financeLineSvg(S, pts, opts) {
@@ -4896,11 +4856,11 @@ function financeLineSvg(S, pts, opts) {
       <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" style="stroke:var(--chart-grid)"/>
       <polyline fill="none" style="stroke:${opts.color}" stroke-width="2.2" points="${points}"/>
       ${dots}
-      <text x="${xFor(0)}" y="${(Number(yFor(pts[0].value)) - 8).toFixed(1)}" font-size="9" style="fill:var(--ink-secondary)">${esc(pts[0].label)}: ${esc(formatMoney(pts[0].value, S.country))}</text>
-      <text x="${xFor(pts.length - 1)}" y="${(Number(yFor(pts[pts.length - 1].value)) - 8).toFixed(1)}" font-size="9" style="fill:var(--ink-secondary)" text-anchor="end">${esc(pts[pts.length - 1].label)}: ${esc(formatMoney(pts[pts.length - 1].value, S.country))}</text>
-      <text x="${padL}" y="${H - 7}" font-size="9" style="fill:var(--ink-secondary)">${esc(pts[0].label)}</text>
-      <text x="${W - padR}" y="${H - 7}" font-size="9" style="fill:var(--ink-secondary)" text-anchor="end">${esc(pts[pts.length - 1].label)}</text>
-    </svg>`;
+    </svg>${(() => {
+      const hi = pts.reduce((bi, p, k) => (p.value > pts[bi].value ? k : bi), 0);
+      const picks = [...new Set([0, hi, pts.length - 1])].sort((x, y) => x - y);
+      return `<div class="chart-labels" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:0.78rem;margin-top:4px;color:var(--ink-secondary)">${picks.map(k => `<span>${esc(pts[k].label)}: ${esc(formatMoney(pts[k].value, S.country))}</span>`).join('')}</div>`;
+    })()}`;
 }
 
 function renderFinanceChartsHtml(S) {
@@ -4949,8 +4909,10 @@ function renderFinanceChartsHtml(S) {
 
   /* Net worth over time — ONLY the snapshots recorded going forward.
      Never backfilled: an old save starts recording today. */
-  const hist = Array.isArray(S.financeHistory) ? [...S.financeHistory].sort((a, b) => Number(a.year) - Number(b.year)) : [];
   const currentNW = computeNetWorthLocal(S);
+  /* Past years are the recorded snapshots; the current year is read live, so the last point is the number in the header. */
+  const hist = [...(Array.isArray(S.financeHistory) ? S.financeHistory : []).filter(h => h && Number(h.year) < Number(S.year))
+    .sort((a, b) => Number(a.year) - Number(b.year)), { year: S.year, age: S.player.age, netWorth: currentNW }];
   let nwHtml = '';
   if (hist.length < 2) {
     nwHtml = `<p class="muted">Net worth recorded from ${hist.length === 1 ? hist[0].year : S.year}, earlier years were not recorded. Your net worth now is <strong class="mono">${esc(formatMoney(currentNW, S.country))}</strong>; a new point is recorded each year you play, and the line will grow from here.</p>`;
@@ -4960,9 +4922,41 @@ function renderFinanceChartsHtml(S) {
       <div data-chart="net-worth" data-first-year="${hist[0].year}" data-last-year="${hist[hist.length - 1].year}" data-first-value="${Math.round(pts[0].value)}" data-last-value="${Math.round(pts[pts.length - 1].value)}">
         ${financeLineSvg(S, pts, { color: 'var(--chart-gold)', ariaLabel: 'Net worth over time' })}
         <div class="muted" style="font-size:0.82rem;margin-top:6px">
-          Net worth recorded from ${hist[0].year}, earlier years were not recorded. ${hist.length} yearly snapshots, each one the same net-worth number the Finance tab shows.
+          Net worth at the end of each year, and now for ${S.year}. Recorded from ${hist[0].year}, earlier years were not recorded.
         </div>
       </div>`;
+  }
+
+  /* The month's change in net worth, line by line, against the lines recorded just before the last turn (S.netWorthLastMonth,
+     written once in advanceSingleTurn). Every line is a named thing; the total is the same number as the header. */
+  {
+    const rec = S.netWorthLastMonth;
+    const rowStyle = 'display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dotted var(--line-soft)';
+    const signed = (v) => `${v > 0 ? '+' : '-'}${esc(formatMoney(Math.abs(v), S.country))}`;
+    if (!rec || !rec.lines) {
+      nwHtml += `<p class="muted" style="font-size:0.82rem;margin:6px 0 0">The change in net worth, line by line, starts from your next month.</p>`;
+    } else {
+      const nowLines = netWorthLines(S);
+      const nowById = Object.fromEntries(nowLines.map(l => [l.id, l]));
+      const ids = [...new Set([...Object.keys(rec.lines), ...nowLines.map(l => l.id)])];
+      const all = ids.map(id => ({ id, label: (nowById[id] && nowById[id].label) || (rec.labels && rec.labels[id]) || id, d: (nowById[id] ? nowById[id].value : 0) - (Number(rec.lines[id]) || 0) }))
+        .filter(r => r.d !== 0).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+      /* A LINE TOO SMALL TO READ IS NOISE, NOT INFORMATION. A line prints only when its change is at least
+         1,000 and at least a tenth of one percent of net worth; everything under that is one row,
+         "Everything else", holding exactly the sum of what was hidden, so the lines still add up to the total. */
+      const floor = Math.max(1000, Math.abs(Number(currentNW) || 0) * 0.001);
+      const rows = all.filter(r => Math.abs(r.d) >= floor);
+      const hidden = all.filter(r => Math.abs(r.d) < floor);
+      const hiddenSum = hidden.reduce((n, r) => n + r.d, 0);
+      const total = all.reduce((n, r) => n + r.d, 0);
+      const lineRow = (label, d) => `<div style="${rowStyle}"><span>${esc(label)}</span><span class="mono ${d > 0 ? 'text-good' : 'text-bad'}">${signed(d)}</span></div>`;
+      nwHtml += `<div data-chart="net-worth-change" data-since-year="${esc(String(rec.year))}" data-since-month="${esc(String(rec.month))}" data-hidden-lines="${hidden.length}" style="margin-top:10px;font-size:0.86rem">
+        <strong>Since ${esc(MONTH_NAMES[(Number(rec.month) || 1) - 1] || '')} ${esc(String(rec.year))}</strong>
+        <div class="muted" style="font-size:0.82rem;margin:2px 0 4px">Each line is the change since your last month's turn.</div>
+        ${all.length ? rows.map(r => lineRow(r.label, r.d)).join('') + (hiddenSum !== 0 ? lineRow('Everything else', hiddenSum) : '') : '<div class="muted" style="padding:5px 0">No change.</div>'}
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0"><strong>Net worth</strong><span class="mono"><strong>${esc(formatMoney(currentNW, S.country))}</strong>${all.length ? `, ${signed(total)}` : ''}</span></div>
+      </div>`;
+    }
   }
 
   /* (c) Business portfolio income — the v2.11 settlement lines, label
@@ -5540,6 +5534,19 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
   `;
 }
 
+/* v704 THE PLACE AND THE CITY AGREE. A life is born in its country's first city
+   (S.city) and its settlement size comes from the seed (schema), so a Cairo life
+   can hold 'village'. The card used to say "You live in a village." under a Cairo
+   header, which reads as the game not knowing where the player is. The sentence
+   now names the settlement and the city together, which is what the two records
+   together mean: a village near Cairo. */
+function settlementPhrase(S) {
+  const city = String(S.city || '').trim();
+  const kind = S.housing?.settlement || 'suburb';
+  const alone = { city_centre: 'the city centre', suburb: 'a suburb', small_town: 'a small town', village: 'a village' }[kind] || 'a suburb';
+  if (!city) return alone;
+  return { city_centre: `the centre of ${city}`, suburb: `a suburb of ${city}`, small_town: `a small town near ${city}`, village: `a village near ${city}` }[kind] || `a suburb of ${city}`;
+}
 function renderMarketsAndGoldSubtabHtml(S, cObj) {
   const goldG = goldPricePerGram(S.country, S.year, 21);
   /* v2.42 — 21K is the consumer gold standard in Egypt and the Gulf only;
@@ -5824,7 +5831,7 @@ export function renderGettingAroundHtml(S) {
   if (busMin != null && carMin != null && busMin > carMin) { const hrs = Math.round((busMin - carMin) * 2 * 21 / 60); gives.push(`Where you live, a car saves about ${busMin - carMin} minutes each way against the bus, around ${hrs} hours a month on a working month of 21 days.`); }
   if (where === 'village') gives.push('A village has little city work. A car, with a valid licence, opens desk jobs in cities: finance, accounting, law, consulting, media, software and other tech and online work. Without one they are out of reach.');
   const givesHtml = `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(20,20,19,0.18)"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WHAT A CAR GIVES YOU</div>${gives.length ? gives.map(g => `<div style="font-size:0.82rem;${ink};padding-top:4px">${esc(g)}</div>`).join('') : `<div style="font-size:0.82rem;${sub};padding-top:4px">Where you live, a car does not save you time or open more jobs. What it gives you is the freedom to go where you like.</div>`}</div>`;
-  return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden"><div style="font-weight:800;margin-bottom:2px;${ink}">Getting around</div><div style="font-size:0.78rem;${sub};margin-bottom:8px">You live in ${esc(({ city_centre: 'the city centre', suburb: 'a suburb', small_town: 'a small town', village: 'a village' })[S.housing?.settlement] || 'a suburb')}.</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div>${givesHtml}</div>`;
+  return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden"><div style="font-weight:800;margin-bottom:2px;${ink}">Getting around</div><div style="font-size:0.78rem;${sub};margin-bottom:8px">You live in ${esc(settlementPhrase(S))}.</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div>${givesHtml}</div>`;
 }
 
 /* v399 CAR INSURANCE CARD. Every figure is the engine's own: the tier table

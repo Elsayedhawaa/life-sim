@@ -74,6 +74,12 @@ export function businessValueParts(biz, S) {
     const ramp = Math.min(1, settled / 12);
     const gear = (biz.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round(gearBookNow(l, S) * (Number(l.condition) || 0) / 100)), 0);
     const brand = Math.round(Number(biz.brandValue) || 0);
+    /* TWO MULTIPLES, ONE BAND. A shop's earnings term is 2.8 x 12 = 33.6 months of its average net; a construction company's
+       is 24 months of its average kept (net + contract instalments - materials, the cash the month leaves behind). Kept and
+       net are the same kind of figure, so on one base these are 24 and 33.6 months of profit, a ratio of 1.4. The shop also adds
+       0.7 x its capital as its own line; the company adds its gear and brand instead. Neither constant has a recorded source
+       (both date from before v624, which only added the trailing average and the ramp), so they are a game-balance choice, not
+       a measurement, and are left as they stand. */
     const multiple = keptAvg > 0 ? 24 : 0;
     const goodwill = keptAvg > 0 ? Math.round(keptAvg * 24 * ramp) : 0;
     const account = Math.round(Number(t.balance) || 0);

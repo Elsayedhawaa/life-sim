@@ -43,6 +43,7 @@
      empty-property bills are the country's own basket utilities.
    ========================================================================== */
 
+import { residentialGrossYield } from '../data/residentialYields.js';
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
@@ -170,12 +171,51 @@ export function conditionRentFactor(conditionPct) {
   return 0.55 + 0.5 * (clamp(Number(conditionPct) || 0, 0, 100) / 100);
 }
 
+/* Yield provenance lives with each benchmark in data/residentialYields.js. */
+export { residentialGrossYield } from '../data/residentialYields.js';
+export function lateChanceFor(reliability) {
+  return ((100 - clamp(Number(reliability) || 0, 0, 100)) / 100) * 0.15;
+}
+
+/* The market rent of the home before condition and the cycle: value times the country's yield for the year. */
+export function residentialMarketRentNative(S, prop) {
+  const countryId = prop.country || S.country;
+  const valueNative = Number(prop.nativeValue) > 0
+    ? Number(prop.nativeValue)
+    : convertCurrency(Number(prop.valueLocal) || 0, S.country, countryId, S.year);
+  const monthly = (valueNative * residentialGrossYield(countryId, S.year)) / 12;
+  return Math.max(1, Math.round(monthly));
+}
+
+/* A RENT NO TENANT IN THE COUNTRY CAN CARRY IS NOT A RENT. The top rung of the country's own board is the most anyone in
+   this game earns there, so a rent above a third of that cannot be paid by a tenant at all. The home then stands empty and
+   says why, rather than being let to someone who cannot pay it: a nurse on 940 EGP a month cannot pay 26,941, and a tenancy
+   that starts in arrears is a lie with a person's name on it. The value is not cut to make the rent fit; the value is the
+   property engine's number and this only reports what it implies. */
+export function rentAffordability(S, prop) {
+  const countryId = prop.country || S.country;
+  const cObj = getCountry(countryId);
+  const rentNative = effectiveMonthlyRentNative(S, prop);
+  const topPayNative = eraSalary((cObj.annualSalaryTiers2026.exec || 0) / 12, countryId, S.year);
+  return {
+    affordable: rentNative <= topPayNative * 3,
+    countryId,
+    countryName: cObj.name,
+    rentNative,
+    topPayNative,
+    rentLocal: effectiveMonthlyRentLocal(S, prop),
+    topPayLocal: Math.round(convertCurrency(topPayNative, countryId, S.country, S.year))
+  };
+}
+
 export function effectiveMonthlyRentNative(S, prop) {
   const L = normalizeLandlordState(S, prop);
   const market = marketStateFor(S, prop.country || S.country);
-  const base = Number(prop.nativeMonthlyRent) || 0;
+  const base = residentialMarketRentNative(S, prop);
   const modeMult = prop.tenantMode === 'short_term' ? 1.36 : 1;
-  return Math.round(base * conditionRentFactor(prop.conditionPct) * market.rentIndex * modeMult);
+  /* A rise the tenant agreed to at renewal is a premium on the market rent, held on the tenancy, not a new stored rent. */
+  const premium = 1 + (Number(L.rentPremiumPct) || 0) / 100;
+  return Math.max(1, Math.round(base * conditionRentFactor(prop.conditionPct) * market.rentIndex * modeMult * premium));
 }
 
 export function effectiveMonthlyRentLocal(S, prop) {
@@ -224,24 +264,28 @@ export function findTenant(S, prop, opts = {}) {
     return { ok: false, msg: 'Holiday lets take short stays, not a named long-term tenant. Switch to a long-term lease first.' };
   }
   const countryId = prop.country || S.country;
+  const afford = rentAffordability(S, prop);
+  if (!afford.affordable) {
+    return { ok: false, msg: `No tenant in ${afford.countryName} can pay ${formatMoney(afford.rentLocal, S.country)} a month for ${prop.name}: the home is priced above the local market.` };
+  }
   const employers = tenantEmployersFor(countryId);
   if (!employers.length) return { ok: false, msg: `No employers on record in ${getCountry(countryId).name} to find a tenant from.` };
-  /* THE TENANT'S PAY IS THE CAREER BOARD'S PAY FOR HIS JOB. The old rule set a tenant's income to at least 1.6 times the rent he was
-     found for, so a nurse renting a villa "earned" 112,069 a month against the board's 384 for a Staff Nurse. Now the tenant is
-     drawn from the jobs whose board pay can carry the rent (rent no more than 45% of the household's pay; a second earner counts
-     for 0.7 of a wage, GAME DESIGN, mine). If no local job can, nobody takes the place at that rent, and the empty flat says so. */
+  /* A TENANT EARNS WHAT THE BOARD PAYS FOR HIS JOB, at the lowest rung of that job's ladder whose pay keeps the rent at about a
+     third of it. Where no job's rung reaches a third, the tenant is on the highest board pay there is: the pay is never lifted
+     to fit the rent (that is how a nurse came to earn 112,069 a month), so the rent is simply a stretch and the tenancy shows
+     it in late months. A rent no tenant in the country could carry at all is refused before this point, by rentAffordability. */
   const rentNative = effectiveMonthlyRentNative(S, prop);
-  const cand = [];
+  const ladder = [];
   for (const title of TENANT_JOB_TITLES) for (const lvl of [0, 1, 2]) {
     const a = TITLE_TO_BOARD[title.toLowerCase()];
     if (!a) continue;
     const wage = boardWageForRung(countryId, S.year, a[0], Math.min(a[1] + lvl, 4));
-    if (wage > 0 && rentNative <= wage * 1.7 * 0.45) cand.push({ title, lvl, wage });
+    if (wage > 0) ladder.push({ title, lvl, wage });
   }
-  if (!cand.length) {
-    L.noTenantAtRent = { year: S.year, month: S.month, rentNative: Math.round(rentNative) };
-    return { ok: false, msg: `Nobody local can pay ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month for ${prop.name}: the rent is more than 45% of what a two-income household on the local job board earns.` };
-  }
+  const reach = ladder.filter(c => c.wage >= rentNative * 3 && !ladder.some(o => o.title === c.title && o.lvl < c.lvl && o.wage >= rentNative * 3));
+  const topWage = Math.max(0, ...ladder.map(c => c.wage));
+  const cand = reach.length ? reach : ladder.filter(c => c.wage === topWage);
+  if (!cand.length) return { ok: false, msg: `No tenant pay on record in ${getCountry(countryId).name} to find a tenant from.` };
   const pickC = cand[Math.floor(rand(S) * cand.length)];
   const jobTitle = pickC.title; /* the human title; the board line behind it is TITLE_TO_BOARD */
   const sectorTitle = pickC.title;
@@ -341,6 +385,23 @@ export function tickLandlordMonth(S, prop) {
   const toHouse = housePriceFactor(cid, S.year) || 1;
   prop.valueLocal = Math.round(Number(prop.valueBaseLocal) * (toHouse / fromHouse) * market.priceIndex);
 
+  /* One owner for the market rent: the derived figure is written into the field the property screens read, so no screen
+     prints a stored rent the lease does not charge. */
+  prop.nativeMonthlyRent = residentialMarketRentNative(S, prop);
+
+  /* A tenancy nobody in the country can pay cannot stand: the tenant leaves, and the arrears they already owe stay owed by
+     them as a personal receivable instead of vanishing with the tenancy record. */
+  if (L.tenant && !rentAffordability(S, prop).affordable) {
+    const t = L.tenant;
+    const owed = Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
+    if (owed > 0) {
+      S.money.personalReceivables ??= [];
+      S.money.personalReceivables.push({ id: `receivable_${prop.id}_${S.year}_${S.month}`, personId: t.personId, principal: owed, balance: owed, country: S.country, dueAt: S.year * 12 + S.month + 1, status: 'open', repaid: 0 });
+    }
+    endTenancy(S, prop, 'the rent is more than anyone in the country can pay for this home');
+    recordJournal(S, `${prop.name} is empty: the rent of ${formatMoney(rentAffordability(S, prop).rentLocal, S.country)} a month is more than anyone in ${rentAffordability(S, prop).countryName} can pay, because the home is priced above the local market.${owed > 0 ? ` ${t.name} still owes ${formatMoney(owed, S.country)} of it.` : ''}`, 'money');
+    return;
+  }
   if (!prop.rentedOut || prop.id === S.housing?.currentHomeId || prop.tenantMode === 'short_term') return;
 
   /* --- Void: no tenant, no rent, still bills. Search each month. --- */
@@ -534,12 +595,13 @@ export function landlordRentForMonth(S, prop) {
     offerArrearsDecision(S, prop, t, rentLocal);
     return result;
   }
-  /* A reliable tenant pays on time; an unreliable one is late. A tenant whose pay cannot carry the rent is late more often
-     the further the rent is above what a two-income household on his job earns (GAME DESIGN, mine). */
-  let lateChance = ((100 - t.reliability) / 100) * 0.6;
+  /* A reliable tenant pays on time; an unreliable one is late, but rarely: across the population this is one
+     tenancy-month in twenty (reliability averages 65, so (100 - 65) / 100 x 0.15 = 5.25%). A tenant whose pay cannot keep the
+     rent at a third of it is late more often the further the rent is above that third (GAME DESIGN, mine). */
+  let lateChance = lateChanceFor(t.reliability);
   { const pay = Number(S.people?.[t.personId]?.career?.monthlyIncomeLocal) || 0;
-    const stretch = pay > 0 ? effectiveMonthlyRentNative(S, prop) / (pay * 1.7) : 0;
-    if (stretch > 0.45) lateChance = Math.max(lateChance, Math.min(0.95, 0.1 + (stretch - 0.45) * 1.2));
+    const stretch = pay > 0 ? effectiveMonthlyRentNative(S, prop) / pay : 0;
+    if (stretch > 1 / 3) lateChance = Math.max(lateChance, Math.min(0.95, 0.1 + (stretch - 1 / 3) * 1.2));
     if (t.paymentPlan) lateChance *= 0.5; }
   if (rand(S) < lateChance) {
     t.lateMonths += 1;
@@ -812,7 +874,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     const acceptProb = clamp(0.55 + t.relationship / 200 - pct / 20 + marketAdj, 0.05, 0.95);
     const roll = rand(S);
     if (roll < acceptProb) {
-      prop.nativeMonthlyRent = Math.round((Number(prop.nativeMonthlyRent) || 0) * (1 + pct / 100));
+      L.rentPremiumPct = clamp((Number(L.rentPremiumPct) || 0) + pct, -50, 200);
       L.lease.monthsLeft = 12;
       L.lease.renewalOffered = false;
       t.relationship = clamp(t.relationship - 5);
@@ -821,7 +883,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     }
     if (rand(S) < 0.5) {
       const halfPct = Math.max(1, Math.round(pct / 2));
-      prop.nativeMonthlyRent = Math.round((Number(prop.nativeMonthlyRent) || 0) * (1 + halfPct / 100));
+      L.rentPremiumPct = clamp((Number(L.rentPremiumPct) || 0) + halfPct, -50, 200);
       L.lease.monthsLeft = 12;
       L.lease.renewalOffered = false;
       t.relationship = clamp(t.relationship - 3);

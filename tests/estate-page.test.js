@@ -82,14 +82,18 @@ function plainOf(S) {
   const S = build('gbr', 'christian');
   const plain = plainOf(S);
   assert.ok(!/Sharia Al-Fara/.test(plain), 'a UK death does not claim fara-id shares');
-  /* Until the England and Wales rules land, a UK death names the limit rather
-     than dividing a London estate by Cairo's shares. */
-  assert.ok(/cannot be settled in gbr yet/.test(plain), 'the UK page names the limit');
+  /* England and Wales: the spouse takes the fixed net sum for the date of
+     death and half the residue, the children share the other half equally,
+     and the parents take nothing while a child is alive. */
+  assert.ok(/Nour Bennett, wife/.test(plain), 'the wife is an heir');
+  assert.ok(!/father \(/.test(plain) && !/mother \(/.test(plain), 'no parent takes a share while children are living');
+  const shares = [...plain.matchAll(/\(([\d.]+)%\)/g)].map(m => Number(m[1]));
+  assert.ok(shares.length === 3, `spouse and two children, got ${shares.length}`);
+  assert.ok(shares[0] > 50, 'the spouse takes the legacy and half the residue, so more than half');
   assert.ok(!/Estate tax: 40%/.test(plain), 'no estate-tax note on the page');
   assert.ok(!/lp-fineprint/.test(plain), 'no fine-print paragraph where there is nothing to state');
   assert.deepEqual(hedgesIn(plain), [], 'the UK last page states the shares, not what it left out');
-  const shares = [...plain.matchAll(/\(([\d.]+)%\)/g)].map(m => Number(m[1]));
-  assert.equal(shares.length, 0, 'no shares are invented for a country whose rules are not recorded yet');
+
 }
 
 /* 3. No children and no living parent: the page says so instead of guessing. */

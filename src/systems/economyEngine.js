@@ -9,6 +9,7 @@ import{reviewPersonalReceivables}from'./personalReceivables.js';
 import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep } from './familyFortune.js';
 import {closePlayerLease,reconcilePlayerLease,recordPlayerRentDue,tickPlayerRentalDamage} from './playerTenancy.js';
 import { repairExitDebtLabels } from './businessLoans.js';
+import { listPhrase } from '../core/listPhrase.js';
 import{settleCompanyTrusts}from'./companyTrust.js';
 import{settleNpcCompanyHoldings}from './companyEstate.js';
 import{childFoodEquivalent,residentAdultChildren}from './custodyCosts.js';
@@ -1059,8 +1060,8 @@ export function settleHouseholdMonth(S) {
       /* v2.29 copy: plural-aware event phrasing (was "while A, B lasts") */
       const salaryNote = salaryMult !== 1
         ? (wEff.activeNames.length <= 1
-          ? `, pay at ${Math.round(salaryMult * 100)}% while ${wEff.activeNames.join(', ')} lasts${crisisExposureNote(wEff.salary, job.track)}`
-          : `, pay at ${Math.round(salaryMult * 100)}% while these world events last: ${wEff.activeNames.join(', ')}${crisisExposureNote(wEff.salary, job.track)}`)
+          ? `, pay at ${Math.round(salaryMult * 100)}% while ${listPhrase(wEff.activeNames)} lasts${crisisExposureNote(wEff.salary, job.track)}`
+          : `, pay at ${Math.round(salaryMult * 100)}% while these world events last: ${listPhrase(wEff.activeNames)}${crisisExposureNote(wEff.salary, job.track)}`)
         : '';
       netDelta += addIncome(pay.net, `Salary: ${job.employer} (${job.title}, ${job.payIndexYear || S.year} pay)${duty.grounded?' [ground duty, 50% base pay]':''}${salaryNote}`);
       summary.tax += (pay.incomeTax + pay.socialSecurity);

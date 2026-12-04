@@ -18,6 +18,7 @@
      numbers are game numbers.
    ========================================================================== */
 import { formatMoney } from '../data/countries.js';
+import { listPhrase } from '../core/listPhrase.js';
 import { worldEventEffects, crisisSalaryMultForTrack, crisisExposureNote } from './worldEvents.js';
 import { inflationRate } from '../data/economy.js';
 import { fitnessBand } from './mortalityModel.js';
@@ -118,7 +119,7 @@ export function salaryCauseRows(S) {
   const wEff = worldEventEffects(S, S.country);
   if ((wEff.salary || 1) !== 1) {
     const exposureNote = crisisExposureNote(wEff.salary, job.track);
-    rows.push({ label: 'The world outside', detail: `${wEff.activeNames.join(', ')}: pay across the country is at ${Math.round((wEff.salary || 1) * 100)}% while it lasts, yours is at ${Math.round(crisisSalaryMultForTrack(wEff.salary, job.track) * 100)}%${exposureNote}.` });
+    rows.push({ label: 'The world outside', detail: `${listPhrase(wEff.activeNames)}: pay across the country is at ${Math.round((wEff.salary || 1) * 100)}% while ${(wEff.activeNames || []).length <= 1 ? 'it lasts' : 'they last'}, yours is at ${Math.round(crisisSalaryMultForTrack(wEff.salary, job.track) * 100)}%${exposureNote}.` });
   }
   if (job.performance != null) {
     rows.push({ label: 'Your performance', detail: `Rated ${Math.round(job.performance)}/100 at work, reviews and raises follow it.` });
