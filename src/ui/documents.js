@@ -98,15 +98,21 @@ function buildMrzLines(passCountryCode, player, docNo, issuedYear, expiresYear, 
      said 20 August 1970 while the printed line above it said 25 December 1970: one record, two answers, on one
      page. The printed line reads birthYear/birthMonth/birthDay, so the strip reads them too, and the seed only
      stands in when the state genuinely holds no month or day. */
-  const yyBirth = String(player.birthYear || 1998).slice(-2);
+  const hasBirthYear = Number(player.birthYear) > 0;
   const bm = Number(player.birthMonth);
   const bd = Number(player.birthDay);
-  const mmBirth = (bm >= 1 && bm <= 12) ? String(bm).padStart(2, '0') : String(((seed % 12) + 1)).padStart(2, '0');
-  const ddBirth = (bd >= 1 && bd <= 31) ? String(bd).padStart(2, '0') : String(((seed % 27) + 1)).padStart(2, '0');
+  /* A FIELD THE RECORD DOES NOT HOLD PRINTS AS A FILLER, NOT AS A GUESS. ICAO's own filler is '<', and the
+     printed line beside the strip says "n/a" for the same missing value, so the page and the strip agree on
+     what is unknown instead of agreeing on an invented date. */
+  const yyBirth = hasBirthYear ? String(player.birthYear).slice(-2) : '<<';
+  const mmBirth = (hasBirthYear && bm >= 1 && bm <= 12) ? String(bm).padStart(2, '0') : '<<';
+  const ddBirth = (hasBirthYear && bd >= 1 && bd <= 31) ? String(bd).padStart(2, '0') : '<<';
   const sex = player.gender === 'f' ? 'F' : 'M';
-  const yyExp = String(expiresYear || 2030).slice(-2);
+  const hasExpiry = Number(expiresYear) > 0;
+  const yyExp = hasExpiry ? String(expiresYear).slice(-2) : '<<';
+  const expDate = hasExpiry ? `${yyExp}${mmBirth}${ddBirth}` : '<<<<<<';
   const cleanDoc = String(docNo).replace(/[^A-Z0-9]/g, '').padEnd(9, '0').slice(0, 9);
-  const line2Body = `${cleanDoc}7${cc}${yyBirth}${mmBirth}${ddBirth}4${sex}${yyExp}${mmBirth}${ddBirth}8`;
+  const line2Body = `${cleanDoc}7${cc}${yyBirth}${mmBirth}${ddBirth}4${sex}${expDate}8`;
   const line2 = (line2Body.padEnd(42, '<') + '06').slice(0, 44);
   return [line1, line2];
 }
@@ -128,7 +134,7 @@ export function renderPassportVisualHtml(S) {
   const booklets = passports.map(pp => {
     const passCountry = getCountry(pp.country);
     const spec = PASSPORT_SPECS[pp.country] || PASSPORT_SPECS.usa;
-    const expired = pp.expiresYear <= S.year;
+    const expired = Number(pp.expiresYear) > 0 && pp.expiresYear <= S.year;
     let coverColor = spec.cover;
     if (pp.country === 'gbr' && pp.issuedYear < 2020) coverColor = '#681D2B';
     return `
@@ -147,9 +153,9 @@ export function renderPassportVisualHtml(S) {
             <div style="font-size:0.6rem;font-weight:800;color:#7D7569;letter-spacing:0.08em">PASSPORT HOLDER</div>
             <div style="font-size:1rem;font-weight:800">${esc(S.player.fullName || `${S.player.firstName || ''} ${S.player.familyName || ''}`.trim())}</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px 12px;margin-top:6px;font-size:0.8rem">
-              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">BORN</span><strong>${S.player.birthYear} · ${esc(S.homeCity || '')}</strong></div>
+              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">BORN</span><strong>${S.player.birthYear || 'n/a'} · ${esc(S.homeCity || '')}</strong></div>
               <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">NATIONALITY</span><strong>${esc(passCountry.adjective)}</strong></div>
-              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">ISSUED → EXPIRES</span><strong class="mono">${pp.issuedYear} → ${pp.expiresYear}</strong></div>
+              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">ISSUED → EXPIRES</span><strong class="mono">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
               <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
             </div>
             <div style="margin-top:6px;font-size:0.8rem"><span style="font-size:0.6rem;font-weight:800;color:#7D7569">CITIZENSHIPS HELD: </span><strong>${esc(citizenshipNames)}</strong></div>
@@ -291,7 +297,7 @@ export function renderPassportDocumentHtml(S) {
   const spreads = passports.map((pp, pIdx) => {
     const passCountry = getCountry(pp.country);
     const spec = PASSPORT_SPECS[pp.country] || PASSPORT_SPECS.usa;
-    const expired = pp.expiresYear <= S.year;
+    const expired = Number(pp.expiresYear) > 0 && pp.expiresYear <= S.year;
     let coverColor = spec.cover;
     if (pp.country === 'gbr' && pp.issuedYear < 2020) {
       coverColor = '#681D2B'; // Pre-Brexit burgundy UK passport!
@@ -353,7 +359,7 @@ export function renderPassportDocumentHtml(S) {
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">GIVEN NAMES / الاسم</span><strong style="font-size:0.82rem">${esc((S.player.firstName || '').toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">NATIONALITY</span><strong style="font-size:0.82rem">${esc(passCountry.adjective.toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">DATE &amp; PLACE OF BIRTH</span><strong class="mono" style="font-size:0.78rem">${esc(birthDateText(S))} · ${esc(S.homeCity.toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">DATE OF ISSUE / EXPIRY</span><strong class="mono" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear} → ${pp.expiresYear}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">DATE OF ISSUE / EXPIRY</span><strong class="mono" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#7D7569">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
               </div>
             </div>
