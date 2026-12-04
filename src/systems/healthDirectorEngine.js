@@ -365,6 +365,17 @@ export function continueAsChild(S, childId) {
   const child = S.people[childId];
   if (!S.gameOver || S.player.alive!==false || !S.relations.childIds.includes(childId) || !child || !child.alive || S.legacyContinued) return null;
 
+  /* NOTHING MOVES UNTIL THE SHARES EXIST. The hand-over used to mark the life
+     continued and transfer the businesses before it knew whether the estate
+     could be divided at all, so a refusal came after the state had already
+     moved and could not be retried. The settlement is asked first, and a life
+     it cannot settle keeps its businesses, its flags and its death page. */
+  const gate = estateSettlement(S, 'player');
+  if (!gate.ok) {
+    recordJournal(S, gate.reason, 'money');
+    return null;
+  }
+
   /* v2.11 W4 — businesses are settled FIRST, before the estate is valued:
      a business with no living heir is sold at its real valuation and the
      proceeds land in the estate cash below; a business with a living
@@ -385,15 +396,21 @@ export function continueAsChild(S, childId) {
      settlement the will screen and the death card print, so the hand-over
      cannot drift from what the player was shown. The estate charge plan has
      already taken the charity bequest and tax out, hence chargesApplied. */
-  let perChildCashShare = 0;
-  const useFaraid = S.player.religion === 'muslim' && ['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country);
-  if (useFaraid && livingKids.length > 0) {
-    const settlement = estateSettlement(S, 'player', { pool: distributable, chargesApplied: true });
-    const mine = settlement.ok ? settlement.lines.find(l => l.id === childId) : null;
-    perChildCashShare = mine ? mine.amount : Math.round(distributable / Math.max(1, livingKids.length));
-  } else {
-    perChildCashShare = Math.round(distributable / Math.max(1, livingKids.length));
-  }
+  /* EVERY RECIPIENT IS PAID FROM THE SETTLEMENT, AND NOTHING ELSE PAYS. The
+     continuing child used to be paid by the fara'id lines while the other
+     children were paid from a pool and the whole remainder went to the
+     spouses, so the page could promise one split and the money leave by
+     another. The lines below are the same ones the will panel and the death
+     card print; each heir is credited once, by their own line. */
+  /* The pool handed to the settlement is the one the charge plan started from
+     (cash pool plus the charity it took), so the settlement strikes the same
+     charity the page printed - on what is left after the mahr, not before it.
+     Passing the post-charity pool with chargesApplied would take the charity
+     off the gross and quietly pay the heirs a different share than the will
+     panel and the death card showed. */
+  const settlement = estateSettlement(S, 'player', { pool: distributable + estate.charity });
+  const settlementLines = settlement.ok ? settlement.lines : [];
+  const perChildCashShare = (settlementLines.find(l => l.id === childId) || { amount: 0 }).amount;
   const netWorth = grossEstate;
   const childCashInDest = Math.round(convertCurrency(perChildCashShare, S.country, child.residenceCountry, S.year));
 
@@ -503,8 +520,30 @@ export function continueAsChild(S, childId) {
   nextS.estateSettlement=structuredClone(S.estateSettlement);
   nextS.companyTrusts=structuredClone(S.companyTrusts||[]);for(const entry of estate.named)if(entry.trust){const t=structuredClone(entry.trust);t.estateDebt=Math.round(convertCurrency(entry.charge,S.country,t.currency,S.year));nextS.companyTrusts.push(t);}for(const t of nextS.companyTrusts){t.trusteeId=remap(t.trusteeId);for(const x of t.beneficiaries)x.personId=remap(x.personId);remapInheritedCompany(t.company,remap);}
 
-  for(const kid of livingKids){if(kid.id===childId)continue;const owner=nextS.people[kid.id];if(!owner)continue;const units=useFaraid?(kid.gender==='m'?2:1):1,total=useFaraid?livingKids.reduce((n,k)=>n+(k.gender==='m'?2:1),0):livingKids.length,share=Math.round(kidsPool*units/Math.max(1,total));owner.career??={};owner.career.savingsLocal=(owner.career.savingsLocal||0)+convertCurrency(share,S.country,owner.residenceCountry||S.country,S.year);}
-  const spouses=(S.relations.spouseIds||[]).map(id=>nextS.people[id]).filter(p=>p?.alive);for(const sp of spouses){sp.career??={};sp.career.savingsLocal=(sp.career.savingsLocal||0)+convertCurrency(Math.round((distributable-kidsPool)/spouses.length),S.country,sp.residenceCountry||S.country,S.year);}
+  /* The deferred mahr is a debt, paid to her before the shares and marked
+     paid, so a second settlement of the same life finds nothing owed. */
+  if (settlement.mahr && settlement.mahr.owed > 0) {
+    const widow = nextS.people[remap(settlement.mahr.wifeId)];
+    if (widow) {
+      widow.career ??= {};
+      widow.career.savingsLocal = (widow.career.savingsLocal || 0)
+        + convertCurrency(settlement.mahr.owed, S.country, widow.residenceCountry || nextS.country, S.year);
+    }
+    const couple = (S.marriage?.couples || []).find(c => c.id === settlement.mahr.coupleId);
+    if (couple) couple.money.mahrDeferredPaid = couple.money.mahrDeferred;
+  }
+
+  /* Each heir's own line, credited once. The continuing child's share arrives
+     as inheritedCash on the new life; everyone else is credited in their own
+     currency, by the share the settlement gave them and by no other rule. */
+  for (const line of settlementLines) {
+    if (!line || line.id === childId) continue;
+    const owner = nextS.people[remap(line.id)];
+    if (!owner) continue;
+    owner.career ??= {};
+    owner.career.savingsLocal = (owner.career.savingsLocal || 0)
+      + convertCurrency(line.amount, S.country, owner.residenceCountry || nextS.country, S.year);
+  }
 
   for(const entry of estate.named){
     if(entry.trust)continue;

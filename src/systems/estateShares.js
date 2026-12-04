@@ -103,6 +103,44 @@ export function estateValue(S, deceasedId) {
   return { total: parts.reduce((n, p) => n + p.amount, 0), parts, country: d.residenceCountry || S.country };
 }
 
+/* THE WIFE'S DEFERRED MAHR IS A DEBT ON THE ESTATE, AND IT COMES FIRST.
+   Dar al-Ifta, "Is the wife entitled to take her deferred mahr before the
+   distribution of her husband's estate?" (2015): burial, then debts, then the
+   bequest, then the shares - the deferred mahr is a debt owed by the husband
+   and is paid to her in full before the estate is divided.
+   https://www.dar-alifta.org/en/fatwa/details/8301
+   So the charity base is struck AFTER the mahr, and the mahr comes off the top
+   once: a widow already paid it carries a paid figure and is never paid twice
+   from the same pot. */
+export function deferredMahrDebt(S, deceasedId) {
+  if (deceasedId !== 'player') return { owed: 0, wifeId: null, coupleId: null };
+  if ((S.player?.gender || 'm') !== 'm') return { owed: 0, wifeId: null, coupleId: null };
+  for (const c of S.marriage?.couples || []) {
+    if (!c || c.stage !== 'married') continue;
+    const owed = Math.max(0, Math.round((Number(c.money?.mahrDeferred) || 0) - (Number(c.money?.mahrDeferredPaid) || 0)));
+    if (owed > 0) return { owed, wifeId: (c.partners || []).find(pid => pid !== 'player') || null, coupleId: c.id };
+  }
+  return { owed: 0, wifeId: null, coupleId: null };
+}
+
+/* THE LAW A DEATH IS DIVIDED BY, IN ONE PLACE. The hand-over used to pay the
+   continuing child by fara'id and everyone else by an even split, and outside
+   the fara'id countries it skipped the settlement altogether. A country whose
+   shares are not recorded here says so instead of dividing by the wrong ones: the
+   last page, the will panel and the hand-over all read this, so none of them
+   can be the only one that knows the difference. */
+export function estateLawFor(S, deceasedId) {
+  const d = S.people?.[deceasedId] || (deceasedId === 'player' ? S.player : null);
+  const country = d?.residenceCountry || d?.country || S.country;
+  const religion = d?.religion || (deceasedId === 'player' ? S.player?.religion : null);
+  const faraid = ['egy', 'sau', 'uae', 'tur', 'mys'].includes(country) && religion === 'muslim';
+  if (faraid) return { ok: true, law: 'faraid', country };
+  return {
+    ok: false, law: 'unsupported', country,
+    reason: `This estate cannot be settled in ${country} yet: the shares a death divides by are recorded for Egypt, Saudi Arabia, the UAE, Turkey and Malaysia. Nothing has been transferred.`
+  };
+}
+
 /* The settlement the will screen, the death card and the hand-over all read.
    opts.pool overrides the money being divided (the hand-over divides what is
    left after the estate charge plan); opts.chargesApplied says that plan has
@@ -112,11 +150,17 @@ export function estateSettlement(S, deceasedId, opts = {}) {
   const h = heirsOf(S, deceasedId);
   const estate = estateValue(S, deceasedId);
   if (!d || !h) return { ok: false, reason: 'The save does not hold this person.', estate };
+  const law = estateLawFor(S, deceasedId);
+  if (!law.ok) return { ok: false, reason: law.reason, estate, law: law.law };
   const pool = Math.max(0, Math.round(opts.pool != null ? opts.pool : estate.total));
   const willPlan = d.willPlan || (deceasedId === 'player' ? S.willPlan : null) || null;
+  /* Debt before bequest: the deferred mahr leaves the estate first, and the
+     charity percentage is struck on what is left, not on the whole. */
+  const mahr = deferredMahrDebt(S, deceasedId);
+  const afterDebt = Math.max(0, pool - (mahr.owed || 0));
   const charityPct = opts.chargesApplied ? 0 : clampPct(willPlan?.charityPct);
-  const charity = Math.round(pool * charityPct / 100);
-  const distributable = pool - charity;
+  const charity = Math.round(afterDebt * charityPct / 100);
+  const distributable = afterDebt - charity;
   const hasChildren = h.children.length > 0;
   const lines = [];
   let fixed = 0;
@@ -170,8 +214,12 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     biggest.amount += rounding;
   }
   const primary = willPlan?.primaryHeirId ? (S.people?.[willPlan.primaryHeirId] || null) : null;
+  /* The widow's total is what she takes from this estate: her debt plus her
+     share, printed as one figure so nobody has to add two lines to check it. */
+  const wifeLine = mahr.wifeId ? lines.find(l => l.id === mahr.wifeId) : null;
   return {
     ok: true, estate, pool, charityPct, charity, distributable, lines,
+    mahr, widowTotal: (mahr.owed || 0) + (wifeLine ? wifeLine.amount : 0),
     primaryHeirName: primary && primary.alive ? (primary.fullName || primary.firstName) : null,
     total: estate.total,
   };

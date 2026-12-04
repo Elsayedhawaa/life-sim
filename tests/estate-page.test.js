@@ -82,12 +82,14 @@ function plainOf(S) {
   const S = build('gbr', 'christian');
   const plain = plainOf(S);
   assert.ok(!/Sharia Al-Fara/.test(plain), 'a UK death does not claim fara-id shares');
+  /* Until the England and Wales rules land, a UK death names the limit rather
+     than dividing a London estate by Cairo's shares. */
+  assert.ok(/cannot be settled in gbr yet/.test(plain), 'the UK page names the limit');
   assert.ok(!/Estate tax: 40%/.test(plain), 'no estate-tax note on the page');
   assert.ok(!/lp-fineprint/.test(plain), 'no fine-print paragraph where there is nothing to state');
   assert.deepEqual(hedgesIn(plain), [], 'the UK last page states the shares, not what it left out');
-  /* the shares are still printed */
   const shares = [...plain.matchAll(/\(([\d.]+)%\)/g)].map(m => Number(m[1]));
-  assert.ok(shares.length >= 2, `the UK page still names every heir, got ${shares.length}`);
+  assert.equal(shares.length, 0, 'no shares are invented for a country whose rules are not recorded yet');
 }
 
 /* 3. No children and no living parent: the page says so instead of guessing. */
