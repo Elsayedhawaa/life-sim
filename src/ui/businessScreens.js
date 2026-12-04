@@ -679,7 +679,10 @@ function teamHtml(S, biz, pl) {
   const serveItems = chainLast ? Math.round(Number(chainLast.serviceUnits) || 0) : 0;
   const wantItems = chainLast ? Math.round(Number(chainLast.wantedUnits) || Number(chainLast.unitsMonth) || 0) : 0;
   const limitWord = chainLast ? String(chainLast.limit || '') : '';
-  const perHeadItems = chainLast && staff.length ? Math.round(serveItems / staff.length) : 0;
+  /* WHAT ONE PAIR OF HANDS CAN SERVE IS THE ROTA'S OWN FIGURE. This divided the month's served items by everyone on the
+     payroll, so it counted the cleaner, the driver and the manager as hands at the counter: 1,887 on a coffee shop whose
+     hire row quotes 3,460 for one more person. The chain records what one person serves a month, and the row reads it. */
+  const perHeadItems = chainLast ? Math.round(Number(chainLast.itemsPerPersonMonth) || 0) : 0;
   /* WHAT THE SHOP NEEDS, BY POST. A supermarket floor has a rota with departments; a shop has posts, and the Team screen
      used to print only the people he holds, so firing the last person on a post left nothing on the screen saying the post
      was empty. One row per post this trade hires, with how many he has on it, and the licensed role the trade cannot run a
