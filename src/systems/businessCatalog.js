@@ -23,6 +23,7 @@ const CATALOG_ALIAS = { roastery_chain: 'cafe' };
 export function catalogVentureId(typeId) { return CATALOG_ALIAS[typeId] || typeId; }
 const getVentureCatalog = id => { const v = catalogVentureId(id); return WIRED_CATALOG_VENTURE_IDS.includes(v) ? getCatalogData(v) : null; };
 import { formatMoney } from '../data/countries.js';
+import { BAD_BATCH } from '../data/shopMishaps.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
 import { demandChain, chainLimit, SERVICE, itemsPerPerson } from './companyDemandChain.js';
@@ -313,6 +314,24 @@ export function displayCatalogFor(typeId) {
   return v !== typeId && WIRED_CATALOG_VENTURE_IDS.includes(v) ? getCatalogData(v) : null;
 }
 
+/* v615 - WHICH ROLES THE COUNTER ACTUALLY READS. The same rule catalogMonth uses (an item's role, plus the floor staff who
+   carry the same item), exposed so the mishap table can ask whether a person's absence can reach the counter at all: a
+   roastery's counter is its chefs and waiters, a shop whose items are rung up is its cashiers, and a cleaner's week off
+   moves nothing. */
+export function counterRolesFor(biz) {
+  const c = getVentureCatalog(biz && biz.typeId);
+  if (!c || !Array.isArray(c.items)) return [];
+  const frontage = biz.typeId !== 'software_studio';
+  const staff = Array.isArray(biz.staff) ? biz.staff : [];
+  const out = new Set();
+  for (const role of new Set(c.items.map(i => itemRoleFor(biz.typeId, i.prepRole || 'staff')))) {
+    for (const w of staff) {
+      const r = String(w.role || '').toLowerCase();
+      if (r === role || (frontage && (r === 'waiter' || r === 'server'))) out.add(r);
+    }
+  }
+  return [...out];
+}
 export function itemPriceMult(biz, itemId) {
   const m = Number(biz?.catalogPriceMult?.[itemId]);
   return Number.isFinite(m) && m > 0 ? Math.min(CATALOG_MAX_PRICE_MULT, Math.max(CATALOG_MIN_PRICE_MULT, m)) : 1;
@@ -372,7 +391,6 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     stockValue: Math.round(Math.max(0, Number((biz.shelf || {})[i2.id]) || 0) * Math.max(0.01, Number(shelfCosts(biz)[i2.id]) || Math.round(lp(i2.unitCostUsd2026) * 100) / 100 * supplierPriceMult(biz, i2.id)) * 100) / 100,
     pending: null, wip: null, history: []
   }));
-  const ledger = { version: 1, lastMonth: null, lastResult: null, items };
   const weightSum = items.reduce((a, x) => a + x.weight, 0) || 1;
   const load = items.reduce((a, x) => a + x.weight * x.load, 0) / weightSum;
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
@@ -388,7 +406,21 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
        so the hire screen offered a role that could not serve a single item. Every frontage shop's floor staff count
        toward whichever role the catalogue says does the work. */
     const onFloor = w => { const r = String(w.role || '').toLowerCase(); return r === role || (frontage && (r === 'waiter' || r === 'server')); };
-    const have = staff.filter(onFloor).length * STAFF_MINUTES_PER_MONTH + ownerMinutes;
+    /* v615 - A SICK PERSON COMES OFF THIS ROLE'S HOURS, NOT OFF THE TAKINGS. One person out for a week is about a fifth of
+       that person's month, so a role with one person on it loses a fifth of the counter and a role with five loses a
+       twentieth: the shop with one cashier feels it and the shop with five chefs barely does, without anyone sizing it. */
+    /* v615 - THE SHARE LANDS ON THE ROLE THE COUNTER READS, not on the payroll label. A waiter on the floor carries the same
+       cup a chef makes (v559), so a waiter off sick has to come off the same hours the counter counts, or the shop pays the
+       wage and feels nothing. The share is per role, so one person off is a fifth of a role of one and a twentieth of a
+       role of five. */
+    const outMap = levers.staffOut || {};
+    const outRoles = [...new Set(staff.filter(onFloor).map(w => String(w.role || '').toLowerCase()))];
+    const lostHands = Math.max(0, outRoles.reduce((a, r) => a + (Number(outMap[r]) || 0), 0));
+    const roleHands = staff.filter(onFloor).length;
+    /* THE SHARE IS OF THE ROLE'S OWN CAPACITY, which is what "per role" means: one person off is a fifth of a role with one
+       on it and a twentieth of a role with five, so the thinnest role on the counter is the one that can cap the shop. */
+    const outShare = roleHands > 0 ? Math.max(0, Math.min(1, lostHands / roleHands)) : 0;
+    const have = Math.max(0, roleHands * (1 - outShare) * STAFF_MINUTES_PER_MONTH) + ownerMinutes;
     const can = have / Math.max(.01, roleLoad);
     if (can < 1) shortages.push({ role, neededHours: Math.round(roleLoad), availableHours: Math.round(have / 60),
       line: `Nothing is served without a ${roleLabel(role)}: the staff have no hours for it. Hire one on the Team tab.` });
@@ -436,7 +468,22 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const hasShelf = !!biz.shelf && Object.keys(biz.shelf).length > 0;
   const stockBefore = {};
   for (const it of items) stockBefore[it.id] = Math.max(0, Number(it.stock) || 0);
-  const settled = settleItemLedger(ledger, { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: hasShelf, spoilageRate: hasShelf ? shelfSpoilageRate(biz.typeId) : 0 });
+  /* v615 - WHAT THE SHELF LOSES, AND THE BAD BATCH SIZED ON THIS MONTH'S OWN TAKINGS. A bad batch is proposed as points of
+     the month's takings, and this is the one function that knows what the month takes: it settles once to read the takings,
+     then turns the points into a rate on the shelf it is about to expire and settles again. Two settles, one shelf - the
+     ledger is rebuilt for the second pass, so nothing is expired twice and the shelf's draw still equals what sold plus
+     what spoiled. */
+  const settleWith = rate => settleItemLedger({ version: 1, lastMonth: null, lastResult: null, items: items.map(x => ({ ...x, history: [] })) },
+    { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: hasShelf, spoilageRate: hasShelf ? rate : 0 });
+  const baseRate = shelfSpoilageRate(biz.typeId) + Math.max(0, Number(levers.spoilageAdd) || 0);
+  let settled = settleWith(baseRate);
+  const batchPoints = hasShelf ? Math.max(0, Math.min(BAD_BATCH.maxPoints, Number(levers.batchPoints) || 0)) : 0;
+  if (batchPoints > 0) {
+    const shelfWorth = items.reduce((a, x) => a + (Number(x.stockValue) || 0), 0);
+    const takings = settled.rows.reduce((a, r) => a + (Number(r.revenue) || 0), 0);
+    const add = shelfWorth > 0 ? Math.min(BAD_BATCH.maxRateAdd, batchPoints * takings / shelfWorth) : 0;
+    if (add > 0) settled = settleWith(baseRate + add);
+  }
   const outItems = settled.rows.map(r => {
     const it = items.find(x => x.id === r.id) || {};
     return { id: r.id, label: it.name, expired: Math.round(Number(r.expired) || 0), expiredCost: Math.round((Number(r.expiredCost) || 0) * 100) / 100, shelfBefore: Math.round(stockBefore[r.id] || 0), role: it.role === 'staff' ? null : it.role, price: Math.max(0.01, Math.round(Number(r.price) * 100) / 100), unitCost: Math.max(0.01, Math.round((Number(it.input) || 0) * 100) / 100),

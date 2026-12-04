@@ -78,8 +78,10 @@ export function deliveryRoll(S, biz, inputId) {
   return (h >>> 8) / 16777216;
 }
 
-export function applySupplierMonth(S, biz, rand, itemIds = null) {
+export function applySupplierMonth(S, biz, rand, itemIds = null, opts = {}) {
   const notes = [];
+  const misses = [];
+  const off = Array.isArray(opts.off) ? opts.off : [];
   if (!biz) return { notes, shortInputs: {} };
   biz.supplierShortInputs = {};
   for (const inputId of Object.keys(INPUT_SUPPLIERS)) {
@@ -93,6 +95,8 @@ export function applySupplierMonth(S, biz, rand, itemIds = null) {
     const roll = rollDelivery(S, biz, inputId, rand);
     if (!roll.supplier) continue;
     if (!roll.failed) continue;
+    /* v615 - the line is priced by replaying the month with the miss switched off, so the miss has to be switchable */
+    if (off.includes('late_delivery')) { misses.push({ inputId, supplierName: roll.supplier.name, units: 0 }); continue; }
     let cut = 0;
     const shelf = biz.shelf || {};
     for (const itemId of shelfItems) {
@@ -104,11 +108,13 @@ export function applySupplierMonth(S, biz, rand, itemIds = null) {
       /* no shelf to halve: the month itself carries the loss */
       biz.supplierShortInputs[inputId] = true;
       notes.push(`${roll.supplier.name} missed the delivery: half of this month's stock is not there.`);
+      misses.push({ inputId, supplierName: roll.supplier.name, units: 0 });
     } else {
       notes.push(`${roll.supplier.name} missed the delivery: ${cut} units short this month.`);
+      misses.push({ inputId, supplierName: roll.supplier.name, units: cut });
     }
   }
-  return { notes, shortInputs: biz.supplierShortInputs };
+  return { notes, shortInputs: biz.supplierShortInputs, misses };
 }
 
 /* The price multiplier the goods line uses for one item, from the supplier that item is bought on. */

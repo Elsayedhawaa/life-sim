@@ -1885,6 +1885,10 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      multiplier on the people who walk past: the season is certain and named, the weather is rolled from its own deck so it
      never spends the shop's luck. Nothing is added to takings; the chain turns this into the rows the player already reads. */
   const variance = varianceFor(S, biz, opts.varianceOff);
+  /* v615 - THE SHOP'S OWN MISHAPS RIDE IN ON THE SAME LEVERS. Sick hours cut the rota the counter is priced from, and a bad
+     batch raises the shelf's spoilage rate; neither touches the takings line directly, which is the whole point of them. */
+  const mishaps = opts.mishaps || null;
+  const leversIn = { ...(opts.chainLevers || {}), ...(mishaps ? { staffOut: mishaps.staffOut, batchPoints: mishaps.batchPoints } : {}) };
   const demandBase = boost
     ? Math.max(0, biz.monthlyRev * wave * revMult * variance.mult * (Number(boost.mult) || 1) + (Number(boost.add) || 0))
     : biz.monthlyRev * wave * revMult * variance.mult;
@@ -1908,7 +1912,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     const ids = catalogItemIds(biz.typeId);
     if (!ids.length) return null;
     for (const id of ids) probe.shelf[id] = 1000000;
-    const p = catalogMonth(probe, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...(opts.chainLevers || {}), rampShare: openingRampShare(S, biz) });
+    const p = catalogMonth(probe, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, rampShare: openingRampShare(S, biz) });
     if (!p || !Array.isArray(p.items)) return null;
     const out = {};
     for (const it of p.items) out[it.id] = Number(it.units) || 0;
@@ -1927,7 +1931,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      money the shop had when the month began, so every settle of the same month buys the same stock. */
   if (biz.stockCashMonthKey === shelfMonthKey && Number.isFinite(Number(biz.stockCashMonthStart))) { /* already taken this month */ }
   else { biz.stockCashMonthKey = shelfMonthKey; biz.stockCashMonthStart = shopOwnMoney(biz); }
-  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...(opts.chainLevers || {}), rampShare: openingRampShare(S, biz) });
+  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, rampShare: openingRampShare(S, biz) });
   /* v572 - THE SHELF MOVES WITH THE SHOP. A shop fitted out at a new address serves nobody that month, but it has not
      sold or spoiled what it paid for either: the settle had already eaten the stock before the item lines were zeroed,
      so the shelf came back empty and the month after the move traded from nothing. The move month now keeps the shelf it
@@ -2078,7 +2082,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     revenue, rent, wages, other, courier, goods: cat && cat.cogs != null ? cat.cogs : null, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
-    variance: { causes: variance.causes, mult: variance.mult, capped: !!variance.capped }
+    variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }
   };
   if (stockOrder && stockOrder.units > 0) pl.stockOrder = stockOrder;
   if (shelfDraw) pl.shelfDraw = shelfDraw;

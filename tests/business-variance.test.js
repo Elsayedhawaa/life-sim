@@ -5,6 +5,7 @@ import { computeBusinessMonthFull } from '../src/systems/businessMonthly.js';
 import { shelfOrder, catalogItemIds } from '../src/systems/businessCatalog.js';
 import { seasonVector, seasonName, varianceFor, weatherFor, weatherRoll, SEASON, WEATHER, VARIANCE_CAP } from '../src/data/seasonCalendar.js';
 import { ramadanDaysByMonth, eidDate } from '../src/data/ramadanDates.js';
+import { ILLNESS, BAD_BATCH } from '../src/data/shopMishaps.js';
 
 /* Variance, stage one: the year has a shape and a month has a sky. Both are one multiplier on the people past the door, so
    nothing is added to takings, and each one's screen line is the month replayed without it, measured, not asserted. */
@@ -73,14 +74,16 @@ assert.equal(seasonName(1998, 6), 'Season');
   for (const id of catalogItemIds(biz.typeId)) shelfOrder(s, biz, id, 45);
   const clone = () => JSON.parse(JSON.stringify(s));
   const settle = (state, neutralise, month) => {
-    const keep = { base: { ...SEASON.base }, dip: SEASON.ramadanDip, lift: SEASON.eidLift, chance: WEATHER.map(w => w.chance) };
+    /* v615: a flat month is flat of every cause, including the ones that come from inside the shop */
+    const keep = { base: { ...SEASON.base }, dip: SEASON.ramadanDip, lift: SEASON.eidLift, chance: WEATHER.map(w => w.chance), ill: ILLNESS.ratePerPersonMonth, batch: BAD_BATCH.chancePerMonth };
     try {
-      if (neutralise) { for (let m = 1; m <= 12; m++) SEASON.base[m] = 1; SEASON.ramadanDip = 0; SEASON.eidLift = 0; for (const w of WEATHER) w.chance = 0; }
+      if (neutralise) { for (let m = 1; m <= 12; m++) SEASON.base[m] = 1; SEASON.ramadanDip = 0; SEASON.eidLift = 0; for (const w of WEATHER) w.chance = 0; ILLNESS.ratePerPersonMonth = 0; BAD_BATCH.chancePerMonth = 0; }
       state.month = month;
       return computeBusinessMonthFull(state, state.career.businesses.find(b => b.typeId === 'cafe'));
     } finally {
       for (let m = 1; m <= 12; m++) SEASON.base[m] = keep.base[m]; SEASON.ramadanDip = keep.dip; SEASON.eidLift = keep.lift;
       WEATHER.forEach((w, i) => { w.chance = keep.chance[i]; });
+      ILLNESS.ratePerPersonMonth = keep.ill; BAD_BATCH.chancePerMonth = keep.batch;
     }
   };
   let checked = 0;
@@ -94,8 +97,18 @@ assert.equal(seasonName(1998, 6), 'Season');
       assert.notEqual(l.amountLocal, 0, 'a line with no difference is not printed');
       assert.equal(typeof l.material, 'boolean');
     }
-    const sum = lines.reduce((a, l) => a + l.amountLocal, 0);
-    assert.equal(sum, Math.round(priced.revenue) - Math.round(flat.revenue), `month ${mm}: the lines add up to the month`);
+    /* v615 - A CAUSE CAN BE A TAKINGS CAUSE OR A SPOILAGE CAUSE, and each line is priced on the row it moves. The takings
+       lines add up to the takings difference and the spoilage lines to the spoilage difference; a line is never counted
+       against the wrong row. */
+    const sumT = lines.filter(l => l.measure !== 'spoilage').reduce((a, l) => a + l.amountLocal, 0);
+    const sumS = lines.filter(l => l.measure === 'spoilage').reduce((a, l) => a + l.amountLocal, 0);
+    assert.equal(sumT, Math.round(priced.revenue) - Math.round(flat.revenue), `month ${mm}: the takings lines add up to the takings`);
+    /* A TAKINGS CAUSE ALSO SHIFTS THE WRITE-OFF: the shelf that sells more has less left to expire, so the Spoilage row moves
+       without a cause of its own. The spoilage lines account for the spoilage difference apart from that shelf response,
+       which is what is left over here and never more than a couple of per cent of the takings difference. */
+    const spoilDiff = Math.round(priced.spoilage || 0) - Math.round(flat.spoilage || 0);
+    assert.ok(Math.abs(sumS - spoilDiff) <= Math.max(1, Math.round(Math.abs(sumT) * 0.03)),
+      `month ${mm}: the spoilage lines add up to the spoilage apart from the shelf's response (${sumS} vs ${spoilDiff})`);
     if (lines.length) checked++;
     /* the same month, priced and unpriced, leaves the life in the same place */
     const a = settle(clone(), false, mm), b = settle(clone(), false, mm);
