@@ -4303,11 +4303,11 @@ ${cn({title:"Staff Loan",facts:`the staff rate is the bank's own 1-year deposit 
         <div>
           <div class="muted" style="margin-bottom:8px">Vault Valuation: <strong class="figs">${k(y(Math.round(e.money.goldGrams21k*t),e.country))}</strong></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
-            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="5" ${e.money.cash>=t*5?"":"disabled"}>Buy 5g</button>
+            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="5" ${e.money.cash>=t*5?"":"disabled"}>Buy 5g \xB7 ${k(y(Math.round(t*5),e.country))}</button>
             ${e.money.cash<t*5?qe("Not enough cash for 5g of gold",`Need ${k(y(Math.round(t*5-e.money.cash),e.country))} more`):""}
-            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="20" ${e.money.cash>=t*20?"":"disabled"}>Buy 20g</button>
+            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="20" ${e.money.cash>=t*20?"":"disabled"}>Buy 20g \xB7 ${k(y(Math.round(t*20),e.country))}</button>
             ${e.money.cash<t*20?qe("Not enough cash for 20g of gold",`Need ${k(y(Math.round(t*20-e.money.cash),e.country))} more`):""}
-            <button class="btn btn-sm" data-action="buy-gold" data-grams="100" ${e.money.cash>=t*100?"":"disabled"}>Buy 100g Bar</button>
+            <button class="btn btn-sm" data-action="buy-gold" data-grams="100" ${e.money.cash>=t*100?"":"disabled"}>Buy 100g Bar \xB7 ${k(y(Math.round(t*100),e.country))}</button>
             ${e.money.cash<t*100?qe("Not enough cash for a 100g bar",`Need ${k(y(Math.round(t*100-e.money.cash),e.country))} more`):""}
             ${e.money.goldGrams21k>=1?`<button class="btn btn-sm" data-action="sell-gold" data-grams="${Math.min(10,e.money.goldGrams21k)}">Sell ${Math.min(10,e.money.goldGrams21k)}g</button>`:""}
           </div>
@@ -4318,7 +4318,6 @@ ${cn({title:"Staff Loan",facts:`the staff rate is the bank's own 1-year deposit 
     <div class="card">
       <div class="section-head">
         <h3>Markets you can invest in (${kh(e).length})</h3>
-        <span class="muted">Ticket: ${k(y(o,e.country,!0))}</span>
       </div>
       ${e.investments.length>0?`
         <div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
@@ -4338,7 +4337,7 @@ ${cn({title:"Staff Loan",facts:`the staff rate is the bank's own 1-year deposit 
         <div class="item-row">
           <div class="item-row-main">
             <strong>${k(fc(i,e.year))} ${i.shariaCompliant?"\xB7 \u2713 Sharia":""}</strong>
-            <span>Avg Return: ~${(i.meanReturn*100).toFixed(1)}%/yr \xB7 Yield: ${((i.dividendPct||0)*100).toFixed(1)}% \xB7 Risk: ${i.volatility>.25?"High":i.volatility>.12?"Moderate":"Low"}</span>
+            <span>Avg Return: ~${(i.meanReturn*100).toFixed(1)}%/yr${((i.dividendPct||0)*100).toFixed(1)===(i.meanReturn*100).toFixed(1)?"":` \xB7 Yield: ${((i.dividendPct||0)*100).toFixed(1)}%`} \xB7 Risk: ${i.volatility>.25?"High":i.volatility>.12?"Moderate":"Low"}</span>
           </div>
           <button class="btn btn-sm btn-primary" data-action="buy-asset" data-id="${i.id}" data-amt="${o}" ${e.player.age>=18&&e.money.cash>=o?"":"disabled"}>
             Invest ${k(y(o,e.country,!0))}
