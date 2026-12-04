@@ -19,15 +19,26 @@ import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoo
    Anything else that repeats more than three times in a life is a fault in the
    writing or in the mechanic. Do not add a pattern here to make a number go
    down: find where the line is written first. */
-/* School fees: one record per school year, stamped "(school year N)" and printing that year's fee. They match only because this test strips digits (13 years of one school = 13 records). */
-const LEDGER = /^(School fees: |Annual pay review at|Rent is reviewed yearly|Your parents paid another year of tuition|You and .* are drifting apart|.{1,30} has gone quiet|You called .* after about|You rang .* after about|After about # years|It has been about|Your landlord .{1,40} raised the rent on)/;
+/* School fees are NOT on this list, deliberately. One record per school year is correct, and it
+   is the year that makes it a new record, so the year stays in the key below: thirteen school
+   years read as thirteen records, and a second charge in the same year still reads as a repeat.
+   An exemption on "School fees: " would have hidden that second charge. */
+const LEDGER = /^(Annual pay review at|Rent is reviewed yearly|Your parents paid another year of tuition|You and .* are drifting apart|.{1,30} has gone quiet|You called .* after about|You rang .* after about|After about # years|It has been about|Your landlord .{1,40} raised the rent on)/;
 const C = ['egy', 'usa', 'gbr', 'deu', 'ind', 'bra', 'jpn', 'fra', 'can', 'aus', 'tur', 'uae'];
 let rs = 12345; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };
 const bad = [];
 for (const POL of ['fix', 'rnd']) C.forEach((c, i) => {
   const S = createNewLifeState({ seed: (POL === 'rnd' ? 9500 : 9000) + i, country: c, birthYear: 1990, gender: i % 2 ? 'f' : 'm' }); ensureExtendedState(S); S.pacing = 'monthly';
   const per = new Map(); let lastId = null;
-  const drain = () => { const out = []; for (const e of S.journal) { if (e.id === lastId) break; out.push(e); } if (S.journal[0]) lastId = S.journal[0].id; for (const e of out) { const k = String(e.text || '').replace(/[\d,.]+/g, '#').slice(0, 80); per.set(k, (per.get(k) || 0) + 1); } };
+  /* A record's identity is not always its words with the digits taken out: a school fee is
+   stamped with the school year it belongs to, and that year is what makes it a new record. */
+const keyOf = (t) => {
+  const s = String(t || '');
+  const year = (s.match(/\(school year (\d{4})\)/) || [])[1] || '';
+  const body = s.replace(/[\d,.]+/g, '#').slice(0, 80);
+  return year ? `${body} @${year}` : body;
+};
+const drain = () => { const out = []; for (const e of S.journal) { if (e.id === lastId) break; out.push(e); } if (S.journal[0]) lastId = S.journal[0].id; for (const e of out) { const k = keyOf(e.text); per.set(k, (per.get(k) || 0) + 1); } };
   for (let g = 0; g < 900 && S.player.age < 70 && !S.gameOver; g++) {
     if (S.activeScene) { try { resolveActiveSceneChoice(S, POL === 'rnd' ? Math.floor(rnd() * (S.activeScene.choices?.length || 1)) : (i % 3 ? 0 : (g % 2))); } catch (e) { S.activeScene = null; } } else advanceSingleTurn(S);
     drain();
