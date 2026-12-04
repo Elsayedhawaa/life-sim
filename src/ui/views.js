@@ -4436,7 +4436,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
       <div class="card">
         <div class="section-head">
           <h3>Household Staff (${S.housing.staff.length} Active${S.housing.staff.length ? ` · ${esc(formatMoney(S.housing.staff.reduce((t, x) => t + (Number(x.monthlyCostLocal) || 0), 0), S.country))}/mo` : ''}) & Rental Leases</h3>
-          ${(S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year) ? '' : '<span class="muted">A chauffeur drives you without a licence.</span>'}
+          ${/* v223 C2 - the chauffeur line is only true with no chauffeur on the books and no valid licence; a hired one is named as the driver. */ S.housing.staff.some(x => x.roleKey === 'driver') ? '<span class="muted">Your chauffeur drives you.</span>' : ((S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year) ? '' : '<span class="muted">Hire a chauffeur and they drive you without a licence.</span>')}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
           ${staffRoles.map(([rk, rv]) => {
