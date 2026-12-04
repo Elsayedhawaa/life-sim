@@ -22,7 +22,8 @@ import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { employeePerson } from './businessPeople.js';
 import { equipmentQuote, ASSET_TYPES, ASSET_TIERS, gearBookNow } from './companyEquipment.js';
 import { companyBuildDueNextMonth } from './propertyDev.js';
-import { lastSettledNet } from './settledMonths.js'; /* v624 - one runway definition, shared with businessRunway */ /* v586 - the runway's build part is the payment's own figure */
+import { lastSettledNet } from './settledMonths.js'; /* v624 - one runway definition, shared with businessRunway */
+import { businessValueParts } from '../data/businessValuation.js'; /* v624 - one valuation owner */
 import { operatingBase } from './companyOperatingContent.js';
 import { businessLoanTerms, takeBusinessLoan } from './businessLoans.js';
 import { eraDepositRates, wageFactor } from '../data/economy.js';
@@ -1482,26 +1483,16 @@ export function cutWages(S, b, percent = 0.1) {
 export function companyValuation(S, b) {
   const c = ensureConstruction(S, b);
   const h = (c.treasury.history || [])[0] || null;
+  /* the Profit row on the card is the last settled month, so it stays a one-month figure even though the goodwill term
+     is a trailing average */
   const kept = h ? Math.round((Number(h.net) || 0) + (Number(h.contractIn) || 0) - (Number(h.materials) || 0)) : 0;
+  /* v624 - THE CARD READS THE ONE VALUATION. gear, brand, goodwill and the money in the account come from
+     businessValueParts, the same function net worth and every sale read, so the card, the sale price and the balance
+     sheet cannot print three numbers for one company again. */
+  const parts = businessValueParts(b, S);
   /* v518 - the gear reads in the played year's money here and in the liquidation below, so Value and Sold for parts agree */
-  const gear = (b.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round(gearBookNow(l, S) * (Number(l.condition) || 0) / 100)), 0);
-  const brand = Math.round(Number(b.brandValue) || 0);
-  /* v624 - THE GOODWILL TERM IS THE TRAILING AVERAGE OF THE SETTLED MONTHS, AND IT RAMPS IN. One month set the whole
-     multiple here too, so a good month leaving the window moved a company by 24 x its profit in one month. The term is
-     the average of the newest 12 settled treasury months (the ledger stores 24), divided by the months that settled, with
-     the same linear ramp as the shop rule: 24 x min(1, settledMonths / 12). A month that never happened is not a month
-     that earned nothing; only a month that settled at zero counts as a zero. A losing average adds nothing: the asset
-     floor holds, because the gear is already priced at its condition and salvage prices the downside. */
-  const months = (c.treasury.history || []).filter(h => h && Number.isFinite(Number(h.net)))
-    .map(h => ({ year: Number(h.year) || 0, month: Number(h.month) || 0, kept: Math.round((Number(h.net) || 0) + (Number(h.contractIn) || 0) - (Number(h.materials) || 0)) }))
-    .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month))
-    .slice(0, 12);
-  const keptAvg = months.length ? months.reduce((n, m) => n + m.kept, 0) / months.length : 0;
-  const ramp = Math.min(1, months.length / 12);
-  const multiple = keptAvg > 0 ? 24 : 0;
-  const goodwill = keptAvg > 0 ? Math.round(keptAvg * 24 * ramp) : 0;
   const liquidation = (b.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : gearSalePrice(l, S)), 0);
-  return { kept, gear, brand, multiple, goodwill, value: gear + brand + goodwill, liquidation };
+  return { kept, gear: parts.gear, brand: parts.brand, multiple: parts.multiple, goodwill: parts.goodwill, account: parts.account, value: parts.value, liquidation };
 }
 
 export function listCompanyForSale(S, b, askPrice) {

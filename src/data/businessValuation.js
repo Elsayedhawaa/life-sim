@@ -1,6 +1,6 @@
 import{receivableValue}from'../systems/companyReceivables.js';
 import{wageFactor}from'./economy.js';
-import{equipmentAssetValue}from'../systems/companyEquipment.js';
+import{equipmentAssetValue,gearBookNow}from'../systems/companyEquipment.js';
 export function serverAssetValue(biz){const s=biz?.tech?.servers;if(!s)return 0;return [...(s.racks||[]),...(s.pending?[s.pending]:[])].reduce((n,r)=>n+Math.max(0,Math.floor((r.bookValue??r.cost??0)*.7*(r.condition??100)/100*(r.failed?.3:1))),0);}
 /* Game resale estimate, shared by portfolio, exits and net worth.
    Retained cash is a real separate pool; cumulative P&L is not cash. */
@@ -45,13 +45,40 @@ function settledRows(rows, cap) {
     if (!row) continue;
     const n = Number(row.net);
     if (!Number.isFinite(n)) continue;
-    out.push({ year: Number(row.year) || 0, month: Number(row.month) || 0, net: n });
+    out.push({
+      year: Number(row.year) || 0, month: Number(row.month) || 0, net: n,
+      kept: Math.round(n + (Number(row.contractIn) || 0) - (Number(row.materials) || 0))
+    });
   }
   out.sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
   return out.slice(0, cap);
 }
-export function businessValuation(biz) {
-  if (!biz || biz.dead) return 0;
+/* v624 - ONE VALUATION OWNER, ONE NUMBER, EVERYWHERE. A company used to be valued two ways: its own card read
+   companyValuation (gear + brand + goodwill) while net worth and every sale read businessValuation (0.7 x capital + the
+   earnings multiple), and neither counted the money in the company's account, so moving 30,000,000 into his own company
+   took 30,000,000 off his net worth. The parts are computed here once, and the card, the sale and net worth all read them:
+   - a construction company: gear at its condition + brand + 24 x ramp x the average kept of its settled months + the money
+     in its account, named as its own line, because a buyer gets that money too;
+   - every other business: 0.7 x capital + 33.6 x ramp x the average of its settled months + retained cash + assets. */
+function isSiteCompany(biz) {
+  return !!biz && (biz.enterprise?.sector === 'construction' || biz.customProfile?.sector === 'construction');
+}
+export function businessValueParts(biz, S) {
+  const empty = { value: 0, settledMonths: 0, multiple: 0, gear: 0, brand: 0, goodwill: 0, account: 0, capitalLine: 0, earnings: 0, cash: 0, assets: 0 };
+  if (!biz || biz.dead) return empty;
+  if (isSiteCompany(biz)) {
+    const t = biz.construction?.treasury || {};
+    const months = settledRows(t.history, 12);
+    const settled = months.length;
+    const keptAvg = settled ? months.reduce((n, m) => n + m.kept, 0) / settled : 0;
+    const ramp = Math.min(1, settled / 12);
+    const gear = (biz.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round(gearBookNow(l, S) * (Number(l.condition) || 0) / 100)), 0);
+    const brand = Math.round(Number(biz.brandValue) || 0);
+    const multiple = keptAvg > 0 ? 24 : 0;
+    const goodwill = keptAvg > 0 ? Math.round(keptAvg * 24 * ramp) : 0;
+    const account = Math.round(Number(t.balance) || 0);
+    return { ...empty, gear, brand, multiple, goodwill, account, settledMonths: settled, value: gear + brand + goodwill + account };
+  }
   let months = settledRows(biz.history, 12);
   if (!months.length) {
     const n = Number(biz.lastPL && biz.lastPL.net);
@@ -60,8 +87,15 @@ export function businessValuation(biz) {
   const settled = months.length;
   const avgNet = settled ? months.reduce((sum, m) => sum + m.net, 0) / settled : 0;
   const ramp = Math.min(1, settled / 12);
-  const equity = Math.max(0, Math.min(1, (biz.equityOwned ?? 100) / 100));
-  return Math.round((Math.max(0, Number(biz.capitalInvested) || 0) * .7 + Math.max(0, avgNet) * 12 * 2.8 * ramp + Math.max(0, Number(biz.retainedCash) || 0)+serverAssetValue(biz)+equipmentAssetValue(biz)+receivableValue(biz)) * equity);
+  const capitalLine = Math.round(Math.max(0, Number(biz.capitalInvested) || 0) * .7);
+  const earnings = Math.round(Math.max(0, avgNet) * 12 * 2.8 * ramp);
+  const cash = Math.max(0, Number(biz.retainedCash) || 0);
+  const assets = serverAssetValue(biz) + equipmentAssetValue(biz) + receivableValue(biz);
+  return { ...empty, capitalLine, earnings, cash, assets, settledMonths: settled, value: capitalLine + earnings + cash + assets };
+}
+export function businessValuation(biz, S) {
+  const equity = Math.max(0, Math.min(1, (biz?.equityOwned ?? 100) / 100));
+  return Math.round(businessValueParts(biz, S).value * equity);
 }
 export function businessSalvage(biz) {
   const equity = Math.max(0, Math.min(1, (biz?.equityOwned ?? 100) / 100));

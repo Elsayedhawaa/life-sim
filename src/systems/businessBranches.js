@@ -433,7 +433,7 @@ export function sellBranch(S, branchId) {
   const branch = findBranch(S, branchId);
   if (!branch) return { ok: false, msg: 'No such branch.' };
   const parent = (S.career.businesses || []).find(b => b && b.id === branch.parentBusinessId);
-  const valuation = businessValuation(branch);
+  const valuation = businessValuation(branch,S);
   const result = sellBusiness(S, branch.id);
   return { ...result, valuation, branchName: branch.name };
 }
@@ -508,7 +508,7 @@ export function renderBranchesHtml(S, biz) {
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
           ${!b.manager ? `<button class="btn btn-sm" data-action="biz-branch-hire-manager" data-biz="${escHtml(b.id)}">Hire a manager</button>` : ''}
-          <button class="btn btn-sm" data-action="biz-branch-sell" data-biz="${escHtml(b.id)}">Sell (valuation ${formatMoney(businessValuation(b), bookOf(b))})</button>
+          <button class="btn btn-sm" data-action="biz-branch-sell" data-biz="${escHtml(b.id)}">Sell (valuation ${formatMoney(businessValuation(b,S), bookOf(b))})</button>
           <button class="btn btn-sm" data-action="biz-branch-close" data-biz="${escHtml(b.id)}">Close (salvage ${formatMoney(Math.round((b.capitalInvested || 0) * 0.5), bookOf(b))})</button>
         </div>
       </div>`;
