@@ -163,6 +163,35 @@ for (const [kind, expect] of [['payday', /You borrowed 5,000 EGP from the corner
   fired['property sale'] = 1;
 }
 
+/* The two small inconsistencies: a sibling choice that spent the same fee and said nothing, and the trust
+   releasing its cash with only a toast. */
+{
+  const ev = EVENTS_MONEY_HEALTH_CAREER.find(e => e.id === 'ev_career_language_course');
+  const s = createNewLifeState({ country: 'egy', seed: 13 }); ensureExtendedState(s);
+  s.player.age = 30; s.money.cash = 100000;
+  const scene = ev.build(s, {});
+  const coast = scene.choices.find(c => /coast/i.test(String(c.label)));
+  const before = s.journal.length, cash = s.money.cash;
+  coast.effect(s);
+  assert.equal(s.journal.length, before + 1, 'the coast choice writes one line');
+  assert.match(String(s.journal[0].text), /You enrolled in the language course for [\d,]+ EGP but coasted\./, 'the coast line names the same fee its sibling names');
+  assert.ok(s.money.cash < cash, 'the coast choice still spends the fee');
+  fired['course fee'] = 1;
+}
+{
+  const { releaseCompanyTrust } = await import('../src/systems/companyTrust.js');
+  const s = createNewLifeState({ country: 'egy', seed: 14 }); ensureExtendedState(s);
+  s.player.age = 40; s.money.cash = 0;
+  const company = { id: 'b9', name: 'Test Co', figuresCurrency: 'egy', equityOwned: 100, familyCoOwners: [] };
+  const t = { id: 'trust_b9', company, trusteeId: 'player', monthlyFee: 100, currency: 'egy', beneficiaries: [{ personId: 'player', fraction: 1 }], cash: 12000, estateDebt: 0, status: 'active', history: [], releaseAge: 18 };
+  s.companyTrusts = [t];
+  const before = s.journal.length;
+  assert.ok(releaseCompanyTrust(s, t), 'the trust releases');
+  assert.equal(s.journal.length, before + 1, 'the trust release writes one line');
+  assert.match(String(s.journal[0].text), /The Test Co trust released its cash to you: [\d,]+ EGP\./, 'the release line names the amount');
+  fired['trust release'] = 1;
+}
+
 const missing = Object.entries(fired).filter(([, n]) => n === 0).map(([k]) => k);
 assert.deepEqual(missing, [], 'money flows that never wrote a line naming the amount: ' + missing.join(', '));
 assert.deepEqual(noFigure, [], 'money lines without their figure:\n' + noFigure.slice(0, 10).join('\n'));

@@ -7593,9 +7593,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
           {
             label: "Enrol and coast",
             effect: (st) => {
-              walletMove(st, -A, 'Enrol and coast', 'career');
+              moneyEvent(st, -A, { line: m => `You enrolled in the language course for ${m} but coasted. The certificate still helped.`, label: 'Enrol and coast', category: 'career' });
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + (+1));
-              recordJournal(st, `You enrolled in the language course but coasted. The certificate still helped.`, 'career');
             },
           },
           {
