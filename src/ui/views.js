@@ -1910,7 +1910,14 @@ function renderTenantsCardHtml(S) {
     if (!t || !person) continue;
     const cid = prop.country || person.residenceCountry || S.country;
     const pay = Number(person.career && person.career.monthlyIncomeLocal) || 0;
-    const standing = t.eviction ? 'eviction running' : t.jobLost ? 'out of work' : (t.arrearsLocal || 0) > 0 ? `owes ${formatMoney(Math.round(t.arrearsLocal), S.country)}` : t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'}, paid up` : 'pays on time';
+    /* P4 item 3 - THE LATE COUNT IS CARRIED BESIDE THE BALANCE. It printed only when nothing was owed ("3 late payments, paid up"), so
+       a tenant 536,702 behind read as "owes 536,702" with no count of the months behind it, and the diary is deliberately quiet about a
+       run of misses at the cap. The count is the counter that silence belongs to. */
+    const lateBit = t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'}` : '';
+    const standing = t.eviction ? 'eviction running'
+      : t.jobLost ? `out of work${lateBit ? `, ${lateBit}` : ''}`
+      : (t.arrearsLocal || 0) > 0 ? `owes ${formatMoney(Math.round(t.arrearsLocal), S.country)}${lateBit ? `, ${lateBit}` : ''}`
+      : lateBit ? `${lateBit}, paid up` : 'pays on time';
     rows.push(`<div class="item-row"><div class="item-row-main"><strong>${esc(person.fullName)}</strong> <span class="muted">· ${esc(person.age)} · ${esc(getCountry(cid).name)}</span><span style="display:block">${esc(t.jobTitle)} at ${esc(t.employer)}${pay > 0 ? `, ${esc(formatMoney(pay, cid, true))}/mo` : ''}. Rents ${esc(prop.name)}, ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'}, ${esc(standing)}.</span></div></div>`);
   }
   if (!rows.length) return '';
