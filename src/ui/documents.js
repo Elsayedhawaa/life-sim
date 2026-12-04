@@ -333,8 +333,15 @@ export function renderPassportDocumentHtml(S) {
     const docNo = String(pp.number || pp.docNo || '').replace(/[^A-Z0-9]/g, '');
     const [mrz1, mrz2] = buildMrzLines(icaoCode, S.player, docNo, pp.issuedYear, pp.expiresYear, S.seed + pIdx);
 
-    const milStatus = S.legal.military?.applicable && pp.country === S.homeCountry
-      ? (S.legal.military.travelPermitted ? 'EXIT PERMIT CLEARED' : 'CONSCRIPTION EXIT HOLD')
+    /* A DOCUMENT PRINTS A HOLD, NEVER A PERMISSION. "EXIT PERMIT CLEARED" was a
+       dateless, eventless stamp that flipped silently with the conscription
+       status, so the booklet could say travel was cleared for a player who is
+       under a hold the moment the status changes. The stamp now exists only
+       when travel is NOT permitted and it names the status that holds him; when
+       travel is cleared the passport says nothing, because the Education tab's
+       military row owns that fact and explains it. */
+    const milHold = S.legal.military?.applicable && pp.country === S.homeCountry && !S.legal.military.travelPermitted
+      ? `TRAVEL HOLD${S.legal.military.status ? ` · ${String(S.legal.military.status).replace(/_/g, ' ').toUpperCase()}` : ''}`
       : null;
 
     return `
@@ -402,9 +409,9 @@ export function renderPassportDocumentHtml(S) {
               ${w129TripOverflow > 0 ? `
                 <span class="mono" style="font-size:0.61rem;font-weight:800;color:#6B6257;padding:2px 4px">+${w129TripOverflow} MORE STAMPED JOURNEYS</span>
               ` : ''}
-              ${milStatus ? `
-                <span style="padding:2px 7px;border:1.4px dashed ${S.legal.military.travelPermitted ? '#186A47' : '#B42318'};border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.61rem;font-weight:800;color:${S.legal.military.travelPermitted ? '#186A47' : '#B42318'}">
-                  ${milStatus}
+              ${milHold ? `
+                <span style="padding:2px 7px;border:1.4px dashed #B42318;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.61rem;font-weight:800;color:${S.legal.military.travelPermitted ? '#186A47' : '#B42318'}">
+                  ${milHold}
                 </span>
               ` : ''}
             </div>
