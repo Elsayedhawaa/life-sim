@@ -571,6 +571,8 @@ function moneyHtml(S, biz, net, pl, hasPL) {
      what reached him and the row below names the part the shop kept. */
   const shopKeptForStock = Math.max(0, Math.round(Number(pl.shelfPaidFromMonth) || 0));
   const keep = (Number(net.net) || 0) - shopKeptForStock;
+  /* v607 - THE KEPT ROW PRINTS ONLY WHEN IT DIFFERS FROM PROFIT. On a month with no tax the two rows carried the same figure
+     twice in one column; the builder's rule is one answer per month, so a no-tax month shows Profit alone. */
   const history = (Array.isArray(biz.history) ? biz.history : []).slice(-6).reverse();
   return `${fundHtml}
     <div class="bd-tiles">
@@ -586,7 +588,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     ${lines}
     ${row('Profit', signed(S, profit, country), 'total')}
     ${Number(net.tax) ? row(pl.taxLabel || 'Tax', cost(S, net.tax, country)) : ''}
-    ${row('Kept', signed(S, keep, country), 'total')}
+    ${Math.round(keep) !== Math.round(profit) ? row('Kept', signed(S, keep, country), 'total') : ''}
     ${(() => {
       /* v591 — CONTRACT WORK IS NOT A TAKING UNTIL THE CLIENT PAYS. A construction company on a 58,800 job read TAKINGS 0,
          because a claim is raised for the month's work and the client then has 60 days to pay it (5% is held until
@@ -1482,7 +1484,11 @@ function renderBranchArea(S, branch, area) {
   if (area === 'money' && hasPL) {
     /* THE ROWS ADD UP TO THE HEADER. A branch's month carries tax the same way its parent's does; leaving it out made the
        ledger stop short of the figure on the card (Manchester: profit +49,522, tax 13,403, kept +36,119). */
-    return `${row('Takings', money(S, net.revenue, country), 'strong')}${businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country))).join('')}${row('Profit', signed(S, pl.profit != null ? pl.profit : net.net, country), 'total')}${Number(net.tax) ? row('Tax', cost(S, net.tax, country)) : ''}${row('Kept', signed(S, net.net, country), 'total')}`;
+    /* v607 - THE KEPT ROW PRINTS ONLY WHEN IT DIFFERS FROM PROFIT, the rule the parent's money tab now follows: a branch's
+       month with no tax had Profit and Kept as the same figure twice in one column. */
+    const bProfit = Number(pl.profit != null ? pl.profit : net.net) || 0;
+    const bKept = Number(net.net) || 0;
+    return `${row('Takings', money(S, net.revenue, country), 'strong')}${businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country))).join('')}${row('Profit', signed(S, bProfit, country), 'total')}${Number(net.tax) ? row('Tax', cost(S, net.tax, country)) : ''}${Math.round(bKept) !== Math.round(bProfit) ? row('Kept', signed(S, bKept, country), 'total') : ''}`;
   }
   /* TWO FIGURES, EACH IN ITS OWN WORDS. The payroll desk printed "Payroll + benefits 1,251 EGP/mo" and this tab printed
      "Wages, last month 1,880 EGP", which read as one number changing its mind. They are two different months: 1,251 is the
