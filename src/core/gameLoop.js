@@ -36,7 +36,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
 import { getHousingFor } from '../data/institutions.js';
-import { restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene } from '../systems/soulEngine.js';
+import { countryInSentence, restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene } from '../systems/soulEngine.js';
 import { restoreKeysScene, restoreHomeScene, districtPpmFor } from '../systems/familyFortune.js';
 import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jobRecordRepair.js';
 import { tickFamilyFortuneYearly, tickFamilyFortuneMonthly } from '../systems/familyFortune.js';
@@ -366,7 +366,7 @@ function emitHistoricalHeadlineIfAny(S) {
   const line = cObj.historicalHeadlines?.[S.year];
   if (line && !S.cooldowns[`hist_${S.country}_${S.year}`]) {
     S.cooldowns[`hist_${S.country}_${S.year}`] = 999999;
-    recordJournal(S, `${S.year} in ${cObj.name}: ${line}`, 'world');
+    recordJournal(S, `${S.year} in ${countryInSentence(S.country)}: ${line}`, 'world');
   }
 }
 

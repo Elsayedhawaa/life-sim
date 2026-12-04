@@ -158,7 +158,7 @@ import {
   CIVIL_LAWSUITS,
   V1_CRIMES
 } from '../data/megaCareerEduMedical.js';
-import { generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal, relationLabelText } from '../systems/soulEngine.js';
+import { countryInSentence, generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal, relationLabelText } from '../systems/soulEngine.js';
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
@@ -1751,7 +1751,7 @@ export function renderLegacyScreenHtml(S) {
           <div class="scene-choices">
             ${sum.livingChildren.map(ch => `
               <button type="button" class="choice-btn" data-action="continue-as-child" data-id="${ch.id}">
-                Continue as ${esc(ch.fullName)} (Age ${ch.age}, ${esc(ch.career.title)} in ${esc(getCountry(ch.residenceCountry).name)}) →
+                Continue as ${esc(ch.fullName)} (Age ${ch.age}, ${esc(ch.career.title)} in ${esc(countryInSentence(ch.residenceCountry))}) →
               </button>
             `).join('')}
           </div>
