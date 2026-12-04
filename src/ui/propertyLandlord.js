@@ -129,8 +129,14 @@ function renderTenantCardHtml(S, prop) {
     : `<div style="margin:6px 0"><span class="muted">No deposit held on this property.</span></div>`);
 
   /* P4(c) - "0 months left" was printed for months while a renewal sat unanswered. A lease waiting on the player says so. */
+  /* P4 item 9 - ONE WORD, TWO NUMBERS. The property card above this panel said "house prices strong (+7% real)" while the panel said
+     "Market Falling (×0.88)". Both are true of what they measure - the villa's value rose with Egypt's house prices while the rent
+     cycle sits 12% below its baseline - but the same word for two things reads as a contradiction. Rents are named here; house prices
+     are named there. */
+  const rentCycleWords = sum.market.state === 'falling' ? 'the fall in rents'
+    : sum.market.state === 'rising' ? 'the rise in rents' : 'flat rents';
   const leaseLine = t ? `
-    <div style="margin:6px 0"><strong>${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? 'Renewal waiting for your answer' : `Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left`}</strong> <span class="muted">${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? 'The 12-month lease is up: renew, raise the rent or sell with the tenant in place, or they leave and the home is empty. ' : 'of a 12-month lease '}at <strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> (condition ${Math.round(sum.conditionPct)}% and the ${esc(sum.market.label.toLowerCase())} market are already in that rent).</span></div>` : '';
+    <div style="margin:6px 0"><strong>${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? 'Renewal waiting for your answer' : `Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left`}</strong> <span class="muted">${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? 'The 12-month lease is up: renew, raise the rent or sell with the tenant in place, or they leave and the home is empty. ' : 'of a 12-month lease '}at <strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> (condition ${Math.round(sum.conditionPct)}% and ${esc(rentCycleWords)} are already in that rent).</span></div>` : '';
 
   const damageHtml = openDamage.length ? `
     <div style="margin:6px 0">
@@ -181,7 +187,7 @@ function renderTenantCardHtml(S, prop) {
   return `
     <div style="border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px">
       <strong>${esc(prop.name)}${prop.country !== S.country ? ` (${esc(getCountry(prop.country).name)})` : ''}</strong>
-      <span class="muted"> · Condition <strong>${Math.round(sum.conditionPct)}%</strong> · Rent <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.gross, S.country))}/mo</strong>, agent fee <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.fee, S.country))}</strong>, you receive <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.net, S.country))}</strong> · Market ${esc(sum.market.label)} (×${sum.market.rentIndex})</span>
+      <span class="muted"> · Condition <strong>${Math.round(sum.conditionPct)}%</strong> · Rent <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.gross, S.country))}/mo</strong>, agent fee <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.fee, S.country))}</strong>, you receive <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.net, S.country))}</strong> · Rents ${esc(sum.market.label)} (×${sum.market.rentIndex})</span>
       ${tenantLine}
       ${depositLine}
       ${leaseLine}

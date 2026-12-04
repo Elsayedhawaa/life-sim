@@ -552,6 +552,14 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
 }
 
 
+/* P4 item 9 - one owner for the words on a home's value, read by the tick and by the property card. It names house prices, because
+   the market is also the rent cycle, and a card saying "strong housing market (+7% real)" beside a panel saying "Market Falling"
+   reads as a contradiction when both numbers are right. */
+export function housingMarketLabel(realGain) {
+  const g = Number(realGain) || 0;
+  return g <= -0.08 ? 'house prices falling' : g < -0.01 ? 'house prices soft' : g < 0.03 ? 'house prices steady' : g < 0.10 ? 'house prices strong' : 'house prices booming';
+}
+
 /* Revalue properties & cars annually with local inflation / depreciation */
 export function tickAssetsAnnually(S) {
   /* v2.11 W3: commercial premises condition decays −5/yr like cars. */
@@ -566,7 +574,10 @@ export function tickAssetsAnnually(S) {
     /* The card's "market" line states what the value really did: the index against inflation. The old hash-drawn cycle (-14%..+7%)
        moved the price in the tick and in nothing else, so it is no longer drawn here. */
     const realGain = (1 + hInf) / (1 + inf) - 1;
-    const label = realGain <= -0.08 ? 'falling housing market' : realGain < -0.01 ? 'soft housing market' : realGain < 0.03 ? 'steady housing market' : realGain < 0.10 ? 'rising housing market' : 'booming housing market';
+    /* P4 item 9 - THE LABEL NAMES HOUSE PRICES. It said "strong housing market" on the property card while the landlord panel said
+       "Market Falling (×0.88)" about the rent cycle: one word for two numbers, read as a contradiction. This one is about the home's
+       value, so it says so. */
+    const label = housingMarketLabel(realGain);
     prop.lastMarketChange={year:S.year,realChange:Math.round(realGain*1000)/1000,label};
     const oldValue = Math.round(Number(prop.valueLocal) || 0);
     const fxBefore = convertCurrency(1, pCountry, S.country, S.year - 1), fxNow = convertCurrency(1, pCountry, S.country, S.year);
