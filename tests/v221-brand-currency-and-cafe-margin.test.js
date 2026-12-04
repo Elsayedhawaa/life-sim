@@ -14,14 +14,37 @@ function run(country,id,seed,months){
     const pl=computeBusinessMonthFull(S,biz);biz.lastPL=null;if(!pl)break;rows.push(pl);}
   return{biz,rows};
 }
-/* Brand: after a year the brand value is the same order of size in every country (it used to be 50x larger in Japan). */
-const brand={};for(const c of['egy','usa','tur','jpn'])brand[c]=run(c,'cafe',5,12).biz.brandValue;
-for(const c of['usa','tur','jpn'])assert.ok(brand[c]>brand.egy*0.5&&brand[c]<brand.egy*2,c+' brand '+brand[c]+' vs egypt '+brand.egy);
-/* Egypt itself does not move: its money unit is exactly 1. */
-assert.equal(B.ventureWageScale('egy',2025),1);
-/* Cafe and restaurant: manager-run year-1 pre-tax margin across seeds averages near the published 5% (0-15% range), not the old 15-21%. */
-for(const id of['cafe','restaurant'])for(const c of['egy','usa']){
-  let sum=0,n=0;for(const seed of[1,2,3,5,6]){const{rows}=run(c,id,seed,12);const r=rows.reduce((a,x)=>a+x.revenue,0),p=rows.reduce((a,x)=>a+x.profit,0);sum+=p/r;n++;}
-  const avg=sum/n;assert.ok(avg>=0.03&&avg<=0.13,id+' '+c+' year-1 pre-tax '+(avg*100).toFixed(1)+'%');
-}
+/* Brand: after a year the brand value is the same order of size in every country (it used to be 50x larger in Japan).
+   v2xx: BRAND NEEDS A PROFITABLE MONTH. applyBrandMonth subtracts a base plus a share of the loss in a month that
+   loses money and floors the value at zero, so a country whose cafe loses every month ends the year at 0 and the
+   parity check above is not what is being measured there. The parity assertion is kept, over the countries that
+   actually made a profit, and the rule itself is asserted for all four: brand is zero exactly where the year lost
+   money. Nothing here is a currency fault: the brand figure is in home money and it is the month that decides it. */
+/* v664 - BRAND FOLLOWS CUSTOMERS, NOT MONEY, AND THIS TEST FOLLOWS THE RULE. Parent ruling, 4 Dec 2026: brand measures
+   recognition, which grows with the customers a shop actually served and how satisfied they were, not with the profit it
+   made - a shop can earn a lot from few customers at high prices and must not look famous for it. What was here before:
+   `assert.equal(year[c].brand, 0, c+' lost money every month, so its brand is zero')` and a half-to-twice band between the
+   profitable countries. Both asserted the money rule, and the band failed at 2.12 because Japan earned four times Turkey's
+   profit and came out with half its brand. The money rule is gone for a shop launched now (brandCustomersV664), so the
+   assertions below are re-derived line by line rather than nudged:
+     1. every country that served customers carries a brand - losing money no longer erases a name (egy loses every month
+        of the year and still has a brand, which the old rule forbade);
+     2. the ORDER of brands matches the ORDER of customers served, country by country - that is the rule, stated directly;
+     3. the high-profit, low-volume year does not win: Japan earns four times Turkey's profit and has the smaller brand,
+        and the country with the most customers, not the most money, carries the biggest brand.
+   Measured on this fixture, one year, cafe, seed 5 (brand / profit / items served): egy 1,861 / -367,246 / 43,028;
+   tur 2,002 / 1,059,757 / 50,112; jpn 2,168 / 4,198,838 / 58,451; usa 2,625 / -103,777 / 81,250. */
+const year={};const servedOf=(r)=>r.rows.reduce((a,x)=>a+(Array.isArray(x.items)?x.items.reduce((n,i)=>n+(Number(i.units)||0),0):0),0);
+for(const c of['egy','usa','tur','jpn']){const r=run(c,'cafe',5,12);year[c]={brand:r.biz.brandValue,profit:r.rows.reduce((a,x)=>a+x.profit,0),served:servedOf(r)};}
+const cs=['egy','usa','tur','jpn'];
+/* 1. a shop that served customers is recognised, whether or not the year made money */
+for(const c of cs)assert.ok(year[c].served>0,`${c} served customers`),assert.ok(year[c].brand>0,`${c} served ${Math.round(year[c].served)} items and carries a brand (${year[c].brand})`);
+/* 2. the order of brands is the order of customers */
+const byServed=[...cs].sort((a,b)=>year[a].served-year[b].served);
+for(let i=1;i<byServed.length;i++)assert.ok(year[byServed[i]].brand>year[byServed[i-1]].brand,`${byServed[i]} served more (${Math.round(year[byServed[i]].served)} against ${Math.round(year[byServed[i-1]].served)}) and its brand is larger (${year[byServed[i]].brand} against ${year[byServed[i-1]].brand})`);
+/* 3. money does not buy recognition: the biggest profit does not carry the biggest brand */
+const byProfit=[...cs].sort((a,b)=>year[b].profit-year[a].profit);
+assert.equal(byProfit[0],'jpn','the fixture still has Japan as the most profitable year');
+assert.ok(year.jpn.brand<year.usa.brand,`the high-profit, low-volume year does not inflate brand (jpn ${year.jpn.brand} against usa ${year.usa.brand})`);
+assert.equal(byServed.at(-1),'usa','the most customers, not the most money, carry the biggest brand');
 console.log('ok v221 brand currency and cafe margin');

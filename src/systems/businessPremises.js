@@ -35,13 +35,15 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict, commercialFor, eraFactor } from '../data/propertyMarket.js';
+import { RETAIL_RENT_ROWS } from '../data/egyptDevelopmentCosts.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
 import { BUSINESS_HOME_REV_MULT } from './businessEngine.js';
-import { doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD, OPENING_RAMP, SERVICE, DAYS_PER_MONTH } from './companyDemandChain.js';
+import { anchoredDoor, doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD, OPENING_RAMP, SERVICE, DAYS_PER_MONTH, itemsPerPerson } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
+import { OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
 import { businessOverheads, repairsUpkeepLocal } from './businessOverheads.js';
-import { getVentureCatalog } from '../data/ventureCatalog.js';
+import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES } from '../data/ventureCatalog.js';
 import { catalogLocalPrice } from './catalogPrice.js';
 import { itemRoleFor, itemLoadMinutes } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
@@ -514,6 +516,22 @@ export function commercialRentPerSqm(S, city, countryId, use) {
    the city's MEDIAN passing trade, moved by the district's own share of it. The share is the district's census population
    over the city's median district population, which is the same figure that sets the passing trade on every other screen,
    so footfall and rent move together by construction and nothing is invented per district. */
+/* v662 - A SMALL SHOP'S RENT IS ITS OWN DISTRICT'S SOURCED ROW. The premises desk priced every Cairo district off one city
+   sheet figure (643 per m2), so a side-street shop in Maadi cost what a prime unit in Nasr City cost, and the district the
+   player chose did not change the rent at all. The sheet that does carry districts is RETAIL_RENT_ROWS: Ejarat.com index
+   rows, asking, dated 2026-11-21 to 2026-12-01, one per district where a district has one. A district with a row is priced
+   on that row, moved to the era; the row's band is the street, so a side-street unit reads the low end and a prime frontage
+   reads the high end (the frontage factor v655 already carries). A district with no row is priced on the city's own figure
+   and the unit carries rentDistrictFallback so the card can say whose number it is. */
+const normPlace = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export function districtRentRowFor(district, use = 'shop') {
+  const want = normPlace(district);
+  if (!want || use !== 'shop') return null;
+  const rows = (RETAIL_RENT_ROWS || []).filter(r => /m2/i.test(String(r.unit || '')) && Number(r.low) > 0);
+  return rows.find(r => normPlace(r.district) === want || normPlace(r.place).split(' ').slice(-2).join(' ') === want || normPlace(r.place) === want
+    || normPlace(r.place).split(' ').includes(want)) || null;
+}
+
 export function districtRentIndex(city, countryId, district) {
   if (!district) return 1;
   const own = Number(DISTRICT_CENSUS[district]?.pop) || 0;
@@ -531,12 +549,15 @@ export function districtRentIndex(city, countryId, district) {
 
 export function listCommercialPremises(S, cityId, countryId=S.country, figuresCurrency=S.country, forBiz=null, district=null) {
   const city = cityId || S.city;
-  const streetIndex = districtRentIndex(city, countryId, district);
+  const ownRentRow = districtRentRowFor(district);
+  const streetIndex = ownRentRow ? 1 : districtRentIndex(city, countryId, district);
   /* v556 — the ladder, for this business's own trade, at this city's own rent. */
   const families = forBiz ? unitFamiliesFor(forBiz.typeId) : UNIT_FAMILIES.filter(f => f.id === 'shop');
   const units = [];
   for (const fam of families) {
-    const rate = commercialRentPerSqm(S, city, countryId, fam.use);
+    const rate = ownRentRow && fam.use === 'shop'
+      ? { perSqm: Math.max(1, Math.round(Number(ownRentRow.low) * eraFactor(countryId, S.year))), basis: ownRentRow.priceType || 'asking', source: ownRentRow.source || '', low: Math.round(Number(ownRentRow.low) * eraFactor(countryId, S.year)), high: Math.round(Number(ownRentRow.high || ownRentRow.low) * eraFactor(countryId, S.year)) }
+      : commercialRentPerSqm(S, city, countryId, fam.use);
     const fallback = { shop: 300 / 45, office: 450 / 60, industrial: 650 / 180 }[fam.use] || 300 / 45;
     for (const sz of fam.sizes) {
       const perSqm = rate ? rate.perSqm : Math.round(convertCurrency(fallback * rentMultFor(countryId), 'usa', countryId, S.year) * eraFactor(countryId, S.year));
@@ -559,6 +580,8 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
         rentIndex: Math.round(streetIndex * 100) / 100,
         rentDistrict: district || null,
         rentBasis: rate ? rate.source : 'a USD baseline for this unit kind, no per-sqm source for this city',
+        rentDistrictFallback: fam.use === 'shop' ? !ownRentRow : undefined,
+        rentDistrictRow: ownRentRow ? { place: ownRentRow.place, low: rate.low, high: rate.high, date: ownRentRow.date, source: ownRentRow.source } : undefined,
         monthlyRentLocal: Math.round(convertCurrency(rentLocal, countryId, figuresCurrency, S.year)),
         valueLocal: Math.round(convertCurrency(rentLocal * 180, countryId, figuresCurrency, S.year)),
         conditionPct: 90,
@@ -656,7 +679,12 @@ export function businessMovePreview(S, biz, unitId, districtPick = null) {
   /* A door with no settled spend a visit is still priced, by the venture's own ticket, the same way the lease card prices
      a shop that has not opened yet. Nothing here invents a figure: it is the same row, priced from the chain's ticket. */
   const ticketLocal = shopTicketLocal(S, { typeId: biz.typeId, city: biz.city || S.city, country: biz.country || S.country, figuresCurrency: book, catalog: biz.catalog });
-  const doorArgs = { typeId: biz.typeId, city: biz.city, country: biz.country || S.country, perVisitLocal: perVisit, itemsPerVisit, ticketLocal: chainKnown ? 0 : ticketLocal };
+  /* v656 - a shop sized to the anchor reads the same level in the rows it would trade at there: its heads, at the price a visit spends. */
+  const doorAnchor = biz.demandAnchorV656 === true
+    ? anchoredDoor({ anchorMonthlyRevenue: anchoredShopMonthlyDemand(biz.country || S.country, S.year, biz.typeId, biz.premises?.areaM2),
+        avgItemPrice: itemsPerVisit > 0 ? perVisit / itemsPerVisit : ticketLocal, country: biz.country || S.country })
+    : null;
+  const doorArgs = { typeId: biz.typeId, city: biz.city, country: biz.country || S.country, perVisitLocal: perVisit, itemsPerVisit, ticketLocal: chainKnown ? 0 : ticketLocal, anchor: doorAnchor };
   /* v572 - ONE FLOW. The unit sets the rent, the district sets the door, and both come from the same rows the lease card
      prints. A unit with no district of its own takes the one he picks on this panel, so the preview and the card cannot
      give two answers for the same decision. */
@@ -671,7 +699,7 @@ export function businessMovePreview(S, biz, unitId, districtPick = null) {
     : null;
   /* no district, or a city the census does not map: the city's own door, priced at the ticket when no settled spend a
      visit exists. doorTakingsFor returns zero takings without one, which is a figure the save does not hold. */
-  const cityDoor = doorTakingsFor(S, { typeId: biz.typeId, city: biz.city, country: biz.country || S.country, premises: therePremises, perVisitLocal: perVisit, itemsPerVisit });
+  const cityDoor = doorTakingsFor(S, { typeId: biz.typeId, city: biz.city, country: biz.country || S.country, premises: therePremises, perVisitLocal: perVisit, itemsPerVisit, anchor: doorAnchor });
   const ticketTakings = Math.round((Number(cityDoor.visitsDay) || 0) * DAYS_PER_MONTH * (Number(cityDoor.itemsPerVisit) || 0));
   const thereDoor = thereRow
     ? { visitsDay: Math.round(Number(thereRow.visitsDay) || 0), takingsMonth: Math.round(Number(thereRow.paidMonth) || 0) }
@@ -1110,6 +1138,42 @@ export function districtChangePreview(S, biz, district) {
    minutes in a month a person, the item's own prep minutes as the load, and the bottleneck role sets the cap. v594 - the
    hours figure is SERVICE.minutesPerMonth, the one number the shop's cap and its rota both read, instead of a second 160
    written out here. */
+/* v664 - ONE OWNER FOR THE HEADS A LAUNCH OPENS WITH. The card priced its own payroll (every role the trade hires) while the
+   press hired a different set, so the two disagreed on what it costs to open: egy retail printed 1,547,713 "to open" and the
+   press charged 1,566,665. The launch's headcount is decided here and nowhere else, and both the card's payroll and the press
+   hire read this one function. A footfall trade opens on the reference rota for its floor, trimmed to the larger of what the
+   door needs and what the opening hours need; every other trade opens on its own roster, which is what it hired before v663.
+   RULING (parent, 4 Dec 2026): the engine's launch quote is the only place a launch's headcount is decided, and the card reads
+   its total instead of summing roles. */
+export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, mode = null } = {}) {
+  const trade = String(typeId || '');
+  /* the manager is not on this payroll: the launch either runs it himself or hires one and pays that man's own wage */
+  const roster = (staffRolesForType(trade) || []).filter(r => r && String(r).toLowerCase() !== 'manager');
+  if (!FOOTFALL_TRADES.has(trade)) return { roles: roster.slice(), heads: roster.length, rota: 0 };
+  const rota = referenceRotaFor(trade, Number(areaM2) || REFERENCE_ROTA_AREA);
+  const core = roster.length ? roster : ['Staff member'];
+  const full = Array.from({ length: Math.max(0, rota) }, (_, i) => core[i % core.length]);
+  if (full.length < 2) return { roles: full, heads: full.length, rota };
+  /* the larger of the work the door brings and the hours the counter is open, plus no margin (the peak head is already in
+     the coverage figure; measured at 45 m2, three heads net more than four or five because the door is the shop's demand) */
+  /* v664 - A PART-TIME SHOP OPENS PART-TIME HOURS, SO ITS COUNTER NEEDS A PART-TIME ROTA. Parent ruling, 4 Dec 2026: part
+     time means fewer owner hours, which means shorter opening hours, a smaller rota and a smaller wage bill; a part-time shop
+     keeping the full five-head rota while half the custom comes through the front loses money by construction and will not
+     ship. The owner's part-time week is 18 hours against a 40-hour full week (businessCapacity.js), so a part-time counter is
+     open for 18/40 of the hours and its coverage need is 18/40 of the full-time figure. The workload side already knows the
+     smaller door, so the rota is the larger of the two as before. */
+  const modeFactor = String(mode || '') === 'part_time' ? OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS : 1;
+  const ROTA_OPEN_HOURS_MONTH = 12 * 6 * 4.345 * modeFactor;
+  const ROTA_PAID_HOURS = SERVICE.minutesPerMonth / 60;
+  const anchor = anchoredShopMonthlyDemand(country || S.country, S.year, trade, Number(areaM2) || REFERENCE_ROTA_AREA);
+  const cap = launchRotaCapacity(S, trade, full);
+  if (!cap || !(cap.price > 0) || !(anchor > 0)) return { roles: full, heads: full.length, rota };
+  const workloadHeads = Math.ceil((anchor / cap.price) / itemsPerPerson());
+  const coverageHeads = Math.ceil(2 * ROTA_OPEN_HOURS_MONTH / ROTA_PAID_HOURS) + 1;
+  const want = Math.max(1, Math.min(full.length, Math.max(workloadHeads, coverageHeads)));
+  return { roles: full.slice(0, want), heads: want, rota };
+}
+
 export function launchRotaCapacity(S, typeId, roles) {
   const vc = getVentureCatalog(typeId);
   if (!vc || !Array.isArray(vc.items) || !vc.items.length) return null;
@@ -1139,7 +1203,7 @@ export function launchRotaCapacity(S, typeId, roles) {
   return { unitsMonth: Math.max(0, Math.round(cap)), price: Math.round(price * 100) / 100, cost: Math.round(cost * 100) / 100, perHead, roles: [...new Set(items.map(i => i.role))].length };
 }
 
-export function launchDistrictQuote(S, typeId, district = null, cityOverride = null) {
+export function launchDistrictQuote(S, typeId, district = null, cityOverride = null, mode = null) {
   const city = cityOverride || S.city;
   const country = S.country;
   const bizLike = { typeId, city, country, figuresCurrency: country };
@@ -1154,8 +1218,11 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
   const unit = units[0] || null;
   const rent = Math.round(Number(unit && unit.monthlyRentLocal) || 0);
   /* The manager is not on this payroll: he runs it himself, or he hires one and pays that man's own wage. */
+  /* v664 - THE PAYROLL IS THE LAUNCH'S OWN ROSTER, from the one function that decides it (launchOpeningRoster), so the card's
+     "to open" is the wage bill the press actually charges. It used to sum every role the trade hires. */
   const roles = [...new Set(staffRolesForType(typeId) || [])].filter(r => r && r !== 'manager');
-  const payroll = roles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, country, bizLike)) || 0), 0);
+  const launchRolesForCard = launchOpeningRoster(S, typeId, { areaM2: unit && unit.areaM2, country, mode });
+  const payroll = launchRolesForCard.roles.filter(r => r && r !== 'manager').reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, country, bizLike)) || 0), 0);
   /* Every row is priced the same way the month section is: the street's opening share, the rota's cap, the goods, the rent
      and the running costs. A row that printed only takings less rent and wages put a bigger number on the district list than
      the month below it, which is the same defect on two lines of one card. */

@@ -13,7 +13,9 @@ const card = (cc, id) => {
   const html = bs.renderLaunchScreen(S, be.findVentureRow(S, id), {});
   return { html, text: html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') };
 };
-for (const [cc, id] of [['usa', 'cafe'], ['egy', 'retail_shop']]) {
+/* v656: this test pins how a LOSS month prints, so its fixture has to be a shop that loses. A USA cafe was one at the old level (-21,337 on the card);
+   at the sourced turnover per head it is +2,549, so the fixture is now the Egyptian salon (-56,351 on the card before and after, unaffected by the level change). The pinned layout is unchanged. */
+for (const [cc, id] of [['egy', 'salon'], ['egy', 'retail_shop']]) {
   const { html, text } = card(cc, id);
   /* the month section's bottom line is the "A month" row (v223: every shop card prints the settle's layout, the old "Profit" row belonged to the estimate fallback) */
   const aMonth = [...text.matchAll(/A month\s+([−-][\d,]+) /g)];
