@@ -570,7 +570,7 @@ const DEFS = [
       if ((biz.staff || []).length === 0) return { ok: false, reason: 'There is nobody to train, hire staff first.' };
       /* v558 - A CONTROL THAT CHANGES NOTHING IS A LIE. Training raises the share of passers-by who come in, and that
          share stops at 30 in 100. On a door already at the top of the band, the button is not offered. */
-      if (biz?.lastPL?.chain?.conversionCapped) return { ok: false, reason: 'Your shop already takes 30 in every 100 people who walk past. Training cannot add more while the band is full.' };
+      if (biz?.lastPL?.chain?.conversionCapped) return { ok: false, reason: 'Your shop already turns 30 of every 100 passers-by into customers. Training cannot add more while the band is full.' };
       const cd = cooldownLeft(S, biz, 'food_train_staff', 6);
       if (cd > 0) return { ok: false, reason: `Training was recent, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
@@ -614,7 +614,7 @@ const DEFS = [
     effectText: (S, biz) => `The result comes next month. Win: ${leverPhrase(S, biz, 'food_enter_competition', 0.30)} that month, repeat customers +12%. Placed: ${leverPhrase(S, biz, 'food_enter_competition', 0.10)} that month, repeat customers +5%. Lose: nothing changes at the door, repeat customers −3%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'food_enter_competition')) return { ok: false, reason: 'You are already entered in a competition. Wait for the result.' };
-      if (biz?.lastPL?.chain?.conversionCapped) return { ok: false, reason: 'Your shop already takes 30 in every 100 people who walk past. A competition cannot add more while the band is full.' };
+      if (biz?.lastPL?.chain?.conversionCapped) return { ok: false, reason: 'Your shop already turns 30 of every 100 passers-by into customers. A competition cannot add more while the band is full.' };
       const cd = cooldownLeft(S, biz, 'food_enter_competition', 12);
       if (cd > 0) return { ok: false, reason: `Competitions run once a year, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
