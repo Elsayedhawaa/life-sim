@@ -2338,7 +2338,8 @@ export function resolveCurrentHome(S) {
 export function rentalMoveInQuote(S, item) {
   const monthlyRent = Math.round(eraLocalCost(item.monthlyRent2026, S.country, S.year) * worldEventEffects(S, S.country).housePrice);
   // New explicit leases: one setup fee, one refundable deposit, one rent reserve.
-  return { monthlyRent, moveInFee: monthlyRent, deposit:monthlyRent, cashRequired: monthlyRent * 3 };
+  const moveInFee = monthlyRent, deposit = monthlyRent, reserve = monthlyRent;
+  return { monthlyRent, moveInFee, deposit, reserve, dueOnSigning: moveInFee + deposit, cashRequired: moveInFee + deposit + reserve };
 }
 
 export function rentHousingUnit(S, catalogId) {

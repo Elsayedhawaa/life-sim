@@ -4401,7 +4401,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               facts: 'Billed from the next monthly turn.',
               figs: [['RENT / MO', `<span class="figs" style="color:#141413">${esc(formatMoney(rCost, S.country))}</span>`], ['MOVE-IN FEE', `<span class="figs" style="color:#141413">${esc(formatMoney(quote.moveInFee, S.country))}</span>`], ['DEPOSIT', `<span class="figs" style="color:#141413">${esc(formatMoney(quote.deposit, S.country))}</span>`]],
               reqs: [], chip: enough ? ['#2F6B4F', 'CASH OK'] : ['#8A5E12', 'NEED CASH'],
-              note: `The move-in fee is non-refundable. The deposit is refundable on moving. Keep one month's rent in cash. Required: ${esc(formatMoney(quote.cashRequired, S.country))}.`,
+              note: `Due at signing: ${esc(formatMoney(quote.dueOnSigning, S.country))}, the fee (not refunded) and the deposit (refunded when you move out). The first month's rent, ${esc(formatMoney(quote.reserve, S.country))}, is billed on the next monthly turn: keep it in cash. Cash needed: ${esc(formatMoney(quote.cashRequired, S.country))}.`,
               btn: `<button class="btn btn-sm" data-action="rent-home" data-id="${h.id}">Sign Lease</button>`,
             });
           }).join('')}

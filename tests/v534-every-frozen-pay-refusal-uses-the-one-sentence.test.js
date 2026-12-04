@@ -17,3 +17,16 @@ assert.equal(n.ok, false); assert.ok(n.msg.includes(one) && /Nile Ltd/.test(n.ms
 const log = JSON.stringify(T.journal || T.log || '');
 assert.ok(log.includes(one) && !/crisis lasts/.test(log), 'the journal line uses the one sentence');
 console.log('v534 ok');
+/* the yearly-review journal note ("no rise this year") uses the same sentence */
+{
+  const { tickCareerMonthly } = await import('../src/systems/careerEducationEngine.js');
+  const U = mk(); U.player.age = 33; const { CAREER_TRACKS } = await import('../src/data/institutions.js');
+  const tk = Object.keys(CAREER_TRACKS)[0];
+  Object.assign(U.career.job, { track: tk, level: 0, monthsInRole: 11, monthsAtFirm: 11, performance: 50, payFrozenUntilYear: 2023 });
+  const one2 = payFreezeSentence(U.career.job);
+  try { tickCareerMonthly(U); } catch (e) { console.log('tick threw', e.message); }
+  const lines = JSON.stringify(U.journal || []);
+  assert.ok(lines.includes('rise'), 'the yearly review wrote its no-rise note');
+  assert.ok(lines.includes(one2) && !/crisis lasts/.test(lines), 'the no-rise note carries the one sentence: ' + lines.slice(0, 300));
+}
+console.log('v534 note ok');

@@ -2909,7 +2909,7 @@ export function tickCareerMonthly(S) {
       if (payFrozen) {
         if (job.payFreezeNotedYear !== S.year) {
           job.payFreezeNotedYear = S.year;
-          recordJournalCapped(S, 'pay_freeze_note', [`No yearly rise this year. Pay at ${job.employer} is frozen while the crisis lasts, so your ${formatMoney(job.monthlyGross, S.country)}/month stays exactly where it is.`, `The freeze at ${job.employer} holds, so there is no rise again and you stay on ${formatMoney(job.monthlyGross, S.country)} a month.`, `Another year without a rise at ${job.employer} while the crisis lasts. Your pay is still ${formatMoney(job.monthlyGross, S.country)} a month.`], 'career', 3);
+          recordJournalCapped(S, 'pay_freeze_note', [`No yearly rise this year at ${job.employer}. ${payFreezeSentence(job)} You stay on ${formatMoney(job.monthlyGross, S.country)} a month.`, `Another year without a rise at ${job.employer}. ${payFreezeSentence(job)} Your pay is still ${formatMoney(job.monthlyGross, S.country)} a month.`, `No rise again at ${job.employer}. ${payFreezeSentence(job)} You stay on ${formatMoney(job.monthlyGross, S.country)} a month.`], 'career', 3);
         }
       } else {
         const previousGross = job.monthlyGross;
