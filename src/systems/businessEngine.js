@@ -1570,7 +1570,10 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     ownerOneRoleV636: true,
     /* v656 - a shop LAUNCHED NOW is sized to the trade's measured turnover per head (ventureCatalog.js); a shop already open keeps the old door */
     demandAnchorV656: FOOTFALL_TRADES.has(String(bp.id)),
-    brandCustomersV664: true,
+    /* v666 RULING (parent, 4 Dec 2026): brand follows customers served only for FOOTFALL trades (cafe, retail, salon, restaurant).
+       Law, clinic and gym keep the profit-based brand: items a month is not a measure for a high-price, low-volume trade, and
+       giving a law firm the customers rule cut its brand-driven takings (egy law year-1 pre-tax 19.5% against the 22-36% band). */
+    brandCustomersV664: FOOTFALL_TRADES.has(String(bp.id)),
     /* v657 - a shop LAUNCHED NOW sells less when its recipes are diluted (companyDemandChain.js recipeFactor); shops already open keep selling at full takings */
     recipeDemandV657: true
   });
