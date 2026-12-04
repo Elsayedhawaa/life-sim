@@ -460,8 +460,12 @@ export function evaluateProgress(S) {
   /* Snapshot live businesses' capital BEFORE any sale check. */
   for (const biz of businesses) {
     if (biz && biz.id) {
+      /* v624 - THE STORED FIELD IS THE RUNNING CAPITAL, NOT THE OPENING ONE. This used to record capitalInvested, written when
+         the business opened and never touched again, so the save carried a number from opening day while the panel computed
+         the truth: Hawaa Tech's stored 6,357 against a real -343,247, and two shops founded alike both carrying 172,970.
+         It is rewritten every month from runningCapital, the same function the panel and the closure rule read. */
       progress._bizCapital[biz.id] = {
-        capital: Number(biz.capitalInvested) || 0,
+        capital: runningCapital(biz),
         name: biz.name || ''
       };
     }
@@ -520,7 +524,7 @@ export function getProgress(S) {
    ========================================================================== */
 
 const DEBT_CHAIN = 'Miss one payment and there is a late fee and your credit score drops. Miss twice and the bank warns you. Miss three times and the bank can repossess what the loan bought. Or foreclose on a home.';
-import { businessRunway } from './businessGrowth.js';
+import { businessRunway, runningCapital } from './businessGrowth.js';
 const BUSINESS_CLOSURE = 'A business that keeps missing payments is closed after 3 missed payments and sold off for half of what you put into it.';
 const BUSINESS_CLOSURE_LOSSES = 'A business that keeps losing money closes once its own capital is used up, and is sold off for half of the capital it had left. Your personal cash does not count unless you put it into the business.';
 
@@ -645,16 +649,22 @@ export function computeStakes(S) {
       title: `${biz.name} loses ${moneyFmt(rw.lossPerMonth || Math.abs(rw.lastNet || 0))} a month${misses > 0 ? ` and has missed ${misses} payment${misses > 1 ? 's' : ''}` : ''}`,
       /* a business with no settled months has no loss history to divide, but it is still losing: the line names the capital
          it has left and says the losses are eating it, so the word capital is never missing from an at-risk stake. */
-      detail: rw.months !== null
-        ? `${rw.months} month${rw.months === 1 ? '' : 's'} of capital left at that loss.`
-        : (losing > 0
-            ? `${moneyFmt(rw.equity)} of capital left, and the losses are eating it.`
-            : `No countdown: it made money last month.`),
+      /* v624 - A BUSINESS WITH NOTHING LEFT IS NOT COUNTED DOWN. Its capital is already gone, so the line says that instead of
+         "0 months of capital left at that loss" or "the losses use up the 0 of capital it has left". */
+      detail: rw.equity <= 0
+        ? `Its capital is gone: the losses have used up everything put in, and it is ${moneyFmt(Math.abs(rw.equity))} short.`
+        : rw.months !== null
+          ? `${rw.months} month${rw.months === 1 ? '' : 's'} of capital left at that loss.`
+          : (losing > 0
+              ? `${moneyFmt(rw.equity)} of capital left, and the losses are eating it.`
+              : `No countdown: it made money last month.`),
       /* the consequence is this business's own, in its own numbers: a missed-payment business dies of the payment rule, a
          losing one of the capital rule. Never one shared paragraph under every item. */
       consequence: misses > 0
         ? `${misses} missed payment${misses > 1 ? 's' : ''} so far: at 3 missed payments it is closed and sold for half of what is left.`
-        : `the losses use up the ${moneyFmt(rw.equity)} of capital it has left, and it closes when that is gone.`
+        : rw.equity <= 0
+          ? 'Nothing is left of its capital, so it closes on its next losing month.'
+          : `the losses use up the ${moneyFmt(rw.equity)} of capital it has left, and it closes when that is gone.`
     });
   }
 

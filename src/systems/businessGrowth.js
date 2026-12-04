@@ -371,17 +371,31 @@ export function losingStreak(biz) {
   return n;
 }
 
+/* v624 - ONE OWNER FOR A BUSINESS'S RUNNING CAPITAL. The panel computed it, the closure rule computed it its own way, and
+   the save kept a third figure written at opening and never touched again: progress._bizCapital[id].capital still read the
+   capital a business was founded with, so Hawaa Tech's stored 6,357 sat next to a real -343,247 and two shops founded alike
+   carried the same number. Every reader now asks this one function, and evaluateProgress writes its answer into the save so
+   anything that reads the stored field reads the truth.
+   What it is: for a construction company, the account it actually holds (v553); for a shop, the capital put in plus what the
+   months kept, plus the stock on the shelf at cost (v575); for a software startup, the capital put in plus what the months
+   kept. Unclamped on purpose: a business that has burned through its capital reads negative, because that is what happened,
+   and the closure rule and the screen both need to see it. */
+export function runningCapital(biz) {
+  if (!biz) return 0;
+  if (!biz.tech && biz.construction && biz.construction.treasury) return Math.round(accountBalance(biz));
+  const shelf = biz.tech ? 0 : (Number(biz.shelfValueLocal) || 0);
+  return Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0) + shelf);
+}
+
 export function businessEquity(biz) {
   /* v553 — THE RULE THAT CLOSES A BUSINESS READS THE SAME MONEY THE CARD PRINTS. A construction company's money is its
      account: capitalInvested stays at whatever it was founded with while money arrives as money moved in and as progress
      claims, so capitalInvested + retainedEarnings read 0 for a company holding 991,815 EGP. The closure rule read that 0
      and would close a company that had money in the bank as having nothing. Same source as the Cash row and the months
      line: accountBalance. */
-  if (biz && !biz.tech && biz.construction && biz.construction.treasury) return Math.max(0, accountBalance(biz));
-  /* v575 - AND WHAT IS ON THE SHELF IS HIS TOO. The shop's money is its cash plus its stock at cost; a shop holding a month
-     of stock is worth that stock, and the closure rule has to read the same money the screen prints. */
-  const shelf = biz && !biz.tech && !(biz.construction && biz.construction.treasury) ? (Number(biz.shelfValueLocal) || 0) : 0;
-  return Math.round((Number(biz?.capitalInvested) || 0) + (Number(biz?.retainedEarnings) || 0) + shelf);
+  /* v624 - the closure rule reads the same running capital the panel prints (runningCapital above), so the two cannot
+     disagree about whether a business still has money. */
+  return runningCapital(biz);
 }
 
 /* The cause, in plain words, from the state that is actually true.
@@ -566,11 +580,10 @@ export function businessRunway(S, biz) {
       bills: rw.bills, build: rw.build, line: rw.line, short: rw.short
     };
   }
-  const equity = tech
-    ? Math.max(0, Math.round(Number(biz.tech?.reserve) || 0))
-    : company
-      ? Math.max(0, accountBalance(biz))
-      : Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0)));
+  /* v624 - the money it has left is the running capital, from the one function, and it is not clamped: a business that has
+     burned through what was put in reads negative here so the card, the countdown and the closure rule all see the same
+     fact. */
+  const equity = runningCapital(biz);
   const hist = (Array.isArray(biz.history) ? biz.history : []).slice(-6);
   const nets = hist.map(h => Number(h && h.net) || 0);
   const losses = nets.filter(n => n < 0);
@@ -597,6 +610,16 @@ export function businessRunwayText(S, biz) {
   const funds = rw.company ? 'money in the account' : basis;
   const against = rw.company ? 'in the account' : `of ${basis}`;
   if (rw.months === null) return { months: null, short: 'Losing money', long: '' };
+  /* v624 - A BUSINESS WITH NOTHING LEFT HAS NOTHING TO COUNT DOWN. The line used to read "About 0 months of capital left, at
+     the average loss of ... against 0 of capital": there is no runway to describe, the capital is already gone, and the
+     sentence says that instead. */
+  if (rw.equity <= 0) {
+    return {
+      months: 0, equity: rw.equity, lossPerMonth: rw.lossPerMonth, tech: rw.tech,
+      short: rw.tech ? 'Reserve gone' : rw.company ? 'Account empty' : 'Capital gone',
+      long: `Its ${funds} is gone: the losses have used up everything that was put in and left it ${formatMoney(Math.abs(rw.equity), S.country)} short, losing about ${formatMoney(rw.lossPerMonth, S.country)} a month. Nothing is left to see it through, so it closes on its next losing month.`
+    };
+  }
   /* v576 - what fund, over which months */
   const window = `the last ${rw.window} settled month${rw.window === 1 ? '' : 's'}`;
   const short = rw.months > 120 ? 'No end in sight' : `${rw.months} mo · ${rw.fund}`;
