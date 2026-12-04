@@ -608,7 +608,7 @@ export function renderMonthlyCashflowSlipHtml(S) {
           .filter(c => Number(c.year) === Number(S.year) && Number(c.month) === Number(S.month));
         if (!charges.length) return '';
         return `<div class="doc-slip-total" style="border-top:none"><span>School fees this month</span><span></span></div>`
-          + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))} (school year ${esc(String(c.schoolYear))}), ${c.payer === 'family' ? "paid from your family's savings" : 'paid from your own money'}</span><strong class="figs">${formatMoney(Math.round(Number(c.amount) || 0), c.country || S.country)}</strong></div>`).join('')
+          + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))} (school year ${esc(String(c.schoolYear))}), ${c.payer === 'family' ? "paid from your family's savings" : c.payer === 'self' ? 'paid from your own money' : 'waived: neither you nor your family could pay it'}</span><strong class="figs">${c.payer === 'waived' ? 'waived' : formatMoney(Math.round(Number(c.amount) || 0), c.country || S.country)}</strong></div>`).join('')
           + `<div class="muted" style="margin-top:4px">The school fee is charged once, in the month the school year rolls over, so it is not divided into monthly amounts. Anything taken from your own money has already left your cash.</div>`;
       })()}
     </div>

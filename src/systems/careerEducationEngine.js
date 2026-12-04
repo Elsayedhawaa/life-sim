@@ -179,6 +179,15 @@ function schoolForStage(S, stage) {
     || candidates[0]
     || current;
 }
+/* v720 A FRENCH-CURRICULUM SCHOOL PUTS FRENCH ON THE CARD. International schools already added
+   English at six; a French school left the card reading Arabic and basic English with no French
+   while its own curriculum line said French. */
+function ensureSchoolLanguage(S, school) {
+  const edu = S.education;
+  if (!school || !Array.isArray(edu.languages)) return;
+  if (schoolSystemFor(school, S.country) !== 'french') return;
+  if (!edu.languages.some(l => /^French/i.test(l))) edu.languages.push('French (Basic)');
+}
 function recordSchoolForStage(S, stage) {
   const sc = schoolForStage(S, stage);
   if (!sc) return null;
@@ -186,6 +195,7 @@ function recordSchoolForStage(S, stage) {
   edu.schoolId = sc.id;
   edu.schoolName = sc.name;
   edu.schoolTier = sc.tier;
+  ensureSchoolLanguage(S, sc);
   return sc;
 }
 
@@ -213,6 +223,7 @@ export function tickEducationYearly(S) {
       edu.languages = edu.languages.filter(l => l !== 'English (Basic)');
       edu.languages.push('English (Fluent)');
     }
+    if (chosen) ensureSchoolLanguage(S, chosen);
     recordJournal(S, `Started primary school at ${edu.schoolName}.`, 'milestone');
   }
 
@@ -229,19 +240,14 @@ export function tickEducationYearly(S) {
     queueScene(S, buildHighSchoolStrategyScene(S));
   }
 
+  /* v720 the attended school's own language sits on the record, whichever way he got there
+     (chosen at five, changed at ten, or moved by a stage). */
+  if(['primary','middle','high'].includes(edu.stage)){
+    ensureSchoolLanguage(S, getSchoolsFor(S.country,S.year).find(sc=>sc.id===edu.schoolId));
+  }
+
   if(['primary','middle','high'].includes(edu.stage)&&edu.schoolPaidYear!==S.year){
-    const school=getSchoolsFor(S.country,S.year).find(sc=>sc.id===edu.schoolId);const fee=school?schoolAnnualFee(S,school):0;
-    if(fee>0){
-      /* v719 THE CHARGE LEAVES A RECORD. The fee used to be taken with nothing written down: the
-         family's savings fell and no journal line, statement line or receipt said why. The charge
-         now names the pocket that paid, and the return of chargeFamilyEducation is read, so a
-         family that cannot actually cover the fee no longer has it marked as paid. */
-      let payer=null;
-      if(familyCanAffordSchool(S,fee)&&chargeFamilyEducation(S,fee))payer='family';
-      else if(S.money.cash>=fee){walletMove(S,-fee,`Annual school fees: ${school.name}`,'education');payer='self';}
-      if(payer)recordSchoolFeeCharge(S,school,fee,payer);
-      else{const free=getSchoolsFor(S.country,S.year).find(sc=>!(sc.annualTuition2026>0));if(free){edu.schoolId=free.id;edu.schoolName=free.name;edu.schoolTier=free.tier;edu.trackId=null;recordJournal(S,`Fees at ${school.name} could not be renewed. You moved to ${free.name}.`,'career');}}
-    }
+    settleSchoolFee(S);
     edu.schoolPaidYear=S.year;
   }
   // Tutoring is purchased for the current school year, not a lifetime free boost.
@@ -595,9 +601,56 @@ function recordSchoolFeeCharge(S, school, fee, payer) {
   edu.feeCharges.push({ year: S.year, month, amount, payer, school: school?.name || edu.schoolName || 'your school', schoolYear: S.year, country: S.country });
   edu.feeCharges = edu.feeCharges.slice(-12);
   const money = formatMoney(amount, S.country);
-  recordJournal(S, payer === 'family'
+  const text = payer === 'family'
     ? `School fees: ${money} for ${edu.schoolName} (school year ${S.year}), paid from your family's savings.`
-    : `School fees: ${money} for ${edu.schoolName} (school year ${S.year}), paid from your own money.`, 'money');
+    : payer === 'self'
+      ? `School fees: ${money} for ${edu.schoolName} (school year ${S.year}), paid from your own money.`
+      : `School fees: ${money} for ${edu.schoolName} (school year ${S.year}) could not be paid by you or your family, so this school year was waived.`;
+  recordJournal(S, text, 'money');
+}
+
+/* v720 ONE FACT FOR THE SCHOOL FEE. The card and the yearly charge decided the payer separately, so
+   a card could say "you pay it" for a fee nobody could pay, and the year was then stamped paid with
+   no money moved. Both read schoolFeePayer now: family, self, or cannot. */
+export function schoolFeePayer(S, school) {
+  const fee = school ? schoolAnnualFee(S, school) : 0;
+  if (!(fee > 0)) return { fee: 0, payer: 'none' };
+  if (familyCanAffordSchool(S, fee)) return { fee, payer: 'family' };
+  if ((Number(S?.money?.cash) || 0) >= fee) return { fee, payer: 'self' };
+  return { fee, payer: 'cannot' };
+}
+
+/* The realistic fallback is a state school, not only a strictly free one: no school in the Egyptian
+   pool charges nothing, so the old zero-fee test could never fire there and the year was marked paid
+   with nothing charged. */
+function cheapestStateSchool(S) {
+  const pool = (getSchoolsFor(S.country, S.year) || []).filter(sc => sc.tier === 'state');
+  if (!pool.length) return null;
+  return pool.slice().sort((a, b) => schoolAnnualFee(S, a) - schoolAnnualFee(S, b))[0];
+}
+
+/* The yearly charge, decided by the same helper the card reads. A fee neither pocket can pay moves
+   him to the cheapest state school first; if that cannot be paid either the year is waived and the
+   record says so, rather than being stamped paid in silence. */
+export function settleSchoolFee(S) {
+  const edu = S.education;
+  let school = getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId) || null;
+  if (!school) return;
+  let plan = schoolFeePayer(S, school);
+  if (plan.payer === 'cannot') {
+    const state = cheapestStateSchool(S);
+    if (state && state.id !== school.id) {
+      const left = school.name;
+      edu.schoolId = state.id; edu.schoolName = state.name; edu.schoolTier = state.tier; edu.trackId = null;
+      school = state;
+      plan = schoolFeePayer(S, school);
+      recordJournal(S, `Fees at ${left} could not be paid. You moved to ${school.name}.`, 'career');
+    }
+  }
+  if (!(plan.fee > 0)) return;
+  if (plan.payer === 'family' && chargeFamilyEducation(S, plan.fee)) { recordSchoolFeeCharge(S, school, plan.fee, 'family'); return; }
+  if (plan.payer === 'self') { walletMove(S, -plan.fee, `Annual school fees: ${school.name}`, 'education'); recordSchoolFeeCharge(S, school, plan.fee, 'self'); return; }
+  recordSchoolFeeCharge(S, school, plan.fee, 'waived');
 }
 
 export function schoolAnnualFee(S, school) {
@@ -936,15 +989,15 @@ export function hireTutor(S) {
   const fee = eraLocalCost((cObj.examSystem.tutoringMonthly2026 || 0) * 3, S.country, S.year);
   const familyPays = familyCanAffordSchool(S,fee);
   if (!familyPays && S.money.cash < fee) {
-    return { ok: false, msg: `A term of ${cObj.examSystem.tutoringLabel} costs ${formatMoney(fee, S.country)} and you cannot cover it.` };
+    return { ok: false, msg: `${cObj.examSystem.tutoringLabel} for this school year costs ${formatMoney(fee, S.country)} and you cannot cover it.` };
   }
   if(familyPays&&fee>0)chargeFamilyEducation(S,fee);
   if (!familyPays && fee > 0) {walletMove(S, -fee, `Private tutoring (${cObj.examSystem.tutoringLabel})`, 'education');}
   edu.tutorPaidYear=S.year;
   edu.privateTutoring = true;
   edu.academicSkill = clamp(edu.academicSkill + 4);
-  recordJournal(S, `You started ${cObj.examSystem.tutoringLabel}${familyPays ? ' (family covers the fees)' : ` (you paid ${formatMoney(fee, S.country)} for the term)`}.`, 'career');
-  return { ok: true, msg: familyPays ? 'Tutor hired, your family covers the fees.' : `Tutor hired, you paid ${formatMoney(fee, S.country)} for the term.` };
+  recordJournal(S, `You started ${cObj.examSystem.tutoringLabel}${familyPays ? ' (family covers the fees)' : ` (you paid ${formatMoney(fee, S.country)} for this school year)`}.`, 'career');
+  return { ok: true, msg: familyPays ? 'Tutor hired, your family covers the fees.' : `Tutor hired, you paid ${formatMoney(fee, S.country)} for this school year.` };
 }
 
 export function joinClub(S, clubId) {

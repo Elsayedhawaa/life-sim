@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import { createNewLifeState } from '../src/core/schema.js';
 import { tickEducationYearly } from '../src/systems/careerEducationEngine.js';
 
-const S = createNewLifeState({ seed: 11, country: 'egy', birthYear: 1980 });
+/* A family that can pay the fee they chose: v720 gives an unpaid fee its own cause to move him,
+   and this test is about the stage, not about money. The fee path is held in w720. */
+const S = createNewLifeState({ seed: 11, country: 'egy', birthYear: 1980, familyTier: 'wealthy' });
 const seen = [];
 for (let age = 0; age <= 18; age++) {
   S.player.age = age; S.year = 1980 + age;

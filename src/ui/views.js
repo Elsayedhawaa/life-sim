@@ -162,7 +162,7 @@ import {
 import { generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal } from '../systems/soulEngine.js';
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
-import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
+import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { permitRenewalQuote, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorCandidates } from '../systems/visaMigrationEngine.js';
@@ -2628,13 +2628,24 @@ export function renderSchoolFileHtml(S) {
      figure is schoolAnnualFee's own, the same call the yearly charge uses, and it says who
      pays from the same test that decides the charge, so the page cannot disagree with the
      ledger. */
+  /* v720 THE ROW AND THE CHARGE READ ONE FACT. schoolFeePayer is the same call the yearly charge
+     decides with, so the card can no longer say "you pay it" for a fee nobody can pay. The row is
+     about a school he is at now: once he has left, it shows the last fee and the year it was for. */
   const attended = edu.schoolId ? (getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId) || null) : null;
-  const annualFee = attended ? schoolAnnualFee(S, attended) : 0;
-  const feeRow = attended
-    ? (annualFee > 0
-      ? `${formatMoney(annualFee, S.country)} a year, ${familyCanAffordSchool(S, annualFee) ? 'your family pays it' : 'you pay it'}`
+  const inSchoolNow = ['primary', 'middle', 'high'].includes(edu.stage);
+  const feePlan = attended && inSchoolNow ? schoolFeePayer(S, attended) : null;
+  const lastFee = (() => {
+    const list = Array.isArray(edu.feeCharges) ? edu.feeCharges : [];
+    for (let i = list.length - 1; i >= 0; i--) if (Number(list[i].amount) > 0) return list[i];
+    return null;
+  })();
+  const feeRow = feePlan
+    ? (feePlan.fee > 0
+      ? `${formatMoney(feePlan.fee, S.country)} a year, ${feePlan.payer === 'family' ? 'your family pays it'
+        : feePlan.payer === 'self' ? 'you pay it'
+        : "your family can't cover it and neither can your cash, so the year moves to the cheapest state school"}`
       : 'Free')
-    : null;
+    : (lastFee ? `No fee now. The last one was ${formatMoney(Math.round(Number(lastFee.amount)), lastFee.country || S.country)} for the school year ${lastFee.schoolYear}` : null);
   const rows = [
     ['Stage', stageLabel],
     ['School', edu.schoolName ? `${edu.schoolName}${edu.schoolTier ? `, ${tierLabel(edu.schoolTier)}` : ''}` : 'Not enrolled'],
@@ -2898,7 +2909,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       ${affordPaths.length ? `<details class="edu-model-note"><summary>Need funding?</summary><p>${esc(affordPaths.join(' '))}</p><button class="btn btn-sm" data-action="switch-tab" data-tab="finance">View bank loan options</button></details>` : ''}
       ${edu.university ? `<p class="muted">You are currently enrolled at ${esc(edu.university.name)}, ${esc(edu.university.majorLabel)}.</p>` : ''}
       ${uniRows}
-    </div>` : `
+    </div>` : (age >= 14 ? `
     <div class="card">
       <div class="section-head">
         <h3>${esc(cObj.examSystem.placementName)}: Projection (not a result)</h3>
@@ -2906,7 +2917,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       </div>
       <p>If you took the exam today, you would score about ${projection}%. Keep studying to raise it.</p>
       <p class="muted">Your final score arrives at 18 and opens university applications. Study hard to improve it; coasting lowers it.</p>
-    </div>`}
+    </div>` : '')}
 
     ${age<18?`    <details class="card edu-section"><summary>Schools</summary>
       <p class="muted">Choose before age 6. Change schools at 6-17. Each option shows who pays.</p>
@@ -2915,13 +2926,13 @@ export function renderEducationTabHtml(S, uiState = {}) {
 
     ${inSchool?`    <details class="card edu-section" ${inSchool?'open':''}><summary>Study routine &amp; exam track</summary>
       <p class="muted">${esc(mySystemLabel)} · Switch tracks at 12-17. A different exam system requires a different school.</p>
-      <div class="edu-tip">Hard study improves your score but adds stress. Tutor: ${esc(formatMoney(tutorFee,S.country))}/term${familyCoversUniversity(S,tutorFee)?' · parents can pay from savings':''}.</div>
+      <div class="edu-tip">Hard study improves your score but adds stress. Tutor: ${esc(formatMoney(tutorFee,S.country))}/school year${familyCoversUniversity(S,tutorFee)?' · parents can pay from savings':''}.</div>
       ${trackCards}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
         <button type="button" class="btn btn-sm ${edu.studyEffort === 'hard' ? 'btn-navy' : ''}" data-action="set-effort" data-effort="hard">Study Hard</button>
         <button type="button" class="btn btn-sm ${edu.studyEffort === 'normal' ? 'btn-navy' : ''}" data-action="set-effort" data-effort="normal">Steady Routine</button>
         <button type="button" class="btn btn-sm ${edu.studyEffort === 'coasting' ? 'btn-navy' : ''}" data-action="set-effort" data-effort="coasting">Coast</button>
-        <button type="button" class="btn btn-sm ${edu.privateTutoring ? '' : 'btn-primary'}" data-action="hire-tutor" ${edu.privateTutoring || age<12 || age>17 || (!familyCoversUniversity(S,tutorFee)&&S.money.cash<tutorFee) ? 'disabled' : ''}>${edu.privateTutoring ? '✓ Tutor Hired' : `Hire a Tutor, ${esc(cObj.examSystem.tutoringLabel)} (${esc(formatMoney(tutorFee, S.country))} this school year)`}</button>${edu.privateTutoring?lockReason('Tutor already hired for this school year'):age<12||age>17?lockReason('Tutor coaching is available at ages12to17'):!familyCoversUniversity(S,tutorFee)&&S.money.cash<tutorFee?lockReason('Not enough family savings or player cash',`Need ${formatMoney(tutorFee,S.country)} for this school year`):''}
+        <button type="button" class="btn btn-sm ${edu.privateTutoring ? '' : 'btn-primary'}" data-action="hire-tutor" ${edu.privateTutoring || age<12 || age>17 || (!familyCoversUniversity(S,tutorFee)&&S.money.cash<tutorFee) ? 'disabled' : ''}>${edu.privateTutoring ? '✓ Tutor Hired' : `Hire a Tutor, ${esc(cObj.examSystem.tutoringLabel)} (${esc(formatMoney(tutorFee, S.country))} this school year)`}</button>${edu.privateTutoring?lockReason('Tutor already hired for this school year'):age<12||age>17?lockReason('Tutor coaching is available at ages 12 to 17'):!familyCoversUniversity(S,tutorFee)&&S.money.cash<tutorFee?lockReason('Not enough family savings or player cash',`Need ${formatMoney(tutorFee,S.country)} for this school year`):''}
       </div>
     </details>`:''}
 
