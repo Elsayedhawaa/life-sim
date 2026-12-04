@@ -86,7 +86,7 @@ function build({ country = 'usa', religion = 'christian', year = 2024, spouse = 
 {
   const { S, son } = build({ country: 'egy', religion: 'christian' });
   assert.equal(estateLawFor(S, 'player').law, 'will');
-  assert.ok(estateSettlement(S, 'player').ok);
+  {const _r=estateSettlement(S, 'player');assert.ok(_r.ok,"estateSettlement(S, 'player') refused: "+_r.msg);}
   assert.ok(continueAsChild(S, son.id), 'the life continues');
   assert.ok(!(S.journal || []).some(j => /cannot be settled/.test(String(j.text || ''))));
 }

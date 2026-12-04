@@ -12,7 +12,7 @@ function fresh(country) {
   S.career.employed = true;
   S.career.job = { title: 'Analyst', employer: 'X', employmentFraction: 1, monthlyGross: 20000, workMode: 'normal', performance: 70, startYear: 2022 };
   S.housing.mode = 'rent'; S.housing.monthlyRent = 4000; S.legal.military.status = 'exempt';
-  assert.ok(introducePartnerProspect(S, 'family_intro').ok);
+  {const _r=introducePartnerProspect(S, 'family_intro');assert.ok(_r.ok,"introducePartnerProspect(S, 'family_intro') refused: "+_r.msg);}
   return S;
 }
 for (const country of ['egy', 'usa']) {

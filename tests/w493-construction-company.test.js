@@ -49,7 +49,7 @@ assert.equal(siteCapacityBlocker(S, b), null, 'the workshop can put its one crew
 
 /* The company account is its own book: money only crosses when the player moves it. */
 const cashBefore = S.money.cash;
-assert.ok(moveIntoCompany(S, b, 30e6).ok);
+{const _r=moveIntoCompany(S, b, 30e6);assert.ok(_r.ok,"moveIntoCompany(S, b, 30e6) refused: "+_r.msg);}
 assert.equal(S.money.cash, cashBefore - 30e6, 'the player paid for the deposit');
 assert.equal(accountBalance(b), 30e6, 'the company holds it');
 
@@ -62,8 +62,8 @@ assert.ok(siteBase(b).rent > 0, 'the base costs rent every month');
 
 /* Gear: a crew needs tools and a machine, and it is paid from the company account. */
 const beforeGear = accountBalance(b);
-assert.ok(buySiteGear(S, b, 'tools', 'standard', false).ok);
-assert.ok(buySiteGear(S, b, 'machine', 'standard', false).ok);
+{const _r=buySiteGear(S, b, 'tools', 'standard', false);assert.ok(_r.ok,"buySiteGear(S, b, 'tools', 'standard', false) refused: "+_r.msg);}
+{const _r=buySiteGear(S, b, 'machine', 'standard', false);assert.ok(_r.ok,"buySiteGear(S, b, 'machine', 'standard', false) refused: "+_r.msg);}
 assert.ok(accountBalance(b) < beforeGear, 'gear came out of the company account, not personal cash');
 assert.equal(gearCoverage(b).crews, 1, 'one crew is covered by gear');
 
@@ -134,7 +134,7 @@ assert.ok(S.propertyDev.units.every(u => u.projectId === project.id));
 /* The company account is separate: taking money out returns it to the player's own cash. */
 const beforeOut = S.money.cash;
 const balance = accountBalance(b);
-assert.ok(moveOutOfCompany(S, b, 1000000).ok);
+{const _r=moveOutOfCompany(S, b, 1000000);assert.ok(_r.ok,"moveOutOfCompany(S, b, 1000000) refused: "+_r.msg);}
 assert.equal(S.money.cash, beforeOut + 1000000, 'money taken out reaches the player');
 assert.equal(accountBalance(b), balance - 1000000);
 assert.equal(moveOutOfCompany(S, b, balance * 10).ok, false, 'the company cannot pay out more than it holds');
@@ -142,7 +142,7 @@ assert.equal(moveOutOfCompany(S, b, balance * 10).ok, false, 'the company cannot
 /* Firing pays severance from the company account. */
 const worker = b.staff.find(e => e.role === 'worker');
 const beforeFire = accountBalance(b);
-assert.ok(fireSiteStaff(S, b, worker.id).ok);
+{const _r=fireSiteStaff(S, b, worker.id);assert.ok(_r.ok,"fireSiteStaff(S, b, worker.id) refused: "+_r.msg);}
 assert.ok(accountBalance(b) < beforeFire, 'severance came out of the company account');
 
 /* A month the account cannot cover is arrears in words, not a personal bill. */
@@ -181,7 +181,7 @@ assert.ok(renderPropertyCompaniesHtml(S).includes('Hawaa Contracting'), 'the com
 assert.ok(renderPropertyCompaniesHtml(S).includes(`data-action="open-company" data-biz="${b.id}"`), 'and it opens from there');
 
 /* Supplier choice is real: it changes what the site pays for materials. */
-assert.ok(setSupplier(S, b, 'bulk').ok);
+{const _r=setSupplier(S, b, 'bulk');assert.ok(_r.ok,"setSupplier(S, b, 'bulk') refused: "+_r.msg);}
 assert.equal(supplierFor('bulk').priceIndex < 1, true);
 
 

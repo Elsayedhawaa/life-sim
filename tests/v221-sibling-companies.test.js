@@ -26,6 +26,6 @@ assert.equal(C.siblingFieldFor('Senior Accountant'), 'accounting_firm'); assert.
 console.log('sibling companies OK');
 { /* an open decision (functions in its choices) must not break the monthly company run: this crashed the month before the copy skipped open decisions */
   const S = mk(); const a = S.relations.siblingIds[0]; const p = S.people[a]; p.age = 40; p.alive = true; p.career = { title: 'Senior Teacher', employer: 'X', monthlyIncomeLocal: 9000, savingsLocal: 5e6 };
-  assert.ok(C.foundSiblingCompany(S, a, 'tutoring_center').ok); S.activeScene = { key: 'x', title: 'x', choices: [{ label: 'go', effect: st => st }] }; S.sceneQueue = [{ key: 'y', choices: [{ label: 'z', effect: () => 1 }] }];
+  {const _r=C.foundSiblingCompany(S, a, 'tutoring_center');assert.ok(_r.ok,"C.foundSiblingCompany(S, a, 'tutoring_center') refused: "+_r.msg);} S.activeScene = { key: 'x', title: 'x', choices: [{ label: 'go', effect: st => st }] }; S.sceneQueue = [{ key: 'y', choices: [{ label: 'z', effect: () => 1 }] }];
   S.month = 5; assert.doesNotThrow(() => settleNpcCompanyHoldings(S)); assert.equal(S.activeScene.key, 'x', 'the open decision is untouched'); }
 console.log('sibling companies OK');

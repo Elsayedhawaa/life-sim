@@ -42,7 +42,7 @@ assert.equal(setStaffingBrief(S, b, { on: true, budgetLocal: 0, headcount: { wor
 assert.equal(staffingBrief(S, b).on, false, 'and it stays off too');
 
 /* A brief with a headcount and a budget the manager can work inside. */
-assert.ok(setStaffingBrief(S, b, { on: true, budgetLocal: 400000, headcount: { worker: 4, technician: 2, architect: 1 } }).ok);
+{const _r=setStaffingBrief(S, b, { on: true, budgetLocal: 400000, headcount: { worker: 4, technician: 2, architect: 1 } });assert.ok(_r.ok,"setStaffingBrief(S, b, { on: true, budgetLocal: 400000, headcount: { worker: 4, technician: 2, architect: 1 } }) refused: "+_r.msg);}
 const pool = rollApplicants(S, b);
 const cheapest = SITE_ROLES.reduce((n, role) => n + Math.min(...(pool[role] || []).map(a => a.wageLocal).concat([Infinity])), 0);
 assert.ok(Number.isFinite(cheapest), 'the month has applicants to hire from');
@@ -80,7 +80,7 @@ assert.equal(full.hired.length, 0, 'a full base hires nobody');
 assert.ok(staffingBrief(S3, b3).exceptions.some(x => x.code === 'space'), 'and the base is named as the reason');
 
 /* Off again: no more hiring, and the exceptions clear. */
-assert.ok(setStaffingBrief(S3, b3, { on: false }).ok);
+{const _r=setStaffingBrief(S3, b3, { on: false });assert.ok(_r.ok,"setStaffingBrief(S3, b3, { on: false }) refused: "+_r.msg);}
 runStaffingBrief(S3, b3);
 assert.equal(staffingBrief(S3, b3).exceptions.length, 0, 'an off brief reports nothing and hires nobody');
 

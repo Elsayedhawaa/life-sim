@@ -81,7 +81,7 @@ const mk = () => { const s = createNewLifeState({ country: 'usa', seed: 41, birt
 {
   const s = mk();
   const q = parentsHomeGiftOptions(s);
-  assert.ok(buyParentsHomeGift(s, q.options[0].id).ok);
+  {const _r=buyParentsHomeGift(s, q.options[0].id);assert.ok(_r.ok,"buyParentsHomeGift(s, q.options[0].id) refused: "+_r.msg);}
   const keeperId = q.keeperId;
   const otherId = keeperId === s.relations.fatherId ? s.relations.motherId : s.relations.fatherId;
   const homePrice = s.people[keeperId].assets.home.price;

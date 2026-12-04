@@ -43,12 +43,12 @@ assert.equal(u.number, 101, 'the first unit on the ground floor is 101');
 assert.ok(u.beds != null && u.floor >= 1, 'a flat carries a bedroom count and a floor');
 assert.ok(new Set(flats.map(x => x.sizeSqm)).size >= 3, 'the building hands over a mix of sizes, not one size repeated');
 assert.ok(Math.abs(p.paidSoFar - p.buildCostTotal) < 1e-6, 'the whole build cost is paid by completion');
-assert.ok(rentUnit(S, u.id).ok);
+{const _r=rentUnit(S, u.id);assert.ok(_r.ok,"rentUnit(S, u.id) refused: "+_r.msg);}
 const beforeRent = S.money.cash;
 advancePropertyDevelopment(S);
 assert.equal(S.money.cash, beforeRent + u.monthlyRent, 'a rented unit pays its own rent each month');
 const saleBefore = S.money.cash;
-assert.ok(sellUnit(S, u.id).ok);
+{const _r=sellUnit(S, u.id);assert.ok(_r.ok,"sellUnit(S, u.id) refused: "+_r.msg);}
 assert.equal(S.money.cash, saleBefore + u.salePrice, 'selling a unit pays its sale price');
 assert.equal(propertyDevSummary(S).units, 15, 'a sold unit leaves the portfolio');
 /* a plot in a country with no sourced figures cannot be bought */
@@ -69,7 +69,7 @@ for (const [country, era, city] of [['ind', 2026, null], ['gbr', 2010, 'london']
   const S4 = fresh();
   const b4 = buyPlot(S4, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 1000, floors: 5 });
   assert.ok(b4.ok, b4.msg);
-  assert.ok(startProject(S4, b4.plot.id, { unitTypeId: 'apartment' }).ok);
+  {const _r=startProject(S4, b4.plot.id, { unitTypeId: 'apartment' });assert.ok(_r.ok,"startProject(S4, b4.plot.id, { unitTypeId: 'apartment' }) refused: "+_r.msg);}
   const p4 = S4.propertyDev.projects[0];
   assert.equal(p4.buildArea, 5000);
   assert.equal(p4.sellableArea, 4100);
@@ -80,7 +80,7 @@ for (const [country, era, city] of [['ind', 2026, null], ['gbr', 2010, 'london']
   const S5 = fresh();
   const b5 = buyPlot(S5, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
   assert.ok(b5.ok, b5.msg);
-  assert.ok(startProject(S5, b5.plot.id, { unitTypeId: 'apartment' }).ok);
+  {const _r=startProject(S5, b5.plot.id, { unitTypeId: 'apartment' });assert.ok(_r.ok,"startProject(S5, b5.plot.id, { unitTypeId: 'apartment' }) refused: "+_r.msg);}
   /* v498 — the build is now charged at the sourced 9,850 a sqm, so the stall case has to start from cash that is
      below the real bill rather than the old 15,000-based one. */
   S5.money.cash = 10000000;
@@ -98,7 +98,7 @@ for (const [country, era, city] of [['ind', 2026, null], ['gbr', 2010, 'london']
 const S3 = fresh();
 const b3 = buyPlot(S3, { country: 'egy', era: 2026, city: 'alexandria', sizeSqm: 600, floors: 5 });
 assert.ok(b3.ok, b3.msg);
-assert.ok(startProject(S3, b3.plot.id, { unitTypeId: 'apartment' }).ok);
+{const _r=startProject(S3, b3.plot.id, { unitTypeId: 'apartment' });assert.ok(_r.ok,"startProject(S3, b3.plot.id, { unitTypeId: 'apartment' }) refused: "+_r.msg);}
 S3.money.cash = 0;
 advancePropertyDevelopment(S3);
 const stalled = S3.propertyDev.projects[0];
@@ -229,7 +229,7 @@ for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
   Sn.city = 'Alexandria';
   const b = buyPlot(Sn, { country: 'egy', era: 2026, city: Sn.city, sizeSqm: 600, floors: 5 });
   assert.ok(b.ok, b.msg);
-  assert.ok(startProject(Sn, b.plot.id, { unitTypeId: 'apartment' }).ok);
+  {const _r=startProject(Sn, b.plot.id, { unitTypeId: 'apartment' });assert.ok(_r.ok,"startProject(Sn, b.plot.id, { unitTypeId: 'apartment' }) refused: "+_r.msg);}
   const pr = Sn.propertyDev.projects[0];
   assert.ok(/^[A-Za-z ]+, Alexandria$/.test(pr.name), 'the project is named from its district and a development name: ' + pr.name);
   assert.ok(!/apartment block/i.test(pr.name), 'and not called an apartment block');
@@ -286,7 +286,7 @@ for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
     Sg.city = 'Cairo';
     const bg = buyPlot(Sg, { country: 'egy', era: 2026, city: Sg.city, sizeSqm: 600, floors: 5 });
     if (!bg.ok) continue;
-    assert.ok(startProject(Sg, bg.plot.id, { unitTypeId: 'apartment' }).ok);
+    {const _r=startProject(Sg, bg.plot.id, { unitTypeId: 'apartment' });assert.ok(_r.ok,"startProject(Sg, bg.plot.id, { unitTypeId: 'apartment' }) refused: "+_r.msg);}
     const pg = Sg.propertyDev.projects[0];
     let mm = 0;
     while (!pg.done && mm < 40) { advancePropertyDevelopment(Sg); mm++; }
@@ -313,7 +313,7 @@ for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
   const Sd = fresh();
   Sd.city = 'Alexandria';
   const b = buyPlot(Sd, { country: 'egy', era: 2026, city: Sd.city, sizeSqm: 600, floors: 5 });
-  assert.ok(startProject(Sd, b.plot.id, { unitTypeId: 'apartment' }).ok);
+  {const _r=startProject(Sd, b.plot.id, { unitTypeId: 'apartment' });assert.ok(_r.ok,"startProject(Sd, b.plot.id, { unitTypeId: 'apartment' }) refused: "+_r.msg);}
   const pd = Sd.propertyDev.projects[0];
   let mm = 0;
   while (!pd.done && mm < 40) { advancePropertyDevelopment(Sd); mm++; }
@@ -342,7 +342,7 @@ for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
   for (let k = 0; k < 3; k++) {
     const b = buyPlot(Sn, { country: 'egy', era: 2026, city: Sn.city, sizeSqm: 300, floors: 3 });
     assert.ok(b.ok, b.msg);
-    assert.ok(startProject(Sn, b.plot.id, { unitTypeId: 'apartment' }).ok);
+    {const _r=startProject(Sn, b.plot.id, { unitTypeId: 'apartment' });assert.ok(_r.ok,"startProject(Sn, b.plot.id, { unitTypeId: 'apartment' }) refused: "+_r.msg);}
     names.add(Sn.propertyDev.projects[Sn.propertyDev.projects.length - 1].name);
   }
   assert.equal(names.size, 3, 'three buildings in one district get three different names: ' + [...names].join(' / '));

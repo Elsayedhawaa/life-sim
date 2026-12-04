@@ -9,7 +9,7 @@ const snap = (s) => JSON.stringify([s.player.vitals, s.skills.fitness, s.money.c
 // Adult, monthly: once per calendar month, reason shown, nothing changes on refusal.
 {
   const s = life(25, 'monthly');
-  assert.ok(doDailyActivity(s, 'jog').ok);
+  {const _r=doDailyActivity(s, 'jog');assert.ok(_r.ok,"doDailyActivity(s, 'jog') refused: "+_r.msg);}
   const before = snap(s);
   const r = doDailyActivity(s, 'jog');
   assert.equal(r.ok, false); assert.match(r.msg, /this month/);
@@ -43,7 +43,7 @@ const snap = (s) => JSON.stringify([s.player.vitals, s.skills.fitness, s.money.c
     if (!first.ok) continue; // unaffordable or age-locked for this fixture
     const again = doDailyActivity(s, yearly.id); assert.equal(again.ok, false); assert.match(again.msg, /this year/);
     s.month = 9; assert.equal(doDailyActivity(s, yearly.id).ok, false, 'same year, later month, still locked');
-    s.year++; assert.ok(doDailyActivity(s, yearly.id).ok);
+    s.year++; {const _r=doDailyActivity(s, yearly.id);assert.ok(_r.ok,"doDailyActivity(s, yearly.id) refused: "+_r.msg);}
   }
 }
 // Age guard: an age 0 life cannot start the gym and nobody is charged.

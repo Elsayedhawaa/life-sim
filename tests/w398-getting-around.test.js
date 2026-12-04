@@ -10,7 +10,7 @@ let h = renderGettingAroundHtml(s);
 assert.ok(/WITHOUT A CAR/.test(h) && /You do not own one/.test(h) && /a month/.test(h));
 setAutoInsuranceTier(s, 'tp');
 const c = CARS_MEGA_CATALOG.find(x => x.yearFrom <= s.year && x.yearTo >= s.year && carOnShowroomFloor(x, s.year) && x.class === 'compact');
-assert.ok(buyShowroomCar(s, c.id, 'base', 0, false).ok);
+{const _r=buyShowroomCar(s, c.id, 'base', 0, false);assert.ok(_r.ok,"buyShowroomCar(s, c.id, 'base', 0, false) refused: "+_r.msg);}
 h = renderGettingAroundHtml(s);
 assert.ok(/YOUR CAR/.test(h) && /Fuel/.test(h) && /Upkeep/.test(h) && /Insurance/.test(h) && /Monthly total/.test(h) && /not counted above/.test(h));
 assert.ok(!/commute|minutes/i.test(h), 'no commute-time claim: the life holds no commute data');

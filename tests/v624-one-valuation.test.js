@@ -16,7 +16,7 @@ b.enterprise.stage = 'trading';
 ensureConstruction(S, b);
 assert.equal(accountBalance(b), 0, 'a fresh company holds nothing');
 const nwBefore = computeNetWorthLocal(S);
-assert.ok(moveIntoCompany(S, b, 30e6).ok);
+{const _r=moveIntoCompany(S, b, 30e6);assert.ok(_r.ok,"moveIntoCompany(S, b, 30e6) refused: "+_r.msg);}
 const nwAfter = computeNetWorthLocal(S);
 assert.equal(accountBalance(b), 30e6, 'the money is in the company account');
 assert.equal(nwAfter, nwBefore, 'moving his own money into his own company does not change his net worth');

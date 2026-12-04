@@ -19,7 +19,7 @@ for (let i = 0; i < 12; i++) {
 assert.ok(S.activeScene && S.activeScene.key === 'post_highschool_choice', 'still on the crossroads after browsing');
 const cash = S.money.cash;
 const sk = S.activeScene.choices.findIndex(c => /Skip university/.test(c.label));
-assert.ok(resolveActiveSceneChoice(S, sk).ok);
+{const _r=resolveActiveSceneChoice(S, sk);assert.ok(_r.ok,"resolveActiveSceneChoice(S, sk) refused: "+_r.msg);}
 assert.equal(S.education.stage, 'completed'); assert.equal(S.money.cash, cash, 'no charge');
 console.log('university navigation ok');
 /* exempt navigation must not grant rewards, charges or counted scenes */

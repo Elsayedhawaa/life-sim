@@ -30,7 +30,7 @@ s=base();s.education.languages=[];assert.equal(studyAbroadQuote(s,'gbr').ok,fals
 s=base();s.education.studyAwards={};assert.equal(applyStudyAbroad(s,'gbr','cs',{funding:'scholarship'}).ok,false);
 s=base();s.pendingRelocation={destCountry:'usa'};assert.equal(studyAbroadQuote(s,'gbr').ok,false);
 s=base();s.legal.passports[0].expiresYear=2025;const cash=s.money.cash;assert.equal(applyStudyAbroad(s,'gbr').ok,false);assert.equal(s.money.cash,cash);
-s=base();s.money.savings=s.money.cash;s.money.cash=0;let q=studyAbroadQuote(s,'gbr');assert.ok(applyStudyAbroad(s,'gbr').ok);assert.ok(s.money.savings>0);assert.ok(s.money.cash>=0);
+s=base();s.money.savings=s.money.cash;s.money.cash=0;let q=studyAbroadQuote(s,'gbr');{const _r=applyStudyAbroad(s,'gbr');assert.ok(_r.ok,"applyStudyAbroad(s,'gbr') refused: "+_r.msg);}assert.ok(s.money.savings>0);assert.ok(s.money.cash>=0);
 let won=0,lost=0;for(let i=1;i<70;i++){s=base(i);const r=applyOverseasScholarship(s,'gbr');r.ok?won++:lost++;assert.equal(applyOverseasScholarship(s,'gbr').ok,false);}assert.ok(won&&lost);
 console.log(`Passed${checks}overseas country/level/funding transactions, tuition prepayment, parent debit/currency, completion/permit transitions and gate/no-side-effect/savings/award checks (${won}/${lost}).`);
 

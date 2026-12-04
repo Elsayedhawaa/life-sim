@@ -82,7 +82,7 @@ assert.deepEqual(seen.ev_friend_holiday_invite, ['3,290 EGP'], 'holiday invite: 
   const S = ensureExtendedState(createNewLifeState({ seed: 7, country: 'usa', birthYear: 1990, gender: 'm' }));
   S.year = 2024; S.month = 6; S.player.age = 34; S.money.cash = 500000;
   const phone = SHOP_MEGA_CATALOG.find(i => i.subcat === 'smartphone' && i.durabilityMonths === 60 && i.yearFrom <= 2024 && i.yearTo >= 2024);
-  assert.ok(purchaseShopCatalogItem(S, phone.id, 'cash').ok);
+  {const _r=purchaseShopCatalogItem(S, phone.id, 'cash');assert.ok(_r.ok,"purchaseShopCatalogItem(S, phone.id, 'cash') refused: "+_r.msg);}
   let card = null;
   for (let m = 0; m < 62 && !card; m++) {
     S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; }

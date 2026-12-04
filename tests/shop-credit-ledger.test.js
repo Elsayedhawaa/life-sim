@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import {createNewLifeState,ensureExtendedState} from '../src/core/schema.js';
 import {purchaseShopCatalogItem,payCreditCard,resellInventoryItem} from '../src/systems/completeLifeSystems.js';
 const s=createNewLifeState({country:'gbr',seed:77});ensureExtendedState(s);s.player.age=30;s.year=2026;s.money.cash=1e8;
-s.creditCards=[{id:'test',name:'Test',limit:10000,balance:3,cashbackRate:.01}];let cash=s.money.cash;assert.ok(payCreditCard(s,'test',false).ok);assert.equal(cash-s.money.cash,3);assert.equal(s.creditCards[0].balance,0);
+s.creditCards=[{id:'test',name:'Test',limit:10000,balance:3,cashbackRate:.01}];let cash=s.money.cash;{const _r=payCreditCard(s,'test',false);assert.ok(_r.ok,"payCreditCard(s,'test',false) refused: "+_r.msg);}assert.equal(cash-s.money.cash,3);assert.equal(s.creditCards[0].balance,0);
 let count=s.inventory.length;cash=s.money.cash;assert.equal(purchaseShopCatalogItem(s,'sh_10','bogus').ok,false);assert.equal(s.money.cash,cash);assert.equal(s.inventory.length,count);
-for(let i=0;i<65;i++)assert.ok(purchaseShopCatalogItem(s,'sh_10','cash').ok);assert.equal(s.inventory.length,count+65);const id=s.inventory[0].id;cash=s.money.cash;assert.ok(resellInventoryItem(s,id).ok);assert.ok(s.money.cash>cash);cash=s.money.cash;assert.equal(resellInventoryItem(s,id).ok,false);assert.equal(s.money.cash,cash);
+for(let i=0;i<65;i++){const _r=purchaseShopCatalogItem(s,'sh_10','cash');assert.ok(_r.ok,"purchaseShopCatalogItem(s,'sh_10','cash') refused: "+_r.msg);}assert.equal(s.inventory.length,count+65);const id=s.inventory[0].id;cash=s.money.cash;{const _r=resellInventoryItem(s,id);assert.ok(_r.ok,"resellInventoryItem(s,id) refused: "+_r.msg);}assert.ok(s.money.cash>cash);cash=s.money.cash;assert.equal(resellInventoryItem(s,id).ok,false);assert.equal(s.money.cash,cash);
 s.player.age=15;count=s.inventory.length;cash=s.money.cash;assert.equal(purchaseShopCatalogItem(s,'sh_10','card').ok,false);assert.equal(purchaseShopCatalogItem(s,'sh_10','bnpl').ok,false);assert.equal(s.inventory.length,count);assert.equal(s.money.cash,cash);
 console.log('Passed small-balance minimum payment, unknown payment/no-free-item,65item ownership, one-time resale and minor credit gates.');
 
@@ -23,7 +23,7 @@ x=structuredClone(s);x.player.age=30;x.money.loans=[{id:'residue',label:'residue
 x=structuredClone(s);x.bnplPlans=[];const worth=computeNetWorthLocal(x);x.bnplPlans=[{balanceRemaining:300,monthlyPay:100,monthsLeft:3}];assert.equal(computeNetWorthLocal(x),worth-300);console.log('Net worth subtracts the actual outstanding BNPL debt.');
 
 const {payExtraOnBusinessLoan}=await import('../src/systems/businessLoans.js');
-x=structuredClone(s);x.player.age=30;const biz={id:'b',name:'Test',loanId:'bloan'};x.money.loans=[{id:'bloan',balance:25,monthlyPayment:10}];cash=x.money.cash;assert.ok(payExtraOnBusinessLoan(x,biz,20).ok);assert.equal(cash-x.money.cash,20);assert.equal(x.money.loans[0].balance,5);assert.ok(payExtraOnBusinessLoan(x,biz,5).cleared);assert.equal(x.money.loans.length,0);
+x=structuredClone(s);x.player.age=30;const biz={id:'b',name:'Test',loanId:'bloan'};x.money.loans=[{id:'bloan',balance:25,monthlyPayment:10}];cash=x.money.cash;{const _r=payExtraOnBusinessLoan(x,biz,20);assert.ok(_r.ok,"payExtraOnBusinessLoan(x,biz,20) refused: "+_r.msg);}assert.equal(cash-x.money.cash,20);assert.equal(x.money.loans[0].balance,5);assert.ok(payExtraOnBusinessLoan(x,biz,5).cleared);assert.equal(x.money.loans.length,0);
 console.log('Extra business-loan payments preserve a5unit residual until paid.');
 
 x=structuredClone(s);x.housing.properties=[];const baseWorth=computeNetWorthLocal(x);x.housing.properties=[{valueLocal:100,installmentRemaining:150}];assert.equal(computeNetWorthLocal(x),baseWorth-50);console.log('Underwater property equity remains negative in net worth instead of hiding the debt.');

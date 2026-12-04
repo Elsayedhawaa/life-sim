@@ -8,9 +8,9 @@ import { evaluateProgress, getProgress } from '../src/systems/progressEngine.js'
 for (const [country, year] of [['egy', 2025], ['usa', 2025], ['egy', 2009]]) {
   const S = createNewLifeState({ seed: 777, country, birthYear: 1990, familyTier: 'middle', gender: 'm', ambition: 'entrepreneur' }); ensureExtendedState(S);
   S.year = year; S.month = 1; S.player.age = 35; S.money.cash = 5e6;
-  const before = S.money.cash; assert.ok(launchSmallBusiness(S, 'cafe', 'Flip', { mode: 'part_time' }).ok);
+  const before = S.money.cash; {const _r=launchSmallBusiness(S, 'cafe', 'Flip', { mode: 'part_time' });assert.ok(_r.ok,"launchSmallBusiness(S, 'cafe', 'Flip', { mode: 'part_time' }) refused: "+_r.msg);}
   const biz = S.career.businesses[0]; evaluateProgress(S);
-  assert.ok(sellBusiness(S, biz.id).ok);
+  {const _r=sellBusiness(S, biz.id);assert.ok(_r.ok,"sellBusiness(S, biz.id) refused: "+_r.msg);}
   assert.ok(S.money.cash < before, `${country} ${year}: instant launch-and-sell loses money (before ${before}, after ${S.money.cash})`);
 }
 // A business that has traded counts its earnings.
@@ -27,7 +27,7 @@ assert.ok(businessValuation(traded) > businessValuation(fresh), 'a month of real
 const P = createNewLifeState({ seed: 777, country: 'egy', birthYear: 1990, familyTier: 'middle', gender: 'm', ambition: 'entrepreneur' }); ensureExtendedState(P);
 P.year = 2025; P.month = 1; P.player.age = 35; P.money.cash = 5e6; launchSmallBusiness(P, 'cafe', 'Good Cafe', { mode: 'part_time' });
 const pb = P.career.businesses[0]; evaluateProgress(P); pb.lastPL = { net: 400000, revenue: 900000, costs: 500000 }; pb.monthlyRev = 900000;
-assert.ok(sellBusiness(P, pb.id).ok); evaluateProgress(P);
+{const _r=sellBusiness(P, pb.id);assert.ok(_r.ok,"sellBusiness(P, pb.id) refused: "+_r.msg);} evaluateProgress(P);
 assert.ok((getProgress(P).earned || []).some((e) => e.id === 'business_sold_profit'), 'profitable sale earns the achievement');
 // Negative cases: an instant loss sale, and a sale whose unpaid bills eat the price, must not earn the achievement.
 const earned = (X) => (getProgress(X).earned || []).some((e) => e.id === 'business_sold_profit');
@@ -35,7 +35,7 @@ for (const debt of [0, 5e6]) {
   const N = createNewLifeState({ seed: 778, country: 'egy', birthYear: 1990, familyTier: 'middle', gender: 'm', ambition: 'entrepreneur' }); ensureExtendedState(N);
   N.year = 2025; N.month = 1; N.player.age = 35; N.money.cash = 5e6; launchSmallBusiness(N, 'cafe', 'Loss Cafe', { mode: 'part_time' });
   const nb = N.career.businesses[0]; evaluateProgress(N); nb.debtLocal = debt;
-  assert.ok(sellBusiness(N, nb.id).ok); evaluateProgress(N);
+  {const _r=sellBusiness(N, nb.id);assert.ok(_r.ok,"sellBusiness(N, nb.id) refused: "+_r.msg);} evaluateProgress(N);
   assert.ok(!earned(N), `loss sale (debt ${debt}) must not earn sold-for-profit`);
 }
 console.log('business flip + sold-profit OK');

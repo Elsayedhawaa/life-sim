@@ -34,7 +34,7 @@ const mk = () => {
   dad.career.title = 'Accountant'; dad.age = 55;
   assert.equal(retirementSupportQuote(s, dad.id).ok, false);
   dad.age = 62;
-  assert.ok(fundParentRetirement(s, dad.id).ok);
+  {const _r=fundParentRetirement(s, dad.id);assert.ok(_r.ok,"fundParentRetirement(s, dad.id) refused: "+_r.msg);}
   assert.equal(retirementSupportQuote(s, dad.id).ok, false, 'no double pledge');
   console.log('gates pass');
 }
@@ -42,7 +42,7 @@ const mk = () => {
 /* The pledge lets a thin-savings parent retire at the next yearly check, recorded as relying on the player. */
 {
   const { s, dad } = mk();
-  assert.ok(fundParentRetirement(s, dad.id).ok);
+  {const _r=fundParentRetirement(s, dad.id);assert.ok(_r.ok,"fundParentRetirement(s, dad.id) refused: "+_r.msg);}
   const { tickNpcAutonomyYearly } = await import('../src/systems/soulEngine.js');
   tickNpcAutonomyYearly(s);
   assert.equal(dad.career.title, 'Retired', 'the pledge carried him into retirement his savings could not');
@@ -58,7 +58,7 @@ const mk = () => {
 /* Monthly settlement: the pledge charges the player and credits the parent; misses count and cancel at three. */
 {
   const { s, dad } = mk();
-  assert.ok(fundParentRetirement(s, dad.id).ok);
+  {const _r=fundParentRetirement(s, dad.id);assert.ok(_r.ok,"fundParentRetirement(s, dad.id) refused: "+_r.msg);}
   const sup = dad.career.retirementSupport;
   const sav0 = dad.career.savingsLocal;
   const cash0 = s.money.cash;
@@ -82,7 +82,7 @@ const mk = () => {
 /* Lapse after a relied-upon retirement: recorded part-time return to work at 35%. */
 {
   const { s, dad } = mk();
-  assert.ok(fundParentRetirement(s, dad.id).ok);
+  {const _r=fundParentRetirement(s, dad.id);assert.ok(_r.ok,"fundParentRetirement(s, dad.id) refused: "+_r.msg);}
   /* simulate the retirement the pledge enabled (the soulEngine path) */
   dad.career.retiredYear = s.year; dad.career.previousIncomeLocal = 4000;
   dad.career.title = 'Retired'; dad.career.monthlyIncomeLocal = Math.round(4000 * 0.52);
@@ -98,10 +98,10 @@ const mk = () => {
 /* Cancel route: deeds recorded; relied-upon retiree goes back to work. */
 {
   const { s, dad } = mk();
-  assert.ok(fundParentRetirement(s, dad.id).ok);
+  {const _r=fundParentRetirement(s, dad.id);assert.ok(_r.ok,"fundParentRetirement(s, dad.id) refused: "+_r.msg);}
   dad.career.retiredYear = s.year; dad.career.previousIncomeLocal = 4000;
   dad.career.title = 'Retired'; dad.career.retirementSupport.relied = true;
-  assert.ok(cancelParentRetirementSupport(s, dad.id).ok);
+  {const _r=cancelParentRetirementSupport(s, dad.id);assert.ok(_r.ok,"cancelParentRetirementSupport(s, dad.id) refused: "+_r.msg);}
   assert.equal(dad.career.retirementSupport.active, false);
   assert.equal(dad.career.title, 'Part-time (out of retirement)');
   assert.ok(dad.rel.memories.some(m => /ended the retirement support/.test(m.summary)));

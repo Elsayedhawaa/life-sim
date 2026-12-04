@@ -10,7 +10,7 @@ const mk = (country, year) => {
   S.year = year; S.month = 1; S.player.age = 26; S.activeScene = null; S.sceneQueue = []; S.turn = 300; S.money.cash = 2e9;
   S.career.employed = true; S.career.job = { title: 'Junior Psychologist', employer: 'Cleopatra Hospital', employmentFraction: 1, monthlyGross: 20000, workMode: 'normal', performance: 70, startYear: year - 2 };
   S.housing.mode = 'rent'; S.housing.monthlyRent = 4000; S.legal.military.status = 'exempt';
-  assert.ok(me.introducePartnerProspect(S, 'family_intro').ok);
+  {const _r=me.introducePartnerProspect(S, 'family_intro');assert.ok(_r.ok,"me.introducePartnerProspect(S, 'family_intro') refused: "+_r.msg);}
   return { S };
 };
 let proposed = 0;

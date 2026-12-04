@@ -29,8 +29,8 @@ ec(S, b);
 b.staff = [];
 assert.ok(moveIntoCompany(S, b, 30e6).ok, 'the player put money into the company');
 assert.ok(companyAction(S, b, 'premises', '').ok, 'the company rented a base');
-assert.ok(buySiteGear(S, b, 'tools', 'standard', false).ok);
-assert.ok(buySiteGear(S, b, 'machine', 'standard', false).ok);
+{const _r=buySiteGear(S, b, 'tools', 'standard', false);assert.ok(_r.ok,"buySiteGear(S, b, 'tools', 'standard', false) refused: "+_r.msg);}
+{const _r=buySiteGear(S, b, 'machine', 'standard', false);assert.ok(_r.ok,"buySiteGear(S, b, 'machine', 'standard', false) refused: "+_r.msg);}
 for (const role of ['architect', 'technician', 'worker', 'worker', 'worker']) assert.ok(hireSiteStaff(S, b, role).ok, role);
 const crew = formCrew(S, b).crew;
 
@@ -85,7 +85,7 @@ companyAction(S2, b2, 'niche', '0');
 b2.enterprise.stage = 'trading';
 ensureConstruction(S2, b2);
 b2.staff = [];
-assert.ok(moveIntoCompany(S2, b2, 5e6).ok);
+{const _r=moveIntoCompany(S2, b2, 5e6);assert.ok(_r.ok,"moveIntoCompany(S2, b2, 5e6) refused: "+_r.msg);}
 {const _r=companyAction(S2, b2, 'premises', '');assert.ok(_r.ok,"companyAction(S2, b2, 'premises', '') refused: "+_r.msg);}
 tickCompanyMonth(S2, b2, pl);
 finalizeCompanyMonth(S2, b2);

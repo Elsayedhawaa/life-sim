@@ -33,7 +33,7 @@ assert.notEqual(p2, p0); assert.notEqual(ph, p0); assert.ok(c2 < c0 && ch > c0, 
 {
   const [S, biz] = make('egy', 2026, 7); const html = catalogCardHtml(S, biz);
   for (const id of ['lunch_entree', 'dinner_entree', 'starter', 'dessert', 'soft_drink', 'wine_glass']) assert.ok(html.includes('data-item="' + id + '"'), id);
-  assert.ok(setItemPrice(S, biz, 'starter', 100).ok);
+  {const _r=setItemPrice(S, biz, 'starter', 100);assert.ok(_r.ok,"setItemPrice(S, biz, 'starter', 100) refused: "+_r.msg);}
 }
 /* absolute pins: at one moved price per wired venture, revenue, total cost and profit must land on these exact
    numbers, and the cost must move by a real magnitude. A direction-only check passes a 10x unit cost. */

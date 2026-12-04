@@ -67,7 +67,7 @@ const fresh = () => { const s = createNewLifeState({ country: 'egy', seed: 11 })
 /* 5. A branch whose parent is gone goes back to the business it belongs to, and a branch of a trade is that trade's place. */
 {
   const s = fresh();
-  assert.ok(createBusiness(s, 'roastery_chain', 'Hawaa Specialty', { mode: 'full_time' }).ok);
+  {const _r=createBusiness(s, 'roastery_chain', 'Hawaa Specialty', { mode: 'full_time' });assert.ok(_r.ok,"createBusiness(s, 'roastery_chain', 'Hawaa Specialty', { mode: 'full_time' }) refused: "+_r.msg);}
   const parent = s.career.businesses.find(b => b.typeId === 'roastery_chain' && !b.isBranch);
   const opened = openBranchOfType(s, parent, 'Alexandria', 'shop');
   assert.ok(opened.ok, opened.msg);

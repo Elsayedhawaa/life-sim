@@ -7,7 +7,7 @@ const { moveIntoOwnedProperty } = await import('../src/systems/economyEngine.js'
 const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
 const s = createNewLifeState({ country: 'usa', seed: 1 }); ensureExtendedState(s); s.year = 2026; s.month = 3; s.player.age = 30; s.money.cash = 1e7; s.career.businesses = [];
 const p = { id: 'owned', name: 'Fixture home', country: 'usa', nativeValue: 100000, valueLocal: 100000, nativeMonthlyRent: 1000, rentedOut: true, tenantMode: 'long_term', conditionPct: 100 };
-s.housing.properties = [p]; assert.ok(findTenant(s, p).ok);
+s.housing.properties = [p]; {const _r=findTenant(s, p);assert.ok(_r.ok,"findTenant(s, p) refused: "+_r.msg);}
 const L = normalizeLandlordState(s, p); L.lease.monthsLeft = 9; const tenant = L.tenant.name, cash = s.money.cash;
 const html = renderRealEstateTabHtml(s, {});
 assert.ok(!/data-action="move-into-prop"/.test(html), 'no live Move In button while let');

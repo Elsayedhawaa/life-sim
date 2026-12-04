@@ -57,7 +57,7 @@ assert.equal(home.nativeValue, 300000);
     const p = { id: 'f', name: 'Fixture flat', country: 'gbr', nativeValue: value, valueLocal: value, nativeMonthlyRent: 1, conditionPct: 100, rentedOut: true, tenantMode: 'long_term' };
     S.housing.properties = [p]; return { S, p }; };
   { const { S, p } = mk(120000); const rent = effectiveMonthlyRentNative(S, p);
-    assert.ok(findTenant(S, p).ok); const t = normalizeLandlordState(S, p).tenant; const pay = S.people[t.personId].career.monthlyIncomeLocal;
+    {const _r=findTenant(S, p);assert.ok(_r.ok,"findTenant(S, p) refused: "+_r.msg);} const t = normalizeLandlordState(S, p).tenant; const pay = S.people[t.personId].career.monthlyIncomeLocal;
     assert.ok(pay >= rent * 3, `a rent of ${rent} is carried by a pay of ${pay}: a third of it or less`);
     assert.ok(pay < rent * 3 * 5, 'the pay is the lowest rung that reaches a third, not the top of the board'); }
   { const { S, p } = mk(30000000); const rent = effectiveMonthlyRentNative(S, p);

@@ -7,8 +7,8 @@ import{ensureOpsState,usesPhysicalStock,operationsCatalogue,orderStock}from'../s
 const S=createNewLifeState({country:'usa',seed:112});ensureExtendedState(S);S.year=2026;S.money.cash=10000;
 const e={id:'staff_test',name:'Test Worker',role:'cashier',wageLocal:2000,morale:30,skill:40},b={id:'b',typeId:'cafe',name:'Test cafe',country:'usa',figuresCurrency:'usa',staff:[e]};
 assert.equal(manageEmployee(S,b,e,'bonus').ok,true);assert.equal(S.money.cash,9500);assert.equal(manageEmployee(S,b,e,'bonus').ok,false);assert.equal(S.money.cash,9500);
-assert.ok(manageEmployee(S,b,e,'raise').ok);assert.equal(e.wageLocal,2200);assert.equal(employeePerson(S,b,e).career.monthlyIncomeLocal,2200);
-for(const id of['health','transport','training','retirement'])assert.ok(toggleEmployeeBenefit(S,b,e,id).ok);
+{const _r=manageEmployee(S,b,e,'raise');assert.ok(_r.ok,"manageEmployee(S,b,e,'raise') refused: "+_r.msg);}assert.equal(e.wageLocal,2200);assert.equal(employeePerson(S,b,e).career.monthlyIncomeLocal,2200);
+for(const id of['health','transport','training','retirement']){const _r=toggleEmployeeBenefit(S,b,e,id);assert.ok(_r.ok,"toggleEmployeeBenefit(S,b,e,id) refused: "+_r.msg);}
 assert.equal(employeeBenefitsCost(e),440);assert.equal(benefitsCost(b),440);assert.equal(totalStaffWages(b),2640);
 const before=e.skill;tickEmployeeChoice(S,b,e);assert.equal(e.skill,before+1);assert.equal(e.retirementBalance,110);tickEmployeeChoice(S,b,e);assert.equal(e.retirementBalance,110);
 const re=JSON.parse(JSON.stringify(S));assert.ok(re.people[e.personId]);

@@ -79,7 +79,7 @@ function married(seed, spouseAge = 36) { const s = createNewLifeState({ country:
     if (!grown.alive && grown.age <= 57) { adultChildLost++; assert(grown.deathCause && (grown.illness || grown.accident)); assert(s.majorEvents.some(e => e.kind === 'death' && e.personId === grown.id && e.facts.role === 'child')); } }
   assert(widowed > 0 && adultChildLost > 0); console.log(`real marriage lives: ${widowed} young widowings (each with recorded cause, announcement, spouse list updated; child-after-spouse-death follow-up eligible ${followUps}x), ${adultChildLost} adult-child deaths with recorded cause`); }
 // Divorce: the ex-spouse stops being a relative for health ticks; the minor child is unaffected.
-{ const { s, w, kid } = married(5); assert.ok(initiateDivorce(s, w.id, 'standard', { confirmed: true, custody: 'spouse' }).ok);
+{ const { s, w, kid } = married(5); {const _r=initiateDivorce(s, w.id, 'standard', { confirmed: true, custody: 'spouse' });assert.ok(_r.ok,"initiateDivorce(s, w.id, 'standard', { confirmed: true, custody: 'spouse' }) refused: "+_r.msg);}
   for (let y = 0; y < 20; y++) { s.year++; for (const p of Object.values(s.people)) if (p.alive && p.id !== 'player') p.age++; tickNpcAutonomyYearly(s); }
   assert.equal(w.healthTickYear, undefined, 'ex-spouse is not ticked as a relative'); assert(kid.alive && !kid.illness); console.log('divorce: ex-spouse no longer a health-tick relative'); }
 
@@ -94,7 +94,7 @@ function married(seed, spouseAge = 36) { const s = createNewLifeState({ country:
     if (!sib.alive) (kind === 'a serious infection' ? out.acuteDied++ : out.chronicDied++); else if (!sib.illness) out.acuteResolved += kind === 'a serious infection' ? 1 : 0; else out.chronicKept++; }
   assert(out.healedAfter58 > 0 && out.diedAfter58 > 0, 'both resolutions occur after 58'); console.log('56-62 real ticks:', JSON.stringify(out)); }
 // Ex-spouse is never processed or labeled as a spouse after divorce; journal has no health lines naming them.
-{ let checked = 0; for (let seed = 1; seed <= 60; seed++) { const { s, w } = married(seed, 40); assert.ok(initiateDivorce(s, w.id, 'standard', { confirmed: true, custody: 'spouse' }).ok);
+{ let checked = 0; for (let seed = 1; seed <= 60; seed++) { const { s, w } = married(seed, 40); {const _r=initiateDivorce(s, w.id, 'standard', { confirmed: true, custody: 'spouse' });assert.ok(_r.ok,"initiateDivorce(s, w.id, 'standard', { confirmed: true, custody: 'spouse' }) refused: "+_r.msg);}
     for (let y = 0; y < 25; y++) { s.year++; for (const p of Object.values(s.people)) if (p.alive && p.id !== 'player') p.age++; tickNpcAutonomyYearly(s); }
     assert(!w.illness?.src && !w.accident && w.healthTickYear === undefined);
     assert(!(s.journal || []).some(j => /diagnosed|accident|recovered from/.test(j.text || j.message || JSON.stringify(j)) && JSON.stringify(j).includes(w.firstName) && /your spouse/i.test(JSON.stringify(j))), 'no spouse-labeled health line about the ex'); checked++; }
