@@ -573,7 +573,12 @@ export function businessRunway(S, biz) {
   /* v624 - the money it has left is the running capital, from the one function, and it is not clamped: a business that has
      burned through what was put in reads negative here so the card, the countdown and the closure rule all see the same
      fact. */
-  const equity = runningCapital(biz);
+  /* v222 - A STARTUP'S MONEY IS ITS RESERVE, THE SAME FIGURE THE FUNDING LADDER READS. For a tech business the running
+     capital is the capital line - what the founder sank at launch - but a startup's month is paid from its reserve first
+     (v576) and the part the reserve cannot cover stands unpaid, so a startup with an empty reserve read "63 months" of
+     runway from money it cannot spend while the banner beside the tile said the month had no fund behind it. The tile now
+     reads the reserve, so the countdown and the warning measure the same money. */
+  const equity = tech ? Math.max(0, Math.round(Number(biz.tech && biz.tech.reserve) || 0)) : runningCapital(biz);
   const hist = (Array.isArray(biz.history) ? biz.history : []).slice(-6);
   const nets = hist.map(h => Number(h && h.net) || 0);
   /* v624 - the run rate is the last settled month, not an average that hides the good ones (see the note above). */
