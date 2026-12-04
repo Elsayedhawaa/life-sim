@@ -6551,7 +6551,10 @@ function renderShoppingMallSubtabHtml(S, uiState) {
   const eraItems = SHOP_MEGA_CATALOG.filter(i => i.yearFrom <= S.year && i.yearTo >= S.year);
   const cats = ['all', ...new Set(eraItems.map(i => i.category))];
   const selCat = uiState.shopCat || 'all';
-  const eraSel = uiState.shopEra || 'all'; /* v413: lifecycle filter - new this year / ending this year */
+  const hasNewOpt = eraItems.some(i => shopLaunchedIn(i, S.year)), hasEndingOpt = eraItems.some(i => i.yearTo === S.year);
+  /* era-c1 0010: a remembered 'new'/'ending' choice that the year no longer offers falls back to all, so a hidden control cannot leave the list filtered. */
+  const eraReq = uiState.shopEra || 'all';
+  const eraSel = (eraReq === 'new' && hasNewOpt) || (eraReq === 'ending' && hasEndingOpt) ? eraReq : 'all'; /* v413: lifecycle filter - new this year / ending this year */
   const launchCount = eraItems.filter(i => shopLaunchedIn(i, S.year)).length;
   const q = String(uiState.shopQuery || '').trim().toLowerCase();
   const filtered = eraItems.filter(i => {
@@ -6602,11 +6605,11 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         <select class="filter-select" data-filter="shopCat" aria-label="Shop Category">
           ${cats.map(ct => `<option value="${ct}" ${ct === selCat ? 'selected' : ''}>${ct.toUpperCase()}</option>`).join('')}
         </select>
-        <select class="filter-select" data-filter="shopEra" aria-label="Era">
+        ${hasNewOpt || hasEndingOpt ? `<select class="filter-select" data-filter="shopEra" aria-label="Era">
           <option value="all" ${eraSel === 'all' ? 'selected' : ''}>ALL YEARS</option>
-          ${eraItems.some(i => shopLaunchedIn(i, S.year)) ? `<option value="new" ${eraSel === 'new' ? 'selected' : ''}>New this year</option>` : ''}
-          ${eraItems.some(i => i.yearTo === S.year) ? `<option value="ending" ${eraSel === 'ending' ? 'selected' : ''}>Last year on sale</option>` : ''}
-        </select>
+          ${hasNewOpt ? `<option value="new" ${eraSel === 'new' ? 'selected' : ''}>New this year</option>` : ''}
+          ${hasEndingOpt ? `<option value="ending" ${eraSel === 'ending' ? 'selected' : ''}>Last year on sale</option>` : ''}
+        </select>` : ''}
       </div>
 
       <div class="shop-categories" aria-label="Categories">${cats.map(ct=>`<button class="shop-category ${ct===selCat?'selected':''}" data-action="shop-category" data-cat="${esc(ct)}">${shopCategoryIcon(ct,24)}<span>${esc(ct==='all'?'All':ct)}</span></button>`).join('')}</div>
@@ -6638,7 +6641,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         const withRef = ownedSameCat ? `inv:${ownedSameCat.id}` : (nextOther ? nextOther.id : '');
         return `
           <article class="shop-product" data-shop-item="${esc(it.id)}">
-            <div class="shop-product-head"><div class="shop-item-art shop-tone-${esc(it.category)}">${shopCategoryIcon(it.category,62)}</div><div><div class="shop-brand">${esc(it.brand)} · ${esc(it.category)}</div><h3>${esc(it.name)}</h3><div class="shop-price">${esc(formatMoney(pLocal,S.country))}</div>${it.appreciates?'<span class="shop-collectible">Collectible</span>':''}${S.year===it.yearFrom?'<span class="shop-era">New this year</span>':''}${S.year===it.yearTo?'<span class="shop-era shop-era-final">Final year · clearance</span>':''}</div></div>
+            <div class="shop-product-head"><div class="shop-item-art shop-tone-${esc(it.category)}">${shopCategoryIcon(it.category,62)}</div><div><div class="shop-brand">${esc(it.brand)} · ${esc(it.category)}</div><h3>${esc(it.name)}</h3><div class="shop-price">${esc(formatMoney(pLocal,S.country))}</div>${it.appreciates?'<span class="shop-collectible">Collectible</span>':''}${shopLaunchedIn(it,S.year)?'<span class="shop-era">New this year</span>':''}${S.year===it.yearTo?'<span class="shop-era shop-era-final">Final year · clearance</span>':''}</div></div>
             <div class="shop-primary-actions"><button class="btn btn-primary" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" ${affordCash?'':'disabled'}>Buy · ${esc(formatMoney(pLocal,S.country))}</button><button class="btn shop-save" data-action="save-shop-item" data-id="${it.id}" ${wished?'disabled':''}>${wished?'✓ Saved':'♡ Save'}</button></div>
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more</div>`:''}
             <details class="shop-options"><summary>Payment options &amp; compare</summary><div class="shop-more-actions">
