@@ -592,6 +592,15 @@ export function damageCostLocal(S, prop, spec) {
    or a home with no landlord state yet). The label names the tenant:
    rent is paid by a person, not by the void.
    ------------------------------------------------------------------ */
+/* THE ARREARS PULL ON THE TENANCY SCORE. Late months cost 4 and an on-time month gave 1 back, so a tenant 34 months behind could still read
+   good. At ARREARS_PULL_MONTHS months of rent owed or more, every settled month costs ARREARS_PULL points on top of its own change, and an
+   on-time month no longer gives one back. Three months: a tenant who owes a quarter's rent is past a slip (one late month is the 5% case);
+   3 points: a little under a late month's 4, so the debt alone takes a good tenant (75) to strained (under 50) in about nine months. */
+export const ARREARS_PULL_MONTHS = 3;
+export const ARREARS_PULL = 3;
+function arrearsPull(t, rentLocal) {
+  return rentLocal > 0 && (Number(t.arrearsLocal) || 0) >= ARREARS_PULL_MONTHS * rentLocal ? ARREARS_PULL : 0;
+}
 export function landlordRentForMonth(S, prop) {
   if (!prop || !prop.rentedOut || prop.id === S.housing?.currentHomeId) return null;
   if (prop.tenantMode === 'short_term') return null;
@@ -617,7 +626,7 @@ export function landlordRentForMonth(S, prop) {
     const paid = t.reliability >= 60 ? Math.round(rentLocal * 0.4) : 0;
     const shortfall = rentLocal - paid;
     t.arrearsLocal = Math.round((t.arrearsLocal || 0) + shortfall);
-    t.relationship = clamp(t.relationship - 2);
+    t.relationship = clamp(t.relationship - 2 - arrearsPull(t, rentLocal));
     if (paid > 0) {
       result.amount = paid;
       result.partial = true;
@@ -641,7 +650,7 @@ export function landlordRentForMonth(S, prop) {
   if (rand(S) < lateChance) {
     t.lateMonths += 1;
     t.arrearsLocal = Math.round((t.arrearsLocal || 0) + rentLocal);
-    t.relationship = clamp(t.relationship - 4);
+    t.relationship = clamp(t.relationship - 4 - arrearsPull(t, rentLocal));
     /* One line when the lateness starts and one when it hardens; the decision scene carries the rest. */
     if (t.lateMonths === 1 || t.lateMonths % 6 === 0) recordJournal(S, `${t.name} is late with the rent on ${prop.name}, ${formatMoney(t.arrearsLocal, S.country)} now owed.`, 'money');
     offerArrearsDecision(S, prop, t, rentLocal);
@@ -656,7 +665,7 @@ export function landlordRentForMonth(S, prop) {
     if (t.arrearsLocal <= 0) { t.arrearsNoted = false; t.paymentPlan = false; t.arrearsOffers = 0; }
     recordJournal(S, `${t.name} paid the rent on ${prop.name} and caught up ${formatMoney(catchUp, S.country)} of the arrears.`, 'money');
   }
-  t.relationship = clamp(t.relationship + 1);
+  { const pull = arrearsPull(t, rentLocal); t.relationship = clamp(t.relationship + (pull ? -pull : 1)); }
   result.amount = paid;
   result.label = `Rent from ${prop.name}, paid by ${t.name}`;
   return result;
