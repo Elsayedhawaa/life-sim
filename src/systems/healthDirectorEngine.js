@@ -12,6 +12,7 @@ import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
 import { estateSettlement } from './estateShares.js';
 import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
+import { scalePropertyValue } from './propertyValue.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
 import { consultationFeeLocal, publicConsultationFeeLocal } from '../data/consultationFees.js';
 import { MEDICAL_CONDITIONS, getHospitalsFor } from '../data/institutions.js';
@@ -1200,9 +1201,8 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               label: 'Accept a complimentary finishing-tier upgrade in exchange for waiving penalties',
               effect: (st) => {
                 offPlanProp.finishing = 'super_lux';
-                offPlanProp.nativeValue = Math.round((offPlanProp.nativeValue || 100000) * 1.09);
-                offPlanProp.valueLocal = Math.round((offPlanProp.valueLocal || 100000) * 1.09);
-                recordJournal(st, `Negotiated a free upgrade to the top finish on ${offPlanProp.name} in lieu of handover delay penalties.`, 'money');
+                const up = scalePropertyValue(st, offPlanProp, 1.09);
+                recordJournal(st, `Negotiated a free upgrade to the top finish on ${offPlanProp.name} in lieu of handover delay penalties. It is now worth ${formatMoney(up.after, st.country)}, up from ${formatMoney(up.before, st.country)} (+9%).`, 'money');
               }
             }
           ]

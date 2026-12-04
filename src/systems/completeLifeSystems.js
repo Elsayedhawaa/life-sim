@@ -32,7 +32,7 @@ import { sendToPrison } from './jail.js';
 import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
-import { setPropertyValueLocal, addPropertyImprovementNative } from './propertyValue.js';
+import { setPropertyValueLocal, addPropertyImprovementNative, scalePropertyValue } from './propertyValue.js';
 import { ONLINE_BIKE } from '../data/supermarketOnline.js';
 import { findVentureRow, ventureRepriced } from './businessEngine.js';
 import { usedListings } from './usedCars.js';
@@ -2785,10 +2785,9 @@ export function renovateProperty(S, propId) {
 
   { const paid = purchase(S, repairCost, `Architectural renovation: ${prop.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   prop.conditionPct = 100;
-  prop.nativeValue = Math.round((prop.nativeValue || prop.valueLocal) * 1.055);
-  prop.valueLocal = Math.round(prop.valueLocal * 1.055);
+  const reno = scalePropertyValue(S, prop, 1.055);
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
-  recordJournal(S, `Completed full MEP, facade & interior restoration on ${prop.name} (${formatMoney(repairCost, S.country)}), condition restored to 100% and appraisal rose +5.5%!`, 'housing');
+  recordJournal(S, `Completed full MEP, facade & interior restoration on ${prop.name} (${formatMoney(repairCost, S.country)}), condition restored to 100%. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).`, 'housing');
   return { ok: true, msg: `Restored ${prop.name} to 100% (+5.5% equity)!` };
 }
 
@@ -2933,10 +2932,9 @@ export function remodelPropertyRoomPurpose(S, propId, specialtyId) {
   if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} to architect ${spec.label}.` };
   { const paid = purchase(S, cost, `Remodeled room: ${spec.label}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   prop.remodeledRooms.push(spec.id);
-  prop.nativeValue = Math.round((prop.nativeValue || prop.valueLocal) * 1.045);
-  prop.valueLocal = Math.round(prop.valueLocal * 1.045);
+  const wing = scalePropertyValue(S, prop, 1.045);
   S.housing.gehazInvestedLocal = (S.housing.gehazInvestedLocal || 0) + cost;
-  recordJournal(S, `Converted an interior wing of ${prop.name} into a ${spec.label} (${spec.benefit}).`, 'housing');
+  recordJournal(S, `Converted an interior wing of ${prop.name} into a ${spec.label} (${spec.benefit}). ${prop.name} is now worth ${formatMoney(wing.after, S.country)}, up from ${formatMoney(wing.before, S.country)} (+4.5%).`, 'housing');
   return { ok: true, msg: `Built ${spec.label} (+4.5% equity)!` };
 }
 
@@ -2964,9 +2962,8 @@ export function expandPropertyFootprint(S, propId) {
   prop.areaM2 = (prop.areaM2 || 140) + 45;
   prop.indoorM2=prop.areaM2;
   prop.rooms = (prop.rooms || 3) + 1;
-  prop.nativeValue = Math.round((prop.nativeValue || prop.valueLocal) * 1.19);
-  prop.valueLocal = Math.round(prop.valueLocal * 1.19);
-  recordJournal(S, `Approved municipal permit and built a +45 m² architectural wing onto ${prop.name} (now ${prop.areaM2} m² · +19% appraisal uplift)!`, 'milestone');
+  const ext = scalePropertyValue(S, prop, 1.19);
+  recordJournal(S, `Approved municipal permit and built a +45 m² architectural wing onto ${prop.name} (now ${prop.areaM2} m²). It is now worth ${formatMoney(ext.after, S.country)}, up from ${formatMoney(ext.before, S.country)} (+19%).`, 'milestone');
   return { ok: true, msg: `Expanded ${prop.name} to ${prop.areaM2} m² (+19% value)!` };
 }
 
@@ -3239,13 +3236,12 @@ export function tickMegaSystemsMonthly(S) {
     }
 
     /* 8. Architectural Wear, Macro Appreciation, School-District Impact & Weekly Focus Evolution */
-    const macro = getMacroEconomicRegime(S.country, S.year);
     for (const pr of (S.housing.properties || [])) {
       const wear = pr.rentedOut && pr.tenantMode === 'short_term' ? 4 : 2;
       pr.conditionPct = clamp((pr.conditionPct ?? 100) - wear, 35, 100);
-      const growth = Math.max(-0.06, (macro.propDelta || 0.03) * ((pr.conditionPct ?? 90) >= 70 ? 1.0 : 0.4));
-      pr.nativeValue = Math.round((pr.nativeValue || pr.valueLocal) * (1 + growth));
-      pr.valueLocal = Math.round(convertCurrency(pr.nativeValue, pr.country, S.country, S.year));
+      /* No growth is added here. Each December this multiplied the price by the era's property share (up to +16%) on top of the
+         country's house-price history that the value owner already applies, so a home gained twice. Its value is the owner's. */
+      setPropertyValueLocal(S, pr);
     }
 
     const curHome = S.housing.properties.find(p => p.id === S.housing.currentHomeId);

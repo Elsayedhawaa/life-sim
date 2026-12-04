@@ -36,6 +36,16 @@ export function setPropertyValueLocal(S, prop) {
   return v;
 }
 
+/* A change of the home itself (a renovation, a new wing, a better finish) that lifts its value by a share. It scales the price the
+   owner holds, so the index and the exchange rate go on acting on it, and it returns the old and the new value so the caller can say
+   so in one line. Nothing else may multiply nativeValue. */
+export function scalePropertyValue(S, prop, mult) {
+  const before = propertyValueLocal(S, prop);
+  prop.nativeValue = Math.round((Number(prop.nativeValue) || convertCurrency(Number(prop.valueLocal) || 0, S.country, prop.country || S.country, S.year)) * mult);
+  const after = setPropertyValueLocal(S, prop);
+  return { before, after };
+}
+
 /* An improvement is an addition to the home, recorded as one, so the next
    market move carries it instead of overwriting it. */
 export function addPropertyImprovementNative(S, prop, deltaNative) {
