@@ -32,6 +32,7 @@ import{recordUSCoveredEarnings}from './usRetirement.js';
 
 import { liveEmployerNames } from './npcCompanies.js';
 import { payRatio } from './payShape.js';
+import { payFreezeSentence } from './moneyTruth.js';
 import { randInt, clamp, hashSeed } from '../core/rng.js';
 import { recordJournal, walletMove, moveBalance, ensureExtendedState, createPerson } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
@@ -726,8 +727,8 @@ export function negotiateWithOffer(S) {
      offer gets a plain refusal, not a raise. The offer is spent
      either way — you showed your hand. */
   if (payFrozenHere(S)) {
-    recordJournal(S, `You showed ${boss ? boss.firstName : 'management'} the ${offer.employer} offer, but pay is frozen while the crisis lasts. They cannot match it or raise you, however good the offer is. The offer is gone now.`, 'career');
-    return { ok: false, msg: `Pay is frozen while the crisis lasts. They cannot match the ${offer.employer} offer, and the offer is spent.` };
+    recordJournal(S, `You showed ${boss ? boss.firstName : 'management'} the ${offer.employer} offer. They cannot match it or raise you. ${payFreezeSentence(job)} The offer is gone now.`, 'career');
+    return { ok: false, msg: `They cannot match the ${offer.employer} offer, and the offer is spent. ${payFreezeSentence(job)}` };
   }
   if (score >= 80) {
     const matched = Math.round(offer.monthlyGross * 0.9);

@@ -14,7 +14,9 @@ S.player.age = 27; S.year = 1997; S.player.gender = 'm';
 S.people.p_w = { id: 'p_w', fullName: 'Nour Hassan', age: 24, alive: true, gender: 'f', traits: {} };
 S.relations.partnerId = 'p_w'; S.relations.spouseIds = [];
 S.money.cash = 500000;
-S.marriage = { status: 'engaged', contracts: [], engagement: { partnerId: 'p_w', tier: 'standard', mahrPrompt: 120000, mahrDeferred: 260000, prenupSigned: false } };
+/* v533: the page prints the Qa'ima the engagement RECORDED (qaimaSigned and qaimaValueLocal, written when it was proposed); the fixture now carries them, as every real engagement does. It used to re-quote one even for an engagement that refused the list. */
+const q0 = qaimaQuote(S, 'standard', true);
+S.marriage = { status: 'engaged', contracts: [], engagement: { partnerId: 'p_w', tier: 'standard', mahrPrompt: 120000, mahrDeferred: 260000, prenupSigned: false, qaimaSigned: true, qaimaValueLocal: q0.value } };
 
 const html = renderPeopleTabHtml(S, { peopleSub: 'marriage' });
 assert.ok(html.length > 2000, 'the marriage page must render');
@@ -23,4 +25,13 @@ assert.ok(/deferred Mahr 260,000/.test(line), 'the deferred Mahr on the page is 
 const q = qaimaQuote(S, 'standard', true);
 const printed = q.value.toLocaleString('en-US').replace(/\u00a0/g, '&nbsp;');
 assert.ok(line.includes(printed), 'the Qa\'ima on the page is qaimaQuote\'s own number: ' + line);
+/* an engagement that refused the Qa'ima list prints no Qa'ima (a fresh life: the first render writes the couple record) */
+const R = createNewLifeState({ seed: 9, country: 'egy', birthYear: 1970 });
+ensureExtendedState(R);
+R.player.age = 27; R.year = 1997; R.player.gender = 'm';
+R.people.p_w = { id: 'p_w', fullName: 'Nour Hassan', age: 24, alive: true, gender: 'f', traits: {} };
+R.relations.partnerId = 'p_w'; R.relations.spouseIds = []; R.money.cash = 500000;
+R.marriage = { status: 'engaged', contracts: [], engagement: { partnerId: 'p_w', tier: 'standard', mahrPrompt: 120000, mahrDeferred: 260000, prenupSigned: false, qaimaSigned: false, qaimaValueLocal: 0 } };
+const refused = (renderPeopleTabHtml(R, { peopleSub: 'marriage' }).match(/Also agreed:[^<]{0,400}/) || [''])[0];
+assert.ok(/deferred Mahr/.test(refused) && !/Qa'ima/.test(refused), 'a refused Qa\'ima is not printed as signed: ' + refused);
 console.log('w714 ok');

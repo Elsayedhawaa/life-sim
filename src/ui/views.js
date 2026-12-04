@@ -2061,12 +2061,11 @@ function renderMarriageSubtabHtml(S) {
                  334 difference looked like a gold price that did not exist.
                  Each tier prints gold at the same per-gram price the panel
                  above shows, the screening fee, and the total. */
-              const gram = goldPricePerGram(S.country, S.year, 21);
               const tiers = [['modest', 'Modest', ''], ['standard', 'Standard', 'btn-primary'], ['generous', 'Generous', '']];
               return tiers.map(([tier, label, cls]) => {
                 const q = engagementQuote(S, tier);
                 const parts = [];
-                if (q.shabkaGrams > 0) parts.push(`${q.shabkaGrams}g at ${formatMoney(gram, S.country)}/g`);
+                if (q.shabkaGrams > 0) parts.push(`${q.shabkaGrams}g gold ${formatMoney(q.shabkaCost, S.country)}`);
                 if (q.ringCost > 0) parts.push('ring');
                 if (q.medicalFee > 0) parts.push(`screening ${formatMoney(q.medicalFee, S.country)}`);
                 return `<button class="btn ${cls} btn-sm" data-action="propose-engagement" data-tier="${tier}" data-qaima="1">Propose ${label} · ${formatMoney(q.upfrontPlayerCost, S.country)}${parts.length ? ` (${parts.join(' + ')})` : ''}</button>`;
@@ -2135,15 +2134,16 @@ function renderMarriageSubtabHtml(S) {
                list's own closure, so this block threw ReferenceError for any engagement with
                a deferred Mahr or a Qa'ima: the page he opens the moment a wedding is on. The
                helper is defined here, in the block that uses it. The two amounts are the
-               engine's own: the deferred Mahr is the figure the contract recorded, and the
-               Qa'ima is priced by qaimaQuote at the tier the engagement was agreed on, the
-               same call the wedding charges from, so the page cannot print a second number. */
+               engine's own: the deferred Mahr and the Qa'ima are the figures the
+               engagement recorded when it was agreed (engagement.qaimaValueLocal), so the page cannot
+               print a second number, and a Modest engagement is not re-priced as Standard. */
             const money = (x) => esc(formatMoney(x, S.country)).replace(/ /g, '&nbsp;');
             const bits = [];
             if (eng.mahrDeferred > 0) bits.push(`deferred Mahr ${money(eng.mahrDeferred)} is agreed in the contract and comes due only on divorce or death, not today`);
             if (S.country === 'egy') {
-              const q = qaimaQuote(S, eng.tier || 'standard', true);
-              if (q.signed) bits.push(`the Qa'ima inventory is signed at ${money(q.value)}, a list of her household goods, not a payment`);
+              /* the recorded figure; only a record that never stored one (hand-built, or from before the field) is re-quoted at its tier */
+              const rq = qaimaQuote(S, eng.tier || 'standard', true), qv = eng.qaimaValueLocal > 0 ? eng.qaimaValueLocal : (eng.qaimaSigned === false || !rq.signed ? 0 : rq.value);
+              if (qv > 0) bits.push(`the Qa'ima inventory is signed at ${money(qv)}, a list of her household goods, not a payment`);
             }
             return bits.length ? `<p class="muted" style="margin:6px 0 0;font-size:0.82rem">Also agreed: ${bits.join('; ')}.</p>` : '';
           })()}

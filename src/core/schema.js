@@ -1191,7 +1191,8 @@ export function newCoupleRecord(S, playerId, spouseId, opts = {}) {
       mahrDeferredPaid: opts.mahrDeferredPaid || 0,
       shabkaGrams: opts.shabkaGrams || 0,
       qaimaSigned: !!opts.qaimaSigned,
-      qaimaValueLocal: opts.qaimaValueLocal || 0
+      qaimaValueLocal: opts.qaimaValueLocal || 0,
+      engagementTier: opts.engagementTier || null
     },
     children: [],
     timeline: [],
@@ -1252,7 +1253,7 @@ export function syncCoupleToLegacy(S, couple) {
     S.marriage.engagement = {
       partnerId: spouseId,
       startedYear: prev.startedYear || couple.year || S.year,
-      tier: prev.tier || 'standard',
+      tier: couple.money.engagementTier || prev.tier || 'standard',
       shabkaGrams: couple.money.shabkaGrams || 0,
       mahrPrompt: couple.money.mahrPrompt || 0,
       mahrDeferred: couple.money.mahrDeferred || 0,
@@ -1431,6 +1432,7 @@ export function migrateMarriageToCouples(S) {
       mahrPrompt: eng.mahrPrompt || 0,
       mahrDeferred: eng.mahrDeferred || 0,
       shabkaGrams: eng.shabkaGrams || 0,
+      engagementTier: eng.tier || null,
       qaimaSigned: !!eng.qaimaSigned,
       qaimaValueLocal: eng.qaimaValueLocal || 0,
       prenupSigned: !!eng.prenupSigned

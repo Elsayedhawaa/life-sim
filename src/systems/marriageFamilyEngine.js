@@ -252,10 +252,10 @@ export function engagementQuote(S, tierChoice = 'standard') {
   const shabkaCost = prof.hasShabkaGold ? Math.round(shabkaGrams * goldPricePerGram(S.country, S.year, 21)) : 0;
   /* Western engagement ring if no Shabka */
   const ringCost = (!prof.hasShabkaGold && groomPaysCustom)
-    ? eraLocalCost((getCountry(S.country).monthlyBasket2026.rentStandard || 1500) * (tierKey === 'generous' ? 2.5 : tierKey === 'standard' ? 1.2 : 0.45), S.country, S.year)
+    ? Math.round(eraLocalCost((getCountry(S.country).monthlyBasket2026.rentStandard || 1500) * (tierKey === 'generous' ? 2.5 : tierKey === 'standard' ? 1.2 : 0.45), S.country, S.year))
     : 0;
   const medicalFee = prof.medicalRequiredNow
-    ? eraLocalCost(getCountry(S.country).healthcare.checkup2026, S.country, S.year)
+    ? Math.round(eraLocalCost(getCountry(S.country).healthcare.checkup2026, S.country, S.year))
     : 0;
   const mahrPrompt = prof.hasMahr ? eraLocalCost(prof.mahrPrompt2026[tierKey] || 50000, S.country, S.year) : 0;
   const mahrDeferred = prof.hasMahr ? eraLocalCost(prof.mahrDeferred2026[tierKey] || 80000, S.country, S.year) : 0;
@@ -402,6 +402,7 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
   couple.money.mahrPrompt = mahrPrompt;
   couple.money.mahrDeferred = mahrDeferred;
   couple.money.shabkaGrams = shabkaGrams;
+  couple.money.engagementTier = tierKey; /* the tier he pressed, kept on the couple so the flat engagement view cannot fall back to 'standard' */
   couple.money.qaimaSigned = !!(prof.hasQaimaList && signQaima);
   couple.money.qaimaValueLocal = qaimaVal;
   couple.money.prenupSigned = false;

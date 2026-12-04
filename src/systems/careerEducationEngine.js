@@ -42,6 +42,7 @@ import {
   EXTRA_REAL_COMPANIES
 } from '../data/megaCareerEduMedical.js';
 import { emitFact, spawnUniversityPeer, spawnWorkplaceCast, rememberDeed } from './soulEngine.js';
+import { payFreezeSentence } from './moneyTruth.js';
 /* v2.18 W1 (§1) — real work inside the job: one piece of work a month,
    resolved by the player's choice. The ONLY call the engine makes in. */
 import { maybeAssignCareerWork } from './careerWork.js';
@@ -2987,7 +2988,7 @@ export function requestRaiseOrPromotion(S) {
      pay is frozen while the crisis lasts. Refused before the cooldown
      is spent, so the player can ask again once the freeze lifts. */
   if ((Number(job.payFrozenUntilYear) || 0) >= S.year) {
-    return { ok: false, msg: `Pay is frozen while the crisis lasts, ${job.bossId && S.people[job.bossId] ? S.people[job.bossId].firstName : 'management'} cannot give a raise this year, however well you are doing.` };
+    return { ok: false, msg: `${job.bossId && S.people[job.bossId] ? S.people[job.bossId].firstName : 'Management'} cannot give a raise this year. ${payFreezeSentence(job)}` };
   }
   S.cooldowns[key] = S.turn + 12;
 
