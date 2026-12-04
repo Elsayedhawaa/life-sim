@@ -491,6 +491,10 @@ export function catalogCardHtml(S, biz, opts = {}) {
   const money = v => esc(formatMoney(Math.round(v * 100) / 100, S.country));
   /* unit prices and costs keep their piastres; totals print whole */
   const num2 = v => esc((Math.round(Number(v) * 100) / 100).toFixed(2));
+  /* A PRICE IS A PRICE IN A CURRENCY. The card printed "Cost 0.33 · Margin 78%" and "Order 7 days of espresso · 47.00 for
+     141" with no money named anywhere, so the player could not tell a pound from a piastre. Unit figures keep their
+     decimals and now carry the code the business books in. */
+  const curCode = formatMoney(0, biz.figuresCurrency || biz.country || S.country).replace(/^0\s*/, '');
   const rows = c.items.map(i => {
     const m = itemPriceMult(biz, i.id);
     /* v558 - THE PRICE PRINTED IS THE PRICE CHARGED, and the cost printed is the cost charged, to the piastre.
@@ -525,16 +529,16 @@ export function catalogCardHtml(S, biz, opts = {}) {
     const orderBtns = (opts.readOnly === true) ? '' : [7, 30].map(d => {
       const q = shelfOrderQuote(S, biz, i.id, d);
       if (!q.ok) return '';
-      return `<button class="btn btn-sm" data-action="catalog-shelf-order" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-days="${d}">Order ${d} days of ${esc(String(i.label).toLowerCase())} · ${num2(q.cost)} for ${q.units}</button>`;
+      return `<button class="btn btn-sm" data-action="catalog-shelf-order" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-days="${d}">Order ${d} days of ${esc(String(i.label).toLowerCase())} · ${num2(q.cost)} ${esc(curCode)} for ${q.units}</button>`;
     }).join('');
     const best = last && last.bestSellerId === i.id;
     const priceStr = price.toFixed(2);
     return `<div class="prod-row${best ? ' prod-best' : ''}" data-item="${esc(i.id)}">
       <div class="prod-name"><strong>${esc(i.label)}</strong>${best ? '<span class="prod-tag">Best seller</span>' : ''}</div>
-      <div class="prod-nums"><span>Cost <b>${num2(cost)}</b></span><span>Margin <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : (legacy ? 'not recorded' : 'none yet')}</b></span></div>
+      <div class="prod-nums"><span>Cost <b>${num2(cost)} ${esc(curCode)}</b></span><span>Margin <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : (legacy ? 'not recorded' : 'none yet')}</b></span></div>
       ${shelfLine ? `<div class="prod-nums">${shelfLine}</div>` : ''}
       ${orderBtns ? `<div class="prod-order" style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px">${orderBtns}</div>` : ''}
-      ${readOnly ? '' : `<div class="prod-price"><label>Price<input type="number" inputmode="decimal" step="any" min="0" value="${esc(priceStr)}" data-catalog-price="${esc(i.id)}" aria-label="${esc(i.label)} price"></label><button class="btn btn-sm" data-action="biz-catalog-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}">Set</button></div>`}
+      ${readOnly ? '' : `<div class="prod-price"><label>Price ${esc(curCode)}<input type="number" inputmode="decimal" step="any" min="0" value="${esc(priceStr)}" data-catalog-price="${esc(i.id)}" aria-label="${esc(i.label)} price"></label><button class="btn btn-sm" data-action="biz-catalog-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}">Set</button></div>`}
     </div>`;
   }).join('');
   const lines = last && Array.isArray(last.capacity) ? last.capacity.map(x => `<div class="biz-alert">${esc(biz.mode === 'part_time' && Number(last.profit) < 0 ? String(x.line).replace(/, so hire an? [^.]*\.$/, ', but this month is already losing money, so fix the month before you hire.') : x.line)}</div>`).join('') : '';
