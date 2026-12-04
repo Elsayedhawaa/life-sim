@@ -1082,6 +1082,15 @@ function leaseCardHtml(S, biz, pl) {
     <div class="bd-note">Each row is a month played out on a copy: takings, rent, wages, goods and bills, with this shop and this staff at that address. The last column is what that month pays him.</div>`;
 }
 
+/* v608 - A BRANCH'S RENT IS THE LEASE THE MONTH CHARGES. Both branch reads took the settled month's rent first, so the
+   Manchester branch printed 614 GBP a month on its Places row and its card while its lease, the Premises desk and the month
+   it settles all say 315: one rent, two figures, on one shop. The facts come from the one owner the builder's v608 gave
+   them (premisesFactsFor), and the month's own line is only the fallback when no lease rent is on record. */
+function branchRentNow(branch, pl) {
+  const pf = premisesFactsFor(branch);
+  return pf.rentNow || pf.rentHeld || Math.round(Number(pl && pl.rent) || 0);
+}
+
 function placesHtml(S, biz, pl) {
   const country = biz.country || S.country;
   /* v560 - THE FLOOR HE IS PAYING FOR. The door moves with the frontage a shop occupies and the rent moves with the
@@ -1473,7 +1482,7 @@ function renderBranchArea(S, branch, area) {
   if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
   if (area === 'places') {
     const door = branch.premises ? doorTakingsFor(S, { typeId: branch.typeId, city: branch.city || S.city, country, premises: branch.premises }) : null;
-    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}`;
+    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, branchRentNow(branch, pl), country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(Math.round(door.visitsDay * 30.4 * door.itemsPerVisit))} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}`;
   }
   if (area === 'growth') return branchGrowthHtml(S, branch);
   if (area.startsWith('more')) return moreHtml(S, branch, area);
@@ -1482,7 +1491,7 @@ function renderBranchArea(S, branch, area) {
       ${tile('Last month', hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
       ${tile('Takings', hasPL ? money(S, net.revenue, country) : '—')}
       ${tile('People', num(staff))}
-      ${tile('Rent', money(S, pl?.rent || branch.premises?.monthlyRentLocal || 0, country))}
+      ${tile('Rent', money(S, branchRentNow(branch, pl), country))}
     </div>
     ${units ? row('Sold last month', num(units)) : ''}
     ${barsHtml(S, branch)}
