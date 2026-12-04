@@ -20,8 +20,6 @@ const DISTINCT=new Set([
   'IBM|IBM Consulting',
   'First National City Bank|The First National City Bank of New York',
   'Al-Ahram|Al-Ahram Printing Press',
-  'Paymob|Paymob Egypt',
-  'Thndr|Thndr Investing',
   'NHS|NHS Guy\'s & St Thomas\'',
   'ARM Cambridge|ARM Holdings',
   'ARM|ARM Cambridge',
@@ -30,9 +28,6 @@ const DISTINCT=new Set([
   'HSBC|HSBC UK',
   'DeepMind|DeepMind London',
   'Revolut|Revolut Canary Wharf',
-  'Monzo|Monzo Tech',
-  'Zalando|Zalando Tech Berlin',
-  'N26|N26 Engineering',
   'STC Solutions|stc (Saudi Telecom)',
   'Al Tamimi & Co|Al Tamimi & Co Dubai',
   'Emirates|Emirates Telegraph Office',
@@ -43,7 +38,6 @@ const DISTINCT=new Set([
   'Majid Al Futtaim|Majid Al Futtaim Retail',
   'Talabat|Talabat HQ Dubai',
   'G42 Abu Dhabi|G42 Group',
-  'Noon|Noon Tech',
   'Noon|Noon.com',
   'ASML|ASML Veldhoven',
   'University of Tokyo|University of Tokyo Hospital',
@@ -55,8 +49,9 @@ const pre=[];
 for(const [c,S] of seen){const a=[...S];for(const x of a)for(const z of a){if(x>=z)continue;const A=norm(x),B=norm(z);if(!A.length||!B.length)continue;const [sh,lo]=A.length<=B.length?[A,B]:[B,A];if(sh.join('').length>=3&&lo.slice(0,sh.length).join(' ')===sh.join(' ')&&!DISTINCT.has(x+'|'+z))pre.push(`${c}: "${x}" and "${z}"`);}}
 check('no country shows one employer under a short and a full spelling',pre.length===0,pre.slice(0,6).join(' ; '));
 check('no alias is ever shown',shown.length===0,shown.join(';'));
-check('the table has 25 aliases and no target is itself an alias',EMPLOYER_ONE_NAME.length===25&&EMPLOYER_ONE_NAME.every(([a,t])=>a!==t&&!EMPLOYER_ONE_NAME.some(r=>r[0]===t)));
+check('the table has 31 aliases and no target is itself an alias',EMPLOYER_ONE_NAME.length===31&&EMPLOYER_ONE_NAME.every(([a,t])=>a!==t&&!EMPLOYER_ONE_NAME.some(r=>r[0]===t)));
 check('each alias reads as its target in every year 1960-2026',EMPLOYER_ONE_NAME.every(([a,t])=>{for(let y=1960;y<=2026;y++)if(employerDisplayName(a,y)!==t||employerDisplayName(t,y)!==t)return false;return true;}));
 check('Amazon, Enppi, Dar Al-Handasah, Phillips Academy read bare',employerDisplayName('Amazon (retail)',2010)==='Amazon'&&employerDisplayName('Enppi (petroleum)',2010)==='Enppi'&&employerDisplayName('Dar Al-Handasah (Arch.)',2010)==='Dar Al-Handasah'&&employerDisplayName('Andover (Phillips Academy)',2010)==='Phillips Academy');
 check('Meta still reads Facebook (Meta) before 2021 (dated rename untouched)',employerDisplayName('Meta',2015)==='Facebook (Meta)'&&employerDisplayName('Meta',2022)==='Meta');
+check('tech and engineering arms read as their parent, in every year',[['Monzo Tech','Monzo'],['Zalando Tech Berlin','Zalando'],['N26 Engineering','N26'],['Thndr Investing','Thndr'],['Noon Tech','Noon'],['Paymob Egypt','Paymob']].every(([a,b])=>[1960,1990,2010,2026].every(y=>employerDisplayName(a,y)===b)));
 console.log(fail?`${fail} FAIL`:'0 FAIL');process.exit(fail?1:0);

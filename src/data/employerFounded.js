@@ -390,6 +390,13 @@ export const EMPLOYER_ONE_NAME = [
   ['STC', 'stc (Saudi Telecom)'],
   ['Al Tamimi & Co (KSA)', 'Al Tamimi & Co Riyadh'],
   ['Riyadh International School', 'Riyadh International Schools'],
+  /* tech or engineering arm against its parent: one company is one employer. The arm's pool and founding rows carry the parent's year, so a tech role opens in the same year as before. */
+  ['Monzo Tech', 'Monzo'],
+  ['Zalando Tech Berlin', 'Zalando'],
+  ['N26 Engineering', 'N26'],
+  ['Thndr Investing', 'Thndr'],
+  ['Noon Tech', 'Noon'],
+  ['Paymob Egypt', 'Paymob'],
 ];
 const BANK_ALIAS = new Map([...BANK_ONE_NAME, ...EMPLOYER_ONE_NAME]);
 export function employerFoundedYear(name) {
