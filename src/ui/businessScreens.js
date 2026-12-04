@@ -362,11 +362,14 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     /* v570 - ONE BLOCK, TWO LINES, NO FIGURE TWICE. "Wages" meant the roster's 4,486 in one line and the 5,656 the month
        charged in the next; the second was the payroll, so it says payroll. And the payroll was printed once as a total and
        again as the charge, so the charge is now the comparison against the takings instead of a repeat of the same figure. */
-    const charge = settled ? Math.round((Number(pl.staffWages) || 0) + (Number(pl.benefits) || 0) + (Number(pl.manager) || 0)) : (w + b + m);
+    const chargeMonth = monthPayroll(pl);
+    const charge = chargeMonth != null ? chargeMonth : (w + b + m);
     const rows = [`Payroll a month: wages to the roster ${cash(w)}, benefits ${cash(b)}, manager ${cash(m)}.`];
     rows.push(legacy
       ? `Last month predates the item record, so it carries no wage bill of its own. Takings were ${cash(took)}.`
-      : `Payroll charged last month ${cash(charge)} against takings ${cash(took)}.`);
+      : chargeMonth != null
+        ? `Payroll charged last month ${cash(chargeMonth)} against takings ${cash(took)}.`
+        : `Payroll a month ${cash(w + b + m)}. This month's record carries no wage bill of its own.`);
     return rows.map(x => `<div class="bd-note">${esc(x)}</div>`).join('');
   })();
   const next = !hasPL
@@ -658,6 +661,18 @@ function managerWageNow(biz) {
   if (row) return Math.max(0, Math.round(Number(row.wageLocal) || 0));
   const rec = biz && biz.manager;
   if (rec && (Number(rec.wage) || Number(rec.wageLocal))) return Math.max(0, Math.round(Number(rec.wage) || Number(rec.wageLocal) || 0));
+  return null;
+}
+
+/* WHAT THE MONTH CHARGED IN PAYROLL, ONE SOURCE. The engine writes the month's wage bill as `wages` (the roster at what it
+   is paid, benefits already inside it) on every month, and as `staffWages` plus `benefits` on the newer ones. Overview
+   tested only staffWages, found null on April, and printed the roster's 5,656 plan under the words "payroll charged last
+   month" while the Money statement charged 2,681 of wages and 1,737 of manager. The charge is read here once, the same way
+   the statement reads it, and a month with no wage bill at all returns null so the screen says nothing. */
+function monthPayroll(pl) {
+  if (!pl) return null;
+  if (pl.wages != null) return Math.round((Number(pl.wages) || 0) + (Number(pl.manager) || 0));
+  if (pl.staffWages != null) return Math.round((Number(pl.staffWages) || 0) + (Number(pl.benefits) || 0) + (Number(pl.manager) || 0));
   return null;
 }
 
