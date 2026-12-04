@@ -1773,7 +1773,8 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${row('Wages', money(S, m.wages || 0, country), '', `${num(m.staff || 0)} on the payroll`)}
       ${(m.rent || 0) > 0 ? row('Rent', money(S, m.rent, country)) : ''}
       ${(m.manager || 0) > 0 ? row('Manager', money(S, m.manager, country)) : ''}
-      ${row('Other costs', money(S, Math.max(0, (m.costs || 0) - (m.wages || 0) - (m.rent || 0) - (m.manager || 0)), country))}
+      ${row('Other costs', money(S, Math.max(0, (m.costs || 0) - (m.wages || 0) - (m.rent || 0) - (m.manager || 0) - (m.courier || 0)), country))}
+      ${Number(m.courier) > 0 ? row('Courier', money(S, Math.round(Number(m.courier) || 0), country)) : ''}
       ${(m.tax || 0) > 0 ? row('Tax', money(S, m.tax, country)) : ''}
       ${row('Profit', signed(S, m.net, country), 'total')}` : '<div class="bd-empty">No month priced for this one</div>';
   /* THE DEGREE HE IS MISSING SITS AT THE TOP OF THE CARD. On a contracting company the only thing the card could say was

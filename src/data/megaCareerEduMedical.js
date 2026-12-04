@@ -16561,7 +16561,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "tutoring_center",
-    "label": "Tutoring center",
+    "label": "Small tutoring centre",
     "startupEGP": 300000,
     "monthlyOverheadEGP": 40000,
     "baseRevenueEGP": 100000,
@@ -16605,7 +16605,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "pharmacy",
-    "label": "Pharmacy",
+    "label": "Small pharmacy",
     "startupEGP": 1500000,
     "monthlyOverheadEGP": 173000,
     "baseRevenueEGP": 250000,
@@ -16638,7 +16638,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "dental_clinic",
-    "label": "Dental clinic",
+    "label": "Small dental clinic",
     "startupEGP": 2200000,
     "monthlyOverheadEGP": 202240,
     "baseRevenueEGP": 380000,
@@ -16688,7 +16688,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "law_firm",
-    "label": "Law firm",
+    "label": "Small law firm",
     "startupEGP": 900000,
     "monthlyOverheadEGP": 115000,
     "baseRevenueEGP": 240000,
