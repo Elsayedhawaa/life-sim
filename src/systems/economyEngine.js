@@ -680,27 +680,45 @@ export function repayBusinessDebt(S, bizRef, amount) {
     ? bizRef
     : (S.career.businesses || []).find(b => b && b.id === bizRef);
   if (!biz) return { ok: false, msg: 'No business found.' };
+  /* v223 0179 - THE CASH IS HOUSEHOLD MONEY, THE DEBT IS BOOK MONEY. debtLocal is kept in the shop's own
+     money (v577), while the cash a player hands over is household money. The old line took min(book debt,
+     household cash) BOOK units out of the wallet and printed the remaining BOOK debt under the household's
+     currency, so a GBP shop on an Egyptian household had 50,000 EGP of cash erase 50,000 GBP of debt. The
+     cap now bites in book units, the wallet moves by the converted figure, and every line prints household
+     money first with the book figure and the rate in brackets (0178's convention). `repaid` stays in book
+     units, like pl.debtRepaid. */
   const debt = Math.round(Number(biz.debtLocal) || 0);
   if (debt <= 0) return { ok: false, msg: `${biz.name} owes no business debt.` };
+  const bookCur = biz.figuresCurrency || biz.country || S.country;
+  const fxRate = bookCur === S.country ? 1 : convertCurrency(1, bookCur, S.country, S.year);
+  const toHome = v => bookCur === S.country ? v : Math.round(convertCurrency(v, bookCur, S.country, S.year));
+  const curCode = (c) => { try { return getCountry(c).currency; } catch (_) { return String(c || '').toUpperCase(); } };
+  const homeText = (v) => bookCur === S.country
+    ? formatMoney(v, S.country)
+    : `${formatMoney(toHome(v), S.country)} (${formatMoney(v, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)})`;
   const cash = Math.max(0, Math.round(Number(S.money?.cash) || 0));
-  const want = amount == null ? debt : Math.max(0, Math.round(Number(amount) || 0));
-  const repay = Math.min(debt, cash, want);
-  if (repay <= 0) {
-    return { ok: false, msg: `Repaying ${biz.name}'s debt needs cash. You have ${formatMoney(cash, S.country)} in cash against ${formatMoney(debt, S.country)} owed.` };
+  const wantHome = amount == null ? cash : Math.max(0, Math.round(Number(amount) || 0));
+  const maxRepayHome = Math.min(cash, wantHome);
+  const capBook = bookCur === S.country ? maxRepayHome : Math.floor(maxRepayHome / fxRate);
+  const repayBook = Math.max(0, Math.min(debt, capBook));
+  const repayHome = toHome(repayBook);
+  if (repayBook <= 0) {
+    return { ok: false, msg: `Repaying ${biz.name}'s debt needs cash. You have ${formatMoney(cash, S.country)} in cash against ${homeText(debt)} owed.` };
   }
-  walletMove(S, -repay, `Repaid business debt, ${biz.name}`, 'business');
-  biz.debtLocal = debt - repay;
-  recordLedgerEntry(S, -repay, `Repaid business debt, ${biz.name} (${formatMoney(biz.debtLocal, S.country)} still owed)`, 'debt', 'loan', biz.debtLocal);
+  walletMove(S, -repayHome, `Repaid business debt, ${biz.name}`, 'business');
+  biz.debtLocal = debt - repayBook;
+  const owedText = bookCur === S.country ? formatMoney(biz.debtLocal, S.country) : `${formatMoney(toHome(biz.debtLocal), S.country)} (${formatMoney(biz.debtLocal, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)})`;
+  recordLedgerEntry(S, -repayHome, `Repaid business debt, ${biz.name} (${owedText} still owed)`, 'debt', 'loan', toHome(biz.debtLocal));
   if (biz.debtLocal <= 0) {
     biz.debtLocal = 0;
     biz.misses = 0;
     biz.debtSinceYear = null;
     biz.debtSinceMonth = null;
-    recordJournal(S, `Paid off the last of ${biz.name}'s business debt (${formatMoney(repay, S.country)}). It owes nothing now.`, 'money');
-    return { ok: true, repaid: repay, remaining: 0, msg: `Paid off ${biz.name}'s business debt in full (${formatMoney(repay, S.country)}).` };
+    recordJournal(S, `Paid off the last of ${biz.name}'s business debt (${homeText(repayBook)}). It owes nothing now.`, 'money');
+    return { ok: true, repaid: repayBook, remaining: 0, msg: `Paid off ${biz.name}'s business debt in full (${homeText(repayBook)}).` };
   }
-  recordJournal(S, `Repaid ${formatMoney(repay, S.country)} of ${biz.name}'s business debt, ${formatMoney(biz.debtLocal, S.country)} still owed.`, 'money');
-  return { ok: true, repaid: repay, remaining: biz.debtLocal, msg: `Repaid ${formatMoney(repay, S.country)} of ${biz.name}'s business debt, ${formatMoney(biz.debtLocal, S.country)} still owed.` };
+  recordJournal(S, `Repaid ${homeText(repayBook)} of ${biz.name}'s business debt, ${owedText} still owed.`, 'money');
+  return { ok: true, repaid: repayBook, remaining: biz.debtLocal, msg: `Repaid ${homeText(repayBook)} of ${biz.name}'s business debt, ${owedText} still owed.` };
 }
 
 
