@@ -1,3 +1,4 @@
+// v635: a tech startup closes through its own funding-runway path ("This is the second warning", then "closed for want of funding"), not the missed-bill loop, so that wording counts as the warning.
 // Scope audit: the missed-bill warning also applies to this venture type (shares the settlement loop).
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
@@ -18,7 +19,7 @@ function run(takeCatchUp) {
     advanceSingleTurn(S);
     const titles = [S.activeScene?.title, ...(S.sceneQueue || []).map((x) => x.title)].filter(Boolean).join('|');
     const j = JSON.stringify(S.journal.slice(0, 6));
-    if (warnedAt === null && (/Second Missed Business Payment|Final Warning/i.test(titles) || /missed two months|Final Warning/i.test(j))) warnedAt = m;
+    if (warnedAt === null && (/Second Missed Business Payment|Final Warning/i.test(titles) || /missed two months|Final Warning|This is the second warning/i.test(j))) warnedAt = m;
     const b = (S.career.businesses || []).find((x) => x.id === biz.id);
     if ((!b || b.dead) && closedAt === null) closedAt = m;
     if (closedAt !== null) break;
