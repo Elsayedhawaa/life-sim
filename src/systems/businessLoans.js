@@ -1,3 +1,20 @@
+/* v670 - HOW MANY PAYMENTS A BALANCE STILL BUYS AT THIS PAYMENT AND THIS RATE.
+   Zero rate: ceil(balance / payment), which is exact. With a rate: the standard amortisation count,
+   n = -ln(1 - r*B/P) / ln(1 + r). If the payment cannot even cover the month's interest the debt never amortises, so the
+   term is not a number the loan can give; that case returns 0 and the caller keeps the loan open (balance > 0 keeps it in
+   the wallet), rather than inventing a finite term that would clear a debt that is actually growing. */
+export function remainingTermAfterPaydown(balance, payment, annualRate) {
+  const B = Math.max(0, Number(balance) || 0);
+  const P = Math.max(0, Number(payment) || 0);
+  if (B <= 0) return 0;
+  if (P <= 0) return 0;
+  const r = (Number(annualRate) || 0) / 12;
+  if (r <= 0) return Math.ceil(B / P);
+  const x = 1 - (r * B) / P;
+  if (x <= 0) return 0;
+  return Math.max(1, Math.ceil(-Math.log(x) / Math.log(1 + r)));
+}
+
 /* ============================================================================
    World Life 2.0 — Business Loans (v2.11 W2, Overnight Round 3)
    Borrow to start or expand a business, through the EXISTING loan system —
@@ -181,9 +198,11 @@ export function payExtraOnBusinessLoan(S, biz, amountLocal) {
   }
   walletMove(S, -amt, `Extra payment on ${loan.label}`, 'bank');
   loan.balance = Math.max(0, Math.round(loan.balance - amt));
-  loan.remainingMonths = loan.monthlyPayment > 0
-    ? Math.max(0, Math.ceil(loan.balance / loan.monthlyPayment))
-    : 0;
+  /* v670 - THE TERM AFTER A PAYDOWN IS WHAT THE PAYMENT STILL BUYS, NOT A DIVISION. Dividing the balance by the payment
+     ignores that the payment carries interest, so it always understates an amortised loan: 12,000 over 290 is 42 months on
+     paper against a real 60-month term that has only lost the two payments the lump sum actually bought. A flat-markup or
+     collections loan accrues no interest, so there the division is right and the helper returns it unchanged. */
+  loan.remainingMonths = remainingTermAfterPaydown(loan.balance, loan.monthlyPayment, (loan.flatMarkup || loan.inCollections) ? 0 : loan.annualRate);
   if (loan.balance <= 0) {
     loan.balance = 0;
     S.money.loans = (S.money.loans || []).filter(l => l.id !== loan.id);
@@ -247,10 +266,17 @@ export function renderBusinessLoanSection(S, biz) {
 export function repairExitDebtLabels(S) {
   const loans = S && S.money && Array.isArray(S.money.loans) ? S.money.loans : [];
   for (const loan of loans) {
+    /* v670 - THE REPAIR IS FOR THE LOANS IT WAS WRITTEN FOR, AND ONLY THOSE. The term rewrite used to run on every loan in
+       the wallet before this guard, so a 60-month student loan was recalculated as ceil(balance / payment) on the first
+       settle: 15,000 over 290 is 52, and the loan lost eight months of its own term in one month. A straight-line division
+       is not an amortisation: the payment carries interest, so dividing the balance by it always understates the term of an
+       amortised loan, and with the final-payment rule keyed on remainingMonths === 1 it would also clear the loan early.
+       The wording and count this repairs belong to business exit shortfalls; everything else keeps the term its own terms
+       set. */
+    if (loan.purpose !== 'business_exit') continue;
     const pay = Math.max(1, Number(loan.monthlyPayment) || 1);
     const bal = Math.max(0, Number(loan.balance) || 0);
     loan.remainingMonths = bal > 0 ? Math.max(1, Math.ceil(bal / pay)) : 0;
-    if (loan.purpose !== 'business_exit') continue;
     const name = String(loan.label || '').replace(/^Business exit shortfall:\s*/, '').replace(/\s*\(closed[^)]*\)\s*$/, '').trim();
     if (!name) continue;
     /* v622 - A LOAN CLOSES ON A REPAYMENT THAT TAKES IT TO ZERO, AND ON NOTHING ELSE. The repair used to look for any
