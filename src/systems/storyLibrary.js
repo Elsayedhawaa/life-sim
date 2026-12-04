@@ -879,7 +879,7 @@ function chapterBeats(S, id) {
     else open('Take your secondary exams');
     if (hasDegree) done('A degree already earned');
     else open('Earn a qualification after school');
-    if (closeCircle >= 1) done(`${closeCircle} close ${closeCircle === 1 ? 'friend who really knows you' : 'friends who really know you'}`);
+    if (closeCircle >= 1) done(`${closeCircle} close ${closeCircle === 1 ? 'bond' : 'bonds'}`);
     else open('Make a close friend');
     return beats;
   }
@@ -901,8 +901,12 @@ function chapterBeats(S, id) {
     if (hasBusiness) done(`Running ${S.career.business.name || 'your business'}${S.career.business.employees ? ` with ${S.career.business.employees} employees` : ''}`);
     if (homes > 0) done(`${homes} ${homes === 1 ? 'home' : 'homes'} owned`);
     else open('Get a home of your own');
-    if (closeCircle >= 3) done(`${closeCircle} close bonds, a circle you can rely on`);
-    else open(`${closeCircle}/3 close bonds, build a circle you can rely on`);
+    /* v624 - ONE COUNT, ONE PHRASE. closeCircle is every living person the player is close to (affection 75 or more):
+       family, a spouse, friends. The beat said "4 close bonds, a circle you can rely on" and the same number was described
+       as "friends who really know you" a few lines above, so two beats named one count two ways. It says close bonds in
+       both places now, and the goal is the same number. */
+    if (closeCircle >= 3) done(`${closeCircle} close ${closeCircle === 1 ? 'bond' : 'bonds'}`);
+    else open(`${closeCircle}/3 close bonds`);
     if (married) done('Married');
     else open('Marriage is still ahead, if you want it');
     return beats;
@@ -961,7 +965,12 @@ export function getCurrentChapter(S) {
   else id = 'first_steps';
 
   const def = LIFE_CHAPTERS.find(c => c.id === id);
-  return { id, name: def.name, meaning: id==='building'&&!employed?'You have work behind you and are between jobs now. Your experience remains while you choose what comes next.':id==='long_middle'&&kids===0?'The big building years are behind you. Now it is about what the life you built is for.':def.meaning, beats: chapterBeats(S, id) };
+  /* v624 - THE CARD SAYS WHERE AND WHEN, FROM THE RECORD. "Building a Life" and a sentence about a steady life being built
+     read the same in every life and every year, while the city, the year and the age are all in the state. The card's own
+     line is built here from those three and nothing else; the chapter's name and meaning stay as the chapter's. */
+  const place = [S.city, S.year].filter(v => v !== undefined && v !== null && v !== '').join(', ')
+    + (Number.isFinite(Number(S.player?.age)) ? `. You are ${Number(S.player.age)}.` : '.');
+  return { id, name: def.name, place, meaning: id==='building'&&!employed?'You have work behind you and are between jobs now. Your experience remains while you choose what comes next.':id==='long_middle'&&kids===0?'The big building years are behind you. Now it is about what the life you built is for.':def.meaning, beats: chapterBeats(S, id) };
 }
 
 /* Mark a chapter change as an event. The first time a chapter is seen it is
