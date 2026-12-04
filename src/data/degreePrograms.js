@@ -25,6 +25,9 @@ const specialist={
  tur:{medicine:6,dentistry:5,pharmacy:5,veterinary:5}
 };
 const names={medicine:'Medicine',dentistry:'Dentistry',pharmacy:'Pharmacy',engineering:'Engineering',architecture:'Architecture',cs:'Computer Science',physiotherapy:'Physiotherapy',veterinary:'Veterinary Medicine',nursing:'Nursing',psychology:'Psychology',business:'Business and Finance',law:'Law',media:'Media and Communication',education:'Education',vocational:'Technical Diploma'};
+/* THE NAME OF A DEGREE, IN WORDS. The major id is a code ('cs', 'engineering'), and a player screen that printed the code
+   read "Needs a Cs degree". Every screen that names a degree reads this one list. */
+export function majorLabel(majorId){const k=String(majorId||'');return names[k]||k.replace(/^./,c=>c.toUpperCase());}
 export function degreeProgramFor(country,majorId,uni=null,year=2026){
  const m=MAJORS.find(x=>x.id===majorId);if(!m)return null;
  let years=majorId==='vocational'?2:(specialist[country]?.[majorId]??defaultYears[country]??m.years);

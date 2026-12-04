@@ -1735,12 +1735,19 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${row('Other costs', money(S, Math.max(0, (m.costs || 0) - (m.wages || 0) - (m.rent || 0) - (m.manager || 0)), country))}
       ${(m.tax || 0) > 0 ? row('Tax', money(S, m.tax, country)) : ''}
       ${row('Profit', signed(S, m.net, country), 'total')}` : '<div class="bd-empty">No month priced for this one</div>';
+  /* THE DEGREE HE IS MISSING SITS AT THE TOP OF THE CARD. On a contracting company the only thing the card could say was
+     "A month —" and "No month priced for this one"; the reason was three sections further down. It is the first thing under
+     the name now, and it prints there instead of at the bottom, so it is not said twice. */
+  const licenceLock = (ev.locks || []).find(l => / degree\.$/.test(String(l))) || '';
+  const otherLocks = (ev.locks || []).filter(l => l !== licenceLock);
+  const licenceNote = licenceLock ? `<div class="bd-note warn">${esc(licenceLock)}</div>` : '';
   return `<div class="bd">
     <div class="bd-head">
       <button class="bd-back" data-action="biz-desk" data-desk="start">‹ Start</button>
       <h2>${esc(bp.label || bp.id)}</h2>
       <p class="bd-meta">${esc([getCountry(country).name, S.city || ''].filter(Boolean).join(' · '))}</p>
     </div>
+    ${licenceNote}
     ${company ? `<div class="bd-hero"><div><span>To open</span><strong>${money(S, openTotal, country)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`
     : (() => {
       /* the figure at the top is the figure for the place he has picked, not a districtless projection */
@@ -1801,7 +1808,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       </button>`).join('');
     })() : ''}
     ${mgrPick ? `<button class="bd-link" data-action="biz-launch-clear-manager" data-type="${esc(bp.id)}">Change the manager</button>` : ''}
-    ${ev.locks && ev.locks.length ? `<div class="bd-note warn">${ev.locks.map(esc).join(' · ')}</div>` : ''}
+    ${otherLocks.length ? `<div class="bd-note warn">${otherLocks.map(esc).join(' · ')}</div>` : ''}
     <button class="bd-link" data-action="biz-back">‹ All businesses</button>
   </div>`;
 }

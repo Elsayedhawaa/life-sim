@@ -4,6 +4,7 @@ import{companyVentures,initCompany,COMPANY_SECTORS}from './companyLifecycle.js';
 import{initTech}from './techStartup.js';
 import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
+import { majorLabel } from '../data/degreePrograms.js';
 export { businessValuation } from '../data/businessValuation.js';
 /* ============================================================================
    World Life 2.0 — Business Engine (v2.11 W1: Core, v2.14 §1: no cap)
@@ -448,7 +449,10 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
   const locks = [];
   if ((S.player?.age ?? 0) < 19) locks.push('You must be 19 or older to register a company.');
   if (bp.reqMajor && !holdsDegree(S, bp.reqMajor)) {
-    locks.push(`Licensing requires a ${String(bp.reqMajor).toUpperCase()} qualification.`);
+    /* PLAIN WORDS AND THE RIGHT ARTICLE. "Licensing requires a ENGINEERING qualification" read as a shout and an article
+       that does not agree with it. The line says what it takes, in the words a player uses. */
+    const major = majorLabel(bp.reqMajor);
+    locks.push(`Needs ${/^[aeiou]/i.test(major) ? 'an' : 'a'} ${major} degree.`);
   }
   /* v2.18 W4 — repriced per country (ventureWageScale above): the
      row's capital, takings and other costs scale with the country's
