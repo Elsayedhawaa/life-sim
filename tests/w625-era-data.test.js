@@ -9,7 +9,7 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 const E = await import('../src/systems/careerEducationEngine.js');
 
 /* ---- cars ---- */
-assert.equal(CARS_MEGA_CATALOG.length, 955, 'catalogue after the 156 relabelled rows went');
+assert.equal(CARS_MEGA_CATALOG.length, 926, 'catalogue after the 156 relabelled rows went, and 29 unsourced pre-1990 rows left (deploy 29)');
 assert.equal(CARS_MEGA_CATALOG.filter(c => /\(90s\)/.test(c.model)).length, 0, 'no "(90s)" row left');
 const car = id => CARS_MEGA_CATALOG.find(c => c.id === id);
 assert.equal(car('car_94').yearFrom, 2001, 'Honda Jazz (Fit) launched June 2001');
@@ -21,7 +21,9 @@ const in1997 = CARS_MEGA_CATALOG.filter(c => c.yearFrom <= 1997 && c.yearTo >= 1
 assert.ok(in1997.length >= 40, 'cars on sale in 1997: ' + in1997.length);
 assert.ok(in1997.every(c => c.yearFrom <= 1997), 'every 1997 row starts by 1997');
 const nameOf = c => c.brandName + ' ' + c.model;
-assert.ok(in1997.some(c => /Nasr 128/.test(nameOf(c))) && in1997.some(c => /Fiat 128/.test(nameOf(c))), 'the Cairo lot keeps the Nasr and the Fiat');
+/* deploy 29: the Nasr 128 (car_731) left the catalogue with the other unsourced pre-1990 rows. Looked for an Egyptian price and found only a launch price, about 1,200 EGP in 1971 (masrawy.com, 16 Nov 2024), with no sourced pound-dollar rate for 1971 to put it in the 2026-dollar column and no 1997 price. It comes back when both exist. The Cairo lot still keeps the Fiat 128 and the Shahin. */
+assert.ok(!in1997.some(c => /Nasr 128/.test(nameOf(c))), 'the Nasr 128 is off until it has a sourced price');
+assert.ok(in1997.some(c => /Fiat 128/.test(nameOf(c))) && in1997.some(c => /Shahin/.test(nameOf(c))), 'the Cairo lot keeps the Fiat and the Shahin');
 
 /* ---- shop ---- */
 const shop = id => SHOP_MEGA_CATALOG.find(i => i.id === id);
