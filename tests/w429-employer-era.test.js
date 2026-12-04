@@ -88,8 +88,12 @@ const jobsIn = (c, y) => { const S = createNewLifeState({ seed: 3, country: c, b
 /* era-c1 0024: the Saudi 1978 board is 48 again: National Commercial Bank (1953) and Saudi British Bank (1978) are banks in 1978, so the business "Junior Analyst" row that 0018 hid (no bank in the pool before Al Rajhi 1987) is back; floor 47 -> 48, raised by exactly that one row. */
 /* era-c1 0018 lowered one floor by one: sau 1978 48->47. The one row that left is business "Junior Analyst": Al Rajhi Bank is a bank only from 1987 (alrajhibank.com.sa), so the Saudi 1978 banking pool is Riyad Bank alone, the finance row takes it, and the v625 one-role-one-row rule hides the business twin at the same employer. No other 1978, 1995, 2010 or 2026 cell moved. swe, tur and uae get floors at their current counts (they had none). */
 /* era-c1 0019 lowered two floors by one: uae 1978 35->34 and can 2026 61->60. In each the one row that left is business "Junior Analyst": with one name per bank (Mashreq / Mashreq Bank in UAE, RBC and TD Bank spellings in Canada) the finance row and the business row land on the same employer and the v625 one-role-one-row rule hides the business twin. egy 1960 (45->44) is not a floor year. uae 1995 and 2010 each gain the twin back. */
-const floors = { usa: [53, 61, 64, 73], egy: [55, 60, 68, 76], gbr: [50, 57, 61, 69], deu: [42, 46, 52, 59], jpn: [24, 26, 31, 38], ind: [36, 41, 45, 52],
-  sau: [48, 56, 64, 72], can: [42, 48, 53, 60], aus: [36, 39, 44, 51], nld: [22, 25, 31, 38], fra: [24, 26, 30, 38], ita: [23, 27, 31, 39], sgp: [24, 26, 30, 37], bra: [23, 25, 30, 38], che: [12, 15, 16, 16],
-  swe: [10, 11, 19, 23], tur: [9, 10, 11, 12], uae: [34, 44, 53, 61] };
+/* era-c1 0039 lowered four 1978 floors by one each, because a pharmacy employer is now gated to its own founding year and the 1978 board
+   has no other pharmacy employer to hold that row: egy 55->54 (Ibnsina Pharma, founded 2001), sau 48->47 (Nahdi Medical, 1986),
+   sgp 24->23 (MSD Singapore, 1993), uae 34->33 (Julphar, 1980). The same gate swaps the employer in sau 1995, uae 1995, aus 1978 and
+   aus 1995 without changing those counts, and nothing at 2010 or 2026 moves. No other row left any board. */
+const floors = { usa: [53, 61, 64, 73], egy: [54, 60, 68, 76], gbr: [50, 57, 61, 69], deu: [42, 46, 52, 59], jpn: [24, 26, 31, 38], ind: [36, 41, 45, 52],
+  sau: [47, 56, 64, 72], can: [42, 48, 53, 60], aus: [36, 39, 44, 51], nld: [22, 25, 31, 38], fra: [24, 26, 30, 38], ita: [23, 27, 31, 39], sgp: [23, 26, 30, 37], bra: [23, 25, 30, 38], che: [12, 15, 16, 16],
+  swe: [10, 11, 19, 23], tur: [9, 10, 11, 12], uae: [33, 44, 53, 61] };
 for (const [c, f] of Object.entries(floors)) [1978, 1995, 2010, 2026].forEach((y, i) => assert.ok(jobsIn(c, y).length >= f[i], `${c} ${y} list shrank below ${f[i]}`));
 console.log('w429 ok');

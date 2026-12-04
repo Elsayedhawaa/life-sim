@@ -351,7 +351,19 @@ export const EMPLOYER_FOUNDED = [
   ['Lulu Group International', 1995], // real: same source: the group's retail operation starts with that first Abu Dhabi supermarket in 1995, moet.gov.ae/-/lulu-group-international
   ['Lawson', 1975], // real: the Japanese chain: first store Sakurazuka, Toyonaka, Osaka, opened 14 June 1975 as a Daiei subsidiary (sankei.com/article/20150612-IJVPIN2VKZNJXOD5K6YBG5EH64/); the American Lawson Milk of 1939 is a different firm, lawson.jp/en/about/history/
   ['Migros Turkey', 1954], // real: established in Istanbul in 1954, Migros Ticaret 2011 Annual Report, migroskurumsal.com/userfiles/file/yatirimci_iliskileri/migros_annual_en.pdf
-  ['EgyptAir', 1932], // real: "Established in May of 1932", egyptair.com/en/about-egyptair/Pages/story.aspx; the royal decree of 7 May 1932, civilaviation.gov.eg/Companies/EgyptAirCompany. Names by era on the same airline page (employerDisplayName): Misr Airlines 1935-1945, MisrAir 1946-1959, United Arab Airlines 1960-1970, EgyptAir from 1971
+  ['EgyptAir', 1932],
+  ['Ibnsina Pharma', 2001], // era-c1 0039: established 2001, ibnsina-pharma.com/about/ ("established in 2001")
+  ['EIPICO', 1980], // era-c1 0039: established 1980, eipico.com.eg Who We Are ("established in Tenth of Ramadan City in 1980")
+  ['SPIMACO', 1986], // era-c1 0039: established 1986, careers.spimaco.com.sa About Us ("Established in 1986")
+  ['Nahdi Medical', 1986], // era-c1 0039: 1986, Nahdi Annual Report 2023 growth journey ("1986 Sheikh Abdullah Al Nahdi opens two pharmacies"), investors.nahdi.sa
+  ['Jamjoom Pharma', 2000], // era-c1 0039: established operations in 2000, ipo.jamjoompharma.com overview (the family traded in pharma from the 1950s, the company is 2000)
+  ['Julphar', 1980], // era-c1 0039: officially opened in 1980, julphar.net UAE plants and the 2024 ESG report ("Established in 1980")
+  ['Life Pharmacy Group', 1996], // era-c1 0039: started as a retail pharmacy group in 1996, lifepharmacy.com/about/
+  ['Shoppers Drug Health', 1962], // era-c1 0039: Shoppers Drug Mart, "innovating health and wellness services since 1962", corporate.shoppersdrugmart.ca/en/about-our-history/ (the pool spelling of this name is a separate defect, reported, not fixed here)
+  ['Mayne Pharma', 2001], // era-c1 0039: the Mayne Pharma name dates from 2001, maynepharma.com/about-us/from-faulding-to-mayne-pharma/ ("From 1845 until 2001, Mayne Pharma was known as FH Faulding & Co")
+  ['Sanofi', 1973], // era-c1 0039: Sanofi itself founded in France in 1973, sanofi.com.br/pt/quem-somos/nosso-legado/nossa-historia ("em 1973, quando a Sanofi propriamente dita foi fundada na Franca")
+  ['MSD Singapore', 1993], // era-c1 0039: first sales and marketing office in Singapore in 1993, msd-singapore.com/our-operation/our-operation/
+  ['Eurofarma', 1972], // era-c1 0039: since its establishment in 1972, eurofarma.com/about-the-company // real: "Established in May of 1932", egyptair.com/en/about-egyptair/Pages/story.aspx; the royal decree of 7 May 1932, civilaviation.gov.eg/Companies/EgyptAirCompany. Names by era on the same airline page (employerDisplayName): Misr Airlines 1935-1945, MisrAir 1946-1959, United Arab Airlines 1960-1970, EgyptAir from 1971
   ['BOAC', 1940], // real: British Overseas Airways Corporation, "the new state airline, was formed in April 1940", britishairways.com/content/en/information/about-ba/history-and-heritage/explore-our-past, read 4 Dec 2026; merged into British Airways in 1974 (same page), shown as British Airways from 1974 by employerDisplayName
   ['BEA', 1946], // real: British European Airways was created in 1946 (same BA heritage page: "In 1946 ... British European Airways (BEA) and British South American Airways (BSAA) were created"); merged into British Airways in 1974, shown as British Airways from 1974 by employerDisplayName
   ['Virgin Atlantic', 1984], // real: first flight 22 June 1984, corporate.virginatlantic.com/content/dam/corporate/media-centre/Press%20Kit-2024.pdf
