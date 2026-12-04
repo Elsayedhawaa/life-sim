@@ -192,6 +192,38 @@ for (const [kind, expect] of [['payday', /You borrowed 5,000 EGP from the corner
   fired['trust release'] = 1;
 }
 
+/* The rest of the gear money: repair, replacement, the resale share, and an early lease return. */
+{
+  const { equipmentAction } = await import('../src/systems/companyEquipment.js');
+  const s = createNewLifeState({ country: 'usa', seed: 56 }); ensureExtendedState(s);
+  s.year = 2026; s.month = 6; s.money.cash = 1e7;
+  const now = s.year * 12 + s.month;
+  const b = { id: 'gear2', name: 'Gear Co', equityOwned: 100, figuresCurrency: 'usa', capitalInvested: 1000, monthlyRev: 0, monthlyCost: 0, tech: { office: 'home' }, staff: [{ role: 'developer' }],
+    equipment: { version: 1, lastMonth: now, serial: 4, lots: [
+      { id: 'lotR', type: 'computer', tier: 'standard', quantity: 2, cost: 1000, bookValue: 1000, condition: 60, life: 40, age: 10, bought: now, monthly: 0, failed: false, repairDue: null, leased: false },
+      { id: 'lotP', type: 'desk', tier: 'standard', quantity: 1, cost: 400, bookValue: 400, condition: 100, life: 84, age: 2, bought: now, monthly: 0, failed: false, repairDue: null, leased: false },
+      { id: 'lotS', type: 'tools', tier: 'standard', quantity: 1, cost: 800, bookValue: 800, condition: 100, life: 60, age: 3, bought: now, monthly: 0, failed: false, repairDue: null, leased: false },
+      { id: 'lotL', type: 'fitout', tier: 'standard', quantity: 1, cost: 0, bookValue: 0, condition: 100, life: 120, age: 1, bought: now, monthly: 50, leased: true, leaseStart: now, leaseEnd: now + 10 },
+    ] } };
+  let before = s.journal.length;
+  assert.ok(equipmentAction(s, b, 'repair', 'lotR', 'standard', 1000).ok, 'the repair is paid');
+  assert.equal(s.journal.length, before + 1, 'the repair writes one line');
+  assert.match(String(s.journal[0].text), /You paid [\d,]+ USD to repair the .+ lot at Gear Co\./, 'repair line names the amount');
+  before = s.journal.length;
+  assert.ok(equipmentAction(s, b, 'replace', 'lotP', 'standard', 1000).ok, 'the replacement is paid');
+  assert.equal(s.journal.length, before + 1, 'the replacement writes one line');
+  assert.match(String(s.journal[0].text), /You paid [\d,]+ USD to replace the .+ lot at Gear Co\./, 'replacement line names the amount');
+  before = s.journal.length;
+  assert.ok(equipmentAction(s, b, 'sell', 'lotS', 'standard', 1000).ok, 'the lot sells');
+  assert.equal(s.journal.length, before + 1, 'the resale writes one line');
+  assert.match(String(s.journal[0].text), /You received [\d,]+ USD for your share of the .+ gear Gear Co sold\./, 'resale line names the amount');
+  before = s.journal.length;
+  assert.ok(equipmentAction(s, b, 'sell', 'lotL', 'standard', 1000).ok, 'the lease returns early');
+  assert.equal(s.journal.length, before + 1, 'the early return writes one line');
+  assert.match(String(s.journal[0].text), /You paid [\d,]+ USD to end the .+ lease early at Gear Co\./, 'lease return line names the amount');
+  fired['gear money'] = 1;
+}
+
 const missing = Object.entries(fired).filter(([, n]) => n === 0).map(([k]) => k);
 assert.deepEqual(missing, [], 'money flows that never wrote a line naming the amount: ' + missing.join(', '));
 assert.deepEqual(noFigure, [], 'money lines without their figure:\n' + noFigure.slice(0, 10).join('\n'));
