@@ -12,15 +12,85 @@
 import { closeBondCount } from './closeBond.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary } from '../data/economy.js';
-import { computeNetWorthLocal, liquidFundsLocal, hasHonoredParents, ambitionProgress, hasSecondStatusAbroad, recordJournal } from '../core/schema.js';
+import { computeNetWorthLocal, liquidFundsLocal, hasHonoredParents, ambitionProgress, hasSecondStatusAbroad, recordJournal, buildStarterGoals } from '../core/schema.js';
 import { careerRankPct, ambitionStatus } from './storyLibrary.js';
+import { legacyScoreFor } from './healthDirectorEngine.js';
 
+/* ONE PREDICATE. A goal is done when every one of its stages is done, and a stage is done once it has been true: it is latched on the
+   goal with the year it became true, and stays true for that goal whatever the world does next (a home sold, a team let go, a move
+   back). This is a life checklist, not a live status panel. The stored `done` flag only records when the goal was reached. There is
+   no separate grant rule: the stages ARE the rule. Save-for goals keep their own record, as before. */
 export function goalIsComplete(S, g) {
   if (!g) return false;
   if (g.kind === 'save_property') return !!g.done;
   const stages = g.stages || [];
   if (!stages.length) return !!g.done;
   return goalStageProgress(S, g).every(st => st.state === 'done');
+}
+
+/* Record every stage that is true now and is not yet latched, with this year. Returns how many were newly latched. */
+export function latchGoalStages(S, g, year = S.year) {
+  if (!g || g.kind === 'save_property' || !(g.stages || []).length) return 0;
+  const live = goalStageLiveChecks(S, g);
+  g.latched = g.latched && typeof g.latched === 'object' ? g.latched : {};
+  let n = 0;
+  for (const st of g.stages) if (!g.latched[st.check] && live[st.check]) { g.latched[st.check] = year; n++; }
+  return n;
+}
+
+/* HOW MANY GOALS THIS LIFE HAS FINISHED: one count, asked of the same rule as every goal card. The chapter card, the goals card and
+   the Legacy Score each used to count a stored tick of their own, so one screen said 4 of 5 and the next said 5 of 5. */
+export function completedGoalCount(S) {
+  return (S?.goals || []).filter(g => goalIsComplete(S, g)).length;
+}
+
+/* A goal is staged when it has stages and is not a save-for goal (those keep their own record). */
+function isStagedGoal(g) { return !!g && g.kind !== 'save_property' && (g.stages || []).length > 0; }
+
+/* The ambition's old grant rule, as a fact on the save. It is only used to judge a stamp written before stages latched. */
+function oldAmbitionFactTrue(S) {
+  if (S.ambition === 'global_passport') return hasSecondStatusAbroad(S);
+  return null;
+}
+
+/* ONCE, ON LOAD, per save. Goals written under the old rules carried a done stamp whose grant was a rule of its own, and stages that
+   asked for more than the goal promised. This puts every staged goal on the one predicate:
+   1. the stage list becomes the gate the goal's title promises (the extras leave);
+   2. every stage that is true now is latched, with this year;
+   3. a stamp keeps what it earned: its stages latch with the stamp's own year, whatever the world holds today;
+   4. the one stamp known to have been written without its fact (the passport ambition, stamped by living abroad) is cleared if
+      no second passport or residency is held and none is latched, and the game says so in one line with the Legacy Score before and
+      after.
+   Silent otherwise: a save whose stamps and latches agree changes nothing and says nothing. */
+export function migrateGoalDoneFromStages(S) {
+  if (!S || !Array.isArray(S.goals)) return false;
+  S.migrations = S.migrations || {};
+  if (S.migrations.goalLatchStages) return false;
+  S.migrations.goalLatchStages = true;
+  const gate = {};
+  try { for (const sg of buildStarterGoals(S)) if (sg.id && Array.isArray(sg.stages)) gate[sg.id] = sg.stages; } catch (_) { /* leave stage lists as stored */ }
+  const storedCount = S.goals.filter(g => g.done).length;
+  const before = legacyScoreFor(S, storedCount);
+  const cleared = [];
+  for (const g of S.goals) {
+    if (!isStagedGoal(g)) continue;
+    if (gate[g.id]) g.stages = gate[g.id].map(s => ({ ...s }));
+    g.latched = g.latched && typeof g.latched === 'object' ? g.latched : {};
+    if (g.id === 'g_ambition' && g.done && oldAmbitionFactTrue(S) === false && !g.latched.second_passport) {
+      const held = (S.legal?.citizenships || []).map(c => getCountry(c).name);
+      g.done = false; delete g.doneYear; delete g.doneAge; delete g.doneMonth;
+      cleared.push({ g, held });
+      latchGoalStages(S, g);
+      continue;
+    }
+    latchGoalStages(S, g);
+    if (g.done) for (const st of g.stages) if (!g.latched[st.check]) g.latched[st.check] = g.doneYear || S.year;
+  }
+  if (!cleared.length) return true;
+  const after = legacyScoreFor(S, completedGoalCount(S));
+  const names = cleared.map(({ g, held }) => `${g.label || g.id} (still open: hold a second passport or permanent residency; your only citizenship is ${held.length === 1 ? held[0] : held.join(' and ')})`);
+  recordJournal(S, `${names.length === 1 ? 'A goal was' : `${names.length} goals were`} counted as finished without the step it needs: ${names.join('; ')}. It now counts only when that step holds. Your Legacy Score is ${after}, down from ${before}.`, 'life');
+  return true;
 }
 
 export function goalProgressDetail(S, g) {
@@ -82,7 +152,14 @@ function goalProgressRaw(S, g) {
 /* v2.10 — evaluate one goal stage against live state. `check` is the key
    stored on the stage in buildStarterGoals; the done-rules in gameLoop.js
    are untouched — this only reads the same live state for display. */
-export function goalStageProgress(S, g) {
+export function goalStageProgress(S, g) { return goalStageEval(S, g, false); }
+/* The live truth of each stage's condition, ignoring latches: what latchGoalStages records. */
+function goalStageLiveChecks(S, g) {
+  const out = {};
+  for (const st of goalStageEval(S, { ...g, latched: {} }, true)) out[st.check] = st.done;
+  return out;
+}
+function goalStageEval(S, g, live) {
   const cObj = getCountry(S.country);
   const netWorth = computeNetWorthLocal(S);
   const closeCircle = closeBondCount(S);
@@ -103,6 +180,8 @@ export function goalStageProgress(S, g) {
       case 'exams_taken': return S.education.highSchoolScore != null;
       case 'has_degree': return S.education.degrees.length > 0 || (S.education.highSchoolScore != null && S.education.stage !== 'high');
       case 'has_work': return !!(S.career.employed || S.career.job || S.career.business || (S.career.yearsExperience || 0) > 0 || S.career.retired);
+      case 'earning_income': return (S.career.job?.monthlyGross || 0) > 0 || !!S.career.business;
+      case 'family_circle': return S.relations.spouseIds.length > 0 || (closeCircle >= 3 && (S.player?.age ?? 0) >= 18);
       case 'has_pay': return (S.career.job?.monthlyGross || 0) > 0 || !!S.career.business || (S.career.yearsExperience || 0) > 0;
       case 'year_in_work': return (S.career.yearsExperience || 0) >= 1 || (S.career.job?.monthsInRole || 0) >= 12;
       case 'has_savings': return (S.money.savings || 0) > 0;
@@ -128,7 +207,8 @@ export function goalStageProgress(S, g) {
     }
   };
   /* A stage is done when its own condition holds, not because the goal around it closed: a finished goal used to tick every step, so a single man read "A married household with three close bonds" as done. */
-  const stages = (g.stages || []).map(st => ({ ...st, done: check(st.check) }));
+  const latched = (g && g.latched && typeof g.latched === 'object') ? g.latched : {};
+  const stages = (g.stages || []).map(st => ({ ...st, done: !!latched[st.check] || check(st.check), latchedYear: latched[st.check] }));
   let currentSeen = false;
   for (const st of stages) {
     if (st.done) st.state = 'done';
@@ -145,29 +225,16 @@ export function refreshGoalsProgress(S) {
   const annualBenchmark = eraSalary(cObj.annualSalaryTiers2026.mid, S.country, S.year);
 
   for (const g of S.goals) {
-    /* The passport ambition was once stamped done by living abroad alone. A stamp the citizenships do not back is cleared, for this ambition only. */
-    if (g.id === 'g_ambition' && S.ambition === 'global_passport' && g.done && !hasSecondStatusAbroad(S)) {
+    /* The passport ambition was once stamped done by living abroad alone. A stamp the citizenships do not back, and no latch records, is cleared, for this ambition only. */
+    if (g.id === 'g_ambition' && S.ambition === 'global_passport' && g.done && !hasSecondStatusAbroad(S) && !(g.latched && g.latched.second_passport)) {
       g.done = false; delete g.doneYear; delete g.doneAge;
       const held = (S.legal?.citizenships || []).map(c => getCountry(c).name);
       recordJournal(S, `Your ambition was recorded as reached under a rule that counted living abroad. It now needs permanent residency or a second citizenship, and ${held.length === 1 ? `your only citizenship is ${held[0]}` : held.length ? `you hold ${held.join(' and ')}` : 'you hold none recorded'}.`, 'life');
     }
+    /* Latch what is true now, then the goal is done when every stage is. The stamp below only records when. */
+    latchGoalStages(S, g);
     if (g.done) continue;
-    if (g.id === 'g_grad' && (S.education.degrees.length > 0 || (S.education.highSchoolScore != null && S.education.stage !== 'high'))) { /* the recorded exam result and the recorded stage change (graduated_high) are what complete school, not an age */
-      g.done = true;
-    }
-    if (g.id === 'g_income' && ((S.career.employed && (S.career.job?.monthlyGross || 0) > 0) || S.career.business)) {
-      g.done = true;
-    }
-    if (g.id === 'g_home' && S.housing.properties.length > 0) {
-      g.done = true;
-    }
-    const closeCircle = closeBondCount(S);
-    if (g.id === 'g_family' && (S.relations.spouseIds.length > 0 || (closeCircle >= 3 && (S.player?.age ?? 0) >= 18))) { /* opening pass: a child's close circle is the household they were born into, not a goal they finished; it completed at age 1 in about four lives in nine */
-      g.done = true;
-    }
-    if (g.id === 'g_ambition') {
-      if(ambitionProgress(S,careerRankPct(S)).complete)g.done=true;
-    }
+    if (isStagedGoal(g) && goalIsComplete(S, g)) g.done = true;
     /* v2.12 item 1 — a save-for-this goal is done when the money is saved:
        liquid funds (cash + savings) reach the goal's target price. */
     if (g.kind === 'save_property' && !g.done && liquidFundsLocal(S) >= (g.target || 0)) {

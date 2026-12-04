@@ -1,5 +1,5 @@
 import { queueChildhoodDecisions, restoreChildhoodScene } from '../systems/childhoodScenes.js';
-import { refreshGoalsProgress } from '../systems/goalFacts.js';
+import { refreshGoalsProgress, migrateGoalDoneFromStages } from '../systems/goalFacts.js';
 import { setPropertyValueLocal } from '../systems/propertyValue.js';
 export { refreshGoalsProgress };
 import {restoreSpouseConversation,spouseConversationCurrent} from '../systems/spouseAutonomy.js';
@@ -287,7 +287,9 @@ export function loadGameFromStorage() {
         const identityFilled = backfillIdentityRecords(parsed);
         /* The repairs are done: say the revaluation now, from the finished state, and write it with the save. */
         const announced = announcePropertyReprice(parsed);
-        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+        /* A done flag no stage backs is cleared once, and said once, with the Legacy Score before and after. */
+        const goalsFixed = migrateGoalDoneFromStages(parsed);
+        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
       } catch (_) { try { announcePropertyReprice(parsed); } catch (__) {} }
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;

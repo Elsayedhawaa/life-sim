@@ -618,15 +618,11 @@ export function ambitionProgress(S,rankPct=null){
 export function buildStarterGoals(S) {
   const ambitionStages = S.ambition === 'global_passport'
     ? [
-      { id: 's1', label: 'Hold a valid passport', check: 'has_passport' },
-      { id: 's2', label: 'Live abroad', check: 'living_abroad' },
-      { id: 's3', label: 'Hold a second passport or permanent residency', check: 'second_passport' }
+      { id: 's1', label: 'Hold a second passport or permanent residency', check: 'second_passport' }
     ]
     : S.ambition === 'entrepreneur'
     ? [
-      { id: 's1', label: 'Save starting capital', check: 'has_savings' },
-      { id: 's2', label: 'Launch a business', check: 'has_business' },
-      { id: 's3', label: 'Grow the team to 6 employees', check: 'team_of_six' }
+      { id: 's1', label: 'Grow the team to 6 employees', check: 'team_of_six' }
     ]
     : S.ambition === 'family_dynasty'
     ? [
@@ -641,45 +637,34 @@ export function buildStarterGoals(S) {
       {id:'s3',label:'Trusted circle goal',check:'balanced_circle'}
     ] : S.ambition==='career_wealth' ? [
       { id: 's1', label: 'Reach the top rung of your career track', check: 'top_of_career_track' },
-      { id: 's2', label: 'Reach 3× the national annual salary in net worth', check: 'worth_3x_salary' },
-      { id: 's3', label: 'Reach 6× the national annual salary in net worth', check: 'worth_6x_salary' }
+      { id: 's2', label: 'Reach 6× the national annual salary in net worth', check: 'worth_6x_salary' }
     ] : [
-      { id: 's1', label: 'Build savings of your own', check: 'has_savings' },
-      { id: 's2', label: 'Reach 3× the national annual salary in net worth', check: 'worth_3x_salary' },
-      { id: 's3', label: 'Reach 6× the national annual salary in net worth', check: 'worth_6x_salary' }
+      { id: 's1', label: 'Reach the top rung of your career track', check: 'top_of_career_track' },
+      { id: 's2', label: 'Reach 6× the national annual salary in net worth', check: 'worth_6x_salary' }
     ];
   return [
     {
       id: 'g_grad', label: 'Complete Secondary Exams & Earn a Qualification', done: false,
       stages: [
-        { id: 's1', label: 'Attend school', check: 'in_school' },
-        { id: 's2', label: 'Take your secondary exams', check: 'exams_taken' },
-        { id: 's3', label: 'Earn a qualification', check: 'has_degree' }
+        { id: 's1', label: 'Earn a qualification', check: 'has_degree' }
       ]
     },
     {
       id: 'g_income', label: 'Achieve Self-Sustaining Monthly Career or Business Income', done: false,
       stages: [
-        { id: 's1', label: 'Find work or start a business', check: 'has_work' },
-        { id: 's2', label: 'Earn a first monthly pay', check: 'has_pay' },
-        { id: 's3', label: 'Keep it for a full year', check: 'year_in_work' }
+        { id: 's1', label: 'Earn a monthly income from work or a business', check: 'earning_income' }
       ]
     },
     {
       id: 'g_home', label: 'Secure Your Own Independent Home (Owned or Compound)', done: false,
       stages: [
-        { id: 's1', label: 'Save a deposit', check: 'has_savings' },
-        { id: 's2', label: 'Live in a home of your own (rented or owned)', check: 'has_own_home' },
-        { id: 's3', label: 'Buy a home', check: 'owns_home' },
-        { id: 's4', label: 'Furnish a room in it', check: 'home_furnished' }
+        { id: 's1', label: 'Own a home', check: 'owns_home' }
       ]
     },
     {
       id: 'g_family', label: 'Build a Trusted Inner Circle or Household', done: false,
       stages: [
-        { id: 's1', label: 'Build one close bond', check: 'one_close_bond' },
-        { id: 's2', label: 'Marry, or build three close bonds', check: 'married_or_three_bonds' },
-        { id: 's3', label: 'A married household with three close bonds', check: 'married_and_three_bonds' }
+        { id: 's1', label: 'Marry, or build three close bonds', check: 'family_circle' }
       ]
     },
     {

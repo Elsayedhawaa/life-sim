@@ -7,6 +7,7 @@ import{estateChargePlan,remapInheritedCompany}from './companyEstate.js';
    ========================================================================== */
 
 import { closeBondCount } from './closeBond.js';
+import { completedGoalCount } from './goalFacts.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
 import { estateSettlement } from './estateShares.js';
@@ -302,7 +303,11 @@ export function triggerPlayerDeath(S, causeText = 'peacefully of natural causes'
    can show it live. buildLegacySummary below calls this — the death
    summary path itself is unchanged. */
 export function computeLiveLegacyScore(S) {
-  const completedGoals = S.goals.filter(g => g.done).length;
+  return legacyScoreFor(S, completedGoalCount(S));
+}
+/* The score for a given number of finished goals: the formula, once. The migration that corrects a wrong done flag asks it for the
+   score before and after, so the line it writes is the formula's own number. */
+export function legacyScoreFor(S, completedGoals) {
   const closeBonds = closeBondCount(S);
   return Math.min(
     100,
@@ -321,7 +326,7 @@ export function computeLiveLegacyScore(S) {
    points, biggest first. A part worth 0 is shown as still open, not hidden,
    so the player can see what would move the score. */
 export function legacyScoreReasons(S) {
-  const completedGoals = (S.goals || []).filter(g => g.done).length;
+  const completedGoals = completedGoalCount(S);
   const closeBonds = closeBondCount(S);
   const agePts = Math.min(20, Math.floor((S.player?.age || 0) / 4));
   const degreePts = (S.education?.degrees || []).length ? 10 : 4;
@@ -340,7 +345,7 @@ export function legacyScoreReasons(S) {
 export function buildLegacySummary(S) {
   const netWorth = computeNetWorthLocal(S);
   const livingKids = S.relations.childIds.map(id => S.people[id]).filter(c => c && c.alive);
-  const completedGoals = S.goals.filter(g => g.done).length;
+  const completedGoals = completedGoalCount(S);
 
   const score = computeLiveLegacyScore(S);
 

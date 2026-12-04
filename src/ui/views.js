@@ -169,7 +169,7 @@ import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome, LIFE_CHAPTERS } from '../systems/storyLibrary.js';
-import { goalProgressDetail, goalStageProgress } from '../systems/goalFacts.js';
+import { goalProgressDetail, goalStageProgress, goalIsComplete, completedGoalCount } from '../systems/goalFacts.js';
 /* Re-exported so a view keeps its own import surface; the one implementation is goalFacts.js. */
 export { goalProgressDetail, goalStageProgress };
 import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, childcareMonthlyCost, resolveCurrentHome, livingBasketPreview, livingBasketBreakdown, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows } from '../systems/economyEngine.js';
@@ -1440,7 +1440,7 @@ const ADULT_PANEL_MIN_AGE = 16;
 
 function renderGoalsCardHtml(S) {
   if (S.gameOver || !Array.isArray(S.goals) || S.goals.length === 0 || (S.player?.age ?? 0) < ADULT_PANEL_MIN_AGE) return '';
-  const doneCount = S.goals.filter(g => g.done).length;
+  const doneCount = completedGoalCount(S);
   const score = computeLiveLegacyScore(S);
   const reasons = legacyScoreReasons(S);
   /* v2.10 — the ambition is tracked during life, not only picked at birth.
@@ -1465,12 +1465,12 @@ function renderGoalsCardHtml(S) {
         /* v399 GOAL CARDS. DESIGN CALL (mine): each goal is a cream paper card: title and a Done or percent chip, the engine's own progress line, the
            bar, then one row per step with an icon (green check done, amber arrow current, grey dash locked or still ahead). Every word is the
            engine's, including "locked until the step before is done". */
-        const ink = 'color:#141413', sub = 'color:#524C43', chipC = g.done ? '#2F6B4F' : '#524C43';
+        const ink = 'color:#141413', sub = 'color:#524C43', chipC = goalIsComplete(S, g) ? '#2F6B4F' : '#524C43';
         return `
           <div class="goal-card" style="margin:10px 0;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;box-sizing:border-box;max-width:100%">
             <div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between">
               <div style="${ink};font-weight:800;font-size:0.95rem;line-height:1.25">${esc(g.label)}</div>
-              <span class="figs" style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:800;border:1.4px solid ${chipC};color:${chipC}">${g.done ? 'DONE' : `${d.pct}%`}</span>
+              <span class="figs" style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:800;border:1.4px solid ${chipC};color:${chipC}">${goalIsComplete(S, g) ? 'DONE' : `${d.pct}%`}</span>
             </div>
             <div style="${sub};font-size:0.8rem;padding-top:4px">${esc(d.text)}</div>
             <div style="height:6px;background:rgba(20,20,19,0.14);border-radius:3px;margin:8px 0;overflow:hidden"><div style="height:100%;width:${d.pct}%;background:${g.done ? '#2F6B4F' : '#141413'};border-radius:3px"></div></div>
