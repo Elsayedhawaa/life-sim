@@ -31,11 +31,15 @@ function pct(mult) {
 export function renderWorldMarketPanelHtml(S) {
   const st = getMarketState(S, S.country);
   const cObj = getCountry(S.country);
+  /* P4 item 9 - THE SUBJECT IS HOUSE PRICES, NOT THE PROPERTY MARKET. The villa card names house prices on the value and the
+     landlord panel names rents on the rent cycle; this panel is the third place the old word appeared, over a house price figure.
+     The state word stays with its own owner (getMarketState): it is a level against the era price, not the yearly real change
+     housingMarketLabel reads, so only the subject is renamed here. */
   const stateWord = st.state === 'Rising'
-    ? 'Rising, house prices are being pushed up'
+    ? 'Rising, world events are pushing them up'
     : st.state === 'Falling'
-    ? 'Falling, house prices are being pushed down'
-    : 'Stable, nothing in the world is pushing house prices either way';
+    ? 'Falling, world events are pushing them down'
+    : 'Stable, nothing in the world is pushing them either way';
   const active = st.activeEvents;
   const history = st.history || [];
 
@@ -71,7 +75,7 @@ export function renderWorldMarketPanelHtml(S) {
       ${/* v380 - DESIGN CALL (mine, parent-approved): in a quiet world the summary sentence only repeats the badge, the headline and the rate row below, so it is dropped; with an active event it stays because it names the event. */''}${st.activeEvents.length ? `<p class="muted" style="margin-bottom:8px">${esc(worldSummaryLine(S, S.country))}</p>` : ''}
       <div class="item-row">
         <div class="item-row-main">
-          <strong>Property market: ${esc(stateWord)}</strong>
+          <strong>House prices: ${esc(stateWord)}</strong>
           <span>House prices ${pct(st.housePriceMult)} vs their era price · Businesses ${pct(st.businessRevenueMult)} · Pay ${pct(st.salaryMult)}</span>
           <span class="muted" style="display:block;margin-top:2px">Central bank rate: <strong class="figs">${(st.policyRate * 100).toFixed(1)}%</strong> · A mortgage here now costs about <strong class="figs">${(st.mortgageRate * 100).toFixed(1)}%/yr</strong> · Savings earn <strong class="figs">${(playerSavingsRate(S) * 100).toFixed(2)}%/yr</strong>${st.rateShift ? ` · World events are moving rates by ${st.rateShift > 0 ? '+' : ''}${(st.rateShift * 100).toFixed(0)} points right now` : ''}</span>
         </div>
@@ -89,5 +93,5 @@ export function renderWorldMarketPanelHtml(S) {
    reads this through getMarketState; this is only the words). */
 export function renderMarketStateLineHtml(S, countryId) {
   const st = getMarketState(S, countryId || S.country);
-  return `<span>Property market: <strong>${esc(st.state)}</strong> (house prices ${pct(st.housePriceMult)})</span>`;
+  return `<span>House prices: <strong>${esc(st.state)}</strong> (${pct(st.housePriceMult)} vs their era price)</span>`;
 }
