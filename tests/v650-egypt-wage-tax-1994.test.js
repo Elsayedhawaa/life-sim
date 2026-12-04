@@ -67,8 +67,8 @@ const life = (year, withFamily) => {
   }
   return S;
 };
-assert.deepEqual(egyptHouseholdFor(life(1997, false)), { married: false, children: 0 });
-assert.deepEqual(egyptHouseholdFor(life(1997, true)), { married: true, children: 1 });
+assert.deepEqual(egyptHouseholdFor(life(1997, false)), { married: false, children: 0, nosi: true });
+assert.deepEqual(egyptHouseholdFor(life(1997, true)), { married: true, children: 1, nosi: true });
 
 /* 7. THE RENDERED PAYSLIP: duty on its own line, the lines add up to the net, and the save's household drives the figure. */
 const slipText = (S) => plain(renderPayslipHtml(S, S.career.job, getCountry('egy'), true));

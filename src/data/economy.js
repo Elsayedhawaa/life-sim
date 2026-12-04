@@ -1150,10 +1150,53 @@ export function egyptLaw91TaxOnNet(annualNet, table) {
   });
   return { tax, bands };
 }
-export function computeEgyptWageTax91(gross, year, isCitizenOrPR) {
+/* v656: NOSI (social insurance) insurable-wage bounds by year, the years with a source only. EGP a month. Years with no source of their own
+   (1994-2007, 2009-2010, 2013, 2016, 2017) are gaps: 1994-2007 stay on flat 11%, the others carry the last sourced row (see egyptNosiRowFor).
+   WHICH ROW A YEAR USES is a modelling choice, as for the tax tables: the row in force on 1 July of that year. A bound a source does not give is
+   left off (null): 2008, 2011, 2012 have no floor; 2014 and 2015 have no variable cap or total bound; 2019 has no basic floor after 1 July.
+   Employee rate before Law 148/2019 (1 Jan 2020): 14% of the basic wage and 11% of the variable wage (draft notes, docs/egypt-nosi-sources.md).
+   THE GAME'S GROSS IS NOT SPLIT into basic and variable. MODELLING CHOICE, NOT LAW: the insured wage fills the basic band first, up to the
+   basic cap; what is above goes to the variable band. A real contract with a small basic wage would pay 11% on more of it.
+   Sources per row are in docs/egypt-nosi-sources.md, including the 6.25 against 220 basic-floor conflict (a unit error on the 6.25 side; 220 used,
+   single source) and the 2006 conflict (1,200 against 1,275, row left out). NEW LIVES ONLY: S.rules.egyNosi, passed in household.nosi. */
+const EGY_NOSI = {
+  2008: { basicMin: null, basicMax: 775, varMax: 500, totalMin: null, totalMax: null },
+  2011: { basicMin: null, basicMax: 875, varMax: 1050, totalMin: null, totalMax: null },
+  2012: { basicMin: null, basicMax: 900, varMax: 1200, totalMin: null, totalMax: null },
+  2014: { basicMin: 141, basicMax: 1012, varMax: null, totalMin: null, totalMax: null },
+  2015: { basicMin: 160, basicMax: 1120, varMax: null, totalMin: null, totalMax: null },
+  2018: { basicMin: 220, basicMax: 1510, varMax: 3360, totalMin: 625, totalMax: null },
+  2019: { basicMin: null, basicMax: 1670, varMax: 4040, totalMin: 781.25, totalMax: 5710 }
+};
+/* CARRIED YEARS (instruction of the project lead, legal continuity, NOT interpolation and NOT a growth rule): a contribution rate and its bounds
+   continue until a later instrument amends them, so the last row we can source applies in a year we cannot source. 2009 and 2010 carry 2008,
+   2013 carries 2012, 2016 and 2017 carry 2015. Years before the first sourced row (1994 to 2007) have nothing earlier to carry and stay on
+   flat 11% of gross. 2006's conflicting 1,200 and 1,275 are not used. Only years up to 2019 carry: 2020 has its own rule. */
+export function egyptNosiRowFor(year) {
+  if (year > 2019) return null;
+  if (EGY_NOSI[year]) return EGY_NOSI[year];
+  let best = null;
+  for (const k of Object.keys(EGY_NOSI)) if (Number(k) < year && (best === null || Number(k) > best)) best = Number(k);
+  return best === null ? null : EGY_NOSI[best];
+}
+export function egyptNosiRowYear(year) { for (let y = Math.min(year, 2019); y >= 2008; y--) if (EGY_NOSI[y]) return y; return null; }
+export const EGY_NOSI_RATES_BEFORE_2020 = { basic: 0.14, variable: 0.11 };
+/* The employee's monthly social insurance for a sourced year; null when the year has no row. */
+export function egyptNosiEmployee(gross, year) {
+  const r = egyptNosiRowFor(year);
+  if (!r) return null;
+  let insured = Math.max(gross, r.totalMin || 0, r.basicMin || 0);
+  if (r.totalMax) insured = Math.min(insured, r.totalMax);
+  const basic = Math.min(insured, r.basicMax);
+  const variable = r.varMax ? Math.min(insured - basic, r.varMax) : insured - basic;
+  const pay = basic * EGY_NOSI_RATES_BEFORE_2020.basic + variable * EGY_NOSI_RATES_BEFORE_2020.variable;
+  return { insured: basic + variable, basic, variable, pay: Math.round(pay * 100) / 100 };
+}
+export function computeEgyptWageTax91(gross, year, isCitizenOrPR, household = null) {
   const table = egyptLaw91TableFor(year);
-  const socialPct = isCitizenOrPR ? 0.11 : 0;
-  const monthlySocial = Math.round(gross * socialPct * 100) / 100;
+  const nosi = household && household.nosi === true && isCitizenOrPR ? egyptNosiEmployee(gross, year) : null;
+  const socialPct = nosi ? Number((nosi.pay / gross).toFixed(4)) : (isCitizenOrPR ? 0.11 : 0);
+  const monthlySocial = nosi ? nosi.pay : Math.round(gross * socialPct * 100) / 100;
   const afterInsurance = Math.max(0, gross * 12 - monthlySocial * 12);
   const annualNet = Math.floor(Math.max(0, afterInsurance - table.exemption) / 10) * 10;
   const a = egyptLaw91TaxOnNet(annualNet, table);
@@ -1258,7 +1301,8 @@ export function egyptHouseholdFor(S) {
   const live = id => S?.people?.[id]?.alive !== false && !!S?.people?.[id];
   const married = (S?.relations?.spouseIds || []).some(live);
   const children = (S?.relations?.childIds || []).filter(id => live(id) && (Number(S.people[id].age) || 0) < 18).length;
-  return { married, children };
+  /* v656: nosi is an ordinary key: true only on a new life (S.rules.egyNosi, which is saved with the life). */
+  return { married, children, nosi: S?.rules?.egyNosi === true };
 }
 /* The annual arithmetic, from the pay left after social insurance. Exported so a test can feed the published worked example. */
 export function egyptWageTaxAnnual1994(afterInsurance, year, household) {
@@ -1301,7 +1345,7 @@ export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_Y
   /* v651: the 1994-2004 schedule is a WAGE schedule (family relief, duty on pay). Business profit tax is deliberately outside it:
      computeBusinessTax (businessEngine.js) passes { profitTax: true } and keeps the path it had before v650. */
   if (countryId === 'egy' && egyptWageSchedule1994Applies(year) && !(options && options.profitTax)) return computeEgyptWageTax1994(gross, year, isCitizenOrPR, household || {});
-  if (countryId === 'egy' && egyptWageSchedule91Applies(year) && !(options && options.profitTax)) return computeEgyptWageTax91(gross, year, isCitizenOrPR);
+  if (countryId === 'egy' && egyptWageSchedule91Applies(year) && !(options && options.profitTax)) return computeEgyptWageTax91(gross, year, isCitizenOrPR, household);
 
   const prof = TAX_PROFILES[countryId] || TAX_PROFILES.usa;
   const annualGross = gross * 12;
