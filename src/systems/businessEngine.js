@@ -35,7 +35,7 @@ export { businessValuation } from '../data/businessValuation.js';
 
 import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
-import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES } from '../core/schema.js';
+import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice } from '../data/economy.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
@@ -836,6 +836,12 @@ export function migrateBusinesses(S) {
     }
   }
   S.career.businesses = S.career.businesses.map(b => normalizeBusiness(S, b)).filter(Boolean);
+  /* A branch saved with a dash between its parent and its type takes the comma form the game writes today. */
+  for (const b of S.career.businesses) {
+    if (!b || !b.isBranch || typeof b.name !== 'string') continue;
+    const fixed = branchNameCommaForm(b.name);
+    if (fixed !== b.name) { b.name = fixed; S.businessRepairPending = true; }
+  }
   /* v560 - every premises carries the floor it is paying for, including the ones saved before there was an area. */
   for (const b of S.career.businesses) ensurePremisesSize(b);
   repriceStaffWagesOnce(S);

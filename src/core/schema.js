@@ -965,6 +965,14 @@ export function walletMove(S, deltaLocal, label, category = 'general') {
    "<parent> - <city>", the same separator every time. A branch is named "<parent>, <type> <city>" and the
    older spelling used a dash, so the tail is stripped rather than the name being rewritten anywhere. */
 const BRANCH_NAME_WORDS = ['Second shop', 'Franchise outlet', 'Warehouse', 'Kiosk', 'Shop', 'Branch'];
+/* A branch is stored as "<parent>, <type> <city>". An older build stored a dash between the parent and the type; that spelling is
+   rewritten to the comma form, once, so every reader of the name sees one shape. */
+export function branchNameCommaForm(name) {
+  const text = String(name == null ? '' : name);
+  const words = BRANCH_NAME_WORDS.map(w => w.replace(/ /g, '\\s+')).join('|');
+  const m = text.match(new RegExp('^(.*?)\\s+[' + String.fromCharCode(0x2014, 0x2013) + '-]\\s+((?:' + words + ')\\b.*)$', 'i'));
+  return m && m[1].trim() ? m[1].trim() + ', ' + m[2] : text;
+}
 export function businessLineLabel(biz) {
   const name = String(biz && biz.name || '').trim() || 'A company';
   if (!biz || !biz.isBranch) return name;
