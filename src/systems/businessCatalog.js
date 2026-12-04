@@ -151,7 +151,10 @@ export function shelfOrder(S, biz, itemId, days) {
    end every month on an empty shelf and any month that ran hot would sell nothing: on his own save that is what made the
    Manchester shop halve to 6,855 and double back to 15,953 month after month. Forty-five days leaves the fortnight of
    cushion a real counter keeps, and the month still sells only what is on the shelf. */
-export const SHOP_COVER_TARGET_DAYS = 45;
+/* v560 - SIX WEEKS OF COVER WAS SIX WEEKS OF WASTE. A shop bought forty-five days of stock for a rota the service cap then
+   restricted, so it expired what it was never allowed to sell: 8% of takings in spoilage. Twenty-one days of cover is what
+   a counter carries, and it is an assumption with nothing measured behind it. */
+export const SHOP_COVER_TARGET_DAYS = 21;
 export const SHOP_COVER_WARN_DAYS = 7;
 export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS, monthItems = null) {
   const cat = getVentureCatalog(biz && biz.typeId);

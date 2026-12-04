@@ -12,6 +12,7 @@
    printed as a rate on a player screen. */
 import { eraSalary, convertCurrency } from '../data/economy.js';
 import { getCountry } from '../data/countries.js';
+import { eraFactor } from '../data/propertyMarket.js';
 
 export const OVERHEAD = {
   cardFees: { rate: 0.02, label: 'Card machine', basis: 'ASSUMPTION: 2% of takings, what a card acquirer keeps on a small merchant.' },
@@ -76,12 +77,12 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
   const country = biz?.country || S.country;
   const book = biz?.figuresCurrency || country;
   const inBook = v => Math.round(convertCurrency(Number(v) || 0, country, book, S.year));
+  /* v560 - POWER IS PRICED OFF THE PRICE LEVEL, NOT OFF WAGES. The tariff is a 2026 figure and was deflated by a salary
+     index, which has nothing to do with what a kilowatt hour cost: a 1997 Egyptian commercial tariff was subsidised and
+     wages were not, so the salary index left power several times its real cost and it read as 18% of a shop's takings.
+     The deflator is now the general local price index, the same one a licence or a service is priced off. */
   const yearIndex = (() => {
-    try {
-      const mid = getCountry(country).annualSalaryTiers2026.mid / 12;
-      const now = eraSalary(mid, country, S.year);
-      return mid > 0 ? Math.max(0.2, Math.min(6, now / mid)) : 1;
-    } catch (e) { return 1; }
+    try { const f = Number(eraFactor(country, S.year)); return f > 0 ? Math.max(0.01, Math.min(6, f)) : 1; } catch (e) { return 1; }
   })();
   /* the tariff is EGP a kWh in 2026 money: lift it to the year in Egypt, then price it in this country's money */
   const tariffLocal = convertCurrency(OVERHEAD.commercialTariffPerKwh.rate * yearIndex, 'egy', country, S.year);

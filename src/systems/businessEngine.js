@@ -1774,6 +1774,9 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const net = profit - tax;
 
   const pl = {
+    /* which path priced this month: a ledger month and a legacy month are not comparable, and a screen that puts them side
+       by side has to be able to tell */
+    pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
     revenue, rent, wages, other, goods: cat && cat.cogs != null ? cat.cogs : null, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3))
