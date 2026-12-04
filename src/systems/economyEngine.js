@@ -29,6 +29,7 @@ import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses
 import { clamp, rand, chance } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, recordLedgerEntry, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
 import { householdSeason } from '../data/seasonCalendar.js';
+import { applyOldRentTenancy } from '../data/egyOldRent.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import {
   eraLocalCost,
@@ -1521,7 +1522,12 @@ export function settleHouseholdMonth(S) {
 
   /* 10. HOUSING RENT */
   if (S.housing.mode === 'rent' && S.housing.monthlyRent > 0) {
-    if(S.month===1&&S.housing.rentIndexedYear!==S.year){
+    /* v670 - THE FROZEN TENANCY COMES FIRST. An Egyptian contract that began before the 1996 law does not move with
+       prices: it is frozen until Law 164 of 2025 re-bases it, and then it rises 15% a year. Everything else keeps the
+       yearly review it always had. */
+    const oldRentLine = applyOldRentTenancy(S);
+    if (oldRentLine) recordJournal(S, oldRentLine, 'housing');
+    if (!S.housing.oldRent && S.month===1&&S.housing.rentIndexedYear!==S.year){
       const oldRent=S.housing.monthlyRent;
       const ratio=eraLocalCost(10000,S.country,S.year)/eraLocalCost(10000,S.country,S.year-1);
       S.housing.monthlyRent=Math.round(oldRent*ratio);S.housing.rentIndexedYear=S.year;
