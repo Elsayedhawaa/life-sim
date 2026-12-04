@@ -1605,7 +1605,8 @@ if (typeof document !== 'undefined') {
         const reason = choiceResult.reason === 'circumstances_changed'
           ? 'That situation has changed. No choice was made.'
           : choiceResult.reason === 'missing_effect'
-            ? 'This older saved decision could not be restored. Load a backup or start a new life.'
+            ? 'That notice was already settled. Nothing more to decide.'
+            /* v599 - never tell a player with a full life to start over because a notice card would not parse */
             : 'That choice is not available right now. Choose another option.';
         showToast(reason);
         renderApp();
