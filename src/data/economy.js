@@ -649,6 +649,14 @@ export function statutoryRetirementAge(countryId, gender = 'm') {
    mped.gov.eg, 7 April 2024): 2,700 January 2023, 3,000 July 2023, 3,500 January 2024, 6,000 May 2024, then 7,000
    from 1 March 2025 (mped.gov.eg, 9 February 2025). Between 2010 and 2022 the sources name no private-sector floor,
    so the 2010 figure is carried: a payslip checked against an old floor is better than one checked against none. */
+/* v670 - TWO LADDERS, BECAUSE TWO DIFFERENT THINGS BOUND TWO DIFFERENT EMPLOYERS.
+   The private table is what bound a private employer. The public table is what bound the state, and after 2010 they are
+   not the same numbers: the state moved first and faster (700 in July 2011 against a private floor of 400 that was not
+   replaced until 2022). Keeping them apart stops anyone reading the public figure as a private employer's duty.
+   Public ladder, dated, egypttelegraph 7 February 2024: July 2011 700, July 2014 1,200, July 2017 1,700, July 2019
+   2,000, July 2021 2,400, April 2022 2,700, October 2022 3,000, April 2023 3,500, September 2023 4,000, and 6,000
+   from March 2024 (the article's list dates that one February; its lead says the rise applies from March, which is the
+   effective date used here). Both ladders start from the same law: 35 EGP from July 1984. */
 const STATUTORY_MIN_WAGE_ROWS = {
   egy: [
     { year: 1984, month: 7, monthly: 35 },
@@ -663,12 +671,28 @@ const STATUTORY_MIN_WAGE_ROWS = {
   ],
   tur: [{ year: 2026, month: 1, monthly: 33030 }],
 };
+const STATUTORY_PUBLIC_MIN_WAGE_ROWS = {
+  egy: [
+    { year: 1984, month: 7, monthly: 35 },
+    { year: 2010, month: 10, monthly: 400 },
+    { year: 2011, month: 7, monthly: 700 },
+    { year: 2014, month: 7, monthly: 1200 },
+    { year: 2017, month: 7, monthly: 1700 },
+    { year: 2019, month: 7, monthly: 2000 },
+    { year: 2021, month: 7, monthly: 2400 },
+    { year: 2022, month: 4, monthly: 2700 },
+    { year: 2022, month: 10, monthly: 3000 },
+    { year: 2023, month: 4, monthly: 3500 },
+    { year: 2023, month: 9, monthly: 4000 },
+    { year: 2024, month: 3, monthly: 6000 },
+    { year: 2025, month: 7, monthly: 7000 }, /* Ministry of Finance, 31 March 2025: the state's floor rises to 7,000 from July 2025 */
+  ],
+};
 /* options.month (1-12) makes the effective date month-precise; options.datedOnly
    returns only the last dated legal figure in force (never an indexed value).
    Without datedOnly, periods after the last known row return a GAME-INDEXED
    ASSUMPTION (that row moved with the wage index), which is not a law. */
-export function statutoryMinMonthlyGross(countryId, year, options = {}) {
-  const rows = STATUTORY_MIN_WAGE_ROWS[countryId];
+function minWageFromRows(rows, countryId, year, options = {}) {
   if (!rows) return 0;
   const period = year * 12 + (options.month || 12);
   const row = [...rows].reverse().find((r) => r.year * 12 + r.month <= period);
@@ -677,6 +701,16 @@ export function statutoryMinMonthlyGross(countryId, year, options = {}) {
   const base = wageFactor(countryId, row.year) || 1;
   return Math.round(row.monthly * (wageFactor(countryId, year) / base) * liraDenominationFactor(countryId, year));
 }
+
+export function statutoryMinMonthlyGross(countryId, year, options = {}) {
+  return minWageFromRows(STATUTORY_MIN_WAGE_ROWS[countryId], countryId, year, options);
+}
+
+/* The floor that bound the state, as an employer. Same shape, its own rows. */
+export function statutoryPublicMinMonthlyGross(countryId, year, options = {}) {
+  return minWageFromRows(STATUTORY_PUBLIC_MIN_WAGE_ROWS[countryId], countryId, year, options);
+}
+
 export function eraSalary(salary2026Local, countryId, year) {
   const raw = (Number(salary2026Local) || 0) * wageFactor(countryId, year) * liraDenominationFactor(countryId, year);
   if (raw <= 0) return 0;
