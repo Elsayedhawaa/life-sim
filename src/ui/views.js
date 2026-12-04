@@ -5317,14 +5317,14 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
             <div>
               <div style="padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;margin-bottom:6px">
                 <strong>${esc(cc.name)}</strong> <span class="hud-pill">${esc((cc.tier || 'classic').toUpperCase())}</span>
-                <div class="muted">Balance: <strong class="mono">${esc(formatMoney(cc.balance, S.country))}</strong> / Limit ${esc(formatMoney(cc.limit, S.country))} · Cashback ${(Number(cc.cashbackRate || 0) * 100).toFixed(1)}%</div>
+                <div class="muted">Balance: <strong class="mono">${esc(formatMoney(cc.balance, S.country))}</strong> / Limit ${esc(formatMoney(cc.limit, S.country))} · Cashback ${cc.cashbackRate != null ? `${(Number(cc.cashbackRate) * 100).toFixed(1)}%` : 'not set'}</div>
               </div>
               ${cc.balance > 0 ? `
                 <div style="display:flex;gap:6px">
                   <button class="btn btn-primary btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="1">Pay Full (${esc(formatMoney(cc.balance, S.country))})</button>
                   <button class="btn btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="0">Pay minimum (${esc(formatMoney(Math.min(cc.balance,Math.max(10,Math.round(cc.balance*.1))),S.country))})</button>
                 </div>
-              ` : `<span class="muted">✓ Zero Balance · ${cc.cashbackRate > 0 ? `${(cc.cashbackRate * 100).toFixed(1)}% Cashback Active` : 'No cashback'}</span>`}
+              ` : `<span class="muted">✓ Zero Balance · ${cc.cashbackRate != null ? (cc.cashbackRate > 0 ? `${(cc.cashbackRate * 100).toFixed(1)}% Cashback Active` : 'No cashback') : 'Cashback not set'}</span>`}
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
                 <button class="btn btn-sm" data-action="card-limit" data-id="${cc.id}">Check Limit &amp; Benefits</button>
                 <button class="btn btn-sm" data-action="card-pay" data-id="${cc.id}" ${target ? `data-item="${target.catalogId}"` : 'disabled'}>Pay With This Card${target ? `, ${esc(target.name)}` : ''}</button>
@@ -5360,13 +5360,19 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
           ${examCardHtml({
             title: spec.name,
             facts: `${esc((spec.tier || 'classic'))} tier`,
-            figs: [['REQ SCORE', `${spec.reqScore || 580}`], ['CASHBACK', (spec.cashbackRate ?? 0.01) > 0 ? `${((spec.cashbackRate ?? 0.01) * 100).toFixed(1)}%` : 'None'], ['APR', `${Math.round((spec.apr || 0.24) * 100)}%`]],
+            figs: [
+              /* A CARD WITH NO TERM RECORDED SAYS SO. These printed 580, 1.0% and 24% for a record that held
+                 none of them, in the figures row a player reads before applying. */
+              ['REQ SCORE', spec.reqScore != null ? String(spec.reqScore) : 'not set'],
+              ['CASHBACK', spec.cashbackRate != null ? (spec.cashbackRate > 0 ? `${(spec.cashbackRate * 100).toFixed(1)}%` : 'None') : 'not set'],
+              ['APR', spec.apr != null ? `${Math.round(spec.apr * 100)}%` : 'not set']
+            ],
             reqs: [
-              { text: `Credit score ${spec.reqScore || 580} (yours ${S.money.creditScore})`, met: S.money.creditScore >= (spec.reqScore || 580) },
+              { text: spec.reqScore != null ? `Credit score ${spec.reqScore} (yours ${S.money.creditScore})` : `No credit score recorded for this card (yours ${S.money.creditScore})`, met: spec.reqScore == null ? true : S.money.creditScore >= spec.reqScore },
               { text: `Age 21+ to apply (you are ${S.player.age})`, met: S.player.age >= 21 }
             ],
             held, heldText: 'IN WALLET',
-            chip: held ? ['#2F6B4F', 'IN WALLET'] : tooYoung ? ['#A8741A', 'UNDER 21'] : S.money.creditScore < (spec.reqScore || 580) ? ['#B03A2E', 'SCORE SHORT'] : ['#2F6B4F', 'CAN APPLY'],
+            chip: held ? ['#2F6B4F', 'IN WALLET'] : tooYoung ? ['#A8741A', 'UNDER 21'] : (spec.reqScore != null && S.money.creditScore < spec.reqScore) ? ['#B03A2E', 'SCORE SHORT'] : ['#2F6B4F', 'CAN APPLY'],
             btn: `<button class="btn btn-sm ${held ? '' : 'btn-primary'}" data-action="open-card" data-id="${spec.id}" ${(held || tooYoung) ? 'disabled' : ''}>${held ? '✓ In Wallet' : 'Apply'}</button>`
           })}
         `;
@@ -6298,7 +6304,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more</div>`:''}
             <details class="shop-options"><summary>Payment options &amp; compare</summary><div class="shop-more-actions">
               <span>Cash · paid now</span>
-              ${S.creditCards.length?S.creditCards.map(cc=>`<div class="shop-credit-option"><span>${esc(cc.name)} · ${esc(formatMoney(Math.max(0,cc.limit-cc.balance),S.country))} available · ${((cc.apr||.24)*100).toFixed(1)}% APR</span><button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="card" data-card-id="${cc.id}" ${(cc.limit-cc.balance)<pLocal||S.player.age<18?'disabled':''}>Use credit card</button></div>`).join(''):'<div>No credit card yet <button class="btn btn-sm" data-action="shop-finance" data-sub="cards">Cards</button></div>'}
+              ${S.creditCards.length?S.creditCards.map(cc=>`<div class="shop-credit-option"><span>${esc(cc.name)} · ${esc(formatMoney(Math.max(0,cc.limit-cc.balance),S.country))} available · ${cc.apr != null ? `${(cc.apr * 100).toFixed(1)}% APR` : 'APR not set'}</span><button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="card" data-card-id="${cc.id}" ${(cc.limit-cc.balance)<pLocal||S.player.age<18?'disabled':''}>Use credit card</button></div>`).join(''):'<div>No credit card yet <button class="btn btn-sm" data-action="shop-finance" data-sub="cards">Cards</button></div>'}
               <button class="btn btn-sm" data-action="shop-finance" data-sub="banks">Bank loan</button><span class="muted">Apply in Finance, then buy with cash.</span>
               ${S.year>=bnpl.availableFrom?`<div>${esc(bnpl.name.split(' ')[0])} · ${bnpl.months} payments · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)/bnpl.months),S.country))} now · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)),S.country))} total <button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="bnpl">Use installments</button></div>`:''}
               <button class="btn btn-sm" data-action="compare-shop-item" data-id="${it.id}" ${withRef?`data-with="${withRef}"`:''}>Compare</button><button class="btn btn-sm" data-action="ask-shop-item" data-id="${it.id}">Item details</button></div></details>
