@@ -226,6 +226,19 @@ export function effectiveMonthlyRentLocal(S, prop) {
   return Math.round(convertCurrency(native, prop.country || S.country, S.country, S.year));
 }
 
+/* v650 - THE RENT A LANDLORD SEES IS ONE RECORD: GROSS, THE MANAGEMENT CUT, AND WHAT LANDS. The card printed the gross rent and
+   the receipt paid 88% of it, so a landlord read two figures 12% apart with nothing on the page between them. This is the one
+   owner: the card prints gross, fee and net from here and the receipt pays net from here.
+   THE 12% IS A DESIGN ESTIMATE AND IS NOT SOURCED. It is the agency/management cut the old rent line applied. A UK managed let
+   commonly costs a landlord something in the 10 to 15% range, which gives the shape of the number, not a source for it. */
+export const MANAGEMENT_CUT_PCT = 12;
+export const MANAGEMENT_NET_SHARE = 0.88; /* = 1 - MANAGEMENT_CUT_PCT / 100 */
+export function rentNetOfManagement(S, prop) {
+  const gross = effectiveMonthlyRentLocal(S, prop);
+  const net = Math.round(gross * MANAGEMENT_NET_SHARE);
+  return { gross, fee: gross - net, net, cutPct: MANAGEMENT_CUT_PCT };
+}
+
 /* The empty-property bills: the country's own basket utilities, so a
    void month still costs real money. */
 export function voidMonthCostLocal(S, prop) {
@@ -615,9 +628,8 @@ export function landlordRentForMonth(S, prop) {
   }
   const t = L.tenant;
   result.tenantName = t.name;
-  /* The 0.88 is the same agency/management cut the old rent line
-     applied — the rent that lands is net of it. */
-  const rentLocal = Math.round(effectiveMonthlyRentLocal(S, prop) * 0.88);
+  /* The rent that lands is net of the management cut: rentNetOfManagement is the one owner of it. */
+  const rentLocal = rentNetOfManagement(S, prop).net;
   if (t.eviction) {
     /* An evicted tenant pays nothing while the case runs. */
     return result;
@@ -1065,6 +1077,7 @@ export function landlordSummary(S, prop) {
     voidMonths: L.voidMonths,
     conditionPct: prop.conditionPct ?? 100,
     rentLocal: effectiveMonthlyRentLocal(S, prop),
+    rentNet: rentNetOfManagement(S, prop),
     market,
     law: evictionLawFor(prop.country || S.country)
   };

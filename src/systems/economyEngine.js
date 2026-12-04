@@ -70,7 +70,7 @@ import { tickRemoteBusinesses } from './businessLegacy.js';
 import { tickBusinessPremisesMonth, applyPremisesYearlyDecay } from './businessPremises.js';
 /* v2.15 W1 — landlord: the named tenant pays the rent (or doesn't),
    and the monthly tick runs condition, lease, eviction and damage. */
-import { tickLandlordMonth, landlordRentForMonth, findTenant, endTenancy, effectiveMonthlyRentNative } from './propertyLandlord.js';
+import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative } from './propertyLandlord.js';
 /* v2.15 W4 — era world events: house prices, salary, business revenue and
    the rate shift on savings, loans and mortgages. */
 import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, payMultiplierFor, payPercentFor, crisisExposureNote } from './worldEvents.js';
@@ -1417,7 +1417,7 @@ export function settleHouseholdMonth(S) {
           }
         }
       } else {
-        const rentInLocal = Math.round(convertCurrency(effectiveMonthlyRentNative(S, prop) * 0.88, prop.country, S.country, S.year));
+        const rentInLocal = rentNetOfManagement(S, prop).net;
         netDelta += addIncome(rentInLocal, `Rent from ${prop.name}`);
       }
     }
