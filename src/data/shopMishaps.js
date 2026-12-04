@@ -66,9 +66,11 @@ export function mishapsFor(S, biz, offIds = [], shelfValueIn = 0, counterRoles =
       people.push({ name: firstName(w), role: roleOf(w), share });
       staffOut[roleOf(w)] = Math.round(((staffOut[roleOf(w)] || 0) + share) * 1000) / 1000;
     }
-    /* one cause for the month, named after the person when there is only one, so the line can say who */
-    if (people.length === 1) causes.push({ id: 'illness', label: `${people[0].name} off sick`, measure: 'takings' });
-    else if (people.length > 1) causes.push({ id: 'illness', label: `${people[0].name} and ${people[1].name} off sick`, measure: 'takings' });
+    /* One cause for the month, named after the person when there is only one. The label is a sentence that stands on its own,
+       because this line prints with no figure beside it when the rota was not what limited the month: a fragment would read
+       as a number that failed to load. `always` is what tells the month to print it even when it priced to nothing. */
+    if (people.length === 1) causes.push({ id: 'illness', label: `${people[0].name} was off sick for a week.`, measure: 'takings', always: true });
+    else if (people.length > 1) causes.push({ id: 'illness', label: `${people[0].name} and ${people[1].name} were off sick for a week.`, measure: 'takings', always: true });
   }
   /* THE BAD BATCH IS NAMED HERE AND SIZED WHERE THE TAKINGS ARE KNOWN. Two in a hundred of the month is the proposal; the
      rate that costs the shelf that much is worked out inside catalogMonth, which is the one function that knows what the
@@ -78,7 +80,7 @@ export function mishapsFor(S, biz, offIds = [], shelfValueIn = 0, counterRoles =
     const shelfValue = Number(shelfValueIn) || Number(biz?.shelfValueLocal) || 0;
     if (shelfValue > 0 && mishapRoll(S, biz, 'batch') < BAD_BATCH.chancePerMonth) {
       batchPoints = BAD_BATCH.pointsOfTakings;
-      causes.push({ id: 'bad_batch', label: 'Bad batch', measure: 'spoilage' });
+      causes.push({ id: 'bad_batch', label: 'A bad batch spoiled part of the shelf.', measure: 'spoilage', always: true });
     }
   }
   return { causes, staffOut, batchPoints, people };

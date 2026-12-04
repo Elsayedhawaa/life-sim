@@ -152,7 +152,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
       /* v615 - A MISSED DELIVERY IS A CAUSE WITH A NUMBER, like the rest: it already names the supplier and the units, and now
          it can also say what it cost, measured by replaying the month with the miss switched off. */
       if (res.misses && res.misses.length && opts.mishaps && Array.isArray(opts.mishaps.causes)) {
-        opts.mishaps.causes.push({ id: 'late_delivery', label: `${res.misses[0].supplierName} late`, measure: 'takings' });
+        opts.mishaps.causes.push({ id: 'late_delivery', label: `${res.misses[0].supplierName} missed a delivery this month.`, measure: 'takings', always: true });
       }
     }
   }
@@ -745,7 +745,11 @@ function priceVarianceLines(S, bizBefore, pl, rngAtEntry, opts) {
     /* a number too small to read is noise on a screen, so it is marked rather than printed as if it mattered: half a per
        cent of the month's takings is the line between a cause the player can see and rounding */
     const material = Math.abs(amount) >= Math.max(1, Math.round((Number(pl.revenue) || 0) * 0.005));
-    if (amount) lines.push({ id: c.id, label: c.label, amountLocal: amount, measure, material });
+    /* v616 - AN EVENT THAT HAPPENED PRINTS EVEN WHEN IT COST NOTHING. A person off sick on a month the door limited, a bad
+       batch on a month with nothing left on the shelf: the sentence says what happened, the amount is zero and it is not
+       material, and the screen prints the sentence with no figure. Hiding it because it was free would be the world speaking
+       only when it costs money. The sky is not in this: a season always happens, so it prints only when it prices. */
+    if (amount || c.always) lines.push({ id: c.id, label: c.label, amountLocal: amount, measure, material: amount ? material : false });
   }
   return lines;
 }

@@ -73,7 +73,13 @@ const round = x => Math.round(Number(x) || 0);
   assert.ok(Math.abs(drop - (ILLNESS.daysOut / ILLNESS.daysInMonth) / 6) < 0.005, 'one of six hands takes a thirtieth of the rush: ' + drop.toFixed(3));
   assert.ok(off.chain.serviceUnits < base.chain.serviceUnits, 'the counter itself is shorter');
   assert.equal(round(off.revenue), round(base.revenue), 'this shop is stopped by the door, so a shorter rota costs it nothing');
-  assert.equal(lineOf(off, 'illness'), undefined, 'a cause that costs nothing prints no line');
+  /* the event still prints, with no figure and not material: the shop does not hide that someone was off just because it
+     was free */
+  const quiet = lineOf(off, 'illness');
+  assert.ok(quiet, 'a cause that costs nothing still prints');
+  assert.equal(quiet.amountLocal, 0);
+  assert.equal(quiet.material, false);
+  assert.ok(/^\S+ was off sick for a week\.$/.test(quiet.label), 'and it stands alone: ' + quiet.label);
   assert.ok((off.variance.causes || []).some(c => c.id === 'illness'), 'the month still records who was off');
 
   /* the shop whose rota is the limit: one person on the counter, so a week off is a fifth of everything it sells */
@@ -88,7 +94,7 @@ const round = x => Math.round(Number(x) || 0);
   assert.equal(line.measure, 'takings');
   assert.equal(round(line.amountLocal), round(thinOff.revenue) - round(thinBase.revenue), 'the line is the month replayed without the illness');
   assert.equal(line.material, true);
-  assert.ok(/off sick$/.test(line.label), 'the line names who: ' + line.label);
+  assert.ok(/^\S+ was off sick for a week\.$/.test(line.label), 'the line is a sentence that stands alone: ' + line.label);
   /* two off is a shorter rush than one, and the cap holds however many are rolled sick */
   const two = setup({ barista: 5, waiter: 1 });
   const twoOff = withRates(() => month(two.s, two.biz), 1, 2, 0);
