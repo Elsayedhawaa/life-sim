@@ -4156,7 +4156,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               ${renderHomeTypeArt(pr.shape || 'apartment', pr.country || S.country, 64, pr.styleId || pr.unitId || pr.id)}
               <div class="item-row-main">
                 <strong>${esc(pr.name)} (${esc(getCountry(pr.country).name)})</strong>
-                <span>Value: <strong class="mono">${esc(formatMoney(pr.valueLocal, S.country))}</strong> · Finish: ${esc((pr.finishing || 'standard').replace(/_/g, ' '))} · Condition: <strong class="${(pr.conditionPct ?? 100) < 70 ? 'text-bad' : 'text-good'}">${Math.round(pr.conditionPct ?? 100)}%</strong> ${pr.monthsLeft > 0 ? `· ${pr.monthsLeft}m ${instalmentsWord(pr.country || S.country)} left` : '· Deed Clear'} ${(() => { const _row = !pr.ruralCabin && pr.catalogId ? getHousingFor(pr.country || S.country, S.year).find(h => h.id === pr.catalogId) : null; const _svc2026 = Number(_row?.monthlyService2026) || 0; if (_svc2026 <= 0) return ''; const _svc = Math.round(convertCurrency(eraLocalCost(_svc2026, pr.country || S.country, S.year), pr.country || S.country, S.country, S.year)); return _svc > 0 ? `· Service charge <strong class="mono">${esc(formatMoney(_svc, S.country))}/mo</strong> (paid monthly, CPI-indexed)` : ''; })()} ${pr.lastMarketChange?`· ${esc(pr.lastMarketChange.label)} (${pr.lastMarketChange.realChange>=0?'+':''}${Math.round(pr.lastMarketChange.realChange*100)}% real)`:''} ${pr.ruralCabin?`· Rural getaway · annual tax ${esc(formatMoney(pr.annualTaxNative||0,pr.country))}, insurance ${esc(formatMoney(pr.annualInsuranceNative||0,pr.country))}, maintenance 3% of value`:""} ${pr.rentedOut ? `· [${pr.tenantMode === 'short_term' ? 'Short-Term Holiday +36%' : 'Long-Term Tenant'}]` : ''}${/* v2.11 W3: premises link on the property card */ (() => { const _b = businessUsingProperty(S, pr.id); return _b ? ` · <strong>Used by ${esc(_b.name)}</strong>` : ''; })()}</span>
+                <span>Value: <strong class="mono">${esc(formatMoney(pr.valueLocal, S.country))}</strong> · Finish: ${esc(finishWord(pr.finishing))} · Condition: <strong class="${(pr.conditionPct ?? 100) < 70 ? 'text-bad' : 'text-good'}">${Math.round(pr.conditionPct ?? 100)}%</strong> ${pr.monthsLeft > 0 ? `· ${pr.monthsLeft}m ${instalmentsWord(pr.country || S.country)} left` : '· Deed Clear'} ${(() => { const _row = !pr.ruralCabin && pr.catalogId ? getHousingFor(pr.country || S.country, S.year).find(h => h.id === pr.catalogId) : null; const _svc2026 = Number(_row?.monthlyService2026) || 0; if (_svc2026 <= 0) return ''; const _svc = Math.round(convertCurrency(eraLocalCost(_svc2026, pr.country || S.country, S.year), pr.country || S.country, S.country, S.year)); return _svc > 0 ? `· Service charge <strong class="mono">${esc(formatMoney(_svc, S.country))}/mo</strong> (paid monthly, CPI-indexed)` : ''; })()} ${pr.lastMarketChange?`· ${esc(pr.lastMarketChange.label)} (${pr.lastMarketChange.realChange>=0?'+':''}${Math.round(pr.lastMarketChange.realChange*100)}% real)`:''} ${pr.ruralCabin?`· Rural getaway · annual tax ${esc(formatMoney(pr.annualTaxNative||0,pr.country))}, insurance ${esc(formatMoney(pr.annualInsuranceNative||0,pr.country))}, maintenance 3% of value`:""} ${pr.rentedOut ? `· (${pr.tenantMode === 'short_term' ? 'let by the night, +36%' : 'let to a tenant'})` : ''}${/* v2.11 W3: premises link on the property card */ (() => { const _b = businessUsingProperty(S, pr.id); return _b ? ` · <strong>Used by ${esc(_b.name)}</strong>` : ''; })()}</span>
               </div>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:5px">
@@ -4608,7 +4608,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
         return examCardHtml({
           icon: renderBitlifePropertyShapeSvg('land', 40, '#C84B31', pl.id || pl.name),
           title: `${pl.name} (${area} m²)`,
-          facts: `Zoning: ${esc(pl.zoning || 'residential')}`,
+          facts: `Zoning: ${esc(zoningWord(pl.zoning))}`,
           figs: [['DEED PRICE', `<span class="mono" style="color:#141413">${esc(formatMoney(costPlayer, S.country, true))}</span>`], ['YOU HOLD', `<span class="mono" style="color:#141413">${esc(formatMoney(S.money.cash, S.country, true))}</span>`]],
           reqs: [], chip: canBuyLand ? ['#2F6B4F', 'CAN BUY'] : S.player.age < 18 ? ['#B03A2E', 'UNDER 18'] : ['#8A5E12', 'NEED CASH'],
           note: `Plot area includes the entire deed. Garden and building areas are assigned when you build.${saving ? ' <span class="text-good">Saving for this, see Life Goals on the Timeline tab.</span>' : ''}`,
@@ -6153,6 +6153,12 @@ ${renderPetCornerHtml(S)}
 /* c34: the Egyptian price rows were read in late 2026. A year before that has no Egyptian price, and a converted one is not shown. */
 function egyPriceCurrent(S, id) { const r = egyPriceFor(id); return !!r && egyPriceEgp(r) != null && S.year >= 2026; }
 
+/* c32: land zoning and finish ids read as plain words, never as raw ids */
+const ZONING_WORDS = { residential_villas: 'villas', resort_chalet: 'holiday chalets', mixed_use: 'homes and shops', residential: 'homes', commercial: 'shops and offices', agricultural: 'farmland', industrial: 'workshops and factories' };
+function zoningWord(z) { const k = String(z || 'residential'); return ZONING_WORDS[k] || k.replace(/_/g, ' '); }
+const FINISH_WORDS = { royal_smart: 'top finish, marble', super_lux: 'super lux', semi_finished: 'semi-finished', core_shell: 'bare shell' };
+function finishWord(f) { const k = String(f || 'standard'); return FINISH_WORDS[k] || k.replace(/_/g, ' '); }
+
 export function renderCarShowroomSubtabHtml(S, uiState) {
   /* v494: Egypt is the one showroom checked against the distributor lineups, so a model absent from every Egyptian lineup
      is not offered there. Rows the check could not settle stay, and no other country's list is touched. */
@@ -7226,11 +7232,11 @@ export function renderNewLifeModalHtml(defaults = {}) {
                     <span class="nl-cc-flag">${esc(c.flagCode)}</span>
                     <span class="nl-cc-name">${esc(c.name)}</span>
                     <span class="nl-cc-cur">${esc(c.currency)}</span>
-                    ${c.tier === 1 ? '<span class="nl-cc-deep">Deep</span>' : ''}
+                    
                   </label>`;
                 }).join('')}
               </div>
-              <span class="muted nl-legend"><span class="nl-cc-deep">Deep</span> marks the seven countries simulated in the most detail.</span>
+              
             </div>
 
             <div class="form-field full">

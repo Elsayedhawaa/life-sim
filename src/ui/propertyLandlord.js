@@ -96,7 +96,7 @@ function renderTenantCardHtml(S, prop) {
   }
 
   const depositLine = sum.deposit.held ? `
-    <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong> <span class="muted">(${sum.deposit.months} months' rent ·)</span></div>`
+    <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong> <span class="muted">(${sum.deposit.months} ${sum.deposit.months === 1 ? 'month' : 'months'} of rent)</span></div>`
     : (st ? `<div style="margin:6px 0"><strong>Deposit dispute waiting:</strong> <span class="muted">${esc(st.tenantName)} left, damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`
     : `<div style="margin:6px 0"><span class="muted">No deposit held on this property.</span></div>`);
 
