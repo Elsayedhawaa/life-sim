@@ -367,7 +367,8 @@ import {
   recordFinanceHistorySnapshot,
   /* v2.16 W1 — light/dark theme: the saved theme is the source of truth. */
   getSavedTheme,
-  saveTheme
+  saveTheme,
+  setPersonSpendPending
 } from './ui/views.js';
 /* Turn result card: after every advance / decision, say what changed. */
 import { resetLifeScopedUi } from './ui/lifeScopedUi.js';
@@ -2457,6 +2458,17 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'fund-parent-retirement') {
+      setPersonSpendPending(`fund:${btn.dataset.id}`);
+      renderApp();
+      return;
+    }
+    if (action === 'fund-parent-retirement-cancel') {
+      setPersonSpendPending(null);
+      renderApp();
+      return;
+    }
+    if (action === 'fund-parent-retirement-confirm') {
+      setPersonSpendPending(null);
       handleActionResult(fundParentRetirement(S, btn.dataset.id));
       return;
     }
@@ -2466,8 +2478,27 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    /* v619 - two taps: the first names the amount on the button, the second spends it. */
     if (action === 'buy-parents-home') {
+      setPersonSpendPending(`home:${btn.dataset.id}`);
+      renderApp();
+      return;
+    }
+    if (action === 'buy-parents-home-cancel') {
+      setPersonSpendPending(null);
+      renderApp();
+      return;
+    }
+    if (action === 'buy-parents-home-confirm') {
+      setPersonSpendPending(null);
       handleActionResult(buyParentsHomeGift(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'cast-open') {
+      uiState.activeTab = 'people';
+      renderApp();
+      const target = btn.dataset.id;
+      setTimeout(() => { const el = document.getElementById(`person-${target}`); if (el) el.scrollIntoView({ block: 'start' }); }, 80);
       return;
     }
 

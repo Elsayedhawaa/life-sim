@@ -1223,13 +1223,26 @@ export function renderLifeTabHtml(S, uiState = {}) {
     <div class="card world-cast">
       <div class="section-head"><h2>${icon('people', 18)} Your world</h2></div>
       <div class="cast-row">
-        ${cast.map(c => `
-          <button type="button" class="cast-chip" data-action="switch-tab" data-tab="${esc(c.tab)}">
+        ${cast.map(c => {
+          /* v619 - THE CHIP READS THE AGE THE PEOPLE CARD READS. worldRoster built its own age by subtracting the birth year
+             from the year, so the father printed 62 on this card and 61 on his own card (born August 1935, it is April 1997).
+             p.age is the engine's one ageing site (ageForBirthYear in the loop) and the two screens cannot disagree while the
+             chip reads it. The number also carries its word, and the chip opens the person instead of the tab. */
+          const pid = String(c.id || '').startsWith('person:') ? String(c.id).slice(7) : null;
+          const person = pid ? S.people?.[pid] : null;
+          /* only the chips whose state IS an age (the family's bare number) are rebuilt here; a friend's line is a
+             relationship and a neighbour's is a trade, and neither is an age to correct */
+          const ageOnly = /^\d/.test(String(c.state || ''));
+          const state = person && ageOnly && person.alive !== false && person.age != null
+            ? `Age ${person.age}${person.residenceCountry && person.residenceCountry !== S.country ? ` · in ${String(person.residenceCountry).toUpperCase()}` : ''}`
+            : c.state;
+          return `
+          <button type="button" class="cast-chip" ${pid && person ? `data-action="cast-open" data-id="${esc(pid)}"` : `data-action="switch-tab" data-tab="${esc(c.tab)}"`}>
             <span class="cast-name">${esc(c.name)}</span>
             <span class="cast-role">${esc(c.role)}</span>
-            ${c.state ? `<span class="cast-state">${esc(c.state)}</span>` : ''}
-          </button>
-        `).join('')}
+            ${state ? `<span class="cast-state">${esc(state)}</span>` : ''}
+          </button>`;
+        }).join('')}
       </div>
     </div>`;
   })() : '';
@@ -2245,6 +2258,12 @@ function renderChildrenSubtabHtml(S) {
 }
 
 function renderPersonRequest(S,p){const m=personMind(S,p);if(!canContactPerson(S,p))return '<p class="muted">Taking space · Not accepting contact</p>';const q=m.pending;if(!q||p.role==='spouse')return '';return `<div class="person-request"><p>${esc(PEOPLE_REQUESTS[q.kind]||q.kind)}${q.kind==='money'?` · ${esc(formatMoney(peopleRequestAmount(S,p),S.country))}`:''}</p><button class="btn btn-sm" data-action="people-decision" data-id="${p.id}" data-accept="yes">${q.kind==='call'?'Answer':'Help'}</button> <button class="btn btn-sm" data-action="people-decision" data-id="${p.id}" data-accept="no">Not now</button></div>`;}
+/* v619 - A SPEND FROM A PERSON CARD IS TWO TAPS. The home buttons spent 37,450 EGP on one tap and carried no price, and
+   the retirement pledge is a monthly commitment taken the same way. The first tap names the amount, the second spends it;
+   the pending choice lives in this module, not in the save, so a reload forgets it. */
+let personSpendPending = null;
+export function setPersonSpendPending(v) { personSpendPending = v; }
+
 function renderNpcCardHtml(S, p) {
   const quote = generateContextualLine(S, p);
   const mind=personMind(S,p);
@@ -2253,7 +2272,7 @@ function renderNpcCardHtml(S, p) {
   const pCountry = getCountry(p.residenceCountry || S.country);
 
   return `
-    <div class="npc-card">
+    <div class="npc-card" id="person-${esc(p.id)}">
       <div class="npc-top">
         ${renderPortraitSvg(p, 56)}
         <div class="npc-info">
@@ -2298,7 +2317,9 @@ function renderNpcCardHtml(S, p) {
           const gq = parentsHomeGiftOptions(S);
           if (!gq.ok || gq.keeperId !== p.id) return '';
           const shown = gq.options.slice(0, 8);
-          return `<details class="cause-block"><summary>Buy your parents a home, cash, title in their names</summary><p class="muted">A home in ${esc(gq.countryName)}, paid outright from your cash and recorded as your parents' own asset: they pay its upkeep from their savings (0.5% of its value a year), a surviving parent keeps it, and when both are gone its value folds into their estate before the ordinary inheritance settlement.${gq.currentHome ? ' Their current home’s recorded value returns to their savings.' : ''} Outright only, a home still on your instalment plan would be your asset, not theirs.</p>${shown.map(o => `<div class="item-row"><div class="item-row-main"><strong>${esc(o.name)}</strong><span>${esc(o.kind)} · ${o.rooms} rooms · ${o.areaM2} m², ${esc(formatMoney(o.pricePlayer, S.country))}</span></div><button class="btn btn-sm ${S.money.cash >= o.pricePlayer ? 'btn-primary' : ''}" data-action="buy-parents-home" data-id="${o.id}" ${S.money.cash >= o.pricePlayer ? '' : 'disabled'}>Buy outright</button></div>`).join('')}${gq.options.length > shown.length ? `<p class="muted">Showing the ${shown.length} cheapest of ${gq.options.length} homes.</p>` : ''}</details>`;
+          return `<details class="cause-block"${personSpendPending && personSpendPending.startsWith('home:') ? ' open' : ''}><summary>Buy your parents a home, cash, title in their names</summary><p class="muted">A home in ${esc(gq.countryName)}, paid outright from your cash and recorded as your parents' own asset: they pay its upkeep from their savings (0.5% of its value a year), a surviving parent keeps it, and when both are gone its value folds into their estate before the ordinary inheritance settlement.${gq.currentHome ? ' Their current home’s recorded value returns to their savings.' : ''} Outright only, a home still on your instalment plan would be your asset, not theirs.</p>${shown.map(o => `<div class="item-row"><div class="item-row-main"><strong>${esc(o.name)}</strong><span>${esc(o.kind)} · ${o.rooms} rooms · ${o.areaM2} m², ${esc(formatMoney(o.pricePlayer, S.country))}</span></div>${personSpendPending === `home:${o.id}`
+                ? `<button class="btn btn-sm btn-primary" data-action="buy-parents-home-confirm" data-id="${o.id}">Confirm ${esc(formatMoney(o.pricePlayer, S.country))}</button> <button class="btn btn-sm" data-action="buy-parents-home-cancel">Cancel</button>`
+                : `<button class="btn btn-sm ${S.money.cash >= o.pricePlayer ? 'btn-primary' : ''}" data-action="buy-parents-home" data-id="${o.id}" ${S.money.cash >= o.pricePlayer ? '' : 'disabled'}>Buy for ${esc(formatMoney(o.pricePlayer, S.country))}</button>`}</div>`).join('')}${gq.options.length > shown.length ? `<p class="muted">Showing the ${shown.length} cheapest of ${gq.options.length} homes.</p>` : ''}</details>`;
         })()}
       ${/* v336 W105, funded parent retirement: the pledge (48% pension
            top-up, the mirror of the model's own 52% pension rule), its
@@ -2312,7 +2333,9 @@ function renderNpcCardHtml(S, p) {
           }
           const rq = retirementSupportQuote(S, p.id);
           if (!rq.ok) return '';
-          return `<div class="muted" style="font-size:0.8rem;margin-top:4px">Still working at ${p.age} (${esc(formatMoney(rq.incomeLocal, rq.country))}/mo there). The pension would pay about half; you can pledge the other half, <strong>${esc(formatMoney(rq.monthlyPlayer, S.country))}/month</strong> from your money, every month, so they can stop.${rq.retiresNow ? '' : ' They keep working until 60 at the earliest.'} <button class="btn btn-sm ${S.money.cash >= rq.monthlyPlayer ? 'btn-primary' : ''}" data-action="fund-parent-retirement" data-id="${p.id}" ${S.money.cash >= rq.monthlyPlayer ? '' : 'disabled'}>Fund their retirement</button></div>`;
+          return `<div class="muted" style="font-size:0.8rem;margin-top:4px">Still working at ${p.age} (${esc(formatMoney(rq.incomeLocal, rq.country))}/mo there). The pension would pay about half; you can pledge the other half, <strong>${esc(formatMoney(rq.monthlyPlayer, S.country))}/month</strong> from your money, every month, so they can stop.${rq.retiresNow ? '' : ' They keep working until 60 at the earliest.'} ${personSpendPending === `fund:${p.id}`
+            ? `<button class="btn btn-sm btn-primary" data-action="fund-parent-retirement-confirm" data-id="${p.id}">Confirm ${esc(formatMoney(rq.monthlyPlayer, S.country))} a month</button> <button class="btn btn-sm" data-action="fund-parent-retirement-cancel">Cancel</button>`
+            : `<button class="btn btn-sm ${S.money.cash >= rq.monthlyPlayer ? 'btn-primary' : ''}" data-action="fund-parent-retirement" data-id="${p.id}" ${S.money.cash >= rq.monthlyPlayer ? '' : 'disabled'}>Fund their retirement, ${esc(formatMoney(rq.monthlyPlayer, S.country))} a month</button>`}</div>`;
         })()}
       <div class="npc-meters">
         ${vitalBarHtml('Affection', p.rel.affection, '#C84B31')}
@@ -2359,7 +2382,7 @@ function renderNpcCardHtml(S, p) {
                price change, not a wording fix, and it belongs in its own item. */ ''}${p.residenceCountry === S.country ? 'Call' : 'Long Call Abroad'}${/* v2.15 W3 */ socialEnergyCostLabel(S, p, 'call')}</button>`}
         ${trip.cost > 0 && S.money.cash < trip.cost
           ? `<span class="hud-pill">Visit costs ${esc(formatMoney(trip.cost, S.country))} for the trip. You hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
-          : `<button class="btn btn-sm" data-action="npc-visit" data-id="${p.id}">${trip.cost > 0 ? `Visit${socialEnergyCostLabel(S, p, 'visit')} · ${esc(formatMoney(trip.cost, S.country))} trip` : `Visit${socialEnergyCostLabel(S, p, 'visit')}`}</button>`}
+          : `<button class="btn btn-sm" data-action="npc-visit" data-id="${p.id}">${trip.cost > 0 ? `Visit${socialEnergyCostLabel(S, p, 'visit')} · ${esc(formatMoney(trip.cost, S.country))} trip` : `Visit${socialEnergyCostLabel(S, p, 'visit')} · no trip`}</button>`}
         ${S.player.age < 16
           ? `<span class="hud-pill">Gifts from 16</span>`
           : !canGift
@@ -7112,7 +7135,7 @@ export function renderNewLifeModalHtml(defaults = {}) {
             </div>
 
             <div class="form-field">
-              <label for="nl-first">First Name (blank = authentic random)</label>
+              <label for="nl-first">First Name (blank = random)</label>
               <input id="nl-first" name="firstName" type="text" value="${esc(selFirst)}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="Auto-pick cultural name">
             </div>
 
