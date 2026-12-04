@@ -453,28 +453,40 @@ export function hireFigures(biz, role, wage) {
   const adds = limit === 'stock' ? 0 : Math.min(serves, rushAdd);
   const payItems = contribution > 0 && Number(wage) > 0 ? Math.ceil(Number(wage) / contribution) : null;
   const n = v => Math.round(Number(v) || 0).toLocaleString('en-US');
+  const r0 = String(role || '').toLowerCase();
   /* v600 - WHEN A HIRE ADDS NOTHING, THE ROW SAYS WHY IN THE MONTH'S OWN FIGURES. */
   let why = null;
-  if (adds === 0) {
+  const driverOnPayroll = (biz.staff || []).some(e => String(e && e.role || '').toLowerCase() === 'driver');
+  const driverRole = String(role || '').toLowerCase() === 'driver';
+  const fee = courierFeeFor(biz);
+  /* v602 - ONE SHORT LINE. Four rows printed the same long sentence and it read as a wall of words in a narrow column. */
+  if (driverRole) {
+    const perMonth = Math.ceil((Number(wage) || 0) / COURIER.share);
+    why = fee > 0
+      ? `Delivery is on: this driver saves the ${n(fee)} EGP courier fee.`
+      : driverOnPayroll
+        ? 'Delivery is on and a driver is already on the payroll: a second one saves nothing.'
+        : `Delivery is off. On, a driver saves ${Math.round(COURIER.share * 100)}% of delivery takings: above ${n(perMonth)} EGP a month he pays for himself.`;
+  } else if (adds === 0) {
     if (!floorRole) {
-      /* v601 - A SUPPORT HIRE IS NOT A HOLE IN THE ROW. A driver, a cleaner, a guard and a manager do something other than
-         serve the door, and the engine models three of them: hygiene and the 15% a dirty shop loses, safety and what a
-         robbery takes, and the owner's own hours a manager takes off the business. The row names that job with the month's
-         own numbers. A role the month does not read at all says so instead of pretending. */
-      why = supportRoleLine(biz, pl, role, n);
+      why = r0 === 'cleaner'
+        ? `Keeps the shop clean: hygiene ${n(biz.hygiene ?? 80)} of 100. Below 35 the month loses 15% of sales.`
+        : r0 === 'security'
+          ? `Stands between the till and a robbery: safety ${n(safetyNow(biz))} of 100. A robbery takes about ${n(robberyLoss(biz, pl))} EGP.`
+          : r0 === 'manager'
+            ? `Runs the shop so you do not work its ${n(Math.round(Number(hoursNeededForMode(biz.mode)) || 0))} hours a month yourself.`
+            : 'Nothing in the month reads this job yet.';
     } else if (limit === 'stock') {
-      const sold = Math.round(Number(ch.unitsMonth) || 0);
-      const shelf = Math.round(Number(ch.shelfUnits) || 0);
-      why = sold > 0 && shelf > 0
-        ? `Adds no sales this month: sold ${n(sold)} off a shelf of ${n(shelf)}, so the shelf is the limit, not the team. Stock up first.`
-        : 'Adds no sales this month: the shelf is the limit, not the team. Stock up first.';
+      why = `Shelf is the limit: sold ${n(ch.unitsMonth)} of ${n(ch.shelfUnits)}. Stock up first.`;
     } else if (!usable) {
-      why = 'Adds no sales this month: the last month was not priced by the team\'s hours, so a hire has nothing to add until the next one settles.';
+      why = 'The last month was not priced by the team\'s hours. The next one will be.';
     } else {
-      why = `Adds no sales this month: the door brings ${n(ch.doorUnits)} items a month and the team already serves ${n(ch.rushUnits)}. More trade first.`;
+      why = `The door brings ${n(ch.doorUnits)} items a month and the team serves ${n(ch.rushUnits)}. More trade first.`;
     }
   }
-  return { serves, adds, why, contribution: Math.round(contribution * 100) / 100, payItems, month: Math.round(adds * contribution - (Number(wage) || 0)), floorRole };
+  /* a driver's month is the courier fee he takes off the shop, less his wage */
+  const driverSaving = String(role || '').toLowerCase() === 'driver' ? courierFeeFor(biz) : 0;
+  return { serves, adds, why, contribution: Math.round(contribution * 100) / 100, payItems, month: Math.round(adds * contribution + driverSaving - (Number(wage) || 0)), floorRole };
 }
 
 /* ---------------------------------------------------------------- *
@@ -713,4 +725,31 @@ function supportRoleLine(biz, pl, role, n) {
       : 'Does not serve the door. It runs the shop so you do not work its hours yourself.';
   }
   return 'Does not serve the door, and nothing in the month reads this job yet: no sales and no cost line of its own beyond the wage.';
+}
+
+/* v602 - THE COURIER, AND WHY A DRIVER IS WORTH HIRING. A shop that runs the delivery channel without a driver on the
+   payroll pays a courier out of every month's takings. The fee is a share of what the deliveries bring in, so it grows with
+   the delivery trade and a driver's flat wage beats it once the trade is real: at 40%, a driver paid 470 EGP a month pays
+   for himself above 1,175 EGP of deliveries a month, and on a shop taking 33,893 the delivery channel brings about 5,084,
+   so the fee would be about 2,034 against his 470. A driver on the payroll removes the fee and the wage takes its place. */
+export const COURIER = {
+  share: 0.40,
+  basis: 'ASSUMPTION: a third-party courier keeps about 40% of what a delivery brings in. Delivery platforms in Egypt charge restaurants a commission in the high teens to low thirties per cent, and a per-drop courier costs more than a platform commission, so the fee sits at the top of that range. No single published rate exists for a per-drop courier.'
+};
+export function courierFeeFor(biz) {
+  if (!biz) return 0;
+  const delivery = (biz.decisionEffects || []).find(e => e && e.decisionId === 'food_launch_delivery' && Number(e.monthsLeft) > 0);
+  if (!delivery) return 0;
+  if ((biz.staff || []).some(e => String(e && e.role || '').toLowerCase() === 'driver')) return 0;
+  return Math.max(0, Math.round((Number(delivery.monthlyRevenue) || 0) * COURIER.share));
+}
+
+function safetyNow(biz) {
+  const team = biz.staff || [];
+  const skill = team.filter(e => e.role === 'security').reduce((m, e) => Math.max(m, Number(e.skill) || 0), 0);
+  return Math.min(95, 45 + skill * 0.6);
+}
+function robberyLoss(biz, pl) {
+  const revenue = Math.round(Number(pl && pl.revenue) || 0);
+  return Math.round(revenue * 0.05 * (1 - safetyNow(biz) / 120));
 }
