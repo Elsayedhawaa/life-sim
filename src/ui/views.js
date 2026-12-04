@@ -4216,7 +4216,25 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
     else if (motherP && motherP.alive) whereOwnerLine = `Your mother ${esc(motherP.fullName)} owns it.`;
     else whereOwnerLine = 'Your family owns it.';
     const parentLives = !!((fatherP && fatherP.alive) || (motherP && motherP.alive));
-    if (!parentLives) whereLiveLine = `You live in the family home, the ${whereHomeName}, in ${wherePlace}.`;
+    /* v223 T-home - THE CARD NAMES THE HOUSEHOLD THAT LIVES THERE. It said "You live with your parents" for a married man with
+       a child, as if he lived alone with them. Read from the real people: the living parents, a living spouse and each child
+       under 18. A man with none of those reads the old sentence. */
+    {
+      const who = [];
+      if (fatherP && fatherP.alive && motherP && motherP.alive) who.push('your parents');
+      else if (fatherP && fatherP.alive) who.push(`your father ${esc(fatherP.firstName || fatherP.fullName)}`);
+      else if (motherP && motherP.alive) who.push(`your mother ${esc(motherP.firstName || motherP.fullName)}`);
+      const rel = S.relations || {};
+      const mates = [...new Set([...(rel.spouseIds || []), ...(rel.partnerId ? [rel.partnerId] : [])])].map(id => S.people?.[id]).filter(x => x && x.alive);
+      for (const m of mates) who.push(`your ${m.gender === 'f' ? 'wife' : m.gender === 'm' ? 'husband' : 'partner'} ${esc(m.firstName || m.fullName)}`);
+      const kidsHere = (rel.childIds || []).map(id => S.people?.[id]).filter(x => x && x.alive && Number(x.age) < 18);
+      for (const k of kidsHere) who.push(`your ${k.gender === 'f' ? 'daughter' : k.gender === 'm' ? 'son' : 'child'} ${esc(k.firstName || k.fullName)}`);
+      if (mates.length || kidsHere.length) {
+        const list = who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}` : who[0];
+        whereLiveLine = `You live in the ${whereHomeName} in ${wherePlace}, with ${list}.`;
+      }
+    }
+    if (!parentLives && whereLiveLine.startsWith('You live with your parents')) whereLiveLine = `You live in the family home, the ${whereHomeName}, in ${wherePlace}.`;
     whereCostLine = S.player.age >= 24
       ? (parentLives ? (Number(S.housing.familyBoardMonthly) > 0 ? `You pay your family ${esc(formatMoney(Number(S.housing.familyBoardMonthly), S.country))} a month toward the home.` : 'You pay your family board toward the home each month.') : 'Your parents are gone and nobody charges you for the home.')
       : 'It costs you nothing. Your parents cover the home.';

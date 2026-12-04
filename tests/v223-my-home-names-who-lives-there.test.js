@@ -1,0 +1,23 @@
+/* "You live with your parents in the Family Home" for a married man with a daughter: the card did not name his own household. */
+import assert from 'node:assert/strict';
+const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
+const S = createNewLifeState({ country: 'egy', seed: 9, birthYear: 1970, familyTier: 'middle', gender: 'm' }); ensureExtendedState(S); S.year = 1998; S.month = 5; S.player.age = 28;
+S.housing.mode = 'parents'; S.housing.properties = [];
+const live = () => renderRealEstateTabHtml(S, {}).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const father = S.people[S.relations.fatherId], mother = S.people[S.relations.motherId];
+assert.ok(father && father.alive && mother && mother.alive, 'both parents alive in the fixture');
+let t = live();
+assert.ok(/You live with your parents in the/.test(t), 'a man with no household of his own reads the old sentence: ' + (t.match(/You live.{0,120}/) || [''])[0]);
+S.people.p_w = { id: 'p_w', firstName: 'Hoda', fullName: 'Hoda Fahmy', gender: 'f', age: 30, alive: true };
+S.people.p_k = { id: 'p_k', firstName: 'Yara', fullName: 'Yara Hawaa', gender: 'f', age: 8, alive: true };
+S.people.p_a = { id: 'p_a', firstName: 'Omar', fullName: 'Omar Hawaa', gender: 'm', age: 22, alive: true };
+S.relations.spouseIds = ['p_w']; S.relations.partnerId = 'p_w'; S.relations.childIds = ['p_k', 'p_a'];
+t = live();
+assert.ok(/You live in the .{3,60} in .{3,60}, with your parents, your wife Hoda and your daughter Yara\./.test(t), 'names the household: ' + (t.match(/You live.{0,200}/) || [''])[0]);
+assert.ok(!/Omar/.test(t.match(/You live.{0,200}/)[0]), 'a grown son who has his own life is not listed');
+father.alive = false;
+t = live();
+assert.ok(/with your mother .*, your wife Hoda and your daughter Yara/.test(t), 'a dead father drops out: ' + (t.match(/You live.{0,200}/) || [''])[0]);
+console.log('v223 T-home: My home names who lives there - OK');
