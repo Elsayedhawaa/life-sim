@@ -426,7 +426,8 @@ export function promoteBusinessEmployee(S, biz, staffId, newRole) {
   }
   const oldRole = emp.role;
   const oldWage = Number(emp.wageLocal) || 0;
-  const newWage = Math.round(convertCurrency(roleWageLocal(S,newRole,biz.country||S.country),biz.country||S.country,biz.figuresCurrency||biz.country||S.country,S.year));
+  /* v223 B2 - a promotion pays the wage a hire of that role pays (hireWageFor passes the business), not the band wage. */
+  const newWage = hireWageFor(S, biz, newRole);
   emp.role = newRole;
   emp.wageLocal = newWage;
   emp.morale = clamp((Number(emp.morale) || 0) + PROMOTION_MORALE_GAIN, 0, 100);
@@ -523,7 +524,7 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
         const canPromote = targets.length > 0 && (Number(emp.skill) || 0) >= PROMOTION_MIN_SKILL;
         const trainCost = trainingCostFor(emp);
         const promoteBtns = targets.map(t => {
-          const wage = Math.round(convertCurrency(roleWageLocal(S,t,biz.country||S.country),biz.country||S.country,countryId,S.year));
+          const wage = hireWageFor(S, biz, t);
           const disabled = (Number(emp.skill) || 0) < PROMOTION_MIN_SKILL;
           return `<button class="btn btn-sm" data-action="biz-promote" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-role="${escHtml(t)}" ${disabled ? 'disabled' : ''} title="${disabled ? `Needs skill ${PROMOTION_MIN_SKILL} (now ${Math.round(emp.skill)})` : `Promote to ${escHtml(t)}, wage ${formatMoney(wage, countryId)}/month, bigger effect`}">${disabled ? `Promote to ${escHtml(t)} (needs skill ${PROMOTION_MIN_SKILL})` : `Promote to ${escHtml(t)} (${formatMoney(wage, countryId)}/mo)`}</button>`;
         }).join(' ');
