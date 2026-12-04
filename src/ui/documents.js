@@ -532,7 +532,14 @@ export function renderMonthlyCashflowSlipHtml(S) {
            was 740: the rest was six businesses' running costs, retained profit and profit shares. They are named apart here
            and still add to the same total, so the net below does not move. An older save has no livingBusiness and prints
            exactly what it printed before. */
+        /* v670 - THE MONTH HAS A SHAPE AND THE STATEMENT NAMES IT. These lines are the reasons the
+           basket is not the flat basket this month; they are already inside the household row above,
+           so they are indented, muted and never added to anything. A save settled before this shipped
+           has no seasonLines and prints exactly what it printed before. */
+        const shape = (Array.isArray(sum.seasonLines) ? sum.seasonLines : []).map(l => ({ label: String(l.label || ''), amount: Math.round(Number(l.amount) || 0) })).filter(l => l.amount !== 0);
+        const shapeRows = shape.map((l, idx) => `<div class="doc-slip-row muted-row" style="padding-left:14px"><span>${idx === 0 ? 'Basket shape this month: ' : '· '}${l.label}</span><span class="mono">${l.amount > 0 ? '+' : '−'}${formatMoney(Math.abs(l.amount), S.country)}</span></div>`).join('');
         return `<div class="doc-slip-row"><span>Your household: living basket, tuition, insurance &amp; vehicles</span><strong class="mono">${hh > 0 ? '−' : ''}${formatMoney(hh, S.country)}</strong></div>`
+          + shapeRows
           + (biz > 0 ? `<div class="doc-slip-row"><span>Your businesses: running costs, retained profit &amp; profit shares</span><strong class="mono">−${formatMoney(biz, S.country)}</strong></div>` : '');
       })()}
       ${sum.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="mono">−${formatMoney(sum.support, S.country)}</strong></div>` : ''}

@@ -28,6 +28,7 @@ import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses
 
 import { clamp, rand, chance } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, recordLedgerEntry, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
+import { householdSeason } from '../data/seasonCalendar.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import {
   eraLocalCost,
@@ -85,21 +86,45 @@ const LIFESTYLE_MULTS = {
    sensitive part of the monthly settlement basket (section 11 below) so the
    row can say what the clicked standard costs NOW. Cars, tuition and other
    add-ons are excluded: they do not scale with the standard. */
-export function livingBasketPreview(S, mode) {
+export function livingBasketParts(S, mode) {
   const cObj = getCountry(S.country);
   const mult = LIFESTYLE_MULTS[mode] || 1.0;
   const coResidentSpouses = (S.relations?.spouseIds || [])
     .map(id => S.people?.[id])
     .filter(sp => sp && sp.alive && sp.relationshipProgress?.stage !== 'separated' && sp.residenceCountry === S.country); /* mirrors the settlement's coResidentSpouses exactly */
-  const livingWithParentsFree = S.housing?.mode === 'parents' && (S.player?.age ?? 0) < 24 && coResidentSpouses.length === 0;
-  if (livingWithParentsFree) {
-    return Math.round(eraLocalCost((cObj.monthlyBasket2026.transport + cObj.monthlyBasket2026.phoneInternet) * mult, S.country, S.year));
-  }
+  const parentsFree = S.housing?.mode === 'parents' && (S.player?.age ?? 0) < 24 && coResidentSpouses.length === 0;
   const adults = 1 + coResidentSpouses.length + residentAdultChildren(S).length;
-  const baseFood = cObj.monthlyBasket2026.foodAdult * adults + cObj.monthlyBasket2026.foodChild * childFoodEquivalent(S);
-  const baseUtil = S.housing?.mode === 'parents' ? cObj.monthlyBasket2026.utilities * 0.5 : cObj.monthlyBasket2026.utilities;
-  const baseTrans = (S.cars || []).length > 0 ? 0 : cObj.monthlyBasket2026.transport;
-  return Math.round(eraLocalCost((baseFood + baseUtil + baseTrans + cObj.monthlyBasket2026.phoneInternet) * mult, S.country, S.year));
+  const food2026 = parentsFree ? 0 : cObj.monthlyBasket2026.foodAdult * adults + cObj.monthlyBasket2026.foodChild * childFoodEquivalent(S);
+  const util2026 = parentsFree ? 0 : (S.housing?.mode === 'parents' ? cObj.monthlyBasket2026.utilities * 0.5 : cObj.monthlyBasket2026.utilities);
+  const trans2026 = (S.cars || []).length > 0 ? 0 : cObj.monthlyBasket2026.transport;
+  const phone2026 = cObj.monthlyBasket2026.phoneInternet;
+  /* v670 - THE FLAT BASKET IS STILL THE ONE THE SCREEN ALREADY PRINTS. The four parts are
+     split out of that same figure and scaled back onto it, so adding them up returns the
+     number this household pays today, to the pound. Splitting the basket must not change
+     what the basket costs. */
+  const flat = Math.round(eraLocalCost((food2026 + util2026 + trans2026 + phone2026) * mult, S.country, S.year));
+  const rawFood = food2026 * mult, rawUtil = util2026 * mult, rawTrans = trans2026 * mult, rawPhone = phone2026 * mult;
+  const rawSum = rawFood + rawUtil + rawTrans + rawPhone;
+  const scale = rawSum > 0 ? flat / rawSum : 0;
+  const schoolAgeChildren = (S.relations?.childIds || [])
+    .map(id => S.people?.[id])
+    .filter(ch => ch && ch.alive && ch.age >= 4 && ch.age <= 17 && ch.residenceCountry === S.country).length;
+  return { flat, food: rawFood * scale, utilities: rawUtil * scale, transport: rawTrans * scale, phone: rawPhone * scale, schoolAgeChildren, parentsFree };
+}
+
+/* The year's shape over those parts, with every cause named. The lines always add up to
+   the month's difference from the flat basket, and the twelve months add up to twelve
+   flat months, so nothing is created and nothing goes missing. */
+export function livingBasketBreakdown(S, mode) {
+  const parts = livingBasketParts(S, mode);
+  const season = householdSeason(S, parts);
+  return { parts, flat: season.flat, total: season.month, delta: season.delta, lines: season.lines, factors: season.factors };
+}
+
+/* Kept as the number it always was: the Lifestyle row prints this. It is read off the same
+   breakdown the statement uses, so the row and the statement cannot disagree. */
+export function livingBasketPreview(S, mode) {
+  return livingBasketBreakdown(S, mode).total;
 }
 
 
@@ -1547,19 +1572,15 @@ export function settleHouseholdMonth(S) {
     .map(id => S.people[id])
     .filter(ch => ch && ch.alive && ch.age < 19 && ch.residenceCountry === S.country && ch.householdWith!=='ex_spouse' && (!ch.householdWith||ch.householdWith==='player'));
 
-  const livingWithParentsFree = S.housing.mode === 'parents' && S.player.age < 24 && coResidentSpouses.length === 0;
-  const lifeMult = LIFESTYLE_MULTS[S.money.lifestyleMode] || 1.0;
-
-  let monthlyLiving = 0;
-  if (livingWithParentsFree) {
-    monthlyLiving = eraLocalCost((cObj.monthlyBasket2026.transport + cObj.monthlyBasket2026.phoneInternet) * lifeMult, S.country, S.year);
-  } else {
-    const adults = 1 + coResidentSpouses.length + residentAdultChildren(S).length;
-    const baseFood = cObj.monthlyBasket2026.foodAdult * adults + cObj.monthlyBasket2026.foodChild * childFoodEquivalent(S);
-    const baseUtil = S.housing.mode === 'parents' ? cObj.monthlyBasket2026.utilities * 0.5 : cObj.monthlyBasket2026.utilities;
-    const baseTrans = S.cars.length > 0 ? 0 : cObj.monthlyBasket2026.transport;
-    monthlyLiving = eraLocalCost((baseFood + baseUtil + baseTrans + cObj.monthlyBasket2026.phoneInternet) * lifeMult, S.country, S.year);
-  }
+  /* v670 - THE MONTH HAS A SHAPE, AND THE SCREEN CAN SAY WHY. The flat basket is split into
+     its parts, the year's seasonal factors are applied to those parts, and the month's named
+     causes are written onto the summary so the statement can print them under the household
+     row. The twelve months still total twelve flat months. */
+  const basket = livingBasketBreakdown(S, S.money.lifestyleMode);
+  let monthlyLiving = basket.total;
+  summary.seasonLines = basket.lines;
+  summary.basketFlat = basket.flat;
+  summary.basketMonthDelta = basket.delta;
 
   for (const car of S.cars) {
     if (car.ledger) car.ledger.months += 1;
