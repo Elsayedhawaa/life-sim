@@ -421,11 +421,42 @@ function totalXp(achievements) {
   return (achievements || []).reduce((sum, a) => sum + xpForAchievement(a && a.id), 0);
 }
 
+/* v223 A FAMILY MILESTONE IS DATED BY THE EVENT, NOT BY THE SCAN. evaluateProgress grants whatever is true now and used to stamp today
+   and journal "Milestone, First Child" in the year it was first noticed, so a life whose child was born years ago got the milestone
+   listed in this year's recap. A marriage or a first child now takes the date the record holds (the couple's married stage, the
+   eldest child's birth). When the record holds no date the milestone is earned undated and writes no journal line: nothing is stamped
+   with today for an event that is not today's. */
+function familyEventDate(S, id) {
+  if (id === 'first_child') {
+    const kids = (S?.relations?.childIds || []).map(cid => S?.people?.[cid]).filter(p => p && Number.isFinite(Number(p.birthYear)));
+    if (!kids.length) return null;
+    const first = kids.reduce((a, b) => (Number(a.birthYear) * 12 + Number(a.birthMonth || 1)) <= (Number(b.birthYear) * 12 + Number(b.birthMonth || 1)) ? a : b);
+    return { year: Number(first.birthYear), month: Number(first.birthMonth || 1) };
+  }
+  if (id === 'married') {
+    const dates = marriedCouples(S).map(c => {
+      const hist = Array.isArray(c.stageHistory) ? c.stageHistory : [];
+      const e = hist.find(h => h && h.stage === 'married') || (c.stageSince && c.stage === 'married' ? c.stageSince : null);
+      return e && e.year != null ? { year: Number(e.year), month: Number(e.month || 1) } : null;
+    }).filter(Boolean);
+    if (!dates.length) return null;
+    return dates.reduce((a, b) => (a.year * 12 + a.month) <= (b.year * 12 + b.month) ? a : b);
+  }
+  return undefined; /* not a family milestone: dated when noticed, as before */
+}
+
 function grant(S, progress, id) {
   const def = achievementById(id);
   if (!def) return false;
   if (progress.achievements.some(a => a && a.id === id)) return false;
-  progress.achievements.push({ id, year: S.year, month: S.month });
+  const real = familyEventDate(S, id);
+  if (real === undefined) {
+    progress.achievements.push({ id, year: S.year, month: S.month });
+  } else {
+    progress.achievements.push({ id, year: real ? real.year : null, month: real ? real.month : null });
+    const today = real && real.year === Number(S.year) && real.month === Number(S.month);
+    if (!today) return true; /* a past or unknown event is earned without a journal line in this year */
+  }
   try {
     recordJournal(S, `Milestone, ${def.label}: ${achievementDescFor(S, id)}`, 'milestone');
   } catch (_) {}
@@ -509,7 +540,7 @@ export function getProgress(S) {
   const level = levelForXp(xp);
   const earned = progress.achievements
     .map(a => ({ ...(achievementById(a.id) || { id: a.id, label: a.id, desc: '' }), desc: achievementDescFor(S, a.id), year: a.year, month: a.month, xp: xpForAchievement(a.id) }))
-    .sort((a, b) => (a.year - b.year) || (a.month - b.month));
+    .sort((a, b) => ((a.year ?? 9999) - (b.year ?? 9999)) || ((a.month ?? 0) - (b.month ?? 0)));
   const nextDef = (V1_ACHIEVEMENTS || []).find(d => d && d.id
     && !progress.achievements.some(a => a && a.id === d.id));
   return {

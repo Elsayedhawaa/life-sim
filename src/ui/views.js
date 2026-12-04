@@ -1402,7 +1402,7 @@ function renderProgressPanelHtml(S) {
       ${prog.earned.length === 0 ? `
         <div class="muted" style="font-size:0.82rem;margin-bottom:8px">No milestones earned yet. Your first job, first home or first finished goal will be the first.</div>
       ` : prog.earned.map(a => `
-        <div style="font-size:0.82rem;padding:1px 0">✓ ${esc(a.label)}, ${esc(MONTH_NAMES[((a.month || 1) - 1) % 12])} ${a.year} (+${a.xp} XP)</div>
+        <div style="font-size:0.82rem;padding:1px 0">✓ ${esc(a.label)}${a.year ? `, ${esc(MONTH_NAMES[((a.month || 1) - 1) % 12])} ${a.year}` : ''} (+${a.xp} XP)</div>
       `).join('')}
       ${/* v2.19 W5, the "Why your Legacy Score is" reasons used to print
              here AND in the Life Goals card above, word for word. The
