@@ -30,6 +30,7 @@ import { egyptHouseholdFor } from '../data/economy.js';
    ========================================================================== */
 
 import { getCountry, formatMoney } from '../data/countries.js';
+import { convertCurrency } from '../data/economy.js';
 import {
   computeMonthlyNetPay,
   computeOvertimePay,
@@ -48,6 +49,21 @@ import { canLegallyEarnSalary } from './economyEngine.js';
    hasPL is false before the first month settles (or for a business
    with no P&L at all) — callers must say "no month settled yet",
    never invent a 0. */
+/* THE MONEY A BUSINESS BOOKS IN. lastPL is in the business's book currency (a branch books in its group's money), which is not
+   always the household's. A figure printed under the household's label without converting it is another currency's number
+   with the wrong code on it (a GBP net of -775 read "-775 EGP", where the ledger books -4,113). */
+export function businessBookCurrency(S, biz) {
+  return biz?.figuresCurrency || biz?.country || S?.country || null;
+}
+export function bookToHousehold(S, amount, book) {
+  return book && book !== S?.country ? Math.round(convertCurrency(Number(amount) || 0, book, S.country, S.year)) : Math.round(Number(amount) || 0);
+}
+/* The household's figure, then the book's own and the rate when the two differ: "-4,113 EGP (-775 GBP at 5.3071)". One formatter for every line that
+   states a business figure beside household money. */
+export function bookMoneyText(S, amount, book) {
+  if (!book || book === S.country) return formatMoney(amount, S.country);
+  return `${formatMoney(bookToHousehold(S, amount, book), S.country)} (${formatMoney(Math.round(Number(amount) || 0), book)} at ${convertCurrency(1, book, S.country, S.year).toFixed(4)})`;
+}
 export function businessLastMonthNet(S, biz) {
   if (!biz) return { hasPL: false, net: null, revenue: null, costs: null, tax: null, month: null, year: null, name: '' };
   const pl = biz.lastPL;
@@ -62,7 +78,8 @@ export function businessLastMonthNet(S, biz) {
     tax: Math.round(pl.tax || 0),
     month: pl.month ?? null,
     year: pl.year ?? null,
-    name: biz.name || pl.name || ''
+    name: biz.name || pl.name || '',
+    book: businessBookCurrency(S, biz)
   };
 }
 
@@ -74,10 +91,11 @@ export function businessesLastMonthNet(S) {
   return {
     perBusiness: list,
     settledCount: settled.length,
-    totalNet: settled.reduce((t, r) => t + (r.net || 0), 0),
-    totalRevenue: settled.reduce((t, r) => t + (r.revenue || 0), 0),
-    totalCosts: settled.reduce((t, r) => t + (r.costs || 0), 0),
-    totalTax: settled.reduce((t, r) => t + (r.tax || 0), 0)
+    /* the totals are household money: each business's figure is converted from its own book before it is added */
+    totalNet: settled.reduce((t, r) => t + bookToHousehold(S, r.net || 0, r.book), 0),
+    totalRevenue: settled.reduce((t, r) => t + bookToHousehold(S, r.revenue || 0, r.book), 0),
+    totalCosts: settled.reduce((t, r) => t + bookToHousehold(S, r.costs || 0, r.book), 0),
+    totalTax: settled.reduce((t, r) => t + bookToHousehold(S, r.tax || 0, r.book), 0)
   };
 }
 
@@ -87,7 +105,7 @@ export function businessNetLine(S, biz) {
   const r = businessLastMonthNet(S, biz);
   if (!r.hasPL) return `${r.name || 'Your business'}, no month settled yet.`;
   const when = r.month ? `${r.month}/${r.year}` : '';
-  return `${r.name}, last month ${when ? `(${when}) ` : ''}net ${formatMoney(r.net, S.country)} (revenue ${formatMoney(r.revenue, S.country)} − costs ${formatMoney(r.costs, S.country)} − tax ${formatMoney(r.tax, S.country)})`;
+  return `${r.name}, last month ${when ? `(${when}) ` : ''}net ${bookMoneyText(S, r.net, r.book)} (revenue ${bookMoneyText(S, r.revenue, r.book)} − costs ${bookMoneyText(S, r.costs, r.book)} − tax ${bookMoneyText(S, r.tax, r.book)})`;
 }
 
 /* ------------------------------------------------------------------ */

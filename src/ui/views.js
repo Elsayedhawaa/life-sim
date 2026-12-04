@@ -242,7 +242,7 @@ import { renderCareerMarketHtml } from './careerMarket.js';
    businessLastMonthNet (the one folded P&L) and salaryNetFor (the
    settlement's own salary arithmetic). Every render site below reads
    these — no site recomputes a net. */
-import { businessLastMonthNet, businessesLastMonthNet, salaryNetFor, financeSalaryLine } from '../systems/moneyTruth.js';
+import { businessLastMonthNet, businessesLastMonthNet, bookMoneyText, salaryNetFor, financeSalaryLine } from '../systems/moneyTruth.js';
 /* v2.12 Worker 3 — the one central disabled-button reason helper. Re-exported
    so the other v2.12 workers (and any render file) can use it too. */
 import { lockReason } from './lockReason.js';
@@ -1246,7 +1246,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
         : `<span>Salary take-home last month: <strong class="figs" data-salary-net="${sal.net}">${esc(formatMoney(sal.net, S.country))}</strong>/mo</span>`)
       : '';
     const bizLine = bizNet.settledCount
-      ? `<span>Businesses last month: ${bizNet.perBusiness.filter(b => b.hasPL).map(b => `${esc(b.name)} net <strong class="figs" data-biz-net="${b.net}" data-biz-name="${esc(b.name)}">${esc(formatMoney(b.net, S.country))}</strong>`).join(' · ')}</span>`
+      ? `<span>Businesses last month: ${bizNet.perBusiness.filter(b => b.hasPL).map(b => `${esc(b.name)} net <strong class="figs" style="white-space:nowrap" data-biz-net="${b.net}" data-biz-name="${esc(b.name)}">${esc(bookMoneyText(S, b.net, b.book))}</strong>`).join(' · ')}</span>`
       : (bizNet.perBusiness.length ? '<span>Businesses: no month settled yet.</span>' : '');
     return `
     <div class="card">
@@ -5295,7 +5295,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         const bizNet = businessesLastMonthNet(S);
         if (!bizNet.perBusiness.length) return '';
         if (!bizNet.settledCount) return `<div class="muted" style="margin-top:8px">Your businesses have no settled month yet. The first profit-and-loss lands at the end of this month.</div>`;
-        return `<div class="muted" style="margin-top:8px">Businesses last month: ${bizNet.perBusiness.filter(b => b.hasPL).map(b => `${esc(b.name)} net <strong class="figs" data-biz-net="${b.net}" data-biz-name="${esc(b.name)}">${esc(formatMoney(b.net, S.country))}</strong>`).join(' · ')}</div>`;
+        return `<div class="muted" style="margin-top:8px">Businesses last month: ${bizNet.perBusiness.filter(b => b.hasPL).map(b => `${esc(b.name)} net <strong class="figs" style="white-space:nowrap" data-biz-net="${b.net}" data-biz-name="${esc(b.name)}">${esc(bookMoneyText(S, b.net, b.book))}</strong>`).join(' · ')}</div>`;
       })()}
       ${S.player.age < 18 ? `
         <div class="muted" style="font-size:0.85rem;margin-top:8px">

@@ -8,7 +8,7 @@
    ========================================================================== */
 
 import { getCountry, formatMoney, instalmentsWord, COUNTRIES } from '../data/countries.js';
-import { businessesLastMonthNet } from '../systems/moneyTruth.js';
+import { businessesLastMonthNet, bookToHousehold } from '../systems/moneyTruth.js';
 import { childPocketMoneyMonthly } from '../systems/economyEngine.js';
 import { ALL_VACATIONS } from '../data/megaCareerEduMedical.js';
 import { renderPortraitSvg } from './portraits.js';
@@ -571,7 +571,7 @@ export function renderMonthlyCashflowSlipHtml(S) {
           const list = [];
           for (const r of businessesLastMonthNet(S).perBusiness) {
             if (!r || !r.hasPL) continue;
-            const amount = Math.round((Number(r.costs) || 0) + (Number(r.tax) || 0));
+            const amount = bookToHousehold(S, (Number(r.costs) || 0) + (Number(r.tax) || 0), r.book);
             if (amount <= 0) continue;
             list.push({ name: r.name || 'A business', amount });
           }
