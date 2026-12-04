@@ -16,7 +16,7 @@ import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from '../systems/
 import { chance, clamp, pick, rand, randInt } from '../core/rng.js';
 import { pickFirstName } from '../data/names.js';
 import { recordJournalCapped, recordJournal, walletMove, moveBalance, queueScene } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
 import { eraUsdCost } from '../data/economy.js';
 import { rememberDeed } from '../systems/soulEngine.js';
 import { usdMonthlyPayToLocal } from '../systems/careerEducationEngine.js';
@@ -912,7 +912,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_lost_parcel', category: 'life',
         title: 'The Parcel That Never Arrived',
-        text: `A parcel you ordered weeks ago. Worth about ${formatMoney(value, S.country)}, still has not arrived. The tracking page has not moved in ten days, and the seller says it was definitely posted.`,
+        text: `A parcel you ordered weeks ago. Worth about ${aboutMoney(value, S.country)}, still has not arrived. The tracking page has not moved in ten days, and the seller says it was definitely posted.`,
         choices: [
           { label: 'Chase the seller for a refund', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
@@ -990,7 +990,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_wallet_stolen', category: 'life',
         title: 'Your Pocket Feels Light',
-        text: `On a crowded street you reach for your wallet. And it is gone. Your pocket was picked clean in the crowd. Inside was about ${formatMoney(lost, S.country)} in cash, your ID, and your bank cards.`,
+        text: `On a crowded street you reach for your wallet. And it is gone. Your pocket was picked clean in the crowd. Inside was about ${aboutMoney(lost, S.country)} in cash, your ID, and your bank cards.`,
         choices: [
           { label: 'Report it to the police and cancel everything', effect: (st) => {
               walletMove(st, -lost, 'Cash stolen by a pickpocket', 'money');
@@ -3433,7 +3433,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_coast_trip', category: 'family',
         title: 'A Family Trip to the Coast',
-        text: `${dadName} suggests it out of nowhere: a few days at the coast, the whole family, like when you were small. The sea air, the long lunches, the children running on the sand. It would cost about ${formatMoney(trip, S.country)} all in.`,
+        text: `${dadName} suggests it out of nowhere: a few days at the coast, the whole family, like when you were small. The sea air, the long lunches, the children running on the sand. It would cost about ${aboutMoney(trip, S.country)} all in.`,
         choices: [
           { label: `Say yes and pay your share (${formatMoney(trip, S.country)})`, effect: (st) => {
               walletMove(st, -trip, 'Family trip to the coast', 'money');
@@ -3895,7 +3895,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_anniversary_dinner', category: 'marriage',
         title: 'An Anniversary Worth Marking',
-        text: `Your wedding anniversary is coming up, and ${spName} has been dropping hints about the restaurant you went to on your first anniversary. A table there costs about ${formatMoney(dinner, S.country)} for two, and it books out fast.`,
+        text: `Your wedding anniversary is coming up, and ${spName} has been dropping hints about the restaurant you went to on your first anniversary. A table there costs about ${aboutMoney(dinner, S.country)} for two, and it books out fast.`,
         choices: [
           { label: `Book the table (${formatMoney(dinner, S.country)})`, effect: (st) => {
               walletMove(st, -dinner, 'Anniversary dinner', 'money');
@@ -4341,7 +4341,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_holiday', category: 'marriage',
         title: `${spName} Suggests a Holiday`,
-        text: `${spName} slides a holiday brochure across the table: a week by the sea, just the two of you, no work, no family, no obligations. It would cost about ${formatMoney(trip, S.country)}, and you have not had a proper break in a long time.`,
+        text: `${spName} slides a holiday brochure across the table: a week by the sea, just the two of you, no work, no family, no obligations. It would cost about ${aboutMoney(trip, S.country)}, and you have not had a proper break in a long time.`,
         choices: [
           { label: `Book it (${formatMoney(trip, S.country)})`, effect: (st) => {
               walletMove(st, -trip, 'Holiday for two by the sea', 'money');
@@ -6004,7 +6004,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_teen_driving_lessons', category: 'children',
         title: `${chName} Wants Driving Lessons`,
-        text: `${chName} has reached the age for driving lessons and is asking. Carefully, because they know what it costs. Whether you will pay. Lessons in your city run about ${formatMoney(lessons, S.country)} for a course, and all their friends are already learning.`,
+        text: `${chName} has reached the age for driving lessons and is asking. Carefully, because they know what it costs. Whether you will pay. Lessons in your city run about ${aboutMoney(lessons, S.country)} for a course, and all their friends are already learning.`,
         choices: [
           { label: `Pay for the lessons (${formatMoney(lessons, S.country)})`, effect: (st) => {
               walletMove(st, -lessons, `Driving lessons for ${chName}`, 'money');
@@ -6198,7 +6198,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_birthday_party', category: 'children',
         title: `${chName} Wants a Big Birthday Party`,
-        text: `${chName} wants a big birthday party this year. Friends, cake, decorations, the works. Like the parties their classmates have. It would cost about ${formatMoney(party, S.country)}, and they have already invited half the class in their head.`,
+        text: `${chName} wants a big birthday party this year. Friends, cake, decorations, the works. Like the parties their classmates have. It would cost about ${aboutMoney(party, S.country)}, and they have already invited half the class in their head.`,
         choices: [
           { label: `Throw the big party (${formatMoney(party, S.country)})`, effect: (st) => {
               walletMove(st, -party, `Birthday party for ${chName}`, 'money');
@@ -6359,7 +6359,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_learn_instrument', category: 'children',
         title: `${chName} Wants to Learn an Instrument`,
-        text: `${chName} has fallen in love with an instrument. They heard it played at school, and now they practise on an imaginary keyboard at the dinner table. Lessons cost about ${formatMoney(lessons, S.country)} a term, and they would need to practise every day.`,
+        text: `${chName} has fallen in love with an instrument. They heard it played at school, and now they practise on an imaginary keyboard at the dinner table. Lessons cost about ${aboutMoney(lessons, S.country)} a term, and they would need to practise every day.`,
         choices: [
           { label: `Sign them up for lessons (${formatMoney(lessons, S.country)} a term)`, effect: (st) => {
               walletMove(st, -lessons, `Music lessons for ${chName}`, 'money');
@@ -7086,7 +7086,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_holiday_invite', category: 'friends',
         title: `${frName} Invites You on Holiday`,
-        text: `${frName} has found a place by the sea. A few days, a group of friends, sun and long dinners. And they want you to come. Your share would be about ${formatMoney(share, S.country)}, and the dates are sooner than you expected.`,
+        text: `${frName} has found a place by the sea. A few days, a group of friends, sun and long dinners. And they want you to come. Your share would be about ${aboutMoney(share, S.country)}, and the dates are sooner than you expected.`,
         choices: [
           { label: `Say yes, book it (${formatMoney(share, S.country)})`, effect: (st) => {
               walletMove(st, -share, 'Holiday with friends by the sea', 'money');

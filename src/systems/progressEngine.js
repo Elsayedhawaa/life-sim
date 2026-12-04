@@ -70,7 +70,7 @@
 
 import { V1_ACHIEVEMENTS, ALL_VACATIONS } from '../data/megaCareerEduMedical.js';
 import { computeNetWorthLocal, recordJournal } from '../core/schema.js';
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, aboutMoney } from '../data/countries.js';
 import { convertCurrency, costLevelVsUsa } from '../data/economy.js';
 import { getMergedCareerTracks } from '../systems/careerEducationEngine.js';
 import { repairExitDebtLabels } from './businessLoans.js';
@@ -193,7 +193,7 @@ export function achievementDescFor(S, id) {
     }
     if (id === 'helped_family' && c && c !== 'egy') {
       const local = Math.round(convertCurrency(500_000, 'egy', c, S?.year));
-      return `Sent home the equivalent of 500,000 EGP (about ${formatMoney(local, c)}) to family.`;
+      return `Sent home the equivalent of 500,000 EGP (about ${aboutMoney(local, c)}) to family.`;
     }
     if (id === 'bought_apartment_egy' && S?.homeCountry && S.homeCountry !== 'egy') {
       return 'Bought property in Egypt.';

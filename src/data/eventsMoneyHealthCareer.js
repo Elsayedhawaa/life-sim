@@ -24,7 +24,7 @@ import {recordCivilLoss} from '../systems/civilClaims.js';
 
 import { chance, clamp, pick, randInt } from '../core/rng.js';
 import { recordJournalCapped, recordJournal, walletMove, moveBalance, queueScene } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
 import { eraLocalCost, eraUsdCost, eraSalary, convertCurrency } from '../data/economy.js';
 /* Medical and dental care is a service, so it follows local wages, not the basket of goods. Event prices are written as US-dollar amounts at US prices; this scales one by how this country's market pays compared with the USA's (the USA is unchanged). GAME DESIGN, not a real-world price level. */
 const eraHealthCost = (usd, country, year) => usdMonthlyPayToLocal(country, year, usd);
@@ -816,7 +816,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_eid_children',
         category: 'money',
         title: "Eid Money for the Children",
-        text: `Eid is coming and the children are already counting. The custom is clear: new clothes and Eid money for each child, about ${formatMoney(A, S.country)} in total. The children have not stopped talking about it.`,
+        text: `Eid is coming and the children are already counting. The custom is clear: new clothes and Eid money for each child, about ${aboutMoney(A, S.country)} in total. The children have not stopped talking about it.`,
         choices: [
           {
             label: "Buy the clothes and give the money",
@@ -868,7 +868,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_ramadan_food',
         category: 'money',
         title: "Ramadan Food Costs Climb",
-        text: `Ramadan is a week away and the market prices have already climbed. The month’s food, dates, meat, sweets for the family table. Will cost about ${formatMoney(A, S.country)} more than a normal month.`,
+        text: `Ramadan is a week away and the market prices have already climbed. The month’s food, dates, meat, sweets for the family table. Will cost about ${aboutMoney(A, S.country)} more than a normal month.`,
         choices: [
           {
             label: "Buy properly for the month",
@@ -1620,7 +1620,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_spouse_family_gift',
         category: 'money',
         title: `A Gift Is Expected for ${spName}\u2019s Family`,
-        text: `${spName}’s family is visiting, and custom says you arrive with a proper gift, about ${formatMoney(A, S.country)}. ${spName} is nervous about it: the family notices these things, and remembers.`,
+        text: `${spName}’s family is visiting, and custom says you arrive with a proper gift, about ${aboutMoney(A, S.country)}. ${spName} is nervous about it: the family notices these things, and remembers.`,
         choices: [
           {
             label: "Buy the proper gift",
@@ -4828,7 +4828,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -B, 'Swim at weekends', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+2));
               if (st.skills) st.skills.fitness = clamp(st.skills.fitness + (+2));
-              recordJournal(st, `You swam at weekends, paying by the visit, about ${formatMoney(B, S.country)} a month. It was enough to feel stronger.`, 'health');
+              recordJournal(st, `You swam at weekends, paying by the visit, about ${aboutMoney(B, S.country)} a month. It was enough to feel stronger.`, 'health');
             },
           },
           {

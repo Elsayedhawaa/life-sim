@@ -10,7 +10,7 @@
    - Repeat control: once per 8 years each, and the journal lines are capped at 2 per life. */
 import { clamp } from '../core/rng.js';
 import { recordJournalCapped, recordJournal, walletMove } from '../core/schema.js';
-import { getCountry, formatMoney } from './countries.js';
+import { getCountry, formatMoney, aboutMoney } from './countries.js';
 import { eraLocalCost } from './economy.js';
 
 export function standardRentLocal(S) {
@@ -89,7 +89,7 @@ export function tickHardLife(S) {
       if (age >= 2) recordJournalCapped(S, 'hard_report_letter', [`A letter about the ${t.what} report came. It held a reference number and nothing more.`], 'life', 2); else keep.push(t);
     } else if (t.kind === 'taxi_home') {      /* paid rides instead of walking, for a year */
       if (age >= 1 && age <= t.months && S.money.cash >= t.cost) walletMove(S, -t.cost, 'Taxi home', 'general');
-      if (age < t.months) keep.push(t); else { S.safety ??= {}; S.safety.taxiUntil = 0; recordJournalCapped(S, 'hard_taxi_end', [`You went back to walking home. A year of taxis had cost about ${formatMoney(t.cost * t.months, S.country)}.`], 'life', 2); }
+      if (age < t.months) keep.push(t); else { S.safety ??= {}; S.safety.taxiUntil = 0; recordJournalCapped(S, 'hard_taxi_end', [`You went back to walking home. A year of taxis had cost about ${aboutMoney(t.cost * t.months, S.country)}.`], 'life', 2); }
     } else if (t.kind === 'counseling_eases') {
       if (age >= 3) { S.player.vitals.stress = clamp(S.player.vitals.stress - 4); recordJournalCapped(S, 'hard_counsel_end', ['The counselling helped. The street still feels different, but you walk it.'], 'life', 2); } else keep.push(t);
     } else if (t.kind === 'rest_tail') {

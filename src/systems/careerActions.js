@@ -16,7 +16,7 @@ import{careerHours,partTimeJob}from'./careerSchedule.js';
 import { payRatio } from './payShape.js';
 import { rand, randInt, chance, clamp } from '../core/rng.js';
 import { recordJournal, recordJournalCapped, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
 import {
   convertCurrency,
   eraUsdCost,
@@ -611,8 +611,8 @@ export function leavePreview(S) {
     vacation5: `Needs your manager’s approval. Approved: ${bal.left} → ${Math.max(0, bal.left - 5)} days left, stress −5, happiness +5. Refused: nothing spent, but your manager remembers you asked.`,
     vacation10: `Needs your manager’s approval and ${bal.left >= 10 ? 'you have the days' : 'you do NOT have 10 days left. It will be refused'}. Approved: stress −10, happiness +10.`,
     sick: `Paid, 3 days, once per month, no vacation days spent. Performance −1 (you were away), stress −4, health +2.`,
-    parental: `30 days at half pay, about ${formatMoney(Math.round(net * 0.5), S.country)} less in your pocket. Once per 12 months, only during pregnancy or with a baby under one. Performance −2, happiness +4.`,
-    unpaid: `One 5-day block per month with no pay, about ${formatMoney(dailyNet * 5, S.country)} less. Performance −2, stress −3. Your manager can say no.`
+    parental: `30 days at half pay, about ${aboutMoney(Math.round(net * 0.5), S.country)} less in your pocket. Once per 12 months, only during pregnancy or with a baby under one. Performance −2, happiness +4.`,
+    unpaid: `One 5-day block per month with no pay, about ${aboutMoney(dailyNet * 5, S.country)} less. Performance −2, stress −3. Your manager can say no.`
   };
 }
 

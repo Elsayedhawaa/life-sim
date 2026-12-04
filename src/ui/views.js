@@ -681,7 +681,7 @@ export function renderHudHtml(S, flashKeys) {
 
         <div class="hud-wealth-box">
           ${(S.player.age >= 16 || S.money.cash !== 0 || netWorth !== 0) ? `
-          <div class="hud-wealth-label">Liquid Cash / Net Worth</div>
+          <div class="hud-wealth-label">Liquid Cash</div>
           <div class="hud-wealth-val mono ${S.money.cash < 0 ? 'text-bad' : 'text-good'}">${esc(formatMoney(S.money.cash, S.country))}</div>
           <div class="muted mono" style="font-size:0.76rem">Net worth: ${esc(formatMoney(netWorth, S.country))}</div>
           ` : ''}
@@ -3594,7 +3594,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
       })()}
       ${jailed ? '' : `<div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Job, track or firm" value="${esc(uiState.jobQuery || '')}">
-        ${(showAll || allJobs.length > openJobs.length) ? `<button type="button" class="btn btn-sm ${showAll ? 'btn-navy' : ''}" data-action="toggle-job-qual">${showAll ? 'Only roles open to me' : `Also show ${allJobs.length - openJobs.length} I cannot do yet`}</button>` : ''}
+        ${(showAll || allJobs.length > openJobs.length) && !S.career.retired ? `<button type="button" class="btn btn-sm ${showAll ? 'btn-navy' : ''}" data-action="toggle-job-qual">${showAll ? 'Only roles open to me' : `Also show ${allJobs.length - openJobs.length} I cannot do yet`}</button>` : ''}
       </div>`}
       ${(() => {
         /* v2.18 purge — what every job in this country comes with, printed

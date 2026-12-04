@@ -24,7 +24,7 @@
    ========================================================================== */
 import { SHOP_MEGA_CATALOG } from '../data/megaCarsAndShop.js';
 import { recordJournal, queueScene, walletMove } from '../core/schema.js';
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, aboutMoney } from '../data/countries.js';
 import { purchase } from './economyEngine.js';
 import { shopItemPriceLocal, resellInventoryItem } from './completeLifeSystems.js';
 
@@ -158,7 +158,7 @@ function buildWearScene(S, inv) {
     category: 'lifestyle',
     invId: inv.id,
     title: `Your ${inv.name} is failing`,
-    text: `After ${ownedMonths(S, inv)} months of use, your ${inv.name} is down to ${now}% (${conditionWord(now)}). ${canAfford ? `Repair it for about ${formatMoney(cost, S.country)} (back to ${REPAIR_TO_CONDITION}%), sell` : `A repair would cost about ${formatMoney(cost, S.country)}, which you do not have right now. Sell`} it now for about ${formatMoney(resale, S.country)}, or keep using it as it is.`,
+    text: `After ${ownedMonths(S, inv)} months of use, your ${inv.name} is down to ${now}% (${conditionWord(now)}). ${canAfford ? `Repair it for about ${aboutMoney(cost, S.country)} (back to ${REPAIR_TO_CONDITION}%), sell` : `A repair would cost about ${aboutMoney(cost, S.country)}, which you do not have right now. Sell`} it now for about ${aboutMoney(resale, S.country)}, or keep using it as it is.`,
     choices
   };
 }
