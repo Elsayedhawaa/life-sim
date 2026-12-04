@@ -948,7 +948,12 @@ function holdMoveUntilNextMonth(S, biz, next) {
 /* Put the business in the unit now when the current month has not settled yet (its fold will charge the rent), or hold it
    for the next month when it has, so no month is ever shown beside a rent it did not carry. */
 function placePremises(S, biz, next) {
-  if (settledThisMonth(S, biz)) return holdMoveUntilNextMonth(S, biz, next);
+  /* v621 - A NEW PLACEMENT SUPERSEDES A HELD ONE. A held move sat in pendingPremises waiting for the next month, and a
+     player who then placed a different unit immediately got the OLD unit applied on top of the new one when the month
+     rolled: Places read the new shop, then the next month put the shop they had left back, at its old rent. The held move
+     is dropped the moment a unit is actually placed. */
+  if (settledThisMonth(S, biz)) { delete biz.pendingPremises; return holdMoveUntilNextMonth(S, biz, next); }
+  delete biz.pendingPremises;
   biz.premises = next;
   try { ensurePremisesSize(biz); } catch (e) {}
   biz.maxLevel = businessLevelCap(biz);
@@ -974,6 +979,12 @@ export function applyPendingPremises(S, biz) {
 export function healSettledRepairMove(S, biz) {
   const p = biz && biz.premises;
   if (!p || !p.movedFromHome || !p.movedFrom) return false;
+  /* v621 - THE HEAL DOES NOT TOUCH A UNIT THE PLAYER PLACED. v605's intent stands: a business must not trade from a unit
+     it never paid for. But the trigger was "the settled month shows no rent", and a month that settled BEFORE the move
+     charged no rent by definition, so it fired on every legitimate placement: it rewrote his save on load, dropped the
+     shop back to a run from home, and ate a placement the player had just made on the very next turn. A unit placed
+     through the move path is left alone; only a unit with no placement on record is healed. */
+  if (p.placedVia === 'move') return false;
   if (Number(p.movedAt) !== monthIndexOf(S)) return false;
   if (!settledThisMonth(S, biz)) return false;
   if (Number(biz.lastPL && biz.lastPL.rent) > 0) return false;
@@ -1013,7 +1024,7 @@ export function tradeOutOfStore(S, biz) {
   const wasLabel = String(p.label || 'storage unit').toLowerCase();
   const wasRentStore = Number(p.monthlyRentLocal) || 0;
   const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
-    monthlyRentLocal: rent, conditionPct: Number(p.conditionPct) || 90, movedFromStore: true, movedAt: monthIndexOf(S),
+    monthlyRentLocal: rent, conditionPct: Number(p.conditionPct) || 90, movedFromStore: true, movedAt: monthIndexOf(S), placedVia: 'move',
     movedFrom: { label: wasLabel, rent: wasRentStore } });
   const storeText = heldFrom ? moveTextHeld(biz, unit, rent, book, heldFrom) : moveText(biz, 'a storage unit', wasRentStore, unit, rent, book);
   queueScene(S, {
@@ -1082,7 +1093,7 @@ export function houseFromHome(S, biz) {
   const wasLabel = String(p?.label || 'home').toLowerCase();
   const wasRent = Number(p?.monthlyRentLocal) || 0;
   const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
-    monthlyRentLocal: rent, conditionPct: 90, movedFromHome: true, movedAt: monthIndexOf(S),
+    monthlyRentLocal: rent, conditionPct: 90, movedFromHome: true, movedAt: monthIndexOf(S), placedVia: 'move',
     movedFrom: { label: wasLabel, rent: wasRent } });
   const text = heldFrom ? moveTextHeld(biz, unit, rent, book, heldFrom) : moveText(biz, 'home', wasRent, unit, rent, book);
   recordJournal(S, text, 'money');
@@ -2087,7 +2098,17 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   if (stockOrder && stockOrder.units > 0) pl.stockOrder = stockOrder;
   if (shelfDraw) pl.shelfDraw = shelfDraw;
   /* the capacity line starts from the second month: the opening month has no staffing history to judge */
-  if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain; }
+  /* v620 - EVERY MONTH SAYS WHAT LIMITED IT, OR SAYS IT DOES NOT KNOW. Capacity comes from launchRotaCapacity, the same
+     function the ledger month's rota reads, so the two branches cannot drift; what the month sold was never written down,
+     so it is a named unknown rather than an absent field. */
+  const unknownChain = () => {
+    const roles = [...new Set(staffRolesForType(biz.typeId) || [])].filter((r) => r && r !== 'manager');
+    const cap = roles.length ? (launchRotaCapacity(S, biz.typeId, roles) || {}).unitsMonth : null;
+    const units = Number.isFinite(Number(cap)) && Number(cap) > 0 ? Math.round(Number(cap)) : null;
+    return { limit: 'not recorded', known: false, why: 'this month was priced before the shop kept an item record, so what it sold and which of the two limited it were not written down', unitsMonth: null, wantedUnits: null, serviceUnits: units, capacityBasis: units === null ? null : 'the rota this venture type needs, from the same capacity function the ledger month reads', frontage: false };
+  };
+  if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain || unknownChain(); }
+  else { pl.chain = unknownChain(); }
   if (shopCeil && shopCeil.d.ok) pl.districtCeiling = { district: shopCeil.d.district, ceiling: Math.round(shopCeil.ceilingMonthly), shops: shopCeil.shops, pool: Math.round(shopCeil.d.poolMonthly), limited: !!shopCeil.limited, chain: Math.round(shopCeil.chainMonthly), shareOfPool: shopCeil.shareOfPool };
   biz.lastPL = pl;
   /* ONE ROW PER MONTH. The month can be settled twice on the player path (a preview run, then the real one), and each

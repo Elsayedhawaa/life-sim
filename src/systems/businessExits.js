@@ -196,8 +196,12 @@ export function tradeSaleOffer(S, bizRef, opts = {}) {
   };
 }
 
-/* ONE round of negotiation. The counter can be higher or lower than the
-   offer; walking away keeps the business. A second round is refused. */
+/* ONE round of negotiation. The counter is the standing offer or higher; walking away keeps the business. A second
+   round is refused. */
+/* v618 - ONE ROUND NEVER LOWERS THE PRICE. The counter was drawn as a swing either side of the standing offer and clamped
+   to 85% of it, so the one negotiating action in the business took 29,918 off a player who used it (offer 597,585,
+   counter 567,667). A buyer who is still interested raises the price; a buyer who would pay less does not make a second
+   offer at all, so the round holds at the standing figure and the screen says it held. */
 export function negotiateTradeSale(S, bizRef, opts = {}) {
   ensureExtendedState(S);
   const biz = ensureExitState(S, resolveBusiness(S, bizRef));
@@ -208,14 +212,15 @@ export function negotiateTradeSale(S, bizRef, opts = {}) {
     return { ok: false, msg: `${offerRec.buyer} already countered once. That was the one round of negotiation. Take the counter, take the original offer, or walk away and keep ${biz.name}.`, ...offerRec };
   }
   let counter = Math.round(offerRec.offer * (1 + (rand(S) - 0.5) * 0.24));
-  counter = clamp(counter, Math.round(offerRec.offer * 0.85), Math.round(offerRec.offer * 1.15));
-  if (counter === offerRec.offer) counter = Math.round(offerRec.offer * 1.01);
+  counter = Math.min(Math.round(offerRec.offer * 1.15), Math.max(offerRec.offer, counter));
   offerRec.counter = counter;
   offerRec.negotiated = true;
   const better = counter > offerRec.offer;
   return {
     ok: true, ...offerRec,
-    msg: `${offerRec.buyer} counters at ${money(S, counter)}, ${better ? 'higher' : 'lower'} than their ${money(S, offerRec.offer)} offer. Accept the counter, or walk away and keep ${biz.name}.`
+    msg: better
+      ? `${offerRec.buyer} counters at ${money(S, counter)}, higher than their ${money(S, offerRec.offer)} offer. Accept the counter, or walk away and keep ${biz.name}.`
+      : `${offerRec.buyer} holds at their ${money(S, offerRec.offer)} offer. That was the one round of negotiation: take it, or walk away and keep ${biz.name}.`
   };
 }
 

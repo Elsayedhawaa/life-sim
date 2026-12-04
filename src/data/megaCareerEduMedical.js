@@ -4673,17 +4673,6 @@ export const V1_COMPANIES_BY_COUNTRY = {
         "prestige": 4
       },
       {
-        "name": "McKinsey Egypt",
-        "payMult": 1.55,
-        "benefits": [
-          "health",
-          "bonus",
-          "wfh"
-        ],
-        "stability": 0.8,
-        "prestige": 5
-      },
-      {
         "name": "BCG Egypt",
         "payMult": 1.5,
         "benefits": [

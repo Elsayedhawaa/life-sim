@@ -512,6 +512,11 @@ const leverShareFor = (id, pctOverride = null) => {
   return { lever: spec.lever, pct: Number(pctOverride != null ? pctOverride : spec.pct) || 0 };
 };
 
+/* The signature decision is called the same thing on the button, in the refusal and in the ledger: one function owns the name. */
+export function signatureName(biz) {
+  return biz?.typeId === 'bakery' ? 'signature loaf' : biz?.typeId === 'roastery_chain' ? 'signature roast' : 'signature dish';
+}
+
 const DEFS = [
   /* ================= FOOD & HOSPITALITY (7) ================= */
   {
@@ -537,7 +542,7 @@ const DEFS = [
     }
   },
   {
-    id: 'food_signature_dish', group: 'food', label: (S, biz) => biz?.typeId === 'bakery' ? 'Create a signature loaf' : biz?.typeId === 'roastery_chain' ? 'Create a signature roast' : 'Create a signature dish',
+    id: 'food_signature_dish', group: 'food', label: (S, biz) => `Create a ${signatureName(biz)}`,
     cost: (S, biz) => Math.max(1000, pct(rev(S, biz), 0.15)),
     effectText: (S, biz) => biz?.typeId === 'bakery'
       ? `One loaf the bakery becomes known for: ${leverPhrase(S, biz, 'food_signature_dish')} for 6 months, repeat customers +5%.`
@@ -545,9 +550,12 @@ const DEFS = [
         ? `One roast, a house blend the regulars ask for by name: ${leverPhrase(S, biz, 'food_signature_dish')} for 6 months, repeat customers +5%.`
         : `One dish the place becomes known for: ${leverPhrase(S, biz, 'food_signature_dish')} for 6 months, repeat customers +5%.`,
     available: (S, biz) => {
-      if (activeEffect(biz, 'food_signature_dish')) return { ok: false, reason: 'You already have a signature dish running.' };
+      /* v618 - THE REFUSAL USES THE NAME THE BUTTON USES. The label already said "Create a signature roast" at a roastery
+         while the refusal still said "You already have a signature dish running", so the card named two different things. */
+      const what = signatureName(biz);
+      if (activeEffect(biz, 'food_signature_dish')) return { ok: false, reason: `You already have a ${what} running.` };
       const cd = cooldownLeft(S, biz, 'food_signature_dish', 12);
-      if (cd > 0) return { ok: false, reason: `A signature dish takes time to catch on. Available again in ${cd} month${cd > 1 ? 's' : ''}.` };
+      if (cd > 0) return { ok: false, reason: `A ${what} takes time to catch on. Available again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
     },
     apply(S, biz) {
@@ -1848,10 +1856,12 @@ export function renderDecisionsHtml(S, biz) {
   const list = decisionsForBusiness(S, biz);
   const group = decisionSectionLabel(biz);
   const rows = list.map(d => {
-    const costTxt = d.cost > 0 ? `Costs ${fmt(S, d.cost)}` : 'Free';
+    /* v618 - A CARD THAT CANNOT BE BOUGHT DOES NOT SHOW A PRICE. The price sat next to a disabled button with the reason
+       only in a title attribute, which a phone never shows. The reason is printed as text on the card and the price goes. */
+    const costTxt = !d.available ? '' : (d.cost > 0 ? `Costs ${fmt(S, d.cost)}` : 'Free');
     const btn = d.available
       ? `<button class="btn btn-sm" data-action="biz-decision" data-biz="${escHtml(biz.id)}" data-decision="${escHtml(d.id)}">${escHtml(d.label)}</button>`
-      : `<button class="btn btn-sm" disabled title="${escHtml(d.lockReason)}">${escHtml(d.label)}</button>`;
+      : `<button class="btn btn-sm" disabled>${escHtml(d.label)}</button>`;
     return `<div class="biz-decision-row" style="padding:6px 0;border-bottom:1px solid var(--hatch-widget-border, #ddd);">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;">
         <strong>${escHtml(d.label)}</strong><span class="muted">${escHtml(costTxt)}</span>

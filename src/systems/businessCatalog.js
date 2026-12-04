@@ -717,7 +717,7 @@ export function catalogCardHtml(S, biz, opts = {}) {
     const orderBtns = (opts.readOnly === true) ? '' : [7, 30].map(d => {
       const q = shelfOrderQuote(S, biz, i.id, d);
       if (!q.ok) return '';
-      return `<button class="btn btn-sm" data-action="catalog-shelf-order" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-days="${d}">Order ${d} days of ${esc(String(i.label).toLowerCase())} · ${num2(q.cost)} ${esc(curCode)} for ${q.units}</button>`;
+      return `<button class="btn btn-sm" data-action="catalog-shelf-order" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}" data-days="${d}">Order ${d} days of ${esc(String(i.label).toLowerCase())} · ${money(q.cost)} for ${Math.round(Number(q.units) || 0).toLocaleString('en-US')} items</button>`;
     }).join('');
     const best = last && last.bestSellerId === i.id;
     const priceStr = price.toFixed(2);

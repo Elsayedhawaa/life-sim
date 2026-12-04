@@ -6,6 +6,9 @@
 // the reviewer supplied; "safe later year" = the real year was not verified, so a later year is
 // used and the firm shows up a little late rather than early. Unlisted names are not filtered.
 export const EMPLOYER_FOUNDED = [
+  // New Cairo British International (the list's spelling) needs no row: founded 1978 as Heliopolis British International School (ISI inspection report on NCBIS, Nov 2012; the school's 2025 BSO report), so it is offered in every era the lists reach.
+  ['Deloitte Egypt', 1953], // real: "Deloitte in Egypt was established in 1953"; deloitte.com/middle-east/en/about/governance/network-brand-alliances/deloitte-egypt.html, read 4 Dec 2026
+  ['Teleperformance Egypt', 2007], // real: "Since its establishment in 2007" in TP's own article on its Egyptian hub, 24 Apr 2024; tp.com/en-us/insights-list/insightful-articles/global/leveraging-advanced-ai-capabilities-meet-tp-s-multilingual-hub-in-egypt/, read 4 Dec 2026
   ['Google', 1998], // real: Google incorporated 1998
   ['Google Zurich', 2004], // real: Zurich office opened 2004
   ['Google Australia', 2002], // real: Sydney office 2002
@@ -120,7 +123,7 @@ export const EMPLOYER_FOUNDED = [
   ['PwC Egypt', 1998], // real: PwC formed 1998
   ['PwC Cairo', 1998], // real
   ['PwC US', 1998], // real
-  ['KPMG Egypt', 1987], // real: KPMG named 1987
+  ['KPMG Egypt', 1942], // real: the Egyptian firm (Hazem Hassan) was established in 1942, long before the KPMG name; kpmg.com/eg/en/careers/who-we-are.html, read 4 Dec 2026
   ['KPMG US', 1987], // real
   ['EY Egypt', 1989], // real: EY formed 1989
   ['EY US', 1989], // real
@@ -138,7 +141,6 @@ export const EMPLOYER_FOUNDED = [
   ['Concentrix Brasil', 2020], // safe later year
   ['Concentrix Sweden', 2020], // safe later year
   ['Concentrix Turkey', 2020], // safe later year
-  ['Teleperformance Egypt', 1995], // safe later year
   ['Teleperformance Netherlands', 1995], // safe later year
   ['Teleperformance France', 1995], // safe later year
   ['Teleperformance Singapore', 1995], // safe later year

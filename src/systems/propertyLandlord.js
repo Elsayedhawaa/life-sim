@@ -278,7 +278,10 @@ export function findTenant(S, prop, opts = {}) {
     graceMonthsLeft: 0,
     eviction: null
   };
-  L.deposit = { months: depositMonths, amountLocal: depositLocal, held: true, returnedLocal: 0, keptLocal: 0 };
+  /* v617 - THE DEPOSIT IS THE RENT IT WAS TAKEN AGAINST. The deposit is fixed at signing and the rent can move afterwards, so the
+     record keeps the rent it was priced on: a screen can then say "1 month's rent" and name the rent it means instead of
+     reading today's rent against an old deposit and printing two figures that do not agree. */
+  L.deposit = { months: depositMonths, amountLocal: depositLocal, rentAtSigningLocal: Math.round(convertCurrency(rentNative, countryId, S.country, S.year)), held: true, returnedLocal: 0, keptLocal: 0 };
   L.lease = { termMonths: 12, monthsLeft: 12, count: (L.lease?.count || 0) + 1, renewalOffered: false };
   L.voidMonths = 0;
   const depositLabel = `Deposit from ${person.fullName}, ${prop.name} (${depositMonths} months' rent, held)`;

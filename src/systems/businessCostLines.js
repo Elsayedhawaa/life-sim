@@ -1,3 +1,34 @@
+import{benefitsCost}from './businessBenefits.js';
+/* v618 — ONE PAYROLL, TWO BASES, AND EACH ONE SAYS WHICH IT IS.
+   A business's payroll has two true readings: what the month it last settled actually charged, and what a month at the
+   roster it has today would charge. Both are real, and they differ the moment a wage, a hire or a benefit changes. Screens
+   used to read whichever was nearer and print it as "last month", so the same payroll read 4,418 on one screen and 5,656 on
+   the next and neither screen was lying. This returns both, each with the label it must be printed under, so a screen
+   picks a basis instead of inventing one. The settled basis is the month's own lines; the roster basis is the same three
+   lines the month would charge, computed the same way the month computes them. */
+const PAYROLL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export function payrollBases(S, biz) {
+  const b = biz || {};
+  const staff = Array.isArray(b.staff) ? b.staff : [];
+  const mgrRow = staff.find((st) => String(st.role || '').toLowerCase() === 'manager') || null;
+  const rosterWages = staff.reduce((n, st) => n + (mgrRow && st === mgrRow ? 0 : (Number(st.wageLocal) || 0)), 0);
+  const rosterBenefits = benefitsCost(b);
+  const rosterManager = mgrRow ? Math.max(0, Math.round(Number(mgrRow.wageLocal) || 0)) : Math.max(0, Math.round(Number(b.manager && b.manager.wage) || 0));
+  const roster = {
+    basis: 'roster', label: 'A month at the roster you have today', headcount: staff.length,
+    wages: rosterWages, benefits: rosterBenefits, manager: rosterManager, total: rosterWages + rosterBenefits + rosterManager
+  };
+  const pl = b.lastPL || null;
+  if (!pl) return { settled: null, roster };
+  const sWages = pl.staffWages != null ? Math.round(Number(pl.staffWages) || 0) : Math.max(0, Math.round((Number(pl.wages) || 0) - (Number(pl.benefits) || 0)));
+  const sBenefits = Math.round(Number(pl.benefits) || 0);
+  const sManager = Math.round(Number(pl.manager) || 0);
+  const mi = Number(pl.month);
+  const yi = Number(pl.year) || Number(S && S.year) || 0;
+  const when = mi >= 1 && mi <= 12 && yi ? `${PAYROLL_MONTHS[mi - 1]} ${yi}` : 'the month it last settled';
+  const settled = { basis: 'settled', label: `Charged in ${when}`, year: yi, month: mi, wages: sWages, benefits: sBenefits, manager: sManager, total: sWages + sBenefits + sManager };
+  return { settled, roster };
+}
 /* v554 — ONE FUNCTION OWNS A MONTH'S COST TOTAL.
    The card a player reads and the settlement that takes his money must be the same list, not two lists that happen to
    agree today: the rows on the screen add up to the pound to the number the wallet moved, because both read this.
