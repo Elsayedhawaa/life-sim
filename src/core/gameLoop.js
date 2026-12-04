@@ -5,6 +5,7 @@ import{restoreAgingSignScene}from'../systems/mortalityModel.js';
 import{restoreScholarshipEndedScene}from'../systems/educationFunding.js';
 import{restoreBusinessFateScene}from'../systems/businessFate.js';
 import { migrateBusinesses, restoreBusinessMoveScene } from '../systems/businessEngine.js';
+import { backfillIdentityRecords } from '../systems/identityRecords.js';
 import{restoreLandlordScene}from'../systems/propertyLandlord.js';
 import{restoreInformationScene}from'../systems/completeLifeSystems.js';
 import{restoreRelocationBusinessScene,restoreMonthlyResidencyScene,restoreDeportationScene}from'../systems/visaMigrationEngine.js';
@@ -224,7 +225,12 @@ export function loadGameFromStorage() {
       try {
         delete parsed.businessRepairPending;
         migrateBusinesses(parsed);
-        if (parsed.businessRepairPending) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+        /* v624 - THE PLAYER'S OWN NUMBERS AND CHOICES ARE WRITTEN ONCE, THEN PRINTED FROM THE RECORD. The licence number,
+           the passport number, the birthplace and the face were all being derived in the renderers, so nothing carried
+           them and two screens could disagree. The backfill fills only what a record lacks and the save is written back,
+           so the documents keep reading exactly what they read before. */
+        const identityFilled = backfillIdentityRecords(parsed);
+        if (parsed.businessRepairPending || identityFilled) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
       } catch (_) {}
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;
