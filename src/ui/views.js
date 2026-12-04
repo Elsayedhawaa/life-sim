@@ -3152,6 +3152,10 @@ function examCardHtml({ title, facts, figs, reqs, held, heldText, lock, btn, ico
         <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${icon || jobReqIcon(state)}<div style="min-width:0"><div style="${ink};font-weight:800;font-size:0.95rem;line-height:1.2">${esc(title)}</div><div style="${sub};font-size:0.78rem;line-height:1.35">${facts}</div></div></div>
         <span style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.68rem;font-weight:800;letter-spacing:0.06em;border:1.4px solid ${chip[0]};color:${chip[0]};white-space:nowrap">${esc(chip[1])}</span>
       </div>
+      ${/* v223 - A LOCKED CARD SAYS WHY. The chip read LOCKED and nothing more: the reason sat in the
+           lock string and never rendered. One plain line under the header, what is missing and what
+           would change it; the chip stays. A card whose facts line already names the reason (a missing
+           degree or language) does not print it twice. */ lock && !String(facts || '').includes(lock) ? `<div style="${sub};font-size:0.8rem;padding-top:6px">${esc(lock)}</div>` : ''}
       ${figs.length ? `<div style="display:grid;grid-template-columns:repeat(${figs.length},1fr);gap:8px;padding:10px 0;margin-top:8px;border-top:1px solid rgba(20,20,19,0.14)">${figs.map(fig).join('')}</div>` : ''}
       ${note ? `<div style="padding-top:8px;font-size:0.8rem;color:#524C43">${note}</div>` : ''}
       ${reqs.length ? `<details><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Requirements</summary>${reqRows}</details>` : ''}
