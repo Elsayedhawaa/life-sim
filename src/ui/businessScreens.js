@@ -1925,7 +1925,14 @@ export function renderLaunchScreen(S, bp, uiState) {
   /* v572 - WHERE IT TRADES IS PART OF WHAT HE IS AGREEING TO. A shop launched with no district has no door, so the card
      projected a loss until he paid to move it. The district he picks here prices the door from the same table the lease card
      and the move preview read, the unit he would take sets the rent, and the roles the venture needs set the payroll. */
-  const launchDistrict = (uiState && uiState[`bizLaunchDistrict_${bp.id}`]) || null;
+  /* NO DISTRICT PICKED IS STILL A DISTRICT. Open with none picked makes the engine rent its default unit (the first rented
+     unit of the venture in this city, businessEngine.js v581) and the shop trades in that unit's district. The card prices
+     that district, so the card and the shop it opens are one shop. */
+  const pickedDistrict = (uiState && uiState[`bizLaunchDistrict_${bp.id}`]) || null;
+  const defaultDistrict = !pickedDistrict && !company
+    ? (((listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }) || []).filter(u => u.kind === 'rented')[0] || {}).district || null)
+    : null;
+  const launchDistrict = pickedDistrict || defaultDistrict;
   const districtQuote = company ? { ok: false, rows: [] } : launchDistrictQuote(S, bp.id, launchDistrict, S.city);
   /* v573 - THE CARD ASKS THE SETTLE, TWICE. The month at the top is the month the engine settles for the shop as he opens
      it; each district row is the same settle with the counter hired to serve that district's own door, and it says how many
@@ -1938,31 +1945,36 @@ export function renderLaunchScreen(S, bp, uiState) {
   const headlineWay = ev.selfRunFullTimeOk ? { mode: 'full_time', runBy: 'self' }
     : ev.selfRunPartTimeOk ? { mode: 'part_time', runBy: 'self' }
       : (mgrFirst ? { mode: 'full_time', runBy: 'manager', manager: { name: mgrFirst.name, skill: mgrFirst.skill, wage: mgrFirst.wage, loyalty: mgrFirst.loyalty, personId: mgrFirst.personId } } : { mode: 'part_time', runBy: 'self' });
-  const preview = !company && districtQuote.ok && launchDistrict ? launchPreviewMonth(S, bp.id, launchDistrict, headlineWay) : null;
+  const preview = !company && districtQuote.ok ? launchPreviewMonth(S, bp.id, launchDistrict, headlineWay) : null;
   /* computed after the preview, so the stock on the bill is the stock the card prints */
   const openCost = openingCost(S, bp, (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0));
   const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0) });
   const stockCostUi = stockPlan.ok ? Math.round(Number(stockPlan.cost) || 0) : 0;
   /* openingCost already carries the stock (it reads the same plan), so this is the one figure he pays */
   const firstRent = districtQuote.ok ? Math.round(Number(districtQuote.rent) || 0) : 0;
-  const firstStaff = districtQuote.ok && districtQuote.district ? Math.round(Number(districtQuote.payroll) || 0) : 0;
+  const firstStaff = districtQuote.ok ? Math.round(Number(districtQuote.payroll) || 0) : 0;
   const openTotal = openCost + firstRent + firstStaff;
   /* v572 - the districts this venture can open in, each priced at the door it would rent, so he picks the place and the
      month he is agreeing to on the same card. */
   const staffed = !company && districtQuote.ok
-    ? districtQuote.rows.map(r => ({ district: r.district, visits: r.visits, takings: r.takings, run: launchStaffedMonth(S, bp.id, r.district) }))
+    ? districtQuote.rows.map(r => ({ district: r.district, visits: r.visits, takings: r.takings, run: launchStaffedMonth(S, bp.id, r.district, { mode: headlineWay.mode }), open: launchPreviewMonth(S, bp.id, r.district, headlineWay) }))
     : [];
+  /* EVERY ROW IS THE MONTH PRESSING OPEN THERE GIVES: the same settle as the headline after picking that district. The
+     counter hired for the whole door is a second, labelled figure, because it is a different shop (more people, more wages). */
   const districtRows = staffed.map(r => {
+    const op = r.open && r.open.pl;
+    const net = op ? Math.round(op.net) : null;
+    const openHeads = r.open && r.open.biz ? (r.open.biz.staff || []).length : 0;
     const pl = r.run && r.run.pl;
-    const net = pl ? Math.round(pl.net) : null;
-    const heads = r.run ? r.run.needed : 0;
+    const full = pl && r.run && r.run.staffed > openHeads
+      ? `<small>full rota of ${r.run.staffed}: ${signed(S, Math.round(pl.net), country)}, wages ${money(S, Math.round(pl.wages), country)}</small>` : '';
     return `<button class="bd-biz${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
-      <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day · ${heads} ${heads === 1 ? 'person' : 'people'}</small></span>
-      <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>staffed for its customers</small></span>
+      <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day</small></span>
+      <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>a month, as it opens</small>${full}</span>
     </button>`;
   }).join('');
   const staffNote = firstStaff > 0
-    ? `<div class="bd-note">The staff it takes: ${money(S, firstStaff, country)} to hire them, one month's wage each, paid when it opens, included in what it costs to open.</div>`
+    ? `<div class="bd-note">Hiring the team: ${money(S, firstStaff, country)}, one month's wage for ${(districtQuote.roles || []).length} of its ${preview && preview.biz ? (preview.biz.staff || []).length : (districtQuote.roles || []).length} people, paid when it opens, included in what it costs to open. The month's Wages below are all ${preview && preview.biz ? (preview.biz.staff || []).length : (districtQuote.roles || []).length}.</div>`
     : '';
   const rentNote = firstRent > 0
     ? `<div class="bd-note">First month's rent: ${money(S, firstRent, country)} for ${esc(districtQuote.unit.label)}, paid when it opens, included in what it costs to open.</div>`
@@ -2017,7 +2029,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   const pmSafety = pm ? Math.round(Number(pm.safetyCost) || 0) : 0;
   const pmOther = pm ? Math.round((Number(pm.revenue) || 0) - (Number(pm.goods) || 0) - (Number(pm.wages) || 0) - (Number(pm.manager) || 0) - (Number(pm.rent) || 0) - pmSafety - (Number(pm.net) || 0)) : 0;
   const districtMonth = pm ? `
-      ${row('Takings, first month', money(S, pm.revenue, country), 'strong', `the street's opening share of ${money(S, districtQuote.door, country)}`)}
+      ${row('Takings, first month', money(S, pm.revenue, country), 'strong', districtQuote.district ? `${Math.round(100 * pm.revenue / Math.max(1, districtQuote.door))}% of the ${money(S, districtQuote.door, country)} the street trades once it knows the shop` : '')}
       ${row('Goods for what it sells', money(S, pm.goods, country))}
       ${row('Wages', money(S, pm.wages, country), '', `${(preview.biz.staff || []).length} on the payroll`)}
       ${(pm.manager || 0) > 0 ? row('Manager', money(S, pm.manager, country)) : ''}
@@ -2027,7 +2039,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${row('A month', signed(S, Math.round(pm.net), country), pm.net < 0 ? 'neg' : 'total')}
       ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, moved out of the shop's cash into stock`) : ''}
       ${pm && Number(pm.shelfPaidFromMonth) > 0 ? row('Kept in the shop for stock', money(S, pm.shelfPaidFromMonth, country), '', 'paid for the shelf out of the first month, before it reached you') : ''}
-      <div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : '';
+      ${districtQuote.district ? `<div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : ''}` : '';
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}
       ${row('Wages', money(S, m.wages || 0, country), '', `${num(m.staff || 0)} on the payroll`)}
@@ -2065,7 +2077,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${company ? '' : `${sectionHead('Where it trades')}
     ${districtRows}
     ${sectionHead('The month')}
-    ${districtQuote.ok && districtQuote.district ? districtMonth : opens(headMonth)}`}
+    ${pm ? districtMonth : opens(headMonth)}`}
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
     ${owned.map(b => { const bm = monthOf(S, b).net; return `<button class="bd-biz" data-action="biz-open" data-biz="${esc(b.id)}">
       <span class="bd-biz-name">${esc(businessLineLabel(b))}<small>${esc([b.city || '', b.isBranch ? 'Branch' : ''].filter(Boolean).join(' · '))}</small></span>
@@ -2090,7 +2102,7 @@ export function renderLaunchScreen(S, bp, uiState) {
          saw nothing move, no message and no new business. The row now says which way can actually run and what it needs,
          and the manager way opens the shortlist instead of a button the engine will refuse. */
       const act = canRun
-        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrForRow ? ` data-mgr-name="${esc(mgrForRow.name)}" data-mgr-skill="${Number(mgrForRow.skill) || 50}" data-mgr-wage="${Number(mgrForRow.wage) || 0}" data-mgr-loyalty="${Number(mgrForRow.loyalty) || 60}" data-mgr-person="${esc(mgrForRow.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${districtQuote.ok && districtQuote.district ? ` data-district="${esc(districtQuote.district)}" data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}" data-stock-month="${rowStockUnits}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
+        ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrForRow ? ` data-mgr-name="${esc(mgrForRow.name)}" data-mgr-skill="${Number(mgrForRow.skill) || 50}" data-mgr-wage="${Number(mgrForRow.wage) || 0}" data-mgr-loyalty="${Number(mgrForRow.loyalty) || 60}" data-mgr-person="${esc(mgrForRow.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${districtQuote.ok && districtQuote.unitId ? `${districtQuote.district ? ` data-district="${esc(districtQuote.district)}"` : ''} data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}" data-stock-month="${rowStockUnits}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
         : runBy === 'manager'
           ? `<button class="bd-mini" data-action="biz-launch-runby" data-type="${esc(bp.id)}" data-runby="manager">Choose a manager</button>`
           /* The reason prints once. For a shop the price column already says "16 h free, not enough for it"; for a company

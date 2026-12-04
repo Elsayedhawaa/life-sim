@@ -1002,8 +1002,8 @@ if (typeof document !== 'undefined') {
         ...(manager ? { manager } : {}),
         ...(btn.dataset.allowDup === '1' ? { allowDuplicate: true } : {}),
         ...(btn.dataset.frontedby ? { frontedBy: btn.dataset.frontedby } : {}),
-        ...(btn.dataset.district ? {
-          district: btn.dataset.district,
+        ...(btn.dataset.district || btn.dataset.unit ? {
+          district: btn.dataset.district || null,
           unitId: btn.dataset.unit || null,
           unitLabel: btn.dataset.unitLabel || '',
           unitRent: Number(btn.dataset.unitRent) || 0,
