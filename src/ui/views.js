@@ -4203,7 +4203,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
       <div class="card">
         <div class="section-head">
           <h3>Household Staff (${S.housing.staff.length} Active) & Rental Leases</h3>
-          <span class="muted">A chauffeur drives you without a licence.</span>
+          ${(S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year) ? '' : '<span class="muted">A chauffeur drives you without a licence.</span>'}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
           ${staffRoles.map(([rk, rv]) => {
@@ -5158,7 +5158,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
              legality table; premium quoted live from the household's actual
              cars (tier rate x current value x class risk). */ const _tier = getAutoInsuranceTier(S); const _law = carInsuranceLaw(S.country, S.year); const _prem = monthlyAutoInsurancePremium(S); return `
           <div style="margin-bottom:6px"><strong>Car insurance:</strong> ${esc(CAR_INSURANCE_TIERS[_tier].label)}${_prem > 0 ? `, <strong class="mono">${esc(formatMoney(_prem, S.country))}</strong>/mo for ${S.cars.length} car${S.cars.length > 1 ? 's' : ''}` : S.cars.length === 0 ? ', no cars yet' : ''}
-            <span class="muted">· ${_law.mandatory ? `<span title="Why: ${esc(_law.note)}">${esc(carInsuranceLawSentence(S.country))}</span>` : `No insurance mandate in ${esc(getCountry(S.country).name)} in ${S.year}.`}</span></div>
+            <span class="muted">${S.cars.length === 0 ? '' : '· '}${S.cars.length === 0 ? '' : _law.mandatory ? `<span title="Why: ${esc(_law.note)}">${esc(carInsuranceLawSentence(S.country))}</span>` : `No insurance mandate in ${esc(getCountry(S.country).name)} in ${S.year}.`}</span></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
             ${Object.entries(CAR_INSURANCE_TIERS).map(([key, t]) => `<button class="btn btn-sm ${_tier === key ? 'btn-navy' : ''}" data-action="set-auto-insurance" data-tier="${key}" ${_tier === key ? 'disabled' : ''}>${t.mult === 0 ? '' : `${(t.mult * 100).toFixed(1)}%/yr · `}${esc(t.label)}${key === 'none' && _law.mandatory ? ' ⚠ illegal here' : ''}</button>`).join('')}
           </div>`; })()}
@@ -5757,8 +5757,8 @@ export function renderCarInsuranceHtml(S) {
       <div style="font-size:0.82rem;${sub}">${esc(CAR_INSURANCE_TIERS[tier]?.label || 'No insurance')}${cars.length && premium > 0 ? ` · <strong class="mono" style="${ink}">${cur(premium)}/mo</strong>` : ''}</div>
     </div>
     <div style="font-size:0.82rem;${sub};margin-top:4px">What it pays: ${esc(pays[tier] || pays.none)}</div>
-    ${historyLine ? `<div style="font-size:0.74rem;${sub};margin-top:3px">${esc(historyLine)}</div>` : ''}
-    ${law.mandatory && tier === 'none' ? `<div style="font-size:0.8rem;color:#8C2F39;margin-top:4px">${esc(carInsuranceLawSentence(S.country))} Driving uninsured is illegal here.</div>` : ''}
+    ${historyLine && cars.length ? `<div style="font-size:0.74rem;${sub};margin-top:3px">${esc(historyLine)}</div>` : ''}
+    ${law.mandatory && tier === 'none' && cars.length ? `<div style="font-size:0.8rem;color:#8C2F39;margin-top:4px">${esc(carInsuranceLawSentence(S.country))} Driving uninsured is illegal here.</div>` : ''}
     ${loadNote}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
       ${Object.entries(CAR_INSURANCE_TIERS).map(([key, t]) => `<button class="btn btn-sm ${tier === key ? 'btn-navy' : ''}" data-action="set-auto-insurance" data-tier="${key}" ${tier === key ? 'disabled' : ''}>${esc(t.label)}${t.mult ? ` · ${(t.mult * 100).toFixed(1)}%/yr` : ''}</button>`).join('')}
