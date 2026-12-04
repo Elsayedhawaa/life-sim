@@ -784,7 +784,9 @@ export function renderStorybookHeroHtml(S) {
       <div class="sb-hero-text">
         <div class="sb-hero-kicker">Chapter ${esc(word)} &middot; ${esc(cObj.name)} &middot; ${esc(eraNameForYear(S.year))} &middot; ${esc(dateStr)} &middot; Age ${S.player.age}</div>
         <h1 class="sb-hero-title">${esc(chapter.name)}</h1>
-        <div class="sb-hero-sub">${esc(chapter.meaning)}</div>
+        <!-- The chapter's own line comes from the record (getCurrentChapter
+             returns place); the library's meaning stands in until it ships. -->
+        <div class="sb-hero-sub">${esc(chapter.place || chapter.meaning)}</div>
       </div>
     </div>
   `;
@@ -910,7 +912,7 @@ function renderChapterShelfHtml(S, chapter) {
       <div class="shelf-open">
         <div class="shelf-open-kicker">Now reading</div>
         <h3 class="shelf-open-title">${esc(chapter.name)}</h3>
-        <p class="shelf-open-meaning">${esc(chapter.meaning)}</p>
+        <p class="shelf-open-meaning">${esc(chapter.place || chapter.meaning)}</p>
         <div class="shelf-pages">
           ${shownPages.length ? shownPages.map(e => `
             <div class="shelf-page cat-${esc(e.category || 'life')}">
