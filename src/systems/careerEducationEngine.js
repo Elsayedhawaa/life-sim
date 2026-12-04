@@ -1499,8 +1499,9 @@ export function listAvailableJobs(S) {
     const licBoost = matchingLicensePayBoost(S,track.reqDegrees);
     const pgList = S.postgrad?.completed || [];
     const pgBoost = pgList.some(p => p.tier === 'fellowship_phd') ? 1.42 : pgList.length > 0 ? 1.26 : 1.0;
-    const monthlyGross = Math.max(Math.round((baseAnnual / 12) * payShape(S.country, trackId, track.payMult, bestRung.mult) * licBoost * pgBoost), statutoryMinMonthlyGross(S.country, S.year, { month: S.month }));
+    const monthlyGross = Math.max(Math.round((baseAnnual / 12) * payShape(S.country, trackId, track.payMult, bestRung.mult, track.industry) * licBoost * pgBoost), statutoryMinMonthlyGross(S.country, S.year, { month: S.month }));
     const missingBoard = qualifiedByDegree ? getRequiredForeignBoardForJob(S, trackId, track.reqDegrees) : null;
+    const gate = ageGateFor(trackId, bestRung.level, bestRung.title);
 
     jobs.push({
       id: `${S.country}_${trackId}_${bestRung.level}`,
@@ -1514,7 +1515,9 @@ export function listAvailableJobs(S) {
       qualifiedByDegree,
       missingBoard,
       reqDegrees: track.reqDegrees,
-      minExp: bestRung.minExp
+      minExp: bestRung.minExp,
+      ageMax: gate.ageMax,
+      ageReason: gate.why
     });
   }
   /* v625 one role, one row: when a V1 twin of a core track lands at the same employer in the same year (Junior Software
@@ -1740,7 +1743,7 @@ export function getLadderForJob(S) {
   const pgBoost = pgList.some(p => p.tier === 'fellowship_phd') ? 1.42 : pgList.length > 0 ? 1.26 : 1.0;
   const board = getRequiredForeignBoardForJob(S, job.track, track.reqDegrees || []);
   const rungs = track.rungs.map(r => {
-    const pay = Math.max(Math.round((baseAnnual / 12) * payShape(S.country, job.track, track.payMult, r.mult) * licBoost * pgBoost * jobEmploymentFraction(job)), Math.round(statutoryMinMonthlyGross(S.country, S.year, { month: S.month }) * jobEmploymentFraction(job)));
+    const pay = Math.max(Math.round((baseAnnual / 12) * payShape(S.country, job.track, track.payMult, r.mult, track.industry) * licBoost * pgBoost * jobEmploymentFraction(job)), Math.round(statutoryMinMonthlyGross(S.country, S.year, { month: S.month }) * jobEmploymentFraction(job)));
     const reqs = [
       { label: `${r.minExp} year${r.minExp === 1 ? '' : 's'} in this track`, met: trackExp >= r.minExp, detail: `you have ${trackExp}` }
     ];
@@ -1796,8 +1799,32 @@ export function computeEndOfService(S) {
 /* The hard gates on any full-time application, in order. The market listing
    and the Apply button read this same function — a job that shows as
    eligible really is one the player can take. */
+/* AGE GATES (deploy 17). The board used to offer a Junior Software Engineer and a
+   House Officer post to a man of 113, with qualifications as the only barrier.
+   The gate follows the role's own demands where the data has them, and a plain
+   upper bound where it does not:
+     - a first hospital post stops at 45, because nobody takes a first-year
+       resident that late;
+     - work that is physical stops taking new people at 58 (aircrew, site trades,
+       emergency services);
+     - professional sport stops at 40;
+     - everything else stops at 70, which keeps the board open to a 60-year-old
+       who needs the money and still closes it to a man of 113.
+   The numbers are a game balance choice, not a claim about any country's law. */
+const FIRST_POST = /medicine|nurs|pharmac|dentist|vet|house_officer|resident/i;
+const PHYSICAL = /aviation|pilot|flight|construction|mining|fire|police|military|security|sport|athlet|labour|labor|watchman|porter|driver/i;
+export function ageGateFor(trackId, level, title) {
+  const t = `${trackId || ''} ${title || ''}`;
+  if (FIRST_POST.test(t) && (Number(level) || 0) === 0) return { ageMax: 45, why: 'A first hospital post is not offered past 45.' };
+  if (/sport|athlet/i.test(t)) return { ageMax: 40, why: 'Nobody signs a first professional contract at this age.' };
+  if (PHYSICAL.test(t)) return { ageMax: 58, why: 'This work stops taking new people at 58.' };
+  return { ageMax: 70, why: 'This board stops taking applications at 70.' };
+}
+
 export function checkJobApplication(S, jobOffer) {
   if (S.player.age < 18) return { ok: false, msg: 'Must be 18+ for full-time employment.' };
+  const gate = jobOffer.ageMax ? { ageMax: jobOffer.ageMax, why: jobOffer.ageReason } : ageGateFor(jobOffer.track, jobOffer.level, jobOffer.title);
+  if (S.player.age > gate.ageMax) return { ok: false, msg: gate.why };
   if (S.legal.military.status === 'active_duty') {
     return { ok: false, msg: 'Finish active military service before starting civilian employment.' };
   }
@@ -2142,6 +2169,15 @@ export function describeJobRequirements(S, job) {
 
 export function jobEligibility(S, job) {
   const rows = describeJobRequirements(S, job);
+  /* The age gate is part of eligibility, so the card, the reason line and the Apply
+     button all follow one answer instead of three. (Deploy 17.) */
+  const gate = job.ageMax ? { ageMax: job.ageMax, why: job.ageReason } : ageGateFor(job.track, job.level, job.title);
+  const age = Number(S.player.age) || 0;
+  const ageMet = age <= gate.ageMax;
+  const ageRow = { label: 'Age', met: ageMet, reason: ageMet ? `You are ${age}.` : gate.why };
+  /* When age is what closes the card it leads the list: a degree can be earned
+     later, a birth year cannot, so the card's one "Not yet" line says age first. */
+  if (ageMet) rows.push(ageRow); else rows.unshift(ageRow);
   const blocked = rows.filter(r => !r.met);
   return { eligible: blocked.length === 0, rows, blockedBy: blocked.map(r => r.reason) };
 }
@@ -2247,7 +2283,7 @@ export function describeJobOffer(S, job) {
   const licBoost = matchingLicensePayBoost(S,track.reqDegrees||[]);
   const pgList = S.postgrad?.completed || [];
   const pgBoost = pgList.some(p => p.tier === 'fellowship_phd') ? 1.42 : pgList.length > 0 ? 1.26 : 1.0;
-  const nextGross = nextRung ? Math.round((baseAnnual / 12) * payShape(S.country, job.track, track.payMult || 1, nextRung.mult) * licBoost * pgBoost) : null;
+  const nextGross = nextRung ? Math.round((baseAnnual / 12) * payShape(S.country, job.track, track.payMult || 1, nextRung.mult, track.industry) * licBoost * pgBoost) : null;
   const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
   /* W1's payslip (landed after this round started): the market reads the
      same function as the job card — one source of truth, not two. */
@@ -2304,7 +2340,13 @@ export function describeJobOffer(S, job) {
 /* 1 when the job needs a degree the player holds, else 0. */
 function recruitFit(S, job) {
   const req = job.reqDegrees || [];
-  return req.length > 0 && req.some(d => (S.education?.degrees || []).includes(d)) ? 1 : 0;
+  const held = S.education?.degrees || [];
+  if (!req.length || !req.some(d => held.includes(d))) return 0;
+  /* The post that names one field, which the player holds, outranks a post that
+     accepts several: a medical graduate leads with the house officer post, not with
+     a pharmacist vacancy that happens to list medicine as one accepted degree.
+     Fit decides this, not pay, so no pay change can flip it. */
+  return req.length === 1 ? 2 : 1;
 }
 
 export function presentGraduateOrJobSearchOffers(S, customTitle = null, snapshot=null) {

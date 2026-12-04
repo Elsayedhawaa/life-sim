@@ -49,12 +49,73 @@ function anchorBoost(country, trackId, rungMult) {
   return 1 + (f - 1) * w;
 }
 
-export function payShape(country, trackId, payMult, rungMult) {
+/* SECTOR AND ROLE (deploy 17). Of 35 cards on the board, 14 pairs priced to the
+   pound: Junior Architect and Junior Data Analyst, Business Analyst and Junior
+   Civil Engineer. The reason is that the only inputs were the track multiplier
+   and the rung, and those repeat across sectors, so unrelated work came out
+   identical. Pay now has three inputs, and this is the order of weight:
+     1. the rung (seniority), which already multiplied the number and still does;
+     2. the sector, which scales the whole track by the table below;
+     3. the role, a small fixed offset per track so two unrelated jobs cannot land
+        on the same figure by accident.
+   A track anchored to a published figure is left exactly where it was: those
+   numbers are sourced in this file and are not ours to nudge. The sector table is
+   a GAME BALANCE choice, not a claim about real wages; no source is behind it. */
+const SECTOR_PAY = { tech: 1.12, finance: 1.10, legal: 1.06, energy: 1.04, health: 1.02, engineering: 1.0, construction: 0.97, general: 0.96, public: 0.95, education: 0.94, logistics: 0.93, media: 0.92, retail: 0.90, hospitality: 0.88 };
+const TRACK_SECTOR = [
+  ['software', 'tech'], ['web_development', 'tech'], ['mobile_app', 'tech'], ['cloud', 'tech'], ['ai_', 'tech'], ['cyber', 'tech'], ['data_', 'tech'],
+  ['finance', 'finance'], ['bank', 'finance'], ['account', 'finance'], ['invest', 'finance'], ['insurance', 'finance'],
+  ['law', 'legal'], ['legal', 'legal'],
+  ['oil', 'energy'], ['energy', 'energy'],
+  ['medic', 'health'], ['nurs', 'health'], ['pharm', 'health'], ['dent', 'health'], ['vet', 'health'], ['therap', 'health'],
+  ['engineer', 'engineering'], ['architect', 'engineering'],
+  ['construct', 'construction'], ['site', 'construction'], ['real_estate', 'construction'],
+  ['teach', 'education'], ['education', 'education'], ['professor', 'education'],
+  ['logist', 'logistics'], ['supply', 'logistics'], ['transport', 'logistics'], ['aviation', 'logistics'],
+  ['media', 'media'], ['market', 'media'], ['journal', 'media'], ['design', 'media'],
+  ['public', 'public'], ['government', 'public'], ['military', 'public'], ['police', 'public'],
+  ['hotel', 'hospitality'], ['tourism', 'hospitality'], ['restaurant', 'hospitality'],
+  ['retail', 'retail'], ['sales', 'retail'],
+];
+export function sectorOf(trackId, industry) {
+  const t = String(trackId || '').toLowerCase();
+  for (const [needle, sector] of TRACK_SECTOR) if (t.includes(needle)) return sector;
+  const ind = String(industry || '').toLowerCase();
+  return SECTOR_PAY[ind] ? ind : 'general';
+}
+/* A fixed offset per track, 0.94 to 1.06, from the track's own name: stable across
+   runs and saves, and enough that no two unrelated roles tie exactly. */
+function roleOffset(trackId) {
+  let h = 0;
+  for (const ch of String(trackId || '')) h = (h * 31 + ch.charCodeAt(0)) % 997;
+  return 0.94 + (h % 13) / 100;
+}
+function sectorFactor(trackId, industry) {
+  return (SECTOR_PAY[sectorOf(trackId, industry)] || 1) * roleOffset(trackId);
+}
+
+export function payShape(country, trackId, payMult, rungMult, industry) {
   const raw = (payMult || 1) * (rungMult || 1);
   const boost = anchorBoost(country, trackId, rungMult);
   const share = TECH_PREMIUM_SHARE[country];
-  if (share == null || !TECH_PAY_TRACKS.includes(trackId) || raw <= 1) return raw * boost;
-  return (1 + (raw - 1) * share) * boost;
+  const techShaped = !(share == null || !TECH_PAY_TRACKS.includes(trackId) || raw <= 1);
+  const base = techShaped ? (1 + (raw - 1) * share) * boost : raw * boost;
+  /* The tech family is anchored everywhere: in the premium countries its figure is
+     sourced, and in the USA the raw product is the sourced shape an existing test
+     pins. One sector cannot move against itself, so no sector factor there. */
+  /* A track with a published figure behind it is left exactly where it was, in
+     every country: tech, medicine, law, nursing, teaching, aviation. Its number is
+     sourced (or, for the USA tech product, pinned by an existing test), so the
+     sector table does not touch it. The factor only shapes the tracks whose pay
+     was a bare track x rung product. */
+  /* 'business' is the game's wage yardstick, not a job family: stake prices and
+     family transfers are sized against it. Moving it moves those, and in a country
+     whose entry pay is held up by a statutory floor the shift shows up as a drift
+     against the other countries. It stays where it was. (Named exemption, not a
+     quiet one: it is one track, and the stake-scale test still guards it.) */
+  const sourced = !!(START_ANCHOR[trackId] || RUNG_TARGET[trackId] || AVIATION_ALL[trackId]) || trackId === 'business';
+  const anchored = boost !== 1 || techShaped || TECH_PAY_TRACKS.includes(trackId) || sourced;
+  return anchored ? base : base * sectorFactor(trackId, industry);
 }
 /* The pay ratio of moving from one rung to another on a track in this country. */
 export function payRatio(country, trackId, payMult, fromRungMult, toRungMult) {

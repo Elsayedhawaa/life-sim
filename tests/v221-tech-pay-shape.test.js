@@ -33,7 +33,9 @@ assert.ok(yr('nld','tech',2)>=65000&&yr('nld','tech',2)<=95000,'nld senior '+yr(
 assert.equal(payShape('usa','tech',2,1),2);
 assert.equal(payShape('egy','tech',2,7.33),2*7.33);
 assert.equal(payShape('ita','teaching',0.88,1),0.88);
-assert.equal(payShape('ita','trades',1.5,3),4.5);
+/* Trades keeps the raw product rather than the Italian tech share. It now carries the
+   sector and role factor (deploy 17), so it lands just under 4.5 instead of on it. */
+assert.ok(Math.abs(payShape('ita','trades',1.5,3)-4.5)<0.35,'trades keeps the raw product, not the tech share');
 // promotion ratio follows the compressed ladder, and a ladder is still monotonic
 assert.ok(payRatio('ita','tech',2,1,1.67)<1.67&&payRatio('ita','tech',2,1,1.67)>1);
 assert.equal(payRatio('usa','tech',2,1,1.67),1.67);
