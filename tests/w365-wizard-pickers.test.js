@@ -28,10 +28,10 @@ const html = renderNewLifeModalHtml({});
   const deepCards = [...html.matchAll(/<label class="nl-country-card[^"]*">\s*<input type="radio" name="country" value="([a-z]+)"[\s\S]*?<\/label>/g)]
     .filter(m => /nl-cc-deep/.test(m[0])).map(m => m[1]);
   const tier1 = COUNTRY_IDS.filter(cid => COUNTRIES[cid].tier === 1);
-  assert.deepEqual(deepCards, tier1, 'Deep chip on tier 1 only');
+  assert.deepEqual(deepCards, [], 'no Deep chip on the country cards');
   assert.equal(tier1.length, 7, 'countries.js calls tier 1 the seven hyper-deep countries');
   assert.ok(!/★/.test(html), 'the unexplained star is gone');
-  assert.match(html, /marks the seven countries simulated in the most detail/, 'the chip is explained');
+  assert.ok(!/marks the seven countries simulated in the most detail/.test(html), 'no chip, so no explanation of it');
 }
 
 {

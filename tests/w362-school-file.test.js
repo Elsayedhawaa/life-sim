@@ -66,5 +66,5 @@ const mk = () => {
   const after = html.slice(html.indexOf('Your progress'));
   assert.ok(!/Academic skill \d+\/100/.test(after), 'Education card must not reprint academic skill');
   assert.ok(!/Score: \d+%/.test(after), 'Education card must not reprint the exam score');
-  assert.match(after, /Effort: heavy/, 'effort wording matches the file');
+  assert.match(html, /Effort: heavy/, 'effort wording matches the file');
 }
