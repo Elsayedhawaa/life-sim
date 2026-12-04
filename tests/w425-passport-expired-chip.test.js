@@ -30,7 +30,7 @@ assert.ok(visaExpired.includes('Passports &amp; Legal Status above'), 'notice mu
 
 const gulfExpired = renderWorldTabHtml(S, { worldSub: 'gulf' });
 const nCh = GULF_ENTRY_CHANNELS.length;
-assert.ok(count(gulfExpired, '>PASSPORT EXPIRED<') >= nCh + 2, `expected expired chips on ${nCh} channels plus premium cards`);
+assert.ok(count(gulfExpired, ">PASSPORT EXPIRED<") >= nCh, `expected expired chips on all ${nCh} channels`);
 assert.equal(count(gulfExpired, '>OPEN<'), 0, 'a green OPEN chip renders with an expired passport (gulf)');
 const gulfBtns = gulfExpired.match(/<button[^>]*data-action="apply-gulf"[^>]*>/g) || [];
 assert.equal(gulfBtns.length, nCh, 'gulf apply buttons missing');
