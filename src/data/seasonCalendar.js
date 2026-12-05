@@ -198,12 +198,20 @@ export function householdSeason(S, parts) {
   /* Each cause is named at its own size after the year's normalisation; whatever movement is left - the rest of the
      year paying for it - is one balancing line. Nothing is attributed to a cause that did not cause it. */
   const k = flat / mean;
+  /* v676aj - NO LINE NOBODY CAN ACT ON. The statement printed "Summer utilities -7 EGP" and "Outside the season +22 EGP": the season
+     normalisation's own rounding, dressed as causes. A cause now prints only when it is at least one part in a hundred of the
+     household's flat month, so a seven-pound line on a six-hundred-pound basket stays off the page; the balancing line prints only
+     beside a cause, because a month explained by nothing should not carry a line that explains nothing. Whatever is left over stays
+     on the balancing line when it does print, which is the line that never claimed to be a cause. The money is untouched either
+     way: these lines explain the living figure, they are not it. */
   add('ramadan', 'Ramadan table', c.ramadan * k);
   add('eid', 'Eid', c.eid * k);
   add('utilities', 'Summer utilities', c.utilities * k);
   add('school', 'School start', c.school * k);
-  const named = lines.reduce((a, l) => a + l.amount, 0);
+  const noiseFloor = Math.max(1, Math.round(flatMonth * 0.01));
+  const kept = lines.filter(l => Math.abs(l.amount) >= noiseFloor);
+  const named = kept.reduce((a, l) => a + l.amount, 0);
   const rest = delta - named;
-  if (rest !== 0) add('season', 'Outside the season', rest);
-  return { flat: flatMonth, month, delta, lines, factors: shaped.map(v => Math.round((v / flatMonth) * 1e6) / 1e6), basis: HOUSEHOLD_SEASON.basis };
+  if (kept.length && rest !== 0 && Math.abs(rest) >= noiseFloor) kept.push({ id: 'season', label: 'Outside the season', amount: rest });
+  return { flat: flatMonth, month, delta, lines: kept, factors: shaped.map(v => Math.round((v / flatMonth) * 1e6) / 1e6), basis: HOUSEHOLD_SEASON.basis };
 }

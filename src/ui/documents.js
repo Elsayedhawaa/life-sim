@@ -579,7 +579,15 @@ export function computeMonthlyStatement(S) {
     const biz = bizTruth ? bizTruth.biz : rebuiltBiz;
     const hh = Math.round((Number(sum.living) || 0) - biz);
     /* v670 - the month's shape: reasons the basket is not flat this month, already inside the household row, never added to anything. */
-    const shape = (Array.isArray(sum.seasonLines) ? sum.seasonLines : []).map(l => ({ label: String(l.label || ''), amount: Math.round(Number(l.amount) || 0) })).filter(l => l.amount !== 0);
+    /* v676aj - a month settled before this change can carry the season normalisation's rounding as a cause (5/1998 stored
+       "Outside the season -7 EGP" on a 753 EGP household). The stored summary is not rewritten; the line is simply not printed,
+       by the same floor the settlement now applies: a part in a hundred of the household's month, and no balancing line on a month
+       that has no cause to balance. The rows still reconcile, because the base row is what the printed lines leave over. */
+    const shapeAll = (Array.isArray(sum.seasonLines) ? sum.seasonLines : []).map(l => ({ id: String(l.id || ''), label: String(l.label || ''), amount: Math.round(Number(l.amount) || 0) })).filter(l => l.amount !== 0);
+    const shapeFloor = Math.max(1, Math.round(Math.abs(hh) * 0.01));
+    let shape = shapeAll.filter(l => Math.abs(l.amount) >= shapeFloor);
+    if (!shape.some(l => l.id !== 'season')) shape = shape.filter(l => l.id !== 'season');
+    shape = shape.map(l => ({ label: l.label, amount: l.amount }));
     const shapeSum = shape.reduce((n, l) => n + l.amount, 0);
     const baseHousehold = hh - shapeSum;
     /* v223 - when causes break the total down the total reads "Your household"; a flat month keeps the full label on the single row. */
