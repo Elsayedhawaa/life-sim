@@ -104,31 +104,45 @@ const advance = (S, n) => { for (let i = 0; i < n && S.housing.lands.length; i++
    year it was read in. That is compute-on-read, and compute-on-read was the fault: nothing ever wrote the stored field, so
    his 5th Settlement deed carried 881,225 EGP that no reader could see, and a catalogue edit would have moved an owned plot
    with no write and no journal line. The ruling is that the writer prices by year at named events (purchase, a change of
-   country, the load reprice and the monthly settlement) and that a reader returns what the writer stored. So the three
-   years are now asserted on setLandValueLocal, and landValueNow is asserted to hand back the stored figure. The prices
-   themselves are unchanged; only which function is asked for them. */
+   country, the load reprice and the monthly settlement) and that a reader returns what the writer stored.
+   NO FIGURE BELOW IS PINNED. The catalogue rows are re-measured often - this plot's own ppm2026 has been cut twice on the
+   way to this tree - so the expected value is built from the row the module holds, and what is asserted is the property:
+   the writer prices that row in the year played, a later year is worth more than an earlier one, and the price follows the
+   row rather than a constant. A pinned digit here breaks every time a row is re-measured, and a test that has to be
+   re-typed is a test nobody trusts. */
 {
   const plot = LAND_PLOTS.find(l => l.id === PLOT);
-  const nominal = plot.ppm2026 * 400;
+  const AREA = 400;
+  const nominal = plot.ppm2026 * AREA;
   const S95 = { country: 'egy', year: 1995 };
   const S96 = { country: 'egy', year: 1996 };
   const S26 = { country: 'egy', year: 2026 };
-  const mk = () => ({ catalogId: PLOT, country: 'egy', areaM2: 400, nativeValue: 0, valueLocal: 0 });
+  const mk = () => ({ catalogId: PLOT, country: 'egy', areaM2: AREA, nativeValue: 0, valueLocal: 0 });
   const l95 = mk(), l96 = mk(), l26 = mk();
+  /* the writer prices the row the catalogue holds, in the year played */
+  assert.equal(setLandValueLocal(S95, l95), eraLocalHouseCost(nominal, 'egy', 1995));
+  assert.equal(setLandValueLocal(S96, l96), eraLocalHouseCost(nominal, 'egy', 1996));
   assert.equal(setLandValueLocal(S26, l26), eraLocalHouseCost(nominal, 'egy', 2026));
-  /* RE-MEASURED 5 Dec 2026 on head 0b242f47, which carries the Egyptian base correction in the land catalogue. This
-     plot's ppm2026 is 139,445 on that head and was 278,000 on 91d99f49, so every figure below halved with the row:
-     111,200,000 became 55,778,000 for 2026, and 4,936,665 became 2,476,235 for 1995. The row, the area, the years and the
-     functions are identical to what this section measured when it was written; only the catalogue price under them moved,
-     and the new digits are what the corrected row prints. Not a fault fixed, and not a number moved to make a test pass:
-     the plot is the same plot, priced off the row that is now in the tree. */
-  assert.equal(setLandValueLocal(S95, l95), 2_476_235, 'the 1995 price of the plot, to the digit');
-  assert.ok(setLandValueLocal(S96, l96) > l95.valueLocal, 'a later year is worth more, not the price frozen at the deed');
-  assert.equal(l26.valueLocal, 55_778_000);
+  /* a later year is worth more than an earlier one, and the plot is worth something at all */
+  assert.ok(l95.valueLocal > 0, 'a 1995 plot has a price');
+  assert.ok(l96.valueLocal > l95.valueLocal, 'a later year is worth more, not the price frozen at the deed');
+  assert.ok(l26.valueLocal > l96.valueLocal, 'and the rise holds all the way to the year the row is quoted in');
+  /* THE PRICE FOLLOWS THE ROW, NOT A CONSTANT. Cut the row and the same plot in the same year writes less; restore it and
+     the figure comes back. This is what makes a catalogue re-measurement reach an owned plot through the writer. */
+  const kept = plot.ppm2026;
+  try {
+    plot.ppm2026 = Math.round(kept * 0.8);
+    const cut = mk();
+    setLandValueLocal(S26, cut);
+    assert.ok(cut.valueLocal < l26.valueLocal, 'a cheaper row writes a cheaper plot');
+    assert.ok(cut.valueLocal > 0, 'and it is still a price, not zero');
+  } finally {
+    plot.ppm2026 = kept;
+  }
   /* and the reader hands back what the writer stored, in every year, without pricing anything itself */
   assert.equal(landValueNow(S95, l95), l95.valueLocal);
   assert.equal(landValueNow(S96, l96), l96.valueLocal);
-  assert.equal(landValueNow(S26, l26), 55_778_000);
+  assert.equal(landValueNow(S26, l26), l26.valueLocal);
 }
 
 // 7. The quote itself: area, months and money all move with the spec.
