@@ -18,10 +18,14 @@ import { districtPpmFor } from '../src/systems/familyFortune.js';
    (Alexandria 3.8%). rentPpm2026 is derived from the sale figure, not quoted.
    v462a moved Ain Shams from the popular-Cairo 5.5% fallback to its own 5.9%;
    w462a guards that rule across every district with a published yield. */
+/* v481: the district figures here are the sourced medians AFTER era-c1 0055's 0.5016 correction, which is what the
+   rows carry: Agami 8,500 -> 4,264, Ain Shams 12,764 -> 6,402, Helwan 13,500 -> 6,772. The listings below were
+   missed by that pass and sat at twice their own district; they are corrected in the same commit, so the ratio
+   this test checks is 1.0 again rather than 2.0. */
 const SOURCED = {
-  Agami: { ppm: 8500, yieldPct: 0.038 },
-  'Ain Shams': { ppm: 12764, yieldPct: 0.059 },
-  Helwan: { ppm: 13500, yieldPct: 0.055 }
+  Agami: { ppm: 4264, yieldPct: 0.038 },
+  'Ain Shams': { ppm: 6402, yieldPct: 0.059 },
+  Helwan: { ppm: 6772, yieldPct: 0.055 }
 };
 
 const listings = readFileSync(new URL('../src/data/institutions.js', import.meta.url), 'utf8');

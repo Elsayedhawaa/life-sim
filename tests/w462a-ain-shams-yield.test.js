@@ -45,7 +45,8 @@ assert.notEqual(ainShams.rentPpm2026, Math.round((6402 * 0.055) / 12), 'Ain Sham
 /* The listing priced from that row carries the same yield, and its service charge stays 5% of the rent. */
 const flat = (HOUSING_CATALOG.egy || []).find(h => h.id === 'lm_ain_shams');
 assert.ok(flat, 'egy lm_ain_shams missing from the catalog');
-assert.equal(flat.price2026, 1400000, `the Ain Shams flat price moved to ${flat.price2026}`);
+/* v481: 1,400,000 was the pre-correction price; era-c1 0055's 0.5016 gives 702,240, and the rent and service follow it. */
+assert.equal(flat.price2026, 702240, `the Ain Shams flat price moved to ${flat.price2026}`);
 const expectedRent = Math.round((flat.price2026 * 0.059) / 12);
 assert.equal(flat.monthlyRent2026, expectedRent, `the Ain Shams flat rents at ${flat.monthlyRent2026}, expected ${expectedRent}`);
 assert.equal(flat.monthlyService2026, Math.round(expectedRent * 0.05), `the Ain Shams service charge is ${flat.monthlyService2026}, expected 5% of the rent`);
