@@ -1076,7 +1076,8 @@ export function setJournalReaction(S, entryId, reaction) {
    business books, housing, living, debt, support). The ledger also holds everything the player does in the open month and
    everything else that lands (zakat, a purchase, a tenant's deposit returned), stamped to the month it truly happened in. A row
    written INSIDE the settlement, and only there, carries settlement: true, so "the statement net equals the settlement rows
-   for that month" is a check that can be made exactly. There is ONE writer: recordLedgerEntry reads settlementOpen, and
+   for that month" is a check that can be made exactly. A held tenant deposit is one of those rows: it is posted inside the
+   settlement with its own category, it keeps its own line on the slip, and it counts in the month's net cashflow (v676q). There is ONE writer: recordLedgerEntry reads settlementOpen, and
    settlementOpen is raised in ONE place, runSettlementLedger, which only economyEngine.settleHouseholdMonth calls. Nothing else
    may set the field. A row from before this change has no field, and settlementCashNet says "not known" for such a month. */
 let settlementOpen = 0;
@@ -1086,6 +1087,12 @@ export function runSettlementLedger(fn) {
 }
 /* the net of the cash rows the settlement wrote for a month, or null when none of that month's rows carry the tag
    (a save from before the tag, or a month whose rows have left the 400-row ledger): the caller must not compare then */
+/* v676q - A HELD DEPOSIT IS PART OF THE MONTH'S CASH MOVEMENT, NOT OF ITS INCOME. The statement gives the deposit its own
+   line, and P4 has it counted in the net cashflow: a month that held a 43,562 deposit moved 54,875, and reading the net off
+   the settlement rows alone left 11,313 and a balancing line of -43,562 on the slip. The settlement's own row for a held
+   deposit is therefore tagged with the rest of its rows (schema.recordLedgerEntry, category tenant_deposit), so the net is
+   the sum of every row the settlement posted that month. A deposit the PLAYER causes, such as a refund returned to a tenant
+   outside the settlement, is posted with settlementOpen at zero and is never tagged. */
 export function settlementCashNet(S, month, year) {
   const rows = (S && Array.isArray(S.ledger) ? S.ledger : []).filter(r => r && r.account === 'cash' && r.settlement === true && r.month === month && r.year === year);
   if (!rows.length) return null;
@@ -1107,7 +1114,7 @@ export function recordLedgerEntry(S, delta, label, category = 'general', account
     delta: d,
     balanceAfter: balanceAfter == null ? S.money.cash : balanceAfter,
     currency: cObj.currency,
-    ...(settlementOpen > 0 && account === 'cash' && category === 'monthly_settlement' ? { settlement: true } : {})
+    ...(settlementOpen > 0 && account === 'cash' && (category === 'monthly_settlement' || category === 'tenant_deposit') ? { settlement: true } : {})
   });
   /* v676y - THE CAP NO LONGER REWRITES A CLOSED MONTH. The ledger keeps the newest 400 lines, so its oldest months fall off;
      the money-in/out chart rebuilt a year's line from whatever was left, so a closed year's total fell month after month as its

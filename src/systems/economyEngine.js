@@ -30,7 +30,7 @@ import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses
    ========================================================================== */
 
 import { clamp, rand, chance } from '../core/rng.js';
-import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, recordLedgerEntry, runSettlementLedger, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
+import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, recordLedgerEntry, runSettlementLedger, settlementCashNet, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
 import { householdSeason } from '../data/seasonCalendar.js';
 import { applyOldRentTenancy } from '../data/egyOldRent.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
@@ -1999,6 +1999,17 @@ function settleHouseholdMonthRows(S) {
   if (ccSettle) walletMove(S, -ccSettle.amount, `Nursery / childcare for ${ccSettle.kids} child${ccSettle.kids > 1 ? 'ren' : ''} under 6. Both parents working (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.debt - bizSettleSeverancePaid) walletMove(S, -(summary.debt - bizSettleSeverancePaid), `Monthly debt payments (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.support) walletMove(S, -summary.support, `Monthly family support (${S.month}/${S.year})`, 'monthly_settlement');
+
+  /* v676q - THE STATEMENT'S NET IS THE SUM OF THE ROWS THE SETTLEMENT POSTED.
+     The rows are the money: walletMove rounds a line to the cent, moves cash by exactly that amount and records it, so a
+     month's cash movement IS the sum of its posted settlement rows. summary.net was a SECOND computation of the same figure
+     (Math.round of the running netDelta), and the two drift by a unit once fractional conversion amounts accumulate: 7/1998
+     posted rows summing 13,049 against a stored net of 13,048, so the statement printed a net one unit short of its own lines.
+     The stored net is now read off the rows that were posted for this month, so the statement's net and its settlement rows
+     cannot disagree. settlementCashNet returns null for a month with no tagged rows (a save from before the tag, or a month
+     whose lines have left the 400-row ledger); the running total stands in then, exactly as before. */
+  const postedNet = settlementCashNet(S, S.month, S.year);
+  if (postedNet != null) summary.net = Math.round(postedNet);
 
   settleCompanyTrusts(S);
   settleNpcCompanyHoldings(S);
