@@ -6,7 +6,7 @@ import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
-import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, FOOTFALL_TRADES, stockShareFor } from '../data/ventureCatalog.js';
+import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
 export { businessValuation } from '../data/businessValuation.js';
@@ -1617,6 +1617,25 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      (v633): their trade's own roles, plus the starter heads. Their demand is a catchment and their capacity is their own
      per-head load, so a cafe's reference rota has no business staffing them. */
   const launchOpen = !preview && !isCompanyLaunch(bp.id) && (opts.unitId || defaultUnit);
+  /* v682 - THE FLOOR IS PART OF THE DEMAND (parent ruling, 5 Dec 2026). A trade's takings used to come from the venture
+     row alone, so the 6 m2 market stall and the 45 m2 shop took exactly the same money and the unit was only a rent
+     multiplier: the ladder above the cheapest rung was a trap, and a bigger shop earned the same and cost forty times as
+     much. The row is now anchored to the trade's SMALLEST legal unit - the size it was modelled at - and every rung above
+     scales from there in proportion to the floor, so takings per square metre are the same on every rung and a bigger
+     shop earns more and costs more, as the ruling requires. At the reference unit the factor is 1, so the sourced margins
+     measured at the modelled size do not move.
+     A footfall trade already reads its floor through its rota (anchoredShopMonthlyDemand takes the heads the area needs),
+     so the factor is 1 for those trades and nothing is scaled twice.
+     A LAUNCH ONLY: an existing business keeps the takings it has booked, so no save moves. */
+  const floorRefArea = (() => {
+    try {
+      const areas = (listCommercialPremises(S, S.city, S.country, S.country, bp) || [])
+        .map(u => Number(u.areaM2)).filter(a => a > 0);
+      return areas.length ? Math.min(...areas) : REFERENCE_ROTA_AREA;
+    } catch (_) { return REFERENCE_ROTA_AREA; }
+  })();
+  const floorFactor = FOOTFALL_TRADES.has(String(bp.id)) ? 1
+    : Math.max(0.1, (Number(launchArea) > 0 ? Number(launchArea) : floorRefArea) / floorRefArea);
   /* v664 - ONE OWNER FOR THE HEADS A LAUNCH OPENS WITH: launchOpeningRoster (businessPremises), which the launch card's
      payroll also reads. The press hires exactly the roles the card priced, so "to open" is the wage bill it charges. */
   const launchPlan = launchOpen ? launchOpeningRoster(S, bp.id, { areaM2: launchArea, mode, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal }) : { roles: [], heads: 0, rota: 0 };
@@ -1676,7 +1695,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     level: 1,
     maxLevel: Infinity, /* placeholder — normalizeBusiness replaces it with businessLevelCap(biz) (home = 2, rented/owned = no cap) */
     volatility: (typeof bp.volatility === 'number' ? bp.volatility : 0.25),
-    monthlyRev: ev.revLocal,
+    monthlyRev: launchOpen ? Math.round(ev.revLocal * floorFactor) : ev.revLocal,
     monthlyCost: ev.costBaseLocal ?? ev.costLocal,
     /* v2.22 — priced from the labour share, so its other-costs line is
        already a real computed figure: the seeding floor (25% of
