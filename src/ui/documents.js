@@ -487,6 +487,58 @@ const OUTSIDE_GROUP = {
   tenant_deposit: 'A deposit you returned to a tenant',
   general: 'Other payments you made'
 };
+/* The book's own spelling of a shop name: an em dash reads as a comma. Module scope so the slip's note and the lines it sits under
+   resolve a shop name by the same rule. */
+function bookName(s) { return String(s || '').split(' — ').join(', ').trim(); }
+
+/* v676ai - ONE SHOP NAME, PLACED. Hoisted out of computeMonthlyStatement so the slip's own note can find the shop a stored line
+   names by exactly the rule the line was built with. */
+function placedShopFor(shops, named) {
+  const raw = String(named || '');
+  const rateSuffix = /^(.*?) (\([^()]* at [\d.]+\))$/.exec(raw);
+  const coreName = rateSuffix ? rateSuffix[1] : raw;
+  const suffix = rateSuffix ? ` ${rateSuffix[2]}` : '';
+  const list = Array.isArray(shops) ? shops : [];
+  const shop = list.find(b => bookName(b.name) === bookName(coreName))
+    || list.find(b => bookName(`${b.name}, ${b.city || ''}`) === bookName(coreName));
+  const place = shop ? String(shop.city || '').trim() : '';
+  const placeSaid = place && bookName(coreName).toLowerCase().includes(place.toLowerCase());
+  return { shop, label: `${bookName(coreName)}${placeSaid || !place ? '' : `, ${place}`}${suffix}` };
+}
+
+/* v676bf - A SHOP THAT COST MONEY AND SOLD NOTHING SAYS WHY, UNDER ITS OWN COST LINE. The slip printed four business cost lines
+   and three revenue lines on one month, so a shop appeared on the cost side alone and a player reads that as a shop that costs
+   money and earns none. The line below the cost says what the shop's own record says, and only when it sold nothing: it is read
+   from the shop, never inferred from the figures, and it never guesses. When the record says none of these things the slip prints
+   nothing extra, because a sentence invented to fill the gap would be worse than the silence it replaces. */
+export function shopSilentNote(biz) {
+  if (!biz || typeof biz !== 'object') return '';
+  const when = (y, m) => (Number(y) > 0 && Number(m) > 0 ? ` in ${Number(m)}/${Number(y)}` : '');
+  const sold = String(biz.deathCause || '') === 'sold' || Number(biz.soldYear) > 0;
+  if (sold) return `sold${when(biz.soldYear, biz.soldMonth)}; the costs above are the tail of it`;
+  if (biz.dead) return `closed${when(biz.deadYear, biz.deadMonth)}; nothing was sold`;
+  /* NOBODY WAS IN IT. The case that actually happens on his save: owner-managed with his own hours at zero, or no manager and no
+     staff, so the shop sold nothing because there was nobody to sell it. Read from the roster and the owner's hours, and when the
+     month wrote stock off, the waste is named in the shop's own money. */
+  const staff = Array.isArray(biz.staff) ? biz.staff.filter(e => e && !e.left && !e.quit) : [];
+  const nobodyIn = (biz.ownerManaged === true && !(Number(biz.ownerHoursPerWeek) > 0)) || (!biz.manager && staff.length === 0);
+  if (nobodyIn) {
+    const spoil = Math.round(Number(biz.lastPL && biz.lastPL.spoilage) || 0);
+    return `nobody was working there${spoil > 0 ? `; ${formatMoney(spoil, biz.figuresCurrency || biz.country)} of stock spoiled` : ''}`;
+  }
+  /* OPEN AND EMPTY. The shelf is the record of what it had to sell, and shelfWarning carries the days of cover the shop has left
+     when the game has already worked them out. */
+  const units = Object.values(biz.shelf || {}).reduce((n, v) => n + (Number(v) || 0), 0);
+  const warn = biz.shelfWarning && typeof biz.shelfWarning === 'object' ? Number(biz.shelfWarning.days) : NaN;
+  if (units <= 0 || Number.isFinite(warn)) {
+    const cover = Number.isFinite(warn) && warn >= 0
+      ? `, ${warn === 1 ? '1 day' : `${Math.round(warn * 10) / 10} days`} of trade left`
+      : '';
+    return `open, but nothing was on the shelves${cover}`;
+  }
+  return '';
+}
+
 export function computeMonthlyStatement(S) {
   /* v380 - a zero housing or living line reads "0 EGP", never "-0 EGP" (number honesty; design call mine, parent-approved). */
   const sum = S.money.lastMonthSummary || { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0 };
@@ -497,7 +549,6 @@ export function computeMonthlyStatement(S) {
      line written by the settlement does. A row that already names its rate was written converted and is left alone, so a month
      booked after the change keeps its own figures, and the conversion changes nothing but what the statement prints: no cash,
      no net worth and no stored summary is rewritten. */
-  const bookName = (s) => String(s || '').split(' — ').join(', ').trim();
   /* v676ai / v676ak - EVERY LINE THAT NAMES A SHOP SAYS WHERE IT IS. One revenue line read "Business revenue: Hawaa Specialty" and
      the biggest running-cost line on the same statement read "Hawaa Specialty: running costs", while their siblings named
      Manchester, Edinburgh and Alexandria: a player with more than one shop could not tell which shop the money came from or went
@@ -506,17 +557,7 @@ export function computeMonthlyStatement(S) {
      display transform, the same rule v676h set for the conversion: a month settled before this change keeps its stored labels and
      still prints the place here, and no stored summary is rewritten. */
   const shops = (S.career && Array.isArray(S.career.businesses) ? S.career.businesses : []).filter(b => b && !b.dead);
-  const placedShop = (named) => {
-    const raw = String(named || '');
-    const rateSuffix = /^(.*?) (\([^()]* at [\d.]+\))$/.exec(raw);
-    const coreName = rateSuffix ? rateSuffix[1] : raw;
-    const suffix = rateSuffix ? ` ${rateSuffix[2]}` : '';
-    const shop = shops.find(b => bookName(b.name) === bookName(coreName))
-      || shops.find(b => bookName(`${b.name}, ${b.city || ''}`) === bookName(coreName));
-    const place = shop ? String(shop.city || '').trim() : '';
-    const placeSaid = place && bookName(coreName).toLowerCase().includes(place.toLowerCase());
-    return { shop, label: `${bookName(coreName)}${placeSaid || !place ? '' : `, ${place}`}${suffix}` };
-  };
+  const placedShop = (named) => placedShopFor(shops, named);
   let revenueDelta = 0;
   const parts = (Array.isArray(sum.incomeParts) ? sum.incomeParts.slice() : []).map(p => {
     const raw = String(p.label || '');
@@ -549,11 +590,15 @@ export function computeMonthlyStatement(S) {
   const bizTruth = !bizHome ? null : (() => {
     const biz = Math.round(Number(sum.livingBusiness) || 0);
     const lines = [];
+    const byName = new Map();
+    for (const b of (S?.career?.businesses || [])) if (b && b.name && !byName.has(b.name)) byName.set(b.name, b);
     for (const r of businessesLastMonthNet(S).perBusiness) {
       if (!r || !r.hasPL) continue;
       const amount = Math.round(bookToHousehold(S, Number(r.costs) || 0, r.book));
       if (amount <= 0) continue;
-      lines.push({ name: r.name || 'A business', amount });
+      /* v676bf - only a shop that sold nothing gets the line, and only when its own record says why. */
+      const note = Number(r.revenue) > 0 ? '' : shopSilentNote(byName.get(r.name));
+      lines.push({ name: r.name || 'A business', amount, note });
     }
     const costs = lines.reduce((n, l) => n + l.amount, 0);
     return { biz, lines, costs, credit: Math.max(0, Math.round(costs - biz)), extra: Math.max(0, Math.round(biz - costs)) };
@@ -649,7 +694,7 @@ export function computeMonthlyStatement(S) {
       if (bizTruth.costs > 0 || bizTruth.extra > 0) {
         businesses = {
           total: bizTruth.costs + bizTruth.extra,
-          lines: bizTruth.lines.map(l => ({ label: `${placedShop(l.name).label}: running costs`, amount: l.amount })),
+          lines: bizTruth.lines.map(l => ({ label: `${placedShop(l.name).label}: running costs`, amount: l.amount, note: l.note || '' })),
           other: bizTruth.extra > 0 ? { label: 'Retained profit, family dividends and investor shares', sign: '\u2212', amount: bizTruth.extra } : null
         };
       }
@@ -660,14 +705,14 @@ export function computeMonthlyStatement(S) {
         if (!r || !r.hasPL) continue;
         const amount = bookToHousehold(S, (Number(r.costs) || 0) + (Number(r.tax) || 0), r.book);
         if (amount <= 0) continue;
-        companyLines.push({ name: r.name || 'A business', amount });
+        companyLines.push({ name: r.name || 'A business', amount, note: Number(r.revenue) > 0 ? '' : shopSilentNote((S?.career?.businesses || []).find(b => b && b.name === r.name)) });
       }
       const companySum = companyLines.reduce((n, l) => n + l.amount, 0);
       const bizOther = Math.round(biz - companySum);
       if (biz > 0) {
         businesses = {
           total: biz,
-          lines: companyLines.map(l => ({ label: `${placedShop(l.name).label}: running costs & tax`, amount: l.amount })),
+          lines: companyLines.map(l => ({ label: `${placedShop(l.name).label}: running costs & tax`, amount: l.amount, note: l.note || '' })),
           other: bizOther !== 0 ? { label: bizOther > 0 ? 'Retained profit, family dividends and investor shares' : 'Company money that came back to you this month', sign: bizOther > 0 ? '\u2212' : '+', amount: Math.abs(bizOther) } : null
         };
       }
@@ -686,6 +731,41 @@ export function computeMonthlyStatement(S) {
     housing: sum.housing, household, businesses,
     support: sum.support, debt: sum.debt, serviceCharge, remainder, netTotal, outside, feeCharges
   };
+}
+
+/* v676bf - THE NOTE IS READ AT PRINT, SO A MONTH ALREADY SETTLED CAN CARRY IT. A held statement stores its figures and prints them
+   as they were, so the note is not in it. The one fact that decides whether the shop sold nothing is on the slip itself: a shop with
+   takings has a "Business revenue: <shop>" line, and a shop on the cost side with no revenue line above it sold nothing. That is what
+   the player sees, so that is what the note is keyed to; the words then come from the shop's own record. */
+function shopSilentNotesForStatement(S, st) {
+  const notes = new Map();
+  const lines = st && st.businesses && Array.isArray(st.businesses.lines) ? st.businesses.lines : [];
+  if (!lines.length) return notes;
+  const shops = Array.isArray(S?.career?.businesses) ? S.career.businesses : [];
+  /* a revenue line can carry the conversion beside the name ("... Edinburgh (863 GBP at 5.2876)"), so the rate is stripped before
+     the names are compared: a shop that did sell must never be told it sold nothing. */
+  const bareName = (t) => bookName(String(t || '').replace(/\s*\([^()]*\)\s*$/, ''));
+  const withRevenue = new Set((st.incomeLines || [])
+    .map(l => String((l && l.label) || ''))
+    .filter(l => l.startsWith('Business revenue: '))
+    .map(l => bareName(l.slice('Business revenue: '.length))));
+  lines.forEach((l, i) => {
+    const label = String((l && l.label) || '');
+    const shop = shops.find(b => b && b.name && label.startsWith(`${placedShopFor(shops, b.name).label}: running costs`));
+    if (!shop) return;
+    /* a stored line's own words win. An empty note is only silence when the shop's record no longer covers that month: when
+       lastPL is that very month the record is the truth for it, and the note has to appear (his 1/1999 slip was stored before
+       the roster emptied, and the cost line printed with nothing under it). A month the record does not cover keeps its own
+       silence rather than borrowing a state that started later. */
+    const stored = l && Object.prototype.hasOwnProperty.call(l, 'note') ? String(l.note || '') : '';
+    if (stored) { notes.set(i, stored); return; }
+    const coversMonth = Number(shop.lastPL && shop.lastPL.year) === Number(st.year) && Number(shop.lastPL && shop.lastPL.month) === Number(st.month);
+    if (!coversMonth) return;
+    if (withRevenue.has(bareName(placedShopFor(shops, shop.name).label)) || withRevenue.has(bareName(shop.name))) return;
+    const note = shopSilentNote(shop);
+    if (note) notes.set(i, note);
+  });
+  return notes;
 }
 
 export function renderMonthlyCashflowSlipHtml(S) {
@@ -722,9 +802,11 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
     ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>Living basket, tuition, insurance &amp; vehicles</span><span class="figs">${signedRow(baseHousehold)}</span></div>`
       + shape.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${l.label}</span><span class="figs">${signedRow(l.amount)}</span></div>`).join('')
     : '';
+  const bizNotes = shopSilentNotesForStatement(S, st);
   const bizRows = st.businesses
     ? `<div class="doc-slip-row"><span>Your businesses</span><strong class="figs">\u2212${money(st.businesses.total)}</strong></div>`
-      + st.businesses.lines.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.label)}</span><span class="figs">\u2212${money(l.amount)}</span></div>`).join('')
+      + st.businesses.lines.map((l, i) => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.label)}</span><span class="figs">\u2212${money(l.amount)}</span></div>`
+        + (bizNotes.get(i) ? `<div class="doc-slip-row counted-row muted-row" style="padding-left:28px"><span>${esc(bizNotes.get(i))}</span><span class="figs"></span></div>` : '')).join('')
       + (st.businesses.other ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${st.businesses.other.label}</span><span class="figs">${st.businesses.other.sign}${money(st.businesses.other.amount)}</span></div>` : '')
     : '';
   return `
