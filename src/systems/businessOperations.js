@@ -386,9 +386,15 @@ export function orderStock(S, biz, qty, opts = {}) {
    ------------------------------------------------------------------ */
 export function pricingEffectFor(S, biz) {
   setBook(S, biz);
+  /* v484 - THE MIGRATION READS THE SAVED PRICE LIST BEFORE ANYTHING REWRITES IT. migrateLegacyPrices works out the move
+     from the ratio of a saved price to its standard, and ensureOpsState writes biz.prices for the operations catalogue's
+     items. For a restaurant and a gym those are the same ids the legacy list used, so calling ensureOpsState first
+     overwrote the saved 1.2 with the ops default (6/12/24 for a restaurant, 13/26/52 for a gym) before the migration
+     could read it, and the move was dropped in silence. Bakery and salon were unaffected only because their ops ids are
+     bread/pastry/cake and cut/style/colour, so the legacy product_0..2 rows survived. The migration now runs first, and
+     the ops defaults fill in afterwards. */
+  if (hasCatalog(biz.typeId)) { migrateLegacyPrices(biz); ensureOpsState(S, biz); return { revenueMult: 1, repeatRateDelta: 0, lines: [] }; }
   ensureOpsState(S, biz);
-  /* v474: cafe and software studio price on the product catalogue; the old list no longer drives revenue (a saved move is carried over once). */
-  if (hasCatalog(biz.typeId)) { migrateLegacyPrices(biz); return { revenueMult: 1, repeatRateDelta: 0, lines: [] }; }
   const cat = operationsCatalogue(biz);
   let revenueMult = 1, repeatRateDelta = 0;
   const lines = [];

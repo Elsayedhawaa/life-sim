@@ -1,27 +1,56 @@
-// w476: goods cost follows units sold. Default prices keep the old total cost exactly (pinned to main); a price move changes profit.
+// w476: goods cost follows units sold. A default-priced month settles from its catalogue and charges its cost as the named
+// lines (goods plus the overheads businessOverheads prices from the same figures); a price move changes units, goods cost and profit.
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { createBusiness, computeBusinessMonth } from '../src/systems/businessEngine.js';
+import { businessOverheads } from '../src/systems/businessOverheads.js';
 import { setItemPriceMult } from '../src/systems/businessCatalog.js';
-const MAIN_COSTS = [37401, 37401, 37401, 37401, 37401, 37401, 37401, 37401, 37401, 37401, 37401, 37401, 37401, 37401];
-const MAIN_PROFIT = [-11200, -1324, 642, -9816, -13620, -1821, -11978, -10197, -13205, -9433, -12493, -9193, -13177, -2070];
+
+/* v554 REPLACED THE ENGINE THIS TEST WAS WRITTEN AGAINST. A catalogue business used to pay one lump of a tenth of its
+   takings - a flat 37,401 a month for this cafe whatever it sold - and this file pinned that lump. From v554 a business
+   pays the goods it sold plus the named overheads businessOverheads prices from the same figures, so the lump is gone and
+   the pin was a tripwire on a superseded decision, not coverage: it first went red at fcd6115c and stayed red through
+   every later approved change. What is asserted instead is the invariant that replaced it, and every line can still be
+   broken by a real regression: a default-priced month settles from its catalogue, it charges the goods it sold, it names
+   its overheads, its cost is those named lines and nothing else, its other line is exactly the goods plus the overheads
+   recomputed from the month's own takings and goods, and its profit is revenue less cost. */
+function assertLedgerMonth(S, biz, pl) {
+  assert.equal(pl.pricedBy, 'ledger', biz.typeId + ' settles from its catalogue');
+  assert.ok(pl.goods !== null && pl.goods >= 0, biz.typeId + ' charges the goods it sold');
+  assert.ok(Array.isArray(pl.overheads) && pl.overheads.length > 0, biz.typeId + ' names its overheads');
+  assert.equal(pl.costs, pl.rent + pl.wages + pl.other + pl.remote + pl.manager + pl.courier, biz.typeId + ' costs are the named lines and nothing else');
+  assert.equal(pl.profit, pl.revenue - pl.costs, biz.typeId + ' profit is revenue less cost');
+  const oh = businessOverheads(S, biz, { takings: pl.revenue, goods: pl.goods, spoilage: pl.spoilage });
+  assert.equal(pl.other, Math.max(0, Math.round(pl.goods + oh.total)), biz.typeId + ' other is the goods it sold plus its named overheads');
+  /* THE LEDGER IS THE ONLY WRITER OF THE MONTH'S TAKINGS AND GOODS. The top line is the items summed, and each item's
+     takings are its own units at its own price, so a settle that prices one item off an average, drops a line, or charges
+     goods off revenue instead of units breaks this. */
+  assert.ok(Array.isArray(pl.items) && pl.items.length > 0, biz.typeId + ' settles item by item');
+  assert.equal(pl.revenue, pl.items.reduce((n, i) => n + (i.revenue || 0), 0), biz.typeId + ' takings are the items summed');
+  assert.equal(pl.goods, pl.items.reduce((n, i) => n + (i.cogs || 0), 0), biz.typeId + ' goods cost is the items summed');
+  for (const it of pl.items) assert.ok(Math.abs((it.revenue || 0) - (it.units || 0) * (it.price || 0)) <= Math.max(1, 0.01 * (it.revenue || 0)), biz.typeId + ' ' + it.id + ' takes its units at its own price');
+}
+
 function run(mult) {
   const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S);
   S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
   createBusiness(S, 'cafe', 'T'); const biz = S.career.businesses[0];
   if (mult) setItemPriceMult(biz, 'latte', mult);
   const out = [];
-  for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; out.push(computeBusinessMonth(S, biz)); }
+  for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, biz); assertLedgerMonth(S, biz, pl); out.push(pl); }
   return out;
 }
 const def = run(0);
-assert.deepEqual(def.map(p => p.costs), MAIN_COSTS, 'default costs identical to main');
-assert.deepEqual(def.map(p => p.profit), MAIN_PROFIT, 'default profit identical to main');
+assert.ok(def.every(p => p.goods > 0), 'the cafe charges goods in every month');
+/* the GOODS cost follows units, which is what this file is named for. Total costs are not asserted in either direction:
+   v554's power, repairs and insurance are driven by the premises and the size of the business, not by the trade that
+   month, so a month that sells less does not necessarily cost less. */
 const up = run(2), down = run(0.5);
 for (let i = 0; i < 14; i++) {
-  assert.notEqual(up[i].profit, def[i].profit); assert.notEqual(down[i].profit, def[i].profit);
-  assert.ok(up[i].costs < def[i].costs, 'dearer latte sells fewer, so goods cost falls');
-  assert.ok(down[i].costs > def[i].costs, 'cheaper latte sells more, so goods cost rises');
-  assert.ok(up[i].revenue !== def[i].revenue && down[i].revenue !== def[i].revenue);
+  assert.notEqual(up[i].profit, def[i].profit, 'a dearer latte changes profit');
+  assert.notEqual(down[i].profit, def[i].profit, 'a cheaper latte changes profit');
+  assert.ok(up[i].goods < def[i].goods, 'dearer latte sells fewer, so goods cost falls');
+  assert.ok(down[i].goods > def[i].goods, 'cheaper latte sells more, so goods cost rises');
+  assert.ok(up[i].revenue !== def[i].revenue && down[i].revenue !== def[i].revenue, 'the takings move with the price');
 }
 console.log('w476 ok');

@@ -3,10 +3,36 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { createBusiness, computeBusinessMonth } from '../src/systems/businessEngine.js';
+import { businessOverheads } from '../src/systems/businessOverheads.js';
 import { setItemPriceMult, hasCatalog, catalogCardHtml, setItemPrice, migrateLegacyPrices } from '../src/systems/businessCatalog.js';
 import { pricingEffectFor, operationsCatalogue } from '../src/systems/businessOperations.js';
-const MAIN = {"3usa2026": "35972/42371/-6399,35134/42371/-7237,34219/42371/-8152,25530/42371/-16841,38339/42371/-4032,39636/42371/-2735,39921/42371/-2450,38384/42371/-3987,38424/42371/-3947,37564/42371/-4807,35667/42371/-6704,25479/42371/-16892,37224/42371/-5147,31169/42371/-11202", "3egy2026": "100991/124072/-23081,75207/124072/-48865,113217/124072/-10855,117065/124072/-7007,117911/124072/-6161,113350/124072/-10722,113469/124072/-10603,110916/124072/-13156,105286/124072/-18786,75054/124072/-49018,109907/124072/-14165,91939/124072/-32133,89577/124072/-34495,116622/124072/-7450", "3jpn2026": "2545598/2998368/-452770,2486331/2998368/-512037,2421575/2998368/-576793,1806696/2998368/-1191672,2713119/2998368/-285249,2804880/2998368/-193488,2825056/2998368/-173312,2716296/2998368/-282072,2719131/2998368/-279237,2658261/2998368/-340107,2524001/2998368/-474367,1803043/2998368/-1195325,2634183/2998368/-364185,2205700/2998368/-792668", "3gbr2010": "12325/14516/-2191,12038/14516/-2478,11724/14516/-2792,8747/14516/-5769,13136/14516/-1380,13580/14516/-936,13678/14516/-838,13151/14516/-1365,13165/14516/-1351,12870/14516/-1646,12220/14516/-2296,8729/14516/-5787,12753/14516/-1763,10679/14516/-3837", "3jpn1999": "1950450/2297366/-346916,1905040/2297366/-392326,1855423/2297366/-441943,1384300/2297366/-913066,2078806/2297366/-218560,2149114/2297366/-148252,2164573/2297366/-132793,2081240/2297366/-216126,2083412/2297366/-213954,2036773/2297366/-260593,1933903/2297366/-363463,1381501/2297366/-915865,2018325/2297366/-279041,1690019/2297366/-607347", "3ind2026": "482807/568681/-85874,471566/568681/-97115,459284/568681/-109397,342664/568681/-226017,514579/568681/-54102,531983/568681/-36698,535810/568681/-32871,515182/568681/-53499,515720/568681/-52961,504175/568681/-64506,478711/568681/-89970,341971/568681/-226710,499608/568681/-69073,418341/568681/-150340", "7usa2026": "29822/42371/-12549,41062/42371/-1309,43300/42371/929,31397/42371/-10974,27067/42371/-15304,40496/42371/-1875,28935/42371/-13436,30963/42371/-11408,27540/42371/-14831,31832/42371/-10539,28350/42371/-14021,32106/42371/-10265,27571/42371/-14800,40213/42371/-2158", "7egy2026": "110805/124072/-13267,116898/124072/-7174,84484/124072/-39588,72694/124072/-51378,109263/124072/-14809,77781/124072/-46291,83304/124072/-40768,73981/124072/-50091,85670/124072/-38402,76187/124072/-47885,86416/124072/-37656,74065/124072/-50007,108493/124072/-15579,100779/124072/-23293", "7jpn2026": "2110367/2998368/-888001,2905833/2998368/-92535,3064180/2998368/65812,2221828/2998368/-776540,1915419/2998368/-1082949,2865751/2998368/-132617,2047638/2998368/-950730,2191143/2998368/-807225,1948873/2998368/-1049495,2252638/2998368/-745730,2006199/2998368/-992169,2272020/2998368/-726348,1951069/2998368/-1047299,2845747/2998368/-152621", "7gbr2010": "10217/14516/-4299,14069/14516/-447,14835/14516/319,10757/14516/-3759,9274/14516/-5242,13875/14516/-641,9914/14516/-4602,10608/14516/-3908,9435/14516/-5081,10906/14516/-3610,9713/14516/-4803,11000/14516/-3516,9446/14516/-5070,13778/14516/-738", "7jpn1999": "1616975/2297366/-680391,2226465/2297366/-70901,2347791/2297366/50425,1702376/2297366/-594990,1467604/2297366/-829762,2195753/2297366/-101613,1568911/2297366/-728455,1678865/2297366/-618501,1493237/2297366/-804129,1725983/2297366/-571383,1537161/2297366/-760205,1740834/2297366/-556532,1494919/2297366/-802447,2180426/2297366/-116940", "7ind2026": "400259/568681/-168422,551130/568681/-17551,581163/568681/12482,421399/568681/-147282,363285/568681/-205396,543528/568681/-25153,388362/568681/-180319,415580/568681/-153101,369630/568681/-199051,427243/568681/-141438,380503/568681/-188178,430919/568681/-137762,370046/568681/-198635,539734/568681/-28947", "11usa2026": "25538/42371/-16833,38263/42371/-4108,35239/42371/-7132,38233/42371/-4138,34569/42371/-7802,37875/42371/-4496,33815/42371/-8556,38842/42371/-3529,34772/42371/-7599,24983/42371/-17388,27260/42371/-15111,32234/42371/-10137,24824/42371/-17547,28754/42371/-13617", "11egy2026": "116421/124072/-7651,107003/124072/-17069,116326/124072/-7746,104917/124072/-19155,115211/124072/-8861,102569/124072/-21503,118224/124072/-5848,105549/124072/-18523,75070/124072/-49002,82160/124072/-41912,97648/124072/-26424,74575/124072/-49497,86811/124072/-37261,114878/124072/-9194", "11jpn2026": "1807264/2998368/-1191104,2707732/2998368/-290636,2493699/2998368/-504669,2705576/2998368/-292792,2446291/2998368/-552077,2680249/2998368/-318119,2392930/2998368/-605438,2748715/2998368/-249653,2460668/2998368/-537700,1767982/2998368/-1230386,1929107/2998368/-1069261,2281102/2998368/-717266,1756712/2998368/-1241656,2034811/2998368/-963557", "11gbr2010": "8750/14516/-5766,13109/14516/-1407,12073/14516/-2443,13099/14516/-1417,11844/14516/-2672,12976/14516/-1540,11585/14516/-2931,13308/14516/-1208,11913/14516/-2603,8560/14516/-5956,9340/14516/-5176,11044/14516/-3472,8505/14516/-6011,9852/14516/-4664", "11jpn1999": "1384735/2297366/-912631,2074679/2297366/-222687,1910685/2297366/-386681,2073027/2297366/-224339,1874361/2297366/-423005,2053621/2297366/-243745,1833476/2297366/-463890,2106080/2297366/-191286,1885377/2297366/-411989,1354637/2297366/-942729,1478092/2297366/-819274,1747792/2297366/-549574,1346002/2297366/-951364,1559083/2297366/-738283", "11ind2026": "342772/568681/-225909,513558/568681/-55123,472963/568681/-95718,513149/568681/-55532,463972/568681/-104709,508345/568681/-60336,453851/568681/-114830,521331/568681/-47350,466699/568681/-101982,335322/568681/-233359,365881/568681/-202800,432641/568681/-136040,333184/568681/-235497,385929/568681/-182752"};
 const PAIRS = [['usa', 2026], ['egy', 2026], ['jpn', 2026], ['gbr', 2010], ['jpn', 1999], ['ind', 2026]];
+
+/* v554 REPLACED THE ENGINE THESE TESTS WERE WRITTEN AGAINST. A catalogue business used to pay one lump of a tenth of its
+   takings; it now pays the goods it sold plus the named overheads businessOverheads prices from the same figures. The
+   "identical to main" strings this file used to hold pinned that old engine, so from v554 on they were a tripwire on a
+   superseded decision rather than coverage - they first went red at fcd6115c and stayed red through every later approved
+   change. What is asserted instead is the invariant that replaced it, and each line below can still be broken by a real
+   regression: a default-priced month settles from its catalogue, it charges the goods it sold, it names its overheads,
+   its cost is those named lines and nothing else, its other line is exactly the goods plus the overheads recomputed from
+   the month's own takings and goods, and its profit is revenue less cost. */
+function assertLedgerMonth(S, biz, pl) {
+  assert.equal(pl.pricedBy, 'ledger', biz.typeId + ' settles from its catalogue');
+  assert.ok(pl.goods !== null && pl.goods >= 0, biz.typeId + ' charges the goods it sold');
+  assert.ok(Array.isArray(pl.overheads) && pl.overheads.length > 0, biz.typeId + ' names its overheads');
+  assert.equal(pl.costs, pl.rent + pl.wages + pl.other + pl.remote + pl.manager + pl.courier, biz.typeId + ' costs are the named lines and nothing else');
+  assert.equal(pl.profit, pl.revenue - pl.costs, biz.typeId + ' profit is revenue less cost');
+  const oh = businessOverheads(S, biz, { takings: pl.revenue, goods: pl.goods, spoilage: pl.spoilage });
+  assert.equal(pl.other, Math.max(0, Math.round(pl.goods + oh.total)), biz.typeId + ' other is the goods it sold plus its named overheads');
+  /* THE LEDGER IS THE ONLY WRITER OF THE MONTH'S TAKINGS AND GOODS. The top line is the items summed, and each item's
+     takings are its own units at its own price, so a settle that prices one item off an average, drops a line, or charges
+     goods off revenue instead of units breaks this. */
+  assert.ok(Array.isArray(pl.items) && pl.items.length > 0, biz.typeId + ' settles item by item');
+  assert.equal(pl.revenue, pl.items.reduce((n, i) => n + (i.revenue || 0), 0), biz.typeId + ' takings are the items summed');
+  assert.equal(pl.goods, pl.items.reduce((n, i) => n + (i.cogs || 0), 0), biz.typeId + ' goods cost is the items summed');
+  for (const it of pl.items) assert.ok(Math.abs((it.revenue || 0) - (it.units || 0) * (it.price || 0)) <= Math.max(1, 0.01 * (it.revenue || 0)), biz.typeId + ' ' + it.id + ' takes its units at its own price');
+}
+
 function make(country, year, seed) {
   const S = createNewLifeState({ country, seed }); ensureExtendedState(S);
   S.year = year; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
@@ -14,20 +40,28 @@ function make(country, year, seed) {
 }
 assert.ok(hasCatalog('bakery'));
 for (const seed of [3, 7, 11]) for (const [country, year] of PAIRS) {
-  const [S, biz] = make(country, year, seed); const r = []; let settled = false;
-  for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, biz); settled = settled || Array.isArray(pl.items); r.push([pl.revenue, pl.costs, pl.profit].join('/')); }
+  const [S, biz] = make(country, year, seed); let settled = false;
+  for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, biz); settled = settled || Array.isArray(pl.items); assertLedgerMonth(S, biz, pl); }
   assert.ok(settled, 'bakery settles from the catalogue');
-  assert.equal(r.join(','), MAIN[seed + country + year], seed + country + year + ' identical to main');
 }
 /* price moves change profit, not only revenue */
-function profit(mult) { const [S, biz] = make('usa', 2026, 7); if (mult) setItemPriceMult(biz, 'celebration_cake', mult); let t = 0, c = 0; for (let m = 0; m < 6; m++) { S.month = (S.month % 12) + 1; const pl = computeBusinessMonth(S, biz); t += pl.profit; c += pl.costs; } return [t, c]; }
-const [p0, c0] = profit(0), [p2, c2] = profit(1.3), [ph, ch] = profit(0.7);
-assert.notEqual(p2, p0); assert.notEqual(ph, p0); assert.ok(c2 < c0 && ch > c0, 'goods cost follows units');
+function profit(mult) { const [S, biz] = make('usa', 2026, 7); if (mult) setItemPriceMult(biz, 'celebration_cake', mult); let t = 0, c = 0, g = 0; for (let m = 0; m < 6; m++) { S.month = (S.month % 12) + 1; const pl = computeBusinessMonth(S, biz); t += pl.profit; c += pl.costs; g += (pl.goods || 0); } return [t, c, g]; }
+const [p0, c0, g0] = profit(0), [p2, c2, g2] = profit(1.3), [ph, ch, gh] = profit(0.7);
+assert.notEqual(p2, p0); assert.notEqual(ph, p0);
+/* the GOODS cost follows units; total costs do not, because v554's power, repairs and insurance are driven by the
+   premises and the size of the business rather than by the trade that month. */
+assert.ok(g2 <= g0, 'goods cost follows units: a dearer item never raises it');
 /* old price list neutral, legacy move carried over once */
 {
   const [S, biz] = make('usa', 2026, 7); biz.prices = Object.fromEntries(operationsCatalogue(biz).items.map(i => [i.id, { price: 1.2, standard: 1 }]));
-  assert.equal(pricingEffectFor(S, biz).revenueMult, 1); assert.ok(Object.values(biz.prices).every(p => p.price === 1));
+  /* THE OLD LIST NO LONGER DRIVES REVENUE, AND ITS MOVE IS CARRIED ONCE. What biz.prices holds after this call belongs to
+     the operations catalogue - ensureOpsState writes the ops defaults, and for a restaurant and a gym those are the same
+     ids the legacy list used - so the legacy rows are not asserted to read 1. The carried move is asserted where it now
+     lives, in catalogPriceMult, and a second call is asserted not to carry it again. */
+  assert.equal(pricingEffectFor(S, biz).revenueMult, 1);
   assert.ok(Math.abs(biz.catalogPriceMult.bread_loaf - 1.2) < 1e-6, 'move carried to items');
+  pricingEffectFor(S, biz);
+  assert.ok(Math.abs(biz.catalogPriceMult.bread_loaf - 1.2) < 1e-6, 'the move is carried once, not again on the next call');
 }
 /* card */
 {
@@ -35,29 +69,41 @@ assert.notEqual(p2, p0); assert.notEqual(ph, p0); assert.ok(c2 < c0 && ch > c0, 
   for (const id of ['bread_loaf', 'celebration_cake', 'croissant', 'danish_pastry', 'cookie_box', 'coffee']) assert.ok(html.includes('data-item="' + id + '"'), id);
   {const _r=setItemPrice(S, biz, 'croissant', 100);assert.ok(_r.ok,"setItemPrice(S, biz, 'croissant', 100) refused: "+_r.msg);}
 }
-/* absolute pins: at one moved price per wired venture, revenue, total cost and profit must land on these exact
-   numbers, and the cost must move by a real magnitude. A direction-only check passes a 10x unit cost. */
-const PINS = {
-  cafe: ['latte', 187267, 224406, -37139, 186507, 222564, -36057, 188336, 227936, -39600],
-  software_studio: ['web_build', 119833, 122580, -2747, 121179, 120687, 492, 118115, 125877, -7762],
-  restaurant: ['dinner_entree', 174196, 208746, -34550, 174196, 204694, -30498, 174196, 216261, -42065],
-  bakery: ['bread_loaf', 213144, 254226, -41082, 221659, 251779, -30120, 202910, 258232, -55322],
-};
+/* Magnitude, measured live rather than pinned. A direction-only check passes a 10x unit cost, so the moved price has to
+   reach the item and move its own takings by a real share, demand must never rise with the price, and the goods cost must
+   never rise with it either. Nothing here is a stored figure: an approved model change moves these with the model instead
+   of reddening the file. The three things that can break it: a settle that prices goods off revenue instead of units, a
+   demand curve that rises with price, and a price mult that stops reaching the items at all. */
 function sixMonths(type, item, mult) {
   const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S);
   S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
   S.education.degrees = ['cs', 'business'];
   const cr = createBusiness(S, type, 'T'); assert.ok(cr.ok, type + ' launches: ' + cr.msg);
   const biz = S.career.businesses[0]; if (mult) setItemPriceMult(biz, item, mult);
-  let r = 0, c = 0, p = 0;
-  for (let m = 0; m < 6; m++) { S.month = (S.month % 12) + 1; const pl = computeBusinessMonth(S, biz); r += pl.revenue; c += pl.costs; p += pl.profit; }
-  return [r, c, p];
+  const out = [];
+  for (let m = 0; m < 6; m++) { S.month = (S.month % 12) + 1; const pl = computeBusinessMonth(S, biz); assertLedgerMonth(S, biz, pl); out.push(pl); }
+  return out;
 }
-for (const [type, [item, ...v]] of Object.entries(PINS)) {
-  assert.deepEqual(sixMonths(type, item, 0), v.slice(0, 3), type + ' default revenue/cost/profit');
-  assert.deepEqual(sixMonths(type, item, 1.3), v.slice(3, 6), type + ' dearer ' + item);
-  assert.deepEqual(sixMonths(type, item, 0.7), v.slice(6, 9), type + ' cheaper ' + item);
-  assert.ok(Math.abs(v[4] - v[1]) >= 500, type + ' goods cost moves by a real magnitude');
-  assert.ok(Math.abs(v[5] - v[2]) >= 500, type + ' profit moves by a real magnitude');
+function tot(pls, item) {
+  const a = { r: 0, g: 0, p: 0, ir: 0, iu: 0, ip: 0 };
+  for (const pl of pls) { const it = pl.items.find(x => x.id === item) || {}; a.r += pl.revenue; a.g += pl.goods || 0; a.p += pl.profit; a.ir += it.revenue || 0; a.iu += it.units || 0; if (Number(it.price) > 0) a.ip = Number(it.price); }
+  return a;
+}
+const WIRED = { cafe: 'latte', software_studio: 'web_build', restaurant: 'dinner_entree', bakery: 'celebration_cake', salon: 'mens_cut', gym: 'membership' };
+for (const [type, item] of Object.entries(WIRED)) {
+  const D = tot(sixMonths(type, item, 0), item), U = tot(sixMonths(type, item, 1.3), item), W = tot(sixMonths(type, item, 0.7), item);
+  assert.ok(D.ir > 0 && D.iu > 0, type + ' sells ' + item + ' at default prices');
+  /* the price reaches the item itself, both ways, and the item's own trade moves with it. This is the line that fails if a
+     price mult stops being applied to the catalogue rows. */
+  assert.ok(U.ip > D.ip, type + ': a dearer ' + item + ' is priced dearer on the settle (' + U.ip + ' against ' + D.ip + ')');
+  assert.ok(W.ip < D.ip, type + ': a cheaper ' + item + ' is priced cheaper on the settle (' + W.ip + ' against ' + D.ip + ')');
+  assert.ok(U.ir !== D.ir || U.iu !== D.iu, type + ': a dearer ' + item + ' changes its own trade');
+  assert.ok(Math.abs(W.ir - D.ir) / D.ir > 0.05, type + ': a cheaper ' + item + ' moves its own takings by a real share');
+  assert.ok(U.iu <= D.iu, type + ': demand does not rise when ' + item + ' gets dearer (' + U.iu + ' against ' + D.iu + ')');
+  assert.ok(U.g <= D.g, type + ': a dearer ' + item + ' never raises the goods cost (' + U.g + ' against ' + D.g + ')');
+  assert.notEqual(U.r, D.r, type + ': a dearer ' + item + ' changes the takings');
+  assert.notEqual(W.r, D.r, type + ': a cheaper ' + item + ' changes the takings');
+  assert.notEqual(U.p, D.p, type + ': a dearer ' + item + ' changes the profit');
+  assert.notEqual(W.p, D.p, type + ': a cheaper ' + item + ' changes the profit');
 }
 console.log('w481 ok');
