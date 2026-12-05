@@ -793,15 +793,32 @@ export function tenancyMonthsPaid(t) {
 /* v676u - WHY THE RENT DID NOT COME IN, IN THE TENANT'S OWN NUMBERS. A miss line that gives only the amount leaves the player to
    work out whether the tenant is late or cannot pay; those are different problems and the fix is different. The rent is compared
    with the pay the roll itself reads, so the sentence cannot disagree with the roll. */
+/* v676v - WHAT THE RENT IS AGAINST THE PAY, BESIDE THE RELIABILITY NUMBER. Reliability says how often he pays on time; it says nothing
+   about whether the rent is even payable from his wage, which is what decides the tenancy's future. One measure, used by the card and by
+   the miss line, so the two cannot disagree with the roll that reads the same two numbers. */
+export function rentPayRatio(S, prop, t) {
+  const pay = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
+  const rent = effectiveMonthlyRentNative(S, prop);
+  if (!(pay > 0)) return { pay: 0, rent, times: 0, pct: 0 };
+  const times = rent / pay;
+  return { pay, rent, times, pct: Math.round(times * 100) };
+}
+function timesWord(times) {
+  return times >= 10 ? String(Math.round(times)) : String(Math.round(times * 10) / 10);
+}
+export function rentAffordabilityClause(S, prop, t) {
+  const r = rentPayRatio(S, prop, t);
+  if (!(r.pay > 0)) return '';
+  if (r.times > 1) return `the rent is ${timesWord(r.times)} times their pay`;
+  return `the rent takes ${r.pct}% of their pay`;
+}
+
 export function missReasonClause(S, prop, t) {
   const cid = prop?.country || S?.country;
-  const pay = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
-  const rentNative = effectiveMonthlyRentNative(S, prop);
-  if (!(pay > 0)) return 'They have no job this month, so there is no pay to take it from.';
-  if (rentNative > pay / 3) {
-    const times = rentNative / pay;
-    const shown = times >= 10 ? Math.round(times) : Math.round(times * 10) / 10;
-    return `They earn ${formatMoney(pay, cid)} a month, so the rent is ${shown} times their pay.`;
+  const r = rentPayRatio(S, prop, t);
+  if (!(r.pay > 0)) return 'They have no job this month, so there is no pay to take it from.';
+  if (r.times > 1 / 3) {
+    return `They earn ${formatMoney(r.pay, cid)} a month, so ${rentAffordabilityClause(S, prop, t)}.`;
   }
   return 'Their pay covers the rent, so this is a late payment, not a shortfall.';
 }

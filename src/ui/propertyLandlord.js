@@ -10,7 +10,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
-  landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability,
+  landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability,
   leaseRenewalDeadline
 } from '../systems/propertyLandlord.js';
 
@@ -110,11 +110,14 @@ function renderTenantCardHtml(S, prop) {
        share of months he actually paid, and the count says it plainly. */
     const relWord = tenancyPaymentStanding(t);
     const monthsPaid = tenancyMonthsPaid(t);
+    /* v676v - AFFORDABILITY BESIDE RELIABILITY. Reliability says how often he pays; it does not say whether the rent can come out of
+       his wage at all. The card now prints both, and the second one is the same measure the month's roll reads. */
+    const affordClause = rentAffordabilityClause(S, prop, t);
     /* v223 T-tenant - a tenant out of work is not "a Driver earning N": the pay is gone, so the line says so and drops it. A count of
        late payments prints only above 0 (a jobless tenant's arrears are not late payments, the engine books them apart). */
     tenantLine = `
       <div style="margin:6px 0">
-        <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100 · Tenancy standing ${esc(relWord)} (${monthsPaid} of ${t.monthsHere} months paid on time)
+        <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100${affordClause ? ` · Affordability: ${esc(affordClause)}` : ''} · Tenancy standing ${esc(relWord)}${t.monthsHere > 0 ? ` (${monthsPaid} of ${t.monthsHere} months paid on time)` : ''}
         <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(t.arrearsLocal || 0, S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work` : ''}</span>
       </div>`;
   } else {
