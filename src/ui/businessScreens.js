@@ -2141,49 +2141,56 @@ export function renderLaunchScreen(S, bp, uiState) {
   const launchNet = districtQuote.ok && districtQuote.district
     ? districtQuote.firstMonth - districtQuote.firstGoods - districtQuote.payroll - districtQuote.rent - (districtQuote.running ? districtQuote.running.total : 0)
     : 0;
-  const pm = preview && preview.pl ? preview.pl : null;
+  /* v676cp - WHICH MONTH IS "A MONTH". A business that has traded carries a settled month on its card, and this screen priced a
+     fresh launch of the same trade beside it, so two different months both read "A month" and neither said which it was. Where a
+     month has settled, this screen prints that month - the card's own record, through the same writer - and says which month it
+     was; where none has, it says the figure is the month as it opens. */
+  const settledPL = (() => {
+    const pl = bp && bp.lastPL;
+    return pl && ['revenue', 'costs', 'tax', 'net'].every(k => typeof pl[k] === 'number' && Number.isFinite(pl[k])) ? pl : null;
+  })();
+  const pmSettled = !!settledPL;
+  const pm = settledPL || (preview && preview.pl ? preview.pl : null);
   /* the rows are the settle's own lines, and the bottom line is their sum: whatever the month charges beyond goods, wages,
      the manager and rent goes in one named line, so the card can never print a total that is not its parts */
-  const pmSafety = pm ? Math.round(Number(pm.safetyCost) || 0) : 0;
   /* v676bl - EVERY COST ROW IS A FIELD THE ENGINE SET, NOT A REMAINDER. The old single row was "whatever is left", so it
      printed the power, repairs, insurance, card and waste bill WITH the month's tax inside it and net of staff savings: on the
      fruit stall it read 6,521 where the bill is 4,653 and the tax 3,005. The rows are now the named overhead lines, the trade's
      own cost (what it buys and the services it runs on), its tax, its staff savings as a credit, and - only when the engine
      charged something with no name - a named remainder, computed last so the rows still add to the bottom line. */
-  const pmBillLines = pm && Array.isArray(pm.overheads) ? pm.overheads : [];
-  const pmBill = pmBillLines.reduce((a, l) => a + (Number(l.amount) || 0), 0);
+  /* v676cp - ONE ROW SET, ONE WRITER. The plan used to build its own rows and then compute an "Other charges" remainder against
+     pm.net, which forced the column to agree with the total whatever the total was: a plug that hides a wrong total instead of
+     showing it, and a second writer of a figure the business card already prints. The plan now prints the month's own cost
+     lines from businessCostLines - the single writer the card reads - and its bottom line is the takings less those lines less
+     the tax. Nothing on this screen is computed against the total, so the column and the total agree because there is one of
+     each, not because a plug was fitted. */
+  const planCostRows = pm ? businessCostLines(pm) : [];
   const pmTax = pm ? Math.round(Number(pm.tax) || 0) : 0;
-  const pmSavings = pm ? Math.round(Number(pm.staffSavings) || 0) : 0;
-  const pmTradeCost = pm ? Math.round(Number(pm.tradeCost) || 0) : 0;
-  const pmGoods = pm ? Math.round(Number(pm.goods) || 0) : 0;
   const sellsStock = !!(stockPlan && stockPlan.ok);
-  const pmOther = pm ? Math.round((Number(pm.revenue) || 0) - pmGoods - (Number(pm.wages) || 0) - (Number(pm.manager) || 0) - (Number(pm.rent) || 0) - pmSafety - pmBill - pmTradeCost - pmTax + pmSavings - (Number(pm.net) || 0)) : 0;
-  /* a zero inside a bill's breakdown is not a charge: the lines that cost nothing are left out of the words */
-  const billBasis = pmBillLines.filter(l => Math.round(Number(l.amount) || 0) > 0).map(l => `${l.label} ${money(S, Math.round(Number(l.amount) || 0), country)}`).join(' · ');
+  const hasGoodsRow = planCostRows.some(l => l.id === 'goods');
   const districtMonth = pm ? `
-      ${row('Takings, first month', money(S, pm.revenue, country), 'strong', districtQuote.district ? `${Math.round(100 * pm.revenue / Math.max(1, districtQuote.door))}% of the ${money(S, districtQuote.door, country)} the street trades once it knows the shop` : '')}
-      ${pmGoods > 0 ? row('Goods for what it sells', money(S, pmGoods, country))
-        : (sellsStock ? row('Goods for what it sells', 'not priced yet', '', 'this trade sells stock and the month charges nothing for it, so the figures below are its costs alone') : '')}
-      ${row('Payroll', money(S, pm.wages, country), '', `${(preview.biz.staff || []).length} on the payroll`)}
-      ${(pm.manager || 0) > 0 ? row('Manager', money(S, pm.manager, country)) : ''}
-      ${row('Rent', money(S, pm.rent, country), '', districtQuote.unit ? districtQuote.unit.label : '')}
-      ${pmSafety ? row('Robbery loss', money(S, pmSafety, country), '', 'taken, after what security stopped') : ''}
-      ${pmBill > 0 ? row('Overheads', money(S, pmBill, country), '', billBasis) : ''}
-      ${pmTradeCost > 0 ? row('Trade costs', money(S, pmTradeCost, country), '', 'what this trade buys and the services it runs on, from the catalogue cost for the trade') : ''}
+      ${row('Takings', money(S, pm.revenue, country), 'strong', (!pmSettled && districtQuote.district) ? `${Math.round(100 * pm.revenue / Math.max(1, districtQuote.door))}% of the ${money(S, districtQuote.door, country)} the street trades once it knows the shop` : '')}
+      ${planCostRows.filter(l => l.id !== 'goods').map(l => row(l.id === 'wages' ? 'Payroll' : l.label, l.amount < 0 ? `+${money(S, -l.amount, country)}` : money(S, l.amount, country), '', l.detail || '')).join('')}
+      ${planCostRows.filter(l => l.id === 'goods').map(l => row('Goods for what it sells', money(S, l.amount, country), '', l.detail || '')).join('')}
+      ${(!hasGoodsRow && sellsStock) ? row('Goods for what it sells', 'not priced yet', '', 'this trade sells stock and the month charges nothing for it, so the figures below are its costs alone') : ''}
       ${pmTax > 0 ? row('Tax', money(S, pmTax, country)) : ''}
-      ${pmSavings > 0 ? row('Staff savings', signed(S, -pmSavings, country), '', 'what the rota saved against the reference crew') : ''}
-      ${pmOther ? row('Other charges', money(S, pmOther, country)) : ''}
       ${row('A month', signed(S, Math.round(pm.net), country), pm.net < 0 ? 'neg' : 'total')}
       ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, moved out of the shop's cash into stock`) : ''}
       ${pm && Number(pm.shelfPaidFromMonth) > 0 ? row('Kept in the shop for stock', money(S, pm.shelfPaidFromMonth, country), '', 'paid for the shelf out of the first month, before it reached you') : ''}
-      ${districtQuote.district ? `<div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : ''}` : '';
+      ${(!pmSettled && districtQuote.district) ? `<div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : ''}` : '';
+  /* v676cp - the company plan reads the same writer, and "Other costs" stops being a remainder floored at zero: a month whose
+     named parts overshot its costs used to print a column that added up to something else. The lines are the month's own now,
+     and when they do not add up to the month's costs the screen prints the cost as one honest figure rather than bending a row
+     to fit it. */
+  const modelRowSet = (m) => {
+    const lines = businessCostLines(m || {});
+    const sum = Math.round(lines.reduce((a, l) => a + l.amount, 0));
+    if (!lines.length || Math.abs(sum - Math.round(Number((m || {}).costs) || 0)) > 1) return null;
+    return lines.map(l => row(l.id === 'wages' ? 'Payroll' : l.label, l.amount < 0 ? `+${money(S, -l.amount, country)}` : money(S, l.amount, country), '', l.detail || '')).join('');
+  };
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}
-      ${row('Payroll', money(S, m.wages || 0, country), '', `${num(m.staff || 0)} on the payroll`)}
-      ${(m.rent || 0) > 0 ? row('Rent', money(S, m.rent, country)) : ''}
-      ${(m.manager || 0) > 0 ? row('Manager', money(S, m.manager, country)) : ''}
-      ${row('Other costs', money(S, Math.max(0, (m.costs || 0) - (m.wages || 0) - (m.rent || 0) - (m.manager || 0) - (m.courier || 0)), country))}
-      ${Number(m.courier) > 0 ? row('Courier', money(S, Math.round(Number(m.courier) || 0), country)) : ''}
+      ${modelRowSet(m) || row('Running costs', money(S, m.costs || 0, country), '', 'priced as one figure here; its parts are not held for this one')}
       ${(m.tax || 0) > 0 ? row('Tax', money(S, m.tax, country)) : ''}
       ${row('Profit', signed(S, m.net, country), 'total')}` : '<div class="bd-empty">No month priced for this one</div>';
   /* THE DEGREE HE IS MISSING SITS AT THE TOP OF THE CARD. On a contracting company the only thing the card could say was
@@ -2219,7 +2226,9 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${staffNote}
     ${company ? '' : `${districtRows ? `${sectionHead('Where it trades')}
     ${districtRows}` : ''}
-    ${sectionHead('The month')}
+    ${sectionHead(pmSettled ? 'The month that settled' : 'The month')}
+    ${pmSettled ? `<div class="bd-note">${esc(monthName(pm.year, pm.month))}, the month this one last traded. Its card reads the same month.</div>`
+      : (pm ? `<div class="bd-note">As it opens: the first month's takings and costs, before any month of this one has settled. Its card reads a month once one has.</div>` : '')}
     ${pm ? districtMonth : opens(headMonth)}`}
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
     ${owned.map(b => { const bm = monthOf(S, b).net; return `<button class="bd-biz" data-action="biz-open" data-biz="${esc(b.id)}">
