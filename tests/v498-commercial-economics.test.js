@@ -46,19 +46,17 @@ for (const [city, uses] of Object.entries(COMMERCIAL_MARKET.egy_2026)) {
     ok(row.basis === 'asking' || row.basis === 'report', `${city} ${use} does not say whether it is a report or an asking price`);
   }
 }
-ok(commercialFor('egy', 2026, 'Alexandria', 'office').basis === 'asking', 'Alexandria office is asking prices only and must say so');
-ok(commercialFor('egy', 2026, 'Fifth Settlement', 'office').salePerSqm === 210000, 'Fifth Settlement office sale figure is wrong');
-ok(commercialFor('egy', 2026, 'New Cairo', 'office_grade_a').basis === 'report', 'the Grade A rent is a report, not an asking price');
+ok(commercialFor('egy', 'Alexandria', 'office').basis === 'asking', 'Alexandria office is asking prices only and must say so');
+ok(commercialFor('egy', 'Fifth Settlement', 'office').salePerSqm === 210000, 'Fifth Settlement office sale figure is wrong');
+ok(commercialFor('egy', 'New Cairo', 'office_grade_a').basis === 'report', 'the Grade A rent is a report, not an asking price');
 
 /* 4. a district with nothing sourced refuses rather than borrowing */
-ok(commercialFor('egy', 2026, 'Giza', 'office') === null, 'Giza has no commercial sheet and must return null');
+ok(commercialFor('egy', 'Giza', 'office') === null, 'Giza has no commercial sheet and must return null');
 const mallNC = finishedValuePerSqm('egy', 2026, 'New Cairo', 'mall');
 ok(mallNC && mallNC.basis === 'asking', 'a mall value comes from the mall sale index and says it is an asking price');
 ok(mallNC.perSqm !== shopNC.perSqm, 'a mall value must not be the shop rate');
 ok(finishedValuePerSqm('egy', 2026, 'Giza', 'office') === null, 'an office in an unsourced district must not fall back to residential');
-/* test updated for v697, not a fault fixed: the United States now has a national row, so it is no longer the example of a country with no sheet. A country code no sheet can ever carry pins the guarantee without naming a real country, so it survives any country gaining a sheet: no row at either level is null, never a fallback. */
-ok(commercialFor('zzz', 2026, 'New Cairo', 'office') === null, 'a country with no commercial sheet must return null');
-ok(commercialFor('zzz', 1990, 'Nowhere', 'shop') === null, 'a country with no commercial sheet must return null in any year and for any use');
+ok(commercialFor('zzz', 'New Cairo', 'office') === null, 'a country with no commercial sheet must return null');
 
 /* 5. the measures the card discloses */
 ok(DEVELOPMENT_MEASURES.lettableFactor === 0.82, 'lettable share is not the disclosed 82%');

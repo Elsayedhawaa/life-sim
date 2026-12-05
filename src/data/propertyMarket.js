@@ -581,9 +581,15 @@ export const DEVELOPMENT_MEASURES = {
 };
 
 /* The commercial sheet for one district and use, or null when nothing is sourced for it. A caller that gets null
-   refuses the build rather than borrowing a neighbour's number. */
-export function commercialFor(country, era, city, use) {
-  const sheet = COMMERCIAL_MARKET[country + '_' + era] || COMMERCIAL_MARKET[country + '_2026'];
+   refuses the build rather than borrowing a neighbour's number.
+   v701 RULING (parent, 5 Dec 2026): "the sheet is a 2026 base rate, eraFactor converts it, and no function should take a
+   year it does not read. That is the same family as the dead constants, a parameter that pretends to do work."
+   It took a year and read it: the key was country + '_' + era, no sheet is keyed by any year but 2026, so every era fell
+   through to the 2026 row and the year did nothing here while eraFactor did the work at the caller. The argument is gone.
+   A per-era sheet would be a different design (a 1998 Cairo rent sourced as a 1998 rent), and if one ever lands it comes
+   back as an explicit lookup rather than as an argument nobody's data answers. */
+export function commercialFor(country, city, use) {
+  const sheet = COMMERCIAL_MARKET[country + '_2026'];
   if (!sheet) return null;
   /* v697 - THE CITY ROW FIRST, THEN THE COUNTRY'S NATIONAL ROW, AND ONLY THEN NOTHING. A country whose rents are sourced
      nationally (the United States) carries one row under _national; a city row, when one is ever sourced, answers first. */
@@ -618,7 +624,7 @@ export function finishedValuePerSqm(country, era, city, use, districtName) {
     const m = mallValuePerSqm();
     return m ? { ...m } : null;
   }
-  const c = commercialFor(country, era, city, use === 'shop' ? 'shop' : 'office');
+  const c = commercialFor(country, city, use === 'shop' ? 'shop' : 'office');
   return c && c.salePerSqm > 0 ? { perSqm: c.salePerSqm, basis: c.basis, source: c.source } : null;
 }
 

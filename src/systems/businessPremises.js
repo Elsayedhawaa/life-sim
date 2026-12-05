@@ -550,7 +550,7 @@ export function commercialRentPerSqm(S, city, countryId, use) {
      city it sits in. */
   const raw = String(city || '').toLowerCase().trim();
   let key = CITY_SHEET_ALIAS[raw] || city;
-  if (!commercialFor(countryId, S.year, key, use)) {
+  if (!commercialFor(countryId, key, use)) {
     const asCity = cityForDistrict(city, countryId, S.year);
     if (asCity) key = CITY_SHEET_ALIAS[String(asCity).toLowerCase().trim()] || asCity;
   }
@@ -559,13 +559,13 @@ export function commercialRentPerSqm(S, city, countryId, use) {
      card. Every other property figure in the game (buildCostFor, the sale figures) is moved to the era by eraFactor, so the
      rent is moved the same way and the two ends of one card are finally in the same money. */
   const era = eraFactor(countryId, S.year);
-  const row = commercialFor(countryId, S.year, key, use);
+  const row = commercialFor(countryId, key, use);
   if (row && Number(row.rentPerSqm) > 0) return { perSqm: Math.max(1, Math.round(row.rentPerSqm * era)), basis: row.basis || 'asking', source: row.source || '' };
   if (use === 'industrial' && countryId === 'egy') {
     /* SANAD, 30 Oct 2026: median EGP 200 a m2 a month for a ready warehouse in 10th of Ramadan. Moved to this city by the
        ratio its shop rent bears to Cairo's, which is the only city-to-city commercial ratio the game has. */
-    const here = commercialFor(countryId, S.year, key, 'shop');
-    const cairo = commercialFor(countryId, S.year, 'new_cairo', 'shop');
+    const here = commercialFor(countryId, key, 'shop');
+    const cairo = commercialFor(countryId, 'new_cairo', 'shop');
     const ratio = here && cairo && here.rentPerSqm > 0 && cairo.rentPerSqm > 0 ? here.rentPerSqm / cairo.rentPerSqm : 1;
     return { perSqm: Math.max(1, Math.round(200 * ratio * era)), basis: 'asking', source: 'SANAD warehouse leases, 30 Oct 2026, median 200 EGP a m2 a month in 10th of Ramadan, moved to this era' };
   }
