@@ -133,7 +133,7 @@ import {
   BNPL_PROVIDERS,
   CAR_INSURANCE_TIERS, carInsuranceLaw, carInsuranceLawSentence, carInsuranceHistoryLine,
   CAR_LICENCE_RULES,
-  shopAvailableIn,
+  shopAvailableIn, brandStockedIn,
 } from '../data/megaCarsAndShop.js';
 import { shopItemCondition, conditionWord, effectiveResaleLocal, repairCostLocal, partsPayoutLocal, isConsumableItem, repairScarcityFactor } from '../systems/shopWearOut.js';
 import {
@@ -6789,7 +6789,13 @@ function shopEmptyHtml(S, { selCat, eraSel, q, catItems }) {
   return `<div class="shop-empty"><strong>${esc(head)}</strong>${body ? `<span>${esc(body)}</span>` : ''}</div>`;
 }
 function renderShoppingMallSubtabHtml(S, uiState) {
-  const eraItems = SHOP_MEGA_CATALOG.filter(i => shopAvailableIn(i, S.year));
+  /* v676s - THE SHELF HOLDS ONLY WHAT THE SHOP STOCKS. v674g taught the purchase guard that a retailer's rows are on sale only
+     where and when that retailer traded, but the list still printed the whole global catalogue, so a 1998 Cairo shop showed 218
+     rows, one of them an IKEA row it would refuse at the till, and a 2026 Cairo shop showed 248 with eight West Elm and CB2 rows
+     it would refuse. The list, the header count, the "new" badge and the empty-category mark now read the same stocked set the
+     guard reads: shopAvailableIn for the year, brandStockedIn for the country. The guard stays where it is as the second line. */
+  const stockedIn = (i) => shopAvailableIn(i, S.year) && brandStockedIn(i.brand, S.country, S.year);
+  const eraItems = SHOP_MEGA_CATALOG.filter(stockedIn);
   /* THE ROW HOLDS EVERY CATEGORY THE SHOP HAS HAD, NOT ONLY WHAT IS ON SALE TODAY. Building it from this year's items dropped a
      category the moment its items failed the year filter, and a missing category cannot say why it is missing. A category whose
      every item is still ahead of him is not shown at all: the shop does not announce what has not been made yet. */
