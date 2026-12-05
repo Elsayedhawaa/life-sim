@@ -46,8 +46,25 @@ export function scalePropertyValue(S, prop, mult) {
   return { before, after };
 }
 
+/* v675 - AN IMPROVEMENT IS PART OF THE HOUSE, SO IT GROWS WITH IT. A finishing upgrade, a furnished room and a pool all
+   lift what the home is worth, and all three now add into nativeValue, which the index moves, so a 1998 spend is worth
+   what the house has done since instead of sitting at its nominal cost for ever. Before this, finishing and furnishing
+   went into improvementNative (added AFTER the index) while the pool went into nativeValue (added BEFORE it), so the same
+   spend in the same house gave a different answer depending on which screen it was made from.
+   KNOWN AND DELIBERATE, NOT MISSED: an improvement carries no date of its own, so the share of its value that belongs to
+   the index is approximated by putting it in at the year the house was valued. The proper fix is a date per improvement
+   and it is not in this change. Saved homes keep their improvementNative untouched, which is why that field and its
+   reader are still here. */
+export function addPropertyGrowthNative(S, prop, deltaNative) {
+  const d = Math.round(Number(deltaNative) || 0);
+  if (!prop || d <= 0) return setPropertyValueLocal(S, prop);
+  prop.nativeValue = Math.round((Number(prop.nativeValue) || 0) + d);
+  return setPropertyValueLocal(S, prop);
+}
+
 /* An improvement is an addition to the home, recorded as one, so the next
-   market move carries it instead of overwriting it. */
+   market move carries it instead of overwriting it. v675: no longer written by anything - new improvements go through
+   addPropertyGrowthNative. Kept because saved homes carry improvementNative and propertyValueLocal still reads it. */
 export function addPropertyImprovementNative(S, prop, deltaNative) {
   const d = Math.round(Number(deltaNative) || 0);
   if (!prop || d <= 0) return setPropertyValueLocal(S, prop);

@@ -33,7 +33,7 @@ import { holdsDegree, sameQualification } from './qualifications.js';
 import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
-import { setPropertyValueLocal, addPropertyImprovementNative, propertyValueLocal, scalePropertyValue } from './propertyValue.js';
+import { setPropertyValueLocal, addPropertyGrowthNative, propertyValueLocal, scalePropertyValue } from './propertyValue.js';
 import { ONLINE_BIKE } from '../data/supermarketOnline.js';
 import { findVentureRow, ventureRepriced } from './businessEngine.js';
 import { usedListings } from './usedCars.js';
@@ -291,7 +291,7 @@ export function upgradePropertyFinishing(S, propId, targetFinishId) {
   { const paid = purchase(S, costPlayer, `Upgraded ${prop.name} to ${nextF.label}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
 
   prop.finishing = nextF.id;
-  addPropertyImprovementNative(S, prop, Math.round((Number(prop.nativeValue) || 0) * diffMult * 0.85));
+  addPropertyGrowthNative(S, prop, Math.round((Number(prop.nativeValue) || 0) * diffMult * 0.85));
   prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop); /* v646 - one rent owner; was a typed 6.8% x the finish */
 
   if (nextF.canLive && S.housing.mode !== 'owned' && prop.country === S.country) {
@@ -686,7 +686,7 @@ export function furnishPropertyRoom(S, propId, roomKey, quality = 'standard') {
   prop.gehazInvestedLocal = (prop.gehazInvestedLocal || 0) + costLocal;
   S.housing.gehazInvestedLocal = (S.housing.gehazInvestedLocal || 0) + costLocal;
   if (priced.valueAdd > 1) {
-    addPropertyImprovementNative(S, prop, Math.round((Number(prop.nativeValue) || 0) * (priced.valueAdd - 1)));
+    addPropertyGrowthNative(S, prop, Math.round((Number(prop.nativeValue) || 0) * (priced.valueAdd - 1)));
   }
   if (!prop.furnishingUpkeepByRoom) prop.furnishingUpkeepByRoom = {};
   prop.furnishingUpkeepByRoom[roomKey] = priced.maintenancePerYear;
@@ -731,8 +731,7 @@ export function installPropertyUpgrade(S, propId, upgKey) {
     prop.outdoorAnnualNative=Math.max(0,(prop.outdoorAnnualNative||0)+outdoorAnnualBudget(prop,poolPpm)-poolBudgetBefore);
   }
 
-  prop.nativeValue = Math.round(prop.nativeValue + convertCurrency(cost * 0.8, S.country, prop.country, S.year));
-  setPropertyValueLocal(S, prop);
+  addPropertyGrowthNative(S, prop, convertCurrency(cost * 0.8, S.country, prop.country, S.year));
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + spec.hap);
   recordJournal(S, `Installed ${spec.label} at ${prop.name}!`, 'life');
   return { ok: true, msg: `Installed ${spec.label}!` };
