@@ -59,7 +59,7 @@ import {
   CAR_COLORS,
   CAR_MODS,
   CARS_MEGA_CATALOG, carSoldInCountry, carOnShowroomFloor,
-  SHOP_MEGA_CATALOG,
+  SHOP_MEGA_CATALOG, brandStockedIn,
   BNPL_PROVIDERS,
   CAR_LICENCE_RULES,
   shopAvailableIn,
@@ -938,6 +938,10 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
   ensureExtendedState(S);
   const item = SHOP_MEGA_CATALOG.find(i => i.id === itemId);
   if (!item) return { ok: false, msg: 'Item not found.' };
+  /* v674g - THE SHOP STOCKS WHAT THE COUNTRY HAS. A retailer's rows are only on the shelf where and when that retailer traded:
+     IKEA opened in Egypt in 2013, so a 1997 Cairo shop cannot sell a MALM bed. The guard is here as well as in the list, so a
+     stale button or a direct call cannot buy what the shop does not stock. */
+  if (!brandStockedIn(item.brand, S.country, S.year)) return { ok: false, msg: 'No shop here stocks ' + item.brand + ' in ' + S.year + '.' };
   if(!['cash','card','bnpl'].includes(payMethod))return {ok:false,msg:'Choose cash, card or BNPL.'};
   if(payMethod!=='cash'&&S.player.age<18)return {ok:false,msg:'Credit purchases require an adult.'};
 
@@ -1095,7 +1099,9 @@ export function compareShopItems(S, itemId, otherRef) {
   if (!other) {
     /* No explicit other: the next item in the same category, else the
        cheapest other item in the shop. Never compares an item with itself. */
-    const sameCat = SHOP_MEGA_CATALOG.filter(i => i.category === item.category && i.id !== item.id && typeof i.yearFrom === 'number' && shopAvailableIn(i, S.year));
+    /* v674g on the noDate head: the year question is shopAvailableIn's, the country question is brandStockedIn's, and neither
+       helper carries its own copy of the other. */
+    const sameCat = SHOP_MEGA_CATALOG.filter(i => i.category === item.category && i.id !== item.id && shopAvailableIn(i, S.year) && brandStockedIn(i.brand, S.country, S.year));
     const pick2 = sameCat[0] || SHOP_MEGA_CATALOG.find(i => i.id !== item.id);
     if (!pick2) return { ok: false, msg: 'Nothing to compare it with.' };
     other = { kind: 'shop', name: `${pick2.brand} ${pick2.name}`, priceLocal: shopItemPriceLocal(S, pick2), quality: (pick2.hap || 0) + (pick2.looks || 0), durabilityMonths: pick2.durabilityMonths || 0 };
@@ -1121,7 +1127,7 @@ export function askShopkeeperAboutItem(S, itemId) {
   if (!item) return { ok: false, msg: 'Item not found.' };
   const priceLocal = shopItemPriceLocal(S, item);
   const sameCat = SHOP_MEGA_CATALOG
-    .filter(i => i.category === item.category && typeof i.yearFrom === 'number' && shopAvailableIn(i, S.year))
+    .filter(i => i.category === item.category && shopAvailableIn(i, S.year) && brandStockedIn(i.brand, S.country, S.year))
     .map(i => i.priceUsd2026).sort((x, y) => x - y);
   const medianUsd = sameCat.length ? sameCat[Math.floor(sameCat.length / 2)] : item.priceUsd2026;
   const medianLocal = Math.max(5, Math.round(convertCurrency(medianUsd, 'usa', S.country, S.year)));

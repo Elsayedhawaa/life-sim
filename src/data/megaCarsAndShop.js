@@ -1733,6 +1733,55 @@ export const SHOP_YEAR_FROM_ESTIMATED = new Set(SHOP_MEGA_CATALOG.filter(i => i.
    UNSOURCED = named products whose first year is still to find (IKEA KIVIK, Gucci Marmont, ...), including named products that predate 1960 and so stay on the floor
    legitimately (Hermes Kelly, Chanel Classic Flap). Only this list is work still to do. */
 const SHOP_TIMELESS_BRAND_RE = /^(home basics|home centre|sleepwell|kitchenmate|bathcare|cleanhome|safehome|generic|bespoke|custom|local goldsmith|local gallery|antique|auction)$/i;
+
+/* v674g - A RETAILER'S NAME IS DATED AND PLACED; A HOUSE BRAND IS NEITHER. The shop used to stock a brand in every country in
+   every year, so a 1997 Cairo flat could furnish itself from IKEA, which opened in Egypt in 2013, and from West Elm and CB2,
+   which never traded there. The catalogue is global and the shop is not, so each real retailer now carries the countries it
+   traded in and the years it was there.
+
+   SHOP_BRAND_PRESENCE maps a brand to a country to a list of [from, to] spans, null meaning "still open". Spans rather than a
+   single first year because a retailer can leave and come back: IKEA was in Japan from 1974, withdrew in 1987 and returned in
+   2006, and a 1995 Tokyo flat should not be furnished from a shop that had closed.
+
+   A brand with no entry here is placeless - the house brands (Home basics), the generic rows (Bespoke, Custom, Antique,
+   Auction, Local Gallery) - and stays available everywhere, which is what a house brand means. SHOP_UNSOURCED_RETAIL_BRANDS
+   lists the real retailers whose presence is still to find; they stay available for now and the list is work to do, not a
+   claim that they belong everywhere. A test walks every brand in the furniture catalogue and fails if one is in none of the
+   three lists, so a new retailer cannot slip in ungated.
+
+   Sources, first store per country: IKEA - en.wikipedia.org/wiki/List_of_countries_with_IKEA_stores (Egypt 26 Nov 2013 Cairo
+   Festival City; India 9 Aug 2018 Hyderabad; UAE 1991 City Centre Deira; Saudi 1983 Jeddah; Japan 1974 Nagoya, withdrawn 1987,
+   returned 2006 Funabashi; Brazil announced, no store). West Elm - en.wikipedia.org/wiki/West_Elm (founded 2002 Brooklyn; first
+   store outside the US Toronto, October 2008), Bondi Junction May 2013 (mrjasongrant.com, 3 May 2013), 209 Tottenham Court Road
+   5 Dec 2013 (PRNewswire 2 Dec 2013), Saudi debut (Arab News, 3 Nov 2013), Mumbai October 2021 (Indian Retailer, 22 Nov 2021).
+   CB2 - founded 2000; first Canadian store Toronto, January 2012 (Canadian Architect, 22 Jan 2012). */
+export const SHOP_BRAND_PRESENCE = {
+  'IKEA': {
+    swe: [[1958, null]], che: [[1973, null]], deu: [[1974, null]], jpn: [[1974, 1986], [2006, null]], aus: [[1975, null]],
+    can: [[1976, null]], sgp: [[1978, null]], nld: [[1978, null]], fra: [[1981, null]], sau: [[1983, null]], usa: [[1985, null]],
+    gbr: [[1987, null]], ita: [[1989, null]], uae: [[1991, null]], tur: [[2005, null]], egy: [[2013, null]], ind: [[2018, null]]
+  },
+  'West Elm': {
+    usa: [[2002, null]], can: [[2008, null]], aus: [[2013, null]], gbr: [[2013, null]], sau: [[2013, null]], ind: [[2021, null]]
+  },
+  'CB2': { usa: [[2000, null]], can: [[2012, null]] }
+};
+/* placeless: a house brand or a generic row, true everywhere and in every year */
+export const SHOP_PLACELESS_BRANDS = new Set(['Home basics', 'Bespoke', 'Custom', 'Antique', 'Auction', 'Local Gallery']);
+/* real retailers whose country-and-year presence is still to source. They stay available; this is the work list. */
+export const SHOP_UNSOURCED_RETAIL_BRANDS = new Set([
+  'Minotti', 'B&B Italia', 'Roche Bobois', 'Cattelan Italia', 'Poliform', 'Fendi Casa', 'Hästens', 'Herman Miller', 'Eames',
+  'Flos', 'Artemide', 'Louis Poulsen', 'The Rug Company', 'Jonathan Adler', 'Baccarat', 'YellowKorner', 'Anthropologie',
+  'Lazyboy', 'Steelcase', 'Autonomous', 'Secretlab', "Sotheby's"
+]);
+export function brandStockedIn(brand, countryId, year) {
+  const byCountry = SHOP_BRAND_PRESENCE[brand];
+  if (!byCountry) return true;                    /* placeless, or not yet sourced: available as it always was */
+  const spans = byCountry[countryId];
+  if (!spans) return false;                       /* this retailer never traded in this country */
+  const y = Number(year);
+  return spans.some(([from, to]) => y >= from && (to == null || y <= to));
+}
 export const SHOP_YEAR_FROM_TIMELESS = new Set(SHOP_MEGA_CATALOG.filter(i => SHOP_YEAR_FROM_ESTIMATED.has(i.id) && SHOP_TIMELESS_BRAND_RE.test(i.brand)).map(i => i.id));
 export const SHOP_YEAR_FROM_UNSOURCED = new Set([...SHOP_YEAR_FROM_ESTIMATED].filter(id => !SHOP_YEAR_FROM_TIMELESS.has(id)));
 /* era-c1 0015: these four rows carry the DESIGN year the maker publishes, not a shop launch date: Roche Bobois Mah Jong 1971 (brochures.roche-bobois.com/mah-jong),
