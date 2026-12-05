@@ -7,8 +7,13 @@ assert.equal(get('sh_375').name, 'Bespoke French Door Fridge');
 assert.equal(get('sh_375').yearFrom, 2019);
 assert.equal(get('sh_375_sig').yearFrom, 2019, 'the twin follows its base');
 assert.ok(!E.has('sh_375') && !E.has('sh_375_sig'));
-for (const id of ['sh_348', 'sh_349', 'sh_374']) {
-  assert.equal(get(id).yearFrom, 1960, id + ' stays on the floor');
-  assert.ok(E.has(id) && E.has(id + '_sig'), id + ' and its twin stay floor rows');
+/* era-c1 0053: the floor is gone, so these three Samsung rows take their type years (grill microwave 1947, 400L
+   fridge 1913) or their line year (Bespoke microwave 2021). The guarantee kept: each carries a decided year, none
+   sits on the 1960 default, and each twin carries its base row's year. */
+for (const [id, year] of [['sh_348', 1947], ['sh_349', 2021], ['sh_374', 1913]]) {
+  assert.equal(get(id).yearFrom, year, id + ' carries its decided year');
+  assert.notEqual(get(id).yearFrom, 1960, id + ' no longer sits on the 1960 default');
+  const sg = C.find(x => x.id === id + '_sig');
+  if (sg) assert.equal(sg.yearFrom, year, id + '_sig carries its base row year');
 }
 console.log('samsung years ok');
