@@ -13,11 +13,18 @@ const CARVE_OUTS = [
   { file: 'core/schema.js', text: '\\u2014', why: 'a character class inside a RegExp built from a string: it matches a dash in a name, it never prints one' },
 ];
 const used = new Set();
+/* A string that is only the dash and sits beside a comparison operator is read, not shown. Anything longer, or not in a comparison, is still a hit. */
+function isComparisonOperand(src, start, end, text) {
+  if (!/^(—|\\u2014|&mdash;)$/.test(text.trim())) return false;
+  const before = src.slice(Math.max(0, start - 8), start - 1).trimEnd(), after = src.slice(end + 1, end + 9).trimStart();
+  return /[!=]==?$/.test(before) || /^[!=]==?/.test(after);
+}
 export function findEmDashes(src, file) {
   const hits = [];
   for (const { start, end } of segments(src)) {
     const text = src.slice(start, end);
     if (!DASH.test(text)) continue;
+    if (isComparisonOperand(src, start, end, text)) continue;   /* a lone dash token compared with === or !==: matching logic, never printed (propertyLandlord.js sep === '\\u2014') */
     if (text.trim() === '—') continue;                       /* a lone dash: the empty-value placeholder in a table cell, and the separator token in a name-matching list (businessEngine.js:878) */
     const carve = CARVE_OUTS.findIndex(c => c.file === file && text.includes(c.text));
     if (carve !== -1) { used.add(carve); continue; }
@@ -30,6 +37,11 @@ export function findEmDashes(src, file) {
 assert.equal(findEmDashes('const s = `You left — quietly.`;', 'x.js').length, 1, 'a dash in a template literal is a hit');
 assert.equal(findEmDashes("recordJournal(S, 'A — B', 'life');", 'x.js').length, 1, 'a dash in a quoted string is a hit');
 assert.equal(findEmDashes("const re = new RegExp('a[\\\\u2014]b');", 'x.js').length, 1, 'a dash outside the carve-out list is still a hit, even in a RegExp string');
+
+assert.equal(findEmDashes("const sep = m[1]; if (sep === '\\u2014') x();", 'x.js').length, 0, 'a lone dash compared with === is matching logic, not a hit');
+assert.equal(findEmDashes("const a = ok ? 'You left \\u2014 quietly' : '';", 'x.js').length, 1, 'a dash in a player sentence in the same file is still a hit');
+assert.equal(findEmDashes("const a = (sep === '\\u2014') ? 'A \\u2014 B' : '';", 'x.js').length, 1, 'the comparison is ignored, the printed string beside it is not');
+assert.equal(findEmDashes("recordJournal(S, '\\u2014', 'life');", 'x.js').length, 1, 'a lone dash that is printed, not compared, is still a hit');
 
 const root = new URL('../src', import.meta.url).pathname;
 const hits = [];
