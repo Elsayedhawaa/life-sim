@@ -263,6 +263,17 @@ export const COMMERCIAL_MARKET = {
       shop: { rentPerSqm: 43.62, basis: 'asking', source: 'Point de Vente, Paris commercial market, March 2026, median observed shop rent 43.62 EUR a sq m a month (about 523 a year)', date: '2026-03' }
     }
   },
+  /* v710 - STOCKHOLM SHOPS. Kvadr's index of advertised shop premises puts the median Stockholm shop rent at 2,982 SEK a
+     square metre a year over 82 listings carrying both a rent and an area (advertised rents, not signed contracts; the index
+     is computed from listings and its history starts in May 2026). That is 248.50 SEK a square metre a month. It is a listing
+     median, not a prime pitch and not a national figure: Stockholm is the only Swedish city with a row, so Gothenburg and
+     Malmo stay closed.
+     https://www.kvadr.se/hyresnivaer/butik/stockholm */
+  swe_2026: {
+    stockholm: {
+      shop: { rentPerSqm: 248.5, basis: 'asking', source: 'Kvadr index, median advertised Stockholm shop rent 2,982 SEK a sq m a year over 82 listings, / 12', date: '2026-11' }
+    }
+  },
   deu_2026: {
     berlin: {
       office: { rentPerSqm: 26.9, basis: 'asking', source: 'Angermann, Berlin office market report, full-year 2025, average rent 26.90 EUR a sq m a month against a 46.10 prime', date: '2025' }
