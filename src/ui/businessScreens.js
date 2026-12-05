@@ -1849,7 +1849,11 @@ const isCompanyVenture = bp => String(bp && bp.id || '').startsWith('enterprise_
    launchSmallBusiness the Open button calls, run on a copy of the save, and the new business's capitalInvested read back.
    The venture row's capital is only the cash check behind a lock and it leaves the fitting-out money out, which is how the
    same business came to print 119,490 on Start and 174,353 on its own screen. One function, one figure, everywhere. */
-function openingCost(S, bp, unitsPerMonth = 0) {
+/* v676cq - THE PROJECTION IS READ, NOT JUST ITS TOTAL. A company is charged its first month's rent the moment it is created,
+   and this projection already makes one, so the rent and the unit it is for are read off the same business the total comes from
+   instead of being asked of a district quote a company never has. The screen can then say what the month of rent is and put it
+   in what opening costs, which is what the engine charges. */
+function openingProjection(S, bp, unitsPerMonth = 0) {
   const ev = evaluateBusinessLaunch(S, bp);
   /* v572 - what it costs to open includes the first stock, and the copy this quote runs on must be able to pay for it.
      v574 - THE STOCK ON THE BILL IS THE STOCK THE CARD PRINTS. The card sizes the first stock from the rota the shop opens
@@ -1881,12 +1885,23 @@ function openingCost(S, bp, unitsPerMonth = 0) {
       if (made && made.ok !== false) {
         const b = (clone.career.businesses || []).slice(-1)[0];
         const c = Math.round(Number(b && b.capitalInvested) || 0);
-        if (c > 0) return c + stockAdd;
+        if (c > 0) {
+          const prem = (b && b.premises) || {};
+          const staff = (b && b.staff) || [];
+          return {
+            cost: c + stockAdd,
+            rent: Math.round(Number(prem.monthlyRentLocal) || 0),
+            unitLabel: String(prem.label || ''),
+            staff: staff.length,
+            wages: staff.reduce((a, e) => a + Math.round(Number(e.wageLocal) || 0), 0)
+          };
+        }
       }
     } catch (_) {}
   }
-  return Math.round(Number(ev.capitalLocal) || 0);
+  return { cost: Math.round(Number(ev.capitalLocal) || 0), rent: 0, unitLabel: '', staff: 0, wages: 0 };
 }
+function openingCost(S, bp, unitsPerMonth = 0) { return openingProjection(S, bp, unitsPerMonth).cost; }
 
 /* ONE MONTH, ONE FUNCTION, BOTH SURFACES. The row and the opening screen used to price the same business twice: the row ran
    the engine for three months, the screen printed the systems layer's single settled first month, so Specialty Cafe &
@@ -2065,11 +2080,16 @@ export function renderLaunchScreen(S, bp, uiState) {
   const quoteUsable = !company && (districtQuote.ok || districtQuote.usable);
   const preview = quoteUsable ? launchPreviewMonth(S, bp.id, launchDistrict, headlineWay) : null;
   /* computed after the preview, so the stock on the bill is the stock the card prints */
-  const openCost = openingCost(S, bp, (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0));
+  const openProj = openingProjection(S, bp, (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0));
+  const openCost = openProj.cost;
   const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0) });
   const stockCostUi = stockPlan.ok ? Math.round(Number(stockPlan.cost) || 0) : 0;
   /* openingCost already carries the stock (it reads the same plan), so this is the one figure he pays */
-  const firstRent = quoteUsable ? Math.round(Number(districtQuote.rent) || 0) : 0;
+  /* v676cq - A COMPANY PAYS A MONTH OF RENT WHEN IT IS CREATED, and this screen used to leave it out of what opening costs
+     because the rent only came from a district quote a company never has. It is the projection's own premises rent now, the
+     figure the engine charges, so "To open" is what the press costs. A company's wages are charged in the month it trades, not
+     at the press, so they are named and not added. */
+  const firstRent = quoteUsable ? Math.round(Number(districtQuote.rent) || 0) : (company ? openProj.rent : 0);
   const firstStaff = quoteUsable ? Math.round(Number(districtQuote.payroll) || 0) : 0;
   const openTotal = openCost + firstRent + firstStaff;
   /* v572 - the districts this venture can open in, each priced at the door it would rent, so he picks the place and the
@@ -2093,9 +2113,11 @@ export function renderLaunchScreen(S, bp, uiState) {
   }).join('');
   const staffNote = firstStaff > 0
     ? `<div class="bd-note">Hiring the team: ${money(S, firstStaff, country)}, one month's wage for its ${(districtQuote.roles || []).length} people, paid when it opens, included in what it costs to open. The month's Payroll below is all ${(districtQuote.roles || []).length}.</div>`
-    : '';
+    : (company && openProj.staff > 0
+      ? `<div class="bd-note">Hiring the team: ${money(S, openProj.wages, country)}, one month's wage for its ${openProj.staff} ${openProj.staff === 1 ? 'person' : 'people'}, charged in the month it trades, not at the press.</div>`
+      : '');
   const rentNote = firstRent > 0
-    ? `<div class="bd-note">First month's rent: ${money(S, firstRent, country)} for ${esc(districtQuote.unit.label)}, paid when it opens, included in what it costs to open.</div>`
+    ? `<div class="bd-note">First month's rent: ${money(S, firstRent, country)} for ${esc(company ? openProj.unitLabel : districtQuote.unit.label)}, ${company ? 'charged when it opens' : 'paid when it opens'}, included in what it costs to open.</div>`
     : '';
   const stockNote = stockPlan.ok && stockCostUi > 0
     ? `<div class="bd-note">First stock: ${money(S, stockCostUi, country)} for ${num(stockPlan.units)} units, about six weeks of the trade it opens with. Bought at launch, included in what it costs to open.</div>`
