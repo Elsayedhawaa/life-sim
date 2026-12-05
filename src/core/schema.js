@@ -1109,7 +1109,40 @@ export function recordLedgerEntry(S, delta, label, category = 'general', account
     currency: cObj.currency,
     ...(settlementOpen > 0 && account === 'cash' && category === 'monthly_settlement' ? { settlement: true } : {})
   });
-  if (S.ledger.length > 400) S.ledger.length = 400;
+  /* v676y - THE CAP NO LONGER REWRITES A CLOSED MONTH. The ledger keeps the newest 400 lines, so its oldest months fall off;
+     the money-in/out chart rebuilt a year's line from whatever was left, so a closed year's total fell month after month as its
+     lines left the ledger. His 1996 line read out 738,756 EGP and the chart's Total out 3,980,444; one month later the same 1996
+     line read out 533,146 and Total out 3,855,344, because the sixteen 1996-11 lines (in 374,743 / out 205,610) had been dropped
+     and a new month had added 80,510 out to 1998. A dropped line's money is now kept in a stored month archive before it leaves,
+     so a closed month's line is fixed and never recomputed from what the cap happens to hold. */
+  if (S.ledger.length > LEDGER_KEEP) archiveLedgerEntries(S, S.ledger.splice(LEDGER_KEEP));
+}
+
+/* How many lines the ledger keeps in front of him. */
+export const LEDGER_KEEP = 400;
+/* The money of the lines that left the ledger, one total per month and per currency: an entry keeps its own currency, so an
+   archived month converts at the same rate the chart converts a live line. Only the lines the money-in/out chart counts are kept
+   (cash-account, not a pure currency conversion); the business-revenue share of the month is kept beside them for the business
+   chart. Nothing here is ever recomputed: a month is written once, as its lines leave. */
+export function archiveLedgerEntries(S, entries) {
+  if (!S || !Array.isArray(entries) || !entries.length) return;
+  const a = (S.ledgerArchive && typeof S.ledgerArchive === 'object' && !Array.isArray(S.ledgerArchive)) ? S.ledgerArchive : (S.ledgerArchive = {});
+  if (!a.months || typeof a.months !== 'object' || Array.isArray(a.months)) a.months = {};
+  for (const e of entries) {
+    if (!e || typeof e !== 'object') continue;
+    if (e.category === 'fx') continue;
+    if (!(e.account === 'cash' || !e.account)) continue;
+    const y = Number(e.year) || 0;
+    if (!y) continue;
+    const m = Number(e.month) || 1;
+    const key = String(y * 12 + (m - 1));
+    const slot = (a.months[key] && typeof a.months[key] === 'object') ? a.months[key] : (a.months[key] = { year: y, month: m, byCurrency: {} });
+    if (!slot.byCurrency || typeof slot.byCurrency !== 'object') slot.byCurrency = {};
+    const cur = String(e.currency || '');
+    const t = slot.byCurrency[cur] || (slot.byCurrency[cur] = { in: 0, out: 0, bizRevenue: 0 });
+    const d = Number(e.delta) || 0;
+    if (d > 0) { t.in += d; if (typeof e.label === 'string' && e.label.startsWith('Business revenue: ')) t.bizRevenue += d; } else t.out += Math.abs(d);
+  }
 }
 
 /* Move money in ANY account through the ledger — the only function allowed to

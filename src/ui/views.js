@@ -5090,9 +5090,37 @@ export { recordFinanceHistorySnapshot };
    between cash and savings writes two lines (one out of cash, one into
    savings), so summing every account would count the same money twice.
    The chart is labelled "cash in vs cash out" for exactly that reason. --- */
+/* The money of the months whose lines have left the 400-row ledger. schema.recordLedgerEntry writes a dropped line's money into
+   S.ledgerArchive before it goes, one total per month and currency, so a closed month's line in the chart is fixed instead of
+   being rebuilt from whatever the cap still holds. v676y - before this, a closed year's out fell by 205,610 the month sixteen of
+   its lines were pruned, and the chart's Total out fell with it. */
+function financeArchivedEntries(S) {
+  const out = [];
+  const months = S && S.ledgerArchive && S.ledgerArchive.months;
+  if (!months || typeof months !== 'object') return out;
+  for (const slot of Object.values(months)) {
+    if (!slot || typeof slot !== 'object') continue;
+    const year = Number(slot.year) || 0; const month = Number(slot.month) || 1;
+    if (!year) continue;
+    for (const [cur, t] of Object.entries(slot.byCurrency || {})) {
+      if (!t || typeof t !== 'object') continue;
+      const base = { year, month, currency: cur || undefined, account: 'cash', archived: true };
+      if (Number(t.in) > 0) out.push({ ...base, id: `archived:${year}-${month}:${cur}:in`, delta: Number(t.in) });
+      if (Number(t.out) > 0) out.push({ ...base, id: `archived:${year}-${month}:${cur}:out`, delta: -Number(t.out) });
+      if (Number(t.bizRevenue) > 0) out.push({ ...base, id: `archived:${year}-${month}:${cur}:biz`, delta: Number(t.bizRevenue), bizRevenue: true });
+    }
+  }
+  return out;
+}
 function financeCashEntries(S) {
   const entries = Array.isArray(S.ledger) ? S.ledger : [];
   return entries.filter(e => e && e.category !== 'fx' && (e.account === 'cash' || !e.account)).map(e => entryCurrencyIsCurrent(S, e) ? e : { ...e, delta: entryDelta(S, e) }); /* a pure currency conversion is not money in or out */
+}
+/* Every cash line the money-in / money-out chart counts: the ones still in the ledger, plus the stored month totals of the ones
+   that left it. The cash-balance chart keeps using the live lines, because an archived total has no running balance to plot. */
+function financeChartEntries(S) {
+  const archived = financeArchivedEntries(S).filter(e => !e.bizRevenue).map(e => entryCurrencyIsCurrent(S, e) ? e : { ...e, delta: entryDelta(S, e) });
+  return [...financeCashEntries(S), ...archived];
 }
 
 function financeBuckets(entries) {
@@ -5184,21 +5212,24 @@ function financeLineSvg(S, pts, opts) {
 
 function renderFinanceChartsHtml(S) {
   const cashEntries = financeCashEntries(S);
+  const chartEntries = financeChartEntries(S);
   const ledgerCount = Array.isArray(S.ledger) ? S.ledger.length : 0;
+  /* how many closed months the chart counts from a stored total instead of from lines still in the ledger */
+  const archivedMonths = new Set(chartEntries.filter(e => e.archived).map(e => `${e.year}-${e.month}`)).size;
 
   /* (a) Income vs expenses — from the real cash ledger lines. */
   let incomeHtml = '';
   if (ledgerCount < 2) {
     incomeHtml = `<p class="muted">${ledgerCount} transactions · More history needed</p>`;
   } else {
-    const { mode, buckets, truncated } = financeBuckets(cashEntries);
+    const { mode, buckets, truncated } = financeBuckets(chartEntries);
     const totalIn = buckets.reduce((s, b) => s + b.income, 0);
     const totalOut = buckets.reduce((s, b) => s + b.expenses, 0);
     incomeHtml = `
       <div data-chart="income-expenses" data-total-in="${Math.round(totalIn)}" data-total-out="${Math.round(totalOut)}">
         ${financeGroupedBarSvg(S, buckets, { ariaLabel: 'Income versus expenses over time' })}
         <div class="muted" style="font-size:0.82rem;margin-top:6px">
-          <span style="color:var(--chart-green)">■ Money in</span> · <span style="color:var(--chart-terracotta)">■ Money out</span>, cash account, ${mode === 'month' ? 'by month' : 'by year'}${truncated ? ' (last 24 years shown)' : ''}. Total in: <strong class="figs">${esc(formatMoney(totalIn, S.country))}</strong> · Total out: <strong class="figs">${esc(formatMoney(totalOut, S.country))}</strong> · ${cashEntries.length} of ${ledgerCount} transactions are in the cash account.
+          <span style="color:var(--chart-green)">■ Money in</span> · <span style="color:var(--chart-terracotta)">■ Money out</span>, cash account, ${mode === 'month' ? 'by month' : 'by year'}${truncated ? ' (last 24 years shown)' : ''}. Total in: <strong class="figs">${esc(formatMoney(totalIn, S.country))}</strong> · Total out: <strong class="figs">${esc(formatMoney(totalOut, S.country))}</strong> · ${cashEntries.length} of ${ledgerCount} transactions are in the cash account${archivedMonths ? `, and ${archivedMonths} earlier month${archivedMonths === 1 ? ' is' : 's are'} counted from ${archivedMonths === 1 ? 'its' : 'their'} stored total${archivedMonths === 1 ? '' : 's'}` : ''}.
         </div>
       </div>`;
   }
@@ -5283,20 +5314,25 @@ function renderFinanceChartsHtml(S) {
   const bizNames = (S.career && Array.isArray(S.career.businesses)) ? S.career.businesses.map(b => b && b.name).filter(Boolean) : [];
   const bizEntries = (Array.isArray(S.ledger) ? S.ledger : []).filter(e =>
     e && typeof e.label === 'string' && e.label.startsWith('Business revenue: ') && (Number(e.delta) || 0) > 0);
+  /* v676y - the same stored month totals the money-in/out chart uses, so a closed month's revenue cannot fall out of this chart
+     when the cap drops its lines. */
+  const bizArchived = financeArchivedEntries(S).filter(e => e.bizRevenue).map(e => entryCurrencyIsCurrent(S, e) ? e : { ...e, delta: entryDelta(S, e) });
+  const bizChartEntries = [...bizEntries, ...bizArchived];
+  const bizArchivedMonths = new Set(bizArchived.map(e => `${e.year}-${e.month}`)).size;
   let bizHtml = '';
   if (!bizEntries.length) {
     bizHtml = bizNames.length === 0
       ? `<p class="muted">No business yet, your business income will chart here once you start one.</p>`
       : `<p class="muted">${esc(bizNames.join(', '))} has not paid revenue yet, business income will chart here once it does.</p>`;
   } else {
-    const { mode, buckets, truncated } = financeBuckets(bizEntries);
+    const { mode, buckets, truncated } = financeBuckets(bizChartEntries);
     const totalBiz = buckets.reduce((s, b) => s + b.income, 0);
     const bizBuckets = buckets.map(b => ({ ...b, expenses: 0 }));
     bizHtml = `
       <div data-chart="business-income" data-total-revenue="${Math.round(totalBiz)}">
         ${financeGroupedBarSvg(S, bizBuckets, { ariaLabel: 'Business revenue over time' })}
         <div class="muted" style="font-size:0.82rem;margin-top:6px">
-          Business revenue, ${mode === 'month' ? 'by month' : 'by year'}${truncated ? ' (last 24 years shown)' : ''}, from ${bizEntries.length} recorded business-revenue lines (${esc(bizNames.join(', ') || 'your businesses')}). Total revenue in the chart: <strong class="figs">${esc(formatMoney(totalBiz, S.country))}</strong>. Costs and tax are already in the money-in / money-out chart above, not here.
+          Business revenue, ${mode === 'month' ? 'by month' : 'by year'}${truncated ? ' (last 24 years shown)' : ''}, from ${bizEntries.length} recorded business-revenue lines${bizArchivedMonths ? ` and ${bizArchivedMonths} earlier month${bizArchivedMonths === 1 ? '' : 's'} from ${bizArchivedMonths === 1 ? 'its' : 'their'} stored total${bizArchivedMonths === 1 ? '' : 's'}` : ''} (${esc(bizNames.join(', ') || 'your businesses')}). Total revenue in the chart: <strong class="figs">${esc(formatMoney(totalBiz, S.country))}</strong>. Costs and tax are already in the money-in / money-out chart above, not here.
         </div>
       </div>`;
   }
