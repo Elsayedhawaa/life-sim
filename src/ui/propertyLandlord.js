@@ -14,6 +14,22 @@ import {
   leaseRenewalDeadline
 } from '../systems/propertyLandlord.js';
 
+/* v676aq - NO BARE MULTIPLIER ON A PLAYER'S SCREEN. The card printed "Rents Falling (×0.88)" and the chart labelled its
+   points "×1.11": a multiplier is how the engine holds a factor, not something a player can act on. The same figure is
+   said as a percentage against the baseline the cycle measures from, which is what it is, and a cycle that has not
+   moved says "Rents steady" rather than "(×1)". */
+function rentCycleEffectWords(state, rentIndex) {
+  const pct = Math.round((Number(rentIndex) - 1) * 100);
+  const move = state === 'falling' ? 'falling' : state === 'rising' ? 'rising' : 'steady';
+  if (move === 'steady' || !Number.isFinite(pct) || pct === 0) return 'Rents steady';
+  return `Rents ${move}: ${Math.abs(pct)}% ${pct < 0 ? 'below' : 'above'} the baseline`;
+}
+function rentCyclePct(rentIndex) {
+  const pct = Math.round((Number(rentIndex) - 1) * 100);
+  if (!Number.isFinite(pct) || pct === 0) return '0%';
+  return `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`;
+}
+
 function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -47,9 +63,9 @@ function marketHistorySvg(S, history) {
       <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" style="stroke:var(--chart-grid)"/>
       <polyline fill="none" style="stroke:var(--chart-navy)" stroke-width="2.2" points="${points}"/>
       ${dots}
-      <text x="${xFor(0)}" y="${(Number(yFor(first.rentIndex)) - 8).toFixed(1)}" font-size="9" style="fill:var(--ink-secondary)">${esc(`${MONTH_NAMES[(first.month - 1) % 12].slice(0, 3)} ${first.year}`)}: ×${first.rentIndex}</text>
-      <text x="${xFor(pts.length - 1)}" y="${(Number(yFor(last.rentIndex)) - 8).toFixed(1)}" font-size="9" style="fill:var(--ink-secondary)" text-anchor="end">${esc(`${MONTH_NAMES[(last.month - 1) % 12].slice(0, 3)} ${last.year}`)}: ×${last.rentIndex}</text>
-      <text x="${padL}" y="${H - 7}" font-size="9" style="fill:var(--ink-secondary)">×1.00 means rents have not moved</text>
+      <text x="${xFor(0)}" y="${(Number(yFor(first.rentIndex)) - 8).toFixed(1)}" font-size="9" style="fill:var(--ink-secondary)">${esc(`${MONTH_NAMES[(first.month - 1) % 12].slice(0, 3)} ${first.year}`)}: ${rentCyclePct(first.rentIndex)}</text>
+      <text x="${xFor(pts.length - 1)}" y="${(Number(yFor(last.rentIndex)) - 8).toFixed(1)}" font-size="9" style="fill:var(--ink-secondary)" text-anchor="end">${esc(`${MONTH_NAMES[(last.month - 1) % 12].slice(0, 3)} ${last.year}`)}: ${rentCyclePct(last.rentIndex)}</text>
+      <text x="${padL}" y="${H - 7}" font-size="9" style="fill:var(--ink-secondary)">0% means rents have not moved</text>
     </svg>`;
 }
 
@@ -239,7 +255,7 @@ function renderTenantCardHtml(S, prop) {
   return `
     <div style="border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px">
       <strong>${esc(prop.name)}${prop.country !== S.country ? ` (${esc(getCountry(prop.country).name)})` : ''}</strong>
-      <span class="muted"> · Condition <strong>${Math.round(sum.conditionPct)}%</strong> · Rent <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.gross, S.country))}/mo</strong>, agent fee <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.fee, S.country))}</strong>, you receive <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.net, S.country))}</strong> · Rents ${esc(sum.market.label)} (×${sum.market.rentIndex})</span>
+      <span class="muted"> · Condition <strong>${Math.round(sum.conditionPct)}%</strong> · Rent <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.gross, S.country))}/mo</strong>, agent fee <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.fee, S.country))}</strong>, you receive <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.net, S.country))}</strong> · ${esc(rentCycleEffectWords(sum.market.state, sum.market.rentIndex))}</span>
       ${tenantLine}
       ${depositLine}
       ${leaseLine}

@@ -33,7 +33,9 @@ assert.ok(!/strong housing market/.test(card), 'and no longer calls it the housi
 const panel = strip(renderLandlordSectionHtml(S, S.housing.properties[0]));
 const mk = marketStateFor(S, 'egy');
 assert.ok(mk.rentIndex !== 1, 'the Egypt rent cycle is off its baseline in this year: ' + mk.rentIndex);
-assert.ok(panel.includes(`Rents ${mk.label} (×${mk.rentIndex})`), 'the panel calls the rent cycle rents: ' + panel.slice(0, 600));
+/* v676aq - the cycle is said as rents with its effect, never as a bare multiplier: "Rents falling: 12% below the baseline". */
+assert.match(panel, new RegExp(`Rents ${mk.state === 'falling' ? 'falling' : mk.state === 'rising' ? 'rising' : 'steady'}`), 'the panel calls the rent cycle rents: ' + panel.slice(0, 600));
+assert.ok(!/×\s*\d/.test(panel), 'no bare multiplier on the panel: ' + panel.slice(0, 600));
 assert.ok(!panel.includes(`Market ${mk.label}`), 'and no longer calls it the market');
 assert.ok(panel.includes('the fall in rents are already in that rent'), 'the lease line names what is already in the rent: ' + panel.slice(0, 900));
 assert.ok(!/falling market|rising market/.test(panel), 'and no longer says "the falling market"');
