@@ -29,7 +29,6 @@
    keep working before and after Worker 1 lands businessEngine.js.
    ========================================================================== */
 
-import { chance, clamp, randInt } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
@@ -978,22 +977,45 @@ export function repairBusinessPremises(S, biz) {
 }
 
 /* --------------------------------------------------------------------------
-   Rent review / renewal — the Verdant hold-the-line.
+   Rent renewal — the Verdant hold-the-line.
 
-   A rented lease runs 12 months. After 12 months the landlord may
-   review the rent: reviewBusinessRent PROPOSES a new rent (usually up:
-   -5% to +20%) and stores it as pendingReview — nothing is charged yet.
-   The player is shown the new rent BEFORE accepting, on the card and in
-   the message. acceptBusinessRentReview writes the new rent into
-   premises.monthlyRentLocal — the same field the P&L reads — so the
-   rent charged from next month IS the rent shown. Declining keeps the
-   old rent for 3 more months, then the lease ends.
+   v675 - A RENT MOVES AT A LEASE EVENT AND NOWHERE ELSE. A signed fixed-term lease does not re-price mid-term for any
+   reason: not a review nobody asked for, not a market row that moved under it, not a correction to a row. The one moment a
+   rent can change is the lease's own event, when its term has run out and it is renewed.
+
+   TWO THINGS CAN BRING A NEW RENT AT THAT EVENT, and the card says which:
+   - a renewal, where the desk's current quote for the same unit is offered;
+   - a correction, where a figure that was wrong has been re-measured, and the corrected rent lands at the renewal instead
+     of moving a live contract.
+   Before this the review was switched off entirely, so a lease signed in 1995 still charged its 1995 rent in 1998 with no
+   way for it to move; now the event exists and a review can only happen at it.
+
+   A rented lease runs 12 months. reviewBusinessRent PROPOSES the renewal rent and stores it as pendingReview - nothing is
+   charged yet. The player sees it BEFORE accepting, on the card and in the message. acceptBusinessRentReview writes it into
+   premises.monthlyRentLocal - the same field the P&L reads - so the rent charged from next month IS the rent shown, and it
+   records which of the two events it was. Declining keeps the old rent for 3 more months, then the lease comes up again.
    -------------------------------------------------------------------------- */
 
 export function rentReviewDue(S, biz) {
-  /* CUT: the yearly rent review. It put a new rent on the card that the player could only accept or refuse, for a number
-     he never controlled. Rent is still charged every month, from the lease he signed, and it is still on the card. */
-  return false;
+  /* v675 - THE EVENT, NOT A REVIEW. A rent can only move when the lease's own term has run out; while the term is running
+     the answer is no, whatever the market has done and whatever a row now says. The countdown is tickBusinessPremisesMonth,
+     and a lease that reaches zero stays there until it is renewed, so this asks "has the term ended", never "is it worth
+     reviewing". */
+  if (!biz || !biz.premises || biz.premises.kind !== 'rented') return false;
+  const left = Number(biz.premises.leaseMonthsLeft);
+  return !(left > 0);
+}
+
+/* THE RENEWAL IS QUOTED, NOT INVENTED. The new rent at a renewal is the desk's own current quote for the same unit in the
+   same city and district, which is what a new tenant would be charged today - the same call the Places list makes, so the
+   card and the renewal cannot disagree. A unit the desk no longer prices renews at the rent it already pays. */
+export function renewalRentFor(S, biz) {
+  const p = biz && biz.premises;
+  if (!p || p.kind !== 'rented') return null;
+  const units = listCommercialPremises(S, biz.city, biz.country || S.country, biz.figuresCurrency || biz.country || S.country, biz, p.district || null) || [];
+  const same = units.find(u => u && u.unitId === p.unitId);
+  const rent = Number(same && same.monthlyRentLocal);
+  return Number.isFinite(rent) && rent > 0 ? Math.round(rent) : null;
 }
 
 export function reviewBusinessRent(S, biz) {
@@ -1007,16 +1029,22 @@ export function reviewBusinessRent(S, biz) {
     return { ok: true, msg: `The landlord already proposed ${formatMoney(p.newRentLocal, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(biz.premises.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)}). Accept it on the business card, or decline it.` };
   }
   if (!rentReviewDue(S, biz)) {
-    return { ok: false, msg: `The lease on ${biz.premises.label} is not up for review yet. It renews yearly.` };
+    return { ok: false, msg: `The lease on ${biz.premises.label} still has its term to run. The rent moves at the renewal, not before.` };
   }
   const oldRent = Number(biz.premises.monthlyRentLocal || 0);
-  const pct = randInt(S, -5, 20);
-  const newRent = Math.max(1, Math.round(oldRent * (1 + pct / 100)));
-  biz.premises.pendingReview = { newRentLocal: newRent, pct, proposedYear: S.year, proposedMonth: S.month };
-  recordJournal(S, `The landlord of ${biz.premises.label} proposed a new rent for ${biz.name}: ${formatMoney(newRent, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}). You have not accepted it yet.`, 'business');
+  /* A correction that was waiting lands here, at the lease event; otherwise the renewal is the desk's current quote. */
+  const corr = biz.premises.rentCorrection && Number(biz.premises.rentCorrection.newRentLocal) > 0 ? biz.premises.rentCorrection : null;
+  const quoted = corr ? Math.round(Number(corr.newRentLocal)) : renewalRentFor(S, biz);
+  const newRent = quoted && quoted > 0 ? quoted : oldRent;
+  const cause = corr ? 'correction' : 'renewal';
+  biz.premises.pendingReview = { newRentLocal: newRent, cause, fromRentLocal: oldRent, proposedYear: S.year, proposedMonth: S.month };
+  const why = cause === 'correction'
+    ? 'a figure under this lease was corrected, and the corrected rent lands at the renewal rather than moving a live contract'
+    : "that is the desk's quote for this unit today";
+  recordJournal(S, `The lease on ${biz.premises.label} is up for renewal, so ${biz.name} was offered ${formatMoney(newRent, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}); ${why}. You have not accepted it yet.`, 'business');
   return {
     ok: true,
-    msg: `Rent review: the landlord wants ${formatMoney(newRent, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}, ${pct >= 0 ? '+' : ''}${pct}%). Nothing changes until you accept. The old rent is still what is charged.`,
+    msg: `${cause === 'correction' ? 'Correction at the renewal' : 'Renewal'}: the rent for ${biz.premises.label} would be ${formatMoney(newRent, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}). Nothing changes until you accept; the old rent is still what is charged.`,
   };
 }
 
@@ -1028,14 +1056,19 @@ export function acceptBusinessRentReview(S, biz) {
   }
   const p = biz.premises.pendingReview;
   const oldRent = Number(biz.premises.monthlyRentLocal || 0);
+  const cause = p.cause === 'correction' ? 'correction' : 'renewal';
   biz.premises.monthlyRentLocal = p.newRentLocal;
   biz.premises.rentedYear = S.year;
   biz.premises.rentedMonth = S.month;
   biz.premises.lastReviewYear = S.year;
   biz.premises.lastReviewMonth = S.month;
   biz.premises.leaseMonthsLeft = 12;
+  /* WHICH OF THE TWO IT WAS, ON THE RECORD THE CARD READS. A rent that moved says at what event and why, so the figure on
+     the card can never read as a silent change. */
+  biz.premises.lastRentEvent = { cause, year: S.year, month: S.month, fromLocal: oldRent, toLocal: p.newRentLocal };
   biz.premises.pendingReview = null;
-  recordJournal(S, `You accepted the new rent for ${biz.name}: ${formatMoney(p.newRentLocal, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}). That is the rent the business will be charged from next month.`, 'business');
+  biz.premises.rentCorrection = null;
+  recordJournal(S, `You renewed the lease on ${biz.premises.label} for ${biz.name} at ${formatMoney(p.newRentLocal, biz.figuresCurrency||biz.country||S.country)} a month (was ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}), ${cause === 'correction' ? 'at the renewal and on a correction to a figure under it' : 'at the renewal'}. That is the rent the business is charged from next month.`, 'business');
   return {
     ok: true,
     msg: `Accepted: rent is now ${formatMoney(p.newRentLocal, biz.figuresCurrency||biz.country||S.country)} a month, that is the rent charged from next month, not the old ${formatMoney(oldRent, biz.figuresCurrency||biz.country||S.country)}.`,
@@ -1050,8 +1083,8 @@ export function declineBusinessRentReview(S, biz) {
   }
   biz.premises.pendingReview = null;
   biz.premises.leaseMonthsLeft = 3;
-  recordJournal(S, `You turned down the landlord's new rent for ${biz.name}. The old rent stands for 3 more months. Then you must move out or agree a new rent.`, 'business');
-  return { ok: true, msg: 'Declined. The old rent stands for 3 more months. Then you must move out or agree a new rent.' };
+  recordJournal(S, `You did not renew the lease on ${biz.premises.label} for ${biz.name}. The rent it was signed at stands for 3 more months; the renewal comes up again then, and the rent does not move before it.`, 'business');
+  return { ok: true, msg: 'Declined. The rent it was signed at stands for 3 more months; the renewal comes up again then, and the rent does not move before it.' };
 }
 
 /* --------------------------------------------------------------------------
@@ -1447,11 +1480,12 @@ export function renderBusinessPremisesSection(S, biz) {
           ${p && p.kind === 'rented' && pending ? `
             <button class="btn btn-primary btn-sm" data-action="biz-premises-review-accept" data-biz="${esc(biz.id)}">Accept new rent ${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</button>
             <button class="btn btn-sm" data-action="biz-premises-review-decline" data-biz="${esc(biz.id)}">Decline</button>` : ''}
-          ${p && p.kind === 'rented' && !pending && due ? `<button class="btn btn-sm" data-action="biz-premises-review" data-biz="${esc(biz.id)}">Rent review (lease year up)</button>` : ''}
+          ${p && p.kind === 'rented' && !pending && due ? `<button class="btn btn-sm" data-action="biz-premises-review" data-biz="${esc(biz.id)}">Renew the lease</button>` : ''}
 
         </div>
       </div>
-      ${pending ? `<p class="muted" style="font-size:0.85rem">Landlord's proposal: <strong class="figs">${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong> (was ${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo, ${pending.pct >= 0 ? '+' : ''}${pending.pct}%). Nothing changes until you accept. The old rent is still charged.</p>` : ''}
+      ${p && p.lastRentEvent ? `<p class="muted" style="font-size:0.85rem">Rent last moved at ${p.lastRentEvent.cause === 'correction' ? 'the renewal, on a correction to a figure under this lease' : 'the renewal'} (${esc(String(p.lastRentEvent.month))}/${esc(String(p.lastRentEvent.year))}): <strong class="figs">${esc(formatMoney(p.lastRentEvent.fromLocal, biz.figuresCurrency||biz.country||S.country))}</strong> to <strong class="figs">${esc(formatMoney(p.lastRentEvent.toLocal, biz.figuresCurrency||biz.country||S.country))}</strong> a month. Nothing moves between renewals.</p>` : ''}
+      ${pending ? `<p class="muted" style="font-size:0.85rem">${pending.cause === 'correction' ? 'Correction at the renewal' : 'Renewal'}: <strong class="figs">${esc(formatMoney(pending.newRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong> (was ${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo, ${pending.pct >= 0 ? '+' : ''}${pending.pct}%). Nothing changes until you accept. The old rent is still charged.</p>` : ''}
       ${movePanel}
       ${districtDemandHtml(S, biz)}
       <p class="muted" style="font-size:0.85rem;margin:4px 0">A second location is a branch: its own rent, staff, customers and profit, and this shop stays as it is. <button class="btn btn-sm" data-action="biz-branch-open" data-biz="${esc(biz.id)}" data-city="${esc(biz.city || S.city)}" style="white-space:nowrap">Open a second branch</button></p>
