@@ -49,6 +49,7 @@ import{shopCategoryIcon}from './shopVisuals.js';
 /* v224: ONE LABEL FOR A SHOP CATEGORY. The filter select printed the id upper-cased, the chips printed the raw id and CSS capitalised it,
    so one category read "TV" in one place and "Tv" in the next. Every place asks here; ids stay lower-case for the data. */
 const SHOP_CATEGORY_WORDS = { all: 'All', tv: 'TV', tvs: 'TVs' };
+const selCatOf = (uiState) => String((uiState && uiState.shopCat) || 'all');
 export function shopCategoryLabel(id) { const k = String(id ?? ''); return SHOP_CATEGORY_WORDS[k] || (k.charAt(0).toUpperCase() + k.slice(1)); }
 import{civilClaimQuote}from '../systems/civilClaims.js';
 import{retirementIncomePreview}from '../systems/usRetirement.js';
@@ -6730,10 +6731,36 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
   `;
 }
 
+/* v677 - AN EMPTY CATEGORY SAYS SO IN THE SHOP'S OWN VOICE. The era patch makes the year filter strict, so a category can hold
+   nothing that is on sale in the year the player is living in. A blank panel under the row reads as a bug, and a bare muted
+   line reads as an error: this says what is true, in the shop's words, and says when the shelf fills again when the catalogue
+   knows. It never invents an item and never shows a figure for something that cannot be bought. */
+function shopEmptyHtml(S, { selCat, eraSel, q, catItems }) {
+  const label = selCat === 'all' ? 'the shop' : String(shopCategoryLabel(selCat)).toLowerCase();
+  let head = '';
+  let body = '';
+  if (eraSel === 'new') head = `Nothing new reached the shelves in ${S.year}.`;
+  else if (eraSel === 'ending') head = `Nothing in ${label} stops being sold in ${S.year}.`;
+  else if (q) head = `No item in ${label} matches "${q}".`;
+  else if (selCat !== 'all') {
+    /* the shop does not tell him what has not been made yet: no arrival year, only what is true today */
+    const allGone = (catItems || []).length > 0 && (catItems || []).every(i => Number(i.yearTo) < Number(S.year));
+    head = `Nothing in ${label} is on sale in ${S.year}.`;
+    body = allGone ? 'Everything in it has been withdrawn.' : '';
+  } else head = `Nothing is on sale in ${S.year}.`;
+  return `<div class="shop-empty"><strong>${esc(head)}</strong>${body ? `<span>${esc(body)}</span>` : ''}</div>`;
+}
 function renderShoppingMallSubtabHtml(S, uiState) {
   const eraItems = SHOP_MEGA_CATALOG.filter(i => i.yearFrom <= S.year && i.yearTo >= S.year);
-  const cats = ['all', ...new Set(eraItems.map(i => i.category))];
-  const selCat = uiState.shopCat || 'all';
+  /* THE ROW HOLDS EVERY CATEGORY THE SHOP HAS HAD, NOT ONLY WHAT IS ON SALE TODAY. Building it from this year's items dropped a
+     category the moment its items failed the year filter, and a missing category cannot say why it is missing. A category whose
+     every item is still ahead of him is not shown at all: the shop does not announce what has not been made yet. */
+  const knownCats = [...new Set(SHOP_MEGA_CATALOG.filter(i => Number(i.yearFrom) <= Number(S.year)).map(i => i.category))];
+  const pickedCat = selCatOf(uiState);
+  const cats = ['all', ...new Set(pickedCat !== 'all' ? [...knownCats, pickedCat] : knownCats)];
+  const catItems = pickedCat === 'all' ? SHOP_MEGA_CATALOG : SHOP_MEGA_CATALOG.filter(i => i.category === pickedCat);
+  const emptyCat = (ct) => ct !== 'all' && !eraItems.some(i => i.category === ct);
+  const selCat = selCatOf(uiState);
   const hasNewOpt = eraItems.some(i => shopLaunchedIn(i, S.year)), hasEndingOpt = eraItems.some(i => i.yearTo === S.year);
   /* era-c1 0010: a remembered 'new'/'ending' choice that the year no longer offers falls back to all, so a hidden control cannot leave the list filtered. */
   const eraReq = uiState.shopEra || 'all';
@@ -6753,7 +6780,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>Shop</h2>
-        <span class="hud-pill">${filtered.length} items · ${S.year} · ${launchCount} new</span>
+        <span class="hud-pill">${filtered.length} items · ${S.year}${filtered.filter(i => shopLaunchedIn(i, S.year)).length ? ` · ${filtered.filter(i => shopLaunchedIn(i, S.year)).length} new` : ''}</span>
       </div>
 
       <div class="shop-balance">Cash <strong>${esc(formatMoney(S.money.cash,S.country))}</strong></div>
@@ -6795,7 +6822,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         </select>` : ''}
       </div>
 
-      <div class="shop-categories" aria-label="Categories">${cats.map(ct=>`<button class="shop-category ${ct===selCat?'selected':''}" data-action="shop-category" data-cat="${esc(ct)}">${shopCategoryIcon(ct,24)}<span>${esc(shopCategoryLabel(ct))}</span></button>`).join('')}</div>
+      <div class="shop-categories" aria-label="Categories">${cats.map(ct=>`<button class="shop-category ${ct===selCat?'selected':''}${emptyCat(ct)?' is-empty':''}" data-action="shop-category" data-cat="${esc(ct)}">${shopCategoryIcon(ct,24)}<span>${esc(shopCategoryLabel(ct))}</span></button>`).join('')}</div>
       ${(S.shopWishlist || []).length > 0 ? `
         <div style="margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
           <strong style="font-size:0.83rem;color:var(--brand-emerald)">Saved For Later: Your Wishlist (${S.shopWishlist.length}):</strong>
@@ -6814,7 +6841,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         </div>
       ` : ''}
 
-      ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${eraSel === 'new' ? `Nothing launched in ${S.year}.` : eraSel === 'ending' ? `Nothing stops being sold in ${S.year}.` : q ? 'No item matches that search.' : `Nothing in this category is on sale in ${S.year}.`}</p>` : ''}
+      ${filtered.length === 0 ? shopEmptyHtml(S, { selCat, eraSel, q, catItems }) : ''}
       ${/* v676j - THE GRID PRINTS EVERY ITEM THE HEADER COUNTS (play tester, 5 Dec 2026). The header read "575 items" and the
             grid printed 28 of them, with no way to reach the other 547: nine of thirty-seven watches, 542 of 570 items on All.
             Every filtered item is printed now, so the count and the cards are one list. */''}

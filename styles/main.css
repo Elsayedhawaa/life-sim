@@ -1886,6 +1886,11 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .shop-categories{display:flex;gap:7px;overflow-x:auto;max-width:100%;padding:0 0 12px;margin:0 0 10px;scrollbar-width:thin}
 .shop-category{flex:0 0 68px;border:1px solid var(--line-soft);border-radius:12px;background:#f8f4ec;color:#65574a;display:flex;align-items:center;flex-direction:column;gap:6px;padding:10px 4px;cursor:pointer;font:inherit;font-size:.68rem;text-transform:capitalize}
 .shop-category.selected{background:#182b42;color:#fff;border-color:#182b42}
+/* v677 - an empty category says why it is empty instead of leaving a blank panel under the row. */
+.shop-empty{display:flex;flex-direction:column;gap:4px;margin:10px 0 14px;padding:14px 16px;border:1px dashed var(--line-soft);border-radius:12px;background:#faf7f1}
+.shop-empty strong{font-size:.86rem;color:#3f362c;font-weight:600}
+.shop-empty span{font-size:.78rem;color:#6b6053}
+.shop-category.is-empty{opacity:.55}
 .shop-product{border:1px solid #ded8cb;border-radius:16px;padding:16px;margin:14px 0;background:linear-gradient(145deg,#fff 50%,#fbf8f0)}
 .shop-product-head{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:14px}
 .shop-item-art{height:100px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:#e8edf0;color:#344e66}
