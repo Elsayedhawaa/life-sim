@@ -1,7 +1,7 @@
 import { queueChildhoodDecisions, restoreChildhoodScene } from '../systems/childhoodScenes.js';
 import { refreshGoalsProgress, migrateGoalDoneFromStages } from '../systems/goalFacts.js';
 import { setPropertyValueLocal } from '../systems/propertyValue.js';
-import { freezeLeaseRents, announceHeldDeposits, snapshotTenantPay, announceTenantPayRewrite } from '../systems/propertyLandlord.js';
+import { freezeLeaseRents, announceHeldDeposits, snapshotTenantPay, announceTenantPayRewrite, computeMarketState } from '../systems/propertyLandlord.js';
 export { refreshGoalsProgress };
 import {restoreSpouseConversation,spouseConversationCurrent} from '../systems/spouseAutonomy.js';
 import { discretionaryLock } from './discretionary.js';
@@ -33,7 +33,7 @@ import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
 import { chance } from './rng.js';
 import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, announcePropertyReprice, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency } from '../data/economy.js';
+import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency, hasHousePriceSeries } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION } from '../data/megaRealEstate.js';
 import { getHousingFor } from '../data/institutions.js';
 import { countryInSentence, restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene } from '../systems/soulEngine.js';
@@ -229,6 +229,41 @@ function migrateV245PpmRebase(S) {
   }
 }
 
+/* The market cycle index for a country in a year: the series the landlord panel already reads. */
+function marketIndexAt(countryId, year) {
+  return computeMarketState({ year }, countryId).priceIndex;
+}
+
+/* era-c1 0057 - ONE SERIES PER COUNTRY, USED EVERYWHERE. Egyptian homes used to grow on consumer prices while the
+   landlord panel's market line read the market cycle, so the card could show a 12.15% gain on a home on a screen whose
+   own market line said house prices were strong. economyEngine.housePriceGrowth now gives each country one series, and
+   this pass moves a home that already grew on the old one onto the new one.
+   The ratio is (new series now / new series at valueYear) over (old series now / old series at valueYear), so every
+   other multiplier on the home (finish, condition, upgrades, the cycle) is preserved.
+   THE EGYPTIAN PATH IS A PROXY: neither the market cycle nor the consumer path was found in a source for Egypt, so
+   nothing here is measured. The comment in economyEngine says so as well. */
+export function migrateEgyptMarketSeries(S) {
+  if (!S || !S.housing || !Array.isArray(S.housing.properties)) return;
+  S.migrations = S.migrations || {};
+  if (S.migrations.egyMarketSeries) return;
+  S.migrations.egyMarketSeries = true;
+  for (const prop of S.housing.properties) {
+    const c = prop.country || S.country;
+    if (hasHousePriceSeries(c)) continue;
+    const from = Math.max(1, Number(prop.valueYear) || S.year);
+    const now = Number(S.year) || from;
+    if (now === from) continue;
+    const oldRatio = housePriceFactor(c, now) / Math.max(1e-9, housePriceFactor(c, from));
+    const newRatio = marketIndexAt(c, now) / Math.max(1e-9, marketIndexAt(c, from));
+    const ratio = newRatio / Math.max(1e-9, oldRatio);
+    const before = Number(prop.nativeValue) || 0;
+    if (!(before > 0) || Math.abs(ratio - 1) < 0.001) continue;
+    prop.nativeValue = Math.max(1, Math.round(before * ratio));
+    setPropertyValueLocal(S, prop);
+    recordJournal(S, `Market correction: ${prop.name || 'your home'} was growing with consumer prices while the market line beside it read house prices. It is now ${formatMoney(prop.nativeValue, c)}, from ${formatMoney(before, c)}, on the one series this country uses.`, 'money');
+  }
+}
+
 /* era-c1 0055 - THE EGYPTIAN CATALOGUE WAS PRICED AT ABOUT TWICE WHAT THE HOMES SOLD FOR. See EGY_BASE_CORRECTION in
    megaRealEstate.js for the derivation. A save that bought an Egyptian home or plot before this commit carries the old,
    inflated value, so the stored value is corrected once by the same constant and the instalment and mortgage balances
@@ -345,6 +380,8 @@ export function loadGameFromStorage() {
            so the documents keep reading exactly what they read before. */
         const identityFilled = backfillIdentityRecords(parsed);
         /* The repairs are done: say the revaluation now, from the finished state, and write it with the save. */
+        /* era-c1 0057 runs before the revaluation notice, so the figure the notice prints is the figure the header will show. */
+        migrateEgyptMarketSeries(parsed);
         const announced = announcePropertyReprice(parsed);
         /* A let home whose lease carries no signed rent takes the rent it pays today, silently: it moves no figure. */
         const leasesFrozen = freezeLeaseRents(parsed);

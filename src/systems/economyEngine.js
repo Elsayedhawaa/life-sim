@@ -49,6 +49,7 @@ import {
   jobLegalFloorGross,
   eraLocalHouseCost,
   housePriceFactor,
+  hasHousePriceSeries,
 } from '../data/economy.js';
 import { getHousingFor, getCarsForYear, getBanksFor } from '../data/institutions.js';
 import { SHOP_MEGA_CATALOG, CARS_MEGA_CATALOG, CAR_INSURANCE_TIERS, CAR_CLASSES, carInsuranceLaw, carInsuranceLawSentence, fuelPriceUsd2026PerLitre, shopAvailableIn } from '../data/megaCarsAndShop.js';
@@ -70,7 +71,7 @@ import { tickRemoteBusinesses } from './businessLegacy.js';
 import { tickBusinessPremisesMonth, applyPremisesYearlyDecay } from './businessPremises.js';
 /* v2.15 W1 — landlord: the named tenant pays the rent (or doesn't),
    and the monthly tick runs condition, lease, eviction and damage. */
-import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative } from './propertyLandlord.js';
+import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState } from './propertyLandlord.js';
 /* v2.15 W4 — era world events: house prices, salary, business revenue and
    the rate shift on savings, loans and mortgages. */
 import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, payMultiplierFor, payPercentFor, crisisExposureNote } from './worldEvents.js';
@@ -560,6 +561,16 @@ export function housingMarketLabel(realGain) {
   return g <= -0.08 ? 'house prices falling' : g < -0.01 ? 'house prices soft' : g < 0.03 ? 'house prices steady' : g < 0.10 ? 'house prices strong' : 'house prices booming';
 }
 
+/* The year-on-year move a home's value takes, from the one series that country uses. */
+export function housePriceGrowth(countryId, year) {
+  if (hasHousePriceSeries(countryId)) {
+    return housePriceFactor(countryId, year) / Math.max(1e-9, housePriceFactor(countryId, year - 1)) - 1;
+  }
+  const now = computeMarketState({ year }, countryId).priceIndex;
+  const before = computeMarketState({ year: year - 1 }, countryId).priceIndex;
+  return now / Math.max(1e-9, before) - 1;
+}
+
 /* Revalue properties & cars annually with local inflation / depreciation */
 export function tickAssetsAnnually(S) {
   /* v2.11 W3: commercial premises condition decays −5/yr like cars. */
@@ -570,7 +581,15 @@ export function tickAssetsAnnually(S) {
     /* v2.45: owned homes ride the BIS house-price curve, not CPI — a Tokyo
        flat really did LOSE nominal value through the 1990s, and a 1989 UK
        home 4.9x'ed by 2026. Rents (below) stay CPI-indexed. */
-    const hInf = housePriceFactor(pCountry, S.year) / Math.max(1e-9, housePriceFactor(pCountry, S.year - 1)) - 1;
+    /* era-c1 0057 - ONE SERIES PER COUNTRY, USED EVERYWHERE. A country with a public house-price series moves on it. A
+       country without one (Egypt, Saudi Arabia) moved on consumer prices while the landlord panel's own market line read
+       the market cycle, so one screen carried two stories about the same house: the card showed a 12.15% gain on a home
+       while the market line said house prices were strong. The market cycle is the series the rest of the country's
+       behaviour already reads, so it wins here too.
+       THE EGYPTIAN PATH IS A PROXY AND NOT A MEASUREMENT. Neither the market cycle nor the consumer price path was found
+       in a source for Egypt, so nothing about Egyptian value growth is measured; it is the one series the game already
+       uses for that country, chosen so that no two screens can disagree. Do not read it as sourced. */
+    const hInf = housePriceGrowth(pCountry, S.year);
     /* The card's "market" line states what the value really did: the index against inflation. The old hash-drawn cycle (-14%..+7%)
        moved the price in the tick and in nothing else, so it is no longer drawn here. */
     const realGain = (1 + hInf) / (1 + inf) - 1;

@@ -491,6 +491,12 @@ const HOUSE_PRICE_FACTOR_SERIES = {
     factors: [0.04555,0.04923,0.05276,0.05902,0.06442,0.07002,0.07355,0.0855,0.09877,0.1151,0.12814,0.13738,0.14075,0.14598,0.15348,0.16187,0.17431,0.19124,0.20831,0.2258,0.23316,0.23112,0.2309,0.23405,0.23936,0.24448,0.25144,0.26037,0.27734,0.29783,0.32597,0.35456,0.38454,0.42187,0.48168,0.55818,0.59036,0.55627,0.47632,0.43025,0.42438,0.41268,0.43207,0.47456,0.50444,0.53116,0.55959,0.59237,0.62524,0.65002,0.69402,0.7993,0.90022,0.93581,0.97592,0.99339,1.0] },
 };
 
+/* True where the country has a public nominal house-price series. Egypt and Saudi Arabia do not: they fall back to the
+   consumer price series, which is a proxy and not a measurement (see the note above). */
+export function hasHousePriceSeries(countryId) {
+  return Object.prototype.hasOwnProperty.call(HOUSE_PRICE_FACTOR_SERIES, countryId);
+}
+
 export function housePriceFactor(countryId, year) {
   const s = HOUSE_PRICE_FACTOR_SERIES[countryId];
   const y = Math.floor(Number(year) || REFERENCE_YEAR);
