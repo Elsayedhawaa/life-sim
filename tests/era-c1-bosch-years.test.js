@@ -10,9 +10,13 @@ assert.ok(!E.has('sh_342'), 'the oven is no longer a floor estimate');
 assert.equal(sig.yearFrom, 2014, 'the twin follows its base');
 assert.ok(!E.has('sh_342_sig'));
 /* the four generic Bosch specs stay: no maker source dates the row itself */
+/* era-c1 0053: the floor is gone, so these four generic Bosch specs are decided rows now (a type year where the
+   type has one, timeless or off the shelf where it does not). The guarantee kept here: none of them sits on the 1960
+   default any more, and each twin carries its base row's year. */
 for (const id of ['sh_331', 'sh_338', 'sh_370', 'sh_382']) {
-  assert.ok(E.has(id), id + ' stays on the floor');
-  const s = C.find(i => i.id === id + '_sig');
-  assert.ok(s && E.has(id + '_sig') && s.yearFrom === 1960, id + '_sig stays with its base');
+  const b = C.find(i => i.id === id);
+  assert.notEqual(b.yearFrom, 1960, id + ' is decided, not left on the 1960 default');
+  const sg = C.find(i => i.id === id + '_sig');
+  if (sg) assert.equal(sg.yearFrom, b.yearFrom, id + '_sig carries its base row year');
 }
 console.log('bosch years ok');
