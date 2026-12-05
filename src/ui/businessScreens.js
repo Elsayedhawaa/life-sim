@@ -1737,7 +1737,7 @@ function branchStaffRowHtml(S, branch, emp, country) {
     `<button class="btn btn-sm" data-action="biz-train" data-biz="${bizId}" data-staff="${staffId}" title="Training course: +${TRAIN_SKILL_GAIN} skill, costs ${money(S, trainCost, S.country)}">Train · ${money(S, trainCost, S.country)}</button>`,
     kind ? `<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${bizId}" data-staff="${staffId}" data-accept="no">Decline request</button>` : ''
   ].filter(Boolean).join('');
-  const trainNote = kind === 'training' ? '<div class="bd-note">Answer with Train · it pays for the course.</div>' : '';
+  const trainNote = kind === 'training' ? '<div class="bd-note">Answer with Train · it pays for the course out of your own money.</div>' : '';
   return `<div class="bd-person"><span><strong>${esc(emp.name)}</strong><small>${esc(emp.role || 'staff')}${esc(wants)}</small></span><span class="bd-person-pay">${money(S, emp.wageLocal, country)}</span><div class="bd-person-acts">${acts}${trainNote}</div></div>`;
 }
 
