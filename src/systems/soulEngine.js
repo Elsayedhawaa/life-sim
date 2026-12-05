@@ -698,7 +698,10 @@ function npcMove(S, person) {
     const toCity = npcPick(S, cities);
     const reason = npcPick(S, ['to find a bigger place', 'to be closer to family', 'to shorten the commute', 'for a fresh start']);
     person.city = toCity;
-    recordJournal(S, `Your ${kin} ${person.firstName} moved to another city in ${countryInSentence(fromCountry)}, ${reason}.`, 'relationship'); /* the journal keeps places at country level, so naming the two cities read "from Egypt to Egypt" */
+    /* v676f - THE LINE NAMES THE CITY HE MOVED TO (play tester, 5 Dec 2026): "moved to another city in the United Kingdom" told him
+       the country he already knew and hid the one fact the line has, the new city. The origin city is still not named, so the old
+       "from Egypt to Egypt" reading cannot come back. */
+    recordJournal(S, `Your ${kin} ${person.firstName} moved to ${toCity}, ${reason}.`, 'relationship');
     return true;
   }
   return false;

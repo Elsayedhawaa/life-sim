@@ -100,6 +100,25 @@ function tabsHtml(biz, area, extra = []) {
 function tile(label, value, cls = '') {
   return `<div class="bd-tile"><span>${esc(label)}</span><strong class="${cls}">${value}</strong></div>`;
 }
+/* v676g - ONE MONTHS LIST FOR A SHOP AND FOR ITS BRANCHES. The branch money tab printed last month's rows and no history at all, so
+   a branch had no Months section; the remittance that left his diary had nowhere to land on a branch. Both screens now print the
+   same list from the same function, each from its own history. */
+function monthsListHtml(S, biz, country) {
+  const history = (Array.isArray(biz.history) ? biz.history : []).slice(-6).reverse();
+  if (!history.length) return '';
+  /* v676c - THE MONTH CARRIES WHAT IT SENT HOME. A shop abroad keeps its books in its own money, and that month's remittance
+     used to be a line in his life journal; it belongs here, beside the month it belongs to. The row already prints what reached
+     the household in his money, so the note prints only what that row cannot say: the shop's own figure and the rate. */
+  return sectionHead('Months') + history.map(h => {
+    const r = h.remittance;
+    let note = '';
+    if (r && Number(r.book)) {
+      const rate = `${Number(r.fx).toFixed(4)} ${code(r.homeCur)} to the ${code(r.bookCur)}`;
+      note = Number(r.home) < 0 ? `cost you ${money(S, Math.abs(r.home), r.homeCur)} at ${rate}` : `sent home ${money(S, r.home, r.homeCur)} at ${rate}`;
+    }
+    return row(`${monthShort(h.month)} ${h.year}`, signed(S, h.net, country), Number(h.net) < 0 ? 'neg' : '', note);
+  }).join('');
+}
 function row(label, value, cls = '', note = '') {
   return `<div class="bd-row${cls ? ` ${cls}` : ''}"><span class="bd-row-label">${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span><span class="bd-row-value">${value}</span></div>`;
 }
@@ -710,21 +729,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     })()}
     ${capitalRestatedHtml(S, biz, pl, country)}
     ${biz.debtLocal > 0 ? `<div class="bd-debt"><span>Owed</span><strong class="neg">${money(S, biz.debtLocal, country)}</strong><button class="bd-mini" data-action="biz-repay-debt" data-biz="${esc(biz.id)}">Pay it</button></div>` : ''}
-    ${history.length ? sectionHead('Months') + history.map(h => {
-      /* v676c - THE MONTH CARRIES WHAT IT SENT HOME. A shop abroad keeps its books in its own money, and that month's
-         remittance used to be a line in his life journal; it belongs here, beside the month it belongs to. The row already
-         prints what reached the household in his money, so the note prints only what that row cannot say: the shop's own
-         figure and the rate it came over at. */
-      /* the row's value is the month's net in the shop's own money; the note says what that month did to the household and the
-         rate it came over at, which is the fact the life journal used to carry. Neither figure prints twice. */
-      const r = h.remittance;
-      let note = '';
-      if (r && Number(r.book)) {
-        const rate = `${Number(r.fx).toFixed(4)} ${code(r.homeCur)} to the ${code(r.bookCur)}`;
-        note = Number(r.home) < 0 ? `cost you ${money(S, Math.abs(r.home), r.homeCur)} at ${rate}` : `sent home ${money(S, r.home, r.homeCur)} at ${rate}`;
-      }
-      return row(`${monthShort(h.month)} ${h.year}`, signed(S, h.net, country), Number(h.net) < 0 ? 'neg' : '', note);
-    }).join('') : ''}
+    ${monthsListHtml(S, biz, country)}
     <button class="bd-link" data-action="biz-tab" data-area="more-loans">Loans and exits</button>`;
 }
 
@@ -1679,7 +1684,7 @@ function renderBranchArea(S, branch, area) {
        month with no tax had Profit and Kept as the same figure twice in one column. */
     const bProfit = Number(pl.profit != null ? pl.profit : net.net) || 0;
     const bKept = Number(net.net) || 0;
-    return `${row('Takings', money(S, net.revenue, country), 'strong')}${businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country))).join('')}${row('Profit', signed(S, bProfit, country), 'total')}${Number(net.tax) ? row('Tax', cost(S, net.tax, country)) : ''}${Math.round(bKept) !== Math.round(bProfit) ? row('Kept', signed(S, bKept, country), 'total') : ''}`;
+    return `${row('Takings', money(S, net.revenue, country), 'strong')}${businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country))).join('')}${row('Profit', signed(S, bProfit, country), 'total')}${Number(net.tax) ? row('Tax', cost(S, net.tax, country)) : ''}${Math.round(bKept) !== Math.round(bProfit) ? row('Kept', signed(S, bKept, country), 'total') : ''}${monthsListHtml(S, branch, country)}`;
   }
   /* TWO FIGURES, EACH IN ITS OWN WORDS. The payroll desk printed "Payroll + benefits 1,251 EGP/mo" and this tab printed
      "Wages, last month 1,880 EGP", which read as one number changing its mind. They are two different months: 1,251 is the

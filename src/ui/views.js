@@ -404,27 +404,28 @@ export function countryLevelNarrative(text,S){
   /* Only a place is rewritten. A city inside a proper name (an institution, employer or person: "Cairo University", "Cairo Steel", "American University in Cairo") stays whole,
      decided by shape rather than by a list of nouns: a city directly followed by another capitalised word is part of a name, and so is "<Capitalised word> in/of/at <City>" in mid-sentence. */
   const isCap=w=>/^\p{Lu}/u.test(w||'');
+  /* v676f - ONE LINE, ONE LEVEL (play tester, 5 Dec 2026). The guard below keeps a city that is part of a name, and the rewrite
+     turned the SAME city into its country two words later: "Your expat contact in London Freya was promoted to senior operations
+     coordinator in United Kingdom". A line that keeps the city anywhere keeps it everywhere, so a sentence names one place one
+     way. A line with no name-shaped mention still reads at country level, as before. */
+  const isNameOccurrence = (str, start, city) => {
+    const after = str.slice(start + city.length);
+    if (/^\s*\(/.test(after)) return true;
+    if (/^(?:['\u2019]s)?\s+[\p{Lu}&]/u.test(after.replace(/^,/, '\u0000')) && !/^,/.test(after)) return true;
+    const before = str.slice(0, start);
+    if (/(?:father|mother|brother|sister|sibling|son|daughter|wife|husband|uncle|aunt|grandmother|grandfather|grandma|grandpa|cousin|nephew|niece|friend|partner|colleague|boss|neighbou?r|Dr|Mr|Ms|Mrs)\s+$/i.test(before)) return true;
+    const pm = before.match(/(\p{L}[\p{L}.'&-]*)\s+(in|of|at)\s+$/u);
+    if (pm) { const wb = before.slice(0, before.length - pm[0].length); const sentenceStart = !/\p{L}/u.test(wb.slice(-2).replace(/\s/g, '')) || /[.!?:\u2014\u2013]\s*$/.test(wb) || wb.trim() === ''; if (isCap(pm[1]) && !sentenceStart) return true; }
+    return false;
+  };
   for(const [city,country] of entries){
     if(personNames.has(city))continue;
     const esc=city.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-    out=out.replace(new RegExp(`(^|[^\\p{L}])${esc}(?![\\p{L}])`,'gu'),(m,pre,off,str)=>{
-      const start=off+pre.length, after=str.slice(start+city.length);
-      /* v2.24 bug fix: a person whose first name is also a city (Austin,
-         Savannah, Jackson...) kept showing as the country: the birth and
-         family lines put the role right after the name — "Austin
-         (accountant)" — so a parenthesised group after the token marks a
-         person, not a place. Other bare-name contexts ("met Austin at
-         work") still rewrite; fixing those needs real name detection. */
-      if(/^\s*\(/.test(after))return m;
-      if(/^(?:['\u2019]s)?\s+[\p{Lu}&]/u.test(after.replace(/^,/,'\u0000'))&&!/^,/.test(after))return m;
-      const before=str.slice(0,start);
-      /* same fix, kinship lines: 'Your father Austin found a new job' —
-         a family role right before the token marks a person. */
-      if(/(?:father|mother|brother|sister|sibling|son|daughter|wife|husband|uncle|aunt|grandmother|grandfather|grandma|grandpa|cousin|nephew|niece|friend|partner|colleague|boss|neighbou?r|Dr|Mr|Ms|Mrs)\s+$/i.test(before))return m;
-      const pm=before.match(/(\p{L}[\p{L}.'&-]*)\s+(in|of|at)\s+$/u);
-      if(pm){ const wb=before.slice(0,before.length-pm[0].length); const sentenceStart=!/\p{L}/u.test(wb.slice(-2).replace(/\s/g,''))||/[.!?:\u2014\u2013]\s*$/.test(wb)||wb.trim()===''; if(isCap(pm[1])&&!sentenceStart)return m; }
-      return pre+country;
-    });
+    const re=new RegExp(`(^|[^\\p{L}])${esc}(?![\\p{L}])`,'gu');
+    let keptHere=false;
+    for(const m of out.matchAll(re)){ const start=(m.index||0)+m[1].length; if(isNameOccurrence(out,start,city)){ keptHere=true; break; } }
+    if(keptHere)continue;
+    out=out.replace(re,(m,pre)=>pre+country);
   }
   /* "Istanbul, Turkey" became "Turkey, Turkey": keep one country name when the stored text already named it after the city. */
   for(const country of new Set(entries.map(e=>e[1]))){
@@ -1109,7 +1110,11 @@ export function renderLifeTabHtml(S, uiState = {}) {
 
   const groups = [];
   let lastKey = null;
-  for (const entry of filteredJournal.slice(0, 140)) {
+  /* v676f - THE FEED PRINTS EVERY PAGE IT COUNTS (play tester, 5 Dec 2026). The header counted the whole journal while the feed
+     printed only its first 140 entries, so one diary showed four different totals: 321 in the header, 140 rows, 302 across the
+     year chips and 143 across the sections. Every filtered entry is printed now, so the header, the year chips and the sections
+     are three views of one list and cannot disagree. */
+  for (const entry of filteredJournal) {
     const k = `${entry.year}_${entry.age}`;
     if (k !== lastKey) {
       groups.push({ year: entry.year, age: entry.age, items: [] });

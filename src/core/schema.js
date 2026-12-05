@@ -11,7 +11,7 @@ import { businessValuation } from '../data/businessValuation.js';
    ========================================================================== */
 
 import { hashSeed, rand, randInt, pick, clamp } from './rng.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, formatMoney, COUNTRIES } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry } from '../data/economy.js';
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
@@ -904,6 +904,47 @@ const REMITTANCE_LINE = /(?: sent home [\u2212-]?[\d,]+ [A-Z]{3}: [\u2212-]?[\d,
 export function isBusinessRemittance(e) {
   return !!(e && e.text && REMITTANCE_LINE.test(String(e.text)));
 }
+/* v676g - A REMITTANCE LINE THAT LEAVES THE JOURNAL LANDS ON ITS MONTH (parent ruling, 5 Dec 2026). The 26 lines lifted out
+   of his feed are business reporting, and each one belongs to the branch-month it came from. The line carries the shop, the year,
+   the month, the figure that reached the household, the shop's own figure and the rate between them; the month record becomes the
+   only owner of that figure, so nothing prints twice and a second load finds no line left to move. A line with no month, or with
+   no month on that branch to match, is left in place and named in the returned list rather than given an invented month. */
+const REMIT_SENT_LINE = /^(.+?) sent home ([\u2212-]?[\d,]+) ([A-Z]{3}): ([\u2212-]?[\d,]+) ([A-Z]{3}) at ([\d.]+) ([A-Z]{3}) to the ([A-Z]{3})\.$/;
+const REMIT_LOST_LINE = /^(.+?) lost ([\u2212-]?[\d,]+) ([A-Z]{3}) this month \(([\u2212-]?[\d,]+) ([A-Z]{3}) at ([\d.]+) ([A-Z]{3}) to the ([A-Z]{3})\)\.$/;
+const remitNum = (s) => { const v = Number(String(s).replace(/[\u2212-]/g, '-').replace(/,/g, '')); return Number.isFinite(v) ? v : null; };
+const countryForCurrency = (currency) => {
+  for (const [id, c] of Object.entries(COUNTRIES)) if (c && c.currency === currency) return id;
+  return null;
+};
+const sameShopName = (a, b) => String(a || '').split(' — ').join(', ').trim() === String(b || '').split(' — ').join(', ').trim();
+export function backfillBusinessRemittances(S) {
+  const out = { moved: 0, unmatched: [] };
+  if (!S || !Array.isArray(S.journal) || !S.career || !Array.isArray(S.career.businesses)) return out;
+  for (const e of S.journal) {
+    if (!e || !e.text) continue;
+    const text = String(e.text);
+    const m = text.match(REMIT_SENT_LINE) || text.match(REMIT_LOST_LINE);
+    if (!m) continue;
+    /* the line names the currency of each figure: the first code after the amount that reached the household, the second after
+       the shop's own amount, and the rate reads "EGP to the GBP". */
+    const [, shopName, homeRaw, homeCode, bookRaw, bookCode, rateRaw] = m;
+    const home = remitNum(homeRaw), book = remitNum(bookRaw), fx = Number(rateRaw);
+    const homeCur = countryForCurrency(homeCode);
+    const bookCur = countryForCurrency(bookCode);
+    const biz = (S.career.businesses || []).find(b => b && !b.dead && sameShopName(b.name, shopName));
+    const month = Number(e.month), year = Number(e.year);
+    const record = biz && Number.isFinite(month) && month >= 1 && month <= 12 && Number.isFinite(year)
+      ? (Array.isArray(biz.history) ? biz.history.find(h => h && Number(h.year) === year && Number(h.month) === month) : null)
+      : null;
+    if (!biz || !homeCur || !bookCur || home === null || book === null || !Number.isFinite(fx) || !record || record.remittance) {
+      out.unmatched.push({ text, why: !biz ? 'no shop by that name' : !record ? 'no month on that branch' : record.remittance ? 'month already carries a remittance' : 'line did not parse' });
+      continue;
+    }
+    record.remittance = { home, book, bookCur, homeCur, fx };
+    out.moved++;
+  }
+  return out;
+}
 export function sweepBusinessRemittances(S) {
   if (!S || !Array.isArray(S.journal)) return 0;
   const keep = (S.journal || []).filter(e => !isBusinessRemittance(e));
@@ -933,6 +974,44 @@ export function renameBranchesInJournal(S) {
       for (const s of stale) if (text.includes(s)) { text = text.split(s).join(b.name); hit = true; }
       if (hit) { e.text = text; changed++; }
     }
+  }
+  return changed;
+}
+/* v676f - ONE SPELLING FOR A BRANCH NAME (play tester, 5 Dec 2026). Two shops in his save are named with a comma before the branch
+   type and one with an em dash, because the naming code changed and the older business kept the old spelling: his feed printed
+   "Hawaa Specialty — Second shop Manchester" beside "Hawaa Specialty, Second shop Edinburgh". The comma is what the current naming
+   code writes and what two of his three branches already hold, so it is the one spelling: a business whose name still carries the
+   dash takes the comma, and the journal lines that name it take the new name with it. */
+/* v676f - A STORED LINE THAT NAMED A COUNTRY WHERE THE CITY BELONGS (play tester, 5 Dec 2026). The old move template wrote
+   "moved to another city in United Kingdom"; the sentence's one fact is that the person moved city, and the country adds nothing he
+   did not already know. New lines name the city they moved to; a line already in a save drops the country phrase and keeps the reason. */
+export function dropCountryFromMoveLines(S) {
+  if (!S || !Array.isArray(S.journal)) return 0;
+  let changed = 0;
+  const re = / moved to another city in (?:the )?[A-Z][\p{L}.]*(?: [A-Z][\p{L}.]*)*,/u;
+  for (const e of S.journal) {
+    if (!e || !e.text) continue;
+    const text = String(e.text);
+    if (!re.test(text)) continue;
+    e.text = text.replace(re, ' moved to another city,');
+    changed++;
+  }
+  return changed;
+}
+export function normaliseBusinessNameSeparators(S) {
+  if (!S || !S.career || !Array.isArray(S.career.businesses)) return 0;
+  let changed = 0;
+  for (const b of S.career.businesses) {
+    if (!b || typeof b.name !== 'string' || !b.name.includes(' — ')) continue;
+    const oldName = b.name;
+    const newName = oldName.split(' — ').join(', ');
+    b.name = newName;
+    changed++;
+    /* the month records carry their own copy of the name, so a Months row or a restatement cannot print the old spelling after the
+       business itself has taken the comma. The name is the only thing this touches. */
+    for (const h of (Array.isArray(b.history) ? b.history : [])) if (h && typeof h.name === 'string' && h.name.includes(oldName)) h.name = h.name.split(oldName).join(newName);
+    for (const e of (S.journal || [])) if (e && e.text && String(e.text).includes(oldName)) e.text = String(e.text).split(oldName).join(newName);
+    for (const r of (S.repairLog || [])) if (r && r.text && String(r.text).includes(oldName)) r.text = String(r.text).split(oldName).join(newName);
   }
   return changed;
 }
@@ -1864,12 +1943,15 @@ export function announcePropertyReprice(S) {
 export function ensureExtendedState(S, opts) {
   if (!S) return S;
   sweepRepairEntries(S);
+  backfillBusinessRemittances(S);
   sweepBusinessRemittances(S);
   const wasRepairing = S.__repairing === true;
   S.__repairing = true;
   try {
     const out = ensureExtendedStateInner(S, opts);
+    normaliseBusinessNameSeparators(S);
     renameBranchesInJournal(S);
+    dropCountryFromMoveLines(S);
     return out;
   } finally { S.__repairing = wasRepairing; }
 }
