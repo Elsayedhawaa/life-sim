@@ -371,7 +371,9 @@ export function depositAtSigning(dep) {
   const months = Number(dep.months) || 0;
   const stored = Number(dep.rentAtSigningLocal);
   if (Number.isFinite(stored) && stored > 0) return { months, rentLocal: Math.round(stored), stored: true };
-  if (months > 0 && Number(dep.amountLocal) > 0) return { months, rentLocal: Math.round(Number(dep.amountLocal) / months), stored: false };
+  /* v676bb - THE SIGNING RENT IS NEVER DERIVED. Dividing the amount by the months gives 17,725 GBP for a London flat whose
+     deposit was 93,715 EGP over one month, a rent no flat let for: the label would be a reconstructed number printed as a
+     recorded one. Where the save does not hold it, the card states the amount and says the rent is not on file. */
   return null;
 }
 

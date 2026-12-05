@@ -186,7 +186,7 @@ function renderTenantCardHtml(S, prop) {
      against a figure that was already on the card. It prints the signing rent, never today's. */
   const atSigning = sum.deposit.held ? depositAtSigning(sum.deposit) : null;
   const depositLine = sum.deposit.held ? `
-    <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong><span class="muted">${atSigning && atSigning.rentLocal ? `, ${esc(monthsOfRentWord(atSigning.months))} when the lease was signed at ${esc(formatMoney(atSigning.rentLocal, S.country))} a month` : ', held since signing'}</span></div>`
+    <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong><span class="muted">${atSigning && atSigning.rentLocal ? `, ${esc(monthsOfRentWord(atSigning.months))} when the lease was signed at ${esc(formatMoney(atSigning.rentLocal, S.country))} a month` : ', taken at a rent no longer on file'}</span></div>`
     : (st ? `<div style="margin:6px 0"><strong>Deposit dispute waiting:</strong> <span class="muted">${esc(st.tenantName)} left, damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`
     : `<div style="margin:6px 0"><span class="muted">No deposit held on this property.</span></div>`);
 
