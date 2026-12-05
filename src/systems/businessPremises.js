@@ -447,13 +447,29 @@ export function premisesFrontageM(biz) {
    Each family now says the plain name of the floor it means: Small office, Small yard, Small roastery, Small storage,
    and the same for the medium and large rungs. The sizes, the rents, the level caps and the family rules are untouched;
    only the words on the card changed. */
+/* v684 - A LADDER IS A FORMAT, NOT A FLOOR AREA (parent ruling, 5 Dec 2026). Two holes let a trade buy its way into
+   another trade's premises by taking more square metres: the storage family was offered to every trade through its
+   wildcard, and the stall-family trades were offered the medium and large shops as well as the pitch. A trade's ladder is
+   now the sizes of the format it was modelled in, and nothing else:
+   - storage comes off every trade's list. It is a store, not an address, and its level cap is 0, so a business that took
+     one could never grow. It is still reached by a caller with no trade to name (a branch type, an acquisition).
+   - a stall-family trade (the fruit stall, the retail trade, the bare shop) tops out at the SMALL SHOP: a pitch and a
+     greengrocer's shop are the same trade at two sizes; the medium and large shops are a supermarket, which is a
+     different format and a different row. */
+export const UNIT_CEILING_M2 = { fruit_stall: 45, retail: 45, shop: 45 };
 export function unitFamiliesFor(typeId) {
   const id = String(typeId || '');
-  const own = id ? UNIT_FAMILIES.filter(f => f.for.includes(id)) : [];
-  if (own.length > 0) return own;
-  /* No family of its own (a branch type that names its unit, an acquisition): the shop families plus the catch-all
-     store, which is what every unit id the rest of the game names belongs to. */
-  return UNIT_FAMILIES.filter(f => f.id === 'shop' || f.id === 'stall' || f.for.includes('*'));
+  const own = id ? UNIT_FAMILIES.filter(f => f.id !== 'storage' && f.for.includes(id)) : [];
+  if (own.length > 0) {
+    const ceiling = Number(UNIT_CEILING_M2[id]) || 0;
+    return ceiling > 0 ? own.map(f => ({ ...f, sizes: f.sizes.filter(sz => Number(sz.areaM2) <= ceiling) })) : own;
+  }
+  /* No family of its own. A TRADE still gets one format and one only - the shop family - because a clinic or a builder
+     is not a market pitch and is not a warehouse; the stall and the store were only ever offered here through the
+     wildcard. A caller with NO trade to name (a branch type that resolves its own unit id, an acquisition) keeps the
+     shop families plus the catch-all store, which is what every unit id the rest of the game names belongs to. */
+  return id ? UNIT_FAMILIES.filter(f => f.id === 'shop')
+    : UNIT_FAMILIES.filter(f => f.id === 'shop' || f.id === 'stall' || f.for.includes('*'));
 }
 
 /* Which family a saved unit id belongs to, so a business standing in the wrong kind of place can be found on load.
