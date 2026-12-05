@@ -14,7 +14,21 @@ function run(country,id,seed,months){
     const pl=computeBusinessMonthFull(S,biz);biz.lastPL=null;if(!pl)break;rows.push(pl);}
   return{biz,rows};
 }
-// GAME DESIGN: manager-run law firm year-1 pre-tax margin (after the manager's pay) near 30%. Sources: partner profit before owner pay 35-45% https://www.olmsteadassoc.com/blog/what-does-it-cost-to-operate-a-law-firm/ ; solo 25-35% https://www.leanlaw.co/blog/a-guide-to-setting-your-own-salary-as-a-solo-law-firm-owner-the-2025-data-driven-approach/ (blog sources, tuned near sourced ranges, not source-verified).
+/* v695 RULING (parent, 5 Dec 2026): ONE SOURCE, ONE DEFINITION, AND THE BAND IS NOT WIDENED TO AGREE WITH THE CODE.
+   The engine's figure is revenue less rent, wages, other costs and the manager's wage, before tax: for a manager-run firm
+   that is the partnership pie, profit before any partner draws, with every salary already paid. That is what Olmstead &
+   Associates measures - "the average range of margins are running from 35%-45%... the partnership pie, profits available to
+   partners whether in the form of W2 salary or net income" (14 Nov 2018,
+   https://www.olmsteadassoc.com/blog/what-does-it-cost-to-operate-a-law-firm/). So the band is 35 to 45 per cent.
+   LeanLaw's 25-35 per cent (25 Sep 2025) is a DIFFERENT number and is not used here and not merged into this band: it is the
+   margin a solo keeps AFTER paying himself 35-70 per cent of revenue, so it is an after-owner figure and the engine's
+   pre-draw figure is not comparable to it. The old 22-36 band averaged the two definitions together and was never sourced.
+   THE LAUNCH MONTH IS NOT BANDED, on purpose. Five seeds give 42.0, 46.2, 47.0, 47.7 and 43.7 per cent, 45.3 on average,
+   which is the engine at the very top of a sourced range rather than outside it, and one seed's launch month is not a fact.
+   KNOWN RED, AND ITS OWNER IS NAMED. The twelve-month margin is 51.6 per cent against the 35-45 band. It is red because
+   takings grow through the year and the payroll does not follow: seed 1 runs 42.0, 47.5, 59.8 by month twelve. That is the
+   growth-without-payroll fault, which is the workstream after the goods boundary, and this test closes when it lands. It is a
+   real red, counted as a red, not a skip and not an xfail. */
 for(const c of['egy','usa','jpn']){let sum=0,n=0;for(const seed of[1,2,3,5,6]){const{rows}=run(c,'law_firm',seed,12);const r=rows.reduce((a,x)=>a+x.revenue,0),p=rows.reduce((a,x)=>a+x.profit,0);sum+=p/r;n++;}
-  const avg=sum/n;assert.ok(avg>=0.22&&avg<=0.36,c+' law year-1 pre-tax '+(avg*100).toFixed(1)+'%');}
+  const avg=sum/n;assert.ok(avg>=0.35&&avg<=0.45,c+' law twelve-month pre-tax margin '+(avg*100).toFixed(1)+'% against the sourced 35-45 band (owner: growth without payroll)');}
 console.log('ok v221 law margin');
