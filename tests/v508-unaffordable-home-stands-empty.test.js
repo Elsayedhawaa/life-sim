@@ -21,7 +21,10 @@ function life(value) {
   const html = ui.renderLandlordSectionHtml(S);
   /* test updated for the one-button ruling (v223), not a fault fixed: the button stays on every empty property, disabled where it could only refuse */
   assert.match(html, /data-action="landlord-find-tenant"[^>]*disabled[^>]*>Find a tenant now/, 'the search button is shown disabled, never live, when it could only refuse');
-  assert.ok(html.includes('priced above the local market'), 'the card line still says why'); }
+  /* v676w - the card names the 40% line now: the best pay on the board, what 40% of it is, and the rent the home would let for. */
+  const plainHtml = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(plainHtml, /can take this rent on: the best pay on the board is/, 'the card line still says why');
+  assert.match(plainHtml, /under the [\d,]+ EGP\/mo this \w+ would let for/, 'and names the rent it would take'); }
 { const { S, p } = life(60000);
   assert.equal(eng.rentAffordability(S, p).affordable, true, 'a modest flat is affordable');
   assert.equal(eng.findTenant(S, p).ok, true);

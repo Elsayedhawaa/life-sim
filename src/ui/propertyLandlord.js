@@ -10,7 +10,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
-  landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability,
+  landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, tenantSearchFor, tenantCandidateList, tenantPayNeededNative, TENANT_MAX_RENT_SHARE, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability,
   leaseRenewalDeadline
 } from '../systems/propertyLandlord.js';
 
@@ -122,12 +122,30 @@ function renderTenantCardHtml(S, prop) {
       </div>`;
   } else {
     const afford = rentAffordability(S, prop);
+    /* v676w - AN EMPTY HOME SAYS WHAT IT WOULD LET FOR AND WHAT PAY IT NEEDS. The card used to say only that the home was empty.
+       Now it names the rent the market would take here, the pay a tenant needs for that rent to sit at or under 40% of it, and, when
+       nobody in the country earns that, it says so with the best pay on the board. */
+    const needLocal = Math.round(convertCurrency(tenantPayNeededNative(S, prop), prop.country || S.country, S.country, S.year));
+    const emptyClause = afford.affordable
+      ? ` The rent it would let for here is <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong>, and at ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of pay a tenant needs to earn <strong class="figs">${esc(formatMoney(needLocal, S.country))}/mo</strong>. A new tenant is found automatically most months.`
+      : ` No tenant in ${esc(afford.countryName)} can take this rent on: the best pay on the board is ${esc(formatMoney(afford.topPayLocal, S.country))}/mo, so ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it is <strong class="figs">${esc(formatMoney(Math.round(afford.topPayLocal * TENANT_MAX_RENT_SHARE), S.country))}/mo</strong>, under the <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong> this ${emptyWord(prop)} would let for.`;
+    const search = tenantSearchFor(S, prop);
+    const candidatesHtml = search ? `
+      <div style="margin:8px 0 2px"><strong>${search.list.length} ${search.list.length === 1 ? 'person' : 'people'} asked about ${esc(prop.name)}</strong> <span class="muted">· the rent is ${esc(formatMoney(afford.rentLocal, S.country))}/mo</span></div>
+      ${search.list.map((c, i) => `
+        <div class="item-row" style="padding:6px 0;border-top:1px solid var(--line-soft)">
+          <div class="item-row-main">
+            <strong>${esc(c.fullName)}</strong>
+            <span>${esc(c.jobTitle)} at ${esc(c.employer)}, earning <strong class="figs">${esc(formatMoney(c.payLocal, S.country))}/mo</strong> · the rent is <strong>${c.rentSharePct}%</strong> of their pay · reliability ${c.reliability}/100</span>
+          </div>
+          <button class="btn btn-sm" data-action="landlord-sign-tenant" data-id="${esc(prop.id)}" data-index="${i}">Sign ${esc(c.firstName)}</button>
+        </div>`).join('')}
+      <div style="margin-top:4px"><button class="btn btn-sm" data-action="landlord-close-search" data-id="${esc(prop.id)}">Not now</button></div>` : '';
     tenantLine = `
       <div style="margin:6px 0">
         <strong>No tenant right now.</strong>
-        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'}, no rent coming in, and the empty ${emptyWord(prop)} still costs <strong class="figs">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills.${afford.affordable
-          ? ' A new tenant is found automatically most months.'
-          : ` No tenant in ${esc(afford.countryName)} can pay this rent: it is priced above the local market, where the best pay on the board is ${esc(formatMoney(afford.topPayLocal, S.country))}/mo.`}</span>
+        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'}, no rent coming in, and the empty ${emptyWord(prop)} still costs <strong class="figs">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills.${emptyClause}</span>
+        ${candidatesHtml}
       </div>`;
   }
 
@@ -173,7 +191,10 @@ function renderTenantCardHtml(S, prop) {
     const afford = rentAffordability(S, prop);
     /* v223 - THE SAME BUTTON ON EVERY EMPTY PROPERTY. Where no tenant can pay the rent the button stays, disabled, and the line above it says why
        (the v508 card line), so an empty home never looks like a dead end and never offers a click that can only refuse. */
-    actions.push(`<button class="btn btn-sm" data-action="landlord-find-tenant" data-id="${esc(prop.id)}"${(!afford.affordable || st?.status==='pending') ? ' disabled' : ''}>Find a tenant now</button>`);
+    /* v676w - THE BUTTON ASKS WHO IS INTERESTED, then the card lists them with their pay and the rent as a share of it. A disabled
+       button states why beside it (the empty-home line above does). */
+    const searching = !!tenantSearchFor(S, prop);
+    actions.push(`<button class="btn btn-sm" data-action="landlord-find-tenant" data-id="${esc(prop.id)}"${(!afford.affordable || st?.status==='pending' || searching) ? ' disabled' : ''}>${searching ? 'Candidates below' : 'Find a tenant now'}</button>`);
   }
   if (t && t.jobLost && !t.eviction) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-give-time" data-id="${esc(prop.id)}">Give them 3 months to find work</button>`);

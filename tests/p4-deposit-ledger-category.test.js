@@ -13,7 +13,7 @@ globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) 
 const S = createNewLifeState({ country: 'egy', seed: 31, birthYear: 1970, familyTier: 'middle', gender: 'm' });
 ensureExtendedState(S);
 S.year = 1998; S.month = 5; S.player.age = 28; S.money.cash = 3000000; S.pacing = 'monthly';
-S.housing.properties = [{ id: 'prop_x', name: 'Test Villa', shape: 'villa', country: 'egy', valueLocal: 3000000, nativeValue: 3000000, valueBaseLocal: 3000000, conditionPct: 85, rentedOut: true, tenantMode: 'long_term', landlord: { tenant: null, deposit: { months: 0, amountLocal: 0, held: false, returnedLocal: 0, keptLocal: 0 }, lease: { termMonths: 12, monthsLeft: 12, count: 1, renewalOffered: false }, damage: [], pendingMoves: [], voidMonths: 0, monthsSinceMaintenance: 2 } }];
+S.housing.properties = [{ id: 'prop_x', name: 'Test Villa', shape: 'villa', country: 'egy', valueLocal: 400000, nativeValue: 400000, valueBaseLocal: 400000, conditionPct: 85, rentedOut: true, tenantMode: 'long_term', landlord: { tenant: null, deposit: { months: 0, amountLocal: 0, held: false, returnedLocal: 0, keptLocal: 0 }, lease: { termMonths: 12, monthsLeft: 12, count: 1, renewalOffered: false }, damage: [], pendingMoves: [], voidMonths: 0, monthsSinceMaintenance: 2 } }];
 const prop = S.housing.properties[0];
 assert.equal(findTenant(S, prop).ok, true, 'a tenant moves in and pays a deposit');
 const ledgerBefore = (S.ledger || []).length;

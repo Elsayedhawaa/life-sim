@@ -49,6 +49,7 @@ import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExte
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
+import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { TITLE_TO_BOARD, boardWageFor, boardWageForRung } from './personIncome.js';
 import {
   evictionLawFor, DAMAGE_TYPES, MARKET_STATES, MARKET_CYCLE_LENGTH, TENANT_JOB_TITLES
@@ -197,13 +198,45 @@ export function residentialMarketRentNative(S, prop) {
    says why, rather than being let to someone who cannot pay it: a nurse on 940 EGP a month cannot pay 26,941, and a tenancy
    that starts in arrears is a lie with a person's name on it. The value is not cut to make the rent fit; the value is the
    property engine's number and this only reports what it implies. */
+/* v676w - A TENANCY STARTS ONLY WHERE THE RENT FITS THE PAY. The player's rule: the rent may be at most 40% of the tenant's income
+   before a tenancy starts (40% as his number, and a game number, not a law). This gate governs who may START a tenancy. It never
+   ends one that exists: a sitting tenant over the line stays until the lease ends and the renewal card settles it, so nobody is
+   evicted by a rule that arrived after they moved in. */
+export const TENANT_MAX_RENT_SHARE = 0.4;
+/* The pay a tenant needs for this rent to sit at or under the share. One place, read by the gate, the card and the candidate list. */
+export function tenantPayNeededNative(S, prop) {
+  const rentNative = effectiveMonthlyRentNative(S, prop);
+  return Math.ceil(rentNative / TENANT_MAX_RENT_SHARE);
+}
+/* THE SAME LADDER ANSWERS BOTH QUESTIONS. rentAffordability used to read the country's executive salary tier while the tenant pool
+   was drawn from the board's job ladder, and the two disagreed: a 900,000 EGP flat was "affordable" against an executive's pay
+   while no job on the board reached the wage a tenant would need. One ladder, one top pay, so the card, the gate and the people
+   who actually turn up cannot contradict each other. */
+const LADDER_CACHE = new Map();
+export function countryTenantLadder(S, countryId) {
+  const key = `${countryId}|${S.year}`;
+  if (LADDER_CACHE.has(key)) return LADDER_CACHE.get(key);
+  const ladder = [];
+  for (const title of TENANT_JOB_TITLES) for (const lvl of [0, 1, 2]) {
+    const a = TITLE_TO_BOARD[title.toLowerCase()];
+    if (!a) continue;
+    const wage = boardWageForRung(countryId, S.year, a[0], Math.min(a[1] + lvl, 4));
+    if (wage > 0) ladder.push({ title, lvl, wage });
+  }
+  LADDER_CACHE.set(key, ladder);
+  return ladder;
+}
+export function tenantTopPayNative(S, countryId) {
+  const ladder = countryTenantLadder(S, countryId || S.country);
+  return Math.max(0, ...ladder.map(c => c.wage));
+}
 export function rentAffordability(S, prop) {
   const countryId = prop.country || S.country;
   const cObj = getCountry(countryId);
   const rentNative = effectiveMonthlyRentNative(S, prop);
-  const topPayNative = eraSalary((cObj.annualSalaryTiers2026.exec || 0) / 12, countryId, S.year);
+  const topPayNative = tenantTopPayNative(S, countryId);
   return {
-    affordable: rentNative <= topPayNative * 3,
+    affordable: rentNative <= topPayNative * TENANT_MAX_RENT_SHARE,
     countryId,
     countryName: cObj.name,
     rentNative,
@@ -360,54 +393,126 @@ export const TENANT_TITLE_SECTOR = {
    the caller: through pendingMoves when the monthly tick finds the
    tenant (the settlement posts it, so the month still reconciles),
    or at once when the player lists the property themselves. */
-export function findTenant(S, prop, opts = {}) {
-  ensureExtendedState(S);
-  const L = normalizeLandlordState(S, prop);
-  if (!prop) return { ok: false, msg: 'Property not found.' };
-  if (L.tenant) return { ok: false, msg: `${prop.name} already has a tenant (${L.tenant.name}).` };
-  if(L.depositSettlement?.status==='pending')return{ok:false,msg:'Settle the previous deposit before finding a new tenant.'};
-  if (prop.tenantMode === 'short_term') {
-    return { ok: false, msg: 'Holiday lets take short stays, not a named long-term tenant. Switch to a long-term lease first.' };
-  }
+/* v676w - WHO IS ASKING FOR THE HOME, AND WHAT THEY EARN. The player's rule: a tenancy starts only where the rent is at most
+   TENANT_MAX_RENT_SHARE (40%) of the tenant's income. So the pool is the board's own pay ladder, filtered to the rungs whose pay
+   clears that line, and nothing lifts a wage to fit a rent. Three candidates are offered across that pool - the lowest pay that
+   clears, a middle rung, the top - because a list where every name earns the same is not a choice.
+
+   The names and employers are drawn from a seed built out of the home, the month and the rent, not from the life's RNG: the card
+   renders on every pass, and a candidate list that changed its names each render would be unreadable. Signing is the only thing
+   that touches the life. */
+function candidateRng(seed) {
+  let x = (seed >>> 0) || 1;
+  return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return (x % 100000) / 100000; };
+}
+function seedFrom(str) {
+  let h = 2166136261;
+  for (let i = 0; i < String(str).length; i += 1) { h ^= String(str).charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+export function tenantLadder(S, prop) {
   const countryId = prop.country || S.country;
+  const rentNative = effectiveMonthlyRentNative(S, prop);
+  const need = Math.ceil(rentNative / TENANT_MAX_RENT_SHARE);
+  const ladder = countryTenantLadder(S, countryId);
+  return { ladder, rentNative, need, fits: ladder.filter(c => c.wage >= need) };
+}
+export function tenantCandidateList(S, prop, n = 3) {
+  const countryId = prop.country || S.country;
+  const { fits, rentNative } = tenantLadder(S, prop);
+  if (!fits.length) return [];
+  const byWage = new Map();
+  for (const c of fits) if (!byWage.has(c.wage)) byWage.set(c.wage, c);
+  const wages = [...byWage.keys()].sort((a, b) => a - b);
+  const picks = wages.length === 1 ? [0]
+    : wages.length === 2 ? [0, 1]
+      : [0, Math.floor((wages.length - 1) / 2), wages.length - 1];
+  const rng = candidateRng(seedFrom(`${prop.id}|${S.year}|${S.month}|${rentNative}`));
+  const taken = Object.values(S.people || {}).filter(x => x && x.alive !== false).map(x => x.firstName);
+  return picks.slice(0, n).map(i => {
+    const c = byWage.get(wages[i]);
+    const gender = rng() < 0.5 ? 'm' : 'f';
+    const firstName = pickFirstName(countryId, gender, rng, taken);
+    taken.push(firstName);
+    const familyName = pickFamilyName(countryId, rng);
+    const sectorList = tenantEmployersFor(countryId, TENANT_TITLE_SECTOR[c.title]);
+    const pool = sectorList.length ? sectorList : tenantEmployersFor(countryId);
+    const employer = pool[Math.floor(rng() * pool.length)] || 'Local employer';
+    return {
+      jobTitle: c.title,
+      lvl: c.lvl,
+      wageNative: c.wage,
+      payLocal: Math.round(convertCurrency(c.wage, countryId, S.country, S.year)),
+      firstName,
+      familyName,
+      fullName: `${firstName} ${familyName}`,
+      gender,
+      age: 24 + Math.floor(rng() * 32),
+      employer,
+      reliability: 35 + Math.floor(rng() * 61),
+      rentNative,
+      rentSharePct: Math.round((rentNative / c.wage) * 100)
+    };
+  });
+}
+/* The candidates stay on the life between the click that asks and the click that signs, so the names on the button are the names
+   that move in. A new month makes the old list stale: the rent may have moved, so the list is rebuilt from the new month. */
+export function tenantSearchFor(S, prop) {
+  const st = S?.housing?.tenantSearch?.[prop?.id];
+  if (!st || st.year !== S.year || st.month !== S.month) return null;
+  return Array.isArray(st.list) && st.list.length ? st : null;
+}
+export function openTenantSearch(S, prop) {
+  ensureExtendedState(S);
+  if (!prop) return { ok: false, msg: 'Property not found.' };
+  const L = normalizeLandlordState(S, prop);
+  if (L.tenant) return { ok: false, msg: `${prop.name} already has a tenant (${L.tenant.name}).` };
+  if (L.depositSettlement?.status === 'pending') return { ok: false, msg: 'Settle the previous deposit before finding a new tenant.' };
+  if (prop.tenantMode === 'short_term') return { ok: false, msg: 'Holiday lets take short stays, not a named long-term tenant. Switch to a long-term lease first.' };
   const afford = rentAffordability(S, prop);
   if (!afford.affordable) {
     return { ok: false, msg: `No tenant in ${afford.countryName} can pay ${formatMoney(afford.rentLocal, S.country)} a month for ${prop.name}: the home is priced above the local market.` };
   }
-  const employers = tenantEmployersFor(countryId);
-  if (!employers.length) return { ok: false, msg: `No employers on record in ${getCountry(countryId).name} to find a tenant from.` };
-  /* A TENANT EARNS WHAT THE BOARD PAYS FOR HIS JOB, at the lowest rung of that job's ladder whose pay keeps the rent at about a
-     third of it. Where no job's rung reaches a third, the tenant is on the highest board pay there is: the pay is never lifted
-     to fit the rent (that is how a nurse came to earn 112,069 a month), so the rent is simply a stretch and the tenancy shows
-     it in late months. A rent no tenant in the country could carry at all is refused before this point, by rentAffordability. */
-  const rentNative = effectiveMonthlyRentNative(S, prop);
-  const ladder = [];
-  for (const title of TENANT_JOB_TITLES) for (const lvl of [0, 1, 2]) {
-    const a = TITLE_TO_BOARD[title.toLowerCase()];
-    if (!a) continue;
-    const wage = boardWageForRung(countryId, S.year, a[0], Math.min(a[1] + lvl, 4));
-    if (wage > 0) ladder.push({ title, lvl, wage });
+  const list = tenantCandidateList(S, prop);
+  if (!list.length) {
+    const cObj = getCountry(prop.country || S.country);
+    const need = tenantPayNeededNative(S, prop);
+    return { ok: false, msg: `Nobody in ${cObj.name} earns the ${formatMoney(Math.round(convertCurrency(need, prop.country || S.country, S.country, S.year)), S.country)} a month that ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} rent would need to be ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of their pay.` };
   }
-  const reach = ladder.filter(c => c.wage >= rentNative * 3 && !ladder.some(o => o.title === c.title && o.lvl < c.lvl && o.wage >= rentNative * 3));
-  const topWage = Math.max(0, ...ladder.map(c => c.wage));
-  const cand = reach.length ? reach : ladder.filter(c => c.wage === topWage);
-  if (!cand.length) return { ok: false, msg: `No tenant pay on record in ${getCountry(countryId).name} to find a tenant from.` };
-  const pickC = cand[Math.floor(rand(S) * cand.length)];
-  const jobTitle = pickC.title; /* the human title; the board line behind it is TITLE_TO_BOARD */
-  const sectorTitle = pickC.title;
-  const sectorList = tenantEmployersFor(countryId, TENANT_TITLE_SECTOR[sectorTitle]);
-  const pool = sectorList.length ? sectorList : employers;
-  const employer = pool[Math.floor(rand(S) * pool.length)];
-  const incomeNative = pickC.wage;
-  const incomeLocal = Math.round(convertCurrency(incomeNative, countryId, S.country, S.year));
-  const reliability = randInt(S, 35, 95);
+  S.housing.tenantSearch = S.housing.tenantSearch || {};
+  S.housing.tenantSearch[prop.id] = { year: S.year, month: S.month, rentNative: effectiveMonthlyRentNative(S, prop), list };
+  return { ok: true, msg: `${list.length} people asked about ${prop.name}.`, list };
+}
+export function closeTenantSearch(S, prop) {
+  if (S?.housing?.tenantSearch && prop?.id) delete S.housing.tenantSearch[prop.id];
+  return { ok: true, msg: 'Search closed.' };
+}
+/* The one place a tenancy starts: the gate is re-read here, so a rent that moved after the list was drawn cannot slip through. */
+export function signTenant(S, prop, cand, opts = {}) {
+  ensureExtendedState(S);
+  const L = normalizeLandlordState(S, prop);
+  if (L.tenant) return { ok: false, msg: `${prop.name} already has a tenant (${L.tenant.name}).` };
+  const countryId = prop.country || S.country;
+  const rentNative = effectiveMonthlyRentNative(S, prop);
+  const need = rentNative / TENANT_MAX_RENT_SHARE;
+  if (!(cand.wageNative >= need)) {
+    return { ok: false, msg: `${cand.fullName} earns ${formatMoney(cand.wageNative, countryId)} a month: ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} rent is more than ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of that.` };
+  }
+  const jobTitle = cand.jobTitle;
+  const employer = cand.employer;
+  const incomeNative = cand.wageNative;
+  const incomeLocal = cand.payLocal;
+  const reliability = cand.reliability;
   const person = createPerson(S, {
     role: 'tenant',
     relationLabel: 'Tenant',
     nationality: countryId,
     residenceCountry: countryId,
     city: prop.city || S.city,
-    age: randInt(S, 24, 55),
+    age: cand.age,
+    gender: cand.gender,
+    firstName: cand.firstName,
+    familyName: cand.familyName,
     jobTitle,
     employer,
     monthlyIncomeLocal: incomeNative,
@@ -440,9 +545,7 @@ export function findTenant(S, prop, opts = {}) {
     graceMonthsLeft: 0,
     eviction: null
   };
-  /* v617 - THE DEPOSIT IS THE RENT IT WAS TAKEN AGAINST. The deposit is fixed at signing and the rent can move afterwards, so the
-     record keeps the rent it was priced on: a screen can then say "1 month's rent" and name the rent it means instead of
-     reading today's rent against an old deposit and printing two figures that do not agree. */
+  /* v617 - THE DEPOSIT IS THE RENT IT WAS TAKEN AGAINST. */
   if (S.housing) S.housing.depositLiabilityNoted = true;
   L.deposit = { months: depositMonths, amountLocal: depositLocal, rentAtSigningLocal: Math.round(convertCurrency(rentNative, countryId, S.country, S.year)), held: true, returnedLocal: 0, keptLocal: 0 };
   L.lease = { termMonths: 12, monthsLeft: 12, count: (L.lease?.count || 0) + 1, renewalOffered: false, rentNative: Math.round(rentNative), signedYear: S.year };
@@ -451,8 +554,7 @@ export function findTenant(S, prop, opts = {}) {
   if (opts.postNow) {
     walletMove(S, depositLocal, depositLabel, 'housing');
   } else {
-    /* P4 item 4 - A HELD DEPOSIT IS NOT INCOME. It arrived in the settlement's income bucket, so it printed inside Total income and
-       read as money earned: it is the tenant's money, held and owed back. Its own bucket, its own row, and a liability in net worth. */
+    /* P4 item 4 - A HELD DEPOSIT IS NOT INCOME. */
     L.pendingMoves.push({ amount: depositLocal, label: depositLabel, bucket: 'deposit' });
   }
   recordJournal(S, `${person.fullName} moved into ${prop.name} as your tenant, ${jobTitle} at ${employer}, earning ${formatMoney(incomeLocal, S.country)}/month. They paid ${formatMoney(depositLocal, S.country)} deposit (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent) and the lease runs 12 months at ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
@@ -461,6 +563,40 @@ export function findTenant(S, prop, opts = {}) {
     msg: `${person.fullName} moved in, ${jobTitle} at ${employer}. Deposit ${formatMoney(depositLocal, S.country)} held.`,
     tenant: L.tenant, depositLocal
   };
+}
+export function signTenantCandidate(S, prop, index = 0, opts = {}) {
+  const search = tenantSearchFor(S, prop);
+  const cand = search?.list?.[index];
+  if (!cand) return { ok: false, msg: 'That candidate is no longer asking about this home.' };
+  const r = signTenant(S, prop, cand, opts);
+  if (r.ok) closeTenantSearch(S, prop);
+  return r;
+}
+/* Find a tenant for a rented-out property. The deposit is posted by
+   the caller: through pendingMoves when the monthly tick finds the
+   tenant (the settlement posts it, so the month still reconciles),
+   or at once when the player lists the property themselves. */
+export function findTenant(S, prop, opts = {}) {
+  ensureExtendedState(S);
+  const L = normalizeLandlordState(S, prop);
+  if (!prop) return { ok: false, msg: 'Property not found.' };
+  if (L.tenant) return { ok: false, msg: `${prop.name} already has a tenant (${L.tenant.name}).` };
+  if (L.depositSettlement?.status === 'pending') return { ok: false, msg: 'Settle the previous deposit before finding a new tenant.' };
+  if (prop.tenantMode === 'short_term') {
+    return { ok: false, msg: 'Holiday lets take short stays, not a named long-term tenant. Switch to a long-term lease first.' };
+  }
+  const countryId = prop.country || S.country;
+  const afford = rentAffordability(S, prop);
+  if (!afford.affordable) {
+    return { ok: false, msg: `No tenant in ${afford.countryName} can pay ${formatMoney(afford.rentLocal, S.country)} a month for ${prop.name}: the home is priced above the local market.` };
+  }
+  const list = tenantCandidateList(S, prop);
+  if (!list.length) {
+    const need = tenantPayNeededNative(S, prop);
+    return { ok: false, msg: `Nobody in ${afford.countryName} earns the ${formatMoney(Math.round(convertCurrency(need, countryId, S.country, S.year)), S.country)} a month that ${formatMoney(afford.rentLocal, S.country)} rent would need to be ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of their pay.` };
+  }
+  const cand = list[Math.floor(rand(S) * list.length)];
+  return signTenant(S, prop, cand, opts);
 }
 
 /* ------------------------------------------------------------------ *

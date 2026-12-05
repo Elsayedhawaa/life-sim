@@ -15,7 +15,10 @@ const plain = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 function scene() {
   const S = createNewLifeState({ country: 'egy', seed: 5 }); ensureExtendedState(S);
   S.year = 2026; S.month = 1; S.city = 'Cairo';
-  const v = 8871112;
+  /* v676w - the fixture home is one a tenant can carry: since the 40% rule a tenancy does not start on a rent above 40% of the
+   tenant's pay, and an 8.9m EGP villa in 2026 lets for 34,930 EGP/mo against a 26,522 ceiling. The mechanics under test (rent,
+   fee, net, arrears, the ceiling gating letting only) are unchanged by the figure. */
+const v = 4000000;
   const p = { id: 'prop_t', name: 'Custom-Built Villa', country: 'egy', city: 'Cairo', shape: 'villa', valueLocal: v, nativeValue: v, nativeMonthlyRent: 0, rentedOut: true, areaM2: 390, rooms: 8, conditionPct: 100, monthsLeft: 0, furnishedRooms: {}, upgrades: [] };
   S.housing.properties.push(p);
   assert.ok(L.findTenant(S, p, { postNow: true }).ok);
@@ -44,8 +47,13 @@ assert.ok(behind.trail.every((v, i) => i === 0 || v <= behind.trail[i - 1]), `no
 {
   const { S, p } = scene(); const t = L.normalizeLandlordState(S, p).tenant;
   t.relationship = 79; t.lateMonths = 6; t.arrearsLocal = 272997;
+  /* a tenant six late months in, in his twentieth month here: the card's count needs months to count (v676v prints no count on a
+     tenancy that has just started) */
+  t.monthsHere = 20;
   const text = plain(renderLandlordSectionHtml(S));
-  assert.ok(/Tenancy standing good \(79\/100\)/.test(text), 'the card prints a tenancy standing: ' + (text.match(/Tenant:[^·]*·[^·]*·[^·]*/) || [''])[0]);
+  /* v676u - the word is the payment record now, not the relationship score: six late months in the months he has been here, said
+     as a count. The old assertion read "good (79/100)" for a tenant six months behind. */
+  assert.ok(/Tenancy standing \w+ \(\d+ of \d+ months paid on time\)/.test(text), 'the card prints a tenancy standing from the payments: ' + (text.match(/Tenant:[^·]*·[^·]*·[^·]*/) || [''])[0]);
   assert.ok(!/relationship/i.test(text), 'the lease card no longer calls the tenancy score a relationship');
   assert.ok(/Owes 272,997/.test(text), 'the arrears line is unchanged');
 }

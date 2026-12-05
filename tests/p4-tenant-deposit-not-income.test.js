@@ -14,7 +14,7 @@ function lifeWithNewTenant() {
   const S = createNewLifeState({ country: 'egy', seed: 31, birthYear: 1970, familyTier: 'middle', gender: 'm' });
   ensureExtendedState(S);
   S.year = 1998; S.month = 5; S.player.age = 28; S.money.cash = 3000000; S.pacing = 'monthly';
-  S.housing.properties = [{ id: 'prop_x', name: 'Test Villa', shape: 'villa', country: 'egy', valueLocal: 3000000, nativeValue: 3000000, valueBaseLocal: 3000000, conditionPct: 85, rentedOut: true, tenantMode: 'long_term', landlord: { tenant: null, deposit: { months: 0, amountLocal: 0, held: false, returnedLocal: 0, keptLocal: 0 }, lease: { termMonths: 12, monthsLeft: 12, count: 1, renewalOffered: false }, damage: [], pendingMoves: [], voidMonths: 0, monthsSinceMaintenance: 2 } }];
+  S.housing.properties = [{ id: 'prop_x', name: 'Test Villa', shape: 'villa', country: 'egy', valueLocal: 400000, nativeValue: 400000, valueBaseLocal: 400000, conditionPct: 85, rentedOut: true, tenantMode: 'long_term', landlord: { tenant: null, deposit: { months: 0, amountLocal: 0, held: false, returnedLocal: 0, keptLocal: 0 }, lease: { termMonths: 12, monthsLeft: 12, count: 1, renewalOffered: false }, damage: [], pendingMoves: [], voidMonths: 0, monthsSinceMaintenance: 2 } }];
   const prop = S.housing.properties[0];
   const r = findTenant(S, prop);
   assert.equal(r.ok, true, 'a tenant moves in');
@@ -33,8 +33,12 @@ settleHouseholdMonth(S);
 S.month += 1;
 const sum = S.money.lastMonthSummary;
 
-/* Not income. */
-assert.equal(Math.round(sum.income), 0, 'the deposit is not counted in income: ' + JSON.stringify(sum.incomeParts));
+/* Not income. (The fixture home is now one a tenant can actually carry: since v676w a tenancy does not start where the rent is
+   over 40% of the tenant's pay, so the old unpayable villa can no longer be let. The month therefore earns its rent, and the check
+   is that the income is the rent alone and nothing else.) */
+const rentLine = (sum.incomeParts || []).find(p => /Rent from/.test(String(p.label)));
+assert.ok(rentLine, 'the month\'s rent is income: ' + JSON.stringify(sum.incomeParts));
+assert.equal(Math.round(sum.income), Math.round(rentLine.amount), 'income is the rent and nothing else, so the deposit is not in it: ' + JSON.stringify(sum.incomeParts));
 assert.ok(!(sum.incomeParts || []).some(p => /deposit/i.test(String(p.label))), 'and no income line names it');
 assert.equal(Math.round(sum.depositHeld), deposit, 'it has its own figure on the settlement');
 

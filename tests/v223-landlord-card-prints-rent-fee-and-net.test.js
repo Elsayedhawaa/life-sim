@@ -12,7 +12,10 @@ const plain = (h) => String(h).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
 const num = (x) => Number(String(x).replace(/,/g, ''));
 const S = createNewLifeState({ country: 'egy', seed: 5 }); ensureExtendedState(S);
 S.year = 2026; S.month = 1; S.city = 'Cairo';
-const v = 8871112;
+/* v676w - the fixture home is one a tenant can carry: since the 40% rule a tenancy does not start on a rent above 40% of the
+   tenant's pay, and an 8.9m EGP villa in 2026 lets for 34,930 EGP/mo against a 26,522 ceiling. The mechanics under test (rent,
+   fee, net, arrears, the ceiling gating letting only) are unchanged by the figure. */
+const v = 4000000;
 const p = { id: 'prop_t', name: 'Custom-Built Villa', country: 'egy', city: 'Cairo', shape: 'villa', valueLocal: v, nativeValue: v, nativeMonthlyRent: 0, rentedOut: true, areaM2: 390, rooms: 8, conditionPct: 100, monthsLeft: 0, furnishedRooms: {}, upgrades: [] };
 S.housing.properties.push(p);
 assert.ok(L.findTenant(S, p, { postNow: true }).ok);

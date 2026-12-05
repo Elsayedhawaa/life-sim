@@ -247,6 +247,9 @@ import {
 /* v2.15 W1 — landlord: named tenants, deposits, damage, leases, market. */
 import {
   findTenant,
+  openTenantSearch,
+  signTenantCandidate,
+  closeTenantSearch,
   giveTenantTime,
   startEviction,
   renewLease,
@@ -1201,7 +1204,18 @@ if (typeof document !== 'undefined') {
        leases, maintenance). Every one states its cost and effect
        before the player commits — the cost is on the button. */
     if (action === 'landlord-find-tenant') {
-      handleActionResult(findTenant(S, (S.housing?.properties || []).find(p => p.id === btn.dataset.id), { postNow: true }));
+      /* v676w - the button asks who is interested; the card then lists them with their pay and the rent as a share of it. */
+      handleActionResult(openTenantSearch(S, (S.housing?.properties || []).find(p => p.id === btn.dataset.id)));
+      return;
+    }
+
+    if (action === 'landlord-sign-tenant') {
+      handleActionResult(signTenantCandidate(S, (S.housing?.properties || []).find(p => p.id === btn.dataset.id), Number(btn.dataset.index) || 0, { postNow: true }));
+      return;
+    }
+
+    if (action === 'landlord-close-search') {
+      handleActionResult(closeTenantSearch(S, (S.housing?.properties || []).find(p => p.id === btn.dataset.id)));
       return;
     }
 
