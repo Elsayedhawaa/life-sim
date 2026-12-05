@@ -51,7 +51,13 @@ assert.equal(queueScene(S, {
   choices: [{ label: 'Yes', effect: st => { st.__v676tOtherAnswered = true; } }]
 }), true, 'a scene waits behind the renewal');
 assert.equal(resolveActiveSceneChoice(S, 0).ok, true, 'the first renewal is answered');
-assert.equal(S.housing.properties.find(p => p.id === 'prop_84').landlord.lease.renewalOffered, false, 'and the lease really renews');
+/* v676t - A TENANT WITH NO PAY TAKES THE NO-PAY ROUTE, NOT A RENEWAL. Answering the first card gives Sophie three months to
+   find work. The lease is not renewed at a rent, so no 12-month term is written behind the player and the card is answered
+   by the time given, not by a full-rent signature. */
+const s84 = S.housing.properties.find(p => p.id === 'prop_84');
+assert.equal(s84.landlord.lease.renewalOffered, true, 'the no-pay answer does not sign a renewal');
+assert.equal(s84.landlord.tenant.graceMonthsLeft, 3, 'they have three months to find work instead');
+assert.equal(s84.landlord.lease.monthsLeft, 0, 'and no 12-month term was written behind the player');
 assert.equal(S.activeScene && S.activeScene.key, 'lease_renew_prop_275_1', 'the second renewal takes the slot, so the month stays held');
 assert.equal(resolveActiveSceneChoice(S, 0).ok, true, 'the second renewal is answered');
 assert.equal(S.activeScene && S.activeScene.key, 'v676t_other_decision', 'and the waiting scene opens rather than being left behind');
@@ -64,7 +70,10 @@ assert.equal(dockBlocked(S), false, 'Next Month is live again');
 /* ---- one month ahead, naming the tenant and the place ---- */
 const W = openSave(); closeScene(W);
 const p84 = W.housing.properties.find(p => p.id === 'prop_84');
-renewLease(W, 'prop_84', 'same');                 /* a clean 12-month term to watch */
+/* v676t - THE WATCH STARTS ON A TERM THAT HAS NOT RUN OUT. His save's standing offer is Sophie's no-pay card, and signing a
+   rent she cannot carry is exactly what v676au forbids, so the watch starts from a lease still running: the offer is cleared
+   and the term set two months from its end. */
+p84.landlord.lease.renewalOffered = false; p84.landlord.lease.renewalWaitFrom = undefined;
 p84.landlord.lease.monthsLeft = 2;
 const before = W.journal.length;
 tickLandlordMonth(W, p84, null);                  /* 2 -> 1: the month before the lease ends */
@@ -88,10 +97,11 @@ assert.equal(R.activeScene.key, 'lease_renew_prop_84_1', 'the card is there afte
 saveGameToStorage(R);
 const R2 = loadGameFromStorage();
 assert.equal(R2.activeScene && R2.activeScene.key, 'lease_renew_prop_84_1', 'and after a save and reload');
-assert.equal(R2.activeScene.choices.length, 3, 'with its three choices');
+assert.equal(R2.activeScene.choices.length, 2, 'with its two ways out: time to find work, or the tenancy ends');
 assert.equal(resolveActiveSceneChoice(R2, 0).ok, true, 'and it answers');
-assert.equal(R2.housing.properties.find(p => p.id === 'prop_84').landlord.lease.monthsLeft, 12, 'renewing the lease for 12 months');
-assert.equal(R2.housing.properties.find(p => p.id === 'prop_84').landlord.lease.renewalOffered, false, 'and closing the question');
+/* v676t - THE NO-PAY ANSWER GIVES TIME, IT DOES NOT SIGN A RENT. A tenant with no pay takes the path the scene already has. */
+assert.equal(R2.housing.properties.find(p => p.id === 'prop_84').landlord.tenant.graceMonthsLeft, 3, 'with three months to find work');
+assert.equal(R2.housing.properties.find(p => p.id === 'prop_84').landlord.lease.renewalOffered, true, 'and no full-rent term written behind the player');
 
 
 console.log('v676t a renewal holds the month like a decision: ok');

@@ -1472,12 +1472,14 @@ export function leaseRenewalScene(S, prop) {
       category: 'money',
       recurring: true,
       title: `Lease ending, ${prop.name}`,
-      text: `${t.name}'s 12-month lease on ${prop.name} is up, and they have no pay to renew it on. Give them three months to find work, or end the tenancy at the lease end.`,
+      text: `${t.name}'s 12-month lease on ${prop.name} is up, and they have no pay to renew it on. Give them three months to find work, or end the tenancy at the lease end. ${due.text}`,
       choices: [
-        { label: 'Give them 3 months to find work', effect: () => giveTenantTime(S, prop.id) },
+        t.jobLost
+          ? { label: 'Give them 3 months to find work', effect: () => giveTenantTime(S, prop.id) }
+          : { label: 'Start the eviction', effect: () => startEviction(S, prop.id) },
         { label: `Let them go at the lease end (the ${homeNoun(prop)} stands empty)`, effect: () => endTenancy(S, prop, leaseOverReason(S, prop, t)) }
       ]
-    }, { kind: 'lease_over', propId: prop.id, tenantId: t.personId, leaseCount: l.count });
+    }, { kind: 'lease_nopay', propId: prop.id, tenantId: t.personId, leaseCount: l.count, nopayFirst: t.jobLost ? 'time' : 'evict' });
   }
   if (line.over) {
     const marketLocal = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
@@ -1523,6 +1525,9 @@ export function reconcileLeaseRenewalScenes(S) {
     const l = L.lease;
     if (!l || !l.renewalOffered || !(Number(l.monthsLeft) <= 0)) continue;
     if (!l.renewalWaitFrom) l.renewalWaitFrom = nowIdx;
+    /* v676t - TIME GIVEN IS A DECISION. While the tenant's three months run, or an eviction is under way, the renewal
+       question is answered and the card stays away; it comes back if they are still without pay when the time is up. */
+    if (L.tenant && (L.tenant.eviction || Number(L.tenant.graceMonthsLeft) > 0)) continue;
     const key = `lease_renew_${prop.id}_${l.count}`;
     /* v676t - A RENEWAL ANSWERED ONCE MUST STILL BE ANSWERABLE NEXT TERM. The reply was remembered against a key the next term
        reuses (the key carries the lease count, and renewing does not raise it), so the second time this lease ran out the card
@@ -1747,6 +1752,9 @@ export function renewLease(S, propId, choice, raisePct = 5) {
   if (choice === 'same') {
     L.lease.monthsLeft = 12;
     L.lease.renewalOffered = false;
+    /* v676t - THE CYCLE GOES IN THE KEY. A new term is a new cycle, so a renewal answered in one term cannot
+       answer the next one: the reply mark carries the count it was given in. */
+    L.lease.count = (Number(L.lease.count) || 0) + 1;
     L.lease.signedYear = S.year;
     t.relationship = clamp(t.relationship + 5);
     const mkt = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
@@ -1766,6 +1774,9 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       L.lease.rentNative = Math.round(effectiveMonthlyRentNative(S, prop) * (1 + pct / 100)); L.lease.signedYear = S.year;
       L.lease.monthsLeft = 12;
       L.lease.renewalOffered = false;
+      /* v676t - THE CYCLE GOES IN THE KEY. A new term is a new cycle, so a renewal answered in one term cannot
+         answer the next one: the reply mark carries the count it was given in. */
+      L.lease.count = (Number(L.lease.count) || 0) + 1;
       t.relationship = clamp(t.relationship - 5);
       recordJournal(S, `${t.name} accepted a ${pct}% rent rise on ${prop.name}. Now ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month for another 12 months.`, 'money');
       return { ok: true, outcome: 'accepted', pct, msg: `${t.name} accepted the ${pct}% rise, ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.` };
@@ -1775,6 +1786,9 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       L.lease.rentNative = Math.round(effectiveMonthlyRentNative(S, prop) * (1 + halfPct / 100)); L.lease.signedYear = S.year;
       L.lease.monthsLeft = 12;
       L.lease.renewalOffered = false;
+      /* v676t - THE CYCLE GOES IN THE KEY. A new term is a new cycle, so a renewal answered in one term cannot
+         answer the next one: the reply mark carries the count it was given in. */
+      L.lease.count = (Number(L.lease.count) || 0) + 1;
       t.relationship = clamp(t.relationship - 3);
       recordJournal(S, `${t.name} pushed back on the ${pct}% rise at ${prop.name} and you met halfway at ${halfPct}%. Now ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
       return { ok: true, outcome: 'negotiated', pct: halfPct, msg: `${t.name} negotiated you down to ${halfPct}%, ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.` };
@@ -1795,6 +1809,9 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     L.lease.rentNative = carryNative;
     L.lease.monthsLeft = 12;
     L.lease.renewalOffered = false;
+    /* v676t - THE CYCLE GOES IN THE KEY. A new term is a new cycle, so a renewal answered in one term cannot
+       answer the next one: the reply mark carries the count it was given in. */
+    L.lease.count = (Number(L.lease.count) || 0) + 1;
     L.lease.signedYear = S.year;
     L.lease.rentBasisValueNative = Math.round(convertCurrency(Number(prop.valueLocal) || 0, S.country, prop.country || S.country, S.year));
     t.relationship = clamp(t.relationship + 4);
@@ -1933,8 +1950,9 @@ export function restoreLandlordScene(S,saved){
  if(q.kind==='arrears')return !l.tenant.eviction&&(l.tenant.arrearsLocal||0)>0&&l.tenant.arrearsSceneKey===q.key;
  if(q.kind==='lease')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0;
  if(q.kind==='lease_over')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0&&tenancyOverLine(st,prop,l.tenant).over;
+ if(q.kind==='lease_nopay')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0&&!(tenancyOverLine(st,prop,l.tenant).payLocal>0)&&!l.tenant.eviction;
  return l.damage.some(d=>d.id===q.damageId&&d.status==='open');};
  if(!valid(S))return null;
- const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_over'?[st=>renewLease(st,q.propId,'carry'),st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
+ const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_nopay'?(q.nopayFirst==='time'?[st=>giveTenantTime(st,q.propId),st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant))]:[st=>startEviction(st,q.propId),st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant))]):q.kind==='lease_over'?[st=>renewLease(st,q.propId,'carry'),st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
  return{key:q.key,category:'money',title:q.title,text:q.text,landlordSnapshot:q,recurring:q.recurring===true,choices:actions.map((act,i)=>({label:q.labels[i],available:valid,effect:st=>{if(!valid(st))return;st.housing.landlordSceneReplies??={};if(st.housing.landlordSceneReplies[q.key])return;const r=act(st);if(r?.ok)st.housing.landlordSceneReplies[q.key]=true;return r;}}))};
 }
