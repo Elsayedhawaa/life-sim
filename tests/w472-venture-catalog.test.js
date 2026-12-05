@@ -1,6 +1,6 @@
 // w472 (v472 step 1): the product catalogue data. Nothing reads it yet; the guard keeps it consistent with the ventures it describes.
 import assert from 'node:assert/strict';
-import { VENTURE_CATALOG, NO_CATALOG_VENTURE_IDS, getVentureCatalog, hasNoCatalog, catalogBaseline } from '../src/data/ventureCatalog.js';
+import { VENTURE_CATALOG, NO_CATALOG_VENTURE_IDS, getVentureCatalog, hasNoCatalog, catalogBaseline, unitCostOf } from '../src/data/ventureCatalog.js';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { listAllBusinessVentures } from '../src/systems/businessEngine.js';
 import { BUSINESS_TYPES } from '../src/data/institutions.js';
@@ -43,7 +43,28 @@ for (const c of VENTURE_CATALOG) {
   /* v686 - the catalogue carries no fixed line: a menu-era constant that no engine line charged, read only by the guard
      that compared it with a row. The engine charges rent, labour, power and the rest itself, per country and per premises. */
   assert.ok(!('fixedMonthlyUsd2026' in c), c.ventureId + ' carries no fixed cost line');
-  assert.ok(!c.items.some(i => 'legacyUnitCostUsd2026' in i), c.ventureId + ' carries no menu-era legacy cost');
+}
+/* v686 RULING (parent, 5 Dec 2026): THE GUARD SAYS WHAT IS TRUE AFTER THE CLEANUP, ALL THREE PARTS. The first cut of v686
+   deleted the thirteen legacyUnitCostUsd2026 entries as well as the fixed line and left this guard asserting they were gone,
+   which would have failed on correct code for ever and invited somebody to "fix" the engine to satisfy it. The three things
+   that are true, each asserted here so that breaking one reds this file:
+   1. the eight fixedMonthlyUsd2026 constants are gone, and the baseline carries no fixed line for anything to read;
+   2. the thirteen legacy unit costs exist and are read ONLY by the v653 compatibility path, so a business with goodsV653
+      never sees them - deleting one again makes unitCostOf fall through to unitCostUsd2026 and this assertion reds;
+   3. the guard checks the item mix and the goods share, which is what a catalogue is, not a total cost ratio. */
+{
+  const legacy = VENTURE_CATALOG.flatMap(c => c.items.filter(i => 'legacyUnitCostUsd2026' in i).map(i => c.ventureId + '.' + i.id));
+  assert.equal(legacy.length, 13, 'thirteen legacy unit costs are the v653 compatibility path: ' + legacy.join(', '));
+  for (const id of ['cafe', 'restaurant']) {
+    const b = catalogBaseline(id);
+    assert.ok(!('fixed' in b), id + ' baseline carries no fixed line');
+  }
+  for (const c of VENTURE_CATALOG) for (const i of c.items) {
+    if (!('legacyUnitCostUsd2026' in i)) continue;
+    assert.equal(unitCostOf(i, null), i.unitCostUsd2026, c.ventureId + '.' + i.id + ' with no business reads the modern cost (the legacy path needs a business)');
+    assert.equal(unitCostOf(i, { goodsV653: false }), i.legacyUnitCostUsd2026, c.ventureId + '.' + i.id + ' reads its legacy cost without the flag');
+    assert.equal(unitCostOf(i, { goodsV653: true }), i.unitCostUsd2026, c.ventureId + '.' + i.id + ' reads the modern cost with the flag');
+  }
 }
 /* v478: prepRole must be a real staff role of the venture; revenue and cost stay near the venture's own figures */
 import { staffRolesForType } from '../src/systems/businessStaff.js';
