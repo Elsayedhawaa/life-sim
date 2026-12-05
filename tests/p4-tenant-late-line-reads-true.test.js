@@ -84,11 +84,11 @@ function stateRollingUnder(limit) {
   assert.equal(r.amount, 0, 'the rent did not land this month');
   assert.equal(prop.landlord.tenant.lateMonths, 8, 'the miss is counted on the card');
   assert.equal(prop.landlord.tenant.arrearsLocal, before, 'the balance does not grow past the cap');
-  const hit = lines(S, /missed the .* rent on New Town Georgian Terrace/);
+  const hit = lines(S, /did not pay the .* rent on New Town Georgian Terrace/);
   assert.equal(hit.length, 1, 'one line says the rent did not come in: ' + (S.journal || []).map(e => e.text).join(' | '));
   const text = String(hit[0].text);
   assert.match(text, /already at the six-month cap, so it does not grow/, 'and says why the balance did not move: ' + text);
-  assert.match(text, /the rent did not come in this month/, 'and what it costs him: ' + text);
+  assert.match(text, /this month\./, 'and what it costs him: ' + text);
   assert.ok(!/now owed/.test(text), 'it does not repeat an unchanged balance as if it had grown: ' + text);
 }
 
@@ -101,13 +101,14 @@ function stateRollingUnder(limit) {
   const r = landlordRentForMonth(S, prop);
   assert.equal(prop.landlord.tenant.lateMonths, 8, 'the eighth miss');
   assert.ok(r.amount === 0);
-  const hit = lines(S, /is late with the rent on New Town Georgian Terrace/);
+  const hit = lines(S, /did not pay the .* rent on New Town Georgian Terrace/);
   assert.equal(hit.length, 1, 'a miss after a clean month is said: ' + (S.journal || []).map(e => e.text).join(' | '));
   assert.match(String(hit[0].text), /now owed/, 'with the balance it has grown to: ' + String(hit[0].text));
   assert.equal(prop.landlord.tenant.paidOnTimeLastMonth, false, 'and the clean month is behind us');
 }
 
-/* (c2) Two misses running stay quiet after the first, so a tenancy that never catches up does not fill the diary. */
+/* (c2) v676u: a second miss in a row is said as well. The old rule kept the diary quiet until the sixth miss, which left a tenancy
+   that never caught up with three lines for nineteen missed months. */
 {
   const { S, prop } = lateState({ lateMonths: 7 });
   prop.landlord.tenant.paidOnTimeLastMonth = false;
@@ -115,7 +116,7 @@ function stateRollingUnder(limit) {
   S.rngState = stateRollingUnder(0.1);
   landlordRentForMonth(S, prop);
   assert.equal(prop.landlord.tenant.lateMonths, 8, 'the eighth miss');
-  assert.equal(lines(S, /late with the rent|missed the .* rent on/).length, 0, 'a second miss in a row says nothing new: ' + (S.journal || []).map(e => e.text).join(' | '));
+  assert.equal(lines(S, /did not pay the .* rent on/).length, 1, 'a second miss in a row is said too: ' + (S.journal || []).map(e => e.text).join(' | '));
 }
 
 /* (c3) An on-time month records that it was paid, which is what makes the next miss worth saying. */

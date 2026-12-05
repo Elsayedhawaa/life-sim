@@ -1,7 +1,8 @@
 // P4b (play tester replay, May 1998 save). (a) The tenant card printed "Owes 446,698 EGP" with no word that the six-month cap is
 // holding it: the one line that says so is in the diary, once. The card now carries the cap clause, read from the same owner as the
 // diary line. (b) A tenant over the cap who misses the rent added nothing and said nothing after the first line, so June passed with a
-// missed 32,657 rent unsaid. At the cap there is now one line per tenancy-quarter, never one a month.
+// missed 32,657 rent unsaid. v676u: at the cap a miss is said EVERY month, because a capped balance is a reason to stop counting,
+// never a reason to stop saying. (This test used to assert one line a quarter; the ruling changed, not the fault.)
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { renderLandlordSectionHtml } from '../src/ui/propertyLandlord.js';
@@ -40,20 +41,22 @@ assert.match(text(atCap), new RegExp(`Owes ${cap.toLocaleString('en-US')} EGP, a
 const under = life(10000);
 assert.ok(!/no more rent is being added/.test(text(under)), 'a tenant under the cap carries no cap clause');
 
-/* (b) one line per quarter at the cap, whatever the number of misses */
+/* (b) every miss at the cap is said, whatever the number of misses */
 const miss = S2 => { for (let tries = 0; tries < 400; tries++) { const before = S2.journal.length; const t = normalizeLandlordState(S2, prop(S2)).tenant; const late = t.lateMonths; landlordRentForMonth(S2, prop(S2)); if (t.lateMonths > late) return S2.journal.length - before; } throw new Error('never missed'); };
 const Q = life(446698);
-const capLines = () => Q.journal.filter(j => /did not come in/.test(j.text)).length;
+const capLines = () => Q.journal.filter(j => /did not pay the/.test(j.text)).length;
 const miss1 = miss(Q);
 assert.equal(capLines(), 1, 'the first miss at the cap is said: ' + miss1);
-Q.month += 1; miss(Q);
-Q.month += 1; miss(Q);
-assert.equal(capLines(), 1, 'the next two months at the cap say nothing more');
-Q.month += 1; miss(Q);
-assert.equal(capLines(), 2, 'a quarter later it is said again');
-const said = Q.journal.find(j => /did not come in/.test(j.text)).text;
-assert.match(said, /missed the [\d,]+ EGP rent/, 'it says how much was missed: ' + said);
+for (let k = 2; k <= 4; k += 1) {
+  Q.month += 1;
+  const before = capLines();
+  miss(Q);
+  assert.equal(capLines(), before + 1, 'miss ' + k + ' at the cap is said too');
+}
+const said = Q.journal.find(j => /did not pay the/.test(j.text)).text;
+assert.match(said, /did not pay the [\d,]+ EGP rent/, 'it says how much was not paid: ' + said);
+assert.match(said, /times their pay|late payment, not a shortfall|no job this month/, 'v676u - and names the reason: ' + said);
 assert.match(said, /does not grow/, 'and that the balance cannot grow');
 assert.match(said, /is already over the six-month cap of [\d,]+ EGP/, 'v674 - and says the balance is over the cap, not at it: ' + said);
 assert.equal(Math.round(normalizeLandlordState(Q, prop(Q)).tenant.arrearsLocal), 446698, 'and the balance never grew');
-console.log('P4b arrears cap: the card names the cap and a miss at the cap is said once a quarter - OK');
+console.log('P4b arrears cap: the card names the cap and every miss at the cap is said - OK');

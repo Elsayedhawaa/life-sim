@@ -773,6 +773,38 @@ export function tenancyStandingWord(v) {
   const x = Number(v) || 0;
   return x >= 75 ? 'good' : x >= 50 ? 'fair' : x >= 30 ? 'strained' : 'poor';
 }
+
+/* v676u - STANDING IS WHAT THEY PAID, NOT HOW LONG THEY STAYED. The card read "Tenancy standing good (96/100)" for Luke Walker
+   while he missed nineteen months in twenty, because that word was computed from a relationship score that months of missed rent
+   barely move. A tenant's standing is his payment record: the share of the months he has been here that he actually paid. */
+export function tenancyPaymentStanding(t) {
+  const months = Math.max(0, Math.round(Number(t?.monthsHere) || 0));
+  const late = Math.max(0, Math.round(Number(t?.lateMonths) || 0));
+  if (!months) return 'new';
+  const paidShare = 1 - Math.min(1, late / months);
+  return paidShare >= 0.9 ? 'good' : paidShare >= 0.75 ? 'fair' : paidShare >= 0.5 ? 'strained' : 'poor';
+}
+export function tenancyMonthsPaid(t) {
+  const months = Math.max(0, Math.round(Number(t?.monthsHere) || 0));
+  const late = Math.max(0, Math.round(Number(t?.lateMonths) || 0));
+  return Math.max(0, months - late);
+}
+
+/* v676u - WHY THE RENT DID NOT COME IN, IN THE TENANT'S OWN NUMBERS. A miss line that gives only the amount leaves the player to
+   work out whether the tenant is late or cannot pay; those are different problems and the fix is different. The rent is compared
+   with the pay the roll itself reads, so the sentence cannot disagree with the roll. */
+export function missReasonClause(S, prop, t) {
+  const cid = prop?.country || S?.country;
+  const pay = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
+  const rentNative = effectiveMonthlyRentNative(S, prop);
+  if (!(pay > 0)) return 'They have no job this month, so there is no pay to take it from.';
+  if (rentNative > pay / 3) {
+    const times = rentNative / pay;
+    const shown = times >= 10 ? Math.round(times) : Math.round(times * 10) / 10;
+    return `They earn ${formatMoney(pay, cid)} a month, so the rent is ${shown} times their pay.`;
+  }
+  return 'Their pay covers the rent, so this is a late payment, not a shortfall.';
+}
 const STANDING_RANK = { poor: 0, strained: 1, fair: 2, good: 3 };
 function noteStandingCue(S, prop, t, bandBefore, cause) {
   const bandAfter = tenancyStandingWord(t.relationship);
@@ -912,15 +944,16 @@ export function landlordRentForMonth(S, prop) {
     /* One line when the lateness starts, one when it comes back after a clean month, one when it hardens; the decision scene
        carries the rest. At the cap the balance cannot grow, so the line says the rent did not come in instead of repeating a figure
        that did not move. */
-    /* P4b - AT THE CAP THE RULE IS ONE LINE A QUARTER, NEVER ONE A MONTH: the rent was missed, how much, and that the balance cannot grow. */
-    if (added > 0 ? (t.lateMonths === 1 || t.lateMonths % 6 === 0 || resumed) : (resumed || capLineDue(S, t))) {
-      if (added <= 0) t.capLineMonth = monthIndex(S);
-      /* v674 - the miss line names where the balance stands against the ceiling, from the same owner as the card clause. */
-      const capState = arrearsCapState(S, prop, t);
-      recordJournal(S, added > 0
-        ? `${t.name} is late with the rent on ${prop.name}, ${formatMoney(t.arrearsLocal, S.country)} now owed.`
-        : `${t.name} missed the ${formatMoney(rentOwed, S.country)} rent on ${prop.name}. The ${formatMoney(capState.balance, S.country)} they owe is already ${capState.over ? `over the six-month cap of ${formatMoney(capState.cap, S.country)}` : 'at the six-month cap'}, so it does not grow; the rent did not come in this month.`, 'money');
-    }
+    /* v676u - A MISS IS SAID EVERY MONTH, AND IT SAYS WHY. The old rule spoke on the first miss and every sixth, and at the arrears
+       cap it spoke once a quarter: a tenancy could miss nineteen months in twenty with three lines to show for it, and a capped
+       balance could miss every month in silence. A capped balance is a reason to stop counting, never a reason to stop saying.
+       The sentence names the reason from missReasonClause, the same pay the roll reads, so a shortfall never reads as lateness. */
+    if (added <= 0) t.capLineMonth = monthIndex(S);
+    const capState = arrearsCapState(S, prop, t);
+    const reason = missReasonClause(S, prop, t);
+    recordJournal(S, added > 0
+      ? `${t.name} did not pay the ${formatMoney(rentOwed, S.country)} rent on ${prop.name} this month. ${reason} ${formatMoney(t.arrearsLocal, S.country)} is now owed.`
+      : `${t.name} did not pay the ${formatMoney(rentOwed, S.country)} rent on ${prop.name} this month. ${reason} The ${formatMoney(capState.balance, S.country)} owed is already ${capState.over ? `over the six-month cap of ${formatMoney(capState.cap, S.country)}` : 'at the six-month cap'}, so it does not grow.`);
     noteStandingCue(S, prop, t, standingBefore, 'the rent was missed');
     offerArrearsDecision(S, prop, t, rentOwed);
     return result;

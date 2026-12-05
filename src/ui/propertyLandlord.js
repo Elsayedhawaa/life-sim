@@ -10,7 +10,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
-  landlordSummary, arrearsCapClause, tenancyStandingWord, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability,
+  landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability,
   leaseRenewalDeadline
 } from '../systems/propertyLandlord.js';
 
@@ -105,12 +105,16 @@ function renderTenantCardHtml(S, prop) {
   if (t) {
     const person = S.people?.[t.personId];
     /* the tenancy's own score (payment record, repairs, renewals), not how the person feels about the player: that is the People card's affection, respect and trust */
-    const relWord = tenancyStandingWord(t.relationship); /* one owner for the word, shared with the diary cue */
+    /* v676u - THE WORD IS HIS PAYMENT RECORD, NOT A RELATIONSHIP SCORE. "Tenancy standing good (96/100)" printed beside nineteen
+       missed months in twenty, because the old word came from a score months of unpaid rent barely move. The line now reads the
+       share of months he actually paid, and the count says it plainly. */
+    const relWord = tenancyPaymentStanding(t);
+    const monthsPaid = tenancyMonthsPaid(t);
     /* v223 T-tenant - a tenant out of work is not "a Driver earning N": the pay is gone, so the line says so and drops it. A count of
        late payments prints only above 0 (a jobless tenant's arrears are not late payments, the engine books them apart). */
     tenantLine = `
       <div style="margin:6px 0">
-        <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100 · Tenancy standing ${esc(relWord)} (${t.relationship}/100)
+        <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100 · Tenancy standing ${esc(relWord)} (${monthsPaid} of ${t.monthsHere} months paid on time)
         <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(t.arrearsLocal || 0, S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work` : ''}</span>
       </div>`;
   } else {
