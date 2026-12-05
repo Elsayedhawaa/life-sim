@@ -46,6 +46,10 @@ import{renderTech}from '../systems/techStartup.js';
 import{businessRunway,businessRunwayText}from '../systems/businessGrowth.js';
 import{businessSector,businessIllustration,businessHistoryChart}from './businessVisuals.js';
 import{shopCategoryIcon}from './shopVisuals.js';
+/* v224: ONE LABEL FOR A SHOP CATEGORY. The filter select printed the id upper-cased, the chips printed the raw id and CSS capitalised it,
+   so one category read "TV" in one place and "Tv" in the next. Every place asks here; ids stay lower-case for the data. */
+const SHOP_CATEGORY_WORDS = { all: 'All', tv: 'TV', tvs: 'TVs' };
+export function shopCategoryLabel(id) { const k = String(id ?? ''); return SHOP_CATEGORY_WORDS[k] || (k.charAt(0).toUpperCase() + k.slice(1)); }
 import{civilClaimQuote}from '../systems/civilClaims.js';
 import{retirementIncomePreview}from '../systems/usRetirement.js';
 import{PEOPLE_REQUESTS,peopleRequestAmount}from '../systems/peopleAutonomy.js';
@@ -6692,7 +6696,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
       <div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="shopQuery" placeholder="Find an item" value="${esc(uiState.shopQuery || '')}">
         <select class="filter-select" data-filter="shopCat" aria-label="Shop Category">
-          ${cats.map(ct => `<option value="${ct}" ${ct === selCat ? 'selected' : ''}>${ct.toUpperCase()}</option>`).join('')}
+          ${cats.map(ct => `<option value="${ct}" ${ct === selCat ? 'selected' : ''}>${esc(shopCategoryLabel(ct))}</option>`).join('')}
         </select>
         ${hasNewOpt || hasEndingOpt ? `<select class="filter-select" data-filter="shopEra" aria-label="Era">
           <option value="all" ${eraSel === 'all' ? 'selected' : ''}>ALL YEARS</option>
@@ -6701,7 +6705,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         </select>` : ''}
       </div>
 
-      <div class="shop-categories" aria-label="Categories">${cats.map(ct=>`<button class="shop-category ${ct===selCat?'selected':''}" data-action="shop-category" data-cat="${esc(ct)}">${shopCategoryIcon(ct,24)}<span>${esc(ct==='all'?'All':ct)}</span></button>`).join('')}</div>
+      <div class="shop-categories" aria-label="Categories">${cats.map(ct=>`<button class="shop-category ${ct===selCat?'selected':''}" data-action="shop-category" data-cat="${esc(ct)}">${shopCategoryIcon(ct,24)}<span>${esc(shopCategoryLabel(ct))}</span></button>`).join('')}</div>
       ${(S.shopWishlist || []).length > 0 ? `
         <div style="margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
           <strong style="font-size:0.83rem;color:var(--brand-emerald)">Saved For Later: Your Wishlist (${S.shopWishlist.length}):</strong>
@@ -6730,7 +6734,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         const withRef = ownedSameCat ? `inv:${ownedSameCat.id}` : (nextOther ? nextOther.id : '');
         return `
           <article class="shop-product" data-shop-item="${esc(it.id)}">
-            <div class="shop-product-head"><div class="shop-item-art shop-tone-${esc(it.category)}">${shopCategoryIcon(it.category,62)}</div><div><div class="shop-brand">${esc(it.brand)} · ${esc(it.category)}</div><h3>${esc(it.name)}</h3><div class="shop-price">${esc(formatMoney(pLocal,S.country))}</div>${it.appreciates?'<span class="shop-collectible">Collectible</span>':''}${shopLaunchedIn(it,S.year)?'<span class="shop-era">New this year</span>':''}${S.year===it.yearTo?'<span class="shop-era shop-era-final">Final year · clearance</span>':''}</div></div>
+            <div class="shop-product-head"><div class="shop-item-art shop-tone-${esc(it.category)}">${shopCategoryIcon(it.category,62)}</div><div><div class="shop-brand">${esc(it.brand)} · ${esc(shopCategoryLabel(it.category))}</div><h3>${esc(it.name)}</h3><div class="shop-price">${esc(formatMoney(pLocal,S.country))}</div>${it.appreciates?'<span class="shop-collectible">Collectible</span>':''}${shopLaunchedIn(it,S.year)?'<span class="shop-era">New this year</span>':''}${S.year===it.yearTo?'<span class="shop-era shop-era-final">Final year · clearance</span>':''}</div></div>
             <div class="shop-primary-actions"><button class="btn btn-primary" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" ${affordCash?'':'disabled'}>Buy · ${esc(formatMoney(pLocal,S.country))}</button><button class="btn shop-save" data-action="save-shop-item" data-id="${it.id}" ${wished?'disabled':''}>${wished?'✓ Saved':'♡ Save'}</button></div>
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more</div>`:''}
             <details class="shop-options"><summary>Payment options &amp; compare</summary><div class="shop-more-actions">
