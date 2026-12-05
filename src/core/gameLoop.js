@@ -236,12 +236,16 @@ function migrateV245PpmRebase(S) {
    has not been applied to this save yet, and the stored value itself when it has, so the number he reads is the number that
    was on his screen before this load in both cases. */
 function sayCorrection(S, prop, c, before, after) {
+  /* THE FIGURE HE READS IS THE FIGURE HIS CARD SHOWED. The entry names valueLocal, the field the card prints, not the
+     internal nativeValue, so it cannot tell him his home was worth a number his own screen never showed. */
+  const cardWas = Number(prop.correctionCardBefore) > 0 ? Number(prop.correctionCardBefore) : 0;
   const baseApplied = !(S.migrations && S.migrations.egyBaseCorrection === true && S.migrations.egyCorrectionSaid !== false);
-  const was = Math.round(before / (baseApplied ? EGY_BASE_CORRECTION : 1));
+  const was = cardWas > 0 ? Math.round(cardWas) : Math.round(before / (baseApplied ? EGY_BASE_CORRECTION : 1));
   const debt = Number(prop.nativeRemaining) > 0 || Number(prop.nativeMonthlyInst) > 0 || Number(prop.nativeInstallmentRemaining) > 0
     ? ' The balance against it moved by the same ratio, so nothing is forgiven and the monthly payment falls with it.' : '';
   recordJournal(S, `Market correction: ${prop.name || 'your home'} was worth ${formatMoney(was, c)} and is now ${formatMoney(after, c)}. Its value had been worked out from the wrong price for the home and grown with consumer prices instead of the series this country's house prices use.${debt}`, 'money');
   S.migrations.egyCorrectionSaid = true;
+  delete prop.correctionCardBefore;
 }
 
 /* The market cycle index for a country in a year: the series the landlord panel already reads. */
@@ -272,10 +276,10 @@ export function migrateEgyptMarketSeries(S) {
     const ratio = now === from ? 1 : newRatio / Math.max(1e-9, oldRatio);
     const before = Number(prop.nativeValue) || 0;
     if (!(before > 0)) continue;
-    if (Math.abs(ratio - 1) < 0.001) { sayCorrection(S, prop, c, before, before); continue; }
+    if (Math.abs(ratio - 1) < 0.001) { setPropertyValueLocal(S, prop); sayCorrection(S, prop, c, before, Number(prop.valueLocal) || before); continue; }
     prop.nativeValue = Math.max(1, Math.round(before * ratio));
     setPropertyValueLocal(S, prop);
-    sayCorrection(S, prop, c, before, prop.nativeValue);
+    sayCorrection(S, prop, c, before, Number(prop.valueLocal) || prop.nativeValue);
   }
 }
 
@@ -317,6 +321,7 @@ export function migrateEgyptBaseCorrection(S) {
     const c = prop.country || S.country;
     if (c !== 'egy') continue;
     const before = Number(prop.nativeValue) || 0;
+    if (!Number.isFinite(prop.correctionCardBefore)) prop.correctionCardBefore = Number(prop.valueLocal) || 0;
     const debtMoved = scale(prop);
     setPropertyValueLocal(S, prop);
     touched++;
