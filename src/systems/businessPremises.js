@@ -599,13 +599,23 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
        says 411, and the understatement would grow with the unit.
        A signed lease keeps the rent it was signed at (v675), so nothing a player already holds moves. */
     const sheetRate = ownRentRow && fam.use === 'shop' ? null : commercialRentPerSqm(S, city, countryId, fam.use);
-    const shopRowFor = fam.use === 'shop' && !ownRentRow && !sheetRate ? shopRentFor(district || city) : null;
+    /* v691 - the sourced city shop row is read for the shop family whether or not the country's sheet has a rate: the sheet
+       gave the shop and the pitch one number, which is why a shop paid a pitch's rate per square metre. */
+    const shopRowFor = fam.use === 'shop' && !ownRentRow ? shopRentFor(district || city) : null;
     /* A ROW FROM ANOTHER COUNTRY IS NOT A PRICE. A business with no city of its own reads the player's city here, so
        without this guard a UK shop would take Cairo's shop rent. */
     const marketShopRow = shopRowFor && shopRowFor.country === countryId ? shopRowFor : null;
+    /* v691 RULING (parent, 5 Dec 2026): A SHOP PAYS A SHOP'S OWN RATE PER SQUARE METRE; A MARKET PITCH PAYS A PITCH FEE.
+       Egypt's commercial sheet gave the shop family and the stall family one rate, 881 a square metre, so a 45 m2 shop paid
+       the pitch's rate for a pitch's worth of space (39,645 a month) and the sourced city shop rate - Cairo 1,017 a square
+       metre, ejarat.com price index, 21 Nov 2026 - was never read because the sheet answered first. The shop family now reads
+       the sourced shop row for the city it is in, and the stall family keeps the sheet, which is what a pitch fee is.
+       A rent is a contract with a term: this prices NEW leases and renewals, and a tenancy already signed keeps the rent it
+       was signed at (v675), which is why nothing a player already holds moves. */
+    const shopFamilyOwnRate = fam.id === 'shop' && marketShopRow && Number(marketShopRow.perSqmMonth) > 0;
     const rate = ownRentRow && fam.use === 'shop'
       ? { perSqm: Math.max(1, Math.round(Number(ownRentRow.low) * eraFactor(countryId, S.year))), basis: ownRentRow.priceType || 'asking', source: ownRentRow.source || '', low: Math.round(Number(ownRentRow.low) * eraFactor(countryId, S.year)), high: Math.round(Number(ownRentRow.high || ownRentRow.low) * eraFactor(countryId, S.year)) }
-      : (marketShopRow && Number(marketShopRow.perSqmMonth) > 0
+      : ((marketShopRow && Number(marketShopRow.perSqmMonth) > 0 && (fam.id === 'shop' || !sheetRate))
           ? { perSqm: Math.max(1, Math.round(Number(marketShopRow.perSqmMonth) * eraFactor(countryId, S.year) * 100) / 100), basis: marketShopRow.basis || 'asking', source: marketShopRow.source || '', place: marketShopRow.place || '' }
           : sheetRate);
     const fallback = { shop: 300 / 45, office: 450 / 60, industrial: 650 / 180 }[fam.use] || 300 / 45;
