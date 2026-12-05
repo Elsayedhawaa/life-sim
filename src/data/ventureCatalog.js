@@ -115,13 +115,13 @@ export const VENTURE_CATALOG = [
   {
     ventureId: 'cafe',
     items: [
-      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 3.04, unitCostUsd2026: 0.87, baselineUnitsPerMonth: 520, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
-      { id: 'americano',  label: 'Americano',  priceUsd2026: 3.54, unitCostUsd2026: 1.07, baselineUnitsPerMonth: 260, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
-      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 4.17, unitCostUsd2026: 1.55, baselineUnitsPerMonth: 300, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
-      { id: 'latte',      label: 'Latte',      priceUsd2026: 4.55, unitCostUsd2026: 1.75, baselineUnitsPerMonth: 220, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
-      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 4.93, unitCostUsd2026: 2.04, baselineUnitsPerMonth: 110, prepMinutes: 3,   elasticity: -1.0, prepRole: 'barista' },
-      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 3.67, unitCostUsd2026: 2.14, baselineUnitsPerMonth: 180, prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' },
-      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 5.31, unitCostUsd2026: 3.11, baselineUnitsPerMonth: 80,  prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' }
+      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 3.04, unitCostUsd2026: 0.87, legacyUnitCostUsd2026: 0.54, baselineUnitsPerMonth: 520, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
+      { id: 'americano',  label: 'Americano',  priceUsd2026: 3.54, unitCostUsd2026: 1.07, legacyUnitCostUsd2026: 0.66, baselineUnitsPerMonth: 260, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
+      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 4.17, unitCostUsd2026: 1.55, legacyUnitCostUsd2026: 0.96, baselineUnitsPerMonth: 300, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
+      { id: 'latte',      label: 'Latte',      priceUsd2026: 4.55, unitCostUsd2026: 1.75, legacyUnitCostUsd2026: 1.08, baselineUnitsPerMonth: 220, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
+      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 4.93, unitCostUsd2026: 2.04, legacyUnitCostUsd2026: 1.26, baselineUnitsPerMonth: 110, prepMinutes: 3,   elasticity: -1.0, prepRole: 'barista' },
+      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 3.67, unitCostUsd2026: 2.14, legacyUnitCostUsd2026: 1.32, baselineUnitsPerMonth: 180, prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' },
+      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 5.31, unitCostUsd2026: 3.11, legacyUnitCostUsd2026: 1.92, baselineUnitsPerMonth: 80,  prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' }
     ],
   },
   {
@@ -137,12 +137,12 @@ export const VENTURE_CATALOG = [
   {
     ventureId: 'restaurant',
     items: [
-      { id: 'lunch_entree', label: 'Lunch entree', priceUsd2026: 16, unitCostUsd2026: 6.53, baselineUnitsPerMonth: 220, prepMinutes: 12, elasticity: -1.0, prepRole: 'chef' },
-      { id: 'dinner_entree', label: 'Dinner entree', priceUsd2026: 24, unitCostUsd2026: 9.73, baselineUnitsPerMonth: 150, prepMinutes: 15, elasticity: -1.0, prepRole: 'chef' },
-      { id: 'starter', label: 'Starter', priceUsd2026: 9, unitCostUsd2026: 3.48, baselineUnitsPerMonth: 130, prepMinutes: 6, elasticity: -1.0, prepRole: 'chef' },
-      { id: 'dessert', label: 'Dessert', priceUsd2026: 8, unitCostUsd2026: 2.76, baselineUnitsPerMonth: 60, prepMinutes: 4, elasticity: -0.9, prepRole: 'chef' },
-      { id: 'soft_drink', label: 'Soft drink', priceUsd2026: 4, unitCostUsd2026: 0.73, baselineUnitsPerMonth: 220, prepMinutes: 1, elasticity: -0.8, prepRole: 'waiter' },
-      { id: 'wine_glass', label: 'Glass of wine', priceUsd2026: 11, unitCostUsd2026: 4.36, baselineUnitsPerMonth: 30, prepMinutes: 1, elasticity: -0.9, prepRole: 'waiter' }
+      { id: 'lunch_entree', label: 'Lunch entree', priceUsd2026: 16, unitCostUsd2026: 6.53, legacyUnitCostUsd2026: 4.5, baselineUnitsPerMonth: 220, prepMinutes: 12, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'dinner_entree', label: 'Dinner entree', priceUsd2026: 24, unitCostUsd2026: 9.73, legacyUnitCostUsd2026: 6.7, baselineUnitsPerMonth: 150, prepMinutes: 15, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'starter', label: 'Starter', priceUsd2026: 9, unitCostUsd2026: 3.48, legacyUnitCostUsd2026: 2.4, baselineUnitsPerMonth: 130, prepMinutes: 6, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'dessert', label: 'Dessert', priceUsd2026: 8, unitCostUsd2026: 2.76, legacyUnitCostUsd2026: 1.9, baselineUnitsPerMonth: 60, prepMinutes: 4, elasticity: -0.9, prepRole: 'chef' },
+      { id: 'soft_drink', label: 'Soft drink', priceUsd2026: 4, unitCostUsd2026: 0.73, legacyUnitCostUsd2026: 0.5, baselineUnitsPerMonth: 220, prepMinutes: 1, elasticity: -0.8, prepRole: 'waiter' },
+      { id: 'wine_glass', label: 'Glass of wine', priceUsd2026: 11, unitCostUsd2026: 4.36, legacyUnitCostUsd2026: 3.0, baselineUnitsPerMonth: 30, prepMinutes: 1, elasticity: -0.9, prepRole: 'waiter' }
     ],
   },
   {
@@ -275,8 +275,12 @@ export function shopCounterHeads() { return 2; }
    over from the v554 company menu, that no engine line ever charged, and that one test read to compare with a venture
    row: a second writer with no engine behind it, generating a red about a cafe that is fine on its real lines (67.6 per
    cent of takings against its row's 69.2). Rebuilding it from businessOverheads would be a second implementation of the
-   overheads, and a second implementation drifts. So it is gone, and with it the menu-era legacyUnitCostUsd2026 that
-   nothing read at all.
+   overheads, and a second implementation drifts. So the fixed line is gone.
+   THE LEGACY UNIT COSTS STAY. The first cut of this deleted legacyUnitCostUsd2026 as well, on the reading that nothing read
+   it; ventureCatalog.js's own unitCostOf does, and it is the compatibility path: a business without the goodsV653 flag takes
+   its goods cost from that field, and deleting it dropped those shops onto unitCostUsd2026, about 1.6 times higher, so their
+   goods rose and their profit fell. It is a path with a reader and it comes out only when the v653 path is retired on
+   purpose, never as a side effect of a cleanup. All thirteen are back exactly as they were.
    What is left is what the catalogue really is: an item mix, the units that mix implies, and each item's own price and
    unit cost. The baseline's cost is the goods and only the goods - the engine charges rent, labour, power, insurance and
    the rest itself, per country and per premises. */
