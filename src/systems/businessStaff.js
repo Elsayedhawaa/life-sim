@@ -1,3 +1,4 @@
+import{floorMonthlyWage,wageFloorFor}from '../data/wageFloors.js';
 import{tickFamilyApprentices}from './companyRota.js';
 import{STAFF_TIERS,SECTOR_STAFF}from './companyWorkforce.js';
 import{catalogFor}from './companyCatalogData.js';
@@ -239,18 +240,30 @@ export function monthlyMidSalary(S, countryId) {
   return eraSalary((c.annualSalaryTiers2026.mid || 60000) / 12, countryId || S.country, S.year);
 }
 
+/* v715 - A WAGE RESPECTS THE STATUTORY FLOOR.
+   Every branch above prices a job off a country band and a role factor, which can land a cleaner under the law: London came
+   out at 11.47 an hour against a 12.71 floor. The floor is applied here, at the one place a wage is made, so every hire in
+   every sector passes through it and no screen has to remember to. A country with no statutory floor at all (Italy, Sweden,
+   Singapore, Switzerland) is left alone, because there is no floor to respect. A country nobody has sourced gets nothing
+   invented here; hiring there is refused in hireBusinessEmployee and says why. */
+export function withWageFloor(wage, country) {
+  const floor = floorMonthlyWage(country);
+  const w = Math.max(1, Math.round(Number(wage) || 0));
+  return floor && floor > w ? floor : w;
+}
+
 export function roleWageLocal(S, role, countryId, biz = null) {
   /* an Egyptian SUPERMARKET role with a dated supermarket posting (a cafe or a mobile shop keeps the calibrated factor) is paid that posting, moved to the year played on the same wage
      index as everything else; every other role keeps the calibrated factor below */
   const sw = biz && biz.typeId === 'supermarket' && (countryId || S.country) === 'egy' ? sourcedWage(role) : null;
-  if (sw) return Math.round(sw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026));
+  if (sw) return withWageFloor(Math.round(sw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026)), countryId || S.country);
   /* v556 - A CAFE PAYS A CAFE WAGE. These roles were priced off the country's mid salary band, which put a barista on
      0.65 of 35,891 = 23,329 and a chef on the full band at 35,890, two to four times what the Ministry of Labour
      advertises for the same jobs in Cairo in the same month. A role with a dated posting is paid that posting. */
   const fw = biz && (countryId || S.country) === 'egy' && (FOOD_BIZ_TYPES.includes(biz.typeId) || biz.enterprise?.sector === 'food') ? foodWage(role) : null;
-  if (fw) return Math.round(fw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026));
+  if (fw) return withWageFloor(Math.round(fw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026)), countryId || S.country);
   const base = monthlyMidSalary(S, countryId);
-  return Math.max(1, Math.round(base * roleWageFactor(role)));
+  return withWageFloor(Math.max(1, Math.round(base * roleWageFactor(role))), countryId || S.country);
 }
 
 /* ------------------------------------------------------------------ */
@@ -458,6 +471,15 @@ export function hireBusinessEmployee(S, biz, roleId, tierId) {
   const roles = [...new Set([...staffRolesForType(biz),...(biz.catalog?[...catalogFor(biz).map(x=>x[5]),...Object.values(SECTOR_STAFF[biz.enterprise?.sector||'software']||{}).filter(x=>typeof x==='string')]:[])])];
   if (!roleId || !roles.includes(roleId)) {
     return { ok: false, msg: `This business hires: ${roles.join(', ')}.` };
+  }
+  /* v715 - A COUNTRY NOBODY HAS SOURCED DOES NOT HIRE.
+     The wage floor is a country fact with a date on it. Where there is no row, the model has nothing to respect and would go
+     back to paying whatever a band times a factor happened to give, which is exactly the fault this release exists to end. So
+     the hire is refused and the refusal says why, rather than a wage being invented for a country whose law nobody read. */
+  const floorCountry = biz.country || S.country;
+  if (wageFloorFor(floorCountry).status === 'missing') {
+    const cname = getCountry(floorCountry)?.name || floorCountry;
+    return { ok: false, msg: `No statutory minimum wage has been sourced for ${cname} yet, so ${biz.name} cannot take on staff until one is.` };
   }
   /* A floor with a bigger rota than a small venture (the supermarket the player runs) carries its own cap. */
   const home = biz.premises && biz.premises.kind === 'home';
