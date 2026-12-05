@@ -25,19 +25,24 @@ function run(country,id,seed,months){
    pre-draw figure is not comparable to it. The old 22-36 band averaged the two definitions together and was never sourced.
    THE LAUNCH MONTH IS NOT BANDED, on purpose. Five seeds give 42.0, 46.2, 47.0, 47.7 and 43.7 per cent, 45.3 on average,
    which is the engine at the very top of a sourced range rather than outside it, and one seed's launch month is not a fact.
-   KNOWN RED, AND ITS OWNER IS NAMED. The twelve-month margin is 51.6 per cent against the 35-45 band. It is red because
-   takings grow through the year and the payroll does not follow: seed 1 runs 42.0, 47.5, 59.8 by month twelve. That is the
-   growth-without-payroll fault, which is the workstream after the goods boundary, and this test closes when it lands. It is a
-   real red, counted as a red, not a skip and not an xfail. */
+   THE GROWTH-WITHOUT-PAYROLL FAULT IS CLOSED (v696). It used to run 42.0, 47.5, 59.8 by month twelve on seed 1, takings
+   growing while the payroll stood still. A licensed firm's takings now stop at what its licensed hands can serve, re-read at
+   the end of the month after every lift, so the year and month one move together and the red that this test carried is gone.
+   WHAT REMAINS IS A LEVEL, NOT A GROWTH. The United States is at 56.1 per cent in month one and 56.1 over the year: it does
+   not drift, it starts out of band. That is a real red, counted as a red, not a skip and not an xfail, and it is reported
+   rather than tuned. Rent was tested as the lever and is too small to be it: v697 took a US firm's rent from a 315 a month
+   placeholder to a sourced 990 (45 m2 at 22.4 USD/m2/mo) and the year moved 56.6 to 56.1. */
 /* v697 RULING (parent, 5 Dec 2026): THE BAND ASSERTS THE COUNTRY ITS SOURCE IS FROM, AND NOTHING ELSE IS INVENTED.
    Olmstead & Associates is a United States study of profit before partner draws, so the United States is the country this
    test may hold to 35 to 45 per cent. There is no sourced band for Egypt or Japan, and a band invented for them would be the
    same fault as a band widened to agree with the code. What IS asserted for those two is the guarantee that does not need a
    source: the year does not drift away from month one. A firm whose takings grow while its payroll stands still fails that
    assertion, and a firm that pays for the work it bills passes it, in any currency.
-   A single seed's month one is not a fact (five seeds put it anywhere from 42.0 to 43.8 in Egypt), so both figures are the
-   average over the five seeds: the twelve-month margin against 35-45 for the United States, and the year against month one
-   within two points for all three countries. */
+   A single seed's month one is not a fact: across the five seeds month one swings from 50.2 to 58.7 in the United States
+   and 42.0 to 43.8 in Egypt, wider than the drift being asserted. So both figures are the average over the five seeds - the
+   twelve-month margin against 35-45 for the United States, and the year against month one within two points for all three.
+   Per seed the drift runs -2.5 to +2.2 points in all three countries alike, which is seed noise of the same size as the
+   bound and not a country effect; the averaged pair is what says whether the year leaves month one behind. */
 const DRIFT_MAX = 0.02;
 const year = {}, first = {};
 for (const c of ['usa','egy','jpn']) {
