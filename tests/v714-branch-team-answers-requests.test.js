@@ -29,7 +29,8 @@ for (const id of ['e1', 'e2', 'e3']) {
 assert.ok(row('e1').includes('data-accept="yes">Raise 10%'), 'a pay review is answered');
 assert.ok(!row('e3').includes('data-accept='), 'nobody without a request gets an answer button');
 assert.ok(row('e2').includes('data-accept="no">Decline request'), 'any request can be declined');
-assert.ok(row('e2').includes('Answer with Train · it pays for the course.'), 'a course request says which button answers it');
+/* parent ruling, 5 Dec 2026: the line names the pocket the money comes from. Test updated for that wording, not a fault fixed. */
+assert.ok(row('e2').includes('Answer with Train · it pays for the course out of your own money.'), 'a course request says which button answers it, and whose money pays for it');
 assert.ok(html.includes('Mona Fahmy</strong><small>barista · wants a pay review'), 'the ask is named on the row');
 assert.ok(html.includes('Hala Said</strong><small>barista</small>'), 'and a person who asked for nothing is not labelled');
 console.log('v714 branch team answers requests: ok');
