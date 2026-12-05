@@ -449,6 +449,11 @@ export function priceFactor(countryId, year) {
      general prices where no public index exists.
    - egy and sau have no public long nominal house-price series: they keep
      the CPI factor (housePriceFactor == priceFactor).
+     FOR EGYPT THIS IS A PROXY, NOT A MEASUREMENT. Egyptian house prices in EGP rose far faster than consumer prices
+     over these years, so deflating a 2026 price with CPI leaves a 1990s price far above what the homes sold for. The
+     Egyptian base prices are corrected once in megaRealEstate.js (EGY_BASE_CORRECTION, with the derivation there);
+     that constant is the only thing standing between this proxy and a wrong figure. No Egyptian series was found, so
+     nothing here has been fitted to Egyptian property data, and it should not be read as if it had been.
    RENTS keep the CPI factor everywhere (real rents tracked consumer prices
    far more closely than purchase prices did). */
 const HOUSE_PRICE_FACTOR_SERIES = {

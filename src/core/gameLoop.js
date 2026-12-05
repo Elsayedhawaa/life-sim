@@ -34,7 +34,7 @@ import { chance } from './rng.js';
 import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, announcePropertyReprice, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency } from '../data/economy.js';
-import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
+import { NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION } from '../data/megaRealEstate.js';
 import { getHousingFor } from '../data/institutions.js';
 import { countryInSentence, restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene } from '../systems/soulEngine.js';
 import { restoreKeysScene, restoreHomeScene, districtPpmFor } from '../systems/familyFortune.js';
@@ -229,6 +229,59 @@ function migrateV245PpmRebase(S) {
   }
 }
 
+/* era-c1 0055 - THE EGYPTIAN CATALOGUE WAS PRICED AT ABOUT TWICE WHAT THE HOMES SOLD FOR. See EGY_BASE_CORRECTION in
+   megaRealEstate.js for the derivation. A save that bought an Egyptian home or plot before this commit carries the old,
+   inflated value, so the stored value is corrected once by the same constant and the instalment and mortgage balances
+   move with it.
+   BOTH SIDES MOVE BECAUSE THIS IS A CORRECTION OF A MODELLING ERROR, NOT A MARKET MOVE. The debt was sized against an
+   inflated asset, so halving the house and leaving the balance alone would hand the player a mortgage that no longer
+   matches the house. It is not debt forgiveness and must not be read as one: the monthly instalment falls by the same
+   ratio, so the obligation in real terms is unchanged.
+   The journal says it once, in the same shape as the ppm rebase line, so a one-time drop reads as a fixed error rather
+   than as the market moving against him.
+   ORDER MATTERS: this runs BEFORE migrateV245PpmRebase. A save that has not had the ppm rebase yet does not need this
+   pass at all, because the ppm rebase re-reads the corrected catalogue and would otherwise be corrected twice. */
+export function migrateEgyptBaseCorrection(S) {
+  if (!S || !S.housing) return;
+  S.migrations = S.migrations || {};
+  if (S.migrations.egyBaseCorrection) return;
+  S.migrations.egyBaseCorrection = true;
+  if (!S.migrations.v245PpmRebase) return;
+  let touched = 0;
+  const scale = (o) => {
+    let debtMoved = false;
+    if (Number.isFinite(o.nativeValue) && o.nativeValue > 0) o.nativeValue = Math.max(1, Math.round(o.nativeValue * EGY_BASE_CORRECTION));
+    for (const f of ['nativeInstallmentRemaining', 'nativeMonthlyInst', 'nativeMonthlyInstallment']) {
+      if (Number.isFinite(o[f]) && o[f] > 0) { o[f] = Math.max(1, Math.round(o[f] * EGY_BASE_CORRECTION)); debtMoved = true; }
+    }
+    if (Number.isFinite(o.nativeRemaining) && o.nativeRemaining > 0) { o.nativeRemaining = Math.round(o.nativeRemaining * EGY_BASE_CORRECTION); debtMoved = true; }
+    return debtMoved;
+  };
+  /* THE LINE NAMES THE HOME AND BOTH FIGURES, AND NEVER A TOTAL. A journal entry that recited his net worth would invite
+     him to audit arithmetic in a log he cannot check, and net worth is a screen, not an entry. One line per property, so
+     a save with two Egyptian homes can see which one moved and by how much. */
+  const say = (what, c, before, after, debtMoved) => {
+    recordJournal(S, `Market correction: ${what} was valued at ${formatMoney(before, c)} because its value was being worked out with consumer prices instead of house prices. It is now ${formatMoney(after, c)}, which is what it is worth in ${S.year} money.${debtMoved ? ' The balance against it moved by the same ratio, so nothing is forgiven and the monthly payment falls with it.' : ''}`, 'money');
+  };
+  for (const prop of Array.isArray(S.housing.properties) ? S.housing.properties : []) {
+    const c = prop.country || S.country;
+    if (c !== 'egy') continue;
+    const before = Number(prop.nativeValue) || 0;
+    const debtMoved = scale(prop);
+    setPropertyValueLocal(S, prop);
+    touched++;
+    if (before > 0 && prop.nativeValue !== before) say(prop.name || 'your home', c, before, prop.nativeValue, debtMoved);
+  }
+  for (const land of Array.isArray(S.housing.lands) ? S.housing.lands : []) {
+    const c = land.country || S.country;
+    if (c !== 'egy') continue;
+    const before = Number(land.nativeValue) || 0;
+    const debtMoved = scale(land);
+    touched++;
+    if (before > 0 && land.nativeValue !== before) say(land.name || 'your plot', c, before, land.nativeValue, debtMoved);
+  }
+}
+
 /* v2.45.x — saves that already hold the family company post were hired with a
    generated manager NPC as boss, so work events (and the old generic dismissal
    cards) named a stranger inside the family's own firm. Repoint the boss to a
@@ -314,6 +367,7 @@ export function loadGameFromStorage() {
       };
       migrateV245HouseRebase(parsed);
       migrateTurLiraOldUnits(parsed); /* pre-2005 Turkish saves re-expressed in old lira */
+      migrateEgyptBaseCorrection(parsed); /* before the ppm rebase: a save without it re-reads the corrected catalogue */
       migrateV245PpmRebase(parsed);
       migrateV245FamilyBoss(parsed);
       migrateV247Companies(parsed);
