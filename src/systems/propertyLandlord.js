@@ -996,6 +996,12 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     t.eviction.monthsLeft -= 1;
     if (t.eviction.monthsLeft <= 0) {
       const arrears = tenantArrearsLocal(S, prop, t);
+      /* v676cm - THE EVICTED TENANT'S DEBT STAYS A DEBT. The court line has always promised the leftover "stays on your books as money
+         they owe you", and nothing wrote it: the tenancy was dropped and the balance went with it, so the Finance row, its Request
+         repayment button and its Write it off button all disappeared with the tenant, and net worth lost the debt the diary said it
+         kept. The balance moves onto the rent-debt record BEFORE the tenancy is dropped, so a former tenant's debt is the same kind
+         of record as one who left at a lease end: visible, collectable, writable off, and counted at what they actually hold. */
+      if (arrears > 0) ensureTenancyReceivable(S, prop, t, arrears);
       const covered = Math.min(arrears, L.deposit.held ? L.deposit.amountLocal : 0);
       if (covered > 0) collectTenancyArrears(S, prop, t, covered);
       const remainder = Math.max(0, (L.deposit.held ? L.deposit.amountLocal : 0) - covered);
@@ -1280,6 +1286,11 @@ export function missReasonClause(S, prop, t) {
    shows the same card now, because the card is built from the life rather than a snapshot (v676t). */
 export function leaseOverReason(S, prop, t) {
   const line = tenancyOverLine(S, prop, t);
+  /* v676cm - ZERO IS NOT OVER FORTY. A tenant with no pay had the share worked out as 0% and the sentence went on to call 0% "over
+     the 40% line", so the diary read "11,643 EGP a month is 0% of Sophie Turner's pay, over the 40% line" - a figure that says the
+     rent is nothing against her pay, followed by a rule that says it is too much. With no pay there is no share to print: the line
+     says what is true, that nothing is coming in to carry it. */
+  if (!(line.payLocal > 0)) return `the lease ended and ${formatMoney(line.rentLocal, S.country)} a month is more than ${t.name} can carry: they have no pay coming in`;
   return `the lease ended and ${formatMoney(line.rentLocal, S.country)} a month is ${line.sharePct}% of ${t.name}'s pay, over the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% line`;
 }
 /* v676bc - THE MOST THE PAY CAN CARRY, AS ONE FIGURE IN BOTH PLACES. The card printed maxRentLocal (a third of the pay in the
@@ -1446,11 +1457,14 @@ export function tenancyArrearsPaceLocal(S, prop, t) {
     const paid = t.reliability >= 60 ? Math.round(rent.net * 0.4) : 0;
     return { payingLocal: 0, waiting: 'work', capped, growsLocal: capped ? 0 : Math.max(0, rent.gross - paid) };
   }
-  const inst = tenancyArrearsInstalmentLocal(S, prop);
+  /* v676cm - THE PAYMENT OFF A BALANCE IS NOT BIGGER THAN THE BALANCE. Luke's row read "Owed 370 EGP in rent" and, under it,
+     "Pays 1,359 EGP a month off it": the instalment is half a month's rent and was printed whatever was left, so a player was told
+     he would pay 3.7 times what he owed. The slice is capped at the balance it is paid off. */
+  const inst = Math.min(tenancyArrearsInstalmentLocal(S, prop), bal);
   if (!(inst > 0)) return null;
   return t.paidOnTimeLastMonth === true ? { payingLocal: inst, waiting: null } : { payingLocal: 0, waiting: 'rent' };
 }
-function ensureTenancyReceivable(S, prop, t, seed) {
+export function ensureTenancyReceivable(S, prop, t, seed) {
   const found = tenancyArrearsReceivable(S, prop, t);
   if (found) { if (found.status !== 'open') { found.status = 'open'; delete found.writtenOff; } return found; }
   const amount = Math.max(0, Math.round(Number(seed) || 0));
