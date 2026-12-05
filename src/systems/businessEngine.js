@@ -66,7 +66,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { holdsDegree } from './qualifications.js';
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade, launchUnitFor } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -1574,7 +1574,6 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v581 - THERE IS NO HOME OR GARAGE LAUNCH. Every business opens on commercial premises. When the card names no unit, the
      business opens in the smallest unit of its own trade on its city's MEDIAN street, and that rent is part of the bill he
      agrees to, printed on the card like the first stock and the onboarding wages. */
-  const launchLadder = (preview || opts.unitId || bp.id === 'tech_founder') ? [] : (listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }) || []).filter(u => u.kind === 'rented');
   /* v663 - A LAUNCH WITH NO UNIT NAMED STILL OPENS IN A SMALL SHOP, not in the newest and smallest rung of the ladder: the
      compact unit is a choice the player makes on the card, and it must not become every trade's default address. */
   /* v664 - THE DEFAULT UNIT IS THE SMALLEST FLOOR THE TRADE RENTS, not a sizeKey called 'small'. Picking by sizeKey opened a
@@ -1588,7 +1587,10 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
        a law practice into a 6 m2 market stall at 6,750 and lifted its year-one margin to 37.5 percent off a rent no practice
        pays. The trade's ladder already knows its first rung: a clinic's is the consulting room, a practice's is a 45 m2
        shop, and only a shop trade has a 'small' rung to name. */
-    ? (FOOTFALL_TRADES.has(String(bp.id)) ? (launchLadder.find(u => u.sizeKey === 'small') || launchLadder[0] || null) : (launchLadder[0] || null))
+    /* v676bj - THE PRESS OPENS IN THE UNIT THE CARD QUOTED. This picked the first rung of the ladder while the card now quotes
+       the trade's own cheapest legal unit, so a stall would have been quoted a 6 m2 market stall at 5,286 and then opened in
+       a 45 m2 shop at 39,645. One function decides the unit for both (launchUnitFor). */
+    ? launchUnitFor(S, bp.id, null, S.city)
     : null;
   /* v560 - A TRADE WITH NOWHERE TO TRADE IS REFUSED, NOT STARTED AT HOME. Home is not a premises: no shopfront, no rent.
      A launch that cannot be given a unit in this city says so and stops, instead of opening a business with no address. */

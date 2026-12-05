@@ -1320,6 +1320,31 @@ export function launchRotaCapacity(S, typeId, roles) {
   return { unitsMonth: Math.max(0, Math.round(cap)), price: Math.round(price * 100) / 100, cost: Math.round(cost * 100) / 100, perHead, roles: [...new Set(items.map(i => i.role))].length };
 }
 
+/* v676bj - ONE PLACE DECIDES WHICH UNIT A TRADE OPENS IN, AND THE CARD AND THE PRESS BOTH READ IT. The ladder is ordered by
+   family and size, so the card quoted the first rung (a 45 m2 shop at 39,645) while the stall family holds a 6 m2 market
+   stall at 5,286: 108 per cent of a fruit stall's takings in rent, against 14 per cent in the unit it can trade from. A
+   trade is now quoted its own cheapest legal unit: the families that NAME it (a shop, a stall, an office, a yard), with
+   storage left out because its rungs carry no level cap and no trade opens in a shutter. A trade no family names opens in
+   a shop, which is what every trade without a ladder of its own did before, and a footfall trade keeps its small shop: the
+   stall family is a pitch for a market seller, never the address of a practice (v664 already refused a law firm a 6 m2
+   stall at a 37.5 per cent margin). Nothing changes for a trade with one legal unit. */
+export function launchUnitFor(S, typeId, district = null, cityOverride = null) {
+  const city = cityOverride || S.city;
+  const country = S.country;
+  const units = (listCommercialPremises(S, city, country, country, { typeId, city, country, figuresCurrency: country }, district || null) || []).filter(u => u.kind === 'rented');
+  if (!units.length) return null;
+  const id = String(typeId || '');
+  let pool;
+  if (FOOTFALL_TRADES.has(id)) {
+    pool = units.filter(u => u.family === 'shop');
+  } else {
+    const named = UNIT_FAMILIES.filter(f => f.id !== 'storage' && Array.isArray(f.for) && f.for.includes(id)).map(f => f.id);
+    pool = named.length ? units.filter(u => named.includes(u.family)) : units.filter(u => u.family === 'shop');
+  }
+  const list = pool.length ? pool : units;
+  return list.slice().sort((a, b) => (Number(a.monthlyRentLocal) || 0) - (Number(b.monthlyRentLocal) || 0)
+    || (Number(a.areaM2) || 0) - (Number(b.areaM2) || 0))[0] || null;
+}
 export function launchDistrictQuote(S, typeId, district = null, cityOverride = null, mode = null) {
   const city = cityOverride || S.city;
   const country = S.country;
@@ -1332,7 +1357,7 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
      unit on the street it stands on, so the card said 2,110 and the desk said 3,195 for one unit and the month charged the
      card's figure. The card prices the unit at the district it is quoting, which is the figure the month will charge. */
   const units = listCommercialPremises(S, city, country, country, bizLike, district || null).filter(u => u.kind === 'rented');
-  const unit = units[0] || null;
+  const unit = launchUnitFor(S, typeId, district || null, city) || units[0] || null;
   const rent = Math.round(Number(unit && unit.monthlyRentLocal) || 0);
   /* The manager is not on this payroll: he runs it himself, or he hires one and pays that man's own wage. */
   /* v664 - THE PAYROLL IS THE LAUNCH'S OWN ROSTER, from the one function that decides it (launchOpeningRoster), so the card's
