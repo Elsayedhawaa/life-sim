@@ -4798,7 +4798,10 @@ function renderCompoundsSubtabHtml(S, uiState) {
       ${renderCompareTableHtml(S, uiState, compareKeys)}
       ${cheapestNote ? `<p class="muted" style="font-size:0.85rem">${esc(cheapestNote)}</p>` : ''}
 
-      ${shownDevs.slice(0, 28).map(dev => {
+      ${/* v676k - THE LIST PRINTS EVERY DEPOSIT THE HEADER COUNTS (play tester, 5 Dec 2026). The line above read "N of 103
+            deposits within funding range" and the list stopped at 28, so the count named deposits that were not on the page
+            and 75 of them could not be reached at all. Every listing is printed now, so the count and the cards are one list. */''}
+      ${shownDevs.map(dev => {
         const { fullPlayer, downPlayer, monthlyPlayer } = priceOf(dev);
         const compareKey = `compound:${dev.id}`;
         const inCompare = compareKeys.includes(compareKey);
@@ -4931,7 +4934,9 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
       </div>
       ${renderCompareTableHtml(S, uiState, compareKeys)}
       ${cheapestNote ? `<p class="muted" style="font-size:0.85rem">${esc(cheapestNote)}</p>` : ''}
-      ${shownPlots.slice(0, 24).map(pl => {
+      ${/* v676k - same fault as the deposits list above: the header counted every plot and the list stopped at 24, which
+            left five of Egypt's twenty-nine plots unreachable. */''}
+      ${shownPlots.map(pl => {
         const { costPlayer, areaM2: area } = priceOf(pl);
         const compareKey = `land:${pl.id}`;
         const inCompare = compareKeys.includes(compareKey);
