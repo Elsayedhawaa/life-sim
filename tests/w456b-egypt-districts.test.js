@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
-const { getPropertyUnits, NEIGHBORHOODS_BY_COUNTRY } = await import('../src/data/megaRealEstate.js');
+const { getPropertyUnits, NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION } = await import('../src/data/megaRealEstate.js');
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
 
@@ -18,18 +18,31 @@ const SOURCED = {
      their own to price from. Same Aqarmap ordinary-building sample as the rest (220 listings each). */
   'Ain Shams': 12764, Helwan: 13500
 };
+/* v480: THE ROWS ARE THE SOURCED MEDIAN AFTER 0055, NOT BEFORE IT. era-c1 0055 published EGY_BASE_CORRECTION
+   because the Egyptian catalogue was priced at about twice what the homes sold for, and it halved every sale
+   figure in this table. The figures above stay as they were sourced; the row is held to the sourced median
+   times that constant, and the constant itself is pinned here so a change to it cannot pass quietly. */
+const CORRECTION = 0.5016;
+assert.equal(EGY_BASE_CORRECTION, CORRECTION, `the Egyptian base correction moved to ${EGY_BASE_CORRECTION}`);
 const rows = NEIGHBORHOODS_BY_COUNTRY.egy || [];
-assert.equal(rows.length, 19, `expected 19 Egypt districts, got ${rows.length}`);
+/* Nineteen sourced districts, plus the Katameya row era-c1 0060 added so his own villa has a per-m2 basis. */
+assert.equal(rows.length, 20, `expected 20 Egypt districts, got ${rows.length}`);
+assert.ok(rows.some(r => r.id === 'nbh_egy_katameya' && r.name === 'Katameya / Eastern Cairo'),
+  'the twentieth row is the Katameya row his villa is priced from');
+assert.equal(rows.filter(r => !Object.prototype.hasOwnProperty.call(SOURCED, r.name)).length, 1,
+  'Katameya is the only row beyond the nineteen sourced districts');
 const byName = new Map(rows.map(r => [r.name, r]));
 for (const [name, ppm] of Object.entries(SOURCED)) {
   const row = byName.get(name);
   assert.ok(row, `Egypt is missing the ${name} district row`);
-  assert.equal(row.ppm2026, ppm, `${name}: per-m2 price is ${row.ppm2026}, expected the sourced ${ppm}`);
+  assert.equal(row.ppm2026, Math.round(ppm * CORRECTION),
+    `${name}: per-m2 price is ${row.ppm2026}, expected the sourced ${ppm} after the ${CORRECTION} correction`);
   assert.ok(row.rentPpm2026 > 0, `${name}: no monthly rent per m2`);
   assert.ok(row.city === 'Cairo' || row.city === 'Alexandria', `${name}: city is ${row.city}`);
   assert.ok(row.launchYear >= 1900 && row.launchYear <= 2026, `${name}: launch year ${row.launchYear}`);
 }
 /* The placeholder is gone: 25,000 used to be every district's price. */
+/* v480: rents are held to their own row's sale figure and published yield by w462a. */
 const distinct = new Set(rows.map(r => r.ppm2026));
 assert.ok(distinct.size >= 17, `only ${distinct.size} distinct district prices across 19 districts`);
 const prices = rows.map(r => r.ppm2026);

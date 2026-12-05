@@ -9,7 +9,12 @@ globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) 
 const { NEIGHBORHOODS_BY_COUNTRY } = await import('../src/data/megaRealEstate.js');
 const { HOUSING_CATALOG } = await import('../src/data/institutions.js');
 
-/* Anchored: the gross rental yield each district publishes, from the same 30 October 2026 Aqarmap
+/* v480: this guard is what caught the rent column falling behind. 0055 halved every Egyptian sale figure in
+   the district table and left each row's rent on its pre-correction sale, so the column implied 7.6% to
+   12.5% against the 3.8% to 6.3% the report publishes. The loop below reads each row's own sale figure, so it
+   is the guard that keeps a derived column tied to its source.
+
+   Anchored: the gross rental yield each district publishes, from the same 30 October 2026 Aqarmap
    sample the sale prices come from (menadatareport.com/en/real-estate/egypt, section "gross a year").
    The report gives one figure for Alexandria as a whole (3.8%), which is the figure every Alexandria
    district row here uses. */
@@ -31,9 +36,11 @@ for (const [name, yieldPct] of Object.entries(PUBLISHED_YIELD)) {
 /* The row this guard exists for: Ain Shams took the popular-Cairo 5.5% fallback in v461, which is the
    rule for districts with no published yield. It has one, so 5.9% decides. */
 const ainShams = byName.get('Ain Shams');
-assert.equal(ainShams.ppm2026, 12764, 'the Ain Shams sale median moved');
-assert.equal(ainShams.rentPpm2026, 63, `Ain Shams rent per m2 is ${ainShams.rentPpm2026}, expected 63 (5.9%)`);
-assert.notEqual(ainShams.rentPpm2026, Math.round((12764 * 0.055) / 12), 'Ain Shams is back on the city fallback');
+/* v480: 12,764 is the sourced median and 6,402 is that median after era-c1 0055's 0.5016 correction, which is
+   what the row carries. The rent follows the row's own sale figure, so it moved with it. */
+assert.equal(ainShams.ppm2026, 6402, `the Ain Shams sale median moved to ${ainShams.ppm2026}`);
+assert.equal(ainShams.rentPpm2026, 31, `Ain Shams rent per m2 is ${ainShams.rentPpm2026}, expected 31 (5.9% of 6,402)`);
+assert.notEqual(ainShams.rentPpm2026, Math.round((6402 * 0.055) / 12), 'Ain Shams is back on the city fallback');
 
 /* The listing priced from that row carries the same yield, and its service charge stays 5% of the rent. */
 const flat = (HOUSING_CATALOG.egy || []).find(h => h.id === 'lm_ain_shams');
@@ -45,7 +52,7 @@ assert.equal(flat.monthlyService2026, Math.round(expectedRent * 0.05), `the Ain 
 
 /* Neighbours that must not move with it. */
 const helwan = byName.get('Helwan');
-assert.equal(helwan.rentPpm2026, 62, `Helwan rent per m2 is ${helwan.rentPpm2026}, expected 62 (5.5%)`);
+assert.equal(helwan.rentPpm2026, 31, `Helwan rent per m2 is ${helwan.rentPpm2026}, expected 31 (5.5% of 6,772)`);
 const agami = byName.get('Agami');
-assert.equal(agami.rentPpm2026, 27, `Agami rent per m2 is ${agami.rentPpm2026}, expected 27 (3.8%)`);
-console.log(`w462a ain shams yield: ok (${Object.keys(PUBLISHED_YIELD).length} published-yield rows checked, Ain Shams 63, flat rent ${flat.monthlyRent2026} service ${flat.monthlyService2026})`);
+assert.equal(agami.rentPpm2026, 14, `Agami rent per m2 is ${agami.rentPpm2026}, expected 14 (3.8% of 4,264)`);
+console.log(`w462a ain shams yield: ok (${Object.keys(PUBLISHED_YIELD).length} published-yield rows checked, Ain Shams 31, flat rent ${flat.monthlyRent2026} service ${flat.monthlyService2026})`);
