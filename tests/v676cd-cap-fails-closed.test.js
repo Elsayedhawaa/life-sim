@@ -46,7 +46,7 @@ function scene({ arrears = 100000 } = {}) {
     const before = L.tenantArrearsLocal(S, p, t);
     L.landlordRentForMonth(S, p);
     assert.equal(L.tenantArrearsLocal(S, p, t), before, 'nothing is added when there is no cap to add up to');
-    assert.equal(S.journal.filter(e => /no rent the game can price/.test(e.text)).length, 1, 'and one line says why');
+    assert.equal(S.journal.filter(e => /no rent on record/.test(e.text)).length, 1, 'and one line says why');
   }
 }
 

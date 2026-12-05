@@ -1374,7 +1374,7 @@ function noteArrearsUnpriced(S, prop, t) {
   if (t.arrearsUnpricedNoted) return;
   t.arrearsUnpricedNoted = true;
   const balance = tenantArrearsLocal(S, prop, t);
-  recordJournal(S, `${t.name} did not pay the rent on ${prop.name} this month. Nothing more is being added to the ${formatMoney(balance, S.country)} they owe: this home has no rent the game can price, so there is no six-month figure to cap the balance at. Pay it, write it off, or end the tenancy.`, 'money');
+  recordJournal(S, `${t.name} did not pay the rent on ${prop.name} this month. Nothing more is being added to the ${formatMoney(balance, S.country)} they owe: this home has no rent on record, so there is no six-month figure to cap the balance at. Pay it, write it off, or end the tenancy.`, 'money');
 }
 /* ------------------------------------------------------------------ *
    THE ARREARS ARE A RECEIVABLE: ONE BALANCE, ONE WRITER, ONE READER.
