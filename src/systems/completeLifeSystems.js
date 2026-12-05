@@ -1486,7 +1486,10 @@ export function applyGermanChancenkarte(S) {
    5. SURGERIES (LASIK!), IVF/ICSI, 102 VACATIONS + NUSUK HAJJ/UMRAH, LAWSUITS & CRIME
    ========================================================================== */
 
+/* v225: an operation for one sex is for that sex. The list on the Doctors screen and the booking both read this one table. Mastectomy is for both. */
+export const SURGERY_ONLY_FOR={breast_aug:'f',ovarian_drill:'f',tube_surgery:'f',endo_surgery:'f',varicocele:'m'};
 export function surgeryEligibility(S,surg){
+ if(SURGERY_ONLY_FOR[surg.id]&&SURGERY_ONLY_FOR[surg.id]!==S.player.gender)return {ok:false,reason:'This procedure is not for you.'};
  if(surg.id==='ivf_icsi_cycle')return {ok:false,reason:'Use the fertility clinic for conception treatment.'};
  if(S.medical.surgeryRecoveryUntil>S.year*12+S.month)return {ok:false,reason:'Finish recovery from the previous surgery first.'};
  if((surg.cosmetic||!surg.cures?.length)&&S.player.age<18)return {ok:false,reason:'Elective appearance surgery is adult-only.'};
