@@ -2850,11 +2850,25 @@ export function renovateProperty(S, propId) {
 }
 
 export function sellOwnedProperty(S, propId, {complete=false}={}) {
+  /* v519b - THE PRICE THE CARD PRINTED IS THE PRICE THE BUYER PAYS. The card prints homeSaleQuote(S, prop) from the home as the
+     save holds it. ensureExtendedState below is a load repair: it re-derives every home's valueLocal from its stored
+     nativeValue, so a home whose stored value and nativeValue disagree is revalued the moment this action runs. Quoting after
+     that repair locked a different price from the one on the screen (a home printed at 11,282,044 gross / 10,999,993 net at 66%
+     condition was listed at 1,628,640 / 1,587,924 once the repair had reset its value to the 1,800,000 nativeValue held). The
+     quote is taken from the home as the screen shows it, before the repair; the listing stores that figure and the completion
+     reads the stored figure, so the cash that lands is the figure printed at listing. */
+  const stored = ((S && S.housing && S.housing.properties) || []).find(p => p && p.id === propId) || null;
+  const printedQuote = stored ? homeSaleQuote(S, stored) : null;
   ensureExtendedState(S);
   const idx = S.housing.properties.findIndex(p => p.id === propId);
   if (idx < 0) return { ok: false, msg: 'Property not found.' };
   const prop = S.housing.properties[idx];
-  if(!complete){if(prop.salePending)return{ok:false,msg:'Sale already listed.'};prop.salePending={listedAt:S.year*12+S.month,dueAt:S.year*12+S.month+3,grossSale:homeSaleQuote(S,prop).grossSale};return{ok:true,msg:'Listed for sale. Estimated completion:3months. Costs and loan payments continue until closing.'};}
+  if(!complete){
+    if(prop.salePending)return{ok:false,msg:'Sale already listed.'};
+    const grossSale = printedQuote ? printedQuote.grossSale : homeSaleQuote(S, prop).grossSale;
+    prop.salePending={listedAt:S.year*12+S.month,dueAt:S.year*12+S.month+3,grossSale};
+    return{ok:true,msg:'Listed for sale. Estimated completion:3months. Costs and loan payments continue until closing.'};
+  }
 
   const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop);
 
