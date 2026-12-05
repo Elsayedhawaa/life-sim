@@ -836,6 +836,12 @@ const TAX_PROFILES = {
     incomeTaxBrackets2026: [
       [40000, 0.00], [55000, 0.10], [70000, 0.15], [200000, 0.20], [400000, 0.225], [1200000, 0.25], [Infinity, 0.275]
     ], // Income Tax Law 91/2005 as amended (Law 7/2024): 0% on the first EGP 40,000/yr, top rate 27.5% above EGP 1.2m (PwC Egypt tax summaries).
+    /* The personal exemption a sole trader's profit gets before the bands: EGP 20,000 a year, raised from 15,000 by Law 7 of 2024
+       (Deloitte Middle East, 'Amendment to tax brackets and annual personal exemption', 4 April 2024, read 5 December 2026). The band
+       table above is PwC's Egypt individual summary (last reviewed 17 August 2026, read 5 December 2026): 0% to 40,000, then 10, 15,
+       20, 22.5, 25 and 27.5% at 55,000, 70,000, 200,000, 400,000 and 1,200,000. The 20,000 exemption and the 40,000 zero band are
+       separate, so a sole trader's first EGP 60,000 of annual profit pays nothing. */
+    personalExemption2026: 20000,
     citizenSocialPct: 0.11,    // Ta'meenat employee share (capped reasonably)
     expatSocialPct: 0.00
   },
@@ -1381,6 +1387,12 @@ export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_Y
   const prof = TAX_PROFILES[countryId] || TAX_PROFILES.usa;
   const annualGross = gross * 12;
   const scale = Math.max(0.0001, wageFactor(countryId, year));
+  /* A business profit is not a wage: it gets the personal exemption before the bands, and no social insurance (v674i, on the ruling that
+     the player's shops are a sole trade, one person trading in his own name). The exemption is scaled for pre-2026 years by the same
+     wageFactor the band tops use, and that scaling is this game's device, not law: the real bands and the real 20,000 are the 2026
+     figures from the sources above, and every other year's are the 2026 figures multiplied by wageFactor. */
+  const profitExemption = (options && options.profitTax && prof.personalExemption2026) ? prof.personalExemption2026 * scale : 0;
+  const annualTaxable = Math.max(0, annualGross - profitExemption);
 
   let annualTax = 0;
   let prevTop = 0;
@@ -1389,14 +1401,14 @@ export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_Y
   const taxBands = [];
   for (const [top2026, rate] of prof.incomeTaxBrackets2026) {
     const topScaled = top2026 === Infinity ? Infinity : top2026 * scale;
-    if (annualGross > prevTop) {
-      const taxableInBand = Math.min(annualGross, topScaled) - prevTop;
+    if (annualTaxable > prevTop) {
+      const taxableInBand = Math.min(annualTaxable, topScaled) - prevTop;
       const bandTax = taxableInBand * rate;
       annualTax += bandTax;
       if (taxableInBand > 0) taxBands.push({ rate, taxableMonthly: Math.round((taxableInBand / 12) * 100) / 100, taxMonthly: Math.round((bandTax / 12) * 100) / 100 });
     }
     prevTop = topScaled;
-    if (annualGross <= topScaled) break;
+    if (annualTaxable <= topScaled) break;
   }
 
   /* Minimum-wage income-tax exemption (Türkiye, Law 7349): the tax on the
@@ -1415,7 +1427,8 @@ export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_Y
     annualTax = Math.max(0, annualTax - baseTax);
   }
 
-  const socialPct = isCitizenOrPR ? prof.citizenSocialPct : prof.expatSocialPct;
+  /* A profit tax carries no social insurance: insurance is charged on wages, and a sole trader's profit is not a wage. */
+  const socialPct = (options && options.profitTax) ? 0 : (isCitizenOrPR ? prof.citizenSocialPct : prof.expatSocialPct);
   const monthlyTax = Math.round((annualTax / 12) * 100) / 100;
   const monthlySocial = Math.round((gross * socialPct) * 100) / 100;
   const net = Math.max(0, Math.round((gross - monthlyTax - monthlySocial) * 100) / 100);

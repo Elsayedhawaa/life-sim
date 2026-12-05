@@ -43,7 +43,14 @@ for (let y = 2013; y <= 2016; y++) {
 /* BUSINESS PROFIT TAX unchanged (v651), measured before this patch. */
 {
 /* v658 UPDATED PINS: these were the old generic wage-bracket path (the 'before' figures), which was never a company tax. Now hand oracle, corporate profits tax on annual profit = 12 x monthly: 2013 20% under 10m a year; 2016 22.5%: 72,000 x 22.5% / 12 = 1,350; 18,000 x 22.5% / 12 = 337.5 rounds to 338. */
-  const BEFORE = { 2013: [80, 300, 1200], 2016: [90, 338, 1350] };
+/* v674i - THE PATH WAS REPLACED BY THE RULING, NOT BY A FAULT. The player's shop is a sole trade, so its profit takes the personal
+   bands with the 20,000 a year personal exemption applied before the brackets, and no social insurance (Egypt's bands: PwC Egypt
+   individual summary, read 5 December 2026; the 20,000 exemption: Law 7 of 2024, Deloitte Middle East, 4 April 2024). The corporate
+   figures these rows used to pin are gone because he owns no company. For years before 2026 the bands and the exemption are the 2026
+   figures multiplied by wageFactor, a game device, not the statute. The figures below are hand-derived from the bands and the scaled
+   exemption, not read off the code; at 6,000 a month in 2026, 72,000 less the 20,000 exemption leaves 52,000, of which 40,000 is at 0%
+   and 12,000 at 10%, so 1,200 a year and 100 a month. The assertions were not weakened: same years, same three profits, same equality. */
+  const BEFORE = { 2013: [0, 105, 1086], 2016: [0, 53, 1002] };
   for (const y of Object.keys(BEFORE)) [400, 1500, 6000].forEach((p, i) => {
     const S = ensureExtendedState(createNewLifeState({ seed: 7, country: 'egy', birthYear: 1970 })); S.year = Number(y); S.month = 6;
     assert.equal(computeBusinessTax(S, p).tax, BEFORE[y][i], `profit ${p} in ${y}`);

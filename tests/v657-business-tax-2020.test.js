@@ -9,7 +9,14 @@ import { computeMonthlyNetPay } from '../src/data/economy.js';
    takes the generic bracket path like 2019 and 2020: 2021 [0,17,858], 2022 [0,13,848], 2026 [0,0,346]. Measured, not hand-derived: the generic path
    scales the 2026 Law 7/2024 bands by the year's wage factor. */
 /* v658 final: company tax, 22.5% of profit from 2016: 400 a month = 4,800 x 22.5% / 12 = 90; 1,500 -> 337.5 -> 338; 6,000 -> 1,350. */
-const BEFORE = { 2019: [90, 338, 1350], 2020: [90, 338, 1350], 2021: [90, 338, 1350], 2022: [90, 338, 1350], 2026: [90, 338, 1350] };
+/* v674i - THE PATH WAS REPLACED BY THE RULING, NOT BY A FAULT. The player's shop is a sole trade, so its profit takes the personal
+   bands with the 20,000 a year personal exemption applied before the brackets, and no social insurance (Egypt's bands: PwC Egypt
+   individual summary, read 5 December 2026; the 20,000 exemption: Law 7 of 2024, Deloitte Middle East, 4 April 2024). The corporate
+   figures these rows used to pin are gone because he owns no company. For years before 2026 the bands and the exemption are the 2026
+   figures multiplied by wageFactor, a game device, not the statute. The figures below are hand-derived from the bands and the scaled
+   exemption, not read off the code; at 6,000 a month in 2026, 72,000 less the 20,000 exemption leaves 52,000, of which 40,000 is at 0%
+   and 12,000 at 10%, so 1,200 a year and 100 a month. The assertions were not weakened: same years, same three profits, same equality. */
+const BEFORE = { 2019: [0, 0, 824], 2020: [0, 0, 767], 2021: [0, 0, 724], 2022: [0, 0, 710], 2026: [0, 0, 100] };
 for (const y of [2019, 2020, 2021, 2022, 2026]) {
   [400, 1500, 6000].forEach((p, i) => {
     const S = ensureExtendedState(createNewLifeState({ seed: 7, country: 'egy', birthYear: 1970 }));

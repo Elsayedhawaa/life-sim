@@ -1026,6 +1026,13 @@ export function savingsRateCauseRows(S) {
   return rows;
 }
 
+/* v674i - THE TAX LINE LEADS WITH THE SHOP. The tax label is a sentence ("... Band tops are adjusted for the era."), so putting
+   ", Hawaa Specialty (5/1999)" after it read as a trailing clause of that sentence. The shop and the month lead the line and the
+   sentence follows a colon, so the shop name sits on its own however long the tax label grows. */
+export function businessTaxLineLabel(pl, month, year, note = '') {
+  return `${pl.name} (${month}/${year}): ${pl.taxLabel}${note}`;
+}
+
 export function settleHouseholdMonth(S) {
   reviewPersonalReceivables(S);
   if(S)reconcilePlayerLease(S);
@@ -1936,7 +1943,7 @@ export function settleHouseholdMonth(S) {
       walletMove(S, -bk.toHome(pl.costs), `Business costs, ${pl.name} (rent ${formatMoney(pl.rent, bc)} + wages ${formatMoney(pl.wages, bc)} + other ${formatMoney(pl.other, bc)}${pl.remote > 0 ? ` + remote management ${formatMoney(pl.remote, bc)}` : ''}${pl.manager > 0 ? ` + manager ${formatMoney(pl.manager, bc)}` : ''}${pl.reinvest > 0 ? ` + growth reinvestment ${formatMoney(pl.reinvest, bc)}` : ''}${pl.headOffice > 0 ? ` + head office ${formatMoney(pl.headOffice, bc)}` : ''}${pl.regionalManager > 0 ? ` + regional manager ${formatMoney(pl.regionalManager, bc)}` : ''}${pl.staffSavings > 0 ? ` − staff savings ${formatMoney(pl.staffSavings, bc)}` : ''}${pl.supplyChainSaving > 0 ? ` − supply-chain saving ${formatMoney(pl.supplyChainSaving, bc)}` : ''}) (${S.month}/${S.year})${rn}`, 'monthly_settlement');
     }
     if (pl.tax > 0) {
-      walletMove(S, -bk.toHome(pl.tax), `${pl.taxLabel}, ${pl.name} (${S.month}/${S.year})${rn}`, 'monthly_settlement');
+      walletMove(S, -bk.toHome(pl.tax), businessTaxLineLabel(pl, S.month, S.year, rn), 'monthly_settlement');
     }
   }
   /* P4 item 4 - the deposit lands in cash here, on its own line, and never as income. The buckets still sum to summary.net. */

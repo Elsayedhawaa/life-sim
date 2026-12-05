@@ -1,6 +1,13 @@
 # Egypt corporate profits tax in the game (v658)
 
-The player's shop is a company in the game's model (legal entity, payroll, board). Its profit is taxed on its own. It is never run through the owner's wage payroll, and the owner's wage tax is untouched. Code: `egyptCorporateProfitTaxAnnual` in `src/data/economy.js`, called by `computeBusinessTax` for Egyptian businesses. Annual tax = rule applied to 12 x the month's profit, divided by 12. A year takes the rate in force on 1 July (a modelling choice, as for the wage tax). Base is rounded down to 10 (Law 91/2005 art. 49).
+SUPERSEDED FOR THE PLAYER'S OWN BUSINESSES (v674i). This schedule is the tax of a REGISTERED COMPANY, and the player owns none: the
+game has no registration step and no separate legal entity behind his shops, so since v674i his profit takes the personal bands with
+the 20,000 a year personal exemption and no insurance, and the player line reads "Profit tax (Egypt personal bands on the year's
+profit). Band tops are adjusted for the era." The table below is kept because `egyptCorporateProfitTaxAnnual` still holds the
+company schedule for the day the game models a registered company, and the history of these rates is still the record of what a
+company paid. See docs/egypt-tax-schedule-sources.md for the sole trade rule.
+
+WHAT THIS DOC SAID BEFORE v674i: the player's shop is a company in the game's model (legal entity, payroll, board). Its profit is taxed on its own. It is never run through the owner's wage payroll, and the owner's wage tax is untouched. Code: `egyptCorporateProfitTaxAnnual` in `src/data/economy.js`, called by `computeBusinessTax` for Egyptian businesses. Annual tax = rule applied to 12 x the month's profit, divided by 12. A year takes the rate in force on 1 July (a modelling choice, as for the wage tax). Base is rounded down to 10 (Law 91/2005 art. 49).
 
 | Year | Rule | Sources |
 |---|---|---|

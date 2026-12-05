@@ -43,7 +43,8 @@ for (const [seed, type, district] of [[7, 'cafe', 'Heliopolis'], [11, 'cafe', 'H
     const nl = S.ledger.length;
     gl.advanceSingleTurn(S); if (S.activeScene) gl.resolveActiveSceneChoice(S, 0);
     /* test updated for the v658 tax-row label, not a fault fixed: live's v658 renamed the tax row to 'Company profit tax (Egypt), ...', which the old label match missed, so the sum left the tax out (14,489 card against 18,695 pre-tax on seed 7). */
-    const L = S.ledger.slice(0, S.ledger.length - nl).filter(e => /Business (revenue|costs|tax)|profit tax/.test(e.label));
+    /* v674i recut: the sole-trade row is renamed again to 'Profit tax (Egypt personal bands on the year's profit)' and now leads with the shop name, so the match follows the row by its tax wording in either case. Same filter intent, same assertion, not weakened. */
+    const L = S.ledger.slice(0, S.ledger.length - nl).filter(e => /Business (revenue|costs)|[Pp]rofit tax/.test(e.label));
     const net = Math.round(L.reduce((n, e) => n + e.delta, 0));
     assert.equal(net, cardNet, `${seed} ${type} ${d('mode')}/${d('runby')}: the card says ${cardNet}, the first settled month paid ${net}`);
     if (mgr) {

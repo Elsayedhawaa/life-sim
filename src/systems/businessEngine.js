@@ -39,7 +39,7 @@ import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm, companyStakeWorth } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { convertCurrency, computeMonthlyNetPay, egyptCorporateProfitTaxAnnual, egyptCorporateProfitTaxLabel, eraSalary, eraUsdCost, eraUsdPrice } from '../data/economy.js';
+import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice } from '../data/economy.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
 import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedical.js';
 /* v2.11 W2 owns businessStaff.js. It is imported here so a closure
@@ -1953,13 +1953,19 @@ export function computeBusinessTax(S, profit, countryId = null, bookCurrency = n
      country's money before its brackets are applied, and the tax is converted back to the book the month is kept in. */
   const inLocal = book === cId ? p : convertCurrency(p, book, cId, S.year);
   const pay = computeMonthlyNetPay(inLocal, cId, S.year, isCit, null, { profitTax: true }); /* v651: profit tax is not a wage; it stays outside the Egypt 1994-2004 wage schedule */
-  /* v658: an Egyptian company pays corporate profits tax on its own profit, never the owner's wage bands. */
-  const taxLocal = cId === 'egy' ? Math.round(egyptCorporateProfitTaxAnnual(inLocal * 12, S.year) / 12) : Math.round(pay.incomeTax || 0);
+  /* v674i - THE PLAYER'S SHOP IS A SOLE TRADE, NOT A COMPANY. He is one person trading in his own name: the game has no registration
+     step and no separate legal entity behind his shops, so the profit takes the progressive personal bands and the personal exemption,
+     with no social insurance (insurance is charged on wages). A registered company would instead pay the flat 22.5% corporate rate, and
+     egyptCorporateProfitTaxAnnual still holds that schedule for the day the game models one; nothing the player owns today is a
+     company. The band tops for years before 2026 are the 2026 figures multiplied by wageFactor, which is this game's device and not the
+     statute, and the printed line says so. */
+  const taxLocal = Math.round(pay.incomeTax || 0);
   const tax = book === cId ? taxLocal : Math.round(convertCurrency(taxLocal, cId, book, S.year));
+  const bandsLabel = `Profit tax (${cObj.name} personal bands on the year's profit)`;
   if (tax <= 0) {
-    return { tax: 0, label: `Business tax (${cObj.name} income-tax brackets on profit), no income tax was due on this month's profit` };
+    return { tax: 0, label: `${bandsLabel}, no tax was due on this month's profit` };
   }
-  return { tax, label: cId === 'egy' ? egyptCorporateProfitTaxLabel(S.year) : `Business tax (${cObj.name} income-tax brackets on profit)` };
+  return { tax, label: cId === 'egy' ? `${bandsLabel}. Band tops are adjusted for the era.` : bandsLabel };
 }
 
 /* ------------------------------------------------------------------ *

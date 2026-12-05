@@ -140,6 +140,29 @@ Code: economy.js, `computeEgyptWageTax1994`, `egyptWageTaxAnnual1994`, `egyptFam
 - NOT MODELLED: the work-nature (480), representation (2,500) and incentive (3,000) allowances (the game's gross is not split), and the 15%-or-LE-1,000 cap on private and life insurance.
 - Years before 1994 and 2005 to 2020 stay on the old generic path; they are named gaps (Law 157/1981 schedule; Law 91/2005 personal exemption by year).
 
+### A sole trade's profit takes these bands (v674i)
+The player's shop is a sole trade: one person trading in his own name. There is no registration step and no separate legal entity
+behind his shops anywhere in the game, so the flat 22.5% corporate rate (docs/egypt-corporate-tax-sources.md) does not apply to
+anything he owns. Since v674i `computeBusinessTax` sends the profit down the personal path: the bands in force for the year, with the
+personal exemption applied BEFORE the brackets and no social insurance, because insurance is charged on wages and a sole trader's
+profit is not a wage.
+
+Sources, read 5 December 2026: the bands are PwC's Egypt individual summary (last reviewed 17 August 2026,
+https://taxsummaries.pwc.com/egypt/individual/taxes-on-personal-income): 0% to 40,000, then 10, 15, 20, 22.5, 25 and 27.5% at 55,000,
+70,000, 200,000, 400,000 and 1,200,000. The exemption is Law 7 of 2024 (Deloitte Middle East, 4 April 2024,
+https://www.deloitte.com/middle-east/en/services/tax/perspectives/amendment-to-tax-brackets-and-annual-personal-exemption.html): the
+zero-rated bracket raised to 40,000 and the personal exemption raised from 15,000 to 20,000, and the brackets apply to individuals
+engaged in commercial and industrial activity, which is a sole trader. The 20,000 and the 40,000 zero band are separate, so a sole
+trader's first EGP 60,000 of annual profit pays nothing.
+
+THE SCALING IS A GAME DEVICE, NOT LAW. The 2026 figures above are the real ones. For every earlier year the band tops AND the 20,000
+exemption are the 2026 figures multiplied by wageFactor. That is this game's way of carrying the bands back through the eras; it is
+not what any earlier statute said, and no figure derived from it should be read as law. The player-facing line therefore says only
+"Band tops are adjusted for the era", and the word game never appears in player text (w388, w383).
+
+Worked, 2026, profit 6,000 a month: 72,000 less the 20,000 exemption leaves 52,000; 40,000 at 0% and 12,000 at 10% is 1,200 a year,
+100 a month, no insurance. The corporate rate would have charged 1,350, and the bands without the exemption 346.
+
 ### Business profit tax is outside this schedule (v651)
 The 1994 to 2004 schedule is a wage schedule: family relief, the 10% plus LE 2,000 cost relief, duty on pay. Business profit tax is deliberately not on it. `computeBusinessTax` (src/systems/businessEngine.js) owns profit tax and calls `computeMonthlyNetPay(..., null, { profitTax: true })`, which keeps the path it had before v650. No household is passed. Profit tax in 1994 to 2004 is unchanged by v650 (tests/v651-business-tax-outside-wage-schedule.test.js).
 
