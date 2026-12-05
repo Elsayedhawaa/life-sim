@@ -201,14 +201,23 @@ export const COMMERCIAL_MARKET = {
     new_cairo: {
       office: { salePerSqm: 158100, rentPerSqm: 1200, basis: 'asking', source: 'reviewer: New Cairo office adverts, Nov 2026 medians' },
       office_grade_a: { rentPerSqm: 1454, basis: 'report', source: 'reviewer: Knight Frank Q2 2026 Grade A Cairo rent' },
-      shop: { salePerSqm: 229900, rentPerSqm: 1286, basis: 'asking', source: 'reviewer: New Cairo shop adverts, Nov 2026 medians' }
+      shop: { salePerSqm: 229900, rentPerSqm: 1286, basis: 'asking', source: 'reviewer: New Cairo shop adverts, Nov 2026 medians' },
+      /* v703 - EGYPT HAD NO INDUSTRIAL ROW AT ALL. Every warehouse, roastery and yard in the country was priced by a special
+         case in commercialRentPerSqm that held the SANAD figure in code and moved it city to city by the ratio each city's
+         shop rent bears to Cairo's. The figure was sourced - SANAD warehouse leases, 30 Oct 2026, median 200 EGP a square
+         metre a month for a ready warehouse in 10th of Ramadan - but it lived in a branch rather than in a row, which is how
+         a country ends up with a rent no table shows. It is a row now, at exactly the figure the branch produced, so no
+         number moves: New Cairo 200, Fifth Settlement 200 (no shop row of its own, so the ratio is 1), Alexandria 71. */
+      industrial: { rentPerSqm: 200, basis: 'asking', source: 'SANAD warehouse leases, 30 Oct 2026, median 200 EGP a m2 a month for a ready warehouse in 10th of Ramadan', date: '2026-10' }
     },
     fifth_settlement: {
-      office: { salePerSqm: 210000, rentPerSqm: 1502, basis: 'asking', source: 'reviewer: Fifth Settlement office adverts, Nov 2026 medians' }
+      office: { salePerSqm: 210000, rentPerSqm: 1502, basis: 'asking', source: 'reviewer: Fifth Settlement office adverts, Nov 2026 medians' },
+      industrial: { rentPerSqm: 200, basis: 'asking', source: 'SANAD warehouse leases, 30 Oct 2026, median 200 EGP a m2 a month in 10th of Ramadan; no shop row for this city, so no city ratio is applied', date: '2026-10' }
     },
     alexandria: {
       office: { salePerSqm: 42700, rentPerSqm: 206, basis: 'asking', source: 'reviewer: Alexandria office adverts; asking prices only, no institutional report' },
-      shop: { salePerSqm: 90000, rentPerSqm: 459, basis: 'asking', source: 'reviewer: Alexandria shop adverts; asking prices only, no institutional report' }
+      shop: { salePerSqm: 90000, rentPerSqm: 459, basis: 'asking', source: 'reviewer: Alexandria shop adverts; asking prices only, no institutional report' },
+      industrial: { rentPerSqm: 71, basis: 'asking', source: 'SANAD warehouse leases, 30 Oct 2026, median 200 EGP a m2 a month in 10th of Ramadan, moved to Alexandria by the ratio its shop rent (459) bears to New Cairo (1286)', date: '2026-10' }
     }
   },
   /* v697 - A COUNTRY WITH NO CITY SHEET READS ITS NATIONAL FIGURE, NOT A USD BASELINE. The United States had no sheet at
