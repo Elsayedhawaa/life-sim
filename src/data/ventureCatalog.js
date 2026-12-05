@@ -182,6 +182,27 @@ export const VENTURE_CATALOG = [
       { id: 'smoothie', label: 'Smoothie', priceUsd2026: 5.5, unitCostUsd2026: 2, baselineUnitsPerMonth: 100, prepMinutes: 3, elasticity: -1.0, prepRole: 'receptionist' }
     ],
     fixedMonthlyUsd2026: 2200
+  },
+  /* v679 - A BOOKSTORE SELLS BOOKS AT THE COVER PRICE AND BUYS THEM AT 57.5% OF IT. The trade had no item list, so its
+     month paid one overhead lump and no stock at all. The cover prices are 2026 US shelf prices (a trade paperback 18.99,
+     a hardback 30, a mass market 9.99, a magazine 8.99, a card 6.99) and the unit cost is the trade's own buying terms:
+     the standard trade discount is 40% off cover, so the shop pays 60% of it, and promoted titles go to 45-50%, so the band
+     is 55 to 60 per cent and 57.5 is its middle. Sources in STOCK_SHARE_BY_TRADE below. The baseline is about 2,900 units a
+     month, 50,653 of takings, which is the level the trade already books. */
+  {
+    ventureId: 'bookstore',
+    items: [
+      { id: 'paperback_fiction', label: 'Paperback fiction', priceUsd2026: 18.99, unitCostUsd2026: 10.92, baselineUnitsPerMonth: 900, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'hardback_fiction', label: 'Hardback fiction', priceUsd2026: 30.00, unitCostUsd2026: 17.25, baselineUnitsPerMonth: 220, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'trade_nonfiction', label: 'Trade paperback, non-fiction', priceUsd2026: 21.99, unitCostUsd2026: 12.64, baselineUnitsPerMonth: 420, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'childrens_book', label: "Children's picture book", priceUsd2026: 18.99, unitCostUsd2026: 10.92, baselineUnitsPerMonth: 260, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'young_adult', label: 'Young adult novel', priceUsd2026: 14.99, unitCostUsd2026: 8.62, baselineUnitsPerMonth: 240, prepMinutes: 2, elasticity: -1.0, prepRole: 'sales' },
+      { id: 'mass_market', label: 'Mass market paperback', priceUsd2026: 9.99, unitCostUsd2026: 5.74, baselineUnitsPerMonth: 260, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' },
+      { id: 'magazine', label: 'Magazine', priceUsd2026: 8.99, unitCostUsd2026: 5.17, baselineUnitsPerMonth: 300, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'coffee_table', label: 'Coffee-table book', priceUsd2026: 45.00, unitCostUsd2026: 25.88, baselineUnitsPerMonth: 40, prepMinutes: 3, elasticity: -0.8, prepRole: 'sales' },
+      { id: 'greeting_card', label: 'Greeting card', priceUsd2026: 6.99, unitCostUsd2026: 4.02, baselineUnitsPerMonth: 300, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' }
+    ],
+    fixedMonthlyUsd2026: 1450
   }
 ];
 
@@ -211,6 +232,52 @@ export function getVentureCatalog(ventureId) {
   return VENTURE_CATALOG.find(c => c.ventureId === ventureId) || null;
 }
 export function hasNoCatalog(ventureId) { return NO_CATALOG_VENTURE_IDS.includes(ventureId); }
+/* v679 - A SHOP WITH NO ITEM LIST STILL PAYS FOR ITS STOCK, AT THE TRADE'S OWN GOODS COST.
+   retail_shop and bookstore settle on the old demand chain, so their month carried one "other" lump and no goods line at
+   all: a USA retail shop booked 69,414 of takings, 33,894 of payroll and 24,522 of lump and came out at 17.3% net, which
+   is a shop that never paid its supplier. The lump was never the stock - it is the venture's monthly overhead, calibrated
+   when the trade had no items - so the shop now pays its goods as its own line and its overheads from the named lines in
+   businessOverheads, the same way a catalogue shop does.
+   WHAT THE GOODS COST, per trade:
+   - retail_shop reads the retail catalogue's own items, which were written for exactly this trade and never wired to it:
+     7,766 of 11,926 of takings at cost, 65.1%, a household-goods shop keeping about a third of the ticket as gross margin.
+   - bookstore: 57.5% of the cover price. The standard trade discount is 40% off cover, so the shop pays 60% of it (Orange
+     Hat Publishing, "Understanding Wholesale Discounts", 27 Feb 2025 - "a 40% discount is considered standard ... a $20 book
+     sells to a store at $12": https://www.orangehatpublishing.com/understanding-wholesale-discounts/; Elva Resa's reseller
+     terms, 40% on most titles: https://elvaresa.com/ordering/resellers/; Rootstock's bookseller terms, 40% off list price:
+     https://www.rootstockpublishing.com/wholesale), and promoted titles go to 45-50%, so the band is 55 to 60 per cent of
+     cover and 57.5 is its middle.
+   A shop opened before this line keeps the lump it was launched on: the goods line is charged only to a shop that carries
+   stockLineV680, which createBusiness writes at launch. */
+export const STOCK_CATALOG_ALIAS = { retail_shop: 'retail' };
+export function stockCatalogIdFor(ventureId) { const id = String(ventureId || ''); return STOCK_CATALOG_ALIAS[id] || id; }
+export const STOCK_SHARE_BY_TRADE = {
+  bookstore: 0.575,
+  /* v679 - A FRUIT AND VEGETABLE STALL BUYS ITS PRODUCE. Its launch card read "Goods for what it sells: 0 EGP": a stall
+     that sells fruit paid nothing for the fruit. Produce is a thin-margin trade and the stall is thinner than a supermarket
+     counter: the IFPA's 2025 supermarket produce benchmarks put the department's gross margin at 39% of sales (goods 61%,
+     shrink 6% on top, https://www.freshproduce.com/resources/retail/supermarket-produce-department-benchmarks/), and the
+     Horticulture Australia submission to the ACCC grocery inquiry records supermarket produce managers holding 32-37%
+     (goods 63-68%, https://www.accc.gov.au/system/files/092%20-%20Horticulture%20Australia%20Ltd%20%28110%20pages%29.pdf).
+     A market stall has no counter to hide shrink behind, so it sits at the thin end: 35% gross, 65% of takings for the
+     produce. */
+  fruit_stall: 0.65
+};
+export function stockShareFor(ventureId) {
+  const id = stockCatalogIdFor(ventureId);
+  const c = VENTURE_CATALOG.find(x => x.ventureId === id);
+  if (c && Array.isArray(c.items) && c.items.length) {
+    const rev = c.items.reduce((a, i) => a + (Number(i.baselineUnitsPerMonth) || 0) * (Number(i.priceUsd2026) || 0), 0);
+    const cogs = c.items.reduce((a, i) => a + (Number(i.baselineUnitsPerMonth) || 0) * (Number(i.unitCostUsd2026) || 0), 0);
+    if (rev > 0 && cogs > 0) return cogs / rev;
+  }
+  return Number(STOCK_SHARE_BY_TRADE[String(ventureId || '')]) || 0;
+}
+/* THE COUNTER OF A SHOP THAT DOES NOT SETTLE FROM ITS CATALOGUE. One head per open hour: the shop trades 12 hours a day,
+   six days a week, 4.345 weeks a month (312.8 hours) and a head is paid 173 hours (SERVICE.minutesPerMonth), so 1.81 heads
+   keep the counter open and the trade opens with two. JUDGMENT on the 12x6 hours, the same figures the footfall rota uses,
+   and the manager runs the floor beside them. */
+export function shopCounterHeads() { return 2; }
 /* Baseline totals in USD 2026 per month, straight from the items. */
 export function catalogBaseline(ventureId) {
   const c = getVentureCatalog(ventureId);

@@ -565,6 +565,15 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   /* v572 - the growth reinvestment, charged on the takings the month actually settled, so 8% of the printed figure is the
      printed figure. A month that served nobody reinvests nothing. */
   if (mfx.reinvestAmount > 0) pl.reinvest = Math.round(Math.max(0, Number(pl.revenue) || 0) * 0.08);
+  /* v679 - THE STOCK LINE IS A SHARE OF THE TAKINGS THE MONTH ACTUALLY BOOKED. The settle prices it before the month's
+     takings multipliers land (the safety line, the district ceiling, the manager), so the shop would pay 52.5% of its
+     takings for stock while its own terms say 65.1%. It is set here, on the final takings, and other moves with it so the
+     cost rows still add to the costs total. */
+  if (Number(pl.stockShare) > 0) {
+    const want = Math.max(0, Math.round((Number(pl.revenue) || 0) * Number(pl.stockShare)));
+    const had = Math.max(0, Math.round(Number(pl.goods) || 0));
+    if (want !== had) { pl.other = Math.max(0, (Number(pl.other) || 0) + (want - had)); pl.goods = want; }
+  }
   /* v554 — ONE FUNCTION OWNS THE COST TOTAL. The rows the card prints are the rows this total is made of, so the
      number the player reads and the number the wallet moved cannot drift apart. */
   pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));

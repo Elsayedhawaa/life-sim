@@ -6,7 +6,7 @@ import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
-import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, FOOTFALL_TRADES } from '../data/ventureCatalog.js';
+import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, FOOTFALL_TRADES, stockShareFor } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
 export { businessValuation } from '../data/businessValuation.js';
@@ -1748,10 +1748,11 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const fromHome = !(biz.premises?.district) && String(biz.premises?.kind || 'home') === 'home';
   const managerRuns = String(opts.runBy || biz.runBy || 'self') === 'manager';
   const starterCount = fromHome ? (managerRuns ? 1 : 0) : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
-  /* v676bi - THE ROSTER IS THE CREW, WHATEVER THE TRADE. The seed used to stand down only for a FOOTFALL trade, and fruit_stall is
-     not one, so a stall seeded its two starters AND hired the roster on top: 2 + 5 = 7 heads, which is where "6 of its 4 people"
-     came from as well, two counts of one crew. Now any launch that hires a roster seeds nobody. */
+  /* v676bi's line stands: the seed stands down only for a COUNTER trade that hires a roster. */
   if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, (launchRoles.length > 0 && isCounterTrade(bp.id)) ? 0 : starterCount, { noManager: true });
+  /* v680 - A SHOP THAT PAYS FOR ITS STOCK FROM A SHARE OF ITS TAKINGS SAYS SO AT LAUNCH (ventureCatalog.stockShareFor), so
+     a shop opened before the goods line existed keeps the overhead lump it was launched on and no save moves. */
+  if (!settlesFromCatalog(bp.id) && stockShareFor(bp.id) > 0) biz.stockLineV680 = true;
   /* v663 - NO STARTER SEED ON TOP OF THE LAUNCH ROTA. The seed put 2 or 3 heads on the payroll and the launch rota put its
      own on top, which is how a 22 m2 cafe opened with 7 heads. A launch that hires its reference rota seeds nobody. */
   if (frontedBy) {
@@ -2442,10 +2443,22 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      really do, and power, repairs and insurance are driven by the premises and the size of the business. */
   let other;
   let overheadLines = null;
+  let stockLine = null;
+  let stockShare = 0;
   if (cat && cat.cogs != null) {
     const oh = businessOverheads(S, biz, { takings: revenue, goods: cat.cogs, spoilage: cat.spoilage });
     overheadLines = oh.lines;
     other = Math.max(0, Math.round(cat.cogs + oh.total));
+  } else if (biz.stockLineV680 === true && stockShareFor(biz.typeId) > 0) {
+    /* v679 - THE GOODS LINE A SHOP WITHOUT AN ITEM LIST NEVER HAD. It pays its stock at the trade's own cost of goods
+       (ventureCatalog.stockShareFor: the retail catalogue's 65.1% for a retail shop, 57.5% of cover for a bookstore) and its
+       overheads from the named lines, the way a catalogue shop does, instead of one lump that was calibrated to hold both
+       and held neither. */
+    stockLine = Math.max(0, Math.round(revenue * stockShareFor(biz.typeId)));
+    const oh = businessOverheads(S, biz, { takings: revenue, goods: stockLine, spoilage: 0 });
+    overheadLines = oh.lines;
+    other = Math.max(0, Math.round(stockLine + oh.total));
+    stockShare = stockShareFor(biz.typeId);
   } else {
     other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0)));
   }
@@ -2477,7 +2490,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        by side has to be able to tell */
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
-    revenue, rent, wages, other, courier, goods: cat && cat.cogs != null ? cat.cogs : null, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
+    revenue, rent, wages, other, courier, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
     variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }
