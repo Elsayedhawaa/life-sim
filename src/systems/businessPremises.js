@@ -409,6 +409,19 @@ export const UNIT_FAMILIES = [
     ]
   },
   {
+    /* v707 - A CLEANING AND GUARDING CONTRACTOR IS NOT A SHOP. enterprise_facility sat in no family, so it opened in the shop
+       family's smallest unit: a three-person London office traded from a 45 m2 high-street shop at the shop median, 1,080 a
+       month, and its month came out at -307. The work happens at the client's site; what the firm rents is a back office with
+       a store for the equipment, which is an office rate on an office floor, not a shop window. The first rung is 30 m2, the
+       same size as the office family's consulting room and priced at the same sourced per-square-metre office rent. */
+    id: 'backoffice', use: 'office', label: 'Back office', for: ['enterprise_facility'],
+    sizes: [
+      { key: 'small', label: 'Back office', areaM2: 30, levelCap: 3, desc: 'A desk, the paperwork and a store for the equipment. The crews are out at the client site.' },
+      { key: 'medium', label: 'Office and store', areaM2: 90, levelCap: 6, desc: 'Room for a supervisor, the rota, and the machines between jobs.' },
+      { key: 'large', label: 'Depot and office', areaM2: 300, levelCap: 9, desc: 'A depot: stores, plant, and crews coming and going all day.' }
+    ]
+  },
+  {
     id: 'yard', use: 'industrial', label: 'Yard', for: ['enterprise_construction'],
     sizes: [
       { key: 'small', label: 'Small yard', areaM2: 180, levelCap: 4, desc: 'A workshop and a place to park the van.' },
@@ -498,7 +511,7 @@ export const UNIT_CEILING_M2 = { fruit_stall: 45, retail: 45, shop: 45 };
 /* v685 - THE LAUNCH SCREEN NAMES THE FORMAT. A trade with two formats is choosing between two ways of practising, not
    between two floor areas, so the card says which: "high-street practice" or "office floor". This is the data for that
    line; the launch screen (businessScreens.js, the screens builder's file) prints it beside the unit's name. */
-const FORMAT_WORDS = { shop: 'high-street shop', practice: 'practice floor', stall: 'market pitch', office: 'office floor', yard: 'yard', roastery: 'roastery', storage: 'storage' };
+const FORMAT_WORDS = { shop: 'high-street shop', practice: 'practice floor', backoffice: 'back office', stall: 'market pitch', office: 'office floor', yard: 'yard', roastery: 'roastery', storage: 'storage' };
 export function unitFormatWordsFor(typeId) {
   return unitFamiliesFor(typeId).map(f => ({ family: f.id, words: FORMAT_WORDS[f.id] || f.label }));
 }
