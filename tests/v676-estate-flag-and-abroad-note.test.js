@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNewLifeState } from '../src/core/schema.js';
 import { syncParentAssets, ensureFamilyFortune } from '../src/systems/familyFortune.js';
+import { getHousingFor } from '../src/data/institutions.js';
 import { renderBranchScreen } from '../src/ui/businessScreens.js';
 
 test('v676 an estate-funded family does not keep a savings-flagged home or car', () => {
@@ -14,6 +15,10 @@ test('v676 an estate-funded family does not keep a savings-flagged home or car',
   const h = dad.assets.home;
   assert.ok(h && h.estate === true, 'the home is flagged estate after the sync');
   assert.ok(h.price > 1000 || h.id === 'x', 'upgrade path is live');
+  S.housing.mode = 'parents'; syncParentAssets(S);
+  const cat = getHousingFor('egy', S.year).find(x => x.id === dad.assets.home.id);
+  assert.equal(S.housing.currentHomeName, cat ? cat.name : String(dad.assets.home.kind), 'his housing reads the family home name');
+  assert.equal(S.housing.currentShape, dad.assets.home.kind, 'and its shape');
   const again = syncParentAssets(S);
   assert.equal(again, 0, 'a second sync adds nothing');
 });
@@ -23,7 +28,9 @@ test('v676 a branch abroad with nobody in it says it is run from home', () => {
   const parent = { id: 'b1', name: 'Shop', country: 'egy' };
   const branch = { id: 'b2', name: 'Shop, Second shop Edinburgh', country: 'gbr', city: 'Edinburgh', branchType: 'shop', manager: null, staff: [] };
   const html = renderBranchScreen(S, parent, branch, 'overview');
-  assert.ok(html.includes('This business is in the United Kingdom and has nobody in it. It is run from'), 'line shown');
+  assert.ok(html.includes('You run this business from') && html.includes('It is in the United Kingdom and has nobody in it.'), 'line shown');
+  branch.staff = [{ name: 'A', skill: 60 }];
+  assert.ok(renderBranchScreen(S, parent, branch, 'overview').includes('has nobody managing it'), 'staffed, no manager');
   branch.country = S.country;
   assert.ok(!renderBranchScreen(S, parent, branch, 'overview').includes('has nobody in it'), 'no line at home');
 });

@@ -1341,6 +1341,18 @@ export function syncParentAssets(S) {
     if (t) { if (!est) p.career.savingsLocal = baseC - t.price; const had = !!p.assets.car; p.assets.car = { id: t.c.id, name: t.c.name, price: t.price, country: R, year: S.year, estate: est };
       n++; if (seeded) recordJournal(S, `${word} ${had ? 'replaced his car with' : 'bought'} a ${t.c.name} (${formatMoney(t.price, R)}${est ? ', from the family estate' : ''}).`.replace('his car', p.role === 'mother' ? 'her car' : 'his car'), 'family'); }
   }
+  /* v676: living with his parents, his own housing IS the family's recorded home. currentHomeName / currentShape were set at
+     birth and never followed an upgrade, so a villa sat behind a card that read "Family Home" and an apartment. */
+  if (S.housing && S.housing.mode === 'parents' && !(Number(S.housing.evictionCount) > 0)) {
+    const kp = S.people[keeper], rec = kp?.alive ? kp.assets?.home : null;
+    if (rec && rec.id) {
+      const cat = getHousingFor(rec.country || S.country, S.year).find(h => h.id === rec.id);
+      const nm = cat?.name || String(rec.kind || 'home').replace(/_/g, ' ');
+      const sh = rec.kind || cat?.kind;
+      if (S.housing.currentHomeName !== nm) { S.housing.currentHomeName = nm; n++; }
+      if (sh && S.housing.currentShape !== sh) S.housing.currentShape = sh;
+    }
+  }
   if (!seeded) S.parentAssetsSeeded = true;
   return n;
 }

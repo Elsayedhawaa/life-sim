@@ -1802,7 +1802,8 @@ function closeBranchControlHtml(S, branch) {
 /* v676: a business in another country with nobody running it says so. It is run from where he lives. */
 function runFromNoteHtml(S, biz) {
   if (!biz || !biz.country || biz.country === S.country || biz.manager || rosterManager(biz)) return '';
-  return `<div class="bd-note">This business is in ${esc(countryNameInSentence(biz.country) || biz.country)} and has nobody in it. It is run from ${esc(S.city || 'home')}.</div>`;
+  const crew = Array.isArray(biz.staff) ? biz.staff.length : 0;
+  return `<div class="bd-note">You run this business from ${esc(S.city || 'home')}. It is in ${esc(countryNameInSentence(biz.country) || biz.country)} and has ${crew > 0 ? 'nobody managing it' : 'nobody in it'}.</div>`;
 }
 
 export function renderBranchScreen(S, parent, branch, area = 'overview') {
