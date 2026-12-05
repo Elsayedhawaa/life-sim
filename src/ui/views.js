@@ -5300,10 +5300,25 @@ function renderFinanceChartsHtml(S) {
       nwHtml += `<p class="muted" style="font-size:0.82rem;margin:6px 0 0">The change in net worth, line by line, starts from your next month.</p>`;
     } else {
       const hiddenCount = change.components.reduce((n, c) => n + c.hiddenLines.length, 0);
-      const compRow = (c) => `<div style="${rowStyle}"><strong>${esc(c.label)}</strong><span class="figs ${c.d > 0 ? 'text-good' : 'text-bad'}">${signed(c.d)}</span></div>`
-        + c.lines.map(l => `<div style="${subRowStyle}"><span>${esc(l.label)}</span><span class="figs ${l.d > 0 ? 'text-good' : 'text-bad'}">${signed(l.d)}</span></div>`).join('')
-        /* the small lines are not named, but their money is named as one row, so every component adds up on the page */
-        + (c.hiddenLines.length ? `<div style="${subRowStyle}"><span>and ${c.hiddenLines.length} smaller line${c.hiddenLines.length === 1 ? '' : 's'}</span><span class="figs ${c.hiddenLines.reduce((n, l) => n + l.d, 0) > 0 ? 'text-good' : 'text-bad'}">${signed(c.hiddenLines.reduce((n, l) => n + l.d, 0))}</span></div>` : '');
+      /* v676cl - A PARENT AND ITS ONLY CHILD ARE ONE ROW. When a component's whole change is carried by a single line, or by
+         lines too small to name, the block printed the component and then the same money again under it: "Cash -27,762" over
+         "Cash -27,762", "Owed to you +532,394" over "Money people owe you +532,394", "Savings +68" over "and 2 smaller lines
+         +68". A list a player adds up must not offer the same money twice, so a component with nothing to break down prints
+         once - as its own line when it has no named line, as the named line when that is all it has. A component with two or
+         more parts keeps its total and its parts, because there the parts are the breakdown. */
+      const compFigure = (v) => `<span class="figs ${v > 0 ? 'text-good' : 'text-bad'}">${signed(v)}</span>`;
+      const compRow = (c) => {
+        const named = c.lines || [], hidden = c.hiddenLines || [];
+        const hiddenSum = hidden.reduce((n, l) => n + l.d, 0);
+        if (!named.length) return `<div style="${rowStyle}"><strong>${esc(c.label)}</strong>${compFigure(c.d)}</div>`;
+        if (named.length === 1 && !hidden.length && Math.abs(named[0].d - c.d) < 0.5) {
+          return `<div style="${rowStyle}"><strong>${esc(named[0].label)}</strong>${compFigure(c.d)}</div>`;
+        }
+        return `<div style="${rowStyle}"><strong>${esc(c.label)}</strong>${compFigure(c.d)}</div>`
+          + named.map(l => `<div style="${subRowStyle}"><span>${esc(l.label)}</span>${compFigure(l.d)}</div>`).join('')
+          /* the small lines are not named, but their money is named as one row, so every component adds up on the page */
+          + (hidden.length ? `<div style="${subRowStyle}"><span>and ${hidden.length} smaller line${hidden.length === 1 ? '' : 's'}</span>${compFigure(hiddenSum)}</div>` : '');
+      };
       nwHtml += `<div data-chart="net-worth-change" data-since-year="${esc(String(change.since.year))}" data-since-month="${esc(String(change.since.month))}" data-hidden-lines="${hiddenCount}" style="margin-top:10px;font-size:0.86rem">
         <strong>Since ${esc(MONTH_NAMES[(Number(change.since.month) || 1) - 1] || '')} ${esc(String(change.since.year))}</strong>
         <div class="muted" style="font-size:0.82rem;margin:2px 0 4px">Each line is the change since your last month's turn.</div>
