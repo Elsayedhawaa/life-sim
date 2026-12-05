@@ -5,9 +5,12 @@ const { createNewLifeState, ensureExtendedState, buildStarterGoals } = await imp
 const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
 const { SAVE_KEY } = await import('../src/core/saveSafety.js');
 const gf = await import('../src/systems/goalFacts.js');
+/* v676b (parent ruling, 5 Dec 2026): the load's own words are repairs, so they are kept in the repair log rather than the
+   month feed. The guarantee each check below was written for is unchanged and is asserted against that log. Updated for that
+   rule, not a fault fixed. */
 const { computeLiveLegacyScore, legacyScoreReasons } = await import('../src/systems/healthDirectorEngine.js');
 
-const lines = S => (S.journal || []).filter(e => String(e.text || '').includes('counted as finished without the step it needs'));
+const lines = S => (S.repairLog || []).filter(e => String(e.text || '').includes('counted as finished without the step it needs'));
 const mk = (seed, ambition) => { const S = createNewLifeState({ country: 'egy', seed, birthYear: 1970 }); ensureExtendedState(S); S.player.age = 27; S.year = 1997; S.ambition = ambition; S.goals = []; return S; };
 const goal = (S, id) => S.goals.find(g => g.id === id);
 

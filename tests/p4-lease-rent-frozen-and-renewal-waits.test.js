@@ -33,6 +33,9 @@ function saveLike() {
   return S;
 }
 
+/* v676b (parent ruling, 5 Dec 2026): the load's own words are repairs, so they are kept in the repair log rather than the
+   month feed. The guarantee each check below was written for is unchanged and is asserted against that log. Updated for that
+   rule, not a fault fixed. */
 /* (a) every lease gets its rent frozen once, written into the lease, and said once. */
 {
   const S = saveLike();
@@ -41,16 +44,16 @@ function saveLike() {
     const L = normalizeLandlordState(S, p);
     assert.ok(Number(L.lease.rentNative) > 0, `${p.name}: the lease carries the rent it is charging`);
     assert.ok(L.lease.legacyRentFrozen, `${p.name}: the freeze is recorded on the lease`);
-    const line = (S.journal || []).find(e => String(e.text).startsWith(`The rent on ${p.name} is fixed at`));
+    const line = (S.repairLog || []).find(e => String(e.text).startsWith(`The rent on ${p.name} is fixed at`));
     assert.ok(line, `${p.name}: one line says the rent is fixed`);
     assert.match(String(line.text), /for the rest of this lease/, `${p.name}: the line says it holds to the end of the lease`);
     assert.ok(String(line.text).includes(String(Math.round(effectiveMonthlyRentLocal(S, p))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')), `${p.name}: the line names the rent being charged`);
   }
-  const lines = (S.journal || []).filter(e => /is fixed at .* for the rest of this lease/.test(String(e.text)));
+  const lines = (S.repairLog || []).filter(e => /is fixed at .* for the rest of this lease/.test(String(e.text)));
   assert.equal(lines.length, 3, 'one line per lease, not one per month');
   S.month += 1;
   settleHouseholdMonth(S);
-  const again = (S.journal || []).filter(e => /is fixed at .* for the rest of this lease/.test(String(e.text)));
+  const again = (S.repairLog || []).filter(e => /is fixed at .* for the rest of this lease/.test(String(e.text)));
   assert.equal(again.length, 3, 'and it is never said again');
 }
 
@@ -65,7 +68,7 @@ function saveLike() {
     const L = normalizeLandlordState(S, p);
     assert.equal(Math.round(effectiveMonthlyRentLocal(S, p)), before[i], `${p.name}: the rent does not move when it is frozen`);
     assert.ok(Number(L.lease.rentNative) > 0, `${p.name}: the lease now carries its rent`);
-    assert.equal((S.journal || []).filter(e => String(e.text).startsWith(`The rent on ${p.name} is fixed at`)).length, 1, `${p.name}: said once on load`);
+    assert.equal((S.repairLog || []).filter(e => String(e.text).startsWith(`The rent on ${p.name} is fixed at`)).length, 1, `${p.name}: said once on load`);
   });
   assert.equal(freezeLeaseRents(S), 0, 'a second read freezes nothing and says nothing');
 }

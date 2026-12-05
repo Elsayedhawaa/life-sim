@@ -16,12 +16,15 @@ delete S.housing.depositLiabilityNoted;
 /* 1. Face value: the liability is the sum of what is held, in the player's currency, whatever country the home is in. */
 assert.equal(netWorthLines(S).find(l => l.id === 'tenantDeposits').value, -(4308 + 93715 + 140086), 'every held deposit counts at face, a UK one is not converted again');
 
+/* v676b (parent ruling, 5 Dec 2026): the load's own words are repairs, so they are kept in the repair log rather than the
+   month feed. The guarantee each check below was written for is unchanged and is asserted against that log. Updated for that
+   rule, not a fault fixed. */
 /* 2. The load path says it once. */
 const save = JSON.parse(JSON.stringify(S)); delete save.world;
 put(save);
 globalThis.__load = (await import('../src/core/gameLoop.js')).loadGameFromStorage;
 const first = globalThis.__load();
-const say = g => g.journal.filter(j => /were being counted as yours/.test(j.text));
+const say = g => (g.repairLog || []).filter(j => /were being counted as yours/.test(j.text));
 assert.equal(say(first).length, 1, 'the first load after the update says why the headline fell');
 const t = say(first)[0].text;
 assert.ok(t.includes('238,109'), 'it names the whole drop: ' + t);
