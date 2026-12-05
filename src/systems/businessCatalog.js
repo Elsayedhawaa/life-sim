@@ -377,7 +377,20 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const lp = usd => Math.max(0.01, Number(localOf(usd)) || 0);
   const baseRev = c.items.reduce((s, i) => s + i.baselineUnitsPerMonth * lp(i.priceUsd2026), 0);
   if (!(baseRev > 0)) return null;
-  const demandIndex = baseRev > 0 ? Math.max(0, rawRevenueLocal) / baseRev : 0;
+  /* v678 - ONE SCALE ON BOTH SIDES. demandBase is built from biz.monthlyRev, the venture's own baseline month as the
+     launch priced it (ventureLocalPricingIn: the row's USD 2026 takings converted at the country's rate, scaled by its
+     wage level and the year's price level). baseRev is the same catalogue at today's local item prices, which go through
+     a different conversion (catalogPriceLocal). The two are not the same money: his Manchester shop carries 28,206 of
+     stored revenue against 4,510 of catalogue base, an index of 7.756, and his Egyptian roastery 42,266 against 4,107.
+     An index is a ratio and a ratio of two different scales is not a number: a software studio was credited with 6.06
+     times the audience its own catalogue says, and a shop with no shelf was charged goods for 7.8 to 11.7 times the units
+     its catalogue sells. Both sides are now the venture's own baseline month, so a month trading at its baseline reads
+     1.0, which is what the catalogue was calibrated to reproduce. baseRev stays as the denominator only for a business
+     with no stored revenue to divide by. */
+  const baseOwn = Math.max(0, Number(biz && biz.monthlyRev) || 0);
+  const demandIndex = baseOwn > 0
+    ? Math.max(0, rawRevenueLocal) / baseOwn
+    : (baseRev > 0 ? Math.max(0, rawRevenueLocal) / baseRev : 0);
   /* v553 ONE SELLING FUNCTION. This path used to settle from baselines and a demand index of its own.
      It now builds the same ledger the enterprise path settles and hands it to settleItemLedger, so a
      company's month is decided in one place. The staff's hours are the service cap, exactly as in the
