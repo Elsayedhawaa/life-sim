@@ -1055,6 +1055,21 @@ function addArrears(S, prop, t, owed) {
   return after - before;
 }
 
+
+/* v676ae - A RENT LINE EXPLAINS ITSELF THE SAME WAY A SHOP'S REVENUE LINE DOES. A home abroad earns in its own money and lands in the
+   player's, and the statement used to print only the converted figure while the shop lines on the same page printed both. The note
+   names the figure in the home's currency and the rate the month converts at, and it converts the amount the line actually carries
+   (what lands, net of the agent cut), so the arithmetic on the line holds: 1,938 GBP at 5.2876 is the 10,246 EGP beside it. */
+export function rentLineCurrencyNote(S, prop, amountLocal) {
+  const cid = (prop && prop.country) || (S && S.country);
+  const amount = Math.round(Number(amountLocal) || 0);
+  if (!S || !prop || cid === S.country || amount <= 0) return '';
+  const rate = convertCurrency(1, cid, S.country, S.year);
+  if (!(rate > 0) || Math.abs(rate - 1) < 1e-9) return '';
+  const book = Math.round(convertCurrency(amount, S.country, cid, S.year));
+  return ` (${formatMoney(book, cid)} at ${rate.toFixed(4)})`;
+}
+
 export function landlordRentForMonth(S, prop) {
   if (!prop || !prop.rentedOut || prop.id === S.housing?.currentHomeId) return null;
   if (prop.tenantMode === 'short_term') return null;
@@ -1092,7 +1107,7 @@ export function landlordRentForMonth(S, prop) {
     if (paid > 0) {
       result.amount = paid;
       result.partial = true;
-      result.label = `Rent from ${prop.name}, paid by ${t.name} (partial: out of work, ${formatMoney(paid, S.country)} of ${formatMoney(rentLocal, S.country)})`;
+      result.label = `Rent from ${prop.name}, paid by ${t.name} (partial: out of work, ${formatMoney(paid, S.country)} of ${formatMoney(rentLocal, S.country)})${rentLineCurrencyNote(S, prop, paid)}`;
     }
     if (!t.arrearsNoted && t.arrearsLocal >= rentOwed) {
       t.arrearsNoted = true;
@@ -1150,7 +1165,7 @@ export function landlordRentForMonth(S, prop) {
   noteStandingCue(S, prop, t, standingBefore, 'the arrears still standing against them');
   t.paidOnTimeLastMonth = true;
   result.amount = paid;
-  result.label = `Rent from ${prop.name}, paid by ${t.name}`;
+  result.label = `Rent from ${prop.name}, paid by ${t.name}${rentLineCurrencyNote(S, prop, paid)}`;
   return result;
 }
 
