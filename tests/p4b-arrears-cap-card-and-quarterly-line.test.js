@@ -17,7 +17,7 @@ function life(arrears) {
   S.year = 1998; S.month = 5; S.player.age = 28; S.pacing = 'monthly';
   S.people.p_karim = { id: 'p_karim', firstName: 'Karim', lastName: 'Soliman', fullName: 'Karim Soliman', alive: true, age: 38, residenceCountry: 'egy', career: { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeLocal: 406, incomeIndexYear: 1998 } };
   S.housing.properties = [{ id: 'prop_v', name: 'Test Villa', shape: 'villa', country: 'egy', valueLocal: 3000000, nativeValue: 3000000, valueBaseLocal: 3000000, conditionPct: 85, rentedOut: true, tenantMode: 'long_term',
-    landlord: { tenant: { personId: 'p_karim', name: 'Karim Soliman', jobTitle: 'Nurse', employer: 'Dar Al Fouad Hospital', monthlyIncomeLocal: 406, reliability: 48, relationship: 46, monthsHere: 17, lateMonths: 8, arrearsLocal: arrears, jobLost: false, eviction: null, graceMonthsLeft: 0, paidOnTimeLastMonth: false },
+    landlord: { tenant: { personId: 'p_karim', name: 'Karim Soliman', jobTitle: 'Nurse', employer: 'Dar Al Fouad Hospital', monthlyIncomeLocal: 406, reliability: 48, relationship: 46, monthsHere: 17, lateMonths: 8, arrearsLocal: arrears, arrearsBookedRentLocal: 32657, jobLost: false, eviction: null, graceMonthsLeft: 0, paidOnTimeLastMonth: false },
       deposit: { months: 1, amountLocal: 30000, held: true, returnedLocal: 0, keptLocal: 0 }, lease: { termMonths: 12, monthsLeft: 9, count: 1, renewalOffered: false, rentNative: 32657, signedYear: 1997 }, damage: [], pendingMoves: [], voidMonths: 0, monthsSinceMaintenance: 2 } }];
   return S;
 }
@@ -32,12 +32,12 @@ const card = text(S);
    cap of 195,942 EGP", which says the balance IS the cap when it is 250,756 above it: the cap only stops new rent being added
    and never restates a stored balance. The ruling is that the sentence must be true for the number under it, so the card now
    names where the balance stands against the cap and the excess to the unit. */
-assert.match(card, /Owes 446,698 EGP, which is 250,756 EGP over the six-month cap of [\d,]+ EGP, so no more rent is being added/, 'the card says the balance is over the cap, by the exact excess: ' + card.slice(card.indexOf('Tenant'), card.indexOf('Tenant') + 400));
+assert.match(card, /Owes 446,698 EGP, which is 250,756 EGP over the six-month cap of [\d,]+ EGP, six months of the [\d,]+ EGP rent these arrears were booked at, so no more rent is being added/, 'the card says the balance is over the cap, by the exact excess: ' + card.slice(card.indexOf('Tenant'), card.indexOf('Tenant') + 400));
 assert.ok(card.includes(`250,756 EGP over the six-month cap of ${cap.toLocaleString('en-US')} EGP`), 'the excess is balance minus the diary own cap, to the unit');
 assert.equal(446698 - cap, 250756, 'and the cap is the same figure the diary line uses');
 /* a balance exactly at the cap still reads "at the six-month cap", with no excess invented */
 const atCap = life(cap);
-assert.match(text(atCap), new RegExp(`Owes ${cap.toLocaleString('en-US')} EGP, at the six-month cap of ${cap.toLocaleString('en-US')} EGP, no more rent is being added`), 'at the cap the clause says so, and names no excess');
+assert.match(text(atCap), new RegExp(`Owes ${cap.toLocaleString('en-US')} EGP, at the six-month cap of ${cap.toLocaleString('en-US')} EGP, six months of the [\\d,]+ EGP rent these arrears were booked at, so no more rent is being added`), 'at the cap the clause says so, and names no excess');
 const under = life(10000);
 assert.ok(!/no more rent is being added/.test(text(under)), 'a tenant under the cap carries no cap clause');
 

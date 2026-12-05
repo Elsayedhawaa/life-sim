@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
-import { normalizeLandlordState, rentNetOfManagement, effectiveMonthlyRentLocal, landlordSummary, landlordRentForMonth, MANAGEMENT_CUT_PCT } from '../src/systems/propertyLandlord.js';
+import { normalizeLandlordState, rentNetOfManagement, effectiveMonthlyRentLocal, landlordSummary, landlordRentForMonth, MANAGEMENT_CUT_PCT, tenantArrearsLocal } from '../src/systems/propertyLandlord.js';
 
 /* v650 - the rent a landlord sees is one record: gross, the management cut, and what lands. The card's three figures add up,
    and the net is what the ledger pays. One let home in the player's own country and one abroad, so the currency step is covered. */
@@ -37,7 +37,9 @@ console.log('rent-net-of-management ok');
   assert.equal(r.arrearsPaid, Math.round(net * 0.5), 'the catch-up is half a month of net rent');
   assert.ok(/^Rent from/.test(r.label) && !/rrears/.test(r.label));
   assert.ok(/^Arrears paid back/.test(r.arrearsLabel));
-  assert.equal(L.tenant.arrearsLocal, 100000 - r.arrearsPaid, 'arrears fall by exactly what the second line shows');
+  /* a3 - read through the one reader: since the arrears became a receivable the tenancy keeps no copy, so the balance that
+     falls is the receivable's. The guarantee is unchanged. */
+  assert.equal(tenantArrearsLocal(S, prop, L.tenant), 100000 - r.arrearsPaid, 'arrears fall by exactly what the second line shows');
 }
 /* v676ad - THE FALSE "changes from X a month to Y" SENTENCE IS GONE. It announced a rent change on a home whose lease never moved,
    because the figure it quoted was a field the tick had just rewritten. Nothing replaces it: no correction line, no reworded line. */

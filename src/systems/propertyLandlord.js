@@ -293,16 +293,24 @@ export function freezeLegacyLeaseRent(S, prop, rentInForceNative) {
   /* THE RENT THIS HOME WAS BEING CHARGED, in this order: the figure the settlement took as the month opened (the rent last month's
      charge was built from), the rent the lease itself charged last month, then the rent in force right now. Never a fresh market
      read of the current month, which is what made the rent move under the tenant. */
-  const chargedLastMonth = Number(rentInForceNative) > 0 ? Math.round(Number(rentInForceNative))
-    : (Number(L.lastRentNative) > 0 ? Math.round(Number(L.lastRentNative)) : Math.round(effectiveMonthlyRentNative(S, prop)));
-  const frozenNative = chargedLastMonth;
+  /* a4 - A LEGACY LEASE HAS NO SIGNED RENT AT ALL, so there is nothing to recover: the repair is a choice of what the lease
+     carries from here. It carries what the home lets for today. The old freeze took the rent the month had just charged, and
+     that charge was itself a market read, so the lease was pinned to whichever month the repair happened to run in (his villa
+     was frozen at 32,657 on one build and 9,250 on another for the same tenancy). Reading the market once, saying so, and
+     never moving again is the rule. */
+  const frozenNative = Math.round(marketMonthlyRentNative(S, prop));
+  if (!(frozenNative > 0)) return 0;
   L.lease.rentNative = frozenNative;
   prop.nativeMonthlyRent = frozenNative; /* v676aw - the copy follows the rent the lease stands at */
   L.lease.signedYear = L.lease.signedYear || S.year;
   L.lease.legacyRentFrozen = { year: S.year, month: S.month };
   const localRent = Math.round(convertCurrency(frozenNative, prop.country || S.country, S.country, S.year));
-  /* v676b - a lease frozen on load is a repair of stored data, not a moment in his life: the words go to the repair log. */
-  noteRepair(S, `The rent on ${prop.name} is fixed at ${formatMoney(localRent, S.country)} a month for the rest of this lease: it is what ${L.tenant.name} is being charged now, and it changes only when the lease is renewed.`, 'legacy-lease-rent-frozen:' + prop.name);
+  const line = `The rent on ${prop.name} is fixed at ${formatMoney(localRent, S.country)} a month for the rest of this lease. The lease never carried a rent of its own, so the card had been reading the market every month; it now carries this figure, and it changes only when the lease is renewed.`;
+  /* A LEASE STILL RUNNING IS A RENT HE ACTS ON, so the figure that is now fixed is said where he reads money. A lease that has
+     already run out is waiting on its renewal card, which re-prices it anyway: the freeze there is bookkeeping, and it goes in
+     the repair log with the rest of the load's own work. */
+  if (Number(L.lease.monthsLeft) > 0) recordJournal(S, line, 'money');
+  else noteRepair(S, line, 'lease-rent-frozen:' + prop.name);
   return 1;
 }
 
@@ -1218,7 +1226,17 @@ export function rentAffordabilityClause(S, prop, t) {
      conditional on the share, not on the multiple, so a tenancy at 45% of pay carries it too; and it claims only what
      the record supports, that this tenancy stands as signed, because a pay that fell after signing is not a date the
      game stores. */
-  if (r.times > TENANT_MAX_RENT_SHARE) return `${line}, more than the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of pay a new tenancy can be let at, and this one stands as signed`;
+  if (r.times > TENANT_MAX_RENT_SHARE) {
+    /* a5 - WHAT HAPPENS AT THE END OF THE TERM. A sitting tenancy over the 40% line is grandfathered, and the card said so and
+       stopped there, which leaves the one question the figure raises unanswered: this rent cannot carry on past the lease, because
+       the next tenancy at it would be refused. The term left is named, so the line is a fact about this lease and not a threat. */
+    const Lc = normalizeLandlordState(S, prop);
+    const left = Math.max(0, Math.round(Number(Lc && Lc.lease && Lc.lease.monthsLeft) || 0));
+    const tail = left > 0
+      ? `; the lease has ${left} ${left === 1 ? 'month' : 'months'} to run, and it cannot be renewed at this rent`
+      : ', and this one stands as signed';
+    return `${line}, more than the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of pay a new tenancy can be let at${tail}`;
+  }
   return line;
 }
 
@@ -1286,11 +1304,57 @@ export const ARREARS_CEILING_MONTHS = 6;
 function arrearsPull(S, prop, t, rentLocal) {
   return rentLocal > 0 && tenantArrearsLocal(S, prop, t) >= ARREARS_PULL_MONTHS * rentLocal ? ARREARS_PULL : 0;
 }
+/* a3 - THE CAP IS SIX MONTHS OF THE RENT THE ARREARS WERE BOOKED AT. The ceiling was six times TODAY's rent, so a balance
+   built over years at one rent was measured against a rent that had moved under it: his villa read 446,698 against a 55,500
+   cap, which is about one of the months it was built from, and the sentence could not be checked. The booked rent is the mean
+   of the additions the balance was actually built out of, recorded on the tenancy month by month. A save that predates that
+   record is read from the diary's own "now owed" figures: as the steps between them when they climb, as the charges
+   themselves when they fall, because the same sentence printed the month's charge before it printed the balance. */
+function arrearsBookedRentFromDiary(S, prop, t) {
+  const name = prop && prop.name;
+  const who = t && t.name;
+  if (!name || !who || !Array.isArray(S && S.journal)) return 0;
+  const amounts = [];
+  const shapes = new Set();
+  for (const e of S.journal) {
+    const line = typeof e === 'string' ? e : (e && e.text) || '';
+    if (!line || !line.includes(name) || !line.includes(who)) continue;
+    if (!/now owed/i.test(line)) continue;
+    const m = line.match(/([0-9][0-9,]*)\s*(?:[A-Z]{3})?\s*(?:is\s*)?now owed/i);
+    if (!m) continue;
+    amounts.push(Number(String(m[1]).replace(/,/g, '')));
+    /* The sentence has two shapes: "this month, 272,997 EGP now owed" and "this month - 82,184 EGP now owed". They are two eras
+       of one line, not one series, and a run that mixes them is not a run of additions at one rent. */
+    const sep = (line.match(/this month\s*([-\u2014,])/) || [])[1] || '';
+    shapes.add(sep === ',' ? 'comma' : (sep === '-' || sep === '\u2014') ? 'dash' : 'other');
+  }
+  if (shapes.size > 1) return 0;
+  if (amounts.length < 2) return 0;
+  /* The diary reads newest first. A series that climbs once it is turned round is a running balance, and its steps are the
+     additions the balance was built out of; those steps were booked net of the management cut, so they are grossed back up to
+     the rent the tenant owed. A series that does not climb is not one unit - the same sentence printed the month's charge in
+     one era and the balance in another - and a mean over it would invent a rent nothing was booked at. There the answer is
+     that the save does not know, and the cap waits for the first month that books arrears under the record. */
+  const asc = amounts.slice().reverse();
+  const climbs = asc.every((v, i) => i === 0 || v >= asc[i - 1]);
+  if (!climbs) return 0;
+  const steps = asc.slice(1).map((v, i) => v - asc[i]).filter(v => Number.isFinite(v) && v > 0);
+  if (!steps.length) return 0;
+  const meanNet = steps.reduce((a, b) => a + b, 0) / steps.length;
+  return Math.round(meanNet / MANAGEMENT_NET_SHARE);
+}
+export function arrearsBookedRentLocal(S, prop, t) {
+  const recorded = Math.round(Number(t && t.arrearsBookedRentLocal) || 0);
+  if (recorded > 0) return recorded;
+  return arrearsBookedRentFromDiary(S, prop, t);
+}
 /* Arrears are booked at the rent the tenant owes (gross), not at what lands after the management cut, and they stop at
    six months of it. A stored figure already above the ceiling is not restated: it simply stops there, and one line says
    so, naming the figure and the ceiling. */
-export function arrearsCeilingLocal(S, prop) {
-  return Math.round(rentNetOfManagement(S, prop).gross * ARREARS_CEILING_MONTHS);
+export function arrearsCeilingLocal(S, prop, t) {
+  if (!t) return Math.round(rentNetOfManagement(S, prop).gross * ARREARS_CEILING_MONTHS);
+  const rent = arrearsBookedRentLocal(S, prop, t);
+  return rent > 0 ? Math.round(rent * ARREARS_CEILING_MONTHS) : 0;
 }
 /* ------------------------------------------------------------------ *
    THE ARREARS ARE A RECEIVABLE: ONE BALANCE, ONE WRITER, ONE READER.
@@ -1388,15 +1452,17 @@ export function collectTenancyArrears(S, prop, t, amountLocal) {
    balance - cap = excess, to the unit. One owner for the words, read by the card and the diary line. */
 export function arrearsCapState(S, prop, t) {
   const balance = tenantArrearsLocal(S, prop, t);
-  const cap = arrearsCeilingLocal(S, prop);
+  const cap = arrearsCeilingLocal(S, prop, t);
+  if (!(cap > 0)) return { balance, cap: 0, over: false, atCap: false, excess: 0 };
   return { balance, cap, over: balance > cap, atCap: balance >= cap, excess: Math.max(0, balance - cap) };
 }
 export function arrearsCapClause(S, prop, t) {
   const c = arrearsCapState(S, prop, t);
-  if (!t || !c.atCap) return '';
+  if (!t || !c.atCap || !(c.cap > 0)) return '';
   const cap = formatMoney(c.cap, S.country);
-  if (!c.over) return `at the six-month cap of ${cap}, no more rent is being added`;
-  return `which is ${formatMoney(c.excess, S.country)} over the six-month cap of ${cap}, so no more rent is being added`;
+  const booked = formatMoney(arrearsBookedRentLocal(S, prop, t), S.country);
+  if (!c.over) return `at the six-month cap of ${cap}, six months of the ${booked} rent these arrears were booked at, so no more rent is being added`;
+  return `which is ${formatMoney(c.excess, S.country)} over the six-month cap of ${cap}, six months of the ${booked} rent these arrears were booked at, so no more rent is being added`;
 }
 /* One at-cap miss line per tenancy-quarter: t.capLineMonth is the month index of the last one. A miss after a clean month is said at once. */
 const monthIndex = S => Number(S.year) * 12 + Number(S.month || 1);
@@ -1407,22 +1473,34 @@ function capLineDue(S, t) {
 function noteArrearsCeiling(S, prop, t) {
   if (t.arrearsCeilingNoted) return;
   t.arrearsCeilingNoted = true;
-  const rentOwed = rentNetOfManagement(S, prop).gross;
+  const rentOwed = arrearsBookedRentLocal(S, prop, t) || rentNetOfManagement(S, prop).gross;
   /* P4(b) - WHAT THE CAP ACTUALLY DOES. The old sentence said the arrears "stand at X and stop there: held at six months of the rent, Y",
      which reads as if the balance were Y. The cap only limits what can be ADDED; a balance booked at a higher rent stays where it is,
      and his save has balances 2.3x and 7.7x above the cap. The line now says the balance, then what the cap does to it. */
   const balance = tenantArrearsLocal(S, prop, t);
-  const ceiling = arrearsCeilingLocal(S, prop);
+  const ceiling = arrearsCeilingLocal(S, prop, t);
   recordJournal(S, `${t.name}'s arrears on ${prop.name} stand at ${formatMoney(balance, S.country)}. No more rent will be added while they are at or above the six-month cap of ${formatMoney(ceiling, S.country)} (six months of the ${formatMoney(rentOwed, S.country)} rent); the balance itself does not shrink on its own. Pay it, write it off, or end the tenancy.`, 'money');
 }
 /* Adds what the tenant owes this month, never past the ceiling. Returns what was actually added. */
 function addArrears(S, prop, t, owed) {
-  const ceiling = arrearsCeilingLocal(S, prop);
+  const ceiling = arrearsCeilingLocal(S, prop, t);
   const rec = adoptTenancyArrears(S, prop, t) || ensureTenancyReceivable(S, prop, t, 0);
   const before = tenantArrearsLocal(S, prop, t);
-  const after = before >= ceiling ? before : Math.min(ceiling, before + Math.round(owed));
-  if (after !== before) rec.balance = after;
-  if (after >= ceiling) {
+  const wanted = before + Math.round(owed);
+  const after = !(ceiling > 0) ? wanted : (before >= ceiling ? before : Math.min(ceiling, wanted));
+  if (after !== before) {
+    rec.balance = after;
+    /* a3 - THE RENT THIS BALANCE IS BEING BUILT OUT OF, WRITTEN ONCE. The first month that books arrears under the record writes
+       the rent that month was charged at, and nothing moves it afterwards: a cap that crept with every month's arrears would be a
+       number he could never check. A balance that predates the record keeps the rent its own charge history names (the diary),
+       so the cap it already had stays the cap it had. */
+    const added = after - before;
+    if (!(Number(t.arrearsBookedRentLocal) > 0) && !(arrearsBookedRentFromDiary(S, prop, t) > 0)) {
+      t.arrearsBookedRentLocal = Math.round(rentNetOfManagement(S, prop).gross);
+      t.arrearsBookedTotalLocal = added;
+    }
+  }
+  if (ceiling > 0 && after >= ceiling) {
     noteArrearsCeiling(S, prop, t);
     if (!t.arrearsCeilingScene && offerArrearsDecision(S, prop, t, rentNetOfManagement(S, prop).gross, true)) t.arrearsCeilingScene = true;
   }
@@ -1487,7 +1565,8 @@ export function landlordRentForMonth(S, prop) {
   /* THE ARREARS ARE CARRIED AS A RECEIVABLE FROM THE FIRST SETTLED MONTH: the stored figure moves onto it once and the
      tenancy stops keeping a copy. A tenancy that owes nothing gets no record and is untouched. */
   adoptTenancyArrears(S, prop, t);
-  if (tenantArrearsLocal(S, prop, t) >= arrearsCeilingLocal(S, prop)) noteArrearsCeiling(S, prop, t);
+  { const ceil = arrearsCeilingLocal(S, prop, t);
+    if (ceil > 0 && tenantArrearsLocal(S, prop, t) >= ceil) noteArrearsCeiling(S, prop, t); }
   const standingBefore = tenancyStandingWord(t.relationship);
   if (t.jobLost) {
     t.paidOnTimeLastMonth = false; /* out of work is not a late payment on the card, but the rent is not coming in either */
@@ -1555,7 +1634,7 @@ export function landlordRentForMonth(S, prop) {
       result.arrearsPaid = caught; /* v650 - arrears paid back is its own line, not folded into the rent line */
       result.arrearsLabel = `Arrears paid back on ${prop.name} by ${t.name}`;
       if (left <= 0) { t.arrearsNoted = false; t.paymentPlan = false; t.arrearsOffers = 0; }
-      if (left < arrearsCeilingLocal(S, prop)) { t.arrearsCeilingNoted = false; t.arrearsCeilingScene = false; }
+      if (left < arrearsCeilingLocal(S, prop, t)) { t.arrearsCeilingNoted = false; t.arrearsCeilingScene = false; }
       recordJournal(S, `${t.name} paid ${formatMoney(caught, S.country)} off the ${formatMoney(due, S.country)} they owe you on ${prop.name}; ${formatMoney(left, S.country)} is still outstanding.`, 'money');
     }
   }

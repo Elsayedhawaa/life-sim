@@ -30,6 +30,9 @@ function saveLike() {
     prop('prop_275', 'Notting Hill', 'gbr', tenant({ name: 'Luke Walker', lateMonths: 5 }), { termMonths: 12, monthsLeft: 0, count: 1, renewalOffered: true }),
     prop('prop_1751', 'Villa', 'egy', tenant({ name: 'Karim Soliman', lateMonths: 8, arrearsLocal: 446698, arrearsNoted: true }), { termMonths: 12, monthsLeft: 9, count: 1, renewalOffered: false }),
   ];
+  /* a3 - each tenancy's arrears stand at the rent its home is charged, in the player's money: that is the rent a cap is six
+     months of. */
+  S.housing.properties.forEach(p => { const t = p.landlord && p.landlord.tenant; if (t) t.arrearsBookedRentLocal = effectiveMonthlyRentLocal(S, p); });
   return S;
 }
 
@@ -44,17 +47,25 @@ function saveLike() {
     const L = normalizeLandlordState(S, p);
     assert.ok(Number(L.lease.rentNative) > 0, `${p.name}: the lease carries the rent it is charging`);
     assert.ok(L.lease.legacyRentFrozen, `${p.name}: the freeze is recorded on the lease`);
-    const line = (S.repairLog || []).find(e => String(e.text).startsWith(`The rent on ${p.name} is fixed at`));
-    assert.ok(line, `${p.name}: one line says the rent is fixed`);
+    /* a4 - WHERE THE LINE GOES. A lease still running carries a rent he acts on for the rest of the term, so its line is in
+       the journal; a lease that has already run out is waiting on its renewal card, which re-prices it anyway, so its freeze
+       is bookkeeping and goes in the repair log. */
+    const startsWith = e => String(e.text).startsWith(`The rent on ${p.name} is fixed at`);
+    const inJournal = (S.journal || []).filter(startsWith);
+    const inRepair = (S.repairLog || []).filter(startsWith);
+    const running = Number(L.lease.monthsLeft) > 0;
+    assert.equal(inJournal.length + inRepair.length, 1, `${p.name}: one line says the rent is fixed`);
+    assert.equal(inJournal.length, running ? 1 : 0, `${p.name}: a running lease is said in the journal`);
+    assert.equal(inRepair.length, running ? 0 : 1, `${p.name}: a lease that has run out is said in the repair log`);
+    const line = inJournal[0] || inRepair[0];
     assert.match(String(line.text), /for the rest of this lease/, `${p.name}: the line says it holds to the end of the lease`);
     assert.ok(String(line.text).includes(String(Math.round(effectiveMonthlyRentLocal(S, p))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')), `${p.name}: the line names the rent being charged`);
   }
-  const lines = (S.repairLog || []).filter(e => /is fixed at .* for the rest of this lease/.test(String(e.text)));
-  assert.equal(lines.length, 3, 'one line per lease, not one per month');
+  const all = S => [...(S.journal || []), ...(S.repairLog || [])].filter(e => /is fixed at .* for the rest of this lease/.test(String(e.text)));
+  assert.equal(all(S).length, 3, 'one line per lease, not one per month');
   S.month += 1;
   settleHouseholdMonth(S);
-  const again = (S.repairLog || []).filter(e => /is fixed at .* for the rest of this lease/.test(String(e.text)));
-  assert.equal(again.length, 3, 'and it is never said again');
+  assert.equal(all(S).length, 3, 'and it is never said again');
 }
 
 /* (a2) the load path freezes the same way: reading the save freezes each legacy lease at the rent in force and says it once, so a
@@ -74,7 +85,8 @@ function saveLike() {
     const L = normalizeLandlordState(S, p);
     assert.equal(Math.round(effectiveMonthlyRentLocal(S, p)), before[i], `${p.name}: the rent does not move when it is frozen`);
     assert.ok(Number(L.lease.rentNative) > 0, `${p.name}: the lease now carries its rent`);
-    assert.equal((S.repairLog || []).filter(e => String(e.text).startsWith(`The rent on ${p.name} is fixed at`)).length, 1, `${p.name}: said once on load`);
+    const said = [...(S.journal || []), ...(S.repairLog || [])].filter(e => String(e.text).startsWith(`The rent on ${p.name} is fixed at`));
+    assert.equal(said.length, 1, `${p.name}: said once on load`);
   });
   assert.equal(freezeLeaseRents(S), 0, 'a second read freezes nothing and says nothing');
 }

@@ -19,6 +19,8 @@ function scene() {
     reliability: 100, relationship: 60, monthsHere: 20, lateMonths: 0, arrearsLocal: 536702, arrearsNoted: true,
     jobLost: false, graceMonthsLeft: 0, eviction: null, paymentPlan: false };
   st.lease = { termMonths: 12, monthsLeft: 999, count: 1, renewalOffered: false };
+  /* a3 - the rent these arrears were booked at, so the cap is six months of it. */
+  st.tenant.arrearsBookedRentLocal = L.rentNetOfManagement(S, p).gross;
   S.people = { tp: { id: 'tp', firstName: 'Karim', fullName: 'Karim Soliman', alive: true, age: 40, role: 'tenant',
     nationality: 'egy', residenceCountry: 'egy', career: { title: 'Nurse', employer: 'Clinic', wageModel: 1, monthlyIncomeLocal: 1000000 }, rel: {}, traits: {} } };
   S.journal = []; S.sceneQueue = []; S.activeScene = null;

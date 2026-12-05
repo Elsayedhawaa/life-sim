@@ -47,5 +47,5 @@ assert.equal(rentAffordabilityClause(C2, prop(C2), prop(C2).landlord.tenant), 't
 
 /* (d) the clause and the roll read the same numbers: the miss line repeats it word for word */
 const D = life({ pay: 1461, rent: 3333 });
-assert.equal(rentAffordabilityClause(D, prop(D), prop(D).landlord.tenant), 'the rent is 2.3 times their pay, more than the 40% of pay a new tenancy can be let at, and this one stands as signed', 'one measure, one wording, and the word that says why a multiple over the line is not a fault');
+assert.equal(rentAffordabilityClause(D, prop(D), prop(D).landlord.tenant), 'the rent is 2.3 times their pay, more than the 40% of pay a new tenancy can be let at; the lease has 9 months to run, and it cannot be renewed at this rent', 'one measure, one wording, and the word that says why a multiple over the line is not a fault, and what happens when the term ends');
 console.log('v676v affordability beside reliability: OK');

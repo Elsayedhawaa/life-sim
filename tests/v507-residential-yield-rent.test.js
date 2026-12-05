@@ -29,7 +29,7 @@ assert.equal(prop.nativeValue, 300000, 'rent never rewrites property value');
 console.log('v507 recovered yields:', counts);
 
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
-const { normalizeLandlordState, landlordRentForMonth, effectiveMonthlyRentNative } = await import('../src/systems/propertyLandlord.js');
+const { normalizeLandlordState, landlordRentForMonth, effectiveMonthlyRentNative, tenantArrearsLocal } = await import('../src/systems/propertyLandlord.js');
 const life = createNewLifeState({ country: 'gbr', seed: 82 }); ensureExtendedState(life);
 life.year = 1997; life.month = 4; life.housing.currentHomeId = null;
 life.propertyMarket = { gbr: { state: 'stable', rentIndex: 1, priceIndex: 1, history: [] } };
@@ -44,7 +44,7 @@ assert.equal(late, 11, 'same-seed 200-month tenancy, 5.5% late');
 /* The estate patch (deploy 24) made the catch-up a decision: a tenant of reliability 70 or below clears arrears only on an
    agreed payment plan. This test used to assert that every tenant catches up on their own, which would have overridden that
    decision, so it now pins the decision: without the plan the arrears stand, and with the plan they clear. */
-assert.ok(L.tenant.arrearsLocal > 0, 'a tenant of reliability 65 does not clear arrears without a payment plan');
+assert.ok(tenantArrearsLocal(life, home, L.tenant) > 0, 'a tenant of reliability 65 does not clear arrears without a payment plan');
 L.tenant.paymentPlan = true;
 for (let m = 0; m < 200 && L.tenant.arrearsLocal > 0; m++) landlordRentForMonth(life, home);
 assert.equal(L.tenant.arrearsLocal, 0, 'on a payment plan the arrears clear');

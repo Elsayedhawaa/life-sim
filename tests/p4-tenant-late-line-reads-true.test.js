@@ -31,6 +31,8 @@ function saveLike(over = {}) {
     rentedOut: true, tenantMode: 'long_term', conditionPct: 60, nativeMonthlyRent: 11643,
     landlord: { tenant, deposit: { months: 1, amountLocal: 11643, held: true, returnedLocal: 0, keptLocal: 0 }, lease: { termMonths: 12, monthsLeft: 6, count: 1, renewalOffered: false, rentNative: 11643, legacyRentFrozen: true }, damage: [], pendingMoves: [], voidMonths: 0, monthsSinceMaintenance: 2, baseValueLocal: 900000, depositSettlement: null }
   }];
+  /* a3 - the rent these arrears were booked at, in the player's money: the month's charge on this home. */
+  S.housing.properties[0].landlord.tenant.arrearsBookedRentLocal = effectiveMonthlyRentLocal(S, S.housing.properties[0]);
   return S;
 }
 const lines = (S, re) => (S.journal || []).filter(e => re.test(String(e.text)));
