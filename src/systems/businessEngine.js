@@ -1470,6 +1470,42 @@ function openingRoster(typeId){
   const core = sector ? COMPANY_SECTORS[sector]?.core : null;
   return core && roles.includes(core) ? [core] : roles;
 }
+/* v682/v687 - THE TRADE'S REFERENCE FLOOR: the smallest legal unit it can stand in, which is the size its row was
+   modelled at. The demand anchor scales from here, and so does what the floor can serve. */
+export function floorReferenceAreaFor(S, bp) {
+  try {
+    const areas = (listCommercialPremises(S, S?.city, S?.country, S?.country, bp) || [])
+      .map(u => Number(u.areaM2)).filter(a => a > 0);
+    return areas.length ? Math.min(...areas) : REFERENCE_ROTA_AREA;
+  } catch (_) { return REFERENCE_ROTA_AREA; }
+}
+
+/* v687 - WHAT THE FLOOR CAN SERVE (parent ruling, 5 Dec 2026). A hand must add capacity or the wage line buys nothing:
+   at a counter trade hiring somebody never let the shop serve one more customer, so the staffing mechanic was decoration.
+   The month's takings are now the SMALLER of the demand the floor brings and what the people on the floor can handle.
+   The per-head figure is the trade's own: its reference floor's takings divided by the crew the launch hires there, so at
+   the reference floor with its modelled crew the floor can serve TEN PER CENT MORE than the door brings and capacity
+   cannot bind - every sourced margin measured at the modelled size stays exactly what it is. Above that floor demand
+   grows with the square metres (v682) and capacity does not, so a bigger shop turns customers away until it hires, which
+   is the mechanic working. The owner is a pair of hands too: a self-run shop counts one. */
+export const FLOOR_CAPACITY_HEADROOM = 1.10;
+export function floorServeCapacityLocal(S, biz) {
+  if (!biz) return null;
+  const bp = findVentureRow(S, biz.typeId);
+  if (!bp) return null;
+  const refArea = floorReferenceAreaFor(S, bp);
+  const pricing = ventureLocalPricing(S, bp);
+  const refDemand = Math.max(1, Number(pricing.revLocal) || 0);
+  let modelledHeads = 1;
+  try {
+    const plan = launchOpeningRoster(S, biz.typeId, { areaM2: refArea, mode: biz.mode || 'full_time', monthlyRev: pricing.revLocal, capitalInvested: pricing.capitalLocal });
+    modelledHeads = Math.max(1, (Number(plan && plan.heads) || 0) + 1);
+  } catch (_) { modelledHeads = 1; }
+  const headsNow = Math.max(0, (Array.isArray(biz.staff) ? biz.staff.length : 0) + (biz.manager ? 0 : 1));
+  const perHead = refDemand / modelledHeads;
+  return Math.round(perHead * headsNow * FLOOR_CAPACITY_HEADROOM);
+}
+
 export function createBusiness(S, typeId, customName = '', opts = {}) {
   ensureExtendedState(S);
   migrateBusinesses(S);
@@ -1629,13 +1665,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      A footfall trade already reads its floor through its rota (anchoredShopMonthlyDemand takes the heads the area needs),
      so the factor is 1 for those trades and nothing is scaled twice.
      A LAUNCH ONLY: an existing business keeps the takings it has booked, so no save moves. */
-  const floorRefArea = (() => {
-    try {
-      const areas = (listCommercialPremises(S, S.city, S.country, S.country, bp) || [])
-        .map(u => Number(u.areaM2)).filter(a => a > 0);
-      return areas.length ? Math.min(...areas) : REFERENCE_ROTA_AREA;
-    } catch (_) { return REFERENCE_ROTA_AREA; }
-  })();
+  const floorRefArea = floorReferenceAreaFor(S, bp);
   const floorFactor = FOOTFALL_TRADES.has(String(bp.id)) ? 1
     : Math.max(0.1, (Number(launchArea) > 0 ? Number(launchArea) : floorRefArea) / floorRefArea);
   /* v664 - ONE OWNER FOR THE HEADS A LAUNCH OPENS WITH: launchOpeningRoster (businessPremises), which the launch card's
@@ -1698,6 +1728,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     maxLevel: Infinity, /* placeholder — normalizeBusiness replaces it with businessLevelCap(biz) (home = 2, rented/owned = no cap) */
     volatility: (typeof bp.volatility === 'number' ? bp.volatility : 0.25),
     monthlyRev: launchOpen ? Math.round(ev.revLocal * floorFactor) : ev.revLocal,
+    floorCapacityV687: !!launchOpen,
     monthlyCost: ev.costBaseLocal ?? ev.costLocal,
     /* v2.22 — priced from the labour share, so its other-costs line is
        already a real computed figure: the seeding floor (25% of
@@ -2295,6 +2326,21 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      (its rota limit, serviceUnits). "No shop reads above its ceiling" holds for everything else. */
   const demandMult = wave * variance.mult * (Number(opts.worldRevenueMult) || 1) * (partTimeOwnerRun ? BUSINESS_PART_TIME_REV_MULT : 1) * (boost ? (biz.demandAnchorV656 !== true ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : (Number(boost.contract) || 1)) : 1);
   let revenue = Math.max(0, Math.round(demandBase));
+  /* v687 - the month is the smaller of the door and what the floor can serve. Launch-gated like every change tonight: a
+     business opened before this keeps the takings it has booked. */
+  let floorCapacity = null;
+  let turnedAway = 0;
+  if (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) {
+    floorCapacity = floorServeCapacityLocal(S, biz);
+    if (floorCapacity !== null && floorCapacity < revenue) { turnedAway = revenue - floorCapacity; revenue = Math.max(0, Math.round(floorCapacity)); }
+  }
+  /* v687 - WHAT THE FLOOR COULD NOT SERVE, THE SHOP DOES NOT BUY. The door and the costs were both scaled to the same modelled
+     month at launch, so a floor that serves a third of its door was still paying goods and trade cost for all of it: a 45 m2
+     greengrocer read 44,958 of takings against 56,127 of trade cost, a shop buying stock for customers it turned away. Every
+     cost that was scaled to the door is scaled to what was actually served, by the share of the door the floor took. The door
+     itself appears only as turnedAway. At the reference unit nothing is turned away, the share is 1, and every figure measured
+     there is exactly what it was. */
+  const servedShareV687 = turnedAway > 0 && (revenue + turnedAway) > 0 ? revenue / (revenue + turnedAway) : 1;
   /* v473: cafe and software studio settle from their product catalogue; every other venture keeps the line above. */
   migrateLegacyPrices(biz);
   /* v612 - a save that predates the stored shelf cost is valued once, at today's invoice, and marked */
@@ -2503,12 +2549,12 @@ export function computeBusinessMonth(S, biz, opts = {}) {
           refOverheads = businessOverheads(S, { premises: { kind: 'rented', label: ref.label, monthlyRentLocal: ref.monthlyRentLocal, areaM2: ref.areaM2, conditionPct: 90 }, typeId: biz.typeId, country: biz.country, figuresCurrency: biz.figuresCurrency || biz.country }, { takings: assumedRev, goods: 0 }).total;
         } catch (e) { refOverheads = 0; }
       }
-      tradeCost = Math.max(0, Math.round((Number(otherBase) || 0) - refOverheads));
+      tradeCost = Math.max(0, Math.round(((Number(otherBase) || 0) - refOverheads) * servedShareV687));
       tradeCostOut = tradeCost;
     }
     other = Math.max(0, Math.round(stockLine + tradeCost + oh.total + (cat ? cat.cogsDelta : 0)));
   } else {
-    other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0)));
+    other = Math.max(0, Math.round(otherBase * costMult * servedShareV687 + (cat ? cat.cogsDelta : 0)));
   }
   /* v574 - THE ORDER IS ITS OWN LINE, NOT INSIDE THE COSTS. Goods already charges what the items sold cost, so folding the
      purchase of what is still on the shelf into costs would charge the same stock twice. It is money out of the shop's own
@@ -2538,7 +2584,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        by side has to be able to tell */
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
-    revenue, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
+    revenue, floorCapacity, turnedAway, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
     variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }
