@@ -1052,6 +1052,11 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       t.jobLost = false;
       const graceWasRunning = Number(t.graceMonthsLeft) > 0;
       t.graceMonthsLeft = 0;
+      /* v676ct - THE GRACE ENDS EARLY AND SAYS SO. A tenant who finds work inside the three months you gave them has no grace left
+         to run, which is right, but the card simply stopped printing the countdown and the diary never said why: the player read
+         it as a countdown that jumped from 3 to 0. The tenancy keeps the fact - which month, and where they went - so the card can
+         print it after the tick, and the diary line below says the time ended here and what comes next. */
+      if (graceWasRunning) t.graceEndedEarly = { year: S.year, month: S.month, reason: 'work', employer: newEmployer };
       /* v676ck - THE GRACE ENDS WITH A MONTH TO ANSWER, NOT WITH THE DOOR. A tenant who found work inside the three months had
          her grace cleared and the renewal clock, which had been held all along, expired in that same tick: the tester's tenant
          started at Linklaters and was out of the home in the month she started. The deadline restarts the month the grace ends. */
@@ -1072,9 +1077,10 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       const payLocal = tenancyOverLine(S, prop, t).payLocal; /* v676bc - the person's pay, not the tenancy's copy */
       const owedNowLocal = tenantArrearsLocal(S, prop, t); /* ship a - the arrears are one receivable, read through one reader */
       const backRent = owedNowLocal > 0 ? ` The ${formatMoney(owedNowLocal, S.country)} of back rent is still owed.` : '';
+      const endedNote = graceWasRunning ? ' The time you gave them ended here: they found work inside it, so the lease decision is due this month.' : '';
       recordJournal(S, payLocal >= rentNowLocal
-        ? `${t.name} found a new job at ${newEmployer}. Their pay covers the ${formatMoney(rentNowLocal, S.country)} rent on ${prop.name} again from this month.${backRent}${givenTime ? ' Giving them time paid off.' : ''}`
-        : `${t.name} found a new job at ${newEmployer}, but ${formatMoney(payLocal, S.country)} a month does not cover the ${formatMoney(rentNowLocal, S.country)} rent on ${prop.name}, so expect the rent to fall short.${backRent}`, 'money');
+        ? `${t.name} found a new job at ${newEmployer}. Their pay covers the ${formatMoney(rentNowLocal, S.country)} rent on ${prop.name} again from this month.${backRent}${givenTime ? ' Giving them time paid off.' : ''}${endedNote}`
+        : `${t.name} found a new job at ${newEmployer}, but ${formatMoney(payLocal, S.country)} a month does not cover the ${formatMoney(rentNowLocal, S.country)} rent on ${prop.name}, so expect the rent to fall short.${backRent}${endedNote}`, 'money');
     } else if (givenTime) {
       t.graceMonthsLeft -= 1;
       if (t.graceMonthsLeft === 0) {
@@ -1834,6 +1840,8 @@ export function giveTenantTime(S, propId) {
      so a grace two months in read "You gave them 1 month". The count that runs down and the count that was granted are two facts. */
   L.tenant.graceMonthsLeft = 3;
   L.tenant.graceMonthsGiven = 3;
+  /* a fresh grant clears the record of an earlier one ending early, so the card never mixes two grants */
+  L.tenant.graceEndedEarly = null;
   /* v676ck - THE LEASE REMEMBERS THAT IT WAS ANSWERED. Without it the lease end cannot tell a player who never answered from one
      who gave three months and got none, and it wrote the wrong reason for the second. */
   if (L.lease) L.lease.timeGiven = true;

@@ -359,7 +359,12 @@ function renderTenantCardHtml(S, prop) {
    claim nothing about what was given. */
 function graceWords(S, t) {
   const left = Number(t && t.graceMonthsLeft) || 0;
-  if (!(left > 0)) return '';
+  /* v676ct - THE TIME THAT ENDED EARLY IS STILL A FACT ABOUT THE TENANCY. When they find work inside the grace the countdown is
+     cleared, and the card used to say nothing at all, so the three months you gave them looked like they had never existed. */
+  const ended = t && t.graceEndedEarly && Number(t.graceEndedEarly.year) ? t.graceEndedEarly : null;
+  if (!(left > 0)) return ended
+    ? ` · The time you gave them ended in ${MONTH_NAMES[Math.max(0, Math.min(11, (Number(ended.month) || 1) - 1))]} ${ended.year}${ended.employer ? `, when they found work at ${esc(ended.employer)}` : ', when they found work'}`
+    : '';
   const given = Number(t && t.graceMonthsGiven) || 0;
   const months = (n) => `${n} month${n === 1 ? '' : 's'}`;
   const until = graceUntilWords(S, t);
@@ -370,7 +375,10 @@ function graceWords(S, t) {
 function graceUntilWords(S, t) {
   const n = Number(t && t.graceMonthsLeft) || 0;
   if (!(n > 0)) return '';
-  const idx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1) + n - 1;
+  /* v676ct - THE MONTH THE ENGINE WILL END IT, NOT THE LAST MONTH IT RUNS. This read this month plus months-left minus one, which
+     named the last month the grace runs; the engine clears the field in the month after that, so a grant of three months made in
+     May said "until July" and ended in August. One date, computed the way the countdown computes it. */
+  const idx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1) + n;
   const m = ((idx - 1) % 12) + 1, y = Math.floor((idx - 1) / 12);
   return `, until ${MONTH_NAMES[m - 1] || ''} ${y}`;
 }
