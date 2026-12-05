@@ -1084,6 +1084,24 @@ export function npcDeathCause(S, person) {
   return null;
 }
 
+/* v676bm - ONE DEATH, ONE SENTENCE. The card that interrupts play and the
+   line the record keeps were written by two hands, so the same death read
+   "has died at 72 from stroke" on the card and "died at age 72 from stroke"
+   in the diary. Both now come from here, so the words match by construction.
+   The name leads, the relationship follows it the way an obituary sets it,
+   and a death with no recorded cause says so instead of trailing off. */
+export function deathSentence(person, roleLabel) {
+  const name = String(person?.fullName || person?.firstName || 'Someone close').trim();
+  const label = String(roleLabel || '').trim().replace(/^your\s+/i, '');
+  /* "Recruiter, Acme" reads "recruiter at Acme"; "Your mother" reads "mother" */
+  const words = label ? label.replace(/^([^,]+), (.+)$/, '$1 at $2') : '';
+  const who = words ? `${name}, your ${words[0].toLowerCase()}${words.slice(1)},` : name;
+  const age = Number(person?.age);
+  const at = Number.isFinite(age) && age >= 1 ? ` at ${Math.round(age)}` : '';
+  const cause = person?.deathCause ? ` from ${String(person.deathCause).toLowerCase()}` : '';
+  return cause ? `${who} died${at}${cause}.` : `${who} died${at}. The cause is not known.`;
+}
+
 export function handleNpcDeath(S, person) {
   if (!person || !person.alive) return;
   inheritNpcCompanies(S,person);
@@ -1151,13 +1169,12 @@ export function handleNpcDeath(S, person) {
     /* v704 - a death is news: it goes into the record so the monthly
        Gazette prints it. The card handles the estate; the paper says what
        happened, in the same words the record holds. */
-    recordJournalCapped(S, `death_${person.id}`, [`${person.fullName}, your ${String(person.relationLabel || person.role || 'relative').replace(/^Your\s+/i, '').toLowerCase()}, died at age ${person.age}${person.deathCause ? ` from ${String(person.deathCause).toLowerCase()}` : ''}.`], 'milestone', 1);
+    recordJournalCapped(S, `death_${person.id}`, [deathSentence(person, person.relationLabel || person.role)], 'milestone', 1);
     queueScene(S,buildBereavementScene(S,{personId:person.id,year:S.year,funeralShare,country:S.country,inheritedAmount,estateCountry:person.residenceCountry,speakerId:livingSibs[0]?.id||otherParent?.id||null}),true);
   } else {
-    /* v388 (design call, mine): a sentence, not a label in brackets. "Recruiter, X" reads "your recruiter at X". */
-    const rawLabel = String(person.relationLabel || 'acquaintance').trim();
-    const relWords = rawLabel.replace(/^Your\s+/i, '').replace(/^([^,]+), (.+)$/, '$1 at $2').toLowerCase();
-    recordJournalCapped(S, `death_${person.id}`, [`${person.fullName}, your ${relWords}, passed away at age ${person.age}${person.deathCause ? ` from ${String(person.deathCause).toLowerCase()}` : ''}.`], 'milestone', 1);
+    /* v388 (design call, mine): a sentence, not a label in brackets. "Recruiter, X" reads "your recruiter at X".
+       v676bm: the same builder the card uses, so the paper and the record word one death one way. */
+    recordJournalCapped(S, `death_${person.id}`, [deathSentence(person, person.relationLabel || 'acquaintance')], 'milestone', 1);
   }
 }
 
@@ -1932,7 +1949,7 @@ export function buildBereavementScene(S,notice){
  const settle=st=>{st.money.parentEstateReceipts??=[];if(st.money.parentEstateReceipts.some(r=>r.personId===p.id))return;const parent=st.people[p.id],native=Math.max(0,Number(parent.career?.savingsLocal)||0);const amount=Math.min(share,Math.max(0,Math.floor(convertCurrency(native,estateCountry,country,st.year))));if(amount>0){parent.career.savingsLocal=Math.max(0,native-convertCurrency(amount,country,estateCountry,st.year));const relWord=String(p.relationLabel||p.role||'').replace(/^Your\s+/i,'').toLowerCase(),isParent=relWord==='father'||relWord==='mother';moneyEvent(st,Math.round(convertCurrency(amount,country,st.country,st.year)),{line:m=>`You received ${m} as your share of ${isParent?`your ${relWord}'s`:`${p.fullName}'s`} estate.`,label:'Estate cash share from '+p.firstName,category:'inheritance'});}st.money.parentEstateReceipts.push({personId:p.id,amount,country,year:st.year});};
  const answered=st=>!!st.legal.bereavementReplies?.[key];
  const reply=(st,paid)=>{if(answered(st))return;if(paid&&(st.country!==country||st.money.cash<fee))return;if(paid)moneyEvent(st,-fee,{line:m=>`You remembered ${p.fullName}. You paid ${m} as your share of the funeral costs.`,label:'Funeral contribution for '+p.firstName,category:'family'});else recordJournal(st,'You remembered '+p.fullName+'. You did not contribute to the funeral costs.','family');settle(st);st.legal.bereavementReplies??={};st.legal.bereavementReplies[key]={year:st.year,contribution:paid?fee:0,country};};
- return{key,category:'family',speakerId:notice.speakerId,bereavementSnapshot:notice,title:'Remembering '+p.firstName,text:p.fullName+' died at age '+p.age+'. Your share of the funeral costs is '+formatMoney(fee,country)+'. '+estateSentence(S,p,country,share),choices:[{label:'Contribute '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee&&!answered(S),lockReason:()=>answered(S)?'You have already answered this.':S.country!==country?'The funeral costs are settled in '+getCountry(country).name+'. You live in '+getCountry(S.country).name+' now.':cashShortReason(S,fee,country),effect:st=>reply(st,true)},{label:'Remember them · no payment',effect:st=>reply(st,false)}]};
+ return{key,category:'family',speakerId:notice.speakerId,bereavementSnapshot:notice,title:'Remembering '+p.firstName,text:deathSentence(p, p.relationLabel || p.role)+' Your share of the funeral costs is '+formatMoney(fee,country)+'. '+estateSentence(S,p,country,share),choices:[{label:'Contribute '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee&&!answered(S),lockReason:()=>answered(S)?'You have already answered this.':S.country!==country?'The funeral costs are settled in '+getCountry(country).name+'. You live in '+getCountry(S.country).name+' now.':cashShortReason(S,fee,country),effect:st=>reply(st,true)},{label:'Remember them · no payment',effect:st=>reply(st,false)}]};
 }
 export function restoreBereavementScene(S,saved){return saved?.bereavementSnapshot?buildBereavementScene(S,saved.bereavementSnapshot):null;}
 

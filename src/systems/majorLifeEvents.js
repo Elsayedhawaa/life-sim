@@ -9,6 +9,7 @@ import { getAutoInsuranceTier, carCatalogRow } from './economyEngine.js';
 import { clamp } from '../core/rng.js';
 import { queueScene, recordJournal, walletMove } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
+import { deathSentence } from './soulEngine.js';
 
 const CLOSE_ROLES = { mother: 'mother', father: 'father', spouse: 'spouse', child: 'child', sibling: 'sibling' };
 
@@ -123,10 +124,9 @@ export function announceMajorChanges(S, before) {
   for (const [id, b] of Object.entries(before.people)) {
     const p = S.people?.[id];
     if (b.alive && p && !p.alive) {
-      const nm = p.fullName || p.firstName || ROLE_WORD[b.role];
       made.push(announce(S, 'death', {
         title: `${b.role in ROLE_WORD && p.firstName ? `${cap(ROLE_WORD[b.role])}, ${p.firstName}, Has Died` : `${p.firstName || 'Someone close'} Has Died`}`,
-        text: `${nm}, ${ROLE_WORD[b.role]}, has died${p.age >= 1 ? ` at ${p.age}` : ''}${p.deathCause ? ` from ${p.deathCause}.` : '. The cause is not known.'}`,
+        text: deathSentence(p, ROLE_WORD[b.role]),
         personId: id, facts: { role: b.role, age: p.age || null, cause: p.deathCause || null },
         /* the record already has this death, from soulEngine's own line */
         journalCapKey: `death_${id}`,
