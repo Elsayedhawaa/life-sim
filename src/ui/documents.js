@@ -482,9 +482,19 @@ export function computeMonthlyStatement(S) {
     const raw = String(p.label || '');
     if (!raw.startsWith('Business revenue: ')) return p;
     const named = raw.slice('Business revenue: '.length);
-    const label = `Business revenue: ${bookName(named)}`;
-    const shop = (S.career && Array.isArray(S.career.businesses) ? S.career.businesses : [])
-      .find(b => b && !b.dead && bookName(b.name) === bookName(named));
+    /* v676ai - the label now names the city when the shop's own name does not, so the shop is found by its name or by the
+       name-plus-city the line carries, never by a prefix that would match the parent shop and its second shop alike.
+       This is a display transform, the same rule v676h set for the conversion: a month settled before this change keeps its
+       stored label and still prints the place here, and no stored summary is rewritten. */
+    const shops = (S.career && Array.isArray(S.career.businesses) ? S.career.businesses : []).filter(b => b && !b.dead);
+    const rateSuffix = /^(.*?) (\([^()]* at [\d.]+\))$/.exec(named);
+    const coreName = rateSuffix ? rateSuffix[1] : named;
+    const suffix = rateSuffix ? ` ${rateSuffix[2]}` : '';
+    const shop = shops.find(b => bookName(b.name) === bookName(coreName))
+      || shops.find(b => bookName(`${b.name}, ${b.city || ''}`) === bookName(coreName));
+    const place = shop ? String(shop.city || '').trim() : '';
+    const placeSaid = place && bookName(coreName).toLowerCase().includes(place.toLowerCase());
+    const label = `Business revenue: ${bookName(coreName)}${placeSaid || !place ? '' : `, ${place}`}${suffix}`;
     const book = shop ? (shop.figuresCurrency || shop.country || S.country) : null;
     if (!shop || !book || book === S.country || / at [\d.]+\)$/.test(raw)) return { ...p, label };
     const amount = Math.round(Number(p.amount) || 0);

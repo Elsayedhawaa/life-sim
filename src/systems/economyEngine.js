@@ -1053,6 +1053,16 @@ export function businessTaxLineLabel(pl, month, year, note = '') {
   return `${pl.name} (${month}/${year}): ${pl.taxLabel}${note}`;
 }
 
+/* v676ai - EVERY REVENUE LINE SAYS WHERE IT CAME FROM. One shop's name carried no place while its siblings carried Manchester,
+   Edinburgh and Alexandria, so one line in five read "Business revenue: Hawaa Specialty" and the player could not tell which shop
+   it was. The label names the city when the shop's own name does not, and leaves a name that already carries it alone. */
+function revenueName(biz) {
+  const name = String((biz && biz.name) || '');
+  const city = String((biz && biz.city) || '').trim();
+  if (!name || !city) return name;
+  if (name.toLowerCase().includes(city.toLowerCase())) return name;
+  return `${name}, ${city}`;
+}
 /* v676q - the settlement's cash rows are tagged (schema.runSettlementLedger); this is the only caller that opens it. */
 export function settleHouseholdMonth(S) { return runSettlementLedger(() => settleHouseholdMonthRows(S)); }
 function settleHouseholdMonthRows(S) {
@@ -1277,7 +1287,7 @@ function settleHouseholdMonthRows(S) {
         if(formerShares>0){const distribution=Math.round(familyPool*formerShares/100);netDelta-=distribution;summary.living+=distribution;summary.bizLiving+=distribution;for(const co of biz.divorceCoOwners){const person=S.people[co.personId];if(person){person.career??={};person.career.savingsLocal=(person.career.savingsLocal||0)+convertCurrency(distribution*(co.equityPercent/formerShares),S.country,person.residenceCountry||S.country,S.year);}}recordLedgerEntry(S,-distribution,'Divorce business co-owner profit distribution','family','business',0);}
         pl.coOwnerDistribution=Math.round(familyPool*formerShares/100)+(biz.familyCoOwners||[]).reduce((n,c)=>n+Math.round(familyPool*c.equityPercent/100),0);pl.ownerCash=familyPool-pl.coOwnerDistribution-(pl.investorDistribution||0);
         if(pl.investorDistribution>0){netDelta-=pl.investorDistribution;summary.living+=pl.investorDistribution;summary.bizLiving+=pl.investorDistribution;recordLedgerEntry(S,-pl.investorDistribution,`Startup investor profit share. ${biz.name}`,'business','business',0);}
-        addIncome(toHome(pl.revenue), `Business revenue: ${biz.name}${rateNote(pl.revenue)}`);
+        addIncome(toHome(pl.revenue), `Business revenue: ${revenueName(biz)}${rateNote(pl.revenue)}`);
         /* v225 - THE HOUSEHOLD'S BOOK IS HOME MONEY. This branch added the month's costs in the business's own money while the
            line above it added its revenue converted, so a profitable business abroad charged pounds to an Egyptian household
            and the statement had to invent a balancing line to reach the cash. The losing branch (:1268) always converted;
@@ -1301,7 +1311,7 @@ function settleHouseholdMonthRows(S) {
         biz.monthsLosing = (biz.monthsLosing || 0) + 1;
         const unfunded = Math.max(0, Math.round(-pl.net - (pl.fundingUsed || 0)));
         netDelta += toHome(pl.revenue);
-        addIncome(toHome(pl.revenue), `Business revenue: ${biz.name}${rateNote(pl.revenue)}`);
+        addIncome(toHome(pl.revenue), `Business revenue: ${revenueName(biz)}${rateNote(pl.revenue)}`);
         /* v624 - THE MONTH IS PAID ONCE. This used to hand every startup P&L to bizSettlePLs, which the month then
            charges to the household as "Business costs" and business tax, while the reserve paid the same loss through
            fundingUsed: a funded startup paid its month twice. A month the reserve paid anything from is the reserve's
@@ -1350,7 +1360,7 @@ function settleHouseholdMonthRows(S) {
           netDelta += homePosted;
           noteRepatriation(pl.net+(pl.fundingUsed||0), homePosted);
           if(pl.fundingUsed>0)addIncome(toHome(pl.fundingUsed),`Company reserve used, ${biz.name}${rateNote(pl.fundingUsed)}`);
-          addIncome(toHome(pl.revenue), `Business revenue: ${biz.name}${rateNote(pl.revenue)}`);
+          addIncome(toHome(pl.revenue), `Business revenue: ${revenueName(biz)}${rateNote(pl.revenue)}`);
           summary.living += toHome(pl.costs);
           summary.bizLiving += toHome(pl.costs);
           summary.tax += toHome(pl.tax);
@@ -1387,7 +1397,7 @@ function settleHouseholdMonthRows(S) {
           const debtBefore = Number(biz.debtLocal) || 0;
           biz.debtLocal = Math.round((biz.debtLocal || 0) + Math.max(0,pl.costs-(pl.fundingUsed||0)) + fee);
           netDelta += toHome(pl.revenue);
-          addIncome(toHome(pl.revenue), `Business revenue: ${biz.name}${rateNote(pl.revenue)}`);
+          addIncome(toHome(pl.revenue), `Business revenue: ${revenueName(biz)}${rateNote(pl.revenue)}`);
           applyUnpaidWagesMorale(biz); /* W2: unpaid wages sink team morale −10 */
           recordLedgerEntry(S, toHome(pl.costs), `Unpaid ${biz.name} costs, added to business debt (miss ${biz.misses})${rateNote(pl.costs)}`, 'debt', 'loan', toHome(debtBefore + Math.max(0, pl.costs - (pl.fundingUsed || 0))));
           recordLedgerEntry(S, toHome(fee), `Late fee on ${biz.name} unpaid costs (miss ${biz.misses})${rateNote(fee)}`, 'debt', 'loan', toHome(biz.debtLocal));
