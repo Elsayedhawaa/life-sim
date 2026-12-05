@@ -8137,27 +8137,31 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "hospitals": [
-      {
-        "name": "King Faisal Hospital",
-        "payMult": 1.2,
-        "benefits": [
-          "health",
-          "housing"
-        ],
-        "stability": 0.95,
-        "prestige": 5
-      },
-      {
-        "name": "King Fahd Medical City",
-        "payMult": 1.15,
-        "benefits": [
-          "health",
-          "housing"
-        ],
-        "stability": 0.95,
-        "prestige": 5
-      }
-    ],
+        {
+          "name": "King Saud Medical City",
+          "founded": 1956,
+          "payMult": 1,
+          "benefits": [],
+          "stability": 0.72,
+          "prestige": 2
+        },
+        {
+          "name": "King Faisal Hospital",
+          "founded": 1975,
+          "payMult": 1,
+          "benefits": [],
+          "stability": 0.72,
+          "prestige": 2
+        },
+        {
+          "name": "King Fahd Medical City",
+          "founded": 2004,
+          "payMult": 1,
+          "benefits": [],
+          "stability": 0.72,
+          "prestige": 2
+        }
+      ],
     "schools": [
       {
         "name": "American International School Riyadh",

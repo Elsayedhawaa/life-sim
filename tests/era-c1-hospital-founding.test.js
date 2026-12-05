@@ -22,7 +22,10 @@ for (const [name, [year, country]] of Object.entries(YEARS)) {
   assert.ok(!employerCandidates(country, year - 1, 'medicine', 'hospitals').includes(name), `${name} must not be offered in ${year - 1}`);
   assert.ok(employerCandidates(country, year, 'medicine', 'hospitals').includes(name), `${name} is offered from ${year}`);
 }
-for (const n of ['King Faisal Specialist Hospital', 'King Faisal Hospital', 'As-Salam International Hospital', 'Universitätsklinikum Heidelberg', 'Charité Berlin', 'LMU Klinikum Munich', 'Tan Tock Seng Hospital', 'Ministry of Health KSA', 'Kasr Al Ainy Teaching Hospital']) {
+/* era-c1 0049b gated King Faisal Specialist Hospital and King Faisal Hospital at 1975, the year their own About us
+   page states, once a 1956 Saudi hospital (King Saud Medical City) was in the pool. Before that the gate would have
+   emptied the Saudi hospital board for 1960 to 1974, which is why they were held out of 0042. */
+for (const n of ['As-Salam International Hospital', 'Universitätsklinikum Heidelberg', 'Charité Berlin', 'LMU Klinikum Munich', 'Tan Tock Seng Hospital', 'Ministry of Health KSA', 'Kasr Al Ainy Teaching Hospital']) {
   assert.equal(employerFoundedYear(n), null, n + ' stays ungated: predates 1960 or no company or regulator year found');
 }
 console.log('hospital founding ok');

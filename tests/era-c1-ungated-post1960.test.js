@@ -3,10 +3,9 @@
    in the trailing comment of its row in src/data/employerFounded.js and in the commit message. Every year
    here is a brand-existence bound, not the launch of one product: the board may offer the employer from
    the year the company existed, never before.
-   Held out of this patch and named in the commit message: King Faisal Hospital (KFSHRC, 1975 on its own site).
-   The gate is right but the pool has no other Saudi hospital for 1960 to 1974, so gating it deleted 7 to 10
-   rows from each of the sau 1960, 1965, 1970 and 1972 boards. A real pre-1975 Saudi hospital has to go in
-   first, so the row waits for that patch.
+   era-c1 0049b adds the Saudi hospitals: King Saud Medical City 1956 in the pool, then King Faisal Hospital and
+   its full spelling gated at 1975, and King Fahd Medical City at 2004 (inaugurated 2004, foundation stone 1983).
+   Before that, gating King Faisal deleted 7 to 10 rows from each sau board for 1960 to 1972.
    Left ungated, no row, and named in the commit message because no company or regulator page pins a
    founding year: Apotex (only Wikipedia states 1974), Coop Italia, EMS Pharma, DentalPro Group Egypt,
    Design Group International (a LinkedIn profile only), Moral & Partners (its site claims experience
@@ -25,6 +24,8 @@ const ROWS = {
   Enppi: [1978, 'egy', 'petroleum_energy'],
   'Panda Retail Company': [1978, 'sau', 'trades'],
   'Bain UK': [1973, 'gbr', 'consulting'],
+  'King Faisal Hospital': [1975, 'sau', 'surgery'],
+  'King Fahd Medical City': [2004, 'sau', 'surgery'],
   'BCG UK': [1963, 'gbr', 'consulting'],
   'Capgemini UK': [1967, 'gbr', 'consulting'],
 };
@@ -36,7 +37,7 @@ for (const [name, [year, country, track]] of Object.entries(ROWS)) {
   assert.ok(!employerCandidates(country, year - 1, track).includes(name), `${name} must not be offered in ${year - 1}`);
   assert.ok(employerCandidates(country, year, track).includes(name), `${name} is offered from ${year}`);
 }
-for (const n of ['King Faisal Hospital', 'King Faisal Specialist Hospital', 'Apotex', 'Coop Italia', 'EMS Pharma', 'DentalPro Group Egypt', 'Design Group International', 'Moral & Partners', 'Hacettepe University Hospital']) {
+for (const n of ['Apotex', 'Coop Italia', 'EMS Pharma', 'DentalPro Group Egypt', 'Design Group International', 'Moral & Partners', 'Hacettepe University Hospital']) {
   assert.equal(employerFoundedYear(n), null, n + ' stays ungated: no company or regulator page pins its founding year, or it predates the floor');
 }
 console.log('ungated post-1960 founding ok');
