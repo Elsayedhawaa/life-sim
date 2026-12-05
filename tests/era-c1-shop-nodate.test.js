@@ -30,9 +30,9 @@ for (const i of noDate) {
   for (const y of [1970, 1997, 2026]) assert.equal(shopAvailableIn(i, y), false, i.id + ' is on no shelf in ' + y);
 }
 /* the two reasons are distinguishable so the sourcing job can find the ones that could come back */
-const permanent = noDate.filter((i) => i.noDateReason === 'no sourced year');
-const awaiting = noDate.filter((i) => i.noDateReason === 'did not exist in 1997, start year unsourced');
-assert.equal(permanent.length, 18, 'rows with no sourced year at all: ' + permanent.length);
+const permanent = noDate.filter((i) => i.noDateReason === 'sold before 1997, and the year it started is not recorded');
+const awaiting = noDate.filter((i) => i.noDateReason === 'not sold in 1997, and the year it reached shops is not recorded');
+assert.equal(permanent.length, 18, 'rows with no recorded start year: ' + permanent.length);
 assert.equal(awaiting.length, 36, 'rows that exist but not in 1997: ' + awaiting.length);
 
 /* a timeless row is on every shelf and never reads as new */
