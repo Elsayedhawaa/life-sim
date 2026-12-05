@@ -458,6 +458,33 @@ export function shopRentFor(districtName) {
     note: 'no retail row for this district, so the city pair is used and the card says so' };
 }
 
+/* v677 - WHERE A SHOP IS, AS A NUMBER THE DOOR CAN READ. The trade anchor (ventureCatalog.turnoverPerHeadYear) is one
+   national figure per full-time head, so a door read from it alone is city-blind: Manchester and Edinburgh would book the
+   same month. What a landlord charges for a pitch is what the passing trade of that pitch is worth, so the city's shop rent
+   against the United Kingdom median from the same index is the location term: Manchester 18.07 against 15.66, Edinburgh
+   16.75 against 15.66, all GBP a square metre a month. THE PROXY IS A RENT PER SQUARE METRE AND NOT A TRADE MEASURE: no
+   source gives turnover by city, so this stands in for it and is labelled as standing in for it wherever it is used. Both
+   city rows and the United Kingdom figure are the Boxpod Rent Index, December 2026, converted from GBP a square foot a
+   year to GBP a square metre a month (x 10.7639 / 12); the United Kingdom median is GBP 17.46 a square foot a year, so
+   15.66. A country with no reference here reads no term at all and its door stays national, which is a gap and not a
+   measurement. https://www.boxpodcommercialproperty.co.uk/rent-index */
+export const SHOP_RENT_REFERENCE = {
+  gbr: { perSqmMonth: 15.66, source: 'Boxpod Rent Index, Dec 2026, United Kingdom median asking rent GBP 17.46 a sq ft a year x 10.7639 / 12', date: '2026-12' }
+};
+export function shopLocationTerm(cityName, country) {
+  const ref = SHOP_RENT_REFERENCE[String(country || '')];
+  if (!ref || !(ref.perSqmMonth > 0)) return null;
+  const row = shopRentFor(cityName);
+  if (!row || !(row.perSqmMonth > 0)) return null;
+  return {
+    term: row.perSqmMonth / ref.perSqmMonth,
+    rentPerSqmMonth: row.perSqmMonth,
+    referencePerSqmMonth: ref.perSqmMonth,
+    basis: 'rent per square metre against the national median: a location proxy, not a trade measure',
+    source: row.source, referenceSource: ref.source
+  };
+}
+
 const ALEX_DISTRICTS = ['smouha', 'sporting', 'agami', 'miami', 'asafra', 'sidi gaber', 'king mariout', 'ameriya', 'borg el arab', 'maamura', 'rushdy', 'san stefano', 'victoria', 'abu youssef', 'bitash', 'hanoville'];
 
 /* Which city pair a district belongs to. Alexandria districts never read the Cairo shop figure: the two cities are

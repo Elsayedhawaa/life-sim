@@ -7,6 +7,7 @@ import { businessValuation, businessSalvage } from '../data/businessValuation.js
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
 import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, FOOTFALL_TRADES } from '../data/ventureCatalog.js';
+import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
 export { businessValuation } from '../data/businessValuation.js';
 /* ============================================================================
@@ -864,6 +865,28 @@ export function normalizeBusiness(S, biz) {
   return biz;
 }
 
+/* v677 - A SHOP'S DOOR IS ITS TRADE, NOT THE WARD BEHIND IT. ONE-TIME, SILENT, IDEMPOTENT. A shopfront that settles from
+   its catalogue and was built before the anchor moves onto the trade's turnover per head at the reference rota for its
+   floor area, with the street term of its own city. It writes one flag and nothing else: no journal line, no repair line,
+   nothing on screen, and a second run is a no-op because the flag is already set. The counter cap is untouched, so a shop
+   with two people on the floor still hands over what two people can hand over. A v656 launch is skipped: it is already on
+   the national anchor and is not moved by this migration. A home business is skipped: the anchor is a shopfront's street.
+   Returns how many shops it converted, which is 0 on every load after the first. */
+export function migrateShopDoorAnchor(S) {
+  if (!S || !S.career || !Array.isArray(S.career.businesses)) return 0;
+  let converted = 0;
+  for (const biz of S.career.businesses) {
+    if (!biz || biz.dead || biz.doorAnchoredV677 === true) continue;
+    if (biz.demandAnchorV656 === true) continue;
+    if (!FOOTFALL_TRADES.has(String(biz.typeId || ''))) continue;
+    if (!settlesFromCatalog(biz.typeId)) continue;
+    if (!biz.premises || String(biz.premises.kind || 'home') === 'home') continue;
+    biz.doorAnchoredV677 = true;
+    converted++;
+  }
+  return converted;
+}
+
 export function migrateBusinesses(S) {
   if (!S || !S.career) return S;
   if (!Array.isArray(S.career.businesses)) S.career.businesses = [];
@@ -883,6 +906,8 @@ export function migrateBusinesses(S) {
   /* v560 - every premises carries the floor it is paying for, including the ones saved before there was an area. */
   for (const b of S.career.businesses) ensurePremisesSize(b);
   repriceStaffWagesOnce(S);
+  /* v677 - a shop's door is its trade, not a census ward: converted once, silently, and a no-op after that */
+  migrateShopDoorAnchor(S);
   /* v577 - A SHOP ABROAD KEEPS ITS OWN BOOKS. Once, on load: a business trading in a country other than the currency its books
      are kept in moves onto that country's money, at that year's rate; its rent is re-derived from its own city's rent table;
      its fixed other-cost line is priced at that country's scale; and its roster's wages are brought onto the current formula
@@ -1998,6 +2023,22 @@ function restockRateItems(cat) {
   return items.map(it => ({ ...it, units: Math.round((Number(it.units) || 0) * k) }));
 }
 
+/* v677 - WHICH LIMIT IS BINDING, IN THE STATE AND IN A SENTENCE. The chain already works out whether the street or the
+   counter stopped the month, but the answer lived only as a word on the month's own record and nothing said it in words a
+   player could read BEFORE spending wages. A hire into a shop that already serves everything its street brings costs money
+   and sells nothing, and that has to be readable before the hire rather than after a month of losses. 'people' means the
+   street binds (the shop serves all that walks past), 'service' means the counter does (more trade outside than the floor
+   can hand over), 'stock' means the shelf ran out. */
+const DOOR_LIMIT_WORDS = {
+  people: 'The street is the limit: this shop serves everything that walks past it, so another person on the floor would add wages and not customers.',
+  service: 'The counter is the limit: more trade walks past than the people on the floor can serve, so another person on the floor would sell more.',
+  stock: 'The shelf is the limit: the shop ran out of what it sells before the month was over.'
+};
+export function doorLimitLine(chain) {
+  const limit = chain && chain.limit ? String(chain.limit) : '';
+  return { limit: limit || 'not recorded', sentence: DOOR_LIMIT_WORDS[limit] || '' };
+}
+
 export function computeBusinessMonth(S, biz, opts = {}) {
   ensureExtendedState(S);
   normalizeBusiness(S, biz);
@@ -2135,9 +2176,25 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      figure, its source and its date). This is the level the district modulates around; a non-catalogue venture never reads it.
      v663 - AT THE TRADE'S REFERENCE ROTA, NOT THE PLAYER'S HEADCOUNT: the door is the shop's demand and the rota only caps
      what it can serve, so hiring a bigger team raises wages and not takings (ventureCatalog.referenceRotaFor). */
-  const anchorMonthlyRevenue = settlesFromCatalog(biz.typeId) && biz.demandAnchorV656 === true
+  /* v677 - THE DOOR OF A SHOP THAT WAS BUILT BEFORE THE ANCHOR. A shop opened since v656 was priced on the trade's turnover
+     per full-time head and hired that trade's reference rota, so its door and its counter were built together. A shop that
+     predates the anchor was never priced on a trade at all: its door was a census ward's residents times three, so a
+     Manchester shop traded on Chorlton and an Edinburgh one on Broughton and two identical units booked months 3.5 times
+     apart. The migration below puts those shops on the same anchor the launches use, once, silently.
+     THE STREET TERM. The anchor is one national figure per head, so a door read from it alone is city-blind. The city's own
+     shop rent against the United Kingdom median from the same index is the location term (propertyMarket.shopLocationTerm,
+     which says in its own comment that it is a rent-per-metre proxy and not a trade measure). It does not move a shop whose
+     counter binds first, which is most of them; what it does is give two cities two different ceilings for the day the
+     counter is big enough to serve the street. A v656 launch keeps the national anchor it was priced on: the term is read
+     only for a shop this migration converts. */
+  const doorAnchoredV677 = biz.doorAnchoredV677 === true;
+  const anchorBaseLocal = settlesFromCatalog(biz.typeId) && (biz.demandAnchorV656 === true || doorAnchoredV677)
     ? anchoredShopMonthlyDemand(biz.country || S.country, S.year, biz.typeId, biz.premises?.areaM2)
     : 0;
+  const doorStreet = doorAnchoredV677 && anchorBaseLocal > 0
+    ? shopLocationTerm(biz.city || biz.premises?.city, biz.country || S.country)
+    : null;
+  const anchorMonthlyRevenue = doorStreet ? Math.round(anchorBaseLocal * doorStreet.term) : anchorBaseLocal;
   seedShelfIfNeeded(S, biz, () => {
     /* the same month, priced on a copy with nothing on the shelf: the units it would sell tell the seed how big the
        shop's trade is now. The copy is thrown away. */
@@ -2332,6 +2389,8 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   };
   if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain || unknownChain(); }
   else { pl.chain = unknownChain(); }
+  /* v677 - the binding limit rides with the month, in the state and in a sentence the card can print */
+  pl.doorLimit = doorLimitLine(pl.chain);
   if (shopCeil && shopCeil.d.ok) pl.districtCeiling = { district: shopCeil.d.district, ceiling: Math.round(shopCeil.ceilingMonthly), shops: shopCeil.shops, pool: Math.round(shopCeil.d.poolMonthly), limited: !!shopCeil.limited, chain: Math.round(shopCeil.chainMonthly), shareOfPool: shopCeil.shareOfPool };
   biz.lastPL = pl;
   /* ONE ROW PER MONTH. The month can be settled twice on the player path (a preview run, then the real one), and each
