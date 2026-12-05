@@ -17,7 +17,8 @@ test('v676 an estate-funded family does not keep a savings-flagged home or car',
   assert.ok(h.price > 1000 || h.id === 'x', 'upgrade path is live');
   S.housing.mode = 'parents'; syncParentAssets(S);
   const cat = getHousingFor('egy', S.year).find(x => x.id === dad.assets.home.id);
-  assert.equal(S.housing.currentHomeName, cat ? cat.name : String(dad.assets.home.kind), 'his housing reads the family home name');
+  assert.ok(S.housing.currentHomeName.startsWith(cat ? cat.name : String(dad.assets.home.kind)), 'his housing reads the family home name');
+  if (cat && cat.city !== S.city) assert.ok(S.housing.currentHomeName.endsWith(cat.city), 'a home in another city carries its city');
   assert.equal(S.housing.currentShape, dad.assets.home.kind, 'and its shape');
   const again = syncParentAssets(S);
   assert.equal(again, 0, 'a second sync adds nothing');

@@ -1325,8 +1325,11 @@ export function syncParentAssets(S) {
          ever bought, whatever their savings or the player's gifts. */
       const firstHome = !p.assets.home && !est;
       const up = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, R, S.year)) })).filter(x => x.price > cur * 2 && x.price > 0 && (firstHome ? x.price <= base * 0.60 : (x.price <= base * 0.25 && (est || base >= x.price * 4))) && room(x.price, cur)).sort((x, y) => y.price - x.price);
+      /* v676: the family's home is in the family's city. Another city's home is taken only when none here fits, and the line says where. */
+      const famCity = String(p.city || S.city || ''), local = up.filter(x => x.h.city && x.h.city === famCity), elsewhere = !local.length && up.length && up[0].h.city && up[0].h.city !== famCity;
+      if (local.length) up.splice(0, up.length, ...local);
       if (up.length) { const t = up[0]; if (!est) p.career.savingsLocal = base - t.price; const had = !!p.assets.home; p.assets.home = { id: t.h.id, kind: t.h.kind, tier: t.h.tier, price: t.price, country: R, year: S.year, estate: est };
-        n++; if (seeded) { const d = `${t.h.tier ? t.h.tier + ' ' : ''}${String(t.h.kind || 'home').replace(/_/g, ' ')}`; recordJournal(S, `${word} ${had ? 'moved the family into a better home' : 'bought a home'}: ${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d} worth ${formatMoney(t.price, R)}${est ? ' (part of the family estate, no cash paid out)' : ''}.`, 'family'); } }
+        n++; if (seeded) { const d = `${t.h.tier ? t.h.tier + ' ' : ''}${String(t.h.kind || 'home').replace(/_/g, ' ')}`; recordJournal(S, `${word} ${had ? 'moved the family into a better home' : 'bought a home'}: ${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d}${elsewhere ? ` in ${t.h.city}` : ''} worth ${formatMoney(t.price, R)}${est ? ' (part of the family estate, no cash paid out)' : ''}.`, 'family'); } }
     }
     if (mism(p.assets.car)) continue;
     const curC = assetIn(p.assets.car, R, S.year), baseC = pool() + (est ? 0 : curC);
@@ -1347,7 +1350,7 @@ export function syncParentAssets(S) {
     const kp = S.people[keeper], rec = kp?.alive ? kp.assets?.home : null;
     if (rec && rec.id) {
       const cat = getHousingFor(rec.country || S.country, S.year).find(h => h.id === rec.id);
-      const nm = cat?.name || String(rec.kind || 'home').replace(/_/g, ' ');
+      const nm0 = cat?.name || String(rec.kind || 'home').replace(/_/g, ' '), nm = cat?.city && cat.city !== String(kp.city || S.city || '') ? `${nm0}, ${cat.city}` : nm0; /* another city's home carries its city, never its bare area name */
       const sh = rec.kind || cat?.kind;
       if (S.housing.currentHomeName !== nm) { S.housing.currentHomeName = nm; n++; }
       if (sh && S.housing.currentShape !== sh) S.housing.currentShape = sh;
