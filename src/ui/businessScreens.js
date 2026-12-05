@@ -2167,11 +2167,16 @@ export function renderLaunchScreen(S, bp, uiState) {
      fresh launch of the same trade beside it, so two different months both read "A month" and neither said which it was. Where a
      month has settled, this screen prints that month - the card's own record, through the same writer - and says which month it
      was; where none has, it says the figure is the month as it opens. */
+  /* v676cr - THE FRAME TELLS THE TRUTH ABOUT THE STATE. This screen is opened for a business he already runs as well as for one he
+     has not opened yet, and on the first it still said "To open ... paid when it opens" over a choice of districts: the plan for a
+     shop that is already trading. A record that has settled a month is his running business, so the top of its screen says what it
+     did last month and where it trades, and the district choices - which price a door he has not taken - are not printed. */
   const settledPL = (() => {
     const pl = bp && bp.lastPL;
     return pl && ['revenue', 'costs', 'tax', 'net'].every(k => typeof pl[k] === 'number' && Number.isFinite(pl[k])) ? pl : null;
   })();
   const pmSettled = !!settledPL;
+  const runsNow = pmSettled;
   const pm = settledPL || (preview && preview.pl ? preview.pl : null);
   /* the rows are the settle's own lines, and the bottom line is their sum: whatever the month charges beyond goods, wages,
      the manager and rent goes in one named line, so the card can never print a total that is not its parts */
@@ -2229,6 +2234,10 @@ export function renderLaunchScreen(S, bp, uiState) {
     </div>
     ${licenceNote}
     ${company ? `<div class="bd-hero"><div><span>To open</span><strong>${money(S, openTotal, country)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`
+    : runsNow ? `<div class="bd-hero ${Math.round(pm.net) < 0 ? 'is-bad' : 'is-good'}">
+      <div><span>Last month, ${esc(monthName(pm.year, pm.month))}</span><strong>${signed(S, Math.round(pm.net), country)}</strong></div>
+      <em>${esc(['Trading', bp.city || S.city || ''].filter(Boolean).join(' · '))}</em>
+    </div>`
     : (() => {
       /* v672b: the month's figure prints once on this screen, in the table's bottom line and in the way rows that compare it. The
          hero says what opening costs, which nothing else on the screen totals. Its tone stays the quick signal of whether the month
@@ -2243,13 +2252,13 @@ export function renderLaunchScreen(S, bp, uiState) {
       <em>${esc([verdict, where].filter(Boolean).join(' · '))}</em>
     </div>`;
     })()}
-    ${stockNote}
-    ${rentNote}
-    ${staffNote}
-    ${company ? '' : `${districtRows ? `${sectionHead('Where it trades')}
+    ${runsNow ? '' : stockNote}
+    ${runsNow ? '' : rentNote}
+    ${runsNow ? '' : staffNote}
+    ${company ? '' : `${(districtRows && !runsNow) ? `${sectionHead('Where it trades')}
     ${districtRows}` : ''}
     ${sectionHead(pmSettled ? 'The month that settled' : 'The month')}
-    ${pmSettled ? `<div class="bd-note">${esc(monthName(pm.year, pm.month))}, the month this one last traded. Its card reads the same month.</div>`
+    ${pmSettled ? `<div class="bd-note">The same month its card carries, line for line.</div>`
       : (pm ? `<div class="bd-note">As it opens: the first month's takings and costs, before any month of this one has settled. Its card reads a month once one has.</div>` : '')}
     ${pm ? districtMonth : opens(headMonth)}`}
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
