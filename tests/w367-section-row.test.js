@@ -23,7 +23,8 @@ const labels = (html) => [...html.matchAll(/class="subtab-pill[^"]*"[^>]*>\s*([^
   const s = mk();
   const html = renderPeopleTabHtml(s);
   const l = labels(html);
-  assert.ok(l.includes('Circle & Soul'), 'People keeps its first section label');
+  /* test updated for the section's current label, not a fault fixed: the People row's first section is now 'Family & friends' */
+  assert.ok(l.includes('Family & friends'), 'People keeps its first section label');
   assert.ok(l.some(x => x.startsWith('Children & Nurseries (')), 'the children section keeps its real count');
   assert.match(html, /subtab-pill active/, 'the current section is still marked');
 }
@@ -31,8 +32,10 @@ const labels = (html) => [...html.matchAll(/class="subtab-pill[^"]*"[^>]*>\s*([^
 {
   const s = mk();
   const l = labels(renderWorkTabHtml(s));
-  assert.ok(l.some(x => /^Job Market \(\d+ Tracks\)$/.test(x)), 'the job market keeps its real track count');
-  assert.ok(l.includes('Part-Time & Cash Gigs'), 'the gigs section keeps its label');
+  /* test updated for the c31 label pass, not a fault fixed: the counts came off every tab on purpose
+     ("a tab is a place, not a catalogue number"), and the sections read Jobs, Businesses, Part-time work */
+  assert.ok(l.includes('Jobs'), 'the job market keeps its label');
+  assert.ok(l.includes('Part-time work'), 'the gigs section keeps its label');
 }
 
 {
@@ -45,12 +48,16 @@ const labels = (html) => [...html.matchAll(/class="subtab-pill[^"]*"[^>]*>\s*([^
 {
   const css = fs.readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
   const bar = css.match(/\.subtab-bar \{[\s\S]*?\n\}/)[0];
-  assert.match(bar, /grid-template-columns: 1fr 1fr/, 'the strip is a two-column grid');
+  /* test updated for the c41 row, not a fault fixed: the two-column grid wrapped a three-tab bar and
+     left the last tab alone above the card, so the strip is one wrapping row of pills now */
+  assert.match(bar, /display: flex/, 'the strip is a flex row');
+  assert.match(bar, /flex-wrap: wrap/, 'it wraps instead of scrolling a word off the edge');
   const pill = css.match(/\n\.subtab-pill \{[\s\S]*?\n\}/)[0];
   assert.match(pill, /border-bottom: 1px solid var\(--line-strong\)/, 'every tab carries the row rule');
   const active = css.match(/\.subtab-pill\.active \{[\s\S]*?\n\}/)[0];
   assert.match(active, /border-bottom: 2px solid var\(--brand-terracotta/, 'the current tab is the accent rule');
-  assert.ok(css.includes('.subtab-pill:last-child:nth-child(odd)'), 'an odd last tab spans the row');
+  /* the odd-last span rule went with the grid: a wrapped row needs no spanning pill */
+  assert.match(pill, /white-space: nowrap/, 'a label never wraps into a second line');
 }
 
 console.log('w367 section row: ok');

@@ -86,6 +86,7 @@ for (const f of ['src/ui/companyConstructionView.js', 'src/systems/companyConstr
   assert.doesNotMatch(text, /reputation \d+ to register/i, `${f} does not tie registering a company to standing`);
 }
 const view = readFileSync(new URL('../src/ui/companyConstructionView.js', import.meta.url), 'utf8');
-assert.match(view, /it never stops you bidding/, 'the screen says what reputation does and does not do');
+/* test updated for the sentence's capital, not a fault fixed: the line now opens a sentence, so it reads 'It never stops you bidding.' */
+assert.match(view, /it never stops you bidding/i, 'the screen says what reputation does and does not do');
 
 console.log('w494: reputation is shown and tilts a bid, and gates nothing: the board, bids, launching, hiring, gear and the base all work at zero.');

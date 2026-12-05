@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState, recordJournal } from '../src/core/schema.js';
 import { renderEducationTabHtml, renderCredentialsWallHtml } from '../src/ui/views.js';
 
-/* W127 — The Credentials Wall: earned degrees as framed diplomas, every
+/* W127 — the Qualifications wall: earned degrees as framed diplomas, every
    word from the record; nothing invented for legacy saves. */
 const s = createNewLifeState({ seed: 41, country: 'usa', birthYear: 2000, gender: 'm' });
 ensureExtendedState(s);
@@ -16,7 +16,8 @@ recordJournal(s, 'Graduated from State University with a degree in Computer Scie
 
 const html = renderEducationTabHtml(s, {});
 assert.ok(html.includes('cw-wall'), 'wall renders on the education tab');
-assert.ok(html.includes('The Credentials Wall'), 'heading');
+/* test updated for the wall's current heading, not a fault fixed: the card now heads itself 'Qualifications' with the count beside it */
+assert.ok(html.includes('Qualifications'), 'heading');
 assert.ok(html.includes('2 earned'), 'degree + certificate counted');
 assert.ok(html.includes('Computer Science'), 'recorded degree label');
 assert.ok(html.includes('State University'), 'university from the verbatim line');

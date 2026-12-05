@@ -38,7 +38,8 @@ for (const [country, age] of CASES) {
   /* funded, so the gift, visit and ask verbs are offered as buttons rather than as "you cannot afford it" pills */
   S.money.cash = Math.max(Number(S.money.cash) || 0, 500000);
   const html = renderPeopleTabHtml(S, {});
-  const cards = html.split('<div class="npc-card">').slice(1);
+  /* test updated for the card's id anchor, not a fault fixed: the card opens `<div class="npc-card" id="person-...">` now, so splitting on the bare tag found no cards. */
+  const cards = html.split(/<div class="npc-card"[^>]*>/).slice(1);
   assert.ok(cards.length > 0, `${country} ${age}: no person cards`);
   for (const card of cards) {
     cardsChecked++;

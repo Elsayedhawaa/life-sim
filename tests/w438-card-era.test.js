@@ -51,7 +51,8 @@ assert.ok(names('deu', 1978).length > 0, 'Germany has a card in 1978');
   assert.ok(sc && sc.text.includes(perk), 'benefit scene lists the catalog perk of the hidden card (spec still found)'); assert.equal(S.creditCards.length, 1, 'held card kept'); }
 /* promotion: applyPromotion stores the next rung level and restore compares it */
 {
-  const mkP = () => { const S = mk('usa', 1978); S.career.employed = true; S.career.job = { track: 'data_science', level: 1, title: 'x', employer: 'X', monthsInRole: 12, performance: 95 }; S.career.trackExperience = { data_science: 20 }; return S; };
+  /* test updated for the era table, not a fault fixed: data_science is not on the board until 2008, so a 1978 fixture on it has no ladder and the top-rung line is right. The fixture takes accounting, which has five rungs in 1978. */
+  const mkP = () => { const S = mk('usa', 1978); S.career.employed = true; S.career.job = { track: 'accounting', level: 1, title: 'x', employer: 'X', monthsInRole: 12, performance: 95 }; S.career.trackExperience = { accounting: 20 }; return S; };
   const S = mkP(); const r = applyPromotion(S); assert.equal(r.ok, true, r.msg);
   const st = ensureJobActionState(S);
   assert.equal(st.promotion.rungLevel, 2, 'stores job.level + 1');
