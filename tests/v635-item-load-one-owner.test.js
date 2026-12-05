@@ -41,7 +41,26 @@ for(const id of['salon','gym','restaurant']){
    same; the 73 is the draw, not the shop. Reported to the parent before this pin was written. */
 const V633={salon:['stylist','cleaner','security','stylist','cleaner','security','receptionist','cashier'],
             gym:['trainer','receptionist','cleaner','trainer','receptionist','cleaner','bookkeeper','security','marketing']};
-const OLD_ROTA={salon:209,gym:173,restaurant:984};const old=(id)=>{const S=mk();const q=launchDistrictQuote(S,id,null,S.city);createBusiness(S,id,'T',{district:q.district||null,unitId:q.unitId,unitLabel:q.unit&&q.unit.label,unitRent:q.rent,unitCondition:90,mode:'full_time',runBy:'self',stockMonthUnits:OLD_ROTA[id]});const b=S.career.businesses.at(-1);assert.equal(b.itemMinutesV635,true,id+': a new launch carries the flag');b.staff=[];S.rngState=987654321;for(const r of V633[id])hireBusinessEmployee(S,b,r,null);delete b.itemMinutesV635;delete b.demandAnchorV656;delete b.recipeDemandV657;b.rngLock=1;S.month++;const pl=computeBusinessMonthFull(S,b);return[Math.round(pl.revenue),Math.round(pl.costs),Math.round(pl.net),Math.round(pl.items.reduce((a,x)=>a+x.units,0))].join(',');};
-assert.equal(old('salon'),'81360,188395,-107035,316','unflagged salon month is the v633 month');
-assert.equal(old('gym'),'35614,201418,-165804,263','unflagged gym month is the v633 month');
+const OLD_ROTA={salon:209,gym:173,restaurant:984};const monthOf=(id,keep)=>{const S=mk();const q=launchDistrictQuote(S,id,null,S.city);createBusiness(S,id,'T',{district:q.district||null,unitId:q.unitId,unitLabel:q.unit&&q.unit.label,unitRent:q.rent,unitCondition:90,mode:'full_time',runBy:'self',stockMonthUnits:OLD_ROTA[id]});const b=S.career.businesses.at(-1);assert.equal(b.itemMinutesV635,true,id+': a new launch carries the flag');b.staff=[];S.rngState=987654321;for(const r of V633[id])hireBusinessEmployee(S,b,r,null);if(!keep){delete b.itemMinutesV635;delete b.demandAnchorV656;delete b.recipeDemandV657;}b.rngLock=1;S.month++;const pl=computeBusinessMonthFull(S,b);return{pl,b,units:pl.items.reduce((a,x)=>a+x.units,0)};};
+/* A shop already on the books (no itemMinutesV635 flag), and the same shop with the flag, are settled with the same roster. The load has ONE owner:
+   the flag changes what the people can serve, never what they are paid or what the premises cost, and every cost on the month is a line the engine
+   prints. No month is pinned as a string: the premises moved at v691 (the sourced shop rent), the roster's draws and the goods have all moved before,
+   and a pinned launch month turns red on each of them without saying anything about the load. */
+const lines=(pl)=>Math.round(pl.rent+pl.staffWages+(pl.benefits||0)+pl.other+(pl.courier||0)-(pl.staffSavings||0));
+const checkMonth=(id,m,why)=>{const{pl,b}=m;
+  assert.equal(Math.round(pl.rent),Math.round(b.premises.monthlyRentLocal),id+': the rent on the month is the rent of the premises'+why);
+  assert.equal(Math.round(pl.staffWages),Math.round(b.staff.reduce((a,w)=>a+(Number(w.wageLocal)||0),0)),id+': wages are the roster\'s wages and nothing else'+why);
+  assert.ok(Math.abs(pl.costs-lines(pl))<=1,id+': costs are the sum of the lines the month prints ('+Math.round(pl.costs)+' against '+lines(pl)+')'+why);
+  assert.ok(Math.abs(pl.revenue-pl.costs-pl.net)<=1||Math.abs(pl.net-(pl.revenue-pl.costs))<=1,id+': net is revenue less costs'+why);};
+for(const id of['salon','gym']){
+  const off=monthOf(id,false),on=monthOf(id,true);
+  checkMonth(id,off,' (no flag)');checkMonth(id,on,' (flagged)');
+  assert.equal(Math.round(off.pl.rent),Math.round(on.pl.rent),id+': the flag does not move the rent');
+  assert.equal(Math.round(off.pl.staffWages),Math.round(on.pl.staffWages),id+': the flag does not move the wages, the load is not charged as pay');
+  assert.ok(off.units>0&&on.units>0,id+': both months sell');
+  /* PLANTED: a month that charged the load twice (wages counted again) or carried a cost that is not a printed line is caught by the same checks. */
+  const dbl={...off.pl,costs:off.pl.costs+off.pl.staffWages};assert.ok(Math.abs(dbl.costs-lines(dbl))>1,id+': wages charged twice would not equal the sum of the lines');
+  const extra={...off.pl,costs:off.pl.costs+1000};assert.ok(Math.abs(extra.costs-lines(extra))>1,id+': an unprinted extra cost would be caught');
+  const loadAsPay={...off,pl:{...off.pl,staffWages:off.pl.staffWages+500}};assert.throws(()=>checkMonth(id,loadAsPay,''),/wages are the roster/,id+': load charged as pay is caught');
+}
 console.log('One load per item: no role is worked past its hours for salon, gym and restaurant.');

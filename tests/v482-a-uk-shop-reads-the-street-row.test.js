@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
-const { listCommercialPremises } = await import('../src/systems/businessPremises.js');
+const { listCommercialPremises, commercialRentPerSqm } = await import('../src/systems/businessPremises.js');
 const { shopRentFor, eraFactor } = await import('../src/data/propertyMarket.js');
 
 const bare = (country, city) => ({ country, city, year: 1998, month: 5, housing: { properties: [] }, career: { businesses: [] }, money: { cash: 1e9 } });
@@ -33,13 +33,33 @@ assert.match(edi.rentBasis, /22 Edinburgh/, 'Edinburgh names its own sample');
 /* The figures the desk held before this change, so the movement is on the record: 315 in both cities. */
 assert.ok(man.monthlyRentLocal > 315 && edi.monthlyRentLocal > 315, 'both read dearer than the source-less 315 baseline');
 
-/* 2. Egypt is untouched: its own commercial sheet answers first, so the sourced-row path never runs there. */
-const cai = shop45(bare('egy', 'Cairo'), 'Cairo', 'egy');
-const alex = shop45(bare('egy', 'Alexandria'), 'Alexandria', 'egy');
-assert.equal(cai.rentPerSqm, 75, `Cairo is still the New Cairo sheet at this era: ${cai.rentPerSqm}`);
-assert.equal(cai.monthlyRentLocal, 3375, `Cairo 45 m2: ${cai.monthlyRentLocal}`);
-assert.equal(alex.rentPerSqm, 27, `Alexandria is still its own sheet: ${alex.rentPerSqm}`);
-assert.equal(alex.monthlyRentLocal, 1215, `Alexandria 45 m2: ${alex.monthlyRentLocal}`);
+/* 2. v691: a shop in ANY city with a sourced row pays that row, converted by the same era factor every property figure uses, Egypt included.
+   The Egyptian commercial sheet no longer answers first for a shop (it gave a 45 m2 shop a pitch's rate per square metre). The rate is read
+   from shopRentFor and eraFactor, the way the Manchester and Edinburgh lines above read them; no figure is written into the test. */
+const rowCities = [['gbr', 'Manchester'], ['gbr', 'Edinburgh'], ['egy', 'Cairo'], ['egy', 'Alexandria']];
+const noRow = [];
+for (const [country, city] of rowCities) {
+  const row = shopRentFor(city);
+  const u = shop45(bare(country, city), city, country);
+  if (!row || row.country !== country) { noRow.push(city); continue; }
+  const f = eraFactor(country, 1998);
+  assert.equal(u.rentPerSqm, Math.round(row.perSqmMonth * f * 100) / 100, `${city} shop pays its sourced row (${row.perSqmMonth} a m2) through the era factor: ${u.rentPerSqm}`);
+  assert.equal(u.monthlyRentLocal, Math.round(u.rentPerSqm * 45), `${city} 45 m2: ${u.monthlyRentLocal}`);
+  assert.equal(u.rentBasis, row.source, `${city} names the source it read`);
+}
+assert.deepEqual(noRow, [], 'every city asserted above has a sourced row; a city that loses its row belongs in the no-row group, which is read from the data, not listed by hand');
+/* 2b. A pitch is not a shop: a stall trade's 6 m2 pitch keeps the commercial sheet's rate and is priced off it, not off the city's shop row.
+   (There is no separate pitch-fee figure in the desk: the pitch is the sheet rate times its own small area.) */
+{ const S = bare('egy', 'Cairo'); const units = listCommercialPremises(S, 'Cairo', 'egy', 'egy', { typeId: 'fruit_stall' }, null);
+  const shop = units.find(u => u.family === 'shop' && u.areaM2 === 45), pitch = units.find(u => u.family === 'stall');
+  assert.ok(shop && pitch, 'a stall trade is offered a shop and a pitch');
+  assert.equal(pitch.rentPerSqm, commercialRentPerSqm(S, 'Cairo', 'egy', 'shop').perSqm, 'the pitch reads the commercial sheet rate');
+  assert.notEqual(pitch.rentPerSqm, shop.rentPerSqm, 'and not the shop row');
+  assert.equal(pitch.monthlyRentLocal, Math.round(pitch.rentPerSqm * pitch.areaM2), 'its rent is its own rate over its own area');
+  assert.ok(pitch.monthlyRentLocal < shop.monthlyRentLocal, 'a 6 m2 pitch costs less a month than a 45 m2 shop'); }
+/* PLANTED: the rule is not vacuous. A desk that let the sheet answer first for a shop would give Cairo's shop the sheet rate, which differs from the sourced row. */
+assert.notEqual(commercialRentPerSqm(bare('egy', 'Cairo'), 'Cairo', 'egy', 'shop').perSqm, cai0().rentPerSqm, 'the sheet rate and the shop the desk quotes are different numbers, so reading the sheet for a shop would be caught');
+function cai0() { return shop45(bare('egy', 'Cairo'), 'Cairo', 'egy'); }
 
 /* 3. A row from another country is not a price. A UK business with no city of its own reads the player's Cairo, and
    before the country tag that gave it Cairo's 1,286 a square metre in pounds. */
@@ -53,4 +73,4 @@ assert.equal(shopRentFor('Manchester').country, 'gbr');
 assert.equal(shopRentFor('Cairo').country, 'egy');
 assert.equal(shopRentFor('Nowhere'), null, 'a city with no row returns null, not a neighbour figure');
 
-console.log(`v482 desk: Manchester ${man.monthlyRentLocal}, Edinburgh ${edi.monthlyRentLocal}, Cairo ${cai.monthlyRentLocal} unchanged, no-city UK ${homeless.monthlyRentLocal}`);
+console.log(`v482 desk: Manchester ${man.monthlyRentLocal}, Edinburgh ${edi.monthlyRentLocal}, Cairo ${cai0().monthlyRentLocal}, no-city UK ${homeless.monthlyRentLocal}`);
