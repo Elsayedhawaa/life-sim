@@ -270,8 +270,11 @@ import { renderEditorialSketchSvg, renderSocialConstellationSvg } from './editor
 import {
   renderPassportDocumentHtml,
   renderMarriageContractHtml,
-  renderMonthlyCashflowSlipHtml
+  renderMonthlyCashflowSlipHtml,
+  renderMonthlyStatementHtml,
+  computeMonthlyStatement
 } from './documents.js';
+import { heldStatements, describeHeldMonths } from '../systems/householdStatements.js';
 import {
   renderBitlifePropertyShapeSvg,
   renderAllPropertyFloorsHtml,
@@ -5424,6 +5427,28 @@ function renderBlockedAccountHtml(S) {
   `;
 }
 
+/* v676p - THE MONTH SELECTOR. The slip prints the month that last closed. Closed months are kept by v676o from the push forward,
+   so this lets him read one back: the figures are the ones printed then, nothing is rebuilt and nothing is invented for a month
+   the store never saw. The control exists only when there is an older month to choose, and the line under it says which months
+   are held (once). The net worth block is live, so it is printed on the latest slip only. */
+export function renderStatementWithHistoryHtml(S, uiState) {
+  const latest = computeMonthlyStatement(S);
+  const key = (x) => `${x.month}/${x.year}`;
+  const idx = (x) => x.year * 12 + x.month;
+  const older = heldStatements(S).filter(x => key(x) !== key(latest)).sort((a, b) => idx(b) - idx(a));
+  const wanted = String((uiState && uiState.stmtMonth) || '');
+  const picked = wanted ? older.find(x => key(x) === wanted) : null; /* a month no longer held falls back to the latest */
+  const heldLine = `<p class="muted" id="stmt-held" style="margin:6px 0 8px">${esc(describeHeldMonths(S))}</p>`;
+  const select = older.length
+    ? `<div class="catalog-filter-bar"><select class="filter-select" data-filter="stmtMonth" aria-label="Statement month">
+        <option value="" ${picked ? '' : 'selected'}>${esc(key(latest))} (latest)</option>
+        ${older.map(x => `<option value="${esc(key(x))}" ${picked && key(picked) === key(x) ? 'selected' : ''}>${esc(key(x))}</option>`).join('')}
+      </select></div>`
+    : '';
+  const slip = picked ? renderMonthlyStatementHtml(S, picked, { held: true }) : renderMonthlyStatementHtml(S, latest);
+  return select + heldLine + slip;
+}
+
 export function renderFinanceTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   recordFinanceHistorySnapshot(S); // v2.13 W4: one net-worth snapshot per year, recorded on render
@@ -5455,7 +5480,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         <h2>${icon('finance', 18)} Monthly Ledger & Inflation (${esc(cObj.name)})</h2>
         <span class="hud-pill mono">CPI Inflation: ${infPct.toFixed(1)}%/yr</span>
       </div>
-      ${renderMonthlyCashflowSlipHtml(S)}
+      ${renderStatementWithHistoryHtml(S, uiState)}
       ${(() => {
         /* v2.18 W2 — the Finance tab states each business's last-month
            net from businessLastMonthNet, the one source of truth the
