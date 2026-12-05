@@ -198,8 +198,19 @@ function renderTenantCardHtml(S, prop) {
     : sum.market.state === 'rising' ? 'the rise in rents' : 'flat rents';
   /* v676t - the line says when the answer is due, in the same words the card uses. */
   const renewalDue = leaseRenewalDeadline(S, prop);
+  /* v676ar - ONE SENTENCE, WHOLE. The renewal block used to end its sentence at the point where the tenant leaves and
+     then hang the rent off the full stop: "Answer before May 1998 closes, or they leave. at 11,643 EGP/mo (condition
+     32% ...)". The rent belonged to the sentence the last edit took the verb out of, so it gets a verb of its own, and
+     the heading closes with a full stop instead of running into the sentence after it. The lease branch, which was
+     already whole, keeps its shape. */
+  const renewalNow = sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered;
+  const rentNote = `condition ${Math.round(sum.conditionPct)}% and ${esc(rentCycleWords)} are already in that rent`;
+  const rentFigure = `<strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong>`;
   const leaseLine = t ? `
-    <div style="margin:6px 0"><strong>${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? 'Renewal waiting for your answer' : `Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left`}</strong> <span class="muted">${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? `The 12-month lease is up: renew, raise the rent or sell with the tenant in place, or they leave and the home is empty.${renewalDue ? ` ${esc(renewalDue.text)}` : ''} ` : 'of a 12-month lease '}at <strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> (condition ${Math.round(sum.conditionPct)}% and ${esc(rentCycleWords)} are already in that rent).</span></div>` : '';
+    <div style="margin:6px 0">${renewalNow
+      ? `<strong>Renewal waiting for your answer.</strong> <span class="muted">The 12-month lease is up: renew, raise the rent or sell with the tenant in place, or they leave and the home is empty.${renewalDue ? ` ${esc(renewalDue.text)}` : ''} The rent is ${rentFigure}; ${rentNote}.</span>`
+      : `<strong>Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left</strong> <span class="muted">of a 12-month lease at ${rentFigure} (${rentNote}).</span>`}
+    </div>` : '';
 
   const damageHtml = openDamage.length ? `
     <div style="margin:6px 0">
