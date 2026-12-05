@@ -6783,7 +6783,10 @@ function renderShoppingMallSubtabHtml(S, uiState) {
       ` : ''}
 
       ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${eraSel === 'new' ? `Nothing launched in ${S.year}.` : eraSel === 'ending' ? `Nothing stops being sold in ${S.year}.` : q ? 'No item matches that search.' : `Nothing in this category is on sale in ${S.year}.`}</p>` : ''}
-      ${filtered.slice(0, 28).map((it, idx) => {
+      ${/* v676j - THE GRID PRINTS EVERY ITEM THE HEADER COUNTS (play tester, 5 Dec 2026). The header read "575 items" and the
+            grid printed 28 of them, with no way to reach the other 547: nine of thirty-seven watches, 542 of 570 items on All.
+            Every filtered item is printed now, so the count and the cards are one list. */''}
+      ${filtered.map((it, idx) => {
         const pLocal = shopItemPriceLocal(S, it); /* v413: the ONE era-aware price - card, charge and quotes never drift */
         const affordCash = S.money.cash >= pLocal;
         const wished = (S.shopWishlist || []).some(w => w.catalogId === it.id);
