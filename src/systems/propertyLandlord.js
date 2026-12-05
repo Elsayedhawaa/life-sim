@@ -337,10 +337,29 @@ export function writeStoredRent(S, prop) {
    the same reason, and this runs once per save the way it does. */
 export function alignStoredRentToLease(S) {
   if (!S || !S.housing || !Array.isArray(S.housing.properties)) return 0;
-  S.migrations = S.migrations || {};
-  if (S.migrations.v676RentAlignment) return 0;
-  S.migrations.v676RentAlignment = true;
   let n = 0;
+  /* v676bw - A LEASE THAT CARRIES NO RENT AT ALL IS WRITTEN FROM THE RENT IN FORCE, ONCE, AND SAID NOWHERE. v676bc stopped the load
+     pass freezing a lease with no last charge, which is right: the month tick has the real charge in hand and freezes it there. But a
+     save that is only opened never reaches the tick, so his three live tenancies kept a lease with no rent while the property stored
+     6,009 / 21,266 / 73,513 from the old typed yield: the copy and the rent the lease stands at disagreed, and v676aw-one-rent-one-writer
+     went red from fc278cf3. The alignment is where the copy is already made to follow the lease, so it is where a lease with nothing to
+     follow is given the rent in force - the same figure the card, the arrears path and the ledger read for that home. It writes no line,
+     like the rest of this pass: nothing a player can see changes, because every screen was already reading the rent in force. */
+  for (const prop of S.housing.properties) {
+    const L = prop && prop.landlord;
+    if (!L || !L.tenant || !prop.rentedOut || prop.tenantMode === 'short_term') continue;
+    if (Number(L.lease && L.lease.rentNative) > 0) continue;
+    const inForce = Math.round(Number(effectiveMonthlyRentNative(S, prop)) || 0);
+    if (!(inForce > 0)) continue;
+    writeRentInForce(S, prop, inForce);
+    const Lf = normalizeLandlordState(S, prop);
+    Lf.lease = Lf.lease || {};
+    Lf.lease.signedYear = Lf.lease.signedYear || S.year;
+    n += 1;
+  }
+  S.migrations = S.migrations || {};
+  if (S.migrations.v676RentAlignment) return n;
+  S.migrations.v676RentAlignment = true;
   for (const prop of S.housing.properties) {
     const L = prop && prop.landlord;
     const rent = Math.round(Number(L && L.lease && L.lease.rentNative) || 0);
