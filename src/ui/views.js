@@ -1995,7 +1995,15 @@ function renderTenantsCardHtml(S) {
       : tenantArrearsLocal(S, prop, t) > 0 ? (() => {
           const gross = tenantArrearsLocal(S, prop, t);
           const held = Math.round(Number(prop.landlord && prop.landlord.deposit && prop.landlord.deposit.held ? prop.landlord.deposit.amountLocal : 0) || 0);
-          const share = held > 0 && held < gross ? `, including the ${formatMoney(held, S.country)} deposit you hold against it` : '';
+          /* v676cs - THE DEPOSIT IS HELD AGAINST THE DEBT, NOT INSIDE IT. The row said "owes 446,698 EGP, including the 140,086
+             deposit you hold against it", which says the deposit is part of the rent owed. It is not: the arrears balance is rent
+             and only rent - his villa's journal adds one month's rent at a time, 57,370 then 113,271 then 169,006 up to 446,698
+             over eight months - and the deposit is a separate pot the engine pays the arrears out of when the tenancy ends
+             (propertyLandlord.js, endTenancy: arrears first, then damage, then the rest returns). So the row says what the
+             deposit is: held against the debt, and what it would leave if they went. */
+          const share = held <= 0 ? ''
+            : held >= gross ? `, and the ${formatMoney(held, S.country)} deposit you hold covers it`
+              : `, with the ${formatMoney(held, S.country)} deposit you hold against it, which would leave ${formatMoney(gross - held, S.country)} if they went`;
           return `owes ${formatMoney(gross, S.country)}${share}${lateBit ? `, ${lateBit}` : ''}`;
         })()
       : lateBit ? `${lateBit}, paid up` : 'pays on time';

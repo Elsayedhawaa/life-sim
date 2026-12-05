@@ -19,7 +19,7 @@ S.housing.properties = [{
 
 const text = renderPeopleTabHtml(S, {}).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 /* v676co - the larger total names the deposit it includes, so the balance, the deposit share and the count all sit on the line */
-assert.match(text, /Rents New Town Georgian Terrace, 40 months, owes 536,702 EGP, including the 11,643 EGP deposit you hold against it, 9 late payments\./, 'the tenants line carries the balance, the deposit share and the count of missed months: ' + text.slice(0, 600));
+assert.match(text, /Rents New Town Georgian Terrace, 40 months, owes 536,702 EGP, with the 11,643 EGP deposit you hold against it, which would leave 525,059 EGP if they went, 9 late payments\./, 'the tenants line carries the balance, the deposit share and the count of missed months: ' + text.slice(0, 600));
 assert.ok(!/owes 536,702 EGP\./.test(text), 'and not the balance on its own with the count left off');
 
 /* A tenant who owes nothing still reads the count, as before. */

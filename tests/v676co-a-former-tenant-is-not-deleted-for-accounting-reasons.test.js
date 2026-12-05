@@ -60,6 +60,6 @@ const block = (txt) => { const i = txt.indexOf('Former tenants who still owe you
   assert.ok(gross > held && held > 0, 'the fixture has arrears larger than the deposit: ' + gross + ' vs ' + held);
   const row = people(S);
   assert.ok(row.includes(`owes ${new Intl.NumberFormat('en-US').format(gross)} EGP`), 'People prints the gross: ' + row.slice(row.indexOf('Sophie'), row.indexOf('Sophie') + 200));
-  assert.match(row, new RegExp(`, including the ${new Intl.NumberFormat('en-US').format(held)} EGP deposit you hold against it`), 'and names the deposit share: ' + row.slice(row.indexOf('Sophie'), row.indexOf('Sophie') + 260));
+  assert.match(row, new RegExp(`, with the ${new Intl.NumberFormat('en-US').format(held)} EGP deposit you hold against it`), 'and names the deposit share: ' + row.slice(row.indexOf('Sophie'), row.indexOf('Sophie') + 260));
 }
 console.log('ok v676co a former tenant is not deleted for accounting reasons');

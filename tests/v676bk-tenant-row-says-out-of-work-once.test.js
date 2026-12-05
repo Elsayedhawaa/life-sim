@@ -15,7 +15,7 @@ const sophie = rowOf(text, 'Sophie Turner', 'Luke Walker');
 assert.equal((sophie.match(/out of work/g) || []).length, 1, 'out of work is said once in the row: ' + sophie);
 assert.match(sophie, /out of work, was a Driver at NHS Guy's & St Thomas'\./, 'and the job is still named as what it was');
 /* v676co - the larger total now names the deposit inside it, so the standing carries the balance, the deposit share and the count */
-assert.match(sophie, /Rents New Town Georgian Terrace[^,]*, 56 months, owes 536,702 EGP, including the 4,308 EGP deposit you hold against it, 6 late payments\./, 'the standing carries the balance, the deposit share and the count: ' + sophie);
+assert.match(sophie, /Rents New Town Georgian Terrace[^,]*, 56 months, owes 536,702 EGP, with the 4,308 EGP deposit you hold against it, which would leave 532,394 EGP if they went, 6 late payments\./, 'the standing carries the balance, the deposit share and the count: ' + sophie);
 assert.ok(!/56 months, out of work/.test(sophie), 'and no longer repeats the job in the standing');
 
 /* a tenant with a job: unchanged */
