@@ -30,7 +30,10 @@ const open = openBook(html);
 /* parent ruling, 5 Dec 2026: the book keeps the header and drops the begin line's sentence, which the diary prints as its
    own dated entry. Test updated for that ruling, not a fault fixed. */
 assert.ok(!open.includes('A new chapter begins:'), 'the open book does not reprint the begin line');
-assert.ok(html.includes('shelf-open-when'), 'the book still carries its header line: when the chapter began and the age');
+/* v676i (parent ruling, 5 Dec 2026): the card keeps "Cairo, 1998. You are 27." and drops the meta line under it, which said the
+   year and the age a second time and disagreed about the age. Test updated for that ruling, not a fault fixed. */
+assert.ok(html.includes('shelf-open-meaning'), 'the book keeps the line that says where and when');
+assert.ok(!html.includes('shelf-open-when'), 'and no second header line under it');
 assert.ok(html.includes('shelf-open-title'), 'and the chapter it is reading');
 for (const p of pages) assert.ok(!open.includes(p), 'no page is reprinted in the open book: ' + p);
 /* v676e (parent ruling, 5 Dec 2026): a chapter caught up on a render is a migration, not a page of his life, so the count is the

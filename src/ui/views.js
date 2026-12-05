@@ -986,7 +986,6 @@ function renderChapterShelfHtml(S, chapter) {
   const startMonth = beginEntry && Number(beginEntry.month) ? Number(beginEntry.month) : null;
   const startAge = beginEntry && beginEntry.age != null && Number.isFinite(Number(beginEntry.age)) ? Number(beginEntry.age)
     : (startYear == null ? null : Math.max(0, startYear - Number((S.player && S.player.birthYear) || S.birthYear || startYear)));
-  const whenLine = startYear == null ? '' : `${startMonth ? `${MONTH_NAMES[(startMonth - 1) % 12]} ` : ''}${startYear}${startAge == null ? '' : ` · age ${startAge}`}`;
 
   const currentIdx = Math.max(0, LIFE_CHAPTERS.findIndex(c => c.id === chapter.id));
   return `
@@ -1017,7 +1016,9 @@ function renderChapterShelfHtml(S, chapter) {
         <div class="shelf-open-kicker">Now reading</div>
         <h3 class="shelf-open-title">${esc(chapter.name)}</h3>
         <p class="shelf-open-meaning">${esc(chapter.place || chapter.meaning)}</p>
-        ${whenLine ? `<div class="muted mono shelf-open-when">${esc(whenLine)}</div>` : ''}
+        ${/* v676i - ONE LINE SAYS WHERE AND WHEN (parent ruling, 5 Dec 2026). The card printed "Cairo, 1998. You are 27."
+             and then a meta line under it, "May 1998 · age 28", which said the year twice and the age twice, and disagreed
+             with the first line about the age. The place line stays; the meta line under it is gone. */''}
         <div class="shelf-pages">
           ${morePages > 0 ? `<div class="muted shelf-more">… and ${morePages} more page${morePages === 1 ? '' : 's'} in the record below.</div>`
             : '<div class="muted" style="padding:6px 0">This chapter has just opened. Its first page is still being written.</div>'}
