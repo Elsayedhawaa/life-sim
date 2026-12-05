@@ -5,7 +5,8 @@ const v = fs.readFileSync(new URL('../src/ui/views.js', import.meta.url), 'utf8'
 const l = fs.readFileSync(new URL('../src/ui/propertyLandlord.js', import.meta.url), 'utf8');
 assert.ok(!v.includes("Zoning: ${esc(pl.zoning || 'residential')}"), 'raw zoning id printed');
 assert.ok(!v.includes("Long-Term Tenant'}]"), 'bracketed tenant tag');
-assert.ok(!v.includes("replace(/_/g, ' '))}"), 'finish id printed with underscores swapped');
+assert.ok(!v.includes("(pr.finishing || 'standard').replace(/_/g"), 'finish id printed with underscores swapped');
+assert.ok(v.includes('finishWord(pr.finishing)'), 'the finish line goes through finishWord');
 assert.ok(!v.includes('nl-cc-deep">Deep'), 'DEEP badge on the start screen');
 assert.ok(!l.includes("months' rent ·)"), 'deposit fragment');
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
