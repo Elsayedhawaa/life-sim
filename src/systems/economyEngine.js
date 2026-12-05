@@ -29,7 +29,7 @@ import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses
    ========================================================================== */
 
 import { clamp, rand, chance } from '../core/rng.js';
-import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, recordLedgerEntry, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
+import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, recordLedgerEntry, runSettlementLedger, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
 import { householdSeason } from '../data/seasonCalendar.js';
 import { applyOldRentTenancy } from '../data/egyOldRent.js';
 import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
@@ -1033,7 +1033,9 @@ export function businessTaxLineLabel(pl, month, year, note = '') {
   return `${pl.name} (${month}/${year}): ${pl.taxLabel}${note}`;
 }
 
-export function settleHouseholdMonth(S) {
+/* v676q - the settlement's cash rows are tagged (schema.runSettlementLedger); this is the only caller that opens it. */
+export function settleHouseholdMonth(S) { return runSettlementLedger(() => settleHouseholdMonthRows(S)); }
+function settleHouseholdMonthRows(S) {
   reviewPersonalReceivables(S);
   if(S)reconcilePlayerLease(S);
   /* v2.15 W3 — the monthly settlement refills social energy. Placed

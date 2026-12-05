@@ -1071,6 +1071,25 @@ export function setJournalReaction(S, entryId, reaction) {
    moved ('cash' | 'savings' | 'card' | 'bnpl' | 'loan' | 'gold' | 'fx'); `delta`
    is the change in that account's balance. Summing lines with account === 'cash'
    reconciles exactly to the cash movement — other accounts are audit, not cash. */
+/* v676q - WHICH CASH ROWS ARE THE MONTH'S SETTLEMENT. The household statement is built from the settlement alone (pay, rent in,
+   business books, housing, living, debt, support). The ledger also holds everything the player does in the open month and
+   everything else that lands (zakat, a purchase, a tenant's deposit returned), stamped to the month it truly happened in. A row
+   written INSIDE the settlement, and only there, carries settlement: true, so "the statement net equals the settlement rows
+   for that month" is a check that can be made exactly. There is ONE writer: recordLedgerEntry reads settlementOpen, and
+   settlementOpen is raised in ONE place, runSettlementLedger, which only economyEngine.settleHouseholdMonth calls. Nothing else
+   may set the field. A row from before this change has no field, and settlementCashNet says "not known" for such a month. */
+let settlementOpen = 0;
+export function runSettlementLedger(fn) {
+  settlementOpen += 1;
+  try { return fn(); } finally { settlementOpen -= 1; }
+}
+/* the net of the cash rows the settlement wrote for a month, or null when none of that month's rows carry the tag
+   (a save from before the tag, or a month whose rows have left the 400-row ledger): the caller must not compare then */
+export function settlementCashNet(S, month, year) {
+  const rows = (S && Array.isArray(S.ledger) ? S.ledger : []).filter(r => r && r.account === 'cash' && r.settlement === true && r.month === month && r.year === year);
+  if (!rows.length) return null;
+  return Math.round(rows.reduce((n, r) => n + (Number(r.delta) || 0), 0) * 100) / 100;
+}
 export function recordLedgerEntry(S, delta, label, category = 'general', account = 'cash', balanceAfter = null) {
   if (!S || !Array.isArray(S.ledger)) return;
   const d = Math.round((Number(delta) || 0) * 100) / 100;
@@ -1086,7 +1105,8 @@ export function recordLedgerEntry(S, delta, label, category = 'general', account
     account,
     delta: d,
     balanceAfter: balanceAfter == null ? S.money.cash : balanceAfter,
-    currency: cObj.currency
+    currency: cObj.currency,
+    ...(settlementOpen > 0 && account === 'cash' && category === 'monthly_settlement' ? { settlement: true } : {})
   });
   if (S.ledger.length > 400) S.ledger.length = 400;
 }

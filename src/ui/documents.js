@@ -688,7 +688,7 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
           + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))} (school year ${esc(String(c.schoolYear))}), ${c.payer === 'family' ? "paid from your family's savings" : c.payer === 'self' ? 'paid from your own money' : 'waived: neither you nor your family could pay it'}</span><strong class="figs">${c.payer === 'waived' ? 'waived' : money(Math.round(Number(c.amount) || 0), c.country)}</strong></div>`).join('')
           + `<div class="muted" style="margin-top:4px">The school fee is charged once, in the month the school year rolls over, so it is not divided into monthly amounts. Anything taken from your own money has already left your cash.</div>`;
       })()}
-      ${opts.held ? '' : (() => {
+      ${opts.held ? `<div class="muted" style="padding:8px 0 2px">Payments you made during the month, and deposits returned, are in the ledger, not on this statement.</div>` : (() => {
         /* P4 - WHAT MOVED YOUR NET WORTH, by component, under the statement. Each row is one of the named parts net worth is made of,
            and the rows add up to the change in the figure the game reports: if they did not, this block would be wrong, not the number.
            "Owed to you" is shown at what it is counted at, with the face value beside it when the two differ. */
