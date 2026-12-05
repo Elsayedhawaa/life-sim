@@ -253,7 +253,9 @@ export function createNewLifeState(opts = {}) {
       remittanceMonthlyLocal: 0,
       remittedHomeEgpTotal: 0, // Lifetime total sent home to family, in EGP (v2.16 W2: helped_family) — recorded at each send, never backfilled
       lifestyleMode: 'comfortable', // frugal | comfortable | generous | lavish
-      lastMonthSummary: { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0 }
+      lastMonthSummary: { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0 },
+      householdStatements: [], /* v676o - each closed month's household statement, as printed; see systems/householdStatements.js */
+      householdStatementFailures: 0
     },
 
     housing: {
@@ -1209,6 +1211,31 @@ export function receivableCountedLocal(S, r) {
   const available = Math.max(0, Math.floor(convertCurrency(native, p.residenceCountry || S.country, r.country || S.country, S.year)));
   return Math.min(face, available);
 }
+/* v676o - HELD HOUSEHOLD STATEMENTS: THE SHAPE, AND THE REPAIR ON LOAD.
+   S.money.householdStatements holds one record per closed month, the figures the slip printed. A save from before this has
+   no array; one that was hand-edited or damaged can hold anything. The repair makes a missing or non-array value an empty
+   array and touches nothing else: entries are never deleted on load, and every reader goes through isHeldStatement, so a
+   malformed entry is skipped rather than allowed to break a screen. */
+export function isHeldStatement(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return false;
+  if (!Number.isInteger(x.month) || x.month < 1 || x.month > 12 || !Number.isInteger(x.year) || typeof x.country !== 'string') return false;
+  if (x.nothingSettled === true) return true;
+  const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  const rows = (a) => Array.isArray(a) && a.every(l => l && typeof l === 'object' && num(l.amount));
+  if (!rows(x.incomeLines)) return false;
+  const h = x.household;
+  if (!h || typeof h !== 'object' || !num(h.hh) || !num(h.baseHousehold) || !rows(h.shape)) return false;
+  const b = x.businesses;
+  if (b != null && (typeof b !== 'object' || !num(b.total) || !rows(b.lines) || (b.other != null && (typeof b.other !== 'object' || !num(b.other.amount))))) return false;
+  if (!Array.isArray(x.feeCharges)) return false;
+  return num(x.incomeTotal) && num(x.depositHeld) && num(x.serviceCharge) && num(x.remainder) && num(x.netTotal);
+}
+export function repairHouseholdStatements(S) {
+  if (!S || !S.money || typeof S.money !== 'object') return;
+  if (!Array.isArray(S.money.householdStatements)) S.money.householdStatements = [];
+  if (!Number.isFinite(S.money.householdStatementFailures)) S.money.householdStatementFailures = 0;
+}
+
 export function netWorthLines(S) {
   const lines = [];
   if (!S) return lines;
@@ -1957,6 +1984,7 @@ export function ensureExtendedState(S, opts) {
 }
 function ensureExtendedStateInner(S, opts) {
   if (!S) return S;
+  try { repairHouseholdStatements(S); } catch (_) {}
   /* ONE OWNER FOR A HOME'S VALUE, applied on load: the field is written by propertyValue.js only, so a
      save written by six different formulas opens with the one number. */
   try {

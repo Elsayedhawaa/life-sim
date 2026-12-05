@@ -78,6 +78,7 @@ import { buildBreakdownScene } from '../systems/carBreakdowns.js';
 import { snapshotMajor, announceMajorChanges, tickCarCrashes, restoreMajorScene } from '../systems/majorLifeEvents.js';
 
 import { readSave, writeSave } from './saveSafety.js';
+import { recordHouseholdStatement } from '../systems/householdStatements.js';
 
 /* A career review or warning is about one job. Once that job is gone it is a no-op that would keep blocking the turn. */
 function careerSnapshotSceneStale(S,scene){
@@ -553,6 +554,9 @@ export function advanceSingleTurn(S) {
       tickShopWearOut(S); /* v405 — one 'your item is failing' scene a month, repair or replace is the player's call */
       tickMarriageAndFamilyMonthly(S);
       tickPeopleAutonomy(S);
+      /* v676o - the month has closed, so the statement the slip now prints is kept. Last in the turn on purpose: it is the figures
+         the screen shows after the whole turn, and it can never stop the month closing (it catches, counts and returns). */
+      recordHouseholdStatement(S);
     }
     /* v2.18 W3 — the new year's net-worth snapshot is recorded here, at
        the end of the year-crossing turn, after the January settlement
