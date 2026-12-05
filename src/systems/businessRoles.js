@@ -354,6 +354,9 @@ export function stampMonthEffects(S, biz) {
 /* ------------------------------------------------------------------ */
 /* Training — costs money, raises skill by a real, stated amount.      */
 /* ------------------------------------------------------------------ */
+/* ONE OWNER FOR THE EMPTY ROSTER LINE. The hiring desk says it, and a branch's Team tab says the same sentence when nobody is
+   on its roster, so the two screens cannot drift apart. */
+export const NO_STAFF_LINE = 'No staff yet, it is just you.';
 export const TRAIN_SKILL_GAIN = 8;
 export const TRAIN_COST_FACTOR = 0.5; /* half a month's wage */
 export const TRAIN_MAX_SKILL = 95;
@@ -503,7 +506,7 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
      ("repeat customers 0%") is the same dead text as the zeroes above. */
   if (Math.round(eff.repeatRateDelta * 100) !== 0) effectParts.push(`repeat customers ${eff.repeatRateDelta > 0 ? '+' : ''}${Math.round(eff.repeatRateDelta * 100)}%`);
   const effectSummary = biz.enterprise?'Core roles add operating capacity. All hires add recurring payroll.':biz.tech?'Engineers build the product; sales bring users; support reduces churn.':staff.length === 0
-    ? 'No staff yet, it is just you.'
+    ? NO_STAFF_LINE
     : effectParts.length ? `Staff ${effectParts.join(', ')} this month.` : '';
   const rows = staff.length === 0
     ? `<div class="muted">No role employees yet. Hire below; wages come out of the business every month. Managers are listed separately.</div>`

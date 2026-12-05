@@ -38,7 +38,7 @@ import { launchDistrictQuote, launchRotaCapacity } from '../systems/businessPrem
 import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
-import { renderStaffListHtml, roleLabel, trainingCostFor, TRAIN_SKILL_GAIN } from '../systems/businessRoles.js';
+import { renderStaffListHtml, roleLabel, trainingCostFor, TRAIN_SKILL_GAIN, NO_STAFF_LINE } from '../systems/businessRoles.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
 import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
 import { renderBranchesHtml } from '../systems/businessBranches.js';
@@ -1558,6 +1558,9 @@ function brandDeskHtml(S, biz) {
     brandConditionsHtml(growth) ? sectionHead('Breaking out') + brandConditionsHtml(growth) : ''
   ].join('');
 }
+/* THE HIRING DESK'S NAME, in one place: the More menu prints it, and an empty branch roster's way out prints it. */
+const HIRING_DESK_LABEL = 'Hiring and shifts';
+
 function moreHtml(S, biz, area) {
   const back = `<button class="bd-back" data-action="biz-tab" data-area="more">‹ More</button>`;
   const wrap = (title, html) => `<div class="bd-deep">${back}${sectionHead(title)}<div class="bd-legacy">${stripProse(html) || '<div class="bd-empty">Nothing here for this business</div>'}</div></div>`;
@@ -1601,7 +1604,7 @@ function moreHtml(S, biz, area) {
        drops it there. */
     ['more-site', 'Site', 'plots, sites, crews, tenders'],
     ['more-operating', 'Operating', 'suppliers, stock, quality, production'],
-    ['more-team', 'Hiring and shifts', 'search, interview, train, promote'],
+    ['more-team', HIRING_DESK_LABEL, 'search, interview, train, promote'],
     ['more-manager', 'Manager', 'who runs it, on what wage'],
     ['more-premises', 'Premises', 'rent, move, repair'],
     ['more-brand', 'Brand and marketing', 'spend, reach, customers'],
@@ -1671,7 +1674,12 @@ function renderBranchArea(S, branch, area) {
   /* THE BRANCH SELLS ITS OWN GOODS. Its Products tab printed the overview; the branch carries its own lastPL, so the
      products desk renders from that month, the same desk the parent shop gets. */
   if (area === 'products') return productsHtml(S, branch, pl);
-  if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => branchStaffRowHtml(S, branch, e, country)).join('')}`;
+  if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).length
+      ? (branch.staff || []).map(e => branchStaffRowHtml(S, branch, e, country)).join('')
+      /* v715 - AN EMPTY BRANCH ROSTER SAYS SO AND OFFERS THE WAY OUT. Three zeros and then the tab ended, which reads as finished
+         rather than empty. The sentence is the hiring desk's own (NO_STAFF_LINE, one owner for both screens) and the control
+         opens that desk, so the player does not have to go and find More. */
+      : `<div class="bd-empty">${esc(NO_STAFF_LINE)}</div><button class="bd-link" data-action="biz-tab" data-area="more-team">${esc(HIRING_DESK_LABEL)}</button>`}`;
   if (area === 'places') {
     /* v611 - THE BRANCH'S DOOR IS ITS OWN MONTH'S TOO, read the same way the parent shop's is. */
     const branchChain = (pl && pl.chain) || currentChainFor(S, branch, { year: S.year });
