@@ -1269,7 +1269,9 @@ export function receivableCountedLocal(S, r) {
   const face = Math.max(0, Math.round(Number(r && r.balance) || 0));
   if (!String((r && r.id) || '').startsWith('receivable_prop_')) return face;
   const p = S.people && S.people[r.personId];
-  if (!p) return face;
+  /* A RENT DEBT WITH NO BORROWER ON THE BOOKS COUNTS AT NOTHING. It used to count at face, which put money in net worth that
+     nothing can collect: the whole point of this rule is that a rent debt is worth what the debtor actually holds. */
+  if (!p) return 0;
   const native = Math.max(0, Number(p.career && p.career.savingsLocal) || 0);
   const available = Math.max(0, Math.floor(convertCurrency(native, p.residenceCountry || S.country, r.country || S.country, S.year)));
   return Math.min(face, available);
@@ -1313,7 +1315,12 @@ export function netWorthLines(S) {
      savings (settlePersonalReceivable pays no more than they have), so counting the full face value put money in net worth that
      could never arrive: a jobless tenant owing 532,394 added 532,394 to his net worth. A rent debt (a receivable_prop_* record)
      counts min(balance, the debtor's savings); a personal loan still counts at face value, and the deceased write-off is unchanged. */
-  { let owed = 0; for(const r of S.money.personalReceivables||[])if(r.status==='open'&&S.people[r.personId]?.alive)owed+=receivableCountedLocal(S,r); put('receivables','Money people owe you',owed); }
+  /* A LIVE TENANCY'S ARREARS ARE NOT COUNTED IN NET WORTH. The debt is real and it is on the tenant's card, but counting it here
+     the month the arrears move onto a receivable would lift his net worth by the whole balance with no line saying so: on his save
+     that is about 934,000 EGP on the first month played. It enters net worth when the tenancy ends and the debt becomes a claim
+     against a person, which is the rule that was already there. */
+  { const live = (r) => !!r.propId && (S.housing?.properties||[]).some(p=>p.id===r.propId&&p.landlord?.tenant?.personId===r.personId);
+    let owed = 0; for(const r of S.money.personalReceivables||[])if(r.status==='open'&&S.people[r.personId]?.alive&&!live(r))owed+=receivableCountedLocal(S,r); put('receivables','Money people owe you',owed); }
   const circle=S.gamiya;if(circle?.active&&Number.isFinite(circle.paidTotal))put('gamiya',circle.receivedPot?'Gam\'iya still to pay':'Gam\'iya paid in',circle.receivedPot?-(Math.max(0,circle.totalMonths-circle.currentMonth)*circle.monthlyContribution+(circle.arrears||0)):circle.paidTotal);
   const pen=S.career?.market?.pension;if(pen)put('pension','Pension',Math.max(0,Number(pen.pot)||0)+Math.max(0,Number(pen.paidOut?.remaining)||0));
   put('certificates', 'Certificates', (S.money.certificates || []).reduce((n, cd) => n + (Number(cd.principal) || 0), 0));

@@ -27,26 +27,26 @@ const v = 4000000;
 const rentOf = (S, p) => Math.round(L.effectiveMonthlyRentLocal(S, p) * 0.88);
 const run = (owedMonths, months = 10) => {
   const { S, p } = scene(); const t = L.normalizeLandlordState(S, p).tenant;
-  t.relationship = 79; t.reliability = 100; t.arrearsLocal = Math.round(owedMonths * rentOf(S, p));
+  t.relationship = 79; t.reliability = 100; L.setTenancyArrearsLocal(S, p, t, Math.round(owedMonths * rentOf(S, p)));
   const start = t.relationship; const trail = [];
   for (let i = 0; i < months; i++) { S.month++; if (S.month > 12) { S.month = 1; S.year++; } L.landlordRentForMonth(S, p); trail.push(t.relationship); }
   return { S, p, t, start, trail };
 };
 const clean = run(0), behind = run(34);
-assert.ok(behind.t.arrearsLocal > 3 * rentOf(behind.S, behind.p), 'the behind tenant is still more than three months in arrears');
+assert.ok(L.tenantArrearsLocal(behind.S, behind.p, behind.t) > 3 * rentOf(behind.S, behind.p), 'the behind tenant is still more than three months in arrears');
 assert.ok(behind.t.relationship < 50, `34 months behind no longer reads good after ten months: ${behind.trail.join(', ')}`);
 assert.ok(clean.t.relationship - behind.t.relationship >= 20, `same dice, same tenant: owing 34 months costs at least 20 points over ten months (${clean.t.relationship} against ${behind.t.relationship})`);
 assert.ok(behind.trail.every((v, i) => i === 0 || v <= behind.trail[i - 1]), `no month returns a point while the debt stands over three months: ${behind.trail.join(', ')}`);
 /* below the line nothing changes: one month owed still gets the on-time month's point back, or the late month's loss */
 {
   const a = run(1, 3), b = run(0, 3);
-  assert.ok(a.t.arrearsLocal < 3 * rentOf(a.S, a.p), 'one month owed stays under the line over these three months');
+  assert.ok(L.tenantArrearsLocal(a.S, a.p, a.t) < 3 * rentOf(a.S, a.p), 'one month owed stays under the line over these three months');
   assert.deepEqual(a.trail, b.trail, 'under three months owed the score moves exactly as it does with none: ' + a.trail + ' vs ' + b.trail);
 }
 /* the card */
 {
   const { S, p } = scene(); const t = L.normalizeLandlordState(S, p).tenant;
-  t.relationship = 79; t.lateMonths = 6; t.arrearsLocal = 272997;
+  t.relationship = 79; t.lateMonths = 6; L.setTenancyArrearsLocal(S, p, t, 272997);
   /* a tenant six late months in, in his twentieth month here: the card's count needs months to count (v676v prints no count on a
      tenancy that has just started) */
   t.monthsHere = 20;

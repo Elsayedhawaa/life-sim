@@ -1,5 +1,7 @@
 // An out-of-work tenant keeps looking for work every month, and arrears are booked at the rent he owes and stop at six
 // months of it. One line says where a stored figure stops, naming the figure and the ceiling.
+// The balance is read through tenantArrearsLocal: since the arrears became a receivable it lives on that record, and the
+// tenancy keeps no copy, so these assertions read the same number through the one reader.
 import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
@@ -33,7 +35,7 @@ const ceilingOf = (S, p) => Math.round(gross(S, p) * 6);
 {
   const { S, p, t } = scene();
   L.landlordRentForMonth(S, p);
-  assert.equal(t.arrearsLocal, gross(S, p), `one month out of work at ${gross(S, p)} gross owes the gross rent, not the net`);
+  assert.equal(L.tenantArrearsLocal(S, p, t), gross(S, p), `one month out of work at ${gross(S, p)} gross owes the gross rent, not the net`);
   assert.ok(L.rentNetOfManagement(S, p).net < gross(S, p), 'the management cut makes the net smaller, so the two figures differ');
 }
 
@@ -41,23 +43,23 @@ const ceilingOf = (S, p) => Math.round(gross(S, p) * 6);
 {
   const { S, p, t } = scene();
   for (let i = 0; i < 24; i++) L.landlordRentForMonth(S, p);
-  assert.equal(t.arrearsLocal, ceilingOf(S, p), '24 months out of work stops at the six-month ceiling');
+  assert.equal(L.tenantArrearsLocal(S, p, t), ceilingOf(S, p), '24 months out of work stops at the six-month ceiling');
   /* P4(b): the sentence was reworded by ruling - it no longer says the balance "stops there", it says what the cap does. */
   const atCeiling = S.journal.filter(e => /at or above the six-month cap/.test(e.text));
   assert.equal(atCeiling.length, 1, `one line says where it stops: ${S.journal.map(e => e.text).join(' | ')}`);
   assert.ok(atCeiling[0].text.includes(money(S, ceilingOf(S, p))), 'the line names the ceiling');
   const shown = [S.activeScene, ...(S.sceneQueue || [])].filter(Boolean).map(q => q.title).join(' | ');
   assert.ok(/months behind/.test(shown), `the existing decision scene is put in front of the player: ${shown}`);
-  const before = t.arrearsLocal;
+  const before = L.tenantArrearsLocal(S, p, t);
   for (let i = 0; i < 6; i++) L.landlordRentForMonth(S, p);
-  assert.equal(t.arrearsLocal, before, 'and it does not grow again until he acts');
+  assert.equal(L.tenantArrearsLocal(S, p, t), before, 'and it does not grow again until he acts');
 }
 
 /* 3. A stored figure already above the ceiling is not restated: it stays, one line names it and the ceiling. */
 {
   const { S, p, t } = scene({ arrears: 536702 });
   L.landlordRentForMonth(S, p);
-  assert.equal(t.arrearsLocal, 536702, 'the stored figure is not restated');
+  assert.equal(L.tenantArrearsLocal(S, p, t), 536702, 'the stored figure is not restated');
   const line = S.journal.filter(e => /at or above the six-month cap/.test(e.text));
   assert.equal(line.length, 1, 'one line says so');
   assert.ok(line[0].text.includes('536,702'), `the line names the stored figure: ${line[0].text}`);

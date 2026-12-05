@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { renderLandlordSectionHtml } from '../src/ui/propertyLandlord.js';
-import { landlordRentForMonth, arrearsCeilingLocal, normalizeLandlordState } from '../src/systems/propertyLandlord.js';
+import { landlordRentForMonth, arrearsCeilingLocal, normalizeLandlordState, tenantArrearsLocal } from '../src/systems/propertyLandlord.js';
 
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
@@ -58,5 +58,8 @@ assert.match(said, /did not pay the [\d,]+ EGP rent/, 'it says how much was not 
 assert.match(said, /times their pay|late payment, not a shortfall|no job this month/, 'v676u - and names the reason: ' + said);
 assert.match(said, /does not grow/, 'and that the balance cannot grow');
 assert.match(said, /is already over the six-month cap of [\d,]+ EGP/, 'v674 - and says the balance is over the cap, not at it: ' + said);
-assert.equal(Math.round(normalizeLandlordState(Q, prop(Q)).tenant.arrearsLocal), 446698, 'and the balance never grew');
+/* the claim is that a miss at the cap never GROWS the balance. Since the arrears became a receivable that a working tenant pays
+   down every month, it can only fall from here: the fixture's tenant is working, so the months this loop plays to force a miss
+   collect a slice in the on-time ones. */
+assert.ok(Math.round(tenantArrearsLocal(Q, prop(Q), normalizeLandlordState(Q, prop(Q)).tenant)) <= 446698, 'and the balance never grew');
 console.log('P4b arrears cap: the card names the cap and every miss at the cap is said - OK');

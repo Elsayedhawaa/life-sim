@@ -129,8 +129,10 @@ function saveLike() {
   settleHouseholdMonth(S);   /* unanswered: they leave */
   const L = normalizeLandlordState(S, terrace);
   assert.equal(L.tenant, null, 'the tenant left');
-  const rec = (S.money.personalReceivables || []).slice(recBefore);
-  assert.equal(rec.length, 1, 'the uncovered balance is carried as money owed to you');
+  /* the balance is on the tenancy's own receivable now, opened at the first settle and carried past the tenant: one record
+     for this tenancy, not a second one written at the door. */
+  const rec = (S.money.personalReceivables || []).filter(r => r.propId === terrace.id && r.personId === t.personId);
+  assert.equal(rec.length, 1, 'the uncovered balance is carried as money owed to you, once');
   const owed = rec[0].balance;
   assert.ok(owed > 400000, 'and it is the balance less what the deposit covered: ' + owed);
   const line = (S.journal || []).find(e => /left Terrace \(the renewal went unanswered\)/.test(String(e.text)));

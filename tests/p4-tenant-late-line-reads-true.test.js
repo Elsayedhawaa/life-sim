@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { rand } from '../src/core/rng.js';
-import { tickLandlordMonth, landlordRentForMonth, arrearsCeilingLocal, effectiveMonthlyRentLocal } from '../src/systems/propertyLandlord.js';
+import { tickLandlordMonth, landlordRentForMonth, arrearsCeilingLocal, effectiveMonthlyRentLocal, tenantArrearsLocal, setTenancyArrearsLocal } from '../src/systems/propertyLandlord.js';
 
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
@@ -53,7 +53,7 @@ const lines = (S, re) => (S.journal || []).filter(e => re.test(String(e.text)));
   assert.match(text, /(Their pay covers the .* rent on New Town Georgian Terrace again from this month|does not cover the .* rent on New Town Georgian Terrace)/, 'it says whether the pay covers the rent: ' + text);
   assert.match(text, /The 536,702 EGP of back rent is still owed\./, 'and names the back rent a new job does not clear: ' + text);
   const t = S.housing.properties[0].landlord.tenant;
-  assert.equal(t.arrearsLocal, 536702, 'the back rent is untouched by the job line');
+  assert.equal(tenantArrearsLocal(S, S.housing.properties[0], t), 536702, 'the back rent is untouched by the job line');
 }
 
 /* (b) A miss while the balance is at the cap: the rent did not come in, and the balance did not grow. The line says both. */
@@ -61,7 +61,7 @@ function lateState(over) {
   const S = saveLike({ jobLost: false, monthlyIncomeLocal: 120000, lateMonths: 6, ...over });
   S.people.p_sophie.career.monthlyIncomeLocal = 120000;
   const prop = S.housing.properties[0];
-  prop.landlord.tenant.arrearsLocal = arrearsCeilingLocal(S, prop);
+  setTenancyArrearsLocal(S, prop, prop.landlord.tenant, arrearsCeilingLocal(S, prop));
   return { S, prop };
 }
 function stateRollingOver(limit) {
@@ -77,13 +77,13 @@ function stateRollingUnder(limit) {
      come in and why the figure he watches did not move. */
   const { S, prop } = lateState({ lateMonths: 7, paidOnTimeLastMonth: true });
   const cap = arrearsCeilingLocal(S, prop);
-  assert.equal(prop.landlord.tenant.arrearsLocal, cap, 'the balance sits exactly at the six-month cap');
+  assert.equal(tenantArrearsLocal(S, prop, prop.landlord.tenant), cap, 'the balance sits exactly at the six-month cap');
   S.rngState = stateRollingUnder(0.1);
-  const before = prop.landlord.tenant.arrearsLocal;
+  const before = tenantArrearsLocal(S, prop, prop.landlord.tenant);
   const r = landlordRentForMonth(S, prop);
   assert.equal(r.amount, 0, 'the rent did not land this month');
   assert.equal(prop.landlord.tenant.lateMonths, 8, 'the miss is counted on the card');
-  assert.equal(prop.landlord.tenant.arrearsLocal, before, 'the balance does not grow past the cap');
+  assert.equal(tenantArrearsLocal(S, prop, prop.landlord.tenant), before, 'the balance does not grow past the cap');
   const hit = lines(S, /did not pay the .* rent on New Town Georgian Terrace/);
   assert.equal(hit.length, 1, 'one line says the rent did not come in: ' + (S.journal || []).map(e => e.text).join(' | '));
   const text = String(hit[0].text);
@@ -95,7 +95,7 @@ function stateRollingUnder(limit) {
 /* (c) A miss after a clean month is said, even when the count is nowhere near the sixth. */
 {
   const { S, prop } = lateState({ lateMonths: 7 });
-  prop.landlord.tenant.arrearsLocal = 0; /* below the cap, so the balance grows and the ordinary line applies */
+  setTenancyArrearsLocal(S, prop, prop.landlord.tenant, 0); /* below the cap, so the balance grows and the ordinary line applies */
   prop.landlord.tenant.paidOnTimeLastMonth = true;
   S.rngState = stateRollingUnder(0.1);
   const r = landlordRentForMonth(S, prop);
@@ -122,7 +122,7 @@ function stateRollingUnder(limit) {
 /* (c3) An on-time month records that it was paid, which is what makes the next miss worth saying. */
 {
   const { S, prop } = lateState({ lateMonths: 3, paidOnTimeLastMonth: false });
-  prop.landlord.tenant.arrearsLocal = 0;
+  setTenancyArrearsLocal(S, prop, prop.landlord.tenant, 0);
   S.rngState = stateRollingOver(0.999);
   const r = landlordRentForMonth(S, prop);
   assert.equal(r.amount, Math.round(effectiveMonthlyRentLocal(S, prop) * 0.88), 'the rent lands in full, net of the management cut');

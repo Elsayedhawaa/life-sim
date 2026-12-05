@@ -22,4 +22,7 @@ export function writeOffTenantDebt(S,id){
   recordJournal(S,`You wrote off the ${formatMoney(amount,l.country||S.country)} ${name} still owed you for rent. ${nwWords}`,'money');
   return{ok:true,amount,counted,msg:`Written off: ${formatMoney(amount,l.country||S.country)}.`};
 }
-export function reviewPersonalReceivables(S){for(const l of S.money.personalReceivables||[])if(l.status==='open'&&!S.people[l.personId]?.alive){l.status='written_off';l.writtenOff=l.balance;l.balance=0;l.reason='Borrower deceased; personal estate recovery not covered.';}}
+/* A DEBT IS WRITTEN OFF WHEN THE BORROWER IS RECORDED DEAD, NOT WHEN THE RECORD IS MISSING. The test used to be
+   !S.people[id]?.alive, which also caught every debt whose person record was absent (an old save, a tenant seeded without a
+   person): the balance was zeroed with no line and no consent. A missing record is unknown, not dead, so it is left alone. */
+export function reviewPersonalReceivables(S){for(const l of S.money.personalReceivables||[]){const p=S.people?.[l.personId];if(l.status!=='open'||!p||p.alive!==false)continue;l.status='written_off';l.writtenOff=l.balance;l.balance=0;l.reason='Borrower deceased; personal estate recovery not covered.';}}

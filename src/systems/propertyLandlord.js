@@ -977,8 +977,9 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
   if (t.eviction) {
     t.eviction.monthsLeft -= 1;
     if (t.eviction.monthsLeft <= 0) {
-      const arrears = t.arrearsLocal || 0;
+      const arrears = tenantArrearsLocal(S, prop, t);
       const covered = Math.min(arrears, L.deposit.held ? L.deposit.amountLocal : 0);
+      if (covered > 0) collectTenancyArrears(S, prop, t, covered);
       const remainder = Math.max(0, (L.deposit.held ? L.deposit.amountLocal : 0) - covered);
       if (remainder > 0) {
         L.pendingMoves.push({
@@ -990,7 +991,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       L.deposit.held = false;
       L.deposit.returnedLocal = remainder;
       L.deposit.keptLocal = covered;
-      recordJournal(S, `The court evicted ${t.name} from ${prop.name} after ${t.eviction.months} months. The deposit covered ${formatMoney(covered, S.country)} of ${formatMoney(arrears, S.country)} owed in rent; the rest is gone. The ${homeNoun(prop)} is empty. Find a new tenant.`, 'money');
+      recordJournal(S, `The court evicted ${t.name} from ${prop.name} after ${t.eviction.months} months. The deposit covered ${formatMoney(covered, S.country)} of the ${formatMoney(arrears, S.country)} owed in rent; the ${formatMoney(Math.max(0, arrears - covered), S.country)} left stays on your books as money ${t.name} owes you. The ${homeNoun(prop)} is empty. Find a new tenant.`, 'money');
       L.tenant = null;
       L.voidMonths = 0;
       L.lease = { termMonths: 12, monthsLeft: 12, count: L.lease.count, renewalOffered: false };
@@ -1040,7 +1041,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
          rent a new job does not clear. A miss is said on its own line, when it happens (landlordRentForMonth). */
       const rentNowLocal = effectiveMonthlyRentLocal(S, prop);
       const payLocal = tenancyOverLine(S, prop, t).payLocal; /* v676bc - the person's pay, not the tenancy's copy */
-      const owedNowLocal = Math.round(Number(t.arrearsLocal) || 0);
+      const owedNowLocal = tenantArrearsLocal(S, prop, t); /* ship a - the arrears are one receivable, read through one reader */
       const backRent = owedNowLocal > 0 ? ` The ${formatMoney(owedNowLocal, S.country)} of back rent is still owed.` : '';
       recordJournal(S, payLocal >= rentNowLocal
         ? `${t.name} found a new job at ${newEmployer}. Their pay covers the ${formatMoney(rentNowLocal, S.country)} rent on ${prop.name} again from this month.${backRent}${givenTime ? ' Giving them time paid off.' : ''}`
@@ -1048,7 +1049,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     } else if (givenTime) {
       t.graceMonthsLeft -= 1;
       if (t.graceMonthsLeft === 0) {
-        recordJournal(S, `${t.name} still has no job after the 3 months you gave them at ${prop.name}. The arrears stand at ${formatMoney(t.arrearsLocal, S.country)}, give them more time, or start an eviction.`, 'money');
+        recordJournal(S, `${t.name} still has no job after the 3 months you gave them at ${prop.name}. The arrears stand at ${formatMoney(tenantArrearsLocal(S, prop, t), S.country)}, give them more time, or start an eviction.`, 'money');
       }
     }
   }
@@ -1282,14 +1283,89 @@ function noteStandingCue(S, prop, t, bandBefore, cause) {
 /* ARREARS STOP AT SIX MONTHS OF THE RENT THE TENANT OWES: the existing decision scene is put in front of the player once
    and the figure does not grow again until he acts. */
 export const ARREARS_CEILING_MONTHS = 6;
-function arrearsPull(t, rentLocal) {
-  return rentLocal > 0 && (Number(t.arrearsLocal) || 0) >= ARREARS_PULL_MONTHS * rentLocal ? ARREARS_PULL : 0;
+function arrearsPull(S, prop, t, rentLocal) {
+  return rentLocal > 0 && tenantArrearsLocal(S, prop, t) >= ARREARS_PULL_MONTHS * rentLocal ? ARREARS_PULL : 0;
 }
 /* Arrears are booked at the rent the tenant owes (gross), not at what lands after the management cut, and they stop at
    six months of it. A stored figure already above the ceiling is not restated: it simply stops there, and one line says
    so, naming the figure and the ceiling. */
 export function arrearsCeilingLocal(S, prop) {
   return Math.round(rentNetOfManagement(S, prop).gross * ARREARS_CEILING_MONTHS);
+}
+/* ------------------------------------------------------------------ *
+   THE ARREARS ARE A RECEIVABLE: ONE BALANCE, ONE WRITER, ONE READER.
+   What a tenant has not paid is money owed to the player, so it lives where the game already keeps money people owe him,
+   S.money.personalReceivables, in the same rent-debt record the lease-end path has always written. The tenancy keeps a
+   pointer to it and no balance of its own, every card that prints arrears reads tenantArrearsLocal, and every month a
+   working tenant pays a slice off it, so the balance is carried by the labour market instead of by a card.
+   ------------------------------------------------------------------ */
+export const ARREARS_REPAY_SHARE = 0.5; /* what a working tenant pays off the balance each month: half a month of the rent that lands */
+/* The record belongs to a TENANCY, not to a home: the same flat re-let to someone else is a different debt, and a former
+   tenant's balance must never be read against the next one's name. Lookup is by property AND person. */
+export function tenancyArrearsReceivable(S, prop, t) {
+  const list = S && S.money && S.money.personalReceivables;
+  if (!Array.isArray(list) || !prop) return null;
+  const personId = t && t.personId;
+  return list.find(r => r && r.kind === 'tenancy_arrears' && r.propId === prop.id && (!personId || r.personId === personId)) || null;
+}
+/* THE ONE READER. A tenancy whose arrears have moved onto the receivable reads its balance; one that has never settled a
+   month with arrears reads the figure it came in with. Nothing else may read t.arrearsLocal. */
+export function tenantArrearsLocal(S, prop, t) {
+  const r = tenancyArrearsReceivable(S, prop, t);
+  if (r) return Math.max(0, Math.round(Number(r.balance) || 0));
+  return Math.max(0, Math.round(Number(t && t.arrearsLocal) || 0));
+}
+/* The slice a working tenant pays each month, in the player's money. The card prints it, the month books it. */
+export function tenancyArrearsInstalmentLocal(S, prop) {
+  return Math.max(0, Math.round(rentNetOfManagement(S, prop).net * ARREARS_REPAY_SHARE));
+}
+function ensureTenancyReceivable(S, prop, t, seed) {
+  const found = tenancyArrearsReceivable(S, prop, t);
+  if (found) { if (found.status !== 'open') { found.status = 'open'; delete found.writtenOff; } return found; }
+  const amount = Math.max(0, Math.round(Number(seed) || 0));
+  S.money ??= {};
+  S.money.personalReceivables ??= [];
+  const base = `receivable_${prop.id}`;
+  const id = S.money.personalReceivables.some(r => r && r.id === base) ? `${base}_${t.personId}` : base;
+  const rec = { id, kind: 'tenancy_arrears', propId: prop.id, personId: t.personId, principal: amount, balance: amount, country: S.country, dueAt: monthIndex(S) + 1, status: 'open', repaid: 0, sinceYear: S.year, sinceMonth: S.month };
+  S.money.personalReceivables.push(rec);
+  t.arrearsReceivableId = rec.id;
+  t.arrearsLocal = 0; /* the tenancy keeps no second copy of the balance */
+  return rec;
+}
+/* LAZY ADOPTION: the first settled month of a tenancy that already owes something moves the stored figure onto the
+   receivable, once. A tenancy that owes nothing gets no record, so a save that never touches this plays exactly as it did. */
+export function adoptTenancyArrears(S, prop, t) {
+  if (!S || !prop || !t) return null;
+  const found = tenancyArrearsReceivable(S, prop, t);
+  if (found) return found;
+  const seed = Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
+  return seed > 0 ? ensureTenancyReceivable(S, prop, t, seed) : null;
+}
+/* THE ONE WRITER for a balance that is SET rather than moved: a settlement, a fixture, a correction. Adoption first, then the
+   figure, so the record and the balance are always the same object. */
+export function setTenancyArrearsLocal(S, prop, t, amountLocal) {
+  const amount = Math.max(0, Math.round(Number(amountLocal) || 0));
+  const found = tenancyArrearsReceivable(S, prop, t);
+  if (!found && amount <= 0) { if (t) t.arrearsLocal = 0; return null; }
+  const rec = found || adoptTenancyArrears(S, prop, t) || ensureTenancyReceivable(S, prop, t, 0);
+  rec.balance = amount;
+  if (amount > 0) { if (rec.status !== 'open') rec.status = 'open'; rec.principal = Math.max(Math.round(Number(rec.principal) || 0), amount); }
+  return rec;
+}
+/* THE ONE WRITER for money taken off the balance: a month's payment, a deposit kept, a settlement. Returns what was paid. */
+export function collectTenancyArrears(S, prop, t, amountLocal) {
+  const balance = tenantArrearsLocal(S, prop, t);
+  const want = Math.max(0, Math.round(Number(amountLocal) || 0));
+  const paid = Math.min(balance, want);
+  if (!(paid > 0)) return 0;
+  const rec = tenancyArrearsReceivable(S, prop, t);
+  if (rec) {
+    rec.balance = balance - paid;
+    rec.repaid = Math.round(Number(rec.repaid) || 0) + paid;
+    if (rec.balance <= 0) { rec.balance = 0; rec.status = 'settled'; rec.settledYear = S.year; rec.settledMonth = S.month; }
+  } else t.arrearsLocal = balance - paid;
+  return paid;
 }
 /* P4b - THE CAP, SAID ON THE CARD IN THE SAME FIGURE THE DIARY USES. arrearsCeilingLocal is the one owner of the number; the card
    reads the clause from here, so the card and the diary line cannot name two caps. Empty when the balance is under the cap. */
@@ -1299,7 +1375,7 @@ export function arrearsCeilingLocal(S, prop) {
    It now says where the balance actually stands against the ceiling, and the excess is named so the player can check it:
    balance - cap = excess, to the unit. One owner for the words, read by the card and the diary line. */
 export function arrearsCapState(S, prop, t) {
-  const balance = Math.round(Number(t?.arrearsLocal) || 0);
+  const balance = tenantArrearsLocal(S, prop, t);
   const cap = arrearsCeilingLocal(S, prop);
   return { balance, cap, over: balance > cap, atCap: balance >= cap, excess: Math.max(0, balance - cap) };
 }
@@ -1323,16 +1399,17 @@ function noteArrearsCeiling(S, prop, t) {
   /* P4(b) - WHAT THE CAP ACTUALLY DOES. The old sentence said the arrears "stand at X and stop there: held at six months of the rent, Y",
      which reads as if the balance were Y. The cap only limits what can be ADDED; a balance booked at a higher rent stays where it is,
      and his save has balances 2.3x and 7.7x above the cap. The line now says the balance, then what the cap does to it. */
-  const balance = Math.round(Number(t.arrearsLocal) || 0);
+  const balance = tenantArrearsLocal(S, prop, t);
   const ceiling = arrearsCeilingLocal(S, prop);
   recordJournal(S, `${t.name}'s arrears on ${prop.name} stand at ${formatMoney(balance, S.country)}. No more rent will be added while they are at or above the six-month cap of ${formatMoney(ceiling, S.country)} (six months of the ${formatMoney(rentOwed, S.country)} rent); the balance itself does not shrink on its own. Pay it, write it off, or end the tenancy.`, 'money');
 }
 /* Adds what the tenant owes this month, never past the ceiling. Returns what was actually added. */
 function addArrears(S, prop, t, owed) {
   const ceiling = arrearsCeilingLocal(S, prop);
-  const before = Math.round(Number(t.arrearsLocal) || 0);
+  const rec = adoptTenancyArrears(S, prop, t) || ensureTenancyReceivable(S, prop, t, 0);
+  const before = tenantArrearsLocal(S, prop, t);
   const after = before >= ceiling ? before : Math.min(ceiling, before + Math.round(owed));
-  if (after !== before) t.arrearsLocal = after;
+  if (after !== before) rec.balance = after;
   if (after >= ceiling) {
     noteArrearsCeiling(S, prop, t);
     if (!t.arrearsCeilingScene && offerArrearsDecision(S, prop, t, rentNetOfManagement(S, prop).gross, true)) t.arrearsCeilingScene = true;
@@ -1395,21 +1472,24 @@ export function landlordRentForMonth(S, prop) {
      The line used to come only with a missed or partial month, inside addArrears, so an over-ceiling tenant who paid on
      time could sit over the figure for months with nothing said. The settle says it; a load still writes nothing, and
      noteArrearsCeiling keeps it to once per tenancy. */
-  if ((Number(t.arrearsLocal) || 0) >= arrearsCeilingLocal(S, prop)) noteArrearsCeiling(S, prop, t);
+  /* THE ARREARS ARE CARRIED AS A RECEIVABLE FROM THE FIRST SETTLED MONTH: the stored figure moves onto it once and the
+     tenancy stops keeping a copy. A tenancy that owes nothing gets no record and is untouched. */
+  adoptTenancyArrears(S, prop, t);
+  if (tenantArrearsLocal(S, prop, t) >= arrearsCeilingLocal(S, prop)) noteArrearsCeiling(S, prop, t);
   const standingBefore = tenancyStandingWord(t.relationship);
   if (t.jobLost) {
     t.paidOnTimeLastMonth = false; /* out of work is not a late payment on the card, but the rent is not coming in either */
     const paid = t.reliability >= 60 ? Math.round(rentLocal * 0.4) : 0;
     addArrears(S, prop, t, rentOwed - paid);
-    t.relationship = clamp(t.relationship - 2 - arrearsPull(t, rentOwed));
+    t.relationship = clamp(t.relationship - 2 - arrearsPull(S, prop, t, rentOwed));
     if (paid > 0) {
       result.amount = paid;
       result.partial = true;
       result.label = `Rent from ${prop.name}, paid by ${t.name} (partial: out of work, ${formatMoney(paid, S.country)} of ${formatMoney(rentLocal, S.country)})${rentLineCurrencyNote(S, prop, paid)}`;
     }
-    if (!t.arrearsNoted && t.arrearsLocal >= rentOwed) {
+    if (!t.arrearsNoted && tenantArrearsLocal(S, prop, t) >= rentOwed) {
       t.arrearsNoted = true;
-      recordJournal(S, `${t.name} now owes ${formatMoney(t.arrearsLocal, S.country)} in unpaid rent on ${prop.name}.`, 'money');
+      recordJournal(S, `${t.name} now owes ${formatMoney(tenantArrearsLocal(S, prop, t), S.country)} in unpaid rent on ${prop.name}.`, 'money');
     }
     noteStandingCue(S, prop, t, standingBefore, 'no rent came in while they are out of work');
     offerArrearsDecision(S, prop, t, rentOwed);
@@ -1432,7 +1512,7 @@ export function landlordRentForMonth(S, prop) {
     t.lateMonths += 1;
     const added = addArrears(S, prop, t, rentOwed);
     t.paidOnTimeLastMonth = false;
-    t.relationship = clamp(t.relationship - 4 - arrearsPull(t, rentOwed));
+    t.relationship = clamp(t.relationship - 4 - arrearsPull(S, prop, t, rentOwed));
     /* One line when the lateness starts, one when it comes back after a clean month, one when it hardens; the decision scene
        carries the rest. At the cap the balance cannot grow, so the line says the rent did not come in instead of repeating a figure
        that did not move. */
@@ -1444,7 +1524,7 @@ export function landlordRentForMonth(S, prop) {
     const capState = arrearsCapState(S, prop, t);
     const reason = missReasonClause(S, prop, t);
     recordJournal(S, added > 0
-      ? `${t.name} did not pay the ${formatMoney(rentOwed, S.country)} rent on ${prop.name} this month. ${reason} ${formatMoney(t.arrearsLocal, S.country)} is now owed.`
+      ? `${t.name} did not pay the ${formatMoney(rentOwed, S.country)} rent on ${prop.name} this month. ${reason} ${formatMoney(tenantArrearsLocal(S, prop, t), S.country)} is now owed.`
       : `${t.name} did not pay the ${formatMoney(rentOwed, S.country)} rent on ${prop.name} this month. ${reason} The ${formatMoney(capState.balance, S.country)} owed is already ${capState.over ? `over the six-month cap of ${formatMoney(capState.cap, S.country)}` : 'at the six-month cap'}, so it does not grow.`);
     noteStandingCue(S, prop, t, standingBefore, 'the rent was missed');
     offerArrearsDecision(S, prop, t, rentOwed);
@@ -1452,16 +1532,22 @@ export function landlordRentForMonth(S, prop) {
   }
   offerArrearsDecision(S, prop, t, rentOwed);
   let paid = rentLocal;
-  if ((t.arrearsLocal || 0) > 0 && (t.reliability > 70 || t.paymentPlan)) {
-    const catchUp = Math.min(t.arrearsLocal, Math.round(rentLocal * 0.5));
-    result.arrearsPaid = catchUp; /* v650 - arrears paid back is its own line, not folded into the rent line */
-    result.arrearsLabel = `Arrears paid back on ${prop.name} by ${t.name}`;
-    t.arrearsLocal = Math.round(t.arrearsLocal - catchUp);
-    if (t.arrearsLocal <= 0) { t.arrearsNoted = false; t.paymentPlan = false; t.arrearsOffers = 0; }
-    if ((t.arrearsLocal || 0) < arrearsCeilingLocal(S, prop)) { t.arrearsCeilingNoted = false; t.arrearsCeilingScene = false; }
-    recordJournal(S, `${t.name} paid the rent on ${prop.name} and caught up ${formatMoney(catchUp, S.country)} of the arrears.`, 'money');
+  /* THE TICK: a tenant who is working pays a slice off the balance every month they pay the rent, whether or not they are
+     reliable or on a plan. This is the wire that carries the labour market into the player's money: no job, no instalment,
+     and the balance waits. The line names both sides, so the money and the debt it came off are read together. */
+  {
+    const due = tenantArrearsLocal(S, prop, t);
+    const caught = due > 0 ? collectTenancyArrears(S, prop, t, tenancyArrearsInstalmentLocal(S, prop)) : 0;
+    if (caught > 0) {
+      const left = tenantArrearsLocal(S, prop, t);
+      result.arrearsPaid = caught; /* v650 - arrears paid back is its own line, not folded into the rent line */
+      result.arrearsLabel = `Arrears paid back on ${prop.name} by ${t.name}`;
+      if (left <= 0) { t.arrearsNoted = false; t.paymentPlan = false; t.arrearsOffers = 0; }
+      if (left < arrearsCeilingLocal(S, prop)) { t.arrearsCeilingNoted = false; t.arrearsCeilingScene = false; }
+      recordJournal(S, `${t.name} paid ${formatMoney(caught, S.country)} off the ${formatMoney(due, S.country)} they owe you on ${prop.name}; ${formatMoney(left, S.country)} is still outstanding.`, 'money');
+    }
   }
-  { const pull = arrearsPull(t, rentLocal); t.relationship = clamp(t.relationship + (pull ? -pull : 1)); }
+  { const pull = arrearsPull(S, prop, t, rentLocal); t.relationship = clamp(t.relationship + (pull ? -pull : 1)); }
   noteStandingCue(S, prop, t, standingBefore, 'the arrears still standing against them');
   t.paidOnTimeLastMonth = true;
   result.amount = paid;
@@ -1480,7 +1566,7 @@ export function agreePaymentPlan(S, propId) {
   t.paymentPlan = true;
   t.arrearsSceneKey = null;
   t.relationship = clamp(t.relationship + 5);
-  recordJournal(S, `You agreed a payment plan with ${t.name} at ${prop.name}: each month they pay the rent and half a month more toward the ${formatMoney(t.arrearsLocal || 0, S.country)} they owe.`, 'money');
+  recordJournal(S, `You agreed a payment plan with ${t.name} at ${prop.name}: each month they pay the rent and half a month more toward the ${formatMoney(tenantArrearsLocal(S, prop, t), S.country)} they owe.`, 'money');
   return { ok: true, msg: `${t.name} will pay half a month extra toward the arrears each month.` };
 }
 export function writeOffArrears(S, propId) {
@@ -1488,8 +1574,10 @@ export function writeOffArrears(S, propId) {
   const L = prop && normalizeLandlordState(S, prop);
   const t = L && L.tenant;
   if (!t) return { ok: false, msg: 'There is no tenant at this property.' };
-  const lost = Math.round(t.arrearsLocal || 0);
+  const lost = tenantArrearsLocal(S, prop, t);
   const name = t.name;
+  const rec = tenancyArrearsReceivable(S, prop, t);
+  if (rec) { rec.balance = 0; rec.writtenOff = lost; rec.status = 'written_off'; rec.reason = `Written off by the landlord at ${prop.name}`; rec.writtenYear = S.year; rec.writtenMonth = S.month; }
   t.arrearsLocal = 0;
   t.arrearsCeilingNoted = false; t.arrearsCeilingScene = false;
   recordJournal(S, `You wrote off the ${formatMoney(lost, S.country)} ${name} owed at ${prop.name} and asked them to leave. No court, no fee, and the money is gone.`, 'money');
@@ -1501,17 +1589,17 @@ export function writeOffArrears(S, propId) {
 function offerArrearsDecision(S, prop, t, rentOwed, force = false) {
   const threshold = rentOwed * 3 * ((t.arrearsOffers || 0) + 1);
   if (t.arrearsSceneKey || t.eviction) return false;
-  if (!force && (t.arrearsLocal || 0) < threshold) return false;
+  if (!force && tenantArrearsLocal(S, prop, t) < threshold) return false;
   const law = evictionLawFor(prop.country || S.country);
   const months = law.noticeMonths + law.courtMonths;
   const cost = Math.round(effectiveMonthlyRentLocal(S, prop) * law.costRentMonths);
   const key = `tenant_arrears_${prop.id}_${S.year}_${S.month}`;
   /* The scene's own validity check reads arrearsSceneKey, so it is set before the scene is built; cleared again if the queue refuses it, so a refused offer can be made later. */
   t.arrearsSceneKey = key;
-  const owed = formatMoney(Math.round(t.arrearsLocal), S.country);
+  const owed = formatMoney(tenantArrearsLocal(S, prop, t), S.country);
   const queued = queueScene(S, decorateLandlordScene(S, {
     key, category: 'money', title: `${t.name} is months behind, ${prop.name}`,
-    text: `${t.name} (${t.jobTitle} at ${t.employer}) has missed ${t.lateMonths} payments on ${prop.name} and now owes ${owed}, about ${Math.round((t.arrearsLocal || 0) / Math.max(1, rentOwed))} months of rent. The rent is ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month and ${t.name} earns ${formatMoney(tenancyOverLine(S, prop, t).payLocal, S.country)}, so it is ${tenancyOverLine(S, prop, t).sharePct}% of their pay. Waiting does not clear it.`,
+    text: `${t.name} (${t.jobTitle} at ${t.employer}) has missed ${t.lateMonths} payments on ${prop.name} and now owes ${owed}, about ${Math.round(tenantArrearsLocal(S, prop, t) / Math.max(1, rentOwed))} months of rent. The rent is ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month and ${t.name} earns ${formatMoney(tenancyOverLine(S, prop, t).payLocal, S.country)}, so it is ${tenancyOverLine(S, prop, t).sharePct}% of their pay. Waiting does not clear it.`,
     choices: [
       { label: `Start eviction (${formatMoney(cost, S.country)}, ${months} months, no rent while it runs)`, effect: () => startEviction(S, prop.id) },
       { label: 'Agree a payment plan (they add half a month of rent each month until it is cleared)', effect: () => agreePaymentPlan(S, prop.id) },
@@ -1707,16 +1795,16 @@ export function endTenancy(S, prop, reason = 'left') {
     .map(d => ({ label: d.label, costLocal: d.costLocal }));
   const total = deductions.reduce((a, d) => a + d.costLocal, 0);
   /* v645 - THE DEPOSIT PAYS WHAT THE TENANT OWES BEFORE ANY OF IT GOES BACK, the same order the eviction countdown uses: arrears
-     first, then damage, then the rest returns. What the deposit did not cover stays on the tenant's record (t.arrearsLocal) for the
-     caller to carry as a receivable. */
+     first, then damage, then the rest returns. What the deposit did not cover stays on the tenancy's receivable, which outlives
+     the tenant: the balance is one number and it is not rewritten here. */
   const heldLocal = L.deposit.held ? L.deposit.amountLocal : 0;
-  const arrearsOwed = Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
+  const arrearsOwed = tenantArrearsLocal(S, prop, t);
   const arrearsCovered = Math.min(arrearsOwed, heldLocal);
-  if (arrearsCovered > 0) { t.arrearsLocal = arrearsOwed - arrearsCovered; L.deposit.amountLocal = heldLocal - arrearsCovered; L.deposit.arrearsKeptLocal = arrearsCovered; }
+  if (arrearsCovered > 0) { collectTenancyArrears(S, prop, t, arrearsCovered); L.deposit.amountLocal = heldLocal - arrearsCovered; L.deposit.arrearsKeptLocal = arrearsCovered; }
   /* P4 - ARREARS THAT OUTLIVE THE DEPOSIT DO NOT VANISH WITH THE TENANT. The line said "and Z is still owed" and then the tenant,
      and the debt with them, was dropped: the balance left the book with no receivable behind it. What the deposit did not cover is
      now carried as money the tenant owes the player, the same receivable the lease-end path used, and the line says so. */
-  const arrearsLeft = Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
+  const arrearsLeft = tenantArrearsLocal(S, prop, t);
   const arrearsNote = arrearsOwed > 0 ? ` The deposit covered ${formatMoney(arrearsCovered, S.country)} of the ${formatMoney(arrearsOwed, S.country)} rent owed${arrearsLeft > 0 ? `, and ${formatMoney(arrearsLeft, S.country)} is still owed: it is on your books as money ${name} owes you, counted in your net worth up to what they actually have to pay it with` : ''}.` : '';
   const noun = homeNoun(prop);
   const depositLocal = L.deposit.held ? L.deposit.amountLocal : 0;
@@ -1726,10 +1814,9 @@ export function endTenancy(S, prop, reason = 'left') {
   L.tenant = null;
   L.voidMonths = 0;
   L.lease = { termMonths: 12, monthsLeft: 12, count: L.lease.count, renewalOffered: false };
-  if (arrearsLeft > 0) {
-    S.money.personalReceivables ??= [];
-    S.money.personalReceivables.push({ id: `receivable_${prop.id}_${S.year}_${S.month}`, personId: t.personId, principal: arrearsLeft, balance: arrearsLeft, country: S.country, dueAt: S.year * 12 + S.month + 1, status: 'open', repaid: 0 });
-  }
+  /* THE DEBT OUTLIVES THE TENANCY ON THE RECORD IT ALREADY HAS. The balance is on the receivable, so ending the tenancy
+     only detaches it: no second record is written here, and the same figure is the one Finance counts and the tick pays. */
+  adoptTenancyArrears(S, prop, t);
 
   if (total <= 0) {
     if (depositLocal > 0) {
@@ -2108,7 +2195,7 @@ export function restoreLandlordScene(S,saved){
  if(q.kind==='deposit')return l?.depositSettlement?.status==='pending'&&l.depositSettlement.tenantName===q.settlement.tenantName&&l.depositSettlement.depositLocal===q.settlement.depositLocal;
  if(!l?.tenant||l.tenant.personId!==q.tenantId)return false;
  if(q.kind==='job')return l.tenant.jobLost&&!l.tenant.eviction;
- if(q.kind==='arrears')return !l.tenant.eviction&&(l.tenant.arrearsLocal||0)>0&&l.tenant.arrearsSceneKey===q.key;
+ if(q.kind==='arrears')return !l.tenant.eviction&&tenantArrearsLocal(st,p,l.tenant)>0&&l.tenant.arrearsSceneKey===q.key;
  if(q.kind==='lease')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0;
  if(q.kind==='lease_over')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0&&tenancyOverLine(st,prop,l.tenant).over;
  if(q.kind==='lease_nopay')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0&&!(tenancyOverLine(st,prop,l.tenant).payLocal>0)&&!l.tenant.eviction;
