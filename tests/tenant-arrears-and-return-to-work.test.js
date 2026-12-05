@@ -49,7 +49,7 @@ const ceilingOf = (S, p) => Math.round(gross(S, p) * 6);
   /* P4(b): the sentence was reworded by ruling - it no longer says the balance "stops there", it says what the cap does. */
   const atCeiling = S.journal.filter(e => /at or above the six-month cap/.test(e.text));
   assert.equal(atCeiling.length, 1, `one line says where it stops: ${S.journal.map(e => e.text).join(' | ')}`);
-  assert.ok(atCeiling[0].text.includes(money(S, ceilingOf(S, p))), 'the line names the ceiling');
+  assert.ok(/six months of the [\d,]+ EGP rent/.test(atCeiling[0].text), 'the line names the rent the cap is six months of');
   const shown = [S.activeScene, ...(S.sceneQueue || [])].filter(Boolean).map(q => q.title).join(' | ');
   assert.ok(/months behind/.test(shown), `the existing decision scene is put in front of the player: ${shown}`);
   const before = L.tenantArrearsLocal(S, p, t);
@@ -65,7 +65,7 @@ const ceilingOf = (S, p) => Math.round(gross(S, p) * 6);
   const line = S.journal.filter(e => /at or above the six-month cap/.test(e.text));
   assert.equal(line.length, 1, 'one line says so');
   assert.ok(line[0].text.includes('536,702'), `the line names the stored figure: ${line[0].text}`);
-  assert.ok(line[0].text.includes(money(S, ceilingOf(S, p))), `and the ceiling: ${line[0].text}`);
+  assert.ok(/six months of the [\d,]+ EGP rent/.test(line[0].text), `and the rent the cap is six months of: ${line[0].text}`);
   const shownAtCeiling = [S.activeScene, ...(S.sceneQueue || [])].filter(Boolean).map(q => q.title).join(' | ');
   assert.ok(/months behind/.test(shownAtCeiling), `the decision scene is put in front of him when the ceiling is where it stops: ${shownAtCeiling}`);
   L.landlordRentForMonth(S, p);

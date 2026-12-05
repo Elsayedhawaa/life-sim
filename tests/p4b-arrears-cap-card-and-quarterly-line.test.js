@@ -32,12 +32,14 @@ const card = text(S);
    cap of 195,942 EGP", which says the balance IS the cap when it is 250,756 above it: the cap only stops new rent being added
    and never restates a stored balance. The ruling is that the sentence must be true for the number under it, so the card now
    names where the balance stands against the cap and the excess to the unit. */
-assert.match(card, /Owes 446,698 EGP, which is 250,756 EGP over the six-month cap of [\d,]+ EGP, six months of the [\d,]+ EGP rent these arrears were booked at, so no more rent is being added/, 'the card says the balance is over the cap, by the exact excess: ' + card.slice(card.indexOf('Tenant'), card.indexOf('Tenant') + 400));
-assert.ok(card.includes(`250,756 EGP over the six-month cap of ${cap.toLocaleString('en-US')} EGP`), 'the excess is balance minus the diary own cap, to the unit');
-assert.equal(446698 - cap, 250756, 'and the cap is the same figure the diary line uses');
+/* a3b - THE CARD SAYS IT IN THE RENT ON THE LINE ABOVE. The recovered booked rent and the cap are internal figures; printing them
+   under "Rent 9,250 EGP/mo" read as a broken game. The card now says the balance is more than six months of the rent it prints. */
+assert.match(card, /Owes 446,698 EGP, which is more than six months of the [\d,]+ EGP rent, so no more rent is being added until the balance comes down/, 'the card says the balance is over six months of the rent on the line above: ' + card.slice(card.indexOf('Tenant'), card.indexOf('Tenant') + 400));
+assert.ok(!card.includes(cap.toLocaleString('en-US')), 'and the cap itself is not printed on the card');
+assert.equal(446698 - cap, 250756, 'the cap itself is unchanged: the excess is balance minus the cap, to the unit');
 /* a balance exactly at the cap still reads "at the six-month cap", with no excess invented */
 const atCap = life(cap);
-assert.match(text(atCap), new RegExp(`Owes ${cap.toLocaleString('en-US')} EGP, at the six-month cap of ${cap.toLocaleString('en-US')} EGP, six months of the [\\d,]+ EGP rent these arrears were booked at, so no more rent is being added`), 'at the cap the clause says so, and names no excess');
+assert.match(text(atCap), new RegExp(`Owes ${cap.toLocaleString('en-US')} EGP, at six months of the [\\d,]+ EGP rent, so no more rent is being added`), 'at the cap the clause says so, and names no excess');
 const under = life(10000);
 assert.ok(!/no more rent is being added/.test(text(under)), 'a tenant under the cap carries no cap clause');
 

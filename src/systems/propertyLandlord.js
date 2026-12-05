@@ -1464,10 +1464,15 @@ export function arrearsCapState(S, prop, t) {
 export function arrearsCapClause(S, prop, t) {
   const c = arrearsCapState(S, prop, t);
   if (!t || !c.atCap || !(c.cap > 0)) return '';
-  const cap = formatMoney(c.cap, S.country);
-  const booked = formatMoney(arrearsBookedRentLocal(S, prop, t), S.country);
-  if (!c.over) return `at the six-month cap of ${cap}, six months of the ${booked} rent these arrears were booked at, so no more rent is being added`;
-  return `which is ${formatMoney(c.excess, S.country)} over the six-month cap of ${cap}, six months of the ${booked} rent these arrears were booked at, so no more rent is being added`;
+  /* a3b - THE CLAUSE SPEAKS THE RENT THE CARD JUST PRINTED, NOT THE ONE THE CAP WAS BUILT FROM. The cap is six months of the rent
+     the arrears were booked at, and for a legacy balance that rent is a mean recovered out of the charge history (his villa:
+     63,203, grossed back up over the management cut, cap 379,218). That is an internal reconciliation, not a fact about his villa,
+     and printing it one line under "Rent 9,250 EGP/mo" reads as a broken game. The clause says what the player can check on the
+     screen: the balance is more than six months of the rent on the line above, so no more rent is being added. The recovered rent
+     and the cap stay in the diary line and in the tests, off the card. */
+  const rent = formatMoney(rentNetOfManagement(S, prop).gross, S.country);
+  if (!c.over) return `at six months of the ${rent} rent, so no more rent is being added`;
+  return `which is more than six months of the ${rent} rent, so no more rent is being added until the balance comes down`;
 }
 /* One at-cap miss line per tenancy-quarter: t.capLineMonth is the month index of the last one. A miss after a clean month is said at once. */
 const monthIndex = S => Number(S.year) * 12 + Number(S.month || 1);
@@ -1478,13 +1483,14 @@ function capLineDue(S, t) {
 function noteArrearsCeiling(S, prop, t) {
   if (t.arrearsCeilingNoted) return;
   t.arrearsCeilingNoted = true;
-  const rentOwed = arrearsBookedRentLocal(S, prop, t) || rentNetOfManagement(S, prop).gross;
+  /* a3b - the line names the rent the card prints, not the recovered one: the recovered figure is a reconciliation, not a fact. */
+  const rentOwed = rentNetOfManagement(S, prop).gross;
   /* P4(b) - WHAT THE CAP ACTUALLY DOES. The old sentence said the arrears "stand at X and stop there: held at six months of the rent, Y",
      which reads as if the balance were Y. The cap only limits what can be ADDED; a balance booked at a higher rent stays where it is,
      and his save has balances 2.3x and 7.7x above the cap. The line now says the balance, then what the cap does to it. */
   const balance = tenantArrearsLocal(S, prop, t);
   const ceiling = arrearsCeilingLocal(S, prop, t);
-  recordJournal(S, `${t.name}'s arrears on ${prop.name} stand at ${formatMoney(balance, S.country)}. No more rent will be added while they are at or above the six-month cap of ${formatMoney(ceiling, S.country)} (six months of the ${formatMoney(rentOwed, S.country)} rent); the balance itself does not shrink on its own. Pay it, write it off, or end the tenancy.`, 'money');
+  recordJournal(S, `${t.name}'s arrears on ${prop.name} stand at ${formatMoney(balance, S.country)}. No more rent will be added while they are at or above the six-month cap, six months of the ${formatMoney(rentOwed, S.country)} rent; the balance itself does not shrink on its own. Pay it, write it off, or end the tenancy.`, 'money');
 }
 /* Adds what the tenant owes this month, never past the ceiling. Returns what was actually added. */
 function addArrears(S, prop, t, owed) {

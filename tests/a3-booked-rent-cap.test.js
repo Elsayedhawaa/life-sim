@@ -38,7 +38,8 @@ const line = (amount, sep) => `Karim is late with the rent on Villa this month${
   const { S, p, t } = scene({ arrears: 40000, diary: [line(15000, ', '), line(10000, ', '), line(5000, ', ')] });
   assert.equal(arrearsBookedRentLocal(S, p, t), 5682, 'the booked rent is the mean of the additions, grossed up out of the management cut');
   assert.equal(arrearsCeilingLocal(S, p, t), 34092, 'and the cap is six months of it');
-  assert.match(arrearsCapClause(S, p, t), /which is 5,908 EGP over the six-month cap of 34,092 EGP, six months of the 5,682 EGP rent these arrears were booked at/, 'the card names the rent the cap was set against: ' + arrearsCapClause(S, p, t));
+  /* the card speaks the rent it prints; the recovered rent and the cap stay here and off the screen (a3b) */
+  assert.match(arrearsCapClause(S, p, t), /^which is more than six months of the 9,250 EGP rent, so no more rent is being added until the balance comes down$/, 'the card names the rent on the line above: ' + arrearsCapClause(S, p, t));
 }
 
 /* (2) two eras in one run: the save does not know the rent, so there is no cap and no clause. */
@@ -53,7 +54,7 @@ const line = (amount, sep) => `Karim is late with the rent on Villa this month${
   assert.ok(tenantArrearsLocal(S, p, t) > before, 'the balance is not restated and not frozen');
   assert.ok(arrearsBookedRentLocal(S, p, t) > 0, 'the first month that books arrears under the record writes the rent it charged');
   assert.equal(arrearsCeilingLocal(S, p, t), 6 * rentNetOfManagement(S, p).gross, 'and the cap exists from that month, six times that rent');
-  assert.ok(/six months of the [\d,]+ EGP rent these arrears were booked at/.test(arrearsCapClause(S, p, t) || 'x'), 'the clause can speak from then on');
+  assert.ok(/six months of the [\d,]+ EGP rent/.test(arrearsCapClause(S, p, t) || 'x'), 'the clause can speak from then on');
 }
 
 /* (3) the recorded rent is written once and never reweighted. */

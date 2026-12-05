@@ -37,7 +37,7 @@ function scene() {
   const line = S.journal.filter(e => /at or above the six-month cap/.test(e.text));
   assert.equal(line.length, 1, `the ceiling line is written on the first settled month even though he paid: ${S.journal.map(e => e.text).join(' | ')}`);
   assert.ok(line[0].text.includes('536,702'), `it names the figure that stops: ${line[0].text}`);
-  assert.ok(line[0].text.includes(money(ceiling)), `and the ceiling: ${line[0].text}`);
+  assert.ok(/six months of the [\d,]+ EGP rent/.test(line[0].text), `and the rent the cap is six months of: ${line[0].text}`);
   L.landlordRentForMonth(S, p);
   L.landlordRentForMonth(S, p);
   assert.equal(S.journal.filter(e => /at or above the six-month cap/.test(e.text)).length, 1, 'once per tenancy, not every month');
