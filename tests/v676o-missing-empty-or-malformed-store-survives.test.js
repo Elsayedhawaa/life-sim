@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { gl, hs, docs, openSave, closeScene, savedText } from './fixtures/v676o-his-save.mjs';
 
 /* one good entry, taken from a real roll, to put among the damaged ones */
-const seed = openSave(); gl.advanceSingleTurn(seed);
+const seed = openSave(); closeScene(seed); gl.advanceSingleTurn(seed);
 const good = JSON.parse(JSON.stringify(hs.heldStatements(seed)[0]));
 assert.equal(`${good.month}/${good.year}`, '6/1998');
 const earlier = { ...JSON.parse(JSON.stringify(good)), month: 5 };

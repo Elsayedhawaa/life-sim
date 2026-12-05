@@ -6,6 +6,8 @@ globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) 
 const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
 const V = await import('../src/ui/views.js');
 const S = loadGameFromStorage();
+/* v676t: his save carries two standing lease renewals, which now hold the month like any decision; this test is not about them. */
+S.activeScene = null; S.sceneQueue = [];
 const T = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 /* v223 - the diary printed "1998: Archie Clarke at ..." under the "1998 · Age 27" tab and beside the entry's own date. The row says the year; the line does not repeat it. Stored text is untouched. */
 const t = T(V.renderLifeTabHtml(S, {}));

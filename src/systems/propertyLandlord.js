@@ -572,6 +572,16 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
   const t = L.tenant;
   t.monthsHere += 1;
   if (L.lease.monthsLeft > 0) L.lease.monthsLeft -= 1;
+  /* v676t - ONE MONTH AHEAD, NAMING THE TENANT AND THE PLACE. The lease used to run out in silence and the only word was the
+     card that appeared on the day. The month the lease falls to one month left is the month before it ends, so that is where
+     the warning goes, with the same M/YYYY close the card will print. One per lease term, keyed by the term count. */
+  if (L.lease.monthsLeft === 1 && L.lease.expiryWarnedFor !== L.lease.count) {
+    L.lease.expiryWarnedFor = L.lease.count;
+    const dueIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1) + 1;
+    const dueYear = Math.floor((dueIdx - 1) / 12);
+    const dueMonth = ((dueIdx - 1) % 12) + 1;
+    recordJournal(S, `${t.name}'s lease on ${prop.name} ends next month. Answer by the ${dueMonth}/${dueYear} close or they leave.`, 'housing');
+  }
 
   /* --- A cheap fix can break again. --- */
   for (const d of L.damage) {
@@ -683,19 +693,12 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       return;
     }
     L.lease.renewalOffered = true;
-    const rentLocal = effectiveMonthlyRentLocal(S, prop);
-    const raiseLocal = Math.round(rentLocal * 1.05);
-    queueScene(S, decorateLandlordScene(S, {
-      key: `lease_renew_${prop.id}_${L.lease.count}`,
-      category: 'money',
-      title: `Lease ending, ${prop.name}`,
-      text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} has been there ${t.monthsHere} months. Renew at the same rent, raise it 5% to ${formatMoney(raiseLocal, S.country)} (they may accept, ask to meet you halfway, or leave), or sell the ${homeNoun(prop)} with ${t.name} still in it (a buyer pays about 10% less for a tenanted ${homeNoun(prop)}).`,
-      choices: [
-        { label: `Renew at the same rent (${formatMoney(rentLocal, S.country)}/month)`, effect: () => renewLease(S, prop.id, 'same') },
-        { label: `Raise the rent 5% to ${formatMoney(raiseLocal, S.country)}/month (they may refuse)`, effect: () => renewLease(S, prop.id, 'raise', 5) },
-        { label: `Sell the ${homeNoun(prop)} with the tenant in place (about 10% less)`, effect: () => renewLease(S, prop.id, 'sell') }
-      ]
-    },{kind:'lease',propId:prop.id,tenantId:t.personId,leaseCount:L.lease.count}));
+    /* v676t - a fresh term starts with no answer on file (see reconcileLeaseRenewalScenes for why the mark can outlive its term). */
+    if (S.housing.landlordSceneReplies) delete S.housing.landlordSceneReplies[`lease_renew_${prop.id}_${L.lease.count}`];
+    /* v676t - the answer is due by this month's close: the clock starts when the offer is made, not a month later, so the
+       card can print a date that is true from the first time he reads it. */
+    L.lease.renewalWaitFrom = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+    queueScene(S, leaseRenewalScene(S, prop));
   }
 
   /* --- Damage: something breaks. --- */
@@ -1037,6 +1040,85 @@ export function startEviction(S, propId) {
    ------------------------------------------------------------------ */
 /* v645 - ONE NOUN FOR A LET PROPERTY, CHOSEN BY THE PROPERTY: a flat is a flat, anything else is a home. */
 export function homeNoun(prop) { return /apart|flat|studio/i.test(String(prop?.shape || '')) ? 'flat' : 'home'; }
+/* v676t - THE RENEWAL IS A DECISION LIKE ANY OTHER, AND IT SAYS WHEN IT IS DUE.
+
+   A renewal used to live on the property card alone. queueScene could refuse it (the per-life and per-title anti-spam caps),
+   and a save that lost the card's snapshot came back with no card at all while renewalOffered stayed true: his working save has
+   two of those, Sophie Turner at prop_84 and Luke Walker at prop_275, standing for months with an empty sceneQueue, the month
+   moving on regardless and the card reading "0 months left".
+
+   Three things now hold, and they are the same three the rest of the game's decisions use:
+   1. the card is built from the life, not from a snapshot (leaseRenewalScene), so a load can rebuild it and the caps cannot
+      eat it - it is recurring, which is what the game's own scheduled cards are;
+   2. the month the answer is due is computed in one place (leaseRenewalDeadline) and printed in the game's own words, the
+      same M/YYYY the rest of the app uses;
+   3. reconcileLeaseRenewalScenes guarantees a card exists for every standing renewal, so a waiting renewal holds the month
+      exactly as a waiting scene does, and it shows up where decisions show up (the decision view and the Timeline's badge). */
+export function leaseRenewalDeadline(S, prop) {
+  const L = prop && prop.landlord;
+  if (!L || !L.tenant) return null;
+  const l = L.lease || {};
+  if (!l.renewalOffered || !(Number(l.monthsLeft) <= 0)) return null;
+  const nowIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+  const idx = Number(l.renewalWaitFrom) || nowIdx;
+  const year = Math.floor((idx - 1) / 12);
+  const month = ((idx - 1) % 12) + 1;
+  return { idx, year, month, text: `Answer by the ${month}/${year} close or they leave.` };
+}
+
+export function leaseRenewalScene(S, prop) {
+  const L = prop && prop.landlord;
+  if (!L || !L.tenant) return null;
+  const l = L.lease || {};
+  const t = L.tenant;
+  if (!l.renewalOffered || !(Number(l.monthsLeft) <= 0)) return null;
+  const rentLocal = effectiveMonthlyRentLocal(S, prop);
+  const raiseLocal = Math.round(rentLocal * 1.05);
+  const due = leaseRenewalDeadline(S, prop);
+  return decorateLandlordScene(S, {
+    key: `lease_renew_${prop.id}_${l.count}`,
+    category: 'money',
+    recurring: true,
+    title: `Lease ending, ${prop.name}`,
+    text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} has been there ${t.monthsHere} months. Renew at the same rent, raise it 5% to ${formatMoney(raiseLocal, S.country)} (they may accept, ask to meet you halfway, or leave), or sell the ${homeNoun(prop)} with ${t.name} still in it (a buyer pays about 10% less for a tenanted ${homeNoun(prop)}).${due ? ` ${due.text}` : ''}`,
+    choices: [
+      { label: `Renew at the same rent (${formatMoney(rentLocal, S.country)}/month)`, effect: () => renewLease(S, prop.id, 'same') },
+      { label: `Raise the rent 5% to ${formatMoney(raiseLocal, S.country)}/month (they may refuse)`, effect: () => renewLease(S, prop.id, 'raise', 5) },
+      { label: `Sell the ${homeNoun(prop)} with the tenant in place (about 10% less)`, effect: () => renewLease(S, prop.id, 'sell') }
+    ]
+  }, { kind: 'lease', propId: prop.id, tenantId: t.personId, leaseCount: l.count });
+}
+
+/* One card per standing renewal, never two, and the card takes the decision slot when nothing else is in it. */
+export function reconcileLeaseRenewalScenes(S) {
+  if (!S || !S.housing || !Array.isArray(S.housing.properties)) return 0;
+  const nowIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+  let ensured = 0;
+  for (const prop of S.housing.properties) {
+    const L = prop && prop.landlord;
+    if (!L || !L.tenant) continue;
+    const l = L.lease;
+    if (!l || !l.renewalOffered || !(Number(l.monthsLeft) <= 0)) continue;
+    if (!l.renewalWaitFrom) l.renewalWaitFrom = nowIdx;
+    const key = `lease_renew_${prop.id}_${l.count}`;
+    /* v676t - A RENEWAL ANSWERED ONCE MUST STILL BE ANSWERABLE NEXT TERM. The reply was remembered against a key the next term
+       reuses (the key carries the lease count, and renewing does not raise it), so the second time this lease ran out the card
+       opened with a choice that silently did nothing: his save carries the mark on both renewals and both leases standing at
+       0 months. A standing renewal has no answer on file, so the mark goes. */
+    if (S.housing.landlordSceneReplies && S.housing.landlordSceneReplies[key]) delete S.housing.landlordSceneReplies[key];
+    const present = (S.activeScene && S.activeScene.key === key)
+      || (S.sceneQueue || []).some(q => q && q.key === key);
+    if (present) continue;
+    const scene = leaseRenewalScene(S, prop);
+    if (scene && queueScene(S, scene)) ensured += 1;
+  }
+  if (!S.activeScene && Array.isArray(S.sceneQueue) && S.sceneQueue.length) {
+    const i = S.sceneQueue.findIndex(q => q && String(q.key || '').startsWith('lease_renew_'));
+    if (i >= 0) { S.activeScene = S.sceneQueue.splice(i, 1)[0]; ensured += 1; }
+  }
+  return ensured;
+}
+
 export function endTenancy(S, prop, reason = 'left') {
   if (!prop) return { ok: false, msg: 'Property not found.' };
   const L = normalizeLandlordState(S, prop);
@@ -1360,7 +1442,7 @@ export function landlordSummary(S, prop) {
   };
 }
 
-function decorateLandlordScene(S,scene,q){scene.landlordSnapshot={...JSON.parse(JSON.stringify(q)),key:scene.key,title:scene.title,text:scene.text,labels:scene.choices.map(c=>c.label)};return restoreLandlordScene(S,scene);}
+function decorateLandlordScene(S,scene,q){scene.landlordSnapshot={...JSON.parse(JSON.stringify(q)),key:scene.key,title:scene.title,text:scene.text,labels:scene.choices.map(c=>c.label),recurring:scene.recurring===true};return restoreLandlordScene(S,scene);}
 export function restoreLandlordScene(S,saved){
  const q=saved?.landlordSnapshot;if(!q)return null;const prop=S.housing.properties.find(p=>p.id===q.propId);if(!prop)return null;const L=normalizeLandlordState(S,prop),t=L.tenant;
  const valid=st=>{const p=st.housing.properties.find(p=>p.id===q.propId);if(!p)return false;const l=p.landlord;
@@ -1372,5 +1454,5 @@ export function restoreLandlordScene(S,saved){
  return l.damage.some(d=>d.id===q.damageId&&d.status==='open');};
  if(!valid(S))return null;
  const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
- return{key:q.key,category:'money',title:q.title,text:q.text,landlordSnapshot:q,choices:actions.map((act,i)=>({label:q.labels[i],available:valid,effect:st=>{if(!valid(st))return;st.housing.landlordSceneReplies??={};if(st.housing.landlordSceneReplies[q.key])return;const r=act(st);if(r?.ok)st.housing.landlordSceneReplies[q.key]=true;return r;}}))};
+ return{key:q.key,category:'money',title:q.title,text:q.text,landlordSnapshot:q,recurring:q.recurring===true,choices:actions.map((act,i)=>({label:q.labels[i],available:valid,effect:st=>{if(!valid(st))return;st.housing.landlordSceneReplies??={};if(st.housing.landlordSceneReplies[q.key])return;const r=act(st);if(r?.ok)st.housing.landlordSceneReplies[q.key]=true;return r;}}))};
 }

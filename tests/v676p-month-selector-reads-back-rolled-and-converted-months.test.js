@@ -12,7 +12,7 @@ const count = (html, re) => (html.match(re) || []).length;
 
 /* 1. nothing held yet: no control that does nothing, the screen says why, and the slip is the one it always was */
 {
-  const S = openSave();
+  const S = openSave(); closeScene(S);
   const html = sel(S);
   assert.equal(count(html, /data-filter="stmtMonth"/g), 0, 'no selector when there is no older month to choose');
   assert.equal(count(html, /No past months are held yet/g), 1, 'the empty state says so, once');
@@ -21,7 +21,7 @@ const count = (html, re) => (html.match(re) || []).length;
 
 /* 2. three real rolls from his save */
 {
-  const S = openSave();
+  const S = openSave(); closeScene(S);
   for (let i = 0; i < 3; i++) { gl.advanceSingleTurn(S); closeScene(S); }
   assert.equal(`${S.month}/${S.year}`, '8/1998');
   const held = hs.heldStatements(S);

@@ -2,10 +2,10 @@
    the failure is counted, not raised. Forced three ways: the build throws (unit), the store write throws inside a real roll,
    and the build throws inside a real roll. Each real roll is compared with a control roll on an identical load. */
 import assert from 'node:assert/strict';
-import { gl, hs, openSave } from './fixtures/v676o-his-save.mjs';
+import { gl, hs, openSave, closeScene } from './fixtures/v676o-his-save.mjs';
 
 /* the control: a clean roll of his save */
-const control = openSave();
+const control = openSave(); closeScene(control);
 gl.advanceSingleTurn(control);
 assert.equal(control.money.householdStatementFailures, 0, 'the control roll fails nothing');
 assert.equal(hs.heldStatements(control).length, 1, 'the control roll holds its month');
@@ -13,7 +13,7 @@ const closed = (S) => ({ month: S.month, year: S.year, cash: S.money.cash, savin
 
 /* 1. the build throws: nothing is stored, the failure is counted, the state is otherwise untouched */
 {
-  const S = openSave();
+  const S = openSave(); closeScene(S);
   const before = JSON.stringify(S.money.householdStatements);
   const ok = hs.recordHouseholdStatement(S, () => { throw new Error('forced'); });
   assert.equal(ok, false, 'it reports failure instead of throwing');
@@ -26,7 +26,7 @@ const closed = (S) => ({ month: S.month, year: S.year, cash: S.money.cash, savin
 
 /* 2. the store throws inside a real roll: the property cannot be assigned */
 {
-  const S = openSave();
+  const S = openSave(); closeScene(S);
   Object.defineProperty(S.money, 'householdStatements', { value: [], writable: false, configurable: true, enumerable: true });
   let threw = null;
   try { gl.advanceSingleTurn(S); } catch (e) { threw = e; }
@@ -38,7 +38,7 @@ const closed = (S) => ({ month: S.month, year: S.year, cash: S.money.cash, savin
 
 /* 3. the build throws inside a real roll: the school fee list is read only by the statement build */
 {
-  const S = openSave();
+  const S = openSave(); closeScene(S);
   S.education = S.education || {};
   let reads = 0;
   Object.defineProperty(S.education, 'feeCharges', { get() { reads += 1; throw new Error('forced inside the build'); }, set() {}, configurable: true, enumerable: false });

@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { gl, hs, docs, openSave, closeScene, upToNetWorth, SAVE_KEY } from './fixtures/v676o-his-save.mjs';
 
 let S = openSave();
+/* v676t: his save carries two standing lease renewals, which now hold the month like any decision; this test is not about them. */
+closeScene(S);
 assert.deepEqual(hs.heldStatements(S), [], 'his working save holds no month yet: nothing is rebuilt for the past');
 gl.advanceSingleTurn(S);
 assert.equal(`${S.month}/${S.year}`, '6/1998');

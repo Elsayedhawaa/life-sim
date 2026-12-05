@@ -6,6 +6,8 @@ globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) 
 const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
 const V = await import('../src/ui/views.js');
 const S = loadGameFromStorage();
+/* v676t: his save carries two standing lease renewals, which now hold the month like any decision; this test is not about them. */
+S.activeScene = null; S.sceneQueue = [];
 const T = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 /* v223 - one property, one name: the Timeline's journal printed the villa as "(Katameya / Eastern Egypt)" because the city-to-country rewrite ran inside the name; Real Estate printed "Eastern Cairo". */
 const life = T(V.renderLifeTabHtml(S, {}));

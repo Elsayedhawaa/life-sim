@@ -11,7 +11,7 @@ import{restoreScholarshipEndedScene}from'../systems/educationFunding.js';
 import{restoreBusinessFateScene}from'../systems/businessFate.js';
 import { migrateBusinesses, restoreBusinessMoveScene } from '../systems/businessEngine.js';
 import { backfillIdentityRecords } from '../systems/identityRecords.js';
-import{restoreLandlordScene}from'../systems/propertyLandlord.js';
+import{restoreLandlordScene,reconcileLeaseRenewalScenes}from'../systems/propertyLandlord.js';
 import{restoreInformationScene}from'../systems/completeLifeSystems.js';
 import{restoreRelocationBusinessScene,restoreMonthlyResidencyScene,restoreDeportationScene}from'../systems/visaMigrationEngine.js';
 import{restoreCareerMobilityScene,restoreCareerReviewScene,restoreCareerWarningScene,restorePromotionInterviewScene}from'../systems/careerActions.js';
@@ -127,6 +127,8 @@ export function settleActiveScene(S, promoteAny = false) {
       [`"${sc.title}" was set aside: nothing on that card could be chosen any more. No choice was made.`], 'life', 1);
     changed = true;
   }
+  /* v676t - a card that was set aside above must not free the month while a renewal is still waiting. */
+  try { if (reconcileLeaseRenewalScenes(S)) changed = true; } catch (_) {}
   if (changed) { try { saveGameToStorage(S); } catch (_) {} }
   return changed;
 }
@@ -328,6 +330,10 @@ export function loadGameFromStorage() {
         recordJournal(parsed, 'A choice you had put off no longer fitted your life, and it was dropped.', 'life');
       }
       delete parsed.fateNamedDrop;
+      /* v676t - A STANDING RENEWAL IS A DECISION, SO IT COMES BACK WITH THE SAVE. A lease card that did not survive the load
+         used to leave renewalOffered true with no card anywhere: his save carried two of those for months. The card is rebuilt
+         from the life here, so the month cannot be advanced past a renewal the player has not answered. */
+      try { reconcileLeaseRenewalScenes(parsed); } catch (_) {}
       return parsed;
     }
   });
@@ -674,6 +680,11 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
   discardOutdatedRandomScenes(S);
   if (!S.activeScene) return { ok: false, reason: 'circumstances_changed' };
   const scene = S.activeScene;
+  /* v676t - A RENEWAL AND A SCENE WAITING AT ONCE ARE BOTH ANSWERED BEFORE THE MONTH MOVES. A queued scene is normally dealt
+     at the start of the next month, so answering the last card used to free the month with another decision still in the
+     queue. While a lease renewal is one of them, the next waiting card opens straight away instead, and the month stays held
+     until the queue is empty. Neither card clears the other: they are separate keys and separate entries. */
+  const wasLeaseRenewal = String(scene.key || '').startsWith('lease_renew_');
   if (/^npc_(gift_|ask_help_|conversation_)/.test(scene.baseId || '') && !S.people[scene.speakerId]?.alive) {
     S.activeScene = null;
     recordJournal(S, 'That conversation is no longer possible. No choice was made.', 'relationship');
@@ -742,6 +753,10 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
     S.activeScene = S.sceneQueue.shift();
     settleActiveScene(S, false);
   }
+  /* v676t - answering one decision does not clear another: a renewal still waiting takes the slot, so the month stays held
+     until both are answered. And a renewal just answered leaves any other waiting card in the slot rather than in the queue. */
+  try { reconcileLeaseRenewalScenes(S); } catch (_) {}
+  if (wasLeaseRenewal && !S.activeScene && S.sceneQueue.length > 0) S.activeScene = S.sceneQueue.shift();
 
   refreshGoalsProgress(S);
   saveGameToStorage(S);

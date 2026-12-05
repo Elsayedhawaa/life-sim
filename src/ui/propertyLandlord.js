@@ -10,7 +10,8 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
-  landlordSummary, arrearsCapClause, tenancyStandingWord, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability
+  landlordSummary, arrearsCapClause, tenancyStandingWord, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability,
+  leaseRenewalDeadline
 } from '../systems/propertyLandlord.js';
 
 function esc(str) {
@@ -135,8 +136,10 @@ function renderTenantCardHtml(S, prop) {
      are named there. */
   const rentCycleWords = sum.market.state === 'falling' ? 'the fall in rents'
     : sum.market.state === 'rising' ? 'the rise in rents' : 'flat rents';
+  /* v676t - the line says when the answer is due, in the same words the card uses. */
+  const renewalDue = leaseRenewalDeadline(S, prop);
   const leaseLine = t ? `
-    <div style="margin:6px 0"><strong>${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? 'Renewal waiting for your answer' : `Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left`}</strong> <span class="muted">${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? 'The 12-month lease is up: renew, raise the rent or sell with the tenant in place, or they leave and the home is empty. ' : 'of a 12-month lease '}at <strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> (condition ${Math.round(sum.conditionPct)}% and ${esc(rentCycleWords)} are already in that rent).</span></div>` : '';
+    <div style="margin:6px 0"><strong>${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? 'Renewal waiting for your answer' : `Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left`}</strong> <span class="muted">${sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered ? `The 12-month lease is up: renew, raise the rent or sell with the tenant in place, or they leave and the home is empty.${renewalDue ? ` ${esc(renewalDue.text)}` : ''} ` : 'of a 12-month lease '}at <strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong> (condition ${Math.round(sum.conditionPct)}% and ${esc(rentCycleWords)} are already in that rent).</span></div>` : '';
 
   const damageHtml = openDamage.length ? `
     <div style="margin:6px 0">

@@ -3,12 +3,12 @@
 import assert from 'node:assert/strict';
 import { gl, hs, openSave, closeScene } from './fixtures/v676o-his-save.mjs';
 
-const S = openSave();
+const S = openSave(); closeScene(S);
 const EMPTY = 'No past months are held yet. Each month is kept as it closes, so the first will appear after the next one.';
 assert.equal(hs.describeHeldMonths(S), EMPTY, 'empty: it says so and says when the first will appear');
 
 /* a real statement to copy: roll once, then rewind the clock to build a long history before it */
-const probe = openSave(); gl.advanceSingleTurn(probe);
+const probe = openSave(); closeScene(probe); gl.advanceSingleTurn(probe);
 const real = JSON.parse(JSON.stringify(hs.heldStatements(probe)[0]));
 const at = (n) => { const i = 1996 * 12 + 3 + n; return { month: (i % 12) + 1, year: Math.floor(i / 12) }; }; /* n=0 is 4/1996 */
 const history = [];
@@ -32,8 +32,8 @@ assert.equal(hs.heldStatements(S).filter(x => x.month === 6 && x.year === 1998).
 assert.equal(hs.heldStatements(S).length, 24);
 
 /* one month, and a gap, are named plainly */
-const one = openSave(); gl.advanceSingleTurn(one);
+const one = openSave(); closeScene(one); gl.advanceSingleTurn(one);
 assert.equal(hs.describeHeldMonths(one), 'Held: 6/1998 (1 month). Earlier months were closed before statements were kept.');
-const gap = openSave(); gap.money.householdStatements = [{ ...real, month: 2 }, { ...real, month: 4 }];
+const gap = openSave(); closeScene(gap); gap.money.householdStatements = [{ ...real, month: 2 }, { ...real, month: 4 }];
 assert.equal(hs.describeHeldMonths(gap), 'Held: 2/1998, 4/1998 (2 months). Earlier months were closed before statements were kept.');
 console.log('cap 24, oldest dropped, one entry per month, and the held months are named');

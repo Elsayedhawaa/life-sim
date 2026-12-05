@@ -6,6 +6,8 @@ globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) 
 const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
 const V = await import('../src/ui/views.js');
 const S = loadGameFromStorage();
+/* v676t: his save carries two standing lease renewals, which now hold the month like any decision; this test is not about them. */
+S.activeScene = null; S.sceneQueue = [];
 const T = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 /* v223 - Timeline: "X is an estimate; the drivers listed are the ones it is built from." four times, one sentence now; the milestones' dating note; and "Your ambition: Establish Legal Residency..." printed above the same goal's own card. */
 const t = T(V.renderLifeTabHtml(S, {}));
