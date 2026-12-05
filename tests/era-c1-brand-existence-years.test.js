@@ -44,9 +44,11 @@ for (const [brand, [year, ...ids]] of Object.entries(MOVED)) {
 /* a brand bound is a floor: a row with its own later year keeps it */
 assert.equal(get('sh_cur_19').yearFrom, 1979, 'PAMP Lady Fortuna keeps its own 1979');
 /* brands founded before 1960 are untouched */
-for (const [id, brand] of [['sh_828', 'Damas'], ['sh_207', 'Rolex'], ['sh_348', 'Samsung'], ['sh_207_sig', 'Rolex']]) {
-  assert.equal(get(id).brand, brand);
-  assert.equal(get(id).yearFrom, 1960, id + ' keeps the floor');
-  assert.ok(U.has(id), id + ' stays an unsourced floor row');
+/* era-c1 0053: these four rows are no longer unsourced floor rows. Damas is a timeless form (1900), Rolex and its
+   twin take the year the family began (1931), and the Samsung grill microwave takes the type year (1947). The
+   guarantee kept here: each carries a decided year and none of them sits on the 1960 default. */
+for (const [id, brand, year] of [['sh_828', 'Damas', 1900], ['sh_207', 'Rolex', 1931], ['sh_348', 'Samsung', 1947], ['sh_207_sig', 'Rolex', 1931]]) {
+  assert.equal(get(id).yearFrom, year, brand + ' ' + id + ' carries its decided year');
+  assert.notEqual(get(id).yearFrom, 1960, id + ' no longer sits on the 1960 default');
 }
 console.log('brand existence years ok');
