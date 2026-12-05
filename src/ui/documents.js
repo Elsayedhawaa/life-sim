@@ -11,7 +11,7 @@ import { getCountry, formatMoney, instalmentsWord, COUNTRIES } from '../data/cou
 import { convertCurrency } from '../data/economy.js';
 import { businessesLastMonthNet, bookToHousehold } from '../systems/moneyTruth.js';
 import { childPocketMoneyMonthly } from '../systems/economyEngine.js';
-import { netWorthComponents, netWorthComponentOf, netWorthLines } from '../core/schema.js';
+import { netWorthComponents, netWorthComponentOf, netWorthLines, netWorthChangeBreakdown } from '../core/schema.js';
 import { ALL_VACATIONS } from '../data/megaCareerEduMedical.js';
 import { renderPortraitSvg } from './portraits.js';
 import { renderWorldMapHtml } from './worldMap.js';
@@ -717,35 +717,32 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
       ${opts.held ? `<div class="muted" style="padding:8px 0 2px">Payments you made during the month, and deposits returned, are in the ledger, not on this statement.</div>` : (() => {
         /* P4 - WHAT MOVED YOUR NET WORTH, by component, under the statement. Each row is one of the named parts net worth is made of,
            and the rows add up to the change in the figure the game reports: if they did not, this block would be wrong, not the number.
-           "Owed to you" is shown at what it is counted at, with the face value beside it when the two differ. */
-        const comps = netWorthComponents(S);
-        const nowTotal = comps.reduce((n, c) => n + c.value, 0);
-        const rec = S.netWorthLastMonth;
+           "Owed to you" is shown at what it is counted at, with the face value beside it when the two differ.
+           v676y - THE BREAKDOWN IS SHARED WITH THE FINANCE TAB (netWorthChangeBreakdown), so this block and the one there can never
+           name two different numbers for one company or one debt. */
+        const change = netWorthChangeBreakdown(S);
+        const nowTotal = change.totalNow;
         const signed = (v) => `${v > 0 ? '+' : '\u2212'}${formatMoney(Math.abs(v), S.country)}`;
-        if (!rec || !rec.lines) {
+        if (!change.since) {
           return `<div class="doc-slip-total" style="border-top:none"><span>What moved your net worth</span><span class="figs muted">from your next month</span></div>`;
         }
-        const prev = {};
-        for (const [id, v] of Object.entries(rec.lines)) { const k = netWorthComponentOf(id); prev[k] = (prev[k] || 0) + (Number(v) || 0); }
-        const prevTotal = Object.values(prev).reduce((n, v) => n + v, 0);
         const faceOwed = (S.money.personalReceivables || []).filter(r => r.status === 'open').reduce((n, r) => n + Math.max(0, Math.round(Number(r.balance) || 0)), 0);
-        const countedOwed = comps.find(c => c.id === 'owedToYou').value;
-        const moved = comps.map(c => ({ ...c, d: c.value - (prev[c.id] || 0) })).filter(c => c.d !== 0);
+        const countedOwed = netWorthComponents(S).find(c => c.id === 'owedToYou').value;
         const label = (c) => c.id === 'owedToYou' && faceOwed !== countedOwed
           ? `Owed to you (owed in full ${formatMoney(faceOwed, S.country)}, counted up to what they can pay)`
           : c.label;
-        if (!moved.length) {
-          return `<div class="muted" style="padding:8px 0 2px">Nothing moved your net worth since ${esc(String(rec.month))}/${esc(String(rec.year))}. It stands at <strong class="figs">${formatMoney(nowTotal, S.country)}</strong>.</div>`;
+        if (!change.components.length) {
+          return `<div class="muted" style="padding:8px 0 2px">Nothing moved your net worth since ${esc(String(change.since.month))}/${esc(String(change.since.year))}. It stands at <strong class="figs">${formatMoney(nowTotal, S.country)}</strong>.</div>`;
         }
-        return `<div class="doc-slip-total" style="border-top:none"><span>What moved your net worth since ${esc(String(rec.month))}/${esc(String(rec.year))}</span><span></span></div>`
-          + moved.map(c => `<div class="doc-slip-row counted-row"><span>${esc(label(c))}</span><span class="figs ${c.d >= 0 ? 'text-good' : 'text-bad'}">${signed(c.d)}</span></div>`).join('')
+        return `<div class="doc-slip-total" style="border-top:none"><span>What moved your net worth since ${esc(String(change.since.month))}/${esc(String(change.since.year))}</span><span></span></div>`
+          + change.components.map(c => `<div class="doc-slip-row counted-row"><span>${esc(label(c))}</span><span class="figs ${c.d >= 0 ? 'text-good' : 'text-bad'}">${signed(c.d)}</span></div>`).join('')
           /* v676h - THE ROW WRAPS INSIDE THE CARD AT 390. The value cell is nowrap by rule, and "24,317,095 EGP, −24,135 EGP
              since then" is wider than the card, so the figure ran past the edge and the page scrolled sideways. This row is
              allowed to wrap; the figure keeps its currency beside it either way. */
           /* v676l - THE BREAK IS WHERE IT WAS CHOSEN (parent ruling, 5 Dec 2026). v676h let this row wrap anywhere, so at a 45M
              net worth the figure broke mid-phrase: "45,716,202 EGP, -14,642" on one line and "EGP since then" under it. The
              figure now stands on its own line and the change sits under it as a sub-line, so the break is deliberate. */
-          + `<div class="doc-slip-row doc-slip-networth"><strong>Net worth, all of it</strong><span class="doc-slip-networth-figs"><strong class="figs">${formatMoney(nowTotal, S.country)}</strong>${nowTotal - prevTotal !== 0 ? `<span class="doc-slip-networth-change">${signed(nowTotal - prevTotal)} since then</span>` : ''}</span></div>`;
+          + `<div class="doc-slip-row doc-slip-networth"><strong>Net worth, all of it</strong><span class="doc-slip-networth-figs"><strong class="figs">${formatMoney(nowTotal, S.country)}</strong>${nowTotal - change.prevTotal !== 0 ? `<span class="doc-slip-networth-change">${signed(nowTotal - change.prevTotal)} since then</span>` : ''}</span></div>`;
       })()}
     </div>
   `;

@@ -1394,6 +1394,58 @@ export function computeNetWorthLocal(S) {
   return netWorthLines(S).reduce((n, l) => n + l.value, 0);
 }
 
+/* v676y - ONE BREAKDOWN OF THE CHANGE IN NET WORTH, read by both blocks that print it.
+   The monthly statement and the finance tab each built the change themselves from S.netWorthLastMonth: the statement summed
+   the stored lines by component, the finance tab listed single lines and folded everything under a readability floor into one
+   "Everything else" row. The stored baseline and the current lines were the same in both, so no figure was wrong, but the two
+   blocks named different numbers for the same company and the same debt. On his save: the statement printed Companies -24,839
+   and Debt +24,298, the finance tab printed Hawaa Specialty -26,645 and Loans owed +19,990, and the branch's +1,806 and the
+   tenant deposits' +4,308 sat in "Everything else" (+6,182). -26,645 + 1,806 = -24,839 and 19,990 + 4,308 = 24,298, but a reader
+   could not add one block up to the other.
+   Now there is one breakdown. Each component of the change carries the named lines that moved inside it, and a line below the
+   floor is left out of the list, never out of its component's total. The statement prints the components; the finance tab prints
+   the components with their lines under them. Two blocks, one set of figures. */
+export function netWorthChangeBreakdown(S, { floor = 0 } = {}) {
+  const comps = netWorthComponents(S);
+  const totalNow = comps.reduce((n, c) => n + c.value, 0);
+  const rec = S && S.netWorthLastMonth;
+  if (!rec || !rec.lines || typeof rec.lines !== 'object') return { since: null, components: [], lines: [], total: 0, totalNow, prevTotal: totalNow };
+  /* a positive gam'iya line is money already paid in, which the components count as savings (netWorthComponents does the same) */
+  const compOf = (id, v) => (id === 'gamiya' && Number(v) > 0) ? 'savings' : netWorthComponentOf(id);
+  const prev = {};
+  for (const [id, v] of Object.entries(rec.lines)) { const k = compOf(id, v); prev[k] = (prev[k] || 0) + (Number(v) || 0); }
+  const prevTotal = Object.values(prev).reduce((n, v) => n + v, 0);
+  const nowLines = netWorthLines(S);
+  const nowById = Object.fromEntries(nowLines.map(l => [l.id, l]));
+  const lines = [...new Set([...Object.keys(rec.lines), ...nowLines.map(l => l.id)])]
+    .map(id => ({
+      id,
+      component: compOf(id, nowById[id] ? nowById[id].value : (rec.lines[id] || 0)),
+      label: (nowById[id] && nowById[id].label) || (rec.labels && rec.labels[id]) || id,
+      d: (nowById[id] ? nowById[id].value : 0) - (Number(rec.lines[id]) || 0)
+    }))
+    .filter(l => l.d !== 0);
+  const components = comps.map(c => {
+    const inside = lines.filter(l => l.component === c.id).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+    return {
+      id: c.id,
+      label: c.label,
+      value: c.value,
+      d: c.value - (prev[c.id] || 0),
+      lines: inside.filter(l => Math.abs(l.d) >= floor),
+      hiddenLines: inside.filter(l => Math.abs(l.d) < floor)
+    };
+  }).filter(c => c.d !== 0).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+  return {
+    since: { year: Number(rec.year) || 0, month: Number(rec.month) || 0 },
+    components,
+    lines,
+    total: components.reduce((n, c) => n + c.d, 0),
+    totalNow,
+    prevTotal
+  };
+}
+
 /* ============================================================================
    ONE COUPLE RECORD — the single source of truth for courtship, engagement,
    wedding, residence, mahr and divorce. Every other marriage view

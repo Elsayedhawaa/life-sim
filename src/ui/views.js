@@ -73,7 +73,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
    ========================================================================== */
 
 import { computeLifeReflection } from '../systems/lifeReflection.js';
-import { JOURNAL_KEEP, MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, netWorthLines, receivableCountedLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents, studentDefermentLapsed, isRepairEntry } from '../core/schema.js';
+import { JOURNAL_KEEP, MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, netWorthChangeBreakdown, netWorthLines, receivableCountedLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents, studentDefermentLapsed, isRepairEntry } from '../core/schema.js';
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
 import { COUNTRIES, COUNTRY_IDS, getCountry, countryNameInSentence, formatMoney, aboutMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel } from '../data/countries.js';
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
@@ -5280,31 +5280,30 @@ function renderFinanceChartsHtml(S) {
   /* The month's change in net worth, line by line, against the lines recorded just before the last turn (S.netWorthLastMonth,
      written once in advanceSingleTurn). Every line is a named thing; the total is the same number as the header. */
   {
-    const rec = S.netWorthLastMonth;
     const rowStyle = 'display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dotted var(--line-soft)';
+    const subRowStyle = 'display:flex;justify-content:space-between;gap:12px;padding:3px 0 3px 14px;border-bottom:1px dotted var(--line-soft)';
     const signed = (v) => `${v > 0 ? '+' : '-'}${esc(formatMoney(Math.abs(v), S.country))}`;
-    if (!rec || !rec.lines) {
+    /* A LINE TOO SMALL TO READ IS NOISE IN THE LIST, NOT MISSING FROM THE TOTAL. A line prints by name only when its change is at
+       least 1,000 and at least a tenth of one percent of net worth; under that it stays inside its component's figure, which prints
+       in full. v676y - it used to be swept into one "Everything else" row, so the statement's Companies -24,839 and this block's
+       Hawaa Specialty -26,645 read as two answers for one company, with the branch's +1,806 and the tenant deposits' +4,308 folded
+       into "Everything else" (+6,182). Both blocks now print the same components, from netWorthChangeBreakdown, with the named
+       lines under them, so -26,645 + 1,806 = -24,839 and 19,990 + 4,308 = 24,298 can be added up on the page. */
+    const floor = Math.max(1000, Math.abs(Number(currentNW) || 0) * 0.001);
+    const change = netWorthChangeBreakdown(S, { floor });
+    if (!change.since) {
       nwHtml += `<p class="muted" style="font-size:0.82rem;margin:6px 0 0">The change in net worth, line by line, starts from your next month.</p>`;
     } else {
-      const nowLines = netWorthLines(S);
-      const nowById = Object.fromEntries(nowLines.map(l => [l.id, l]));
-      const ids = [...new Set([...Object.keys(rec.lines), ...nowLines.map(l => l.id)])];
-      const all = ids.map(id => ({ id, label: (nowById[id] && nowById[id].label) || (rec.labels && rec.labels[id]) || id, d: (nowById[id] ? nowById[id].value : 0) - (Number(rec.lines[id]) || 0) }))
-        .filter(r => r.d !== 0).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
-      /* A LINE TOO SMALL TO READ IS NOISE, NOT INFORMATION. A line prints only when its change is at least
-         1,000 and at least a tenth of one percent of net worth; everything under that is one row,
-         "Everything else", holding exactly the sum of what was hidden, so the lines still add up to the total. */
-      const floor = Math.max(1000, Math.abs(Number(currentNW) || 0) * 0.001);
-      const rows = all.filter(r => Math.abs(r.d) >= floor);
-      const hidden = all.filter(r => Math.abs(r.d) < floor);
-      const hiddenSum = hidden.reduce((n, r) => n + r.d, 0);
-      const total = all.reduce((n, r) => n + r.d, 0);
-      const lineRow = (label, d) => `<div style="${rowStyle}"><span>${esc(label)}</span><span class="figs ${d > 0 ? 'text-good' : 'text-bad'}">${signed(d)}</span></div>`;
-      nwHtml += `<div data-chart="net-worth-change" data-since-year="${esc(String(rec.year))}" data-since-month="${esc(String(rec.month))}" data-hidden-lines="${hidden.length}" style="margin-top:10px;font-size:0.86rem">
-        <strong>Since ${esc(MONTH_NAMES[(Number(rec.month) || 1) - 1] || '')} ${esc(String(rec.year))}</strong>
+      const hiddenCount = change.components.reduce((n, c) => n + c.hiddenLines.length, 0);
+      const compRow = (c) => `<div style="${rowStyle}"><strong>${esc(c.label)}</strong><span class="figs ${c.d > 0 ? 'text-good' : 'text-bad'}">${signed(c.d)}</span></div>`
+        + c.lines.map(l => `<div style="${subRowStyle}"><span>${esc(l.label)}</span><span class="figs ${l.d > 0 ? 'text-good' : 'text-bad'}">${signed(l.d)}</span></div>`).join('')
+        /* the small lines are not named, but their money is named as one row, so every component adds up on the page */
+        + (c.hiddenLines.length ? `<div style="${subRowStyle}"><span>and ${c.hiddenLines.length} smaller line${c.hiddenLines.length === 1 ? '' : 's'}</span><span class="figs ${c.hiddenLines.reduce((n, l) => n + l.d, 0) > 0 ? 'text-good' : 'text-bad'}">${signed(c.hiddenLines.reduce((n, l) => n + l.d, 0))}</span></div>` : '');
+      nwHtml += `<div data-chart="net-worth-change" data-since-year="${esc(String(change.since.year))}" data-since-month="${esc(String(change.since.month))}" data-hidden-lines="${hiddenCount}" style="margin-top:10px;font-size:0.86rem">
+        <strong>Since ${esc(MONTH_NAMES[(Number(change.since.month) || 1) - 1] || '')} ${esc(String(change.since.year))}</strong>
         <div class="muted" style="font-size:0.82rem;margin:2px 0 4px">Each line is the change since your last month's turn.</div>
-        ${all.length ? rows.map(r => lineRow(r.label, r.d)).join('') + (hiddenSum !== 0 ? lineRow('Everything else', hiddenSum) : '') : '<div class="muted" style="padding:5px 0">No change.</div>'}
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0"><strong>Net worth</strong><span class="figs"><strong>${esc(formatMoney(currentNW, S.country))}</strong>${all.length ? `, ${signed(total)}` : ''}</span></div>
+        ${change.components.length ? change.components.map(compRow).join('') : '<div class="muted" style="padding:5px 0">No change.</div>'}
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0"><strong>Net worth</strong><span class="figs"><strong>${esc(formatMoney(currentNW, S.country))}</strong>${change.components.length ? `, ${signed(change.total)}` : ''}</span></div>
       </div>`;
     }
   }
