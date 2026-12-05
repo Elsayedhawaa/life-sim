@@ -102,6 +102,11 @@ export function getCountryMapStatus(S) {
   for (const p of S.tripPlans || []) {
     if (p && p.status === 'taken' && p.country) visited.add(p.country);
   }
+  /* v224: a degree earned abroad is years lived there. The map asked only the residency, the pilgrimage and the trips, so a man who
+     studied in the UK read "Visited, none yet" two screens from the Education tab saying "Studied in United Kingdom". */
+  for (const c of Object.values(S.education?.degreeCountries || {})) {
+    if (c && c !== S.homeCountry) visited.add(c);
+  }
 
   const visaHeld = new Set();
   for (const tv of legal.touristVisas || []) {
