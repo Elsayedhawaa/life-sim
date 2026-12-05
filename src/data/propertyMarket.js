@@ -427,7 +427,25 @@ export function retailRentFor(place) {
 const CITY_SHOP = {
   'new cairo': { salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'advert medians, Nov 2026', date: '2026-11' },
   cairo: { salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'advert medians, Nov 2026', date: '2026-11' },
-  alexandria: { salePerSqm: 90000, rentPerSqmMonth: 459, source: 'asking prices, no institutional report', date: '2026-11' }
+  alexandria: { salePerSqm: 90000, rentPerSqmMonth: 459, source: 'asking prices, no institutional report', date: '2026-11' },
+  /* THE UK ROW IS A LISTING MEDIAN, NOT A PRIME PITCH. Boxpod Rent Index, December 2026: the median asking rent on whole
+     units that carry both a rent and a size, from 1,554 UK shop listings. Manchester GBP 20.15 a sq ft a year from 153
+     listings (+4.3% on the month), Edinburgh GBP 18.67 from 22 listings (unchanged). Rents in this table are per sq m per
+     month, so the conversion is the annual figure x 10.7639 (sq ft in a sq m) / 12: Manchester 20.15 -> 18.07,
+     Edinburgh 18.67 -> 16.75. https://www.boxpodcommercialproperty.co.uk/rent-index
+     THE SURROUNDING MARKET, same index and month, is the context these two rows sit in and is not carried as a row: North
+     West GBP 17.83, Scotland GBP 13.89, United Kingdom GBP 17.46.
+     ZONE A IS THE TOP OF THE RANGE AND IS NOT USED. CBRE's UK Retail at a Glance Q2 2026 puts Manchester prime Zone A at
+     GBP 320 a sq ft, and a Knight Frank study reported by Property Week on 14 Jul 2026 puts Edinburgh prime Zone A at GBP
+     280 (the highest ever, from 155 in 2021). Zone A is a valuation convention on the first 6.1 m of depth, not a rent for
+     a whole unit: a 45 m2 shop with a 5 m frontage and 9 m of depth zones to about 37.75 m2 ITZA, which at Manchester's 320
+     is some GBP 130,000 a year. That is a prime pitch, and the unit this table prices is a modest one.
+     No UK shop SALE figure is sourced, so these two rows carry a rent and no sale: shopSaleFor returns null for them rather
+     than a zero, and a card that asks for a sale is told there is none instead of printing 0.
+     THESE ROWS QUOTE A NEW LEASE. A signed lease keeps the rent it was signed at, so nothing here re-prices a lease a
+     player already holds. */
+  manchester: { rentPerSqmMonth: 18.07, source: 'Boxpod Rent Index, Dec 2026, median asking rent on 153 Manchester shop listings', date: '2026-12' },
+  edinburgh: { rentPerSqmMonth: 16.75, source: 'Boxpod Rent Index, Dec 2026, median asking rent on 22 Edinburgh shop listings', date: '2026-12' }
 };
 
 export function shopRentFor(districtName) {
@@ -455,7 +473,10 @@ export function cityPairFor(districtName) {
 export function shopSaleFor(districtName) {
   const key = cityPairFor(districtName) || norm(districtName);
   const city = CITY_SHOP[key] || null;
-  if (city) return { perSqm: city.salePerSqm, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true };
+  /* A RENT-ONLY ROW HAS NO SALE, AND SAYS SO. The UK rows are sourced rents with no sourced sale, so salePerSqm is absent;
+     returning a row without one printed NaN through every caller that multiplied it by an area. No sale figure means null,
+     the same answer as a district with no row at all. */
+  if (city && Number(city.salePerSqm) > 0) return { perSqm: city.salePerSqm, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true };
   return null;
 }
 
