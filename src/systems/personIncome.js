@@ -189,7 +189,10 @@ export function reconcilePersonIncomes(S) {
       const from = prop.country || person.residenceCountry || S.country;
       const local = Math.round(convertCurrency(native, from, S.country, S.year));
       if (Number(t.monthlyIncomeNative) !== native) t.monthlyIncomeNative = native;
-      if (Number(t.monthlyIncomeLocal) !== local) t.monthlyIncomeLocal = local;
+      /* v676bc - THE TENANCY KEEPS NO PLAYER-CURRENCY COPY OF THE PAY. It was the copy that read 149,947 for a tenant on
+         1,461 GBP and 112,069 for a nurse on 406 EGP: a second number in the save that the next reader believes. The person's
+         pay is the one figure, and anything that wants it in the player's money converts it at the point of reading. */
+      if (t.monthlyIncomeLocal !== undefined) delete t.monthlyIncomeLocal;
     }
   } catch (_) {}
   return n;

@@ -80,7 +80,9 @@ const ceilingOf = (S, p) => Math.round(gross(S, p) * 6);
   }
   assert.ok(found, `he finds work inside two years: ${S.journal.map(e => e.text).join(' | ')}`);
   assert.ok(S.people.tp.career.monthlyIncomeLocal > 0, 'and is paid again');
-  assert.ok(t.monthlyIncomeLocal > 0, 'the tenancy record carries his pay again');
+  /* v676bc: the tenancy keeps no copy of the pay; the person's record is the one figure, and the card reads it. */
+  assert.ok(!(Number(t.monthlyIncomeLocal) > 0), 'the tenancy record carries no second copy of his pay');
+  assert.ok(S.people.tp.career.monthlyIncomeLocal > 0, 'the person is paid again');
   assert.ok(!/out of work/i.test(plain(renderLandlordSectionHtml(S, p))), 'the out-of-work label is gone from the card');
 }
 console.log('tenant arrears and return to work: ok');

@@ -108,7 +108,7 @@ export function tenantPayText(S, prop, person, t) {
   const fromPerson = Number(person?.career?.monthlyIncomeLocal);
   const native = Number.isFinite(fromPerson) ? fromPerson : Number(t?.monthlyIncomeNative);
   const cid = prop.country || person?.residenceCountry || S.country;
-  if (!Number.isFinite(native)) return formatMoney(t.monthlyIncomeLocal, S.country);
+  if (!Number.isFinite(native)) return 'pay not on file';
   if (cid === S.country) return formatMoney(native, cid);
   return `${formatMoney(native, cid)} (${formatMoney(Math.round(convertCurrency(native, cid, S.country, S.year)), S.country)})`;
 }

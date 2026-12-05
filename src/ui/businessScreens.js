@@ -275,7 +275,21 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
      printed on branches whose loss the parent covers; the card says what the month did and the Money desk keeps the
      countdown under its own label. Sign and colour come from the same field, net.net. */
   const settledMonth = hasPL && pl ? monthName(pl.year, pl.month) : null;
-  const leftNote = !hasPL ? 'the first result lands when this month ends' : (net.net < 0 ? 'losing money this month' : 'profit');
+  /* v676bc - THE HERO NAMES THE MONTH IT READ, AND THE TENSE FOLLOWS THE MONTH. It printed "Last month, July 1997 ... losing
+     money this month" on a business his save marks Closed: two tenses and a closed shop in one line. The month is last month
+     only when it is the month before the calendar; otherwise it is named and the sentence is about that month. A closed
+     business says so and keeps the figure, because its last month is still worth knowing. */
+  const prevIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1) - 1;
+  const plIdx = pl ? (Number(pl.year) || 0) * 12 + (Number(pl.month) || 1) : null;
+  const isLastMonth = hasPL && plIdx === prevIdx;
+  const isThisMonth = hasPL && plIdx === (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+  const monthPhrase = !hasPL ? '' : isThisMonth ? 'this month' : isLastMonth ? 'last month' : `in ${settledMonth}`;
+  const heroLabel = !hasPL ? 'No month settled yet' : isThisMonth ? `This month, ${settledMonth}` : isLastMonth ? `Last month, ${settledMonth}` : `Last settled month, ${settledMonth}`;
+  const leftNote = !hasPL
+    ? 'the first result lands when this month ends'
+    : biz.dead
+      ? 'closed; nothing has settled since'
+      : (net.net < 0 ? `lost money ${monthPhrase}` : `profit ${monthPhrase}`);
   const alerts = [];
   if (!managed) alerts.push(['Nobody runs it', 'team']);
   if (!canLegallyEarn(S)) alerts.push(['No valid work status', '']);
@@ -307,7 +321,7 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
       <p class="bd-meta">${esc(meta)}</p>
     </div>
     <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}">
-      <div><span>${hasPL ? `Last month, ${esc(settledMonth || '')}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net, net.book || biz.country || S.country) : '—'}</strong></div>
+      <div><span>${esc(heroLabel)}</span><strong>${hasPL ? signed(S, net.net, net.book || biz.country || S.country) : '—'}</strong></div>
       <em>${esc(leftNote)}</em>
     </div>
     ${alerts.map(([label, target]) => target
@@ -1292,7 +1306,11 @@ function placesHtml(S, biz, pl) {
   return `
     <div class="bd-tiles${isConstructionCompany(biz) && !branches.length && place ? ' bd-tiles-3' : ''}">
       ${place ? tile('Where', esc(place)) : ''}
-      ${tile('Rent a month', pf.held && !(Number(pl?.rent) > 0) ? `${money(S, pf.rentHeld, country)} from next month` : money(S, pl?.rent || biz.premises?.monthlyRentLocal || 0, country))}
+      ${tile('Rent a month', pf.held && !(Number(pl?.rent) > 0)
+        ? `${money(S, pf.rentHeld, country)} from next month`
+        : (Number(biz.premises?.monthlyRentLocal) > 0
+          ? money(S, biz.premises.monthlyRentLocal, country)
+          : (Number(pl?.rent) > 0 ? money(S, pl.rent, BOOK || country) : money(S, 0, country))))}
       ${tile('City', esc(biz.city || S.city || '—'))}
       ${isConstructionCompany(biz) && !branches.length ? '' : tile('Branches', num(branches.length))}
     </div>

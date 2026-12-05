@@ -23,11 +23,13 @@ S.journal = [];
 
 pi.reconcilePersonIncomes(S);
 
-assert.equal(egyProp.landlord.tenant.monthlyIncomeLocal, 406, 'the same-currency copy follows the person, 112,069 is gone');
-assert.equal(egyProp.landlord.tenant.monthlyIncomeNative, 406);
-const lukeLocal = Math.round(convertCurrency(1461, 'gbr', 'egy', 1998));
-assert.equal(gbrProp.landlord.tenant.monthlyIncomeLocal, lukeLocal, 'the player-currency copy is the person\'s pay converted, not the year he moved in');
+/* v676bc moved this premise: the tenancy keeps no player-currency copy of the pay at all. It was the copy that read
+   112,069 for a nurse on 406 and 149,947 for a tenant on 1,461 GBP, and the person's record is the one figure. */
+assert.equal(egyProp.landlord.tenant.monthlyIncomeLocal, undefined, 'the stale player-currency copy is gone, 112,069 with it');
+assert.equal(egyProp.landlord.tenant.monthlyIncomeNative, 406, 'the native copy follows the person');
+assert.equal(gbrProp.landlord.tenant.monthlyIncomeLocal, undefined, 'and the London tenancy keeps no player-currency copy either');
 assert.equal(gbrProp.landlord.tenant.monthlyIncomeNative, 1461);
+assert.equal(S.people.karim.career.monthlyIncomeLocal, 406, 'the person is where the pay lives');
 
 /* Idempotent, and it moves no money: nothing is journalled, no person's pay changes. */
 const before = JSON.stringify({ a: egyProp.landlord.tenant, b: gbrProp.landlord.tenant, k: S.people.karim.career, l: S.people.luke.career });

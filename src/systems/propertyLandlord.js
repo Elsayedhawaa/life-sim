@@ -366,6 +366,27 @@ export function freezeLeaseRents(S) {
    from the amount and the months the tenancy was signed for, and returns nothing rather than guess when either is
    missing. The diary agrees: the move-in line for the Katameya villa reads "140,086 EGP deposit (2 months' rent) ...
    at 70,043 EGP/month". */
+/* v676bc - THE DIARY HOLDS THE SIGNING RENT THE DEPOSIT OBJECT LOST. A save written before the deposit carried rentAtSigningLocal
+   still has the move-in line, and that line states the rent the deposit was taken at ("... the lease runs 12 months at 70,043
+   EGP/month"). The card said the rent was "no longer on file" over a save that files it. This reads the figure out of the entry
+   for this home and this tenant, and nothing else: it never divides the amount by the months, which is the reconstruction
+   v676bb refused. */
+export function signingRentFromDiary(S, prop, tenantName) {
+  const home = String(prop?.name || '');
+  const who = String(tenantName || '');
+  if (!home) return 0;
+  const entries = Array.isArray(S?.journal) ? S.journal : [];
+  for (let i = entries.length - 1; i >= 0; i -= 1) {
+    const e = entries[i];
+    const text = typeof e === 'string' ? e : String((e && (e.text || e.message || e.summary)) || '');
+    if (!text || !text.includes(home) || (who && !text.includes(who)) || !/deposit/i.test(text)) continue;
+    const m = text.match(/at ([0-9][0-9,]*) ([A-Z]{3})\/month/);
+    if (!m) continue;
+    const n = Number(m[1].replace(/,/g, ''));
+    if (n > 0) return Math.round(n);
+  }
+  return 0;
+}
 export function depositAtSigning(dep) {
   if (!dep || !dep.held) return null;
   const months = Number(dep.months) || 0;
@@ -731,7 +752,7 @@ export function signTenant(S, prop, cand, opts = {}) {
     name: person.fullName,
     jobTitle,
     employer,
-    monthlyIncomeLocal: incomeLocal,
+    /* v676bc - the person holds the pay; the tenancy keeps no player-currency copy of it. */
     householdKind: cand.householdKind || null,
     incomeSource: cand.household ? 'profit' : 'wage',
     reliability,
@@ -979,7 +1000,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       t.jobLost = false;
       t.graceMonthsLeft = 0;
       t.employer = newEmployer;
-      t.monthlyIncomeLocal = Math.round(convertCurrency(incomeNative, prop.country || S.country, S.country, S.year));
+      /* v676bc - no player-currency copy is written here any more: the person holds the one pay figure. */
       const person = S.people?.[t.personId];
       if (person) {
         person.career.employer = newEmployer;
@@ -991,7 +1012,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
          climbed from 6 to 9. The line now states what the job does to the rent (their pay covers it, or it does not) and names the back
          rent a new job does not clear. A miss is said on its own line, when it happens (landlordRentForMonth). */
       const rentNowLocal = effectiveMonthlyRentLocal(S, prop);
-      const payLocal = Math.round(Number(t.monthlyIncomeLocal) || 0);
+      const payLocal = tenancyOverLine(S, prop, t).payLocal; /* v676bc - the person's pay, not the tenancy's copy */
       const owedNowLocal = Math.round(Number(t.arrearsLocal) || 0);
       const backRent = owedNowLocal > 0 ? ` The ${formatMoney(owedNowLocal, S.country)} of back rent is still owed.` : '';
       recordJournal(S, payLocal >= rentNowLocal
@@ -1011,7 +1032,12 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
      come the tenant leaves and the home goes void, with a line. */
   if (L.lease.renewalOffered && L.lease.monthsLeft <= 0) {
     const nowIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
-    if (!L.lease.renewalWaitFrom) {
+    /* v676bc - TIME GIVEN IS TIME. The unanswered-renewal countdown ran straight through the three months the player had just
+       granted, so a grace that promised three months emptied the home in one. While grace or an eviction runs the clock is
+       held at this month, never advanced, which is what the renewal card's own guard already assumed. */
+    if (L.tenant && (L.tenant.eviction || Number(L.tenant.graceMonthsLeft) > 0)) {
+      L.lease.renewalWaitFrom = nowIdx;
+    } else if (!L.lease.renewalWaitFrom) {
       L.lease.renewalWaitFrom = nowIdx;
     } else if (nowIdx > L.lease.renewalWaitFrom) {
       endTenancy(S, prop, 'the renewal went unanswered');
@@ -1187,6 +1213,14 @@ export function leaseOverReason(S, prop, t) {
   const line = tenancyOverLine(S, prop, t);
   return `the lease ended and ${formatMoney(line.rentLocal, S.country)} a month is ${line.sharePct}% of ${t.name}'s pay, over the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% line`;
 }
+/* v676bc - THE MOST THE PAY CAN CARRY, AS ONE FIGURE IN BOTH PLACES. The card printed maxRentLocal (a third of the pay in the
+   player's money, rounded) while renewLease wrote a third of the pay in the home's money, rounded, and let the card convert it
+   back: two roundings, and a button offering 3,090 that wrote 3,088. The rent a tenancy is carried at is now computed once, in
+   the home's money, and every reader converts that one figure. */
+export function carryRentNative(S, prop, t) {
+  const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
+  return payNative > 0 ? Math.round(payNative * TENANT_MAX_RENT_SHARE) : 0;
+}
 export function tenancyOverLine(S, prop, t) {
   /* the tenant's pay is stored in the home's own money; the rent on the card is in the player's. Convert before comparing, or a
      London tenant on 1,461 GBP reads as 1,461 EGP and the share comes out a hundred times wrong. */
@@ -1194,7 +1228,8 @@ export function tenancyOverLine(S, prop, t) {
   const payLocal = payNative > 0 ? Math.round(convertCurrency(payNative, prop.country || S.country, S.country, S.year)) : 0;
   const rentLocal = effectiveMonthlyRentLocal(S, prop);
   const sharePct = payLocal > 0 ? Math.round((rentLocal / payLocal) * 100) : 0;
-  const maxRentLocal = Math.round(payLocal * TENANT_MAX_RENT_SHARE);
+  const carryNative = carryRentNative(S, prop, t);
+  const maxRentLocal = carryNative > 0 ? Math.round(convertCurrency(carryNative, prop.country || S.country, S.country, S.year)) : 0;
   return {
     over: payLocal > 0 ? rentLocal > payLocal * TENANT_MAX_RENT_SHARE : false,
     payLocal,
@@ -1344,8 +1379,10 @@ export function landlordRentForMonth(S, prop) {
      tenancy-month in twenty (reliability averages 65, so (100 - 65) / 100 x 0.15 = 5.25%). A tenant whose pay cannot keep the
      rent at a third of it is late more often the further the rent is above that third (GAME DESIGN, mine). */
   let lateChance = lateChanceFor(t.reliability);
-  { const stretchLine = tenancyOverLine(S, prop, t);
-    const stretch = stretchLine.payLocal > 0 ? stretchLine.rentLocal / stretchLine.payLocal : 0;
+  { /* v676bc - ONE OWNER FOR THE SHARE. This divided the two outputs of tenancyOverLine inline while rentPayRatio divided the
+       same two numbers a second time, and the two agreed only for as long as nobody edited either. The tick asks the owner. */
+    const share = rentPayRatio(S, prop, t);
+    const stretch = share.known ? share.times : 0;
     if (stretch > 1 / 3) lateChance = Math.max(lateChance, Math.min(0.95, 0.1 + (stretch - 1 / 3) * 1.2));
     if (t.paymentPlan) lateChance *= 0.5; }
   if (rand(S) < lateChance) {
@@ -1877,8 +1914,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
      losing it or selling; the option a real one reaches for is keeping the tenant at the rent their wage actually supports. The card
      prints that rent and what it costs against what the home would otherwise let for, so the trade is visible rather than implied. */
   if (choice === 'carry') {
-    const payNative = Number(S?.people?.[t.personId]?.career?.monthlyIncomeLocal) || 0;
-    const carryNative = Math.round(payNative * TENANT_MAX_RENT_SHARE);
+    const carryNative = carryRentNative(S, prop, t);
     if (!(carryNative > 0)) return { ok: false, msg: `${t.name} has no pay to carry a rent from.` };
     const marketLocal = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
     L.lease.rentNative = carryNative;
@@ -2003,7 +2039,12 @@ export function landlordSummary(S, prop) {
   const t = L.tenant;
   return {
     tenant: t,
-    deposit: L.deposit,
+    deposit: (() => {
+      const dep = L.deposit;
+      if (!dep || !dep.held || Number(dep.rentAtSigningLocal) > 0) return dep;
+      const fromDiary = signingRentFromDiary(S, prop, t && t.name);
+      return fromDiary > 0 ? { ...dep, rentAtSigningLocal: fromDiary } : dep;
+    })(),
     depositSettlement: L.depositSettlement,
     lease: L.lease,
     damage: (L.damage || []).filter(d => d.status === 'open' || d.status === 'cheap-fixed'),
