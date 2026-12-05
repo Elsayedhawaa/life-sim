@@ -14,7 +14,11 @@ import { SHOP_MEGA_CATALOG, shopLaunchedIn, shopAvailableIn } from '../src/data/
 const sentinel = SHOP_MEGA_CATALOG.filter((i) => i.yearFrom === 1960);
 assert.equal(sentinel.length, 0, 'no row sits on the 1960 default: ' + sentinel.slice(0, 3).map((i) => i.id).join(','));
 const timeless = SHOP_MEGA_CATALOG.filter((i) => i.timeless === true);
-assert.equal(timeless.length, 220, 'timeless rows: ' + timeless.length);
+/* v674f re-derivation, not a fault fixed: the fifteen Home Centre rows became timeless in that commit, because a house brand has no
+   launch date to invent and a plain leather sofa is not an anachronism in a 1990 flat. So 220 + 15 = 235. The loop below still
+   requires every timeless row to carry yearFrom 1900 and never read as a launch; only the count moved, and it moved because the
+   catalogue gained fifteen timeless forms. */
+assert.equal(timeless.length, 235, 'timeless rows: ' + timeless.length);
 for (const i of timeless) {
   assert.equal(i.yearFrom, 1900, i.id + ' is timeless and must pass every year');
   assert.ok(!shopLaunchedIn(i, 1997) && !shopLaunchedIn(i, 1970), i.id + ' never reads as new this year');

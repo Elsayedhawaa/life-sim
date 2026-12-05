@@ -8043,7 +8043,7 @@ export const ROOM_FURNITURE_CATALOG = {
     "tiers": [
       {
         "id": "f_liv_1",
-        "name": "Budget (IKEA / Home Centre)",
+        "name": "Budget (flat-pack and high-street home stores)",
         "brands": [
           "IKEA",
           "Home Centre",
@@ -8064,7 +8064,7 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_liv_2",
-        "name": "Premium (Ethan Allen / Pottery Barn)",
+        "name": "Premium (mid-market home stores)",
         "brands": [
           "Ethan Allen",
           "Pottery Barn",
@@ -8087,7 +8087,7 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_liv_3",
-        "name": "Luxury (Minotti / B&B Italia)",
+        "name": "Luxury (Italian design showrooms)",
         "brands": [
           "Minotti",
           "B&B Italia",
@@ -8138,7 +8138,7 @@ export const ROOM_FURNITURE_CATALOG = {
     "tiers": [
       {
         "id": "f_din_1",
-        "name": "Budget (IKEA)",
+        "name": "Budget (flat-pack and high-street home stores)",
         "brands": [
           "IKEA",
           "Home Centre"
@@ -8153,7 +8153,7 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_din_2",
-        "name": "Premium (Crate & Barrel)",
+        "name": "Premium (mid-market home stores)",
         "brands": [
           "Crate & Barrel",
           "Marina Home",
@@ -8170,7 +8170,7 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_din_3",
-        "name": "Luxury (B&B Italia)",
+        "name": "Luxury (Italian design showrooms)",
         "brands": [
           "B&B Italia",
           "Poltrona Frau",
