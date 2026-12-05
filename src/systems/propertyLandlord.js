@@ -665,15 +665,13 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
      prints a stored rent the lease does not charge. */
   /* v645 - the stored figure is the rent the tenant is charged: written from effectiveMonthlyRentNative, the one owner, so no screen or
      income line can read a pre-condition, pre-cycle number as "the rent". */
-  const storedRentBefore = Number(prop.nativeMonthlyRent) || 0; /* the rent the tenant was being charged before this tick rewrote it */
   prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop);
   /* what the home would let for now, kept apart from the rent in force so a renewal can state both */
   prop.marketRentNative = marketMonthlyRentNative(S, prop);
 
-  /* v646 - A CHANGE IN THE RENT THAT PAYS THE PLAYER IS ALWAYS TOLD. A let property's rent moved by a third in one tick on a save that
-     met a newer formula, and nothing said so. Two lines, both with the old and the new figure:
-     1. the rent moves by LET_RENT_NOTE_PCT or more from last month's (market, condition or the cycle);
-     2. the rent the tenancy was let at (kept on the deposit) differs by that much from what the current formula prices, once. */
+  /* v646 - A CHANGE IN THE RENT THAT PAYS THE PLAYER IS ALWAYS TOLD, and only a real one: the rent moves by LET_RENT_NOTE_PCT or more
+     from last month's (market, condition or the cycle), and the line names both figures. v676ad deleted the second line this comment
+     used to describe, the "changes from X a month to Y" sentence, because the change it announced had not happened. */
   if (prop.rentedOut && prop.id !== S.housing?.currentHomeId && (L.tenant || prop.tenantMode === 'short_term')) {
     const effNative = effectiveMonthlyRentNative(S, prop);
     const prevNative = Number(L.lastRentNative) || 0;
@@ -682,17 +680,9 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       const pct = Math.round(((effNative - prevNative) / prevNative) * 100);
       recordJournal(S, `The rent on ${prop.name} ${effNative > prevNative ? 'rose' : 'fell'} from ${formatMoney(toLocal(prevNative), S.country)} to ${formatMoney(toLocal(effNative), S.country)} a month (${pct > 0 ? '+' : ''}${pct}%).`, 'money');
     }
-    /* v650 - THE NOTICE QUOTES THE RENT BEING REPLACED, NOT THE RENT AT SIGNING. The old line quoted the deposit's one month (the
-       rent at signing) against today's, skipping every rise in between, so it read "let at 93,715" for a home that had been paying
-       130,881. The figure a landlord wants is the one that is being replaced: the stored rent the tenant was charged until now. */
-    if (L.tenant && storedRentBefore > 0 && !L.rentSigningNoted) {
-      L.rentSigningNoted = true;
-      const was = toLocal(storedRentBefore);
-      const nowLocal = toLocal(effNative);
-      if (was > 0 && Math.abs(nowLocal - was) / was >= LET_RENT_NOTE_PCT / 100) {
-        recordJournal(S, `The rent on ${prop.name} changes from ${formatMoney(was, S.country)} a month, what ${L.tenant.name} was being charged, to ${formatMoney(nowLocal, S.country)}, and the rent you receive follows that figure from this month.`, 'money');
-      }
-    }
+    /* v676ad - THE FALSE "changes from X a month to Y" SENTENCE IS GONE, AND NOTHING REPLACES IT. It announced a rent change on a
+       home whose lease never moved: the number it quoted was a stored field the tick had just rewritten, so the sentence was the
+       rewrite talking about itself. A sentence that announces a change that did not happen is a lie, and no wording fixes a lie. */
     L.lastRentNative = effNative;
   }
 

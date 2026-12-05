@@ -48,11 +48,9 @@ const tick = (S, p) => { S.month++; if (S.month > 12) { S.month = 1; S.year++; }
   L.lastRentNative = Math.round(effectiveMonthlyRentNative(S, p) * 1.03); tick(S, p);
   assert.ok(!/rose from|fell from/.test(text(S).slice(before.length)));
 }
-{ // a tenancy let at a different rent than the formula prices says so, once
+{ // v676ad - a tenancy let at a different rent than the formula prices writes NO "changes from" line, however far apart they are
   const { S, p, L } = scene(); p.nativeMonthlyRent = Math.round(effectiveMonthlyRentNative(S, p) * 2.4); tick(S, p);
-  /* v650 moved the source figure: the notice now quotes the rent the tenancy was being charged (prop.nativeMonthlyRent), not the deposit's
-     one month at signing, and the sentence changed on purpose. This block used to pin the old wording and the old source. */
-  assert.ok(/The rent on .* changes from .* a month, what .* was being charged, to /.test(text(S)));
-  tick(S, p); assert.equal((text(S).match(/changes from/g) || []).length, 1);
+  assert.ok(!/changes from/.test(text(S)), 'the false rent-change sentence is gone, not reworded');
+  tick(S, p); assert.ok(!/changes from/.test(text(S)), 'and it does not come back on the next tick');
 }
 console.log('v646 ok');

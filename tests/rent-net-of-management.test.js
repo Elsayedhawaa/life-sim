@@ -39,7 +39,8 @@ console.log('rent-net-of-management ok');
   assert.ok(/^Arrears paid back/.test(r.arrearsLabel));
   assert.equal(L.tenant.arrearsLocal, 100000 - r.arrearsPaid, 'arrears fall by exactly what the second line shows');
 }
-/* v650 - the change notice quotes the stored rent being replaced, not the rent at signing. */
+/* v676ad - THE FALSE "changes from X a month to Y" SENTENCE IS GONE. It announced a rent change on a home whose lease never moved,
+   because the figure it quoted was a field the tick had just rewritten. Nothing replaces it: no correction line, no reworded line. */
 {
   const { tickLandlordMonth } = await import('../src/systems/propertyLandlord.js');
   const prop = S.housing.properties[1]; const L = normalizeLandlordState(S, prop);
@@ -48,11 +49,7 @@ console.log('rent-net-of-management ok');
   const before = S.journal.length;
   tickLandlordMonth(S, prop);
   const lines = S.journal.slice(0, S.journal.length - before).concat(S.journal.slice(0, 6)).map(j => j.text || j);
-  const note = lines.find(t => /changes from/.test(t) && t.includes(prop.name));
-  assert.ok(note, 'the notice is written');
-  const { convertCurrency } = await import('../src/data/economy.js');
-  const stored = Math.round(convertCurrency(5902, 'gbr', S.country, S.year)).toLocaleString('en-US');
-  assert.ok(note.includes(stored), 'it quotes the stored rent ' + stored + ': ' + note);
-  assert.ok(!/4,308/.test(note), 'it does not quote the signing rent');
+  assert.ok(!lines.some(t => /changes from/.test(t)), 'no rent-change sentence is written at all');
+  assert.ok(!lines.some(t => /a month becomes|was being charged/.test(t)), 'and nothing stands in its place');
 }
 console.log('rent notice and arrears split ok');
