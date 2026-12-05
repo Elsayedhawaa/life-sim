@@ -1410,7 +1410,17 @@ export function tenancyArrearsInstalmentLocal(S, prop) {
 export function tenancyArrearsPaceLocal(S, prop, t) {
   const bal = tenantArrearsLocal(S, prop, t);
   if (!(bal > 0) || !t || t.eviction) return null;
-  if (t.jobLost) return { payingLocal: 0, waiting: 'work' };
+  if (t.jobLost) {
+    /* v676ce - NOTHING MOVES THE BALANCE WITHOUT SAYING WHY. Out of work the month is booked in full and, after the first one, no
+       line is written: the terrace grew nine months in his save with nothing in the diary about it. A line every month is twelve
+       identical lines a year, which says no more than a rate does, so the card states the rate the balance grows at and stops
+       saying it when the cap stops the growth. */
+    const ceiling = arrearsCeilingLocal(S, prop, t);
+    const capped = ceiling > 0 && bal >= ceiling;
+    const rent = rentNetOfManagement(S, prop);
+    const paid = t.reliability >= 60 ? Math.round(rent.net * 0.4) : 0;
+    return { payingLocal: 0, waiting: 'work', capped, growsLocal: capped ? 0 : Math.max(0, rent.gross - paid) };
+  }
   const inst = tenancyArrearsInstalmentLocal(S, prop);
   if (!(inst > 0)) return null;
   return t.paidOnTimeLastMonth === true ? { payingLocal: inst, waiting: null } : { payingLocal: 0, waiting: 'rent' };
