@@ -250,7 +250,8 @@ export function scaleStoredTurkishLira(S, f) {
     prop.nativeInstallmentRemaining = r(prop.nativeInstallmentRemaining);
     prop.nativeMonthlyInstallment = r(prop.nativeMonthlyInstallment);
     prop.outdoorAnnualNative = r(prop.outdoorAnnualNative);
-    prop.valueLocal = Math.round(convertCurrency(prop.nativeValue || 0, prop.country || S.country, S.country, S.year));
+    /* v675 - ONE WRITER. This was a bare conversion of nativeValue: no house-price index, no improvements. */
+    setPropertyValueLocal(S, prop);
     prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining || 0, prop.country || S.country, S.country, S.year));
   }
   for (const p of Object.values(S.people || {})) {
@@ -1536,7 +1537,11 @@ function settleHouseholdMonthRows(S) {
 
   /* 8. RENTAL INCOME & PROPERTY INSTALLMENTS (AQSAT / MORTGAGES) */
   for (const prop of S.housing.properties) {
-    prop.valueLocal = Math.round(convertCurrency(prop.nativeValue, prop.country, S.country, S.year));
+    /* v675 - NO BARE CONVERSION HERE ANY MORE. This line rewrote valueLocal from nativeValue with no house-price index and
+       no improvements, so for the length of one settlement the field held a number no model produced, and the landlord
+       tick at the end of this same loop quietly repaired it. Every reader in that window, a save included, saw the wrong
+       figure. The load path reprices every home (schema.js) and the tick's own writer keeps it current, so the write is
+       gone and one writer is left. */
     /* v2.15 W1 — landlord tick for every property (condition decay,
        market value, lease / eviction / damage / tenant search); it
        never moves cash — money it discovers arrives as pendingMoves
@@ -2881,14 +2886,20 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
     S.money.bankName = newBanks[0].name;
   }
 
-  /* Re-express property valuations in new local currency while keeping nativeValue intact! */
+  /* Re-express property valuations in new local currency while keeping nativeValue intact!
+     v675 - through the one writer, so the house-price index and the improvements travel with it instead of being dropped
+     by a bare conversion. S.country is held at the destination for the length of the loop because the writer reads it as
+     the money to express the value in, and put back afterwards so nothing else here sees a moved player. */
+  const playerCountryBeforeMove = S.country;
+  S.country = toCountry;
   for (const prop of S.housing.properties) {
-    prop.valueLocal = Math.round(convertCurrency(prop.nativeValue, prop.country, toCountry, S.year));
+    setPropertyValueLocal(S, prop);
     prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining || 0, prop.country, toCountry, S.year));
     if (prop.country !== toCountry && prop.id === S.housing.currentHomeId) {
       prop.rentedOut = true; // Automatically rent out your owned home back home while living abroad!
     }
   }
+  S.country = playerCountryBeforeMove;
 
   /* FX-Convert ALL Extended Assets & Liabilities (Zero 50x Currency Drift Bug!) */
   for (const pos of (S.investments || [])) {
