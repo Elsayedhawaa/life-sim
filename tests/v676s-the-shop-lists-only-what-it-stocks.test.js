@@ -6,7 +6,11 @@
    count and the "new" badge now read the same stocked set the guard reads: shopAvailableIn for the year, brandStockedIn for the
    country. The guard is not moved or weakened; it stays as the second line, so a row handed straight to it is still refused.
 
-   Measured on his working save (Egypt, furniture shelf): 1990 prints 212 of 212, 1998 prints 217 of 218, 2026 prints 240 of 248.
+   Measured on his working save (Egypt, furniture shelf): 1990 prints 212 of 212, 1998 prints 217 of 218, 2026 prints 243 of 251.
+   RE-MEASURED 5 Dec 2026, after era-c1 0056 brought Egyptian furniture into Egyptian shops in 2002: the 2026 Cairo shelf went from
+   240 to 243 because three real rows now exist and are stocked - sh_kilim_sofa "Kilim Kayseri Three-Seat Sofa", sh_kilim_bed
+   "Kilim Kayseri Bedroom Set" and sh_hisar_rug "Hisar Machine-Made Rug". They were named one by one against the catalogue before
+   this number moved, and the eight West Elm and CB2 rows are still off the shelf.
    1990 loses nothing because the fifteen IKEA rows the era patch had already dated by their real launch years are not on a 1990
    shelf anyway. */
 import assert from 'node:assert/strict';
@@ -34,9 +38,9 @@ for (const y of [1990, 1998, 2026]) {
 }
 assert.equal(cards(shelf('furniture', 1990)), 212, '1990: 212 rows, nothing lost - the IKEA rows were already dated out');
 assert.equal(cards(shelf('furniture', 1998)), 217, '1998: 218 to 217, the one IKEA row off the shelf');
-assert.equal(cards(shelf('furniture', 2026)), 240, '2026: 248 to 240, the eight West Elm and CB2 rows off the shelf');
+assert.equal(cards(shelf('furniture', 2026)), 243, '2026: 251 to 243, the eight West Elm and CB2 rows off the shelf');
 assert.equal(pill(shelf('furniture', 1998)), 217, '1998 header reads 217, not the 218 the list used to claim');
-assert.equal(pill(shelf('furniture', 2026)), 240, '2026 header reads 240');
+assert.equal(pill(shelf('furniture', 2026)), 243, '2026 header reads 243');
 
 /* ---- the rows the guard would refuse are not on the shelf at all ---- */
 const s98 = shelf('furniture', 1998);
@@ -51,9 +55,16 @@ assert.ok(s26.includes('data-shop-item="sh_409"'), 'a house brand is still there
 const s02 = shelf('furniture', 2002);
 const newAvail = furniture.filter(i => shopAvailableIn(i, 2002) && shopLaunchedIn(i, 2002));
 const newStocked = newAvail.filter(i => brandStockedIn(i.brand, S.country, 2002));
-assert.ok(newAvail.length > 0 && newStocked.length === 0, '2002: eight furniture rows launch, and every one of them is a brand Egypt never had');
-assert.ok(!/· \d+ new/.test(s02), 'so the header claims no new arrival it cannot sell');
-assert.ok(!s02.includes('data-shop-item="sh_411"'), 'and the West Elm launch row is not on the shelf');
+/* RE-MEASURED 5 Dec 2026: eleven furniture rows launch in 2002, eight of them a brand Egypt never had (West Elm, and an IKEA row
+   the country is not stocked for) and three of them the Egyptian rows era-c1 0056 brought in. The badge counts only what the shelf
+   can sell, so it claims exactly those three, and the West Elm launch row is still not on the shelf. */
+assert.equal(newAvail.length, 11, '2002: eleven furniture rows launch');
+assert.equal(newStocked.length, 3, 'and three of them are stocked in Egypt');
+assert.deepEqual(newStocked.map(i => i.id).sort(), ['sh_hisar_rug', 'sh_kilim_bed', 'sh_kilim_sofa'], 'the three Egyptian rows');
+const badge = /· (\d+) new/.exec(s02);
+assert.ok(badge, 'the header claims the arrivals it can sell');
+assert.equal(Number(badge[1]), newStocked.length, 'and the count is the stocked set, not the whole launch list');
+assert.ok(!s02.includes('data-shop-item="sh_411"'), 'the West Elm launch row is not on the shelf');
 
 /* ---- the guard is still the second line: a row handed straight to it is refused ---- */
 const ikea = SHOP_MEGA_CATALOG.find(i => i.id === 'sh_449');
