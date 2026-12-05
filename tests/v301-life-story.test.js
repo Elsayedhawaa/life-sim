@@ -9,9 +9,13 @@ const { syncWorld } = await import('../src/systems/worldRoster.js');
 
 const TABS = new Set(['life', 'education', 'people', 'work', 'realestate', 'finance', 'lifestyle', 'world']);
 
+const { tickEducationYearly } = await import('../src/systems/careerEducationEngine.js');
+
 function life(seed = 3) {
   const S = createNewLifeState({ seed, country: 'egy', birthYear: 1955, familyTier: 'middle', gender: 'm' });
   ensureExtendedState(S);
+  /* test updated for v711, not a fault fixed: a school belongs to an age now, so a life that skips straight to age 8 by hand has no school. The fixture takes the real path, the yearly tick at six that enrols him, then moves on to 1963 at eight. */
+  S.year = 1961; S.month = 4; S.player.age = 6; tickEducationYearly(S);
   S.year = 1963; S.month = 4; S.player.age = 8;
   return S;
 }
