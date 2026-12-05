@@ -4600,6 +4600,24 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
      listing's own name is the district (see districtPpmFor). */
   "egy": [
     {
+      /* era-c1 0060 - THE DISTRICT HIS VILLA NAMES HAD NO ROW, SO NO REBASE COULD EVER PLACE IT. His home carries the
+         name "Custom-Built Villa (Katameya / Eastern Cairo)" and a land catalogue id, so the district lookup found nothing
+         and its value grew on consumer prices from 1996 with no per-m2 basis to check it against: his card read 1.64x the
+         catalogue for the same row and year. This row is that basis, priced from Katameya Heights' own 1994 tag on the
+         compound row (first-phase villas at USD 258k to 430k for 200 m2, so USD 1,290 to 2,150 a square metre) carried to
+         2026 by the same constant as every other Egyptian row, which is 278,000 at the tag's midpoint and 139,445 after
+         the 0.5016 correction already published in 0055. Source: the tag and its note on the Katameya Heights row in this
+         file; corroborated for direction by Al Bayan, 2 October 1998,
+         https://www.albayan.ae/economy/1998-10-02-1.1013222 */
+      "id": "nbh_egy_katameya",
+      "name": "Katameya / Eastern Cairo",
+      "city": "Katameya / Eastern Cairo",
+      "ppm2026": 139445,
+      "rentPpm2026": 407,
+      "tier": "prime",
+      "launchYear": 1994
+    },
+    {
       "id": "nbh_egy_zamalek",
       "name": "Zamalek",
       "city": "Cairo",

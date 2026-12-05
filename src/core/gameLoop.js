@@ -34,7 +34,7 @@ import { chance } from './rng.js';
 import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, announcePropertyReprice, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency, hasHousePriceSeries } from '../data/economy.js';
-import { NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION } from '../data/megaRealEstate.js';
+import { NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION, FINISHING_TIERS } from '../data/megaRealEstate.js';
 import { getHousingFor } from '../data/institutions.js';
 import { countryInSentence, restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene } from '../systems/soulEngine.js';
 import { restoreKeysScene, restoreHomeScene, districtPpmFor } from '../systems/familyFortune.js';
@@ -243,7 +243,11 @@ function sayCorrection(S, prop, c, before, after) {
   const was = cardWas > 0 ? Math.round(cardWas) : Math.round(before / (baseApplied ? EGY_BASE_CORRECTION : 1));
   const debt = Number(prop.nativeRemaining) > 0 || Number(prop.nativeMonthlyInst) > 0 || Number(prop.nativeInstallmentRemaining) > 0
     ? ' The balance against it moved by the same ratio, so nothing is forgiven and the monthly payment falls with it.' : '';
-  recordJournal(S, `Market correction: ${prop.name || 'your home'} was worth ${formatMoney(was, c)} and is now ${formatMoney(after, c)}. Its value had been worked out from the wrong price for the home and grown with consumer prices instead of the series this country's house prices use.${debt}`, 'money');
+  /* A SAVE THAT ALREADY CARRIES A CORRECTION LINE IS TOLD ITS LINE IS REPLACED, NOT LEFT WITH TWO. 0055 is published and
+     live, so a journal can hold a line giving the old corrected figure. The new entry says the work has been done again
+     from the price the home is listed at, which is what happened, rather than reading as a second correction. */
+  const replaced = S.migrations && S.migrations.egyCorrectionReplaces === true;
+  recordJournal(S, `Market correction: ${prop.name || 'your home'} was worth ${formatMoney(was, c)} and is now ${formatMoney(after, c)}. Its value had been worked out from the wrong price for the home and grown with consumer prices instead of the series this country's house prices use.${replaced ? ' This entry replaces the correction line this journal already carried for this home: the figure has been worked out again from the price the home is listed at, not corrected a second time.' : ''}${debt}`, 'money');
   S.migrations.egyCorrectionSaid = true;
   delete prop.correctionCardBefore;
 }
@@ -262,13 +266,51 @@ function marketIndexAt(countryId, year) {
    THE EGYPTIAN PATH IS A PROXY: neither the market cycle nor the consumer path was found in a source for Egypt, so
    nothing here is measured. The comment in economyEngine says so as well. */
 export function migrateEgyptMarketSeries(S) {
-  if (!S || !S.housing || !Array.isArray(S.housing.properties)) return;
+  if (!S || !S.housing || !Array.isArray(S.housing.properties)) return false;
   S.migrations = S.migrations || {};
-  if (S.migrations.egyMarketSeries) return;
+  if (S.migrations.egyMarketSeries) return false;
   S.migrations.egyMarketSeries = true;
+  let moved = 0;
+  if (S.migrations.egyCorrectionSaid === true) S.migrations.egyCorrectionReplaces = true;
   for (const prop of S.housing.properties) {
     const c = prop.country || S.country;
     if (hasHousePriceSeries(c)) continue;
+    /* THE STORED VALUE IS PUT BACK ON THE CATALOGUE, WHICH IS THE ONLY SOURCED FIGURE THIS HOME HAS. A save that grew on
+       consumer prices from a valueYear carries the wrong path compounded in, and 0055 then scaled a figure that was
+       already off its own basis, so his card read 1.64x the catalogue for the same row and year. Re-reading the listing
+       sets an absolute value rather than multiplying the stored one, so the pass cannot compound and running it twice is
+       the same as running it once. The catalogue constant itself is not touched: at 0.5016 the Katameya row already sits
+       inside its own 1994 tag. */
+    {
+      const area = Math.max(30, Number(prop.areaM2) || 0);
+      const cat = prop.catalogId ? (getHousingFor(c, S.year) || []).find((h) => h.id === prop.catalogId) : null;
+      let ppm = area ? districtPpmFor(c, { name: prop.name, areaM2: area, price2026: cat && cat.price2026 }) : 0;
+      if (!ppm && cat && cat.price2026 && cat.areaM2) ppm = cat.price2026 / Math.max(30, cat.areaM2);
+      /* THE CATALOGUE'S OWN FINISHING MULTIPLIER, NOT ONE OF MINE. The build path prices a home as base per-m2 x area x
+         the finish tier's costMult (views.js), so a super_lux villa is 1.18x the shell. Reading the same tier here keeps
+         one home from being priced two ways. */
+      const finish = (FINISHING_TIERS || []).find((t) => t.id === (prop.finishing || 'standard'));
+      const finishMult = Number(finish && finish.costMult) > 0 ? Number(finish.costMult) : 1;
+      const rebased = ppm && area ? Math.round(eraLocalHouseCost(ppm * area, c, S.year) * finishMult) : 0;
+      if (rebased > 0 && Number(prop.nativeValue) > 0) {
+        const before = Number(prop.nativeValue);
+        if (!Number.isFinite(prop.correctionCardBefore)) prop.correctionCardBefore = Number(prop.valueLocal) || 0;
+        const ratio = rebased / before;
+        prop.nativeValue = rebased;
+        /* THE FIGURE IS NOW IN THIS YEAR'S MONEY, SO THE HOME STOPS GROWING FROM ITS OLD valueYear. Without this the card
+           re-grew the new figure from 1996 to 1998 on top and printed 4,147,469 against a stored 3,698,049: the same
+           two-series mismatch that made his card disagree with its own catalogue. */
+        prop.valueYear = Number(S.year) || prop.valueYear;
+        for (const f of ['nativeInstallmentRemaining', 'nativeMonthlyInst', 'nativeMonthlyInstallment']) {
+          if (Number.isFinite(prop[f]) && prop[f] > 0) prop[f] = Math.max(1, Math.round(prop[f] * ratio));
+        }
+        if (Number.isFinite(prop.nativeRemaining) && prop.nativeRemaining > 0) prop.nativeRemaining = Math.round(prop.nativeRemaining * ratio);
+        setPropertyValueLocal(S, prop);
+        sayCorrection(S, prop, c, before, Number(prop.valueLocal) || rebased);
+        moved++;
+        continue;
+      }
+    }
     const from = Math.max(1, Number(prop.valueYear) || S.year);
     const now = Number(S.year) || from;
     const oldRatio = housePriceFactor(c, now) / Math.max(1e-9, housePriceFactor(c, from));
@@ -276,11 +318,13 @@ export function migrateEgyptMarketSeries(S) {
     const ratio = now === from ? 1 : newRatio / Math.max(1e-9, oldRatio);
     const before = Number(prop.nativeValue) || 0;
     if (!(before > 0)) continue;
-    if (Math.abs(ratio - 1) < 0.001) { setPropertyValueLocal(S, prop); sayCorrection(S, prop, c, before, Number(prop.valueLocal) || before); continue; }
+    if (Math.abs(ratio - 1) < 0.001) { setPropertyValueLocal(S, prop); sayCorrection(S, prop, c, before, Number(prop.valueLocal) || before); moved++; continue; }
     prop.nativeValue = Math.max(1, Math.round(before * ratio));
     setPropertyValueLocal(S, prop);
     sayCorrection(S, prop, c, before, Number(prop.valueLocal) || prop.nativeValue);
+    moved++;
   }
+  return moved > 0;
 }
 
 /* era-c1 0055 - THE EGYPTIAN CATALOGUE WAS PRICED AT ABOUT TWICE WHAT THE HOMES SOLD FOR. See EGY_BASE_CORRECTION in
@@ -296,11 +340,13 @@ export function migrateEgyptMarketSeries(S) {
    ORDER MATTERS: this runs BEFORE migrateV245PpmRebase. A save that has not had the ppm rebase yet does not need this
    pass at all, because the ppm rebase re-reads the corrected catalogue and would otherwise be corrected twice. */
 export function migrateEgyptBaseCorrection(S) {
-  if (!S || !S.housing) return;
+  if (!S || !S.housing) return false;
   S.migrations = S.migrations || {};
-  if (S.migrations.egyBaseCorrection) return;
+  if (S.migrations.egyBaseCorrection) return false;
+  /* THE FLAG IS SET ONLY WHEN THE PASS ACTUALLY RUNS. Setting it before the ppm-rebase check marked a save as corrected
+     without correcting it, and there was then nothing left to correct it later. */
+  if (!S.migrations.v245PpmRebase) return false;
   S.migrations.egyBaseCorrection = true;
-  if (!S.migrations.v245PpmRebase) return;
   let touched = 0;
   const scale = (o) => {
     let debtMoved = false;
@@ -335,6 +381,7 @@ export function migrateEgyptBaseCorrection(S) {
     scale(land);
     touched++;
   }
+  return touched > 0;
 }
 
 /* v2.45.x — saves that already hold the family company post were hired with a
@@ -400,8 +447,12 @@ export function loadGameFromStorage() {
            so the documents keep reading exactly what they read before. */
         const identityFilled = backfillIdentityRecords(parsed);
         /* The repairs are done: say the revaluation now, from the finished state, and write it with the save. */
+        /* THE EGYPTIAN CORRECTIONS RUN BEFORE THE ONE WRITE ON THIS PATH. They used to run in the migration block below,
+           which is after writeSave, so the scaled value, the flag and the journal line lived in memory for one session and
+           were thrown away: the card moved, the stored save did not, and the player got no entry at all. */
+        const egyBaseMoved = migrateEgyptBaseCorrection(parsed);
         /* era-c1 0057 runs before the revaluation notice, so the figure the notice prints is the figure the header will show. */
-        migrateEgyptMarketSeries(parsed);
+        const egySeriesMoved = migrateEgyptMarketSeries(parsed);
         const announced = announcePropertyReprice(parsed);
         /* A let home whose lease carries no signed rent takes the rent it pays today, silently: it moves no figure. */
         const leasesFrozen = freezeLeaseRents(parsed);
@@ -410,7 +461,7 @@ export function loadGameFromStorage() {
         const payRewritten = announceTenantPayRewrite(parsed, tenantPayBefore);
         /* A done flag no stage backs is cleared once, and said once, with the Legacy Score before and after. */
         const goalsFixed = migrateGoalDoneFromStages(parsed);
-        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten || egyBaseMoved || egySeriesMoved) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
       } catch (_) { try { announcePropertyReprice(parsed); } catch (__) {} }
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;
@@ -424,7 +475,6 @@ export function loadGameFromStorage() {
       };
       migrateV245HouseRebase(parsed);
       migrateTurLiraOldUnits(parsed); /* pre-2005 Turkish saves re-expressed in old lira */
-      migrateEgyptBaseCorrection(parsed); /* before the ppm rebase: a save without it re-reads the corrected catalogue */
       migrateV245PpmRebase(parsed);
       migrateV245FamilyBoss(parsed);
       migrateV247Companies(parsed);
