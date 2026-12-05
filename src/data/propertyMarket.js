@@ -210,6 +210,19 @@ export const COMMERCIAL_MARKET = {
       office: { salePerSqm: 42700, rentPerSqm: 206, basis: 'asking', source: 'reviewer: Alexandria office adverts; asking prices only, no institutional report' },
       shop: { salePerSqm: 90000, rentPerSqm: 459, basis: 'asking', source: 'reviewer: Alexandria shop adverts; asking prices only, no institutional report' }
     }
+  },
+  /* v697 - A COUNTRY WITH NO CITY SHEET READS ITS NATIONAL FIGURE, NOT A USD BASELINE. The United States had no sheet at
+     all, so every US unit fell through to the placeholder in businessPremises (300 USD a month for a 45 m2 shop, 450 for a
+     60 m2 office) and a nine-lawyer practice paid 315 a month of rent against 125,069 of billings. The placeholder is not a
+     measurement: 300 a month for 45 m2 is 6.67 a square metre a month, 80 a square metre a year, against a national retail
+     asking rent of 25.01 a square foot a year, which is 22.4 a square metre a month. Both rows below are national asking
+     rents, converted from a square foot a year to a square metre a month (x 10.7639 / 12), and they are national figures
+     used for every US city: no US city sheet is sourced, and a city row would be better than this one. */
+  usa_2026: {
+    _national: {
+      office: { rentPerSqm: 29.5, basis: 'asking', source: 'CommercialCafe, US average office asking rent 32.86 USD a sq ft a year full-service equivalent, December 2025, x 10.7639 / 12', date: '2025-12' },
+      shop: { rentPerSqm: 22.4, basis: 'asking', source: 'Cushman & Wakefield US Retail MarketBeat Q3 2025, national asking rent 25.01 USD a sq ft a year, x 10.7639 / 12', date: '2025-Q3' }
+    }
   }
 };
 
@@ -572,10 +585,12 @@ export const DEVELOPMENT_MEASURES = {
 export function commercialFor(country, era, city, use) {
   const sheet = COMMERCIAL_MARKET[country + '_' + era] || COMMERCIAL_MARKET[country + '_2026'];
   if (!sheet) return null;
-  const district = sheet[cityId(city)] || sheet[cityId(city)] === 0 ? sheet[cityId(city)] : null;
+  /* v697 - THE CITY ROW FIRST, THEN THE COUNTRY'S NATIONAL ROW, AND ONLY THEN NOTHING. A country whose rents are sourced
+     nationally (the United States) carries one row under _national; a city row, when one is ever sourced, answers first. */
+  const district = (sheet[cityId(city)] || sheet[cityId(city)] === 0 ? sheet[cityId(city)] : null) || sheet._national || null;
   if (!district) return null;
   const row = district[use];
-  return row ? { ...row, city: cityId(city), use } : null;
+  return row ? { ...row, city: cityId(city), use, national: district === sheet._national } : null;
 }
 
 /* The cost sheet for one build type. No fallback between types: an office with no commercial sheet returns null. */

@@ -29,6 +29,28 @@ function run(country,id,seed,months){
    takings grow through the year and the payroll does not follow: seed 1 runs 42.0, 47.5, 59.8 by month twelve. That is the
    growth-without-payroll fault, which is the workstream after the goods boundary, and this test closes when it lands. It is a
    real red, counted as a red, not a skip and not an xfail. */
-for(const c of['egy','usa','jpn']){let sum=0,n=0;for(const seed of[1,2,3,5,6]){const{rows}=run(c,'law_firm',seed,12);const r=rows.reduce((a,x)=>a+x.revenue,0),p=rows.reduce((a,x)=>a+x.profit,0);sum+=p/r;n++;}
-  const avg=sum/n;assert.ok(avg>=0.35&&avg<=0.45,c+' law twelve-month pre-tax margin '+(avg*100).toFixed(1)+'% against the sourced 35-45 band (owner: growth without payroll)');}
+/* v697 RULING (parent, 5 Dec 2026): THE BAND ASSERTS THE COUNTRY ITS SOURCE IS FROM, AND NOTHING ELSE IS INVENTED.
+   Olmstead & Associates is a United States study of profit before partner draws, so the United States is the country this
+   test may hold to 35 to 45 per cent. There is no sourced band for Egypt or Japan, and a band invented for them would be the
+   same fault as a band widened to agree with the code. What IS asserted for those two is the guarantee that does not need a
+   source: the year does not drift away from month one. A firm whose takings grow while its payroll stands still fails that
+   assertion, and a firm that pays for the work it bills passes it, in any currency.
+   A single seed's month one is not a fact (five seeds put it anywhere from 42.0 to 43.8 in Egypt), so both figures are the
+   average over the five seeds: the twelve-month margin against 35-45 for the United States, and the year against month one
+   within two points for all three countries. */
+const DRIFT_MAX = 0.02;
+const year = {}, first = {};
+for (const c of ['usa','egy','jpn']) {
+  let sumYear = 0, sumFirst = 0, n = 0;
+  for (const seed of [1,2,3,5,6]) {
+    const { rows } = run(c,'law_firm',seed,12);
+    const r = rows.reduce((a,x)=>a+x.revenue,0), p = rows.reduce((a,x)=>a+x.profit,0);
+    sumYear += p/r; sumFirst += rows[0].profit/rows[0].revenue; n++;
+  }
+  year[c] = sumYear/n; first[c] = sumFirst/n;
+  /* The drift assertion runs for every country and runs first, so the guarantee is checked and green even on the day the
+     band assertion below is red: a red must name one fault, not hide the other checks behind it. */
+  assert.ok(Math.abs(year[c] - first[c]) <= DRIFT_MAX, c + ' law twelve-month margin ' + (year[c]*100).toFixed(1) + '% has drifted from month one at ' + (first[c]*100).toFixed(1) + '%, more than two points, which is the growth-without-payroll fault');
+}
+assert.ok(year.usa >= 0.35 && year.usa <= 0.45, 'usa law twelve-month pre-tax margin ' + (year.usa*100).toFixed(1) + '% against the sourced 35-45 band (Olmstead, profit before partner draws); month one sits at ' + (first.usa*100).toFixed(1) + '%, so the level is set at launch and the year does not drift, which puts the fault in the launch month and not in the growth');
 console.log('ok v221 law margin');
