@@ -229,6 +229,21 @@ function migrateV245PpmRebase(S) {
   }
 }
 
+/* era-c1 0058 - ONE ENTRY FOR ONE CORRECTION. Two things were wrong with an Egyptian home and both are fixed in the same
+   load: the base price was about twice what the home sold for, and the value grew on consumer prices while the market line
+   beside it read house prices. The player sees one entry, not two: the home, what it was worth, what it is worth now, why,
+   and that no debt was forgiven. The "was" figure is the stored value divided by the base correction when that correction
+   has not been applied to this save yet, and the stored value itself when it has, so the number he reads is the number that
+   was on his screen before this load in both cases. */
+function sayCorrection(S, prop, c, before, after) {
+  const baseApplied = !(S.migrations && S.migrations.egyBaseCorrection === true && S.migrations.egyCorrectionSaid !== false);
+  const was = Math.round(before / (baseApplied ? EGY_BASE_CORRECTION : 1));
+  const debt = Number(prop.nativeRemaining) > 0 || Number(prop.nativeMonthlyInst) > 0 || Number(prop.nativeInstallmentRemaining) > 0
+    ? ' The balance against it moved by the same ratio, so nothing is forgiven and the monthly payment falls with it.' : '';
+  recordJournal(S, `Market correction: ${prop.name || 'your home'} was worth ${formatMoney(was, c)} and is now ${formatMoney(after, c)}. Its value had been worked out from the wrong price for the home and grown with consumer prices instead of the series this country's house prices use.${debt}`, 'money');
+  S.migrations.egyCorrectionSaid = true;
+}
+
 /* The market cycle index for a country in a year: the series the landlord panel already reads. */
 function marketIndexAt(countryId, year) {
   return computeMarketState({ year }, countryId).priceIndex;
@@ -252,15 +267,15 @@ export function migrateEgyptMarketSeries(S) {
     if (hasHousePriceSeries(c)) continue;
     const from = Math.max(1, Number(prop.valueYear) || S.year);
     const now = Number(S.year) || from;
-    if (now === from) continue;
     const oldRatio = housePriceFactor(c, now) / Math.max(1e-9, housePriceFactor(c, from));
     const newRatio = marketIndexAt(c, now) / Math.max(1e-9, marketIndexAt(c, from));
-    const ratio = newRatio / Math.max(1e-9, oldRatio);
+    const ratio = now === from ? 1 : newRatio / Math.max(1e-9, oldRatio);
     const before = Number(prop.nativeValue) || 0;
-    if (!(before > 0) || Math.abs(ratio - 1) < 0.001) continue;
+    if (!(before > 0)) continue;
+    if (Math.abs(ratio - 1) < 0.001) { sayCorrection(S, prop, c, before, before); continue; }
     prop.nativeValue = Math.max(1, Math.round(before * ratio));
     setPropertyValueLocal(S, prop);
-    recordJournal(S, `Market correction: ${prop.name || 'your home'} was growing with consumer prices while the market line beside it read house prices. It is now ${formatMoney(prop.nativeValue, c)}, from ${formatMoney(before, c)}, on the one series this country uses.`, 'money');
+    sayCorrection(S, prop, c, before, prop.nativeValue);
   }
 }
 
@@ -305,15 +320,15 @@ export function migrateEgyptBaseCorrection(S) {
     const debtMoved = scale(prop);
     setPropertyValueLocal(S, prop);
     touched++;
-    if (before > 0 && prop.nativeValue !== before) say(prop.name || 'your home', c, before, prop.nativeValue, debtMoved);
+    /* era-c1 0058: the entry is written by migrateEgyptMarketSeries, once, covering both corrections. Two entries for one
+       correction read like the game thrashing at itself, and the series pass always runs after this one in the same load. */
+    if (before > 0 && prop.nativeValue !== before) S.migrations.egyCorrectionSaid = false;
   }
   for (const land of Array.isArray(S.housing.lands) ? S.housing.lands : []) {
     const c = land.country || S.country;
     if (c !== 'egy') continue;
-    const before = Number(land.nativeValue) || 0;
-    const debtMoved = scale(land);
+    scale(land);
     touched++;
-    if (before > 0 && land.nativeValue !== before) say(land.name || 'your plot', c, before, land.nativeValue, debtMoved);
   }
 }
 

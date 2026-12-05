@@ -12,7 +12,7 @@ import { eraLocalHouseCost, usdRate, eraSalary } from '../src/data/economy.js';
 import { residentialGrossYield } from '../src/data/residentialYields.js';
 import { pricedPropertyArea } from '../src/data/propertyAreas.js';
 import { getCountry } from '../src/data/countries.js';
-import { migrateEgyptBaseCorrection } from '../src/core/gameLoop.js';
+import { migrateEgyptBaseCorrection, migrateEgyptMarketSeries } from '../src/core/gameLoop.js';
 
 /* the constant is the midpoint of the row's own sourced range, and the range is recorded beside it */
 assert.equal(EGY_BASE_CORRECTION, 0.5016, 'the correction is the midpoint of the sourced 1994 range');
@@ -56,11 +56,16 @@ migrateEgyptBaseCorrection(S);
 assert.equal(prop.nativeValue, Math.round(9545357 * EGY_BASE_CORRECTION), 'the home is re-valued by the same constant');
 assert.equal(prop.nativeRemaining, Math.round(500000 * EGY_BASE_CORRECTION), 'the mortgage balance moves with it, so the debt still matches the house');
 assert.equal(prop.nativeMonthlyInst, Math.max(1, Math.round(1000 * EGY_BASE_CORRECTION)), 'and so does the monthly payment: nothing is forgiven');
-const said = (S.journal || []).filter((j) => /Market correction/.test(j.text || j.msg || JSON.stringify(j)));
-assert.equal(said.length, 1, 'the journal says it once, in the shape of the other market corrections');
-const line = String(said[0].text || said[0].msg || '');
+/* era-c1 0058: the base correction does not write its own entry. One correction, one entry, written by the series pass
+   that follows it in the same load. */
+const none = (S.journal || []).filter((j) => /Market correction/.test(j.text || ''));
+assert.equal(none.length, 0, 'the base correction alone writes no entry');
+migrateEgyptMarketSeries(S);
+const said = (S.journal || []).filter((j) => /Market correction/.test(j.text || ''));
+assert.equal(said.length, 1, 'one entry for the one correction: ' + said.map((j) => j.text).join(' | '));
+const line = String(said[0].text || '');
 assert.ok(/Katameya Heights/.test(line), 'the line names the home rather than a count of homes: ' + line);
-assert.ok(/consumer prices instead of house prices/.test(line), 'and says why it was wrong');
+assert.ok(/consumer prices instead of the series this country's house prices use/.test(line), 'and says why it was wrong: ' + line);
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 assert.ok(line.includes(fmt(9545357)) && line.includes(fmt(Math.round(9545357 * EGY_BASE_CORRECTION))), 'and carries the figure it was and the figure it is now: ' + line);
 assert.ok(/nothing is forgiven/.test(line), 'and says the balance moved with it without forgiving anything');

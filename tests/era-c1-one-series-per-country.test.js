@@ -41,7 +41,7 @@ const newRatio = computeMarketState({ year: 2006 }, 'egy').priceIndex / computeM
 migrateEgyptMarketSeries(S);
 assert.equal(prop.nativeValue, Math.round(13056469 * (newRatio / oldRatio)), 'the home lands on the market series');
 const line = String((S.journal[0] || {}).text || '');
-assert.ok(/consumer prices while the market line beside it read house prices/.test(line), 'the journal says why: ' + line);
+assert.ok(/consumer prices instead of the series this country's house prices use/.test(line), 'the journal says why: ' + line);
 assert.ok(/Katameya Heights/.test(line), 'and names the home');
 assert.ok(!/net worth/i.test(line), 'and never recites his net worth');
 const after = prop.nativeValue;
