@@ -6951,12 +6951,14 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
     <div class="card">
       <div class="section-head">
         <h3>Where to go</h3>
-        <span class="muted">Calendar days spent travelling are limited each month</span>
+        <span class="muted">${leisure.length} destination${leisure.length === 1 ? '' : 's'} · calendar days spent travelling are limited each month</span>
       </div>
       <div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="vacQuery" placeholder="Search Alps, Maldives, Tokyo..." value="${esc(uiState.vacQuery || '')}">
       </div>
-      ${leisure.slice(0, 28).map((v, idx) => {
+      ${/* v676k - the list printed 28 of the 108 destinations on offer and said nothing about the other 80, so most of the
+            world could not be reached. The count in the header and the rows are one list now. */''}
+      ${leisure.map((v, idx) => {
         const cost = tripCostLocal(S,v);
         const execution=tripExecutionQuote(S,v);
         const afford = execution.ok;
