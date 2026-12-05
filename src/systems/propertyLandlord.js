@@ -427,9 +427,14 @@ export function depositAtSigning(dep) {
   const months = Number(dep.months) || 0;
   const stored = Number(dep.rentAtSigningLocal);
   if (Number.isFinite(stored) && stored > 0) return { months, rentLocal: Math.round(stored), stored: true };
-  /* v676bb - THE SIGNING RENT IS NEVER DERIVED. Dividing the amount by the months gives 17,725 GBP for a London flat whose
-     deposit was 93,715 EGP over one month, a rent no flat let for: the label would be a reconstructed number printed as a
-     recorded one. Where the save does not hold it, the card states the amount and says the rent is not on file. */
+  /* v676ap - AN OLD SAVE HOLDS THE AMOUNT AND THE MONTHS, AND THEY DIVIDE INTO THE RENT. A deposit is a whole number of months'
+     rent, so a multi-month deposit over its own months is the rent it was taken against: his villa's 140,086 over two months is
+     the 70,043 a month the diary's move-in line names. v676bb refused this because a one-month deposit divided by one gave 17,725
+     GBP for a London flat, a rent no flat let for - and that is the case the rule now leaves alone: a single month's amount is one
+     lump with nothing to divide it against, so it cannot be told apart from a lump sum, and the card says the rent is not on file
+     rather than print it as a rent. Two months or more divides exactly and is claimed as derived, never as stored. */
+  const amount = Math.round(Number(dep.amountLocal) || 0);
+  if (months >= 2 && amount > 0) return { months, rentLocal: Math.round(amount / months), stored: false };
   return null;
 }
 
