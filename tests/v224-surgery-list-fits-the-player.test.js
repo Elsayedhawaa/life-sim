@@ -11,5 +11,5 @@ assert.ok(f.includes('Breast Augmentation'), 'a woman is offered breast augmenta
 assert.ok(m.includes('Varicocele Repair') && !f.includes('Varicocele Repair'), 'varicocele repair is for a man only');
 assert.ok(m.includes('Mastectomy') && f.includes('Mastectomy'), 'mastectomy stays for both');
 assert.ok(m.includes('Rhinoplasty') && !m.includes('(nose)'), 'rhinoplasty prints as its name');
-const n = (m.match(/books once he has found the cause \((\d+)\)/) || [])[1]; assert.ok(n, 'the held-back list is there');
+const n = (m.match(/books once the cause is found \((\d+)\)/) || [])[1]; assert.ok(n, 'the held-back list is there');
 console.log('v224 surgery list fits the player - OK');

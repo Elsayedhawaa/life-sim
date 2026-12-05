@@ -11,5 +11,6 @@ assert.equal((t.match(/living spouse|spouse of the opposite sex/g)||[]).length,1
 assert.ok(!/Femto-SMILE|Phaco|Laparoscopic|Shockwave|Mesh|Gastric Sleeve/.test(t),'second names or post-1997 operations');
 const books=(h.match(/data-action="surgery-ivf" data-kind="surgery"[^>]*>/g)||[]);
 for (const b of books) if (/disabled/.test(b)) assert.ok(false,'a disabled Book button');
-assert.ok(/Operations a doctor books once he has found the cause/.test(t),'the held-back operations are in one collapsed list');
+/* test updated for neutral wording (v225), not a fault fixed: the summary said "once he has found the cause", which read as though every player is a man. */
+assert.ok(/Operations a doctor books once the cause is found/.test(t),'the held-back operations are in one collapsed list');
 console.log('c21 ok', books.length);
