@@ -100,6 +100,38 @@ function staffed(morale, requestKind) {
   assert.ok(!S2.journal.some(j => /is still waiting/.test(j.text || '')), 'v674 half: no waiting line for someone off the roster');
 }
 
+/* THE CASE THAT PROVES THE IDENTITY TEST WAS THE WRONG TEST. companyBranches.settleSites hands tickEmployeeChoice a fresh
+   record for the site manager - {...site.manager.employee, role:'manager', wageLocal:m.wage} - so the object it receives is
+   never an element of site.staff. biz.staff.includes(emp) answered false for a person who still works there, and the waiting
+   line stopped writing with nothing on screen to say why. The line has to follow the person, not the object. */
+{
+  const { S2, b } = staffed(60, null);
+  const emp = b.staff[0];
+  emp.askRecorded = 1;
+  emp.lastRequest = S2.year * 12 + S2.month - 7;
+  emp.waitingLoggedYear = undefined;
+  const handedOver = { ...emp };            /* a fresh record, same person, still on the roster */
+  assert.notEqual(handedOver, emp, 'the copy is a different object, which is the whole point');
+  tickEmployeeChoice(S2, b, handedOver);
+  const line = S2.journal.map(j => j.text).find(t => /is still waiting/.test(t));
+  assert.match(line || '', /Clara Ward at .* is still waiting on the answer about the (pay review|time off|training)\./, 'v674 half: the line follows the person, not the object: ' + line);
+}
+
+/* AND THE SITE MANAGER SHAPE ITSELF: a manager is not an element of site.staff, so he is found on the manager record */
+{
+  const { S2, b } = staffed(60, null);
+  const record = b.staff[0];
+  record.askRecorded = 1;
+  record.lastRequest = S2.year * 12 + S2.month - 7;
+  record.waitingLoggedYear = undefined;
+  b.staff = [];                                   /* the manager sits in b.manager, not on the roster array */
+  b.manager = { personId: record.personId, employee: record, wage: 900 };
+  const handedOver = { ...record, role: 'manager', wageLocal: 900 };
+  tickEmployeeChoice(S2, b, handedOver);
+  const line = S2.journal.map(j => j.text).find(t => /is still waiting/.test(t));
+  assert.match(line || '', /is still waiting on the answer about the (pay review|time off|training)\./, 'v674 half: a site manager handed over as a copy still writes the line: ' + line);
+}
+
 /* an ask that runs out is closed with its own line, so no present-tense waiting line dangles */
 {
   const { S2, b } = staffed(60, 'rest');
