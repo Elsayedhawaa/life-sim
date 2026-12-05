@@ -49,7 +49,7 @@ assert.ok(launch && ending && mid, 'launch / final-year / mid-life fixtures exis
   S.year = 2025;
   assert.equal(eraPriceLocal(S, launch), 799, 'next year: still the anchor, still 799');
   /* a non-electronics item in its own launch year pays a plain price */
-  const furn = SHOP_MEGA_CATALOG.find(i => i.category === 'furniture' && i.yearFrom === 1960);
+  const furn = SHOP_MEGA_CATALOG.find(i => i.category === 'furniture' && /Mah Jong/.test(i.name) && i.yearFrom === 1971);
   assert.ok(furn, 'furniture fixture exists');
   const S2 = fresh(furn.yearFrom);
   assert.equal(eraPriceLocal(S2, furn), furn.priceUsd2026, `launch-year furniture (${furn.name}) pays its plain price, no markup`);
