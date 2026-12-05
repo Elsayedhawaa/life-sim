@@ -1248,7 +1248,7 @@ export function isCounterTrade(typeId) {
   const roster = (staffRolesForType(trade) || []).filter(r => r && String(r).toLowerCase() !== 'manager');
   return roster.length > 0 && roster.every(r => COUNTER_ROLES.has(String(r).toLowerCase()));
 }
-export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, mode = null, monthlyRev = null, capitalInvested = null } = {}) {
+export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, mode = null, monthlyRev = null, capitalInvested = null, runBy = 'self' } = {}) {
   const trade = String(typeId || '');
   /* v676bi - A MICRO TRADE OPENS WITH THE TWO IT NEEDS. A fruit stall opened with five heads (cashier, cleaner, security,
      sales, driver) plus two seeded on top: a stall with a security guard and a driver reads as a fake business, and it also
@@ -1277,6 +1277,11 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
      whose whole roster is counter work, and whatever the cap says the roster keeps a head for every role the trade's own
      catalogue items are made by. */
   const microCap = micro && isCounterTrade(trade);
+  /* v690 - AN OWNER-RUN MICRO COUNTER TRADE HIRES NOBODY, AND THIS IS THE ONE PLACE THAT DECIDES IT. The owner stands at the
+     counter himself, so the launch's headcount is zero and both the card's "to open" and the press's hire read the same zero.
+     Without this the card kept charging for two heads the press no longer hired: 146,305 to open against 129,825 charged.
+     A manager-run launch hires its roster, and a trade too big for one pair of hands hires as before. */
+  if (runBy !== 'manager' && microCap) return { roles: [], heads: 0, rota: 0 };
   const itemRoles = (() => {
     const vc = getVentureCatalog(trade);
     if (!vc || !Array.isArray(vc.items) || !vc.items.length) return [];

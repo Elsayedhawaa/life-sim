@@ -1508,7 +1508,7 @@ export function floorServeCapacityLocal(S, biz) {
   if (biz.ownerAtCounterV690 === true) {
     modelledHeads = 1;
   } else try {
-    const plan = launchOpeningRoster(S, biz.typeId, { areaM2: refArea, mode: biz.mode || 'full_time', monthlyRev: pricing.revLocal, capitalInvested: pricing.capitalLocal });
+    const plan = launchOpeningRoster(S, biz.typeId, { areaM2: refArea, mode: biz.mode || 'full_time', monthlyRev: pricing.revLocal, capitalInvested: pricing.capitalLocal, runBy: biz.manager ? 'manager' : 'self' });
     modelledHeads = Math.max(1, (Number(plan && plan.heads) || 0) + 1);
   } catch (_) { modelledHeads = 1; }
   const headsNow = Math.max(0, (Array.isArray(biz.staff) ? biz.staff.length : 0) + (biz.manager ? 0 : 1));
@@ -1680,7 +1680,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     : Math.max(0.1, (Number(launchArea) > 0 ? Number(launchArea) : floorRefArea) / floorRefArea);
   /* v664 - ONE OWNER FOR THE HEADS A LAUNCH OPENS WITH: launchOpeningRoster (businessPremises), which the launch card's
      payroll also reads. The press hires exactly the roles the card priced, so "to open" is the wage bill it charges. */
-  const launchPlan = launchOpen ? launchOpeningRoster(S, bp.id, { areaM2: launchArea, mode, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal }) : { roles: [], heads: 0, rota: 0 };
+  const launchPlan = launchOpen ? launchOpeningRoster(S, bp.id, { areaM2: launchArea, mode, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, runBy: managerOpt ? 'manager' : 'self' }) : { roles: [], heads: 0, rota: 0 };
   const launchRoles = launchPlan.roles;
   /* v663 - THE LAUNCH ROTA IS THE LARGER OF THE WORKLOAD AND THE OPENING HOURS, plus a margin. Workload is the door's
      items over what one head hands over in a month (itemsPerPerson, 3,460, the TPLH-checked figure). Coverage is the
@@ -1823,7 +1823,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const managerRuns = String(opts.runBy || biz.runBy || 'self') === 'manager';
   const starterCount = fromHome ? (managerRuns ? 1 : 0) : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
   /* v676bi's line stands: the seed stands down only for a COUNTER trade that hires a roster. */
-  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, (launchRoles.length > 0 && isCounterTrade(bp.id)) ? 0 : starterCount, { noManager: true });
+  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, isCounterTrade(bp.id) ? 0 : starterCount, { noManager: true });
   /* v680 - A SHOP THAT PAYS FOR ITS STOCK FROM A SHARE OF ITS TAKINGS SAYS SO AT LAUNCH (ventureCatalog.stockShareFor), so
      a shop opened before the goods line existed keeps the overhead lump it was launched on and no save moves. */
   if (!settlesFromCatalog(bp.id) && stockShareFor(bp.id) > 0) biz.stockLineV680 = true;
