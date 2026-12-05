@@ -624,7 +624,15 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
       if (qMgr) { result.monthlyCostPartTimeHomeManagerRun = qMgr.costs; result.monthlyCostManagerRunHome = qMgr.costs; }
       /* v668 - the manager-run warning compares FULL-TIME takings with the manager-run cost, so a footfall shop quotes both from the one
          full-time manager-run month the press would settle, not from the part-time owner month. */
-      if (qMgr && FOOTFALL_TRADES.has(String(bp.id)) && Number(qMgr.revenue) > 0) result.expectedRevFullTimeHome = qMgr.revenue;
+      /* v485 - ONE OWNER'S TAKINGS AGAINST THAT OWNER'S COSTS, for every venture, not only the footfall ones. v668 fixed this
+         for the six footfall trades and left the rest pairing the part-time OWNER's takings with the MANAGER's costs, which
+         reads as a loss the business does not make: the diagnostic lab's card said 649,300 of sales against 840,621 of
+         manager costs, -29.5%, while the manager-run month it was describing settles 1,073,909 against the same 840,621, a
+         profit of 21.7%. Ten of the eleven ventures were negative for that reason alone. The manager quote is already taken
+         in the mode the trade runs a manager in (full time for a footfall shop, part time otherwise), so the same one-line
+         pairing is right for both: when there is a manager month, the card quotes its takings beside its costs. The
+         underlying margins are untouched; this only stops the card comparing two different owners. */
+      if (qMgr && Number(qMgr.revenue) > 0) result.expectedRevFullTimeHome = qMgr.revenue;
     }
   }
   /* v640 - A TECH FOUNDER'S CARD QUOTES THE MONTH IT WILL SETTLE. A staged venture kept the household estimate path above, so the card said 546 a month where the month charged 785 (the cloud line was never on it). The costs now come from the same opening month the other ventures are quoted from, in the launch's own room, so the card and the first month are one figure. Revenue stays the staged zero. */
