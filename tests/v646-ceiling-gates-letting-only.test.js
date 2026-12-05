@@ -23,10 +23,20 @@ const tick = (S, p) => { S.month++; if (S.month > 12) { S.month = 1; S.year++; }
   S.year = 1997; assert.equal(rentAffordability(S, p).affordable, false);
   L.lease.monthsLeft = 8; tick(S, p);
   assert.ok(L.tenant, 'a paying tenant is not sent away by the ceiling');
-  assert.ok(/stays until the lease ends in \d+ months and it will not be renewed/.test(text(S)));
-  tick(S, p); assert.equal((text(S).match(/will not be renewed/g) || []).length, 1, 'told once');
+  assert.ok(/is more than any new tenant in .* could pay\. .* stays as long as they pay it/.test(text(S)));
+  tick(S, p); assert.equal((text(S).match(/stays as long as they pay it/g) || []).length, 1, 'told once');
+  /* v676x - the lease end is the card's decision, not the tick's: the tenancy is not ended silently, the renewal card carries the
+     resolution (let them go, or sell with them in place) with the numbers that make the renewal impossible. */
+  /* v676x - THE LEASE END IS THE CARD'S DECISION, NOT THE TICK'S. This tenant CAN carry the rent (36% of his pay): the country
+     ceiling only says no new tenant could take the home on, so the ordinary renewal card stands and nobody is sent away. The
+     tenancy the pay cannot carry is the one the card settles, and that case is v676x's own test. */
   L.lease.monthsLeft = 0; L.lease.renewalOffered = false; tick(S, p);
-  assert.equal(L.tenant, null); assert.ok(/the lease ended and the rent of/.test(text(S)));
+  assert.ok(L.tenant, 'a tenant who pays is not ended at the lease end by the country ceiling');
+  assert.equal(L.lease.renewalOffered, true, 'the lease end opens the offer');
+  const card = (S.activeScene && /lease_renew_/.test(String(S.activeScene.key))) ? S.activeScene
+    : (S.sceneQueue || []).find(q => q && /lease_renew_/.test(String(q.key)));
+  assert.ok(card, 'the renewal card is standing');
+  assert.ok(card.choices.some(c => /Renew at the same rent/.test(c.label)), 'with the renewal offered: ' + card.choices.map(c => c.label).join(' | '));
 }
 { // a move of LET_RENT_NOTE_PCT or more prints old and new
   const { S, p, L } = scene(); tick(S, p);

@@ -695,7 +695,10 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
   if (L.tenant && !L.ceilingNoted && !rentAffordability(S, prop).affordable) {
     L.ceilingNoted = true;
     const q = rentAffordability(S, prop);
-    recordJournal(S, `The rent on ${prop.name}, ${formatMoney(q.rentLocal, S.country)} a month, is more than any new tenant in ${q.countryName} could pay. ${L.tenant.name} stays until the lease ends in ${L.lease.monthsLeft} months and it will not be renewed.`, 'money');
+    /* v676x - IT SAID "IT WILL NOT BE RENEWED", WHICH IS NO LONGER THE RULE AND WAS NEVER THE WHOLE TRUTH: a sitting tenant who pays
+       can renew while they can carry the rent, even where no new tenant in the country could take the home on. What the renewal
+       card settles is the tenancy the pay cannot carry, and that is said in the card's own words. */
+    recordJournal(S, `The rent on ${prop.name}, ${formatMoney(q.rentLocal, S.country)} a month, is more than any new tenant in ${q.countryName} could pay. ${L.tenant.name} stays as long as they pay it; if the rent is more than they earn, the renewal card settles it at the lease end.`, 'money');
   }
   if (!prop.rentedOut || prop.id === S.housing?.currentHomeId || prop.tenantMode === 'short_term') return;
 
@@ -822,12 +825,9 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     }
   }
   if (L.lease.monthsLeft <= 0 && !L.lease.renewalOffered) {
-    if (!rentAffordability(S, prop).affordable) {
-      /* v646 - the lease ran out and the rent is above what a new tenant could pay: the tenancy ends here, for a reason the player has been told. */
-      const q = rentAffordability(S, prop);
-      endTenancy(S, prop, `the lease ended and the rent of ${formatMoney(q.rentLocal, S.country)} a month is more than any new tenant in ${q.countryName} could pay`);
-      return;
-    }
+    /* v676x - THE LEASE END IS THE CARD'S DECISION, NOT THE TICK'S. v646 ended an impossible tenancy here, with a line, before the
+       player ever saw a choice. The card now carries it (leaseRenewalScene), so the lease end opens the offer and the player decides
+       between letting them go and selling with them in place. A lease that has already ended gets the same card on the next render. */
     L.lease.renewalOffered = true;
     /* v676t - a fresh term starts with no answer on file (see reconcileLeaseRenewalScenes for why the mark can outlive its term). */
     if (S.housing.landlordSceneReplies) delete S.housing.landlordSceneReplies[`lease_renew_${prop.id}_${L.lease.count}`];
@@ -958,6 +958,33 @@ export function missReasonClause(S, prop, t) {
   }
   return 'Their pay covers the rent, so this is a late payment, not a shortfall.';
 }
+/* v676x - A TENANCY THE PAY CANNOT CARRY IS SETTLED AT THE LEASE END, ON THE CARD. Ruling 3 keeps the 40% line at the door, so a
+   sitting tenancy over it is grandfathered - but it cannot be renewed at a rent its tenant cannot carry. The lease end used to end
+   it silently, with one journal line; the renewal card is where the player decides about a lease, so the card is where this lands,
+   with the numbers: the rent, what the tenant earns, the share, and the rent the home would let for. A lease that has already ended
+   shows the same card now, because the card is built from the life rather than a snapshot (v676t). */
+export function leaseOverReason(S, prop, t) {
+  const line = tenancyOverLine(S, prop, t);
+  return `the lease ended and ${formatMoney(line.rentLocal, S.country)} a month is ${line.sharePct}% of ${t.name}'s pay, over the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% line`;
+}
+export function tenancyOverLine(S, prop, t) {
+  /* the tenant's pay is stored in the home's own money; the rent on the card is in the player's. Convert before comparing, or a
+     London tenant on 1,461 GBP reads as 1,461 EGP and the share comes out a hundred times wrong. */
+  const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
+  const payLocal = payNative > 0 ? Math.round(convertCurrency(payNative, prop.country || S.country, S.country, S.year)) : 0;
+  const rentLocal = effectiveMonthlyRentLocal(S, prop);
+  const sharePct = payLocal > 0 ? Math.round((rentLocal / payLocal) * 100) : 0;
+  const maxRentLocal = Math.round(payLocal * TENANT_MAX_RENT_SHARE);
+  return {
+    over: payLocal > 0 ? rentLocal > payLocal * TENANT_MAX_RENT_SHARE : false,
+    payLocal,
+    rentLocal,
+    sharePct,
+    maxRentLocal,
+    needPayLocal: Math.round(rentLocal / TENANT_MAX_RENT_SHARE)
+  };
+}
+
 const STANDING_RANK = { poor: 0, strained: 1, fair: 2, good: 3 };
 function noteStandingCue(S, prop, t, bandBefore, cause) {
   const bandAfter = tenancyStandingWord(t.relationship);
@@ -1261,6 +1288,28 @@ export function leaseRenewalScene(S, prop) {
   const rentLocal = effectiveMonthlyRentLocal(S, prop);
   const raiseLocal = Math.round(rentLocal * 1.05);
   const due = leaseRenewalDeadline(S, prop);
+  /* v676x - AN IMPOSSIBLE TENANCY IS SETTLED HERE. Ruling 3 keeps the 40% line at the door, so a sitting tenancy over it runs to its
+     lease end - and then it cannot be renewed at a rent its tenant cannot carry. The card says the numbers (their pay, the share, the
+     rent the home would let for) and offers the two honest ways out: let them go, or sell with them in place. */
+  const line = tenancyOverLine(S, prop, t);
+  if (line.over) {
+    const marketLocal = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
+    const countryName = getCountry(prop.country || S.country).name;
+    const nobodyClause = rentAffordability(S, prop).affordable
+      ? ''
+      : ` The rent it would let for is ${formatMoney(marketLocal, S.country)} a month, and no tenant in ${countryName} can take that on either.`;
+    return decorateLandlordScene(S, {
+      key: `lease_renew_${prop.id}_${l.count}`,
+      category: 'money',
+      recurring: true,
+      title: `Lease ending, ${prop.name}`,
+      text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} earns ${formatMoney(line.payLocal, S.country)}/month, so it is ${line.sharePct}% of their pay - over the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% line, which means this tenancy cannot be renewed at this rent. They have been there ${t.monthsHere} months.${nobodyClause}${due ? ` ${due.text}` : ''}`,
+      choices: [
+        { label: `Let them go at the lease end (the ${homeNoun(prop)} stands empty)`, effect: () => endTenancy(S, prop, leaseOverReason(S, prop, t)) },
+        { label: `Sell the ${homeNoun(prop)} with the tenant in place (about 10% less)`, effect: () => renewLease(S, prop.id, 'sell') }
+      ]
+    }, { kind: 'lease_over', propId: prop.id, tenantId: t.personId, leaseCount: l.count });
+  }
   return decorateLandlordScene(S, {
     key: `lease_renew_${prop.id}_${l.count}`,
     category: 'money',
@@ -1637,8 +1686,9 @@ export function restoreLandlordScene(S,saved){
  if(q.kind==='job')return l.tenant.jobLost&&!l.tenant.eviction;
  if(q.kind==='arrears')return !l.tenant.eviction&&(l.tenant.arrearsLocal||0)>0&&l.tenant.arrearsSceneKey===q.key;
  if(q.kind==='lease')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0;
+ if(q.kind==='lease_over')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0&&tenancyOverLine(st,prop,l.tenant).over;
  return l.damage.some(d=>d.id===q.damageId&&d.status==='open');};
  if(!valid(S))return null;
- const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
+ const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_over'?[st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
  return{key:q.key,category:'money',title:q.title,text:q.text,landlordSnapshot:q,recurring:q.recurring===true,choices:actions.map((act,i)=>({label:q.labels[i],available:valid,effect:st=>{if(!valid(st))return;st.housing.landlordSceneReplies??={};if(st.housing.landlordSceneReplies[q.key])return;const r=act(st);if(r?.ok)st.housing.landlordSceneReplies[q.key]=true;return r;}}))};
 }
