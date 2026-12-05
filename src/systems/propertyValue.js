@@ -30,9 +30,19 @@ export function propertyValueLocal(S, prop) {
 }
 
 /* The one writer. Callers change nativeValue or improvementNative, then call this. */
-export function setPropertyValueLocal(S, prop) {
+export function setPropertyValueLocal(S, prop, opts = {}) {
   const v = propertyValueLocal(S, prop);
-  if (prop && typeof prop === 'object') prop.valueLocal = v;
+  if (prop && typeof prop === 'object') {
+    const before = Number(prop.valueLocal) || 0;
+    prop.valueLocal = v;
+    /* v676ab - ONLY A CORRECTION MARKS THE RENT STALE, AND IT SAYS SO AT THE CALL. A renovation, an improvement or a market move
+       raises or lowers a home's value honestly: none of them is a correction of a value the game had wrong, and none of them may
+       reprice a rent mid-lease (lease-rent-frozen exists because one did). The flag is an argument, defaulting to false, so the next
+       person who writes a value cannot set the mark by accident: only the era migration and the revaluation notice pass true. */
+    if (opts.correction === true && before > 0 && v > 0 && Math.abs(v - before) / before >= 0.01 && prop.landlord && prop.landlord.tenant) {
+      prop.rentStaleValue = true;
+    }
+  }
   return v;
 }
 

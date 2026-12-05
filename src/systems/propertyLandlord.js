@@ -555,6 +555,7 @@ export function signTenant(S, prop, cand, opts = {}) {
   if (S.housing) S.housing.depositLiabilityNoted = true;
   L.deposit = { months: depositMonths, amountLocal: depositLocal, rentAtSigningLocal: Math.round(convertCurrency(rentNative, countryId, S.country, S.year)), held: true, returnedLocal: 0, keptLocal: 0 };
   L.lease = { termMonths: 12, monthsLeft: 12, count: (L.lease?.count || 0) + 1, renewalOffered: false, rentNative: Math.round(rentNative), signedYear: S.year };
+  if (prop.rentStaleValue) delete prop.rentStaleValue;
   L.voidMonths = 0;
   const depositLabel = `Deposit from ${person.fullName}, ${prop.name} (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent, held)`;
   if (opts.postNow) {
@@ -1292,8 +1293,16 @@ export function leaseRenewalScene(S, prop) {
   const t = L.tenant;
   if (!l.renewalOffered || !(Number(l.monthsLeft) <= 0)) return null;
   const rentLocal = effectiveMonthlyRentLocal(S, prop);
-  const raiseLocal = Math.round(rentLocal * 1.05);
   const due = leaseRenewalDeadline(S, prop);
+  /* v676ab - THE CARD SAYS WHY THE RENT MOVES when the home's value was corrected while the lease ran: both figures, plain words. */
+  /* The line only prints when the rent actually moves: "A becomes A" would claim a change the engine does not make. */
+  const staleMarketLocal = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
+  /* What the renewal will actually be signed at: the corrected market rent when the mark stands, the rent in force otherwise. The
+     buttons have to carry this number, or they would offer "the same rent" while the engine signs a different one. */
+  const correctedHere = prop.rentStaleValue && staleMarketLocal !== rentLocal;
+  const renewLocal = correctedHere ? staleMarketLocal : rentLocal;
+  const raiseLocal = Math.round(renewLocal * 1.05);
+  const staleLine = correctedHere ? ` The game had this home's value wrong, so at this renewal the rent follows the corrected one: ${formatMoney(rentLocal, S.country)} a month becomes ${formatMoney(staleMarketLocal, S.country)}.` : '';
   /* v676x - AN IMPOSSIBLE TENANCY IS SETTLED HERE. Ruling 3 keeps the 40% line at the door, so a sitting tenancy over it runs to its
      lease end - and then it cannot be renewed at a rent its tenant cannot carry. The card says the numbers (their pay, the share, the
      rent the home would let for) and offers the two honest ways out: let them go, or sell with them in place. */
@@ -1309,7 +1318,7 @@ export function leaseRenewalScene(S, prop) {
       category: 'money',
       recurring: true,
       title: `Lease ending, ${prop.name}`,
-      text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} earns ${formatMoney(line.payLocal, S.country)}/month, so it is ${line.sharePct}% of their pay - over the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% line, which means this tenancy cannot be renewed at this rent. They have been there ${t.monthsHere} months. Keeping them means ${formatMoney(line.maxRentLocal, S.country)}/month, the most their pay can carry, which is ${formatMoney(Math.max(0, marketLocal - line.maxRentLocal), S.country)} a month below the ${formatMoney(marketLocal, S.country)} the ${homeNoun(prop)} would let for.${nobodyClause}${due ? ` ${due.text}` : ''}`,
+      text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} earns ${formatMoney(line.payLocal, S.country)}/month, so it is ${line.sharePct}% of their pay - over the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% line, which means this tenancy cannot be renewed at this rent. They have been there ${t.monthsHere} months.${staleLine} Keeping them means ${formatMoney(line.maxRentLocal, S.country)}/month, the most their pay can carry, which is ${formatMoney(Math.max(0, marketLocal - line.maxRentLocal), S.country)} a month below the ${formatMoney(marketLocal, S.country)} the ${homeNoun(prop)} would let for.${nobodyClause}${due ? ` ${due.text}` : ''}`,
       choices: [
         { label: `Renew at ${formatMoney(line.maxRentLocal, S.country)}/mo, the most ${t.name} can carry`, effect: () => renewLease(S, prop.id, 'carry') },
         { label: `Let them go at the lease end (the ${homeNoun(prop)} stands empty)`, effect: () => endTenancy(S, prop, leaseOverReason(S, prop, t)) },
@@ -1322,9 +1331,9 @@ export function leaseRenewalScene(S, prop) {
     category: 'money',
     recurring: true,
     title: `Lease ending, ${prop.name}`,
-    text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} has been there ${t.monthsHere} months. Renew at the same rent, raise it 5% to ${formatMoney(raiseLocal, S.country)} (they may accept, ask to meet you halfway, or leave), or sell the ${homeNoun(prop)} with ${t.name} still in it (a buyer pays about 10% less for a tenanted ${homeNoun(prop)}).${due ? ` ${due.text}` : ''}`,
+    text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} has been there ${t.monthsHere} months.${staleLine} Renew at ${correctedHere ? 'the corrected rent' : `the same rent`}, raise it 5% to ${formatMoney(raiseLocal, S.country)} (they may accept, ask to meet you halfway, or leave), or sell the ${homeNoun(prop)} with ${t.name} still in it (a buyer pays about 10% less for a tenanted ${homeNoun(prop)}).${due ? ` ${due.text}` : ''}`,
     choices: [
-      { label: `Renew at the same rent (${formatMoney(rentLocal, S.country)}/month)`, effect: () => renewLease(S, prop.id, 'same') },
+      { label: `Renew at ${correctedHere ? 'the corrected rent' : 'the same rent'} (${formatMoney(renewLocal, S.country)}/month)`, effect: () => renewLease(S, prop.id, 'same') },
       { label: `Raise the rent 5% to ${formatMoney(raiseLocal, S.country)}/month (they may refuse)`, effect: () => renewLease(S, prop.id, 'raise', 5) },
       { label: `Sell the ${homeNoun(prop)} with the tenant in place (about 10% less)`, effect: () => renewLease(S, prop.id, 'sell') }
     ]
@@ -1518,6 +1527,24 @@ export function fixDamage(S, propId, damageId, mode) {
 /* ------------------------------------------------------------------ *
    Lease renewal — the player chooses, the tenant answers.
    ------------------------------------------------------------------ */
+/* v676ab - THE CORRECTED RENT, AT THE LEASE EVENT. Called at the top of every renewal. If the home's value was CORRECTED while the
+   lease ran (a correction, never an ordinary value change: see setPropertyValueLocal's correction argument), the rent in force becomes
+   the market rent off the corrected value, the mark clears, and the diary says both figures and why. A home that was never corrected
+   returns null and nothing happens. */
+export function correctedRentAtLeaseEvent(S, prop, L = normalizeLandlordState(S, prop)) {
+  if (!prop || !L || !L.tenant || !prop.rentStaleValue) return null;
+  const before = effectiveMonthlyRentNative(S, prop);
+  const after = marketMonthlyRentNative(S, prop);
+  delete prop.rentStaleValue;
+  if (!(after > 0) || after === before) return null;
+  L.lease.rentNative = Math.round(after);
+  const cid = prop.country || S.country;
+  const beforeLocal = Math.round(convertCurrency(before, cid, S.country, S.year));
+  const afterLocal = Math.round(convertCurrency(after, cid, S.country, S.year));
+  recordJournal(S, `The rent on ${prop.name} was worked out from a value the game had wrong, so it now follows the corrected one: ${formatMoney(beforeLocal, S.country)} a month becomes ${formatMoney(afterLocal, S.country)} from this lease.`, 'money');
+  return { beforeLocal, afterLocal };
+}
+
 export function renewLease(S, propId, choice, raisePct = 5) {
   ensureExtendedState(S);
   const prop = (S.housing?.properties || []).find(p => p.id === propId);
@@ -1526,6 +1553,8 @@ export function renewLease(S, propId, choice, raisePct = 5) {
   if (!L.tenant) return { ok: false, msg: 'There is no tenant to renew with at this property.' };
   const t = L.tenant;
   const market = marketStateFor(S, prop.country || S.country);
+  /* the corrected value is applied once, before the choice, so every way of renewing starts from a rent the game believes */
+  correctedRentAtLeaseEvent(S, prop, L);
   if (choice === 'same') {
     L.lease.monthsLeft = 12;
     L.lease.renewalOffered = false;

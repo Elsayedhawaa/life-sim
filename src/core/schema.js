@@ -2012,7 +2012,8 @@ function ensureExtendedStateInner(S, opts) {
     if (props.length) {
       const before = computeNetWorthLocal(S);
       const valuesBefore = propertyValueSum(S);
-      for (const prop of props) setPropertyValueLocal(S, prop);
+      /* v676ab: this load-time revaluation is a correction - the game had the value wrong - so it marks the home and the rent follows at the next lease event. */
+      for (const prop of props) setPropertyValueLocal(S, prop, { correction: true });
       const after = computeNetWorthLocal(S);
       /* A revaluation that moves his wealth has to say so, once, in his terms: a silent 21% jump is
          worse than a stale number. The flag is a migration marker, not a latch on a fact: the fact
