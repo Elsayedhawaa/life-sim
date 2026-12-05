@@ -7,7 +7,7 @@ import{settleCompetitionMonth}from'./companyCompetition.js';
 import{applyReceivables}from'./companyReceivables.js';
 import{computeCompanyMonth}from './companyLifecycle.js';
 import{computeTechMonth}from './techStartup.js';
-import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLaunch}from './businessEngine.js';
+import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLaunch,licensedHandsCap}from './businessEngine.js';
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{OVERHEAD}from './businessOverheads.js';
@@ -576,6 +576,19 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   }
   /* v554 — ONE FUNCTION OWNS THE COST TOTAL. The rows the card prints are the rows this total is made of, so the
      number the player reads and the number the wallet moved cannot drift apart. */
+  /* v696 - THE HANDS CAP COMES AFTER EVERY LIFT. Every lift the month carries - the manager's policy, the brand, the
+     market swing, a decision's promise, the reinvestment boost - lands on the takings, and the cap the engine applied to
+     the door never saw any of them. A licensed firm therefore billed more every month with the same payroll: a manager-run
+     law firm opened at 42.0 per cent and finished the year at 59.8, 481,342 billed by the nine lawyers who billed 324,396
+     in month one. The work a licensed team cannot serve is turned away here, on the settled takings, so the takings and the
+     payroll that earns them move together; hiring is how the firm grows. Launch-gated, so no booked month moves. */
+  if (!catalogueBiz && pl.revenue > 0) {
+    const handsCap = licensedHandsCap(S, biz);
+    if (handsCap !== null && handsCap < pl.revenue) {
+      pl.handsTurnedAway = Math.round(pl.revenue - handsCap);
+      pl.revenue = Math.max(0, Math.round(handsCap));
+    }
+  }
   pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));
   pl.profit = pl.revenue - pl.costs;
   /* v577 - TAX FOLLOWS THE COUNTRY THE SHOP TRADES IN, not the player's. This call site passed neither the country nor the

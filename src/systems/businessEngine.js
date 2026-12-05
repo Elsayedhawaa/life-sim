@@ -1502,7 +1502,13 @@ export function floorServeCapacityLocal(S, biz) {
   const bp = findVentureRow(S, biz.typeId);
   if (!bp) return null;
   const refArea = floorReferenceAreaFor(S, bp);
-  const pricing = ventureLocalPricing(S, bp);
+  /* v696 - A LICENSED FIRM'S BILLINGS PER HEAD ARE THE ONES ITS ROSTER WAS HIRED ON. The trade's reference month is priced
+     in the year it is read, so a firm founded in 2025 and still carrying its 2025 payroll was allowed 21 per cent more
+     takings a head the moment the calendar turned, and its margin went from 43 to 49 on the year change alone. A licensed
+     trade's roster is paid at the money it was hired in, and what it bills stays in that money too; growth comes from
+     hiring. Only the licensed cap reads this, so the shop cap below keeps the year's prices. */
+  const refYear = biz.licensedHandsCapV696 === true ? (Number(biz.foundedYear) || Number(S.year) || 2026) : Number(S.year) || 2026;
+  const pricing = ventureLocalPricing(refYear === Number(S.year) ? S : { country: biz.country || S.country, year: refYear }, bp);
   const refDemand = Math.max(1, Number(pricing.revLocal) || 0);
   let modelledHeads = 1;
   /* v690 - the reference crew is the crew the trade OPENS WITH at its reference floor. For a micro counter trade opened
@@ -1518,6 +1524,19 @@ export function floorServeCapacityLocal(S, biz) {
   const headsNow = Math.max(0, (Array.isArray(biz.staff) ? biz.staff.length : 0) + (biz.manager ? 0 : 1));
   const perHead = refDemand / modelledHeads;
   return Math.round(perHead * headsNow * FLOOR_CAPACITY_HEADROOM);
+}
+
+/* v696 - THE HANDS CAP ON A LICENSED FIRM'S BILLINGS.
+   The month settles its door and caps it at what the roster can serve (v687), and then every lift the month carries - the
+   manager's policy, the brand, the market swing, a decision's promised rise, the reinvestment boost - is applied to the
+   TAKINGS afterwards. None of them passes the cap, so a firm's billings grew while its payroll stood still: a manager-run
+   law firm opened at 42.0 per cent and finished its year at 59.8, 481,342 of takings billed by the same nine lawyers who
+   billed 324,396 in month one. A licensed trade is the one place this cannot be argued with: the work is done by the
+   licensed hands, so what they cannot serve is work the firm turns away, and hiring is how it grows.
+   Read at the end of the month, on the settled takings, so it sees every lift. floorServeCapacityLocal owns the figure. */
+export function licensedHandsCap(S, biz) {
+  if (!biz || biz.licensedHandsCapV696 !== true) return null;
+  return floorServeCapacityLocal(S, biz);
 }
 
 export function createBusiness(S, typeId, customName = '', opts = {}) {
@@ -1759,6 +1778,9 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     volatility: (typeof bp.volatility === 'number' ? bp.volatility : 0.25),
     monthlyRev: launchOpen ? Math.round(ev.revLocal * floorFactor) : ev.revLocal,
     floorCapacityV687: !!launchOpen,
+    /* v696 - A LICENSED FIRM BILLS WHAT ITS LICENSED HANDS CAN SERVE, and the month's later lifts are demand like any other.
+       Set at launch only, like the flag above: a business opened before this keeps the months it has booked. */
+    licensedHandsCapV696: !!launchOpen && !settlesFromCatalog(bp.id) && !!staffingRequirement({ typeId: bp.id }),
     monthlyCost: ev.costBaseLocal ?? ev.costLocal,
     /* v2.22 — priced from the labour share, so its other-costs line is
        already a real computed figure: the seeding floor (25% of
