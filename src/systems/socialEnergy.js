@@ -349,6 +349,55 @@ export function markReconnected(S, p, span, kind = 'call') {
   recordJournal(S, kind === 'visit' ? reconnectVisitText(S, p, span) : reconnectText(S, p, span), 'relationship');
 }
 
+/* v676bl - ONE REACH-OUT IS ONE MEMORY, INCLUDING THE COPIES ALREADY WRITTEN. v676az stopped a second copy being added, but it
+   could not remove a pair a save already carried: Freya Wright held the 1994 reach-out in the old wording ("... apart — the
+   friendship is alive again.") and the same act again in 1998 in the new wording ("... apart. The friendship is alive again."),
+   because the two sentences are different strings. Nothing writes a second copy now - callPerson and visitPerson both go through
+   markReconnected - so this is a one-time load migration, versioned and journalled, never a write-on-read: for each person it
+   keeps the earliest of two memories that say the same reach-out in the same span, and drops the later copies. A reach-out with a
+   different span is a different act and stays. Returns how many copies it dropped. */
+export function migrateOneReachOutMemory(S) {
+  if (!S || !S.people) return 0;
+  S.migrations = S.migrations || {};
+  if (S.migrations.v676blReachOutMemory) return 0;
+  S.migrations.v676blReachOutMemory = true;
+  const norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const isReachOut = (m) => {
+    const t = norm(m && m.summary);
+    return !!t && t.startsWith('you reached out after ') && t.includes('friendship is alive again');
+  };
+  let merged = 0;
+  const keptNames = [];
+  for (const p of Object.values(S.people)) {
+    const mems = p && p.rel && Array.isArray(p.rel.memories) ? p.rel.memories : null;
+    if (!mems || mems.length < 2) continue;
+    const seen = new Set();
+    const kept = [];
+    let dropped = 0;
+    /* the record is newest first; walk it oldest first so the earliest copy is the one that survives */
+    for (let i = mems.length - 1; i >= 0; i -= 1) {
+      const m = mems[i];
+      if (isReachOut(m)) {
+        const key = norm(m.summary);
+        if (seen.has(key)) { dropped += 1; continue; }
+        seen.add(key);
+      }
+      kept.push(m);
+    }
+    if (dropped > 0) {
+      kept.reverse();
+      p.rel.memories = kept;
+      merged += dropped;
+      const earliest = kept.filter(isReachOut).sort((a, b) => (Number(a.year) || 0) - (Number(b.year) || 0))[0];
+      keptNames.push(`${p.fullName || p.firstName || 'someone'} (${earliest && earliest.year ? earliest.year : 'no year'})`);
+    }
+  }
+  if (merged > 0) {
+    recordJournal(S, `Repeated copies of one memory were merged: ${keptNames.join(', ')}. A reach-out is kept as one memory, and the card now shows the first one.`, 'relationship');
+  }
+  return merged;
+}
+
 export function reachOutToDriftingFriend(S, p, shownSpan) {
   if (!S || !p || !p.alive) return { ok: false, msg: 'Person unavailable.' };
   const cost = DRIFT_REACH_OUT_COST;

@@ -46,7 +46,7 @@ import { tickWorld } from '../systems/worldRoster.js';
 import { tickHomeLandlord, restoreHomeLandlordScene } from '../systems/homeLandlord.js';
 /* v2.15 W3 — social energy: the yearly childhood turn refills the budget
    (childhood has no monthly settlement to do it). */
-import { restoreDriftNoticeScene, refillSocialEnergy } from '../systems/socialEnergy.js'; /* v2.15 W3 */
+import { restoreDriftNoticeScene, refillSocialEnergy, migrateOneReachOutMemory } from '../systems/socialEnergy.js'; /* v2.15 W3, v676bl */
 import {
   restoreEducationDecision,
   tickEducationYearly,
@@ -480,7 +480,9 @@ export function loadGameFromStorage() {
         const payRewritten = announceTenantPayRewrite(parsed, tenantPayBefore);
         /* A done flag no stage backs is cleared once, and said once, with the Legacy Score before and after. */
         const goalsFixed = migrateGoalDoneFromStages(parsed);
-        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten || egyBaseMoved || egySeriesMoved) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+        /* v676bl - the reach-out memories a save already carried twice are merged once, here, before the save is written back. */
+        const memoriesMerged = migrateOneReachOutMemory(parsed);
+        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten || egyBaseMoved || egySeriesMoved || memoriesMerged) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
       } catch (_) { try { announcePropertyReprice(parsed); } catch (__) {} }
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;
