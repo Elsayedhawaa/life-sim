@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createNewLifeState,ensureExtendedState} from '../src/core/schema.js';
-import {createBusiness,evaluateBusinessLaunch,listAllBusinessVentures} from '../src/systems/businessEngine.js';
+import {createBusiness,evaluateBusinessLaunch,listAllBusinessVentures,partTimeWageFactor} from '../src/systems/businessEngine.js';
 import {businessSizeTier,goingRateForSkill,hireManager,managerShortlist} from '../src/systems/businessManager.js';
 import {staffRolesForType} from '../src/systems/businessStaff.js';
 
@@ -77,6 +77,11 @@ if(cafe){
 const ev=evaluateBusinessLaunch(S,v);
 assert.ok(ev.ok,ev.msg);
 const stallTeamMonthly=b.staff.reduce((sum,e)=>sum+(Number(e.wageLocal)||0),0);
-assert.equal(ev.wageEstimateLocal,stallTeamMonthly,'launch wage estimate equals the two-person team it actually seeds');
+/* v676bi - THE CARD PRICES THE CREW THE PRESS HIRES, and the wage bill it quotes is the part-time month it quotes (the quote in
+   evaluateBusinessLaunch is run at mode part_time). This assertion used to compare that part-time quote to the FULL wage bill of a
+   full-time launch, so it could never hold: 5,414 against 12,030 is the engine's own 18/40 part-time factor, not a second crew.
+   It now checks the crew is the same two heads, and the quote is that crew's wages at the factor the engine charges. */
+assert.equal(ev.firstMonth && ev.firstMonth.self && ev.firstMonth.self.staff, b.staff.length, 'the card prices the crew the press hires');
+assert.equal(ev.wageEstimateLocal, Math.round(stallTeamMonthly * partTimeWageFactor({ mode: 'part_time', demandAnchorV656: false, rotaByModeV673: false })), 'and quotes that crew at the part-time factor the engine charges');
 
 console.log('v235 micro manager tier, two-person starter team, helper wage band, legacy absorption and estimate consistency pass');

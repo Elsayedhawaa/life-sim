@@ -66,7 +66,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { holdsDegree } from './qualifications.js';
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -1619,7 +1619,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const launchOpen = !preview && !isCompanyLaunch(bp.id) && (opts.unitId || defaultUnit);
   /* v664 - ONE OWNER FOR THE HEADS A LAUNCH OPENS WITH: launchOpeningRoster (businessPremises), which the launch card's
      payroll also reads. The press hires exactly the roles the card priced, so "to open" is the wage bill it charges. */
-  const launchPlan = launchOpen ? launchOpeningRoster(S, bp.id, { areaM2: launchArea, mode }) : { roles: [], heads: 0, rota: 0 };
+  const launchPlan = launchOpen ? launchOpeningRoster(S, bp.id, { areaM2: launchArea, mode, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal }) : { roles: [], heads: 0, rota: 0 };
   const launchRoles = launchPlan.roles;
   /* v663 - THE LAUNCH ROTA IS THE LARGER OF THE WORKLOAD AND THE OPENING HOURS, plus a margin. Workload is the door's
      items over what one head hands over in a month (itemsPerPerson, 3,460, the TPLH-checked figure). Coverage is the
@@ -1748,7 +1748,10 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const fromHome = !(biz.premises?.district) && String(biz.premises?.kind || 'home') === 'home';
   const managerRuns = String(opts.runBy || biz.runBy || 'self') === 'manager';
   const starterCount = fromHome ? (managerRuns ? 1 : 0) : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
-  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, (FOOTFALL_TRADES.has(String(bp.id)) && launchRoles.length > 0) ? 0 : starterCount, { noManager: true });
+  /* v676bi - THE ROSTER IS THE CREW, WHATEVER THE TRADE. The seed used to stand down only for a FOOTFALL trade, and fruit_stall is
+     not one, so a stall seeded its two starters AND hired the roster on top: 2 + 5 = 7 heads, which is where "6 of its 4 people"
+     came from as well, two counts of one crew. Now any launch that hires a roster seeds nobody. */
+  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, (launchRoles.length > 0 && isCounterTrade(bp.id)) ? 0 : starterCount, { noManager: true });
   /* v663 - NO STARTER SEED ON TOP OF THE LAUNCH ROTA. The seed put 2 or 3 heads on the payroll and the launch rota put its
      own on top, which is how a 22 m2 cafe opened with 7 heads. A launch that hires its reference rota seeds nobody. */
   if (frontedBy) {

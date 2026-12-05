@@ -2075,7 +2075,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     </button>`;
   }).join('');
   const staffNote = firstStaff > 0
-    ? `<div class="bd-note">Hiring the team: ${money(S, firstStaff, country)}, one month's wage for ${(districtQuote.roles || []).length} of its ${preview && preview.biz ? (preview.biz.staff || []).length : (districtQuote.roles || []).length} people, paid when it opens, included in what it costs to open. The month's Payroll below is all ${preview && preview.biz ? (preview.biz.staff || []).length : (districtQuote.roles || []).length}.</div>`
+    ? `<div class="bd-note">Hiring the team: ${money(S, firstStaff, country)}, one month's wage for its ${(districtQuote.roles || []).length} people, paid when it opens, included in what it costs to open. The month's Payroll below is all ${(districtQuote.roles || []).length}.</div>`
     : '';
   const rentNote = firstRent > 0
     ? `<div class="bd-note">First month's rent: ${money(S, firstRent, country)} for ${esc(districtQuote.unit.label)}, paid when it opens, included in what it costs to open.</div>`

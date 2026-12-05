@@ -36,10 +36,11 @@ import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict, commercialFor, eraFactor, shopRentFor } from '../data/propertyMarket.js';
 import { RETAIL_RENT_ROWS } from '../data/egyptDevelopmentCosts.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
-import { BUSINESS_HOME_REV_MULT, createBusiness } from './businessEngine.js';
+import { BUSINESS_HOME_REV_MULT, createBusiness, evaluateBusinessLaunch, findVentureRow } from './businessEngine.js';
 import { anchoredDoor, doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD, OPENING_RAMP, SERVICE, DAYS_PER_MONTH, itemsPerPerson } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
+import { businessSizeTier } from './businessManager.js';
 import { cloneForPreview, forecastSteadyMonth } from './businessMonthly.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
 import { businessOverheads, repairsUpkeepLocal } from './businessOverheads.js';
@@ -1198,10 +1199,54 @@ export function districtChangePreview(S, biz, district) {
    door needs and what the opening hours need; every other trade opens on its own roster, which is what it hired before v663.
    RULING (parent, 4 Dec 2026): the engine's launch quote is the only place a launch's headcount is decided, and the card reads
    its total instead of summing roles. */
-export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, mode = null } = {}) {
+/* A TRADE WHOSE WORK IS DONE BY HAND AT THE COUNTER. Its crew is a rota, so the micro cap is about it; a trade whose output is
+   per project (a studio, a practice) needs the people who make the thing it sells and is never capped to two. */
+const COUNTER_ROLES = new Set(['cashier', 'cleaner', 'sales', 'security', 'driver', 'stock', 'shelf', 'stall', 'server', 'waiter', 'host', 'helper', 'packer']);
+export function isCounterTrade(typeId) {
   const trade = String(typeId || '');
+  if (FOOTFALL_TRADES.has(trade)) return true;
+  const roster = (staffRolesForType(trade) || []).filter(r => r && String(r).toLowerCase() !== 'manager');
+  return roster.length > 0 && roster.every(r => COUNTER_ROLES.has(String(r).toLowerCase()));
+}
+export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, mode = null, monthlyRev = null, capitalInvested = null } = {}) {
+  const trade = String(typeId || '');
+  /* v676bi - A MICRO TRADE OPENS WITH THE TWO IT NEEDS. A fruit stall opened with five heads (cashier, cleaner, security,
+     sales, driver) plus two seeded on top: a stall with a security guard and a driver reads as a fake business, and it also
+     paid seven wages out of a stall's takings. The tier is the engine's own (businessSizeTier), read off this trade's takings
+     at this floor area and its own catalogue capital, so the launch card's payroll and the press's roster stay one number. */
+  const tierCountry = country || S.country;
+  /* THE TIER IS THE LAUNCH'S OWN PRICING, not a second estimate. The caller that has already priced the launch passes the two
+     figures it priced with (createBusiness: ev.revLocal and ev.capitalLocal, which are what biz.monthlyRev becomes), so the crew
+     the card bills and the crew the press hires are sized off one number. A caller with nothing to pass falls back to the
+     venture catalogue's own row, converted the same way the launch converts it. */
+  const tierCatalog = findVentureRow(S, trade) || getVentureCatalog(trade);
+  const tierRev = Number(monthlyRev) > 0 ? Math.round(Number(monthlyRev))
+    : (tierCatalog && Number(tierCatalog.monthlyRevUsd2026) > 0
+      ? Math.round(convertCurrency(Number(tierCatalog.monthlyRevUsd2026), 'usa', tierCountry, S.year)) : 0);
+  const tierCapital = Number(capitalInvested) > 0 ? Math.round(Number(capitalInvested))
+    : (tierCatalog && Number(tierCatalog.capitalUsd2026) > 0
+      ? Math.round(convertCurrency(Number(tierCatalog.capitalUsd2026), 'usa', tierCountry, S.year)) : 0);
+  const micro = (tierRev > 0 || tierCapital > 0)
+    && businessSizeTier(S, { monthlyRev: tierRev, capitalInvested: tierCapital, country: tierCountry }) === 'micro';
+  const MICRO_HEADS = 2;
   /* the manager is not on this payroll: the launch either runs it himself or hires one and pays that man's own wage */
   const roster = (staffRolesForType(trade) || []).filter(r => r && String(r).toLowerCase() !== 'manager');
+  /* v676bi - THE TWO-HEAD CAP IS FOR HAND WORK AT A COUNTER, NOT FOR EVERY MICRO VENTURE. A software studio is micro by takings
+     and still needs the people who make the thing it sells: capped at two heads it sold no web_build at all, and a manager-run
+     law firm's margin jumped to 40% because the payroll had lost the hands that do the work. So the cap applies only to a trade
+     whose whole roster is counter work, and whatever the cap says the roster keeps a head for every role the trade's own
+     catalogue items are made by. */
+  const microCap = micro && isCounterTrade(trade);
+  const itemRoles = (() => {
+    const vc = getVentureCatalog(trade);
+    if (!vc || !Array.isArray(vc.items) || !vc.items.length) return [];
+    return [...new Set(vc.items.map(i => itemRoleFor(trade, i.prepRole || 'staff')))];
+  })();
+  /* the roles the items are made by come first, so a trimmed crew can still produce what the trade sells */
+  const crewFrom = (list, want) => {
+    const ordered = [...itemRoles.filter(r => list.includes(r)), ...list.filter(r => !itemRoles.includes(r))];
+    return ordered.slice(0, Math.max(want, itemRoles.length));
+  };
   /* v673 RULING (parent, 4 Dec 2026): PART TIME IS ROTA-PRICED FOR EVERY TRADE, NOT ONLY THE FOOTFALL ONES. A gym or a clinic that
      opens part-time hours opens a counter for 18/40 of the hours, so it hires the coverage rota for those hours and pays it as
      hired (no 18/40 wage factor on top: partTimeWageFactor reads rotaByModeV673). These trades have no per-head door anchor,
@@ -1210,11 +1255,16 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
      trade's own roles are kept in the order the trade lists them, so the first heads are its core roles. A full-time launch is
      untouched: it still opens on the roster it hired before. */
   if (!FOOTFALL_TRADES.has(trade)) {
-    if (String(mode || '') !== 'part_time' || roster.length < 2) return { roles: roster.slice(), heads: roster.length, rota: 0 };
+    if (String(mode || '') !== 'part_time' || roster.length < 2) {
+      const want = microCap ? Math.min(MICRO_HEADS, roster.length) : roster.length;
+      const rolesOut = crewFrom(roster, want);
+      return { roles: rolesOut, heads: rolesOut.length, rota: 0 };
+    }
     const openHours = 12 * 6 * 4.345 * (OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS);
     const coverage = Math.ceil(2 * openHours / (SERVICE.minutesPerMonth / 60)) + 1;
-    const keep = Math.max(1, Math.min(roster.length, coverage));
-    return { roles: roster.slice(0, keep), heads: keep, rota: 0 };
+    const keep = Math.max(1, Math.min(roster.length, microCap ? Math.min(MICRO_HEADS, roster.length) : coverage));
+    const rolesOut = crewFrom(roster, keep);
+    return { roles: rolesOut, heads: rolesOut.length, rota: 0 };
   }
   const rota = referenceRotaFor(trade, Number(areaM2) || REFERENCE_ROTA_AREA);
   const core = roster.length ? roster : ['Staff member'];
@@ -1236,8 +1286,9 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
   if (!cap || !(cap.price > 0) || !(anchor > 0)) return { roles: full, heads: full.length, rota };
   const workloadHeads = Math.ceil((anchor / cap.price) / itemsPerPerson());
   const coverageHeads = Math.ceil(2 * ROTA_OPEN_HOURS_MONTH / ROTA_PAID_HOURS) + 1;
-  const want = Math.max(1, Math.min(full.length, Math.max(workloadHeads, coverageHeads)));
-  return { roles: full.slice(0, want), heads: want, rota };
+  const want = Math.max(1, Math.min(full.length, microCap ? MICRO_HEADS : Math.max(workloadHeads, coverageHeads)));
+  const rolesOut = crewFrom(full, want);
+  return { roles: rolesOut, heads: rolesOut.length, rota };
 }
 
 export function launchRotaCapacity(S, typeId, roles) {
@@ -1287,7 +1338,11 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
   /* v664 - THE PAYROLL IS THE LAUNCH'S OWN ROSTER, from the one function that decides it (launchOpeningRoster), so the card's
      "to open" is the wage bill the press actually charges. It used to sum every role the trade hires. */
   const roles = [...new Set(staffRolesForType(typeId) || [])].filter(r => r && r !== 'manager');
-  const launchRolesForCard = launchOpeningRoster(S, typeId, { areaM2: unit && unit.areaM2, country, mode });
+  /* the card sizes the crew with the launch's own priced figures, so its "to open" bill is the press's own bill */
+  let cardPriced = null;
+  try { const row = findVentureRow(S, typeId); if (row) cardPriced = evaluateBusinessLaunch(S, row, mode || 'full_time'); } catch (e) { cardPriced = null; }
+  const launchRolesForCard = launchOpeningRoster(S, typeId, { areaM2: unit && unit.areaM2, country, mode,
+    monthlyRev: cardPriced ? cardPriced.revLocal : null, capitalInvested: cardPriced ? cardPriced.capitalLocal : null });
   const payroll = launchRolesForCard.roles.filter(r => r && r !== 'manager').reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, country, bizLike)) || 0), 0);
   /* Every row is priced the same way the month section is: the street's opening share, the rota's cap, the goods, the rent
      and the running costs. A row that printed only takings less rent and wages put a bigger number on the district list than
@@ -1321,7 +1376,11 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
     } catch (e) { running = null; }
   }
   return {
-    ok: priced.length > 0, usable: !!unit, rows: priced, unit, unitId: unit ? unit.unitId : null, rent, payroll, roles, ticket,
+    /* v676bi - THE COUNT IS THE CREW THE PAYROLL PRICES. This returned every role the trade hires while payroll was summed over
+       launchRolesForCard, so the card read "one month's wage for its 5 people" beside a two-head wage bill, and on another
+       venture "6 of its 4". One list: the roster the press hires. */
+    ok: priced.length > 0, usable: !!unit, rows: priced, unit, unitId: unit ? unit.unitId : null, rent, payroll,
+    roles: launchRolesForCard.roles.length ? launchRolesForCard.roles : roles, ticket,
     district: picked ? picked.district : null, door: picked ? picked.takings : 0, visits: picked ? picked.visits : 0,
     after: picked ? picked.after : null, rota, firstMonth, firstGoods, firstShare, running, monthsToFull: OPENING_RAMP.monthsToFull
   };

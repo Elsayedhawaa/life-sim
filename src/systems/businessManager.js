@@ -354,6 +354,18 @@ export function hireManager(S, biz, candidate) {
   ensureExtendedState(S);
   normalizeManagerState(S, biz);
   if (!biz) return { ok: false, msg: 'No business found.' };
+  /* v676bi - A MICRO VENTURE'S LEGACY ROSTER MANAGER IS CLEARED BEFORE THE GUARD. normalizeManagerState (v560) promotes a
+     roster 'manager' row into biz.manager, so "already has a manager" fired at a stall whose manager was only the seeded senior
+     hand, and a legacy three-person micro save could never be repaired by hiring. A manager hired through hireManager never
+     writes a roster row, so a roster manager on a micro venture is the legacy seat: it moves on and the hire goes through. */
+  if (biz.manager && businessSizeTier(S, biz) === 'micro') {
+    const legacyIdx = (Array.isArray(biz.staff) ? biz.staff : []).findIndex(e => e && String(e.role || '').toLowerCase() === 'manager');
+    if (legacyIdx >= 0) {
+      biz.staff.splice(legacyIdx, 1);
+      biz.employees = biz.staff.length;
+      biz.manager = null;
+    }
+  }
   if (biz.manager) return { ok: false, msg: `${biz.name} already has a manager (${biz.manager.name}). Fire them first if you want someone new.` };
   if (!candidate || !candidate.name) return { ok: false, msg: 'Choose a candidate from the shortlist first.' };
   const wage = Math.max(1, Math.round(Number(candidate.wage) || 0));
