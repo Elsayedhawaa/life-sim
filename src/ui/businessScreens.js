@@ -16,7 +16,7 @@ import { convertCurrency } from '../data/economy.js';
 import { businessLastMonthNet } from '../systems/moneyTruth.js';
 import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches, branchTypeLabel } from '../systems/businessBranches.js';
-import { businessCostLines } from '../systems/businessCostLines.js';
+import { businessCostLines, payrollHoursNote } from '../systems/businessCostLines.js';
 import { benefitsCost } from '../systems/businessBenefits.js';
 import { businessLevelCap, districtRentIndex, districtsForCity, HOME_STAFF_CAP, listCommercialPremises, premisesAreaM2, premisesFactsFor, premisesFrontageM } from '../systems/businessPremises.js';
 import { districtMonthQuote } from '../systems/districtQuote.js';
@@ -1674,7 +1674,16 @@ function renderBranchArea(S, branch, area) {
   /* THE BRANCH SELLS ITS OWN GOODS. Its Products tab printed the overview; the branch carries its own lastPL, so the
      products desk renders from that month, the same desk the parent shop gets. */
   if (area === 'products') return productsHtml(S, branch, pl);
-  if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).length
+  /* v674 - THE TWO BILLS ON A BRANCH SAY WHY THEY DIFFER. This tab prints the roster's full-time bill beside what the month
+     charged, and a part-time branch charges the 18/40 share, so the pair reads as a disagreement with nothing joining them.
+     The sentence is payrollHoursNote, the same function the parent shop's overview prints, and it prints only where the
+     factor is below 1. */
+  if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(() => {
+    const n = payrollHoursNote(S, branch);
+    const rosterWages = (branch.staff || []).reduce((x, e) => x + (Number(e.wageLocal) || 0), 0);
+    const chargedWages = pl && pl.staffWages != null ? Math.round(Number(pl.staffWages) || 0) : null;
+    return n && chargedWages != null && Math.round(rosterWages) !== chargedWages ? `<div class="bd-note">${esc(n)}</div>` : '';
+  })()}${(branch.staff || []).length
       ? (branch.staff || []).map(e => branchStaffRowHtml(S, branch, e, country)).join('')
       /* v715 - AN EMPTY BRANCH ROSTER SAYS SO AND OFFERS THE WAY OUT. Three zeros and then the tab ended, which reads as finished
          rather than empty. The sentence is the hiring desk's own (NO_STAFF_LINE, one owner for both screens) and the control
@@ -1704,6 +1713,7 @@ function renderBranchArea(S, branch, area) {
       ${tile('Rent', money(S, branchRentNow(branch, pl), country))}
     </div>
     ${units ? row('Sold last month', num(units)) : ''}
+    ${String(pl?.chain?.limit || '') === 'staff' ? `<div class="bd-note">The team set the month: the roles this shop sells with are not all filled.</div>` : ''}
     ${barsHtml(S, branch)}
     ${branch.parentBusinessId ? `<button class="bd-cta" data-action="biz-open" data-biz="${esc(branch.parentBusinessId)}">Open the parent business</button>` : ''}`;
 }
