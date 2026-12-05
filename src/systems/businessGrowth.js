@@ -427,6 +427,22 @@ export function businessEquity(biz) {
   return runningCapital(biz);
 }
 
+/* v674 - A BUSINESS'S MONEY IS ITS OWN COUNTRY'S MONEY, IN ONE PLACE. A UK shop's capital is pounds: capitalInvested and
+   retainedEarnings are kept in the shop's book (figuresCurrency || country), and the journal printed them with the home
+   label, so Manchester read "only 279,829 EGP of its capital is left" for a balance of 279,829 GBP - about 1.48m EGP, 5.29x
+   the figure on the line. progressEngine's stake panel already printed "291,274 GBP (1,540,142 EGP)" (v624); this is the
+   same formatter, exported so the journal, the runway sentence and the stake panel read one owner and cannot name two
+   units for one figure. A business in the home country is unchanged. */
+export function businessOwnMoney(S, biz, n) {
+  const own = String(biz?.figuresCurrency || biz?.country || S.country);
+  const v = Number(n) || 0;
+  if (own === S.country) return formatMoney(v, S.country);
+  try {
+    const home = convertCurrency(v, own, S.country, S.year);
+    return `${formatMoney(v, own)} (${formatMoney(Math.round(home), S.country)})`;
+  } catch (_) { return formatMoney(v, S.country); }
+}
+
 /* The cause, in plain words, from the state that is actually true.
    Priority: debts first, then a bad manager, then a decision that
    backfired, then customers leaving, then plain months of losses. */
@@ -489,7 +505,7 @@ export function checkDistressAndDeath(S, biz, pl) {
     if ((biz.distressStage || 0) < 2) {
       biz.distressStage = 2;
       const cause = distressCause(S, biz);
-      recordJournal(S, `${biz.name} is in serious trouble, ${cause}. It has lost money ${streak} month${streak === 1 ? '' : 's'} in a row and only ${formatMoney(Math.max(0, equity), S.country)} of its capital is left. Put more money in, cut costs, sell it, or close it now. If the losses go on, it will close on its own and the staff will lose their jobs.`, 'money');
+      recordJournal(S, `${biz.name} is in serious trouble, ${cause}. It has lost money ${streak} month${streak === 1 ? '' : 's'} in a row and only ${businessOwnMoney(S, biz, Math.max(0, equity))} of its capital is left. Put more money in, cut costs, sell it, or close it now. If the losses go on, it will close on its own and the staff will lose their jobs.`, 'money');
     }
     return { died: false, stage: 2, streak };
   }
@@ -541,8 +557,9 @@ export function checkFundingAfterMonth(S, biz, pl) {
   const stage = Math.min(3, (Number(biz.fundingStage) || 0) + 1);
   biz.fundingStage = stage;
   biz.fundingShortfall = unfunded;
-  const monthly = formatMoney(unfunded, S.country);
-  const held = formatMoney(fund, S.country);
+  /* v674 - the shortfall and the fund are the business's own money, in its own book (see businessOwnMoney). */
+  const monthly = businessOwnMoney(S, biz, unfunded);
+  const held = businessOwnMoney(S, biz, fund);
   if (stage === 1) {
     recordJournal(S, `${biz.name} cannot cover its month: ${monthly} of it has no fund behind it, and its ${fundWord} holds ${held}. Put money in, or shut it down: if nothing is put in, it closes on its own.`, 'money');
   } else if (stage === 2) {
@@ -597,7 +614,7 @@ export function businessRunway(S, biz) {
     const equityC = runningCapital(biz);
     const losingC = lastSettled < 0;
     const buildLine = Number(rw.build) > 0
-      ? `Its own build asks the account for ${formatMoney(rw.build, S.country)} next month. That is money going into the build, not a loss.`
+      ? `Its own build asks the account for ${businessOwnMoney(S, biz, rw.build)} next month. That is money going into the build, not a loss.`
       : '';
     return {
       months: losingC ? Math.max(0, Math.floor(equityC / Math.abs(lastSettled))) : null,
@@ -653,8 +670,8 @@ export function businessRunwayText(S, biz) {
       short: rw.tech ? 'Reserve gone' : rw.company ? 'Account empty' : 'Capital gone',
       build: rw.buildLine || '',
       long: covered
-        ? `Its ${funds} is gone: the losses have used up everything that was put in and left it ${formatMoney(Math.abs(rw.equity), S.country)} short, losing about ${formatMoney(rw.lossPerMonth, S.country)} a month. Nothing is left to carry the next month, so covering it is your call: the funding card is where you put money in, or you close it.`
-        : `Its ${funds} is gone: the losses have used up everything that was put in and left it ${formatMoney(Math.abs(rw.equity), S.country)} short, losing about ${formatMoney(rw.lossPerMonth, S.country)} a month. Nothing is left to see it through, so it closes on its next losing month.`
+        ? `Its ${funds} is gone: the losses have used up everything that was put in and left it ${businessOwnMoney(S, biz, Math.abs(rw.equity))} short, losing about ${businessOwnMoney(S, biz, rw.lossPerMonth)} a month. Nothing is left to carry the next month, so covering it is your call: the funding card is where you put money in, or you close it.`
+        : `Its ${funds} is gone: the losses have used up everything that was put in and left it ${businessOwnMoney(S, biz, Math.abs(rw.equity))} short, losing about ${businessOwnMoney(S, biz, rw.lossPerMonth)} a month. Nothing is left to see it through, so it closes on its next losing month.`
     };
   }
   /* v576 - what fund, over which months */
@@ -663,8 +680,8 @@ export function businessRunwayText(S, biz) {
   const window = 'the last settled month';
   const short = rw.months > 120 ? 'No end in sight' : `${rw.months} mo · ${rw.fund}`;
   const long = rw.months > 120
-    ? `It loses about ${formatMoney(rw.lossPerMonth, S.country)} a month against ${formatMoney(rw.equity, S.country)} ${against}: that is more than ten years at this rate, so the money is not what will stop it.`
-    : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of ${funds} left, at the loss of ${window}. It lost ${formatMoney(rw.lossPerMonth, S.country)} last month against ${formatMoney(rw.equity, S.country)} ${against}: if nothing changes it closes on its own when that runs out, sold for half of what is left.`;
+    ? `It loses about ${businessOwnMoney(S, biz, rw.lossPerMonth)} a month against ${businessOwnMoney(S, biz, rw.equity)} ${against}: that is more than ten years at this rate, so the money is not what will stop it.`
+    : `About ${rw.months} month${rw.months === 1 ? '' : 's'} of ${funds} left, at the loss of ${window}. It lost ${businessOwnMoney(S, biz, rw.lossPerMonth)} last month against ${businessOwnMoney(S, biz, rw.equity)} ${against}: if nothing changes it closes on its own when that runs out, sold for half of what is left.`;
   return { months: rw.months, short, long, equity: rw.equity, lossPerMonth: rw.lossPerMonth, tech: rw.tech, company: !!rw.company, build: rw.buildLine || '' };
 }
 

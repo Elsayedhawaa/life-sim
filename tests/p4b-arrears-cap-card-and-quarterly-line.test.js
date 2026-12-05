@@ -27,8 +27,16 @@ const text = S => renderLandlordSectionHtml(S).replace(/<[^>]+>/g, ' ').replace(
 const S = life(446698);
 const cap = arrearsCeilingLocal(S, prop(S));
 const card = text(S);
-assert.match(card, /Owes 446,698 EGP, at the cap of [\d,]+ EGP, no more rent is being added/, 'the card names the cap beside what is owed: ' + card.slice(card.indexOf('Tenant'), card.indexOf('Tenant') + 400));
-assert.ok(card.includes(`at the cap of ${cap.toLocaleString('en-US')} EGP`), 'with the same figure the diary line uses');
+/* v674 - test updated for the arrears-cap wording ruling, not a fault fixed. The card used to read "Owes 446,698 EGP, at the
+   cap of 195,942 EGP", which says the balance IS the cap when it is 250,756 above it: the cap only stops new rent being added
+   and never restates a stored balance. The ruling is that the sentence must be true for the number under it, so the card now
+   names where the balance stands against the cap and the excess to the unit. */
+assert.match(card, /Owes 446,698 EGP, which is 250,756 EGP over the six-month cap of [\d,]+ EGP, so no more rent is being added/, 'the card says the balance is over the cap, by the exact excess: ' + card.slice(card.indexOf('Tenant'), card.indexOf('Tenant') + 400));
+assert.ok(card.includes(`250,756 EGP over the six-month cap of ${cap.toLocaleString('en-US')} EGP`), 'the excess is balance minus the diary own cap, to the unit');
+assert.equal(446698 - cap, 250756, 'and the cap is the same figure the diary line uses');
+/* a balance exactly at the cap still reads "at the six-month cap", with no excess invented */
+const atCap = life(cap);
+assert.match(text(atCap), new RegExp(`Owes ${cap.toLocaleString('en-US')} EGP, at the six-month cap of ${cap.toLocaleString('en-US')} EGP, no more rent is being added`), 'at the cap the clause says so, and names no excess');
 const under = life(10000);
 assert.ok(!/no more rent is being added/.test(text(under)), 'a tenant under the cap carries no cap clause');
 
@@ -46,5 +54,6 @@ assert.equal(capLines(), 2, 'a quarter later it is said again');
 const said = Q.journal.find(j => /did not come in/.test(j.text)).text;
 assert.match(said, /missed the [\d,]+ EGP rent/, 'it says how much was missed: ' + said);
 assert.match(said, /does not grow/, 'and that the balance cannot grow');
+assert.match(said, /is already over the six-month cap of [\d,]+ EGP/, 'v674 - and says the balance is over the cap, not at it: ' + said);
 assert.equal(Math.round(normalizeLandlordState(Q, prop(Q)).tenant.arrearsLocal), 446698, 'and the balance never grew');
 console.log('P4b arrears cap: the card names the cap and a miss at the cap is said once a quarter - OK');

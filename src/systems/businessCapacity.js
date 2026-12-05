@@ -123,7 +123,21 @@ export function ownerHoursIntended(S, biz) {
   if (!biz || typeof biz !== 'object') return 0;
   if (biz.manager) return 0;
   if (biz.ownerManaged === false) return 0;
+  if (!ownerIsInThatCountry(S, biz)) return 0;
   return hoursNeededForMode(biz.mode);
+}
+
+/* v674 - THE OWNER IS IN ONE PLACE, AND THIS IS THE ONE PLACE THAT SAYS SO. v557 ruled that a business in another country gets
+   none of his hours until he lives there, and normalizeBusiness has enforced it on biz.ownerHoursPerWeek ever since. The
+   function the settlement actually reads, ownerHoursForBusiness, never asked the question, so his Manchester and Edinburgh
+   shops each counted 18 owner hours a week while he sat in Cairo: 54 hours of himself a week, 36 of them in a country he was
+   not in. That is how a branch with no staff still traded - Edinburgh's August settled 359 units and 519 GBP with an empty
+   roster, because the counter was priced from 4,676 minutes of owner time (1,564 units of service cap) that could not be
+   there. The same test as normalizeBusiness, read once. */
+function ownerIsInThatCountry(S, biz) {
+  const there = String((biz && biz.country) || (S && S.country) || '');
+  const here = String((S && (S.country || S.homeCountry)) || '');
+  return !there || !here || there === here;
 }
 
 /* Hours the owner actually gives this business this week: its full
@@ -138,6 +152,8 @@ export function ownerHoursForBusiness(S, biz) {
   if (!biz || typeof biz !== 'object') return 0;
   if (biz.manager) return 0;
   if (biz.ownerManaged === false) return 0;
+  /* v674 - none of his hours in a country he is not in (see ownerIsInThatCountry). */
+  if (!ownerIsInThatCountry(S, biz)) return 0;
   const need = hoursNeededForMode(biz.mode);
   const list = portfolioOf(S);
   const idx = list.findIndex(b => b === biz || (b && biz && b.id && b.id === biz.id));

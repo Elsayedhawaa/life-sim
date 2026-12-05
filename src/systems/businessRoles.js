@@ -535,6 +535,12 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
           <span class="muted">· ${formatMoney(emp.wageLocal, countryId)}/mo · ${escHtml(skillWord(emp.skill))} · ${escHtml(moraleWord(emp.morale))}</span>
           <div class="muted">${escHtml(staffPreference(S,biz,emp))}${emp.request?` · Wants ${emp.request.kind==='raise'?'pay review':emp.request.kind==='rest'?'time off':'training'}`:''}</div>
           ${emp.request?.kind==='raise'?`<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-accept="yes">Raise 10% · ${formatMoney(Math.round(emp.wageLocal*1.1),countryId)}/mo</button>`:''}
+          ${/* v674 - A QUESTION THE GAME ASKS IS A QUESTION THE PLAYER CAN ANSWER, WHATEVER IT IS ABOUT. Only a pay review had an
+                accept control on this row; a time-off request offered Decline and nothing else, and a training request was answered
+                by the Train button below with nothing saying so. The day off goes through the rota's own action (giveDayOff, which
+                already fulfils the request), so there is one day-off mechanic, not two. */''}
+          ${emp.request?.kind==='rest'?`<button class="btn btn-sm" data-action="biz-ops-dayoff" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" title="Answer the time-off question: a day off next month, morale +8, a little less trade">Give the day off · morale +8</button>`:''}
+          ${emp.request?.kind==='training'?`<span class="muted" style="align-self:center">Answer with Train below · it pays for the course</span>`:''}
           ${emp.request?`<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-accept="no">Decline request</button>`:''}
           <section class="biz-person-section"><h5>Pay &amp; conduct</h5><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
           ${[['raise','Raise 10% · '+formatMoney(staffActionQuote(S,biz,emp,'raise').wage,countryId)+'/mo'],['cut','Offer 10% pay cut'],['bonus','Bonus · '+formatMoney(staffActionQuote(S,biz,emp,'bonus').cost,countryId)],['warn','Give warning']].map(([kind,label])=>`<button class="btn btn-sm" data-action="biz-staff-action" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-kind="${kind}">${escHtml(label)}</button>`).join('')}</div><div class="muted">Pay cuts require agreement. Warnings reduce trust.</div></section>

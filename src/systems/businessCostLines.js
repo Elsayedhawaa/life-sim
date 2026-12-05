@@ -1,4 +1,6 @@
 import{benefitsCost}from './businessBenefits.js';
+import{partTimeWageFactor}from './businessEngine.js';
+import{BUSINESS_PART_TIME_HOURS,BUSINESS_FULL_TIME_HOURS}from './businessEngine.js';
 /* v618 — ONE PAYROLL, TWO BASES, AND EACH ONE SAYS WHICH IT IS.
    A business's payroll has two true readings: what the month it last settled actually charged, and what a month at the
    roster it has today would charge. Both are real, and they differ the moment a wage, a hire or a benefit changes. Screens
@@ -28,6 +30,19 @@ export function payrollBases(S, biz) {
   const when = mi >= 1 && mi <= 12 && yi ? `${PAYROLL_MONTHS[mi - 1]} ${yi}` : 'the month it last settled';
   const settled = { basis: 'settled', label: `Charged in ${when}`, year: yi, month: mi, wages: sWages, benefits: sBenefits, manager: sManager, total: sWages + sBenefits + sManager };
   return { settled, roster };
+}
+/* v674 - WHY THE CHARGE IS NOT THE ROSTER BILL, IN ONE PLACE. A part-time shop opens 18 of the 40 hours a week, and a shop
+   opened before the rota was priced by mode (v673) pays its roster the 18/40 share of the full-time bill: Manchester's
+   roster reads 2,280 GBP a month and the month charges 1,026, Edinburgh's 3,040 and 1,368, both exactly 45% - 18/40, not a
+   proration and not a leak. The two figures are both true and the screens printed them side by side with nothing saying
+   which was which, so the Team tab and the statement looked like they disagreed. This returns the sentence that says it, or
+   '' when the business pays its full roster. The Team tab prints it under the payroll line; the month's own charge still
+   comes from the settlement (pl.staffWages). */
+export function payrollHoursNote(S, biz) {
+  const f = partTimeWageFactor(biz);
+  if (!(f < 1)) return '';
+  const pct = Math.round(f * 100);
+  return `Part-time: the shop opens ${BUSINESS_PART_TIME_HOURS} of the ${BUSINESS_FULL_TIME_HOURS} hours a week, so the month charges ${pct}% of the roster's full-time bill. The roster line above is the full-time bill, the charged line is what the month took.`;
 }
 /* v554 — ONE FUNCTION OWNS A MONTH'S COST TOTAL.
    The card a player reads and the settlement that takes his money must be the same list, not two lists that happen to

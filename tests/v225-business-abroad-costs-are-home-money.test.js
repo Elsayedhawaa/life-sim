@@ -7,7 +7,11 @@ const { settleHouseholdMonth } = await import('../src/systems/economyEngine.js')
 const { renderMonthlyCashflowSlipHtml } = await import('../src/ui/documents.js');
 const { convertCurrency } = await import('../src/data/economy.js');
 
-const shop = (country, book) => ({ id: 'b1', name: 'Test Shop', typeId: 'roastery_chain', country, figuresCurrency: book, staff: [], employees: 0, level: 1, capitalInvested: 500000, history: [], monthlyRev: 80000, monthlyCost: 20000, monthsLosing: 0, premises: { district: 'x' } });
+/* v674 - test updated for the owner-hours border ruling, not a fault fixed. This synthetic shop had no staff and traded on the
+   owner's 18 hours, which v557 says he cannot give in a country he is not in: a foreign shop with nobody on its roster now
+   serves nobody. The shop keeps one person behind the counter so the currency arithmetic this test is about still has a
+   profitable month to read. */
+const shop = (country, book) => ({ id: 'b1', name: 'Test Shop', typeId: 'roastery_chain', country, figuresCurrency: book, staff: [{ id: 'e1', name: 'A B', role: 'chef', wageLocal: 300, morale: 60, skill: 55, fit: 'average', personId: 'p_e1' }], employees: 1, level: 1, capitalInvested: 500000, history: [], monthlyRev: 80000, monthlyCost: 20000, monthsLosing: 0, premises: { district: 'x' } });
 function month(country, book) {
   const S = createNewLifeState({ seed: 3, country: 'egy', birthYear: 1970, familyTier: 'middle', gender: 'm' });
   ensureExtendedState(S); S.player.age = 40; S.year = 1998; S.month = 5; S.money.cash = 5000000;

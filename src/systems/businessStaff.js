@@ -588,11 +588,16 @@ export function monthlyStaffTick(S, biz) {
   const quitters = [];
   for (const emp of [...staff]) {
     if(emp.personId&&S.people[emp.personId]?.alive===false){staff.splice(staff.indexOf(emp),1);recordJournal(S,`${emp.name} died. Their position at ${biz.name} is vacant.`,'career');continue;}
+    /* v674 - THE QUIT LINE CLOSES THE ASK. A staff request left pending when the person walked out made the diary's
+       "is still waiting on the answer" entry read as if they were still on the roster a month later. The ask is read
+       before the tick clears it with the job, then named on the line that ends the job. */
+    const askOpen = emp.request ? (emp.request.kind === 'raise' ? 'pay review' : emp.request.kind === 'rest' ? 'time off' : 'training') : '';
     if(tickEmployeeChoice(S,biz,emp)){
       const idx = staff.findIndex(e => e.id === emp.id);
       if (idx >= 0) staff.splice(idx, 1);
       quitters.push(emp);
-      recordJournal(S, `${emp.name} (${emp.role}) quit ${biz.name}, morale had sunk to ${Math.round(emp.morale)} and they walked out.`, 'career');
+      recordJournal(S, `${emp.name} (${emp.role}) quit ${biz.name}, morale had sunk to ${Math.round(emp.morale)} and they walked out.${askOpen ? ` The ${askOpen} they asked for was never answered.` : ''}`, 'career');
+      emp.request = null;
       queueScene(S, {
         key: `biz_quit_${emp.id}_${S.year}_${S.month}`,
         baseId:'business_quit_notice',

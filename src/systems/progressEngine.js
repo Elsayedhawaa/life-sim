@@ -577,7 +577,7 @@ function debtChain(loan) {
   if (loan && loan.assetKind === 'car' && loan.carId) return lead + 'Miss three times and the bank repossesses the car; whatever is still owed goes to collections.';
   return lead + 'Miss three times and it goes to collections: the balance is frozen and your credit score falls sharply.';
 }
-import { businessRunway, runningCapital } from './businessGrowth.js';
+import { businessRunway, runningCapital, businessOwnMoney } from './businessGrowth.js';
 const BUSINESS_CLOSURE = 'A business that keeps missing payments is closed after 3 missed payments and sold off for half of what you put into it.';
 const BUSINESS_CLOSURE_LOSSES = 'A business that keeps losing money closes once its own capital is used up, and is sold off for half of the capital it had left. Your personal cash does not count unless you put it into the business.';
 
@@ -591,16 +591,10 @@ export function computeStakes(S) {
      Edinburgh read "1,092 EGP a month" and "233,791 EGP of capital" when both were pounds, and its EGP value is 1,240,760.
      It now prints the figure in the business's own money and the home equivalent after it, the same way the Enterprises
      screen already prints "+6,806 GBP (+36,120 EGP)". A business in the home country is unchanged. */
-  const bizCountry = (b) => String(b?.country || b?.figuresCurrency || S.country);
-  const bizMoneyFmt = (b, n) => {
-    const own = bizCountry(b);
-    const v = Number(n) || 0;
-    if (own === S.country) return moneyFmt(v);
-    try {
-      const home = convertCurrency(v, own, S.country, S.year);
-      return `${formatMoney(v, own)} (${formatMoney(Math.round(home), S.country)})`;
-    } catch (_) { return moneyFmt(v); }
-  };
+  /* v674 - ONE FORMATTER, IN businessGrowth.js. This panel and the journal's capital line printed the same figure; the panel
+     had the business's own money and the journal had the home label on it. Both now read businessOwnMoney, so one figure has
+     one unit wherever it is printed. */
+  const bizMoneyFmt = (b, n) => businessOwnMoney(S, b, n);
 
   /* Money: open loans. The label is repaired first, so a debt written by an older build names the shop that closed. */
   repairExitDebtLabels(S);

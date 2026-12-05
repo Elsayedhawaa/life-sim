@@ -793,9 +793,22 @@ export function arrearsCeilingLocal(S, prop) {
 }
 /* P4b - THE CAP, SAID ON THE CARD IN THE SAME FIGURE THE DIARY USES. arrearsCeilingLocal is the one owner of the number; the card
    reads the clause from here, so the card and the diary line cannot name two caps. Empty when the balance is under the cap. */
+/* v674 - THE CAP IS A FLOOR ON NEW RENT, NOT A RESTATEMENT OF THE BALANCE. addArrears() stops ADDING at the ceiling and never
+   brings a stored balance down, so a tenancy booked at a higher rent can sit far above it: his save has 446,698 against a
+   195,942 cap and 536,702 against 69,858. The old clause said "at the cap of X" for both, which reads as if the balance were X.
+   It now says where the balance actually stands against the ceiling, and the excess is named so the player can check it:
+   balance - cap = excess, to the unit. One owner for the words, read by the card and the diary line. */
+export function arrearsCapState(S, prop, t) {
+  const balance = Math.round(Number(t?.arrearsLocal) || 0);
+  const cap = arrearsCeilingLocal(S, prop);
+  return { balance, cap, over: balance > cap, atCap: balance >= cap, excess: Math.max(0, balance - cap) };
+}
 export function arrearsCapClause(S, prop, t) {
-  if (!t || !((Number(t.arrearsLocal) || 0) >= arrearsCeilingLocal(S, prop))) return '';
-  return `at the cap of ${formatMoney(arrearsCeilingLocal(S, prop), S.country)}, no more rent is being added`;
+  const c = arrearsCapState(S, prop, t);
+  if (!t || !c.atCap) return '';
+  const cap = formatMoney(c.cap, S.country);
+  if (!c.over) return `at the six-month cap of ${cap}, no more rent is being added`;
+  return `which is ${formatMoney(c.excess, S.country)} over the six-month cap of ${cap}, so no more rent is being added`;
 }
 /* One at-cap miss line per tenancy-quarter: t.capLineMonth is the month index of the last one. A miss after a clean month is said at once. */
 const monthIndex = S => Number(S.year) * 12 + Number(S.month || 1);
@@ -896,9 +909,11 @@ export function landlordRentForMonth(S, prop) {
     /* P4b - AT THE CAP THE RULE IS ONE LINE A QUARTER, NEVER ONE A MONTH: the rent was missed, how much, and that the balance cannot grow. */
     if (added > 0 ? (t.lateMonths === 1 || t.lateMonths % 6 === 0 || resumed) : (resumed || capLineDue(S, t))) {
       if (added <= 0) t.capLineMonth = monthIndex(S);
+      /* v674 - the miss line names where the balance stands against the ceiling, from the same owner as the card clause. */
+      const capState = arrearsCapState(S, prop, t);
       recordJournal(S, added > 0
         ? `${t.name} is late with the rent on ${prop.name}, ${formatMoney(t.arrearsLocal, S.country)} now owed.`
-        : `${t.name} missed the ${formatMoney(rentOwed, S.country)} rent on ${prop.name}. The ${formatMoney(Math.round(Number(t.arrearsLocal) || 0), S.country)} they owe is already at the six-month cap, so it does not grow; the rent did not come in this month.`, 'money');
+        : `${t.name} missed the ${formatMoney(rentOwed, S.country)} rent on ${prop.name}. The ${formatMoney(capState.balance, S.country)} they owe is already ${capState.over ? `over the six-month cap of ${formatMoney(capState.cap, S.country)}` : 'at the six-month cap'}, so it does not grow; the rent did not come in this month.`, 'money');
     }
     noteStandingCue(S, prop, t, standingBefore, 'the rent was missed');
     offerArrearsDecision(S, prop, t, rentOwed);
