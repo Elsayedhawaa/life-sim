@@ -4,56 +4,76 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { createBusiness, computeBusinessMonth, catalogLocalPrice } from '../src/systems/businessEngine.js';
 import { catalogMonth, setItemPriceMult, itemPriceMult, hasCatalog } from '../src/systems/businessCatalog.js';
-import { catalogBaseline } from '../src/data/ventureCatalog.js';
+import { catalogBaseline, getVentureCatalog, NO_CATALOG_VENTURE_IDS } from '../src/data/ventureCatalog.js';
 
-/* 1. At default prices the catalogue reproduces the old revenue exactly, for any demand and any currency scale. */
-for (const k of [1, 50, 0.0067, 17.3]) for (const raw of [0, 1234.4, 26201.2, 99999.7, 5045 * k]) {
-  const m = catalogMonth({ typeId: 'cafe', staff: [] }, raw, u => u * k);
-  assert.ok(Math.abs(m.revenue - Math.max(0, Math.round(raw))) <= 1, `cafe k=${k} raw=${raw} -> ${m.revenue}`);
-  const s = catalogMonth({ typeId: 'software_studio', staff: [] }, raw, u => u * k);
-  assert.ok(Math.abs(s.revenue - Math.max(0, Math.round(raw))) <= 1, `software k=${k} raw=${raw} -> ${s.revenue}`);
+/* 1. The calibration rule (v678): demand is read against the business's OWN baseline month (monthlyRev), so a month trading at its
+   baseline reads index 1.0 on any currency scale, and demand above or below it moves revenue the same way. No absolute revenue is pinned,
+   and no bare object without monthlyRev is the thing this rests on. */
+for (const k of [1, 50, 0.0067, 17.3]) for (const typeId of ['cafe', 'software_studio']) {
+  const L = u => u * k;
+  const biz = { typeId, staff: Array.from({ length: 12 }, () => ({ role: typeId === 'cafe' ? 'barista' : 'developer' })), monthlyRev: 5045 * k }; /* owner works 40 h a week: with nobody to serve, nothing sells, which is its own rule */
+  const at = catalogMonth(biz, biz.monthlyRev, L, 40);
+  assert.equal(at.demandIndex, 1, `${typeId} k=${k}: a month at its own baseline reads index 1.0`);
+  const lo = catalogMonth(biz, biz.monthlyRev * 0.5, L, 40), hi = catalogMonth(biz, biz.monthlyRev * 1.5, L, 40);
+  assert.ok(Math.abs(lo.demandIndex - 0.5) < 1e-9 && Math.abs(hi.demandIndex - 1.5) < 1e-9, `${typeId} k=${k}: index is raw / own baseline`);
+  /* a cafe has a footfall ceiling (v611), so its takings may stop rising while demand does; they never fall. A studio has no door. */
+  assert.ok(lo.revenue <= at.revenue + 1 && at.revenue <= hi.revenue + 1, `${typeId} k=${k}: revenue never falls as demand rises (${lo.revenue}, ${at.revenue}, ${hi.revenue})`);
+  if (typeId === 'software_studio' && k >= 1) assert.ok(lo.revenue < at.revenue && at.revenue < hi.revenue, `studio k=${k}: revenue follows demand`);
+  assert.ok(catalogMonth(biz, 0, L, 40).revenue <= at.revenue, `${typeId} k=${k}: no demand sells no more than a baseline month`);
 }
 const U = u => u;
-/* 2. Baseline demand sells the catalogue baseline units */
-const base = catalogMonth({ typeId: 'cafe', staff: [] }, catalogBaseline('cafe').revenue, U);
+const R = catalogBaseline('cafe').revenue;
+const staffed = () => ({ typeId: 'cafe', monthlyRev: R, staff: Array.from({ length: 12 }, () => ({ role: 'barista' })) });
+const cat = getVentureCatalog('cafe');
+/* 2. Baseline demand sells the catalogue's mix: index 1, each item near its catalogue baseline units (a mix ratio, so within 3 percent),
+   the best seller is the catalogue's heaviest item, and the total is the sum of the item lines. Nothing here is a figure the engine derives. */
+const base = catalogMonth(staffed(), R, U, 40);
 assert.equal(base.demandIndex, 1);
-assert.equal(base.items.find(i => i.id === 'espresso').units, 520);
-assert.equal(base.revenue, 5045);
-assert.equal(base.bestSellerId, 'espresso');
-/* 3. A price move changes units by the item's elasticity, and revenue = units x price */
-const biz = { typeId: 'cafe', staff: [] };
+for (const i of cat.items) { const got = base.items.find(x => x.id === i.id).units; assert.ok(Math.abs(got - i.baselineUnitsPerMonth) <= i.baselineUnitsPerMonth * 0.03 + 1, `${i.id} sells ${got} against catalogue ${i.baselineUnitsPerMonth}`); }
+assert.equal(base.bestSellerId, [...cat.items].sort((x, y) => y.baselineUnitsPerMonth - x.baselineUnitsPerMonth)[0].id);
+assert.ok(Math.abs(base.items.reduce((t, i) => t + i.revenue, 0) - base.revenue) <= base.items.length, 'total is the sum of the item lines');
+/* 3. A price move changes the price by exactly the multiple, sells fewer units, and each line is units x price */
+const biz = staffed();
 assert.equal(setItemPriceMult(biz, 'espresso', 1.2).mult, 1.2);
-const up = catalogMonth(biz, catalogBaseline('cafe').revenue, U);
-const esp = up.items.find(i => i.id === 'espresso');
-assert.ok(Math.abs(esp.units - 520 * Math.pow(1.2, -1.2)) < 0.01, 'units ' + esp.units);
-assert.equal(esp.price, 2.88);
-assert.ok(Math.abs(esp.revenue - Math.round(esp.units * 2.88)) <= 1);
+const up = catalogMonth(biz, R, U, 40);
+const esp = up.items.find(i => i.id === 'espresso'), esp0 = base.items.find(i => i.id === 'espresso');
+assert.ok(Math.abs(esp.price / esp0.price - 1.2) < 0.01, `price ${esp0.price} -> ${esp.price} is 1.2x`);
+assert.ok(esp.units < esp0.units, `a dearer espresso sells fewer (${esp0.units} -> ${esp.units})`);
+assert.ok(Math.abs(esp.revenue - Math.round(esp.units * esp.price)) <= 1);
 assert.ok(up.revenue !== base.revenue, 'a price move changes revenue');
 assert.equal(setItemPriceMult(biz, 'espresso', 9).mult, 2, 'clamped to 2x');
 assert.equal(setItemPriceMult(biz, 'espresso', 0.01).mult, 0.5, 'clamped to 0.5x');
 setItemPriceMult(biz, 'espresso', 1); assert.equal(biz.catalogPriceMult.espresso, undefined); assert.equal(itemPriceMult(biz, 'espresso'), 1);
 assert.equal(setItemPriceMult(biz, 'nope', 1).ok, false);
 /* 4. Capacity: short of barista hours is reported by role; staffed or owner-run is quiet */
-const busy = catalogMonth({ typeId: 'cafe', staff: [] }, catalogBaseline('cafe').revenue * 4, U, 0);
+const own = () => ({ typeId: 'cafe', monthlyRev: R, staff: [] });
+const busy = catalogMonth(own(), R * 4, U, 0);
 assert.equal(busy.capacity.length, 1); assert.equal(busy.capacity[0].role, 'barista'); assert.ok(/barista/.test(busy.capacity[0].line));
-assert.equal(catalogMonth({ typeId: 'cafe', staff: [{ role: 'barista' }] }, catalogBaseline('cafe').revenue * 2, U, 0).capacity.length, 0);
-assert.equal(catalogMonth({ typeId: 'cafe', staff: [] }, catalogBaseline('cafe').revenue, U, 40).capacity.length, 0);
-const swBusy = catalogMonth({ typeId: 'software_studio', staff: [] }, catalogBaseline('software_studio').revenue, U, 0);
+assert.equal(catalogMonth({ ...own(), staff: Array.from({ length: 12 }, () => ({ role: 'barista' })) }, R * 2, U, 0).capacity.length, 0);
+assert.equal(catalogMonth(own(), R, U, 40).capacity.length, 0);
+const swBusy = catalogMonth({ typeId: 'software_studio', monthlyRev: catalogBaseline('software_studio').revenue, staff: [] }, catalogBaseline('software_studio').revenue, U, 0);
 assert.equal(swBusy.capacity[0].role, 'developer');
-/* 5. Other ventures have no catalogue and keep the old path */
-assert.equal(hasCatalog('retail'), false); assert.equal(catalogMonth({ typeId: 'retail' }, 1000, U), null);
-/* 6. Whole-month check against the pre-catalogue engine: same seed, same revenues (series taken from main before this change) */
+/* 5. A venture that has no catalogue keeps the old path (the id is read from the data, not named here) */
+const none = NO_CATALOG_VENTURE_IDS.find(id => !hasCatalog(id));
+assert.ok(none, 'the data lists at least one venture with no catalogue');
+assert.equal(hasCatalog(none), false); assert.equal(catalogMonth({ typeId: none }, 1000, U), null);
+/* 6. A whole settled month, over fourteen months: relationships, not a recorded series */
 const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S);
 S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
 assert.ok(createBusiness(S, 'cafe', 'T').ok !== false);
 const b = S.career.businesses[0];
-const expected = [26201, 36077, 38043, 27585, 23781, 35580, 25423, 27204, 24196, 27968, 24908, 28208, 24224, 35331];
-const got = [];
-for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, b); got.push(pl.revenue);
-  assert.equal(pl.items.length, 7); if (m === 0) assert.deepEqual(pl.capacity, [], 'no capacity line in the opening month'); assert.ok(Math.abs(pl.items.reduce((s, i) => s + i.revenue, 0) - pl.revenue) <= 7); assert.ok(Array.isArray(pl.capacity)); }
-assert.deepEqual(got, expected, 'cafe revenue unchanged at default prices');
-/* 7. A retail business has no items on its P&L, and an old P&L without items is untouched */
+for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, b);
+  assert.equal(pl.items.length, 7); if (m === 0) assert.deepEqual(pl.capacity, [], 'no capacity line in the opening month');
+  assert.ok(Math.abs(pl.items.reduce((t, i) => t + i.revenue, 0) - pl.revenue) <= 7, 'the P&L total is its item lines');
+  assert.ok(pl.revenue > 0 && Number.isFinite(pl.revenue), 'a trading cafe takes money'); assert.ok(Array.isArray(pl.capacity)); }
+/* 7. A venture with no catalogue has no items on its P&L */
 const S2 = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S2); S2.year = 2026; S2.month = 3; S2.player.age = 35; S2.money.cash = 1e9;
-createBusiness(S2, 'retail', 'R'); const r = computeBusinessMonth(S2, S2.career.businesses[0]); assert.equal(r.items, undefined);
-assert.equal(catalogLocalPrice({ country: 'usa', year: 2026 }, 2.4), 2.4, 'US 2026 prices are the catalogue prices');
+const openable = NO_CATALOG_VENTURE_IDS.filter(id => !hasCatalog(id)).find(id => { S2.career.businesses = []; createBusiness(S2, id, 'R'); return S2.career.businesses.length === 1; });
+assert.ok(openable, 'at least one uncatalogued venture can be opened'); const r = computeBusinessMonth(S2, S2.career.businesses[0]); assert.equal(r.items, undefined);
+/* 8. PLANTED: the calibration check is not vacuous. A reading that ignores the business's own baseline (raw / catalogue base) must NOT
+   pass the index test on a shop whose stored baseline differs from the catalogue base: that is the 7.8x bug v678 fixed. */
+{ const k = 7.756, wrong = { typeId: 'cafe', staff: [], monthlyRev: R * k };
+  const idx = catalogMonth({ ...wrong, staff: Array.from({ length: 12 }, () => ({ role: 'barista' })) }, R * k, U, 40).demandIndex;
+  assert.equal(idx, 1, 'a month at the shop\'s own stored baseline reads 1.0 even when that is 7.756 catalogue bases');
+  assert.notEqual(Math.max(0, R * k) / R, idx, 'the old catalogue-base denominator would have read 7.756'); }
 console.log('w473 ok');

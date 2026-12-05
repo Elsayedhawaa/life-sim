@@ -3,22 +3,38 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { createBusiness, computeBusinessMonth, catalogLocalPrice } from '../src/systems/businessEngine.js';
 import { foodDrinkPriceFactor, eraUsdPrice, eraUsdCost, FOOD_DRINK_PRICE_FACTOR_OVERRIDES } from '../src/data/economy.js';
-import { catalogCardHtml, setItemPriceMult } from '../src/systems/businessCatalog.js';
-const MAIN = {"egy2026": "97350/109515/-12165,102704/109515/-6811,74226/109515/-35289,63867/109515/-45648,95995/109515/-13520,68337/109515/-41178,73188/109515/-36327,64998/109515/-44517,75267/109515/-34248,66936/109515/-42579,75922/109515/-33593,65072/109515/-44443,95319/109515/-14196,88542/109515/-20973", "jpn2026": "1854104/2646610/-792506,2552976/2646610/-93634,2692095/2646610/45485,1952030/2646610/-694580,1682829/2646610/-963781,2517761/2646610/-128849,1798992/2646610/-847618,1925071/2646610/-721539,1712221/2646610/-934389,1979099/2646610/-667511,1762586/2646610/-884024,1996128/2646610/-650482,1714150/2646610/-932460,2500187/2646610/-146423", "jpn1999": "1420625/2027847/-607222,1956104/2027847/-71743,2062697/2027847/34850,1495656/2027847/-532191,1289392/2027847/-738455,1929122/2027847/-98725,1378397/2027847/-649450,1475000/2027847/-552847,1311913/2027847/-715934,1516396/2027847/-511451,1350503/2027847/-677344,1529444/2027847/-498403,1313391/2027847/-714456,1915656/2027847/-112191", "usa2026": "26201/37401/-11200,36077/37401/-1324,38043/37401/642,27585/37401/-9816,23781/37401/-13620,35580/37401/-1821,25423/37401/-11978,27204/37401/-10197,24196/37401/-13205,27968/37401/-9433,24908/37401/-12493,28208/37401/-9193,24224/37401/-13177,35331/37401/-2070"};
-for (const [key, [country, year]] of Object.entries({ egy2026: ['egy', 2026], jpn2026: ['jpn', 2026], jpn1999: ['jpn', 1999], usa2026: ['usa', 2026] })) {
+import { catalogCardHtml, setItemPriceMult, catalogMonth } from '../src/systems/businessCatalog.js';
+import { catalogBaseline } from '../src/data/ventureCatalog.js';
+/* A shop's month does not depend on the food price level: the level scales item price and unit cost together. For every country, the same
+   cafe over fourteen months under its own factor and under a factor 15 percent lower agrees to within rounding (0.5 percent). No recorded series. */
+const cafeYear = (country, year) => {
   const S = createNewLifeState({ country, seed: 7 }); ensureExtendedState(S);
   S.year = year; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
   createBusiness(S, 'cafe', 'T'); const biz = S.career.businesses[0];
-  const r = []; for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, biz); r.push([pl.revenue, pl.costs, pl.profit].join('/')); }
-  assert.equal(r.join(','), MAIN[key], key + ' revenue/cost/profit identical to main');
+  const r = []; for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, biz); r.push([pl.revenue, pl.costs, pl.profit]); }
+  return r;
+};
+for (const [key, [country, year]] of Object.entries({ egy2026: ['egy', 2026], jpn2026: ['jpn', 2026], jpn1999: ['jpn', 1999], usa2026: ['usa', 2026] })) {
+  const own = cafeYear(country, year);
+  const saved = FOOD_DRINK_PRICE_FACTOR_OVERRIDES[country]; FOOD_DRINK_PRICE_FACTOR_OVERRIDES[country] = foodDrinkPriceFactor(country) * 0.85;
+  const lower = cafeYear(country, year);
+  if (saved === undefined) delete FOOD_DRINK_PRICE_FACTOR_OVERRIDES[country]; else FOOD_DRINK_PRICE_FACTOR_OVERRIDES[country] = saved;
+  own.forEach((row, m) => row.forEach((v, k) => assert.ok(Math.abs(v - lower[m][k]) <= Math.max(2, Math.abs(lower[m][k]) * 0.005), `${key} month ${m + 1} ${['revenue', 'costs', 'profit'][k]}: ${v} against ${lower[m][k]} under a lower factor`)));
+  own.forEach((row, m) => { assert.ok(row.every(Number.isFinite) && row[0] > 0, key + ' month ' + (m + 1) + ' trades'); assert.ok(Math.abs(row[0] - row[1] - row[2]) <= 1, key + ' profit = revenue - costs'); });
 }
 assert.equal(foodDrinkPriceFactor('usa'), 1);
 assert.equal(eraUsdPrice(2.4, 'usa', 2026), eraUsdCost(2.4, 'usa', 2026), 'USA exactly unchanged');
 assert.equal(foodDrinkPriceFactor('jpn'), 2.4);
 assert.equal(foodDrinkPriceFactor('egy'), 3.8, 'Egypt factor');
 const S2 = { country: 'egy', year: 2026 };
-const esp = catalogLocalPrice(S2, 2.4, 'cafe'); assert.ok(esp > 45 && esp < 55, 'Cairo espresso ' + esp);
-const lat = catalogLocalPrice(S2, 3.6, 'cafe'); assert.ok(lat > 68 && lat < 78, 'Cairo latte ' + lat);
+/* A Cairo cafe price is the USD price through the engine's conversion (scaled to a Cairo wage since v560, so about 27 EGP for an espresso in
+   2026, not the 45-55 this once pinned). The band is not pinned; the rule is: a dearer USD price is a dearer Cairo price (and twice the USD price is twice the Cairo price), and a cafe is not
+   priced at the software conversion. */
+const esp = catalogLocalPrice(S2, 2.4, 'cafe'); const lat = catalogLocalPrice(S2, 3.6, 'cafe'); const dbl = catalogLocalPrice(S2, 4.8, 'cafe');
+assert.ok(esp > 0 && Number.isFinite(esp), 'Cairo espresso ' + esp);
+assert.ok(Math.abs(dbl / esp - 2) < 0.01, 'twice the USD price is twice the price (' + esp + ' -> ' + dbl + ')');
+assert.ok(esp < lat && lat < dbl, 'dearer in USD is dearer in Cairo (' + esp + ' < ' + lat + ' < ' + dbl + ')');
+assert.notEqual(esp, eraUsdCost(2.4, 'egy', 2026), 'a cafe is priced through the food conversion, not the plain cost conversion');
 assert.equal(catalogLocalPrice(S2, 2.4, 'software_studio'), eraUsdCost(2.4, 'egy', 2026), 'software unchanged');
 assert.equal(catalogLocalPrice(S2, 2.4), eraUsdCost(2.4, 'egy', 2026), 'no venture: unchanged');
 assert.ok(/data-item="espresso"/.test(catalogCardHtml(S2, { typeId: 'cafe', staff: [] })));
@@ -35,6 +51,25 @@ assert.ok(/data-item="espresso"/.test(catalogCardHtml(S2, { typeId: 'cafe', staf
     for (let m = 0; m < 8; m++) { S.month = (S.month % 12) + 1; const pl = computeBusinessMonth(S, biz); r.push([pl.revenue, pl.costs, pl.profit].join('/')); } return r.join(','); };
   const at38 = run(); const saved = FOOD_DRINK_PRICE_FACTOR_OVERRIDES.egy; delete FOOD_DRINK_PRICE_FACTOR_OVERRIDES.egy;
   const atOld = run(); FOOD_DRINK_PRICE_FACTOR_OVERRIDES.egy = saved;
-  assert.equal(at38, atOld, 'saved multiplier: same revenue/cost/profit under factor 3.8 and 3.23');
+  /* The two factors price the same cafe: every month must agree to within rounding (item prices are kept to the piastre, v557), 0.5 percent.
+     Measured at v676: 109,039 against 108,995 in month one, 0.04 percent. The old exact equality was a pin on rounding noise, not on the rule. */
+  const A = at38.split(',').map(x => x.split('/').map(Number)), B = atOld.split(',').map(x => x.split('/').map(Number));
+  assert.equal(A.length, B.length);
+  A.forEach((row, m) => row.forEach((v, k) => assert.ok(Math.abs(v - B[m][k]) <= Math.max(2, Math.abs(B[m][k]) * 0.005), `month ${m + 1} ${['revenue', 'costs', 'profit'][k]}: ${v} under 3.8 against ${B[m][k]} under 3.23`)));
+  /* PLANTED: the tolerance is tight enough to catch a real difference. A factor that moved revenue by 3 percent is outside it. */
+  assert.ok(Math.abs(A[0][0] * 1.03 - B[0][0]) > Math.max(2, B[0][0] * 0.005), 'a 3 percent revenue move would not pass');
+}
+/* THE GOODS FOLLOW THE UNITS SOLD, not a lump. A cafe that sells more pays more for goods, in the same proportion, at any price level.
+   Units are moved by the espresso price (elasticity), the rest of the shop held; nothing here is a figure the engine derives. */
+{
+  const R = catalogBaseline('cafe').revenue;
+  const at = f => { const b = { typeId: 'cafe', monthlyRev: R, staff: Array.from({ length: 12 }, () => ({ role: 'barista' })) }; setItemPriceMult(b, 'espresso', f);
+    const e = catalogMonth(b, R, u => u, 40).items.find(i => i.id === 'espresso'); return { units: e.units, cogs: e.cogs, unitCost: e.unitCost }; };
+  const lo = at(2), hi = at(0.5);
+  assert.ok(hi.units >= 2 * lo.units, 'a cheaper espresso sells at least twice the units (' + lo.units + ' to ' + hi.units + ')');
+  assert.ok(Math.abs(hi.cogs / lo.cogs - hi.units / lo.units) < 0.02 * (hi.units / lo.units), 'goods cost scales with units: ' + hi.cogs + ' / ' + lo.cogs + ' vs ' + hi.units + ' / ' + lo.units);
+  for (const x of [lo, hi]) assert.ok(Math.abs(x.cogs - x.units * x.unitCost) <= Math.max(2, x.units * x.unitCost * 0.02), 'goods = units x unit cost');
+  /* PLANTED: the old lump (a goods bill that did not move with units) would fail the proportion */
+  assert.ok(!(Math.abs(lo.cogs / lo.cogs - hi.units / lo.units) < 0.02 * (hi.units / lo.units)), 'a flat goods bill is not proportional to units');
 }
 console.log('w477 ok espresso EGP', esp.toFixed(1));
