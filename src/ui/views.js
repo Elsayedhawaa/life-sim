@@ -5431,6 +5431,15 @@ function renderBlockedAccountHtml(S) {
    so this lets him read one back: the figures are the ones printed then, nothing is rebuilt and nothing is invented for a month
    the store never saw. The control exists only when there is an older month to choose, and the line under it says which months
    are held (once). The net worth block is live, so it is printed on the latest slip only. */
+/* the held month the player has chosen to read, or null for the latest (also when the chosen month is no longer held) */
+export function pickedHeldStatement(S, uiState) {
+  const wanted = String((uiState && uiState.stmtMonth) || '');
+  if (!wanted) return null;
+  const latest = computeMonthlyStatement(S);
+  const key = (x) => `${x.month}/${x.year}`;
+  return heldStatements(S).find(x => key(x) === wanted && key(x) !== key(latest)) || null;
+}
+
 export function renderStatementWithHistoryHtml(S, uiState) {
   const latest = computeMonthlyStatement(S);
   const key = (x) => `${x.month}/${x.year}`;
@@ -5469,6 +5478,9 @@ export function renderFinanceTabHtml(S, uiState = {}) {
 
   const infPct = inflationRate(S.country, S.year);
   const zakat = computeZakatDueLocal(S);
+  /* v676r - a past month shows only what belongs to it: the live lines about last month's businesses, the pocket money and the
+     living-standard and support controls are about now, and a control that changes the future must not sit under June. */
+  const pastMonth = !!pickedHeldStatement(S, uiState);
 
   return `
     ${finBanner}
@@ -5481,7 +5493,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         <span class="hud-pill mono">CPI Inflation: ${infPct.toFixed(1)}%/yr</span>
       </div>
       ${renderStatementWithHistoryHtml(S, uiState)}
-      ${(() => {
+      ${pastMonth ? '' : (() => {
         /* v2.18 W2 — the Finance tab states each business's last-month
            net from businessLastMonthNet, the one source of truth the
            business card and the Timeline read too. Before this the
@@ -5493,7 +5505,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         if (!bizNet.settledCount) return `<div class="muted" style="margin-top:8px">Your businesses have no settled month yet. The first profit-and-loss lands at the end of this month.</div>`;
         return `<div class="muted" style="margin-top:8px">Businesses last month: ${bizNet.perBusiness.filter(b => b.hasPL).map(b => `${esc(b.name)} net <strong class="figs" style="white-space:nowrap" data-biz-net="${b.net}" data-biz-name="${esc(b.name)}">${esc(bookMoneyText(S, b.net, b.book))}</strong>`).join(' · ')}</div>`;
       })()}
-      ${S.player.age < 18 ? `
+      ${(!pastMonth && S.player.age < 18) ? `
         <div class="muted" style="font-size:0.85rem;margin-top:8px">
           ${(() => {
             const pm = childPocketMoneyMonthly(S);
@@ -5504,7 +5516,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           })()}
         </div>
       ` : ''}
-      ${S.player.age >= 18 ? `
+      ${(!pastMonth && S.player.age >= 18) ? `
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
           <span class="muted" style="font-size:0.8rem;flex:0 0 100%">Lifestyle Standard:</span>
           ${['frugal', 'comfortable', 'generous', 'lavish'].map(m => `
