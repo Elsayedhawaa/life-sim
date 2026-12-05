@@ -16881,6 +16881,11 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "retail_shop",
+    /* demandFromFloor: this trade's takings come from the floor it stands on - a shelf of stock, a counter, a bay, a
+       station or a room of equipment - so its demand scales with the area it rents. A trade that sells fees, hours or
+       projects (law, accounting, consulting, software, a clinic's consultations) does not: its takings come from the
+       people it employs, not the square metres it occupies. Default false; set true on the nine trades below. */
+    "demandFromFloor": true,
     "label": "Retail shop",
     "startupEGP": 500000,
     "monthlyOverheadEGP": 62000,
@@ -16939,6 +16944,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "gym",
+    "demandFromFloor": true,
     "label": "Gym / fitness studio",
     "startupEGP": 2500000,
     "monthlyOverheadEGP": 150000,
@@ -16954,6 +16960,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "pharmacy",
+    "demandFromFloor": true,
     "label": "Small pharmacy",
     "startupEGP": 1500000,
     "monthlyOverheadEGP": 173000,
@@ -17163,6 +17170,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "bookstore",
+    "demandFromFloor": true,
     "label": "Bookstore",
     "startupEGP": 400000,
     "monthlyOverheadEGP": 40500,
@@ -17177,6 +17185,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "car_wash",
+    "demandFromFloor": true,
     "label": "Car wash / detailing",
     "startupEGP": 350000,
     "monthlyOverheadEGP": 30000,
@@ -17191,6 +17200,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "pet_grooming",
+    "demandFromFloor": true,
     "label": "Pet grooming salon",
     "startupEGP": 500000,
     "monthlyOverheadEGP": 49950,
@@ -17221,6 +17231,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "gym_franchise",
+    "demandFromFloor": true,
     "label": "Gym",
     "startupEGP": 5000000,
     "monthlyOverheadEGP": 600000,
@@ -17237,6 +17248,7 @@ export const V1_BUSINESS_TYPES = [
   },
   {
     "id": "fruit_stall",
+    "demandFromFloor": true,
     "label": "Fruit & vegetable stall",
     "startupEGP": 90000,
     "monthlyOverheadEGP": 15000,
@@ -22194,6 +22206,7 @@ export const EXTRA_BUSINESSES = [
   },
   {
     "id": "community_pharmacy",
+    "demandFromFloor": true,
     "label": "Pharmacy",
     "capitalUsd2026": 34000,
     "monthlyRevUsd2026": 11800,

@@ -230,7 +230,9 @@ function normalizeVentureRow(b, source) {
       volatility: (typeof b.volatility === 'number' ? b.volatility : 0.25),
       maxLevel: b.maxLevel || Infinity, /* v2.17 W2: no ceiling — a level can keep growing */
       from: b.from || 1960, to: b.to || null,
-      industry: industryForBusiness(b.id, b.label)
+      industry: industryForBusiness(b.id, b.label),
+      /* v682 - the trade's own statement that its takings come from the floor it stands on; carried through from the row */
+      demandFromFloor: b.demandFromFloor === true
     };
   }
   return {
@@ -241,6 +243,8 @@ function normalizeVentureRow(b, source) {
     volatility: (typeof b.volatility === 'number' ? b.volatility : 0.25),
     maxLevel: b.maxLevel || Infinity, /* v2.17 W2: no ceiling — a level can keep growing */
     from: b.from || 1960, to: b.to || null,
+    /* v682 - the trade's own statement that its takings come from the floor it stands on; carried through from the row */
+    demandFromFloor: b.demandFromFloor === true,
     industry: industryForBusiness(b.id, b.label)
   };
 }
@@ -1676,8 +1680,16 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      so the factor is 1 for those trades and nothing is scaled twice.
      A LAUNCH ONLY: an existing business keeps the takings it has booked, so no save moves. */
   const floorRefArea = floorReferenceAreaFor(S, bp);
-  const floorFactor = FOOTFALL_TRADES.has(String(bp.id)) ? 1
-    : Math.max(0.1, (Number(launchArea) > 0 ? Number(launchArea) : floorRefArea) / floorRefArea);
+  /* v682 RULING (parent, 5 Dec 2026): ONLY A TRADE WHOSE DEMAND COMES FROM THE FLOOR SCALES WITH IT. The factor used to be
+     applied to every trade that was not a footfall trade, so a law firm launched without naming a unit had its takings scaled
+     by the area while its wage bill did not, and its year-one margin landed at 89.1 per cent against a sourced band of 22 to
+     36. A law firm sells fees, not floor space. The property is on the trade row now (demandFromFloor), stated where the trade
+     is defined, so a new trade does not silently inherit scaling nobody chose: retail_shop, bookstore, fruit_stall, pharmacy,
+     community_pharmacy, car_wash, pet_grooming, gym and gym_franchise carry it, and every other trade's takings stop reading
+     the floor. A footfall trade still reads its floor through its own rota, so it stays at 1 and is never scaled twice. */
+  const floorFactor = (bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id)))
+    ? Math.max(0.1, (Number(launchArea) > 0 ? Number(launchArea) : floorRefArea) / floorRefArea)
+    : 1;
   /* v664 - ONE OWNER FOR THE HEADS A LAUNCH OPENS WITH: launchOpeningRoster (businessPremises), which the launch card's
      payroll also reads. The press hires exactly the roles the card priced, so "to open" is the wage bill it charges. */
   const launchPlan = launchOpen ? launchOpeningRoster(S, bp.id, { areaM2: launchArea, mode, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, runBy: managerOpt ? 'manager' : 'self' }) : { roles: [], heads: 0, rota: 0 };
