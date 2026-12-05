@@ -193,11 +193,14 @@ export function residentialMarketRentNative(S, prop) {
   return Math.max(1, Math.round(monthly));
 }
 
-/* A RENT NO TENANT IN THE COUNTRY CAN CARRY IS NOT A RENT. The top rung of the country's own board is the most anyone in
-   this game earns there, so a rent above a third of that cannot be paid by a tenant at all. The home then stands empty and
-   says why, rather than being let to someone who cannot pay it: a nurse on 940 EGP a month cannot pay 26,941, and a tenancy
-   that starts in arrears is a lie with a person's name on it. The value is not cut to make the rent fit; the value is the
-   property engine's number and this only reports what it implies. */
+/* A RENT NOBODY IN THE COUNTRY CAN CARRY IS NOT A RENT. The test is the one the gate uses below: the rent against 40% of the top
+   income in the country, where the top income is the board's top rung or the household at the top of the distribution, whichever is
+   higher. A rent above that share of the best income there stands the home empty and says why, rather than letting it to someone who
+   cannot pay it: a nurse on 940 EGP a month cannot pay 26,941, and a tenancy that starts in arrears is a lie with a person's name on
+   it. The value is not cut to make the rent fit; the value is the property engine's number and this only reports what it implies.
+   (v676ag - the words are corrected, not the test. This comment said "a third" while the code tested 40%, and it said the top of the
+   board was the most anyone earns while the code now reads the whole distribution. Measured at 1998, the old words would have made 24
+   of 100 Egyptian and 17 of 32 UK listings unlettable; the rule the code applies makes none of them.) */
 /* v676w - A TENANCY STARTS ONLY WHERE THE RENT FITS THE PAY. The player's rule: the rent may be at most 40% of the tenant's income
    before a tenancy starts (40% as his number, and a game number, not a law). This gate governs who may START a tenancy. It never
    ends one that exists: a sitting tenant over the line stays until the lease ends and the renewal card settles it, so nobody is
