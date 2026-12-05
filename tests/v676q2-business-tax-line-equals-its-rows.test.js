@@ -37,11 +37,15 @@ for (let i = 0; i < 24; i += 1) {
 }
 assert.ok(months >= 20, 'the run holds enough months to mean something: ' + months);
 assert.ok(taxMonths >= 1, 'at least one held month charged a shop tax, so the identity is not vacuous');
-/* 7/1998 in his save: two UK shops, 617 and 717 GBP of tax, posted as 3,262 and 3,791 EGP. The line reads 8,695 with the two
-   Egyptian shops, and with the line right there is nothing left for the slip's balancing line to carry. */
+/* 7/1998 is a month THIS RUN generates: his save stands at 5/1998 and holds no settled statement at all, so nothing stored
+   moves when this figure moves. v486 re-cut it from 8,695 to 8,864. The shelf restatement now reaches shops that were
+   already open, so the month stops charging twice for stock that had already expired: 7/1998's spoilage falls on all four
+   shops (Manchester 688 -> 645, Edinburgh 657 -> 645, Hawaa Specialty 1,103 -> 927, Alexandria 428 -> 370), their nets
+   rise and their taxes rise with them. The assertion above, that the printed line equals the sum of the posted rows, is
+   untouched and still passes; only the characterisation of what the run produces moved. */
 const july = hs.findHeldStatement(S, 7, 1998);
 if (july) {
-  assert.equal(Math.round(Number(july.businessTax) || 0), 8695, '7/1998 prints the tax that was charged');
+  assert.equal(Math.round(Number(july.businessTax) || 0), 8864, '7/1998 prints the tax that was charged');
   assert.equal(Math.round(Number(july.remainder) || 0), 0, 'and the statement has no balancing line left to carry');
 }
 console.log('v676q2 business tax line equals its rows: ok,', months, 'months,', taxMonths, 'with shop tax');

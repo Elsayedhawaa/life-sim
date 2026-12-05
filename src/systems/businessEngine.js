@@ -57,7 +57,7 @@ import { businessOverheads } from './businessOverheads.js';
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
 import { alignBusinessBooksToCountry } from './businessLegacy.js';
-import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, SHOP_COVER_WARN_DAYS, courierFeeFor } from './businessCatalog.js';
+import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -895,6 +895,73 @@ export function migrateShopDoorAnchor(S) {
   return converted;
 }
 
+/* v486 - THE RESTATEMENT, APPLIED ONCE TO THE SHELF THAT IS ALREADY THERE (parent's ruling, 5 Dec 2026: the aged reading).
+   v671 stopped a shop's spoiled stock from returning to the shelf, but only for shops launched after it: every shop on his
+   save predates the flag and still gets the old return, so the units a month charges as spoilage go straight back on the
+   shelf and stay there as an asset whose cost has already been paid. A shop that held 870 units through eight months of
+   nobody selling them does not still have 870 good units.
+   The rule, stated once: a shelf that has sat unsold for N months is aged at the shop's own spoilage rate for N months, and
+   what that leaves is what can still be sold. Everything else on it is written off. It runs on every shop; a shop that sold
+   something in its last settled month has not gone unsold and is only flagged. The rate is the one the month itself charges
+   (shelfSpoilageRate: 15% a month on food and drink, nothing on anything else), so the migration and the settlement cannot
+   disagree about what spoils. N is the run of settled months, newest first, that took nothing at all.
+   It writes one stored shelf value through the same function the month reads, one writer (shelfSetUnits), one journal line
+   in the shop's own money with the units, the months and the amount, and the flag a new launch carries, so from the next
+   month the shop's own settlement keeps the gone stock off the shelf. Nothing is charged to the month: that cost was already
+   in the spoilage line, so this only takes the units off the asset side, where they were counted twice. Versioned by the
+   flag, so it runs once and a save already migrated cannot be migrated twice. A shop that never settled, has no shelf or
+   has no spoilage rate is flagged and left alone. */
+function unsoldMonths(biz) {
+  const hist = Array.isArray(biz.history) ? biz.history : [];
+  let months = 0;
+  for (let i = hist.length - 1; i >= 0; i--) {
+    const pl = hist[i] && (hist[i].pl || hist[i]);
+    if (!pl) break;
+    if ((Number(pl.revenue) || 0) > 0) break;
+    months++;
+  }
+  if (!months && (Number(biz.monthsLosing) || 0) > 0 && (Number(biz.lastPL?.revenue) || 0) === 0) months = Number(biz.monthsLosing) || 0;
+  return Math.min(60, months);
+}
+export function migrateShelfRestatementV486(S) {
+  if (!S || !S.career || !Array.isArray(S.career.businesses)) return 0;
+  let restated = 0;
+  for (const biz of S.career.businesses) {
+    if (!biz || typeof biz !== 'object' || biz.dead || biz.shelfV671 === true) continue;
+    biz.shelfV671 = true;
+    const shelf = biz.shelf && typeof biz.shelf === 'object' ? biz.shelf : null;
+    if (!shelf || !Object.keys(shelf).length) continue;
+    const rate = shelfSpoilageRate(biz.typeId);
+    if (!(rate > 0)) continue;
+    const months = unsoldMonths(biz);
+    if (months < 1) continue;
+    /* the shop's own spoilage rule, run once for every month the shelf sat unsold: what survives is what can still be sold */
+    const keep = Math.pow(1 - rate, months);
+    const next = {};
+    let gone = 0;
+    for (const [id, u] of Object.entries(shelf)) {
+      const units = Math.max(0, Math.round(Number(u) || 0));
+      const left = Math.floor(units * keep);
+      gone += units - left;
+      if (left > 0) next[id] = left;
+    }
+    if (!(gone > 0)) continue;
+    const before = shelfValueLocal(S, biz);
+    shelfSetUnits(S, biz, next);
+    const after = shelfValueLocal(S, biz);
+    /* one stored value: the shelf's own figure is written here, by the same function the month uses, so no reader has to
+       work the value out again and nothing can disagree with the units beside it */
+    biz.shelfValueLocal = after;
+    const worth = before - after;
+    if (!(worth > 0)) continue;
+    biz.shelfNoteV660 = true;
+    biz.shelfRestatedV486 = { units: gone, worth, months, month: (Number(S.year) || 0) * 12 + (Number(S.month) || 0) };
+    recordJournal(S, `${biz.name}: the shelf has sat unsold for ${months} month${months === 1 ? '' : 's'}. ${gone.toLocaleString('en-US')} units of stock on it had gone off and could not be sold, and they are written off now, worth ${formatMoney(worth, biz.figuresCurrency || biz.country || S.country)}. The shelf holds only what can still be sold, and from this month the shop's orders have to cover what spoils.`, 'money');
+    restated++;
+  }
+  return restated;
+}
+
 export function migrateBusinesses(S) {
   if (!S || !S.career) return S;
   if (!Array.isArray(S.career.businesses)) S.career.businesses = [];
@@ -916,6 +983,8 @@ export function migrateBusinesses(S) {
   repriceStaffWagesOnce(S);
   /* v677 - a shop's door is its trade, not a census ward: converted once, silently, and a no-op after that */
   migrateShopDoorAnchor(S);
+  /* v486 - the v671 shelf restatement, applied once to the shelf already on the books */
+  migrateShelfRestatementV486(S);
   /* v577 - A SHOP ABROAD KEEPS ITS OWN BOOKS. Once, on load: a business trading in a country other than the currency its books
      are kept in moves onto that country's money, at that year's rate; its rent is re-derived from its own city's rent table;
      its fixed other-cost line is priced at that country's scale; and its roster's wages are brought onto the current formula
