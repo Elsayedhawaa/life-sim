@@ -4594,7 +4594,12 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
      district yield is published the city's low end is used (central
      Cairo 3.8%, popular Cairo 5.5%, Alexandria 3.8%). It is monthly rent per
      m2 and, as of v456, nothing reads it; it is kept truthful for the day
-     something does. Tiers were left as they were; New Cairo (2000) and Sheikh
+     something does. v480: A DERIVED COLUMN HAS TO FOLLOW ITS SOURCE, AND THIS
+     ONE DID NOT. 0055 halved every Egyptian sale figure in this table and left
+     this column on the rent it had been given off the pre-correction sale, so
+     each row implied a yield of 7.6% to 12.5% where the report publishes 3.8%
+     to 6.3% (Nasr City read 12.5% against its own 6.3%). Every row's rent is
+     round(ppm2026 x its own yield / 12) again, and w462a holds it there. Tiers were left as they were; New Cairo (2000) and Sheikh
      Zayed (1995) got their real launch years, which no code filters on today.
      Gifted-home and owned-home valuations only take a district figure when the
      listing's own name is the district (see districtPpmFor). */
@@ -4622,7 +4627,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Zamalek",
       "city": "Cairo",
       "ppm2026": 41800,
-      "rentPpm2026": 264,
+      "rentPpm2026": 132,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4631,7 +4636,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Garden City",
       "city": "Cairo",
       "ppm2026": 38649,
-      "rentPpm2026": 244,
+      "rentPpm2026": 122,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4640,7 +4645,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Maadi",
       "city": "Cairo",
       "ppm2026": 18509,
-      "rentPpm2026": 117,
+      "rentPpm2026": 59,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4649,7 +4654,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Heliopolis",
       "city": "Cairo",
       "ppm2026": 19223,
-      "rentPpm2026": 137,
+      "rentPpm2026": 69,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4658,7 +4663,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Nasr City",
       "city": "Cairo",
       "ppm2026": 15327,
-      "rentPpm2026": 160,
+      "rentPpm2026": 80,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4667,7 +4672,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Mohandessin",
       "city": "Cairo",
       "ppm2026": 18810,
-      "rentPpm2026": 119,
+      "rentPpm2026": 60,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4676,7 +4681,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Dokki",
       "city": "Cairo",
       "ppm2026": 20548,
-      "rentPpm2026": 130,
+      "rentPpm2026": 65,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4685,7 +4690,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Shubra",
       "city": "Cairo",
       "ppm2026": 9405,
-      "rentPpm2026": 86,
+      "rentPpm2026": 43,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4698,7 +4703,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
          Shams / 12 = 62.75, rounded to 63. v461 had used the popular-Cairo 5.5%
          fallback here, which was the rule for districts with no published yield,
          and this one has one. */
-      "rentPpm2026": 63,
+      "rentPpm2026": 31,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4707,7 +4712,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Helwan",
       "city": "Cairo",
       "ppm2026": 6772,
-      "rentPpm2026": 62,
+      "rentPpm2026": 31,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4716,7 +4721,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "New Cairo",
       "city": "Cairo",
       "ppm2026": 14148,
-      "rentPpm2026": 122,
+      "rentPpm2026": 61,
       "tier": "standard",
       "launchYear": 2000
     },
@@ -4725,7 +4730,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Sheikh Zayed",
       "city": "Cairo",
       "ppm2026": 18962,
-      "rentPpm2026": 135,
+      "rentPpm2026": 68,
       "tier": "standard",
       "launchYear": 1995
     },
@@ -4734,7 +4739,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Smouha",
       "city": "Alexandria",
       "ppm2026": 19293,
-      "rentPpm2026": 122,
+      "rentPpm2026": 61,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4743,7 +4748,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Gleem",
       "city": "Alexandria",
       "ppm2026": 18392,
-      "rentPpm2026": 116,
+      "rentPpm2026": 58,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4752,7 +4757,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Sidi Gaber",
       "city": "Alexandria",
       "ppm2026": 16481,
-      "rentPpm2026": 104,
+      "rentPpm2026": 52,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4761,7 +4766,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Miami",
       "city": "Alexandria",
       "ppm2026": 12540,
-      "rentPpm2026": 79,
+      "rentPpm2026": 40,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4770,7 +4775,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Agami",
       "city": "Alexandria",
       "ppm2026": 4264,
-      "rentPpm2026": 27,
+      "rentPpm2026": 14,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4779,7 +4784,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Sidi Bishr",
       "city": "Alexandria",
       "ppm2026": 12768,
-      "rentPpm2026": 81,
+      "rentPpm2026": 40,
       "tier": "standard",
       "launchYear": 1950
     },
@@ -4788,7 +4793,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
       "name": "Mokattam",
       "city": "Cairo",
       "ppm2026": 22572,
-      "rentPpm2026": 206,
+      "rentPpm2026": 103,
       "tier": "upscale",
       "launchYear": 1960
     }
