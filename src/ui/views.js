@@ -168,7 +168,7 @@ import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
-import { permitRenewalQuote, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorCandidates } from '../systems/visaMigrationEngine.js';
+import { permitRenewalQuote, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor } from '../systems/visaMigrationEngine.js';
 import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
@@ -2112,7 +2112,7 @@ export function renderFamilyLedgerCardHtml(S) {
     <table style="width:100%;margin:8px 0;font-size:0.9rem"><tbody>
       ${row('Your net worth (as in the header)', computeNetWorthLocal(S))}${row('Family net worth (the company, the cash fund and the rest of the estate)', (Number(f.netWorthLocal) || 0) + Math.max(0, parentsHoldLocal(S) - (Number(f.fundLocal) || 0)))}${row('Your parents hold (the family cash fund, split between them)', parentsHoldLocal(S))}${f.company?.sold ? '' : row('Yearly inflow', f.yearlyInflowLocal)}${row('Gifts to you this year (cash help, car)', Math.max(0, f.yearGifts - (f.yearEducation || 0)))}${(() => { const h = (f.grants || []).filter(g => g.kind === 'home' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return h > 0 ? row('Home put in your name (from the estate)', h) : ''; })()}${(() => { const t = (f.grants || []).filter(g => g.kind === 'trust' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return t > 0 ? row('Trust released to you this year', t) : ''; })()}${(f.yearEducation || 0) > 0 ? row('Fees the family paid this year', f.yearEducation) : ''}${f.shares && !f.company?.sold ? `<tr><td>Your stake in ${esc(f.company.name)}</td><td class="figs" colspan="1">${Math.round((Number(f.own?.player) || Number(f.shares.pct) || 0) * 100) / 100} percent${stakeLine ? ', ' + esc(formatMoney(stakeLine.value, S.country)) : ''}${(f.yearDividend || 0) > 0 ? ' · dividend this year ' + m(f.yearDividend) : ''}</td></tr>` : ''}${(f.yearUpkeep || 0) > 0 ? row('Car running costs the family paid', f.yearUpkeep) : ''}
     </tbody></table>
-    ${f.yearState && f.yearState.year === S.year ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">${f.yearState.kind === 'record' ? esc(f.company.name) + ' had a record year: ' + (f.yearState.outcome === 'allowance' ? 'the allowance is higher.' : f.yearState.outcome === 'gift' ? 'a one-time gift was sent.' : 'profit went into family property.') : esc(f.company.name) + ' had a tight year: allowance cut, asks capped at half, planned gifts waiting.'}</div>` : ''}
+    ${f.yearState && f.yearState.year === S.year ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">${f.yearState.kind === 'record' ? esc(f.company.name) + ' had a record year: ' + (f.yearState.outcome === 'allowance' && lv.allowance > 0 ? 'the allowance is higher.' : (f.yearState.outcome === 'allowance' || f.yearState.outcome === 'fund') ? 'the family fund is fuller.' : f.yearState.outcome === 'gift' ? 'a one-time gift was sent.' : 'profit went into family property.') : esc(f.company.name) + (lv.allowance > 0 ? ' had a tight year: allowance cut, asks capped at half, planned gifts waiting.' : ' had a tight year: asks capped at half, planned gifts waiting.')}</div>` : ''}
     ${f.inherited ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">Your parents' estate has been settled. Family allowance, asks, car and home gifts have ended: what you inherited replaces them. ${f.company && !f.company.sold ? esc(f.company.name) + ' still pays dividends from its own profit to the children who own shares.' : ''}</div>` : ''}
     ${familyNameCreditPoints(S) > 0 ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">Your family name is known here: lenders read your credit score ${familyNameCreditPoints(S)} points higher and employers add ${familyNameInterviewPoints(S)} to your interview score. It does not help abroad.</div>` : ''}
     ${(Number(tr.fundedLocal) > 0 || Object.values(rel).some(v => !v) || age < 18) ? `<div class="muted" style="font-size:0.88rem">Your trust fund: ${m(tr.fundedLocal)} still set aside for you. Releases at ${esc(schedule)}.${age < 18 ? ' Allowance: ' + m(lv.allowance) + ' a month.' : ''}</div>` : ''}
@@ -7450,7 +7450,9 @@ export function renderWorldTabHtml(S, uiState = {}) {
           const eraV = consularVisaFor(vs, S.year);
           let fee; try { fee = Math.round(convertCurrency(eraV.feeAmount, eraV.feeCur, S.country, S.year)); } catch (e) { fee = Math.round(convertCurrency(eraV.feeAmount, 'usa', S.country, S.year)); }
           const tripF = consularTripFunds(S, vs);
-          const sponsorAsk = sponsorLetterAsk(vs);
+          /* v676 - the desk asks for a letter only where his own money falls short of the trip (the rule applyConsularTouristVisa applies); a route that does not need one says he is paying for it himself. */
+          const sponsorNd = sponsorNeed(S, vs);
+          const sponsorAsk = sponsorNd.needed ? sponsorLetterAsk(vs) : null;
           const reqBank = tripF.total;
           const activeFoil = (S.legal.touristVisas || []).find(tv => tv.id === vs.id && tv.expiresYear > S.year);
           const exemptByPass = S.legal.citizenships.some(c => vs.covers.includes(c) || (S.legal.passports||[]).some(p=>p.country===c&&p.expiresYear>S.year&&['uae', 'deu', 'fra', 'ita', 'nld', 'gbr', 'usa', 'can', 'aus', 'jpn', 'sgp'].includes(c)));
@@ -7470,13 +7472,14 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
               </button>
               ${(!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}
               ${sponsorAsk ? `<div class="muted" style="margin-top:4px">The desk wants ${esc(sponsorAsk)}.</div>` : ''}
+              ${sponsorNd.route && !sponsorNd.needed ? `<div class="muted" style="margin-top:4px">You hold enough to pay for this trip yourself, so the desk does not ask for a sponsor.</div>` : ''}
               ${sponsorAsk ? (() => {
                 /* v670 - whose letter the desk will read, and what it says once it has been submitted */
-                const cands = sponsorCandidates(S, vs);
+                const best = bestSponsor(S, vs);
                 const rec = S.legal.visaSponsor && S.legal.visaSponsor.visaId === vs.id ? S.legal.visaSponsor : null;
                 if (rec) return `<div class="muted" style="margin-top:4px">On the record: <strong>${esc(rec.name)}</strong> (${esc(rec.relationship)}), ${esc(formatMoney(rec.incomeLocal, S.country))} a month, who ${esc(rec.statement)}.</div>`;
-                if (cands.length) return `<div class="muted" style="margin-top:4px">The desk will read <strong>${esc(cands[0].name)}</strong>'s letter (${esc(cands[0].relationship)}, ${esc(formatMoney(cands[0].incomeLocal, S.country))} a month).</div>`;
-                return `<div class="muted" style="margin-top:4px">Nobody on your record is an adult with an income who could sign one.</div>`;
+                if (best) return `<div class="muted" style="margin-top:4px">The desk will read <strong>${esc(best.sp.name)}</strong>'s letter (${esc(best.sp.relationship)}, ${esc(formatMoney(best.sp.incomeLocal, S.country))} a month).</div>`;
+                return `<div class="muted" style="margin-top:4px">Nobody in your family or among your friends is an adult with an income who could sign one.</div>`;
               })() : ''}
               <div class="muted" style="margin-top:4px">About ${esc(formatMoney(reqBank, S.country))}: a return ticket and ${tripF.days} days at the destination's daily rate.</div>`,
               reqs: []

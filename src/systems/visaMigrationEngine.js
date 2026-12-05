@@ -1335,12 +1335,33 @@ export function sponsorCoverIn(S, candidate, trip, book = S.country) {
 function sponsorRelation(p) {
   return String(p?.relationship || p?.role || p?.kinship || 'relative');
 }
+/* v676 - WHO CAN SIGN A LETTER OF SUPPORT. S.people holds everyone the game has ever generated: his own employees, a boss he
+   no longer has, tenants, a recruiter. The desk read the first of them with an income, so a founder was offered his own
+   employee, and a boss who had never been his. A letter of support comes from family or a friend, so the candidate has to
+   stand in one of those relations to him, or sit in the circle the People screen lists. Everything else on the record is a
+   working or commercial tie and is not a sponsor. */
+const SPONSOR_KIN = new Set(['father', 'mother', 'parent', 'sibling', 'brother', 'sister', 'spouse', 'partner', 'wife', 'husband', 'child', 'son', 'daughter',
+  'in-law', 'uncle', 'aunt', 'cousin', 'grandfather', 'grandmother', 'grandparent', 'nephew', 'niece', 'friend']);
+function sponsorCircleIds(S) {
+  const rel = S.relations || {};
+  return new Set([...(rel.spouseIds || []), ...(rel.partnerId ? [rel.partnerId] : []), ...(rel.childIds || []), ...(rel.fatherId ? [rel.fatherId] : []), ...(rel.motherId ? [rel.motherId] : []), ...(rel.siblingIds || []), ...(rel.friendIds || [])]);
+}
+/* v676 - A LETTER IS ASKED FOR ONLY WHERE HIS OWN MONEY FALLS SHORT OF THE TRIP. This is the rule applyConsularTouristVisa
+   already applies (v626); it is one function now so the desk card says the same thing the desk does. */
+export function sponsorNeed(S, spec) {
+  const trip = consularTripFunds(S, spec);
+  const liquid = Math.max(0, Number(S.money?.cash) || 0) + Math.max(0, Number(S.money?.savings) || 0);
+  const short = Math.max(0, trip.total - liquid);
+  return { route: SPONSOR_ROUTES.has(spec.id), needed: SPONSOR_ROUTES.has(spec.id) && short > 0, short, liquid, trip };
+}
 export function sponsorCandidates(S, spec) {
   if (!SPONSOR_ROUTES.has(spec.id)) return [];
   const dest = (spec.covers && spec.covers[0]) || null;
   const out = [];
+  const circle = sponsorCircleIds(S);
   for (const [id, p] of Object.entries(S.people || {})) {
     if (!p || p.alive === false) continue;
+    if (!circle.has(id) && !SPONSOR_KIN.has(String(sponsorRelation(p)).toLowerCase())) continue;
     /* The applicant cannot sign his own letter of support: the player's own household record sits in S.people and
        carries his wage, so without this he is his own sponsor and the desk reads his own income back to him. */
     if (id === 'player' || p.isPlayer === true || p.relationship === 'player') continue;
@@ -1358,6 +1379,15 @@ export function sponsorCandidates(S, spec) {
     });
   }
   return out.sort((a, b) => (b.livesInDestination ? 1 : 0) - (a.livesInDestination ? 1 : 0) || b.incomeLocal - a.incomeLocal);
+}
+/* v676 - the letter the desk will read: the candidate whose letter is worth most for this trip, in his own money. The card
+   and the application both ask this one function, so the name the card shows is the name the desk reads. */
+export function bestSponsor(S, spec) {
+  const cands = sponsorCandidates(S, spec);
+  if (!cands.length) return null;
+  const trip = consularTripFunds(S, spec);
+  const valued = cands.map(sp => ({ sp, ...sponsorCoverIn(S, sp, trip) })).sort((a, b) => (b.ok ? b.amount : -1) - (a.ok ? a.amount : -1));
+  return valued[0];
 }
 
 const HIGH_MOBILITY_PASSPORTS = new Set(['uae', 'deu', 'fra', 'ita', 'nld', 'gbr', 'usa', 'can', 'aus', 'jpn', 'sgp']);

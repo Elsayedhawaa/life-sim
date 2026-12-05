@@ -346,10 +346,13 @@ export function tickFamilyFortuneYearly(S) {
         const buy = Math.round(f.fundLocal * 0.08); f.fundLocal -= buy; f.otherLocal += buy; sync(f);
         recordJournal(S, `The family put ${formatMoney(buy, S.country)} of the record-year profit into property. It stays in the family estate.`, 'money');
       }
+      /* v676 - THE ALLOWANCE ENDS AT 18 (familyAllowanceMonthly). A record year cannot raise something that is not being paid, so for an adult the
+         outcome is the fuller fund the line above already says, and no journal line or ledger sentence claims a higher allowance. */
+      if (f.yearState.outcome === 'allowance' && age >= 18) f.yearState.outcome = 'fund';
       if (f.yearState.outcome === 'allowance') recordJournal(S, 'Because of the record year the family allowance is higher this year.', 'money');
     } else if (swing < -0.15) {
       f.yearState = { year: S.year, kind: 'tight' };
-      recordJournal(S, `${f.company.name} had a tight year. This year the allowance is cut, asks are capped at half the usual amount and planned gifts wait until it recovers.`, 'money');
+      recordJournal(S, age >= 18 ? `${f.company.name} had a tight year. This year asks are capped at half the usual amount and planned gifts wait until it recovers.` : `${f.company.name} had a tight year. This year the allowance is cut, asks are capped at half the usual amount and planned gifts wait until it recovers.`, 'money');
     }
   }
   payDividends(S, swing);
