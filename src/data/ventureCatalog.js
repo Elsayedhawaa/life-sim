@@ -111,20 +111,18 @@ export const VENTURE_CATALOG = [
       { id: 'storage',    label: 'Storage container set', priceUsd2026: 1.70, unitCostUsd2026: 1.09, baselineUnitsPerMonth: 740, prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' },
       { id: 'cloth',      label: 'Cleaning cloth pack', priceUsd2026: 0.60, unitCostUsd2026: 0.32, baselineUnitsPerMonth: 985,  prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' }
     ],
-    fixedMonthlyUsd2026: 429.3
   },
   {
     ventureId: 'cafe',
     items: [
-      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 3.04, unitCostUsd2026: 0.87, legacyUnitCostUsd2026: 0.54, baselineUnitsPerMonth: 520, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
-      { id: 'americano',  label: 'Americano',  priceUsd2026: 3.54, unitCostUsd2026: 1.07, legacyUnitCostUsd2026: 0.66, baselineUnitsPerMonth: 260, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
-      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 4.17, unitCostUsd2026: 1.55, legacyUnitCostUsd2026: 0.96, baselineUnitsPerMonth: 300, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
-      { id: 'latte',      label: 'Latte',      priceUsd2026: 4.55, unitCostUsd2026: 1.75, legacyUnitCostUsd2026: 1.08, baselineUnitsPerMonth: 220, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
-      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 4.93, unitCostUsd2026: 2.04, legacyUnitCostUsd2026: 1.26, baselineUnitsPerMonth: 110, prepMinutes: 3,   elasticity: -1.0, prepRole: 'barista' },
-      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 3.67, unitCostUsd2026: 2.14, legacyUnitCostUsd2026: 1.32, baselineUnitsPerMonth: 180, prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' },
-      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 5.31, unitCostUsd2026: 3.11, legacyUnitCostUsd2026: 1.92, baselineUnitsPerMonth: 80,  prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' }
+      { id: 'espresso',   label: 'Espresso',   priceUsd2026: 3.04, unitCostUsd2026: 0.87, baselineUnitsPerMonth: 520, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
+      { id: 'americano',  label: 'Americano',  priceUsd2026: 3.54, unitCostUsd2026: 1.07, baselineUnitsPerMonth: 260, prepMinutes: 1.5,   elasticity: -1.2, prepRole: 'barista' },
+      { id: 'cappuccino', label: 'Cappuccino', priceUsd2026: 4.17, unitCostUsd2026: 1.55, baselineUnitsPerMonth: 300, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
+      { id: 'latte',      label: 'Latte',      priceUsd2026: 4.55, unitCostUsd2026: 1.75, baselineUnitsPerMonth: 220, prepMinutes: 2.5,   elasticity: -1.1, prepRole: 'barista' },
+      { id: 'mocha',      label: 'Mocha',      priceUsd2026: 4.93, unitCostUsd2026: 2.04, baselineUnitsPerMonth: 110, prepMinutes: 3,   elasticity: -1.0, prepRole: 'barista' },
+      { id: 'croissant',  label: 'Croissant',  priceUsd2026: 3.67, unitCostUsd2026: 2.14, baselineUnitsPerMonth: 180, prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' },
+      { id: 'cake_slice', label: 'Cake slice', priceUsd2026: 5.31, unitCostUsd2026: 3.11, baselineUnitsPerMonth: 80,  prepMinutes: 0.5, elasticity: -0.9, prepRole: 'barista' }
     ],
-    fixedMonthlyUsd2026: 2343.5
   },
   {
     ventureId: 'software_studio',
@@ -135,19 +133,17 @@ export const VENTURE_CATALOG = [
       { id: 'saas_seats',        label: 'SaaS seats',          priceUsd2026: 45,    unitCostUsd2026: 9,    baselineUnitsPerMonth: 40,   prepMinutes: 18,    elasticity: -1.3, prepRole: 'developer' },
       { id: 'analytics_retainer', label: 'Analytics retainer', priceUsd2026: 1800,  unitCostUsd2026: 700,  baselineUnitsPerMonth: 0.8,  prepMinutes: 1200,  elasticity: -0.7, prepRole: 'developer' }
     ],
-    fixedMonthlyUsd2026: 2528
   },
   {
     ventureId: 'restaurant',
     items: [
-      { id: 'lunch_entree', label: 'Lunch entree', priceUsd2026: 16, unitCostUsd2026: 6.53, legacyUnitCostUsd2026: 4.5, baselineUnitsPerMonth: 220, prepMinutes: 12, elasticity: -1.0, prepRole: 'chef' },
-      { id: 'dinner_entree', label: 'Dinner entree', priceUsd2026: 24, unitCostUsd2026: 9.73, legacyUnitCostUsd2026: 6.7, baselineUnitsPerMonth: 150, prepMinutes: 15, elasticity: -1.0, prepRole: 'chef' },
-      { id: 'starter', label: 'Starter', priceUsd2026: 9, unitCostUsd2026: 3.48, legacyUnitCostUsd2026: 2.4, baselineUnitsPerMonth: 130, prepMinutes: 6, elasticity: -1.0, prepRole: 'chef' },
-      { id: 'dessert', label: 'Dessert', priceUsd2026: 8, unitCostUsd2026: 2.76, legacyUnitCostUsd2026: 1.9, baselineUnitsPerMonth: 60, prepMinutes: 4, elasticity: -0.9, prepRole: 'chef' },
-      { id: 'soft_drink', label: 'Soft drink', priceUsd2026: 4, unitCostUsd2026: 0.73, legacyUnitCostUsd2026: 0.5, baselineUnitsPerMonth: 220, prepMinutes: 1, elasticity: -0.8, prepRole: 'waiter' },
-      { id: 'wine_glass', label: 'Glass of wine', priceUsd2026: 11, unitCostUsd2026: 4.36, legacyUnitCostUsd2026: 3.0, baselineUnitsPerMonth: 30, prepMinutes: 1, elasticity: -0.9, prepRole: 'waiter' }
+      { id: 'lunch_entree', label: 'Lunch entree', priceUsd2026: 16, unitCostUsd2026: 6.53, baselineUnitsPerMonth: 220, prepMinutes: 12, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'dinner_entree', label: 'Dinner entree', priceUsd2026: 24, unitCostUsd2026: 9.73, baselineUnitsPerMonth: 150, prepMinutes: 15, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'starter', label: 'Starter', priceUsd2026: 9, unitCostUsd2026: 3.48, baselineUnitsPerMonth: 130, prepMinutes: 6, elasticity: -1.0, prepRole: 'chef' },
+      { id: 'dessert', label: 'Dessert', priceUsd2026: 8, unitCostUsd2026: 2.76, baselineUnitsPerMonth: 60, prepMinutes: 4, elasticity: -0.9, prepRole: 'chef' },
+      { id: 'soft_drink', label: 'Soft drink', priceUsd2026: 4, unitCostUsd2026: 0.73, baselineUnitsPerMonth: 220, prepMinutes: 1, elasticity: -0.8, prepRole: 'waiter' },
+      { id: 'wine_glass', label: 'Glass of wine', priceUsd2026: 11, unitCostUsd2026: 4.36, baselineUnitsPerMonth: 30, prepMinutes: 1, elasticity: -0.9, prepRole: 'waiter' }
     ],
-    fixedMonthlyUsd2026: 1379.0
   },
   {
     ventureId: 'bakery',
@@ -159,7 +155,6 @@ export const VENTURE_CATALOG = [
       { id: 'cookie_box', label: 'Cookie box', priceUsd2026: 6, unitCostUsd2026: 1.5, baselineUnitsPerMonth: 60, prepMinutes: 3, elasticity: -1.0, prepRole: 'baker' },
       { id: 'coffee', label: 'Coffee', priceUsd2026: 3.0, unitCostUsd2026: 0.5, baselineUnitsPerMonth: 120, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' }
     ],
-    fixedMonthlyUsd2026: 918.0
   },
   {
     ventureId: 'salon',
@@ -170,7 +165,6 @@ export const VENTURE_CATALOG = [
       { id: 'blow_dry', label: 'Blow dry', priceUsd2026: 40, unitCostUsd2026: 3, baselineUnitsPerMonth: 12, prepMinutes: 40, elasticity: -1.0, prepRole: 'stylist' },
       { id: 'treatment', label: 'Conditioning treatment', priceUsd2026: 45, unitCostUsd2026: 12, baselineUnitsPerMonth: 5, prepMinutes: 30, elasticity: -1.0, prepRole: 'stylist' }
     ],
-    fixedMonthlyUsd2026: 885.0
   },
   {
     ventureId: 'gym',
@@ -181,7 +175,6 @@ export const VENTURE_CATALOG = [
       { id: 'drop_in_class', label: 'Drop-in class', priceUsd2026: 15, unitCostUsd2026: 2, baselineUnitsPerMonth: 40, prepMinutes: 60, elasticity: -1.1, prepRole: 'trainer' },
       { id: 'smoothie', label: 'Smoothie', priceUsd2026: 5.5, unitCostUsd2026: 2, baselineUnitsPerMonth: 100, prepMinutes: 3, elasticity: -1.0, prepRole: 'receptionist' }
     ],
-    fixedMonthlyUsd2026: 2200
   },
   /* v679 - A BOOKSTORE SELLS BOOKS AT THE COVER PRICE AND BUYS THEM AT 57.5% OF IT. The trade had no item list, so its
      month paid one overhead lump and no stock at all. The cover prices are 2026 US shelf prices (a trade paperback 18.99,
@@ -202,7 +195,6 @@ export const VENTURE_CATALOG = [
       { id: 'coffee_table', label: 'Coffee-table book', priceUsd2026: 45.00, unitCostUsd2026: 19.12, baselineUnitsPerMonth: 1, prepMinutes: 3, elasticity: -0.8, prepRole: 'sales' },
       { id: 'greeting_card', label: 'Greeting card', priceUsd2026: 6.99, unitCostUsd2026: 2.97, baselineUnitsPerMonth: 11, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' }
     ],
-    fixedMonthlyUsd2026: 47.5
   }
 ];
 
@@ -279,10 +271,19 @@ export function stockShareFor(ventureId) {
    and the manager runs the floor beside them. */
 export function shopCounterHeads() { return 2; }
 /* Baseline totals in USD 2026 per month, straight from the items. */
+/* v686 - THE CATALOGUE HAS NO FIXED LINE (parent ruling, 5 Dec 2026). Every entry carried a fixedMonthlyUsd2026 that came
+   over from the v554 company menu, that no engine line ever charged, and that one test read to compare with a venture
+   row: a second writer with no engine behind it, generating a red about a cafe that is fine on its real lines (67.6 per
+   cent of takings against its row's 69.2). Rebuilding it from businessOverheads would be a second implementation of the
+   overheads, and a second implementation drifts. So it is gone, and with it the menu-era legacyUnitCostUsd2026 that
+   nothing read at all.
+   What is left is what the catalogue really is: an item mix, the units that mix implies, and each item's own price and
+   unit cost. The baseline's cost is the goods and only the goods - the engine charges rent, labour, power, insurance and
+   the rest itself, per country and per premises. */
 export function catalogBaseline(ventureId) {
   const c = getVentureCatalog(ventureId);
   if (!c) return null;
   const revenue = c.items.reduce((s, i) => s + i.baselineUnitsPerMonth * i.priceUsd2026, 0);
   const cogs = c.items.reduce((s, i) => s + i.baselineUnitsPerMonth * i.unitCostUsd2026, 0);
-  return { revenue, cogs, fixed: c.fixedMonthlyUsd2026, cost: cogs + c.fixedMonthlyUsd2026 };
+  return { revenue, cogs, goodsShare: revenue > 0 ? cogs / revenue : 0, cost: cogs };
 }

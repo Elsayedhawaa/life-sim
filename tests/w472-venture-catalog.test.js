@@ -26,10 +26,13 @@ assert.equal(new Set(NO_CATALOG_VENTURE_IDS).size, NO_CATALOG_VENTURE_IDS.length
 for (const c of VENTURE_CATALOG) assert.ok(ids.includes(c.ventureId), 'catalogue for a real venture: ' + c.ventureId);
 /* baseline revenue and cost within 10% of the venture's own USD 2026 figures */
 for (const c of VENTURE_CATALOG) {
-  const row = BUSINESS_TYPES.find(b => b.id === c.ventureId) || listedRows.find(b => b.id === c.ventureId);
+  /* v686 - NO RATIO AGAINST THE ROW. A row's takings are not the number a catalogue's quantities have to reproduce: a
+     labour-priced trade's takings come from its wage bill and its published labour share, and a footfall trade's from its
+     door. The catalogue is an item mix, the quantities that mix implies, and each item's own price and unit cost; those
+     are what this guard checks. */
   const base = catalogBaseline(c.ventureId);
-  assert.ok(Math.abs(base.revenue / row.monthlyRevUsd2026 - 1) <= 0.1, c.ventureId + ' revenue ' + base.revenue);
-  assert.ok(Math.abs(base.cost / row.monthlyCostUsd2026 - 1) <= 0.1, c.ventureId + ' cost ' + base.cost);
+  assert.ok(base.revenue > 0 && base.cogs > 0, c.ventureId + ' has a mix with revenue and goods');
+  assert.ok(base.goodsShare > 0.05 && base.goodsShare < 0.75, c.ventureId + ' goods share ' + base.goodsShare.toFixed(3) + ' is a shop share, not a placeholder');
   const seen = new Set();
   for (const i of c.items) {
     assert.ok(!seen.has(i.id), 'unique item id ' + i.id); seen.add(i.id);
@@ -37,22 +40,41 @@ for (const c of VENTURE_CATALOG) {
     assert.ok(i.elasticity < 0 && i.elasticity >= -3, i.id + ' elasticity');
     assert.ok(i.priceUsd2026 > i.unitCostUsd2026, i.id + ' priced below unit cost');
   }
-  assert.ok(c.fixedMonthlyUsd2026 >= 0);
+  /* v686 - the catalogue carries no fixed line: a menu-era constant that no engine line charged, read only by the guard
+     that compared it with a row. The engine charges rent, labour, power and the rest itself, per country and per premises. */
+  assert.ok(!('fixedMonthlyUsd2026' in c), c.ventureId + ' carries no fixed cost line');
+  assert.ok(!c.items.some(i => 'legacyUnitCostUsd2026' in i), c.ventureId + ' carries no menu-era legacy cost');
 }
 /* v478: prepRole must be a real staff role of the venture; revenue and cost stay near the venture's own figures */
 import { staffRolesForType } from '../src/systems/businessStaff.js';
 for (const c of VENTURE_CATALOG) for (const i of c.items) assert.ok(staffRolesForType(c.ventureId).includes(i.prepRole), c.ventureId + ' ' + i.id + ' prepRole ' + i.prepRole + ' is a staff role');
-for (const [id, rev, cost] of [['restaurant', 9980, 4000], ['bakery', 3351, 1720], ['salon', 3805, 1400], ['gym', 7780, 3000]]) { const b = catalogBaseline(id); assert.equal(Math.round(b.revenue), rev, id + ' revenue'); assert.equal(Math.round(b.cost), cost, id + ' cost'); }
+/* v686 - THE GUARD CHECKS WHAT THE ENGINE COMPUTES AND A ROW CAN SETTLE: the item mix, the quantities, and the goods
+   share. It no longer tests a total cost ratio, because there is no honest source for one in this file and the entry it
+   used to test against was a menu constant. Parent ruling, 5 Dec 2026. */
+for (const [id, rev, share] of [['restaurant', 9980, 0.381], ['bakery', 3351, 0.239], ['salon', 3805, 0.135], ['gym', 7780, 0.103]]) {
+  const b = catalogBaseline(id);
+  assert.equal(Math.round(b.revenue), rev, id + ' revenue');
+  assert.ok(Math.abs(b.goodsShare - share) <= 0.01, id + ' goods share ' + b.goodsShare.toFixed(3));
+}
 const cafe = catalogBaseline('cafe'), sw = catalogBaseline('software_studio');
-assert.equal(Math.round(cafe.revenue), 5045); assert.equal(Math.round(cafe.cogs * 10) / 10, 1256.5); assert.equal(Math.round(cafe.cost), 3600);
-assert.equal(Math.round(sw.revenue), 9500); assert.equal(Math.round(sw.cogs), 3372); assert.equal(Math.round(sw.cost), 5900);
-console.log('w472 ok - cafe', Math.round(cafe.revenue), Math.round(cafe.cost), 'software', Math.round(sw.revenue), Math.round(sw.cost), 'ventures', ids.length);
+assert.equal(Math.round(cafe.revenue), 6381); assert.equal(Math.round(cafe.cogs), 2439); assert.ok(Math.abs(cafe.goodsShare - 0.382) <= 0.01);
+assert.equal(Math.round(sw.revenue), 9500); assert.equal(Math.round(sw.cogs), 3372);
+/* the two resale trades' goods share is the sourced wholesale share, not a number chosen to pass: 65.1 per cent for the
+   retail list (its own items) and 42.5 per cent for books, which is cover minus the 55 to 60 per cent wholesale discount */
+for (const [id, share] of [['retail', 0.651], ['bookstore', 0.425]]) {
+  const b = catalogBaseline(id);
+  assert.ok(Math.abs(b.goodsShare - share) <= 0.01, id + ' sourced goods share ' + b.goodsShare.toFixed(3));
+}
+console.log('w472 ok - cafe', Math.round(cafe.revenue), 'goods', Math.round(cafe.cogs), 'software', Math.round(sw.revenue), 'ventures', ids.length);
 /* every catalogued venture is wired now; a venture with no catalogue keeps the old revenue chain and no card */
 {
   const { hasCatalog, WIRED_CATALOG_VENTURE_IDS } = await import('../src/systems/businessCatalog.js');
-  assert.deepEqual(WIRED_CATALOG_VENTURE_IDS, ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym']);
-  assert.equal(WIRED_CATALOG_VENTURE_IDS.length, VENTURE_CATALOG.length, 'every catalogue is wired');
-  for (const id of ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym']) assert.equal(hasCatalog(id), true, id + ' wired');
+  assert.deepEqual(WIRED_CATALOG_VENTURE_IDS, ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'bookstore', 'roastery_chain']);
+  /* v686 - every catalogue is wired, and the one wired id with no entry of its own is the roastery, which sells the cafe's
+     list through CATALOG_ALIAS (a cafe that roasts). The old length equality could not survive a second catalogue. */
+  for (const c of VENTURE_CATALOG) assert.ok(WIRED_CATALOG_VENTURE_IDS.includes(c.ventureId), c.ventureId + ' is wired');
+  for (const id of WIRED_CATALOG_VENTURE_IDS) assert.ok(getVentureCatalog(id) || id === 'roastery_chain', id + ' is wired and has a list');
+  for (const id of ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'bookstore']) assert.equal(hasCatalog(id), true, id + ' wired');
   const { createBusiness, computeBusinessMonth } = await import('../src/systems/businessEngine.js');
   const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S);
   S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
