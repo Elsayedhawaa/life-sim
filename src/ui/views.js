@@ -4718,6 +4718,19 @@ function renderRoomDetailCardHtml(uiState) {
   `;
 }
 
+/* v676k - A PROGRAM PRINTS AS WORDS, NEVER AS ITS CODE (parent ruling, 5 Dec 2026). The card used to print the raw
+   enum: "· [CITIZEN_SUBSIDY]". These are the four programs the engine sells under, in the words a buyer reads. A value
+   that is not listed prints nothing, so a new code can never leak onto the card. */
+function programWord(dev, marketCountry) {
+  switch (String((dev && dev.program) || '')) {
+    case 'offplan': return 'Off-plan';
+    case 'ready': return 'Ready to move in';
+    case 'expat_only': return 'Egyptian expats only';
+    case 'citizen_subsidy': return marketCountry === 'sau' ? 'Saudi citizens, from 20' : 'Citizens only';
+    default: return '';
+  }
+}
+
 function renderCompoundsSubtabHtml(S, uiState) {
   const propMarket = (uiState.propMarket === 'home' && S.country !== S.homeCountry) ? S.homeCountry : S.country;
   const mktCountryObj = getCountry(propMarket);
@@ -4739,8 +4752,13 @@ function renderCompoundsSubtabHtml(S, uiState) {
   const affordableOnly = !!uiState.reAffordableOnly;
   const compareKeys = Array.isArray(uiState.reCompare) ? uiState.reCompare : [];
   const priceOf = (dev) => compoundListingPrice(S, propMarket, dev, selUnit, selFinish, selPlan);
-  const affordableDevs = filteredDevs.filter(d => priceOf(d).downPlayer <= funds);
-  let shownDevs = affordableOnly ? affordableDevs : filteredDevs;
+  /* v676k - THE COUNT EQUALS THE BUTTONS (parent ruling, 5 Dec 2026). The line printed "N of M deposits within funding
+     range" from cash + savings + bank credit while the Buy button asks for cash alone, so it named one deposit more than
+     the screen would let him sign for. The count, the filter and the button now read the same predicate: age 18 and the
+     cash on hand. */
+  const canSignWithCash = (dev) => S.player.age >= 18 && S.money.cash >= priceOf(dev).downPlayer;
+  const cashDevs = filteredDevs.filter(canSignWithCash);
+  let shownDevs = affordableOnly ? cashDevs : filteredDevs;
   let cheapestNote = '';
   if (affordableOnly && shownDevs.length === 0 && filteredDevs.length > 0) {
     const cheapest = filteredDevs.reduce((a, b) => (priceOf(a).downPlayer <= priceOf(b).downPlayer ? a : b));
@@ -4796,8 +4814,8 @@ function renderCompoundsSubtabHtml(S, uiState) {
       ${renderRoomDetailCardHtml(uiState)}
 
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px">
-        <button class="btn btn-sm ${affordableOnly ? 'btn-navy' : ''}" data-action="toggle-affordable-only">${affordableOnly ? '✓ Deposit within funding range' : 'Filter by deposit funding'}</button>
-        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}, ${affordableDevs.length} of ${filteredDevs.length} deposits within funding range. This does not check monthly affordability.</span>
+        <button class="btn btn-sm ${affordableOnly ? 'btn-navy' : ''}" data-action="toggle-affordable-only">${affordableOnly ? '✓ What cash buys today' : 'Filter to what cash buys today'}</button>
+        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}, ${cashDevs.length} of ${filteredDevs.length} deposits within reach with cash today. This does not check monthly affordability.</span>
       </div>
       ${renderCompareTableHtml(S, uiState, compareKeys)}
       ${cheapestNote ? `<p class="muted" style="font-size:0.85rem">${esc(cheapestNote)}</p>` : ''}
@@ -4817,7 +4835,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
               ${renderHomeTypeArt(selUnit.shape, propMarket, 88, selUnit.styleId || selUnit.id)}
               <div class="item-row-main">
                 <strong>${esc(dev.name)} ${dev.developer ? `· ${esc(dev.developer)}` : ''} (${esc(mktCountryObj.name)})</strong>
-                <span>Total: <strong class="figs">${esc(formatMoney(fullPlayer, S.country, true))}</strong> · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : 'Full Cash'} ${dev.program ? `· [${esc(dev.program.toUpperCase())}]` : ''}</span>
+                <span>Total: <strong class="figs">${esc(formatMoney(fullPlayer, S.country, true))}</strong> · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : 'Full Cash'} ${programWord(dev, propMarket) ? `· ${esc(programWord(dev, propMarket))}` : ''}</span>
                 ${(() => { const up = Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)); return `<span>${esc(outdoorAreaSummary(selUnit))}${up > 0 ? ` · Outdoor upkeep ${esc(formatMoney(up,S.country))}/yr` : ''}</span>`; })()}
                 ${saving ? `<span class="text-good">Saving for this, see Life Goals on the Timeline tab.</span>` : ''}
                 ${propertyPaymentBudgetHtml(S,monthlyPlayer)}
@@ -4881,8 +4899,10 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
   const affordableOnly = !!uiState.reAffordableOnly;
   const compareKeys = Array.isArray(uiState.reCompare) ? uiState.reCompare : [];
   const priceOf = (pl) => landListingPrice(S, pl);
-  const affordablePlots = plots.filter(pl => priceOf(pl).costPlayer <= funds);
-  let shownPlots = affordableOnly ? affordablePlots : plots;
+  /* v676k - the same rule as the deposits list above: the count and the filter read what the Buy Plot button asks for. */
+  const canBuyWithCash = (pl) => S.player.age >= 18 && S.money.cash >= priceOf(pl).costPlayer;
+  const cashPlots = plots.filter(canBuyWithCash);
+  let shownPlots = affordableOnly ? cashPlots : plots;
   let cheapestNote = '';
   if (affordableOnly && shownPlots.length === 0 && plots.length > 0) {
     const cheapest = plots.reduce((a, b) => (priceOf(a).costPlayer <= priceOf(b).costPlayer ? a : b));
@@ -4935,8 +4955,8 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
         ` : ''}
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px">
-        <button class="btn btn-sm ${affordableOnly ? 'btn-navy' : ''}" data-action="toggle-affordable-only">${affordableOnly ? '✓ Deposit within funding range' : 'Filter by deposit funding'}</button>
-        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}, ${affordablePlots.length} of ${plots.length} prices within funding range. Building costs extra.</span>
+        <button class="btn btn-sm ${affordableOnly ? 'btn-navy' : ''}" data-action="toggle-affordable-only">${affordableOnly ? '✓ What cash buys today' : 'Filter to what cash buys today'}</button>
+        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}, ${cashPlots.length} of ${plots.length} prices within reach with cash today. Building costs extra.</span>
       </div>
       ${renderCompareTableHtml(S, uiState, compareKeys)}
       ${cheapestNote ? `<p class="muted" style="font-size:0.85rem">${esc(cheapestNote)}</p>` : ''}
@@ -5359,7 +5379,7 @@ function renderLedgerHistoryHtml(S, uiState = {}) {
             <div class="item-row">
               <div class="item-row-main">
                 <strong>${esc(e.label)}</strong>
-                <span>${esc(when)} · ${esc(e.category || 'general')}${e.account && e.account !== 'cash' ? ` · ${esc(e.account)} account` : ''}</span>
+                <span>${esc(when)} · ${esc(String(e.category || 'general').replace(/_/g, ' '))}${e.account && e.account !== 'cash' ? ` · ${esc(e.account)} account` : ''}</span>
               </div>
               <div style="text-align:right">
                 ${e.category === 'fx' ? `<div class="muted" style="font-weight:600">Currency conversion</div>` : `<div class="figs ${d >= 0 ? 'tx-in' : 'tx-out'}" style="font-weight:600">${d >= 0 ? '+' : '−'}${esc(formatMoney(Math.abs(d), e.currency || S.country))}</div>`}
