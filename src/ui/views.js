@@ -1985,28 +1985,26 @@ function renderTenantsCardHtml(S) {
        and the standing then said "out of work, 6 late payments" in the same sentence: "out of work, was a Driver ... 56 months,
        out of work, 6 late payments". The job line carries the job; the standing carries the money, for a tenant with a job and
        for one without. */
-    const standing = t.eviction ? 'eviction running'
-      /* ship a - the balance is read through the one reader. v676bk's rule stands: the job line carries the job, the standing
-         carries the money, so there is no second "out of work" here. */
-      /* v676co - THE LARGER TOTAL NAMES THE DEPOSIT INSIDE IT. People printed "owes 536,702 EGP" while Finance printed "Owed 532,394
-         in rent": the 4,308 difference is the deposit the landlord already holds, and nothing on either screen said so. The row that
-         shows the larger total names the deposit share; the row that shows the smaller one needs no note, because the difference has
-         already been taken off it. */
-      : tenantArrearsLocal(S, prop, t) > 0 ? (() => {
-          const gross = tenantArrearsLocal(S, prop, t);
-          const held = Math.round(Number(prop.landlord && prop.landlord.deposit && prop.landlord.deposit.held ? prop.landlord.deposit.amountLocal : 0) || 0);
-          /* v676cs - THE DEPOSIT IS HELD AGAINST THE DEBT, NOT INSIDE IT. The row said "owes 446,698 EGP, including the 140,086
-             deposit you hold against it", which says the deposit is part of the rent owed. It is not: the arrears balance is rent
-             and only rent - his villa's journal adds one month's rent at a time, 57,370 then 113,271 then 169,006 up to 446,698
-             over eight months - and the deposit is a separate pot the engine pays the arrears out of when the tenancy ends
-             (propertyLandlord.js, endTenancy: arrears first, then damage, then the rest returns). So the row says what the
-             deposit is: held against the debt, and what it would leave if they went. */
-          const share = held <= 0 ? ''
-            : held >= gross ? `, and the ${formatMoney(held, S.country)} deposit you hold covers it`
-              : `, with the ${formatMoney(held, S.country)} deposit you hold against it, which would leave ${formatMoney(gross - held, S.country)} if they went`;
-          return `owes ${formatMoney(gross, S.country)}${share}${lateBit ? `, ${lateBit}` : ''}`;
-        })()
+    /* v676cu - A SCREEN THAT STOPS SAYING WHAT A TENANT OWES THE MOMENT YOU START CHASING IT IS BACKWARDS. While an eviction ran
+       the standing read "eviction running" and the row lost the balance with it: Karim's 446,698 was gone from People for the two
+       months of his case while Finance and Real Estate both still showed it. The case is a state of the tenancy, not a replacement
+       for the money, so the row says both. */
+    const arrearsWords = tenantArrearsLocal(S, prop, t) > 0 ? (() => {
+      const gross = tenantArrearsLocal(S, prop, t);
+      const held = Math.round(Number(prop.landlord && prop.landlord.deposit && prop.landlord.deposit.held ? prop.landlord.deposit.amountLocal : 0) || 0);
+      /* v676cs - THE DEPOSIT IS HELD AGAINST THE DEBT, NOT INSIDE IT. The row said "owes 446,698 EGP, including the 140,086
+         deposit you hold against it", which says the deposit is part of the rent owed. It is not: the arrears balance is rent
+         and only rent - his villa's journal adds one month's rent at a time, 57,370 then 113,271 then 169,006 up to 446,698
+         over eight months - and the deposit is a separate pot the engine pays the arrears out of when the tenancy ends
+         (propertyLandlord.js, endTenancy: arrears first, then damage, then the rest returns). So the row says what the
+         deposit is: held against the debt, and what it would leave if they went. */
+      const share = held <= 0 ? ''
+        : held >= gross ? `, and the ${formatMoney(held, S.country)} deposit you hold covers it`
+          : `, with the ${formatMoney(held, S.country)} deposit you hold against it, which would leave ${formatMoney(gross - held, S.country)} if they went`;
+      return `owes ${formatMoney(gross, S.country)}${share}${lateBit ? `, ${lateBit}` : ''}`;
+    })()
       : lateBit ? `${lateBit}, paid up` : 'pays on time';
+    const standing = t.eviction ? `eviction running, ${arrearsWords}` : arrearsWords;
     /* v676ay - A TENANT OUT OF WORK IS NOT NAMED WITH AN EMPLOYER. The row read "Nurse at Dar Al Fouad Hospital, out of work",
        which says two things at once and reads as though the job were still there. The job is named as what it was. */
     const jobBit = t.jobLost
