@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { listCommercialPremises, commercialRentPerSqm } = await import('../src/systems/businessPremises.js');
-const { shopRentFor, eraFactor } = await import('../src/data/propertyMarket.js');
+const { shopRentFor, eraFactor, commercialFor } = await import('../src/data/propertyMarket.js');
 
 const bare = (country, city) => ({ country, city, year: 1998, month: 5, housing: { properties: [] }, career: { businesses: [] }, money: { cash: 1e9 } });
 const shop45 = (S, city, countryId) => listCommercialPremises(S, city, countryId, countryId, null, null)
@@ -66,7 +66,12 @@ function cai0() { return shop45(bare('egy', 'Cairo'), 'Cairo', 'egy'); }
 const noCity = { country: 'gbr', year: 1998, month: 5, city: 'Cairo', housing: { properties: [] }, career: { businesses: [] }, money: { cash: 1e9 } };
 const homeless = listCommercialPremises(noCity, null, 'gbr', 'gbr', null, null).find(u => u.typeKind === 'shop' && u.areaM2 === 45);
 assert.ok(homeless.rentPerSqm < 100, `a UK shop with no city must not take a Cairo row: ${homeless.rentPerSqm} a m2`);
-assert.equal(homeless.rentPerSqm, 7, `it keeps the baseline it had before this change: ${homeless.rentPerSqm}`);
+/* test updated for v702, not a fault fixed: the United Kingdom now has a national shop row, so a UK shop with no city of its own
+   reads that row moved to the year by the era factor. The relationship is pinned, not a figure, so the next sourced UK index
+   does not turn this red for no reason: the quoted rate is the national row at the era, and the row says it is national. */
+const ukNational = commercialFor('gbr', 'Cairo', 'shop');
+assert.ok(ukNational && ukNational.national === true, 'a UK city the sheet does not name reads the national row');
+assert.equal(homeless.rentPerSqm, Math.max(1, Math.round(ukNational.rentPerSqm * eraFactor('gbr', 1998))), `a UK shop with no city reads the UK national shop row at the era: ${homeless.rentPerSqm}`);
 
 /* 4. shopRentFor says which country a row belongs to, so a caller can refuse it. */
 assert.equal(shopRentFor('Manchester').country, 'gbr');
