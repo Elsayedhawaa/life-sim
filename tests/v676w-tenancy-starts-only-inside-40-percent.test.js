@@ -8,7 +8,7 @@ import { renderLandlordSectionHtml } from '../src/ui/propertyLandlord.js';
 import {
   findTenant, openTenantSearch, signTenantCandidate, closeTenantSearch, tenantSearchFor, tenantCandidateList,
   tenantLadder, tenantPayNeededNative, rentAffordability, tickLandlordMonth, normalizeLandlordState,
-  effectiveMonthlyRentNative, TENANT_MAX_RENT_SHARE
+  effectiveMonthlyRentNative, TENANT_MAX_RENT_SHARE, countryTopIncomeNative
 } from '../src/systems/propertyLandlord.js';
 
 const store = new Map();
@@ -59,9 +59,22 @@ assert.equal(TENANT_MAX_RENT_SHARE, 0.4, 'the share is 40%');
 /* (c) nobody can afford it: no candidates, no tenancy, and the card says what rent the home would take and what pay that needs */
 {
   /* v676y - with the senior titles in the pool a 900,000 EGP flat in Egypt is lettable again, so the fixture for "nobody can take it
-     on" is a dearer home: 4m EGP lets for 11,025 and needs 27,563 a month against a board top of 10,059. */
-  const { S, p } = life('egy', 4000000);
+     on" is a dearer home. v676al - and 4m EGP went the same way when v676af put the top of each distribution in the pool: 4m lets for
+     11,025 and needs 27,563 a month, which the top of the Egyptian distribution carries on 88,789. The fixture is now 20m EGP, which
+     lets for 55,125 and needs 137,813 a month, against 40% of the highest income in Egypt (100,590, so 40,236), measured on this
+     tree, and it has no candidate in any month of the year rather than only the one the test picks. */
+  const { S, p } = life('egy', 20000000);
   assert.equal(tenantCandidateList(S, p).length, 0, 'no candidate at this rent');
+  /* the premise holds in every month, not only the one the test picks, and it is measured against the top of the whole
+     distribution rather than the board: a fixture that only just fails in May is a fixture that passes in March. */
+  const topIncome = countryTopIncomeNative(S, 'egy');
+  assert.ok(tenantPayNeededNative(S, p) > topIncome * TENANT_MAX_RENT_SHARE,
+    `the pay this rent needs (${tenantPayNeededNative(S, p)}) is above 40% of the highest income in Egypt (${topIncome})`);
+  for (let m = 1; m <= 12; m += 1) {
+    S.month = m;
+    assert.equal(tenantCandidateList(S, p).length, 0, `nobody is offered the home in month ${m} either`);
+  }
+  S.month = 5;
   const r = openTenantSearch(S, p);
   assert.equal(r.ok, false, 'the search refuses');
   /* the affordability read and the candidate pool now share one ladder, so a rent no candidate can carry is refused here, with the
