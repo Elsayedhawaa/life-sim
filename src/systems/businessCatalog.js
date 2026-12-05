@@ -15,7 +15,13 @@ import { supplierPriceMult, businessQualityMult, supplierOptions, chosenSupplier
 import { unitCostOf, getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
 import { walletMove, recordJournal } from '../core/schema.js';
 /* v478: a catalogue can exist as data before settlement and the card are wired to it. Only these ventures settle from their catalogue. */
-export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'roastery_chain'];
+/* THE SPLIT: A TRADE WHOSE STOCK IS COUNTABLE IS CATALOGUED, AND THE STOCK SHARE IS ONLY FOR STOCK THAT CANNOT BE
+   ITEMISED. Parent ruling, 5 Dec 2026, adopting the goods line's own rule. A trade in this list sells items: its month is
+   priced from the item lines, and its goods line is those items' own unit costs. A trade outside it pays its stock at
+   ventureCatalog.stockShareFor - a share of its takings - which is only right where the stock is loose and cannot be
+   counted: the market stall's produce, sold by the kilo. Whether a trade is here used to follow the order someone
+   catalogued it in; it now follows that rule. */
+export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'bookstore', 'roastery_chain'];
 /* v557: a roastery is a cafe that roasts. It carries the cafe's product list (drinks and pastries) so the owner can
    build and price a product list at all; before this the Products tab of a roastery had no catalogue to render and
    printed an empty list with no way to add anything. */

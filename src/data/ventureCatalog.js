@@ -192,17 +192,17 @@ export const VENTURE_CATALOG = [
   {
     ventureId: 'bookstore',
     items: [
-      { id: 'paperback_fiction', label: 'Paperback fiction', priceUsd2026: 18.99, unitCostUsd2026: 10.92, baselineUnitsPerMonth: 900, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
-      { id: 'hardback_fiction', label: 'Hardback fiction', priceUsd2026: 30.00, unitCostUsd2026: 17.25, baselineUnitsPerMonth: 220, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
-      { id: 'trade_nonfiction', label: 'Trade paperback, non-fiction', priceUsd2026: 21.99, unitCostUsd2026: 12.64, baselineUnitsPerMonth: 420, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
-      { id: 'childrens_book', label: "Children's picture book", priceUsd2026: 18.99, unitCostUsd2026: 10.92, baselineUnitsPerMonth: 260, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
-      { id: 'young_adult', label: 'Young adult novel', priceUsd2026: 14.99, unitCostUsd2026: 8.62, baselineUnitsPerMonth: 240, prepMinutes: 2, elasticity: -1.0, prepRole: 'sales' },
-      { id: 'mass_market', label: 'Mass market paperback', priceUsd2026: 9.99, unitCostUsd2026: 5.74, baselineUnitsPerMonth: 260, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' },
-      { id: 'magazine', label: 'Magazine', priceUsd2026: 8.99, unitCostUsd2026: 5.17, baselineUnitsPerMonth: 300, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'coffee_table', label: 'Coffee-table book', priceUsd2026: 45.00, unitCostUsd2026: 25.88, baselineUnitsPerMonth: 40, prepMinutes: 3, elasticity: -0.8, prepRole: 'sales' },
-      { id: 'greeting_card', label: 'Greeting card', priceUsd2026: 6.99, unitCostUsd2026: 4.02, baselineUnitsPerMonth: 300, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' }
+      { id: 'paperback_fiction', label: 'Paperback fiction', priceUsd2026: 18.99, unitCostUsd2026: 8.07, baselineUnitsPerMonth: 32, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'hardback_fiction', label: 'Hardback fiction', priceUsd2026: 30.00, unitCostUsd2026: 12.75, baselineUnitsPerMonth: 8, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'trade_nonfiction', label: 'Trade paperback, non-fiction', priceUsd2026: 21.99, unitCostUsd2026: 9.35, baselineUnitsPerMonth: 15, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'childrens_book', label: "Children's picture book", priceUsd2026: 18.99, unitCostUsd2026: 8.07, baselineUnitsPerMonth: 9, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'young_adult', label: 'Young adult novel', priceUsd2026: 14.99, unitCostUsd2026: 6.37, baselineUnitsPerMonth: 9, prepMinutes: 2, elasticity: -1.0, prepRole: 'sales' },
+      { id: 'mass_market', label: 'Mass market paperback', priceUsd2026: 9.99, unitCostUsd2026: 4.25, baselineUnitsPerMonth: 9, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' },
+      { id: 'magazine', label: 'Magazine', priceUsd2026: 8.99, unitCostUsd2026: 3.82, baselineUnitsPerMonth: 11, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'coffee_table', label: 'Coffee-table book', priceUsd2026: 45.00, unitCostUsd2026: 19.12, baselineUnitsPerMonth: 1, prepMinutes: 3, elasticity: -0.8, prepRole: 'sales' },
+      { id: 'greeting_card', label: 'Greeting card', priceUsd2026: 6.99, unitCostUsd2026: 2.97, baselineUnitsPerMonth: 11, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' }
     ],
-    fixedMonthlyUsd2026: 1450
+    fixedMonthlyUsd2026: 47.5
   }
 ];
 
@@ -214,7 +214,7 @@ export const NO_CATALOG_VENTURE_IDS = [
   'nursery_preschool', 'cold_logistics', 'fashion_atelier', 'retail_shop', 'ecommerce',
   'tutoring_center', 'pharmacy', 'dental_clinic', 'vet_clinic', 'physio_clinic', 'law_firm',
   'accounting_firm', 'architecture_studio', 'logistics', 'software_startup', 'realestate', 'consulting',
-  'bookstore', 'car_wash', 'pet_grooming', 'academy', 'gym_franchise', 'fruit_stall',
+  'car_wash', 'pet_grooming', 'academy', 'gym_franchise', 'fruit_stall',
   'textile_workshop', 'print_shop', 'radio_repair', 'photo_studio', 'travel_agency', 'video_rental',
   'cyber_cafe', 'mobile_shop',
   'tech_founder', 'enterprise_food', 'enterprise_retail', 'enterprise_pharmacy', 'enterprise_construction', 'enterprise_manufacturing',
