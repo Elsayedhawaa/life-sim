@@ -20,7 +20,10 @@ const unflagged = C.filter((i) => typeof i.yearFrom !== 'number' && i.noDate !==
 assert.equal(unflagged.length, 0, 'every row without a numeric year carries noDate or timeless: ' + unflagged.slice(0, 3).map((i) => i.id).join(', '));
 
 const noDate = C.filter((i) => i.noDate === true);
-assert.equal(noDate.length, 54, 'rows with no defensible date: ' + noDate.length);
+/* era-c1 0056 added four furniture rows that carry no date by design (Shoulah's two, whose maker publishes no line
+   years, and the two house-brand rows), so the count moved from 54 to 58. The 18 and 36 below are the 0053 rows and
+   must not move; the four new ones are outside both buckets and say so in their own reason strings. */
+assert.equal(noDate.length, 58, 'rows with no defensible date: ' + noDate.length);
 for (const i of noDate) {
   assert.equal(i.yearFrom, null, i.id + ' carries a null yearFrom, not a sentinel');
   assert.equal(typeof i.noDateReason, 'string', i.id + ' says why it has no date');
@@ -47,5 +50,7 @@ assert.equal(shopAvailableIn(dated, dated.yearTo + 1), false, dated.id + ' is no
 
 /* the shelves the shop actually shows */
 assert.equal(C.filter((i) => shopAvailableIn(i, 1997)).length, 486, '1997 shelf size');
-assert.equal(C.filter((i) => shopAvailableIn(i, 2026)).length, 902, '2026 shelf size');
+/* 905 rather than 902: the three dated furniture rows added in era-c1 0056 (Kilim sofa and bedroom, Hisar rug) are on
+   the 2026 shelf. The 1997 shelf is untouched, which is the point of the gate. */
+assert.equal(C.filter((i) => shopAvailableIn(i, 2026)).length, 905, '2026 shelf size');
 console.log('shop noDate ok');

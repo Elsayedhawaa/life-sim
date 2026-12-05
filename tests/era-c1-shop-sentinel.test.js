@@ -26,7 +26,9 @@ for (const i of timeless) {
 /* era-c1 0054: the rows kept off the shelf no longer carry yearFrom 3000, a sentinel pretending to be a year. They
    carry noDate with a null yearFrom, and era-c1-shop-nodate asserts their behaviour; here it is only the count. */
 const off = SHOP_MEGA_CATALOG.filter((i) => i.noDate === true);
-assert.equal(off.length, 54, 'rows kept off the shelf: ' + off.length);
+/* 58 rather than 54: era-c1 0056 added four furniture rows that are undated by design. The 0053 rows are still 54 of
+   them, and the reason split in the nodate test still holds. */
+assert.equal(off.length, 58, 'rows kept off the shelf: ' + off.length);
 /* the two the publisher named: both are modern revivals, both off a 1997 shelf */
 for (const id of ['sh_211', 'sh_188']) {
   const row = SHOP_MEGA_CATALOG.find((i) => i.id === id);
