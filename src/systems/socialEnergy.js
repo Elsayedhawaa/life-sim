@@ -337,8 +337,13 @@ export function markReconnected(S, p, span, kind = 'call') {
   /* v704 - one reach-out memory, not a stack of the same sentence: the card
      keeps the newest one, with the year it happened. */
   const line = `You reached out after ${span} apart. The friendship is alive again.`;
+  /* v676az - THE SAME REACH-OUT IS ONE MEMORY, WHATEVER WORDS IT WAS WRITTEN IN. The check compared the whole sentence, and the
+     wording changed between versions, so a save that reached out in 1994 was told it had reached out again in 1998: Freya
+     Wright carried two of them, four years apart, one in each wording. The comparison ignores case and punctuation. */
+  const norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const newest = (p.rel?.memories || [])[0];
-  if (!(newest && newest.summary === line)) {
+  const already = (p.rel?.memories || []).some(m => m && m.kind === 'visited' && norm(m.summary) === norm(line));
+  if (!already && !(newest && norm(newest.summary) === norm(line))) {
     rememberSocialDeed(S, p, 'visited', line, { affection: 12, trust: 6, resentment: -10 });
   }
   recordJournal(S, kind === 'visit' ? reconnectVisitText(S, p, span) : reconnectText(S, p, span), 'relationship');
