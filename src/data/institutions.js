@@ -7722,7 +7722,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-mansheya",
-      "name": "Alexandria Mansheya: Flat",
+      "name": "Mansheya: Flat",
       "country": "egy",
       "city": "Alexandria",
       "kind": "apartment",
@@ -7742,7 +7742,7 @@ export const HOUSING_CATALOG = {
     /* v461: priced from the Helwan district median, see the note above lm_agami. */
     {
       "id": "prop_11o-helwan",
-      "name": "Cairo Helwan: Flat",
+      "name": "Helwan: Flat",
       "country": "egy",
       "city": "Cairo",
       "kind": "apartment",
@@ -7761,7 +7761,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-abbassia",
-      "name": "Cairo Abbassia: Flat",
+      "name": "Abbassia: Flat",
       "country": "egy",
       "city": "Cairo",
       "kind": "apartment",
@@ -7780,7 +7780,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-new-maadi",
-      "name": "Cairo New Maadi: Villa",
+      "name": "New Maadi: Villa",
       "country": "egy",
       "city": "Cairo",
       "kind": "villa",
@@ -7799,7 +7799,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-agouza",
-      "name": "Giza Agouza: Flat",
+      "name": "Agouza: Flat",
       "country": "egy",
       "city": "Giza",
       "kind": "apartment",
@@ -7818,7 +7818,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-zizenia",
-      "name": "Alexandria Zizenia: Flat",
+      "name": "Zizenia: Flat",
       "country": "egy",
       "city": "Alexandria",
       "kind": "apartment",
@@ -7837,7 +7837,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-sakala",
-      "name": "Hurghada Sakala: Chalet",
+      "name": "Sakala: Chalet",
       "country": "egy",
       "city": "Hurghada",
       "kind": "apartment",
@@ -8238,7 +8238,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-malqa",
-      "name": "Riyadh Al Malqa: Villa",
+      "name": "Al Malqa: Villa",
       "country": "sau",
       "city": "Riyadh",
       "kind": "villa",
@@ -8257,7 +8257,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-rawdah",
-      "name": "Jeddah Al Rawdah: Family Apartment",
+      "name": "Al Rawdah: Family Apartment",
       "country": "sau",
       "city": "Jeddah",
       "kind": "apartment",
@@ -8276,7 +8276,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-sulimaniyah",
-      "name": "Riyadh Al Sulimaniyah: Flat",
+      "name": "Al Sulimaniyah: Flat",
       "country": "sau",
       "city": "Riyadh",
       "kind": "apartment",
@@ -8626,7 +8626,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-business-bay",
-      "name": "Dubai Business Bay: Apartment",
+      "name": "Business Bay: Apartment",
       "country": "uae",
       "city": "Dubai",
       "kind": "apartment",
@@ -8645,7 +8645,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-arjan",
-      "name": "Dubai Arjan: Apartment",
+      "name": "Arjan: Apartment",
       "country": "uae",
       "city": "Dubai",
       "kind": "apartment",
@@ -8664,7 +8664,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-yas-island",
-      "name": "Abu Dhabi Yas Island: Apartment",
+      "name": "Yas Island: Apartment",
       "country": "uae",
       "city": "Abu Dhabi",
       "kind": "apartment",
@@ -8683,7 +8683,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-al-barsha",
-      "name": "Dubai Al Barsha: Apartment",
+      "name": "Al Barsha: Apartment",
       "country": "uae",
       "city": "Dubai",
       "kind": "apartment",
@@ -8702,7 +8702,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-deira",
-      "name": "Dubai Deira: Flat",
+      "name": "Deira: Flat",
       "country": "uae",
       "city": "Dubai",
       "kind": "apartment",
@@ -8721,7 +8721,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-jbr",
-      "name": "Dubai Jumeirah Beach Residence: Apartment",
+      "name": "Jumeirah Beach Residence: Apartment",
       "country": "uae",
       "city": "Dubai",
       "kind": "apartment",
@@ -8740,7 +8740,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-khalidiyah",
-      "name": "Abu Dhabi Al Khalidiyah: Flat",
+      "name": "Al Khalidiyah: Flat",
       "country": "uae",
       "city": "Abu Dhabi",
       "kind": "apartment",
@@ -9141,7 +9141,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-brixton",
-      "name": "London Brixton: Flat",
+      "name": "Brixton: Flat",
       "country": "gbr",
       "city": "London",
       "kind": "apartment",
@@ -9160,7 +9160,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-didsbury",
-      "name": "Manchester Didsbury: House",
+      "name": "Didsbury: House",
       "country": "gbr",
       "city": "Manchester",
       "kind": "villa",
@@ -9179,7 +9179,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-hyde-park-leeds",
-      "name": "Leeds Hyde Park: Flat",
+      "name": "Hyde Park: Flat",
       "country": "gbr",
       "city": "Leeds",
       "kind": "apartment",
@@ -9198,7 +9198,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-headingley",
-      "name": "Leeds Headingley: House",
+      "name": "Headingley: House",
       "country": "gbr",
       "city": "Leeds",
       "kind": "villa",
@@ -9217,7 +9217,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-stockbridge",
-      "name": "Edinburgh Stockbridge: Flat",
+      "name": "Stockbridge: Flat",
       "country": "gbr",
       "city": "Edinburgh",
       "kind": "apartment",
@@ -9808,7 +9808,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-silver-lake",
-      "name": "Los Angeles Silver Lake: House",
+      "name": "Silver Lake: House",
       "country": "usa",
       "city": "Los Angeles",
       "kind": "villa",
@@ -9827,7 +9827,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-capitol-hill",
-      "name": "Seattle Capitol Hill: House",
+      "name": "Capitol Hill: House",
       "country": "usa",
       "city": "Seattle",
       "kind": "villa",
@@ -9846,7 +9846,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-soma",
-      "name": "San Francisco SoMa: Loft",
+      "name": "SoMa: Loft",
       "country": "usa",
       "city": "San Francisco",
       "kind": "apartment",
@@ -9865,7 +9865,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-midtown-atl",
-      "name": "Atlanta Midtown: Flat",
+      "name": "Midtown: Flat",
       "country": "usa",
       "city": "Atlanta",
       "kind": "apartment",
@@ -9884,7 +9884,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-south-end",
-      "name": "Boston South End: Flat",
+      "name": "South End: Flat",
       "country": "usa",
       "city": "Boston",
       "kind": "apartment",
@@ -9903,7 +9903,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-lic",
-      "name": "New York Long Island City: Flat",
+      "name": "Long Island City: Flat",
       "country": "usa",
       "city": "New York",
       "kind": "apartment",
@@ -9922,7 +9922,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-lincoln-park",
-      "name": "Chicago Lincoln Park: House",
+      "name": "Lincoln Park: House",
       "country": "usa",
       "city": "Chicago",
       "kind": "villa",
@@ -9941,7 +9941,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-coral-gables",
-      "name": "Miami Coral Gables: House",
+      "name": "Coral Gables: House",
       "country": "usa",
       "city": "Miami",
       "kind": "villa",
@@ -9960,7 +9960,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-beacon-hill",
-      "name": "Boston Beacon Hill: Flat",
+      "name": "Beacon Hill: Flat",
       "country": "usa",
       "city": "Boston",
       "kind": "apartment",
@@ -10152,7 +10152,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-schwabing",
-      "name": "Munich Schwabing: Flat",
+      "name": "Schwabing: Flat",
       "country": "deu",
       "city": "Munich",
       "kind": "apartment",
@@ -10171,7 +10171,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-ehrenfeld",
-      "name": "Cologne Ehrenfeld: Flat",
+      "name": "Ehrenfeld: Flat",
       "country": "deu",
       "city": "Cologne",
       "kind": "apartment",
@@ -10190,7 +10190,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-lehel",
-      "name": "Munich Lehel: Flat",
+      "name": "Lehel: Flat",
       "country": "deu",
       "city": "Munich",
       "kind": "apartment",
@@ -10401,7 +10401,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11h-liberty",
-      "name": "Toronto Liberty Village: Warehouse Loft",
+      "name": "Liberty Village: Warehouse Loft",
       "country": "can",
       "city": "Toronto",
       "kind": "apartment",
@@ -10420,7 +10420,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-mile-end",
-      "name": "Montreal Mile End: Flat",
+      "name": "Mile End: Flat",
       "country": "can",
       "city": "Montreal",
       "kind": "apartment",
@@ -10439,7 +10439,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "prop_11o-beltline",
-      "name": "Calgary Beltline: Flat",
+      "name": "Beltline: Flat",
       "country": "can",
       "city": "Calgary",
       "kind": "apartment",
