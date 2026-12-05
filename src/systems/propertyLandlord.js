@@ -354,7 +354,15 @@ export function alignStoredRentToLease(S) {
 
 export function freezeLeaseRents(S) {
   let n = 0;
-  for (const prop of (S.housing?.properties || [])) n += freezeLegacyLeaseRent(S, prop);
+  for (const prop of (S.housing?.properties || [])) {
+    /* v676bc - THE ALIGNMENT PASS NEVER ASKS THE MARKET. Called with no charge, freezeLegacyLeaseRent fell through to
+       effectiveMonthlyRentNative, a fresh read of the current month, which is the one figure its own comment forbids. It now
+       gets the rent the lease last charged, and a lease with no last charge is left for the month tick, which has the real
+       charge in hand. */
+    const lastCharged = Math.round(Number(prop?.landlord?.lastRentNative) || 0);
+    if (!(lastCharged > 0)) continue;
+    n += freezeLegacyLeaseRent(S, prop, lastCharged);
+  }
   return n;
 }
 
@@ -1347,6 +1355,19 @@ export function landlordRentForMonth(S, prop) {
   const rentNet = rentNetOfManagement(S, prop);
   const rentLocal = rentNet.net;
   const rentOwed = rentNet.gross;
+  /* v676bd - A PENDING RENEWAL IS NOT AN ARREARS PROBLEM. The pay reconcile corrects a sitting tenant's wage to the board wage, and
+     a tenancy whose lease has run out and whose renewal card is already up was then charged month after month at a rent the
+     corrected pay cannot carry: both UK homes sit at 0 months with the card unanswered, and the arrears and the miss count piled up
+     while the player was being asked the very question that answers them. While a renewal is pending and the rent is over the line
+     the month takes no rent and books no arrears; the renewal card that is already up decides - renew at what they can carry, or
+     let them go. Nothing is forgiven: the card offers the rent the pay supports, and a tenant who will not carry it leaves. */
+  if (L.lease && L.lease.renewalOffered && Number(L.lease.monthsLeft) <= 0 && !(Number(t.graceMonthsLeft) > 0) && !t.eviction) {
+    const pendingShare = tenancyOverLine(S, prop, t);
+    if (pendingShare.payLocal > 0 && pendingShare.rentLocal > pendingShare.maxRentLocal) {
+      result.leaseRenewalPending = true;
+      return result;
+    }
+  }
   if (t.eviction) {
     /* An evicted tenant pays nothing while the case runs. */
     return result;

@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState, computeNetWorthLocal, netWorthLines } from '../src/core/schema.js';
 import { settleHouseholdMonth } from '../src/systems/economyEngine.js';
-import { normalizeLandlordState, effectiveMonthlyRentLocal, arrearsCeilingLocal, freezeLeaseRents } from '../src/systems/propertyLandlord.js';
+import { normalizeLandlordState, effectiveMonthlyRentLocal, effectiveMonthlyRentNative, arrearsCeilingLocal, freezeLeaseRents } from '../src/systems/propertyLandlord.js';
 import { renderLandlordSectionHtml } from '../src/ui/propertyLandlord.js';
 
 const store = new Map();
@@ -62,8 +62,14 @@ function saveLike() {
 {
   const S = saveLike();
   const before = S.housing.properties.map(p => effectiveMonthlyRentLocal(S, p));
+  /* v676bc - THE LOAD PASS FREEZES AT THE CHARGE ON FILE, NEVER AT A MARKET READ. A lease that carries the rent it last charged is
+     frozen at that figure when the save is read; a lease that carries nothing is left to the month tick, which has the charge in
+     hand. Both halves are asserted, because the second is the one that used to reach for effectiveMonthlyRentNative. */
+  assert.equal(freezeLeaseRents(S), 0, 'nothing is frozen by the load pass while no lease carries a last charge');
+  assert.ok(S.housing.properties.every(p => normalizeLandlordState(S, p).lease.rentNative === undefined), 'and no lease is signed off a market read');
+  S.housing.properties.forEach(p => { normalizeLandlordState(S, p).lastRentNative = Math.round(effectiveMonthlyRentNative(S, p)); });
   const n = freezeLeaseRents(S);
-  assert.equal(n, 3, 'all three legacy leases are frozen when the save is read');
+  assert.equal(n, 3, 'all three legacy leases are frozen when the save is read, at the rent each last charged');
   S.housing.properties.forEach((p, i) => {
     const L = normalizeLandlordState(S, p);
     assert.equal(Math.round(effectiveMonthlyRentLocal(S, p)), before[i], `${p.name}: the rent does not move when it is frozen`);

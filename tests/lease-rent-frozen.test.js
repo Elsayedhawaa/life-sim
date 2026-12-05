@@ -14,9 +14,16 @@ const L = pl.normalizeLandlordState(S, p);
 S.people.pp = { id: 'pp', firstName: 'Sophie', lastName: 'T', fullName: 'Sophie T', alive: true, age: 34, career: { jobTitle: 'Driver', employer: 'X', monthlyIncomeLocal: 90000 } };
 L.tenant = { personId: 'pp', name: 'Sophie', jobTitle: 'Driver', employer: 'X', monthlyIncomeLocal: 90000, reliability: 80, relationship: 60, monthsHere: 3, lateMonths: 0, arrearsLocal: 0, arrearsNoted: false, jobLost: false, graceMonthsLeft: 0, eviction: null };
 L.lease = { termMonths: 12, monthsLeft: 9, count: 1, renewalOffered: false }; /* a lease from before it held a rent */
-assert.equal(pl.freezeLeaseRents(S), 1, 'the load freezes it');
-const signed = L.lease.rentNative; assert.ok(signed > 0);
+/* v676bc - THE LOAD PASS DOES NOT ASK THE MARKET. This lease carries no last charge, so the load pass has no figure to freeze it at
+   and must not reach for effectiveMonthlyRentNative, a fresh read of the current month; the month tick freezes it at the rent it
+   actually charges. The assertions below are the new rule stated outright, not a weaker version of the old one. */
 const rent = () => pl.effectiveMonthlyRentNative(S, p);
+const chargedAtTick = rent();
+assert.equal(pl.freezeLeaseRents(S), 0, 'the load pass freezes nothing when no lease carries a last charge');
+assert.equal(L.lease.rentNative, undefined, 'and leaves the lease unsigned rather than freezing it at a market read');
+pl.tickLandlordMonth(S, p, chargedAtTick);
+const signed = L.lease.rentNative; assert.ok(signed > 0);
+assert.equal(signed, chargedAtTick, 'the month tick freezes it at the rent it just charged');
 assert.equal(rent(), signed);
 S.journal = [];
 const m = pl.maintainProperty(S, 'h1'); assert.ok(m.ok, m.msg);
