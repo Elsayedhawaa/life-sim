@@ -1,3 +1,4 @@
+import{facilityBackOfficeRent}from '../data/facilityBackOfficeRents.js';
 /* ============================================================================
    World Life 2.0 — v2.11 W3: Business Premises (businessPremises.js)
 
@@ -680,7 +681,11 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
       ? fam.sizes.map(sz => ({ ...sz, areaM2: practiceFloor.lawyers * practiceFloor.m2PerLawyer }))
       : fam.sizes;
     for (const sz of sizes) {
-      const perSqm = rate ? rate.perSqm : Math.round(convertCurrency(fallback * rentMultFor(countryId), 'usa', countryId, S.year) * eraFactor(countryId, S.year));
+      /* v718 - A CONTRACTOR'S BACK OFFICE IS A SECONDARY INDUSTRIAL UNIT, NOT A PRIME OFFICE. Where the city has a sourced
+         back-office row it is the rate, and the unit says so in its own basis and source. */
+      const backRow = fam.id === 'backoffice' ? facilityBackOfficeRent(countryId, city) : null;
+      const perSqm = backRow ? Math.max(1, Math.round(backRow.perSqmMonth * eraFactor(countryId, S.year)))
+        : rate ? rate.perSqm : Math.round(convertCurrency(fallback * rentMultFor(countryId), 'usa', countryId, S.year) * eraFactor(countryId, S.year));
       /* the unit's area at the city rate, moved by the street it stands on */
       const rentLocal = Math.max(1, Math.round(perSqm * sz.areaM2 * streetIndex));
       /* The small step of each family keeps the old unit id, so a branch type, an acquisition and a saved premises
@@ -700,7 +705,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
         rentPerSqm: perSqm,
         rentIndex: Math.round(streetIndex * 100) / 100,
         rentDistrict: district || null,
-        rentBasis: rate ? rate.source : 'a USD baseline for this unit kind, no per-sqm source for this city',
+        rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate ? rate.source : 'a USD baseline for this unit kind, no per-sqm source for this city'),
         rentDistrictFallback: fam.use === 'shop' ? !ownRentRow : undefined,
         rentDistrictRow: ownRentRow ? { place: ownRentRow.place, low: rate.low, high: rate.high, date: ownRentRow.date, source: ownRentRow.source } : undefined,
         monthlyRentLocal: Math.round(convertCurrency(rentLocal, countryId, figuresCurrency, S.year)),
