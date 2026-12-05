@@ -856,8 +856,10 @@ export function guardStoredCountries(S) {
   return fresh.length;
 }
 
-/* v226: the journal keeps the latest 350 moments; the Timeline says so when it is full. One number, read by the writer and the screen. */
-export const JOURNAL_KEEP = 350;
+/* v226: the journal keeps the latest N moments; the Timeline says so when it is full. One number, read by the writer and the
+   screen. v676bg raised it 350 -> 1000: at 350 his save was already full, so the next thing he did deleted his oldest memory.
+   197 bytes an entry, so the extra 650 is about 128 KB raw and about 12 KB gzipped on a save that is 849 KB raw. */
+export const JOURNAL_KEEP = 1000;
 /* v676 - A REPAIR IS NOT A LIFE EVENT (parent ruling, 5 Dec 2026). The save repair wrote its own bookkeeping into the player's
    month feed, so a migration that corrected an accounting error read as a month that happened, with Cherish, Proud and Regret
    under it. A repair now tags itself (meta.repair) and recordJournal routes its words to the repair log instead of the journal,

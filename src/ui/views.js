@@ -6062,7 +6062,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
      with its own year. Promotions at a former employer belong to that
      employer's record and are not shown on this desk.
    - No matching promotion line -> the wall is not rendered at all. The journal
-     keeps only the newest 350 entries, so a missing line is NOT proof that no
+     keeps only the newest JOURNAL_KEEP entries, so a missing line is NOT proof that no
      promotion happened; the desk never prints "first rung", a count of zero,
      or any other claim the record cannot prove.
    - Cap: the six newest plaques (journal order), then a plain count of the
@@ -6144,7 +6144,7 @@ export function renderTheDeskHtml(S) {
    record shows the player owns. Every fact on a bay is from the car record
    (name, trim, colour, boughtYear, condition, resale value, upkeep); the
    italic line is the verbatim journal entry from the purchase, printed only
-   while the 350-line journal still holds it — never invented. Two cars with
+   while the journal still holds it (JOURNAL_KEEP entries) — never invented. Two cars with
    the same recorded name both match the newest matching line (the line
    names the car, not the bay) — accepted and disclosed. No cars: the whole
    garage stays out (today's behaviour); an empty garage claims nothing. */
@@ -6396,7 +6396,7 @@ export function renderGarageHtml(S) {
      decorative stand-in keyed to the catalog species, not a portrait.
    - The italic line is the VERBATIM journal entry written at adoption
      ("Welcomed <name> (<species>) into your home!"), matched on the
-     record's own name + species and printed only while the 350-line
+     record's own name + species and printed only while the JOURNAL_KEEP-line
      journal still holds it. Two animals with the same name AND species
      share the same line rather than inventing one.
    - No adoption line in the journal -> the pen prints the recorded facts
