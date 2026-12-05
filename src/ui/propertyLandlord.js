@@ -124,13 +124,16 @@ function renderTenantCardHtml(S, prop) {
     const afford = rentAffordability(S, prop);
     /* v676w - AN EMPTY HOME SAYS WHAT IT WOULD LET FOR AND WHAT PAY IT NEEDS. The card used to say only that the home was empty.
        Now it names the rent the market would take here, the pay a tenant needs for that rent to sit at or under 40% of it, and, when
-       nobody in the country earns that, it says so with the best pay on the board. */
+       nobody in the country earns that, it says so with the best income in the country. v676an - THE CEILING IT QUOTES IS THE ONE THE
+       LADDER READS: countryTopIncomeNative, the top of the whole distribution, not the board top, which stopped being the ceiling when
+       v676af put households on profit in the pool. The figure is read from rentAffordability, so the sentence cannot drift from the
+       gate, and it is income, not pay: the top of the distribution is not a wage. */
     const needLocal = Math.round(convertCurrency(tenantPayNeededNative(S, prop), prop.country || S.country, S.country, S.year));
     const emptyClause = afford.carriedBy === 'household'
       ? ` The rent it would let for here is <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong>, and at ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of income it takes a household earning <strong class="figs">${esc(formatMoney(needLocal, S.country))}/mo</strong>. No wage on the board reaches that: it takes the top of the distribution, so a home like this waits for one, and lets in the month one is looking.`
       : afford.affordable
       ? ` The rent it would let for here is <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong>, and at ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of pay a tenant needs to earn <strong class="figs">${esc(formatMoney(needLocal, S.country))}/mo</strong>. A new tenant is found automatically most months.`
-      : ` No tenant in ${esc(afford.countryName)} can take this rent on: the best pay on the board is ${esc(formatMoney(afford.topPayLocal, S.country))}/mo, so ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it is <strong class="figs">${esc(formatMoney(Math.round(afford.topPayLocal * TENANT_MAX_RENT_SHARE), S.country))}/mo</strong>, under the <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong> this ${emptyWord(prop)} would let for.`;
+      : ` No tenant in ${esc(afford.countryName)} can take this rent on: the best income in the country is ${esc(formatMoney(afford.topIncomeLocal, S.country))}/mo, so ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it is <strong class="figs">${esc(formatMoney(Math.round(afford.topIncomeLocal * TENANT_MAX_RENT_SHARE), S.country))}/mo</strong>, under the <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong> this ${emptyWord(prop)} would let for.`;
     const search = tenantSearchFor(S, prop);
     const candidatesHtml = search ? `
       <div style="margin:8px 0 2px"><strong>${search.list.length} ${search.list.length === 1 ? 'person' : 'people'} asked about ${esc(prop.name)}</strong> <span class="muted">· the rent is ${esc(formatMoney(afford.rentLocal, S.country))}/mo</span></div>

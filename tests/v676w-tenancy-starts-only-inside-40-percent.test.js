@@ -86,7 +86,13 @@ assert.equal(TENANT_MAX_RENT_SHARE, 0.4, 'the share is 40%');
   const shown = text(S);
   const rentLocal = Math.round(effectiveMonthlyRentNative(S, p));
   assert.ok(shown.includes(`${rentLocal.toLocaleString('en-US')} EGP/mo`), 'the card names the rent it would let for: ' + shown.slice(0, 500));
-  assert.match(shown, /can take this rent on: the best pay on the board is/, 'and says no tenant can take it on');
+  /* v676an - the sentence quotes the ceiling the ladder reads, which is the top of the whole distribution and not the board top,
+     and it calls it income because the top of the distribution is not a wage. The figure is read here from the same function. */
+  const ceiling = rentAffordability(S, p).topIncomeLocal;
+  assert.ok(shown.includes(`can take this rent on: the best income in the country is ${ceiling.toLocaleString('en-US')} EGP/mo`),
+    'and says no tenant can take it on, at the ceiling the ladder reads: ' + ceiling);
+  assert.ok(shown.includes(`40% of it is ${Math.round(ceiling * TENANT_MAX_RENT_SHARE).toLocaleString('en-US')} EGP/mo`),
+    'and prints the share of that ceiling');
   assert.ok(tenantPayNeededNative(S, p) > 0, 'the pay a tenant would need is a real number');
 }
 
