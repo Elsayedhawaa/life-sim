@@ -2192,12 +2192,17 @@ export function renderLaunchScreen(S, bp, uiState) {
      the tax. Nothing on this screen is computed against the total, so the column and the total agree because there is one of
      each, not because a plug was fitted. */
   const planCostRows = pm ? businessCostLines(pm) : [];
+  /* v676cw - THE PAYROLL ROW SAYS HOW MANY PEOPLE THAT MONEY PAYS. Reading the month's own lines gave the row the model's note
+     ("what the month charged the roster"), which carries no verb and drops the headcount the row used to print, so the player lost
+     how many people the figure covers. The count is the roster the month was priced with. */
+  const payrollHeads = (preview && preview.biz && Array.isArray(preview.biz.staff) ? preview.biz.staff.length : 0)
+    || (bp && Array.isArray(bp.staff) ? bp.staff.length : 0);
   const pmTax = pm ? Math.round(Number(pm.tax) || 0) : 0;
   const sellsStock = !!(stockPlan && stockPlan.ok);
   const hasGoodsRow = planCostRows.some(l => l.id === 'goods');
   const districtMonth = pm ? `
       ${row('Takings', money(S, pm.revenue, country), 'strong', (!pmSettled && districtQuote.district) ? `${Math.round(100 * pm.revenue / Math.max(1, districtQuote.door))}% of the ${money(S, districtQuote.door, country)} the street trades once it knows the shop` : '')}
-      ${planCostRows.filter(l => l.id !== 'goods').map(l => row(l.id === 'wages' ? 'Payroll' : l.label, l.amount < 0 ? `+${money(S, -l.amount, country)}` : money(S, l.amount, country), '', l.detail || '')).join('')}
+      ${planCostRows.filter(l => l.id !== 'goods').map(l => row(l.id === 'wages' ? 'Payroll' : l.label, l.amount < 0 ? `+${money(S, -l.amount, country)}` : money(S, l.amount, country), '', l.id === 'wages' ? (payrollHeads > 0 ? `${payrollHeads} on the payroll` : (l.detail || '')) : (l.detail || ''))).join('')}
       ${planCostRows.filter(l => l.id === 'goods').map(l => row('Goods for what it sells', money(S, l.amount, country), '', l.detail || '')).join('')}
       ${(!hasGoodsRow && sellsStock) ? row('Goods for what it sells', 'not priced yet', '', 'this trade sells stock and the month charges nothing for it, so the figures below are its costs alone') : ''}
       ${pmTax > 0 ? row('Tax', money(S, pmTax, country)) : ''}
@@ -2213,7 +2218,8 @@ export function renderLaunchScreen(S, bp, uiState) {
     const lines = businessCostLines(m || {});
     const sum = Math.round(lines.reduce((a, l) => a + l.amount, 0));
     if (!lines.length || Math.abs(sum - Math.round(Number((m || {}).costs) || 0)) > 1) return null;
-    return lines.map(l => row(l.id === 'wages' ? 'Payroll' : l.label, l.amount < 0 ? `+${money(S, -l.amount, country)}` : money(S, l.amount, country), '', l.detail || '')).join('');
+    const heads = Math.round(Number((m || {}).staff) || 0);
+    return lines.map(l => row(l.id === 'wages' ? 'Payroll' : l.label, l.amount < 0 ? `+${money(S, -l.amount, country)}` : money(S, l.amount, country), '', l.id === 'wages' ? (heads > 0 ? `${heads} on the payroll` : (l.detail || '')) : (l.detail || ''))).join('');
   };
   const opens = (m) => m ? `
       ${row('Takings', money(S, m.revenue, country), 'strong')}
