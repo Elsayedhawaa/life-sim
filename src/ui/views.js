@@ -72,7 +72,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
    ========================================================================== */
 
 import { computeLifeReflection } from '../systems/lifeReflection.js';
-import { MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, netWorthLines, receivableCountedLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents, studentDefermentLapsed } from '../core/schema.js';
+import { JOURNAL_KEEP, MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, netWorthLines, receivableCountedLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents, studentDefermentLapsed } from '../core/schema.js';
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
 import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, aboutMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel } from '../data/countries.js';
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
@@ -1074,7 +1074,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
     <div class="card card-elevated dj-book">
       <div class="section-head">
         <h2>${icon('life', 18)} Life Journal</h2>
-        <span class="muted mono">${journalFiltered ? `${filteredJournal.length} of ${S.journal.length} moments shown` : `${S.journal.length} moments recorded`}</span>
+        <span class="muted mono">${journalFiltered ? `${filteredJournal.length} of ${S.journal.length} moments shown` : (S.journal.length >= JOURNAL_KEEP ? `The latest ${JOURNAL_KEEP} moments` : `${S.journal.length} moments recorded`)}</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px" role="group" aria-label="Filter journal by type">
         ${JOURNAL_FILTER_TYPES.map(f => `

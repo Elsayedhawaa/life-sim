@@ -853,6 +853,8 @@ export function guardStoredCountries(S) {
   return fresh.length;
 }
 
+/* v226: the journal keeps the latest 350 moments; the Timeline says so when it is full. One number, read by the writer and the screen. */
+export const JOURNAL_KEEP = 350;
 export function recordJournal(S, text, category = 'life', meta = {}) {
   if (!S || !text) return;
   const clean = pronounizeJournal(S, String(text).trim());
@@ -867,7 +869,7 @@ export function recordJournal(S, text, category = 'life', meta = {}) {
     text: clean,
     ...meta
   });
-  if (S.journal.length > 350) S.journal.length = 350;
+  if (S.journal.length > JOURNAL_KEEP) S.journal.length = JOURNAL_KEEP;
 }
 
 /* v2.12 — journal reactions. A reaction is data on the entry itself
