@@ -56,11 +56,24 @@ function keyEmployeeName(biz) {
   return emp ? (emp.name || 'your best employee') : 'your longest-serving employee';
 }
 /* Remove one employee: from the staff array when it exists, else from
-   the old headcount. Returns the removed person (or null). */
-function removeEmployee(biz, emp) {
+   the old headcount. Returns the removed person (or null).
+
+   v674c - IT REMOVES THE PERSON IT WAS GIVEN, OR NOBODY. The old line was
+   `const idx = emp ? biz.staff.indexOf(emp) : 0; biz.staff.splice(Math.max(0, idx), 1)`,
+   and indexOf on an object is an identity test: hand it an id string or a copy of the
+   record and it answers -1, Math.max turns that into 0, and the first employee on the
+   roster is removed instead - the wrong person gone, no error, nothing on screen to say
+   so. Every caller today passes keyEmployee(biz), which is a real element, so this was
+   never a live fault; it is the same shape as the roster gate v674b fixed, and it fails
+   by deleting someone. So: identity first, then the id (a string argument is read as the id),
+   and if neither finds them, nobody leaves. */
+export function removeEmployee(biz, emp) {
   if (Array.isArray(biz.staff) && biz.staff.length) {
-    const idx = emp ? biz.staff.indexOf(emp) : 0;
-    const gone = biz.staff.splice(Math.max(0, idx), 1)[0] || null;
+    const key = emp && typeof emp === 'object' ? emp.id : (typeof emp === 'string' ? emp : null);
+    let idx = emp ? biz.staff.indexOf(emp) : 0;
+    if (idx < 0 && key != null) idx = biz.staff.findIndex(e => e && e.id === key);
+    if (idx < 0) return null;
+    const gone = biz.staff.splice(idx, 1)[0] || null;
     return gone;
   }
   if (typeof biz.employees === 'number' && biz.employees > 0) {
