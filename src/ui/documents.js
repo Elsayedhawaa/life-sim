@@ -466,7 +466,7 @@ export function renderMarriageContractHtml(S, contract) {
   `;
 }
 
-export function renderMonthlyCashflowSlipHtml(S) {
+export function computeMonthlyStatement(S) {
   /* v380 - a zero housing or living line reads "0 EGP", never "-0 EGP" (number honesty; design call mine, parent-approved). */
   const sum = S.money.lastMonthSummary || { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0 };
   /* v676h - ONE ROW, ONE UNIT (parent ruling, 5 Dec 2026). A month booked before the shops' books were converted carries a
@@ -548,142 +548,142 @@ export function renderMonthlyCashflowSlipHtml(S) {
   // for a schoolboy. A minor's only recurring income is pocket money from
   // their parents (paid yearly, see settleChildAllowanceYear); the statement
   // now renders for minors too, instead of hiding the money entirely.
-  const incomeRows = parts.length > 0
-    ? parts.map(p => `<div class="doc-slip-row"><span>${esc(p.label)}</span><strong class="figs text-good">+${formatMoney(p.amount, S.country)}</strong></div>`).join('')
-    : (sum.income > 0
-      ? `<div class="doc-slip-row"><span>Total income, see your ledger for the breakdown</span><strong class="figs text-good">+${formatMoney(sum.income, S.country)}</strong></div>`
-      : '');
+  /* v676n - THE STATEMENT IS DATA BEFORE IT IS HTML. Everything below this line is the figures the slip prints, as plain numbers
+     and words, already converted and already summed. The renderer prints this object and nothing else, so what is stored for a
+     past month (a later commit) is by construction what the screen printed, never the raw pre-conversion values. */
+  const statement = { month: S.month, year: S.year, country: S.country, isMinor };
+  const incomeLines = parts.length > 0
+    ? parts.map(p => ({ label: p.label, amount: p.amount }))
+    : (sum.income > 0 ? [{ label: 'Total income, see your ledger for the breakdown', amount: sum.income }] : []);
   /* v225 - MONEY THAT CAME BACK IS INCOME, NOT A COST. */
-  const incomeRowsAll = incomeRows + (bizTruth && bizTruth.credit > 0 ? `<div class="doc-slip-row"><span>Company money that came back to you this month</span><strong class="figs text-good">+${formatMoney(bizTruth.credit, S.country)}</strong></div>` : '');
-  /* P4 item 4 - THE DEPOSIT IS NOT INCOME. It is the tenant's money, held and owed back; it prints as its own row, after the income
-     lines and outside Total income, and it is named as a deposit rather than a payment. */
-  const depositRows = depositHeld > 0
-    ? `<div class="doc-slip-row"><span>Deposit held from a tenant, you owe this back</span><strong class="figs">+${formatMoney(depositHeld, S.country)}</strong></div>`
-      + `<div class="muted" style="margin:-2px 0 6px">Held, not earned: it is in your cash and it is a debt to the tenant until the tenancy ends.</div>`
-    : '';
+  if (bizTruth && bizTruth.credit > 0) incomeLines.push({ label: 'Company money that came back to you this month', amount: bizTruth.credit });
   /* v422: nothing came in and nothing was charged (a young adult still at home with no pay): say so once instead of three zero lines beside a living-basket figure. Design call mine. */
   const nothingSettled = !isMinor && !(incomeTotal > 0) && !(sum.housing > 0) && !(sum.living > 0) && !(sum.debt > 0) && !(sum.support > 0) && !(sum.businessTax > 0) && !(sum.payrollDeductions > 0) && sum.net === 0 && !(sum.tax > 0);
-  if (nothingSettled) {
+  if (nothingSettled) return { ...statement, nothingSettled: true };
+  const { household, businesses } = (() => {
+    const recordedBiz = Number(sum.livingBusiness);
+    const rebuiltBiz = (() => {
+      if (Number.isFinite(recordedBiz)) return Math.round(recordedBiz);
+      return Math.round(businessesLastMonthNet(S).totalCosts + businessesLastMonthNet(S).totalTax);
+    })();
+    const biz = bizTruth ? bizTruth.biz : rebuiltBiz;
+    const hh = Math.round((Number(sum.living) || 0) - biz);
+    /* v670 - the month's shape: reasons the basket is not flat this month, already inside the household row, never added to anything. */
+    const shape = (Array.isArray(sum.seasonLines) ? sum.seasonLines : []).map(l => ({ label: String(l.label || ''), amount: Math.round(Number(l.amount) || 0) })).filter(l => l.amount !== 0);
+    const shapeSum = shape.reduce((n, l) => n + l.amount, 0);
+    const baseHousehold = hh - shapeSum;
+    /* v223 - when causes break the total down the total reads "Your household"; a flat month keeps the full label on the single row. */
+    const hasShape = hh !== 0 && shape.length > 0 && baseHousehold >= 0;
+    let businesses = null;
+    if (bizTruth) {
+      /* v225 - the row is the sum of the lines under it, to the unit. */
+      if (bizTruth.costs > 0 || bizTruth.extra > 0) {
+        businesses = {
+          total: bizTruth.costs + bizTruth.extra,
+          lines: bizTruth.lines.map(l => ({ label: `${l.name}: running costs`, amount: l.amount })),
+          other: bizTruth.extra > 0 ? { label: 'Retained profit, family dividends and investor shares', sign: '\u2212', amount: bizTruth.extra } : null
+        };
+      }
+    } else {
+      /* A statement stored before v225: printed exactly as it was. */
+      const companyLines = [];
+      for (const r of businessesLastMonthNet(S).perBusiness) {
+        if (!r || !r.hasPL) continue;
+        const amount = bookToHousehold(S, (Number(r.costs) || 0) + (Number(r.tax) || 0), r.book);
+        if (amount <= 0) continue;
+        companyLines.push({ name: r.name || 'A business', amount });
+      }
+      const companySum = companyLines.reduce((n, l) => n + l.amount, 0);
+      const bizOther = Math.round(biz - companySum);
+      if (biz > 0) {
+        businesses = {
+          total: biz,
+          lines: companyLines.map(l => ({ label: `${l.name}: running costs & tax`, amount: l.amount })),
+          other: bizOther !== 0 ? { label: bizOther > 0 ? 'Retained profit, family dividends and investor shares' : 'Company money that came back to you this month', sign: bizOther > 0 ? '\u2212' : '+', amount: Math.abs(bizOther) } : null
+        };
+      }
+    }
+    return { household: { hasShape, hh, baseHousehold, shape }, businesses };
+  })();
+  /* v719 - the year's school fee has a line on the month it lands. */
+  const feeCharges = (Array.isArray(S?.education?.feeCharges) ? S.education.feeCharges : [])
+    .filter(c => Number(c.year) === Number(S.year) && Number(c.month) === Number(S.month))
+    .map(c => ({ school: c.school, schoolYear: c.schoolYear, payer: c.payer, amount: c.amount, country: c.country || S.country }));
+  return {
+    ...statement,
+    incomeLines, depositHeld, incomeTotal,
+    payrollDeductions: sum.payrollDeductions, businessTax: sum.businessTax,
+    taxNote: sum.tax > 0 && sum.payrollDeductions == null,
+    housing: sum.housing, household, businesses,
+    support: sum.support, debt: sum.debt, serviceCharge, remainder, netTotal, feeCharges
+  };
+}
+
+export function renderMonthlyCashflowSlipHtml(S) {
+  return renderMonthlyStatementHtml(S, computeMonthlyStatement(S));
+}
+
+/* The renderer prints a statement object. The net worth block under it is live (it compares the net worth now with last month's
+   record), so it still reads S; it is not part of what a closed month stores. */
+export function renderMonthlyStatementHtml(S, st) {
+  const money = (v, c) => formatMoney(v, c || st.country);
+  if (st.nothingSettled) {
     return `
     <div class="doc-slip">
       <div class="doc-slip-head">
         <span>MONTHLY HOUSEHOLD STATEMENT</span>
-        <span class="figs">${S.month}/${S.year}</span>
+        <span class="figs">${st.month}/${st.year}</span>
       </div>
       <div style="font-weight:700">No income yet</div>
       <div class="muted" style="margin-top:4px">Nothing has been settled yet. Money in and money out will show here once you have pay, rent or bills of your own.</div>
     </div>
   `;
   }
+  const incomeRowsAll = st.incomeLines.map(p => `<div class="doc-slip-row"><span>${esc(p.label)}</span><strong class="figs text-good">+${money(p.amount)}</strong></div>`).join('');
+  /* P4 item 4 - THE DEPOSIT IS NOT INCOME. It prints as its own row, after the income lines and outside Total income. */
+  const depositRows = st.depositHeld > 0
+    ? `<div class="doc-slip-row"><span>Deposit held from a tenant, you owe this back</span><strong class="figs">+${money(st.depositHeld)}</strong></div>`
+      + `<div class="muted" style="margin:-2px 0 6px">Held, not earned: it is in your cash and it is a debt to the tenant until the tenancy ends.</div>`
+    : '';
+  const signedRow = (amount) => `${amount > 0 ? '\u2212' : amount < 0 ? '+' : ''}${money(Math.abs(amount))}`;
+  const { hasShape, hh, baseHousehold, shape } = st.household;
+  const shapeRows = hasShape
+    ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>Living basket, tuition, insurance &amp; vehicles</span><span class="figs">${signedRow(baseHousehold)}</span></div>`
+      + shape.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${l.label}</span><span class="figs">${signedRow(l.amount)}</span></div>`).join('')
+    : '';
+  const bizRows = st.businesses
+    ? `<div class="doc-slip-row"><span>Your businesses</span><strong class="figs">\u2212${money(st.businesses.total)}</strong></div>`
+      + st.businesses.lines.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.label)}</span><span class="figs">\u2212${money(l.amount)}</span></div>`).join('')
+      + (st.businesses.other ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${st.businesses.other.label}</span><span class="figs">${st.businesses.other.sign}${money(st.businesses.other.amount)}</span></div>` : '')
+    : '';
   return `
     <div class="doc-slip">
       <div class="doc-slip-head">
         <span>MONTHLY HOUSEHOLD STATEMENT</span>
-        <span class="figs">${S.month}/${S.year}</span>
+        <span class="figs">${st.month}/${st.year}</span>
       </div>
-      ${isMinor ? `<div class="muted" style="margin-bottom:6px">You are under 18: your parents cover housing, food and school. The money below is your own. Pocket money from your parents, gifts and anything you earned.</div>` : ''}
+      ${st.isMinor ? `<div class="muted" style="margin-bottom:6px">You are under 18: your parents cover housing, food and school. The money below is your own. Pocket money from your parents, gifts and anything you earned.</div>` : ''}
       ${incomeRowsAll}
       ${depositRows}
-      ${incomeTotal > 0 ? `<div class="doc-slip-row"><span>Total income${sum.payrollDeductions > 0 ? ' (payroll deductions already taken)' : ''}</span><strong class="figs text-good">+${formatMoney(incomeTotal, S.country)}</strong></div>` : (isMinor ? `<div class="doc-slip-row muted-row"><span>No income of your own yet</span><span class="figs">0 ${getCountry(S.country).currency}</span></div>` : '')}
-      ${sum.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Payroll tax &amp; social insurance: already withheld, NOT charged again</span><span class="figs">${formatMoney(sum.payrollDeductions, S.country)}</span></div>` : ''}
-      ${sum.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="figs">−${formatMoney(sum.businessTax, S.country)}</strong></div>` : ''}
-      ${sum.tax > 0 && sum.payrollDeductions == null ? `<div class="muted">Tax and insurance were already accounted for in this saved statement. Advance a month for the separate payroll and business breakdown.</div>` : ''}
-      <div class="doc-slip-row"><span>Housing (Lease / ${instalmentsWord(S.country)} / Mortgage / Staff)</span><strong class="figs">${sum.housing > 0 ? '−' : ''}${formatMoney(sum.housing, S.country)}</strong></div>
-      ${(() => {
-        const recordedBiz = Number(sum.livingBusiness);
-        const rebuiltBiz = (() => {
-          if (Number.isFinite(recordedBiz)) return Math.round(recordedBiz);
-          return Math.round(businessesLastMonthNet(S).totalCosts + businessesLastMonthNet(S).totalTax);
-        })();
-        const biz = bizTruth ? bizTruth.biz : rebuiltBiz;
-        const hh = Math.round((Number(sum.living) || 0) - biz);
-        /* v670 - the statement called 260,976 "Living Basket, Tuition, Insurance & Vehicles" when his household's own living
-           was 740: the rest was six businesses' running costs, retained profit and profit shares. They are named apart here
-           and still add to the same total, so the net below does not move. An older save has no livingBusiness and prints
-           exactly what it printed before. */
-        /* v670 - THE MONTH HAS A SHAPE AND THE STATEMENT NAMES IT. These lines are the reasons the
-           basket is not the flat basket this month; they are already inside the household row above,
-           so they are indented, muted and never added to anything. A save settled before this shipped
-           has no seasonLines and prints exactly what it printed before. */
-        const shape = (Array.isArray(sum.seasonLines) ? sum.seasonLines : []).map(l => ({ label: String(l.label || ''), amount: Math.round(Number(l.amount) || 0) })).filter(l => l.amount !== 0);
-        const shapeSum = shape.reduce((n, l) => n + l.amount, 0);
-        const baseHousehold = hh - shapeSum;
-        /* The block's own lines, always: the household total is the sum of
-           what is printed under it, whether or not the month has a shape. */
-        const signedRow = (amount) => `${amount > 0 ? '−' : amount < 0 ? '+' : ''}${formatMoney(Math.abs(amount), S.country)}`;
-        /* v223 - THE TOTAL ROW AND THE BASE LINE DO NOT SHARE A LABEL. A shaped month printed
-           "Your household: living basket, tuition, insurance & vehicles −753" over an indented
-           "Living basket, tuition, insurance & vehicles −760": the same words, two figures. A
-           flat month printed the same figure twice. When causes break the total down the total
-           reads "Your household"; a flat month keeps the full label on the single row. */
-        const hasShape = hh !== 0 && shape.length > 0 && baseHousehold >= 0;
-        const shapeRows = hasShape
-          ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>Living basket, tuition, insurance &amp; vehicles</span><span class="figs">${signedRow(baseHousehold)}</span></div>`
-            + shape.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${l.label}</span><span class="figs">${signedRow(l.amount)}</span></div>`).join('')
-          : '';
-        /* v702 - TWO BLOCKS, EACH ONE ADDING UP. The businesses were folded
-           into the household row whenever the saved summary predated the
-           split (an older save has no livingBusiness, so everything read as
-           the player's own life: 260,976 EGP of "living" on a household whose
-           own life was 1,817). The business side is rebuilt from each
-           company's own last month when the summary does not carry it, and
-           printed company by company, so the number under "Your businesses"
-           is the sum of the companies named above it. */
-        /* v225 - THE ROW IS THE SUM OF THE LINES UNDER IT, TO THE UNIT. Costs only: business tax already has its own row
-           above, and anything the business side carries that no company line names (retained profit, family dividends,
-           investor shares) prints as its own named cost line rather than hiding inside the total. */
-        const bizRows = bizTruth
-          ? ((bizTruth.costs > 0 || bizTruth.extra > 0)
-            ? `<div class="doc-slip-row"><span>Your businesses</span><strong class="figs">−${formatMoney(bizTruth.costs + bizTruth.extra, S.country)}</strong></div>`
-              + bizTruth.lines.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.name)}: running costs</span><span class="figs">−${formatMoney(l.amount, S.country)}</span></div>`).join('')
-              + (bizTruth.extra > 0 ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>Retained profit, family dividends and investor shares</span><span class="figs">−${formatMoney(bizTruth.extra, S.country)}</span></div>` : '')
-            : '')
-          : (() => {
-            /* A statement stored before v225: printed exactly as it was. */
-            const companyLines = (() => {
-              const list = [];
-              for (const r of businessesLastMonthNet(S).perBusiness) {
-                if (!r || !r.hasPL) continue;
-                const amount = bookToHousehold(S, (Number(r.costs) || 0) + (Number(r.tax) || 0), r.book);
-                if (amount <= 0) continue;
-                list.push({ name: r.name || 'A business', amount });
-              }
-              return list;
-            })();
-            const companySum = companyLines.reduce((n, l) => n + l.amount, 0);
-            const bizOther = Math.round(biz - companySum);
-            return biz > 0
-              ? `<div class="doc-slip-row"><span>Your businesses</span><strong class="figs">−${formatMoney(biz, S.country)}</strong></div>`
-                + companyLines.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.name)}: running costs &amp; tax</span><span class="figs">−${formatMoney(l.amount, S.country)}</span></div>`).join('')
-                /* v676h - THE NOTE THAT SAID THIS ROW WAS IN A SHOP'S OWN MONEY IS GONE (parent ruling, 5 Dec 2026). Every figure
-                   on the row goes through bookToHousehold before it prints, so the note told him a converted row was unconverted:
-                   on 3/2000 and 7/2000 it sat four lines under a Manchester revenue row already printed in EGP with its rate.
-                   A note prints only where the figures really are unconverted, and on this slip they never are. */
-                + (bizOther !== 0 ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${bizOther > 0 ? 'Retained profit, family dividends and investor shares' : 'Company money that came back to you this month'}</span><span class="figs">${bizOther > 0 ? '−' : '+'}${formatMoney(Math.abs(bizOther), S.country)}</span></div>` : '')
-              : '';
-          })();
-        return `<div class="doc-slip-row"><span>${hasShape ? 'Your household' : 'Your household: living basket, tuition, insurance &amp; vehicles'}</span><strong class="figs">${hh > 0 ? '−' : ''}${formatMoney(hh, S.country)}</strong></div>`
-          + shapeRows
-          + bizRows;
-      })()}
-      ${sum.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="figs">−${formatMoney(sum.support, S.country)}</strong></div>` : ''}
-      ${sum.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split Installments</span><strong class="figs">−${formatMoney(sum.debt, S.country)}</strong></div>` : ''}
-      ${serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home service charges</span><strong class="figs">−${formatMoney(serviceCharge, S.country)}</strong></div>` : ''}
-      ${remainder !== 0 ? `<div class="doc-slip-row"><span>Other settled items</span><strong class="figs">${remainder > 0 ? '+' : '−'}${formatMoney(Math.abs(remainder), S.country)}</strong></div>` : ''}
+      ${st.incomeTotal > 0 ? `<div class="doc-slip-row"><span>Total income${st.payrollDeductions > 0 ? ' (payroll deductions already taken)' : ''}</span><strong class="figs text-good">+${money(st.incomeTotal)}</strong></div>` : (st.isMinor ? `<div class="doc-slip-row muted-row"><span>No income of your own yet</span><span class="figs">0 ${getCountry(st.country).currency}</span></div>` : '')}
+      ${st.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Payroll tax &amp; social insurance: already withheld, NOT charged again</span><span class="figs">${money(st.payrollDeductions)}</span></div>` : ''}
+      ${st.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="figs">\u2212${money(st.businessTax)}</strong></div>` : ''}
+      ${st.taxNote ? `<div class="muted">Tax and insurance were already accounted for in this saved statement. Advance a month for the separate payroll and business breakdown.</div>` : ''}
+      <div class="doc-slip-row"><span>Housing (Lease / ${instalmentsWord(st.country)} / Mortgage / Staff)</span><strong class="figs">${st.housing > 0 ? '\u2212' : ''}${money(st.housing)}</strong></div>
+      <div class="doc-slip-row"><span>${hasShape ? 'Your household' : 'Your household: living basket, tuition, insurance &amp; vehicles'}</span><strong class="figs">${hh > 0 ? '\u2212' : ''}${money(hh)}</strong></div>${shapeRows}${bizRows}
+      ${st.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="figs">\u2212${money(st.support)}</strong></div>` : ''}
+      ${st.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split Installments</span><strong class="figs">\u2212${money(st.debt)}</strong></div>` : ''}
+      ${st.serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home service charges</span><strong class="figs">\u2212${money(st.serviceCharge)}</strong></div>` : ''}
+      ${st.remainder !== 0 ? `<div class="doc-slip-row"><span>Other settled items</span><strong class="figs">${st.remainder > 0 ? '+' : '\u2212'}${money(Math.abs(st.remainder))}</strong></div>` : ''}
       <div class="doc-slip-total">
         <span>Monthly Net Cashflow</span>
-        <strong class="figs ${netTotal >= 0 ? 'text-good' : 'text-bad'}">${netTotal >= 0 ? '+' : ''}${formatMoney(netTotal, S.country)}</strong>
+        <strong class="figs ${st.netTotal >= 0 ? 'text-good' : 'text-bad'}">${st.netTotal >= 0 ? '+' : ''}${money(st.netTotal)}</strong>
       </div>
       ${(() => {
-        /* v719 THE YEAR'S SCHOOL FEE HAS A LINE ON THE MONTH IT LANDS. It was charged once a year
-           with nothing on this statement, so a family paying it saw its savings fall and the record
-           said nothing. One row per charge, naming the school, the school year and the pocket that
-           paid; the amount is the year's fee as charged, never a twelfth of it. */
-        const charges = (Array.isArray(S?.education?.feeCharges) ? S.education.feeCharges : [])
-          .filter(c => Number(c.year) === Number(S.year) && Number(c.month) === Number(S.month));
+        const charges = st.feeCharges;
         if (!charges.length) return '';
         return `<div class="doc-slip-total" style="border-top:none"><span>School fees this month</span><span></span></div>`
-          + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))} (school year ${esc(String(c.schoolYear))}), ${c.payer === 'family' ? "paid from your family's savings" : c.payer === 'self' ? 'paid from your own money' : 'waived: neither you nor your family could pay it'}</span><strong class="figs">${c.payer === 'waived' ? 'waived' : formatMoney(Math.round(Number(c.amount) || 0), c.country || S.country)}</strong></div>`).join('')
+          + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))} (school year ${esc(String(c.schoolYear))}), ${c.payer === 'family' ? "paid from your family's savings" : c.payer === 'self' ? 'paid from your own money' : 'waived: neither you nor your family could pay it'}</span><strong class="figs">${c.payer === 'waived' ? 'waived' : money(Math.round(Number(c.amount) || 0), c.country)}</strong></div>`).join('')
           + `<div class="muted" style="margin-top:4px">The school fee is charged once, in the month the school year rolls over, so it is not divided into monthly amounts. Anything taken from your own money has already left your cash.</div>`;
       })()}
       ${(() => {
