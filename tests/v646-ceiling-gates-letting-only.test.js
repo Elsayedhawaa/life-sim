@@ -20,7 +20,14 @@ const text = (S) => S.journal.map(j => j.text || j.message || j).join('\n');
 const tick = (S, p) => { S.month++; if (S.month > 12) { S.month = 1; S.year++; } tickLandlordMonth(S, p); };
 { // the same home in 1997 fails the ceiling: the tenant stays, is told once, and is let go only at the lease end
   const { S, p, L } = scene(); tick(S, p);
-  S.year = 1997; assert.equal(rentAffordability(S, p).affordable, false);
+  S.year = 1997;
+  /* v676af - the ceiling is about what a NEW tenant could take on, and the country's top income now includes the households at the
+     top of the distribution. So the home that fails it is one whose rent sits above 40% of even that, carried by a sitting tenant
+     whose pay covers it: the shape an old save holds, and the reason this rule exists. */
+  L.lease.rentNative = 300000;
+  S.people[L.tenant.personId].career.monthlyIncomeLocal = 900000;
+  L.tenant.monthlyIncomeLocal = 900000;
+  assert.equal(rentAffordability(S, p).affordable, false);
   L.lease.monthsLeft = 8; tick(S, p);
   assert.ok(L.tenant, 'a paying tenant is not sent away by the ceiling');
   assert.ok(/is more than any new tenant in .* could pay\. .* stays as long as they pay it/.test(text(S)));

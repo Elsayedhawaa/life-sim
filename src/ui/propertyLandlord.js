@@ -126,7 +126,9 @@ function renderTenantCardHtml(S, prop) {
        Now it names the rent the market would take here, the pay a tenant needs for that rent to sit at or under 40% of it, and, when
        nobody in the country earns that, it says so with the best pay on the board. */
     const needLocal = Math.round(convertCurrency(tenantPayNeededNative(S, prop), prop.country || S.country, S.country, S.year));
-    const emptyClause = afford.affordable
+    const emptyClause = afford.carriedBy === 'household'
+      ? ` The rent it would let for here is <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong>, and at ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of income it takes a household earning <strong class="figs">${esc(formatMoney(needLocal, S.country))}/mo</strong>. No wage on the board reaches that: it takes the top of the distribution, so a home like this waits for one, and lets in the month one is looking.`
+      : afford.affordable
       ? ` The rent it would let for here is <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong>, and at ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of pay a tenant needs to earn <strong class="figs">${esc(formatMoney(needLocal, S.country))}/mo</strong>. A new tenant is found automatically most months.`
       : ` No tenant in ${esc(afford.countryName)} can take this rent on: the best pay on the board is ${esc(formatMoney(afford.topPayLocal, S.country))}/mo, so ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it is <strong class="figs">${esc(formatMoney(Math.round(afford.topPayLocal * TENANT_MAX_RENT_SHARE), S.country))}/mo</strong>, under the <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong> this ${emptyWord(prop)} would let for.`;
     const search = tenantSearchFor(S, prop);
@@ -136,7 +138,9 @@ function renderTenantCardHtml(S, prop) {
         <div class="item-row" style="padding:6px 0;border-top:1px solid var(--line-soft)">
           <div class="item-row-main">
             <strong>${esc(c.fullName)}</strong>
-            <span>${esc(c.jobTitle)} at ${esc(c.employer)}, earning <strong class="figs">${esc(formatMoney(c.payLocal, S.country))}/mo</strong> · the rent is <strong>${c.rentSharePct}%</strong> of their pay · reliability ${c.reliability}/100</span>
+            <span>${c.household
+              ? `${esc(c.householdKind.charAt(0).toUpperCase() + c.householdKind.slice(1))}, living on ${esc(c.incomeSource)}, earning <strong class="figs">${esc(formatMoney(c.payLocal, S.country))}/mo</strong> · the rent is <strong>${c.rentSharePct}%</strong> of that income · reliability ${c.reliability}/100`
+              : `${esc(c.jobTitle)} at ${esc(c.employer)}, earning <strong class="figs">${esc(formatMoney(c.payLocal, S.country))}/mo</strong> · the rent is <strong>${c.rentSharePct}%</strong> of their pay · reliability ${c.reliability}/100`}</span>
           </div>
           <button class="btn btn-sm" data-action="landlord-sign-tenant" data-id="${esc(prop.id)}" data-index="${i}">Sign ${esc(c.firstName)}</button>
         </div>`).join('')}

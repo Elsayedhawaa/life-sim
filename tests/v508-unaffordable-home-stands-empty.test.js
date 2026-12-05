@@ -13,15 +13,31 @@ function life(value) {
   S.housing.properties = [p];
   return { S, p };
 }
+/* v676af - A DEAR HOME IS NO LONGER UNLETTABLE BY DEFINITION. The top of each country's income distribution is households on profit,
+   and a villa only they could carry waits for one of them instead of being called impossible. The 10m villa in 1997 is that case:
+   no wage on the board reaches it, it is carried by the top of the distribution, and it is offered only in a month one is looking. */
 { const { S, p } = life(10027692);
   const a = eng.rentAffordability(S, p);
-  assert.equal(a.affordable, false, 'a 10m villa in 1997 is priced above a third of the top board pay');
+  assert.equal(a.carriedBy, 'household', 'a 10m villa in 1997 is carried by the top of the distribution, not by a wage');
+  assert.equal(a.affordable, true, 'so it is lettable, which is the point of the tier');
+  assert.ok(a.needNative > a.topPayNative, 'and no wage on the board reaches it');
+  const r = eng.findTenant(S, p);
+  assert.equal(r.ok, false, 'in a month nobody in that tier is looking, it waits');
+  assert.match(r.msg, /waits for the household that can carry it/);
+  const plainHtml = ui.renderLandlordSectionHtml(S).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(plainHtml, /it takes the top of the distribution, so a home like this waits for one/, 'the card says what kind of household it takes');
+  assert.match(plainHtml, /it takes a household earning [\d,]+ EGP\/mo/, 'and the income it would take');
+}
+/* and a home above even the top of the distribution still stands empty, with the button disabled and the reason beside it */
+{ const { S, p } = life(60000000);
+  const a = eng.rentAffordability(S, p);
+  assert.equal(a.carriedBy, 'none', 'nothing in the country carries 60m of villa');
+  assert.equal(a.affordable, false);
   const r = eng.findTenant(S, p);
   assert.equal(r.ok, false); assert.match(r.msg, /priced above the local market/);
   const html = ui.renderLandlordSectionHtml(S);
   /* test updated for the one-button ruling (v223), not a fault fixed: the button stays on every empty property, disabled where it could only refuse */
   assert.match(html, /data-action="landlord-find-tenant"[^>]*disabled[^>]*>Find a tenant now/, 'the search button is shown disabled, never live, when it could only refuse');
-  /* v676w - the card names the 40% line now: the best pay on the board, what 40% of it is, and the rent the home would let for. */
   const plainHtml = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.match(plainHtml, /can take this rent on: the best pay on the board is/, 'the card line still says why');
   assert.match(plainHtml, /under the [\d,]+ EGP\/mo this \w+ would let for/, 'and names the rent it would take'); }

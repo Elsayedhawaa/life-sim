@@ -235,14 +235,23 @@ export function rentAffordability(S, prop) {
   const cObj = getCountry(countryId);
   const rentNative = effectiveMonthlyRentNative(S, prop);
   const topPayNative = tenantTopPayNative(S, countryId);
+  /* v676af - THE GATE READS THE WHOLE DISTRIBUTION, NOT JUST THE SALARIED PART OF IT. A rent only the top of the distribution could
+     carry is lettable, to that household, and the card says which kind of household it would take. */
+  const topIncomeNative = countryTopIncomeNative(S, countryId);
+  const needNative = Math.ceil(rentNative / TENANT_MAX_RENT_SHARE);
+  const wageCarries = rentNative <= topPayNative * TENANT_MAX_RENT_SHARE;
   return {
-    affordable: rentNative <= topPayNative * TENANT_MAX_RENT_SHARE,
+    affordable: rentNative <= topIncomeNative * TENANT_MAX_RENT_SHARE,
+    carriedBy: wageCarries ? 'wage' : (rentNative <= topIncomeNative * TENANT_MAX_RENT_SHARE ? 'household' : 'none'),
     countryId,
     countryName: cObj.name,
     rentNative,
+    needNative,
     topPayNative,
+    topIncomeNative,
     rentLocal: effectiveMonthlyRentLocal(S, prop),
-    topPayLocal: Math.round(convertCurrency(topPayNative, countryId, S.country, S.year))
+    topPayLocal: Math.round(convertCurrency(topPayNative, countryId, S.country, S.year)),
+    topIncomeLocal: Math.round(convertCurrency(topIncomeNative, countryId, S.country, S.year))
   };
 }
 
@@ -411,6 +420,82 @@ function seedFrom(str) {
   for (let i = 0; i < String(str).length; i += 1) { h ^= String(str).charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
+/* v676af - THE TOP OF THE INCOME DISTRIBUTION, AS HOUSEHOLDS RATHER THAN WAGES. The board stops at the top of the salaried ladder,
+   and the top of a country's distribution does not live on a salary at all: it lives on profit. The board's top rung is the anchor
+   the realism review sourced for the top one per cent (Egypt 1998: 10,000 to 11,100 EGP a month, and the board's 10,059 sits at the
+   bottom of that range, so the board does not move), and the households above it earn a multiple of it: two to ten times, with the
+   very top rare. They are few, and they are not always looking, which is why a villa takes months and a flat takes days.
+
+   Built as a second tier off the same seeded candidate machinery as the wage earners: the same seed-from-the-home draw, the same
+   names and employers, the same reliability and the same gate. The only difference is where the income comes from and how much of it
+   there is. */
+export const TOP_TIER_KINDS = [
+  { kind: 'a business owner', source: 'profit from their own trading company', title: 'Business Owner' },
+  { kind: 'a company director', source: "a share of the company's profit", title: 'Company Director' },
+  { kind: 'a senior banker', source: "a partner's share of the year", title: 'Senior Banker' },
+  { kind: 'a consultant', source: 'fees from their own practice', title: 'Senior Consultant' }
+];
+const TOP_TIER_SIZE = 6;
+/* The anchor: the country's own top rung, the figure the board was calibrated to. It does not move for this. */
+export function countryTopOnePercentNative(S, countryId) {
+  return tenantTopPayNative(S, countryId || S.country);
+}
+/* The households themselves, one set per country per year, seeded so they do not change under the player between two renders. */
+export function topTierHouseholds(S, countryId) {
+  const cid = countryId || S.country;
+  const anchor = countryTopOnePercentNative(S, cid);
+  if (!(anchor > 0)) return [];
+  const rng = candidateRng(seedFrom(`toptier|${cid}|${S.year}`));
+  /* the draw must not move when the player's household grows: the names come from the seed alone, never from who is already alive */
+  const taken = [];
+  const out = [];
+  for (let i = 0; i < TOP_TIER_SIZE; i += 1) {
+    const k = TOP_TIER_KINDS[i % TOP_TIER_KINDS.length];
+    /* ONE HOUSEHOLD AT THE TOP OF THE BAND AND THE REST IN THE BODY OF IT. The top of a distribution is a long tail, not a band: the
+       first household each year earns eight to ten times the anchor, the others two to five, and most of those sit near the bottom. */
+    const factor = i === 0 ? 8 + 2 * rng() : 2 + 3 * rng() * rng();
+    const incomeNative = Math.round(anchor * factor);
+    const gender = rng() < 0.5 ? 'm' : 'f';
+    const firstName = pickFirstName(cid, gender, rng, taken);
+    taken.push(firstName);
+    const familyName = pickFamilyName(cid, rng);
+    /* when they are looking: the top household looks in one month of the year, the others in about a quarter of them */
+    const lookMonths = [];
+    if (i === 0) { const a = 1 + Math.floor(rng() * 12); const b = 1 + Math.floor(rng() * 12); lookMonths.push(a); if (b !== a) lookMonths.push(b); }
+    else for (let m = 1; m <= 12; m += 1) if (rng() < 0.25) lookMonths.push(m);
+    out.push({
+      household: true,
+      householdKind: k.kind,
+      incomeSource: k.source,
+      jobTitle: k.title,
+      employer: k.kind === 'a business owner' ? 'their own company' : k.kind === 'a consultant' ? 'their own practice' : 'a firm in the city',
+      firstName,
+      familyName,
+      fullName: `${firstName} ${familyName}`,
+      gender,
+      age: 38 + Math.floor(rng() * 24),
+      incomeNative,
+      payLocal: Math.round(convertCurrency(incomeNative, cid, S.country, S.year)),
+      reliability: 55 + Math.floor(rng() * 41),
+      lookMonths,
+      anchorNative: anchor
+    });
+  }
+  return out;
+}
+/* Who is looking this month: the seeded set above, filtered to the months they are in the market. */
+export function topTierLooking(S, countryId) {
+  const m = Number(S.month) || 1;
+  return topTierHouseholds(S, countryId).filter(h => h.lookMonths.includes(m));
+}
+/* The most anyone in the country can carry, household or wage earner. The gate reads this, so a home only the top of the
+   distribution could take is not called unlettable. */
+export function countryTopIncomeNative(S, countryId) {
+  const cid = countryId || S.country;
+  const anchor = countryTopOnePercentNative(S, cid);
+  return Math.max(tenantTopPayNative(S, cid), Math.round(anchor * 10));
+}
+
 export function tenantLadder(S, prop) {
   const countryId = prop.country || S.country;
   const rentNative = effectiveMonthlyRentNative(S, prop);
@@ -420,8 +505,19 @@ export function tenantLadder(S, prop) {
 }
 export function tenantCandidateList(S, prop, n = 3) {
   const countryId = prop.country || S.country;
-  const { fits, rentNative } = tenantLadder(S, prop);
-  if (!fits.length) return [];
+  const { fits, rentNative, need } = tenantLadder(S, prop);
+  if (!fits.length) {
+    /* v676af - NO WAGE EARNER CAN CARRY THIS RENT, so the home waits for a household at the top of the distribution: only those
+       looking this month, and only those whose income actually carries the rent. An empty list here is not a broken market, it is
+       nobody in that tier looking yet, and the card says so. */
+    const lookers = topTierLooking(S, countryId).filter(h => h.incomeNative >= need);
+    return lookers.slice(0, n).map(h => ({
+      ...h,
+      wageNative: h.incomeNative,
+      rentNative,
+      rentSharePct: Math.round((rentNative / h.incomeNative) * 100)
+    }));
+  }
   const byWage = new Map();
   for (const c of fits) if (!byWage.has(c.wage)) byWage.set(c.wage, c);
   const wages = [...byWage.keys()].sort((a, b) => a - b);
@@ -483,6 +579,11 @@ export function openTenantSearch(S, prop) {
   if (!list.length) {
     const cObj = getCountry(prop.country || S.country);
     const need = tenantPayNeededNative(S, prop);
+    /* v676af - A RENT ONLY THE TOP OF THE DISTRIBUTION CAN CARRY IS NOT UNLETTABLE, IT IS SLOW. The household that could take it is
+       not looking this month, and the sentence says that rather than claiming nobody in the country earns enough. */
+    if (afford.carriedBy === 'household') {
+      return { ok: false, msg: `Nobody earning the ${formatMoney(Math.round(convertCurrency(need, prop.country || S.country, S.country, S.year)), S.country)} a month this home needs is looking in ${cObj.name} this month. A home at ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month waits for the household that can carry it; ask again next month.` };
+    }
     return { ok: false, msg: `Nobody in ${cObj.name} earns the ${formatMoney(Math.round(convertCurrency(need, prop.country || S.country, S.country, S.year)), S.country)} a month that ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} rent would need to be ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of their pay.` };
   }
   S.housing.tenantSearch = S.housing.tenantSearch || {};
@@ -528,6 +629,12 @@ export function signTenant(S, prop, cand, opts = {}) {
   });
   person.traits.reliability = reliability;
   person.career.wageModel = 1;
+  /* v676af - the card says which kind of household took the home, and it keeps saying it after they have signed */
+  if (cand.household) {
+    person.career.incomeSource = 'profit';
+    person.career.householdKind = cand.householdKind;
+    person.career.householdSource = cand.incomeSource;
+  }
   if (!S.people) S.people = {};
   S.people[person.id] = person;
 
@@ -541,6 +648,8 @@ export function signTenant(S, prop, cand, opts = {}) {
     jobTitle,
     employer,
     monthlyIncomeLocal: incomeLocal,
+    householdKind: cand.householdKind || null,
+    incomeSource: cand.household ? 'profit' : 'wage',
     reliability,
     relationship: randInt(S, 55, 80),
     monthsHere: 0,
@@ -600,6 +709,9 @@ export function findTenant(S, prop, opts = {}) {
   const list = tenantCandidateList(S, prop);
   if (!list.length) {
     const need = tenantPayNeededNative(S, prop);
+    if (afford.carriedBy === 'household') {
+      return { ok: false, msg: `Nobody earning the ${formatMoney(Math.round(convertCurrency(need, countryId, S.country, S.year)), S.country)} a month this home needs is looking in ${afford.countryName} this month. A home at ${formatMoney(afford.rentLocal, S.country)} a month waits for the household that can carry it; ask again next month.` };
+    }
     return { ok: false, msg: `Nobody in ${afford.countryName} earns the ${formatMoney(Math.round(convertCurrency(need, countryId, S.country, S.year)), S.country)} a month that ${formatMoney(afford.rentLocal, S.country)} rent would need to be ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of their pay.` };
   }
   const cand = list[Math.floor(rand(S) * list.length)];
