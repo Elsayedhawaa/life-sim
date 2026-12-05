@@ -241,7 +241,8 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   return { ok: true, msg: `Acquired ${prop.name}!`, prop };
 }
 
-function checkRealEstateResidencyUnlocks(S, prop) {
+/* v675 - exported so the thresholds can be tested directly against a home's grown value. */
+export function checkRealEstateResidencyUnlocks(S, prop) {
   /* v675 - A THRESHOLD TESTS WHAT THE HOME IS WORTH NOW, NOT WHAT IT COST. Both golden-visa rules below used to read
      nativeValue, which is the price in valueYear's money: a home bought in 1995 was judged by its 1995 price for ever, so
      its appreciation never crossed the line, and a home that had fallen in value still qualified. The value the owner
