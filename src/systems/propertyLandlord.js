@@ -45,7 +45,7 @@
 
 import { residentialGrossYield } from '../data/residentialYields.js';
 import { rand, randInt, clamp } from '../core/rng.js';
-import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState, computeNetWorthLocal, noteRepair } from '../core/schema.js';
+import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState, computeNetWorthLocal, noteRepair, MONTH_NAMES } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
@@ -726,7 +726,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     const dueIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1) + 1;
     const dueYear = Math.floor((dueIdx - 1) / 12);
     const dueMonth = ((dueIdx - 1) % 12) + 1;
-    recordJournal(S, `${t.name}'s lease on ${prop.name} ends next month. Answer by the ${dueMonth}/${dueYear} close or they leave.`, 'housing');
+    recordJournal(S, `${t.name}'s lease on ${prop.name} ends next month. Answer before ${MONTH_NAMES[dueMonth - 1]} ${dueYear} closes, or they leave.`, 'housing');
   }
 
   /* --- A cheap fix can break again. --- */
@@ -1283,7 +1283,7 @@ export function leaseRenewalDeadline(S, prop) {
   const idx = Number(l.renewalWaitFrom) || nowIdx;
   const year = Math.floor((idx - 1) / 12);
   const month = ((idx - 1) % 12) + 1;
-  return { idx, year, month, text: `Answer by the ${month}/${year} close or they leave.` };
+  return { idx, year, month, text: `Answer before ${MONTH_NAMES[month - 1]} ${year} closes, or they leave.` };
 }
 
 export function leaseRenewalScene(S, prop) {
@@ -1302,7 +1302,7 @@ export function leaseRenewalScene(S, prop) {
   const correctedHere = prop.rentStaleValue && staleMarketLocal !== rentLocal;
   const renewLocal = correctedHere ? staleMarketLocal : rentLocal;
   const raiseLocal = Math.round(renewLocal * 1.05);
-  const staleLine = correctedHere ? ` The game had this home's value wrong, so at this renewal the rent follows the corrected one: ${formatMoney(rentLocal, S.country)} a month becomes ${formatMoney(staleMarketLocal, S.country)}.` : '';
+  const staleLine = correctedHere ? ` This home's value was worked out wrongly, so at this renewal the rent follows the corrected one: ${formatMoney(rentLocal, S.country)} a month becomes ${formatMoney(staleMarketLocal, S.country)}.` : '';
   /* v676x - AN IMPOSSIBLE TENANCY IS SETTLED HERE. Ruling 3 keeps the 40% line at the door, so a sitting tenancy over it runs to its
      lease end - and then it cannot be renewed at a rent its tenant cannot carry. The card says the numbers (their pay, the share, the
      rent the home would let for) and offers the two honest ways out: let them go, or sell with them in place. */
@@ -1541,7 +1541,7 @@ export function correctedRentAtLeaseEvent(S, prop, L = normalizeLandlordState(S,
   const cid = prop.country || S.country;
   const beforeLocal = Math.round(convertCurrency(before, cid, S.country, S.year));
   const afterLocal = Math.round(convertCurrency(after, cid, S.country, S.year));
-  recordJournal(S, `The rent on ${prop.name} was worked out from a value the game had wrong, so it now follows the corrected one: ${formatMoney(beforeLocal, S.country)} a month becomes ${formatMoney(afterLocal, S.country)} from this lease.`, 'money');
+  recordJournal(S, `The rent on ${prop.name} was worked out from a value that was wrong, so it now follows the corrected one: ${formatMoney(beforeLocal, S.country)} a month becomes ${formatMoney(afterLocal, S.country)} from this lease.`, 'money');
   return { beforeLocal, afterLocal };
 }
 

@@ -34,7 +34,7 @@ const renew = (S, p) => { const L = normalizeLandlordState(S, p); L.lease.months
   renew(S, p);
   assert.equal(effectiveMonthlyRentNative(S, p), marketMonthlyRentNative(S, p), 'the rent in force is the market rent off the corrected value');
   assert.equal(p.rentStaleValue, undefined, 'the mark cleared');
-  assert.ok(S.journal.some(j => /worked out from a value the game had wrong/.test(String(j.text))), 'the diary says why, with both figures');
+  assert.ok(S.journal.some(j => /worked out from a value that was wrong, so it now follows the corrected one: [\d,]+ EGP a month becomes [\d,]+ EGP/.test(String(j.text))), 'the diary says why, with both figures');
 
   const settled = effectiveMonthlyRentNative(S, p);
   renew(S, p);
@@ -75,7 +75,7 @@ const renew = (S, p) => { const L = normalizeLandlordState(S, p); L.lease.months
   const card = S.activeScene;
   assert.ok(card && /^lease_renew_/.test(String(card.key)), 'the renewal card is up');
   const text = String(card.text).replace(/\s+/g, ' ');
-  assert.match(text, /had this home's value wrong, so at this renewal the rent follows the corrected one: [\d,]+ EGP a month becomes [\d,]+ EGP/, 'the card carries the correction with both figures: ' + text.slice(0, 300));
+  assert.match(text, /This home's value was worked out wrongly, so at this renewal the rent follows the corrected one: [\d,]+ EGP a month becomes [\d,]+ EGP/, 'the card carries the correction with both figures: ' + text.slice(0, 300));
   const before = text.match(/([\d,]+) EGP a month becomes ([\d,]+) EGP/);
   assert.ok(before && before[1] !== before[2], 'the two figures differ: ' + (before && before[0]));
   assert.ok(card.choices[0].label.includes(before[2]), 'the first button carries the corrected rent, not the old one: ' + card.choices[0].label);

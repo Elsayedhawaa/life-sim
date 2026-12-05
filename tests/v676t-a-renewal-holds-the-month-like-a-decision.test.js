@@ -29,7 +29,7 @@ assert.ok(dockBlocked(S), 'a waiting renewal holds the month the way a scene doe
 
 /* the deadline, in the game's own words, and the same on the card and on the panel */
 const due84 = leaseRenewalDeadline(S, S.housing.properties.find(p => p.id === 'prop_84'));
-assert.equal(due84.text, 'Answer by the 5/1998 close or they leave.', 'the answer is due by this month close');
+assert.equal(due84.text, 'Answer before May 1998 closes, or they leave.', 'the answer is due by this month close');
 assert.ok(S.activeScene.text.includes(due84.text), 'the card prints it');
 assert.ok(!/0 months left/.test(S.activeScene.text), 'and never claims a lease that has already run out');
 const due275 = leaseRenewalDeadline(S, S.housing.properties.find(p => p.id === 'prop_275'));
@@ -72,14 +72,14 @@ const warned = W.journal.slice(0, W.journal.length - before).map(j => j.text).fi
 assert.equal(warned.length, 1, 'the month the lease falls to one month left, one warning is written');
 assert.ok(warned[0].includes(tenantOf(W, 'prop_84')), 'naming the tenant');
 assert.ok(warned[0].includes(p84.name), 'and the property');
-assert.ok(/Answer by the 6\/1998 close or they leave\./.test(warned[0]), 'with the close the card will print');
+assert.ok(/Answer before June 1998 closes, or they leave\./.test(warned[0]), 'with the month the card will print');
 const mid = W.journal.length;
 W.month = 6;                                      /* the next month's tick, as the advance would run it */
 tickLandlordMonth(W, p84, null);                  /* 1 -> 0: the offer itself */
 assert.equal(W.journal.slice(0, W.journal.length - mid).filter(j => /ends next month/.test(j.text)).length, 0, 'and it is not repeated');
 const offer = W.activeScene || W.sceneQueue.find(q => q && q.key === 'lease_renew_prop_84_1');
 assert.ok(offer, 'the card is waiting');
-assert.ok(offer.text.includes('Answer by the 6/1998 close or they leave.'), 'and it prints the same close the warning named');
+assert.ok(offer.text.includes('Answer before June 1998 closes, or they leave.'), 'and it prints the same month the warning named');
 
 /* ---- the reply mark from a past term cannot silence this one, and a load keeps the card ---- */
 const R = openSave();
