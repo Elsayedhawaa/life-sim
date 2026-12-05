@@ -25,11 +25,23 @@ import {benefitsCost} from './businessBenefits.js';
    business model is built on (techBase). Client counts stay small (a few percent of the audience are the ones who pay), which is
    how a 1996 software shop actually looked: a dozen companies on retainer, not a million consumers. Consumer apps keep their
    small prices and stay a hard way to make money in an era before smartphones, which is true, not a bug. */
+/* v674h - WHO ACTUALLY PAYS. payRate used to read as "the share of the audience that pays", and the numbers were guesses (half of
+   every user of business software paying) that made a founder's revenue per head impossible. It is now sign-ups converting to paying
+   customers, and where a survey exists the figure is that survey's median:
+   - saas and ai 8%: ChartMogul, SaaS Conversion Report 2026 (Kyle Poyar, 4 February 2026), median free-to-paid conversion 8% across
+     200 B2B products - https://chartmogul.com/reports/saas-conversion-report/
+   - apps 2.2%: RevenueCat, State of Subscription Apps 2025, freemium download-to-paid median 2.18% at day 35 (hard paywall 12.11%) -
+     https://www.revenuecat.com/pdf/state-of-subscription-apps-2025.pdf
+   - games, marketplace and fintech keep their old numbers and are DESIGN ESTIMATES, not survey figures: no source was found for the
+     share of a game's buyers, a marketplace's users or a payments product's sign-ups that start paying, so they are labelled
+     estimates here rather than dressed up as sourced. social is an advertising product with no paying customers, so 0.
+   These are sign-up conversion rates, not trial-to-paid rates: a trial that converts is already inside the 8%. The prices below are
+   untouched by this change. */
 export const TECH_NICHES={
-saas:{label:'Small-business SaaS',product:'Booking & invoicing',model:'subscription',price:.18,cloud:.0006,market:40000,work:100,payRate:.5},
-apps:{label:'Personal productivity',product:'Personal planner',model:'subscription',price:.02,cloud:.0008,market:500000,work:90,payRate:.05},
+saas:{label:'Small-business SaaS',product:'Booking & invoicing',model:'subscription',price:.18,cloud:.0006,market:40000,work:100,payRate:.08},
+apps:{label:'Personal productivity',product:'Personal planner',model:'subscription',price:.02,cloud:.0008,market:500000,work:90,payRate:.022},
 games:{label:'Premium games',product:'Co-op strategy game',model:'sales',price:.04,cloud:.0006,market:300000,work:140,payRate:.35},
-ai:{label:'AI workflow tools',product:'Document assistant',model:'subscription',price:.28,cloud:.002,market:20000,work:150,payRate:.45},
+ai:{label:'AI workflow tools',product:'Document assistant',model:'subscription',price:.28,cloud:.002,market:20000,work:150,payRate:.08},
 social:{label:'Social & photo apps',product:'Photo-sharing community',model:'ads',price:.0006,cloud:.0005,market:2000000,work:120,payRate:0},
 marketplace:{label:'Online marketplace',product:'Local services marketplace',model:'fees',price:.05,cloud:.0008,market:60000,work:130,payRate:.3},
 fintech:{label:'Payments software',product:'Merchant payment dashboard',model:'fees',price:.1,cloud:.0008,market:30000,work:160,payRate:.1}
@@ -38,6 +50,51 @@ export const TECH_OFFICES=[{id:'home',label:'Home studio',seats:3,rent:0,setup:0
 /* v638 - ONE OWNER FOR A TECH FOUNDER'S ROOM. The office ladder above prices each rung as techBase x its rent, and this is the premises that rung writes: a move calls it, and so does the launch (businessEngine.js createBusiness and the launch card), so the rung the screen names, the premises the month charges and the rent the card quotes cannot be three figures. The ladder's multiples are design estimates, not sourced. */
 export function techOfficePremises(S,b,officeId='home'){const o=TECH_OFFICES.find(x=>x.id===officeId)||TECH_OFFICES[0];return{kind:o.id==='home'?'home':'rented',label:o.label,monthlyRentLocal:Math.round(techBase(S,b)*o.rent),conditionPct:95};}
 export function techBase(S,b){const c=b.figuresCurrency||S.country;return convertCurrency(eraSalary(getCountry(b.country||S.country).annualSalaryTiers2026.mid/12,b.country||S.country,S.year),b.country||S.country,c,S.year);}
+/* v674h - WHAT ONE PERSON CAN CARRY. Paying customers had no ceiling, so one founder with a good product reached about 655k of
+   revenue per head by month six and 5.5M by month eighteen, against a real median of 141k a year. The ceiling is the survey's own
+   number, and it is applied in paying accounts rather than in the price: accounts a person can carry = the band figure divided by
+   what one account is worth in a year, so revenue per head cannot exceed the band however good the product is, and the price and
+   the 1M band switch are not touched.
+   The bands are SaaS Capital's 2026 revenue-per-employee survey (15th annual, over 1,000 private SaaS companies, fielded March 2026,
+   published 30 July 2026 - https://www.saas-capital.com/blog-posts/revenue-per-employee-benchmarks-for-private-saas-companies/):
+   median revenue per employee 141,125 dollars across all companies, and 109,644 dollars for the 1M-3M ARR band.
+   The under-1M band figure, 71,429, is SINGLE-SOURCED: it comes from Threadgold Consulting reading SaaS Capital's band chart, and it
+   is not stated in text on SaaS Capital's own page (their chart is an image). It is kept because a sub-1M company really does carry
+   less revenue per head than a 1M-plus one, and it is labelled single-sourced here and wherever the band is named.
+   The value of one account is a DESIGN ESTIMATE and is deliberately the model's own price: one account is worth its monthly price for
+   twelve months, in the money the business earns, converted to dollars at the game's own rate. No outside account-value figure is
+   used: the Stripe SMB SaaS benchmark extraction was garbled and could not be re-read at source, so nothing from it is cited here.
+   Because the value comes from the price, the per-niche split (a 1,229 dollar SaaS seat and a 137 dollar app seat in 2026 USA) is the
+   existing design estimate in TECH_NICHES.price, not a new number.
+   The band switches at 1M of annual recurring revenue. A one-off sale (games) and an advertising audience (social) are not accounts
+   that recur, so the ceiling does not apply to them: a stated limit of this rule, not an oversight. */
+export const TECH_ARR_PER_EMPLOYEE={
+belowOneMillion:71429,   /* SINGLE-SOURCED: Threadgold Consulting quoting SaaS Capital's band chart; not in text on SaaS Capital's own page */
+atOrAboveOneMillion:141125 /* SaaS Capital 2026 survey, median revenue per employee, all companies */
+};
+export const TECH_ARR_BAND_SWITCH=1000000;
+/* v674h2 - THE RAMP IS A GAME DEVICE, NOT THE SURVEY. The two band figures are sourced and stay exactly as they are. What the survey
+   does not give is a step: it gives a median per band, and reading it as a cliff made the same five-person company double its paying
+   accounts between one month and the next when it crossed 1M, which no screen could explain. So between 500k and 1.5M of annual
+   recurring revenue the figure ramps straight from 71,429 to 141,125, flat below 500k and flat above 1.5M. The 500k and 1.5M ends
+   are this game's invention and are labelled as such; the two figures at the ends are the sourced ones. */
+export const TECH_ARR_RAMP={from:500000,to:1500000};
+export function techArrBandKey(arrUsd){return arrUsd>=TECH_ARR_BAND_SWITCH?'atOrAboveOneMillion':'belowOneMillion';}
+export function techArrPerEmployee(arrUsd){const a=Math.max(0,Number(arrUsd)||0);const lo=TECH_ARR_PER_EMPLOYEE.belowOneMillion,hi=TECH_ARR_PER_EMPLOYEE.atOrAboveOneMillion;
+if(a<=TECH_ARR_RAMP.from)return lo;if(a>=TECH_ARR_RAMP.to)return hi;return lo+(a-TECH_ARR_RAMP.from)/(TECH_ARR_RAMP.to-TECH_ARR_RAMP.from)*(hi-lo);}
+/* People in the startup, counted the way capacity counts them: the founder as the hours he actually works (16 a week is one person,
+   7 is 0.45), plus every employee at their rota share. A hired manager is in the staff list, so he is counted once. */
+export function techHeads(b,managed=true){const staff=(b.staff||[]).filter(e=>e&&e.role);const people=staff.reduce((v,e)=>v+staffFTE(e),0);const founder=managed&&!b.manager?(b.mode==='full_time'?1:.45):0;return Math.round((people+founder)*100)/100||1;}
+/* The ceiling itself: the band, the value of one account for a year, how many accounts one person can carry, and the accounts this
+   startup can have at its head count. Everything the screen and the tests quote comes from here, so the band named, the arithmetic
+   and the cap applied cannot be three different figures. */
+export function techPayingAccountCeiling(S,b,n,monthlyPriceLocal,unconstrainedPayers,managed=true){
+const cur=b.figuresCurrency||b.country||S.country;const toUsd=x=>convertCurrency(x,cur,'usa',S.year);
+const price=Math.max(0,Number(monthlyPriceLocal)||0),payers=Math.max(0,Number(unconstrainedPayers)||0);
+const arrUsd=toUsd(payers*price*12);const key=techArrBandKey(arrUsd);const perEmployee=techArrPerEmployee(arrUsd);
+const accountValueUsd=toUsd(Math.max(1,price)*12);const accountsPerHead=perEmployee/Math.max(1,accountValueUsd);
+const heads=techHeads(b,managed);const accounts=Math.floor(accountsPerHead*heads);
+return{key,perEmployee,arrUsd,accountValueUsd,accountsPerHead,heads,accounts,priceLocal:price};}
 export function initTech(S,b){if(b.tech)return b.tech;const base=techBase(S,b);b.tech={version:1,niche:null,stage:'idea',progress:0,quality:45,users:0,payers:0,price:Math.max(1,Math.round(base*.012)),cloud:Math.max(1,Math.round(base*.0015)),fixed:Math.max(1,Math.round(base*.08)),office:'home',focus:'balanced',lastMonth:null};b.monthlyCost=b.tech.fixed;return b.tech;}
 export function techAction(S,b,kind,value){if(!b||b.dead||!b.tech)return{ok:false,msg:'Choose a live tech startup.'};const t=b.tech,base=techBase(S,b),now=S.year*12+S.month;
  /* v576 - FUNDING IT IS HIS CHOICE, ON THIS SCREEN. The money leaves his own cash and appears in the reserve, the reserve is
@@ -55,7 +112,14 @@ export function techAction(S,b,kind,value){if(!b||b.dead||!b.tech)return{ok:fals
  return{ok:false,msg:'Unknown startup action.'};}
 function computeTechBaseMonth(S,b,taxFn,managed=true,world=1){const t=b.tech,now=S.year*12+S.month;if(t.lastMonth===now&&b.lastPL?.tech)return b.lastPL;tickEquipment(b,now);const op=tickOperating(S,b);const staff=b.staff||[],office=TECH_OFFICES.find(o=>o.id===t.office)||TECH_OFFICES[0],n=TECH_NICHES[t.niche],base=techBase(S,b);const dev=staff.filter(e=>['developer','cto'].includes(e.role)),design=staff.filter(e=>e.role==='designer'),sales=staff.filter(e=>['sales','marketing'].includes(e.role)),support=staff.filter(e=>['support','technician'].includes(e.role));const owner=managed&&!b.manager?(b.mode==='full_time'?16:7):0;const crowd=spacePlan(b).factor*equipmentPlan(b).factor*(b.managerRestFactor||1);const devPower=(op?.capacity||1)*(owner+dev.reduce((v,e)=>v+(e.skill||40)*.25*staffFTE(e),0)+design.reduce((v,e)=>v+(e.skill||40)*.1*staffFTE(e),0))*crowd*(managed?1:.2);
  const stageBefore=t.stage;if(n&&['prototype','beta'].includes(t.stage)){t.progress=Math.min(100,t.progress+devPower/(n.work/100));t.quality=Math.min(95,t.quality+devPower*.04);if(t.progress>=100){t.progress=0;t.stage=t.stage==='prototype'?'beta':'ready';}}
- if(n&&t.stage==='live'&&!b.siteNoManager){const usual=Math.max(1,base*n.price),ratio=t.price*(op?.price||1)*(competitionQuote(S,b)?.price||1)/usual;const capacity=Math.max(100,Math.round((owner+dev.reduce((n,e)=>n+staffFTE(e),0)*50+support.reduce((n,e)=>n+staffFTE(e),0)*100+20)*50*crowd*(op?.capacity||1)*(complianceQuote(S,b)?.capacity||1)));const churn=Math.max(.01,Math.min(.25,.065-activityValue(b,'retention',now)-(t.quality-45)*.0006-support.reduce((n,e)=>n+staffFTE(e),0)*.004+(ratio-1)*.06+(managed?0:.1)));const lost=Math.min(t.users,Math.round(t.users*churn));const saturation=Math.max(.03,1-(t.users+(t.otherSiteUsers||0))/n.market);const acquired=Math.max(0,Math.round((25+sales.reduce((n,e)=>n+staffFTE(e),0)*70+t.users*.09)*(t.focus==='growth'?1.6:1)*(op?.demand||1)*(competitionQuote(S,b)?.demand||1)*(customerQuote(S,b)?.demand||1)*Math.min(1,op?.capacity||1)*saturation*Math.max(.4,world)*(managed?1:.2)/Math.max(.5,ratio)));t.users=Math.min(capacity,t.users-lost+acquired);if(t.servers){const infra=settleServers(t,now,t.users);t.users=Math.max(0,t.users-infra.lost);t.servedUsers=infra.served;t.quality=Math.max(20,t.quality-(infra.unserved?Math.min(12,infra.unserved/Math.max(1,t.users)*20):0));}if(t.niche==='social'&&support.length<Math.floor(t.users/10000))t.quality=Math.max(20,t.quality-3);if(t.niche==='fintech'&&support.length===0)t.quality=Math.max(20,t.quality-1);t.payers=n.model==='sales'?Math.floor(Math.min(acquired,Math.max(0,capacity-t.users+acquired))*n.payRate):n.model==='ads'?0:Math.floor(t.users*n.payRate);if(t.servers)t.payers=Math.min(t.payers,Math.floor(t.servedUsers*n.payRate));t.billable=Math.floor((n.model==='ads'?Math.floor((t.servers?t.servedUsers:t.users)*.65):t.payers)*dataAvailability(t));t.quality=Math.max(20,Math.min(98,t.quality+devPower*(t.focus==='quality'?.08:.025)-t.users/Math.max(1,capacity)*.5));t.churn=churn;t.acquired=acquired;t.lost=lost;t.capacity=capacity;}else{if(!b.siteOnly)t.users=0;t.payers=0;t.billable=0;t.servedUsers=0;}
+ if(n&&t.stage==='live'&&!b.siteNoManager){const usual=Math.max(1,base*n.price),ratio=t.price*(op?.price||1)*(competitionQuote(S,b)?.price||1)/usual;const capacity=Math.max(100,Math.round((owner+dev.reduce((n,e)=>n+staffFTE(e),0)*50+support.reduce((n,e)=>n+staffFTE(e),0)*100+20)*50*crowd*(op?.capacity||1)*(complianceQuote(S,b)?.capacity||1)));const churn=Math.max(.01,Math.min(.25,.065-activityValue(b,'retention',now)-(t.quality-45)*.0006-support.reduce((n,e)=>n+staffFTE(e),0)*.004+(ratio-1)*.06+(managed?0:.1)));const lost=Math.min(t.users,Math.round(t.users*churn));const saturation=Math.max(.03,1-(t.users+(t.otherSiteUsers||0))/n.market);const acquired=Math.max(0,Math.round((25+sales.reduce((n,e)=>n+staffFTE(e),0)*70+t.users*.09)*(t.focus==='growth'?1.6:1)*(op?.demand||1)*(competitionQuote(S,b)?.demand||1)*(customerQuote(S,b)?.demand||1)*Math.min(1,op?.capacity||1)*saturation*Math.max(.4,world)*(managed?1:.2)/Math.max(.5,ratio)));t.users=Math.min(capacity,t.users-lost+acquired);if(t.servers){const infra=settleServers(t,now,t.users);t.users=Math.max(0,t.users-infra.lost);t.servedUsers=infra.served;t.quality=Math.max(20,t.quality-(infra.unserved?Math.min(12,infra.unserved/Math.max(1,t.users)*20):0));}if(t.niche==='social'&&support.length<Math.floor(t.users/10000))t.quality=Math.max(20,t.quality-3);if(t.niche==='fintech'&&support.length===0)t.quality=Math.max(20,t.quality-1);t.payers=n.model==='sales'?Math.floor(Math.min(acquired,Math.max(0,capacity-t.users+acquired))*n.payRate):n.model==='ads'?0:Math.floor(t.users*n.payRate);if(t.servers)t.payers=Math.min(t.payers,Math.floor(t.servedUsers*n.payRate));/* v674h2 - THE AUDIENCE STOPS WHERE THE PAYING CAPACITY STOPS. A company that cannot serve another customer stops paying to acquire
+   one, so the audience ceiling is the paying accounts the team can carry divided by the share of sign-ups that pay. Cloud stays
+   charged per served user, so cost and revenue now grow together and the month is decided by the margin instead of by an unbounded
+   free-user bill. This is the fix for the trap: without it, growth past the ceiling added cloud cost and no revenue. */
+if(n.model!=='ads'&&n.model!=='sales'){const ceiling=techPayingAccountCeiling(S,b,n,companyUnitPrice(S,b,t),t.payers,managed);
+const audienceCeiling=n.payRate>0?Math.floor(ceiling.accounts/n.payRate):Infinity;if(t.users>audienceCeiling)t.users=Math.max(0,audienceCeiling);
+ceiling.audienceCeiling=audienceCeiling;t.payCeiling=ceiling;const payingHere=Math.floor(t.users*n.payRate);
+if(t.payers>Math.min(ceiling.accounts,payingHere))t.payers=Math.min(ceiling.accounts,payingHere);}t.billable=Math.floor((n.model==='ads'?Math.floor((t.servers?t.servedUsers:t.users)*.65):t.payers)*dataAvailability(t));t.quality=Math.max(20,Math.min(98,t.quality+devPower*(t.focus==='quality'?.08:.025)-t.users/Math.max(1,capacity)*.5));t.churn=churn;t.acquired=acquired;t.lost=lost;t.capacity=capacity;}else{if(!b.siteOnly)t.users=0;t.payers=0;t.billable=0;t.servedUsers=0;}
  if(t.servers&&t.servers.lastMonth!==now)settleServers(t,now,0);const restoreRecipes=applyRecipeActivity(b,now);let lineResult=null,lineStaff=null;if(b.inputs)receiveInputs(b.inputs,now,id=>Math.abs(Math.sin(now*13.17+[...id].reduce((a,c)=>a+c.charCodeAt(0),0))));if(b.catalog){lineStaff=workforcePlan(b,b.catalog.items,Math.max(1000,t.users||0),{managed});lineResult=settleItemLedger(b.catalog,{month:now,capacity:Math.max(1000,t.users||0)*(op?.capacity||1)*crowd*(complianceQuote(S,b)?.capacity||1),demand:t.billable??t.payers??0,inputFactor:op?.input||1,priceFactor:(op?.customer[3]||1)*(competitionQuote(S,b)?.price||1),workforceFactor:lineStaff.factor,inputLedger:b.inputs,recipes:b.inputs?.recipes,meteredInputs:b.inputs?.metered});}
  const actualPrice=companyUnitPrice(S,b,t);const revenue=lineResult?lineResult.revenue:(t.billable??t.payers)*actualPrice,cloud=t.servers?(t.servers.last?.cost||0):t.users*Math.max(1,Math.round(t.cloud*(op?.input||1)*(1-activityValue(b,'cloud',now)))),fixed=t.fixed+(customerQuote(S,b)?.cost||0)+(complianceQuote(S,b)?.cost||0)+(competitionQuote(S,b)?.cost||0)+equipmentPlan(b).monthly+(op?.fixed||0)+(op?.incidentCost||0),wages=staff.reduce((v,e)=>v+(e.wageLocal||0),0)+benefitsCost(b),rent=b.premises?.monthlyRentLocal||0,manager=b.manager?.wage||0;const costs=wages+rent+manager+cloud+fixed+(lineResult?.variableCost||0),profit=revenue-costs,ti=taxFn(S,profit),net=profit-ti.tax;const fundingUsed=Math.min(t.reserve||0,Math.max(0,-net));t.reserve=Math.max(0,(t.reserve||0)-fundingUsed);const investorDistribution=Math.round(Math.max(0,net)*(t.investorShare||0)/100);restoreRecipes();const pl={equipmentFactor:equipmentPlan(b).factor,year:S.year,month:S.month,name:b.name,typeId:b.typeId,tech:true,revenue,wages,rent,manager,remote:0,other:cloud+fixed+(lineResult?.variableCost||0),costs,profit,tax:ti.tax,taxLabel:ti.label,net,investorDistribution,fundingUsed,cloud,fixed,payers:t.payers,users:t.users,price:actualPrice,...(lineResult?{catalog:true,lines:lineResult.rows,workforce:lineStaff,capacityUsed:lineResult.capacityUsed,variableCost:lineResult.variableCost}:{} )};t.burn=Math.max(0,-net);t.bookings=revenue;t.lastMonth=now;t.stageBefore=stageBefore;b.lastPL=pl;b.history||=[];b.history.push(pl);if(b.history.length>24)b.history=b.history.slice(-24);b.retainedEarnings=(b.retainedEarnings||0)+net-investorDistribution;b._monthlyFoldMonth=now;b.monthlyRev=revenue;return pl;}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
