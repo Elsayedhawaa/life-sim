@@ -253,6 +253,16 @@ export const COMMERCIAL_MARKET = {
       shop: { rentPerSqm: 7783, basis: 'asking', source: 'AtHome, 50 tsubo and under rental shop listings, Tokyo nine areas, Apr-Sep 2025, median asking ground-floor rent 25,729 JPY a tsubo a month, / 3.30579', date: '2025-H1' }
     }
   },
+  /* v706 - PARIS SHOPS. Point de Vente's March 2026 reading of the Paris commercial market puts the median observed rent on
+     a Paris shop at 43.62 EUR a square metre a month (about 523 a year), against an ILC of 137.09 in the third quarter of
+     2025. It is a median of what shops actually pay, not a prime pitch: the axes the article names as prime are the ones the
+     row leaves out. Paris is the only French city with a sourced row, so Lyon, Marseille, Toulouse and Bordeaux stay closed.
+     https://www.pointdevente.fr/fr/actualites/l-immobilier-commercial-a-paris-analyse-point-de-vente-de-mars-2026-a648 */
+  fra_2026: {
+    paris: {
+      shop: { rentPerSqm: 43.62, basis: 'asking', source: 'Point de Vente, Paris commercial market, March 2026, median observed shop rent 43.62 EUR a sq m a month (about 523 a year)', date: '2026-03' }
+    }
+  },
   deu_2026: {
     berlin: {
       office: { rentPerSqm: 26.9, basis: 'asking', source: 'Angermann, Berlin office market report, full-year 2025, average rent 26.90 EUR a sq m a month against a 46.10 prime', date: '2025' }

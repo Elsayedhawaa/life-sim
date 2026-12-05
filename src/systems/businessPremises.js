@@ -560,7 +560,10 @@ export function commercialRentPerSqm(S, city, countryId, use) {
      rent is moved the same way and the two ends of one card are finally in the same money. */
   const era = eraFactor(countryId, S.year);
   const row = commercialFor(countryId, key, use);
-  if (row && Number(row.rentPerSqm) > 0) return { perSqm: Math.max(1, Math.round(row.rentPerSqm * era)), basis: row.basis || 'asking', source: row.source || '' };
+  /* v706 - THE CARD SAYS WHICH KIND OF RENT IT IS. commercialFor answers from the city row, then from the country's
+     national row; a player renting in Edinburgh or Istanbul on a national figure must read that it is a national figure
+     and not a city rate (parent's ruling, 5 Dec 2026), so the row's own coverage travels with the rate. */
+  if (row && Number(row.rentPerSqm) > 0) return { perSqm: Math.max(1, Math.round(row.rentPerSqm * era)), basis: row.basis || 'asking', source: row.source || '', national: !!row.national };
   /* v703 - THE SANAD BRANCH IS GONE: the figure it held in code is a row in the Egyptian sheet now, for each of the three
      cities, at the same number this branch produced. A rent that only exists in a branch is a rent no table shows, which is
      how a country ends up looking like it has no industrial row at all. */
@@ -652,6 +655,10 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
       : ((marketShopRow && Number(marketShopRow.perSqmMonth) > 0 && (fam.id === 'shop' || !sheetRate))
           ? { perSqm: Math.max(1, Math.round(Number(marketShopRow.perSqmMonth) * eraFactor(countryId, S.year) * 100) / 100), basis: marketShopRow.basis || 'asking', source: marketShopRow.source || '', place: marketShopRow.place || '' }
           : sheetRate);
+    /* v706 - a rate that came off the country's national row is labelled as national on the unit, and a rate that came off
+       a city row (the sheet's own city rows, the Boxpod city medians) is not. The label travels onto the signed lease, so the
+       Places tab reads the same words the launch card did. */
+    const nationalRate = !!(rate && rate.national);
     const fallback = { shop: 300 / 45, office: 450 / 60, industrial: 650 / 180 }[fam.use] || 300 / 45;
     /* v699 - A LICENSED PRACTICE'S FLOOR COMES FROM ITS LAWYERS. The office family's fixed rungs stop at 400 m2 and its first
        rung is a 30 m2 consulting room, so a practice would have opened in one room or in a shop; the unit below is the whole
@@ -673,7 +680,8 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
         family: fam.id,
         sizeKey: sz.key,
         city,
-        label: sz.label,
+        label: nationalRate ? `${sz.label}, national average rent` : sz.label,
+        rentCoverage: nationalRate ? 'national' : 'city',
         areaM2: sz.areaM2,
         levelCap: sz.levelCap,
         rentPerSqm: perSqm,
