@@ -2466,6 +2466,10 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   let overheadLines = null;
   let stockLine = null;
   let stockShare = 0;
+  /* v676bl - THE TRADE'S OWN COST, NAMED. A trade with no shelf pays the part of its catalogue cost that is not the floor's
+     overheads - what it buys and the services it runs on - and that figure was only ever visible as a remainder inside
+     "other". It is carried on the month now so the card can print it as a line with a name instead of a plug. */
+  let tradeCostOut = null;
   if (cat && cat.cogs != null) {
     const oh = businessOverheads(S, biz, { takings: revenue, goods: cat.cogs, spoilage: cat.spoilage });
     overheadLines = oh.lines;
@@ -2500,6 +2504,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
         } catch (e) { refOverheads = 0; }
       }
       tradeCost = Math.max(0, Math.round((Number(otherBase) || 0) - refOverheads));
+      tradeCostOut = tradeCost;
     }
     other = Math.max(0, Math.round(stockLine + tradeCost + oh.total + (cat ? cat.cogsDelta : 0)));
   } else {
@@ -2533,7 +2538,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        by side has to be able to tell */
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
-    revenue, rent, wages, other, courier, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
+    revenue, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
     variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }

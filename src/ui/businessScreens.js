@@ -2128,15 +2128,34 @@ export function renderLaunchScreen(S, bp, uiState) {
   /* the rows are the settle's own lines, and the bottom line is their sum: whatever the month charges beyond goods, wages,
      the manager and rent goes in one named line, so the card can never print a total that is not its parts */
   const pmSafety = pm ? Math.round(Number(pm.safetyCost) || 0) : 0;
-  const pmOther = pm ? Math.round((Number(pm.revenue) || 0) - (Number(pm.goods) || 0) - (Number(pm.wages) || 0) - (Number(pm.manager) || 0) - (Number(pm.rent) || 0) - pmSafety - (Number(pm.net) || 0)) : 0;
+  /* v676bl - EVERY COST ROW IS A FIELD THE ENGINE SET, NOT A REMAINDER. The old single row was "whatever is left", so it
+     printed the power, repairs, insurance, card and waste bill WITH the month's tax inside it and net of staff savings: on the
+     fruit stall it read 6,521 where the bill is 4,653 and the tax 3,005. The rows are now the named overhead lines, the trade's
+     own cost (what it buys and the services it runs on), its tax, its staff savings as a credit, and - only when the engine
+     charged something with no name - a named remainder, computed last so the rows still add to the bottom line. */
+  const pmBillLines = pm && Array.isArray(pm.overheads) ? pm.overheads : [];
+  const pmBill = pmBillLines.reduce((a, l) => a + (Number(l.amount) || 0), 0);
+  const pmTax = pm ? Math.round(Number(pm.tax) || 0) : 0;
+  const pmSavings = pm ? Math.round(Number(pm.staffSavings) || 0) : 0;
+  const pmTradeCost = pm ? Math.round(Number(pm.tradeCost) || 0) : 0;
+  const pmGoods = pm ? Math.round(Number(pm.goods) || 0) : 0;
+  const sellsStock = !!(stockPlan && stockPlan.ok);
+  const pmOther = pm ? Math.round((Number(pm.revenue) || 0) - pmGoods - (Number(pm.wages) || 0) - (Number(pm.manager) || 0) - (Number(pm.rent) || 0) - pmSafety - pmBill - pmTradeCost - pmTax + pmSavings - (Number(pm.net) || 0)) : 0;
+  /* a zero inside a bill's breakdown is not a charge: the lines that cost nothing are left out of the words */
+  const billBasis = pmBillLines.filter(l => Math.round(Number(l.amount) || 0) > 0).map(l => `${l.label} ${money(S, Math.round(Number(l.amount) || 0), country)}`).join(' · ');
   const districtMonth = pm ? `
       ${row('Takings, first month', money(S, pm.revenue, country), 'strong', districtQuote.district ? `${Math.round(100 * pm.revenue / Math.max(1, districtQuote.door))}% of the ${money(S, districtQuote.door, country)} the street trades once it knows the shop` : '')}
-      ${row('Goods for what it sells', money(S, pm.goods, country))}
+      ${pmGoods > 0 ? row('Goods for what it sells', money(S, pmGoods, country))
+        : (sellsStock ? row('Goods for what it sells', 'not priced yet', '', 'this trade sells stock and the month charges nothing for it, so the figures below are its costs alone') : '')}
       ${row('Payroll', money(S, pm.wages, country), '', `${(preview.biz.staff || []).length} on the payroll`)}
       ${(pm.manager || 0) > 0 ? row('Manager', money(S, pm.manager, country)) : ''}
       ${row('Rent', money(S, pm.rent, country), '', districtQuote.unit ? districtQuote.unit.label : '')}
       ${pmSafety ? row('Robbery loss', money(S, pmSafety, country), '', 'taken, after what security stopped') : ''}
-      ${pmOther ? row('Power, repairs, insurance, card, waste and the rest', money(S, pmOther, country)) : ''}
+      ${pmBill > 0 ? row('Overheads', money(S, pmBill, country), '', billBasis) : ''}
+      ${pmTradeCost > 0 ? row('Trade costs', money(S, pmTradeCost, country), '', 'what this trade buys and the services it runs on, from the catalogue cost for the trade') : ''}
+      ${pmTax > 0 ? row('Tax', money(S, pmTax, country)) : ''}
+      ${pmSavings > 0 ? row('Staff savings', signed(S, -pmSavings, country), '', 'what the rota saved against the reference crew') : ''}
+      ${pmOther ? row('Other charges', money(S, pmOther, country)) : ''}
       ${row('A month', signed(S, Math.round(pm.net), country), pm.net < 0 ? 'neg' : 'total')}
       ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, moved out of the shop's cash into stock`) : ''}
       ${pm && Number(pm.shelfPaidFromMonth) > 0 ? row('Kept in the shop for stock', money(S, pm.shelfPaidFromMonth, country), '', 'paid for the shelf out of the first month, before it reached you') : ''}
@@ -2181,8 +2200,8 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${stockNote}
     ${rentNote}
     ${staffNote}
-    ${company ? '' : `${sectionHead('Where it trades')}
-    ${districtRows}
+    ${company ? '' : `${districtRows ? `${sectionHead('Where it trades')}
+    ${districtRows}` : ''}
     ${sectionHead('The month')}
     ${pm ? districtMonth : opens(headMonth)}`}
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
