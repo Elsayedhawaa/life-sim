@@ -45,7 +45,7 @@ const pre=[];
 for(const [c,S] of seen){const a=[...S];for(const x of a)for(const z of a){if(x>=z)continue;const A=norm(x),B=norm(z);if(!A.length||!B.length)continue;const [sh,lo]=A.length<=B.length?[A,B]:[B,A];if(sh.join('').length>=3&&lo.slice(0,sh.length).join(' ')===sh.join(' ')&&!DISTINCT.has(x+'|'+z))pre.push(`${c}: "${x}" and "${z}"`);}}
 check('no country shows one employer under a short and a full spelling',pre.length===0,pre.slice(0,6).join(' ; '));
 check('no alias is ever shown',shown.length===0,shown.join(';'));
-check('the table has 34 aliases and no target is itself an alias',EMPLOYER_ONE_NAME.length===34&&EMPLOYER_ONE_NAME.every(([a,t])=>a!==t&&!EMPLOYER_ONE_NAME.some(r=>r[0]===t)));
+check('the table has 35 aliases and no target is itself an alias',EMPLOYER_ONE_NAME.length===35&&EMPLOYER_ONE_NAME.every(([a,t])=>a!==t&&!EMPLOYER_ONE_NAME.some(r=>r[0]===t))); /* era-c1 0049c added King Faisal Hospital -> King Faisal Specialist Hospital, so the count is 35 */
 check('each alias reads as its target in every year 1960-2026',EMPLOYER_ONE_NAME.every(([a,t])=>{for(let y=1960;y<=2026;y++)if(employerDisplayName(a,y)!==t||employerDisplayName(t,y)!==t)return false;return true;}));
 check('Amazon, Enppi, Dar Al-Handasah, Phillips Academy read bare',employerDisplayName('Amazon (retail)',2010)==='Amazon'&&employerDisplayName('Enppi (petroleum)',2010)==='Enppi'&&employerDisplayName('Dar Al-Handasah (Arch.)',2010)==='Dar Al-Handasah'&&employerDisplayName('Andover (Phillips Academy)',2010)==='Phillips Academy');
 check('Meta still reads Facebook (Meta) before 2021 (dated rename untouched)',employerDisplayName('Meta',2015)==='Facebook (Meta)'&&employerDisplayName('Meta',2022)==='Meta');

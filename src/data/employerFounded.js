@@ -468,6 +468,8 @@ export const EMPLOYER_ONE_NAME = [
   ['Dar Al Fouad', 'Dar Al Fouad Hospital'],
   ['Cravath', 'Cravath, Swaine & Moore'],
   ['Matouk Bassiouny', 'Matouk Bassiouny & Hennawy'],
+  /* era-c1 0049c: one hospital, one name. The sau hospitals pool carries "King Faisal Hospital", while the career engine's fallback list and the medicine institution list carry "King Faisal Specialist Hospital". They are the one institution at kfshrc.edu.sa/en/about-us ("Since 1975, we have set the standard for outstanding clinical care"), so the short pool spelling reads the full name and a board never prints two names for one hospital. The founding gate runs before this mapping, so both spellings keep their 1975 row. */
+  ['King Faisal Hospital', 'King Faisal Specialist Hospital'],
   ['Blake Cassels', 'Blake, Cassels & Graydon'],
   ['Tesco', 'Tesco plc'],
   ['Costco', 'Costco Wholesale'],

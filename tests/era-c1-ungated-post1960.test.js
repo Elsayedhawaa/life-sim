@@ -24,12 +24,15 @@ const ROWS = {
   Enppi: [1978, 'egy', 'petroleum_energy'],
   'Panda Retail Company': [1978, 'sau', 'trades'],
   'Bain UK': [1973, 'gbr', 'consulting'],
-  'King Faisal Hospital': [1975, 'sau', 'surgery'],
+  /* era-c1 0049c: the sau hospitals pool carries this hospital as "King Faisal Hospital" and the board shows the full
+     name (EMPLOYER_ONE_NAME), so the name the board offers is the full one. Both spellings keep the 1975 row. */
+  'King Faisal Specialist Hospital': [1975, 'sau', 'surgery'],
   'King Fahd Medical City': [2004, 'sau', 'surgery'],
   'BCG UK': [1963, 'gbr', 'consulting'],
   'Capgemini UK': [1967, 'gbr', 'consulting'],
 };
 for (const [name, [year]] of Object.entries(ROWS)) assert.equal(employerFoundedYear(name), year, name);
+assert.equal(employerFoundedYear('King Faisal Hospital'), 1975, 'the short pool spelling keeps the same 1975 row (era-c1 0049c)');
 // Two pool spellings of one firm: the gate runs before the one-name mapping, so both carry the year.
 assert.equal(employerFoundedYear('Enppi (petroleum)'), 1978, 'Enppi (petroleum)');
 for (const [name, [year, country, track]] of Object.entries(ROWS)) {
