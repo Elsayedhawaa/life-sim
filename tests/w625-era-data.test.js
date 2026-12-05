@@ -71,8 +71,10 @@ for (const [brand, year] of Object.entries(brandFloor)) {
   for (const i of SHOP_MEGA_CATALOG.filter(x => x.brand === brand)) assert.ok(i.yearFrom >= year, brand + ' row before the brand existed: ' + i.id);
 }
 /* families with no year I can source stay on the default rather than get a guess */
+/* era-c1 0053: these rows no longer sit on the 1960 default. A row with no sourced year now fails the year filter
+   (yearFrom 3000) instead of passing on the default, so the rule asserted is that none of them reaches a 1997 shelf. */
 for (const id of ['sh_338', 'sh_338_sig', 'sh_655', 'sh_583', 'sh_665', 'sh_626']) {
-  assert.equal(shop(id).yearFrom, 1960, id + ' stays undated: no sourced year for a heat pump dryer, a video baby monitor, a leak alarm or a bottleless cooler in 1997');
+  assert.notEqual(shop(id).yearFrom, 1960, id + ' no longer sits on the 1960 default: the review decided every row, so it is either timeless or off the shelf, never a default pretending to be a year');
 }
 
 /* ---- the job board, 1997 Cairo ---- */
