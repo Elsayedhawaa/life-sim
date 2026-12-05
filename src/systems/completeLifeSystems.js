@@ -33,7 +33,7 @@ import { holdsDegree, sameQualification } from './qualifications.js';
 import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
-import { setPropertyValueLocal, addPropertyImprovementNative, scalePropertyValue } from './propertyValue.js';
+import { setPropertyValueLocal, addPropertyImprovementNative, propertyValueLocal, scalePropertyValue } from './propertyValue.js';
 import { ONLINE_BIKE } from '../data/supermarketOnline.js';
 import { findVentureRow, ventureRepriced } from './businessEngine.js';
 import { usedListings } from './usedCars.js';
@@ -242,13 +242,18 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
 }
 
 function checkRealEstateResidencyUnlocks(S, prop) {
+  /* v675 - A THRESHOLD TESTS WHAT THE HOME IS WORTH NOW, NOT WHAT IT COST. Both golden-visa rules below used to read
+     nativeValue, which is the price in valueYear's money: a home bought in 1995 was judged by its 1995 price for ever, so
+     its appreciation never crossed the line, and a home that had fallen in value still qualified. The value the owner
+     computes for this year, converted into the home's own country and including the improvements, is the number read. */
+  const grownNativeValue = Math.round(convertCurrency(propertyValueLocal(S, prop), S.country, prop.country, S.year));
   /* Saudi Arabia 4,000,000 SAR Mortgage-Free Residential Property -> Real Estate Owner Premium Residency! */
   if (
     prop.country === 'sau' &&
     S.year >= 2024 &&
     !S.legal.citizenships.includes('sau') &&
     prop.monthsLeft === 0 &&
-    prop.nativeValue >= 4000000
+    grownNativeValue >= 4000000
   ) {
     if (S.country === 'sau') {
       transitionResidency(S, 'golden_visa', { permitName: 'Saudi Real-Estate Premium Residency (Iqama Mumayaza)', expiresYear: null, force: true });
@@ -261,7 +266,7 @@ function checkRealEstateResidencyUnlocks(S, prop) {
     prop.country === 'uae' &&
     S.year >= 2019 &&
     !S.legal.citizenships.includes('uae') &&
-    prop.nativeValue >= 2000000
+    grownNativeValue >= 2000000
   ) {
     if (S.country === 'uae') {
       transitionResidency(S, 'golden_visa', { permitName: '10-Year UAE Real-Estate Golden Visa', expiresYear: S.year + 10, force: true });
