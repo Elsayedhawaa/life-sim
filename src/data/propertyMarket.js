@@ -223,6 +223,55 @@ export const COMMERCIAL_MARKET = {
       office: { rentPerSqm: 29.5, basis: 'asking', source: 'CommercialCafe, US average office asking rent 32.86 USD a sq ft a year full-service equivalent, December 2025, x 10.7639 / 12', date: '2025-12' },
       shop: { rentPerSqm: 22.4, basis: 'asking', source: 'Cushman & Wakefield US Retail MarketBeat Q3 2025, national asking rent 25.01 USD a sq ft a year, x 10.7639 / 12', date: '2025-Q3' }
     }
+  },
+  /* v702 - THE UNITED KINGDOM'S ROWS, FROM THE SAME INDEX THE SHOP ROWS ALREADY USE. Boxpod Rent Index, December 2026:
+     median asking rent on UK listings that carry both a rent and a size, per square foot per year, from 7,326 listings.
+     United Kingdom offices GBP 16.00 (2,779 listings), shops GBP 17.46 (1,554), industrial GBP 9.54 (2,726); by city,
+     Manchester offices 15.09, shops 20.15, industrial 8.80 from 153 listings, London 35.00 / 27.30 / 21.01, Birmingham
+     18.00 / 15.11 / 9.30, Bristol 20.92 / 22.60 / 10.18, Cambridge 20.77 / 21.52 / 10.14, Edinburgh shops 18.67 from 22
+     listings with no office or industrial median published for the city.
+     https://www.boxpodcommercialproperty.co.uk/rent-index
+     RENTS HERE ARE PER SQUARE METRE PER MONTH, so every figure is the annual one x 10.7639 / 12. The shop rows repeat the
+     two values CITY_SHOP already carries (Manchester 18.07, Edinburgh 16.75) so one city cannot have two shop rents; the
+     shop family still reads shopRentFor first, and this row is what answers for London, Birmingham, Bristol and Cambridge,
+     which had no row at all.
+     EDINBURGH HAS NO OFFICE OR INDUSTRIAL MEDIAN: the index publishes neither for the city, so those uses fall to the
+     national row below rather than to a guess, which is the second level the parent ruled for on 5 Dec 2026.
+     BASIS: median asking rent on live listings, not a prime headline and not a valuation convention. */
+  gbr_2026: {
+    london: {
+      office: { rentPerSqm: 31.39, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, London median asking office rent GBP 35.00 a sq ft a year on 618 listings, x 10.7639 / 12', date: '2026-12' },
+      shop: { rentPerSqm: 24.49, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, London median asking shop rent GBP 27.30 a sq ft a year on 618 listings, x 10.7639 / 12', date: '2026-12' },
+      industrial: { rentPerSqm: 18.85, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, London median asking industrial rent GBP 21.01 a sq ft a year on 618 listings, x 10.7639 / 12', date: '2026-12' }
+    },
+    manchester: {
+      office: { rentPerSqm: 13.54, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Manchester median asking office rent GBP 15.09 a sq ft a year on 153 listings, x 10.7639 / 12', date: '2026-12' },
+      shop: { rentPerSqm: 18.07, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Manchester median asking shop rent GBP 20.15 a sq ft a year on 153 listings, x 10.7639 / 12', date: '2026-12' },
+      industrial: { rentPerSqm: 7.89, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Manchester median asking industrial rent GBP 8.80 a sq ft a year on 153 listings, x 10.7639 / 12', date: '2026-12' }
+    },
+    edinburgh: {
+      shop: { rentPerSqm: 16.75, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Edinburgh median asking shop rent GBP 18.67 a sq ft a year on 22 listings, x 10.7639 / 12', date: '2026-12' }
+    },
+    birmingham: {
+      office: { rentPerSqm: 16.15, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Birmingham median asking office rent GBP 18.00 a sq ft a year on 151 listings, x 10.7639 / 12', date: '2026-12' },
+      shop: { rentPerSqm: 13.55, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Birmingham median asking shop rent GBP 15.11 a sq ft a year on 151 listings, x 10.7639 / 12', date: '2026-12' },
+      industrial: { rentPerSqm: 8.34, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Birmingham median asking industrial rent GBP 9.30 a sq ft a year on 151 listings, x 10.7639 / 12', date: '2026-12' }
+    },
+    bristol: {
+      office: { rentPerSqm: 18.77, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Bristol median asking office rent GBP 20.92 a sq ft a year on 151 listings, x 10.7639 / 12', date: '2026-12' },
+      shop: { rentPerSqm: 20.27, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Bristol median asking shop rent GBP 22.60 a sq ft a year on 151 listings, x 10.7639 / 12', date: '2026-12' },
+      industrial: { rentPerSqm: 9.13, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Bristol median asking industrial rent GBP 10.18 a sq ft a year on 151 listings, x 10.7639 / 12', date: '2026-12' }
+    },
+    cambridge: {
+      office: { rentPerSqm: 18.63, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Cambridge median asking office rent GBP 20.77 a sq ft a year on 113 listings, x 10.7639 / 12', date: '2026-12' },
+      shop: { rentPerSqm: 19.30, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Cambridge median asking shop rent GBP 21.52 a sq ft a year on 113 listings, x 10.7639 / 12', date: '2026-12' },
+      industrial: { rentPerSqm: 9.10, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, Cambridge median asking industrial rent GBP 10.14 a sq ft a year on 113 listings, x 10.7639 / 12', date: '2026-12' }
+    },
+    _national: {
+      office: { rentPerSqm: 14.35, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, United Kingdom median asking office rent GBP 16.00 a sq ft a year on 2,779 listings, x 10.7639 / 12', date: '2026-12' },
+      shop: { rentPerSqm: 15.66, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, United Kingdom median asking shop rent GBP 17.46 a sq ft a year on 1,554 listings, x 10.7639 / 12', date: '2026-12' },
+      industrial: { rentPerSqm: 8.56, basis: 'asking', source: 'Boxpod Rent Index, Dec 2026, United Kingdom median asking industrial rent GBP 9.54 a sq ft a year on 2,726 listings, x 10.7639 / 12', date: '2026-12' }
+    }
   }
 };
 
@@ -593,10 +642,15 @@ export function commercialFor(country, city, use) {
   if (!sheet) return null;
   /* v697 - THE CITY ROW FIRST, THEN THE COUNTRY'S NATIONAL ROW, AND ONLY THEN NOTHING. A country whose rents are sourced
      nationally (the United States) carries one row under _national; a city row, when one is ever sourced, answers first. */
-  const district = (sheet[cityId(city)] || sheet[cityId(city)] === 0 ? sheet[cityId(city)] : null) || sheet._national || null;
-  if (!district) return null;
-  const row = district[use];
-  return row ? { ...row, city: cityId(city), use, national: district === sheet._national } : null;
+  const cityRow = sheet[cityId(city)] || null;
+  /* v702 - A CITY ROW THAT DOES NOT CARRY THIS USE FALLS TO THE NATIONAL ROW, NOT TO NOTHING. Edinburgh's shop median is
+     published and its office and industrial medians are not, so the city answered for one use and refused the other two
+     while the country's own national office and industrial rows sat right there. The order is the parent's ruling of 5 Dec
+     2026: city row first, the national row second, and only then nothing. */
+  const row = (cityRow && cityRow[use]) || (sheet._national && sheet._national[use]) || null;
+  if (!row) return null;
+  const national = !(cityRow && cityRow[use]);
+  return { ...row, city: cityId(city), use, national };
 }
 
 /* The cost sheet for one build type. No fallback between types: an office with no commercial sheet returns null. */
