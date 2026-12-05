@@ -4870,7 +4870,10 @@ function renderCompoundsSubtabHtml(S, uiState) {
 
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px">
         <button class="btn btn-sm ${affordableOnly ? 'btn-navy' : ''}" data-action="toggle-affordable-only">${affordableOnly ? '✓ What cash buys today' : 'Filter to what cash buys today'}</button>
-        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}, ${cashDevs.length} of ${filteredDevs.length} deposits within reach with cash today. This does not check monthly affordability.</span>
+        ${/* v676db - A COUNT OF NOTHING IS NOT A COUNT. With the filter on and nothing in reach, the line read "0 of 24 deposits
+              within reach" above a card that is not one of the 24 - a count describing something that is not on the screen, and the
+              fallback card below already says what it is. The line carries the cash alone in that case (parent ruling, 6 Dec 2026). */''}
+        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}${(affordableOnly && cashDevs.length === 0) ? '.' : `, ${cashDevs.length} of ${filteredDevs.length} deposits within reach with cash today. This does not check monthly affordability.`}</span>
       </div>
       ${renderCompareTableHtml(S, uiState, compareKeys)}
       ${cheapestNote ? `<p class="muted" style="font-size:0.85rem">${esc(cheapestNote)}</p>` : ''}
@@ -5013,7 +5016,8 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px">
         <button class="btn btn-sm ${affordableOnly ? 'btn-navy' : ''}" data-action="toggle-affordable-only">${affordableOnly ? '✓ What cash buys today' : 'Filter to what cash buys today'}</button>
-        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}, ${cashPlots.length} of ${plots.length} prices within reach with cash today. Building costs extra.</span>
+        ${/* v676db - the same ruling on the land list: a zero count over the fallback plot is dropped, and the line keeps the cash. */''}
+        <span class="muted" style="font-size:0.82rem">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}${(affordableOnly && cashPlots.length === 0) ? '.' : `, ${cashPlots.length} of ${plots.length} prices within reach with cash today. Building costs extra.`}</span>
       </div>
       ${renderCompareTableHtml(S, uiState, compareKeys)}
       ${cheapestNote ? `<p class="muted" style="font-size:0.85rem">${esc(cheapestNote)}</p>` : ''}
