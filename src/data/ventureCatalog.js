@@ -102,16 +102,16 @@ export const VENTURE_CATALOG = [
        575,000 EGP at 2026 prices, roughly 490 items a day), which is the rule this file states for every venture. */
     ventureId: 'retail',
     items: [
-      { id: 'laundry',    label: 'Laundry liquid',      priceUsd2026: 1.10, unitCostUsd2026: 0.73, baselineUnitsPerMonth: 2290, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'dish',       label: 'Dishwashing liquid',  priceUsd2026: 0.55, unitCostUsd2026: 0.33, baselineUnitsPerMonth: 2120, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'paper',      label: 'Paper towel pack',    priceUsd2026: 0.80, unitCostUsd2026: 0.56, baselineUnitsPerMonth: 1930,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'tissue',     label: 'Toilet tissue pack',  priceUsd2026: 1.00, unitCostUsd2026: 0.72, baselineUnitsPerMonth: 2480, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'soap',       label: 'Hand soap',           priceUsd2026: 0.45, unitCostUsd2026: 0.25, baselineUnitsPerMonth: 1760,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'binbag',     label: 'Bin-bag roll',        priceUsd2026: 0.50, unitCostUsd2026: 0.31, baselineUnitsPerMonth: 1600,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'storage',    label: 'Storage container set', priceUsd2026: 1.70, unitCostUsd2026: 1.09, baselineUnitsPerMonth: 1050, prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' },
-      { id: 'cloth',      label: 'Cleaning cloth pack', priceUsd2026: 0.60, unitCostUsd2026: 0.32, baselineUnitsPerMonth: 1400,  prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' }
+      { id: 'laundry',    label: 'Laundry liquid',      priceUsd2026: 1.10, unitCostUsd2026: 0.73, baselineUnitsPerMonth: 1610, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'dish',       label: 'Dishwashing liquid',  priceUsd2026: 0.55, unitCostUsd2026: 0.33, baselineUnitsPerMonth: 1490, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'paper',      label: 'Paper towel pack',    priceUsd2026: 0.80, unitCostUsd2026: 0.56, baselineUnitsPerMonth: 1360,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'tissue',     label: 'Toilet tissue pack',  priceUsd2026: 1.00, unitCostUsd2026: 0.72, baselineUnitsPerMonth: 1750, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'soap',       label: 'Hand soap',           priceUsd2026: 0.45, unitCostUsd2026: 0.25, baselineUnitsPerMonth: 1240,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'binbag',     label: 'Bin-bag roll',        priceUsd2026: 0.50, unitCostUsd2026: 0.31, baselineUnitsPerMonth: 1130,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'storage',    label: 'Storage container set', priceUsd2026: 1.70, unitCostUsd2026: 1.09, baselineUnitsPerMonth: 740, prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' },
+      { id: 'cloth',      label: 'Cleaning cloth pack', priceUsd2026: 0.60, unitCostUsd2026: 0.32, baselineUnitsPerMonth: 985,  prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' }
     ],
-    fixedMonthlyUsd2026: 2343.5
+    fixedMonthlyUsd2026: 429.3
   },
   {
     ventureId: 'cafe',
@@ -208,7 +208,7 @@ export const VENTURE_CATALOG = [
 
 /* Ventures that have no catalogue yet. Listed explicitly: adding a venture means either a catalogue above or a line here. */
 export const NO_CATALOG_VENTURE_IDS = [
-  'retail', 'clinic', 'contracting', 'saas_ai_agency', 'diagnostic_lab', 'community_pharmacy', 'solar_epc',
+  'clinic', 'contracting', 'saas_ai_agency', 'diagnostic_lab', 'community_pharmacy', 'solar_epc',
   'prop_brokerage', 'exam_academy', 'law_chambers', 'car_rental_fleet', 'roastery_chain', 'agro_export',
   'dental_center', 'ev_service_hub', 'wedding_planner', 'audit_tax_firm', 'interior_arch',
   'nursery_preschool', 'cold_logistics', 'fashion_atelier', 'retail_shop', 'ecommerce',
