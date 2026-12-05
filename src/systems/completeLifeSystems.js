@@ -61,7 +61,8 @@ import {
   CARS_MEGA_CATALOG, carSoldInCountry, carOnShowroomFloor,
   SHOP_MEGA_CATALOG,
   BNPL_PROVIDERS,
-  CAR_LICENCE_RULES
+  CAR_LICENCE_RULES,
+  shopAvailableIn,
 } from '../data/megaCarsAndShop.js';
 import {
   V1_CREDIT_CARDS,
@@ -1094,7 +1095,7 @@ export function compareShopItems(S, itemId, otherRef) {
   if (!other) {
     /* No explicit other: the next item in the same category, else the
        cheapest other item in the shop. Never compares an item with itself. */
-    const sameCat = SHOP_MEGA_CATALOG.filter(i => i.category === item.category && i.id !== item.id && i.yearFrom <= S.year && i.yearTo >= S.year);
+    const sameCat = SHOP_MEGA_CATALOG.filter(i => i.category === item.category && i.id !== item.id && typeof i.yearFrom === 'number' && shopAvailableIn(i, S.year));
     const pick2 = sameCat[0] || SHOP_MEGA_CATALOG.find(i => i.id !== item.id);
     if (!pick2) return { ok: false, msg: 'Nothing to compare it with.' };
     other = { kind: 'shop', name: `${pick2.brand} ${pick2.name}`, priceLocal: shopItemPriceLocal(S, pick2), quality: (pick2.hap || 0) + (pick2.looks || 0), durabilityMonths: pick2.durabilityMonths || 0 };
@@ -1120,7 +1121,7 @@ export function askShopkeeperAboutItem(S, itemId) {
   if (!item) return { ok: false, msg: 'Item not found.' };
   const priceLocal = shopItemPriceLocal(S, item);
   const sameCat = SHOP_MEGA_CATALOG
-    .filter(i => i.category === item.category && i.yearFrom <= S.year && i.yearTo >= S.year)
+    .filter(i => i.category === item.category && typeof i.yearFrom === 'number' && shopAvailableIn(i, S.year))
     .map(i => i.priceUsd2026).sort((x, y) => x - y);
   const medianUsd = sameCat.length ? sameCat[Math.floor(sameCat.length / 2)] : item.priceUsd2026;
   const medianLocal = Math.max(5, Math.round(convertCurrency(medianUsd, 'usa', S.country, S.year)));

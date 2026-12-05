@@ -133,6 +133,7 @@ import {
   BNPL_PROVIDERS,
   CAR_INSURANCE_TIERS, carInsuranceLaw, carInsuranceLawSentence, carInsuranceHistoryLine,
   CAR_LICENCE_RULES,
+  shopAvailableIn,
 } from '../data/megaCarsAndShop.js';
 import { shopItemCondition, conditionWord, effectiveResaleLocal, repairCostLocal, partsPayoutLocal, isConsumableItem, repairScarcityFactor } from '../systems/shopWearOut.js';
 import {
@@ -6751,7 +6752,7 @@ function shopEmptyHtml(S, { selCat, eraSel, q, catItems }) {
   return `<div class="shop-empty"><strong>${esc(head)}</strong>${body ? `<span>${esc(body)}</span>` : ''}</div>`;
 }
 function renderShoppingMallSubtabHtml(S, uiState) {
-  const eraItems = SHOP_MEGA_CATALOG.filter(i => i.yearFrom <= S.year && i.yearTo >= S.year);
+  const eraItems = SHOP_MEGA_CATALOG.filter(i => shopAvailableIn(i, S.year));
   /* THE ROW HOLDS EVERY CATEGORY THE SHOP HAS HAD, NOT ONLY WHAT IS ON SALE TODAY. Building it from this year's items dropped a
      category the moment its items failed the year filter, and a missing category cannot say why it is missing. A category whose
      every item is still ahead of him is not shown at all: the shop does not announce what has not been made yet. */

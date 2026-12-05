@@ -9,7 +9,7 @@
      every filter instead of passing on a default.
    On the base this test fails: 445 rows still read yearFrom 1960. */
 import assert from 'node:assert/strict';
-import { SHOP_MEGA_CATALOG, shopLaunchedIn } from '../src/data/megaCarsAndShop.js';
+import { SHOP_MEGA_CATALOG, shopLaunchedIn, shopAvailableIn } from '../src/data/megaCarsAndShop.js';
 
 const sentinel = SHOP_MEGA_CATALOG.filter((i) => i.yearFrom === 1960);
 assert.equal(sentinel.length, 0, 'no row sits on the 1960 default: ' + sentinel.slice(0, 3).map((i) => i.id).join(','));
@@ -19,15 +19,16 @@ for (const i of timeless) {
   assert.equal(i.yearFrom, 1900, i.id + ' is timeless and must pass every year');
   assert.ok(!shopLaunchedIn(i, 1997) && !shopLaunchedIn(i, 1970), i.id + ' never reads as new this year');
 }
-const off = SHOP_MEGA_CATALOG.filter((i) => i.yearFrom === 3000);
+/* era-c1 0054: the rows kept off the shelf no longer carry yearFrom 3000, a sentinel pretending to be a year. They
+   carry noDate with a null yearFrom, and era-c1-shop-nodate asserts their behaviour; here it is only the count. */
+const off = SHOP_MEGA_CATALOG.filter((i) => i.noDate === true);
 assert.equal(off.length, 54, 'rows kept off the shelf: ' + off.length);
-for (const y of [1970, 1997, 2026]) assert.equal(off.filter((i) => i.yearFrom <= y && i.yearTo >= y).length, 0, 'no off-shelf row passes ' + y);
 /* the two the publisher named: both are modern revivals, both off a 1997 shelf */
 for (const id of ['sh_211', 'sh_188']) {
   const row = SHOP_MEGA_CATALOG.find((i) => i.id === id);
   assert.ok(row.yearFrom > 1997, id + ' must not be on a 1997 shelf: ' + row.yearFrom);
 }
-const y97 = SHOP_MEGA_CATALOG.filter((i) => i.yearFrom <= 1997 && i.yearTo >= 1997);
+const y97 = SHOP_MEGA_CATALOG.filter((i) => shopAvailableIn(i, 1997));
 assert.equal(y97.length, 486, '1997 shelf size: ' + y97.length);
 const cats = new Set(y97.map((i) => i.category));
 assert.equal(cats.size, 11, 'no category empties out: ' + [...cats].join(','));

@@ -51,7 +51,7 @@ import {
   housePriceFactor,
 } from '../data/economy.js';
 import { getHousingFor, getCarsForYear, getBanksFor } from '../data/institutions.js';
-import { SHOP_MEGA_CATALOG, CARS_MEGA_CATALOG, CAR_INSURANCE_TIERS, CAR_CLASSES, carInsuranceLaw, carInsuranceLawSentence, fuelPriceUsd2026PerLitre } from '../data/megaCarsAndShop.js';
+import { SHOP_MEGA_CATALOG, CARS_MEGA_CATALOG, CAR_INSURANCE_TIERS, CAR_CLASSES, carInsuranceLaw, carInsuranceLawSentence, fuelPriceUsd2026PerLitre, shopAvailableIn } from '../data/megaCarsAndShop.js';
 import { GULF_SPONSOR_ARCHETYPES } from '../data/visasAndMarriage.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
 import { closeBusiness, migrateBusinesses, applyWorkloadMonth } from './businessEngine.js';
@@ -2218,7 +2218,7 @@ export function settleChildAllowanceYear(S) {
 export function cheapestShopItem(S, predicate) {
   const year = S?.year ?? 2026;
   const matches = SHOP_MEGA_CATALOG.filter(it =>
-    !String(it.id).endsWith('_sig') && it.yearFrom <= year && it.yearTo >= year && predicate(it));
+    !String(it.id).endsWith('_sig') && shopAvailableIn(it, year) && predicate(it));
   if (!matches.length) return null;
   matches.sort((a, b) => a.priceUsd2026 - b.priceUsd2026);
   return matches[0];

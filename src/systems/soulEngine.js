@@ -15,7 +15,7 @@ import { estateSettlement } from './estateShares.js';
 import { createPerson, nextId, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple } from '../core/schema.js';
 import { getCountry, formatMoney, COUNTRY_IDS } from '../data/countries.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
-import { SHOP_MEGA_CATALOG } from '../data/megaCarsAndShop.js';
+import { SHOP_MEGA_CATALOG, shopAvailableIn } from '../data/megaCarsAndShop.js';
 import { indexNpcIncome } from './npcIncomeIndex.js';
 import { eraSalary, eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
 /* v2.15 W3 — social energy + friendship decay (src/systems/socialEnergy.js).
@@ -1621,7 +1621,7 @@ export function visitPerson(S, personId) {
 const GIFT_CATEGORIES = new Set(['jewelry', 'watch', 'fashion', 'luxury']);
 export function giftableShopItems(S) {
   return SHOP_MEGA_CATALOG
-    .filter(i => GIFT_CATEGORIES.has(i.category) && i.yearFrom <= S.year && i.yearTo >= S.year
+    .filter(i => GIFT_CATEGORIES.has(i.category) && typeof i.yearFrom === 'number' && shopAvailableIn(i, S.year)
       && i.priceUsd2026 >= 5 && i.priceUsd2026 <= 200)
     .map(i => ({ ...i, priceLocal: Math.max(5, Math.round(convertCurrency(i.priceUsd2026, 'usa', S.country, S.year))) }))
     .sort((a, b) => a.priceLocal - b.priceLocal);
