@@ -42,9 +42,17 @@ for(const c of cs)assert.ok(year[c].served>0,`${c} served customers`),assert.ok(
 /* 2. the order of brands is the order of customers */
 const byServed=[...cs].sort((a,b)=>year[a].served-year[b].served);
 for(let i=1;i<byServed.length;i++)assert.ok(year[byServed[i]].brand>year[byServed[i-1]].brand,`${byServed[i]} served more (${Math.round(year[byServed[i]].served)} against ${Math.round(year[byServed[i-1]].served)}) and its brand is larger (${year[byServed[i]].brand} against ${year[byServed[i-1]].brand})`);
-/* 3. money does not buy recognition: the biggest profit does not carry the biggest brand */
-const byProfit=[...cs].sort((a,b)=>year[b].profit-year[a].profit);
-assert.equal(byProfit[0],'jpn','the fixture still has Japan as the most profitable year');
-assert.ok(year.jpn.brand<year.usa.brand,`the high-profit, low-volume year does not inflate brand (jpn ${year.jpn.brand} against usa ${year.usa.brand})`);
-assert.equal(byServed.at(-1),'usa','the most customers, not the most money, carry the biggest brand');
+/* 3. money does not buy recognition. The rule, stated without naming a country: wherever the year that earned the most is not the year that
+   served the most, the one that earned the most does not carry the bigger brand. Which country that is depends on the cost model (v686 removed
+   21 dead catalogue constants and Turkey, not Japan, became the most profitable fixture), so no league table is pinned here. */
+const brandBeatsMoney = (y) => { const ks = Object.keys(y); const rich = [...ks].sort((a, b) => y[b].profit - y[a].profit)[0], busy = [...ks].sort((a, b) => y[b].served - y[a].served)[0];
+  return rich === busy ? { vacuous: true } : { ok: y[rich].brand < y[busy].brand, rich, busy }; };
+const verdict = brandBeatsMoney(year);
+if (!verdict.vacuous) assert.ok(verdict.ok, `the highest-profit year (${verdict.rich}) does not carry a bigger brand than the busiest (${verdict.busy}): ${year[verdict.rich].brand} against ${year[verdict.busy].brand}`);
+assert.equal(byServed.at(-1), [...cs].sort((a, b) => year[b].brand - year[a].brand)[0], 'the most customers, not the most money, carry the biggest brand');
+/* PLANTED: the rule is not vacuous. A brand that followed profit fails it; one that follows customers passes it; and when the richest year is also
+   the busiest the rule makes no claim, rather than failing on a coincidence of the fixture. */
+assert.equal(brandBeatsMoney({ a: { brand: 5, profit: 100, served: 10 }, b: { brand: 9, profit: 1, served: 50 } }).ok, true);
+assert.equal(brandBeatsMoney({ a: { brand: 9, profit: 100, served: 10 }, b: { brand: 5, profit: 1, served: 50 } }).ok, false);
+assert.equal(brandBeatsMoney({ a: { brand: 5, profit: 100, served: 50 }, b: { brand: 9, profit: 1, served: 10 } }).vacuous, true);
 console.log('ok v221 brand currency and cafe margin');
