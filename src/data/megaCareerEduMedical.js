@@ -5938,14 +5938,8 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
-        "payMult": 1,
-        "benefits": [],
-        "stability": 0.72,
-        "prestige": 2
-      },
-      {
-        "name": "Digital Product Company",
+        "name": "ITWorx",
+        "founded": 1994,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -6052,14 +6046,8 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
-        "payMult": 1,
-        "benefits": [],
-        "stability": 0.72,
-        "prestige": 2
-      },
-      {
-        "name": "Software Platform Operations Team",
+        "name": "ITWorx",
+        "founded": 1994,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -7505,14 +7493,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_web_dev": [
       {
-        "name": "Web Design Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Product Company",
+        "name": "Hewlett-Packard",
+        "founded": 1939,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "OpenText",
+        "founded": 1991,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -7521,14 +7519,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Digital Product Company",
+        "name": "Hewlett-Packard",
+        "founded": 1939,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "OpenText",
+        "founded": 1991,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -7635,14 +7643,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Platform Operations Team",
+        "name": "Hewlett-Packard",
+        "founded": 1939,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "OpenText",
+        "founded": 1991,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -8629,14 +8647,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_web_dev": [
       {
-        "name": "Web Design Studio",
+        "name": "SBM",
+        "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Product Company",
+        "name": "Elm",
+        "founded": 1988,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -8645,14 +8665,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
+        "name": "SBM",
+        "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Digital Product Company",
+        "name": "Elm",
+        "founded": 1988,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -8767,14 +8789,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
+        "name": "SBM",
+        "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Platform Operations Team",
+        "name": "Elm",
+        "founded": 1988,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -9663,14 +9687,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_web_dev": [
       {
-        "name": "Web Design Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Product Company",
+        "name": "Capgemini UK",
+        "founded": 1967,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "Computacenter",
+        "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -9679,14 +9713,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Digital Product Company",
+        "name": "Capgemini UK",
+        "founded": 1967,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "Computacenter",
+        "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -9801,14 +9845,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Platform Operations Team",
+        "name": "Capgemini UK",
+        "founded": 1967,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "Computacenter",
+        "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -10693,14 +10747,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_web_dev": [
       {
-        "name": "Web Design Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Product Company",
+        "name": "Bechtle",
+        "founded": 1983,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "T-Systems",
+        "founded": 2000,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -10709,14 +10773,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Digital Product Company",
+        "name": "Bechtle",
+        "founded": 1983,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "T-Systems",
+        "founded": 2000,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -10831,14 +10905,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Platform Operations Team",
+        "name": "Bechtle",
+        "founded": 1983,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "T-Systems",
+        "founded": 2000,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -11677,14 +11761,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_web_dev": [
       {
-        "name": "Web Design Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Product Company",
+        "name": "CGI",
+        "founded": 1976,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "OpenText",
+        "founded": 1991,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -11693,14 +11787,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Digital Product Company",
+        "name": "CGI",
+        "founded": 1976,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "OpenText",
+        "founded": 1991,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -11815,14 +11919,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Platform Operations Team",
+        "name": "CGI",
+        "founded": 1976,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "OpenText",
+        "founded": 1991,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13029,14 +13143,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_web_dev": [
       {
-        "name": "Web Design Studio",
+        "name": "Etisalat",
+        "founded": 1976,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Product Company",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13045,14 +13161,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
+        "name": "Etisalat",
+        "founded": 1976,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Digital Product Company",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13159,14 +13277,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
+        "name": "Etisalat",
+        "founded": 1976,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Platform Operations Team",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13434,14 +13554,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_web_dev": [
       {
-        "name": "Web Design Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Product Company",
+        "name": "KPN",
+        "founded": 1989,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13450,14 +13572,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Digital Product Company",
+        "name": "KPN",
+        "founded": 1989,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13564,14 +13688,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Platform Operations Team",
+        "name": "KPN",
+        "founded": 1989,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13847,14 +13973,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_web_dev": [
       {
-        "name": "Web Design Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Product Company",
+        "name": "Capgemini",
+        "founded": 1967,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "Atos",
+        "founded": 1997,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13863,14 +13999,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Digital Product Company",
+        "name": "Capgemini",
+        "founded": 1967,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "Atos",
+        "founded": 1997,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -13985,14 +14131,24 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Platform Operations Team",
+        "name": "Capgemini",
+        "founded": 1967,
+        "payMult": 1,
+        "benefits": [],
+        "stability": 0.72,
+        "prestige": 2
+      },
+      {
+        "name": "Atos",
+        "founded": 1997,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -14249,14 +14405,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_web_dev": [
       {
-        "name": "Web Design Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Product Company",
+        "name": "Fujitsu",
+        "founded": 1935,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -14265,14 +14423,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Digital Product Company",
+        "name": "Fujitsu",
+        "founded": 1935,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -14379,14 +14539,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Platform Operations Team",
+        "name": "Fujitsu",
+        "founded": 1935,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -14651,14 +14813,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_web_dev": [
       {
-        "name": "Web Design Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Product Company",
+        "name": "Capgemini",
+        "founded": 1967,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -14667,14 +14831,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Digital Product Company",
+        "name": "Capgemini",
+        "founded": 1967,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -14789,14 +14955,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Platform Operations Team",
+        "name": "Capgemini",
+        "founded": 1967,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -15898,14 +16066,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_web_dev": [
       {
-        "name": "Web Design Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Product Company",
+        "name": "Infosys",
+        "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -15914,14 +16084,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
     ],
     "emerging_mobile_apps": [
       {
-        "name": "Mobile Application Studio",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Digital Product Company",
+        "name": "Infosys",
+        "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -16036,14 +16208,16 @@ export const V1_COMPANIES_BY_COUNTRY = {
       ],
     "emerging_cloud_devops": [
       {
-        "name": "Cloud Infrastructure Provider",
+        "name": "IBM",
+        "founded": 1911,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Software Platform Operations Team",
+        "name": "Infosys",
+        "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
