@@ -9,7 +9,7 @@
    ========================================================================== */
 
 import { getCountry } from '../data/countries.js';
-import { getMarketState, worldSummaryLine } from '../systems/worldEvents.js';
+import { getMarketState, worldSummaryLine, HOUSE_PRICE_STATE_BAND } from '../systems/worldEvents.js';
 import { playerSavingsRate } from '../systems/economyEngine.js';
 import { WORLD_EVENTS, eventHeadline } from '../data/worldEvents.js';
 
@@ -35,11 +35,19 @@ export function renderWorldMarketPanelHtml(S) {
      landlord panel names rents on the rent cycle; this panel is the third place the old word appeared, over a house price figure.
      The state word stays with its own owner (getMarketState): it is a level against the era price, not the yearly real change
      housingMarketLabel reads, so only the subject is renamed here. */
+  /* v676bi - THE STATE AND THE FIGURE BESIDE IT ARE ONE MEASURE, SO THEY CANNOT CONTRADICT EACH OTHER. The row read
+     "House prices: Stable, nothing in the world is pushing them either way" directly above "House prices -2% vs their era
+     price": two world events were pushing them 2% down, short of the 3% band that counts as Falling. The sentence now says what
+     the push is when there is one, and the band it is measured against comes from the state's own owner. */
+  const bandPct = Math.round(HOUSE_PRICE_STATE_BAND * 100);
+  const movePct = Math.round((Number(st.housePriceMult) - 1) * 100);
   const stateWord = st.state === 'Rising'
     ? 'Rising, world events are pushing them up'
     : st.state === 'Falling'
     ? 'Falling, world events are pushing them down'
-    : 'Stable, nothing in the world is pushing them either way';
+    : movePct === 0
+    ? 'Stable, nothing in the world is pushing them either way'
+    : `Stable, world events are pushing them ${movePct < 0 ? 'down' : 'up'} ${Math.abs(movePct)}%, short of the ${bandPct}% that would count as ${movePct < 0 ? 'falling' : 'rising'}`;
   const active = st.activeEvents;
   const history = st.history || [];
 
@@ -76,7 +84,8 @@ export function renderWorldMarketPanelHtml(S) {
       <div class="item-row">
         <div class="item-row-main">
           <strong>House prices: ${esc(stateWord)}</strong>
-          <span>House prices ${pct(st.housePriceMult)} vs their era price · Businesses ${pct(st.businessRevenueMult)} · Pay ${pct(st.salaryMult)}</span>
+          <span>World events: house prices ${pct(st.housePriceMult)} vs their era price · businesses ${pct(st.businessRevenueMult)} · pay ${pct(st.salaryMult)}</span>
+          <span class="muted" style="display:block;margin-top:2px">This is the world's push on house prices. Rents move on their own cycle, which the Rental Market card on Real Estate shows.</span>
           <span class="muted" style="display:block;margin-top:2px">Central bank rate: <strong class="figs">${(st.policyRate * 100).toFixed(1)}%</strong> · A mortgage here now costs about <strong class="figs">${(st.mortgageRate * 100).toFixed(1)}%/yr</strong> · Savings earn <strong class="figs">${(playerSavingsRate(S) * 100).toFixed(2)}%/yr</strong>${st.rateShift ? ` · World events are moving rates by ${st.rateShift > 0 ? '+' : ''}${(st.rateShift * 100).toFixed(0)} points right now` : ''}</span>
         </div>
       </div>

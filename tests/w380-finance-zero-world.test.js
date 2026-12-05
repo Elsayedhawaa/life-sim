@@ -44,7 +44,9 @@ const plain = (h) => String(h).replace(/<[^>]+>/g, '|').replace(/&amp;/g, '&').r
   assert.ok(!plain(qHtml).includes(String(qSum).replace(/&amp;/g, '&')), 'a quiet world does not print the summary sentence');
   assert.ok(plain(bHtml).includes(String(bSum).replace(/&amp;/g, '&')), 'an active event prints the summary sentence');
   for (const html of [qHtml, bHtml]) {
-    const priceEl = html.match(/<span[^>]*>[^<]*House prices[^<]*<\/span>/);
+    /* v676bi - the line now names its owner first ("World events: house prices -2% vs their era price"), so the guard reads the
+       subject case-insensitively. What it protects is unchanged: a span that carries the house-price figures and not the rate. */
+    const priceEl = html.match(/<span[^>]*>[^<]*[Hh]ouse prices[^<]*<\/span>/);
     assert.ok(priceEl, 'the house-price line is its own element');
     assert.ok(!/Central bank rate/.test(priceEl[0]), 'the house-price line does not carry the rate');
     assert.ok(/<span[^>]*>\s*Central bank rate:/.test(html), 'the central bank rate starts its own element');

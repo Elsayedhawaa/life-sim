@@ -205,12 +205,18 @@ export function worldHousePrice(S, countryId, price2026) {
    in between. History is every world event this life has lived through.
    -------------------------------------------------------------------------- */
 
+/* v676bi - THE BAND IS THE STATE'S OWN NUMBER, EXPORTED. The panel's sentence and this threshold are the same measure, and the
+   screen printed "nothing in the world is pushing them either way" over a figure 2% below the era price because the words did
+   not know where the band sat. One constant, read by both, so the words cannot drift from the rule. */
+export const HOUSE_PRICE_STATE_BAND = 0.03;
+
 export function getMarketState(S, countryId) {
   const cid = countryId || (S && S.country);
   ensureWorldState(S);
   const eff = worldEventEffects(S, cid);
   const rates = eraLoanRates(cid, S ? S.year : 2026);
-  const state = eff.housePrice >= 1.03 ? 'Rising' : eff.housePrice <= 0.97 ? 'Falling' : 'Stable';
+  const state = eff.housePrice >= 1 + HOUSE_PRICE_STATE_BAND ? 'Rising'
+    : eff.housePrice <= 1 - HOUSE_PRICE_STATE_BAND ? 'Falling' : 'Stable';
   const activeEvents = activeWorldEvents(S, cid).map(({ event, effect }) => ({
     id: event.id,
     name: event.name,
@@ -375,7 +381,9 @@ export function worldSummaryLine(S, countryId) {
     return `The world is quiet for ${cObj.name} right now. The property market is ${st.state}, and the central bank rate is ${ratePct}%.`;
   }
   const names = st.activeEvents.map((e) => e.name).join(', ');
-  return `${names}, the property market in ${cObj.name} is ${st.state}, and the central bank rate is ${ratePct}%.`;
+  /* v676bi - the subject is house prices, not "the property market": the Rental Market card names rents, and one word for both
+     read as two screens disagreeing. */
+  return `${names}, house prices in ${cObj.name} are ${st.state}, and the central bank rate is ${ratePct}%.`;
 }
 
 export function formatWorldRate(rate) {
