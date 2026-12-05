@@ -446,7 +446,7 @@ export function businessOwnMoney(S, biz, n) {
 /* The cause, in plain words, from the state that is actually true.
    Priority: debts first, then a bad manager, then a decision that
    backfired, then customers leaving, then plain months of losses. */
-export function distressCause(S, biz) {
+export function distressCause(S, biz, pl) {
   const totalIn = Number(biz.totalCapitalIn ?? biz.capitalInvested) || 0;
   const debt = Number(biz.debtLocal) || 0;
   if (debt > 0 && debt >= totalIn) {
@@ -467,6 +467,22 @@ export function distressCause(S, biz) {
   if (biz.lastCriticVerdict === 'pan') return 'a decision that backfired. A critic panned it and customers stayed away';
   if (biz.lastSupplierOutcome === 'failed') return 'a decision that backfired. A supplier failed to deliver and the shelves stood empty';
   if (biz.lastCompetitionResult === 'lost') return 'a decision that backfired. A rival won the customers it was chasing';
+  /* v486 - A SHOP WITH NOBODY IN IT IS NOT A SHOP WHOSE CUSTOMERS LEFT. The repeat-rate branch read "only 40% come back"
+     on a shop that had no staff at all: with nobody on the floor the month barely happens, the repeat rate collapses with
+     it, and the journal then told him to win back customers who were never served. The month's own capacity rows are
+     consulted first. When a post needed hours and had fewer, that is the cause, and it names the post and both figures so
+     the fix (hire on the Team tab) is the obvious next move. The repeat-rate sentence keeps the genuine case: a shop that
+     was staffed and whose customers really did stop returning. */
+  const capacity = Array.isArray(pl?.capacity) ? pl.capacity : (Array.isArray(biz.lastPL?.capacity) ? biz.lastPL.capacity : []);
+  const short = capacity.find(c => c && Number(c.neededHours) > 0 && Number(c.availableHours) < Number(c.neededHours));
+  if (short) {
+    const role = String(short.role || 'staff');
+    const needed = Math.round(Number(short.neededHours) || 0);
+    const had = Math.round(Number(short.availableHours) || 0);
+    return had > 0
+      ? `nobody was there to serve. The ${role} post needed ${needed} hours this month and had ${had}, so the shop sold almost nothing while its rent and bills went on`
+      : `nobody was there to serve. The ${role} post needed ${needed} hours this month and had none, so the shop sold almost nothing while its rent and bills went on`;
+  }
   if ((Number(biz.repeatRate ?? 0.5)) < 0.25) {
     return `customers stopped coming back. Only ${Math.round((Number(biz.repeatRate ?? 0.5)) * 100)}% return`;
   }
@@ -497,14 +513,14 @@ export function checkDistressAndDeath(S, biz, pl) {
   const debt = Number(biz.debtLocal) || 0;
   const debtUnpayable = debt > 0 && debt >= totalIn;
   if ((equity <= 0 || debtUnpayable)) {
-    const cause = distressCause(S, biz);
+    const cause = distressCause(S, biz, pl);
     const killed = killBusiness(S, biz, cause);
     return { died: true, cause, stage: Number(biz.distressStage) || 0, streak, ...killed };
   }
   if (streak >= DISTRESS_STAGE2_LOSING_MONTHS || equity < totalIn * DISTRESS_STAGE2_EQUITY_SHARE) {
     if ((biz.distressStage || 0) < 2) {
       biz.distressStage = 2;
-      const cause = distressCause(S, biz);
+      const cause = distressCause(S, biz, pl);
       recordJournal(S, `${biz.name} is in serious trouble, ${cause}. It has lost money ${streak} month${streak === 1 ? '' : 's'} in a row and only ${businessOwnMoney(S, biz, Math.max(0, equity))} of its capital is left. Put more money in, cut costs, sell it, or close it now. If the losses go on, it will close on its own and the staff will lose their jobs.`, 'money');
     }
     return { died: false, stage: 2, streak };
