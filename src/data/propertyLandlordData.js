@@ -81,8 +81,12 @@ export const MARKET_STATES = {
 
 /* Tenant job titles — ordinary jobs a tenant plausibly holds. The
    employer always comes from the game's real employer pool. */
+/* v676y - THE POOL HAS A TOP. Fourteen junior and middle titles stopped well below the people who rent good homes in any country:
+   a UK flat needing 44,060 a month was beyond the best pay on the board, so good homes could never be let. The senior titles below
+   are paid from each country's own board at its senior rungs, which is where a household that rents a villa in Katameya is. */
 export const TENANT_JOB_TITLES = [
   'Teacher', 'Nurse', 'Accountant', 'Engineer', 'Shop Assistant',
   'Driver', 'Office Manager', 'Chef', 'Sales Assistant', 'Technician',
-  'Bank Clerk', 'Pharmacist', 'Electrician', 'Receptionist', 'Warehouse Worker'
+  'Bank Clerk', 'Pharmacist', 'Electrician', 'Receptionist', 'Warehouse Worker',
+  'Company Director', 'Senior Consultant', 'Senior Banker', 'Business Owner', 'Chief Engineer'
 ];

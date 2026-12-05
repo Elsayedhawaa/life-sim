@@ -26,6 +26,9 @@ const PREFIX_STEPS = { 'senior ': 1, 'lead ': 2, 'principal ': 3 };
 export const TITLE_TO_BOARD = {
   'company director': ['finance', 4],
   'senior consultant': ['consulting', 2],
+  'senior banker': ['finance', 3],
+  'business owner': ['business', 4],
+  'chief engineer': ['engineering', 4],
   'accountant': ['accounting', 1],
   'technician': ['trades', 1],
   'school teacher': ['teaching', 1],

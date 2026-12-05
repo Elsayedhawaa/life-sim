@@ -386,7 +386,8 @@ export function tenantEmployersFor(countryId, onlySector) {
 export const TENANT_TITLE_SECTOR = {
   'Teacher': 'teaching', 'Nurse': 'medicine', 'Accountant': 'finance', 'Engineer': 'engineering', 'Bank Clerk': 'finance', 'Pharmacist': 'pharma',
   'Electrician': 'trades', 'Technician': 'trades', 'Warehouse Worker': 'trades', 'Driver': 'trades',
-  'Shop Assistant': 'bpo', 'Sales Assistant': 'bpo', 'Chef': 'bpo', 'Office Manager': 'bpo', 'Receptionist': 'bpo'
+  'Shop Assistant': 'bpo', 'Sales Assistant': 'bpo', 'Chef': 'bpo', 'Office Manager': 'bpo', 'Receptionist': 'bpo',
+  'Company Director': 'finance', 'Senior Banker': 'finance', 'Senior Consultant': 'consulting', 'Business Owner': 'bpo', 'Chief Engineer': 'engineering'
 };
 
 /* Find a tenant for a rented-out property. The deposit is posted by
@@ -438,11 +439,16 @@ export function tenantCandidateList(S, prop, n = 3) {
     const sectorList = tenantEmployersFor(countryId, TENANT_TITLE_SECTOR[c.title]);
     const pool = sectorList.length ? sectorList : tenantEmployersFor(countryId);
     const employer = pool[Math.floor(rng() * pool.length)] || 'Local employer';
+    /* v676y - TWO ACCOUNTANTS AT TWO BANKS ARE NOT THE SAME SALARY. The board wage is the rung's floor; the employer and the person
+       each carry a premium on it, so the same title at two employers differs and the list stops reading as one number copied out.
+       The premium is never negative, so a rung that clears the 40% line still clears it after the draw. */
+    const premium = 1 + 0.3 * rng();
+    const wage = Math.max(1, Math.round(c.wage * premium));
     return {
       jobTitle: c.title,
       lvl: c.lvl,
-      wageNative: c.wage,
-      payLocal: Math.round(convertCurrency(c.wage, countryId, S.country, S.year)),
+      wageNative: wage,
+      payLocal: Math.round(convertCurrency(wage, countryId, S.country, S.year)),
       firstName,
       familyName,
       fullName: `${firstName} ${familyName}`,
@@ -451,7 +457,7 @@ export function tenantCandidateList(S, prop, n = 3) {
       employer,
       reliability: 35 + Math.floor(rng() * 61),
       rentNative,
-      rentSharePct: Math.round((rentNative / c.wage) * 100)
+      rentSharePct: Math.round((rentNative / wage) * 100)
     };
   });
 }
