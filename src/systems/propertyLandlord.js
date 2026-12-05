@@ -1949,6 +1949,10 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     L.lease.rentBasisValueNative = Math.round(convertCurrency(Number(prop.valueLocal) || 0, S.country, prop.country || S.country, S.year));
     t.relationship = clamp(t.relationship + 4);
     const carryLocal = effectiveMonthlyRentLocal(S, prop);
+    /* v676be - THE PAY THE LINE NAMES HAS TO BE BOUND HERE. The line prints what their pay supports, and payNative was removed from
+       this function when the carry rent moved into carryRentNative, so answering "renew at what they can carry" - the button the
+       renewal card puts in front of him - threw ReferenceError and the month did not advance. Same reader as tenantPayNeededNative. */
+    const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
     recordJournal(S, `${t.name} renewed the lease on ${prop.name} at ${formatMoney(carryLocal, S.country)}/month, the most their ${formatMoney(Math.round(convertCurrency(payNative, prop.country || S.country, S.country, S.year)), S.country)} pay can carry (${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it), for another 12 months. The ${homeNoun(prop)} would otherwise let for ${formatMoney(marketLocal, S.country)} a month, so you are ${formatMoney(Math.max(0, marketLocal - carryLocal), S.country)} a month below the market to keep them.`, 'money');
     return { ok: true, outcome: 'carried', carryLocal, marketLocal, msg: `Renewed at ${formatMoney(carryLocal, S.country)}/month, ${formatMoney(Math.max(0, marketLocal - carryLocal), S.country)} below the market rent.` };
   }
