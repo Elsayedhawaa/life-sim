@@ -35,10 +35,11 @@ const B = life({ pay: 40000, rent: 12000, reliability: 71 });
 assert.match(text(B), /Affordability: the rent takes 30% of their pay/, 'a rent that fits is a share of pay: ' + text(B).slice(0, 400));
 assert.equal(effectiveMonthlyRentNative(B, prop(B)), 12000, 'the rent read is the one in force');
 
-/* (c) no pay at all: no affordability clause, and the line does not invent one */
+/* (c) no pay at all: the clause says the pay is unknown instead of dividing by it. v676ax moved this premise: an empty
+   clause read as "nothing to see" when the truth was that the share could not be worked out at all. */
 const C = life({ pay: 0, rent: 32657 });
-assert.equal(rentAffordabilityClause(C, prop(C), prop(C).landlord.tenant), '', 'no pay, no ratio');
-assert.ok(!/Affordability/.test(text(C)), 'and nothing is printed for it');
+assert.equal(rentAffordabilityClause(C, prop(C), prop(C).landlord.tenant), 'their pay is not on file, so the rent cannot be measured against it', 'no pay, no ratio, and the line says why');
+assert.match(text(C), /pay is not on file/, 'and the card prints it');
 
 /* (d) the clause and the roll read the same numbers: the miss line repeats it word for word */
 const D = life({ pay: 1461, rent: 3333 });

@@ -242,10 +242,14 @@ export function rentAffordability(S, prop) {
      carry is lettable, to that household, and the card says which kind of household it would take. */
   const topIncomeNative = countryTopIncomeNative(S, countryId);
   const needNative = Math.ceil(rentNative / TENANT_MAX_RENT_SHARE);
-  const wageCarries = rentNative <= topPayNative * TENANT_MAX_RENT_SHARE;
+  /* v676ax - THE GATE IS A CANDIDATE, NOT A COUNTRY. It read the top one per cent's income times ten, so a rent no candidate
+     could carry at 40% still offered "find a tenant" and then found nobody. It now asks whether a wage earner in the ladder
+     carries it on their own wage, or whether a household at the top of the distribution is looking this month. */
+  const wageCarries = topPayNative >= needNative;
+  const householdCarries = topTierHouseholds(S, countryId).some(h => Number(h.incomeNative) >= needNative);
   return {
-    affordable: rentNative <= topIncomeNative * TENANT_MAX_RENT_SHARE,
-    carriedBy: wageCarries ? 'wage' : (rentNative <= topIncomeNative * TENANT_MAX_RENT_SHARE ? 'household' : 'none'),
+    affordable: wageCarries || householdCarries,
+    carriedBy: wageCarries ? 'wage' : (householdCarries ? 'household' : 'none'),
     countryId,
     countryName: cObj.name,
     rentNative,
@@ -1120,19 +1124,26 @@ export function tenancyMonthsPaid(t) {
 /* v676v - WHAT THE RENT IS AGAINST THE PAY, BESIDE THE RELIABILITY NUMBER. Reliability says how often he pays on time; it says nothing
    about whether the rent is even payable from his wage, which is what decides the tenancy's future. One measure, used by the card and by
    the miss line, so the two cannot disagree with the roll that reads the same two numbers. */
+/* v676ax - ONE CURRENCY BEFORE ONE DIVISION. This divided the rent in the home's money by a pay that can be stored in either
+   money, so a London tenant on 7,725 EGP read as a rent of 3,333 over a pay of 7,725: 0.43 where the true figure is 2.28.
+   Both sides now come from tenancyOverLine, which converts once and is the same reader the renewal card uses, and a pay of
+   zero or a rate that does not exist is reported as unknown rather than divided. */
 export function rentPayRatio(S, prop, t) {
-  const pay = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
-  const rent = effectiveMonthlyRentNative(S, prop);
-  if (!(pay > 0)) return { pay: 0, rent, times: 0, pct: 0 };
-  const times = rent / pay;
-  return { pay, rent, times, pct: Math.round(times * 100) };
+  const line = tenancyOverLine(S, prop, t);
+  const rentLocal = line.rentLocal;
+  const payLocal = line.payLocal;
+  if (!(payLocal > 0) || !(rentLocal > 0)) return { known: false, pay: 0, payLocal, rentLocal, rent: line.rentNative, times: 0, pct: 0 };
+  const times = rentLocal / payLocal;
+  return { known: true, pay: payLocal, payLocal, rentLocal, rent: line.rentNative, times, pct: Math.round(times * 100) };
 }
 function timesWord(times) {
   return times >= 10 ? String(Math.round(times)) : String(Math.round(times * 10) / 10);
 }
 export function rentAffordabilityClause(S, prop, t) {
   const r = rentPayRatio(S, prop, t);
-  if (!(r.pay > 0)) return '';
+  /* v676ax - NO PAY IS SAID, NOT SKIPPED. An empty clause read as "nothing to see" when the truth was that the share could not
+     be worked out at all: no pay on file, or no rate between the two currencies. */
+  if (!r.known) return 'their pay is not on file, so the rent cannot be measured against it';
   const line = r.times > 1 ? `the rent is ${timesWord(r.times)} times their pay` : `the rent takes ${r.pct}% of their pay`;
   /* v676as - A NUMBER THAT READS AS A BUG NEEDS A WORD. His villa's tenant is a nurse on 406 EGP a month against a
      9,250 EGP rent, and the card said "the rent is 23 times their pay" with nothing beside it: arithmetically right,
@@ -1148,7 +1159,7 @@ export function rentAffordabilityClause(S, prop, t) {
 export function missReasonClause(S, prop, t) {
   const cid = prop?.country || S?.country;
   const r = rentPayRatio(S, prop, t);
-  if (!(r.pay > 0)) return 'They have no job this month, so there is no pay to take it from.';
+  if (!r.known) return 'They have no pay on file this month, so there is nothing to take the rent from.';
   if (r.times > 1 / 3) {
     return `They earn ${formatMoney(r.pay, cid)} a month, so ${rentAffordabilityClause(S, prop, t)}.`;
   }
@@ -1320,8 +1331,8 @@ export function landlordRentForMonth(S, prop) {
      tenancy-month in twenty (reliability averages 65, so (100 - 65) / 100 x 0.15 = 5.25%). A tenant whose pay cannot keep the
      rent at a third of it is late more often the further the rent is above that third (GAME DESIGN, mine). */
   let lateChance = lateChanceFor(t.reliability);
-  { const pay = Number(S.people?.[t.personId]?.career?.monthlyIncomeLocal) || 0;
-    const stretch = pay > 0 ? effectiveMonthlyRentNative(S, prop) / pay : 0;
+  { const stretchLine = tenancyOverLine(S, prop, t);
+    const stretch = stretchLine.payLocal > 0 ? stretchLine.rentLocal / stretchLine.payLocal : 0;
     if (stretch > 1 / 3) lateChance = Math.max(lateChance, Math.min(0.95, 0.1 + (stretch - 1 / 3) * 1.2));
     if (t.paymentPlan) lateChance *= 0.5; }
   if (rand(S) < lateChance) {
@@ -1410,7 +1421,7 @@ function offerArrearsDecision(S, prop, t, rentOwed, force = false) {
   const owed = formatMoney(Math.round(t.arrearsLocal), S.country);
   const queued = queueScene(S, decorateLandlordScene(S, {
     key, category: 'money', title: `${t.name} is months behind, ${prop.name}`,
-    text: `${t.name} (${t.jobTitle} at ${t.employer}) has missed ${t.lateMonths} payments on ${prop.name} and now owes ${owed}, about ${Math.round((t.arrearsLocal || 0) / Math.max(1, rentOwed))} months of rent. The rent is ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month and ${t.name} earns ${formatMoney(Math.round(convertCurrency(S.people?.[t.personId]?.career?.monthlyIncomeLocal || 0, prop.country || S.country, S.country, S.year)), S.country)}. Waiting does not clear it.`,
+    text: `${t.name} (${t.jobTitle} at ${t.employer}) has missed ${t.lateMonths} payments on ${prop.name} and now owes ${owed}, about ${Math.round((t.arrearsLocal || 0) / Math.max(1, rentOwed))} months of rent. The rent is ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month and ${t.name} earns ${formatMoney(tenancyOverLine(S, prop, t).payLocal, S.country)}, so it is ${tenancyOverLine(S, prop, t).sharePct}% of their pay. Waiting does not clear it.`,
     choices: [
       { label: `Start eviction (${formatMoney(cost, S.country)}, ${months} months, no rent while it runs)`, effect: () => startEviction(S, prop.id) },
       { label: 'Agree a payment plan (they add half a month of rent each month until it is cleared)', effect: () => agreePaymentPlan(S, prop.id) },
