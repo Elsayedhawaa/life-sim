@@ -1295,8 +1295,14 @@ function settleHouseholdMonthRows(S) {
            this one now does too. */
         summary.living += toHome(pl.costs);
         summary.bizLiving += toHome(pl.costs);
-        summary.tax += pl.tax;
-        summary.businessTax += pl.tax;
+        /* v676q2 - THE BUSINESS TAX LINE IS THE TAX THAT WAS POSTED. This branch added the shop's tax to the buckets in the
+           shop's own money while the ledger line below converts it (bk.toHome(pl.tax)), so a UK shop's 617 and 717 GBP printed
+           as 1,334 EGP on a statement that charged 7,053 for the same two shops, and the slip's balancing line silently carried
+           the 5,719 difference (7/1998: "Business income tax -2,976", "Other settled items -5,719", 8,695 charged). The losing
+           branch below already converts, for the same reason v225 gives there. The printed line now reads the amount the row
+           posted, so the statement's tax line and the money that left his account are one figure. */
+        summary.tax += toHome(pl.tax);
+        summary.businessTax += toHome(pl.tax);
         bizSettleCosts += toHome(pl.costs);
         bizSettlePLs.push(pl);
         /* v2.20 I3 — a profitable month pays its old debt from its own
