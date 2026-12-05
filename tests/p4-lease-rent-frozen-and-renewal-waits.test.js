@@ -103,7 +103,7 @@ function saveLike() {
   assert.ok(line, 'the arrears line is written');
   const text = String(line.text);
   assert.ok(!/and stop there/.test(text), 'the line no longer claims the balance stops at the cap');
-  assert.ok(/No more rent will be added while they are at or above the six-month cap/.test(text), 'it says what the cap does');
+  assert.ok(/No more rent will be added while they are at or above six months of the rent this home was charged then/.test(text), 'it says what the cap does');
   assert.ok(/the balance itself does not shrink on its own/.test(text), 'it says the balance does not shrink by itself');
 }
 

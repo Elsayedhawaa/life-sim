@@ -1502,15 +1502,18 @@ function capLineDue(S, t) {
 }
 function noteArrearsCeiling(S, prop, t) {
   if (t.arrearsCeilingNoted) return;
-  t.arrearsCeilingNoted = true;
-  /* a3b - the line names the rent the card prints, not the recovered one: the recovered figure is a reconciliation, not a fact. */
-  const rentOwed = rentNetOfManagement(S, prop).gross;
-  /* P4(b) - WHAT THE CAP ACTUALLY DOES. The old sentence said the arrears "stand at X and stop there: held at six months of the rent, Y",
-     which reads as if the balance were Y. The cap only limits what can be ADDED; a balance booked at a higher rent stays where it is,
-     and his save has balances 2.3x and 7.7x above the cap. The line now says the balance, then what the cap does to it. */
-  const balance = tenantArrearsLocal(S, prop, t);
+  /* v676cc - THE LINE NAMES NO RENT, AND A CAP OF ZERO IS NOT A CAP. The sentence printed the CURRENT rent as the thing the cap was
+     six months of: "the six-month cap, six months of the 9,250 rent". The cap that actually stops the rent is six months of the rent
+     the balance was booked at (his villa: 379,218, which is 63,203 six times), so the diary was telling him his cap was 55,500 on
+     one screen while the card counted missed months on the other. It names no rent now, the same way the card does, so there is no
+     second figure to compare against. And where the booked rent cannot be named the ceiling is 0, which is no cap at all: that
+     tenancy keeps booking a full month every month, so a line promising "no more rent will be added" would be false by the next
+     month. Nothing is said until there is a cap to say it about. */
   const ceiling = arrearsCeilingLocal(S, prop, t);
-  recordJournal(S, `${t.name}'s arrears on ${prop.name} stand at ${formatMoney(balance, S.country)}. No more rent will be added while they are at or above the six-month cap, six months of the ${formatMoney(rentOwed, S.country)} rent; the balance itself does not shrink on its own. Pay it, write it off, or end the tenancy.`, 'money');
+  if (!(ceiling > 0)) return;
+  t.arrearsCeilingNoted = true;
+  const balance = tenantArrearsLocal(S, prop, t);
+  recordJournal(S, `${t.name}'s arrears on ${prop.name} stand at ${formatMoney(balance, S.country)}. No more rent will be added while they are at or above six months of the rent this home was charged then; the balance itself does not shrink on its own. Pay it, write it off, or end the tenancy.`, 'money');
 }
 /* Adds what the tenant owes this month, never past the ceiling. Returns what was actually added. */
 function addArrears(S, prop, t, owed) {

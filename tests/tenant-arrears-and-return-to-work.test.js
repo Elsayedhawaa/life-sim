@@ -47,9 +47,10 @@ const ceilingOf = (S, p) => Math.round(gross(S, p) * 6);
   for (let i = 0; i < 24; i++) L.landlordRentForMonth(S, p);
   assert.equal(L.tenantArrearsLocal(S, p, t), ceilingOf(S, p), '24 months out of work stops at the six-month ceiling');
   /* P4(b): the sentence was reworded by ruling - it no longer says the balance "stops there", it says what the cap does. */
-  const atCeiling = S.journal.filter(e => /at or above the six-month cap/.test(e.text));
+  const atCeiling = S.journal.filter(e => /at or above six months of the rent this home was charged then/.test(e.text));
   assert.equal(atCeiling.length, 1, `one line says where it stops: ${S.journal.map(e => e.text).join(' | ')}`);
-  assert.ok(/six months of the [\d,]+ EGP rent/.test(atCeiling[0].text), 'the line names the rent the cap is six months of');
+  assert.ok(/six months of the rent this home was charged then/.test(atCeiling[0].text), `the line names no rent, the same way the card does: ${atCeiling[0].text}`);
+  assert.ok(!/[\d,]+ EGP rent/.test(atCeiling[0].text), `and prints no rent figure beside the balance: ${atCeiling[0].text}`);
   const shown = [S.activeScene, ...(S.sceneQueue || [])].filter(Boolean).map(q => q.title).join(' | ');
   assert.ok(/months behind/.test(shown), `the existing decision scene is put in front of the player: ${shown}`);
   const before = L.tenantArrearsLocal(S, p, t);
@@ -62,14 +63,15 @@ const ceilingOf = (S, p) => Math.round(gross(S, p) * 6);
   const { S, p, t } = scene({ arrears: 536702 });
   L.landlordRentForMonth(S, p);
   assert.equal(L.tenantArrearsLocal(S, p, t), 536702, 'the stored figure is not restated');
-  const line = S.journal.filter(e => /at or above the six-month cap/.test(e.text));
+  const line = S.journal.filter(e => /at or above six months of the rent this home was charged then/.test(e.text));
   assert.equal(line.length, 1, 'one line says so');
   assert.ok(line[0].text.includes('536,702'), `the line names the stored figure: ${line[0].text}`);
-  assert.ok(/six months of the [\d,]+ EGP rent/.test(line[0].text), `and the rent the cap is six months of: ${line[0].text}`);
+  assert.ok(/six months of the rent this home was charged then/.test(line[0].text), `the line names no rent: ${line[0].text}`);
+  assert.ok(!/[\d,]+ EGP rent/.test(line[0].text), `and no rent figure: ${line[0].text}`);
   const shownAtCeiling = [S.activeScene, ...(S.sceneQueue || [])].filter(Boolean).map(q => q.title).join(' | ');
   assert.ok(/months behind/.test(shownAtCeiling), `the decision scene is put in front of him when the ceiling is where it stops: ${shownAtCeiling}`);
   L.landlordRentForMonth(S, p);
-  assert.equal(S.journal.filter(e => /at or above the six-month cap/.test(e.text)).length, 1, 'it is said once, not every month');
+  assert.equal(S.journal.filter(e => /at or above six months of the rent this home was charged then/.test(e.text)).length, 1, 'it is said once, not every month');
 }
 
 /* 4. An out-of-work tenant finds work again, and the label goes with it. */
