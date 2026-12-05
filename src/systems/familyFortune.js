@@ -1324,10 +1324,14 @@ export function syncParentAssets(S) {
          function was dead for ordinary families — no home seeded, none
          ever bought, whatever their savings or the player's gifts. */
       const firstHome = !p.assets.home && !est;
-      const up = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, R, S.year)) })).filter(x => x.price > cur * 2 && x.price > 0 && (firstHome ? x.price <= base * 0.60 : (x.price <= base * 0.25 && (est || base >= x.price * 4))) && room(x.price, cur)).sort((x, y) => y.price - x.price);
+      /* v676: the over-twice rule is a savings guard (no jump from a flat to a mansion on a thin deposit). An estate-funded family is
+         capped by 25% of the liquid estate instead; it only needs a real step up (1.5x) so yearly drift is not a move each year. */
+      const up = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, R, S.year)) })).filter(x => (est ? x.price > cur * 1.5 && x.h.id !== p.assets.home?.id : x.price > cur * 2) && x.price > 0 && (firstHome ? x.price <= base * 0.60 : (x.price <= base * 0.25 && (est || base >= x.price * 4))) && room(x.price, cur)).sort((x, y) => y.price - x.price);
       /* v676: the family's home is in the family's city. Another city's home is taken only when none here fits, and the line says where. */
       const famCity = String(p.city || S.city || ''), local = up.filter(x => x.h.city && x.h.city === famCity), elsewhere = !local.length && up.length && up[0].h.city && up[0].h.city !== famCity;
-      if (local.length) up.splice(0, up.length, ...local);
+      /* a family already housed in its own city does not move to another city for a dearer home */
+      const curCat = p.assets.home?.id ? getHousingFor(R, S.year).find(h => h.id === p.assets.home.id) : null;
+      if (local.length || (curCat && curCat.city === famCity)) up.splice(0, up.length, ...local);
       if (up.length) { const t = up[0]; if (!est) p.career.savingsLocal = base - t.price; const had = !!p.assets.home; p.assets.home = { id: t.h.id, kind: t.h.kind, tier: t.h.tier, price: t.price, country: R, year: S.year, estate: est };
         n++; if (seeded) { const d = `${t.h.tier ? t.h.tier + ' ' : ''}${String(t.h.kind || 'home').replace(/_/g, ' ')}`; recordJournal(S, `${word} ${had ? 'moved the family into a better home' : 'bought a home'}: ${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d}${elsewhere ? ` in ${t.h.city}` : ''} worth ${formatMoney(t.price, R)}${est ? ' (part of the family estate, no cash paid out)' : ''}.`, 'family'); } }
     }
