@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { createBusiness } from '../src/systems/businessEngine.js';
 import { computeBusinessMonthFull } from '../src/systems/businessMonthly.js';
-import { buyProperty } from '../src/systems/economyEngine.js';
+import { buyProperty, tickAssetsAnnually } from '../src/systems/economyEngine.js';
 import { tickLandlordMonth, computeMarketState } from '../src/systems/propertyLandlord.js';
 import { sellOwnedProperty } from '../src/systems/completeLifeSystems.js';
 import { keepCapitalCurrent, businessValuation, businessSalvage } from '../src/data/businessValuation.js';
@@ -30,9 +30,10 @@ assert(Math.abs(prop.valueLocal - atPurchase) / atPurchase < 0.06,
 
 // played forward to 2035 the value follows the country's own house-price curve
 s.year = 2035; s.month = 1; tickLandlordMonth(s, prop);
-const piNow = computeMarketState({ year: 2035 }, 'egy').priceIndex;
-const piThen = computeMarketState({ year: 2026 }, 'egy').priceIndex;
-const expected = atPurchase * (housePriceFactor('egy', 2035) / housePriceFactor('egy', 2026)) * (piNow / piThen);
+/* e16c89e9: the stored figure is rewritten by the year turn through the one owner (tickAssetsAnnually), not by the landlord month tick. */
+tickAssetsAnnually(s);
+/* e16c89e9: the district index feeds rent only; capital value follows the house-price curve alone, in the year's money. */
+const expected = atPurchase * (housePriceFactor('egy', 2035) / housePriceFactor('egy', 2026));
 assert(Math.abs(prop.valueLocal - expected) / expected < 0.03,
   `the value follows the house curve: ${prop.valueLocal} against ${Math.round(expected)}`);
 assert(prop.valueLocal > atPurchase * 2, `a 2026 home is worth more than twice as much in 2035: ${atPurchase} -> ${prop.valueLocal}`);
