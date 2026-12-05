@@ -28,7 +28,9 @@ const quietLife = (year) => { const S = createNewLifeState({ seed: 5, country: '
   assert.match(text, /Rents move on their own cycle, which the Rental Market card on Real Estate shows/, 'and the panel says which screen the rent cycle is on');
   /* the rent card is a different measure and still says so in its own words */
   const rent = plain(renderMarketCardHtml(S));
-  assert.match(rent, /Egypt rental market: Falling, Rents are falling/, 'the rent cycle is named as rents: ' + rent.slice(0, 200));
+  /* v676cy - the state is a sentence of its own. It used to hang off a comma, and the screen read "Falling , Rents are falling." */
+  assert.match(rent, /Egypt rental market: Falling\. Rents are falling/, 'the rent cycle is named as rents: ' + rent.slice(0, 200));
+  assert.ok(!/\s,/.test(rent), 'and no comma carries a space before it: ' + rent.slice(0, 200));
 }
 
 /* a quiet world: the old sentence is still true, so it stays */

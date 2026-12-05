@@ -104,7 +104,7 @@ export function renderMarketCardHtml(S) {
     const stateWord = market.state === 'rising' ? 'Rising' : market.state === 'falling' ? 'Falling' : 'Stable';
     return `
       <div style="border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px">
-        <strong>${esc(getCountry(cid).name)} rental market: ${esc(stateWord)},</strong> <span class="muted">${esc(RENT_CYCLE_LINE[market.state] || RENT_CYCLE_LINE.stable)}${market.shockLabel ? ` · ${esc(market.shockLabel)}` : ''}</span>
+        <strong>${esc(getCountry(cid).name)} rental market: ${esc(stateWord)}.</strong> <span class="muted">${esc(RENT_CYCLE_LINE[market.state] || RENT_CYCLE_LINE.stable)}${market.shockLabel ? ` · ${esc(market.shockLabel)}` : ''}</span>
         ${hist.length >= 2 ? `
           <div data-chart="property-market" data-country="${esc(cid)}" data-state="${esc(market.state)}" data-points="${hist.length}" style="margin-top:8px">
             ${marketHistorySvg(S, hist)}
