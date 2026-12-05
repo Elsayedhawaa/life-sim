@@ -307,7 +307,7 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
       <p class="bd-meta">${esc(meta)}</p>
     </div>
     <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}">
-      <div><span>${hasPL ? `Last month, ${esc(settledMonth || '')}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net) : '—'}</strong></div>
+      <div><span>${hasPL ? `Last month, ${esc(settledMonth || '')}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net, net.book || biz.country || S.country) : '—'}</strong></div>
       <em>${esc(leftNote)}</em>
     </div>
     ${alerts.map(([label, target]) => target

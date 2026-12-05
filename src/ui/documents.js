@@ -8,6 +8,7 @@
    ========================================================================== */
 
 import { getCountry, formatMoney, instalmentsWord, COUNTRIES } from '../data/countries.js';
+import { convertCurrency } from '../data/economy.js';
 import { businessesLastMonthNet, bookToHousehold } from '../systems/moneyTruth.js';
 import { childPocketMoneyMonthly } from '../systems/economyEngine.js';
 import { netWorthComponents, netWorthComponentOf, netWorthLines } from '../core/schema.js';
@@ -468,7 +469,31 @@ export function renderMarriageContractHtml(S, contract) {
 export function renderMonthlyCashflowSlipHtml(S) {
   /* v380 - a zero housing or living line reads "0 EGP", never "-0 EGP" (number honesty; design call mine, parent-approved). */
   const sum = S.money.lastMonthSummary || { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0 };
-  const parts = Array.isArray(sum.incomeParts) ? sum.incomeParts.slice() : [];
+  /* v676h - ONE ROW, ONE UNIT (parent ruling, 5 Dec 2026). A month booked before the shops' books were converted carries a
+     shop's takings as the shop's own figure under the household's label: 5/1998 printed Manchester's revenue as 3,324 EGP where
+     its takings that month were 3,324 GBP, while the same shop's costs on the same statement were converted. The revenue rows
+     now convert the same way the costs do, at the month's rate, and print the rate beside the figure exactly as a converted
+     line written by the settlement does. A row that already names its rate was written converted and is left alone, so a month
+     booked after the change keeps its own figures, and the conversion changes nothing but what the statement prints: no cash,
+     no net worth and no stored summary is rewritten. */
+  const bookName = (s) => String(s || '').split(' — ').join(', ').trim();
+  let revenueDelta = 0;
+  const parts = (Array.isArray(sum.incomeParts) ? sum.incomeParts.slice() : []).map(p => {
+    const raw = String(p.label || '');
+    if (!raw.startsWith('Business revenue: ')) return p;
+    const named = raw.slice('Business revenue: '.length);
+    const label = `Business revenue: ${bookName(named)}`;
+    const shop = (S.career && Array.isArray(S.career.businesses) ? S.career.businesses : [])
+      .find(b => b && !b.dead && bookName(b.name) === bookName(named));
+    const book = shop ? (shop.figuresCurrency || shop.country || S.country) : null;
+    if (!shop || !book || book === S.country || / at [\d.]+\)$/.test(raw)) return { ...p, label };
+    const amount = Math.round(Number(p.amount) || 0);
+    const home = Math.round(convertCurrency(amount, book, S.country, S.year));
+    if (home === amount) return { ...p, label };
+    revenueDelta += home - amount;
+    const rate = convertCurrency(1, book, S.country, S.year);
+    return { ...p, amount: home, label: `${label} (${formatMoney(amount, book)} at ${rate.toFixed(4)})` };
+  });
   const isMinor = S.player.age < 18;
   // v2.7: minors never run the adult monthly settlement, so their recurring
   // income — pocket money from their parents, paid once a year — would
@@ -494,7 +519,7 @@ export function renderMonthlyCashflowSlipHtml(S) {
     const costs = lines.reduce((n, l) => n + l.amount, 0);
     return { biz, lines, costs, credit: Math.max(0, Math.round(costs - biz)), extra: Math.max(0, Math.round(biz - costs)) };
   })();
-  let incomeTotal = sum.income + (bizTruth ? bizTruth.credit : 0);
+  let incomeTotal = sum.income + revenueDelta + (bizTruth ? bizTruth.credit : 0);
   if (isMinor) {
     const pm = childPocketMoneyMonthly(S);
     if (pm > 0) {
@@ -516,7 +541,7 @@ export function renderMonthlyCashflowSlipHtml(S) {
   const printedOut = (Number(sum.businessTax) || 0) + (Number(sum.housing) || 0) + (Number(sum.living) || 0) + (bizTruth ? bizTruth.credit : 0)
     + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge;
   const printedNet = Math.round(incomeTotal + depositHeld - printedOut);
-  const remainder = isMinor ? 0 : Math.round((Number(sum.net) || 0) - printedNet);
+  const remainder = isMinor ? 0 : Math.round((Number(sum.net) || 0) + revenueDelta - printedNet);
   const netTotal = printedNet + remainder;
   // v2.7: every income line names its source in plain words — never a bare
   // "(Salary, Enterprise, Rentals, Yields)" lump, and never a bare "salary"
@@ -630,12 +655,10 @@ export function renderMonthlyCashflowSlipHtml(S) {
             return biz > 0
               ? `<div class="doc-slip-row"><span>Your businesses</span><strong class="figs">−${formatMoney(biz, S.country)}</strong></div>`
                 + companyLines.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.name)}: running costs &amp; tax</span><span class="figs">−${formatMoney(l.amount, S.country)}</span></div>`).join('')
-                /* v714 - THE SLIP SAYS WHAT ITS BUSINESS ROW IS. A month booked before the shops' books were converted carries
-                   their running costs and tax in one row and in the shops' own money; nothing is restated, and the reader is told
-                   which row it is instead of reading a foreign figure as household money. */
-                + ((!sum.bizHomeMoney && (S.career.businesses || []).some(b => b && !b.dead && (b.figuresCurrency || b.country || S.country) !== S.country))
-                  ? `<div class="doc-slip-note">This month was booked before the shops' books were converted to your money: the figures for the shops abroad on this row are in their own currency, and the row carries running costs and tax together.</div>`
-                  : '')
+                /* v676h - THE NOTE THAT SAID THIS ROW WAS IN A SHOP'S OWN MONEY IS GONE (parent ruling, 5 Dec 2026). Every figure
+                   on the row goes through bookToHousehold before it prints, so the note told him a converted row was unconverted:
+                   on 3/2000 and 7/2000 it sat four lines under a Manchester revenue row already printed in EGP with its rate.
+                   A note prints only where the figures really are unconverted, and on this slip they never are. */
                 + (bizOther !== 0 ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${bizOther > 0 ? 'Retained profit, family dividends and investor shares' : 'Company money that came back to you this month'}</span><span class="figs">${bizOther > 0 ? '−' : '+'}${formatMoney(Math.abs(bizOther), S.country)}</span></div>` : '')
               : '';
           })();
@@ -688,7 +711,10 @@ export function renderMonthlyCashflowSlipHtml(S) {
         }
         return `<div class="doc-slip-total" style="border-top:none"><span>What moved your net worth since ${esc(String(rec.month))}/${esc(String(rec.year))}</span><span></span></div>`
           + moved.map(c => `<div class="doc-slip-row counted-row"><span>${esc(label(c))}</span><span class="figs ${c.d >= 0 ? 'text-good' : 'text-bad'}">${signed(c.d)}</span></div>`).join('')
-          + `<div class="doc-slip-row"><strong>Net worth, all of it</strong><strong class="figs">${formatMoney(nowTotal, S.country)}${nowTotal - prevTotal !== 0 ? `, ${signed(nowTotal - prevTotal)} since then` : ''}</strong></div>`;
+          /* v676h - THE ROW WRAPS INSIDE THE CARD AT 390. The value cell is nowrap by rule, and "24,317,095 EGP, −24,135 EGP
+             since then" is wider than the card, so the figure ran past the edge and the page scrolled sideways. This row is
+             allowed to wrap; the figure keeps its currency beside it either way. */
+          + `<div class="doc-slip-row doc-slip-networth"><strong>Net worth, all of it</strong><strong class="figs">${formatMoney(nowTotal, S.country)}${nowTotal - prevTotal !== 0 ? `, ${signed(nowTotal - prevTotal)} since then` : ''}</strong></div>`;
       })()}
     </div>
   `;
