@@ -11,7 +11,7 @@ import{buildWaterDamageScene}from'./homeWaterDamage.js';
 
 import { chance, clamp, pick, randInt } from '../core/rng.js';
 import { recordJournal, noteRepair, ambitionProgress, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, LIFE_AMBITIONS } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
 import { rememberDeed } from './soulEngine.js';
 import { getAutoInsuranceTier } from './economyEngine.js';
@@ -479,7 +479,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
         key: 'st_gulf_nationalization_wave',
         category: 'visa',
         title: S.country === 'sau' ? 'Nitaqat Localization Quota Review' : 'Emiratisation Workforce Target Review',
-        text: `Ministry labour localization quotas tighten across ${getCountry(S.country).name}. HR reviews every expat role to verify specialized skills that justify visa renewal.`,
+        text: `Ministry labour localization quotas tighten across ${countryNameInSentence(S.country)}. HR reviews every expat role to verify specialized skills that justify visa renewal.`,
         choices: [
           {
             label: 'Lead internal training for young national hires & position yourself as indispensable (+Performance, +Wasta)',

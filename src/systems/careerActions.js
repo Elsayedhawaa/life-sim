@@ -17,7 +17,7 @@ import{careerHours,partTimeJob}from'./careerSchedule.js';
 import { payRatio } from './payShape.js';
 import { rand, randInt, chance, clamp } from '../core/rng.js';
 import { recordJournal, recordJournalCapped, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
-import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import {
   convertCurrency,
   eraUsdCost,
@@ -583,7 +583,7 @@ function doTransfer(S, destCountry) {
     spouse.career.title = 'Seeking Work';
     spouse.career.employer = null;
     spouse.career.monthlyIncomeLocal = 0;
-    recordJournal(S, `${spouse.firstName} left ${oldJob} in ${getCountry(oldCountry).name} for the move to ${destName}. They will need to find work there.`, 'career');
+    recordJournal(S, `${spouse.firstName} left ${oldJob} in ${countryNameInSentence(oldCountry)} for the move to ${destName}. They will need to find work there.`, 'career');
   }
   if (children.length) {
     recordJournal(S, `The children (${children.map(c => c.firstName).join(', ')}) will need new schools in ${destName}.`, 'career');

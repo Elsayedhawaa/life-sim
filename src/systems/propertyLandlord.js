@@ -46,7 +46,7 @@
 import { residentialGrossYield } from '../data/residentialYields.js';
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState, computeNetWorthLocal, noteRepair, MONTH_NAMES } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
@@ -576,7 +576,7 @@ export function openTenantSearch(S, prop) {
   if (prop.tenantMode === 'short_term') return { ok: false, msg: 'Holiday lets take short stays, not a named long-term tenant. Switch to a long-term lease first.' };
   const afford = rentAffordability(S, prop);
   if (!afford.affordable) {
-    return { ok: false, msg: `No tenant in ${afford.countryName} can pay ${formatMoney(afford.rentLocal, S.country)} a month for ${prop.name}: the home is priced above the local market.` };
+    return { ok: false, msg: `No tenant in ${countryNameInSentence(afford.countryName)} can pay ${formatMoney(afford.rentLocal, S.country)} a month for ${prop.name}: the home is priced above the local market.` };
   }
   const list = tenantCandidateList(S, prop);
   if (!list.length) {
@@ -585,9 +585,9 @@ export function openTenantSearch(S, prop) {
     /* v676af - A RENT ONLY THE TOP OF THE DISTRIBUTION CAN CARRY IS NOT UNLETTABLE, IT IS SLOW. The household that could take it is
        not looking this month, and the sentence says that rather than claiming nobody in the country earns enough. */
     if (afford.carriedBy === 'household') {
-      return { ok: false, msg: `Nobody earning the ${formatMoney(Math.round(convertCurrency(need, prop.country || S.country, S.country, S.year)), S.country)} a month this home needs is looking in ${cObj.name} this month. A home at ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month waits for the household that can carry it; ask again next month.` };
+      return { ok: false, msg: `Nobody earning the ${formatMoney(Math.round(convertCurrency(need, prop.country || S.country, S.country, S.year)), S.country)} a month this home needs is looking in ${countryNameInSentence(cObj.name)} this month. A home at ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month waits for the household that can carry it; ask again next month.` };
     }
-    return { ok: false, msg: `Nobody in ${cObj.name} earns the ${formatMoney(Math.round(convertCurrency(need, prop.country || S.country, S.country, S.year)), S.country)} a month that ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} rent would need to be ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of their pay.` };
+    return { ok: false, msg: `Nobody in ${countryNameInSentence(cObj.name)} earns the ${formatMoney(Math.round(convertCurrency(need, prop.country || S.country, S.country, S.year)), S.country)} a month that ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} rent would need to be ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of their pay.` };
   }
   S.housing.tenantSearch = S.housing.tenantSearch || {};
   S.housing.tenantSearch[prop.id] = { year: S.year, month: S.month, rentNative: effectiveMonthlyRentNative(S, prop), list };
@@ -707,15 +707,15 @@ export function findTenant(S, prop, opts = {}) {
   const countryId = prop.country || S.country;
   const afford = rentAffordability(S, prop);
   if (!afford.affordable) {
-    return { ok: false, msg: `No tenant in ${afford.countryName} can pay ${formatMoney(afford.rentLocal, S.country)} a month for ${prop.name}: the home is priced above the local market.` };
+    return { ok: false, msg: `No tenant in ${countryNameInSentence(afford.countryName)} can pay ${formatMoney(afford.rentLocal, S.country)} a month for ${prop.name}: the home is priced above the local market.` };
   }
   const list = tenantCandidateList(S, prop);
   if (!list.length) {
     const need = tenantPayNeededNative(S, prop);
     if (afford.carriedBy === 'household') {
-      return { ok: false, msg: `Nobody earning the ${formatMoney(Math.round(convertCurrency(need, countryId, S.country, S.year)), S.country)} a month this home needs is looking in ${afford.countryName} this month. A home at ${formatMoney(afford.rentLocal, S.country)} a month waits for the household that can carry it; ask again next month.` };
+      return { ok: false, msg: `Nobody earning the ${formatMoney(Math.round(convertCurrency(need, countryId, S.country, S.year)), S.country)} a month this home needs is looking in ${countryNameInSentence(afford.countryName)} this month. A home at ${formatMoney(afford.rentLocal, S.country)} a month waits for the household that can carry it; ask again next month.` };
     }
-    return { ok: false, msg: `Nobody in ${afford.countryName} earns the ${formatMoney(Math.round(convertCurrency(need, countryId, S.country, S.year)), S.country)} a month that ${formatMoney(afford.rentLocal, S.country)} rent would need to be ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of their pay.` };
+    return { ok: false, msg: `Nobody in ${countryNameInSentence(afford.countryName)} earns the ${formatMoney(Math.round(convertCurrency(need, countryId, S.country, S.year)), S.country)} a month that ${formatMoney(afford.rentLocal, S.country)} rent would need to be ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of their pay.` };
   }
   const cand = list[Math.floor(rand(S) * list.length)];
   return signTenant(S, prop, cand, opts);
@@ -810,7 +810,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     /* v676x - IT SAID "IT WILL NOT BE RENEWED", WHICH IS NO LONGER THE RULE AND WAS NEVER THE WHOLE TRUTH: a sitting tenant who pays
        can renew while they can carry the rent, even where no new tenant in the country could take the home on. What the renewal
        card settles is the tenancy the pay cannot carry, and that is said in the card's own words. */
-    recordJournal(S, `The rent on ${prop.name}, ${formatMoney(q.rentLocal, S.country)} a month, is more than any new tenant in ${q.countryName} could pay. ${L.tenant.name} stays as long as they pay it; if the rent is more than they earn, the renewal card settles it at the lease end.`, 'money');
+    recordJournal(S, `The rent on ${prop.name}, ${formatMoney(q.rentLocal, S.country)} a month, is more than any new tenant in ${countryNameInSentence(q.countryName)} could pay. ${L.tenant.name} stays as long as they pay it; if the rent is more than they earn, the renewal card settles it at the lease end.`, 'money');
   }
   if (!prop.rentedOut || prop.id === S.housing?.currentHomeId || prop.tenantMode === 'short_term') return;
 
@@ -1432,7 +1432,7 @@ export function leaseRenewalScene(S, prop) {
     const countryName = getCountry(prop.country || S.country).name;
     const nobodyClause = rentAffordability(S, prop).affordable
       ? ''
-      : ` The rent it would let for is ${formatMoney(marketLocal, S.country)} a month, and no tenant in ${countryName} can take that on either.`;
+      : ` The rent it would let for is ${formatMoney(marketLocal, S.country)} a month, and no tenant in ${countryNameInSentence(countryName)} can take that on either.`;
     return decorateLandlordScene(S, {
       key: `lease_renew_${prop.id}_${l.count}`,
       category: 'money',

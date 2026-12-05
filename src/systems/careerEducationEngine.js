@@ -26,7 +26,7 @@ import { familyCoversUniversity,chargeFamilyEducation } from './educationFunding
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
 import { isInJail } from './jail.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, statutoryWeekFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
 import {
   MAJORS,
@@ -2559,7 +2559,7 @@ export function jobEligibility(S, job) {
   const ageMet = !pastRetirement && !alreadyRetired;
   const ageWhy = alreadyRetired
     ? 'You are retired. This board takes nobody back full-time. If you take a post, your pension stops while you work.'
-    : (age > retireAge ? `This board stops taking new full-time applications at ${retireAge}, the retirement age in ${getCountry(S.country).name}.` : gate.why);
+    : (age > retireAge ? `This board stops taking new full-time applications at ${retireAge}, the retirement age in ${countryNameInSentence(S.country)}.` : gate.why);
   const ageRow = { label: 'Age', met: ageMet, reason: ageMet ? `You are ${age}.` : ageWhy };
   /* When age is what closes the card it leads the list: a degree can be earned
      later, a birth year cannot, so the card's one "Not yet" line says age first. */
@@ -3144,7 +3144,7 @@ export function resignCurrentJob(S) {
 export function retireFromCareer(S) {
   if(S.career.retired)return {ok:false,msg:'You are already retired.'};
   const retireAge = statutoryRetirementAge(S.country, S.player.gender, S.year);
-  if (S.player.age < retireAge) return { ok: false, msg: `Standard retirement starts from age ${retireAge} in ${getCountry(S.country).name}.` };
+  if (S.player.age < retireAge) return { ok: false, msg: `Standard retirement starts from age ${retireAge} in ${countryNameInSentence(S.country)}.` };
   /* v2.8 — projectedPension is the one formula: the Benefits card shows
      this same number before you retire. */
   const proj = projectedPension(S);

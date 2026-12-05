@@ -43,7 +43,7 @@ import{businessIllustration}from '../ui/businessVisuals.js';
 
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import {
   businessValuation, normalizeBusiness, migrateBusinesses, syncBusinessMirror,
@@ -531,7 +531,7 @@ export function buyBusiness(S, listingId, opts = {}) {
 export function renderForSaleHtml(S) {
   const listings = listBusinessesForSale(S);
   if (!listings || listings.length === 0) {
-    return `<div class="muted">No businesses are for sale in ${escHtml(getCountry(S.country).name || S.country)} right now.</div>`;
+    return `<div class="muted">No businesses are for sale in ${escHtml(countryNameInSentence(S.country) || S.country)} right now.</div>`;
   }
   const cards = listings.map(l => {
     const h = l.hidden || {};

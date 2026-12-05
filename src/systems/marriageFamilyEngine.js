@@ -16,7 +16,7 @@ import {
   deriveUnionType, newCoupleRecord, getCoupleForSpouse, setCoupleStage,
   syncCoupleToLegacy, closeCouple, studentDefermentLapsed
 } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, goldPricePerGram, convertCurrency } from '../data/economy.js';
 import { payWeddingHelp, weddingHelpQuote } from './familyFortune.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
@@ -136,7 +136,7 @@ export function moveInTogetherCohabitation(S) {
 
   const prof = getMarriageProfile(S.country, S.year);
   if (!prof.cohabitationAllowedNow) {
-    return { ok: false, msg: `Unmarried cohabitation is not legally/socially permitted in ${getCountry(S.country).name} in ${S.year}. Propose formal engagement instead.` };
+    return { ok: false, msg: `Unmarried cohabitation is not legally/socially permitted in ${countryNameInSentence(S.country)} in ${S.year}. Propose formal engagement instead.` };
   }
   if (S.housing.mode === 'parents') {
     return { ok: false, msg: 'Rent or buy your own home on the Real Estate tab before moving in together.' };
@@ -307,7 +307,7 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
     if (citAge < minCitAge) {
       return {
         ok: false,
-        msg: `Ministry Mixed-Marriage Permit (Tasreeh Zawaj) in ${getCountry(S.country).name} requires the citizen spouse to be at least age ${minCitAge} (currently ${citAge}).`
+        msg: `Ministry Mixed-Marriage Permit (Tasreeh Zawaj) in ${countryNameInSentence(S.country)} requires the citizen spouse to be at least age ${minCitAge} (currently ${citAge}).`
       };
     }
     if (S.legal.criminalRecord) {
@@ -895,7 +895,7 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   /* Egyptian / Arab Khula Option (Wife-initiated waiver of financial rights, >= 2000 in Egypt) */
   if (mode === 'khula') {
     if (prof.khulaAvailableFromYear && S.year < prof.khulaAvailableFromYear) {
-      return { ok: false, msg: `Statutory Khula was not enacted in ${getCountry(prof.country).name} until ${prof.khulaAvailableFromYear}.` };
+      return { ok: false, msg: `Statutory Khula was not enacted in ${countryNameInSentence(prof.country)} until ${prof.khulaAvailableFromYear}.` };
     }
     // Khula returns only the prompt mahr actually received/paid, and waives
     // the deferred remainder (which is why mahrDeferredPaid stays as-is).

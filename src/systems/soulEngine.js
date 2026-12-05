@@ -13,7 +13,7 @@ import{personMind,canContactPerson}from './personMind.js';
 import { rand, randInt, pick, chance, clamp, hashSeed } from '../core/rng.js';
 import { estateSettlement } from './estateShares.js';
 import { createPerson, nextId, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple } from '../core/schema.js';
-import { getCountry, formatMoney, COUNTRY_IDS } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, COUNTRY_IDS } from '../data/countries.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { SHOP_MEGA_CATALOG, shopAvailableIn } from '../data/megaCarsAndShop.js';
 import { indexNpcIncome } from './npcIncomeIndex.js';
@@ -507,7 +507,7 @@ function npcMarry(S, person, polygamy = false) {
     S,
     polygamy
       ? `Your ${kin} ${person.firstName} took a second wife, ${partner.fullName}, in ${place}.`
-      : `Your ${kin} ${person.firstName} married ${partner.fullName} in ${place}.${movedAbroad ? ` ${person.firstName} is moving to ${pCountry.name} to build their life together.` : ''}`,
+      : `Your ${kin} ${person.firstName} married ${partner.fullName} in ${place}.${movedAbroad ? ` ${person.firstName} is moving to ${countryNameInSentence(pCountry.name)} to build their life together.` : ''}`,
     'relationship'
   );
   queueScene(S,buildNpcWeddingScene(S,{personId:person.id,partnerId:partner.id,place,giftCost,country:S.country,year:S.year,kin,polygamy}));
@@ -690,7 +690,7 @@ function npcMove(S, person) {
     npcRelocateMoney(S, person, fromCountry, dest);
     person.residenceCountry = dest;
     person.city = npcPick(S, dCountry.cities) || dCountry.cities[0];
-    recordJournal(S, spouseAbroad ? `Your ${kin} ${person.firstName} moved to ${dCountry.name} to join ${person.gender === 'f' ? 'her' : 'his'} spouse after a work visa came through.` : `Your ${kin} ${person.firstName} moved to ${dCountry.name} after a work visa came through. The reason was ${reason}.`, 'relationship');
+    recordJournal(S, spouseAbroad ? `Your ${kin} ${person.firstName} moved to ${countryNameInSentence(dCountry.name)} to join ${person.gender === 'f' ? 'her' : 'his'} spouse after a work visa came through.` : `Your ${kin} ${person.firstName} moved to ${countryNameInSentence(dCountry.name)} after a work visa came through. The reason was ${reason}.`, 'relationship');
     return true;
   } else {
     const cities = getCountry(fromCountry).cities.filter(c => c !== fromCity);
@@ -1527,11 +1527,11 @@ function oncePerTurn(S, key) {
    city in the same country is a bus/train fare; abroad is a short flight
    (modelled fare — the game has no per-route airfare table to read). */
 /* v223 S5 - A COUNTRY IN A SENTENCE TAKES ITS ARTICLE. The journal printed "moved to another city in United Kingdom" and
-   "You moved abroad to United States". One function says which names carry "the"; every person line in this file reads it. */
-const COUNTRY_NAMES_WITH_THE = ['United Arab Emirates', 'United States', 'United Kingdom', 'Netherlands'];
+   "You moved abroad to United States". v676ao - the article is a field on the country record now
+   (src/data/countries.js), read through countryNameInSentence, so a name printed mid-sentence reads it from the same
+   place everywhere instead of a list of names kept in this file. This name stays for the person lines that already call it. */
 export function countryInSentence(countryId) {
-  const name = getCountry(countryId).name;
-  return COUNTRY_NAMES_WITH_THE.includes(name) ? `the ${name}` : name;
+  return countryNameInSentence(countryId);
 }
 
 export function visitTripCostLocal(S, p) {

@@ -55,7 +55,7 @@ export function remainingTermAfterPaydown(balance, payment, annualRate) {
 import { creditScore } from './familyName.js';
 import { clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraDepositRates, eraLocalCost } from '../data/economy.js';
 import { V1_LOAN_PRODUCTS } from '../data/megaFinanceAndMarkets.js';
 import { hasValidResidenceForBanking } from './economyEngine.js';
@@ -99,7 +99,7 @@ export function businessLoanTerms(S, amountLocal, opts = {}) {
     const rates = eraDepositRates(countryId, S.year);
     annualRate = Number((rates.cd1Yr + 0.075).toFixed(4));
     termYears = FALLBACK_TERM_YEARS;
-    source = `Bank business loan, no dedicated SME product in ${getCountry(countryId).name || countryId}, priced at deposit rate + 7.5pp (${(annualRate * 100).toFixed(1)}% APR)`;
+    source = `Bank business loan, no dedicated SME product in ${countryNameInSentence(countryId) || countryId}, priced at deposit rate + 7.5pp (${(annualRate * 100).toFixed(1)}% APR)`;
   }
   const amt = Math.max(0, Math.round(Number(amountLocal) || 0));
   const months = termYears * 12;

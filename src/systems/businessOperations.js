@@ -86,7 +86,7 @@ import{fulfillEmployeeRequest}from './businessPeople.js';
 
 import { rand, clamp } from '../core/rng.js';
 import { ensureExtendedState, nextId, recordJournal, walletMove } from '../core/schema.js';
-import { getCountry, formatMoney,COUNTRY_IDS } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, COUNTRY_IDS } from '../data/countries.js';
 import {
   industryForBusiness, businessMonthIndex, computeBusinessTax, expandBusiness, businessValuation
 ,
@@ -662,7 +662,7 @@ export function moveBusiness(S, biz, newCity, opts = {}) {
   const countryId = biz.country || S.country;
   const cities = getCountry(countryId).cities || [];
   if (!newCity || !cities.includes(newCity)) {
-    return { ok: false, msg: `Move where? ${biz.name} can move to another city in ${getCountry(countryId).name}: ${cities.filter(c => c !== biz.city).join(', ')}.` };
+    return { ok: false, msg: `Move where? ${biz.name} can move to another city in ${countryNameInSentence(countryId)}: ${cities.filter(c => c !== biz.city).join(', ')}.` };
   }
   if (newCity === biz.city) return { ok: false, msg: `${biz.name} is already in ${newCity}.` };
   const cost = opsMoveCost(S, biz);
@@ -1171,7 +1171,7 @@ export function renderCashSectionHtml(S, biz, extras = {}) {
   return `
   <details class="biz-ops-cash" style="margin:6px 0;">
     <summary><strong>Cash</strong>, <span class="muted">retained cash ${fmt(S, retained)}${loan ? ` · loan balance ${fmt(S, loan.balance)}` : ' · no business loan'}</span></summary>
-    <div class="muted" style="margin:4px 0;">Retained cash is money already inside the business. Not the monthly profit and loss, which already landed in your household. Withdrawing it is taxed again, under ${escHtml(getCountry(S.country).name)} brackets. Reinvesting lifts next month's revenue.</div>
+    <div class="muted" style="margin:4px 0;">Retained cash is money already inside the business. Not the monthly profit and loss, which already landed in your household. Withdrawing it is taxed again, under ${escHtml(countryNameInSentence(S.country))}} brackets. Reinvesting lifts next month's revenue.</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;">
       <label class="muted">Withdraw <input type="number" data-ops-cash="withdraw" value="${retained}" min="0" max="${retained}" style="width:130px"> (taxed)</label>
       <button class="btn btn-sm" data-action="biz-ops-withdraw" data-biz="${escHtml(biz.id)}">Withdraw</button>

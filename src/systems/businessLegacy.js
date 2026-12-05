@@ -66,7 +66,7 @@ import { estateSettlement } from './estateShares.js';
    ========================================================================== */
 
 import { recordJournal, walletMove, ensureExtendedState } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { sellSmallBusiness } from './careerEducationEngine.js';
 import { businessValuation, closeBusiness as closeBusinessEngine } from './businessEngine.js';
@@ -388,7 +388,7 @@ export function keepBusinessRemote(S, biz) {
   biz.history.push({ year: S.year, month: S.month, event: 'kept_remote', note: `Kept after moving abroad; revenue x0.7, manager ${formatMoney(biz.remoteManagerWageLocal, origin)}/mo.` });
   recordJournal(
     S,
-    `Kept ${biz.name} in ${getCountry(origin).name} and will manage it from abroad. Revenue runs at 70% under remote management, with a local manager costing ${formatMoney(biz.remoteManagerWageLocal, origin)} a month.`,
+    `Kept ${biz.name} in ${countryNameInSentence(origin)} and will manage it from abroad. Revenue runs at 70% under remote management, with a local manager costing ${formatMoney(biz.remoteManagerWageLocal, origin)} a month.`,
     'money'
   );
   return { ok: true, msg: `Keeping ${biz.name}, managed from abroad at 70% revenue.` };
@@ -405,7 +405,7 @@ export function restoreBusinessLocal(S, biz) {
   biz.remoteSinceMonth = null;
   if (!Array.isArray(biz.history)) biz.history = [];
   biz.history.push({ year: S.year, month: S.month, event: 'returned_local', note: 'Owner back in country, full revenue restored.' });
-  recordJournal(S, `Back in ${getCountry(biz.country).name}, you are running ${biz.name} yourself again at full revenue.`, 'money');
+  recordJournal(S, `Back in ${countryNameInSentence(biz.country)}, you are running ${biz.name} yourself again at full revenue.`, 'money');
   return { ok: true, msg: `Running ${biz.name} yourself again.` };
 }
 

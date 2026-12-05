@@ -50,7 +50,7 @@ import{employeePerson,tickEmployeeChoice}from './businessPeople.js';
 
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, queueScene } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { sourcedWage } from '../data/supermarketWages.js';
 import { foodWage, FOOD_BIZ_TYPES } from '../data/foodWages.js';
 import { wageFactor } from '../data/economy.js';
@@ -518,7 +518,7 @@ export function fireBusinessEmployee(S, biz, staffId) {
   const sev = severanceFor(S, biz, emp);
   const charge=Math.round(convertCurrency(sev.amount,biz.figuresCurrency||biz.country||S.country,S.country,S.year));
   if ((Number(S.money.cash) || 0) < charge) {
-    return { ok: false, msg: `Severance for ${emp.name} is ${formatMoney(charge,S.country)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${getCountry(biz.country || S.country).name || ''} law), not enough cash to let them go properly.` };
+    return { ok: false, msg: `Severance for ${emp.name} is ${formatMoney(charge,S.country)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${countryNameInSentence(biz.country || S.country)} law), not enough cash to let them go properly.` };
   }
   staff.splice(idx,1);
   const p=employeePerson(S,biz,emp);if(emp.familyHire){p.rel.trust=Math.max(0,(p.rel.trust||50)-10);p.rel.affection=Math.max(0,(p.rel.affection||50)-5);}p.career.employed=false;p.career.employer=null;p.career.monthlyIncomeLocal=0;p.career.businessEmployeeId=null;
@@ -656,6 +656,6 @@ export function renderBusinessStaffSection(S, biz) {
     <div class="muted" style="margin-bottom:6px;">Payroll ${formatMoney(wages, countryId)}/month${avg === null ? '' : ` · team morale ${Math.round(avg)} (revenue ×${factor.toFixed(2)})`}</div>
     ${rows}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${hireBtns}</div>
-    <div class="muted" style="font-size:12px;margin-top:4px;">Hiring costs one month's wage to onboard. Firing costs severance under ${escHtml(getCountry(countryId).name || countryId)} law, paid from your own cash. And shakes the team (morale −8). Unhappy staff (morale under 25) may quit on their own.</div>
+    <div class="muted" style="font-size:12px;margin-top:4px;">Hiring costs one month's wage to onboard. Firing costs severance under ${escHtml(countryNameInSentence(countryId))} law, paid from your own cash. And shakes the team (morale −8). Unhappy staff (morale under 25) may quit on their own.</div>
   </div>`;
 }

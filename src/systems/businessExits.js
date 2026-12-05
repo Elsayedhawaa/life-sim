@@ -32,7 +32,7 @@
 
 import { rand, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, ensureExtendedState, companyStakeWorth } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { settleBusinessExitDebt, businessValuation, computeBusinessTax, normalizeBusiness, resolveBusiness, syncBusinessMirror, monthsInBusiness, consecutiveProfitableMonths } from './businessEngine.js';
 
 /* ------------------------------------------------------------------ *
@@ -566,7 +566,7 @@ export function withdrawBusinessCash(S, bizRef, amount) {
   biz.retainedCash = retained - amt;
   walletMove(S, amt, `Withdrew ${money(S, amt)} retained cash from ${biz.name}`, 'business');
   if (tax > 0) walletMove(S, -tax, `${taxInfo.label}, withdrawal from ${biz.name}`, 'business');
-  recordJournal(S, `Withdrew ${money(S, amt)} of retained cash from ${biz.name}: tax ${money(S, tax)} under ${getCountry(S.country).name} brackets, ${money(S, net)} landed in your cash. This was retained cash: NOT the monthly P&L, which already landed in your household. ${money(S, biz.retainedCash)} stays in the business.`, 'money');
+  recordJournal(S, `Withdrew ${money(S, amt)} of retained cash from ${biz.name}: tax ${money(S, tax)} under ${countryNameInSentence(S.country)} brackets, ${money(S, net)} landed in your cash. This was retained cash: NOT the monthly P&L, which already landed in your household. ${money(S, biz.retainedCash)} stays in the business.`, 'money');
   return {
     ok: true, gross: amt, tax, net, retainedCashAfter: biz.retainedCash,
     taxLabel: taxInfo.label,
@@ -678,7 +678,7 @@ export function renderCashHtml(S, biz) {
   return `
   <div class="biz-cash-section" style="margin-top:10px;">
     <h4>Business cash, withdraw or reinvest</h4>
-    <div class="muted" style="margin-bottom:6px;">Retained cash in ${esc(b.name)}: <strong>${money(S, retained)}</strong>. This is retained cash, money you put in, or franchise fees held in the business. It is <strong>NOT</strong> the monthly profit &amp; loss, which already landed in your household ledger, net of tax. Withdrawing it is taxed again, under ${esc(getCountry(S.country).name)} brackets.</div>
+    <div class="muted" style="margin-bottom:6px;">Retained cash in ${esc(b.name)}: <strong>${money(S, retained)}</strong>. This is retained cash, money you put in, or franchise fees held in the business. It is <strong>NOT</strong> the monthly profit &amp; loss, which already landed in your household ledger, net of tax. Withdrawing it is taxed again, under ${esc(countryNameInSentence(S.country))}} brackets.</div>
     <div class="muted" style="margin-bottom:6px;">${retained > 0 ? `Withdrawing all ${money(S, retained)} would cost ${money(S, taxOnFull)} in tax, leaving ${money(S, retained - taxOnFull)}.` : 'Nothing retained yet, reinvest some of your own cash, or take a franchise fee, to build retained cash.'} ${boost > 1 ? `Next month's revenue is boosted ×${boost.toFixed(2)} from your last reinvestment.` : ''}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;">
       <label class="muted">Withdraw <input type="number" data-cash-amount="withdraw" value="${retained}" min="0" max="${retained}" style="width:130px"> (taxed)</label>

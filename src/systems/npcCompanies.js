@@ -27,7 +27,7 @@
 
 import { clamp, hashSeed, rand } from '../core/rng.js';
 import { recordJournal } from '../core/schema.js';
-import { getCountry } from '../data/countries.js';
+import { getCountry, countryNameInSentence } from '../data/countries.js';
 import { CAREER_TRACKS, getEmployersFor, EMPLOYERS } from '../data/institutions.js';
 import { V1_COMPANIES_BY_COUNTRY, EXTRA_REAL_COMPANIES } from '../data/megaCareerEduMedical.js';
 import { worldEventEffects } from './worldEvents.js';
@@ -290,7 +290,7 @@ export function tickCompaniesMonthly(S) {
           recordJournal(S, `${c.name} has folded. The doors are shut and everyone is let go, you included.`, 'career');
           makeRedundant(S, { force: true });
         } else if (country === S.country) {
-          recordJournal(S, `${c.name} has folded in ${getCountry(country)?.name || country}.`, 'world');
+          recordJournal(S, `${c.name} has folded in ${countryNameInSentence(country) || country}.`, 'world');
         }
       }
     }

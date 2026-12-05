@@ -30,7 +30,7 @@ import { narrativeLoanQuote } from './narrativeLoans.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene } from '../core/schema.js';
 import { sendToPrison } from './jail.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
-import { getCountry, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
 import { setPropertyValueLocal, addPropertyGrowthNative, propertyValueLocal, scalePropertyValue } from './propertyValue.js';
@@ -879,7 +879,7 @@ export function obtainOrRenewDrivingLicence(S) {
      GAME DESIGN default (300 local-2026 fee, 60% pass, age 18). */
   const rule = CAR_LICENCE_RULES[S.country] || { costs: { B: 300 }, passBase: 0.6, ageMin: { B: 18 }, gameDefault: true };
   const ageMin = rule.ageMin?.B ?? 18;
-  if (S.player.age < ageMin) return { ok: false, msg: `Minimum driving licence age in ${getCountry(S.country).name} is ${ageMin}.` };
+  if (S.player.age < ageMin) return { ok: false, msg: `Minimum driving licence age in ${countryNameInSentence(S.country)} is ${ageMin}.` };
   /* A LICENCE THAT IS STILL VALID IS NOT RENEWED, AND NOT CHARGED FOR. The Cars screen used to offer a button on it that
      took the fee again and moved the expiry ten years out from today. */
   if (S.drivingLicence.valid && S.drivingLicence.expiresYear > S.year) return { ok: false, msg: `Your licence is valid until ${S.drivingLicence.expiresYear}.` };

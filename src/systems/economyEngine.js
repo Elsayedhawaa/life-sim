@@ -32,7 +32,7 @@ import { clamp, rand, chance } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, recordLedgerEntry, runSettlementLedger, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
 import { householdSeason } from '../data/seasonCalendar.js';
 import { applyOldRentTenancy } from '../data/egyOldRent.js';
-import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import {
   eraLocalCost,
   eraUsdCost,
@@ -322,7 +322,7 @@ export function setAutoInsuranceTier(S, tier) {
   const t = CAR_INSURANCE_TIERS[tier];
   const law = carInsuranceLaw(S.country, S.year);
   const warn = tier === 'none' && law.mandatory && (S.cars || []).length > 0
-    ? ` Warning: driving uninsured is illegal in ${getCountry(S.country).name} since ${law.from}, checkpoints can fine you.` : '';
+    ? ` Warning: driving uninsured is illegal in ${countryNameInSentence(S.country)} since ${law.from}, checkpoints can fine you.` : '';
   recordJournal(S, `Car insurance set to: ${t.label}.${warn}`, 'money');
   return { ok: true, msg: `Car insurance: ${t.label}.${warn}` };
 }
@@ -2841,7 +2841,7 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   /* v2.38 — unemployment insurance is tied to the country that insured the
      job; leaving the country ends the claim (ILOE/ALG/a-kassa all stop or
      lapse when you move abroad, except narrow EU portability we do not model). */
-  if(S.career.unemployment){recordJournal(S,`Moving to ${getCountry(toCountry).name} ends your unemployment benefit claim. The scheme only covers work in its own country.`,'money');S.career.unemployment=null;}
+  if(S.career.unemployment){recordJournal(S,`Moving to ${countryNameInSentence(toCountry)} ends your unemployment benefit claim. The scheme only covers work in its own country.`,'money');S.career.unemployment=null;}
   S.career.monthlyPension=Math.max(0,Math.round(convertCurrency(S.career.monthlyPension||0,fromCountry,toCountry,S.year)));
   const pension=S.career.market?.pension;
   if(pension){

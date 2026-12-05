@@ -6,7 +6,7 @@
    the player commits, and no button here moves money on render.
    ========================================================================== */
 
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
@@ -133,7 +133,7 @@ function renderTenantCardHtml(S, prop) {
       ? ` The rent it would let for here is <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong>, and at ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of income it takes a household earning <strong class="figs">${esc(formatMoney(needLocal, S.country))}/mo</strong>. No wage on the board reaches that: it takes the top of the distribution, so a home like this waits for one, and lets in the month one is looking.`
       : afford.affordable
       ? ` The rent it would let for here is <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong>, and at ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of pay a tenant needs to earn <strong class="figs">${esc(formatMoney(needLocal, S.country))}/mo</strong>. A new tenant is found automatically most months.`
-      : ` No tenant in ${esc(afford.countryName)} can take this rent on: the best income in the country is ${esc(formatMoney(afford.topIncomeLocal, S.country))}/mo, so ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it is <strong class="figs">${esc(formatMoney(Math.round(afford.topIncomeLocal * TENANT_MAX_RENT_SHARE), S.country))}/mo</strong>, under the <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong> this ${emptyWord(prop)} would let for.`;
+      : ` No tenant in ${esc(countryNameInSentence(afford.countryName))} can take this rent on: the best income in the country is ${esc(formatMoney(afford.topIncomeLocal, S.country))}/mo, so ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it is <strong class="figs">${esc(formatMoney(Math.round(afford.topIncomeLocal * TENANT_MAX_RENT_SHARE), S.country))}/mo</strong>, under the <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong> this ${emptyWord(prop)} would let for.`;
     const search = tenantSearchFor(S, prop);
     const candidatesHtml = search ? `
       <div style="margin:8px 0 2px"><strong>${search.list.length} ${search.list.length === 1 ? 'person' : 'people'} asked about ${esc(prop.name)}</strong> <span class="muted">· the rent is ${esc(formatMoney(afford.rentLocal, S.country))}/mo</span></div>

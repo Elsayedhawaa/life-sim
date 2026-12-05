@@ -38,7 +38,7 @@ export { businessValuation } from '../data/businessValuation.js';
 import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm, companyStakeWorth } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice } from '../data/economy.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
 import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedical.js';
@@ -1469,7 +1469,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v560 - A TRADE WITH NOWHERE TO TRADE IS REFUSED, NOT STARTED AT HOME. Home is not a premises: no shopfront, no rent.
      A launch that cannot be given a unit in this city says so and stops, instead of opening a business with no address. */
   if (!preview && !opts.unitId && !defaultUnit && bp.id !== 'tech_founder') {
-    return { ok: false, msg: `${bp.name} cannot trade without premises, and no unit in ${getCountry(S.country).name} can hold it.` };
+    return { ok: false, msg: `${bp.name} cannot trade without premises, and no unit in ${countryNameInSentence(S.country)} can hold it.` };
   }
   /* v624 - a company launch hires nobody at the opening: the card prices it with no staff and the Team tab is where it
      hires. Before this, the launch-in-a-unit path hired openingRoster(bp.id) whatever the type, so an enterprise opened

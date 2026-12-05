@@ -75,7 +75,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
 import { computeLifeReflection } from '../systems/lifeReflection.js';
 import { JOURNAL_KEEP, MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, netWorthLines, receivableCountedLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents, studentDefermentLapsed, isRepairEntry } from '../core/schema.js';
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
-import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, aboutMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel } from '../data/countries.js';
+import { COUNTRIES, COUNTRY_IDS, getCountry, countryNameInSentence, formatMoney, aboutMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel } from '../data/countries.js';
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
 import { renderSiteTabHtml, renderPropertyCompaniesHtml } from './companyConstructionView.js';
 import { isConstructionCompany, isPropertyCompany } from '../systems/companyConstruction.js';
@@ -1672,7 +1672,7 @@ function minorCustodyNoteHtml(S) {
   const cd = custodyDefaultFor(S.country, S.year);
   if (!cd) return '';
   const names = kids.map(c => `${esc(c.fullName || c.firstName)}, ${Number(c.age) || 0}`).join('; ');
-  return `<p class="muted" style="margin-top:6px">Your children under 18: ${names}. By default in ${esc(getCountry(S.country).name)}: ${esc(cd.text)}.${cd.source ? ` Source: ${esc(cd.source)}.` : ''} That is the default, not a choice: nobody here picks who has the child, and no guardian is appointed.</p>`;
+  return `<p class="muted" style="margin-top:6px">Your children under 18: ${names}. By default in ${esc(countryNameInSentence(S.country))}: ${esc(cd.text)}.${cd.source ? ` Source: ${esc(cd.source)}.` : ''} That is the default, not a choice: nobody here picks who has the child, and no guardian is appointed.</p>`;
 }
 
 export function renderLegacyScreenHtml(S) {
@@ -2297,7 +2297,7 @@ function renderMarriageSubtabHtml(S) {
             : `<button class="btn btn-primary btn-sm" data-action="toggle-baby" ${spouses.every(sp=>sp.relationshipProgress?.stage==='separated')?'disabled':''}>${S.marriage.tryingForBaby ? '✓ Trying for Baby (Pause)' : 'Try for a Baby'}</button>`
           }
           <button class="btn btn-sm" data-action="cycle-split">Finances: ${S.marriage.householdSplit === 'traditional_provider' ? 'Provider' : S.marriage.householdSplit === 'shared_50_50' ? 'Shared 50/50' : 'Proportional'}</button>
-          ${spouses.some(sp => sp.residenceCountry !== S.country) ? `<button class="btn btn-navy btn-sm" data-action="reunify-family">Sponsor Family Reunification to ${esc(getCountry(S.country).name)}</button>` : ''}
+          ${spouses.some(sp => sp.residenceCountry !== S.country) ? `<button class="btn btn-navy btn-sm" data-action="reunify-family">Sponsor Family Reunification to ${esc(countryNameInSentence(S.country))}</button>` : ''}
           <button class="btn btn-sm" data-action="divorce" data-mode="standard">Divorce, sell shared titles</button><button class="btn btn-sm" data-action="divorce" data-mode="standard" data-assets="buyout">Negotiate keeping home/car titles (cash buyout)</button>
           ${(S.player.gender === 'f' && prof.hasMahr) ? `<button class="btn btn-sm" data-action="divorce" data-mode="khula">File Khula</button>` : ''}
         </div>
@@ -2563,7 +2563,7 @@ function renderNpcCardHtml(S, p) {
           const gq = parentsHomeGiftOptions(S);
           if (!gq.ok || gq.keeperId !== p.id) return '';
           const shown = gq.options.slice(0, 8);
-          return `<details class="cause-block"${personSpendPending && personSpendPending.startsWith('home:') ? ' open' : ''}><summary>Buy your parents a home, cash, title in their names</summary><p class="muted">A home in ${esc(gq.countryName)}, paid outright from your cash and recorded as your parents' own asset: they pay its upkeep from their savings (0.5% of its value a year), a surviving parent keeps it, and when both are gone its value folds into their estate before the ordinary inheritance settlement.${gq.currentHome ? ' Their current home’s recorded value returns to their savings.' : ''} Outright only, a home still on your instalment plan would be your asset, not theirs.</p>${shown.map(o => `<div class="item-row"><div class="item-row-main"><strong>${esc(o.name)}</strong><span>${esc(o.kind)} · ${o.rooms} rooms · ${o.areaM2} m², ${esc(formatMoney(o.pricePlayer, S.country))}</span></div>${personSpendPending === `home:${o.id}`
+          return `<details class="cause-block"${personSpendPending && personSpendPending.startsWith('home:') ? ' open' : ''}><summary>Buy your parents a home, cash, title in their names</summary><p class="muted">A home in ${esc(countryNameInSentence(gq.countryName))}, paid outright from your cash and recorded as your parents' own asset: they pay its upkeep from their savings (0.5% of its value a year), a surviving parent keeps it, and when both are gone its value folds into their estate before the ordinary inheritance settlement.${gq.currentHome ? ' Their current home’s recorded value returns to their savings.' : ''} Outright only, a home still on your instalment plan would be your asset, not theirs.</p>${shown.map(o => `<div class="item-row"><div class="item-row-main"><strong>${esc(o.name)}</strong><span>${esc(o.kind)} · ${o.rooms} rooms · ${o.areaM2} m², ${esc(formatMoney(o.pricePlayer, S.country))}</span></div>${personSpendPending === `home:${o.id}`
                 ? `<button class="btn btn-sm btn-primary" data-action="buy-parents-home-confirm" data-id="${o.id}">Confirm ${esc(formatMoney(o.pricePlayer, S.country))}</button> <button class="btn btn-sm" data-action="buy-parents-home-cancel">Cancel</button>`
                 : `<button class="btn btn-sm ${S.money.cash >= o.pricePlayer ? 'btn-primary' : ''}" data-action="buy-parents-home" data-id="${o.id}" ${S.money.cash >= o.pricePlayer ? '' : 'disabled'}>Buy for ${esc(formatMoney(o.pricePlayer, S.country))}</button>`}</div>`).join('')}${gq.options.length > shown.length ? `<p class="muted">Showing the ${shown.length} cheapest of ${gq.options.length} homes.</p>` : ''}</details>`;
         })()}
@@ -2697,7 +2697,7 @@ export function renderCredentialsWallHtml(S) {
     const m = MAJORS.find(x => x.id === majorId);
     const catalogLabel = m ? m.label : String(majorId);
     const countryId = edu.degreeCountries && edu.degreeCountries[majorId];
-    const countryName = countryId ? getCountry(countryId).name : '';
+    const countryName = countryId ? countryNameInSentence(countryId) : '';
     const line = gradLines.find(g => g.major === catalogLabel
       || catalogLabel.includes(g.major) || g.major.includes(catalogLabel));
     /* v223 ONE NAME FOR A DEGREE. The wall read the MAJORS catalog label ("Finance, Accounting & Business") while the rest of the tab read
@@ -4533,7 +4533,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
           ${S.housing.playerLease?.status==='active'?'<p>Paid rental deposit · '+esc(formatMoney(S.housing.playerLease.deposit,S.housing.playerLease.country))+' · Unpaid rent '+esc(formatMoney(S.housing.playerLease.rentArrears||0,S.country))+' · Deposit covers recorded unpaid rent, then inspected player damage; balance returned on moving or disputed after eviction.</p>':''}
           ${S.housing.playerLease?.status==='active'&&S.housing.playerLease.rentArrears>0?'<div style="margin:8px 0"><button class="btn btn-sm" data-action="pay-player-rent-arrears">Clear unpaid rent · '+esc(formatMoney(S.housing.playerLease.rentArrears,S.country))+' cash</button></div>':''}
           ${(S.housing.playerLease?.damage||[]).filter(d=>d.status==='open').map(d=>'<div class="item-row"><span>Damage · '+esc(d.label)+' · '+esc(formatMoney(d.cost,S.country))+'</span><button class="btn btn-sm" data-action="repair-player-rental" data-id="'+esc(d.id)+'">Repair before inspection</button></div>').join('')}
-          <strong style="font-size:0.82rem">Quick Rental Apartments in ${esc(getCountry(S.country).name)}:</strong>
+          <strong style="font-size:0.82rem">Quick Rental Apartments in ${esc(countryNameInSentence(S.country))}:</strong>
           ${rentalUnits.map(h => {
             const quote = rentalMoveInQuote(S, h);
             const rCost = quote.monthlyRent;
@@ -4952,7 +4952,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
 
     <div class="card">
       <div class="section-head">
-        <h3>Freehold land plots in ${esc(getCountry(propMarket).name)}</h3>
+        <h3>Freehold land plots in ${esc(countryNameInSentence(propMarket))}</h3>
         ${S.country !== S.homeCountry ? `
           <div style="display:flex;gap:5px">
             <button class="btn btn-sm ${propMarket === S.country ? 'btn-navy' : ''}" data-action="set-prop-market" data-mkt="local">Local</button>
@@ -5605,7 +5605,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
              cars (tier rate x current value x class risk). */ const _tier = getAutoInsuranceTier(S); const _law = carInsuranceLaw(S.country, S.year); const _prem = monthlyAutoInsurancePremium(S); if (S.cars.length === 0) return `
           <div style="margin-bottom:12px"><strong>Car insurance:</strong> none needed, you own no cars.</div>`; return `
           <div style="margin-bottom:6px"><strong>Car insurance:</strong> ${esc(CAR_INSURANCE_TIERS[_tier].label)}${_prem > 0 ? `, <strong class="figs">${esc(formatMoney(_prem, S.country))}</strong>/mo for ${S.cars.length} car${S.cars.length > 1 ? 's' : ''}` : S.cars.length === 0 ? ', no cars yet' : ''}
-            <span class="muted">${S.cars.length === 0 ? '' : '· '}${S.cars.length === 0 ? '' : _law.mandatory ? `<span title="Why: ${esc(_law.note)}">${esc(carInsuranceLawSentence(S.country))}</span>` : `No insurance mandate in ${esc(getCountry(S.country).name)} in ${S.year}.`}</span></div>
+            <span class="muted">${S.cars.length === 0 ? '' : '· '}${S.cars.length === 0 ? '' : _law.mandatory ? `<span title="Why: ${esc(_law.note)}">${esc(carInsuranceLawSentence(S.country))}</span>` : `No insurance mandate in ${esc(countryNameInSentence(S.country))} in ${S.year}.`}</span></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
             ${Object.entries(CAR_INSURANCE_TIERS).map(([key, t]) => `<button class="btn btn-sm ${_tier === key ? 'btn-navy' : ''}" data-action="set-auto-insurance" data-tier="${key}" ${_tier === key ? 'disabled' : ''}>${t.mult === 0 ? '' : `${(t.mult * 100).toFixed(1)}%/yr · `}${esc(t.label)}${key === 'none' && _law.mandatory ? ' ⚠ illegal here' : ''}</button>`).join('')}
           </div>`; })()}
@@ -5987,7 +5987,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
       <div class="card">
         <div class="section-head">
           <h3>${isArabMarket(S.country) ? 'International Remittance & Hawala Channels' : 'International Remittance Channels'}</h3>
-          <span class="muted">Wire ${esc(formatMoney(remitTicket, S.country))} to ${esc(remit.recipient.parent.firstName || 'your parent')} in ${esc(getCountry(remit.recipient.country)?.name || remit.recipient.country)}</span>
+          <span class="muted">Wire ${esc(formatMoney(remitTicket, S.country))} to ${esc(remit.recipient.parent.firstName || 'your parent')} in ${esc(countryNameInSentence(remit.recipient.country) || remit.recipient.country)}</span>
         </div>
         ${remit.channels.map(ch => `
           <div class="item-row">
@@ -7360,15 +7360,15 @@ export function renderWorldTabHtml(S, uiState = {}) {
         <h2>${icon('passport', 18)} ${S.year >= 2008 ? 'ICAO Doc 9303 Biometric Passports &amp; Border Stamps' : 'Passport &amp; Consular Visa Stamps'}</h2>
         ${S.legal.travelBanInCountry ? `<span class="hud-pill text-bad">TRAVEL BAN (${esc(getCountry(S.legal.travelBanInCountry).name)})</span>` : `<span class="hud-pill">${validBooklets} valid booklet${validBooklets === 1 ? '' : 's'}</span>`}
       </div>
-      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(getCountry(S.country).name)}</strong><br>Citizenship: ${esc(S.legal.citizenships.map(c=>getCountry(c).name).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}<br>${esc(S.legal.residency.permitName||'')}${S.legal.residency.expiresYear?` · expires ${S.legal.residency.expiresMonth||12}/${S.legal.residency.expiresYear}`:''}<br>Moving does not grant a new nationality or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid tuition is not refunded.</strong>':''}</div>
+      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(countryNameInSentence(S.country))}</strong><br>Citizenship: ${esc(S.legal.citizenships.map(c=>countryNameInSentence(c)).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}<br>${esc(S.legal.residency.permitName||'')}${S.legal.residency.expiresYear?` · expires ${S.legal.residency.expiresMonth||12}/${S.legal.residency.expiresYear}`:''}<br>Moving does not grant a new nationality or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid tuition is not refunded.</strong>':''}</div>
       ${renderPassportDocumentHtml(S)}
       <div style="display:flex;flex-wrap:wrap;gap:8px">
         ${(S.player?.age ?? 0) < 18 ? '<span class="muted">Your parents handle your passport until you are 18.</span>' : '<button class="btn btn-navy btn-sm" data-action="renew-passport">Renew ' + (S.year >= 2008 ? 'Biometric ' : '') + 'Passport</button>'}
-        ${S.country !== S.homeCountry ? `<button class="btn btn-sm" data-action="return-home">Repatriate Permanently to ${esc(getCountry(S.homeCountry).name)}</button>` : ''}
+        ${S.country !== S.homeCountry ? `<button class="btn btn-sm" data-action="return-home">Repatriate Permanently to ${esc(countryNameInSentence(S.homeCountry))}</button>` : ''}
       </div>
       ${(!S.legal.citizenships.includes(S.country)) ? `
         <div class="muted" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft)">
-          Legal Residence Accrued in ${esc(getCountry(S.country).name)}: <strong class="figs">${S.legal.residency.yearsInCountryLegally || 0} yr(s)</strong> ·
+          Legal Residence Accrued in ${esc(countryNameInSentence(S.country))}: <strong class="figs">${S.legal.residency.yearsInCountryLegally || 0} yr(s)</strong> ·
           ${rulesHere?.prYears
             ? `PR Track: ${rulesHere.prYears} yrs · Naturalization Citizenship: ${rulesHere.citizenshipYears} yrs`
             : `Gulf Law: Employer Iqama or Self-Sponsored Premium/Golden Visa (no years-based naturalization).`}

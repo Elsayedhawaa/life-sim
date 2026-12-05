@@ -50,7 +50,7 @@ import{convertCurrency}from '../data/economy.js';
 
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { noticeAndSeveranceFor } from '../data/economy.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { monthlyMidSalary } from './businessStaff.js';
@@ -716,7 +716,7 @@ export function sueManagerCost(S, biz) {
   const cost = Math.max(1000, Math.round(unrecovered * 0.1));
   return {
     ok: true, cost, unrecovered, winChance: 0.7,
-    text: `Suing ${caught.name} in ${getCountry(biz.country || S.country).name} costs ${formatMoney(cost, biz.figuresCurrency || biz.country || S.country)} in legal fees. With the audit as evidence you are likely to win (about 7 in 10). A win recovers 60% of the ${formatMoney(unrecovered, biz.figuresCurrency || biz.country || S.country)} still missing. A loss costs the fees and recovers nothing.`
+    text: `Suing ${caught.name} in ${countryNameInSentence(biz.country || S.country)} costs ${formatMoney(cost, biz.figuresCurrency || biz.country || S.country)} in legal fees. With the audit as evidence you are likely to win (about 7 in 10). A win recovers 60% of the ${formatMoney(unrecovered, biz.figuresCurrency || biz.country || S.country)} still missing. A loss costs the fees and recovers nothing.`
   };
 }
 
@@ -797,7 +797,7 @@ export function fireManager(S, biz) {
   const sev = managerSeveranceFor(S, biz);
   const charge=Math.round(convertCurrency(sev.amount,biz.figuresCurrency||biz.country||S.country,S.country,S.year));
   if ((Number(S.money?.cash) || 0) < charge) {
-    return { ok: false, msg: `Severance for ${mgr.name} is ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${getCountry(biz.country || S.country).name} law), not enough cash to let them go properly.` };
+    return { ok: false, msg: `Severance for ${mgr.name} is ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${countryNameInSentence(biz.country || S.country)} law), not enough cash to let them go properly.` };
   }
   walletMove(S, -charge, `Severance, ${mgr.name} (manager, ${biz.name})`, 'business');
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
@@ -1051,7 +1051,7 @@ export function renderManagerSectionHtml(S, biz) {
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"><span class="muted">Brief:</span> ${policyBtns}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
       <button class="btn btn-sm" data-action="biz-fire-manager" data-biz="${esc(biz.id)}">Fire manager</button>
-      <span class="muted" style="font-size:12px;">Severance under ${esc(getCountry(countryId).name || countryId)} law, from your own cash; the team is shaken (morale −8).</span>
+      <span class="muted" style="font-size:12px;">Severance under ${esc(countryNameInSentence(countryId))} law, from your own cash; the team is shaken (morale −8).</span>
     </div>
     </div>`;
 }

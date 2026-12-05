@@ -1,7 +1,7 @@
 /* v492 Phase A slice: the Real Estate tab's Develop section.
    Buy a plot, start one apartment block, watch the months and the instalments, and rent or sell the finished units.
    Read-only render: no button here moves money until it is pressed. */
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { MONTH_NAMES } from '../core/schema.js';
 
 /* v523 - a month number (year*12+month) in player words, for the month a replacement lands. */
@@ -398,7 +398,7 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
   const dq = pickD ? developDistrictQuote(S, pickD.district, size, floors) : null;
   let buy;
   if (market && market.buildRefused) {
-    buy = `<div class="card"><h3>Build in ${esc(getCountry(S.country).name)}</h3><p class="muted">${esc(market.buildRefused)}</p></div>`;
+    buy = `<div class="card"><h3>Build in ${esc(countryNameInSentence(S.country))}</h3><p class="muted">${esc(market.buildRefused)}</p></div>`;
   } else if (market && land == null && !pickD) {
     /* No city-wide land figure for this year, but the district sheet prices plots in the money of the year being played:
        the 2026 asking anchor scaled by the same general price index as every other cost. So the card points at the
@@ -445,7 +445,7 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
         
       </div>`;
   } else {
-    buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No plot for sale in ${esc(getCountry(S.country).name)}.</p></div>`;
+    buy = `<div class="card"><h3>Buy a plot</h3><p class="muted">No plot for sale in ${esc(countryNameInSentence(S.country))}.</p></div>`;
   }
 
   const plots = dev.plots.filter(p => !dev.projects.some(pr => pr.plotId === p.id));

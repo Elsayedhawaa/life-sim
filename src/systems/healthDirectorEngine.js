@@ -12,7 +12,7 @@ import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
 import { estateSettlement } from './estateShares.js';
 import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { scalePropertyValue } from './propertyValue.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
 import { consultationFeeLocal, publicConsultationFeeLocal } from '../data/consultationFees.js';
@@ -1058,16 +1058,16 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
           key: 'ad_expat_ramadan_holiday',
           category: 'family',
           title: 'The Empty Chair at the Holiday Table',
-          text: `Your first major holiday season abroad in ${getCountry(S.country).name} arrives. Photos from the family group chat in ${getCountry(S.homeCountry).name} show everyone crowded around the table without you.`,
+          text: `Your first major holiday season abroad in ${countryNameInSentence(S.country)} arrives. Photos from the family group chat in ${countryNameInSentence(S.homeCountry)} show everyone crowded around the table without you.`,
           choices: [
             {
               label: `Book a surprise 5-day flight home (${formatMoney(flightBack, S.country)})`,
               available: () => S.money.cash >= flightBack && S.legal.military.travelPermitted,
               effect: (st) => {
-                walletMove(st, -flightBack, `Holiday visit flight to ${getCountry(st.homeCountry).name}`, 'family');
+                walletMove(st, -flightBack, `Holiday visit flight to ${countryNameInSentence(st.homeCountry)}`, 'family');
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 14);
                 if (mom && mom.alive) rememberDeed(st, mom, 'visited', 'Surprised the family for the holidays.', { affection: 14 });
-                recordJournal(st, `You walked through the front door in ${getCountry(st.homeCountry).name} unannounced. Your family erupted in cheers.`, 'relationship');
+                recordJournal(st, `You walked through the front door in ${countryNameInSentence(st.homeCountry)} unannounced. Your family erupted in cheers.`, 'relationship');
               }
             },
             {

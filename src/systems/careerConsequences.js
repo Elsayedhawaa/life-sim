@@ -51,7 +51,7 @@ import { egyptHouseholdFor } from '../data/economy.js';
 
 import { clamp, hashSeed } from '../core/rng.js';
 import { recordJournalCapped, recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { convertCurrency, noticeAndSeveranceFor, unemploymentBenefitFor, computeMonthlyNetPay, eraLocalCost } from '../data/economy.js';
 import { listPhrase } from '../core/listPhrase.js';
 import { activeWorldEvents, worldEventEffects, payPercentFor } from './worldEvents.js';
@@ -491,7 +491,7 @@ function buildVisaScene(S, lossKey) {
         label: 'Start looking for eligible work',
         effect: (st) => {
           st.career.jobLoss.visaJobHunt = true;
-          recordJournal(st, `Started looking for eligible work after job loss. Check Passport for current permit status in ${getCountry(st.country).name}.`, 'visa');
+          recordJournal(st, `Started looking for eligible work after job loss. Check Passport for current permit status in ${countryNameInSentence(st.country)}.`, 'visa');
         }
       },
       {

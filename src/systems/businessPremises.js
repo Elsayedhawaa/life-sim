@@ -31,7 +31,7 @@
 
 import { chance, clamp, randInt } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict, commercialFor, eraFactor } from '../data/propertyMarket.js';
@@ -790,7 +790,7 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     const prop = (S.housing.properties || []).find((p) => p.id === unit.propId);
     if (!prop) return { ok: false, msg: 'You no longer own that property.' };
     if (prop.country !== biz.country) {
-      return { ok: false, msg: `${biz.name} trades in ${getCountry(biz.country).name}. This property is in ${getCountry(prop.country).name}.` };
+      return { ok: false, msg: `${biz.name} trades in ${countryNameInSentence(biz.country)}. This property is in ${countryNameInSentence(prop.country)}.` };
     }
   }
   const rentCharge=Math.round(convertCurrency(unit.monthlyRentLocal,biz.figuresCurrency||biz.country||S.country,S.country,S.year));

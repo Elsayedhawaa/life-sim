@@ -10,6 +10,7 @@ export const COUNTRIES = {
   egy: {
     id: 'egy',
     name: 'Egypt',
+    article: '',
     adjective: 'Egyptian',
     region: 'MENA',
     tier: 1,
@@ -62,6 +63,7 @@ export const COUNTRIES = {
   sau: {
     id: 'sau',
     name: 'Saudi Arabia',
+    article: '',
     adjective: 'Saudi',
     region: 'Gulf',
     tier: 1,
@@ -115,6 +117,7 @@ export const COUNTRIES = {
   uae: {
     id: 'uae',
     name: 'United Arab Emirates',
+    article: 'the',
     adjective: 'Emirati',
     region: 'Gulf',
     tier: 1,
@@ -169,6 +172,7 @@ export const COUNTRIES = {
   gbr: {
     id: 'gbr',
     name: 'United Kingdom',
+    article: 'the',
     adjective: 'British',
     region: 'Europe',
     tier: 1,
@@ -212,6 +216,7 @@ export const COUNTRIES = {
   usa: {
     id: 'usa',
     name: 'United States',
+    article: 'the',
     adjective: 'American',
     region: 'North America',
     tier: 1,
@@ -254,6 +259,7 @@ export const COUNTRIES = {
   deu: {
     id: 'deu',
     name: 'Germany',
+    article: '',
     adjective: 'German',
     region: 'Europe',
     tier: 1,
@@ -295,6 +301,7 @@ export const COUNTRIES = {
   can: {
     id: 'can',
     name: 'Canada',
+    article: '',
     adjective: 'Canadian',
     region: 'North America',
     tier: 1,
@@ -334,6 +341,7 @@ export const COUNTRIES = {
   aus: {
     id: 'aus',
     name: 'Australia',
+    article: '',
     adjective: 'Australian',
     region: 'Oceania',
     tier: 2,
@@ -354,6 +362,7 @@ export const COUNTRIES = {
   nld: {
     id: 'nld',
     name: 'Netherlands',
+    article: 'the',
     adjective: 'Dutch',
     region: 'Europe',
     tier: 2,
@@ -374,6 +383,7 @@ export const COUNTRIES = {
   fra: {
     id: 'fra',
     name: 'France',
+    article: '',
     adjective: 'French',
     region: 'Europe',
     tier: 2,
@@ -394,6 +404,7 @@ export const COUNTRIES = {
   jpn: {
     id: 'jpn',
     name: 'Japan',
+    article: '',
     adjective: 'Japanese',
     region: 'Asia',
     tier: 2,
@@ -414,6 +425,7 @@ export const COUNTRIES = {
   ita: {
     id: 'ita',
     name: 'Italy',
+    article: '',
     adjective: 'Italian',
     region: 'Europe',
     tier: 2,
@@ -434,6 +446,7 @@ export const COUNTRIES = {
   sgp: {
     id: 'sgp',
     name: 'Singapore',
+    article: '',
     adjective: 'Singaporean',
     region: 'Asia',
     tier: 2,
@@ -454,6 +467,7 @@ export const COUNTRIES = {
   bra: {
     id: 'bra',
     name: 'Brazil',
+    article: '',
     adjective: 'Brazilian',
     region: 'Americas',
     tier: 2,
@@ -474,6 +488,7 @@ export const COUNTRIES = {
   ind: {
     id: 'ind',
     name: 'India',
+    article: '',
     adjective: 'Indian',
     region: 'Asia',
     tier: 2,
@@ -494,6 +509,7 @@ export const COUNTRIES = {
   che: {
     id: 'che',
     name: 'Switzerland',
+    article: '',
     adjective: 'Swiss',
     region: 'Europe',
     tier: 2,
@@ -544,6 +560,7 @@ export const COUNTRIES = {
   swe: {
     id: 'swe',
     name: 'Sweden',
+    article: '',
     adjective: 'Swedish',
     region: 'Europe',
     tier: 2,
@@ -595,6 +612,7 @@ export const COUNTRIES = {
   tur: {
     id: 'tur',
     name: 'Turkey',
+    article: '',
     adjective: 'Turkish',
     region: 'Europe',
     tier: 2,
@@ -733,6 +751,28 @@ export function getCountry(countryId) {
    Egyptian/Arabic terms leaked into shared render paths for every country
    (GAME DESIGN (mine, unsourced) scoping: the Arabic word stays for the three
    deep Arab markets, other countries get a neutral English label). */
+/* v676ao - A COUNTRY NAME PRINTED MID-SENTENCE CARRIES ITS OWN ARTICLE.
+   English says "no tenant in the United Kingdom", "no tenant in Egypt"; the
+   article belongs to the name, not to the sentence around it. It lives on the
+   country record (`article`, empty where the name takes none) so every card,
+   journal line and message reads it from one place instead of a template
+   adding "the" by hand, or forgetting to, which is how "in United Kingdom"
+   kept coming back one template at a time. Accepts a country id, a country
+   record, or a plain country name. */
+export function countryNameInSentence(countryRef) {
+  let cObj = null;
+  if (countryRef && typeof countryRef === 'object') {
+    cObj = countryRef;
+  } else if (typeof countryRef === 'string' && countryRef) {
+    const key = countryRef.toLowerCase();
+    if (COUNTRIES[key]) cObj = COUNTRIES[key];
+    else cObj = COUNTRY_IDS.map(id => COUNTRIES[id]).find(c => c.name.toLowerCase() === key) || null;
+  }
+  if (!cObj) return countryRef == null || countryRef === '' ? getCountry(null).name : String(countryRef);
+  const name = cObj.name;
+  return cObj.article ? `${cObj.article} ${name}` : name;
+}
+
 export function isArabMarket(countryId) {
   return ['egy', 'sau', 'uae'].includes(countryId);
 }

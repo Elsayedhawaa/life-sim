@@ -35,7 +35,7 @@ import{renderPricingSectionHtml}from './businessOperations.js';
 
 import { rand, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, ensureExtendedState } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { convertCurrency } from '../data/economy.js';
 import {
@@ -236,7 +236,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   const book = parent.figuresCurrency || countryId;
   const knownCities = getCountry(countryId).cities || [];
   if (!cityId || !knownCities.includes(cityId)) {
-    return { ok: false, msg: `Branches open in a city in ${getCountry(countryId).name || countryId}. Choose one of: ${knownCities.join(', ')}.` };
+    return { ok: false, msg: `Branches open in a city in ${countryNameInSentence(countryId) || countryId}. Choose one of: ${knownCities.join(', ')}.` };
   }
   /* v2.20 I4 — one branch per city, per player: any branch in the
      city blocks every type there (see hasBranchInCity). */

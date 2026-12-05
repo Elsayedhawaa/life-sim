@@ -24,7 +24,7 @@ import {recordCivilLoss} from '../systems/civilClaims.js';
 
 import { chance, clamp, pick, randInt } from '../core/rng.js';
 import { recordJournalCapped, recordJournal, walletMove, moneyEvent, moveBalance, queueScene } from '../core/schema.js';
-import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { eraLocalCost, eraUsdCost, eraSalary, convertCurrency } from '../data/economy.js';
 /* Medical and dental care is a service, so it follows local wages, not the basket of goods. Event prices are written as US-dollar amounts at US prices; this scales one by how this country's market pays compared with the USA's (the USA is unchanged). GAME DESIGN, not a real-world price level. */
 const eraHealthCost = (usd, country, year) => usdMonthlyPayToLocal(country, year, usd);
@@ -6671,7 +6671,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               const sidePay = usdMonthlyPayToLocal(st.country, st.year, 6000);
               if (!v) {
                 walletMove(st, +sidePay, 'Take the side job carefully', 'career');
-                recordJournal(st, `You tried to turn the side job into a real business, but no business you could register was open in ${getCountry(st.country).name} that year. You took the paid job instead.`, 'career');
+                recordJournal(st, `You tried to turn the side job into a real business, but no business you could register was open in ${countryNameInSentence(st.country)} that year. You took the paid job instead.`, 'career');
                 return;
               }
               /* v2.20 I1 — the event launch goes through the same
@@ -11104,7 +11104,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const child=(S.relations.childIds||[]).map(id=>S.people[id]).find(p=>p?.alive&&p.age>=6&&p.age<18&&!(p.schoolEnrollment?.until>S.year*12+S.month));if(!child)return null;
       const local=childSchoolQuote(S,child.id),international=childSchoolQuote(S,child.id,'international');
-      return{key:'ev_gulf_school_abroad_kids',category:'money',title:'A School Year for '+child.firstName,text:`${child.firstName}, age ${child.age}: 12 prepaid months at a private school in ${getCountry(local.country).name}. Local ${formatMoney(local.cost,S.country)}; international ${formatMoney(international.cost,S.country)}. No employer subsidy or automatic renewal. Enrollment and payment are recorded on your child's file.`,choices:[{label:`International school · ${formatMoney(international.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'international')},{label:`Local school · ${formatMoney(local.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'standard')},{label:'Keep current schooling for now',effect:st=>{}}]};
+      return{key:'ev_gulf_school_abroad_kids',category:'money',title:'A School Year for '+child.firstName,text:`${child.firstName}, age ${child.age}: 12 prepaid months at a private school in ${countryNameInSentence(local.country)}. Local ${formatMoney(local.cost,S.country)}; international ${formatMoney(international.cost,S.country)}. No employer subsidy or automatic renewal. Enrollment and payment are recorded on your child's file.`,choices:[{label:`International school · ${formatMoney(international.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'international')},{label:`Local school · ${formatMoney(local.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'standard')},{label:'Keep current schooling for now',effect:st=>{}}]};
     },
   },
   {
@@ -11145,7 +11145,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: { requiredPeople: ['friend'],"minAge": 26, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
       const friend=ctx.friend;if(!friend?.alive)return null;const amount=eraUsdCost(2000, S.country, S.year);
-      return{key:'ev_gulf_friend_deported',category:'life',title:'Support a Friend Abroad',text:`${friend.firstName} could use ${formatMoney(amount,S.country)}. Giving transfers your cash to their recorded savings in ${getCountry(friend.residenceCountry||S.country).name}. No deportation or relocation is claimed without a legal record.`,choices:[{label:`Give ${formatMoney(amount,S.country)}`,effect:st=>givePersonalMoney(st,friend.id,amount)},{label:'Keep your cash',effect:st=>{}}]};
+      return{key:'ev_gulf_friend_deported',category:'life',title:'Support a Friend Abroad',text:`${friend.firstName} could use ${formatMoney(amount,S.country)}. Giving transfers your cash to their recorded savings in ${countryNameInSentence(friend.residenceCountry||S.country)}. No deportation or relocation is claimed without a legal record.`,choices:[{label:`Give ${formatMoney(amount,S.country)}`,effect:st=>givePersonalMoney(st,friend.id,amount)},{label:'Keep your cash',effect:st=>{}}]};
     },
   },
   {

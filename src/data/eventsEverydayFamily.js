@@ -16,7 +16,7 @@ import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from '../systems/
 import { chance, clamp, pick, rand, randInt } from '../core/rng.js';
 import { pickFirstName } from '../data/names.js';
 import { recordJournalCapped, recordJournal, walletMove, moneyEvent, moveBalance, queueScene } from '../core/schema.js';
-import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { eraUsdCost } from '../data/economy.js';
 import { rememberDeed } from '../systems/soulEngine.js';
 import { usdMonthlyPayToLocal } from '../systems/careerEducationEngine.js';
@@ -1419,7 +1419,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_voting_day', category: 'life',
         title: 'Election Day',
-        text: `It is election day in ${getCountry(S.country).name}. Posters cover every wall in your city, and the polling station at the school has a steady queue. Your name is on the roll, and the ballot is waiting.`,
+        text: `It is election day in ${countryNameInSentence(S.country)}. Posters cover every wall in your city, and the polling station at the school has a steady queue. Your name is on the roll, and the ballot is waiting.`,
         choices: [
           { label: 'Go and vote', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);

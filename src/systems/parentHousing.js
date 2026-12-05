@@ -34,7 +34,7 @@
 
 import { getHousingFor } from '../data/institutions.js';
 import { eraLocalHouseCost, convertCurrency } from '../data/economy.js';
-import { formatMoney, getCountry } from '../data/countries.js';
+import { formatMoney, getCountry, countryNameInSentence } from '../data/countries.js';
 import { recordJournal, walletMove } from '../core/schema.js';
 import { clamp } from '../core/rng.js';
 import { rememberDeed } from './soulEngine.js';
@@ -87,7 +87,7 @@ export function buyParentsHomeGift(S, catalogId) {
   }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 6);
   if (S.values) S.values.familyDevotion = clamp((S.values.familyDevotion || 65) + 3);
-  recordJournal(S, `You bought your parents a home outright: ${opt.name} in ${q.countryName} for ${formatMoney(opt.pricePlayer, S.country)}${traded > 0 ? `; their old home's value (${formatMoney(traded, q.country)}) went back to their savings` : ''}. The title is theirs now.`, 'milestone');
+  recordJournal(S, `You bought your parents a home outright: ${opt.name} in ${countryNameInSentence(q.countryName)} for ${formatMoney(opt.pricePlayer, S.country)}${traded > 0 ? `; their old home's value (${formatMoney(traded, q.country)}) went back to their savings` : ''}. The title is theirs now.`, 'milestone');
   return { ok: true, msg: `Bought your parents ${opt.name}. The title is theirs.`, prop: keeper.assets.home };
 }
 
