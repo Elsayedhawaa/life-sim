@@ -136,7 +136,7 @@ export function openingStockPlan(S, bizOrTypeId, opts = {}) {
     if (!(n > 0)) continue;
     lines[line.id] = n;
     units += n;
-    cost += n * (Number(localPrice0(S, unitCostOf(line, bizRef), typeId)) || 0) * (bizRef ? supplierPriceMult(bizRef, line.id) : 1);
+    cost += n * (Number(localPrice0(S, unitCostOf(line, bizRef), typeId, bizRef)) || 0) * (bizRef ? supplierPriceMult(bizRef, line.id) : 1);
   }
   return { ok: units > 0, units, cost: Math.round(cost), lines };
 }
@@ -153,7 +153,7 @@ export function shelfOrderQuote(S, biz, itemId, days) {
   const keep = Math.max(0.01, 1 - shelfSpoilageRate(biz.typeId));
   const units = Math.max(1, Math.ceil((perDay * Math.max(1, Number(days) || 1)) / keep));
   /* v613 - the order is charged at the house he buys from */
-  const unitCost = Math.round((Number(localPrice0(S, unitCostOf(line, biz), biz.typeId)) || 0) * supplierPriceMult(biz, itemId) * 100) / 100;
+  const unitCost = Math.round((Number(localPrice0(S, unitCostOf(line, biz), biz.typeId, biz)) || 0) * supplierPriceMult(biz, itemId) * 100) / 100;
   const cost = Math.round(units * unitCost);
   const onShelf = Math.max(0, Number((biz.shelf || {})[itemId]) || 0);
   return { ok: true, units, cost, unitCost, days: Math.max(1, Number(days) || 1), onShelf,
@@ -207,7 +207,7 @@ export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS, mo
     if (cover >= targetDays) continue;
     const want = Math.max(1, Math.ceil((perDay * targetDays) / keep) - onShelf);
     /* v613 - the shop's own standing order is charged at the house it buys from */
-    const unitCost = Math.round((Number(localPrice0(S, unitCostOf(line, biz), biz.typeId)) || 0) * supplierPriceMult(biz, line.id) * 100) / 100;
+    const unitCost = Math.round((Number(localPrice0(S, unitCostOf(line, biz), biz.typeId, biz)) || 0) * supplierPriceMult(biz, line.id) * 100) / 100;
     lines.push({ id: line.id, name: line.label, units: want, cost: Math.round(want * unitCost), unitCost });
   }
   const units = lines.reduce((n, l) => n + l.units, 0);
@@ -254,7 +254,14 @@ export function shelfUnitCost(S, biz, itemId) {
   const line = cat && Array.isArray(cat.items) ? cat.items.find(i => i.id === itemId) : null;
   if (!line) return 0;
   /* v613 - what he would pay to buy one today, from the house he buys from: the catalogue invoice times that supplier's price */
-  return Math.max(0, (Number(localPrice0(S, unitCostOf(line, biz), biz && biz.typeId)) || 0) * supplierPriceMult(biz, itemId));
+  /* v694 - AND IN THE SHOP'S OWN MONEY. The four places that price stock - the opening order, a hand order, the shop's
+     standing order and this fallback - all read localPrice0 with the trade's typeId and no business, so the conversion
+     stopped at the HOUSEHOLD's country. The month prices the items it sells with catalogPriceLocal, which converts into the
+     business's own country and then its book. For a shop whose money is not the household's the two are different money: a
+     British cafe kept by an Egyptian player bought its beans at 6.02 EGP a unit and sold the cup at 2.71 GBP, so its goods
+     line read 3.5 times its takings, and the same cafe the other way round bought at 0.40 GBP and sold at 6.02 EGP and its
+     goods line fell to 0.02 of takings. One converter, the month's own, on both sides of the shelf. */
+  return Math.max(0, (Number(localPrice0(S, unitCostOf(line, biz), biz && biz.typeId, biz)) || 0) * supplierPriceMult(biz, itemId));
 }
 /* Stock goes on the shelf here and nowhere else: a hand order, the shop's own standing order, the opening stock, the month's
    put-back and the migration all come through this one call, so a line can never hold units whose cost nobody knows. */
