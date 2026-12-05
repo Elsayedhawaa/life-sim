@@ -29,13 +29,18 @@ S.money.creditScore = req - 10;
 assert.equal(creditScore(S), req + 20, 'the lender reads the stored score plus the name');
 
 const cardsHtml = renderFinanceTabHtml(S, { finSub: 'cards' });
-assert.ok(cardsHtml.includes(`(yours ${req + 20})`), 'the requirement line prints the score a lender reads');
-/* Every requirement line and every chip on the screen agree, card by card. */
-const yours = [...cardsHtml.matchAll(/Credit score (\d+) \(yours (\d+)\)/g)].map(m => [Number(m[1]), Number(m[2])]);
+assert.ok(cardsHtml.includes(`Your credit score ${req + 20}`), 'the card prints the score a lender reads');
+/* Every card prints the player's own number once, and its chip states the outcome against that card's own line, card by card.
+   The required figure itself prints once, as the REQ SCORE figure (v223), so this row does not repeat it. */
+const yours = [...cardsHtml.matchAll(/Your credit score (\d+)/g)].map(m => Number(m[1]));
 const chips = [...cardsHtml.matchAll(/(SCORE SHORT|CAN APPLY|IN WALLET|UNDER 21)/g)].map(m => m[1]);
-assert.equal(yours.length, chips.length, 'one chip per requirement line');
-yours.forEach(([need, have], i) => assert.equal(chips[i] === 'CAN APPLY', have >= need, `card ${i + 1}: ${have} against ${need} reads ${chips[i]}`));
-assert.ok(!cardsHtml.includes(`(yours ${req - 10})`), 'and it no longer prints the bare stored number');
+assert.equal(yours.length, chips.length, 'one chip per card');
+assert.equal(yours.length, cards.length, 'every card prints the number its chip tests');
+yours.forEach((have, i) => {
+  const need = cards[i].reqScore == null ? null : cards[i].reqScore;
+  assert.equal(chips[i] === 'CAN APPLY', need == null || have >= need, `card ${i + 1}: ${have} against ${need} reads ${chips[i]}`);
+});
+assert.ok(!cardsHtml.includes(`Your credit score ${req - 10}`), 'and it never prints the bare stored number');
 
 const banksHtml = renderFinanceTabHtml(S, { finSub: 'banks' });
 assert.ok(banksHtml.includes(`Credit Score: ${req + 20}`), 'the bank screen prints the same number');
