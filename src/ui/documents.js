@@ -714,7 +714,10 @@ export function renderMonthlyCashflowSlipHtml(S) {
           /* v676h - THE ROW WRAPS INSIDE THE CARD AT 390. The value cell is nowrap by rule, and "24,317,095 EGP, −24,135 EGP
              since then" is wider than the card, so the figure ran past the edge and the page scrolled sideways. This row is
              allowed to wrap; the figure keeps its currency beside it either way. */
-          + `<div class="doc-slip-row doc-slip-networth"><strong>Net worth, all of it</strong><strong class="figs">${formatMoney(nowTotal, S.country)}${nowTotal - prevTotal !== 0 ? `, ${signed(nowTotal - prevTotal)} since then` : ''}</strong></div>`;
+          /* v676l - THE BREAK IS WHERE IT WAS CHOSEN (parent ruling, 5 Dec 2026). v676h let this row wrap anywhere, so at a 45M
+             net worth the figure broke mid-phrase: "45,716,202 EGP, -14,642" on one line and "EGP since then" under it. The
+             figure now stands on its own line and the change sits under it as a sub-line, so the break is deliberate. */
+          + `<div class="doc-slip-row doc-slip-networth"><strong>Net worth, all of it</strong><span class="doc-slip-networth-figs"><strong class="figs">${formatMoney(nowTotal, S.country)}</strong>${nowTotal - prevTotal !== 0 ? `<span class="doc-slip-networth-change">${signed(nowTotal - prevTotal)} since then</span>` : ''}</span></div>`;
       })()}
     </div>
   `;

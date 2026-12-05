@@ -1785,7 +1785,12 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 /* v676h - ONE ROW WRAPS. The last row of the statement prints the whole net worth and what it moved by, and both figures keep
    their currency: "24,317,095 EGP, −24,135 EGP since then" is wider than a 390px card, so the nowrap above pushed it past the
    edge and the page scrolled sideways with the value cut. This row alone wraps; every other figure stays on one line. */
-.doc-slip-row.doc-slip-networth > .figs { flex: 1 1 auto; min-width: 0; white-space: normal; text-align: right; overflow-wrap: anywhere; }
+/* v676l - THE BREAK IS WHERE IT WAS CHOSEN (parent ruling, 5 Dec 2026). v676h let this row wrap anywhere, which at a 45M net
+   worth broke the figure mid-phrase: "45,716,202 EGP, -14,642" on one line, "EGP since then" under it. The figure stands on its
+   own line now and the change sits under it as a sub-line, so the break falls where it was chosen rather than where the width ran out. */
+.doc-slip-row.doc-slip-networth > .doc-slip-networth-figs { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; text-align: right; }
+.doc-slip-row.doc-slip-networth .figs { white-space: normal; overflow-wrap: anywhere; }
+.doc-slip-networth-change { font-size: 0.86em; font-weight: 400; color: var(--ink-muted); white-space: nowrap; }
 
 /* Decision-first layout: one immediate question, optional context. */
 .decision-focus { max-width: 850px; margin-inline: auto; }
