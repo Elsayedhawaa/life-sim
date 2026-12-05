@@ -1883,7 +1883,10 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .item-row-main span strong{display:inline}
 
 .shop-balance{display:flex;justify-content:space-between;padding:12px 0;border-block:1px solid var(--line-soft);margin:6px 0 14px;font-size:.85rem}
-.shop-categories{display:flex;gap:7px;overflow-x:auto;max-width:100%;padding:0 0 12px;margin:0 0 10px;scrollbar-width:thin}
+/* v678 - THE CATEGORY ROW WRAPS, SO NO CATEGORY IS HIDDEN BEHIND A SCROLL (parent ruling, 5 Dec 2026). It was one scrolling row,
+   and at 390 the chips past the fourth sat off the edge with nothing on screen saying so: a category he cannot see is a category
+   he does not know exists. Every chip is on the screen at every width now, and there is no invented scroll affordance to learn. */
+.shop-categories{display:flex;flex-wrap:wrap;gap:7px;max-width:100%;padding:0 0 12px;margin:0 0 10px}
 .shop-category{flex:0 0 68px;border:1px solid var(--line-soft);border-radius:12px;background:#f8f4ec;color:#65574a;display:flex;align-items:center;flex-direction:column;gap:6px;padding:10px 4px;cursor:pointer;font:inherit;font-size:.68rem;text-transform:capitalize}
 .shop-category.selected{background:#182b42;color:#fff;border-color:#182b42}
 /* v677 - an empty category says why it is empty instead of leaving a blank panel under the row. */
