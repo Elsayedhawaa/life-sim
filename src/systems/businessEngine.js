@@ -2036,15 +2036,20 @@ function restockRateItems(cat) {
    player could read BEFORE spending wages. A hire into a shop that already serves everything its street brings costs money
    and sells nothing, and that has to be readable before the hire rather than after a month of losses. 'people' means the
    street binds (the shop serves all that walks past), 'service' means the counter does (more trade outside than the floor
-   can hand over), 'stock' means the shelf ran out. */
+   can hand over), 'stock' means the shelf ran out, 'staff' means a post needed hours it did not have. v486: 'staff' had no
+   wording, so the busiest shortage a shop can have printed an empty sentence, and a month with any other limit word (a
+   shop that moved premises writes 'moved') printed nothing either. Every limit now has words, and an unrecognised one
+   falls back to a sentence that says so instead of to nothing. */
 const DOOR_LIMIT_WORDS = {
   people: 'The street is the limit: this shop serves everything that walks past it, so another person on the floor would add wages and not customers.',
   service: 'The counter is the limit: more trade walks past than the people on the floor can serve, so another person on the floor would sell more.',
-  stock: 'The shelf is the limit: the shop ran out of what it sells before the month was over.'
+  stock: 'The shelf is the limit: the shop ran out of what it sells before the month was over.',
+  staff: 'The team is the limit: a post needed more hours than the staff gave it, so the shop could not serve the trade it had. Hire for that post on the Team tab.'
 };
+const DOOR_LIMIT_FALLBACK = 'This month did not record which of the street, the counter, the shelf or the team limited it.';
 export function doorLimitLine(chain) {
   const limit = chain && chain.limit ? String(chain.limit) : '';
-  return { limit: limit || 'not recorded', sentence: DOOR_LIMIT_WORDS[limit] || '' };
+  return { limit: limit || 'not recorded', sentence: DOOR_LIMIT_WORDS[limit] || DOOR_LIMIT_FALLBACK };
 }
 
 export function computeBusinessMonth(S, biz, opts = {}) {

@@ -134,11 +134,13 @@ function settleMonths(S, biz, months) {
   assert.ok(rows.Manchester.net > 0 && rows.Edinburgh.net > 0, 'and both cover their costs');
 }
 
-// 7. THE SENTENCE IS EMPTY RATHER THAN INVENTED WHEN THE MONTH DID NOT RECORD A LIMIT.
+// 7. A MONTH THAT DID NOT RECORD A LIMIT SAYS SO RATHER THAN SAYING NOTHING (v486, which reverses the empty-string reading
+//    this test used to pin): the sentence is never empty, and it never invents a limit either.
 {
   assert.equal(doorLimitLine(null).limit, 'not recorded');
-  assert.equal(doorLimitLine(null).sentence, '');
-  assert.equal(doorLimitLine({ limit: 'not recorded' }).sentence, '');
+  assert.ok(doorLimitLine(null).sentence.length > 0, 'never empty');
+  assert.match(doorLimitLine(null).sentence, /did not record/, 'and it says the month did not record one');
+  assert.match(doorLimitLine({ limit: 'not recorded' }).sentence, /did not record/);
 }
 
 console.log("v677: a shop's door is its trade, not a census ward - all assertions passed");
