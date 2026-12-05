@@ -43,19 +43,27 @@ function run(country,id,seed,months){
    twelve-month margin against 35-45 for the United States, and the year against month one within two points for all three.
    Per seed the drift runs -2.5 to +2.2 points in all three countries alike, which is seed noise of the same size as the
    bound and not a country effect; the averaged pair is what says whether the year leaves month one behind. */
+/* v699 RULING (parent, 5 Dec 2026): THE BOUND GOES ON THE AVERAGE, AND A CEILING CATCHES ONE SEED RUNNING AWAY.
+   Two points on the five-seed average catches a systematic drift, like the nine and a half points this test used to carry.
+   A five-point ceiling on any single seed catches one run leaving the others behind. Neither asserts on seed noise, which is
+   what a per-seed two-point bound would have done: month one itself swings 50.2 to 58.7 across these seeds. */
 const DRIFT_MAX = 0.02;
+const DRIFT_SEED_MAX = 0.05;
 const year = {}, first = {};
 for (const c of ['usa','egy','jpn']) {
-  let sumYear = 0, sumFirst = 0, n = 0;
+  let sumYear = 0, sumFirst = 0, n = 0, worst = 0, worstSeed = null;
   for (const seed of [1,2,3,5,6]) {
     const { rows } = run(c,'law_firm',seed,12);
     const r = rows.reduce((a,x)=>a+x.revenue,0), p = rows.reduce((a,x)=>a+x.profit,0);
     sumYear += p/r; sumFirst += rows[0].profit/rows[0].revenue; n++;
+    const d = Math.abs(p/r - rows[0].profit/rows[0].revenue);
+    if (d > worst) { worst = d; worstSeed = seed; }
   }
   year[c] = sumYear/n; first[c] = sumFirst/n;
+  assert.ok(worst <= DRIFT_SEED_MAX, c + ' nine-lawyer law firm, seed ' + worstSeed + ', has drifted ' + (worst*100).toFixed(1) + ' points from its own month one, past the five-point ceiling on a single seed');
   /* The drift assertion runs for every country and runs first, so the guarantee is checked and green even on the day the
      band assertion below is red: a red must name one fault, not hide the other checks behind it. */
   assert.ok(Math.abs(year[c] - first[c]) <= DRIFT_MAX, c + ' law twelve-month margin ' + (year[c]*100).toFixed(1) + '% has drifted from month one at ' + (first[c]*100).toFixed(1) + '%, more than two points, which is the growth-without-payroll fault');
 }
-assert.ok(year.usa >= 0.35 && year.usa <= 0.45, 'usa law twelve-month pre-tax margin ' + (year.usa*100).toFixed(1) + '% against the sourced 35-45 band (Olmstead, profit before partner draws); month one sits at ' + (first.usa*100).toFixed(1) + '%, so the level is set at launch and the year does not drift, which puts the fault in the launch month and not in the growth');
+assert.ok(year.usa >= 0.35 && year.usa <= 0.45, 'usa nine-lawyer law firm, twelve-month pre-tax margin ' + (year.usa*100).toFixed(1) + '% against the sourced 35-45 band (Olmstead, profit before partner draws); month one sits at ' + (first.usa*100).toFixed(1) + '%, so the level is set at launch and the year does not drift, which puts the fault in the launch month and not in the growth');
 console.log('ok v221 law margin');
