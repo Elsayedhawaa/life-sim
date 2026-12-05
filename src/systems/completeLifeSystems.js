@@ -124,6 +124,18 @@ const HABIT_LINE_VARIANTS = {
   lottery: ['A ticket, a number you will think about for six days.', 'Another ticket. The draw came and went without you.', 'You picked the same numbers again. Someone has to win, you tell yourself.'],
   party: ['Music until sunrise and a head that pays for it the next morning.', 'A loud night, sore feet, and a story you will retell badly.', 'You danced, you laughed, you slept until noon.']
 };
+/* v676m - ONE OWNER FOR A PROGRAM'S ELIGIBILITY (parent ruling, 5 Dec 2026). The card said "Citizens only" over a live Buy
+   button, because the rule lived only here, inside the press: he was refused after he committed rather than before. The card
+   and this function now read this one predicate, and it returns the words the card prints beside the disabled button. */
+export function compoundProgramBlock(S, dev, targetCountry) {
+  if (!dev) return '';
+  const market = targetCountry || S.country;
+  if (dev.program === 'expat_only' && !(S.homeCountry === 'egy' && S.country !== 'egy')) return 'Egyptian expats only';
+  if (dev.program === 'citizen_subsidy' && !(S.legal && Array.isArray(S.legal.citizenships) && S.legal.citizenships.includes(market))) return 'Citizens only';
+  if (market === 'sau' && dev.program === 'citizen_subsidy' && S.player.age < 20) return 'Saudi citizens, from 20';
+  return '';
+}
+
 export function buyCompoundOrDistrictUnit(S, opts = {}) {
   ensureExtendedState(S);
   if (S.player.age < 18) return { ok: false, msg: 'Must be 18+ to sign property contracts.' };
@@ -136,15 +148,8 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   if (compounds.includes(dev) && !compoundOnMarket(dev, targetCountry, S.year)) return { ok: false, msg: 'That place is not on the market yet. Nothing was signed and nothing was charged.' };
 
   /* Enforce Special National Program Eligibility Rules! */
-  if (dev.program === 'expat_only' && !(S.homeCountry === 'egy' && S.country !== 'egy')) {
-    return { ok: false, msg: 'Bait Al-Watan (USD) allocations require living & earning abroad as an Egyptian expat!' };
-  }
-  if (dev.program === 'citizen_subsidy' && !S.legal.citizenships.includes(targetCountry)) {
-    return { ok: false, msg: `${dev.name} is a subsidized housing initiative reserved for ${getCountry(targetCountry).adjective} citizens.` };
-  }
-  if (targetCountry === 'sau' && dev.program === 'citizen_subsidy' && S.player.age < 20) {
-    return { ok: false, msg: 'Sakani REDF eligibility starts at age 20 for Saudi citizens.' };
-  }
+  const programBlock = compoundProgramBlock(S, dev, targetCountry);
+  if (programBlock) return { ok: false, msg: `${programBlock}. Nothing was signed and nothing was charged.` };
 
   /* A missing or stale unit id must never buy a different property. */
   const unit = PROPERTY_UNITS.find(u => u.id === opts.unitId);
