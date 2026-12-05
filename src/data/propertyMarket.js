@@ -230,7 +230,32 @@ export const COMMERCIAL_MARKET = {
   usa_2026: {
     _national: {
       office: { rentPerSqm: 29.5, basis: 'asking', source: 'CommercialCafe, US average office asking rent 32.86 USD a sq ft a year full-service equivalent, December 2025, x 10.7639 / 12', date: '2025-12' },
-      shop: { rentPerSqm: 22.4, basis: 'asking', source: 'Cushman & Wakefield US Retail MarketBeat Q3 2025, national asking rent 25.01 USD a sq ft a year, x 10.7639 / 12', date: '2025-Q3' }
+      shop: { rentPerSqm: 22.4, basis: 'asking', source: 'Cushman & Wakefield US Retail MarketBeat Q3 2025, national asking rent 25.01 USD a sq ft a year, x 10.7639 / 12', date: '2025-Q3' },
+      /* v705 - THE UNITED STATES HAD NO INDUSTRIAL ROW, so a yard trade (enterprise_construction) could not open there at
+         all: the country was priced for shops and offices and nothing else. CBRE's U.S. Industrial Figures Q4 2025 puts the
+         national net asking rent at 10.85 USD a square foot a year, which is 9.73 a square metre a month (x 10.7639 / 12). */
+      industrial: { rentPerSqm: 9.73, basis: 'asking', source: 'CBRE U.S. Industrial Figures Q4 2025, national net asking rent 10.85 USD a sq ft a year, x 10.7639 / 12', date: '2025-Q4' }
+    }
+  },
+  /* v705 - JAPAN AND GERMANY, CITY ROWS ONLY, BECAUSE THAT IS WHAT THE SOURCES GIVE. A country with one sourced city is not
+     a country with a national rent: the cities the game places businesses in that have no row stay closed rather than take
+     their neighbour's number, which is the ruling of 5 Dec 2026.
+     TOKYO SHOPS. AtHome's 2025 first-half survey of rental shop listings (50 tsubo and under, within ten minutes of a
+     station, in nine Tokyo areas) reports the median asking rent including common fees: 25,729 JPY a tsubo a month for
+     ground-floor units, 21,716 for units above or below ground, 28,418 where a restaurant is permitted and 19,270 where it
+     is not. The row is the ground-floor median, 25,729 a tsubo, converted at 3.30579 square metres to the tsubo:
+     7,783 JPY a square metre a month. It is a listing median, not a prime headline.
+     https://www.athome.co.jp/corporate/news/data/market/kashitenpo-2025-firsthalf/
+     BERLIN OFFICES. Angermann's Berlin office market report for the whole of 2025 puts the average rent at 26.90 EUR a
+     square metre a month against a 46.10 prime, which is the average the row carries and the prime it does not. */
+  jpn_2026: {
+    tokyo: {
+      shop: { rentPerSqm: 7783, basis: 'asking', source: 'AtHome, 50 tsubo and under rental shop listings, Tokyo nine areas, Apr-Sep 2025, median asking ground-floor rent 25,729 JPY a tsubo a month, / 3.30579', date: '2025-H1' }
+    }
+  },
+  deu_2026: {
+    berlin: {
+      office: { rentPerSqm: 26.9, basis: 'asking', source: 'Angermann, Berlin office market report, full-year 2025, average rent 26.90 EUR a sq m a month against a 46.10 prime', date: '2025' }
     }
   },
   /* v702 - THE UNITED KINGDOM'S ROWS, FROM THE SAME INDEX THE SHOP ROWS ALREADY USE. Boxpod Rent Index, December 2026:
