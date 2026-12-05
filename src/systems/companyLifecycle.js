@@ -1,3 +1,4 @@
+import{partTimeWageFactor}from './businessEngine.js';
 import{wageFloorFor}from '../data/wageFloors.js';
 import{customerQuote,priceElasticityFor}from'./companyCustomers.js';
 import{complianceQuote}from'./companyCompliance.js';
@@ -15,7 +16,7 @@ import{computeCatalogCompanyMonth}from './companyCatalog.js';
 import{operatingQuote,tickOperating,companyUnitPrice}from './companyOperatingContent.js';
 import {getCountry,formatMoney} from '../data/countries.js';
 import { employerBurdenMonthly } from '../data/employerBurden.js';
-import { facilityStackFor, facilityPricePerHour } from '../data/facilityCostStack.js';
+import { facilityStackFor, facilityPricePerHour, FACILITY_PAID_HOURS_PER_MONTH } from '../data/facilityCostStack.js';
 import {eraSalary,convertCurrency,eraBuildCostPerM2} from '../data/economy.js';
 import {walletMove,recordJournal} from '../core/schema.js';
 import {benefitsCost} from './businessBenefits.js';
@@ -75,7 +76,10 @@ export function companyPrepMonths(S,b,managed=null){
 export function companyOpenBlocker(b){const t=b?.enterprise,p=COMPANY_SECTORS[t?.sector];if(!t||!p||t.stage!=='ready')return null;if(t.office<(p.minPremises||0))return'move into suitable premises (More, Premises)';if(p.core&&!(b.staff||[]).some(w=>w.role===p.core))return`hire a ${p.core} (Team)`;return null;}
 export function companyOutOfStock(b){const t=b?.enterprise,p=COMPANY_SECTORS[t?.sector];return !!(t&&p&&p.stock&&t.stage==='trading'&&(Number(t.stock)||0)<=0);}
 export function companyAction(S,b,kind,value){const t=b?.enterprise,p=COMPANY_SECTORS[t?.sector];if(!p||b.dead)return{ok:false,msg:'Choose a live company.'};const base=companyBase(S,b),now=S.year*12+S.month;
-if(kind==='niche'){const n=p.choices[Number(value)];if(!n||t.niche!==null)return{ok:false,msg:'Choose an uncommitted product brief.'};t.niche=Number(value);t.product=n[0];/* v554 — A BUILDING JOB IS PRICED BY THE SQUARE METRE. The multiplier of a monthly salary gave a renovation at 28,000, which
+if(kind==='niche'){/* v716 - A FACILITY TRADE WITH NO SOURCED COST STACK DOES NOT OPEN. Supervision and materials are country facts, and a
+   country wearing another country's percentages passes by luck and fails by luck. Until a country has its own source, its
+   facility niche refuses and the refusal says what is missing, on the screen the player pressed. */
+if(t.sector==='facility'&&!facilityStackFor(b.figuresCurrency||b.country||S.country)){const cn=getCountry(b.figuresCurrency||b.country||S.country)?.name||(b.country||S.country);return{ok:false,msg:`No sourced cost stack for ${cn} yet, so a contract cleaning business cannot open here. Supervision, materials and overheads are country figures and none has been sourced for ${cn}.`};}const n=p.choices[Number(value)];if(!n||t.niche!==null)return{ok:false,msg:'Choose an uncommitted product brief.'};t.niche=Number(value);t.product=n[0];/* v554 — A BUILDING JOB IS PRICED BY THE SQUARE METRE. The multiplier of a monthly salary gave a renovation at 28,000, which
    is a light fitting rather than a job. A job is its floor area times what building costs per square metre that year, from
    the same build-cost figure the extensions and renovations already use, so a contractor books real money and the size of
    the job is a number the player can check. Areas: a room renovation about 25 square metres, a home extension about 60, a
@@ -167,7 +171,7 @@ const unitsSold=blockedRole?0:units;
    price is the sourced multiple times the loaded direct labour cost of one billed hour, taken from the staff the trade
    actually has the first month it settles. The player's own price moves after that are theirs and are not overwritten. */
 const _stack=facilityStackFor(b.figuresCurrency||b.country||S.country);
-if(_stack&&t.sector==='facility'&&!t.priceTouched){const _prod=new Set(p.production||[]),_crew=(staff||[]).filter(w=>_prod.has(w.role)),_wages=_crew.reduce((n,w)=>n+(Number(w.wageLocal)||0),0);const _burden=_wages>0?(employerBurdenMonthly(b.figuresCurrency||b.country||S.country,_crew.map(w=>Number(w.wageLocal)||0)).amount/_wages):0;const _hours=Math.max(1,Number(t.capacity)||0);const _loadedPerHour=(_wages*(1+_burden))/_hours;const _p=facilityPricePerHour(b.figuresCurrency||b.country||S.country,_loadedPerHour);if(_p){t.price=_p;t.priceFromStack=true;t.priceBasis=_stack.basis;t.priceSource=_stack.source;t.priceDate=_stack.date;}}
+if(_stack&&t.sector==='facility'&&!t.priceTouched){const _prod=new Set(p.production||[]),_crew=(staff||[]).filter(w=>_prod.has(w.role)),_wages=_crew.reduce((n,w)=>n+(Number(w.wageLocal)||0),0);const _burden=_wages>0?(employerBurdenMonthly(b.figuresCurrency||b.country||S.country,_crew.map(w=>Number(w.wageLocal)||0)).amount/_wages):0;const _hours=Math.max(1,_crew.length*FACILITY_PAID_HOURS_PER_MONTH*(partTimeWageFactor(b)||1));const _loadedPerHour=(_wages*(1+_burden))/_hours;const _p=facilityPricePerHour(b.figuresCurrency||b.country||S.country,_loadedPerHour);if(_p){t.price=_p;t.priceFromStack=true;t.priceBasis=_stack.basis;t.priceSource=_stack.source;t.priceDate=_stack.date;}}
 const actualPrice=p.cycle&&units?(t.wipPrice||t.price):companyUnitPrice(S,b,t);const revenue=blockedRole?0:(p.cycle&&t.sector==='construction')?Math.round(Number(t._cycleRevenue)||0):units*(p.cycle?Math.round(actualPrice):actualPrice),wages=staff.reduce((sum,w)=>sum+(w.wageLocal||0),0)+benefitsCost(b),rent=b.premises?.monthlyRentLocal||0,manager=b.manager?.wage||0,fixedRest=(customerQuote(S,b)?.cost||0)+(complianceQuote(S,b)?.cost||0)+(competitionQuote(S,b)?.cost||0)+(op?.fixed||0)+(op?.incidentCost||0),/* v554 — CONSTRUCTION PAYS THE SAME BILLS AS EVERYTHING ELSE. Its month used to carry one lump of other costs. The named
    bills are the same function the shops use, driven by the premises, the goods and the takings; the equipment is its own
    line; whatever is left is the quotes for customers, compliance and competition, and it prints under its own name. */

@@ -38,6 +38,14 @@ export function facilityStackFor(country) {
   return { ...row, multiple };
 }
 
+/* PAID HOURS, NOT CAPACITY, IS WHAT THE WAGE BUYS. The divisor used to be the unit's capacity, which is a figure about how
+   much work the unit can take, not about how many hours the crew is paid for. The two agree only while a unit sells all it
+   can, and they are different things the moment it does not: capacity can be scaled by equipment, by premises or by a rota
+   the wage bill never sees. The crew is paid for a contracted week, so the divisor is that week, at the 39 hours a facility
+   operative is contracted for (which is where the unit's own 2 x 39 x 4.33 = 338 capacity comes from). */
+export const FACILITY_WEEK_HOURS = 39;
+export const FACILITY_PAID_HOURS_PER_MONTH = FACILITY_WEEK_HOURS * 52 / 12; /* 169 a month */
+
 /* The charge-out rate for one billed hour: the sourced multiple times the loaded direct labour cost of that hour. */
 export function facilityPricePerHour(country, loadedDirectLabourPerHour) {
   const stack = facilityStackFor(country);
