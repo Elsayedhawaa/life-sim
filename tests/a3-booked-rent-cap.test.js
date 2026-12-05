@@ -34,27 +34,24 @@ const line = (amount, sep) => `Karim is late with the rent on Villa this month${
 
 /* (1) one era, climbing: the additions are the steps, grossed back up over the management cut. */
 {
-  /* 5,000 net a month is 5,682 gross: six months of it is 34,092. */
-  const { S, p, t } = scene({ arrears: 40000, diary: [line(15000, ', '), line(10000, ', '), line(5000, ', ')] });
+  /* 5,000 net a month is 5,682 gross: six months of it is 34,092, and six additions is the count that accounts for a balance there. */
+  const { S, p, t } = scene({ arrears: 39000, diary: [line(30000, ', '), line(25000, ', '), line(20000, ', '), line(15000, ', '), line(10000, ', '), line(5000, ', ')] });
   assert.equal(arrearsBookedRentLocal(S, p, t), 5682, 'the booked rent is the mean of the additions, grossed up out of the management cut');
   assert.equal(arrearsCeilingLocal(S, p, t), 34092, 'and the cap is six months of it');
   /* the card speaks the rent it prints; the recovered rent and the cap stay here and off the screen (a3b) */
-  assert.match(arrearsCapClause(S, p, t), /^3 missed months at the rent this home was charged then, so no more rent is being added until the balance comes down$/, 'the card counts the months and names no second rent: ' + arrearsCapClause(S, p, t));
+  assert.match(arrearsCapClause(S, p, t), /^6 missed months at the rent this home was charged then, so no more rent is being added until the balance comes down$/, 'the card counts the months and names no second rent: ' + arrearsCapClause(S, p, t));
 }
 
-/* (2) two eras in one run: the save does not know the rent, so there is no cap and no clause. */
+/* (2) two eras in one run: the save cannot name the rent, so the cap falls back to the rent the card prints (v676cd), and the
+   count still refuses to speak against a balance it cannot account for (v676cf). */
 {
   const { S, p, t } = scene({ arrears: 536702, diary: [line(32575, ' \u2014 '), line(57467, ' \u2014 '), line(82184, ' \u2014 '), line(272997, ', ')] });
   assert.equal(arrearsBookedRentLocal(S, p, t), 0, 'a run that mixes the two eras of the sentence is not a series of additions');
-  assert.equal(arrearsCeilingLocal(S, p, t), 0, 'no cap until a month books arrears under the record');
-  assert.equal(arrearsCapClause(S, p, t), '', 'and no cap clause on the card');
-  /* the balance still stands, and it still grows: the cap is a floor on new rent, not a restatement of the balance */
+  assert.equal(arrearsCeilingLocal(S, p, t), 6 * rentNetOfManagement(S, p).gross, 'an underivable cap falls back to six months of the rent the card prints, not to nothing');
+  assert.equal(arrearsCapClause(S, p, t), '', 'and no count is printed against a balance the count cannot account for');
   const before = tenantArrearsLocal(S, p, t);
   landlordRentForMonth(S, p);
-  assert.ok(tenantArrearsLocal(S, p, t) > before, 'the balance is not restated and not frozen');
-  assert.ok(arrearsBookedRentLocal(S, p, t) > 0, 'the first month that books arrears under the record writes the rent it charged');
-  assert.equal(arrearsCeilingLocal(S, p, t), 6 * rentNetOfManagement(S, p).gross, 'and the cap exists from that month, six times that rent');
-  assert.ok(/missed months? at the rent this home was charged then/.test(arrearsCapClause(S, p, t) || 'x'), 'the clause can speak from then on');
+  assert.equal(tenantArrearsLocal(S, p, t), before, 'a balance already over that cap is not restated and does not grow');
 }
 
 /* (3) the recorded rent is written once and never reweighted. */

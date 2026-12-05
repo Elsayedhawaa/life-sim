@@ -1358,8 +1358,23 @@ export function arrearsBookedRentLocal(S, prop, t) {
    so, naming the figure and the ceiling. */
 export function arrearsCeilingLocal(S, prop, t) {
   if (!t) return Math.round(rentNetOfManagement(S, prop).gross * ARREARS_CEILING_MONTHS);
-  const rent = arrearsBookedRentLocal(S, prop, t);
-  return rent > 0 ? Math.round(rent * ARREARS_CEILING_MONTHS) : 0;
+  const booked = arrearsBookedRentLocal(S, prop, t);
+  if (booked > 0) return Math.round(booked * ARREARS_CEILING_MONTHS);
+  /* v676cd - A CAP THAT CANNOT BE DERIVED FAILS CLOSED, NOT OPEN. The cap is six months of the rent the arrears were booked at, and
+     when that rent cannot be named this returned 0 - which addArrears read as "no cap", so the month went on whole and the balance
+     grew for ever with nothing stopping it. That is how the terrace reached 536,702 with a ceiling of nothing. The fallback is the
+     rent the card prints, the same figure the month is booked from, so the cap is at least six months of what the player can see.
+     Only a home with no rent at all leaves it at 0, and addArrears then stops the accrual and says why rather than growing a debt
+     because a derivation failed. */
+  const printed = rentNetOfManagement(S, prop).gross;
+  return printed > 0 ? Math.round(printed * ARREARS_CEILING_MONTHS) : 0;
+}
+/* Said once, when a home has no rent the game can price: nothing is added to the balance and the player is told why. */
+function noteArrearsUnpriced(S, prop, t) {
+  if (t.arrearsUnpricedNoted) return;
+  t.arrearsUnpricedNoted = true;
+  const balance = tenantArrearsLocal(S, prop, t);
+  recordJournal(S, `${t.name} did not pay the rent on ${prop.name} this month. Nothing more is being added to the ${formatMoney(balance, S.country)} they owe: this home has no rent the game can price, so there is no six-month figure to cap the balance at. Pay it, write it off, or end the tenancy.`, 'money');
 }
 /* ------------------------------------------------------------------ *
    THE ARREARS ARE A RECEIVABLE: ONE BALANCE, ONE WRITER, ONE READER.
@@ -1518,6 +1533,7 @@ function noteArrearsCeiling(S, prop, t) {
 /* Adds what the tenant owes this month, never past the ceiling. Returns what was actually added. */
 function addArrears(S, prop, t, owed) {
   const ceiling = arrearsCeilingLocal(S, prop, t);
+  if (!(ceiling > 0)) { noteArrearsUnpriced(S, prop, t); return 0; }
   const rec = adoptTenancyArrears(S, prop, t) || ensureTenancyReceivable(S, prop, t, 0);
   const before = tenantArrearsLocal(S, prop, t);
   const wanted = before + Math.round(owed);

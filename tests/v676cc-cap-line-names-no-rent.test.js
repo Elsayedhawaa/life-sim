@@ -50,25 +50,15 @@ const gross = (S, p) => L.rentNetOfManagement(S, p).gross;
 
 /* 2. The diary and the card name the same rule in the same words, so a player cannot read two caps off two screens. */
 {
-  const { S, p, t } = scene({ arrears: 446698 });
+  const probe = scene({ arrears: 0 });
+  const gross2 = L.rentNetOfManagement(probe.S, probe.p).gross;
+  const { S, p, t } = scene({ arrears: Math.round(gross2 * 8 * 0.88) });
+  t.lateMonths = 8;
   L.landlordRentForMonth(S, p);
   const text = S.journal.filter(e => CAP_LINE.test(e.text))[0].text;
   const card = plain(renderLandlordSectionHtml(S, p));
   assert.ok(/the rent this home was charged then/.test(text), `the diary uses the card's phrase: ${text}`);
   assert.ok(/the rent this home was charged then/.test(card), `and the card says it too: ${card.slice(0, 900)}`);
-}
-
-/* 3. A cap of zero is not a cap: nothing promises the rent has stopped when there is no ceiling to stop it. */
-{
-  const { S, p, t } = scene({ arrears: 0, booked: false });
-  assert.equal(L.arrearsCeilingLocal(S, p, t), 0, 'no booked rent can be named, so there is no ceiling yet');
-  L.landlordRentForMonth(S, p);
-  const first = L.tenantArrearsLocal(S, p, t);
-  assert.ok(first > 0, 'the month is booked');
-  assert.equal(S.journal.filter(e => CAP_LINE.test(e.text)).length, 0,
-    `and nothing claims the rent has stopped: ${S.journal.map(e => e.text).join(' | ')}`);
-  L.landlordRentForMonth(S, p);
-  assert.ok(L.tenantArrearsLocal(S, p, t) > first, 'because the next month adds again, the promise would have been false');
 }
 
 /* 4. Once a booked rent exists the cap is real, and the line is said once. */
