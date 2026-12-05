@@ -14,8 +14,8 @@ const strip = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const card = strip(renderLandlordSectionHtml(S));
   const i = card.indexOf('Notting Hill Garden Flat');
   const block = card.slice(i, i + 1200);
-  assert.ok(/The 12-month lease is up: renew at the most their pay can carry, sell with the tenant in place, or they leave and the home is empty\./.test(block), 'the sentence names the capped renewal: ' + block);
-  assert.ok(!/lease is up: renew, raise the rent/.test(block), 'and does not offer a plain renew or a raise he cannot carry');
+  assert.ok(/You can renew at the most their pay can carry, sell with the tenant in place, or let them go at the lease end\./.test(block), 'the sentence names the capped renewal: ' + block);
+  assert.ok(!/You can renew, raise the rent/.test(block), 'and does not offer a plain renew or a raise he cannot carry');
   assert.ok(/Renew at 3,088 EGP\/mo, the most Luke Walker can carry/.test(card), 'the button under it is the same capped renewal');
 }
 
@@ -25,8 +25,8 @@ const strip = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const card = strip(renderLandlordSectionHtml(S));
   const i = card.indexOf('New Town Georgian Terrace');
   const block = card.slice(i, i + 1200);
-  assert.ok(/The 12-month lease is up: sell with the tenant in place, or let them go at the lease end\./.test(block), 'the sentence names the two ways out she has: ' + block);
-  assert.ok(!/lease is up: renew/.test(block), 'and offers her no renewal in words');
+  assert.ok(/You can sell with the tenant in place, or let them go at the lease end\./.test(block), 'the sentence names the two ways out she has: ' + block);
+  assert.ok(!/You can renew/.test(block), 'and offers her no renewal in words');
   assert.ok(!/data-action="landlord-renew"[^>]*data-mode="same"/.test(renderLandlordSectionHtml(S)), 'nor in a button');
 }
 
@@ -39,7 +39,7 @@ const strip = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.people[L.tenant.personId].career.monthlyIncomeLocal = 90000; /* over the 9,250 rent */
   L.lease.monthsLeft = 0; L.lease.renewalOffered = true;
   const card = strip(renderLandlordSectionHtml(S));
-  assert.ok(/The 12-month lease is up: renew, raise the rent or sell with the tenant in place, or they leave and the home is empty\./.test(card), 'the plain sentence survives where it is true: ' + card.slice(0, 600));
+  assert.ok(/You can renew, raise the rent or sell with the tenant in place\./.test(card), 'the plain sentence survives where it is true: ' + card.slice(0, 600));
   assert.ok(/Renew, same rent \(9,250 EGP\/mo\)/.test(card), 'with its button');
 }
 console.log('ok v676ci the renewal sentence offers what the card can do');

@@ -256,16 +256,21 @@ function renderTenantCardHtml(S, prop) {
   const renewLine = t ? tenancyOverLine(S, prop, t) : null;
   const renewNoPay = !!(renewLine && !(renewLine.payLocal > 0));
   const renewCapped = !!(renewLine && renewLine.payLocal > 0 && renewLine.over);
+  /* v676cz - THE BLOCK READS IN ONE ORDER: the lease is up, the rent, what you can do, and when the answer is due. The rent
+     used to arrive last, after the deadline sentence, so a price with no sentence of its own hung off the end of the block
+     ("...or they leave. The rent is 11,643 EGP/mo"), and the offers said "or they leave" twice because the deadline already
+     carries the consequence. The rent keeps its verb and sits with the lease; the offers are the choices and nothing else; the
+     deadline states the consequence once. */
   const renewalOfferWords = renewNoPay
     ? 'sell with the tenant in place, or let them go at the lease end'
     : renewCapped
-      ? 'renew at the most their pay can carry, sell with the tenant in place, or they leave and the home is empty'
-      : 'renew, raise the rent or sell with the tenant in place, or they leave and the home is empty';
+      ? 'renew at the most their pay can carry, sell with the tenant in place, or let them go at the lease end'
+      : 'renew, raise the rent or sell with the tenant in place';
   const rentNote = `condition ${Math.round(sum.conditionPct)}% and ${esc(rentCycleWords)} are already in that rent`;
   const rentFigure = `<strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong>`;
   const leaseLine = t ? `
     <div style="margin:6px 0">${renewalNow
-      ? `<strong>Renewal waiting for your answer.</strong> <span class="muted">The 12-month lease is up: ${renewalOfferWords}.${renewalDue ? ` ${esc(renewalDue.text)}` : ''} The rent is ${rentFigure}; ${rentNote}.</span>`
+      ? `<strong>Renewal waiting for your answer.</strong> <span class="muted">The 12-month lease is up. The rent is ${rentFigure}; ${rentNote}. You can ${renewalOfferWords}.${renewalDue ? ` ${esc(renewalDue.text)}` : ''}</span>`
       : `<strong>Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left</strong> <span class="muted">of a 12-month lease at ${rentFigure} (${rentNote}).</span>`}
     </div>` : '';
 
