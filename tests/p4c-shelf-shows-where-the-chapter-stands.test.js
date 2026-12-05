@@ -18,7 +18,9 @@ recordJournal(s, 'You won the school reading prize.', 'milestone');
 renderLifeTabHtml(s); /* first look at the Timeline: the chapter is seen, nothing is written */
 s.year = 1990; s.player.age = 20;
 renderLifeTabHtml(s); /* the chapter changed, so noteChapterChange writes the begin line */
-const begin = s.journal.find(j => /^A new chapter begins:/.test(j.text));
+/* v676e (parent ruling, 5 Dec 2026): a chapter caught up on a render is a migration, so its begin line lives in the repair log.
+   Updated for that rule, not a fault fixed; the shelf reads the boundary from there. */
+const begin = (s.repairLog || []).find(j => /^A new chapter begins:/.test(String(j.text)));
 assert.ok(begin, 'a begin line is recorded for the chapter');
 const pages = [];
 for (let i = 1; i <= 8; i++) { const t = `Page number ${i} of this chapter.`; pages.push(t); recordJournal(s, t, 'life'); }
@@ -31,7 +33,10 @@ assert.ok(!open.includes('A new chapter begins:'), 'the open book does not repri
 assert.ok(html.includes('shelf-open-when'), 'the book still carries its header line: when the chapter began and the age');
 assert.ok(html.includes('shelf-open-title'), 'and the chapter it is reading');
 for (const p of pages) assert.ok(!open.includes(p), 'no page is reprinted in the open book: ' + p);
-assert.ok(open.includes('… and 9 more pages in the record below.'), 'the open book counts every page of the chapter, the begin line included: ' + open.slice(0, 300));
+/* v676e (parent ruling, 5 Dec 2026): a chapter caught up on a render is a migration, not a page of his life, so the count is the
+   eight recorded pages and the begin line is not one of them. Updated for that rule, not a fault fixed: the count still matches
+   what the diary prints, and the header still dates the chapter from the begin line. */
+assert.ok(open.includes('… and 8 more pages in the record below.'), 'the open book counts the pages of the chapter, the migration line is not one: ' + open.slice(0, 300));
 for (const p of pages) assert.equal(diary(html).split(p).length - 1, 1, 'each page prints once, in the diary: ' + p);
 assert.ok(diary(html).includes(pages[7]), 'the newest page is still in the record below');
 

@@ -1203,7 +1203,11 @@ export function settleHouseholdMonth(S) {
            its own, so the home total is the sum of those lines and can sit a unit away from converting the net once.
            The caller passes that sum; converting the net here is only the fallback. */
         const home = homePosted !== undefined ? homePosted : Math.round(convertCurrency(amountBook, bookCur, S.country, S.year));
-        recordJournal(S, amountBook < 0 ? `${biz.name} lost ${formatMoney(-home, S.country)} this month (${formatMoney(-amountBook, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)}).` : `${biz.name} sent home ${formatMoney(home, S.country)}: ${formatMoney(amountBook, bookCur)} at ${fxRate.toFixed(4)} ${curCode(S.country)} to the ${curCode(bookCur)}.`, 'money');
+        /* v676c - A SHOP'S MONTH IS BUSINESS REPORTING, NOT A MOMENT IN HIS LIFE (parent ruling, 5 Dec 2026). The remittance
+           used to be a journal line, one per month per branch, each with Cherish/Proud/Regret under it, so a 12,965 EGP loss
+           asked him how he felt about a ledger. It now lives on the month it belongs to: the shop's own Months list prints
+           the book figure and the rate beside that month's net, which already names what reached the household. */
+        if (pl) pl.remittance = { home, book: amountBook, bookCur, homeCur: S.country, fx: fxRate };
       };
       const rateNote = v => bookCur === S.country ? '' : ` (${formatMoney(v, bookCur)} at ${fxRate.toFixed(4)})`;
       /* A BOOK FIGURE ON A HOUSEHOLD LINE IS CONVERTED AND SAYS SO. The business's debt is kept in its own book money; the unpaid-bills

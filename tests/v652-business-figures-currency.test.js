@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { convertCurrency } from '../src/data/economy.js';
+import { getCountry } from '../src/data/countries.js';
 import { settleHouseholdMonth } from '../src/systems/economyEngine.js';
 
 /* v652 - A SHOP'S BOOK IS CONVERTED WHERE ITS LINES ARE POSTED. v577 (219a7285) put the repatriation sentence on the
@@ -21,8 +22,15 @@ function month(home, book, year, rev, cost) {
   settleHouseholdMonth(a); settleHouseholdMonth(ctl);
   const pl = a.career.businesses[0].lastPL;
   const home2 = v => Math.round(convertCurrency(v, book, home, a.year));
-  return { delta: (a.money.cash - before) - (ctl.money.cash - ctlBefore), pl, posted: home2(pl.revenue) - home2(pl.costs) - home2(pl.tax),
-    sentence: (a.journal || []).map(j => j.text).find(t => /sent home|lost /.test(t)) || '',
+  /* v676c (parent ruling, 5 Dec 2026): the repatriation sentence is no longer a journal line. It lives on the month record, and
+     the shop's Months row prints it. The same facts are asserted from there: the book figure, its currency, and the rate it came
+     over at. Updated for that rule, not a fault fixed. */
+  const cur = (c) => { try { return getCountry(c).currency; } catch (_) { return String(c || '').toUpperCase(); } };
+  const remit = pl.remittance || {};
+  const sentence = remit.book ? `${Math.round(remit.book).toLocaleString('en-US')} ${cur(remit.bookCur)} at ${Number(remit.fx).toFixed(4)} ${cur(remit.homeCur)} to the ${cur(remit.bookCur)}` : '';
+  return { delta: (a.money.cash - before) - (ctl.money.cash - ctlBefore), pl, remit, posted: home2(pl.revenue) - home2(pl.costs) - home2(pl.tax),
+    sentence,
+    inJournal: (a.journal || []).some(j => /sent home|lost /.test(String(j.text || ''))),
     ledger: (a.ledger || []).slice(0, 12) };
 }
 
@@ -36,7 +44,8 @@ for (const year of [1997, 2026]) {
     assert.ok(r.delta > 10000, year + ': a month of 7,047 GBP is not booked as 7,047 EGP: ' + r.delta);
     assert.match(r.sentence, /GBP at [\d.]+ EGP to the GBP/, year + ': the sentence keeps the book currency and prints the rate');
     assert.ok(r.sentence.includes(r.pl.net.toLocaleString('en-US') + ' GBP at'), year + ': the sentence names the book figure: ' + r.sentence);
-    assert.ok(r.sentence.includes(Math.abs(r.delta).toLocaleString('en-US')), year + ': the sentence prints what the cash did: ' + r.sentence);
+    assert.equal(Math.round(r.remit.home), r.delta, year + ': the month record carries what the cash did: ' + JSON.stringify(r.remit));
+    assert.ok(!r.inJournal, year + ': the remittance is not in his life journal');
   }
   { /* the same shop at home is unchanged: no conversion, the old number exactly */
     const r = month('egy', 'egy', year, 50000, 40000);
@@ -47,7 +56,7 @@ for (const year of [1997, 2026]) {
     assert.equal(r.delta, r.posted, year + ': the household is moved by the converted lines');
     assert.match(r.sentence, /EGP at [\d.]+ GBP to the EGP/, year + ': the sentence keeps EGP and prints the rate');
     assert.ok(r.sentence.includes(r.pl.net.toLocaleString('en-US') + ' EGP at'), year + ': the sentence names the book figure: ' + r.sentence);
-    assert.ok(r.sentence.includes(Math.abs(r.delta).toLocaleString('en-US')), year + ': the sentence prints what the cash did: ' + r.sentence);
+    assert.equal(Math.round(r.remit.home), r.delta, year + ': the month record carries what the cash did');
   }
   { /* a loss month abroad: the household pays the loss once, in home money, and nothing is paid twice */
     const r = month('egy', 'gbr', year, 20000, 40000);

@@ -10,7 +10,7 @@ import{buildWaterDamageScene}from'./homeWaterDamage.js';
    ========================================================================== */
 
 import { chance, clamp, pick, randInt } from '../core/rng.js';
-import { recordJournal, ambitionProgress, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, LIFE_AMBITIONS } from '../core/schema.js';
+import { recordJournal, noteRepair, ambitionProgress, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, LIFE_AMBITIONS } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
 import { rememberDeed } from './soulEngine.js';
@@ -989,12 +989,19 @@ export function getCurrentChapter(S) {
    recorded silently (a birth is already journalled); every later change
    writes one milestone journal line saying what the new chapter means.
    Called from the Timeline render — the one place the player sees it. */
-export function noteChapterChange(S, chapter) {
+export function noteChapterChange(S, chapter, opts = {}) {
   if (!S || !chapter) return false;
   if (S._chapterId === undefined) { S._chapterId = chapter.id; return false; }
   if (S._chapterId === chapter.id) return false;
   S._chapterId = chapter.id;
-  recordJournal(S, `A new chapter begins: ${chapter.name}. ${chapter.meaning}`, 'milestone');
+  /* v676e - A CHAPTER CAUGHT UP ON A RENDER IS A MIGRATION, NOT A MOMENT (parent ruling, 5 Dec 2026). A save written before the
+     chapter was tracked opens with a stale chapter id, and the first render then detects the change: his May 1998 save held
+     "building" while his life was "family", so the render wrote "A new chapter begins: Family Years" into his feed with
+     Cherish, Proud and Regret under it. He did not live that change on that load; the save was catching up. The render path says
+     so and the words go to the repair log, once. A change detected at a turn end is a month of his life and stays a milestone. */
+  const words = `A new chapter begins: ${chapter.name}. ${chapter.meaning}`;
+  if (opts.fromRender) noteRepair(S, words, 'chapter-migration:' + chapter.id, { year: S.year, month: S.pacing === 'monthly' ? S.month : null });
+  else recordJournal(S, words, 'milestone');
   /* W108: the chapter change is the one honest trigger for the reflection
      scene, and this function is the single place a change is recorded
      (gameLoop turn end and the Timeline render both call it). Queueing

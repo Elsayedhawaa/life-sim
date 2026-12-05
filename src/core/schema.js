@@ -896,12 +896,57 @@ export function sweepRepairEntries(S) {
   if (moved) S.journal = keep;
   return moved;
 }
-export function noteRepair(S, text, key = '') {
+/* v676c - A SHOP'S MONTHLY REMITTANCE IS NOT A MOMENT (parent ruling, 5 Dec 2026). Every branch abroad wrote one journal line a
+   month naming what it sent home, and the feed offered Cherish, Proud and Regret under each. The line is business reporting:
+   the shop's own Months list carries that month's net, and the month record now carries the remittance beside it. A save
+   written before this rule still holds those lines, so the load lifts them out. */
+const REMITTANCE_LINE = /(?: sent home [\u2212-]?[\d,]+ [A-Z]{3}: [\u2212-]?[\d,]+ [A-Z]{3} at [\d.]+ [A-Z]{3} to the [A-Z]{3}\.| lost [\u2212-]?[\d,]+ [A-Z]{3} this month \([\u2212-]?[\d,]+ [A-Z]{3} at [\d.]+ [A-Z]{3} to the [A-Z]{3}\)\.)$/;
+export function isBusinessRemittance(e) {
+  return !!(e && e.text && REMITTANCE_LINE.test(String(e.text)));
+}
+export function sweepBusinessRemittances(S) {
+  if (!S || !Array.isArray(S.journal)) return 0;
+  const keep = (S.journal || []).filter(e => !isBusinessRemittance(e));
+  const moved = (S.journal || []).length - keep.length;
+  if (moved) S.journal = keep;
+  return moved;
+}
+/* v676c - A BRANCH RENAMED BY ITS CITY STILL CARRIES ITS OLD COUNTRY NAME IN THE JOURNAL. The older spelling named a branch
+   after the country ("Second shop United Kingdom") where the branch is named after its city today ("Second shop Edinburgh"),
+   so his feed printed both names for the same shop. The stored lines take the current name; the rewrite only fires when the
+   place in the line is the branch's own country name, so a line that names a real city is never touched. */
+export function renameBranchesInJournal(S) {
+  if (!S || !Array.isArray(S.journal) || !S.career || !Array.isArray(S.career.businesses)) return 0;
+  let changed = 0;
+  for (const b of S.career.businesses) {
+    if (!b || b.dead || !b.isBranch || !b.name) continue;
+    const m = String(b.name).match(/^(.*?)(?:,| — | - )(Second shop|Franchise outlet|Warehouse|Kiosk)\s+(.+)$/);
+    if (!m) continue;
+    const [, parent, word, city] = m;
+    let countryName = '';
+    try { countryName = getCountry(b.country || S.country).name; } catch (_) { countryName = ''; }
+    if (!countryName || String(city).trim() === countryName) continue;
+    const stale = [', ', ' — ', ' - '].map(sep => `${parent}${sep}${word} ${countryName}`);
+    for (const e of S.journal) {
+      if (!e || !e.text) continue;
+      let text = String(e.text), hit = false;
+      for (const s of stale) if (text.includes(s)) { text = text.split(s).join(b.name); hit = true; }
+      if (hit) { e.text = text; changed++; }
+    }
+  }
+  return changed;
+}
+export function noteRepair(S, text, key = '', when = null) {
   if (!S || !text) return;
   const k = String(key || text).slice(0, 80);
   if (!Array.isArray(S.repairLog)) S.repairLog = [];
   if (S.repairLog.some(r => r && r.key === k)) return;
-  S.repairLog.unshift({ key: k, year: S.year, month: S.month, text: String(text).trim() });
+  /* v676e - THE LOG KEEPS THE DATE THE JOURNAL WOULD HAVE KEPT. A caller lifting a line out of the month feed passes the date
+     that line would have carried (a journal entry has no month unless the pacing is monthly), so a chapter boundary read from
+     the log buckets the same pages it bucketed when the line was a journal entry. */
+  const year = when && when.year != null ? when.year : S.year;
+  const month = when ? when.month : S.month;
+  S.repairLog.unshift({ key: k, year, month, text: String(text).trim() });
   if (S.repairLog.length > 50) S.repairLog.length = 50;
 }
 export function recordJournal(S, text, category = 'life', meta = {}) {
@@ -1819,9 +1864,14 @@ export function announcePropertyReprice(S) {
 export function ensureExtendedState(S, opts) {
   if (!S) return S;
   sweepRepairEntries(S);
+  sweepBusinessRemittances(S);
   const wasRepairing = S.__repairing === true;
   S.__repairing = true;
-  try { return ensureExtendedStateInner(S, opts); } finally { S.__repairing = wasRepairing; }
+  try {
+    const out = ensureExtendedStateInner(S, opts);
+    renameBranchesInJournal(S);
+    return out;
+  } finally { S.__repairing = wasRepairing; }
 }
 function ensureExtendedStateInner(S, opts) {
   if (!S) return S;

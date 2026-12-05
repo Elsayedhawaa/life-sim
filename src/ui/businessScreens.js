@@ -710,7 +710,21 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     })()}
     ${capitalRestatedHtml(S, biz, pl, country)}
     ${biz.debtLocal > 0 ? `<div class="bd-debt"><span>Owed</span><strong class="neg">${money(S, biz.debtLocal, country)}</strong><button class="bd-mini" data-action="biz-repay-debt" data-biz="${esc(biz.id)}">Pay it</button></div>` : ''}
-    ${history.length ? sectionHead('Months') + history.map(h => row(`${monthShort(h.month)} ${h.year}`, signed(S, h.net, country), Number(h.net) < 0 ? 'neg' : '')).join('') : ''}
+    ${history.length ? sectionHead('Months') + history.map(h => {
+      /* v676c - THE MONTH CARRIES WHAT IT SENT HOME. A shop abroad keeps its books in its own money, and that month's
+         remittance used to be a line in his life journal; it belongs here, beside the month it belongs to. The row already
+         prints what reached the household in his money, so the note prints only what that row cannot say: the shop's own
+         figure and the rate it came over at. */
+      /* the row's value is the month's net in the shop's own money; the note says what that month did to the household and the
+         rate it came over at, which is the fact the life journal used to carry. Neither figure prints twice. */
+      const r = h.remittance;
+      let note = '';
+      if (r && Number(r.book)) {
+        const rate = `${Number(r.fx).toFixed(4)} ${code(r.homeCur)} to the ${code(r.bookCur)}`;
+        note = Number(r.home) < 0 ? `cost you ${money(S, Math.abs(r.home), r.homeCur)} at ${rate}` : `sent home ${money(S, r.home, r.homeCur)} at ${rate}`;
+      }
+      return row(`${monthShort(h.month)} ${h.year}`, signed(S, h.net, country), Number(h.net) < 0 ? 'neg' : '', note);
+    }).join('') : ''}
     <button class="bd-link" data-action="biz-tab" data-area="more-loans">Loans and exits</button>`;
 }
 

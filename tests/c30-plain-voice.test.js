@@ -18,5 +18,10 @@ for (let i = 0; i < 4; i++) recordJournalCapped(s, 'build_instalment_x', ['same 
 assert.equal(s.journal.filter(j => j.text === 'same line').length, 1);
 console.log('c30 ok');
 // c25: a monthly loss is not "sent home"; unit counts carry thousands separators.
-{ const e = fs.readFileSync(new URL('../src/systems/economyEngine.js', import.meta.url), 'utf8'); assert.ok(/amountBook < 0 \? `\$\{biz\.name\} lost /.test(e), 'a loss is called a loss'); }
+// v676c (parent ruling, 5 Dec 2026): the remittance is no longer a journal sentence at all. The month's own record carries it,
+// with the book figure signed, so a loss is still a loss and is still told apart from money sent home. Updated for that rule,
+// not a fault fixed.
+{ const e = fs.readFileSync(new URL('../src/systems/economyEngine.js', import.meta.url), 'utf8');
+  assert.ok(/pl\.remittance = \{ home, book: amountBook/.test(e), 'the month carries its remittance with the book figure signed');
+  assert.ok(!/recordJournal\(S, amountBook < 0/.test(e), 'the remittance is not written into his life journal'); }
 { const o = fs.readFileSync(new URL('../src/systems/businessOperations.js', import.meta.url), 'utf8'); assert.ok(!/\$\{q\} units/.test(o), 'unformatted unit count'); }

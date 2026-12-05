@@ -376,7 +376,18 @@ export function countryLevelNarrative(text,S){
      city rewrite and put back after, so a card's title and its body print the same name. */
   const kept=[];
   /* v223 - a property's name is a name too: "Custom-Built Villa (Katameya / Eastern Cairo)" read "Eastern Egypt" in the journal and "Eastern Cairo" on Real Estate. */
-  { const names=new Set(); for(const b of S?.career?.businesses||[]){ const n=typeof b?.name==='string'?b.name.trim():''; if(n.length>2)names.add(n); }
+  { const names=new Set();
+    /* v676d - A BRANCH NAMED WITH A DASH IS STILL THE SAME NAME. The current spelling separates a branch from its parent with a
+       comma, and older journal lines wrote the same branch with a dash, so the exact-name guard missed and the city inside the
+       name was rewritten to its country: his feed read "Second shop United Kingdom" for a branch that is "Second shop
+       Manchester". Every separator spelling of a live name is guarded, so the name prints whole and the city inside it is never
+       read as a place. */
+    const seps=[', ',' — ',' - '];
+    for(const b of S?.career?.businesses||[]){
+      const n=typeof b?.name==='string'?b.name.trim():''; if(n.length<=2)continue; names.add(n);
+      for(const s of seps){ const at=n.indexOf(s); if(at<1)continue;
+        for(const o of seps){ if(o===s)continue; names.add(n.slice(0,at)+o+n.slice(at+s.length)); } break; }
+    }
     for(const pr of S?.housing?.properties||[]){ const n=typeof pr?.name==='string'?pr.name.trim():''; if(n.length>2)names.add(n); }
     for(const n of [...names].sort((x,y)=>y.length-x.length)){ if(!out.includes(n))continue; const tok='\uE000'+kept.length+'\uE001'; kept.push(n); out=out.split(n).join(tok); } }
   const entries=Object.values(COUNTRIES).flatMap(c=>(c.cities||[]).map(city=>[city,c.name]));
@@ -908,6 +919,10 @@ export function applyJournalFilters(entries, { type = 'all', query = '', year = 
 function renderChapterShelfHtml(S, chapter) {
   const journal = (S.journal || []).filter(j => j && j.text && !isRepairEntry(j));
   const BEGIN = /^A new chapter begins: ([^.]+)\./;
+  /* v676e - THE SHELF STILL FINDS ITS BOUNDARY WHEN THE LINE IS A MIGRATION. A chapter caught up on a render is not a moment in
+     his feed, so its line lives in the repair log; the shelf reads the begin lines from both, and counts its pages from the
+     journal alone, so the book keeps its chapter boundary without the feed carrying the migration. */
+  const chapterLines = [...journal, ...((S.repairLog || []).filter(r => r && r.text && BEGIN.test(String(r.text))))];
   const nameToId = new Map(LIFE_CHAPTERS.map(c => [c.name, c.id]));
 
   /* Page counts per chapter, walked oldest to newest; a begin line opens
@@ -926,7 +941,7 @@ function renderChapterShelfHtml(S, chapter) {
   const begins = [];
   const begunIds = new Set();
   let firstBeginId = null;
-  for (const j of [...journal].reverse()) {
+  for (const j of [...chapterLines].reverse()) {
     const m = BEGIN.exec(j.text);
     if (!m || !nameToId.has(m[1])) continue;
     const id = nameToId.get(m[1]);
@@ -951,8 +966,8 @@ function renderChapterShelfHtml(S, chapter) {
 
   /* The open book: the current chapter's pages, oldest first so it reads
      like a chapter, opening on its begin line when one is recorded. */
-  const latestBegin = journal.findIndex(j => BEGIN.test(j.text));
-  const beginEntry = latestBegin === -1 ? null : journal[latestBegin];
+  const latestBegin = chapterLines.findIndex(j => BEGIN.test(String(j.text)));
+  const beginEntry = latestBegin === -1 ? null : chapterLines[latestBegin];
   /* P4c - THE OPEN BOOK DOES NOT REPRINT WHAT THE DIARY PRINTS BELOW IT. It used to show the chapter's first six
      pages, which were also the diary's pages: one recorded page read twice on one screen, and the six never moved,
      so a chapter opened in June still showed June's lines and June's takings in August. The open book now says where
@@ -1023,7 +1038,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
      detecting the change after topHtml rendered an empty scene frame for
      one paint (played defect in QA). */
   const chapter = getCurrentChapter(S);
-  noteChapterChange(S, chapter);
+  noteChapterChange(S, chapter, { fromRender: true });
   let topHtml = '';
   if (!S.gameOver && S.activeScene) settleActiveScene(S, true); /* v658: nothing is drawn with every choice locked */
   if (S.gameOver) {
