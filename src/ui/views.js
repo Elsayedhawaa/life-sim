@@ -7479,7 +7479,7 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
                 const rec = S.legal.visaSponsor && S.legal.visaSponsor.visaId === vs.id ? S.legal.visaSponsor : null;
                 if (rec) return `<div class="muted" style="margin-top:4px">On the record: <strong>${esc(rec.name)}</strong> (${esc(rec.relationship)}), ${esc(formatMoney(rec.incomeLocal, S.country))} a month, who ${esc(rec.statement)}.</div>`;
                 if (best) return `<div class="muted" style="margin-top:4px">The desk will read <strong>${esc(best.sp.name)}</strong>'s letter (${esc(best.sp.relationship)}, ${esc(formatMoney(best.sp.incomeLocal, S.country))} a month).</div>`;
-                return `<div class="muted" style="margin-top:4px">A letter has to come from a relative or friend who earns. Build up your savings to cover the trip instead, or stay closer to the people who could sign for you.</div>`;
+                return `<div class="muted" style="margin-top:4px">A letter has to come from a relative or friend who earns. Build up your savings to cover the trip instead, or get to know someone who could sign for you.</div>`;
               })() : ''}
               <div class="muted" style="margin-top:4px">About ${esc(formatMoney(reqBank, S.country))}: a return ticket and ${tripF.days} days at the destination's daily rate.</div>`,
               reqs: []

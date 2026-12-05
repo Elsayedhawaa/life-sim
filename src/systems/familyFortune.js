@@ -1305,6 +1305,10 @@ export function syncParentAssets(S) {
     const p = S.people[id]; if (!p?.alive || (p.age ?? 0) < 30) continue;
     p.career = p.career || {}; p.assets = p.assets || {};
     const R = p.residenceCountry || S.country, est = !!(f && !f.inherited && R === S.country);
+    /* v676: a family that lives off an estate cannot hold a home or car flagged savings-funded: the mism() guard below froze them
+       for the whole life, so a 200M family sat in a 432K flat. Re-flag them once; the existing 25% / 3% rules then pick the upgrade,
+       and the old value is a subset of otherLocal like any estate asset (nothing is created, nothing paid out). */
+    if (est) for (const k of ['home', 'car']) if (p.assets[k] && !p.assets[k].estate) p.assets[k].estate = true;
     const pool = () => est ? Number(f.otherLocal) || 0 : Number(p.career.savingsLocal) || 0;
     const room = (price, held) => est ? estateAssetSum(S, R) - held + price <= f.otherLocal : true;
     const word = `Your ${roleWord(p)}`;

@@ -30,7 +30,7 @@ import { renderSiteTabHtml, crewRosterHtml } from './companyConstructionView.js'
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
 import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET, openingRampShare, OPENING_RAMP } from '../systems/companyDemandChain.js';
-import { getCountry } from '../data/countries.js';
+import { getCountry, countryNameInSentence } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { getVentureCatalog } from '../data/ventureCatalog.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures } from '../systems/businessCatalog.js';
@@ -494,6 +494,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${payrollNote}
     ${row('Branches', num(branches.length))}
     ${row('Run by', (() => { const m = rosterManager(biz); return m ? esc(m.name) : (biz.manager ? esc(biz.manager.name) : (managed ? 'You' : 'Nobody')); })())}
+    ${runFromNoteHtml(S, biz)}
     ${rosterManager(biz) || biz.manager ? '' : row('Hours a week', biz.mode === 'full_time' ? String(BUSINESS_FULL_TIME_HOURS) : String(BUSINESS_PART_TIME_HOURS))}
     ${capacity.length ? sectionHead('What stopped a sale') + capacity.map(c => row(c.role, `needs ${num(c.neededHours)} h · has ${num(c.availableHours)} h`, 'warn')).join('') : ''}
     ${shelfEmpty ? `<button class="bd-alert" data-action="biz-tab" data-area="products">The shelf is empty: this month sells nothing and costs you about ${money(S, shelfMonthWorth, country)} of takings. Order stock on Products before the month ends.</button>` : stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : shelfLine}
@@ -1798,6 +1799,12 @@ function closeBranchControlHtml(S, branch) {
     </div>`;
 }
 
+/* v676: a business in another country with nobody running it says so. It is run from where he lives. */
+function runFromNoteHtml(S, biz) {
+  if (!biz || !biz.country || biz.country === S.country || biz.manager || rosterManager(biz)) return '';
+  return `<div class="bd-note">This business is in ${esc(countryNameInSentence(biz.country) || biz.country)} and has nobody in it. It is run from ${esc(S.city || 'home')}.</div>`;
+}
+
 export function renderBranchScreen(S, parent, branch, area = 'overview') {
   const { net, hasPL } = monthOf(S, branch);
   const country = branch.country || S.country;
@@ -1815,6 +1822,7 @@ export function renderBranchScreen(S, parent, branch, area = 'overview') {
     </div>
     <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}"><div><span>${hasPL && pl ? `Last month, ${esc(monthName(pl.year, pl.month))}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net, country) : '—'}</strong></div></div>
     ${blockedRoleParts(branch).length ? `<button class="bd-alert" data-action="biz-tab" data-area="team">${esc(capFirst(blockedRoleParts(branch).join(', and ')))}</button>` : ''}
+    ${runFromNoteHtml(S, branch)}
     ${tabsHtml(branch, area)}
     <section class="bd-screen">${renderBranchArea(S, branch, area)}</section>
   </div>`;
