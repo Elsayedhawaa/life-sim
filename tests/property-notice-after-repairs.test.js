@@ -1,4 +1,6 @@
 // The revaluation notice is written after the load's repairs, so its figure is the header's figure on the same screen.
+// v676b: a load's notice about its own bookkeeping is kept in the repair log, not the month feed. Updated for that rule, not a
+// fault fixed: the same facts are asserted, once, with the header's figure, and never twice.
 import assert from 'node:assert/strict';
 const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { createNewLifeState, ensureExtendedState, computeNetWorthLocal } = await import('../src/core/schema.js');
@@ -28,11 +30,12 @@ const L = loadGameFromStorage();
 const header = computeNetWorthLocal(L);
 assert.notEqual(header, beforeRepair, 'the repair moves net worth, so the order matters: ' + beforeRepair + ' vs ' + header);
 
-const lines = (L.journal || []).filter(e => String(e.text || '').includes('house-price history'));
+const lines = [...(L.repairLog || []), ...(L.journal || [])].filter(e => String(e.text || '').includes('house-price history'));
+assert.equal((L.journal || []).filter(e => String(e.text || '').includes('house-price history')).length, 0, 'the month feed holds no revaluation notice');
 assert.equal(lines.length, 1, 'the revaluation is announced once');
 assert.ok(lines[0].text.includes(`to ${formatMoney(header, L.country)}.`), 'the line prints the figure the header prints: ' + lines[0].text + ' / header ' + header);
 
 /* the repaired save carries the line, and a second load says nothing more */
 const again = loadGameFromStorage();
-assert.equal((again.journal || []).filter(e => String(e.text || '').includes('house-price history')).length, 1, 'never twice');
+assert.equal([...(again.repairLog || []), ...(again.journal || [])].filter(e => String(e.text || '').includes('house-price history')).length, 1, 'never twice');
 console.log('ok property notice after repairs');
