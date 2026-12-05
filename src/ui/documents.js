@@ -603,6 +603,57 @@ export function computeMonthlyStatement(S) {
     const costs = lines.reduce((n, l) => n + l.amount, 0);
     return { biz, lines, costs, credit: Math.max(0, Math.round(costs - biz)), extra: Math.max(0, Math.round(biz - costs)) };
   })();
+  /* v676q4 - A MONTH BOOKED BEFORE v225 HAS NO FLAG, AND ITS COST BUCKET IS BOOK MONEY WHILE ITS NET IS HOME MONEY.
+     v225 fixed the settlement for months settled from then on and said an older month "prints exactly what it printed before".
+     What it printed was a balancing line: 5/1998 stored livingBusiness 29,768 (Manchester 4,678 + Edinburgh 3,315 in pounds,
+     Alexandria and the main shop in Egyptian pounds) against a net of 103,430 that the settlement had built from the same four
+     shops converted. The block printed its lines converted (66,053 including each shop's tax), so the row could not be their
+     sum, and one credit line inside it - "Company money that came back to you this month +36,285" - carried two faults at
+     once: 34,270 of pounds read as Egyptian pounds, and the 2,015 of business tax the lines already include, printed a second
+     time as the tax line. The slip then needed "Other settled items -16,318" to reach the stored net (34,270 - 17,952 of
+     converted revenue). The stored buckets are not rewritten and the wallet is not clawed back: the cost side is now read the
+     way the revenue side already is (v676h), each shop's own figures converted once at the month's rate with the rate printed
+     beside the figure, so the row is the sum of its lines and the net is the stored net. A month whose shops are all at home
+     converts to itself, so nothing but a month with a shop abroad moves. */
+  const recordedBiz = Number(sum.livingBusiness);
+  const legacyShops = bizHome ? null : (() => {
+    const lines = [];
+    const byName = new Map();
+    for (const b of (S?.career?.businesses || [])) if (b && b.name && !byName.has(b.name)) byName.set(b.name, b);
+    for (const r of businessesLastMonthNet(S).perBusiness) {
+      if (!r || !r.hasPL) continue;
+      const book = r.book || S.country;
+      const rawCosts = Math.round(Number(r.costs) || 0);
+      const rawTax = Math.round(Number(r.tax) || 0);
+      const costs = bookToHousehold(S, rawCosts, book);
+      const tax = bookToHousehold(S, rawTax, book);
+      if (costs <= 0 && tax <= 0) continue;
+      /* v676bf's line belongs to the shop, not to the shape of the block: a shop that sold nothing still says why under its own
+         cost line, read from its record exactly as the post-v225 block reads it. The waste it names stays in the shop's own
+         money, because that is the book it was charged in, and the row above it names that same book figure beside the rate. */
+      lines.push({ name: r.name || 'A business', book, rawCosts, costs, tax, note: Number(r.revenue) > 0 ? '' : shopSilentNote(byName.get(r.name)) });
+    }
+    return {
+      lines,
+      costs: lines.reduce((n, l) => n + l.costs, 0),
+      rawCosts: lines.reduce((n, l) => n + l.rawCosts, 0),
+      tax: lines.reduce((n, l) => n + l.tax, 0)
+    };
+  })();
+  /* The test is the bucket itself: when the stored business living figure is the shops' costs read at home, the month was booked
+     in home money and prints exactly as it printed before. It is only a month where the bucket and the shops' own records disagree
+     that has the fault, and only that month is read from the shops instead. With no settled shop month to read, or no stored
+     bucket to compare, the old print stands. */
+  const bizLegacy = legacyShops && legacyShops.lines.length > 0 && Number.isFinite(recordedBiz)
+    && Math.abs(Math.round(recordedBiz) - legacyShops.rawCosts) <= 1
+    && Math.abs(legacyShops.rawCosts - legacyShops.costs) > 1 ? legacyShops : null;
+  /* The tax line keeps the stored bucket whenever the shops cannot be read for it (a month whose last settled P&L is another
+     month, or a save with no shop record at all): the line then prints the same figure it always printed, and the out side below
+     uses that same figure, so a month with nothing to convert cannot move by a unit. */
+  const legacyTax = bizLegacy && bizLegacy.tax > 0 ? bizLegacy.tax : (Number(sum.businessTax) || 0);
+  const legacyBizBook = bizLegacy
+    ? (Number.isFinite(recordedBiz) ? Math.round(recordedBiz) : Math.round(bizLegacy.costs + bizLegacy.tax))
+    : 0;
   let incomeTotal = sum.income + revenueDelta + (bizTruth ? bizTruth.credit : 0);
   if (isMinor) {
     const pm = childPocketMoneyMonthly(S);
@@ -622,21 +673,36 @@ export function computeMonthlyStatement(S) {
      the net below does not move by a unit. A statement without the flag adds nothing here. */
   /* P4 item 4 - a held deposit is cash in, and it is not income: it has its own row and it is counted in the net cashflow. */
   const depositHeld = Math.round(Number(sum.depositHeld) || 0);
-  const printedOut = (Number(sum.businessTax) || 0) + (Number(sum.housing) || 0) + (Number(sum.living) || 0) + (bizTruth ? bizTruth.credit : 0)
-    + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge;
+  /* v676q4 - the business part of the household's living bucket is replaced by the converted shop costs, so this side is home
+     money line for line and the tax prints once (the lines above carry costs only now). */
+  const printedOut = bizLegacy
+    ? legacyTax + (Number(sum.housing) || 0) + (Number(sum.living) || 0) - legacyBizBook + bizLegacy.costs
+      + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge
+    : (Number(sum.businessTax) || 0) + (Number(sum.housing) || 0) + (Number(sum.living) || 0) + (bizTruth ? bizTruth.credit : 0)
+      + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge;
   const printedNet = Math.round(incomeTotal + depositHeld - printedOut);
-  const remainder = isMinor ? 0 : Math.round((Number(sum.net) || 0) + revenueDelta - printedNet);
+  /* v676q4 - the stored net is the settlement's own home-money figure, so a month whose cost side is read in home money does not
+     add the revenue conversion to it a second time (that double count was 17,952 on 5/1998). */
+  const remainder = isMinor ? 0 : bizLegacy
+    ? Math.round((Number(sum.net) || 0) - printedNet)
+    : Math.round((Number(sum.net) || 0) + revenueDelta - printedNet);
   const netTotal = printedNet + remainder;
   /* v676q3 - the rows that moved his cash in this month and were not the settlement's. One stored amount per group. */
   const outside = (() => {
     const groups = new Map();
     const named = [];
-    /* A month whose settlement rows carry no tag (a save from before v676q) cannot say which rows the settlement posted, so
-       it names nothing rather than naming the whole settlement as "outside": the same "not known" rule settlementCashNet uses. */
+    /* A month whose settlement rows carry no tag (a save from before v676q) cannot say which rows the settlement posted from a
+       tag, so it names nothing rather than naming the whole settlement as "outside": the same "not known" rule settlementCashNet
+       uses. Two things it can still say, and does. The settlement writes its own rows under its own category, so those are the
+       bill and every other cash row this month is money that moved outside it. And a month booked in its shops' own money moved
+       more cash than the bill counts (the rows posted the shops' book figures, the slip prints them in his money, and the
+       difference has no home on the bill): 5/1998 posted 119,748 where the slip totals 103,430, so 16,318 is named here, in
+       words, rather than left for him to find in his balance. Total plus this note is the cash his balance actually moved. */
     const tagged = (Array.isArray(S.ledger) ? S.ledger : []).some(r => r && r.account === 'cash' && r.month === S.month && r.year === S.year && r.settlement === true);
-    if (!tagged) return [];
+    if (!tagged && !bizLegacy) return [];
+    const skip = (r) => (tagged ? r.settlement === true : (r.category === 'monthly_settlement' || r.category === 'tenant_deposit'));
     for (const r of (Array.isArray(S.ledger) ? S.ledger : [])) {
-      if (!r || r.account !== 'cash' || r.month !== S.month || r.year !== S.year || r.settlement === true) continue;
+      if (!r || r.account !== 'cash' || r.month !== S.month || r.year !== S.year || skip(r)) continue;
       const amount = Math.round((Number(r.delta) || 0) * 100) / 100;
       if (!amount) continue;
       const label = String(r.label || '');
@@ -647,7 +713,15 @@ export function computeMonthlyStatement(S) {
       cur.count += 1;
       groups.set(name, cur);
     }
-    return named.concat([...groups.values()]).filter(i => i.amount !== 0);
+    const items = named.concat([...groups.values()]).filter(i => i.amount !== 0);
+    if (!tagged) {
+      const postedByBill = (Array.isArray(S.ledger) ? S.ledger : [])
+        .filter(r => r && r.account === 'cash' && r.month === S.month && r.year === S.year && skip(r))
+        .reduce((n, r) => n + (Number(r.delta) || 0), 0);
+      const gap = Math.round((postedByBill - netTotal) * 100) / 100;
+      if (gap) items.push({ label: "Shops' costs recorded in their own currency", amount: gap, notARow: true });
+    }
+    return items;
   })();
   // v2.7: every income line names its source in plain words — never a bare
   // "(Salary, Enterprise, Rentals, Yields)" lump, and never a bare "salary"
@@ -698,8 +772,23 @@ export function computeMonthlyStatement(S) {
           other: bizTruth.extra > 0 ? { label: 'Retained profit, family dividends and investor shares', sign: '\u2212', amount: bizTruth.extra } : null
         };
       }
+    } else if (bizLegacy) {
+      /* v676q4 - A MONTH BOOKED BEFORE v225: THE ROW IS THE SUM OF ITS LINES, AND THE LINES CARRY COSTS ONLY.
+         The old shape printed each shop's costs AND tax in one line, then printed the tax again as its own line, and its row
+         printed the stored (book money) bucket with a credit line to reach it. Costs are read converted here, the tax is the
+         tax line's own business, and no credit line is needed because nothing is left over to credit. */
+      const lines = (bizLegacy ? bizLegacy.lines : []).map(l => {
+        const rate = l.book && l.book !== S.country ? convertCurrency(1, l.book, S.country, S.year) : null;
+        return {
+          label: `${placedShop(l.name).label}: running costs${rate ? ` (${formatMoney(l.rawCosts, l.book)} at ${rate.toFixed(4)})` : ''}`,
+          amount: l.costs,
+          note: l.note || ''
+        };
+      });
+      const costs = lines.reduce((n, l) => n + l.amount, 0);
+      if (costs > 0) businesses = { total: costs, lines, other: null };
     } else {
-      /* A statement stored before v225: printed exactly as it was. */
+      /* A statement stored before v225, whose buckets already read at home: printed exactly as it was. */
       const companyLines = [];
       for (const r of businessesLastMonthNet(S).perBusiness) {
         if (!r || !r.hasPL) continue;
@@ -726,7 +815,7 @@ export function computeMonthlyStatement(S) {
   return {
     ...statement,
     incomeLines, depositHeld, incomeTotal,
-    payrollDeductions: sum.payrollDeductions, businessTax: sum.businessTax,
+    payrollDeductions: sum.payrollDeductions, businessTax: bizLegacy ? legacyTax : sum.businessTax,
     taxNote: sum.tax > 0 && sum.payrollDeductions == null,
     housing: sum.housing, household, businesses,
     support: sum.support, debt: sum.debt, serviceCharge, remainder, netTotal, outside, feeCharges
@@ -839,7 +928,7 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
           + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))} (school year ${esc(String(c.schoolYear))}), ${c.payer === 'family' ? "paid from your family's savings" : c.payer === 'self' ? 'paid from your own money' : 'waived: neither you nor your family could pay it'}</span><strong class="figs">${c.payer === 'waived' ? 'waived' : money(Math.round(Number(c.amount) || 0), c.country)}</strong></div>`).join('')
           + `<div class="muted" style="margin-top:4px">The school fee is charged once, in the month the school year rolls over, so it is not divided into monthly amounts. Anything taken from your own money has already left your cash.</div>`;
       })()}
-      ${(st.outside && st.outside.length) ? `<div class="muted" style="padding:8px 0 2px">Your cash also moved ${st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) > 0 ? '+' : '\u2212'}${money(Math.abs(Math.round(st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) * 100) / 100))} this month, outside this bill: ${st.outside.map(i => `${esc(String(i.label))}${i.count > 1 ? ` (${i.count} lines)` : ''} ${i.amount > 0 ? '+' : '\u2212'}${money(Math.abs(i.amount))}`).join('; ')}. Every line is in the ledger.</div>` : opts.held ? `<div class="muted" style="padding:8px 0 2px">Payments you made during the month, and deposits returned, are in the ledger, not on this statement.</div>` : (() => {
+      ${(st.outside && st.outside.length) ? `<div class="muted" style="padding:8px 0 2px">Your cash also moved ${st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) > 0 ? '+' : '\u2212'}${money(Math.abs(Math.round(st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) * 100) / 100))} this month, outside this bill: ${st.outside.map(i => `${esc(String(i.label))}${i.count > 1 ? ` (${i.count} lines)` : ''} ${i.amount > 0 ? '+' : '\u2212'}${money(Math.abs(i.amount))}`).join('; ')}. ${st.outside.every(i => i.notARow !== true) ? 'Every line is in the ledger.' : 'The ledger holds the rows.'}</div>` : opts.held ? `<div class="muted" style="padding:8px 0 2px">Payments you made during the month, and deposits returned, are in the ledger, not on this statement.</div>` : (() => {
         /* P4 - WHAT MOVED YOUR NET WORTH, by component, under the statement. Each row is one of the named parts net worth is made of,
            and the rows add up to the change in the figure the game reports: if they did not, this block would be wrong, not the number.
            "Owed to you" is shown at what it is counted at, with the face value beside it when the two differ.
