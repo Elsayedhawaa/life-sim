@@ -1461,6 +1461,21 @@ export function arrearsCapState(S, prop, t) {
   if (!(cap > 0)) return { balance, cap: 0, over: false, atCap: false, excess: 0 };
   return { balance, cap, over: balance > cap, atCap: balance >= cap, excess: Math.max(0, balance - cap) };
 }
+/* How many months of unpaid rent the diary records for this tenancy: the same scan arrearsBookedRentFromDiary uses, counted. */
+export function arrearsMissedMonths(S, prop, t) {
+  const name = prop && prop.name;
+  const who = t && t.name;
+  if (name && who && Array.isArray(S && S.journal)) {
+    let n = 0;
+    for (const e of S.journal) {
+      const line = typeof e === 'string' ? e : (e && e.text) || '';
+      if (!line || !line.includes(name) || !line.includes(who)) continue;
+      if (/now owed/i.test(line)) n += 1;
+    }
+    if (n > 0) return n;
+  }
+  return Math.max(1, Math.round(Number(t && t.lateMonths) || 0) || 1);
+}
 export function arrearsCapClause(S, prop, t) {
   const c = arrearsCapState(S, prop, t);
   if (!t || !c.atCap || !(c.cap > 0)) return '';
@@ -1470,9 +1485,14 @@ export function arrearsCapClause(S, prop, t) {
      and printing it one line under "Rent 9,250 EGP/mo" reads as a broken game. The clause says what the player can check on the
      screen: the balance is more than six months of the rent on the line above, so no more rent is being added. The recovered rent
      and the cap stay in the diary line and in the tests, off the card. */
-  const rent = formatMoney(rentNetOfManagement(S, prop).gross, S.country);
-  if (!c.over) return `at six months of the ${rent} rent, so no more rent is being added`;
-  return `which is more than six months of the ${rent} rent, so no more rent is being added until the balance comes down`;
+  /* a3c - THE MONTHS, NOT A SECOND RENT. "More than six months of the 9,250 rent" was true and invited a 48-month reading of a
+     balance that is eight missed months at the rent the home was charged at the time, and printing that rent (63,203) would teach
+     the player a figure the engine has since corrected. So the clause counts the months from the tenancy's own charge history and
+     names no rent at all: his villa is eight, his terrace four, and both match the late-payment count on the card above. */
+  const months = arrearsMissedMonths(S, prop, t);
+  const count = `${months} missed ${months === 1 ? 'month' : 'months'} at the rent this home was charged then`;
+  if (!c.over) return `${count}, so no more rent is being added`;
+  return `${count}, so no more rent is being added until the balance comes down`;
 }
 /* One at-cap miss line per tenancy-quarter: t.capLineMonth is the month index of the last one. A miss after a clean month is said at once. */
 const monthIndex = S => Number(S.year) * 12 + Number(S.month || 1);
