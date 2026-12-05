@@ -484,6 +484,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
   const capacity = pl && Array.isArray(pl.capacity) ? pl.capacity : [];
   return `
     ${money2}
+    ${rampNoteHtml(biz, rw)}
     ${varianceLinesHtml(S, biz, pl, country, 2)}
     ${barsHtml(S, biz)}
     ${onSiteHtml(S, biz)}
@@ -1800,6 +1801,13 @@ function closeBranchControlHtml(S, branch) {
 }
 
 /* v676: a business in another country with nobody running it says so. It is run from where he lives. */
+/* v676: the demand-ramp note the old losing banner carried (v221 decision, dropped when the desk was rebuilt in v554): a young trading
+   company that is losing money is told that early losses are normal, and that payroll and rent still come out of its cash. */
+export function rampNoteHtml(biz, rw) {
+  if (!(rw && rw.losing) || !(biz && biz.enterprise && biz.enterprise.stage==='trading' && (Number(biz.enterprise.reach)||0)<1.2)) return '';
+  return '<div class="bd-note">Still building customers. A new business usually takes a year or two to fill its capacity, so early losses are normal, but payroll and rent keep running and come out of the company cash.</div>';
+}
+
 function runFromNoteHtml(S, biz) {
   if (!biz || !biz.country || biz.country === S.country || biz.manager || rosterManager(biz)) return '';
   const crew = Array.isArray(biz.staff) ? biz.staff.length : 0;
