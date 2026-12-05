@@ -337,6 +337,27 @@ function localiseUsd(S, usd2026, countryId) {
    - a city with neither figure keeps the old USD baseline for that unit kind, so a UK branch still rents at the old
      price until a UK per-sqm source is added; the comment says so rather than pretending it is sourced.
    -------------------------------------------------------------------------- */
+/* v699 RULING (parent, 5 Dec 2026): A LICENSED PRACTICE OPENS ON AN OFFICE FLOOR SIZED FROM ITS LAWYERS, NOT ON A SHOP RUNG.
+   law_firm was in no family at all, so it opened in the shop family's smallest unit - 45 m2, which is a shop's floor, not a
+   nine-lawyer practice's - and that is why a US firm paying 990 a month could bill 125,069 out of it. The office family now
+   names the trade, and its unit is sized per lawyer rather than picked from the fixed rungs.
+   THE AREA, AND WHERE IT COMES FROM. Savills' Legal Tenant 2024 law firm benchmarking report (11 July 2024,
+   https://www.savills.us/research_articles/256536/364093-0), analysing over 1,400 Am Law 100 locations against attorney
+   numbers reported to The American Lawyer: the average efficiency of Am Law 100 offices is 937 square feet per attorney, and
+   "the 500-750 sf/atty target occupancy ratios most firms plan for". 500-750 sf is 46 to 70 square metres; this models the
+   middle of that target, 55 m2 per lawyer, on the nine-lawyer practice this trade is - 495 m2. The 937 sf actual is legacy
+   space the same report says firms are shedding, so a practice signing a lease today is sized on the target, not on it.
+   ONE LAWYER COUNT, ONE PLACE, AND ONE COUNTRY. PRACTICE_FLOOR holds the shape - nine lawyers at 55 m2 - and it is keyed by
+   COUNTRY because the source is a United States one. Applying it everywhere is the same fault as the USD placeholder it
+   replaces: measured on this tree, a 495 m2 practice floor at Egypt's sourced New Cairo office rent (1,050 a m2) is 519,750 a
+   month against 324,396 of takings, and the Egyptian firm is insolvent in month one (-146 per cent) while the American one
+   lands at 42.1 and 45.4. An Egyptian practice is not nine American lawyers in a New Cairo tower: it needs its own sourced
+   area per lawyer, and until it has one it keeps the unit it has today rather than an imported assumption. A trade that is
+   not a licensed practice keeps the fixed office rungs, so nothing else in the game moves. */
+export const PRACTICE_FLOOR = {
+  usa: { law_firm: { lawyers: 9, m2PerLawyer: 55 } }
+};
+
 export const UNIT_FAMILIES = [
   {
     /* v685 - A TRADE MAY LIST A SECOND FORMAT ONLY WHEN THE DATA SAYS WHY, IN WORDS, NEXT TO THE LIST (parent ruling,
@@ -375,6 +396,16 @@ export const UNIT_FAMILIES = [
       { key: 'small', label: 'Small office', areaM2: 60, levelCap: 4, desc: 'A plain office floor, desks, a door and a sign.' },
       { key: 'medium', label: 'Medium office', areaM2: 150, levelCap: 6, desc: 'A whole floor: meeting rooms and a place for a team.' },
       { key: 'large', label: 'Large office', areaM2: 400, levelCap: 9, desc: 'A floor of your own with the frontage to match.' }
+    ]
+  },
+  {
+    /* v699 - A LICENSED PRACTICE HAS ITS OWN FAMILY, SIZED FROM ITS LAWYERS. law_firm was in no family, so it opened in the
+       shop family's smallest unit and a nine-head practice traded from 45 m2. The family is listed only in a country that has a
+       sourced per-head area for the trade (PRACTICE_FLOOR, keyed by country), so a country still waiting for its own figure
+       keeps the unit it opens in today rather than an imported assumption: the area below is replaced at listing time. */
+    id: 'practice', use: 'office', label: 'Practice', for: ['law_firm'],
+    sizes: [
+      { key: 'floor', label: 'Practice floor', areaM2: 0, levelCap: 9, desc: 'The whole practice on one floor: a room per lawyer, the support around them, and a door clients walk through.' }
     ]
   },
   {
@@ -467,7 +498,7 @@ export const UNIT_CEILING_M2 = { fruit_stall: 45, retail: 45, shop: 45 };
 /* v685 - THE LAUNCH SCREEN NAMES THE FORMAT. A trade with two formats is choosing between two ways of practising, not
    between two floor areas, so the card says which: "high-street practice" or "office floor". This is the data for that
    line; the launch screen (businessScreens.js, the screens builder's file) prints it beside the unit's name. */
-const FORMAT_WORDS = { shop: 'high-street shop', stall: 'market pitch', office: 'office floor', yard: 'yard', roastery: 'roastery', storage: 'storage' };
+const FORMAT_WORDS = { shop: 'high-street shop', practice: 'practice floor', stall: 'market pitch', office: 'office floor', yard: 'yard', roastery: 'roastery', storage: 'storage' };
 export function unitFormatWordsFor(typeId) {
   return unitFamiliesFor(typeId).map(f => ({ family: f.id, words: FORMAT_WORDS[f.id] || f.label }));
 }
@@ -584,8 +615,16 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
   const streetIndex = ownRentRow ? 1 : districtRentIndex(city, countryId, district);
   /* v556 — the ladder, for this business's own trade, at this city's own rent. */
   const families = forBiz ? unitFamiliesFor(forBiz.typeId) : UNIT_FAMILIES.filter(f => f.id === 'shop');
+  /* v699 - A LICENSED PRACTICE GETS ITS OWN OFFICE FLOOR WITHOUT MOVING ANY OTHER COUNTRY'S PRACTICE. The office family is
+     added here only for a country that has a sourced per-lawyer area for this trade (PRACTICE_FLOOR), so a country still
+     waiting for its own figure keeps the unit it opens in today instead of an imported assumption. */
+  const practiceFloor = forBiz ? (PRACTICE_FLOOR[countryId] || {})[String(forBiz.typeId || '')] || null : null;
+  /* A country with no sourced per-head area for the practice keeps the unit it opens in today: the practice family is not
+     offered there, and a trade whose only family was the practice one falls back to the shop rung rather than to no unit. */
+  const offeredBase = practiceFloor ? families : families.filter(f => f.id !== 'practice');
+  const offered = offeredBase.length ? offeredBase : UNIT_FAMILIES.filter(f => f.id === 'shop');
   const units = [];
-  for (const fam of families) {
+  for (const fam of offered) {
     /* v481 - A SHOP IN A COUNTRY WITH NO COMMERCIAL SHEET READS THE SOURCED SHOP ROW, NOT A USD BASELINE.
        COMMERCIAL_MARKET carries Egypt and no UK sheet at all, so a new Manchester or Edinburgh shop fell through to
        300 USD a month over 45 m2 - 6.67 USD a square metre, converted and era-scaled - and the desk quoted 315 for a
@@ -619,7 +658,13 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
           ? { perSqm: Math.max(1, Math.round(Number(marketShopRow.perSqmMonth) * eraFactor(countryId, S.year) * 100) / 100), basis: marketShopRow.basis || 'asking', source: marketShopRow.source || '', place: marketShopRow.place || '' }
           : sheetRate);
     const fallback = { shop: 300 / 45, office: 450 / 60, industrial: 650 / 180 }[fam.use] || 300 / 45;
-    for (const sz of fam.sizes) {
+    /* v699 - A LICENSED PRACTICE'S FLOOR COMES FROM ITS LAWYERS. The office family's fixed rungs stop at 400 m2 and its first
+       rung is a 30 m2 consulting room, so a practice would have opened in one room or in a shop; the unit below is the whole
+       practice's floor, sized from PRACTICE_FLOOR and priced at the same sourced per-square-metre office rate as any office. */
+    const sizes = fam.id === 'practice' && practiceFloor
+      ? fam.sizes.map(sz => ({ ...sz, areaM2: practiceFloor.lawyers * practiceFloor.m2PerLawyer }))
+      : fam.sizes;
+    for (const sz of sizes) {
       const perSqm = rate ? rate.perSqm : Math.round(convertCurrency(fallback * rentMultFor(countryId), 'usa', countryId, S.year) * eraFactor(countryId, S.year));
       /* the unit's area at the city rate, moved by the street it stands on */
       const rentLocal = Math.max(1, Math.round(perSqm * sz.areaM2 * streetIndex));
@@ -1397,6 +1442,10 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null) {
     const named = UNIT_FAMILIES.filter(f => f.id !== 'storage' && Array.isArray(f.for) && f.for.includes(id)).map(f => f.id);
     pool = named.length ? units.filter(u => named.includes(u.family)) : units.filter(u => u.family === 'shop');
   }
+  /* v699 - THE PRACTICE FLOOR IS THE UNIT A LICENSED PRACTICE OPENS IN. It is not the cheapest office rung (that is a 30 m2
+     consulting room, which is a first practice's room and not a nine-lawyer firm's floor), so it is chosen by name. */
+  const practiceUnit = units.find(u => u.family === 'practice');
+  if (practiceUnit) return practiceUnit;
   const list = pool.length ? pool : units;
   return list.slice().sort((a, b) => (Number(a.monthlyRentLocal) || 0) - (Number(b.monthlyRentLocal) || 0)
     || (Number(a.areaM2) || 0) - (Number(b.areaM2) || 0))[0] || null;
