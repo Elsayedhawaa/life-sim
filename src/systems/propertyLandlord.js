@@ -1129,12 +1129,20 @@ export function tenancyMonthsPaid(t) {
    Both sides now come from tenancyOverLine, which converts once and is the same reader the renewal card uses, and a pay of
    zero or a rate that does not exist is reported as unknown rather than divided. */
 export function rentPayRatio(S, prop, t) {
+  const person = S?.people?.[t?.personId];
   const line = tenancyOverLine(S, prop, t);
   const rentLocal = line.rentLocal;
   const payLocal = line.payLocal;
-  if (!(payLocal > 0) || !(rentLocal > 0)) return { known: false, pay: 0, payLocal, rentLocal, rent: line.rentNative, times: 0, pct: 0 };
+  const payNative = Number(person?.career?.monthlyIncomeLocal) || 0;
+  /* v676ax - THREE ANSWERS, NOT TWO. A person with no record on file, a person with a record and no pay this month, and a pay
+     that cannot be converted because the rate is missing are three different things, and only the first two can be told apart
+     from the third by reading the person rather than the tenancy's stale copy. */
+  const base = { pay: payLocal, payLocal, rentLocal, rent: line.rentNative, times: 0, pct: 0 };
+  if (!person || !person.career) return { ...base, known: false, why: 'no-record' };
+  if (!(payNative > 0)) return { ...base, known: true, why: 'no-pay' };
+  if (!(payLocal > 0) || !(rentLocal > 0)) return { ...base, known: false, why: 'no-rate' };
   const times = rentLocal / payLocal;
-  return { known: true, pay: payLocal, payLocal, rentLocal, rent: line.rentNative, times, pct: Math.round(times * 100) };
+  return { known: true, why: '', pay: payLocal, payLocal, rentLocal, rent: line.rentNative, times, pct: Math.round(times * 100) };
 }
 function timesWord(times) {
   return times >= 10 ? String(Math.round(times)) : String(Math.round(times * 10) / 10);
@@ -1143,7 +1151,9 @@ export function rentAffordabilityClause(S, prop, t) {
   const r = rentPayRatio(S, prop, t);
   /* v676ax - NO PAY IS SAID, NOT SKIPPED. An empty clause read as "nothing to see" when the truth was that the share could not
      be worked out at all: no pay on file, or no rate between the two currencies. */
+  if (!r.known && r.why === 'no-rate') return 'there is no rate between their pay and this rent, so the share cannot be worked out';
   if (!r.known) return 'their pay is not on file, so the rent cannot be measured against it';
+  if (r.why === 'no-pay') return 'they have no pay this month, so the rent cannot be measured against it';
   const line = r.times > 1 ? `the rent is ${timesWord(r.times)} times their pay` : `the rent takes ${r.pct}% of their pay`;
   /* v676as - A NUMBER THAT READS AS A BUG NEEDS A WORD. His villa's tenant is a nurse on 406 EGP a month against a
      9,250 EGP rent, and the card said "the rent is 23 times their pay" with nothing beside it: arithmetically right,
@@ -1159,7 +1169,8 @@ export function rentAffordabilityClause(S, prop, t) {
 export function missReasonClause(S, prop, t) {
   const cid = prop?.country || S?.country;
   const r = rentPayRatio(S, prop, t);
-  if (!r.known) return 'They have no pay on file this month, so there is nothing to take the rent from.';
+  if (!r.known && r.why === 'no-rate') return 'Their pay and this rent are in currencies with no rate between them, so the share cannot be worked out.';
+  if (!r.known || r.why === 'no-pay') return 'They have no pay this month, so there is nothing to take the rent from.';
   if (r.times > 1 / 3) {
     return `They earn ${formatMoney(r.pay, cid)} a month, so ${rentAffordabilityClause(S, prop, t)}.`;
   }

@@ -1985,7 +1985,12 @@ function renderTenantsCardHtml(S) {
       : t.jobLost ? `out of work${lateBit ? `, ${lateBit}` : ''}`
       : (t.arrearsLocal || 0) > 0 ? `owes ${formatMoney(Math.round(t.arrearsLocal), S.country)}${lateBit ? `, ${lateBit}` : ''}`
       : lateBit ? `${lateBit}, paid up` : 'pays on time';
-    rows.push(`<div class="item-row"><div class="item-row-main"><strong>${esc(person.fullName)}</strong> <span class="muted">· ${esc(person.age)} · ${esc(getCountry(cid).name)}</span><span style="display:block">${esc(t.jobTitle)} at ${esc(t.employer)}${pay > 0 ? `, ${esc(formatMoney(pay, cid, true))}/mo` : ''}. Rents ${esc(prop.name)}, ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'}, ${esc(standing)}.</span></div></div>`);
+    /* v676ay - A TENANT OUT OF WORK IS NOT NAMED WITH AN EMPLOYER. The row read "Nurse at Dar Al Fouad Hospital, out of work",
+       which says two things at once and reads as though the job were still there. The job is named as what it was. */
+    const jobBit = t.jobLost
+      ? `out of work${t.jobTitle ? `, was a ${t.jobTitle}` : ''}${t.employer ? ` at ${t.employer}` : ''}`
+      : `${t.jobTitle} at ${t.employer}`;
+    rows.push(`<div class="item-row"><div class="item-row-main"><strong>${esc(person.fullName)}</strong> <span class="muted">· ${esc(person.age)} · ${esc(getCountry(cid).name)}</span><span style="display:block">${esc(jobBit)}${pay > 0 ? `, ${esc(formatMoney(pay, cid, true))}/mo` : ''}. Rents ${esc(prop.name)}, ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'}, ${esc(standing)}.</span></div></div>`);
   }
   if (!rows.length) return '';
   return `<div class="card" id="people-tenants"><div class="section-head"><h3>Your tenants</h3><span class="muted">${rows.length}</span></div>${rows.join('')}<div class="muted" style="font-size:0.82rem;margin-top:6px">Rent, deposits and arrears are handled on the Real Estate tab.</div></div>`;

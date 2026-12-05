@@ -38,8 +38,12 @@ assert.equal(effectiveMonthlyRentNative(B, prop(B)), 12000, 'the rent read is th
 /* (c) no pay at all: the clause says the pay is unknown instead of dividing by it. v676ax moved this premise: an empty
    clause read as "nothing to see" when the truth was that the share could not be worked out at all. */
 const C = life({ pay: 0, rent: 32657 });
-assert.equal(rentAffordabilityClause(C, prop(C), prop(C).landlord.tenant), 'their pay is not on file, so the rent cannot be measured against it', 'no pay, no ratio, and the line says why');
+assert.equal(rentAffordabilityClause(C, prop(C), prop(C).landlord.tenant), 'their pay is not on file, so the rent cannot be measured against it', 'no person record, no ratio, and the line says which of the three it is');
 assert.match(text(C), /pay is not on file/, 'and the card prints it');
+/* and a person who is on file with no pay this month is a different answer from one who is not on file at all */
+const C2 = life({ pay: 0, rent: 32657 });
+C2.people.p_k.career = { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeLocal: 0 };
+assert.equal(rentAffordabilityClause(C2, prop(C2), prop(C2).landlord.tenant), 'they have no pay this month, so the rent cannot be measured against it', 'on file, no pay this month');
 
 /* (d) the clause and the roll read the same numbers: the miss line repeats it word for word */
 const D = life({ pay: 1461, rent: 3333 });
