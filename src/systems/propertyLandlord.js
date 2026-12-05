@@ -1525,6 +1525,19 @@ export function arrearsCapClause(S, prop, t) {
   if (!c.over) return `${count}, so no more rent is being added`;
   return `${count}, so no more rent is being added until the balance comes down`;
 }
+/* v676cg - A BALANCE THE RECORD CANNOT ACCOUNT FOR SAYS SO. His terrace owes 536,702 with four misses in the diary, and the clause
+   that would count the months is held back because the count cannot account for the figure; the card was then left saying only
+   that it owes a number and that the balance has stopped growing, with nothing about why it is that large. Where the count cannot
+   account for the balance, one plain sentence says the record is short of it. It is not a count and it does not touch the balance:
+   the same test that holds the count back prints it, so the two can never appear together and contradict each other. */
+export function arrearsUnaccountedClause(S, prop, t) {
+  const c = arrearsCapState(S, prop, t);
+  if (!t || !(c.balance > 0) || !(c.cap > 0) || !c.atCap) return '';
+  const months = arrearsMissedMonths(S, prop, t);
+  const booked = arrearsBookedRentLocal(S, prop, t);
+  if (booked > 0 && Math.abs(c.balance - months * booked) <= booked) return '';
+  return 'part of this was booked in months the record has no line for';
+}
 /* One at-cap miss line per tenancy-quarter: t.capLineMonth is the month index of the last one. A miss after a clean month is said at once. */
 const monthIndex = S => Number(S.year) * 12 + Number(S.month || 1);
 function capLineDue(S, t) {
