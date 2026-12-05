@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { gl, hs, openSave, closeScene } from './fixtures/v676o-his-save.mjs';
 
 const S = openSave(); closeScene(S);
-const EMPTY = 'No past months are held yet. Each month is kept as it closes, so the first will appear after the next one.';
+/* v676bj - the empty line now names the live statement it sits above, so this fixture string moved with it. */
+const EMPTY = "No past months are held yet. The statement below is this month's, built as it closes; each closed month is then kept, so the first held one appears after the next month ends.";
 assert.equal(hs.describeHeldMonths(S), EMPTY, 'empty: it says so and says when the first will appear');
 
 /* a real statement to copy: roll once, then rewind the clock to build a long history before it */

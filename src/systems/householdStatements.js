@@ -44,7 +44,11 @@ export function recordHouseholdStatement(S, build = computeMonthlyStatement) {
 /* What the screen says about the months it holds, so an empty or short list never looks like a bug. */
 export function describeHeldMonths(S) {
   const list = heldStatements(S).slice().sort((a, b) => (a.year - b.year) || (a.month - b.month));
-  if (!list.length) return 'No past months are held yet. Each month is kept as it closes, so the first will appear after the next one.';
+  /* v676bj - THE EMPTY STATE NAMED A STATEMENT THAT WAS NOT THERE. On his May save the Finance tab read "No past months are held
+     yet. Each month is kept as it closes, so the first will appear after the next one." directly above a full MONTHLY HOUSEHOLD
+     STATEMENT for 5/1998: the line describes the held past, the slip under it is the live month, and read together they said the
+     page had no statement on it. It now says which statement the reader is looking at. */
+  if (!list.length) return "No past months are held yet. The statement below is this month's, built as it closes; each closed month is then kept, so the first held one appears after the next month ends.";
   const label = (x) => `${x.month}/${x.year}`;
   const idx = (x) => x.year * 12 + x.month;
   const contiguous = list.every((x, i) => i === 0 || idx(x) === idx(list[i - 1]) + 1);
