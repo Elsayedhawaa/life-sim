@@ -202,7 +202,7 @@ import { businessUsingProperty, renderBusinessPremisesSection, businessLevelCap 
 /* v2.15 W1 — landlord cards (named tenants, deposits, leases, damage,
    market) on the Real Estate tab. */
 import { renderLandlordSectionHtml } from './propertyLandlord.js';
-import { homeSaleQuote, tenantArrearsLocal, tenancyArrearsPaceLocal } from '../systems/propertyLandlord.js';
+import { homeSaleQuote, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArrearsReceivable } from '../systems/propertyLandlord.js';
 /* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
@@ -5638,18 +5638,48 @@ export function renderFinanceTabHtml(S, uiState = {}) {
     </div>
 
     ${/* P4 - a tenant's rent debt is not a personal loan: it gets its own card, and the player can clear it. */ ''}
-    ${(S.money.personalReceivables||[]).some(l=>l.status==='open'&&String(l.id).startsWith('receivable_prop_'))?'<div class="card"><h3>Rent Owed to You</h3>'+(S.money.personalReceivables||[]).filter(l=>l.status==='open'&&String(l.id).startsWith('receivable_prop_')).map(l=>{
-      const debtProp=(S.housing?.properties||[]).find(p=>p.id===l.propId);
-      const liveTenancy=!!(debtProp&&debtProp.landlord&&debtProp.landlord.tenant&&debtProp.landlord.tenant.personId===l.personId);
+    ${(() => {
+      /* v676cv - THE MONEY OWED IS ON FINANCE IN EVERY MONTH, NOT ONLY ONCE A RECEIVABLE RECORD EXISTS. This card listed receivable
+         records, and a tenancy's arrears only become one when a settled month moves them there: in the opening month, and for any
+         tenancy whose figure has not been adopted, Finance printed no card at all while People and Real Estate both showed the debt
+         (his May 1998 save: Sophie 536,702 and Karim 446,698 owed, and no receivable records at all). The list is built from the one
+         reader now - every tenancy that owes something, plus the debts that outlived their tenancy - so no month can hide money the
+         player is owed. */
+      const rows = [];
+      for (const prop of (S.housing?.properties || [])) {
+        const tt = prop.landlord && prop.landlord.tenant;
+        if (!tt) continue;
+        const owed = tenantArrearsLocal(S, prop, tt);
+        if (!(owed > 0)) continue;
+        rows.push({ personId: tt.personId, prop, t: tt, owed, rec: tenancyArrearsReceivable(S, prop, tt) });
+      }
+      for (const l of (S.money.personalReceivables || [])) {
+        if (!l || l.status !== 'open' || !String(l.id).startsWith('receivable_prop_') || !(Number(l.balance) > 0)) continue;
+        const prop = (S.housing?.properties || []).find(p => p.id === l.propId);
+        const live = !!(prop && prop.landlord && prop.landlord.tenant && prop.landlord.tenant.personId === l.personId);
+        if (live) continue;
+        rows.push({ personId: l.personId, prop, t: null, owed: Math.round(Number(l.balance) || 0), rec: l });
+      }
+      if (!rows.length) return '';
       /* A LIVE TENANCY'S DEBT IS PAID DOWN BY THE MONTH, NOT BY ASKING: the settle collects a slice while the tenant works, so the
-         card says what is being collected instead of offering a request the tick has already made. A former tenant's debt keeps
-         the request button, because nothing collects it automatically. */
-      const how=liveTenancy?(()=>{ const pace=tenancyArrearsPaceLocal(S,debtProp,debtProp.landlord.tenant); const tail=' It enters your net worth when the tenancy ends.'; if(pace&&pace.payingLocal>0) return `<span class="muted">Pays ${esc(formatMoney(pace.payingLocal,S.country))} a month off it while they work.${tail}</span>`; if(pace&&pace.waiting==='work') return `<span class="muted">The balance waits until they work again.${tail}</span>`; if(pace) return `<span class="muted">The balance waits until the rent comes in.${tail}</span>`; return `<span class="muted">${tail.trim()}</span>`; })():`<button class="btn btn-sm" data-action="collect-personal-loan" data-id="${esc(l.id)}">Request repayment</button>`;
-      /* a live tenancy's debt is collected by the month and is not counted in net worth, so the row says what is being collected
-         rather than what it is counted at; a former tenant's row keeps the counted figure, which is what the courts can reach. */
-      const counted=liveTenancy?'':' · Counted in your net worth: '+esc(formatMoney(receivableCountedLocal(S,l),l.country))+(receivableCountedLocal(S,l)<Math.round(Number(l.balance)||0)?' · You can only collect what they actually have.':'');
-      return '<div class="item-row"><span>'+esc(S.people[l.personId]?.firstName||'A former tenant')+' · Owed '+esc(formatMoney(l.balance,l.country))+' in rent'+counted+'</span>'+how+' <button class="btn btn-sm" data-action="write-off-tenant-debt" data-id="'+esc(l.id)+'">Write it off</button></div>';
-    }).join('')+'</div>':''}
+         card says what is being collected instead of offering a request the tick has already made. A former tenant's debt keeps the
+         request button, because nothing collects it automatically. */
+      return '<div class="card"><h3>Rent Owed to You</h3>' + rows.map(r => {
+        const name = esc((S.people[r.personId] || {}).firstName || (r.t ? 'A tenant' : 'A former tenant'));
+        const where = r.prop ? ' at ' + esc(r.prop.name || 'your property') : '';
+        const how = r.t ? (() => {
+          const pace = tenancyArrearsPaceLocal(S, r.prop, r.t);
+          const tail = ' It enters your net worth when the tenancy ends.';
+          if (pace && pace.payingLocal > 0) return '<span class="muted">Pays ' + esc(formatMoney(pace.payingLocal, S.country)) + ' a month off it while they work.' + tail + '</span>';
+          if (pace && pace.waiting === 'work') return '<span class="muted">The balance waits until they work again.' + tail + '</span>';
+          if (pace) return '<span class="muted">The balance waits until the rent comes in.' + tail + '</span>';
+          return '<span class="muted">' + tail.trim() + '</span>';
+        })() : '<button class="btn btn-sm" data-action="collect-personal-loan" data-id="' + esc(r.rec ? r.rec.id : '') + '">Request repayment</button>';
+        const counted = r.t || !r.rec ? '' : ' · Counted in your net worth: ' + esc(formatMoney(receivableCountedLocal(S, r.rec), r.rec.country)) + (receivableCountedLocal(S, r.rec) < r.owed ? ' · You can only collect what they actually have.' : '');
+        const wo = r.rec ? ' <button class="btn btn-sm" data-action="write-off-tenant-debt" data-id="' + esc(r.rec.id) + '">Write it off</button>' : '';
+        return '<div class="item-row"><span>' + name + where + ' · Owed ' + esc(formatMoney(r.owed, S.country)) + ' in rent' + counted + '</span>' + how + wo + '</div>';
+      }).join('') + '</div>';
+    })()}
     ${(S.money.personalReceivables||[]).some(l=>l.status==='open'&&!String(l.id).startsWith('receivable_prop_'))?'<div class="card"><h3>Personal Loans You Funded</h3>'+(S.money.personalReceivables||[]).filter(l=>l.status==='open'&&!String(l.id).startsWith('receivable_prop_')).map(l=>'<div class="item-row"><span>'+esc(S.people[l.personId]?.firstName||'Borrower')+' · Owed '+esc(formatMoney(l.balance,l.country))+' · Due '+Math.floor((l.dueAt-1)/12)+'/'+((l.dueAt-1)%12+1)+' · Actual available savings limit collection.</span><button class="btn btn-sm" data-action="collect-personal-loan" data-id="'+esc(l.id)+'">Request repayment</button></div>').join('')+'</div>':''}
     ${(S.money.personalReceivables||[]).some(l=>l.status==='written_off')?'<div class="card"><h3>Personal loan write-offs</h3>'+(S.money.personalReceivables||[]).filter(l=>l.status==='written_off').map(l=>'<p>'+esc(S.people[l.personId]?.firstName||'Borrower')+' · '+esc(formatMoney(l.writtenOff,l.country))+' · '+esc(l.reason)+'</p>').join('')+'</div>':''}
     ${renderBlockedAccountHtml(S)}
