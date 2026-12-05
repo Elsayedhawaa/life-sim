@@ -15,6 +15,7 @@ import{settleCompanyTrusts}from'./companyTrust.js';
 import{settleNpcCompanyHoldings}from './companyEstate.js';
 import{childFoodEquivalent,residentAdultChildren}from './custodyCosts.js';
 import { setPropertyValueLocal } from './propertyValue.js';
+import { setLandValueLocal } from '../data/megaRealEstate.js';
 import{flyingDutyStatus}from './dutyEligibility.js';
 import{settleUSRetirement}from './usRetirement.js';
 import { returnToWorkPartTime } from './parentRetirement.js';
@@ -1545,6 +1546,11 @@ function settleHouseholdMonthRows(S) {
   }
   S.money.certificates = activeCerts;
 
+  /* v675 - LAND RIDES THE SAME MONTHLY BEAT. A home's capital value is written in its landlord tick; a deed has no tick of
+     its own, so it is revalued here, once a month, in the settlement, by the one writer. Without this a plot would freeze for
+     the rest of a long life and only move when he reloaded. */
+  for (const land of (S.housing.lands || [])) setLandValueLocal(S, land);
+
   /* 8. RENTAL INCOME & PROPERTY INSTALLMENTS (AQSAT / MORTGAGES) */
   for (const prop of S.housing.properties) {
     /* v675 - NO BARE CONVERSION HERE ANY MORE. This line rewrote valueLocal from nativeValue with no house-price index and
@@ -2927,13 +2933,19 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
     bp.balanceRemaining=Math.max(0,Math.round(convertCurrency(bp.balanceRemaining??bp.monthlyPay*bp.monthsLeft,fromCountry,toCountry,S.year)));
     bp.monthlyPay = Math.max(1, Math.round(convertCurrency(bp.monthlyPay, fromCountry, toCountry, S.year)));
   }
+  /* v675 - ONE WRITER. A plot's value is the catalogue's answer for the year, re-expressed in the new money, so the
+     country move asks the writer instead of converting a stored field. S.country is held at the destination for the loop
+     because that is the money the writer expresses the value in, and put back after. */
+  const landCountryBeforeMove = S.country;
+  S.country = toCountry;
   for (const lnd of (S.housing.lands || [])) {
-    lnd.valueLocal = Math.round(convertCurrency(lnd.nativeValue || lnd.valueLocal, lnd.country || fromCountry, toCountry, S.year));
+    setLandValueLocal(S, lnd);
     if (lnd.buildProject) {
       if(lnd.buildProject.remainingDrawPlayer!=null)lnd.buildProject.remainingDrawPlayer=Math.max(0,Math.round(convertCurrency(lnd.buildProject.remainingDrawPlayer,fromCountry,toCountry,S.year)));
       lnd.buildProject.monthlyDrawPlayer = Math.max(1, Math.round(convertCurrency(lnd.buildProject.monthlyDrawPlayer, fromCountry, toCountry, S.year)));
     }
   }
+  S.country = landCountryBeforeMove;
   if (S.housing.gehazInvestedLocal > 0) {
     S.housing.gehazInvestedLocal = Math.round(convertCurrency(S.housing.gehazInvestedLocal, fromCountry, toCountry, S.year));
   }

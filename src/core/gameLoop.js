@@ -34,7 +34,7 @@ import { chance } from './rng.js';
 import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, announcePropertyReprice, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency, hasHousePriceSeries } from '../data/economy.js';
-import { NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION, FINISHING_TIERS } from '../data/megaRealEstate.js';
+import { NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION, FINISHING_TIERS, setLandValueLocal } from '../data/megaRealEstate.js';
 import { getHousingFor } from '../data/institutions.js';
 import { countryInSentence, restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene } from '../systems/soulEngine.js';
 import { restoreKeysScene, restoreHomeScene, districtPpmFor } from '../systems/familyFortune.js';
@@ -384,6 +384,24 @@ export function migrateEgyptBaseCorrection(S) {
   return touched > 0;
 }
 
+/* v675 - THE DEED AND THE PAGE ARE THE SAME NUMBER, ONCE. Land is the one holding whose value is a pure function of the
+   catalogue, so a save that stored a stale figure had no mechanism to correct itself: his 5th Settlement plot held
+   881,225 EGP while every screen read 462,480, and a catalogue edit would have moved his net worth with no write and no
+   journal line. This runs once per save and writes the writer's own answer over the stored field. No journal line: nothing
+   he can see changes, and the journal exists to explain a move a player notices. */
+export function migrateV675LandAlignment(S) { /* exported so the alignment can be tested directly */
+  if (!S || !S.housing || !Array.isArray(S.housing.lands)) return 0;
+  S.migrations = S.migrations || {};
+  if (S.migrations.v675LandAlignment) return 0;
+  S.migrations.v675LandAlignment = true;
+  /* The alignment does not read the stored field to compare: the writer is the only reader of a plot's saved value, so
+     nothing here looks at it. */
+  for (const land of S.housing.lands) {
+    if (!land || typeof land !== 'object') continue;
+    setLandValueLocal(S, land);
+  }
+}
+
 /* v2.45.x — saves that already hold the family company post were hired with a
    generated manager NPC as boss, so work events (and the old generic dismissal
    cards) named a stranger inside the family's own firm. Repoint the boss to a
@@ -476,6 +494,7 @@ export function loadGameFromStorage() {
       migrateV245HouseRebase(parsed);
       migrateTurLiraOldUnits(parsed); /* pre-2005 Turkish saves re-expressed in old lira */
       migrateV245PpmRebase(parsed);
+      migrateV675LandAlignment(parsed);
       migrateV245FamilyBoss(parsed);
       migrateV247Companies(parsed);
       const pending = parsed.activeScene;

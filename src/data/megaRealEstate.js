@@ -7074,7 +7074,8 @@ export const LAND_PLOTS = [
 /* v531 — WHAT A PLOT IS WORTH IN THE YEAR THE PLAYER IS IN. A deed stored its price once, on the day it was bought, and
    nothing re-priced it, so a card could show a decade-old figure while the build and the spec priced in the current year.
    One function prices the plot for the current year off the catalog per-m2, using the same eraLocalHouseCost the purchase
-   used, and every reader (the card, net worth, the finished value) calls it. */
+   used. v675: the readers of a plot's VALUE now read the stored field, which setLandValueLocal writes at named events;
+   this function is the computer the writer uses, and the finished value of a build still asks it directly. */
 export function landNativeValueNow(S, land) {
   if (!land) return 0;
   const plot = LAND_PLOTS.find(l => l.id === land.catalogId);
@@ -7086,11 +7087,28 @@ export function landNativeValueNow(S, land) {
   }
   return Math.max(0, Math.round(Number(land.nativeValue) || Number(land.valueLocal) || 0));
 }
-export function landValueNow(S, land) {
+/* v675 - ONE WRITER FOR A PLOT, AND A READER THAT DOES NOT WRITE. A deed stored its price on the day it was bought and no
+   code path ever wrote it again, so the card and the header count read the catalogue while the saved field drifted: his 5th
+   Settlement plot carried 881,225 EGP that nothing could see. The cure is not a write on every render - that would let a
+   catalogue edit reach a plot he already owns at the next render, with no migration and no journal line, which is the
+   silent move this is meant to stop. The writer persists at named events only: the purchase, a change of country, and the
+   versioned alignment that runs once on load (gameLoop.migrateV675LandAlignment). A reader reads the stored value and never
+   writes. If a catalogue change ever leaves a stored value disagreeing with the catalogue, a test says so and a person
+   decides whether to migrate; nothing moves behind the player's back. */
+export function setLandValueLocal(S, land) {
+  if (!land || typeof land !== 'object') return 0;
   const native = landNativeValueNow(S, land);
-  const from = (land && land.country) || (S && S.country) || 'usa';
+  const from = land.country || (S && S.country) || 'usa';
   const to = (S && S.country) || from;
-  return Math.round(convertCurrency(native, from, to, (S && S.year) || 2026));
+  const local = Math.round(convertCurrency(native, from, to, (S && S.year) || 2026));
+  land.nativeValue = native;
+  land.valueLocal = local;
+  return local;
+}
+/* The value a save shows: what the writer last put there, in the player's money. No computation, no write. */
+export function landValueNow(S, land) {
+  if (!land || typeof land !== 'object') return 0;
+  return Math.max(0, Math.round(Number(land.valueLocal) || 0));
 }
 
 export const PAYMENT_PLANS = [

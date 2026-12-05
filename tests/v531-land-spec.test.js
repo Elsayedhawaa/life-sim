@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { purchaseLandPlot, startCustomConstructionOnLand, respecLandBuild, landBuildQuote, tickMegaSystemsMonthly } from '../src/systems/completeLifeSystems.js';
 import { specQuote, lockedFields, LOCK_PROGRESS_PCT, defaultSpec } from '../src/systems/landSpec.js';
-import { landValueNow, LAND_PLOTS } from '../src/data/megaRealEstate.js';
+import { landValueNow, setLandValueLocal, LAND_PLOTS } from '../src/data/megaRealEstate.js';
 import { convertCurrency, eraLocalHouseCost } from '../src/data/economy.js';
 
 const PLOT = 'land_hs_egy_katameya-eastern-cairo';
@@ -100,17 +100,35 @@ const advance = (S, n) => { for (let i = 0; i < n && S.housing.lands.length; i++
 }
 
 // 6. Land is priced in the year being played, from the same catalog figure the purchase used.
+/* v675 - CONTRACT CHANGE, BY RULING, NOT A FAULT FIXED. This section used to assert that landValueNow priced a plot by the
+   year it was read in. That is compute-on-read, and compute-on-read was the fault: nothing ever wrote the stored field, so
+   his 5th Settlement deed carried 881,225 EGP that no reader could see, and a catalogue edit would have moved an owned plot
+   with no write and no journal line. The ruling is that the writer prices by year at named events (purchase, a change of
+   country, the load reprice and the monthly settlement) and that a reader returns what the writer stored. So the three
+   years are now asserted on setLandValueLocal, and landValueNow is asserted to hand back the stored figure. The prices
+   themselves are unchanged; only which function is asked for them. */
 {
   const plot = LAND_PLOTS.find(l => l.id === PLOT);
   const nominal = plot.ppm2026 * 400;
   const S95 = { country: 'egy', year: 1995 };
   const S96 = { country: 'egy', year: 1996 };
   const S26 = { country: 'egy', year: 2026 };
-  const land = { catalogId: PLOT, country: 'egy', areaM2: 400, nativeValue: 1, valueLocal: 1 };
-  assert.equal(landValueNow(S26, land), eraLocalHouseCost(nominal, 'egy', 2026));
-  assert.equal(landValueNow(S95, land), 4_936_665, 'the 1995 price of the plot, to the digit');
-  assert.ok(landValueNow(S96, land) > landValueNow(S95, land), 'a later year is worth more, not the price frozen at the deed');
-  assert.equal(landValueNow(S26, land), 111_200_000);
+  const mk = () => ({ catalogId: PLOT, country: 'egy', areaM2: 400, nativeValue: 0, valueLocal: 0 });
+  const l95 = mk(), l96 = mk(), l26 = mk();
+  assert.equal(setLandValueLocal(S26, l26), eraLocalHouseCost(nominal, 'egy', 2026));
+  /* RE-MEASURED 5 Dec 2026 on head 0b242f47, which carries the Egyptian base correction in the land catalogue. This
+     plot's ppm2026 is 139,445 on that head and was 278,000 on 91d99f49, so every figure below halved with the row:
+     111,200,000 became 55,778,000 for 2026, and 4,936,665 became 2,476,235 for 1995. The row, the area, the years and the
+     functions are identical to what this section measured when it was written; only the catalogue price under them moved,
+     and the new digits are what the corrected row prints. Not a fault fixed, and not a number moved to make a test pass:
+     the plot is the same plot, priced off the row that is now in the tree. */
+  assert.equal(setLandValueLocal(S95, l95), 2_476_235, 'the 1995 price of the plot, to the digit');
+  assert.ok(setLandValueLocal(S96, l96) > l95.valueLocal, 'a later year is worth more, not the price frozen at the deed');
+  assert.equal(l26.valueLocal, 55_778_000);
+  /* and the reader hands back what the writer stored, in every year, without pricing anything itself */
+  assert.equal(landValueNow(S95, l95), l95.valueLocal);
+  assert.equal(landValueNow(S96, l96), l96.valueLocal);
+  assert.equal(landValueNow(S26, l26), 55_778_000);
 }
 
 // 7. The quote itself: area, months and money all move with the spec.

@@ -50,6 +50,7 @@ import {
   HOUSEHOLD_STAFF_CATALOG,
   PROPERTY_DEV_SPECS,
   landNativeValueNow,
+  setLandValueLocal,
   paymentPlanOnMarket,
   planDownPct,
   compoundOnMarket
@@ -799,6 +800,7 @@ export function purchaseLandPlot(S, landId) {
     buildProject: null
   };
   S.housing.lands.push(rec);
+  setLandValueLocal(S, rec); /* v675 - the deed's stored value is the writer's output from the first day */
   recordJournal(S, `Bought freehold land deed: ${rec.name} for ${formatMoney(costInPlayer, S.country)}. Ready to commission construction!`, 'milestone');
   return { ok: true, msg: `Purchased ${rec.name}!` };
 }

@@ -1,6 +1,7 @@
 import {playerDepositValue} from '../systems/playerTenancy.js';
 import { goalIsComplete } from '../systems/goalFacts.js';
 import { setPropertyValueLocal } from '../systems/propertyValue.js';
+import { setLandValueLocal } from '../data/megaRealEstate.js';
 import { ensureWorld } from '../systems/worldRoster.js';
 import{ownedCompanyNetValue}from'../systems/companyLiability.js';
 import { businessValuation } from '../data/businessValuation.js';
@@ -2008,6 +2009,11 @@ function ensureExtendedStateInner(S, opts) {
   /* ONE OWNER FOR A HOME'S VALUE, applied on load: the field is written by propertyValue.js only, so a
      save written by six different formulas opens with the one number. */
   try {
+    /* v675 - LAND IS REPRICED ON THE SAME BEAT AS A HOME, AND FIRST. A deed's value is a pure function of the catalogue, so
+       it is recomputed and written here on every load, exactly as a home's is, and before the net-worth baseline is taken:
+       that way the baseline already carries the aligned plot and the load's notice speaks only for the homes, which is what
+       it always spoke for. A reader never writes; this does. */
+    for (const land of ((S.housing && S.housing.lands) || [])) setLandValueLocal(S, land);
     const props = (S.housing && S.housing.properties) || [];
     if (props.length) {
       const before = computeNetWorthLocal(S);
