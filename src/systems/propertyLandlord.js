@@ -1682,8 +1682,11 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     t.relationship = clamp(t.relationship + 5);
     const mkt = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
     const now = effectiveMonthlyRentLocal(S, prop);
-    recordJournal(S, `${t.name} renewed the lease on ${prop.name} for another 12 months at the same ${formatMoney(now, S.country)}/month.${Math.abs(mkt - now) / Math.max(1, now) >= 0.02 ? ` The home would let for ${formatMoney(mkt, S.country)} a month today (${mkt > now ? '+' : ''}${Math.round((mkt / Math.max(1, now) - 1) * 100)}%).` : ''}`, 'money');
-    return { ok: true, outcome: 'renewed', msg: `Lease renewed at the same rent for 12 months.` };
+    /* v676ah - "AT THE SAME RENT" IS GONE FROM BOTH SENTENCES, not reworded. When a correction moved the rent at this lease event the
+       line said "renewed at the same 13,975" about a rent that had just changed, which is a past-tense claim about a change that did
+       not happen. The renewal is the fact; the figure is not asserted here. */
+    recordJournal(S, `${t.name} renewed the lease on ${prop.name} for another 12 months.${Math.abs(mkt - now) / Math.max(1, now) >= 0.02 ? ` The home would let for ${formatMoney(mkt, S.country)} a month today (${mkt > now ? '+' : ''}${Math.round((mkt / Math.max(1, now) - 1) * 100)}%).` : ''}`, 'money');
+    return { ok: true, outcome: 'renewed', msg: `Lease renewed for 12 months.` };
   }
   if (choice === 'raise') {
     const pct = clamp(Number(raisePct) || 5, 1, 20);
