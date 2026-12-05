@@ -37,6 +37,29 @@ function esc(str) {
 
 /* v676ap - A DEPOSIT IS A NUMBER OF MONTHS' RENT, SO THE LINE SAYS THE MONTHS IN WORDS. One month's, two months',
    spelled out; a figure that is not a whole number of months keeps its digits rather than pretending to be words. */
+/* a5b - THE DEPOSIT IS HISTORY, AND SAYS SO. "two months' rent when the lease was signed at 70,043 EGP a month" sat one line above
+   "a 12-month lease at 9,250 EGP/mo" and read as a second rent. The deposit was taken at the rent the home was let at when the
+   tenancy began, so the line names that year: a fact about 1997, not a figure that competes with today's. */
+function depositSigningYear(sum, S) {
+  /* THE YEAR THE TENANCY BEGAN, NOT THE YEAR THE LEASE WAS STAMPED. The load's freeze writes signedYear as the year it ran, so a
+     lease from before leases held a rent reads as signed today. The tenancy's own months in the property is the record that
+     survives: Karim's 17 months at 5/1998 is a move into the villa in December 1996, which is the month his deposit was taken. */
+  const monthsHere = Number(sum && sum.tenant && sum.tenant.monthsHere);
+  const nowIdx = (Number(S && S.year) || 0) * 12 + (Number(S && S.month) || 1);
+  if (monthsHere > 0 && nowIdx > 0) {
+    const start = nowIdx - monthsHere;
+    const y = Math.floor((start - 1) / 12);
+    if (y > 0) return y;
+  }
+  const y = Number(sum && sum.lease && sum.lease.signedYear);
+  return y > 0 ? y : Number(S && S.year) || '';
+}
+function monthsCountWord(months) {
+  const n = Number(months) || 0;
+  const words = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+  const count = n >= 1 && n <= 6 && Number.isInteger(n) ? words[n] : String(n);
+  return `${count} ${n === 1 ? 'month' : 'months'}`;
+}
 function monthsOfRentWord(months) {
   const n = Number(months) || 0;
   const words = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
@@ -207,7 +230,7 @@ function renderTenantCardHtml(S, prop) {
      against a figure that was already on the card. It prints the signing rent, never today's. */
   const atSigning = sum.deposit.held ? depositAtSigning(sum.deposit) : null;
   const depositLine = sum.deposit.held ? `
-    <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong><span class="muted">${atSigning && atSigning.rentLocal ? `, ${esc(monthsOfRentWord(atSigning.months))} when the lease was signed at ${esc(formatMoney(atSigning.rentLocal, S.country))} a month` : ', taken at a rent no longer on file'}</span></div>`
+    <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong><span class="muted">${atSigning && atSigning.rentLocal ? `, ${esc(monthsCountWord(atSigning.months))} of the ${esc(formatMoney(atSigning.rentLocal, S.country))} rent it was let at in ${esc(depositSigningYear(sum, S))}` : ', taken at a rent no longer on file'}</span></div>`
     : (st ? `<div style="margin:6px 0"><strong>Deposit dispute waiting:</strong> <span class="muted">${esc(st.tenantName)} left, damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`
     : `<div style="margin:6px 0"><span class="muted">No deposit held on this property.</span></div>`);
 

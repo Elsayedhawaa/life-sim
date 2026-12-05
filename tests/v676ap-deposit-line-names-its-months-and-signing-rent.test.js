@@ -26,8 +26,8 @@ const line = (html) => {
 };
 const shown = line(renderLandlordSectionHtml(s));
 assert.ok(shown.includes(formatMoney(dep.amountLocal, s.country)), 'the figure is the deposit held: ' + shown);
-assert.ok(shown.includes(`when the lease was signed at ${formatMoney(signedRent, s.country)} a month`), 'the signing rent is named: ' + shown);
-assert.ok(shown.includes(`${dep.months === 1 ? "one month's" : dep.months + " months'"} rent`), 'the months are named in words: ' + shown);
+assert.ok(shown.includes(`of the ${formatMoney(signedRent, s.country)} rent it was let at in`), 'the signing rent is named as history: ' + shown);
+assert.ok(shown.includes(`${dep.months === 1 ? 'one month' : dep.months + ' months'} of the `), 'the months are named in words: ' + shown);
 assert.ok(!shown.includes(formatMoney(2000, s.country)), "today's reindexed rent is not passed off as the signing rent: " + shown);
 
 /* An old save has the amount and the months but not the signing rent: the line derives it, it does not guess. */
@@ -46,5 +46,6 @@ const vd = normalizeLandlordState(H, villa).deposit;
 assert.equal(depositAtSigning(vd).rentLocal, 70043, 'the villa deposit reads back its signing rent');
 assert.equal(depositAtSigning(vd).months, 2);
 const vtext = renderLandlordSectionHtml(H).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-assert.ok(vtext.includes("two months' rent when the lease was signed at 70,043 EGP a month"), 'the villa card reads right on his save');
+const vseg = vtext.slice(vtext.indexOf('Custom-Built Villa'), vtext.indexOf('Custom-Built Villa') + 900);
+assert.ok(vseg.includes("two months of the 70,043 EGP rent it was let at in 1996"), 'the villa card reads right on his save: ' + vseg.slice(vseg.indexOf('Deposit held'), vseg.indexOf('Deposit held') + 140));
 console.log('PASS v676ap-deposit-line-names-its-months-and-signing-rent');

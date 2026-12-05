@@ -21,6 +21,8 @@ function scene(monthsLeft) {
   st.tenant = { personId: 'tp', name: 'Karim', jobTitle: 'Nurse', employer: 'Clinic', monthlyIncomeLocal: 406, reliability: 48,
     relationship: 46, monthsHere: 17, lateMonths: 8, arrearsLocal: 0, arrearsNoted: true, jobLost: false, graceMonthsLeft: 0, eviction: null };
   st.lease = { termMonths: 12, monthsLeft, count: 1, renewalOffered: monthsLeft === 0 };
+  /* v676bc - the load pass only reaches a lease it has a last charge for; the rent written is the market read either way (a4). */
+  st.lastRentNative = 9250;
   S.journal = []; S.repairLog = []; S.sceneQueue = []; S.activeScene = null;
   return { S, p };
 }
