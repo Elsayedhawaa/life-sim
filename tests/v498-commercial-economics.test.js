@@ -56,7 +56,9 @@ const mallNC = finishedValuePerSqm('egy', 2026, 'New Cairo', 'mall');
 ok(mallNC && mallNC.basis === 'asking', 'a mall value comes from the mall sale index and says it is an asking price');
 ok(mallNC.perSqm !== shopNC.perSqm, 'a mall value must not be the shop rate');
 ok(finishedValuePerSqm('egy', 2026, 'Giza', 'office') === null, 'an office in an unsourced district must not fall back to residential');
-ok(commercialFor('usa', 2026, 'New Cairo', 'office') === null, 'a country with no commercial sheet must return null');
+/* test updated for v697, not a fault fixed: the United States now has a national row, so it is no longer the example of a country with no sheet. A country code no sheet can ever carry pins the guarantee without naming a real country, so it survives any country gaining a sheet: no row at either level is null, never a fallback. */
+ok(commercialFor('zzz', 2026, 'New Cairo', 'office') === null, 'a country with no commercial sheet must return null');
+ok(commercialFor('zzz', 1990, 'Nowhere', 'shop') === null, 'a country with no commercial sheet must return null in any year and for any use');
 
 /* 5. the measures the card discloses */
 ok(DEVELOPMENT_MEASURES.lettableFactor === 0.82, 'lettable share is not the disclosed 82%');
