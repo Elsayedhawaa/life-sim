@@ -1,8 +1,9 @@
+import { readHisSave } from './helpers/hisSave.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 /* v659 - A CLOSED BUILDER IS SAID TO BE CLOSED. The save is his May 1998 working copy: El Rehab Court is owned by Hawaa Construction, which closed
    for want of funding. The card used to read "Suspended, 12 months missed ... Moving money into the company resumes it". */
-const raw = JSON.parse(fs.readFileSync(process.env.WL_SAVE || '/downloads/his-working-copy-localstorage-2026-12-04-3fd9b475.json', 'utf8'));
+const raw = readHisSave(process.env.WL_SAVE || '/downloads/his-working-copy-localstorage-2026-12-04-3fd9b475.json');
 const store = new Map([['world_life_2_save_v1', raw.world_life_2_save_v1]]);
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
 const { loadGameFromStorage, advanceSingleTurn } = await import('../src/core/gameLoop.js');

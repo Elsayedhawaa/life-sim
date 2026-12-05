@@ -1,8 +1,9 @@
+import { readHisSave } from './helpers/hisSave.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 /* v223 - on a married man's Relationships & Marriage page the spouse card ("Hoda · Together / Wants children / Counselling / Separate") printed twice,
    once above the second-wife text and once below it. His May 1998 save. */
-const raw = JSON.parse(fs.readFileSync(process.env.HIS_SAVE || '/downloads/his-working-copy-localstorage-2026-12-04-3fd9b475.json', 'utf8'));
+const raw = readHisSave(process.env.HIS_SAVE || '/downloads/his-working-copy-localstorage-2026-12-04-3fd9b475.json');
 const store = new Map(Object.entries(raw));
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { loadGameFromStorage } = await import('../src/core/gameLoop.js');

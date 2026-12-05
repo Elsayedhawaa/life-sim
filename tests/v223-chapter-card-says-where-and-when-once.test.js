@@ -1,8 +1,9 @@
+import { readHisSave } from './helpers/hisSave.mjs';
 /* The place, year and age were printed by the hero, again over the decisions card, again in the "This month" header and again in
    "Where you stand". The hero keeps them; the cards under it do not repeat them. His May 1998 save. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const raw = JSON.parse(fs.readFileSync(process.env.WL_SAVE || '/downloads/his-working-copy-localstorage-2026-12-04-3fd9b475.json', 'utf8'));
+const raw = readHisSave(process.env.WL_SAVE || '/downloads/his-working-copy-localstorage-2026-12-04-3fd9b475.json');
 const store = new Map([['world_life_2_save_v1', raw.world_life_2_save_v1]]);
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
 const { loadGameFromStorage } = await import('../src/core/gameLoop.js');
