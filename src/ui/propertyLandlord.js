@@ -175,7 +175,7 @@ function renderTenantCardHtml(S, prop) {
     tenantLine = `
       <div style="margin:6px 0">
         <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100${affordClause ? ` · Affordability: ${esc(affordClause)}` : ''} · Tenancy standing ${esc(relWord)}${t.monthsHere > 0 ? ` (${monthsPaid} of ${t.monthsHere} months paid on time)` : ''}
-        <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(tenantArrearsLocal(S, prop, t), S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${arrearsUnaccountedClause(S, prop, t) ? `, ${esc(arrearsUnaccountedClause(S, prop, t))}` : ''}${(() => { const pace = tenancyArrearsPaceLocal(S, prop, t); if (!pace) return ''; return pace.payingLocal > 0 ? ` · paying <strong class="figs">${esc(formatMoney(pace.payingLocal, S.country))}</strong> a month off it while they work` : (pace.waiting === 'work' ? (pace.capped ? ' · the balance waits until they work again, and has stopped growing at the six-month cap' : (pace.growsLocal > 0 ? ' · the balance grows <strong class="figs">' + esc(formatMoney(pace.growsLocal, S.country)) + '</strong> a month while they are out of work' : ' · the balance waits until they work again')) : ' · the balance waits until the rent comes in'); })()}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work` : ''}</span>
+        <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(tenantArrearsLocal(S, prop, t), S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${arrearsUnaccountedClause(S, prop, t) ? `, ${esc(arrearsUnaccountedClause(S, prop, t))}` : ''}${(() => { const pace = tenancyArrearsPaceLocal(S, prop, t); if (!pace) return ''; return pace.payingLocal > 0 ? ` · paying <strong class="figs">${esc(formatMoney(pace.payingLocal, S.country))}</strong> a month off it while they work` : (pace.waiting === 'work' ? (pace.capped ? ' · the balance waits until they work again, and has stopped growing at the six-month cap' : (pace.growsLocal > 0 ? ' · the balance grows <strong class="figs">' + esc(formatMoney(pace.growsLocal, S.country)) + '</strong> a month while they are out of work' : ' · the balance waits until they work again')) : ' · the balance waits until the rent comes in'); })()}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work${graceUntilWords(S, t)}` : ''}</span>
       </div>`;
   } else {
     const afford = rentAffordability(S, prop);
@@ -352,6 +352,16 @@ function renderTenantCardHtml(S, prop) {
    long-term property, plus the market card. Properties the player
    lives in, holiday lets and empty owned homes are not landlord
    properties — they have no tenant to show. */
+/* v676ck - THE CLOCK THE PLAYER STARTED IS ON THE CARD. "You gave them 3 months to find work" said how much time there was and
+   never when it ran out, so a landlord had no way to see the countdown he had just paid for. The line names the month it ends. */
+function graceUntilWords(S, t) {
+  const n = Number(t && t.graceMonthsLeft) || 0;
+  if (!(n > 0)) return '';
+  const idx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1) + n - 1;
+  const m = ((idx - 1) % 12) + 1, y = Math.floor((idx - 1) / 12);
+  return `, until ${MONTH_NAMES[m - 1] || ''} ${y}`;
+}
+
 export function renderLandlordSectionHtml(S) {
   const props = (S.housing?.properties || []).filter(p =>
     p && p.rentedOut && p.id !== S.housing?.currentHomeId && p.tenantMode !== 'short_term');

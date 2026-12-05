@@ -874,6 +874,11 @@ export function findTenant(S, prop, opts = {}) {
 export function tickLandlordMonth(S, prop, rentInForceNative) {
   if (!prop || typeof prop !== 'object') return;
   const L = normalizeLandlordState(S, prop);
+  /* v676ck - THE GRACE AS IT STOOD WHEN THE MONTH OPENED. The work block below spends one of the three months the player gave
+     before the lease-end block reads it, so the month that used the last one ended the tenancy in the same tick: "3 months"
+     ran for two, and the month a tenant found work inside the grace ended it too, because the job clears graceMonthsLeft. The
+     count at the top of the month is the one the lease end must answer to. */
+  const graceAtEntry = Number(L.tenant && L.tenant.graceMonthsLeft) || 0;
   /* P4(a) - A LEASE FROM AN OLDER SAVE HAS NO SIGNED RENT ON IT, and the rent in force re-priced itself as the market moved: on his
      save the villa's rent fell from the 63,624 the diary says he renewed at to 32,657 without a word. It is frozen here, at the top
      of the tick, at the rent the month has just charged - before condition decay and the market cycle move the number the formula
@@ -1039,7 +1044,12 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       const newEmployer = employers.length ? employers[Math.floor(rand(S) * employers.length)] : t.employer;
       const incomeNative = Math.round(boardWageFor(prop.country || S.country, S.year, t.jobTitle) || (S.people?.[t.personId]?.career?.previousIncomeNative) || 0);
       t.jobLost = false;
+      const graceWasRunning = Number(t.graceMonthsLeft) > 0;
       t.graceMonthsLeft = 0;
+      /* v676ck - THE GRACE ENDS WITH A MONTH TO ANSWER, NOT WITH THE DOOR. A tenant who found work inside the three months had
+         her grace cleared and the renewal clock, which had been held all along, expired in that same tick: the tester's tenant
+         started at Linklaters and was out of the home in the month she started. The deadline restarts the month the grace ends. */
+      if (graceWasRunning && L.lease) L.lease.renewalFresh = true;
       t.employer = newEmployer;
       /* v676bc - no player-currency copy is written here any more: the person holds the one pay figure. */
       const person = S.people?.[t.personId];
@@ -1062,6 +1072,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     } else if (givenTime) {
       t.graceMonthsLeft -= 1;
       if (t.graceMonthsLeft === 0) {
+        if (L.lease) L.lease.renewalFresh = true; /* v676ck - the month the grace runs out starts a fresh deadline, it does not end the tenancy */
         recordJournal(S, `${t.name} still has no job after the 3 months you gave them at ${prop.name}. The arrears stand at ${formatMoney(tenantArrearsLocal(S, prop, t), S.country)}, give them more time, or start an eviction.`, 'money');
       }
     }
@@ -1076,12 +1087,19 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     /* v676bc - TIME GIVEN IS TIME. The unanswered-renewal countdown ran straight through the three months the player had just
        granted, so a grace that promised three months emptied the home in one. While grace or an eviction runs the clock is
        held at this month, never advanced, which is what the renewal card's own guard already assumed. */
-    if (L.tenant && (L.tenant.eviction || Number(L.tenant.graceMonthsLeft) > 0)) {
+    if (L.tenant && (L.tenant.eviction || Number(L.tenant.graceMonthsLeft) > 0 || graceAtEntry > 0)) {
+      L.lease.renewalWaitFrom = nowIdx;
+    } else if (L.lease.renewalFresh) {
+      /* the month the grace ended: the clock starts here, so the player has this month to answer the card that comes with it */
+      L.lease.renewalFresh = false;
       L.lease.renewalWaitFrom = nowIdx;
     } else if (!L.lease.renewalWaitFrom) {
       L.lease.renewalWaitFrom = nowIdx;
     } else if (nowIdx > L.lease.renewalWaitFrom) {
-      endTenancy(S, prop, 'the renewal went unanswered');
+      /* v676ck - THE LINE NAMED A DECISION THE PLAYER HAD MADE. The tester gave a tenant three months, the Gazette printed the
+         receipt, and a month later the diary said the renewal "went unanswered" - a reason for a question that had been
+         answered. The lease records that time was given, so the line says what actually ran out. */
+      endTenancy(S, prop, L.lease.timeGiven ? 'the time you gave them ran out with no new renewal' : 'the renewal went unanswered');
       return;
     }
   }
@@ -1799,6 +1817,9 @@ export function giveTenantTime(S, propId) {
   if (!L.tenant) return { ok: false, msg: 'There is no tenant at this property.' };
   if (!L.tenant.jobLost) return { ok: false, msg: `${L.tenant.name} has a job. There is nothing to give them time for.` };
   L.tenant.graceMonthsLeft = 3;
+  /* v676ck - THE LEASE REMEMBERS THAT IT WAS ANSWERED. Without it the lease end cannot tell a player who never answered from one
+     who gave three months and got none, and it wrote the wrong reason for the second. */
+  if (L.lease) L.lease.timeGiven = true;
   L.tenant.relationship = clamp(L.tenant.relationship + 10);
   recordJournal(S, `You gave ${L.tenant.name} 3 months to find new work at ${prop.name}. They will pay what they can meanwhile, and the shortfall comes out of your pocket.`, 'money');
   return { ok: true, msg: `${L.tenant.name} has 3 months to find work. They pay what they can; you cover the rest.` };
@@ -2165,6 +2186,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
   }
   if (choice === 'same') {
     L.lease.monthsLeft = 12;
+    L.lease.timeGiven = false; /* v676ck - a new term starts with no grace behind it */
     L.lease.renewalOffered = false;
     /* v676t - THE CYCLE GOES IN THE KEY. A new term is a new cycle, so a renewal answered in one term cannot
        answer the next one: the reply mark carries the count it was given in. */
@@ -2188,6 +2210,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       L.lease.rentNative = Math.round(effectiveMonthlyRentNative(S, prop) * (1 + pct / 100)); L.lease.signedYear = S.year;
     writeRentInForce(S, prop, L.lease.rentNative);
       L.lease.monthsLeft = 12;
+    L.lease.timeGiven = false; /* v676ck - a new term starts with no grace behind it */
       L.lease.renewalOffered = false;
       /* v676t - THE CYCLE GOES IN THE KEY. A new term is a new cycle, so a renewal answered in one term cannot
          answer the next one: the reply mark carries the count it was given in. */
@@ -2201,6 +2224,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       L.lease.rentNative = Math.round(effectiveMonthlyRentNative(S, prop) * (1 + halfPct / 100)); L.lease.signedYear = S.year;
     writeRentInForce(S, prop, L.lease.rentNative);
       L.lease.monthsLeft = 12;
+    L.lease.timeGiven = false; /* v676ck - a new term starts with no grace behind it */
       L.lease.renewalOffered = false;
       /* v676t - THE CYCLE GOES IN THE KEY. A new term is a new cycle, so a renewal answered in one term cannot
          answer the next one: the reply mark carries the count it was given in. */
@@ -2224,6 +2248,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     L.lease.rentNative = carryNative;
     writeRentInForce(S, prop, L.lease.rentNative);
     L.lease.monthsLeft = 12;
+    L.lease.timeGiven = false; /* v676ck - a new term starts with no grace behind it */
     L.lease.renewalOffered = false;
     /* v676t - THE CYCLE GOES IN THE KEY. A new term is a new cycle, so a renewal answered in one term cannot
        answer the next one: the reply mark carries the count it was given in. */
