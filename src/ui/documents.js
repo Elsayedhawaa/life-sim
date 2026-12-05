@@ -630,6 +630,12 @@ export function renderMonthlyCashflowSlipHtml(S) {
             return biz > 0
               ? `<div class="doc-slip-row"><span>Your businesses</span><strong class="figs">−${formatMoney(biz, S.country)}</strong></div>`
                 + companyLines.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.name)}: running costs &amp; tax</span><span class="figs">−${formatMoney(l.amount, S.country)}</span></div>`).join('')
+                /* v714 - THE SLIP SAYS WHAT ITS BUSINESS ROW IS. A month booked before the shops' books were converted carries
+                   their running costs and tax in one row and in the shops' own money; nothing is restated, and the reader is told
+                   which row it is instead of reading a foreign figure as household money. */
+                + ((!sum.bizHomeMoney && (S.career.businesses || []).some(b => b && !b.dead && (b.figuresCurrency || b.country || S.country) !== S.country))
+                  ? `<div class="doc-slip-note">This month was booked before the shops' books were converted to your money: the figures for the shops abroad on this row are in their own currency, and the row carries running costs and tax together.</div>`
+                  : '')
                 + (bizOther !== 0 ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${bizOther > 0 ? 'Retained profit, family dividends and investor shares' : 'Company money that came back to you this month'}</span><span class="figs">${bizOther > 0 ? '−' : '+'}${formatMoney(Math.abs(bizOther), S.country)}</span></div>` : '')
               : '';
           })();

@@ -38,7 +38,7 @@ import { launchDistrictQuote, launchRotaCapacity } from '../systems/businessPrem
 import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
-import { renderStaffListHtml, roleLabel } from '../systems/businessRoles.js';
+import { renderStaffListHtml, roleLabel, trainingCostFor, TRAIN_SKILL_GAIN } from '../systems/businessRoles.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
 import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
 import { renderBranchesHtml } from '../systems/businessBranches.js';
@@ -1671,7 +1671,7 @@ function renderBranchArea(S, branch, area) {
   /* THE BRANCH SELLS ITS OWN GOODS. Its Products tab printed the overview; the branch carries its own lastPL, so the
      products desk renders from that month, the same desk the parent shop gets. */
   if (area === 'products') return productsHtml(S, branch, pl);
-  if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => `<div class="bd-person"><span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')}</small></span><span class="bd-person-pay">${money(S, e.wageLocal, country)}</span></div>`).join('')}`;
+  if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(branch.staff || []).map(e => branchStaffRowHtml(S, branch, e, country)).join('')}`;
   if (area === 'places') {
     /* v611 - THE BRANCH'S DOOR IS ITS OWN MONTH'S TOO, read the same way the parent shop's is. */
     const branchChain = (pl && pl.chain) || currentChainFor(S, branch, { year: S.year });
@@ -1698,6 +1698,29 @@ function renderBranchArea(S, branch, area) {
     ${units ? row('Sold last month', num(units)) : ''}
     ${barsHtml(S, branch)}
     ${branch.parentBusinessId ? `<button class="bd-cta" data-action="biz-open" data-biz="${esc(branch.parentBusinessId)}">Open the parent business</button>` : ''}`;
+}
+
+/* v714 - A BRANCH'S PEOPLE CAN BE ANSWERED. The branch Team tab printed a name, a role and a wage and nothing else, so a
+   person on a branch roster who asked for a pay review, time off or a course had no answer anywhere on the screen that
+   shows him, while the parent shop's row carried all of it. The same controls, wired to the same handlers
+   (biz-staff-request, biz-ops-dayoff, biz-train), so an ask on a branch is answered where it is read. The request answers
+   print only for a request that exists: a "Decline request" button on a person who has asked for nothing is a control that
+   lies about the state it names. The day off and the course are the row's own standing controls and always print. */
+function branchStaffRowHtml(S, branch, emp, country) {
+  const bizId = esc(String(branch && branch.id || ''));
+  const staffId = esc(String(emp && emp.id || ''));
+  const kind = emp && emp.request ? String(emp.request.kind || '') : '';
+  const wants = kind === 'raise' ? ' · wants a pay review' : kind === 'rest' ? ' · wants time off' : kind === 'training' ? ' · wants training' : '';
+  /* the charge the press makes, in the money it is charged in: the engine converts the course to the household's currency */
+  const trainCost = Math.round(convertCurrency(trainingCostFor(emp), branch.figuresCurrency || branch.country || S.country, S.country, S.year));
+  const acts = [
+    kind === 'raise' ? `<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${bizId}" data-staff="${staffId}" data-accept="yes">Raise 10%</button>` : '',
+    `<button class="btn btn-sm" data-action="biz-ops-dayoff" data-biz="${bizId}" data-staff="${staffId}">Give the day off · morale +8</button>`,
+    `<button class="btn btn-sm" data-action="biz-train" data-biz="${bizId}" data-staff="${staffId}" title="Training course: +${TRAIN_SKILL_GAIN} skill, costs ${money(S, trainCost, S.country)}">Train · ${money(S, trainCost, S.country)}</button>`,
+    kind ? `<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${bizId}" data-staff="${staffId}" data-accept="no">Decline request</button>` : ''
+  ].filter(Boolean).join('');
+  const trainNote = kind === 'training' ? '<div class="bd-note">Answer with Train · it pays for the course.</div>' : '';
+  return `<div class="bd-person"><span><strong>${esc(emp.name)}</strong><small>${esc(emp.role || 'staff')}${esc(wants)}</small></span><span class="bd-person-pay">${money(S, emp.wageLocal, country)}</span><div class="bd-person-acts">${acts}${trainNote}</div></div>`;
 }
 
 function closeBranchControlHtml(S, branch) {
