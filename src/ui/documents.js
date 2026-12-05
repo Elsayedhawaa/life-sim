@@ -477,24 +477,32 @@ export function computeMonthlyStatement(S) {
      booked after the change keeps its own figures, and the conversion changes nothing but what the statement prints: no cash,
      no net worth and no stored summary is rewritten. */
   const bookName = (s) => String(s || '').split(' — ').join(', ').trim();
-  let revenueDelta = 0;
-  const parts = (Array.isArray(sum.incomeParts) ? sum.incomeParts.slice() : []).map(p => {
-    const raw = String(p.label || '');
-    if (!raw.startsWith('Business revenue: ')) return p;
-    const named = raw.slice('Business revenue: '.length);
-    /* v676ai - the label now names the city when the shop's own name does not, so the shop is found by its name or by the
-       name-plus-city the line carries, never by a prefix that would match the parent shop and its second shop alike.
-       This is a display transform, the same rule v676h set for the conversion: a month settled before this change keeps its
-       stored label and still prints the place here, and no stored summary is rewritten. */
-    const shops = (S.career && Array.isArray(S.career.businesses) ? S.career.businesses : []).filter(b => b && !b.dead);
-    const rateSuffix = /^(.*?) (\([^()]* at [\d.]+\))$/.exec(named);
-    const coreName = rateSuffix ? rateSuffix[1] : named;
+  /* v676ai / v676ak - EVERY LINE THAT NAMES A SHOP SAYS WHERE IT IS. One revenue line read "Business revenue: Hawaa Specialty" and
+     the biggest running-cost line on the same statement read "Hawaa Specialty: running costs", while their siblings named
+     Manchester, Edinburgh and Alexandria: a player with more than one shop could not tell which shop the money came from or went
+     to. The name carries the city when the stored name does not, the shop is found by its name or by the name-plus-city the line
+     carries (never by a prefix, which would match the parent shop for both), and two shops never share one label. This is a
+     display transform, the same rule v676h set for the conversion: a month settled before this change keeps its stored labels and
+     still prints the place here, and no stored summary is rewritten. */
+  const shops = (S.career && Array.isArray(S.career.businesses) ? S.career.businesses : []).filter(b => b && !b.dead);
+  const placedShop = (named) => {
+    const raw = String(named || '');
+    const rateSuffix = /^(.*?) (\([^()]* at [\d.]+\))$/.exec(raw);
+    const coreName = rateSuffix ? rateSuffix[1] : raw;
     const suffix = rateSuffix ? ` ${rateSuffix[2]}` : '';
     const shop = shops.find(b => bookName(b.name) === bookName(coreName))
       || shops.find(b => bookName(`${b.name}, ${b.city || ''}`) === bookName(coreName));
     const place = shop ? String(shop.city || '').trim() : '';
     const placeSaid = place && bookName(coreName).toLowerCase().includes(place.toLowerCase());
-    const label = `Business revenue: ${bookName(coreName)}${placeSaid || !place ? '' : `, ${place}`}${suffix}`;
+    return { shop, label: `${bookName(coreName)}${placeSaid || !place ? '' : `, ${place}`}${suffix}` };
+  };
+  let revenueDelta = 0;
+  const parts = (Array.isArray(sum.incomeParts) ? sum.incomeParts.slice() : []).map(p => {
+    const raw = String(p.label || '');
+    if (!raw.startsWith('Business revenue: ')) return p;
+    const named = raw.slice('Business revenue: '.length);
+    const { shop, label: placed } = placedShop(named);
+    const label = `Business revenue: ${placed}`;
     const book = shop ? (shop.figuresCurrency || shop.country || S.country) : null;
     if (!shop || !book || book === S.country || / at [\d.]+\)$/.test(raw)) return { ...p, label };
     const amount = Math.round(Number(p.amount) || 0);
@@ -598,7 +606,7 @@ export function computeMonthlyStatement(S) {
       if (bizTruth.costs > 0 || bizTruth.extra > 0) {
         businesses = {
           total: bizTruth.costs + bizTruth.extra,
-          lines: bizTruth.lines.map(l => ({ label: `${l.name}: running costs`, amount: l.amount })),
+          lines: bizTruth.lines.map(l => ({ label: `${placedShop(l.name).label}: running costs`, amount: l.amount })),
           other: bizTruth.extra > 0 ? { label: 'Retained profit, family dividends and investor shares', sign: '\u2212', amount: bizTruth.extra } : null
         };
       }
@@ -616,7 +624,7 @@ export function computeMonthlyStatement(S) {
       if (biz > 0) {
         businesses = {
           total: biz,
-          lines: companyLines.map(l => ({ label: `${l.name}: running costs & tax`, amount: l.amount })),
+          lines: companyLines.map(l => ({ label: `${placedShop(l.name).label}: running costs & tax`, amount: l.amount })),
           other: bizOther !== 0 ? { label: bizOther > 0 ? 'Retained profit, family dividends and investor shares' : 'Company money that came back to you this month', sign: bizOther > 0 ? '\u2212' : '+', amount: Math.abs(bizOther) } : null
         };
       }
