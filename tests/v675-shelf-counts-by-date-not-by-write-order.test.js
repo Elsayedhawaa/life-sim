@@ -23,8 +23,16 @@ for (let i = 1; i <= 6; i++) { s.month = 6; recordJournal(s, `June page ${i}.`, 
 const html = renderLifeTabHtml(s);
 const book = num(shelf(html));
 const fromSpine = Number((spine(html).match(/(\d+) pages?/) || [])[1] || NaN);
-assert.equal(book, 17, 'the book counts the ten pages written before the chapter line: ' + shelf(html).slice(0, 300));
+/* v676e (parent ruling, 5 Dec 2026): a chapter caught up on a render is a migration, so its begin line lives in the repair log and
+   is not a page of the diary. The old 17 was the ten May pages, the six June pages AND that begin line; the count is now the pages
+   the diary actually prints. The guarantee asserted here is that the book, the spine and the diary agree, not a fixed number: the
+   expectation is counted from the diary below, so a page that falls off the shelf fails this test either way. */
+const diaryHtml = html.slice(html.indexOf('dj-book') > 0 ? html.indexOf('dj-book') : 0);
+const diaryPages = (diaryHtml.match(/(?:May|June) page \d+\./g) || []).length;
+assert.equal(diaryPages, 16, 'the diary prints the ten May pages and the six June pages');
+assert.equal(book, diaryPages, 'the book counts exactly the pages the diary prints: ' + shelf(html).slice(0, 300));
 assert.equal(fromSpine, book, 'the spine prints the same count as the book');
 assert.ok(html.includes('May page 10.') && html.includes('June page 6.'), 'the pages are in the record below');
-assert.equal(book, 17, 'the book counts the sixteen pages plus the begin line the diary also prints');
+assert.ok(!html.includes('A new chapter begins'), 'the migration line is not a page and the diary does not print it');
+assert.ok((s.repairLog || []).some(r => /chapter-migration/.test(r.key)), 'the chapter boundary is kept in the repair log');
 console.log('v675 shelf counts by date, not by write order: ok');
