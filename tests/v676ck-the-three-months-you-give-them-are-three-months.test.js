@@ -37,7 +37,7 @@ const start = () => {
   const S2 = start();
   tick(S2.S, S2.prop);
   const card = String((await import('../src/ui/propertyLandlord.js')).renderLandlordSectionHtml(S2.S)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  assert.match(card, /You gave them 2 months to find work, until \w+ \d{4}/, 'the card counts the grace down and names the month it ends: ' + card.slice(card.indexOf('You gave them'), card.indexOf('You gave them') + 80));
+  assert.match(card, /You gave them 3 months to find work: 2 months left, until \w+ \d{4}/, 'the card names what was given, counts the grace down and names the month it ends: ' + card.slice(card.indexOf('You gave them'), card.indexOf('You gave them') + 80));
   assert.equal(endLines(S).length, 0, 'nobody has left inside the grace');
 }
 

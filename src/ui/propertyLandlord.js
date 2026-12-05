@@ -175,7 +175,7 @@ function renderTenantCardHtml(S, prop) {
     tenantLine = `
       <div style="margin:6px 0">
         <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100${affordClause ? ` · Affordability: ${esc(affordClause)}` : ''} · Tenancy standing ${esc(relWord)}${t.monthsHere > 0 ? ` (${monthsPaid} of ${t.monthsHere} months paid on time)` : ''}
-        <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(tenantArrearsLocal(S, prop, t), S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${arrearsUnaccountedClause(S, prop, t) ? `, ${esc(arrearsUnaccountedClause(S, prop, t))}` : ''}${(() => { const pace = tenancyArrearsPaceLocal(S, prop, t); if (!pace) return ''; return pace.payingLocal > 0 ? ` · paying <strong class="figs">${esc(formatMoney(pace.payingLocal, S.country))}</strong> a month off it while they work` : (pace.waiting === 'work' ? (pace.capped ? ' · the balance waits until they work again, and has stopped growing at the six-month cap' : (pace.growsLocal > 0 ? ' · the balance grows <strong class="figs">' + esc(formatMoney(pace.growsLocal, S.country)) + '</strong> a month while they are out of work' : ' · the balance waits until they work again')) : ' · the balance waits until the rent comes in'); })()}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${t.graceMonthsLeft > 0 ? ` · You gave them ${t.graceMonthsLeft} month${t.graceMonthsLeft === 1 ? '' : 's'} to find work${graceUntilWords(S, t)}` : ''}</span>
+        <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(tenantArrearsLocal(S, prop, t), S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${arrearsUnaccountedClause(S, prop, t) ? `, ${esc(arrearsUnaccountedClause(S, prop, t))}` : ''}${(() => { const pace = tenancyArrearsPaceLocal(S, prop, t); if (!pace) return ''; return pace.payingLocal > 0 ? ` · paying <strong class="figs">${esc(formatMoney(pace.payingLocal, S.country))}</strong> a month off it while they work` : (pace.waiting === 'work' ? (pace.capped ? ' · the balance waits until they work again, and has stopped growing at the six-month cap' : (pace.growsLocal > 0 ? ' · the balance grows <strong class="figs">' + esc(formatMoney(pace.growsLocal, S.country)) + '</strong> a month while they are out of work' : ' · the balance waits until they work again')) : ' · the balance waits until the rent comes in'); })()}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${graceWords(S, t)}</span>
       </div>`;
   } else {
     const afford = rentAffordability(S, prop);
@@ -229,7 +229,7 @@ function renderTenantCardHtml(S, prop) {
      against a figure that was already on the card. It prints the signing rent, never today's. */
   const atSigning = sum.deposit.held ? depositAtSigning(sum.deposit) : null;
   const depositLine = sum.deposit.held ? `
-    <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong><span class="muted">${atSigning && atSigning.rentLocal ? `, ${esc(monthsCountWord(atSigning.months))} of the ${esc(formatMoney(atSigning.rentLocal, S.country))} rent it was let at in ${esc(depositSigningYear(sum, S))}` : ', taken at a rent no longer on file'}</span></div>`
+    <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong><span class="muted">${atSigning && atSigning.rentLocal ? `, ${esc(monthsCountWord(atSigning.months))} of the ${esc(formatMoney(atSigning.rentLocal, S.country))} rent it was let at in ${esc(depositSigningYear(sum, S))}` : '. Taken at a rent no longer on file.'}</span></div>`
     : (st ? `<div style="margin:6px 0"><strong>Deposit dispute waiting:</strong> <span class="muted">${esc(st.tenantName)} left, damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`
     : `<div style="margin:6px 0"><span class="muted">No deposit held on this property.</span></div>`);
 
@@ -354,6 +354,19 @@ function renderTenantCardHtml(S, prop) {
    properties — they have no tenant to show. */
 /* v676ck - THE CLOCK THE PLAYER STARTED IS ON THE CARD. "You gave them 3 months to find work" said how much time there was and
    never when it ran out, so a landlord had no way to see the countdown he had just paid for. The line names the month it ends. */
+/* v676cn - WHAT WAS GIVEN AND WHAT IS LEFT ARE TWO FACTS. A save that is already mid-grace when this ships has no grant on file,
+   and a missing grant is not filled in by guessing: those cards print the months that are left and the month the grace ends, and
+   claim nothing about what was given. */
+function graceWords(S, t) {
+  const left = Number(t && t.graceMonthsLeft) || 0;
+  if (!(left > 0)) return '';
+  const given = Number(t && t.graceMonthsGiven) || 0;
+  const months = (n) => `${n} month${n === 1 ? '' : 's'}`;
+  const until = graceUntilWords(S, t);
+  return given > 0
+    ? ` · You gave them ${months(given)} to find work: ${months(left)} left${until}`
+    : ` · Time to find work: ${months(left)} left${until}`;
+}
 function graceUntilWords(S, t) {
   const n = Number(t && t.graceMonthsLeft) || 0;
   if (!(n > 0)) return '';

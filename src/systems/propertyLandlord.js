@@ -1830,7 +1830,10 @@ export function giveTenantTime(S, propId) {
   const L = normalizeLandlordState(S, prop);
   if (!L.tenant) return { ok: false, msg: 'There is no tenant at this property.' };
   if (!L.tenant.jobLost) return { ok: false, msg: `${L.tenant.name} has a job. There is nothing to give them time for.` };
+  /* v676cn - THE GRANT IS STORED ONCE AND NEVER DECREMENTED. The card printed graceMonthsLeft as if it were what the player gave,
+     so a grace two months in read "You gave them 1 month". The count that runs down and the count that was granted are two facts. */
   L.tenant.graceMonthsLeft = 3;
+  L.tenant.graceMonthsGiven = 3;
   /* v676ck - THE LEASE REMEMBERS THAT IT WAS ANSWERED. Without it the lease end cannot tell a player who never answered from one
      who gave three months and got none, and it wrote the wrong reason for the second. */
   if (L.lease) L.lease.timeGiven = true;
