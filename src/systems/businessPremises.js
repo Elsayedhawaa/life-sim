@@ -1320,6 +1320,17 @@ export function launchRotaCapacity(S, typeId, roles) {
   return { unitsMonth: Math.max(0, Math.round(cap)), price: Math.round(price * 100) / 100, cost: Math.round(cost * 100) / 100, perHead, roles: [...new Set(items.map(i => i.role))].length };
 }
 
+/* v676bk - THE UNIT A TRADE'S CATALOGUE COST WAS MODELLED AGAINST. The venture catalogue states one monthly cost for a trade,
+   and that figure was written for the floor the trade used to open in: its small shop (a footfall trade), or the first rung
+   of its own ladder (a clinic's consulting room, a builder's yard). The settled month reads this unit to keep the trade's
+   modelled cost at the size it was modelled for, and prices only the difference on the floor the business really has. */
+export function catalogReferenceUnit(S, typeId, cityOverride = null) {
+  const city = cityOverride || S.city;
+  const ladder = (listCommercialPremises(S, city, S.country, S.country, { typeId, city, country: S.country, figuresCurrency: S.country }) || []).filter(u => u.kind === 'rented');
+  if (!ladder.length) return null;
+  return FOOTFALL_TRADES.has(String(typeId)) ? (ladder.find(u => u.sizeKey === 'small') || ladder[0]) : ladder[0];
+}
+
 /* v676bj - ONE PLACE DECIDES WHICH UNIT A TRADE OPENS IN, AND THE CARD AND THE PRESS BOTH READ IT. The ladder is ordered by
    family and size, so the card quoted the first rung (a 45 m2 shop at 39,645) while the stall family holds a 6 m2 market
    stall at 5,286: 108 per cent of a fruit stall's takings in rent, against 14 per cent in the unit it can trade from. A
@@ -1373,7 +1384,10 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
      and the running costs. A row that printed only takings less rent and wages put a bigger number on the district list than
      the month below it, which is the same defect on two lines of one card. */
   const rota = launchRotaCapacity(S, typeId, roles);
-  const unitLike = { kind: 'rented', label: unit ? unit.label : '', monthlyRentLocal: rent, conditionPct: 90 };
+  /* v676bk - THE CARD'S BILL IS PRICED ON THE UNIT'S OWN FLOOR. This call dropped the unit's area, so premisesSize fell back to
+     the label's default - 12 m2 for anything called a stall - and the running costs the district rows subtract were priced on a
+     floor twice the one being quoted. The unit's own area is passed now, as the settled month always had. */
+  const unitLike = { kind: 'rented', label: unit ? unit.label : '', areaM2: unit ? unit.areaM2 : undefined, monthlyRentLocal: rent, conditionPct: 90 };
   const priced = rows.map(r => {
     const door = Math.round(Number(r.paidMonth) || 0);
     const doorFirst = Math.round(door * OPENING_RAMP.firstShare);
@@ -1396,7 +1410,7 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
   let running = null;
   if (picked) {
     try {
-      const oh = businessOverheads(S, { premises: { kind: 'rented', label: unit ? unit.label : '', monthlyRentLocal: rent, conditionPct: 90 }, typeId }, { takings: firstMonth, goods: firstGoods });
+      const oh = businessOverheads(S, { premises: { kind: 'rented', label: unit ? unit.label : '', areaM2: unit ? unit.areaM2 : undefined, monthlyRentLocal: rent, conditionPct: 90 }, typeId }, { takings: firstMonth, goods: firstGoods });
       running = { total: oh.total, lines: oh.lines };
     } catch (e) { running = null; }
   }

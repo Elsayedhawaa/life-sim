@@ -66,7 +66,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { holdsDegree } from './qualifications.js';
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade, launchUnitFor } from './businessPremises.js';
+import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade, launchUnitFor, catalogReferenceUnit } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -2470,16 +2470,38 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     const oh = businessOverheads(S, biz, { takings: revenue, goods: cat.cogs, spoilage: cat.spoilage });
     overheadLines = oh.lines;
     other = Math.max(0, Math.round(cat.cogs + oh.total));
-  } else if (biz.stockLineV680 === true && stockShareFor(biz.typeId) > 0) {
-    /* v679 - THE GOODS LINE A SHOP WITHOUT AN ITEM LIST NEVER HAD. It pays its stock at the trade's own cost of goods
-       (ventureCatalog.stockShareFor: the retail catalogue's 65.1% for a retail shop, 57.5% of cover for a bookstore) and its
-       overheads from the named lines, the way a catalogue shop does, instead of one lump that was calibrated to hold both
-       and held neither. */
-    stockLine = Math.max(0, Math.round(revenue * stockShareFor(biz.typeId)));
+  } else if ((biz.stockLineV680 === true && stockShareFor(biz.typeId) > 0) || (String((biz.premises && biz.premises.kind) || '') === 'rented' && findVentureRow(S, biz.typeId))) {
+    /* v676bk + v680 - ONE MONTH, NAMED PARTS, AND NO BRANCH SHADOWS ANOTHER. A fruit stall in a rented 6 m2 pitch answers to
+       both questions at once: it resells stock, so it owes goods at its trade's own stock share of takings (ventureCatalog
+       .stockShareFor: 65% for produce, 57.5% of cover for a bookstore, the retail catalogue's 65.1% for a retail shop), and it
+       trades from rented premises, so it owes the named overhead lines priced on its own floor area and its own rent
+       (businessOverheads) instead of the catalogue's flat share of assumed takings - which priced a 6 m2 pitch at a 45 m2
+       shop's power, insurance, card and waste and did not move when the floor or the month did. Whatever the catalogue still
+       charges the trade beyond those two - what it buys and the services it runs on - stays as recorded, less the overhead
+       share of that figure, which is now priced on the real floor. Three named parts, added: goods, overheads, the rest. */
+    const share = biz.stockLineV680 === true ? stockShareFor(biz.typeId) : 0;
+    stockShare = share > 0 ? share : 0;
+    stockLine = share > 0 ? Math.max(0, Math.round(revenue * share)) : 0;
     const oh = businessOverheads(S, biz, { takings: revenue, goods: stockLine, spoilage: 0 });
     overheadLines = oh.lines;
-    other = Math.max(0, Math.round(stockLine + oh.total));
-    stockShare = stockShareFor(biz.typeId);
+    let tradeCost = 0;
+    if (String((biz.premises && biz.premises.kind) || '') === 'rented' && findVentureRow(S, biz.typeId)) {
+      /* THE REST OF THE CATALOGUE COST, AS RECORDED. The catalogue states one monthly cost for the trade, written for the floor
+         the trade used to open in; the part of it that is that floor's power, repairs, insurance, card and waste is the part
+         now priced on the real floor, so it is taken out and the remainder stays exactly as recorded. A trade at the size it
+         was modelled for therefore pays what it always paid, and a 6 m2 pitch stops paying a 45 m2 shop's bill. A business run
+         from home keeps the catalogue's cost entire, because that figure is what the home model is. */
+      const assumedRev = Number(biz.monthlyRev) || 0;
+      const ref = catalogReferenceUnit(S, biz.typeId, biz.city);
+      let refOverheads = 0;
+      if (ref) {
+        try {
+          refOverheads = businessOverheads(S, { premises: { kind: 'rented', label: ref.label, monthlyRentLocal: ref.monthlyRentLocal, areaM2: ref.areaM2, conditionPct: 90 }, typeId: biz.typeId, country: biz.country, figuresCurrency: biz.figuresCurrency || biz.country }, { takings: assumedRev, goods: 0 }).total;
+        } catch (e) { refOverheads = 0; }
+      }
+      tradeCost = Math.max(0, Math.round((Number(otherBase) || 0) - refOverheads));
+    }
+    other = Math.max(0, Math.round(stockLine + tradeCost + oh.total + (cat ? cat.cogsDelta : 0)));
   } else {
     other = Math.max(0, Math.round(otherBase * costMult + (cat ? cat.cogsDelta : 0)));
   }
