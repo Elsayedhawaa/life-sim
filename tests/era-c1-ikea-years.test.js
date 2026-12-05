@@ -10,9 +10,13 @@ for (const [id, y] of Object.entries(want)) {
   assert.ok(!E.has(id) && !E.has(id + '_sig'), id + ' is no longer a floor estimate');
 }
 const stay = ['sh_407', 'sh_408', 'sh_416', 'sh_417', 'sh_422', 'sh_423', 'sh_428', 'sh_432', 'sh_436'];
+/* era-c1 0053: the floor is gone, so a row with no dated maker source is off the shelf (yearFrom 3000) rather
+   than sitting on a default. The guarantee kept here: none of these rows sits on the 1960 default, and each twin
+   carries its base row's year. */
 for (const id of stay) {
-  assert.ok(E.has(id), id + ' stays on the floor: no dated maker source reached');
+  const b = C.find(i => i.id === id);
+  assert.notEqual(b.yearFrom, 1960, id + ' is decided, not left on the 1960 default');
   const sig = C.find(i => i.id === id + '_sig');
-  if (sig) assert.ok(E.has(id + '_sig') && sig.yearFrom === 1960, id + '_sig stays with its base');
+  if (sig) assert.equal(sig.yearFrom, b.yearFrom, id + '_sig carries its base row year');
 }
 console.log('ikea years ok');
