@@ -1074,8 +1074,16 @@ function timesWord(times) {
 export function rentAffordabilityClause(S, prop, t) {
   const r = rentPayRatio(S, prop, t);
   if (!(r.pay > 0)) return '';
-  if (r.times > 1) return `the rent is ${timesWord(r.times)} times their pay`;
-  return `the rent takes ${r.pct}% of their pay`;
+  const line = r.times > 1 ? `the rent is ${timesWord(r.times)} times their pay` : `the rent takes ${r.pct}% of their pay`;
+  /* v676as - A NUMBER THAT READS AS A BUG NEEDS A WORD. His villa's tenant is a nurse on 406 EGP a month against a
+     9,250 EGP rent, and the card said "the rent is 23 times their pay" with nothing beside it: arithmetically right,
+     and it reads as a broken game rather than as the tenancy it is. The 40% line gates new tenancies only, so a
+     sitting tenancy over it is grandfathered, and the line says so in the same breath as the figure. The note is
+     conditional on the share, not on the multiple, so a tenancy at 45% of pay carries it too; and it claims only what
+     the record supports, that this tenancy stands as signed, because a pay that fell after signing is not a date the
+     game stores. */
+  if (r.times > TENANT_MAX_RENT_SHARE) return `${line}, more than the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of pay a new tenancy can be let at, and this one stands as signed`;
+  return line;
 }
 
 export function missReasonClause(S, prop, t) {
