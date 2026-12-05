@@ -248,11 +248,24 @@ function renderTenantCardHtml(S, prop) {
      the heading closes with a full stop instead of running into the sentence after it. The lease branch, which was
      already whole, keeps its shape. */
   const renewalNow = sum.lease.monthsLeft <= 0 && sum.lease.renewalOffered;
+  /* v676ci - THE SENTENCE OFFERS ONLY WHAT THE BUTTONS CAN DO. It read "renew, raise the rent or sell with the tenant in
+     place" for every tenant, and for a tenant whose pay does not carry the rent the card below offers none of the first two:
+     the play tester's out-of-work tenant was told to renew or raise by the sentence and given one button that sells. The
+     renewal's options are read once here and both the sentence and the buttons are written from that read, so the prose
+     cannot promise a path the card does not have. */
+  const renewLine = t ? tenancyOverLine(S, prop, t) : null;
+  const renewNoPay = !!(renewLine && !(renewLine.payLocal > 0));
+  const renewCapped = !!(renewLine && renewLine.payLocal > 0 && renewLine.over);
+  const renewalOfferWords = renewNoPay
+    ? 'sell with the tenant in place, or let them go at the lease end'
+    : renewCapped
+      ? 'renew at the most their pay can carry, sell with the tenant in place, or they leave and the home is empty'
+      : 'renew, raise the rent or sell with the tenant in place, or they leave and the home is empty';
   const rentNote = `condition ${Math.round(sum.conditionPct)}% and ${esc(rentCycleWords)} are already in that rent`;
   const rentFigure = `<strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong>`;
   const leaseLine = t ? `
     <div style="margin:6px 0">${renewalNow
-      ? `<strong>Renewal waiting for your answer.</strong> <span class="muted">The 12-month lease is up: renew, raise the rent or sell with the tenant in place, or they leave and the home is empty.${renewalDue ? ` ${esc(renewalDue.text)}` : ''} The rent is ${rentFigure}; ${rentNote}.</span>`
+      ? `<strong>Renewal waiting for your answer.</strong> <span class="muted">The 12-month lease is up: ${renewalOfferWords}.${renewalDue ? ` ${esc(renewalDue.text)}` : ''} The rent is ${rentFigure}; ${rentNote}.</span>`
       : `<strong>Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left</strong> <span class="muted">of a 12-month lease at ${rentFigure} (${rentNote}).</span>`}
     </div>` : '';
 
@@ -294,7 +307,8 @@ function renderTenantCardHtml(S, prop) {
     /* v676au - THE CARD OFFERS WHAT THE RENEWAL WILL ACTUALLY SIGN. A renewal is a new tenancy, so the same 40% line the
        scene applies applies here: the button carries the capped figure and says why, and a tenant whose pay carries
        nothing the home can be kept on gets no renew button at all, with the reason where the button would be. */
-    const over = tenancyOverLine(S, prop, t);
+    /* the same read the sentence above used, so the words and the buttons cannot disagree */
+    const over = renewLine;
     if (over.over || !(over.payLocal > 0)) {
       if (!(over.payLocal > 0)) {
         actions.push(`<span class="muted">No pay to renew on: give them three months to find work, or end the tenancy.</span>`);
