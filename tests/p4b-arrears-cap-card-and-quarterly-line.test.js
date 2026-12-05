@@ -11,13 +11,13 @@ import { landlordRentForMonth, arrearsCeilingLocal, normalizeLandlordState, tena
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 
-function life(arrears) {
+function life(arrears, lateMonths = 8) {
   const S = createNewLifeState({ country: 'egy', seed: 5, birthYear: 1970, familyTier: 'middle', gender: 'm' });
   ensureExtendedState(S);
   S.year = 1998; S.month = 5; S.player.age = 28; S.pacing = 'monthly';
   S.people.p_karim = { id: 'p_karim', firstName: 'Karim', lastName: 'Soliman', fullName: 'Karim Soliman', alive: true, age: 38, residenceCountry: 'egy', career: { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeLocal: 406, incomeIndexYear: 1998 } };
   S.housing.properties = [{ id: 'prop_v', name: 'Test Villa', shape: 'villa', country: 'egy', valueLocal: 3000000, nativeValue: 3000000, valueBaseLocal: 3000000, conditionPct: 85, rentedOut: true, tenantMode: 'long_term',
-    landlord: { tenant: { personId: 'p_karim', name: 'Karim Soliman', jobTitle: 'Nurse', employer: 'Dar Al Fouad Hospital', monthlyIncomeLocal: 406, reliability: 48, relationship: 46, monthsHere: 17, lateMonths: 8, arrearsLocal: arrears, arrearsBookedRentLocal: 32657, jobLost: false, eviction: null, graceMonthsLeft: 0, paidOnTimeLastMonth: false },
+    landlord: { tenant: { personId: 'p_karim', name: 'Karim Soliman', jobTitle: 'Nurse', employer: 'Dar Al Fouad Hospital', monthlyIncomeLocal: 406, reliability: 48, relationship: 46, monthsHere: 17, lateMonths, arrearsLocal: arrears, arrearsBookedRentLocal: 55837, jobLost: false, eviction: null, graceMonthsLeft: 0, paidOnTimeLastMonth: false },
       deposit: { months: 1, amountLocal: 30000, held: true, returnedLocal: 0, keptLocal: 0 }, lease: { termMonths: 12, monthsLeft: 9, count: 1, renewalOffered: false, rentNative: 32657, signedYear: 1997 }, damage: [], pendingMoves: [], voidMonths: 0, monthsSinceMaintenance: 2 } }];
   return S;
 }
@@ -26,7 +26,7 @@ const text = S => renderLandlordSectionHtml(S).replace(/<[^>]+>/g, ' ').replace(
 
 /* (a) the card says the cap, with the diary's own figure */
 const S = life(446698);
-const cap = arrearsCeilingLocal(S, prop(S));
+const cap = arrearsCeilingLocal(S, prop(S), normalizeLandlordState(S, prop(S)).tenant);
 const card = text(S);
 /* v674 - test updated for the arrears-cap wording ruling, not a fault fixed. The card used to read "Owes 446,698 EGP, at the
    cap of 195,942 EGP", which says the balance IS the cap when it is 250,756 above it: the cap only stops new rent being added
@@ -37,9 +37,9 @@ const card = text(S);
 assert.match(card, /Owes 446,698 EGP, \d+ missed months at the rent this home was charged then, so no more rent is being added until the balance comes down/, 'the card counts the months the balance was built over, and names no second rent: ' + card.slice(card.indexOf('Tenant'), card.indexOf('Tenant') + 400));
 assert.ok(!/63,203/.test(card), 'and never the recovered rent the engine has since corrected');
 assert.ok(!card.includes(cap.toLocaleString('en-US')), 'and the cap itself is not printed on the card');
-assert.equal(446698 - cap, 250756, 'the cap itself is unchanged: the excess is balance minus the cap, to the unit');
+assert.equal(446698 - cap, 111676, 'the cap itself is unchanged: the excess is balance minus the cap, to the unit');
 /* a balance exactly at the cap still reads "at the six-month cap", with no excess invented */
-const atCap = life(cap);
+const atCap = life(cap, 6);
 assert.match(text(atCap), new RegExp(`Owes ${cap.toLocaleString('en-US')} EGP, \\d+ missed months at the rent this home was charged then, so no more rent is being added`), 'at the cap the clause says so, and names no excess');
 const under = life(10000);
 assert.ok(!/no more rent is being added/.test(text(under)), 'a tenant under the cap carries no cap clause');

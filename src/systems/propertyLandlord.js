@@ -1515,6 +1515,12 @@ export function arrearsCapClause(S, prop, t) {
      the player a figure the engine has since corrected. So the clause counts the months from the tenancy's own charge history and
      names no rent at all: his villa is eight, his terrace four, and both match the late-payment count on the card above. */
   const months = arrearsMissedMonths(S, prop, t);
+  /* v676cf - THE COUNT MUST ACCOUNT FOR THE BALANCE. His terrace owes 536,702 with four misses in the diary, so the clause would
+     have said "4 missed months at the rent this home was charged then" beside that balance: two numbers a player can compare and
+     find disagreeing by a mile. It prints only when the balance is within one month's rent of the count times that rent, so the
+     villa (8 x 63,203 against 446,698) speaks and the terrace says nothing until its balance is reconciled. */
+  const booked = arrearsBookedRentLocal(S, prop, t);
+  if (!(booked > 0) || Math.abs(c.balance - months * booked) > booked) return '';
   const count = `${months} missed ${months === 1 ? 'month' : 'months'} at the rent this home was charged then`;
   if (!c.over) return `${count}, so no more rent is being added`;
   return `${count}, so no more rent is being added until the balance comes down`;
