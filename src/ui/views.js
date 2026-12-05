@@ -7047,13 +7047,13 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
         const notYet = offered.filter(sg => surgeryEligibility(S,sg).reason === 'No matching active condition for this procedure.');
         const shown = offered.filter(sg => !notYet.includes(sg));
         const feeOf = sg => eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year);
-        return (notYet.length ? `<details style="margin:8px 0"><summary>Operations a doctor books once he has found the cause (${notYet.length})</summary>${notYet.map(sg => `<div class="muted" style="padding:3px 0">${esc(sg.label)} · about ${esc(aboutMoney(feeOf(sg), S.country))} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}</div>`).join('')}</details>` : '') + shown.map(sg => {
+        return (notYet.length ? `<details style="margin:8px 0"><summary>Operations a doctor books once he has found the cause (${notYet.length})</summary>${notYet.map(sg => `<div class="muted" style="padding:3px 0">${esc(surgeryLabel(sg))} · about ${esc(aboutMoney(feeOf(sg), S.country))} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}</div>`).join('')}</details>` : '') + shown.map(sg => {
         const eligibility=surgeryEligibility(S,sg);
         const cost = eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year);
         return `
           <div class="item-row" style="flex-wrap:wrap">
             <div class="item-row-main" style="min-width:180px;flex:1">
-              <strong>${esc(sg.label)}</strong>
+              <strong>${esc(surgeryLabel(sg))}</strong>
               <span>Est. Fee: <strong class="figs">${esc(formatMoney(cost, S.country))}</strong>${sg.looksBoost ? ` · +${sg.looksBoost} Looks` : ''} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}${sg.partial?" · Ongoing care, not a guaranteed cure":""}</span>
             </div>
             <button class="btn btn-sm" data-action="surgery-ivf" data-kind="surgery" data-id="${sg.id}" ${S.money.cash >= cost && eligibility.ok ? '' : 'disabled'}>Book</button>
@@ -7070,8 +7070,14 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
 /* c21: second catalogue names for an operation already listed, and operations that did not exist yet */
 const SURGERY_DUPLICATE_IDS = ['lasik_eye', 'cataract_phaco', 'cholecystectomy', 'lithotripsy', 'hernia_mesh'];
 const SURGERY_FIRST_YEAR = { bariatric_sleeve: 2000 };
+/* v224: an operation for one sex is offered to that sex only (the list printed "Breast Augmentation" and "Fallopian Tube Surgery"
+   to a man). Mastectomy stays for both: men get breast cancer. */
+/* the catalogue's "Rhinoplasty (nose)" explains the word to nobody; the screen prints the name */
+const surgeryLabel = sg => String(sg.label).replace(/ \((nose)\)$/, '');
+const SURGERY_ONLY_FOR = { breast_aug: 'f', ovarian_drill: 'f', tube_surgery: 'f', endo_surgery: 'f', varicocele: 'm' };
 function surgeryOnOffer(S, sg) {
   if (SURGERY_DUPLICATE_IDS.includes(sg.id)) return false;
+  if (SURGERY_ONLY_FOR[sg.id] && SURGERY_ONLY_FOR[sg.id] !== S.player.gender) return false;
   return !(SURGERY_FIRST_YEAR[sg.id] && S.year < SURGERY_FIRST_YEAR[sg.id]);
 }
 
