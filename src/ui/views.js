@@ -202,7 +202,7 @@ import { businessUsingProperty, renderBusinessPremisesSection, businessLevelCap 
 /* v2.15 W1 — landlord cards (named tenants, deposits, leases, damage,
    market) on the Real Estate tab. */
 import { renderLandlordSectionHtml } from './propertyLandlord.js';
-import { homeSaleQuote, tenantArrearsLocal, tenancyArrearsInstalmentLocal } from '../systems/propertyLandlord.js';
+import { homeSaleQuote, tenantArrearsLocal, tenancyArrearsPaceLocal } from '../systems/propertyLandlord.js';
 /* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
@@ -5588,7 +5588,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
       /* A LIVE TENANCY'S DEBT IS PAID DOWN BY THE MONTH, NOT BY ASKING: the settle collects a slice while the tenant works, so the
          card says what is being collected instead of offering a request the tick has already made. A former tenant's debt keeps
          the request button, because nothing collects it automatically. */
-      const how=liveTenancy?`<span class="muted">Pays ${esc(formatMoney(tenancyArrearsInstalmentLocal(S,debtProp),S.country))} a month off it while they work. It enters your net worth when the tenancy ends.</span>`:`<button class="btn btn-sm" data-action="collect-personal-loan" data-id="${esc(l.id)}">Request repayment</button>`;
+      const how=liveTenancy?(()=>{ const pace=tenancyArrearsPaceLocal(S,debtProp,debtProp.landlord.tenant); const tail=' It enters your net worth when the tenancy ends.'; if(pace&&pace.payingLocal>0) return `<span class="muted">Pays ${esc(formatMoney(pace.payingLocal,S.country))} a month off it while they work.${tail}</span>`; if(pace&&pace.waiting==='work') return `<span class="muted">The balance waits until they work again.${tail}</span>`; if(pace) return `<span class="muted">The balance waits until the rent comes in.${tail}</span>`; return `<span class="muted">${tail.trim()}</span>`; })():`<button class="btn btn-sm" data-action="collect-personal-loan" data-id="${esc(l.id)}">Request repayment</button>`;
       /* a live tenancy's debt is collected by the month and is not counted in net worth, so the row says what is being collected
          rather than what it is counted at; a former tenant's row keeps the counted figure, which is what the courts can reach. */
       const counted=liveTenancy?'':' · Counted in your net worth: '+esc(formatMoney(receivableCountedLocal(S,l),l.country))+(receivableCountedLocal(S,l)<Math.round(Number(l.balance)||0)?' · You can only collect what they actually have.':'');

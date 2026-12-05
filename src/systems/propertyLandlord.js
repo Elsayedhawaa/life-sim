@@ -1319,6 +1319,18 @@ export function tenantArrearsLocal(S, prop, t) {
 export function tenancyArrearsInstalmentLocal(S, prop) {
   return Math.max(0, Math.round(rentNetOfManagement(S, prop).net * ARREARS_REPAY_SHARE));
 }
+/* a2 - THE INSTALMENT IS SAID ONLY WHEN IT WAS PAID. The card and the Finance row promised a monthly payment off the arrears
+   whenever the tenant held a job, so a tenancy whose rent had not come in for months still read "paying 4,070 EGP a month
+   off it while they work" - a line about money that never moved. The clause now reads the same fact the tick reads: the rent
+   came in last month. When it did not, the line says the balance is waiting, and which of the two things it waits on. */
+export function tenancyArrearsPaceLocal(S, prop, t) {
+  const bal = tenantArrearsLocal(S, prop, t);
+  if (!(bal > 0) || !t || t.eviction) return null;
+  if (t.jobLost) return { payingLocal: 0, waiting: 'work' };
+  const inst = tenancyArrearsInstalmentLocal(S, prop);
+  if (!(inst > 0)) return null;
+  return t.paidOnTimeLastMonth === true ? { payingLocal: inst, waiting: null } : { payingLocal: 0, waiting: 'rent' };
+}
 function ensureTenancyReceivable(S, prop, t, seed) {
   const found = tenancyArrearsReceivable(S, prop, t);
   if (found) { if (found.status !== 'open') { found.status = 'open'; delete found.writtenOff; } return found; }
