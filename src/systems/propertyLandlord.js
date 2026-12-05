@@ -1309,8 +1309,9 @@ export function leaseRenewalScene(S, prop) {
       category: 'money',
       recurring: true,
       title: `Lease ending, ${prop.name}`,
-      text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} earns ${formatMoney(line.payLocal, S.country)}/month, so it is ${line.sharePct}% of their pay - over the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% line, which means this tenancy cannot be renewed at this rent. They have been there ${t.monthsHere} months.${nobodyClause}${due ? ` ${due.text}` : ''}`,
+      text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} earns ${formatMoney(line.payLocal, S.country)}/month, so it is ${line.sharePct}% of their pay - over the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% line, which means this tenancy cannot be renewed at this rent. They have been there ${t.monthsHere} months. Keeping them means ${formatMoney(line.maxRentLocal, S.country)}/month, the most their pay can carry, which is ${formatMoney(Math.max(0, marketLocal - line.maxRentLocal), S.country)} a month below the ${formatMoney(marketLocal, S.country)} the ${homeNoun(prop)} would let for.${nobodyClause}${due ? ` ${due.text}` : ''}`,
       choices: [
+        { label: `Renew at ${formatMoney(line.maxRentLocal, S.country)}/mo, the most ${t.name} can carry`, effect: () => renewLease(S, prop.id, 'carry') },
         { label: `Let them go at the lease end (the ${homeNoun(prop)} stands empty)`, effect: () => endTenancy(S, prop, leaseOverReason(S, prop, t)) },
         { label: `Sell the ${homeNoun(prop)} with the tenant in place (about 10% less)`, effect: () => renewLease(S, prop.id, 'sell') }
       ]
@@ -1562,6 +1563,24 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     endTenancy(S, prop, `left over a ${pct}% rent rise`);
     return { ok: true, outcome: 'left', pct, msg: `${name} refused the ${pct}% rise and moved out.` };
   }
+  /* v676aa - THE HONEST THIRD WAY OUT: KEEP THEM AT A RENT THEY CAN CARRY. A landlord facing a tenancy the pay cannot carry is offered
+     losing it or selling; the option a real one reaches for is keeping the tenant at the rent their wage actually supports. The card
+     prints that rent and what it costs against what the home would otherwise let for, so the trade is visible rather than implied. */
+  if (choice === 'carry') {
+    const payNative = Number(S?.people?.[t.personId]?.career?.monthlyIncomeLocal) || 0;
+    const carryNative = Math.round(payNative * TENANT_MAX_RENT_SHARE);
+    if (!(carryNative > 0)) return { ok: false, msg: `${t.name} has no pay to carry a rent from.` };
+    const marketLocal = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
+    L.lease.rentNative = carryNative;
+    L.lease.monthsLeft = 12;
+    L.lease.renewalOffered = false;
+    L.lease.signedYear = S.year;
+    L.lease.rentBasisValueNative = Math.round(convertCurrency(Number(prop.valueLocal) || 0, S.country, prop.country || S.country, S.year));
+    t.relationship = clamp(t.relationship + 4);
+    const carryLocal = effectiveMonthlyRentLocal(S, prop);
+    recordJournal(S, `${t.name} renewed the lease on ${prop.name} at ${formatMoney(carryLocal, S.country)}/month, the most their ${formatMoney(Math.round(convertCurrency(payNative, prop.country || S.country, S.country, S.year)), S.country)} pay can carry (${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it), for another 12 months. The ${homeNoun(prop)} would otherwise let for ${formatMoney(marketLocal, S.country)} a month, so you are ${formatMoney(Math.max(0, marketLocal - carryLocal), S.country)} a month below the market to keep them.`, 'money');
+    return { ok: true, outcome: 'carried', carryLocal, marketLocal, msg: `Renewed at ${formatMoney(carryLocal, S.country)}/month, ${formatMoney(Math.max(0, marketLocal - carryLocal), S.country)} below the market rent.` };
+  }
   if (choice === 'sell') {
     return sellWithTenant(S, prop);
   }
@@ -1695,6 +1714,6 @@ export function restoreLandlordScene(S,saved){
  if(q.kind==='lease_over')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0&&tenancyOverLine(st,prop,l.tenant).over;
  return l.damage.some(d=>d.id===q.damageId&&d.status==='open');};
  if(!valid(S))return null;
- const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_over'?[st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
+ const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_over'?[st=>renewLease(st,q.propId,'carry'),st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
  return{key:q.key,category:'money',title:q.title,text:q.text,landlordSnapshot:q,recurring:q.recurring===true,choices:actions.map((act,i)=>({label:q.labels[i],available:valid,effect:st=>{if(!valid(st))return;st.housing.landlordSceneReplies??={};if(st.housing.landlordSceneReplies[q.key])return;const r=act(st);if(r?.ok)st.housing.landlordSceneReplies[q.key]=true;return r;}}))};
 }
