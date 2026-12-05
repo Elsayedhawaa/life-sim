@@ -339,7 +339,12 @@ function localiseUsd(S, usd2026, countryId) {
    -------------------------------------------------------------------------- */
 export const UNIT_FAMILIES = [
   {
-    id: 'shop', use: 'shop', label: 'Shop', for: ['shop', 'cafe', 'restaurant', 'bakery', 'roastery_chain', 'retail', 'retail_shop', 'mobile_shop', 'pharmacy', 'salon', 'barber', 'bookstore', 'fruit_stall', 'ecommerce', 'supermarket', 'gym', 'car_wash', 'pet_grooming', 'photo_studio', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'dental_center', 'vet_clinic', 'physio_clinic', 'diagnostic_lab', 'law_chambers', 'audit_tax_firm', 'consulting', 'prop_brokerage', 'realestate'],
+    /* v685 - A TRADE MAY LIST A SECOND FORMAT ONLY WHEN THE DATA SAYS WHY, IN WORDS, NEXT TO THE LIST (parent ruling,
+     5 Dec 2026). Five trades really are practised both on a high street and on an office floor - law_chambers,
+     prop_brokerage, audit_tax_firm, realestate and travel_agency - and each says so below and in the office family.
+     The other three are single-format: a print shop on an office floor with no machines is not a print shop, and a
+     consultancy behind a shop window is just a shop. */
+    id: 'shop', use: 'shop', label: 'Shop', for: ['shop', 'cafe', 'restaurant', 'bakery', 'roastery_chain', 'retail', 'retail_shop', 'mobile_shop', 'pharmacy', 'salon', 'barber', 'bookstore', 'fruit_stall', 'ecommerce', 'supermarket', 'gym', 'car_wash', 'pet_grooming', 'photo_studio', 'travel_agency', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'dental_center', 'vet_clinic', 'physio_clinic', 'diagnostic_lab', 'law_chambers', 'audit_tax_firm', 'prop_brokerage', 'realestate'],
     sizes: [
       { key: 'small', label: 'Small shop', areaM2: 45, levelCap: 4, desc: 'A street-level shop with a window and passing trade.' },
       { key: 'medium', label: 'Medium shop', areaM2: 90, levelCap: 6, desc: 'Twice the floor: more seats, more stock, more room to serve.' },
@@ -358,7 +363,9 @@ export const UNIT_FAMILIES = [
     ]
   },
   {
-    id: 'office', use: 'office', label: 'Office', for: ['enterprise_clinic', 'tech_founder', 'software_studio', 'saas_ai_agency', 'consulting', 'law_chambers', 'audit_tax_firm', 'prop_brokerage', 'realestate', 'travel_agency', 'wedding_planner', 'print_shop', 'cyber_cafe'],
+    /* v685 - THE SAME RULE HERE. The five dual-format trades are named below with their reason; a consultancy and a
+     wedding planner are practised from an office floor and never from a shop window; a print shop keeps the shop. */
+    id: 'office', use: 'office', label: 'Office', for: ['enterprise_clinic', 'tech_founder', 'software_studio', 'saas_ai_agency', 'consulting', 'law_chambers', 'audit_tax_firm', 'prop_brokerage', 'realestate', 'travel_agency', 'wedding_planner', 'cyber_cafe'],
     sizes: [
       /* v624 - A FIRST PRACTICE IS ONE ROOM, NOT A FLOOR. Every office started at 60 m2, so a one-doctor clinic opening in New
          Cairo paid 72,000 a month (60 m2 at the city's sourced 1,200 a m2) against the takings one doctor brings, and the
@@ -457,6 +464,13 @@ export function premisesFrontageM(biz) {
      greengrocer's shop are the same trade at two sizes; the medium and large shops are a supermarket, which is a
      different format and a different row. */
 export const UNIT_CEILING_M2 = { fruit_stall: 45, retail: 45, shop: 45 };
+/* v685 - THE LAUNCH SCREEN NAMES THE FORMAT. A trade with two formats is choosing between two ways of practising, not
+   between two floor areas, so the card says which: "high-street practice" or "office floor". This is the data for that
+   line; the launch screen (businessScreens.js, the screens builder's file) prints it beside the unit's name. */
+const FORMAT_WORDS = { shop: 'high-street shop', stall: 'market pitch', office: 'office floor', yard: 'yard', roastery: 'roastery', storage: 'storage' };
+export function unitFormatWordsFor(typeId) {
+  return unitFamiliesFor(typeId).map(f => ({ family: f.id, words: FORMAT_WORDS[f.id] || f.label }));
+}
 export function unitFamiliesFor(typeId) {
   const id = String(typeId || '');
   const own = id ? UNIT_FAMILIES.filter(f => f.id !== 'storage' && f.for.includes(id)) : [];
