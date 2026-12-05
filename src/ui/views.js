@@ -5883,10 +5883,13 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
               ['CASHBACK', spec.cashbackRate != null ? (spec.cashbackRate > 0 ? `${(spec.cashbackRate * 100).toFixed(1)}%` : 'None') : 'not set'],
               ['APR', spec.apr != null ? `${Math.round(spec.apr * 100)}%` : 'not set']
             ],
-            /* v223: the REQ SCORE figure and the chip already say the score outcome, so a score row that repeats them goes;
-               the age row stays only when age is what stops the player, and a card with no score recorded says so. */
+            /* v223 cut the score row as a repeat of the REQ SCORE figure. It is not a repeat: REQ SCORE is the card's line,
+               this row is the player's own number beside it, and it is the only place on the card that shows the number a
+               lender reads (the stored score plus the family-name lift). Without it the chip says SCORE SHORT with no number
+               to compare, and a player cannot see that the name already clears the line. It reads creditScore(S), the same
+               owner the engine's gate and refusal print, so the row, the chip and the approval can never disagree. */
             reqs: [
-              ...(spec.reqScore == null ? [{ text: `No credit score recorded for this card (yours ${creditScore(S)})`, met: true }] : []),
+              ...(spec.reqScore != null ? [{ text: `Credit score ${spec.reqScore} (yours ${creditScore(S)})`, met: creditScore(S) >= spec.reqScore }] : [{ text: `No credit score recorded for this card (yours ${creditScore(S)})`, met: true }]),
               ...(tooYoung ? [{ text: `Age 21+ to apply (you are ${S.player.age})`, met: false }] : [])
             ],
             held, heldText: 'IN WALLET',
