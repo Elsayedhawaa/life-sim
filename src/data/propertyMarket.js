@@ -425,9 +425,9 @@ export function retailRentFor(place) {
 /* Shops: a district retail rent where the sheet has one, the city pair where it does not, and the fallback says so.
    Rents are per sqm per month, which is how the ads are quoted; sales are per sqm. */
 const CITY_SHOP = {
-  'new cairo': { salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'advert medians, Nov 2026', date: '2026-11' },
-  cairo: { salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'advert medians, Nov 2026', date: '2026-11' },
-  alexandria: { salePerSqm: 90000, rentPerSqmMonth: 459, source: 'asking prices, no institutional report', date: '2026-11' },
+  'new cairo': { country: 'egy', salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'advert medians, Nov 2026', date: '2026-11' },
+  cairo: { country: 'egy', salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'advert medians, Nov 2026', date: '2026-11' },
+  alexandria: { country: 'egy', salePerSqm: 90000, rentPerSqmMonth: 459, source: 'asking prices, no institutional report', date: '2026-11' },
   /* THE UK ROW IS A LISTING MEDIAN, NOT A PRIME PITCH. Boxpod Rent Index, December 2026: the median asking rent on whole
      units that carry both a rent and a size, from 1,554 UK shop listings. Manchester GBP 20.15 a sq ft a year from 153
      listings (+4.3% on the month), Edinburgh GBP 18.67 from 22 listings (unchanged). Rents in this table are per sq m per
@@ -444,17 +444,20 @@ const CITY_SHOP = {
      than a zero, and a card that asks for a sale is told there is none instead of printing 0.
      THESE ROWS QUOTE A NEW LEASE. A signed lease keeps the rent it was signed at, so nothing here re-prices a lease a
      player already holds. */
-  manchester: { rentPerSqmMonth: 18.07, source: 'Boxpod Rent Index, Dec 2026, median asking rent on 153 Manchester shop listings', date: '2026-12' },
-  edinburgh: { rentPerSqmMonth: 16.75, source: 'Boxpod Rent Index, Dec 2026, median asking rent on 22 Edinburgh shop listings', date: '2026-12' }
+  manchester: { country: 'gbr', rentPerSqmMonth: 18.07, source: 'Boxpod Rent Index, Dec 2026, median asking rent on 153 Manchester shop listings', date: '2026-12' },
+  edinburgh: { country: 'gbr', rentPerSqmMonth: 16.75, source: 'Boxpod Rent Index, Dec 2026, median asking rent on 22 Edinburgh shop listings', date: '2026-12' }
 };
 
 export function shopRentFor(districtName) {
   const row = retailRentFor(districtName);
-  if (row) return { perSqmMonth: row.perSqmMonth, basis: row.basis, source: row.source, date: row.date, place: row.place, fallback: false };
+  /* v481 - A ROW BELONGS TO ITS COUNTRY. The desk asks for a city, and a business with no city of its own falls back to
+     the player's city while keeping its own country, so a Cairo row answered for a UK shop: 1,286 EGP a square metre,
+     era-scaled, read as pounds. The country travels with the row so a caller can refuse a row from another market. */
+  if (row) return { country: 'egy', perSqmMonth: row.perSqmMonth, basis: row.basis, source: row.source, date: row.date, place: row.place, fallback: false };
   const key = cityPairFor(districtName) || norm(districtName);
   const city = CITY_SHOP[key];
   if (!city) return null;
-  return { perSqmMonth: city.rentPerSqmMonth, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
+  return { country: city.country || 'egy', perSqmMonth: city.rentPerSqmMonth, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
     note: 'no retail row for this district, so the city pair is used and the card says so' };
 }
 

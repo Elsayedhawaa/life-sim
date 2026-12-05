@@ -33,7 +33,7 @@ import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
-import { cityForDistrict, commercialFor, eraFactor } from '../data/propertyMarket.js';
+import { cityForDistrict, commercialFor, eraFactor, shopRentFor } from '../data/propertyMarket.js';
 import { RETAIL_RENT_ROWS } from '../data/egyptDevelopmentCosts.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
 import { BUSINESS_HOME_REV_MULT, createBusiness } from './businessEngine.js';
@@ -555,9 +555,28 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
   const families = forBiz ? unitFamiliesFor(forBiz.typeId) : UNIT_FAMILIES.filter(f => f.id === 'shop');
   const units = [];
   for (const fam of families) {
+    /* v481 - A SHOP IN A COUNTRY WITH NO COMMERCIAL SHEET READS THE SOURCED SHOP ROW, NOT A USD BASELINE.
+       COMMERCIAL_MARKET carries Egypt and no UK sheet at all, so a new Manchester or Edinburgh shop fell through to
+       300 USD a month over 45 m2 - 6.67 USD a square metre, converted and era-scaled - and the desk quoted 315 for a
+       45 m2 unit in both cities. Its own rentBasis string said what it was: "a USD baseline for this unit kind, no
+       per-sqm source for this city". The sourced row exists and the property screens already read it: shopRentFor
+       gives Manchester 18.07 and Edinburgh 16.75 GBP a square metre a month, the median asking rent on 153 and 22
+       Boxpod listings dated December 2026. So a shop now reads that row, moved to the era the same way every other
+       property figure is. Egypt is untouched: its sheet answers first, and this only fills a hole that had no source.
+       The rate is kept to the penny rather than rounded to a whole pound a square metre, because the desk rounds the
+       rate first and then multiplies by the area: rounding 9.13 to 9 would quote 405 for a 45 m2 unit where the row
+       says 411, and the understatement would grow with the unit.
+       A signed lease keeps the rent it was signed at (v675), so nothing a player already holds moves. */
+    const sheetRate = ownRentRow && fam.use === 'shop' ? null : commercialRentPerSqm(S, city, countryId, fam.use);
+    const shopRowFor = fam.use === 'shop' && !ownRentRow && !sheetRate ? shopRentFor(district || city) : null;
+    /* A ROW FROM ANOTHER COUNTRY IS NOT A PRICE. A business with no city of its own reads the player's city here, so
+       without this guard a UK shop would take Cairo's shop rent. */
+    const marketShopRow = shopRowFor && shopRowFor.country === countryId ? shopRowFor : null;
     const rate = ownRentRow && fam.use === 'shop'
       ? { perSqm: Math.max(1, Math.round(Number(ownRentRow.low) * eraFactor(countryId, S.year))), basis: ownRentRow.priceType || 'asking', source: ownRentRow.source || '', low: Math.round(Number(ownRentRow.low) * eraFactor(countryId, S.year)), high: Math.round(Number(ownRentRow.high || ownRentRow.low) * eraFactor(countryId, S.year)) }
-      : commercialRentPerSqm(S, city, countryId, fam.use);
+      : (marketShopRow && Number(marketShopRow.perSqmMonth) > 0
+          ? { perSqm: Math.max(1, Math.round(Number(marketShopRow.perSqmMonth) * eraFactor(countryId, S.year) * 100) / 100), basis: marketShopRow.basis || 'asking', source: marketShopRow.source || '', place: marketShopRow.place || '' }
+          : sheetRate);
     const fallback = { shop: 300 / 45, office: 450 / 60, industrial: 650 / 180 }[fam.use] || 300 / 45;
     for (const sz of fam.sizes) {
       const perSqm = rate ? rate.perSqm : Math.round(convertCurrency(fallback * rentMultFor(countryId), 'usa', countryId, S.year) * eraFactor(countryId, S.year));
