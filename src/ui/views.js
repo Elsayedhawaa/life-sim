@@ -1988,7 +1988,16 @@ function renderTenantsCardHtml(S) {
     const standing = t.eviction ? 'eviction running'
       /* ship a - the balance is read through the one reader. v676bk's rule stands: the job line carries the job, the standing
          carries the money, so there is no second "out of work" here. */
-      : tenantArrearsLocal(S, prop, t) > 0 ? `owes ${formatMoney(tenantArrearsLocal(S, prop, t), S.country)}${lateBit ? `, ${lateBit}` : ''}`
+      /* v676co - THE LARGER TOTAL NAMES THE DEPOSIT INSIDE IT. People printed "owes 536,702 EGP" while Finance printed "Owed 532,394
+         in rent": the 4,308 difference is the deposit the landlord already holds, and nothing on either screen said so. The row that
+         shows the larger total names the deposit share; the row that shows the smaller one needs no note, because the difference has
+         already been taken off it. */
+      : tenantArrearsLocal(S, prop, t) > 0 ? (() => {
+          const gross = tenantArrearsLocal(S, prop, t);
+          const held = Math.round(Number(prop.landlord && prop.landlord.deposit && prop.landlord.deposit.held ? prop.landlord.deposit.amountLocal : 0) || 0);
+          const share = held > 0 && held < gross ? `, including the ${formatMoney(held, S.country)} deposit you hold against it` : '';
+          return `owes ${formatMoney(gross, S.country)}${share}${lateBit ? `, ${lateBit}` : ''}`;
+        })()
       : lateBit ? `${lateBit}, paid up` : 'pays on time';
     /* v676ay - A TENANT OUT OF WORK IS NOT NAMED WITH AN EMPLOYER. The row read "Nurse at Dar Al Fouad Hospital, out of work",
        which says two things at once and reads as though the job were still there. The job is named as what it was. */
@@ -1999,6 +2008,31 @@ function renderTenantsCardHtml(S) {
   }
   if (!rows.length) return '';
   return `<div class="card" id="people-tenants"><div class="section-head"><h3>Your tenants</h3><span class="muted">${rows.length}</span></div>${rows.join('')}<div class="muted" style="font-size:0.82rem;margin-top:6px">Rent, deposits and arrears are handled on the Real Estate tab.</div></div>`;
+}
+
+/* v676co - A FORMER TENANT IS NOT DELETED FOR ACCOUNTING REASONS. When the court evicted Sophie, the tenancy was dropped and she
+   vanished from People in the same month her debt became a receivable, while Karim's row in the same list still carried his arrears.
+   The person left the screen because the accounting moved. Former tenants now have their own block under the current ones, carrying
+   the tenancy_arrears record, what they actually hold, and the same two controls the Finance card gives: Request repayment and Write
+   it off. The current-tenant count counts current tenants only, so "Your tenants 3" stays true while she stays visible, and both
+   screens print one figure for her debt. */
+function renderFormerTenantsHtml(S) {
+  const out = [];
+  for (const r of (S.money && S.money.personalReceivables) || []) {
+    if (!r || r.kind !== 'tenancy_arrears' || r.status !== 'open' || !(Number(r.balance) > 0)) continue;
+    const prop = ((S.housing && S.housing.properties) || []).find(p => p && p.id === r.propId);
+    const live = !!(prop && prop.landlord && prop.landlord.tenant && prop.landlord.tenant.personId === r.personId);
+    if (live) continue; /* a standing tenancy's debt belongs to the tenants row */
+    const person = S.people && S.people[r.personId];
+    const name = person ? person.fullName : 'A former tenant';
+    const cid = r.country || S.country;
+    const counted = receivableCountedLocal(S, r);
+    const face = Math.round(Number(r.balance) || 0);
+    const holds = counted < face ? ` · they hold ${formatMoney(counted, cid)}, which is all that can be collected` : '';
+    out.push(`<div class="item-row"><div class="item-row-main"><strong>${esc(name)}</strong> <span class="muted">· former tenant${prop ? ` at ${esc(prop.name)}` : ''}</span><span style="display:block">Owed ${esc(formatMoney(face, cid))} in rent · counted in your net worth at ${esc(formatMoney(counted, cid))}${esc(holds)}</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" data-action="collect-personal-loan" data-id="${esc(r.id)}">Request repayment</button><button class="btn btn-sm" data-action="write-off-tenant-debt" data-id="${esc(r.id)}">Write it off</button></div></div>`);
+  }
+  if (!out.length) return '';
+  return `<div class="card" id="people-former-tenants"><div class="section-head"><h3>Former tenants who still owe you</h3><span class="muted">${out.length}</span></div>${out.join('')}<div class="muted" style="font-size:0.82rem;margin-top:6px">The debt stays on your books after the tenancy ends. The same figures are on the Finance tab.</div></div>`;
 }
 
 export function renderPeopleTabHtml(S, uiState = {}) {
@@ -2082,6 +2116,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
       ${livingPeople.filter(p=>p.role!=='spouse'&&p.mind?.pending).map(p=>`<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('')}
       ${renderFamilyLedgerCardHtml(S)}
       ${renderTenantsCardHtml(S)}
+      ${renderFormerTenantsHtml(S)}
       ${renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' })}
       <div class="npc-grid">
         ${personCards.join('')}
