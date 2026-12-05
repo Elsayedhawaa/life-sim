@@ -1501,7 +1501,13 @@ export function floorServeCapacityLocal(S, biz) {
   const pricing = ventureLocalPricing(S, bp);
   const refDemand = Math.max(1, Number(pricing.revLocal) || 0);
   let modelledHeads = 1;
-  try {
+  /* v690 - the reference crew is the crew the trade OPENS WITH at its reference floor. For a micro counter trade opened
+     owner-run that is the owner alone (no hires), so the reference floor's door is served by one pair of hands and per-head
+     capacity is the whole pitch's takings, not a third of them. Before this the reference crew was still the old two-hire
+     roster, which divided a 39,530 door by three and left the owner alone unable to serve his own pitch. */
+  if (biz.ownerAtCounterV690 === true) {
+    modelledHeads = 1;
+  } else try {
     const plan = launchOpeningRoster(S, biz.typeId, { areaM2: refArea, mode: biz.mode || 'full_time', monthlyRev: pricing.revLocal, capitalInvested: pricing.capitalLocal });
     modelledHeads = Math.max(1, (Number(plan && plan.heads) || 0) + 1);
   } catch (_) { modelledHeads = 1; }
@@ -1691,7 +1697,15 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const ROTA_MARGIN = 0;
   /* v664 - the trimming that used to happen here (workload against opening-hours coverage) lives in launchOpeningRoster, the
      one function the card's payroll also reads. The press hires what that function returned and nothing else. */
-  const hireRoles = launchRoles;
+  /* v690 RULING (parent, 5 Dec 2026): AN OWNER-RUN LAUNCH HIRES NOBODY. The owner's own labour is not a wage line, and the
+     month's net is what he earns. A 6 m2 pitch opened with two hired heads and paid 12,030 of wages on 37,861 of takings - a
+     third of the door gone to one hire, and a pitch that needs a hired hand to break even is not a business anyone opens. So
+     a micro counter trade opened owner-run hires nobody: the owner stands at the counter himself. A manager-run launch hires
+     the roster as before, and a trade too big for one pair of hands (a cafe, a shop with a counter and a kitchen) hires as
+     before. Launch-gated (ownerAtCounterV690), so every business already on the books keeps the crew it has. */
+  const ownerAtCounter = !managerOpt && isCounterTrade(bp.id)
+    && businessSizeTier(S, { monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, country: S.country }) === 'micro';
+  const hireRoles = ownerAtCounter ? [] : launchRoles;
   /* v573 - THE FIRST STOCK IS SIZED TO THE COUNTER, NOT TO A BASELINE. A shop that can serve 3,000 items a month and opens
      with 2,951 on the shelf runs dry inside its first month and reads 'stock' as its limiter however busy its street is.
      The shelf it opens with is six weeks of what this rota can actually hand over. */
@@ -1716,7 +1730,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
   /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */
   const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || (defaultUnit ? defaultUnit.monthlyRentLocal : 0)));
-  const staffUpfront = launchRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, launchCountryFor(S, bp, opts), { typeId: bp.id, country: launchCountryFor(S, bp, opts), figuresCurrency: launchCountryFor(S, bp, opts) })) || 0), 0);
+  const staffUpfront = hireRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, launchCountryFor(S, bp, opts), { typeId: bp.id, country: launchCountryFor(S, bp, opts), figuresCurrency: launchCountryFor(S, bp, opts) })) || 0), 0);
   const openBill = ev.capitalLocal + stockCost + rentUpfront + staffUpfront;
   if (!preview && openBill > (Number(S.money?.cash) || 0) && (stockCost > 0 || rentUpfront > 0)) {
     return { ok: false, msg: `Opening this needs ${formatMoney(ev.capitalLocal, S.country)} of startup capital${stockCost ? `, ${formatMoney(stockCost, S.country)} of first stock` : ''}${rentUpfront ? `, ${formatMoney(rentUpfront, S.country)} of first month's rent` : ''}${staffUpfront ? ` and ${formatMoney(staffUpfront, S.country)} to hire the staff it takes` : ''}, ${formatMoney(openBill, S.country)} together, and you have ${formatMoney(S.money?.cash || 0, S.country)} in cash.` };
@@ -1768,6 +1782,8 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     rotaByModeV673: !!launchOpen,
     /* v689 - a shop launched now pays trade cost on what it buys, not on the door its launch was priced against */
     tradeCostV689: !!launchOpen,
+    /* v690 - a micro counter trade opened owner-run hires nobody: the owner is behind the counter */
+    ownerAtCounterV690: !!ownerAtCounter,
     /* v666 RULING (parent, 4 Dec 2026): brand follows customers served only for FOOTFALL trades (cafe, retail, salon, restaurant).
        Law, clinic and gym keep the profit-based brand: items a month is not a measure for a high-price, low-volume trade, and
        giving a law firm the customers rule cut its brand-driven takings (egy law year-1 pre-tax 19.5% against the 22-36% band). */
