@@ -45,7 +45,7 @@
 
 import { residentialGrossYield } from '../data/residentialYields.js';
 import { rand, randInt, clamp } from '../core/rng.js';
-import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState, computeNetWorthLocal } from '../core/schema.js';
+import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState, computeNetWorthLocal, noteRepair } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
@@ -276,7 +276,8 @@ export function announceHeldDeposits(S) {
   if (!held.length) return 1;
   const total = held.reduce((n, h) => n + h.amount, 0);
   const parts = held.map(h => `${formatMoney(h.amount, S.country)} on ${h.name}`).join(', ');
-  recordJournal(S, `Your net worth is ${formatMoney(computeNetWorthLocal(S), S.country)}. That is ${formatMoney(total, S.country)} lower than it would read if the deposits still counted as yours, and nothing was lost: your cash has not moved. The deposits your tenants paid (${parts}) were being counted as yours. They are theirs to get back when they leave, so they now count as money you owe.`, 'money');
+  /* v676 - a repair is not a life event: it says its piece in the repair log, never in the month feed. */
+  noteRepair(S, `Your net worth is ${formatMoney(computeNetWorthLocal(S), S.country)}. That is ${formatMoney(total, S.country)} lower than it would read if the deposits still counted as yours, and nothing was lost: your cash has not moved. The deposits your tenants paid (${parts}) were being counted as yours. They are theirs to get back when they leave, so they now count as money you owe.`, 'tenant-deposits-owed');
   return 1;
 }
 

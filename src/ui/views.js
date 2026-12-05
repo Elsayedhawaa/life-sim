@@ -72,7 +72,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
    ========================================================================== */
 
 import { computeLifeReflection } from '../systems/lifeReflection.js';
-import { JOURNAL_KEEP, MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, netWorthLines, receivableCountedLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents, studentDefermentLapsed } from '../core/schema.js';
+import { JOURNAL_KEEP, MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, netWorthLines, receivableCountedLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents, studentDefermentLapsed, isRepairEntry } from '../core/schema.js';
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
 import { COUNTRIES, COUNTRY_IDS, getCountry, formatMoney, aboutMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel } from '../data/countries.js';
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
@@ -879,6 +879,9 @@ export function applyJournalFilters(entries, { type = 'all', query = '', year = 
   const y = year === 'all' || year == null || year === '' ? 'all' : String(year);
   return (entries || []).filter(e => {
     if (!e) return false;
+    /* v676 - THE FEED REFUSES A REPAIR (parent ruling, 5 Dec 2026): a migration's own bookkeeping is not a page of his life,
+       and a save written before the repair stopped journalling still holds those sentences. */
+    if (isRepairEntry(e)) return false;
     if (type && type !== 'all' && journalFilterCategory(e) !== type) return false;
     if (q && !String(e.text || '').toLowerCase().includes(q)) return false;
     if (y !== 'all' && String(e.year) !== y) return false;
@@ -903,7 +906,7 @@ export function applyJournalFilters(entries, { type = 'all', query = '', year = 
    - Future chapters are closed, dimmed spines with no page count — the
      record holds nothing for them yet. */
 function renderChapterShelfHtml(S, chapter) {
-  const journal = (S.journal || []).filter(j => j && j.text);
+  const journal = (S.journal || []).filter(j => j && j.text && !isRepairEntry(j));
   const BEGIN = /^A new chapter begins: ([^.]+)\./;
   const nameToId = new Map(LIFE_CHAPTERS.map(c => [c.name, c.id]));
 
@@ -1085,6 +1088,8 @@ export function renderLifeTabHtml(S, uiState = {}) {
   const jYear = uiState.journalYear == null || uiState.journalYear === '' ? 'all' : String(uiState.journalYear);
   const journalYears = [...new Set((S.journal || []).map(e => e.year).filter(y => y != null))].sort((a, b) => b - a);
   const filteredJournal = applyJournalFilters(S.journal || [], { type: jType, query: jQueryRaw, year: jYear });
+  /* v676 - the count on the diary is the count of pages it prints: a repair the save still holds is not one of them. */
+  const journalTotal = applyJournalFilters(S.journal || [], {}).length;
   const journalFiltered = jType !== 'all' || jQueryRaw.trim() !== '' || jYear !== 'all';
 
   const groups = [];
@@ -1106,7 +1111,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
     <div class="card card-elevated dj-book">
       <div class="section-head">
         <h2>${icon('life', 18)} Life Journal</h2>
-        <span class="muted mono">${journalFiltered ? `${filteredJournal.length} of ${S.journal.length} moments shown` : (S.journal.length >= JOURNAL_KEEP ? `The latest ${JOURNAL_KEEP} moments` : `${S.journal.length} moments recorded`)}</span>
+        <span class="muted mono">${journalFiltered ? `${filteredJournal.length} of ${journalTotal} moments shown` : (journalTotal >= JOURNAL_KEEP ? `The latest ${JOURNAL_KEEP} moments` : `${journalTotal} moments recorded`)}</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px" role="group" aria-label="Filter journal by type">
         ${JOURNAL_FILTER_TYPES.map(f => `

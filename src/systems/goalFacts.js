@@ -12,7 +12,7 @@
 import { closeBondCount } from './closeBond.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary } from '../data/economy.js';
-import { computeNetWorthLocal, liquidFundsLocal, hasHonoredParents, ambitionProgress, hasSecondStatusAbroad, recordJournal, buildStarterGoals, isMarried } from '../core/schema.js';
+import { computeNetWorthLocal, liquidFundsLocal, hasHonoredParents, ambitionProgress, hasSecondStatusAbroad, recordJournal, buildStarterGoals, isMarried, noteRepair } from '../core/schema.js';
 import { careerRankPct, ambitionStatus } from './storyLibrary.js';
 import { legacyScoreFor } from './healthDirectorEngine.js';
 
@@ -89,7 +89,8 @@ export function migrateGoalDoneFromStages(S) {
   if (!cleared.length) return true;
   const after = legacyScoreFor(S, completedGoalCount(S));
   const names = cleared.map(({ g, held }) => `${g.label || g.id} (still open: hold a second passport or permanent residency; your only citizenship is ${held.length === 1 ? held[0] : held.join(' and ')})`);
-  recordJournal(S, `${names.length === 1 ? 'A goal was' : `${names.length} goals were`} counted as finished without the step it needs: ${names.join('; ')}. It now counts only when that step holds. Your Legacy Score is ${after}, down from ${before}.`, 'life');
+  /* v676 - a repair is not a life event: it says its piece in the repair log, never in the month feed. */
+  noteRepair(S, `${names.length === 1 ? 'A goal was' : `${names.length} goals were`} counted as finished without the step it needs: ${names.join('; ')}. It now counts only when that step holds. Your Legacy Score is ${after}, down from ${before}.`, 'goal-counted-without-step');
   return true;
 }
 

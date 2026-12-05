@@ -848,17 +848,57 @@ export function guardStoredCountries(S) {
   /* The sentence names what the repair actually wrote, never a constant, and never the place: the place is in the
      repair record, and a journal line that named it read "set to Egypt in your own country" - it said it twice. */
   const written = getCountry(fallback).name;
-  recordJournal(S, `A country in your record could not be priced, so it has been set to ${written}. `
-    + `Everything priced there now uses that country's money.`, 'money');
+  noteRepair(S, `A country in your record could not be priced, so it has been set to ${written}. `
+    + `Everything priced there now uses that country's money.`, 'country-not-priceable');
   return fresh.length;
 }
 
 /* v226: the journal keeps the latest 350 moments; the Timeline says so when it is full. One number, read by the writer and the screen. */
 export const JOURNAL_KEEP = 350;
+/* v676 - A REPAIR IS NOT A LIFE EVENT (parent ruling, 5 Dec 2026). The save repair wrote its own bookkeeping into the player's
+   month feed, so a migration that corrected an accounting error read as a month that happened, with Cherish, Proud and Regret
+   under it. A repair now tags itself (meta.repair) and recordJournal routes its words to the repair log instead of the journal,
+   and the feed refuses any entry carrying the tag or one of the repair sentences a save already holds. The words are kept,
+   once, for a surface of their own; they are not a page of his life. */
+export const REPAIR_MARKERS = [
+  'counted as finished without the step it needs',
+  'count as money you owe',
+  'A country in your record could not be priced'
+];
+export function isRepairEntry(e) {
+  if (!e) return false;
+  if (e.repair === true) return true;
+  const t = String(e.text || '');
+  return REPAIR_MARKERS.some(m => t.includes(m));
+}
+/* v676 - A SAVE THAT ALREADY HOLDS A REPAIR'S SENTENCE IS CLEANED ONCE, ON LOAD. The repair used to write into the journal, so
+   the month feed of every save written before this ruling still carries those sentences. They are lifted into the repair log
+   and taken out of the journal, so no surface has to know the difference: the feed, the shelf and the counts all read a
+   journal that holds pages and nothing else. */
+export function sweepRepairEntries(S) {
+  if (!S || !Array.isArray(S.journal)) return 0;
+  const keep = [];
+  let moved = 0;
+  for (const e of S.journal) {
+    if (isRepairEntry(e)) { noteRepair(S, e && e.text, String((e && e.text) || '').slice(0, 60)); moved++; }
+    else keep.push(e);
+  }
+  if (moved) S.journal = keep;
+  return moved;
+}
+export function noteRepair(S, text, key = '') {
+  if (!S || !text) return;
+  const k = String(key || text).slice(0, 80);
+  if (!Array.isArray(S.repairLog)) S.repairLog = [];
+  if (S.repairLog.some(r => r && r.key === k)) return;
+  S.repairLog.unshift({ key: k, year: S.year, month: S.month, text: String(text).trim() });
+  if (S.repairLog.length > 50) S.repairLog.length = 50;
+}
 export function recordJournal(S, text, category = 'life', meta = {}) {
   if (!S || !text) return;
   const clean = pronounizeJournal(S, String(text).trim());
   if (!clean) return;
+  if (meta && meta.repair) { noteRepair(S, clean, meta.repairKey || ''); return; }
   S.journal.unshift({
     id: nextId(S, 'j'),
     turn: S.turn,
@@ -1762,6 +1802,8 @@ export function announcePropertyReprice(S) {
 }
 export function ensureExtendedState(S, opts) {
   if (!S) return S;
+  /* v676 - a repair is not a life event: any repair sentence an older save still holds leaves the journal here. */
+  sweepRepairEntries(S);
   /* ONE OWNER FOR A HOME'S VALUE, applied on load: the field is written by propertyValue.js only, so a
      save written by six different formulas opens with the one number. */
   try {
