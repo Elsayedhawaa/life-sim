@@ -113,6 +113,17 @@ export function tenantPayText(S, prop, person, t) {
   return `${formatMoney(native, cid)} (${formatMoney(Math.round(convertCurrency(native, cid, S.country, S.year)), S.country)})`;
 }
 
+/* v676bh - A REQUIREMENT IN THE PLAYER'S MONEY IS NOT A SALARY HE CAN COMPARE WITH HIS OWN. The New Town flat is in London and
+   its card read "the rent it would let for here is 11,596 EGP/mo, and at 40% of pay a tenant needs to earn 28,992 EGP/mo": every
+   figure right, and the sentence wrong, because 28,992 is a London tenant's pay converted into Egyptian money. He read it against
+   the best job on his own Career list and concluded nobody could ever rent the flat. A home abroad now says the figure in its own
+   money with the player's in brackets, and names whose income it is. */
+function homeMoneyBoth(S, amountNative, countryId) {
+  const native = Math.round(Number(amountNative) || 0);
+  if (!countryId || countryId === S.country) return `${formatMoney(native, S.country)}/mo`;
+  return `${formatMoney(native, countryId)}/mo (${formatMoney(Math.round(convertCurrency(native, countryId, S.country, S.year)), S.country)})`;
+}
+
 /* v223 T-void - THE EMPTY LINE NAMES THE PROPERTY IT IS ABOUT. It said "the empty flat" under a villa. */
 function emptyWord(prop) {
   const w = { villa: 'villa', mansion: 'house', chalet: 'chalet', townhouse: 'house', twin_house: 'house', family_duplex: 'house', bungalow: 'house', duplex: 'duplex', studio: 'flat', apartment: 'flat', penthouse: 'flat' }[String(prop && prop.shape || '')];
@@ -152,22 +163,32 @@ function renderTenantCardHtml(S, prop) {
        LADDER READS: countryTopIncomeNative, the top of the whole distribution, not the board top, which stopped being the ceiling when
        v676af put households on profit in the pool. The figure is read from rentAffordability, so the sentence cannot drift from the
        gate, and it is income, not pay: the top of the distribution is not a wage. */
-    const needLocal = Math.round(convertCurrency(tenantPayNeededNative(S, prop), prop.country || S.country, S.country, S.year));
+    const needNative = tenantPayNeededNative(S, prop);
+    /* v676bh - whose income, and in which money. A home in the player's own country prints one figure; a home abroad prints the
+       home's money first and the player's in brackets, and says whose pay the requirement is, so a London tenant's 5,505 GBP cannot
+       be read as an Egyptian salary. */
+    const homeCountry = prop.country || S.country;
+    const abroad = homeCountry !== S.country;
+    const rentWords = `<strong class="figs">${esc(homeMoneyBoth(S, afford.rentNative, homeCountry))}</strong>`;
+    const needWords = `<strong class="figs">${esc(homeMoneyBoth(S, needNative, homeCountry))}</strong>`;
+    const tenantWords = abroad ? `a tenant in ${esc(countryNameInSentence(afford.countryName))}` : 'a tenant';
+    const whosePay = abroad ? ` That is pay in ${esc(countryNameInSentence(afford.countryName))}, not in ${esc(countryNameInSentence(getCountry(S.country).name))}.` : '';
     const emptyClause = afford.carriedBy === 'household'
-      ? ` The rent it would let for here is <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong>, and at ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of income it takes a household earning <strong class="figs">${esc(formatMoney(needLocal, S.country))}/mo</strong>. No wage on the board reaches that: it takes the top of the distribution, so a home like this waits for one, and lets in the month one is looking.`
+      ? ` The rent it would let for here is ${rentWords}, and at ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of income it takes a household earning ${needWords}. No wage on the board reaches that: it takes the top of the distribution, so a home like this waits for one, and lets in the month one is looking.${whosePay}`
       : afford.affordable
-      ? ` The rent it would let for here is <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong>, and at ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of pay a tenant needs to earn <strong class="figs">${esc(formatMoney(needLocal, S.country))}/mo</strong>. A new tenant is found automatically most months.`
-      : ` No tenant in ${esc(countryNameInSentence(afford.countryName))} can take this rent on: the best income in the country is ${esc(formatMoney(afford.topIncomeLocal, S.country))}/mo, so ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it is <strong class="figs">${esc(formatMoney(Math.round(afford.topIncomeLocal * TENANT_MAX_RENT_SHARE), S.country))}/mo</strong>, under the <strong class="figs">${esc(formatMoney(afford.rentLocal, S.country))}/mo</strong> this ${emptyWord(prop)} would let for.`;
+      ? ` The rent it would let for here is ${rentWords}, and at ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of pay ${tenantWords} needs to earn ${needWords}. A new tenant is found automatically most months.${whosePay}`
+      : ` No tenant in ${esc(countryNameInSentence(afford.countryName))} can take this rent on: the best income in the country is ${esc(homeMoneyBoth(S, afford.topIncomeNative, homeCountry))}, so ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it is <strong class="figs">${esc(homeMoneyBoth(S, Math.round(afford.topIncomeNative * TENANT_MAX_RENT_SHARE), homeCountry))}</strong>, under the ${rentWords} this ${emptyWord(prop)} would let for.${whosePay}`;
     const search = tenantSearchFor(S, prop);
+    const payWords = (c) => homeMoneyBoth(S, Number.isFinite(Number(c.wageNative)) ? c.wageNative : c.incomeNative, homeCountry);
     const candidatesHtml = search ? `
-      <div style="margin:8px 0 2px"><strong>${search.list.length} ${search.list.length === 1 ? 'person' : 'people'} asked about ${esc(prop.name)}</strong> <span class="muted">· the rent is ${esc(formatMoney(afford.rentLocal, S.country))}/mo</span></div>
+      <div style="margin:8px 0 2px"><strong>${search.list.length} ${search.list.length === 1 ? 'person' : 'people'} asked about ${esc(prop.name)}</strong> <span class="muted">· the rent is ${rentWords}</span></div>
       ${search.list.map((c, i) => `
         <div class="item-row" style="padding:6px 0;border-top:1px solid var(--line-soft)">
           <div class="item-row-main">
             <strong>${esc(c.fullName)}</strong>
             <span>${c.household
-              ? `${esc(c.householdKind.charAt(0).toUpperCase() + c.householdKind.slice(1))}, living on ${esc(c.incomeSource)}, earning <strong class="figs">${esc(formatMoney(c.payLocal, S.country))}/mo</strong> · the rent is <strong>${c.rentSharePct}%</strong> of that income · reliability ${c.reliability}/100`
-              : `${esc(c.jobTitle)} at ${esc(c.employer)}, earning <strong class="figs">${esc(formatMoney(c.payLocal, S.country))}/mo</strong> · the rent is <strong>${c.rentSharePct}%</strong> of their pay · reliability ${c.reliability}/100`}</span>
+              ? `${esc(c.householdKind.charAt(0).toUpperCase() + c.householdKind.slice(1))}, living on ${esc(c.incomeSource)}, earning <strong class="figs">${esc(payWords(c))}</strong> · the rent is <strong>${c.rentSharePct}%</strong> of that income · reliability ${c.reliability}/100`
+              : `${esc(c.jobTitle)} at ${esc(c.employer)}, earning <strong class="figs">${esc(payWords(c))}</strong> · the rent is <strong>${c.rentSharePct}%</strong> of their pay · reliability ${c.reliability}/100`}</span>
           </div>
           <button class="btn btn-sm" data-action="landlord-sign-tenant" data-id="${esc(prop.id)}" data-index="${i}">Sign ${esc(c.firstName)}</button>
         </div>`).join('')}
