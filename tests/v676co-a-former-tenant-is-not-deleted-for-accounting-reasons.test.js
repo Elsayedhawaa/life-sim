@@ -40,7 +40,13 @@ const block = (txt) => { const i = txt.indexOf('Former tenants who still owe you
 
   /* the same figure on both screens, and the Finance card still has her */
   const fin = finance(S);
-  assert.match(fin, /Sophie · Owed 532,394 EGP in rent/, 'Finance prints the same figure: ' + fin.slice(fin.indexOf('Rent Owed to You'), fin.indexOf('Rent Owed to You') + 120));
+  /* v676cw batch - the row names the home as well as the person now, so the pin is the figure both screens print for her, not the
+     sentence around it. */
+  const finCard = fin.slice(fin.indexOf('Rent Owed to You'));
+  const finRow = finCard.match(/Sophie[^·]{0,90}· Owed ([\d,]+) EGP in rent/);
+  assert.ok(finRow, 'Finance has her row: ' + finCard.slice(0, 200));
+  const peopleFigure = (b.match(/Owed ([\d,]+) EGP in rent/) || [])[1];
+  assert.equal(finRow[1], peopleFigure, 'and Finance prints the same figure People does: ' + finRow[1] + ' vs ' + peopleFigure);
   assert.match(b, /Owed 532,394 EGP/, 'People prints the same figure');
 
   /* and the month after */

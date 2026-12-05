@@ -36,7 +36,12 @@ const tick = (S, prop) => { S.month += 1; if (S.month > 12) { S.month = 1; S.yea
   /* the Finance card lists it, with both buttons, and counts what can be collected */
   const fin = String(V.renderFinanceTabHtml(S, {})).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.match(fin, /Rent Owed to You/, 'the card is there');
-  assert.match(fin, new RegExp(t.name.split(' ')[0] + ' · Owed '), 'her row is there: ' + fin.slice(fin.indexOf('Rent Owed to You'), fin.indexOf('Rent Owed to You') + 220));
+  /* v676cw batch - PINNED TO THE RELATIONSHIP, NOT THE SENTENCE. The row now names the home as well as the person ("Sophie at New
+     Town Georgian Terrace ... · Owed"), so the pin asks that the row names her and that its figure is the debt on her record. */
+  const finCard = fin.slice(fin.indexOf('Rent Owed to You'));
+  const herRow = finCard.match(new RegExp(t.name.split(' ')[0] + '[^·]{0,90}· Owed ([\\d,]+) EGP in rent'));
+  assert.ok(herRow, 'her row is there, naming her: ' + finCard.slice(0, 260));
+  assert.equal(Number(herRow[1].replace(/,/g, '')), Math.round(rec.balance), 'and its figure is the debt on her record: ' + herRow[1] + ' vs ' + rec.balance);
   assert.match(fin, /Request repayment/, 'with the request button a former tenant keeps');
   assert.match(fin, /Write it off/, 'and the write-off');
   assert.match(fin, /Counted in your net worth/, 'and it says what it is counted at');
