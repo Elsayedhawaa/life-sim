@@ -251,7 +251,8 @@ export function freezeLegacyLeaseRent(S, prop, rentInForceNative) {
   L.lease.signedYear = L.lease.signedYear || S.year;
   L.lease.legacyRentFrozen = { year: S.year, month: S.month };
   const localRent = Math.round(convertCurrency(frozenNative, prop.country || S.country, S.country, S.year));
-  recordJournal(S, `The rent on ${prop.name} is fixed at ${formatMoney(localRent, S.country)} a month for the rest of this lease: it is what ${L.tenant.name} is being charged now, and it changes only when the lease is renewed.`, 'money');
+  /* v676b - a lease frozen on load is a repair of stored data, not a moment in his life: the words go to the repair log. */
+  noteRepair(S, `The rent on ${prop.name} is fixed at ${formatMoney(localRent, S.country)} a month for the rest of this lease: it is what ${L.tenant.name} is being charged now, and it changes only when the lease is renewed.`, 'legacy-lease-rent-frozen:' + prop.name);
   return 1;
 }
 
@@ -305,7 +306,8 @@ export function announceTenantPayRewrite(S, before) {
   }
   if (!moved.length) return 0;
   const parts = moved.map(m => `${m.name}${m.job ? `, ${String(m.job).toLowerCase()}` : ''}, from ${formatMoney(m.was, S.country)} a month to ${formatMoney(m.now, m.cid)}`).join('; ');
-  recordJournal(S, `The pay on file for ${moved.length === 1 ? 'one of your tenants was' : 'some of your tenants was'} left over from an older way of working it out, set from the rent they were let at, in your currency. It now comes from what their job pays: ${parts}. Their rent and what they owe are unchanged, but a tenant paid far less than the rent will miss it more often.`, 'money');
+  /* v676b - a stored pay the load rewrites is a repair, not a month that happened. */
+  noteRepair(S, `The pay on file for ${moved.length === 1 ? 'one of your tenants was' : 'some of your tenants was'} left over from an older way of working it out, set from the rent they were let at, in your currency. It now comes from what their job pays: ${parts}. Their rent and what they owe are unchanged, but a tenant paid far less than the rent will miss it more often.`, 'tenant-pay-migrated');
   return moved.length;
 }
 
@@ -1157,7 +1159,9 @@ export function fixDamage(S, propId, damageId, mode) {
     d.status = 'fixed';
     prop.conditionPct = clamp((prop.conditionPct ?? 100) + 2, 0, 100);
     if (t) t.relationship = clamp(t.relationship + 3);
-    recordJournal(S, `Fixed ${d.label.toLowerCase()} at ${prop.name} properly (${formatMoney(d.costLocal, S.country)}).`, 'housing');
+    /* v676b - MAINTENANCE ON A BUILDING IS NOT A MOMENT IN HIS LIFE (parent ruling, 5 Dec 2026): it says its piece in the
+       repair log, where it can be read, and it is not a page with Cherish, Proud and Regret under it. */
+    noteRepair(S, `Fixed ${d.label.toLowerCase()} at ${prop.name} properly (${formatMoney(d.costLocal, S.country)}).`, 'fixed-properly:' + prop.name);
     return { ok: true, msg: `Fixed properly for ${formatMoney(d.costLocal, S.country)}.` };
   }
   if (mode === 'cheap') {
@@ -1168,7 +1172,8 @@ export function fixDamage(S, propId, damageId, mode) {
     walletMove(S, -cheapCost, `Cheap repair: ${d.label} at ${prop.name}`, 'housing');
     d.status = 'cheap-fixed';
     prop.conditionPct = clamp((prop.conditionPct ?? 100) + 1, 0, 100);
-    recordJournal(S, `Patched ${d.label.toLowerCase()} at ${prop.name} cheaply (${formatMoney(cheapCost, S.country)}). It may break again.`, 'housing');
+    /* the cheap fix is the same bill in a quieter voice: repair log, never the month feed. */
+    noteRepair(S, `Patched ${d.label.toLowerCase()} at ${prop.name} cheaply (${formatMoney(cheapCost, S.country)}). It may break again.`, 'patched-cheaply:' + prop.name);
     return { ok: true, msg: `Patched cheaply for ${formatMoney(cheapCost, S.country)}. It may break again.` };
   }
   /* ignore */

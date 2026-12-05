@@ -863,13 +863,23 @@ export const JOURNAL_KEEP = 350;
 export const REPAIR_MARKERS = [
   'counted as finished without the step it needs',
   'count as money you owe',
-  'A country in your record could not be priced'
+  'A country in your record could not be priced',
+  'left over from an older way of working it out',
+  'Property values now follow',
+  'A saved decision no longer matched your current life'
+];
+/* the maintenance lines a save already holds, which carry no tag because they were written before the tag existed */
+export const REPAIR_PATTERNS = [
+  /^Fixed .+ at .+ properly \(/,
+  /^Patched .+ at .+ cheaply \(/,
+  /^The rent on .+ is fixed at .+ for the rest of this lease/
 ];
 export function isRepairEntry(e) {
   if (!e) return false;
   if (e.repair === true) return true;
   const t = String(e.text || '');
-  return REPAIR_MARKERS.some(m => t.includes(m));
+  if (REPAIR_MARKERS.some(m => t.includes(m))) return true;
+  return REPAIR_PATTERNS.some(re => re.test(t));
 }
 /* v676 - A SAVE THAT ALREADY HOLDS A REPAIR'S SENTENCE IS CLEANED ONCE, ON LOAD. The repair used to write into the journal, so
    the month feed of every save written before this ruling still carries those sentences. They are lifted into the repair log
@@ -898,7 +908,7 @@ export function recordJournal(S, text, category = 'life', meta = {}) {
   if (!S || !text) return;
   const clean = pronounizeJournal(S, String(text).trim());
   if (!clean) return;
-  if (meta && meta.repair) { noteRepair(S, clean, meta.repairKey || ''); return; }
+  if ((meta && meta.repair) || S.__repairing === true) { noteRepair(S, clean, (meta && meta.repairKey) || ''); return; }
   S.journal.unshift({
     id: nextId(S, 'j'),
     turn: S.turn,
@@ -1774,7 +1784,9 @@ function propertyCountriesPhrase(S) {
 function saysPropertyReprice(S, before, after) {
   const moved = Math.abs(after - before) > Math.max(1, Math.abs(before) * 0.01);
   if (!moved || (S.migrations && S.migrations.propertyValueOwnerAnnounced)) return false;
-  recordJournal(S, `Property values now follow ${propertyCountriesPhrase(S)} house-price history. That takes your net worth ${after > before ? 'up' : 'down'} from ${formatMoney(before, S.country)} to ${formatMoney(after, S.country)}.`, 'money');
+  /* v676b - a load's notice about its own bookkeeping is a repair, not a month of his life: it goes to the repair log even
+     though the notice is said after ensureExtendedState has finished and the load boundary has been lifted. */
+  recordJournal(S, `Property values now follow ${propertyCountriesPhrase(S)} house-price history. That takes your net worth ${after > before ? 'up' : 'down'} from ${formatMoney(before, S.country)} to ${formatMoney(after, S.country)}.`, 'money', { repair: true, repairKey: 'property-value-owner' });
   S.migrations = { ...(S.migrations || {}), propertyValueOwnerAnnounced: true };
   return true;
 }
@@ -1800,10 +1812,19 @@ export function announcePropertyReprice(S) {
     return saysPropertyReprice(S, after - (propertyValueSum(S) - pending.valuesBefore), after);
   } catch (_) { return false; }
 }
+/* v676b - EVERYTHING THE LOAD WRITES IS A REPAIR (parent ruling, 5 Dec 2026, after the play test found the maintenance lines
+   still in his journal). Hunting migrations one sentence at a time leaves the next one to be found by the player, so the load
+   itself is the boundary: while ensureExtendedState runs, recordJournal sends its words to the repair log instead of the month
+   feed. A month that happened is written by the settlement, never by a load. */
 export function ensureExtendedState(S, opts) {
   if (!S) return S;
-  /* v676 - a repair is not a life event: any repair sentence an older save still holds leaves the journal here. */
   sweepRepairEntries(S);
+  const wasRepairing = S.__repairing === true;
+  S.__repairing = true;
+  try { return ensureExtendedStateInner(S, opts); } finally { S.__repairing = wasRepairing; }
+}
+function ensureExtendedStateInner(S, opts) {
+  if (!S) return S;
   /* ONE OWNER FOR A HOME'S VALUE, applied on load: the field is written by propertyValue.js only, so a
      save written by six different formulas opens with the one number. */
   try {

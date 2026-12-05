@@ -44,4 +44,21 @@ for (const [file, needle] of [['src/systems/goalFacts.js', 'counted as finished 
   assert.ok(!line.includes('recordJournal('), file + ' does not journal its repair: ' + line.slice(0, 120));
   assert.ok(line.includes('noteRepair('), file + ' keeps the words in the repair log: ' + line.slice(0, 120));
 }
+/* v676b - THE LOAD ITSELF IS THE BOUNDARY: whatever sentence the next migration invents, a load writes it into the repair log,
+   never into the month feed, and the journal holds pages only afterwards. */
+const pagesBefore = s.journal.length;
+ensureExtendedState(s);
+assert.equal(s.journal.length, pagesBefore, 'a load adds no month page');
+assert.ok(!s.journal.some(j => isRepairEntry(j)), 'the journal holds no repair after a load');
+
+/* the maintenance lines and the revaluation notice a save already holds are lifted by the same sweep */
+s.journal.unshift({ id: 'j_legacy2', turn: 1, year: 1998, month: 5, age: 28, category: 'money', text: 'Fixed burst pipe / plumbing leak at New Town Georgian Terrace properly (cost 19,236 EGP).' });
+s.journal.unshift({ id: 'j_legacy3', turn: 1, year: 1998, month: 5, age: 28, category: 'money', text: "Property values now follow United Kingdom's and Egypt's house-price history. That takes your net worth up from 18,233,796 EGP to 24,555,204 EGP." });
+assert.equal(sweepRepairEntries(s), 2, 'the maintenance line and the revaluation notice are lifted');
+assert.ok(s.repairLog.some(r => /Fixed burst pipe/.test(r.text)), 'the maintenance line is kept once in the repair log');
+assert.ok(s.repairLog.some(r => /Property values now follow/.test(r.text)), 'the notice is kept once in the repair log');
+const html2 = renderLifeTabHtml(s);
+assert.ok(!html2.includes('Property values now follow'), 'the month feed prints no revaluation notice');
+assert.ok(!html2.includes('Fixed burst pipe'), 'the month feed prints no maintenance line');
+
 console.log('v676 a repair is not a life event: ok');
