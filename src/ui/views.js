@@ -1981,8 +1981,11 @@ function renderTenantsCardHtml(S) {
        a tenant 536,702 behind read as "owes 536,702" with no count of the months behind it, and the diary is deliberately quiet about a
        run of misses at the cap. The count is the counter that silence belongs to. */
     const lateBit = t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'}` : '';
+    /* v676bk - THE ROW SAID OUT OF WORK TWICE. The job line already reads "out of work, was a Driver at NHS Guy's & St Thomas'",
+       and the standing then said "out of work, 6 late payments" in the same sentence: "out of work, was a Driver ... 56 months,
+       out of work, 6 late payments". The job line carries the job; the standing carries the money, for a tenant with a job and
+       for one without. */
     const standing = t.eviction ? 'eviction running'
-      : t.jobLost ? `out of work${lateBit ? `, ${lateBit}` : ''}`
       : (t.arrearsLocal || 0) > 0 ? `owes ${formatMoney(Math.round(t.arrearsLocal), S.country)}${lateBit ? `, ${lateBit}` : ''}`
       : lateBit ? `${lateBit}, paid up` : 'pays on time';
     /* v676ay - A TENANT OUT OF WORK IS NOT NAMED WITH AN EMPLOYER. The row read "Nurse at Dar Al Fouad Hospital, out of work",
