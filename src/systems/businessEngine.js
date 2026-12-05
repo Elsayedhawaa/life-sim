@@ -1288,6 +1288,27 @@ export function computeWorkload(S) {
    part-time business alongside a job also costs −2 performance/month
    (split attention), even under 50 hours. Said plainly in the journal
    the first month it bites, not spammed every month. */
+/* v486 - NOBODY RUNS THIS SHOP, SAID OUT LOUD AND NOTHING MORE. The decay that used to punish an unmanaged business was cut
+   (applyUnmanagedDecay is a no-op and unmanagedMonths stays where it is), and the warning went with it, so a shop with no
+   manager, none of his hours and no staff on the floor ran month after month taking nothing and saying nothing: his Edinburgh
+   shop bled for six months in silence. The warning is restored on its own, once per shop, when all three are empty. Nothing is
+   charged, no counter moves, no revenue changes: it writes one journal line and sets one flag. The flag clears the month
+   somebody is actually in the shop, so it warns again if the shop empties out a second time. */
+function warnNobodyRunsTheShop(S) {
+  const list = Array.isArray(S?.career?.businesses) ? S.career.businesses : [];
+  for (const biz of list) {
+    if (!biz || typeof biz !== 'object' || biz.dead || biz.siteOnly) continue;
+    const staff = Array.isArray(biz.staff) ? biz.staff.filter(Boolean) : [];
+    /* nobody runs it: no manager, no staff, and the owner's hours do not reach it (he is not in that country, or he never
+       took it back after a manager left). businessIsManaged is the one owner of that question. */
+    const nobody = !biz.manager && staff.length === 0 && !businessIsManaged(S, biz);
+    if (!nobody) { if (biz.nobodyWarnedV486) biz.nobodyWarnedV486 = false; continue; }
+    if (biz.nobodyWarnedV486 === true) continue;
+    biz.nobodyWarnedV486 = true;
+    recordJournal(S, `Nobody is running ${biz.name}. It has no manager, you give it none of your hours and it has no staff, so it sells nothing while its rent and its bills keep coming. Hire someone for it, give it your hours, or close it.`, 'money');
+  }
+}
+
 export function applyWorkloadMonth(S) {
   const w = computeWorkload(S);
   /* v2.14 §1 — unmanaged decay ticks once a month, here, AFTER the
@@ -1298,6 +1319,7 @@ export function applyWorkloadMonth(S) {
      the player is not Stretched — the early return below must not
      skip it. */
   tickBusinessCapacityMonth(S);
+  try { warnNobodyRunsTheShop(S); } catch (e) {}
   if (!w.stretched && !w.partTimeWithJob) {
     S.career._stretchedNoted = false;
     return w;
