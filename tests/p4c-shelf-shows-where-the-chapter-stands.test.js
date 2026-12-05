@@ -25,9 +25,13 @@ for (let i = 1; i <= 8; i++) { const t = `Page number ${i} of this chapter.`; pa
 
 const html = renderLifeTabHtml(s);
 const open = openBook(html);
-assert.ok(open.includes('A new chapter begins:'), 'the open book still opens on the begin line');
+/* parent ruling, 5 Dec 2026: the book keeps the header and drops the begin line's sentence, which the diary prints as its
+   own dated entry. Test updated for that ruling, not a fault fixed. */
+assert.ok(!open.includes('A new chapter begins:'), 'the open book does not reprint the begin line');
+assert.ok(html.includes('shelf-open-when'), 'the book still carries its header line: when the chapter began and the age');
+assert.ok(html.includes('shelf-open-title'), 'and the chapter it is reading');
 for (const p of pages) assert.ok(!open.includes(p), 'no page is reprinted in the open book: ' + p);
-assert.ok(open.includes('… and 8 more pages in the record below.'), 'the open book counts the pages it does not print: ' + open.slice(0, 300));
+assert.ok(open.includes('… and 9 more pages in the record below.'), 'the open book counts every page of the chapter, the begin line included: ' + open.slice(0, 300));
 for (const p of pages) assert.equal(diary(html).split(p).length - 1, 1, 'each page prints once, in the diary: ' + p);
 assert.ok(diary(html).includes(pages[7]), 'the newest page is still in the record below');
 

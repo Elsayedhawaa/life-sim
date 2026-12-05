@@ -914,29 +914,60 @@ function renderChapterShelfHtml(S, chapter) {
      its first chapter (the first chapter is recorded silently), and the
      most the record can honestly say for an older save that predates
      chapter lines. */
-  const counts = new Map(LIFE_CHAPTERS.map(c => [c.id, 0]));
-  const anyBegin = journal.some(j => BEGIN.test(j.text));
+  /* v675 - A PAGE BELONGS TO THE CHAPTER IT WAS LIVED IN, NOT TO THE LINE ABOVE IT IN THE FILE (parent ruling, 5 Dec 2026).
+     The counts were walked in write order and reset at the newest begin line, so an entry written before that line but dated
+     inside the chapter fell outside it: a tester's diary showed 27 entries from May 1998 on, the book counted 17, and it was
+     short by the same ten every month. A page is now bucketed by its own date against the date of each chapter's begin line,
+     in one walk that feeds the spine, the book and nothing else, so the three cannot disagree. */
+  const dateKey = (e) => { const y = Number(e && e.year); return y ? y * 12 + (Number(e && e.month) || 0) : null; };
+  const begins = [];
   const begunIds = new Set();
   let firstBeginId = null;
-  for (const j of [...journal].reverse()) { const m = BEGIN.exec(j.text); if (m && nameToId.has(m[1])) { begunIds.add(nameToId.get(m[1])); if (!firstBeginId) firstBeginId = nameToId.get(m[1]); } }
-  let bucket = anyBegin ? LIFE_CHAPTERS[0].id : chapter.id;
   for (const j of [...journal].reverse()) {
     const m = BEGIN.exec(j.text);
-    if (m && nameToId.has(m[1])) bucket = nameToId.get(m[1]);
+    if (!m || !nameToId.has(m[1])) continue;
+    const id = nameToId.get(m[1]);
+    begunIds.add(id);
+    if (!firstBeginId) firstBeginId = id;
+    begins.push({ id, key: dateKey(j) });
+  }
+  const anyBegin = begins.length > 0;
+  const counts = new Map(LIFE_CHAPTERS.map(c => [c.id, 0]));
+  let carried = anyBegin ? LIFE_CHAPTERS[0].id : chapter.id;
+  for (const j of [...journal].reverse()) {
+    const k = dateKey(j);
+    let bucket = carried;
+    if (!anyBegin) bucket = chapter.id;
+    else if (k != null) {
+      bucket = LIFE_CHAPTERS[0].id; /* before the first begin line: the chapter the record opened in */
+      for (const b of begins) if (b.key != null && b.key <= k) bucket = b.id;
+    }
+    carried = bucket;
     counts.set(bucket, (counts.get(bucket) || 0) + 1);
   }
 
   /* The open book: the current chapter's pages, oldest first so it reads
      like a chapter, opening on its begin line when one is recorded. */
   const latestBegin = journal.findIndex(j => BEGIN.test(j.text));
-  const openEntries = (latestBegin === -1 ? journal : journal.slice(0, latestBegin + 1)).slice().reverse();
+  const beginEntry = latestBegin === -1 ? null : journal[latestBegin];
   /* P4c - THE OPEN BOOK DOES NOT REPRINT WHAT THE DIARY PRINTS BELOW IT. It used to show the chapter's first six
      pages, which were also the diary's pages: one recorded page read twice on one screen, and the six never moved,
      so a chapter opened in June still showed June's lines and June's takings in August. The open book now says where
      the chapter stands - its begin line and how many pages it holds - and the diary below is the only place a page
      is printed. One fact, once per screen. */
-  const shownPages = latestBegin === -1 ? [] : [openEntries[0]];
-  const morePages = openEntries.length - shownPages.length;
+  /* v675 - THE BOOK PRINTS NO PAGE AT ALL (parent ruling, 5 Dec 2026): its header keeps the chapter, the place, the age, the
+     month and the count, and the begin line's sentence is dropped because the diary below prints it as its own dated entry.
+     The count is the chapter's own, from the same walk as the spine, so the two figures on this card agree. */
+  const chapterPages = counts.get(chapter.id) || 0;
+  const morePages = chapterPages;
+  const beginKey = dateKey(beginEntry);
+  const startYear = beginKey == null ? null : Math.floor(beginKey / 12);
+  /* a journal entry keeps the year and the age it was written at; the month is not always recorded, and the header prints the
+     month only where the record has one rather than inventing January. */
+  const startMonth = beginEntry && Number(beginEntry.month) ? Number(beginEntry.month) : null;
+  const startAge = beginEntry && beginEntry.age != null && Number.isFinite(Number(beginEntry.age)) ? Number(beginEntry.age)
+    : (startYear == null ? null : Math.max(0, startYear - Number((S.player && S.player.birthYear) || S.birthYear || startYear)));
+  const whenLine = startYear == null ? '' : `${startMonth ? `${MONTH_NAMES[(startMonth - 1) % 12]} ` : ''}${startYear}${startAge == null ? '' : ` · age ${startAge}`}`;
 
   const currentIdx = Math.max(0, LIFE_CHAPTERS.findIndex(c => c.id === chapter.id));
   return `
@@ -967,14 +998,10 @@ function renderChapterShelfHtml(S, chapter) {
         <div class="shelf-open-kicker">Now reading</div>
         <h3 class="shelf-open-title">${esc(chapter.name)}</h3>
         <p class="shelf-open-meaning">${esc(chapter.place || chapter.meaning)}</p>
+        ${whenLine ? `<div class="muted mono shelf-open-when">${esc(whenLine)}</div>` : ''}
         <div class="shelf-pages">
-          ${shownPages.length ? shownPages.map(e => `
-            <div class="shelf-page cat-${esc(e.category || 'life')}">
-              <span class="muted mono shelf-page-date">${e.month ? `${esc(MONTH_NAMES[(e.month - 1) % 12].slice(0, 3))} ` : ''}${e.year}</span>
-              <span>${esc(countryLevelNarrative(ownYearOff(e), S))}</span>
-            </div>`).join('')
-          : (morePages > 0 ? '' : '<div class="muted" style="padding:6px 0">This chapter has just opened. Its first page is still being written.</div>')}
-          ${morePages > 0 ? `<div class="muted shelf-more">… and ${morePages} more page${morePages === 1 ? '' : 's'} in the record below.</div>` : ''}
+          ${morePages > 0 ? `<div class="muted shelf-more">… and ${morePages} more page${morePages === 1 ? '' : 's'} in the record below.</div>`
+            : '<div class="muted" style="padding:6px 0">This chapter has just opened. Its first page is still being written.</div>'}
         </div>
       </div>
     </div>

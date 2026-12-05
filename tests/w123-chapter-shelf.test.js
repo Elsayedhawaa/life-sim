@@ -26,7 +26,8 @@ const html2 = renderLifeTabHtml(s);
 const openBook = html2.split('shelf-open')[1].split('</div>\n    </div>\n  `')[0];
 assert.ok(html2.includes('A new chapter begins:'), 'begin line recorded');
 const openPart = html2.split('shelf-pages')[1].split('Life Journal')[0];
-assert.ok(openPart.includes('A new chapter begins:'), 'open book opens on the begin line');
+/* parent ruling, 5 Dec 2026: the book keeps the header and prints no page; the diary prints the begin line. */
+assert.ok(!openPart.includes('A new chapter begins:'), 'the open book prints no page, the diary prints the begin line');
 assert.ok(!openPart.includes('reading prize'), 'childhood entries stay on their own spine');
 
 /* Spines are not buttons: no data-action inside the shelf row. */
