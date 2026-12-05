@@ -307,6 +307,23 @@ export function freezeLeaseRents(S) {
   return n;
 }
 
+/* v676ap - THE DEPOSIT LINE NAMES THE RENT IT WAS TAKEN AT. "Held since signing" was true and told a player nothing
+   they could check: the figure was a lump with no rent behind it, and a month later there was nothing on screen to
+   hold it against. A deposit is a number of months' rent at the rent the lease was signed at, so the line prints those
+   months and that rent. It is never today's rent: a reindexed rent is not what the money was, which is why the stored
+   rentAtSigningLocal wins whenever the save has it. A save written before that field existed derives the signing rent
+   from the amount and the months the tenancy was signed for, and returns nothing rather than guess when either is
+   missing. The diary agrees: the move-in line for the Katameya villa reads "140,086 EGP deposit (2 months' rent) ...
+   at 70,043 EGP/month". */
+export function depositAtSigning(dep) {
+  if (!dep || !dep.held) return null;
+  const months = Number(dep.months) || 0;
+  const stored = Number(dep.rentAtSigningLocal);
+  if (Number.isFinite(stored) && stored > 0) return { months, rentLocal: Math.round(stored), stored: true };
+  if (months > 0 && Number(dep.amountLocal) > 0) return { months, rentLocal: Math.round(Number(dep.amountLocal) / months), stored: false };
+  return null;
+}
+
 /* P4 - A HEADLINE THAT FALLS ON LOAD SAYS WHY, ONCE. Held tenant deposits used to count as the player's own money. They now count as what
    is owed back, so net worth on an old save drops by exactly the deposits held, with cash unchanged. The line says that, in the
    diary, the first time the save is read after the update. S.housing.depositLiabilityNoted is written the first time and never

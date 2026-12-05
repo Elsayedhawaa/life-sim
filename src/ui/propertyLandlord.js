@@ -10,13 +10,22 @@ import { getCountry, countryNameInSentence, formatMoney } from '../data/countrie
 import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
-  landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, tenantSearchFor, tenantCandidateList, tenantPayNeededNative, TENANT_MAX_RENT_SHARE, marketStateFor, voidMonthCostLocal, homeSaleQuote, rentAffordability,
+  landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, tenantSearchFor, tenantCandidateList, tenantPayNeededNative, TENANT_MAX_RENT_SHARE, marketStateFor, voidMonthCostLocal, homeSaleQuote, depositAtSigning, rentAffordability,
   leaseRenewalDeadline
 } from '../systems/propertyLandlord.js';
 
 function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* v676ap - A DEPOSIT IS A NUMBER OF MONTHS' RENT, SO THE LINE SAYS THE MONTHS IN WORDS. One month's, two months',
+   spelled out; a figure that is not a whole number of months keeps its digits rather than pretending to be words. */
+function monthsOfRentWord(months) {
+  const n = Number(months) || 0;
+  const words = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+  const count = n >= 1 && n <= 6 && Number.isInteger(n) ? words[n] : String(n);
+  return `${count} ${n === 1 ? "month's" : "months'"} rent`;
 }
 
 /* A line chart of the rent index, drawn from the real recorded
@@ -156,8 +165,11 @@ function renderTenantCardHtml(S, prop) {
       </div>`;
   }
 
+  /* v676ap - the deposit names the months and the rent it was taken at, so a change to it next month can be checked
+     against a figure that was already on the card. It prints the signing rent, never today's. */
+  const atSigning = sum.deposit.held ? depositAtSigning(sum.deposit) : null;
   const depositLine = sum.deposit.held ? `
-    <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong> <span class="muted">(held since signing)</span></div>`
+    <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong><span class="muted">${atSigning && atSigning.rentLocal ? `, ${esc(monthsOfRentWord(atSigning.months))} when the lease was signed at ${esc(formatMoney(atSigning.rentLocal, S.country))} a month` : ', held since signing'}</span></div>`
     : (st ? `<div style="margin:6px 0"><strong>Deposit dispute waiting:</strong> <span class="muted">${esc(st.tenantName)} left, damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`
     : `<div style="margin:6px 0"><span class="muted">No deposit held on this property.</span></div>`);
 
