@@ -59,7 +59,7 @@ function checkSlip(label, S) {
     counted++;
   }
   /* Whole statement: every printed row with a number, added with its sign,
-     equals the printed Monthly Net Cashflow. A number that is printed and
+     equals the printed Left over this month. A number that is printed and
      counted nowhere, or counted and not printed, breaks this. */
   const totalAt = html.indexOf('doc-slip-total');
   assert.ok(totalAt > 0, `${label}: the slip has no net total`);

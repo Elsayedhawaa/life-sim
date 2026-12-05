@@ -26,7 +26,7 @@ assert.ok(heldAfter, 'the statement for that month is there after the reload');
 assert.deepEqual(heldAfter, heldBefore, 'and it is the same record, field for field');
 const printedFromStore = upToNetWorth(docs.renderMonthlyStatementHtml(R, heldAfter));
 assert.equal(printedFromStore, printedOnScreen, 'and it prints identically to what the screen showed after the roll');
-assert.ok(/Monthly Net Cashflow/.test(printedFromStore) && /HOUSEHOLD STATEMENT/.test(printedFromStore) && printedFromStore.includes('6/1998'), 'it is a whole statement for 6/1998');
+assert.ok(/Left over this month/.test(printedFromStore) && /HOUSEHOLD STATEMENT/.test(printedFromStore) && printedFromStore.includes('6/1998'), 'it is a whole statement for 6/1998');
 
 /* a second month on the reloaded life: both held, oldest first, and the first one is unchanged */
 closeScene(R);

@@ -466,6 +466,27 @@ export function renderMarriageContractHtml(S, contract) {
   `;
 }
 
+/* v676q3 - WHAT ELSE MOVED YOUR CASH THIS MONTH. The slip is the settlement's bill: its total is the settlement's net, and
+   the month can also have money in or out that the settlement never posted (a company dividend, an inheritance, a deposit
+   returned to a tenant, something the player bought, money moved out of savings). Each of those is named here as its own
+   stored amount, so the total plus these lines is the month's cash movement. A category with no plain name falls back to the
+   row's own label, so nothing is ever folded into an unnamed remainder. */
+const OUTSIDE_GROUP = {
+  shopping: 'Things you bought',
+  investment: 'Investments you bought or sold',
+  bank: 'Money moved between your own accounts',
+  loan: 'Loan payments you made yourself',
+  business: 'Business money you moved yourself',
+  car: 'Car costs you paid',
+  health: 'Health costs you paid',
+  education: 'School and study costs you paid',
+  travel: 'Travel you paid for',
+  gift: 'Gifts you gave',
+  fees: 'Fees you paid',
+  housing: 'Housing you paid for yourself',
+  tenant_deposit: 'A deposit you returned to a tenant',
+  general: 'Other payments you made'
+};
 export function computeMonthlyStatement(S) {
   /* v380 - a zero housing or living line reads "0 EGP", never "-0 EGP" (number honesty; design call mine, parent-approved). */
   const sum = S.money.lastMonthSummary || { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0 };
@@ -561,6 +582,28 @@ export function computeMonthlyStatement(S) {
   const printedNet = Math.round(incomeTotal + depositHeld - printedOut);
   const remainder = isMinor ? 0 : Math.round((Number(sum.net) || 0) + revenueDelta - printedNet);
   const netTotal = printedNet + remainder;
+  /* v676q3 - the rows that moved his cash in this month and were not the settlement's. One stored amount per group. */
+  const outside = (() => {
+    const groups = new Map();
+    const named = [];
+    /* A month whose settlement rows carry no tag (a save from before v676q) cannot say which rows the settlement posted, so
+       it names nothing rather than naming the whole settlement as "outside": the same "not known" rule settlementCashNet uses. */
+    const tagged = (Array.isArray(S.ledger) ? S.ledger : []).some(r => r && r.account === 'cash' && r.month === S.month && r.year === S.year && r.settlement === true);
+    if (!tagged) return [];
+    for (const r of (Array.isArray(S.ledger) ? S.ledger : [])) {
+      if (!r || r.account !== 'cash' || r.month !== S.month || r.year !== S.year || r.settlement === true) continue;
+      const amount = Math.round((Number(r.delta) || 0) * 100) / 100;
+      if (!amount) continue;
+      const label = String(r.label || '');
+      if (r.category === 'family' || /^Deposit returned/.test(label)) { named.push({ label, amount, count: 1 }); continue; }
+      const name = OUTSIDE_GROUP[String(r.category || '')] || label;
+      const cur = groups.get(name) || { label: name, amount: 0, count: 0 };
+      cur.amount = Math.round((cur.amount + amount) * 100) / 100;
+      cur.count += 1;
+      groups.set(name, cur);
+    }
+    return named.concat([...groups.values()]).filter(i => i.amount !== 0);
+  })();
   // v2.7: every income line names its source in plain words — never a bare
   // "(Salary, Enterprise, Rentals, Yields)" lump, and never a bare "salary"
   // for a schoolboy. A minor's only recurring income is pocket money from
@@ -641,7 +684,7 @@ export function computeMonthlyStatement(S) {
     payrollDeductions: sum.payrollDeductions, businessTax: sum.businessTax,
     taxNote: sum.tax > 0 && sum.payrollDeductions == null,
     housing: sum.housing, household, businesses,
-    support: sum.support, debt: sum.debt, serviceCharge, remainder, netTotal, feeCharges
+    support: sum.support, debt: sum.debt, serviceCharge, remainder, netTotal, outside, feeCharges
   };
 }
 
@@ -704,7 +747,7 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
       ${st.serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home service charges</span><strong class="figs">\u2212${money(st.serviceCharge)}</strong></div>` : ''}
       ${st.remainder !== 0 ? `<div class="doc-slip-row"><span>Other settled items</span><strong class="figs">${st.remainder > 0 ? '+' : '\u2212'}${money(Math.abs(st.remainder))}</strong></div>` : ''}
       <div class="doc-slip-total">
-        <span>Monthly Net Cashflow</span>
+        <span>Left over this month</span>
         <strong class="figs ${st.netTotal >= 0 ? 'text-good' : 'text-bad'}">${st.netTotal >= 0 ? '+' : ''}${money(st.netTotal)}</strong>
       </div>
       ${(() => {
@@ -714,7 +757,7 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
           + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))} (school year ${esc(String(c.schoolYear))}), ${c.payer === 'family' ? "paid from your family's savings" : c.payer === 'self' ? 'paid from your own money' : 'waived: neither you nor your family could pay it'}</span><strong class="figs">${c.payer === 'waived' ? 'waived' : money(Math.round(Number(c.amount) || 0), c.country)}</strong></div>`).join('')
           + `<div class="muted" style="margin-top:4px">The school fee is charged once, in the month the school year rolls over, so it is not divided into monthly amounts. Anything taken from your own money has already left your cash.</div>`;
       })()}
-      ${opts.held ? `<div class="muted" style="padding:8px 0 2px">Payments you made during the month, and deposits returned, are in the ledger, not on this statement.</div>` : (() => {
+      ${(st.outside && st.outside.length) ? `<div class="muted" style="padding:8px 0 2px">Your cash also moved ${st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) > 0 ? '+' : '\u2212'}${money(Math.abs(Math.round(st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) * 100) / 100))} this month, outside this bill: ${st.outside.map(i => `${esc(String(i.label))}${i.count > 1 ? ` (${i.count} lines)` : ''} ${i.amount > 0 ? '+' : '\u2212'}${money(Math.abs(i.amount))}`).join('; ')}. Every line is in the ledger.</div>` : opts.held ? `<div class="muted" style="padding:8px 0 2px">Payments you made during the month, and deposits returned, are in the ledger, not on this statement.</div>` : (() => {
         /* P4 - WHAT MOVED YOUR NET WORTH, by component, under the statement. Each row is one of the named parts net worth is made of,
            and the rows add up to the change in the figure the game reports: if they did not, this block would be wrong, not the number.
            "Owed to you" is shown at what it is counted at, with the face value beside it when the two differ.

@@ -1288,6 +1288,8 @@ export function isHeldStatement(x) {
   if (!h || typeof h !== 'object' || !num(h.hh) || !num(h.baseHousehold) || !rows(h.shape)) return false;
   const b = x.businesses;
   if (b != null && (typeof b !== 'object' || !num(b.total) || !rows(b.lines) || (b.other != null && (typeof b.other !== 'object' || !num(b.other.amount))))) return false;
+  if (x.outside != null && !(Array.isArray(x.outside) && x.outside.every(i => i && typeof i === 'object'
+    && typeof i.label === 'string' && num(i.amount) && (i.count == null || (Number.isInteger(i.count) && i.count > 0))))) return false;
   if (!Array.isArray(x.feeCharges)) return false;
   return num(x.incomeTotal) && num(x.depositHeld) && num(x.serviceCharge) && num(x.remainder) && num(x.netTotal);
 }
