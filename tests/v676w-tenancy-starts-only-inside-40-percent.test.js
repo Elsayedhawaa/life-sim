@@ -58,7 +58,9 @@ assert.equal(TENANT_MAX_RENT_SHARE, 0.4, 'the share is 40%');
 
 /* (c) nobody can afford it: no candidates, no tenancy, and the card says what rent the home would take and what pay that needs */
 {
-  const { S, p } = life('egy', 900000);
+  /* v676y - with the senior titles in the pool a 900,000 EGP flat in Egypt is lettable again, so the fixture for "nobody can take it
+     on" is a dearer home: 4m EGP lets for 11,025 and needs 27,563 a month against a board top of 10,059. */
+  const { S, p } = life('egy', 4000000);
   assert.equal(tenantCandidateList(S, p).length, 0, 'no candidate at this rent');
   const r = openTenantSearch(S, p);
   assert.equal(r.ok, false, 'the search refuses');
