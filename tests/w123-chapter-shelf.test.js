@@ -53,5 +53,10 @@ assert.ok(m && Number(m[1]) >= 1, 'current chapter carries the recorded pages');
 for (const seg of legRow.split('shelf-spine').slice(1)) {
   if (seg.includes('spine-past')) assert.ok(!/\d+ page/.test(seg), 'past spines claim no count the record cannot prove');
 }
-assert.ok(legHtml.split('shelf-pages')[1].split('Life Journal')[0].includes('Born in Egypt in 1970'), 'legacy entries read under the current chapter');
+/* P4c ruling: the open book does not reprint a page the diary prints below it, so the legacy entry is counted
+   in the open book and read once, in the diary. */
+const legOpen = legHtml.split('shelf-pages')[1].split('Life Journal')[0];
+assert.ok(!legOpen.includes('Born in Egypt in 1970'), 'legacy entries are not reprinted in the open book');
+assert.ok(/… and \d+ more page/.test(legOpen), 'the legacy chapter counts the pages it holds');
+assert.ok(legHtml.split('Life Journal')[1].includes('Born in Egypt in 1970'), 'legacy entries read under the current chapter, in the diary');
 console.log('ok w123 legacy fallback');

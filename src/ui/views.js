@@ -930,7 +930,12 @@ function renderChapterShelfHtml(S, chapter) {
      like a chapter, opening on its begin line when one is recorded. */
   const latestBegin = journal.findIndex(j => BEGIN.test(j.text));
   const openEntries = (latestBegin === -1 ? journal : journal.slice(0, latestBegin + 1)).slice().reverse();
-  const shownPages = openEntries.slice(0, 6);
+  /* P4c - THE OPEN BOOK DOES NOT REPRINT WHAT THE DIARY PRINTS BELOW IT. It used to show the chapter's first six
+     pages, which were also the diary's pages: one recorded page read twice on one screen, and the six never moved,
+     so a chapter opened in June still showed June's lines and June's takings in August. The open book now says where
+     the chapter stands - its begin line and how many pages it holds - and the diary below is the only place a page
+     is printed. One fact, once per screen. */
+  const shownPages = latestBegin === -1 ? [] : [openEntries[0]];
   const morePages = openEntries.length - shownPages.length;
 
   const currentIdx = Math.max(0, LIFE_CHAPTERS.findIndex(c => c.id === chapter.id));
@@ -968,7 +973,7 @@ function renderChapterShelfHtml(S, chapter) {
               <span class="muted mono shelf-page-date">${e.month ? `${esc(MONTH_NAMES[(e.month - 1) % 12].slice(0, 3))} ` : ''}${e.year}</span>
               <span>${esc(countryLevelNarrative(ownYearOff(e), S))}</span>
             </div>`).join('')
-          : '<div class="muted" style="padding:6px 0">This chapter has just opened. Its first page is still being written.</div>'}
+          : (morePages > 0 ? '' : '<div class="muted" style="padding:6px 0">This chapter has just opened. Its first page is still being written.</div>')}
           ${morePages > 0 ? `<div class="muted shelf-more">… and ${morePages} more page${morePages === 1 ? '' : 's'} in the record below.</div>` : ''}
         </div>
       </div>
