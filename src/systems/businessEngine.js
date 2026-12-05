@@ -84,6 +84,10 @@ export const BUSINESS_STRETCHED_HOURS = OWNER_STRETCHED_HOURS;
    cost figures the player sees before launching are the same rule the
    P&L charges after. v2.17: no estimate is shown before launch. */
 export const BUSINESS_PART_TIME_REV_MULT = 0.6;
+/* v689 - what a stock trade spends beyond the stock itself, as a share of its takings: the reference pitch's own 1,522 on
+   the 39,530 the pitch is priced at, 3.85%. Read off the reference rung and applied to takings at every rung, so a 6 m2 pitch
+   and a 45 m2 shop pay the same share and the pitch's own figure is exactly what it was. */
+export const TRADE_COST_SHARE_OF_TAKINGS = 1522 / 39530;
 
 /* The share of a full-time wage bill an owner-run part-time shop pays: the hours ratio, from the two constants. */
 /* v669 RULING (parent, 4 Dec 2026): PART TIME IS CUT ONCE. A footfall shop launched now already opens a smaller rota in part time
@@ -1762,6 +1766,8 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     shelfV671: true,
     /* v673 - a shop launched now is staffed by mode for every trade (launchOpeningRoster), so its roster is already the part-time roster and the wage row is not cut again */
     rotaByModeV673: !!launchOpen,
+    /* v689 - a shop launched now pays trade cost on what it buys, not on the door its launch was priced against */
+    tradeCostV689: !!launchOpen,
     /* v666 RULING (parent, 4 Dec 2026): brand follows customers served only for FOOTFALL trades (cafe, retail, salon, restaurant).
        Law, clinic and gym keep the profit-based brand: items a month is not a measure for a high-price, low-volume trade, and
        giving a law firm the customers rule cut its brand-driven takings (egy law year-1 pre-tax 19.5% against the 22-36% band). */
@@ -2549,7 +2555,18 @@ export function computeBusinessMonth(S, biz, opts = {}) {
           refOverheads = businessOverheads(S, { premises: { kind: 'rented', label: ref.label, monthlyRentLocal: ref.monthlyRentLocal, areaM2: ref.areaM2, conditionPct: 90 }, typeId: biz.typeId, country: biz.country, figuresCurrency: biz.figuresCurrency || biz.country }, { takings: assumedRev, goods: 0 }).total;
         } catch (e) { refOverheads = 0; }
       }
-      tradeCost = Math.max(0, Math.round(((Number(otherBase) || 0) - refOverheads) * servedShareV687));
+      /* v689 RULING (parent, 5 Dec 2026): TRADE COST FOLLOWS WHAT THE TRADE BUYS, NOT THE DOOR THE LAUNCH WAS PRICED ON.
+         The stall paid 1,522 of trade cost on a 6 m2 pitch (3.9% of takings, 253 a square metre) and 56,127 on a 45 m2 shop
+         (18.9% of takings, 1,247 a square metre): one trade, one line, five times the cost per square metre, because the
+         figure was the catalogue's remainder scaled by the modelled door. Nothing a greengrocer buys gets five times dearer
+         because the shop is bigger. So trade cost is a share of what the shop actually buys - the stock it sold - at the rate
+         the reference pitch itself pays, the one rung whose cost is the trade at the size it was modelled: 1,522 on 24,610 of
+         purchases, 6.18%. Applied to purchases it lands at the same share of takings on every rung, and the pitch's own figure
+         does not move. What the fee is made of - market fees, bags, ice, transport of stock, waste - is not sourced in this
+         repo; the rate is anchored to the reference pitch until a composition is cited. */
+      tradeCost = biz.tradeCostV689 === true
+        ? Math.max(0, Math.round(TRADE_COST_SHARE_OF_TAKINGS * (Number(biz.monthlyRev) || 0) * servedShareV687))
+        : Math.max(0, Math.round(((Number(otherBase) || 0) - refOverheads) * servedShareV687));
       tradeCostOut = tradeCost;
     }
     other = Math.max(0, Math.round(stockLine + tradeCost + oh.total + (cat ? cat.cogsDelta : 0)));
