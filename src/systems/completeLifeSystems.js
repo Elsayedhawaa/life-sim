@@ -95,7 +95,7 @@ import { tickCommute } from './commute.js';
 import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
-import { settleDepositOnSale, homeSaleQuote, effectiveMonthlyRentNative } from './propertyLandlord.js';
+import { settleDepositOnSale, homeSaleQuote, effectiveMonthlyRentNative, writeStoredRent } from './propertyLandlord.js';
 import { FURNISHABLE_KEYS } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal } from './economyEngine.js';
@@ -229,7 +229,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   { moveIn: finish.canLive && opts.moveIn !== false });
   if (!res.ok) return res;
   const prop = res.prop;
-  prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop);
+  writeStoredRent(S, prop); /* v676aw - one writer for the stored rent */
 
   /* Check Automatic Investor Golden Visa / Saudi 4M SAR Premium Residency Triggers! */
   checkRealEstateResidencyUnlocks(S, prop);
@@ -294,7 +294,7 @@ export function upgradePropertyFinishing(S, propId, targetFinishId) {
 
   prop.finishing = nextF.id;
   addPropertyGrowthNative(S, prop, Math.round((Number(prop.nativeValue) || 0) * diffMult * 0.85));
-  prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop); /* v646 - one rent owner; was a typed 6.8% x the finish */
+  writeStoredRent(S, prop); /* v676aw - one writer for the stored rent; was a typed 6.8% x the finish */
 
   if (nextF.canLive && S.housing.mode !== 'owned' && prop.country === S.country) {
     closePlayerLease(S);
@@ -2905,7 +2905,7 @@ export function togglePropertyTenantMode(S, propId) {
   if(prop.landlord?.tenant||prop.landlord?.deposit?.held||prop.landlord?.depositSettlement?.status==='pending')return{ok:false,msg:'End the existing tenancy and settle its deposit before changing lease type.'};
   prop.tenantMode = prop.tenantMode === 'short_term' ? 'long_term' : 'short_term';
   prop.rentedOut = S.housing.currentHomeId !== prop.id;
-  prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop); /* v646 - one rent owner (the short-let premium is inside it); was a typed 6.8% and a typed 1.36 */
+  writeStoredRent(S, prop); /* v676aw - one writer for the stored rent (the short-let premium is inside it) */
   return {
     ok: true,
     msg: `${prop.name}: ${prop.tenantMode === 'short_term' ? 'Short-Term Holiday / Executive Let (+36% Yield)' : 'Long-Term Family Lease (Low Wear)'}`
@@ -3261,7 +3261,7 @@ export function tickMegaSystemsMonthly(S) {
           nativeMonthlyInstallment: 0,
           monthsLeft: 0
         };
-        newProp.nativeMonthlyRent = (fin.rentMult || 0) > 0 ? effectiveMonthlyRentNative(S, newProp) : 0;
+        if ((fin.rentMult || 0) > 0) writeStoredRent(S, newProp); /* v676aw - one writer for the stored rent */
         S.housing.properties.push(newProp);
         land.buildProject = null;
         S.housing.lands = S.housing.lands.filter(x => x.id !== land.id);

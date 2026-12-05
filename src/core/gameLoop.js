@@ -1,7 +1,7 @@
 import { queueChildhoodDecisions, restoreChildhoodScene } from '../systems/childhoodScenes.js';
 import { refreshGoalsProgress, migrateGoalDoneFromStages } from '../systems/goalFacts.js';
 import { setPropertyValueLocal } from '../systems/propertyValue.js';
-import { freezeLeaseRents, announceHeldDeposits, snapshotTenantPay, announceTenantPayRewrite, computeMarketState } from '../systems/propertyLandlord.js';
+import { freezeLeaseRents, alignStoredRentToLease, announceHeldDeposits, snapshotTenantPay, announceTenantPayRewrite, computeMarketState } from '../systems/propertyLandlord.js';
 export { refreshGoalsProgress };
 import {restoreSpouseConversation,spouseConversationCurrent} from '../systems/spouseAutonomy.js';
 import { discretionaryLock } from './discretionary.js';
@@ -474,6 +474,7 @@ export function loadGameFromStorage() {
         const announced = announcePropertyReprice(parsed);
         /* A let home whose lease carries no signed rent takes the rent it pays today, silently: it moves no figure. */
         const leasesFrozen = freezeLeaseRents(parsed);
+        try { alignStoredRentToLease(parsed); } catch (_) { /* the stored rent copy is not worth a failed load */ }
         /* Held tenant deposits became a liability: the headline drops on an old save, so the diary says why, once. */
         const depositsSaid = announceHeldDeposits(parsed);
         const payRewritten = announceTenantPayRewrite(parsed, tenantPayBefore);

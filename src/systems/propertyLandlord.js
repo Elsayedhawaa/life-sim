@@ -293,12 +293,59 @@ export function freezeLegacyLeaseRent(S, prop, rentInForceNative) {
     : (Number(L.lastRentNative) > 0 ? Math.round(Number(L.lastRentNative)) : Math.round(effectiveMonthlyRentNative(S, prop)));
   const frozenNative = chargedLastMonth;
   L.lease.rentNative = frozenNative;
+  prop.nativeMonthlyRent = frozenNative; /* v676aw - the copy follows the rent the lease stands at */
   L.lease.signedYear = L.lease.signedYear || S.year;
   L.lease.legacyRentFrozen = { year: S.year, month: S.month };
   const localRent = Math.round(convertCurrency(frozenNative, prop.country || S.country, S.country, S.year));
   /* v676b - a lease frozen on load is a repair of stored data, not a moment in his life: the words go to the repair log. */
   noteRepair(S, `The rent on ${prop.name} is fixed at ${formatMoney(localRent, S.country)} a month for the rest of this lease: it is what ${L.tenant.name} is being charged now, and it changes only when the lease is renewed.`, 'legacy-lease-rent-frozen:' + prop.name);
   return 1;
+}
+
+/* v676aw - ONE RENT, ONE WRITER. The rent in force is lease.rentNative; prop.nativeMonthlyRent is the copy the property
+   screens and the purchase path read. The copy used to be written from five places and from a purchase-time typed yield, so
+   his save carried 6,009 / 21,266 / 73,513 against rents of 2,202 / 3,333 / 9,250: an eight-times error nothing on screen
+   could explain. Every write of the rent now goes through here, and the copy is always the rent the lease stands at. */
+export function writeRentInForce(S, prop, rentNative) {
+  const n = Math.round(Number(rentNative) || 0);
+  const L = normalizeLandlordState(S, prop);
+  if (n > 0) {
+    L.lease = L.lease || {};
+    L.lease.rentNative = n;
+  }
+  prop.nativeMonthlyRent = n > 0 ? n : 0;
+  return prop.nativeMonthlyRent;
+}
+
+/* v676aw - A HOME WITH NO TENANT STORES THE RENT IT WOULD LET FOR; a let home stores the rent it stands at. Every screen and
+   purchase path writes through here, so the stored copy cannot be set from anything but one of those two numbers. */
+export function writeStoredRent(S, prop) {
+  const L = normalizeLandlordState(S, prop);
+  if (L.tenant && prop.tenantMode !== 'short_term' && Number(L.lease && L.lease.rentNative) > 0) {
+    return writeRentInForce(S, prop, L.lease.rentNative);
+  }
+  prop.nativeMonthlyRent = Math.round(effectiveMonthlyRentNative(S, prop));
+  return prop.nativeMonthlyRent;
+}
+
+/* v676aw - THE STORED COPY IS ALIGNED ONCE, AT LOAD, TO THE RENT THE LEASE STANDS AT, AND SAID NOWHERE. Nothing a player can
+   see changes: the card, the arrears path and the ledger all read the lease. The land alignment writes no line either, for
+   the same reason, and this runs once per save the way it does. */
+export function alignStoredRentToLease(S) {
+  if (!S || !S.housing || !Array.isArray(S.housing.properties)) return 0;
+  S.migrations = S.migrations || {};
+  if (S.migrations.v676RentAlignment) return 0;
+  S.migrations.v676RentAlignment = true;
+  let n = 0;
+  for (const prop of S.housing.properties) {
+    const L = prop && prop.landlord;
+    const rent = Math.round(Number(L && L.lease && L.lease.rentNative) || 0);
+    if (!L || !L.tenant || !(rent > 0)) continue;
+    if (Number(prop.nativeMonthlyRent) === rent) continue;
+    prop.nativeMonthlyRent = rent;
+    n += 1;
+  }
+  return n;
 }
 
 export function freezeLeaseRents(S) {
@@ -695,6 +742,7 @@ export function signTenant(S, prop, cand, opts = {}) {
   if (S.housing) S.housing.depositLiabilityNoted = true;
   L.deposit = { months: depositMonths, amountLocal: depositLocal, rentAtSigningLocal: Math.round(convertCurrency(rentNative, countryId, S.country, S.year)), held: true, returnedLocal: 0, keptLocal: 0 };
   L.lease = { termMonths: 12, monthsLeft: 12, count: (L.lease?.count || 0) + 1, renewalOffered: false, rentNative: Math.round(rentNative), signedYear: S.year };
+  writeRentInForce(S, prop, Math.round(rentNative)); /* v676aw - the stored rent is the rent signed */
   if (prop.rentStaleValue) delete prop.rentStaleValue;
   L.voidMonths = 0;
   const depositLabel = `Deposit from ${person.fullName}, ${prop.name} (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent, held)`;
@@ -808,7 +856,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
      prints a stored rent the lease does not charge. */
   /* v645 - the stored figure is the rent the tenant is charged: written from effectiveMonthlyRentNative, the one owner, so no screen or
      income line can read a pre-condition, pre-cycle number as "the rent". */
-  prop.nativeMonthlyRent = effectiveMonthlyRentNative(S, prop);
+  writeRentInForce(S, prop, effectiveMonthlyRentNative(S, prop));
   /* what the home would let for now, kept apart from the rent in force so a renewal can state both */
   prop.marketRentNative = marketMonthlyRentNative(S, prop);
 
@@ -1715,6 +1763,7 @@ export function correctedRentAtLeaseEvent(S, prop, L = normalizeLandlordState(S,
   delete prop.rentStaleValue;
   if (!(after > 0) || after === before) return null;
   L.lease.rentNative = Math.round(after);
+    writeRentInForce(S, prop, L.lease.rentNative);
   const cid = prop.country || S.country;
   const beforeLocal = Math.round(convertCurrency(before, cid, S.country, S.year));
   const afterLocal = Math.round(convertCurrency(after, cid, S.country, S.year));
@@ -1772,6 +1821,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     const roll = rand(S);
     if (roll < acceptProb) {
       L.lease.rentNative = Math.round(effectiveMonthlyRentNative(S, prop) * (1 + pct / 100)); L.lease.signedYear = S.year;
+    writeRentInForce(S, prop, L.lease.rentNative);
       L.lease.monthsLeft = 12;
       L.lease.renewalOffered = false;
       /* v676t - THE CYCLE GOES IN THE KEY. A new term is a new cycle, so a renewal answered in one term cannot
@@ -1784,6 +1834,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     if (rand(S) < 0.5) {
       const halfPct = Math.max(1, Math.round(pct / 2));
       L.lease.rentNative = Math.round(effectiveMonthlyRentNative(S, prop) * (1 + halfPct / 100)); L.lease.signedYear = S.year;
+    writeRentInForce(S, prop, L.lease.rentNative);
       L.lease.monthsLeft = 12;
       L.lease.renewalOffered = false;
       /* v676t - THE CYCLE GOES IN THE KEY. A new term is a new cycle, so a renewal answered in one term cannot
@@ -1807,6 +1858,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     if (!(carryNative > 0)) return { ok: false, msg: `${t.name} has no pay to carry a rent from.` };
     const marketLocal = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
     L.lease.rentNative = carryNative;
+    writeRentInForce(S, prop, L.lease.rentNative);
     L.lease.monthsLeft = 12;
     L.lease.renewalOffered = false;
     /* v676t - THE CYCLE GOES IN THE KEY. A new term is a new cycle, so a renewal answered in one term cannot
