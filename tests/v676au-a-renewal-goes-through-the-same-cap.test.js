@@ -21,7 +21,8 @@ const strip = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.ok(/Their pay does not carry 17,624 EGP\/mo/.test(card), 'and says why');
   const r = renewLease(S, prop.id, 'same');
   assert.equal(r.ok, false, 'the writer refuses the same-rent renewal too, so no route can sign it');
-  assert.match(r.msg, /cannot carry 17,624 EGP a month: their pay supports/, r.msg);
+  /* v676cj - the rule is said in one sentence on both paths, so the pin follows the sentence, not the route */
+  assert.match(r.msg, /Luke Walker earns 7,725 EGP a month: 17,624 EGP rent is more than 40% of that\./, r.msg);
   assert.equal(normalizeLandlordState(S, prop).lease.monthsLeft <= 0, true, 'and the lease is still waiting for an answer');
 }
 

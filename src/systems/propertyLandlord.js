@@ -748,7 +748,7 @@ export function signTenant(S, prop, cand, opts = {}) {
   const rentNative = effectiveMonthlyRentNative(S, prop);
   const need = rentNative / TENANT_MAX_RENT_SHARE;
   if (!(cand.wageNative >= need)) {
-    return { ok: false, msg: `${cand.fullName} earns ${formatMoney(cand.wageNative, countryId)} a month: ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} rent is more than ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of that.` };
+    return { ok: false, msg: rentOverLineSentence(S, prop, { name: cand.fullName, rentLocal: effectiveMonthlyRentLocal(S, prop), payLocal: Number(cand.payLocal) > 0 ? cand.payLocal : Math.round(convertCurrency(cand.wageNative, countryId, S.country, S.year)) }) };
   }
   const jobTitle = cand.jobTitle;
   const employer = cand.employer;
@@ -1271,6 +1271,13 @@ export function leaseOverReason(S, prop, t) {
 export function carryRentNative(S, prop, t) {
   const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
   return payNative > 0 ? Math.round(payNative * TENANT_MAX_RENT_SHARE) : 0;
+}
+/* v676cj - ONE SENTENCE FOR THE 40% LINE, ON BOTH PATHS. The door said "Luke Walker earns 1,461 GBP a month: 17,624 EGP rent is
+   more than 40% of that." and the renewal said "Luke Walker cannot carry 17,624 EGP a month: their pay supports 3,088 EGP."
+   One rule, two sentences, and a reader could not tell whether the two were measuring the same thing. Both paths print this
+   one now, with both figures in the money the card prints, and the renewal adds the way forward as its own sentence. */
+export function rentOverLineSentence(S, prop, { name, rentLocal, payLocal }) {
+  return `${name} earns ${formatMoney(Math.round(Number(payLocal) || 0), S.country)} a month: ${formatMoney(Math.round(Number(rentLocal) || 0), S.country)} rent is more than ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of that.`;
 }
 export function tenancyOverLine(S, prop, t) {
   /* the tenant's pay is stored in the home's own money; the rent on the card is in the player's. Convert before comparing, or a
@@ -2153,7 +2160,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       ? Math.round(effectiveMonthlyRentLocal(S, prop) * (1 + clamp(Number(raisePct) || 5, 1, 20) / 100))
       : over.rentLocal;
     if (signingLocal > over.maxRentLocal) {
-      return { ok: false, msg: `${t.name} cannot carry ${formatMoney(signingLocal, S.country)} a month: their pay supports ${formatMoney(over.maxRentLocal, S.country)}. Renew at that figure instead.` };
+      return { ok: false, msg: `${rentOverLineSentence(S, prop, { name: t.name, rentLocal: signingLocal, payLocal: over.payLocal })} Renew at ${formatMoney(over.maxRentLocal, S.country)} instead.` };
     }
   }
   if (choice === 'same') {
