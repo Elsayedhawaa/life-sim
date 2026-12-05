@@ -176,7 +176,9 @@ function renderTenantCardHtml(S, prop) {
     tenantLine = `
       <div style="margin:6px 0">
         <strong>No tenant right now.</strong>
-        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'}, no rent coming in, and the empty ${emptyWord(prop)} still costs <strong class="figs">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills.${emptyClause}</span>
+        <span class="muted"> Empty ${sum.voidMonths} month${sum.voidMonths === 1 ? '' : 's'}, no rent coming in, ${voidMonthCostPriced(S, prop)
+          ? `and the empty ${emptyWord(prop)} still costs <strong class="figs">${esc(formatMoney(voidMonthCostLocal(S, prop), S.country))}/mo</strong> in bills.`
+          : `and no floor area is recorded for the empty ${emptyWord(prop)}, so its bills cannot be priced here.`}${emptyClause}</span>
         ${candidatesHtml}
       </div>`;
   }

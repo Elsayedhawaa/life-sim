@@ -391,12 +391,23 @@ export function rentNetOfManagement(S, prop) {
   return { gross, fee: gross - net, net, cutPct: MANAGEMENT_CUT_PCT };
 }
 
-/* The empty-property bills: the country's own basket utilities, so a
-   void month still costs real money. */
+/* v676at - THE EMPTY HOME'S BILLS COME FROM ITS OWN FLOOR AREA. Every empty home was charged the country's basket
+   utilities and nothing else, so a 125 m2 flat and a 140 m2 flat printed the same figure and a 390 m2 villa printed
+   the same one too. Bills follow the size of the home: the basket figure is the price for a reference home, and the
+   home's own floor area scales it from there. A home with no area recorded is not priced at all, because a number
+   invented from the basket would be a claim about a home the game knows nothing about; the card says it cannot price
+   the bills, and the ledger charges nothing for them rather than charge a figure nobody can check. */
+export const BILLS_REFERENCE_AREA_M2 = 100;
+export function voidMonthCostPriced(S, prop) {
+  const area = Number(prop?.areaM2);
+  return Number.isFinite(area) && area > 0;
+}
 export function voidMonthCostLocal(S, prop) {
+  if (!voidMonthCostPriced(S, prop)) return 0;
   const cObj = getCountry(prop.country || S.country);
-  const native = eraLocalCost(cObj.monthlyBasket2026.utilities || 0, prop.country || S.country, S.year);
-  return Math.round(convertCurrency(native, prop.country || S.country, S.country, S.year));
+  const base = eraLocalCost(cObj.monthlyBasket2026.utilities || 0, prop.country || S.country, S.year);
+  const scaled = base * (Number(prop.areaM2) / BILLS_REFERENCE_AREA_M2);
+  return Math.round(convertCurrency(scaled, prop.country || S.country, S.country, S.year));
 }
 
 /* ------------------------------------------------------------------ *

@@ -5,7 +5,7 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 const { renderLandlordSectionHtml } = await import('../src/ui/propertyLandlord.js');
 const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
 const S = createNewLifeState({ country: 'egy', seed: 9, birthYear: 1970, familyTier: 'middle', gender: 'm' }); ensureExtendedState(S); S.year = 1998; S.month = 5; S.player.age = 28;
-const prop = (shape, tenant) => ({ id: 'prop_1', name: 'Villa K', shape, country: 'egy', valueLocal: 2000000, rentedOut: true, tenantMode: 'long_term', conditionPct: 90, monthsLeft: 0,
+const prop = (shape, tenant) => ({ id: 'prop_1', name: 'Villa K', shape, country: 'egy', areaM2: shape === 'villa' ? 200 : 90, valueLocal: 2000000, rentedOut: true, tenantMode: 'long_term', conditionPct: 90, monthsLeft: 0,
   landlord: { tenant, deposit: { months: 0, amountLocal: 0, held: false, returnedLocal: 0, keptLocal: 0 }, lease: { termMonths: 12, monthsLeft: 0, count: 0, renewalOffered: false }, damage: [], pendingMoves: [], voidMonths: 2, monthsSinceMaintenance: 3, baseValueLocal: 2000000, depositSettlement: null } });
 const flat = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 S.housing.properties = [prop('villa', null)];
