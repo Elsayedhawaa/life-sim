@@ -10,7 +10,7 @@ import { getCountry, countryNameInSentence, formatMoney } from '../data/countrie
 import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
-  landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, tenantSearchFor, tenantCandidateList, tenantPayNeededNative, TENANT_MAX_RENT_SHARE, marketStateFor, voidMonthCostLocal, homeSaleQuote, depositAtSigning, rentAffordability,
+  landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, tenantSearchFor, tenantCandidateList, tenantPayNeededNative, TENANT_MAX_RENT_SHARE, marketStateFor, voidMonthCostLocal, voidMonthCostPriced, homeSaleQuote, depositAtSigning, tenancyOverLine, rentAffordability,
   leaseRenewalDeadline
 } from '../systems/propertyLandlord.js';
 
@@ -249,8 +249,23 @@ function renderTenantCardHtml(S, prop) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-evict" data-id="${esc(prop.id)}">Start eviction (${esc(formatMoney(Math.round(sum.rentLocal * law.costRentMonths), S.country))}, ${law.noticeMonths + law.courtMonths} months)</button>`);
   }
   if (t && sum.lease.monthsLeft <= 0) {
-    actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="same">Renew, same rent (${esc(formatMoney(sum.rentLocal, S.country))}/mo)</button>`);
-    actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="raise">Raise rent 5% (they may refuse)</button>`);
+    /* v676au - THE CARD OFFERS WHAT THE RENEWAL WILL ACTUALLY SIGN. A renewal is a new tenancy, so the same 40% line the
+       scene applies applies here: the button carries the capped figure and says why, and a tenant whose pay carries
+       nothing the home can be kept on gets no renew button at all, with the reason where the button would be. */
+    const over = tenancyOverLine(S, prop, t);
+    if (over.over || !(over.payLocal > 0)) {
+      if (!(over.payLocal > 0)) {
+        actions.push(`<span class="muted">No pay to renew on: give them three months to find work, or end the tenancy.</span>`);
+      } else if (over.maxRentLocal > 0) {
+        actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="carry">Renew at ${esc(formatMoney(over.maxRentLocal, S.country))}/mo, the most ${esc(t.name)} can carry</button>`);
+        actions.push(`<span class="muted">Their pay does not carry ${esc(formatMoney(over.rentLocal, S.country))}/mo: 40% of it is ${esc(formatMoney(over.maxRentLocal, S.country))}.</span>`);
+      } else {
+        actions.push(`<span class="muted">${esc(t.name)}'s pay carries no rent at all, so this tenancy cannot be renewed.</span>`);
+      }
+    } else {
+      actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="same">Renew, same rent (${esc(formatMoney(sum.rentLocal, S.country))}/mo)</button>`);
+      actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="raise">Raise rent 5% (they may refuse)</button>`);
+    }
     actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="sell">Sell with tenant in place · pays about ${esc(formatMoney(homeSaleQuote(S, prop, { withTenant: true }).netProceeds, S.country))} after fees</button>`);
   }
   if (t) {

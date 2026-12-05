@@ -1463,6 +1463,22 @@ export function leaseRenewalScene(S, prop) {
      lease end - and then it cannot be renewed at a rent its tenant cannot carry. The card says the numbers (their pay, the share, the
      rent the home would let for) and offers the two honest ways out: let them go, or sell with them in place. */
   const line = tenancyOverLine(S, prop, t);
+  /* v676au - A TENANT WITH NO PAY DOES NOT GET A RENEWAL CARD WITH RENT ON IT. The scene offered "renew at the same rent"
+     to a tenant who was out of work, and the renewal then signed a full-rent term nobody could pay. No pay at the lease
+     end is the no-pay path the game already has: time to find work, or the end of the tenancy. */
+  if (!(line.payLocal > 0)) {
+    return decorateLandlordScene(S, {
+      key: `lease_renew_${prop.id}_${l.count}`,
+      category: 'money',
+      recurring: true,
+      title: `Lease ending, ${prop.name}`,
+      text: `${t.name}'s 12-month lease on ${prop.name} is up, and they have no pay to renew it on. Give them three months to find work, or end the tenancy at the lease end.`,
+      choices: [
+        { label: 'Give them 3 months to find work', effect: () => giveTenantTime(S, prop.id) },
+        { label: `Let them go at the lease end (the ${homeNoun(prop)} stands empty)`, effect: () => endTenancy(S, prop, leaseOverReason(S, prop, t)) }
+      ]
+    }, { kind: 'lease_over', propId: prop.id, tenantId: t.personId, leaseCount: l.count });
+  }
   if (line.over) {
     const marketLocal = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
     const countryName = getCountry(prop.country || S.country).name;
@@ -1711,6 +1727,23 @@ export function renewLease(S, propId, choice, raisePct = 5) {
   const market = marketStateFor(S, prop.country || S.country);
   /* the corrected value is applied once, before the choice, so every way of renewing starts from a rent the game believes */
   correctedRentAtLeaseEvent(S, prop, L);
+  /* v676au - A RENEWAL IS A NEW TENANCY, SO THE 40% LINE APPLIES TO IT. The scene offered "the most the tenant can carry"
+     while the card offered "renew, same rent" for a rent the same tenant could not carry: one rule, two routes, and the
+     card route won because it wrote the lease without asking the question. The check lives here, in the writer both
+     routes call, so no route can sign a term the door would have refused. A tenant with no pay does not renew at all:
+     they take the no-pay path, three months to find work or the end of the tenancy. */
+  if (choice === 'same' || choice === 'raise') {
+    const over = tenancyOverLine(S, prop, t);
+    if (!(over.payLocal > 0)) {
+      return { ok: false, msg: `${t.name} has no pay, so this lease cannot be renewed at a rent. Give them three months to find work, or end the tenancy.` };
+    }
+    const signingLocal = choice === 'raise'
+      ? Math.round(effectiveMonthlyRentLocal(S, prop) * (1 + clamp(Number(raisePct) || 5, 1, 20) / 100))
+      : over.rentLocal;
+    if (signingLocal > over.maxRentLocal) {
+      return { ok: false, msg: `${t.name} cannot carry ${formatMoney(signingLocal, S.country)} a month: their pay supports ${formatMoney(over.maxRentLocal, S.country)}. Renew at that figure instead.` };
+    }
+  }
   if (choice === 'same') {
     L.lease.monthsLeft = 12;
     L.lease.renewalOffered = false;
