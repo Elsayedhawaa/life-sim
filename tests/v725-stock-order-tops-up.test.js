@@ -17,12 +17,15 @@ const open=(c)=>{const s=createNewLifeState({country:c,seed:5});ensureExtendedSt
 /* The Cairo cafe sells about half its capacity, so after a month there is stock left and the next order is only the shortfall. */
 const A=open('egy');companyAction(A.s,A.b,'order','full');settleHouseholdMonth(A.s);
 const left=Math.round(A.t.stock);assert.ok(left>0,'the Cairo cafe ends the month with stock on the shelf: '+left);
-const r=companyAction(A.s,A.b,'order','full');assert.equal(r.ok,true,'the second order is accepted: '+r.msg);
-assert.equal(A.t.pendingStock,Math.max(0,Math.round(A.t.capacity)-left),'the order is the shortfall to capacity, not another capacity');
-assert.ok(left+A.t.pendingStock<=A.t.capacity+1,'and the shelf is not asked to hold two months at once: '+left+' + '+A.t.pendingStock+' against '+A.t.capacity);
+/* v734 - the target is the lesser of what the trade can make and what its door took, so a shelf that already covers the door is
+   not asked to buy another month. The Cairo cafe holds 2,345 against a door of about 955, so the order is refused and says so. */
+const door=Math.round(Number(A.t.demandLastMonth)||0);assert.ok(door>0,'the Cairo cafe records what its door took: '+door);
+assert.ok(left>=door,'and its shelf already covers that door: '+left+' against '+door);
+const r=companyAction(A.s,A.b,'order','full');assert.equal(r.ok,false,'so a covered shelf is not asked to buy another month: '+(r.msg||''));
+assert.ok(/covers the \d+ a month/.test(r.msg||''),'and the refusal names the door figure: '+r.msg);
 /* A shop that sells its whole capacity every month has an empty shelf and orders what it always ordered. */
 const B=open('gbr');companyAction(B.s,B.b,'order','full');settleHouseholdMonth(B.s);
 assert.equal(Math.round(B.t.stock),0,'the London cafe sells out: '+Math.round(B.t.stock));
 assert.equal(companyAction(B.s,B.b,'order','full').ok,true,'and orders again');
-assert.equal(B.t.pendingStock,B.t.capacity,'a full shelf order is still a full month of capacity');
+assert.equal(B.t.pendingStock,Math.round(Number(B.t.demandLastMonth)),'and a shelf that empties every month buys what its door takes, which is less than it could make');
 console.log('ok v725 stock order tops up');
