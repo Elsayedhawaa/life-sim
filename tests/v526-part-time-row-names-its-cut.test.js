@@ -17,7 +17,10 @@ const mk = (job) => {
 const pct = Math.round(be.BUSINESS_PART_TIME_REV_MULT * 100);
 const bm = await import('../src/systems/businessMonthly.js');
 /* v222: the row states three things from the engine's constants and no more: the owner's hours, the takings share, the wage share. Nothing about a lighter roster or fewer staff: the roster is the same. */
-const phrase = `Myself, part-time · ${be.BUSINESS_PART_TIME_HOURS} h/week · ${bm.launchRowWords('part_time').partTime}`;
+/* v806 moved this pin, it did not fix a fault: the part-time row now states the hours it takes against the 40 a full-time shop
+   takes and says the other 22 come back to him, because the hours are the reason the part-time way exists at all. The sentence
+   that changed is the label's middle, and the cut's own words are still pinned below. */
+const phrase = `Myself, part-time · ${be.BUSINESS_PART_TIME_HOURS} h of your ${be.BUSINESS_FULL_TIME_HOURS}, ${be.BUSINESS_FULL_TIME_HOURS - be.BUSINESS_PART_TIME_HOURS} left · ${bm.launchRowWords('part_time').partTime}`;
 /* test updated for v669/v672, not a fault fixed: the wage-share clause is false after the one-cut ruling, so the row now prints launchRowWords' own words, and this pins that they still carry the engine's takings share */
 /* test updated for the v673 wording ruling (parent, 4 Dec 2026), not a fault fixed: the old words said "takings 60% of full-time", which is false for a counter-bound shop. The part-time demand is cut to 0.6, but a gym's sold items fall to 0.816 because the staff on the counter set the month (min of market and service). So the words no longer print a percentage; they say what is true, fewer owner hours, a smaller rota, takings following what the counter can serve. Pinned instead: no takings percentage, and the three claims are present. */
 const words = bm.launchRowWords('part_time').partTime;

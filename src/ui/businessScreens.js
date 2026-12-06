@@ -2355,8 +2355,11 @@ export function renderLaunchScreen(S, bp, uiState) {
   const headMonth = head ? head.m : null;
   const ways = [
     ['full_time', 'self', `Myself, full-time · ${BUSINESS_FULL_TIME_HOURS} h/week`],
-    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h/week · ${launchRowWords('part_time').partTime}`],
-    ['full_time', 'manager', 'A manager runs it']
+    /* v799e - THE HOURS ARE THE POINT OF THE PART-TIME ROW. His week is capped and the hours are handed to shops oldest first,
+       so 18 hours is not a smaller version of 40: it is the only way he runs a second shop himself, and the 22 it leaves him
+       are the benefit. The manager row costs him none of his week, which is the other half of the same fact. */
+    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h of your ${BUSINESS_FULL_TIME_HOURS}, ${BUSINESS_FULL_TIME_HOURS - BUSINESS_PART_TIME_HOURS} left · ${launchRowWords('part_time').partTime}`],
+    ['full_time', 'manager', 'A manager runs it · uses none of your hours']
   ];
   const monthOfWay = (mode, runBy) => { const w = priced.find(x => x.mode === mode && x.runBy === runBy); return w ? w.m : null; };
   /* v573 - ONE FIGURE PER WAY, AND IT COMES FROM THE SAME ENGINE AS THE CARD. Three estimates for one shop on one screen is
@@ -2500,7 +2503,10 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${sectionHead('How you run it')}
     ${ways.map(([mode, runBy, label]) => {
       const hrs = mode === 'full_time' ? BUSINESS_FULL_TIME_HOURS : BUSINESS_PART_TIME_HOURS;
-      const mgrForRow = runBy === 'manager' ? (mgrPicked || mgrFirst) : null;
+      /* v806 - THE MANAGER ROW SPEAKS FOR A MANAGER HE HAS PICKED AND NOBODY ELSE. It used to name the first name on the
+         shortlist, which put a wage and a press in front of him as if he had chosen that person; the row now says to choose
+         one and carries neither a name nor a price until he does. */
+      const mgrForRow = runBy === 'manager' ? mgrPicked : null;
       const canRun = runBy === 'manager' ? !!mgrForRow : (mode === 'full_time' ? ev.selfRunFullTimeOk : ev.selfRunPartTimeOk);
       const sameAsHeadline = headlineWay.mode === mode && headlineWay.runBy === runBy;
       /* the row's own settled month: its figure AND the stock its own counter needs, so the button buys the stock this row measured */
@@ -2520,7 +2526,11 @@ export function renderLaunchScreen(S, bp, uiState) {
             ...(quoteUsable ? { district: launchDistrict, unitId: districtQuote.unitId, unitLabel: districtQuote.unit && districtQuote.unit.label, unitRent: districtQuote.rent, unitCondition: 90 } : {}),
             stockMonthUnits: rowStockUnits
           }));
-      const wayOpen = wayQ && Number(wayQ.ledgerCost) > 0 ? Number(wayQ.ledgerCost) : null;
+      /* v799e - A PRICE THAT BELONGS TO A PERSON HE HAS NOT CHOSEN IS NOT A PRICE. The manager row was quoted with the first
+         name on the shortlist, so the figure read as a promise about a manager he never picked. The row says to choose one
+         and carries no price until he does. */
+      const wayOpen = (runBy === 'manager' && !mgrPicked) ? null
+        : (wayQ && Number(wayQ.ledgerCost) > 0 ? Number(wayQ.ledgerCost) : null);
       const m = wp !== null && wp !== undefined ? { net: Math.round(wp), hasPL: true } : monthOfWay(mode, runBy);
       /* A PRESS THAT CANNOT SUCCEED IS NOT RENDERED. The engine refuses a self-run launch without the free hours, and a
          manager launch with no manager picked, with a toast at the top of the page: on a phone the player pressed Open and
@@ -2534,10 +2544,12 @@ export function renderLaunchScreen(S, bp, uiState) {
              that column is not drawn, so the reason lands here instead of printing twice in the same row. */
           : company ? `<em class="bd-why">${num(ev.ownerHoursFree)} h free, not enough for it</em>` : '';
       return `<div class="bd-way">
-        <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo` : label)}${wayOpen !== null ? `<small class="bd-open-cost" style="display:block;opacity:.8">${money(S, wayOpen, country)} to open</small>` : ''}</span>
+        <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo · none of your hours` : label)}${wayOpen !== null ? `<small class="bd-open-cost" style="display:block;opacity:.8">${money(S, wayOpen, country)} to open</small>` : ''}</span>
         ${company ? '' : (canRun
           ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}</span>`
-          : `<em class="bd-why">${runBy === 'manager' ? 'No manager picked' : `${num(ev.ownerHoursFree)} h free, not enough for it`}</em>`)}
+          /* v806 - the manager row's own button says "Choose a manager", so it does not say the same thing twice; the hours
+             reason is the only one that needs a sentence, because the button beside it cannot carry it. */
+          : (runBy === 'manager' ? '' : `<em class="bd-why">${num(ev.ownerHoursFree)} h free, not enough for it</em>`))}
         ${act}
       </div>`;
     }).join('')}
