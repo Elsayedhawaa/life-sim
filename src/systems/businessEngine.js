@@ -6,7 +6,7 @@ import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
-import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor } from '../data/ventureCatalog.js';
+import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783, getVentureCatalog } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
 export { businessValuation } from '../data/businessValuation.js';
@@ -40,7 +40,7 @@ import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm, companyStakeWorth } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
-import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice } from '../data/economy.js';
+import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice, REFERENCE_YEAR } from '../data/economy.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
 import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedical.js';
 /* v2.11 W2 owns businessStaff.js. It is imported here so a closure
@@ -57,7 +57,7 @@ import { businessOverheads } from './businessOverheads.js';
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
 import { alignBusinessBooksToCountry } from './businessLegacy.js';
-import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor } from './businessCatalog.js';
+import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -66,7 +66,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { holdsDegree } from './qualifications.js';
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade, launchUnitFor, catalogReferenceUnit } from './businessPremises.js';
+import { shopPayrollV780, businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade, launchUnitFor, catalogReferenceUnit } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -226,6 +226,11 @@ function normalizeVentureRow(b, source) {
     return {
       id: b.id, label: b.label, desc: b.desc || '',
       capitalUsd2026: capUsd, monthlyRevUsd2026: revUsd, monthlyCostUsd2026: costUsd,
+      /* v768 - A V1 ROW'S MONEY IS EGYPTIAN, AND IT IS CARRIED AS WRITTEN. The three figures above divide the row's EGP by a fixed
+         50, and v2.18 then converted that USD figure into the trading country at the game's own rate and multiplied it by a wage
+         ratio that is itself relative to Egypt: two nominal conversions in opposite directions plus a real one. The originals ride
+         with the row so the pricing below converts them once. */
+      baseCurrency: 'egy', baseCapitalEgp: b.startupEGP, baseRevEgp: b.baseRevenueEGP, baseCostEgp: b.monthlyOverheadEGP,
       reqMajor: b.requiresDegree || b.reqMajor || null,
       volatility: (typeof b.volatility === 'number' ? b.volatility : 0.25),
       maxLevel: b.maxLevel || Infinity, /* v2.17 W2: no ceiling — a level can keep growing */
@@ -415,33 +420,82 @@ export function labourShareRepricing(bp, pricing, wageBillLocal) {
 export function ventureEraFactor(year = 2026) {
   const y = Number(year) || 2026;
   const usd = (yy) => { const m = eraSalary(getCountry('egy').annualSalaryTiers2026.mid / 12, 'egy', yy); return convertCurrency(m, 'egy', 'usa', yy); };
-  const f = usd(y) / usd(2025);
+  /* v778 - THE DENOMINATOR IS THE YEAR THE ROW IS WRITTEN IN, WHICH IS 2026, NOT 2025. The comment above this function has said
+     "an anchor of 2026, so 2026 is exactly 1" since v2.21, and the code divided by 2025: playing 2026 therefore multiplied every
+     venture row by the one-year step to 2026 (1.0701 in dollars) for no reason, and an era factor's only job is to take a figure
+     denominated in one year and express it in the year being played. Rows are 2026 figures - the fields are named ...Usd2026 and
+     REFERENCE_YEAR is 2026 - so the ratio is level(played) over level(2026), and played in its own reference year a row returns
+     itself exactly. That is the invariant tests/v768 asserts. */
+  const f = usd(y) / usd(REFERENCE_YEAR);
   return Number.isFinite(f) && f > 0 ? Math.min(4, Math.max(0.1, f)) : 1;
+}
+/* v770 - THE ERA FACTOR IS NOT A PRICE INDEX, AND AN EGYPTIAN ROW TRADED IN EGYPT NEEDS ONE.
+   ventureEraFactor measures Egypt's mid salary in DOLLARS in the year against 2025: 360 EGP at 1990's rate of 1.55 is 232 dollars,
+   16,480 at 2025's 49.23 is 335, and 232/335 is the 0.694 it returns for 1990. Egypt's wage in dollars barely moved across those
+   thirty-five years; its wage in Egyptian money moved 45.8 times. So a row written in Egyptian money, traded in Egypt, was being
+   deflated by 0.694 for 1990 when the money it is written in had moved 45.8 times, and a 1990 Egyptian accounting firm came out
+   earning 347 months of a 1990 salary against the 10.8 the era model is supposed to hold (tests/v221-venture-era-scale.test.js).
+   The old code got this right by accident: it divided the row by a fixed 50 and multiplied by the year's exchange rate, and the
+   rate supplied the deflation. v768 removed the double conversion and removed the only thing doing that job, so this restores it
+   from the price level itself.
+   IT APPLIES ONLY WHERE THE CONVERSION IS AN IDENTITY - a row written in Egyptian money and traded in Egypt. Where the money is
+   converted into another country the exchange rate still carries the Egyptian price level into that country's money, and putting
+   this factor on top would deflate twice. Rows written in dollars keep the dollar factor, which is what it was written for. */
+export function localEraFactor(countryId, year = 2026) {
+  const c = getCountry(countryId);
+  if (!c || c.id !== countryId) return 1;
+  const mid = c.annualSalaryTiers2026 && c.annualSalaryTiers2026.mid ? c.annualSalaryTiers2026.mid / 12 : null;
+  if (!mid) return 1;
+  const now = eraSalary(mid, countryId, Number(year) || 2026);
+  /* v778 - same fault, same fix: the denominator is the row's own reference year. Dividing by 2025 multiplied an Egyptian row traded
+     in Egypt by 1.2136 at 2026, which put a 120,000 row at 145,631 and made v768's "priced at its own row" false by a different
+     route than the one v768 removed. */
+  const base = eraSalary(mid, countryId, REFERENCE_YEAR);
+  const f = now / base;
+  return Number.isFinite(f) && f > 0 ? Math.min(100, Math.max(0.01, f)) : 1;
 }
 /* v558 - the conversion lives in catalogPrice.js so the Products card and the settled month cannot drift apart. */
 export { catalogLocalPrice } from './catalogPrice.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 /* v577 - the same pricing for a country that is not the player's: a shop abroad is priced at its own country's pay and
    costs, not Egypt's. */
+/* v768 - A VENTURE'S BASE REVENUE IS MULTIPLIED BY A WAGE RATIO THAT IS ITSELF RELATIVE TO EGYPT.
+   That is the error, in one sentence. A v1 row's takings are Egyptian money - 120,000 EGP a month for the retail shop. The row was
+   normalised by dividing that by a fixed 50 into dollars, v2.18 then converted those dollars into the trading country at the game's
+   own rate, and multiplied the result by the country's mid salary over Egypt's. For Egypt itself the fixed 50 and the game's 55.83
+   are two nominal conversions in opposite directions, so the Egyptian shop was priced 143,388 EGP against its own row's 120,000; for
+   New York the same arithmetic multiplied a figure already in dollars by 20.4, and a six square metre stall was priced at 48,967
+   dollars a month. Wages are real local wages; the rest of the row is Egyptian money. So the row is converted ONCE, from the money
+   it was written in, at the game's own rate, and the era factor is the only thing left on top.
+   WHAT THIS DOES NOT TOUCH: wages (roleWageLocal, which are local money already), the labour-share rows whose takings are built from
+   their own wage bill, and every business already trading, which keeps the figures it was launched with. */
+const rowBase = (bp, egp, usd) => (bp && bp.baseCurrency === 'egy' && Number(egp) > 0 ? Number(egp) : Number(usd) || 0);
+const rowCurrency = (bp) => (bp && bp.baseCurrency === 'egy' ? 'egy' : 'usa');
+/* THE WAGE RATIO STAYS, AND IT IS THE MODEL. Removing it was measured, not argued: with the ratio gone from the money rows, 39 of 50
+   trades in the United States and 33 of 50 in Japan went from profitable to loss-making, because the ratio is the only thing in the tree
+   that scales an Egyptian takings row to a country with different wages at all. A New York law firm fell from 121,888 of takings to
+   5,616 and lost 9,174 a month. Honest and playable beats honest and empty (parent ruling, 6 Dec 2026, the same rule that put Britain
+   back on its modelled volume rate), so the ratio stays and the CARD SAYS SO, in the same register as the rent basis note:
+     "This trade's takings are modelled from an Egyptian baseline scaled by this country's wage level. They are not a survey of what
+      this trade earns here."
+   What changes here is what was actually wrong: the money is converted ONCE from the currency the row was written in, and the floor
+   factor is anchored at the trade's own 45 m2 shop instead of the 6 m2 stall. */
 export function ventureLocalPricingIn(S, bp, countryId) {
   const country = countryId || S.country;
-  const scale = ventureWageScale(country, S.year) * ventureEraFactor(S.year);
-  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', country, S.year) * scale);
+  const from = rowCurrency(bp);
+  /* v770 - see localEraFactor: the identity conversion is the one case the exchange rate used to deflate for us. */
+  const era = from === country ? localEraFactor(country, S.year) : ventureEraFactor(S.year);
+  const scale = ventureWageScale(country, S.year) * era;
+  const revLocal = Math.round(convertCurrency(rowBase(bp, bp.baseRevEgp, bp.monthlyRevUsd2026), from, country, S.year) * scale);
   return {
-    scale,
-    capitalLocal: Math.round(convertCurrency(bp.capitalUsd2026, 'usa', country, S.year) * scale),
+    scale, /* the wage ratio times the era factor, and the card says what it is */
+    capitalLocal: Math.round(convertCurrency(rowBase(bp, bp.baseCapitalEgp, bp.capitalUsd2026), from, country, S.year) * scale),
     revLocal,
-    costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(bp.monthlyCostUsd2026, 'usa', country, S.year) * scale))
+    costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(rowBase(bp, bp.baseCostEgp, bp.monthlyCostUsd2026), from, country, S.year) * scale))
   };
-}export function ventureLocalPricing(S, bp) {
-  const scale = ventureWageScale(S.country, S.year) * ventureEraFactor(S.year);
-  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', S.country, S.year) * scale);
-  return {
-    scale,
-    capitalLocal: Math.round(convertCurrency(bp.capitalUsd2026, 'usa', S.country, S.year) * scale),
-    revLocal,
-    costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(bp.monthlyCostUsd2026, 'usa', S.country, S.year) * scale))
-  };
+}
+export function ventureLocalPricing(S, bp) {
+  return ventureLocalPricingIn(S, bp, S.country);
 }
 
 /* ventureLocalPricing, then the labour-share repricing for the types that have a published labour share. Launch and purchase both call this so a venture costs the same founded or bought. */
@@ -1496,6 +1550,15 @@ function openingRoster(typeId){
 }
 /* v682/v687 - THE TRADE'S REFERENCE FLOOR: the smallest legal unit it can stand in, which is the size its row was
    modelled at. The demand anchor scales from here, and so does what the floor can serve. */
+/* v783b - ONE REFERENCE AREA, NAMED ONCE. The month's reference was priced at 45 m2 (v768: the trade's own shop, not its 6 m2
+   stall) while the crew's reference was still floorReferenceAreaFor, the smallest rentable unit (6 m2 for retail_shop). Two
+   reference areas for one trade. 45 is right for a demandFromFloor trade that is not a footfall trade, for the reason v768
+   gives: the takings rows are a shop's month, and the stall stays a stall. Everything that prices a reference month, a
+   reference crew or a per-head figure for such a trade reads THIS function. Other trades keep floorReferenceAreaFor; the
+   legacy crew call below is not changed for them, because it would move booked months. */
+export function floorModelledAreaFor(S, bp) {
+  return (bp && bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id))) ? REFERENCE_ROTA_AREA : floorReferenceAreaFor(S, bp);
+}
 export function floorReferenceAreaFor(S, bp) {
   try {
     const areas = (listCommercialPremises(S, S?.city, S?.country, S?.country, bp) || [])
@@ -1513,11 +1576,49 @@ export function floorReferenceAreaFor(S, bp) {
    grows with the square metres (v682) and capacity does not, so a bigger shop turns customers away until it hires, which
    is the mechanic working. The owner is a pair of hands too: a self-run shop counts one. */
 export const FLOOR_CAPACITY_HEADROOM = 1.10;
-export function floorServeCapacityLocal(S, biz) {
+/* v782 - THE CEILING THE FLOOR SETS, and the served figure the crew sets, as two numbers the player can tell apart.
+   The ceiling is the sourced rent per square metre divided by the sourced occupancy band, times the area: what a unit of
+   that size in that country is worth in a month with everybody it needs on the floor. The served figure is
+   floorServeCapacityLocal, the throughput per head times the heads the shop has, owner included. Takings are the lower of
+   the two, and which one bound them is recorded, because a shop at its ceiling needs a bigger unit and a shop under it needs
+   another pair of hands. A country with no sourced rent has no ceiling and keeps the crew figure alone. */
+/* v783 - the sourced rent and sales are RETAIL SHOP figures: only the retail shop reads them. Another trade that sets demandFromFloor
+   (a logistics company, say) keeps the model it had, until it has its own sourced row. */
+export const SHOP_CEILING_TRADES_V783 = new Set(['retail_shop']);
+export function shopCeilingForAreaV783(country, areaM2, typeId = 'retail_shop') {
+  if (!SHOP_CEILING_TRADES_V783.has(String(typeId))) return 0;
+  const area = Number(areaM2) || 0;
+  const c = shopCeilingPerM2V783(country);
+  return c && area > 0 ? Math.round(c.perM2Month * area) : 0;
+}
+export function shopFloorCeilingLocalV782(S, biz) {
+  if (!biz || biz.floorCapacityV687 !== true) return null;
+  const c = shopCeilingForAreaV783(biz.country || S.country, biz.premises && biz.premises.areaM2, biz.typeId);
+  return c > 0 ? c : null;
+}
+/* v783 - the month's capacity record, in the chain shop's names (businessCatalog.js chain record): wantedUnits, unitsMonth,
+   serviceUnits, lostUnits, limit. The chain counts ITEMS; a single shop has no item ledger, so these are MONEY, local
+   currency a month, and `unit: 'money'` says so (chain rows carry 'items'). wantedUnits is the FLOOR CEILING here, not the
+   people the door brings. limit: 'floor' when the unit is full (needs a bigger unit), 'service' when the crew binds (needs
+   another pair of hands). */
+export function shopCapacityV782(S, biz) {
+  if (!biz || biz.floorCapacityV687 !== true || settlesFromCatalog(biz.typeId)) return null;
+  const ceiling = shopFloorCeilingLocalV782(S, biz);
+  const perM2 = ceiling === null ? null : shopCeilingPerM2V783(biz.country || S.country);
+  const detail = {};
+  const served = floorServeCapacityLocal(S, biz, perM2 ? { perM2Month: perM2.perM2Month, detail } : null);
+  /* the heads (owner included) a unit of this size needs for the floor to be the limit: the ceiling over what one head serves */
+  const headsForCeiling = ceiling !== null && detail.perHead > 0 ? Math.ceil(ceiling / (detail.perHead * FLOOR_CAPACITY_HEADROOM)) : null;
+  if (ceiling === null && served === null) return null;
+  const takings = Math.round(Math.min(ceiling === null ? Infinity : ceiling, served === null ? Infinity : served));
+  const bound = ceiling !== null && takings === Math.round(ceiling) ? 'floor' : 'service';
+  return { ceiling, served, takings, bound, unit: 'money', headsNow: detail.headsNow ?? null, headsForCeiling, referenceArea: detail.refArea ?? null, wantedUnits: ceiling, unitsMonth: takings, serviceUnits: served, lostUnits: ceiling === null ? 0 : Math.max(0, ceiling - takings), limit: bound, ceilingBasis: perM2 ? perM2.basis : null, ceilingSource: perM2 ? perM2.source : null, perHeadBasis: perM2 ? 'IMPLIED: ceiling per m2 x 45 m2 reference month / the model\'s reference crew (an assumption, not a sourced sales per employee)' : null };
+}
+export function floorServeCapacityLocal(S, biz, opts = null) {
   if (!biz) return null;
   const bp = findVentureRow(S, biz.typeId);
   if (!bp) return null;
-  const refArea = floorReferenceAreaFor(S, bp);
+  const refArea = opts && opts.perM2Month > 0 ? floorModelledAreaFor(S, bp) : floorReferenceAreaFor(S, bp);
   /* v696 - A LICENSED FIRM'S BILLINGS PER HEAD ARE THE ONES ITS ROSTER WAS HIRED ON. The trade's reference month is priced
      in the year it is read, so a firm founded in 2025 and still carrying its 2025 payroll was allowed 21 per cent more
      takings a head the moment the calendar turned, and its margin went from 43 to 49 on the year change alone. A licensed
@@ -1525,7 +1626,8 @@ export function floorServeCapacityLocal(S, biz) {
      hiring. Only the licensed cap reads this, so the shop cap below keeps the year's prices. */
   const refYear = biz.licensedHandsCapV696 === true ? (Number(biz.foundedYear) || Number(S.year) || 2026) : Number(S.year) || 2026;
   const pricing = ventureLocalPricing(refYear === Number(S.year) ? S : { country: biz.country || S.country, year: refYear }, bp);
-  const refDemand = Math.max(1, Number(pricing.revLocal) || 0);
+  /* v783 - where the country has a ceiling per m2, the reference month the crew is priced from is that ceiling over the reference floor, so the per-head figure depends on the country */
+  const refDemand = opts && opts.perM2Month > 0 ? Math.max(1, opts.perM2Month * refArea) : Math.max(1, Number(pricing.revLocal) || 0);
   let modelledHeads = 1;
   /* v690 - the reference crew is the crew the trade OPENS WITH at its reference floor. For a micro counter trade opened
      owner-run that is the owner alone (no hires), so the reference floor's door is served by one pair of hands and per-head
@@ -1539,6 +1641,7 @@ export function floorServeCapacityLocal(S, biz) {
   } catch (_) { modelledHeads = 1; }
   const headsNow = Math.max(0, (Array.isArray(biz.staff) ? biz.staff.length : 0) + (biz.manager ? 0 : 1));
   const perHead = refDemand / modelledHeads;
+  if (opts && opts.detail) { opts.detail.perHead = perHead; opts.detail.modelledHeads = modelledHeads; opts.detail.headsNow = headsNow; opts.detail.refArea = refArea; }
   return Math.round(perHead * headsNow * FLOOR_CAPACITY_HEADROOM);
 }
 
@@ -1722,9 +1825,19 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      is defined, so a new trade does not silently inherit scaling nobody chose: retail_shop, bookstore, fruit_stall, pharmacy,
      community_pharmacy, car_wash, pet_grooming, gym and gym_franchise carry it, and every other trade's takings stop reading
      the floor. A footfall trade still reads its floor through its own rota, so it stays at 1 and is never scaled twice. */
-  const floorFactor = (bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id)))
-    ? Math.max(0.1, (Number(launchArea) > 0 ? Number(launchArea) : floorRefArea) / floorRefArea)
-    : 1;
+  /* v768 - THE FLOOR FACTOR IS ANCHORED AT THE TRADE'S OWN SHOP, NOT AT ITS SMALLEST RENTABLE UNIT. The v1 takings rows are a
+     shop's month - 120,000 EGP for the retail trade - and the anchor was the 6 m2 market stall, so a real 250 m2 floor multiplied
+     them by 41.7. Anchored at the 45 m2 unit the rota is already anchored at (REFERENCE_ROTA_AREA), the same shop scales 5.6
+     times. The stall stays a stall: it is still rentable, it is just no longer the size the trade's takings were written for. */
+  const modelledArea = floorModelledAreaFor(S, bp);
+  /* v782 - THE CARD PRICES THE CEILING, NOT THE REFERENCE MONTH: the sourced rent per square metre over the sourced band,
+     times the floor. Where the country has no sourced rent the trade keeps the floor factor it had. */
+    const ceilingDoorV782 = shopCeilingForAreaV783(launchCountryFor(S, bp, opts) || S.country, Number(launchArea) > 0 ? Number(launchArea) : modelledArea, bp.id);
+  const floorFactor = ceilingDoorV782 > 0
+    ? Math.max(0.1, ceilingDoorV782 / Math.max(1, Number(ev.revLocal) || 1))
+    : (bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id)))
+      ? Math.max(0.1, (Number(launchArea) > 0 ? Number(launchArea) : modelledArea) / modelledArea)
+      : 1;
   /* v664 - ONE OWNER FOR THE HEADS A LAUNCH OPENS WITH: launchOpeningRoster (businessPremises), which the launch card's
      payroll also reads. The press hires exactly the roles the card priced, so "to open" is the wage bill it charges. */
   const launchPlan = launchOpen ? launchOpeningRoster(S, bp.id, { areaM2: launchArea, mode, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, runBy: managerOpt ? 'manager' : 'self' }) : { roles: [], heads: 0, rota: 0 };
@@ -1777,7 +1890,9 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
   /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */
   const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || (defaultUnit ? defaultUnit.monthlyRentLocal : 0)));
-  const staffUpfront = hireRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, launchCountryFor(S, bp, opts), { typeId: bp.id, country: launchCountryFor(S, bp, opts), figuresCurrency: launchCountryFor(S, bp, opts) })) || 0), 0);
+  /* v780 - the onboarding bill is the wage the hires will actually be paid, sourced shop wage included */
+  const launchStaffLike = { typeId: bp.id, country: launchCountryFor(S, bp, opts), figuresCurrency: launchCountryFor(S, bp, opts), shopPayrollV780: !!launchPlan.shop };
+  const staffUpfront = hireRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, launchCountryFor(S, bp, opts), launchStaffLike)) || 0), 0);
   const openBill = ev.capitalLocal + stockCost + rentUpfront + staffUpfront;
   if (!preview && openBill > (Number(S.money?.cash) || 0) && (stockCost > 0 || rentUpfront > 0)) {
     return { ok: false, msg: `Opening this needs ${formatMoney(ev.capitalLocal, S.country)} of startup capital${stockCost ? `, ${formatMoney(stockCost, S.country)} of first stock` : ''}${rentUpfront ? `, ${formatMoney(rentUpfront, S.country)} of first month's rent` : ''}${staffUpfront ? ` and ${formatMoney(staffUpfront, S.country)} to hire the staff it takes` : ''}, ${formatMoney(openBill, S.country)} together, and you have ${formatMoney(S.money?.cash || 0, S.country)} in cash.` };
@@ -1832,8 +1947,16 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     rotaByModeV673: !!launchOpen,
     /* v689 - a shop launched now pays trade cost on what it buys, not on the door its launch was priced against */
     tradeCostV689: !!launchOpen,
+    /* v769 - AND ONLY A TRADE THAT BUYS STOCK PAYS IT AT THAT RATE. A shop launched now with no shelf of its own keeps the cost its
+       row records, because there is nothing for a share of purchases to be a share OF. Shops already open are untouched. */
+    tradeCostRecordedV769: !!launchOpen,
+    /* v772 - a roster launched now has diminishing gain per hand of a kind and a ceiling (businessRoles.js roleEffects) */
+    roleCeilingV772: !!launchOpen,
     /* v690 - a micro counter trade opened owner-run hires nobody: the owner is behind the counter */
     ownerAtCounterV690: !!ownerAtCounter,
+    /* v780 - a shop launched now opens on the FTE rota (launchOpeningRoster -> shopPayrollV780) and pays its counter the
+       sourced retail wage (businessStaff.js). Set at launch only, so every business already on the books keeps its crew. */
+    shopPayrollV780: !!launchOpen && !!shopPayrollV780(bp.id, launchCountryFor(S, bp, opts) || S.country, ev.revLocal),
     /* v666 RULING (parent, 4 Dec 2026): brand follows customers served only for FOOTFALL trades (cafe, retail, salon, restaurant).
        Law, clinic and gym keep the profit-based brand: items a month is not a measure for a high-price, low-volume trade, and
        giving a law firm the customers rule cut its brand-driven takings (egy law year-1 pre-tax 19.5% against the 22-36% band). */
@@ -1873,7 +1996,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const managerRuns = String(opts.runBy || biz.runBy || 'self') === 'manager';
   const starterCount = fromHome ? (managerRuns ? 1 : 0) : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
   /* v676bi's line stands: the seed stands down only for a COUNTER trade that hires a roster. */
-  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, isCounterTrade(bp.id) ? 0 : starterCount, { noManager: true });
+  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, (isCounterTrade(bp.id) || !!launchPlan.shop) ? 0 : starterCount, { noManager: true });
   /* v680 - A SHOP THAT PAYS FOR ITS STOCK FROM A SHARE OF ITS TAKINGS SAYS SO AT LAUNCH (ventureCatalog.stockShareFor), so
      a shop opened before the goods line existed keeps the overhead lump it was launched on and no save moves. */
   if (!settlesFromCatalog(bp.id) && stockShareFor(bp.id) > 0) biz.stockLineV680 = true;
@@ -2238,14 +2361,101 @@ export function computeBusinessTax(S, profit, countryId = null, bookCurrency = n
    smaller shelf, sells less again, and the shortage compounds every month however well it is run. The trade it could serve
    is the lower of the people the door brought and the items the staff can hand over; the order keeps the mix the month sold,
    scaled to that trade. */
-function restockRateItems(cat) {
+/* v784 - WHAT THE SHELF DID THIS MONTH, AS FACTS THE SCREEN CAN SAY. A catalogue shop that loses trade to an empty shelf looks
+   broken, and the shop has already restocked itself out of its own money for the month after; nothing on the month said so.
+   Parent ruling, 6 Dec 2026: expose three facts and one number, and say which of two things happened. NO money moves and
+   nothing is read back by the month: these are read off the settled month and the shelf it left.
+     shelfShortAtStart   did the shelf run short, so the month sold less than the street wanted (limit 'stock')
+     shelfStartUnits     units on the shelf when the month opened (sum of the items' shelfBefore)
+     unitsLostToShelf    items the street wanted that the shelf could not give (0 unless the limit was the shelf)
+     restockOutcome      'none_needed' | 'restocked_in_full' | 'restocked_in_part' | 'not_affordable' | 'no_order_placed' | 'not_run'
+                         in_full = the shop paid for everything its order needed out of its own money; in_part = it paid for some;
+                         not_affordable = its own money bought none of it, a real problem; no_order_placed = the shelf ran short and
+                         the shop placed no order at all (it had sold nothing to size one from), a real problem; not_run = a move month
+     restockUnits, restockCost, restockNeedCost   what it bought, what that cost, what the whole order would have cost (local currency)
+     shopOwnMoney        what the shop could pay from after the order (capital plus kept earnings), never his household cash
+     nextMonthShelfUnits the units on the shelf now
+     nextMonthShelfFill  0..1, the share of this month's trade (at the rate the shop could serve) the shelf now covers: one number
+   Units are ITEMS, in the chain's own sense. */
+export function shelfMonthFactsV784(S, biz, pl) {
+  if (!biz || !pl || !settlesFromCatalog(biz.typeId) || !Array.isArray(pl.items)) return null;
+  const ch = pl.chain || {};
+  const startUnits = pl.items.reduce((n, i) => n + (Number(i.shelfBefore) || 0), 0);
+  const shortAtStart = ch.limit === 'stock';
+  const so = pl.stockOrder || null;
+  /* a shop whose own money bought none of its order gets what the MONTH kept spent on stock instead (buyShelfFromMonth, which
+     writes a record with no `need`): that is a part-restock paid from the month's profit, not 'nothing needed' */
+  const needKnown = !!so && so.need != null;
+  const need = so ? Math.max(0, Math.round(Number(needKnown ? so.need : so.cost) || 0)) : 0;
+  const cost = so ? Math.max(0, Math.round(Number(so.cost) || 0)) : 0;
+  const key = businessMonthIndex(S);
+  const moveMonth = Number(biz.premises && biz.premises.moveMonthIdx != null ? biz.premises.moveMonthIdx : biz.moveMonthIdx) === key;
+  let outcome;
+  if (moveMonth) outcome = 'not_run';
+  else if (!so || !(need > 0)) outcome = 'none_needed';
+  else if (so && !needKnown && cost > 0) outcome = 'restocked_in_part';
+  else if (cost >= need) outcome = 'restocked_in_full';
+  else if (cost > 0) outcome = 'restocked_in_part';
+  else outcome = 'not_affordable';
+  const rate = restockRateItems({ items: pl.items, chain: ch }, biz);
+  let want = 0, cover = 0;
+  for (const it of rate) {
+    const w = Math.max(0, Number(it.units) || 0);
+    want += w; cover += Math.min(w, Math.max(0, Number((biz.shelf || {})[it.id]) || 0));
+  }
+  const shelfUnits = Object.values(biz.shelf || {}).reduce((n, v) => n + (Number(v) || 0), 0);
+  /* a month that sold nothing has no rate to size an order from, and the street's own want stands in for it: an empty shelf
+     must not read as 'nothing needed' just because nothing was sold */
+  let nextFill = want > 0 ? Math.min(1, cover / want) : null;
+  if (want <= 0 && Number(ch.wantedUnits) > 0) nextFill = Math.min(1, shelfUnits / Number(ch.wantedUnits));
+  let needNow = null;
+  if (outcome === 'none_needed' && shortAtStart && nextFill !== null && nextFill < 1) {
+    /* the month records no order when its own money bought none of it (pl.stockOrder is written only for units > 0), so the
+       need is read again off the shelf it left: money still needed means the shop could not pay, not that it forgot */
+    const q = shopRestockQuote(S, biz, undefined, rate);
+    if (q && q.ok && q.cost > 0) { outcome = 'not_affordable'; needNow = Math.round(q.cost); }
+    else outcome = 'no_order_placed';
+  }
+  return {
+    shelfShortAtStart: shortAtStart,
+    shelfStartUnits: Math.round(startUnits),
+    unitsLostToShelf: shortAtStart ? Math.round(Number(ch.lostUnits) || 0) : 0,
+    restockOutcome: outcome,
+    restockUnits: so ? Math.round(Number(so.units) || 0) : 0,
+    restockCost: cost,
+    restockNeedCost: needKnown ? need : needNow,
+    restockPaidFromMonth: so ? Math.max(0, Math.round(Number(so.paidFromMonth) || 0)) : 0,
+    shopOwnMoney: Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0))),
+    nextMonthShelfUnits: Math.round(shelfUnits),
+    nextMonthShelfFill: nextFill === null ? null : Math.round(nextFill * 1000) / 1000,
+    unit: 'items'
+  };
+}
+
+function restockRateItems(cat, biz) {
   const items = Array.isArray(cat && cat.items) ? cat.items : [];
   const ch = (cat && cat.chain) || {};
   const sold = Math.max(0, Math.round(Number(ch.unitsMonth) || 0));
   const wanted = Math.max(0, Number(ch.wantedUnits) || 0);
   const service = Number.isFinite(Number(ch.serviceUnits)) ? Math.max(0, Number(ch.serviceUnits)) : wanted;
   const serve = Math.max(0, Math.round(Math.min(wanted > 0 ? wanted : service, service > 0 ? service : wanted)));
-  if (!(sold > 0) || !(serve > sold)) return items;
+  /* v785 - A SHELF THAT RAN DRY SOLD NOTHING, AND AN ORDER SIZED FROM WHAT SOLD IS AN ORDER FOR NOTHING. Parent ruling, 6 Dec
+     2026: when the month sold nothing and the street wanted trade, the order is sized from what the street wanted, spread over
+     the menu by the catalogue's own baseline mix, so a shop with money, a street outside and an empty shelf restocks instead
+     of staying dry until the player orders by hand. Only the month that sold NOTHING takes this path: any month that sold
+     something sizes from what sold, exactly as before. */
+  if (!(sold > 0)) {
+    if (!(serve > 0) || !biz) return items;
+    try {
+      const vc = getVentureCatalog(catalogVentureId(biz.typeId));
+      const lines = (vc && Array.isArray(vc.items)) ? vc.items : [];
+      const totalBase = lines.reduce((n, l) => n + Math.max(0, Number(l.baselineUnitsPerMonth) || 0), 0);
+      if (!(totalBase > 0)) return items;
+      const byId = new Map(items.map(it => [it.id, it]));
+      return lines.map(l => ({ ...(byId.get(l.id) || { id: l.id }), id: l.id, units: Math.round(serve * Math.max(0, Number(l.baselineUnitsPerMonth) || 0) / totalBase) }));
+    } catch (_) { return items; }
+  }
+  if (!(serve > sold)) return items;
   const k = serve / sold;
   return items.map(it => ({ ...it, units: Math.round((Number(it.units) || 0) * k) }));
 }
@@ -2403,7 +2613,9 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   let floorCapacity = null;
   let turnedAway = 0;
   if (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) {
-    floorCapacity = floorServeCapacityLocal(S, biz);
+    /* v782 - the floor's ceiling and the crew's throughput are both caps now, and takings are the lower of them */
+    const capacity = shopCapacityV782(S, biz);
+    floorCapacity = capacity ? capacity.takings : floorServeCapacityLocal(S, biz);
     if (floorCapacity !== null && floorCapacity < revenue) { turnedAway = revenue - floorCapacity; revenue = Math.max(0, Math.round(floorCapacity)); }
   }
   /* v687 - WHAT THE FLOOR COULD NOT SERVE, THE SHOP DOES NOT BUY. The door and the costs were both scaled to the same modelled
@@ -2522,7 +2734,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   if (cat && settlesFromCatalog(biz.typeId) && !isMoveMonth) {
     try {
       /* v578 - the rate the order is priced at is the trade the shop could serve, not the month the shelf allowed it to sell */
-      const rateItems = restockRateItems(cat);
+      const rateItems = restockRateItems(cat, biz);
       const q = shopRestockQuote(S, biz, undefined, rateItems);
       if (q.ok) {
         const own = Math.max(0, Math.round(Number(biz.stockCashMonthStart))) || 0;
@@ -2563,7 +2775,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      would cost to fix, before the month with nothing in it. A shop with money of its own never starves: it is the shop
      that has none left that runs dry, and then it dies of the losses that took its money, which is what the journal says. */
   if (settlesFromCatalog(biz.typeId)) {
-    const coverDays = shopShelfCoverDays(biz, cat && cat.items);
+    const coverDays = shopShelfCoverDays(biz, cat && cat.items && cat.items.some(i => Number(i.units) > 0) ? cat.items : restockRateItems(cat, biz));
     if (coverDays !== null && coverDays < SHOP_COVER_WARN_DAYS) {
       if (biz.shelfWarnMonthKey !== shelfMonthKey) {
         biz.shelfWarnMonthKey = shelfMonthKey;
@@ -2588,6 +2800,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      overheads - what it buys and the services it runs on - and that figure was only ever visible as a remainder inside
      "other". It is carried on the month now so the card can print it as a line with a name instead of a plug. */
   let tradeCostOut = null;
+  let recordedTotalWins = false, recordedCostTotal = 0, recordedCostRevenue = 0, namedInsideCost = 0;
   if (cat && cat.cogs != null) {
     const oh = businessOverheads(S, biz, { takings: revenue, goods: cat.cogs, spoilage: cat.spoilage });
     overheadLines = oh.lines;
@@ -2630,12 +2843,32 @@ export function computeBusinessMonth(S, biz, opts = {}) {
          purchases, 6.18%. Applied to purchases it lands at the same share of takings on every rung, and the pitch's own figure
          does not move. What the fee is made of - market fees, bags, ice, transport of stock, waste - is not sourced in this
          repo; the rate is anchored to the reference pitch until a composition is cited. */
-      tradeCost = biz.tradeCostV689 === true
+      /* v769 - A RATE ON WHAT THE SHOP BUYS NEEDS A SHOP THAT BUYS SOMETHING.
+         v689 anchored this line at 3.85 per cent of takings, the rate the reference greengrocer's pitch pays on the stock it sold
+         (1522 of cost on 39,530 of purchases). That is a rate on PURCHASES, so it only means anything for a trade that resells a
+         shelf: stockShareFor answers that, and it is 0 for logistics, pharmacy, print, law and every other trade whose cost is
+         services, fuel, vehicles or a laboratory rather than goods. Applying the rate to them did not re-price their cost, it
+         REPLACED it: an Egyptian logistics company whose row declares 486,300 EGP a month of cost (9,295 USD) was charged 30,648
+         of trade cost plus its overhead lines on a 796,055 month - 53,015 all told, a tenth of what its row says it spends, and
+         the row's own figure was never read. That is a fault, not a data gap: the row declares the money and the month spent
+         something else. A trade with no stock share keeps the recorded remainder, which is what it paid before v689, and its
+         declared cost reaches the month. The rate stays exactly where it was sourced, on the trades that buy stock. */
+      const buysStock = stockShareFor(biz.typeId) > 0;
+      /* v771 RULING (parent, 6 Dec 2026): THE ROW'S TOTAL WINS, IT SCALES TO THE SETTLED DOOR, AND THE PEOPLE ARE INSIDE IT.
+         A v1 row's monthly cost is a TOTAL operating cost, payroll included, so charging it and then the roster's wages on top
+         counted the people twice. This function only records the three figures the fold needs (the recorded total, the takings
+         it was written for, and the payroll and rent named inside it); the fold in businessMonthly.js, where the settled takings
+         are known, sets the line. WHAT A ROW'S MARGIN MEANS: the margin of the row's own month, with the row's own staffing and no
+         role add. It is a baseline, not a target; a staffed shop is judged against the trade's sourced band. */
+      recordedTotalWins = biz.tradeCostRecordedV769 === true && !buysStock;
+      if (recordedTotalWins) { recordedCostTotal = Math.round((Number(otherBase) || 0) * costMult); recordedCostRevenue = Math.max(1, Number(biz.monthlyRev) || 1); namedInsideCost = staffWages + benefits + managerWage + rent; }
+      tradeCost = (biz.tradeCostV689 === true && (buysStock || biz.tradeCostRecordedV769 !== true))
         ? Math.max(0, Math.round(TRADE_COST_SHARE_OF_TAKINGS * (Number(biz.monthlyRev) || 0) * servedShareV687))
         : Math.max(0, Math.round(((Number(otherBase) || 0) - refOverheads) * servedShareV687));
       tradeCostOut = tradeCost;
     }
-    other = Math.max(0, Math.round(stockLine + tradeCost + oh.total + (cat ? cat.cogsDelta : 0)));
+    if (!recordedTotalWins) other = Math.max(0, Math.round(stockLine + tradeCost + oh.total + (cat ? cat.cogsDelta : 0)));
+    else other = Math.max(0, recordedCostTotal - namedInsideCost);
   } else {
     other = Math.max(0, Math.round(otherBase * costMult * servedShareV687 + (cat ? cat.cogsDelta : 0)));
   }
@@ -2667,7 +2900,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        by side has to be able to tell */
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
-    revenue, floorCapacity, turnedAway, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
+    revenue, floorCapacity, turnedAway, capacity: (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) ? shopCapacityV782(S, biz) : null, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
     variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }
@@ -2710,7 +2943,7 @@ export function buyShelfFromMonth(S, biz, monthNet) {
   if (!biz || !settlesFromCatalog(biz.typeId) || !(net > 0)) return { spent: 0, units: 0 };
   const last = biz.lastPL;
   if (!last || !Array.isArray(last.items)) return { spent: 0, units: 0 };
-  const rateItems = restockRateItems({ items: last.items, chain: last.chain });
+  const rateItems = restockRateItems({ items: last.items, chain: last.chain }, biz);
   const q = shopRestockQuote(S, biz, undefined, rateItems);
   if (!q.ok || !(q.cost > 0)) return { spent: 0, units: 0 };
   const pay = Math.min(q.cost, net);

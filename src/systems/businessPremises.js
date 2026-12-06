@@ -50,7 +50,7 @@ import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, re
 import { catalogLocalPrice } from './catalogPrice.js';
 import { itemRoleFor, itemLoadMinutes, settlesFromCatalog } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
-import { staffRolesForType, roleWageLocal } from './businessStaff.js';
+import { staffRolesForType, roleWageLocal, SHOP_COUNTER_ROLES_V780 } from './businessStaff.js';
 import { payrollBases } from './businessCostLines.js';
 
 /* --------------------------------------------------------------------------
@@ -1426,6 +1426,39 @@ export function isCounterTrade(typeId) {
   const roster = (staffRolesForType(trade) || []).filter(r => r && String(r).toLowerCase() !== 'manager');
   return roster.length > 0 && roster.every(r => COUNTER_ROLES.has(String(r).toLowerCase()));
 }
+/* v780 - A SHOP PAYS PEOPLE, NOT POSITIONS. Parent ruling, 6 Dec 2026: four is CONCURRENT POSITIONS, not four employees;
+   the payroll headcount must be FTE, and the positions a player sees are a different number from the people he pays.
+   The trade's role list says WHAT the hands do, never HOW MANY there are: a 45 m2 shop hired ten off that list (cashier,
+   manager, cleaner, sales, technician, packager, security, bookkeeper) and paid all ten out of a shop's door.
+   Positions come from the counter's own serving arithmetic:
+     visits a day = takings a month / DAYS_PER_MONTH / the country's basket
+     server-hours a day = visits x the trade's service minutes per sale
+     serving positions = ceil(server-hours / the trading day), at least one
+     plus one on the floor for stock, deliveries and breaks - a JUDGMENT, not arithmetic, and stated as one
+     FTE = positions x trading hours a week / contracted hours a week (2 x 11 x 7 / 38 = 4.05, so four heads paid)
+   SERVICE MINUTES ARE PER TRADE. Twelve minutes an item is a kitchen's pace: a sit-down order is cooked and carried; a
+   checkout is scanned and paid. A shop is 3 minutes (the parent's two-to-four, midpoint 3).
+   THE BASKET IS STATED, NOT SOURCED, for the same reason: this trade has no item catalogue wired to its month (it settles
+   on its row), so the basket is the only way to turn takings into visits. Both figures are marked STATED, the way the
+   coverage rota's 12 hours and the reference rota's heads already are. */
+export const SHOP_TRADING_V780 = { hoursPerDay: 11, daysPerWeek: 7, contractedHoursPerWeek: 38 };
+export const SHOP_SERVICE_MINUTES_V780 = { retail_shop: 3, bookstore: 4, supermarket: 3 };
+export const SHOP_BASKET_V780 = { usa: 30, deu: 30, gbr: 25, ind: 800, jpn: 3000, egy: 400 };
+export const SHOP_PAYROLL_TRADES_V780 = new Set(['retail_shop', 'bookstore', 'supermarket']);
+export function shopPayrollV780(typeId, country, monthlyRev) {
+  const trade = String(typeId || '');
+  if (!SHOP_PAYROLL_TRADES_V780.has(trade)) return null;
+  const rev = Number(monthlyRev) || 0;
+  if (!(rev > 0)) return null;
+  const minutes = SHOP_SERVICE_MINUTES_V780[trade] ?? 12;
+  const basket = SHOP_BASKET_V780[String(country || '')] || SHOP_BASKET_V780.usa;
+  const visitsPerDay = (rev / DAYS_PER_MONTH) / basket;
+  const serverHoursPerDay = visitsPerDay * minutes / 60;
+  const serving = Math.max(1, Math.ceil(serverHoursPerDay / SHOP_TRADING_V780.hoursPerDay));
+  const positions = serving + 1;
+  const fte = Math.max(1, Math.round(positions * SHOP_TRADING_V780.hoursPerDay * SHOP_TRADING_V780.daysPerWeek / SHOP_TRADING_V780.contractedHoursPerWeek));
+  return { minutes, basket, visitsPerDay, serverHoursPerDay, serving, positions, fte };
+}
 export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, mode = null, monthlyRev = null, capitalInvested = null, runBy = 'self' } = {}) {
   const trade = String(typeId || '');
   /* v676bi - A MICRO TRADE OPENS WITH THE TWO IT NEEDS. A fruit stall opened with five heads (cashier, cleaner, security,
@@ -1478,6 +1511,20 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
      trade's own roles are kept in the order the trade lists them, so the first heads are its core roles. A full-time launch is
      untouched: it still opens on the roster it hired before. */
   if (!FOOTFALL_TRADES.has(trade)) {
+    /* v780 - A SHOPFRONT OPENS ON THE HEADS ITS COUNTER NEEDS, not on the length of its role list (shopPayrollV780 above).
+       A micro trade keeps the two-head cap, and a part-time shop keeps the part-time coverage below. */
+    const shop = shopPayrollV780(trade, country || S.country, monthlyRev);
+    if (shop && String(mode || '') !== 'part_time' && roster.length >= 2) {
+      const want = microCap ? Math.min(MICRO_HEADS, roster.length) : Math.min(roster.length, shop.fte);
+      /* THE FOUR HANDS ARE COUNTER HANDS. The trade's role list opens with a manager and a cleaner, and paying those two
+         out of a 45 m2 shop's door is how ten heads became a shop with a bookkeeper: the positions shopPayrollV780 counts
+         are people serving and stocking, so the crew is drawn from the trade's counter roles and only falls back to the
+         whole list when it names none. */
+      const counter = roster.filter(r => SHOP_COUNTER_ROLES_V780.has(String(r || '').toLowerCase()));
+      const pool = counter.length ? counter : roster;
+      const rolesOut = Array.from({ length: want }, (_, i) => pool[i % pool.length]);
+      return { roles: rolesOut, heads: rolesOut.length, rota: 0, shop };
+    }
     if (String(mode || '') !== 'part_time' || roster.length < 2) {
       const want = microCap ? Math.min(MICRO_HEADS, roster.length) : roster.length;
       const rolesOut = crewFrom(roster, want);
@@ -1606,7 +1653,10 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
   try { const row = findVentureRow(S, typeId); if (row) cardPriced = evaluateBusinessLaunch(S, row, mode || 'full_time'); } catch (e) { cardPriced = null; }
   const launchRolesForCard = launchOpeningRoster(S, typeId, { areaM2: unit && unit.areaM2, country, mode,
     monthlyRev: cardPriced ? cardPriced.revLocal : null, capitalInvested: cardPriced ? cardPriced.capitalLocal : null });
-  const payroll = launchRolesForCard.roles.filter(r => r && r !== 'manager').reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, country, bizLike)) || 0), 0);
+  /* v780 - THE CARD PAYS THE WAGE THE PRESS PAYS: a shopfront launch is on the FTE rota and its counter on the sourced
+     retail wage, so the card's wage bill carries the same flag the business will be created with. */
+  const cardBiz = { ...bizLike, shopPayrollV780: !!launchRolesForCard.shop };
+  const payroll = launchRolesForCard.roles.filter(r => r && r !== 'manager').reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, country, cardBiz)) || 0), 0);
   /* Every row is priced the same way the month section is: the street's opening share, the rota's cap, the goods, the rent
      and the running costs. A row that printed only takings less rent and wages put a bigger number on the district list than
      the month below it, which is the same defect on two lines of one card. */

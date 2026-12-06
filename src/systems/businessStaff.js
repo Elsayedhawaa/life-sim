@@ -253,6 +253,31 @@ export function withWageFloor(wage, country, year) {
   return floor && floor > w ? floor : w;
 }
 
+/* v780 - THE SHOP COUNTER IS PAID A SOURCED RETAIL WAGE, NOT A COUNTRY BAND TIMES A ROLE FACTOR.
+   Parent ruling, 6 Dec 2026: "THE WAGE IS A SOURCED FACT ... source it, per country, the way you sourced the trade rows,
+   and put the source and the year beside each one ... Where a country has no usable source, say so and mark it, do not
+   interpolate quietly." Each row below is a dated, cited figure for a retail sales worker, carried to the year played on
+   the same wage index as every other sourced row. A country absent from this table gets the band and role factor as
+   before, and the launch says nothing invented for it.
+   GERMANY IS MARKED, NOT INVENTED: the official series is Handel's gross monthly earnings for the whole sector (Destatis,
+   April 2025) - full-time, all grades, managers included - and no assistant-level official figure was found. It is used
+   as the counter rate with that caveat, so a German shop's payroll is, if anything, overstated. */
+export const SHOP_COUNTER_WAGE_V780 = {
+  usa: { perMonth2025: 2964, basis: 'median, all retail sales workers', hourly: 17.1, hours: 173.3, source: 'BLS Occupational Outlook Handbook, Retail sales workers, May 2025 median $35,560 a year, $17.10 an hour' },
+  deu: { perMonth2025: 4402, basis: 'SECTOR average (Handel), not assistant level - marked, no official assistant-level figure found', hourly: 25.87, hours: 39.2, source: 'Destatis, Verdienste im Handel, April 2025: 25.87 EUR an hour x 39.2 h a week' },
+  ind: { perMonth2025: 15848, basis: 'self-reported median, 671 salaries', source: 'Indeed India, retail sales associate salaries, updated 30 Sep 2026' },
+  jpn: { perMonth2025: 282000, basis: 'annual gross / 12', source: 'Japan Salary Insights 2025, retail trade, 3.85M JPY a year gross' },
+};
+/* the roles a shop counter actually pays that rate; a manager or a bookkeeper on the same roster keeps the role factor,
+   because a sourced counter rate is not a manager's rate */
+export const SHOP_COUNTER_ROLES_V780 = new Set(['cashier', 'sales', 'shelf', 'stock', 'packer', 'clerk', 'shop assistant']);
+export function sourcedShopCounterWage(countryId, year, role) {
+  if (!SHOP_COUNTER_ROLES_V780.has(String(role || '').toLowerCase())) return null;
+  const row = SHOP_COUNTER_WAGE_V780[String(countryId || '')];
+  if (!row) return null;
+  const c = String(countryId || '');
+  return Math.round(row.perMonth2025 * wageFactor(c, Number(year) || 2026) / wageFactor(c, 2025));
+}
 export function roleWageLocal(S, role, countryId, biz = null) {
   /* an Egyptian SUPERMARKET role with a dated supermarket posting (a cafe or a mobile shop keeps the calibrated factor) is paid that posting, moved to the year played on the same wage
      index as everything else; every other role keeps the calibrated factor below */
@@ -263,6 +288,9 @@ export function roleWageLocal(S, role, countryId, biz = null) {
      advertises for the same jobs in Cairo in the same month. A role with a dated posting is paid that posting. */
   const fw = biz && (countryId || S.country) === 'egy' && (FOOD_BIZ_TYPES.includes(biz.typeId) || biz.enterprise?.sector === 'food') ? foodWage(role) : null;
   if (fw) return withWageFloor(Math.round(fw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026)), countryId || S.country, S.year);
+  /* v780 - a shop launched on the FTE rota pays its counter a sourced retail wage (table above) */
+  const shopWage = biz && biz.shopPayrollV780 ? sourcedShopCounterWage(countryId || S.country, S.year, role) : null;
+  if (shopWage) return withWageFloor(shopWage, countryId || S.country, S.year);
   const base = monthlyMidSalary(S, countryId);
   return withWageFloor(Math.max(1, Math.round(base * roleWageFactor(role))), countryId || S.country, S.year);
 }

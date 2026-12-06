@@ -190,6 +190,10 @@ function pctStr(x) {
    regulars every month until the rate pinned at 1.0, an average
    manager would lift morale every month until it pinned at 100.
    Average stays neutral there; skill moves the money. */
+/* v772 - ASSUMPTIONS, LABELLED: the most a whole roster can add to a trade's takings, and the most it can take off its costs, each as
+   a share of the row's own takings. Not sourced; a source for what staff add to a trade replaces them. */
+export const ROLE_REVENUE_ADD_CEILING = 0.15;
+export const ROLE_COST_SAVING_CEILING = 0.10;
 export function roleEffectForEmployee(S, biz, emp) {
   const spec = roleEffectSpec(emp?.role);
   const q = roleQuality(emp);
@@ -271,8 +275,25 @@ export function personEffectText(S, biz, emp, precomputed) {
 export function roleEffects(S, biz) {
   const staff = Array.isArray(biz?.staff) ? biz.staff : [];
   const out = { revenueMult: 1, revenueAdd: 0, costAdd: 0, repeatRateDelta: 0, moraleDelta: 0, notes: [] };
+  /* v772 RULING (parent, 6 Dec 2026): A ROSTER'S GAIN DIMINISHES PER EXTRA HAND OF ONE KIND AND CANNOT PASS A CEILING.
+     Each role's extra sales and cost saving were a flat share of the row's takings with no diminishing return and no ceiling, so
+     ten people lifted a US logistics company's takings by a third and cut a pharmacy's costs by a fifth out of headcount alone: the
+     reach-compounding fault again. For a business launched under v772 (roleCeilingV772) the nth person of the same role counts
+     1/n of their gain, and the whole roster's extra sales and cost saving are bounded at a share of the row's takings. Costs that
+     a person ADDS (theft, overpay) are not diminished or capped. THE TWO CEILINGS ARE ASSUMPTIONS, NOT SOURCED FIGURES: no repo
+     source gives what a whole roster adds to a trade's takings, so they are set and labelled as such until one is cited.
+     A business launched before v772 keeps the uncapped sums it has always had. */
+  const capped = biz && biz.roleCeilingV772 === true;
+  const seenRole = {};
+  let rawRevAdd = 0, rawSave = 0, posCost = 0;
   for (const emp of staff) {
-    const c = roleEffectForEmployee(S, biz, emp);
+    const c0 = roleEffectForEmployee(S, biz, emp);
+    const roleKey = String((emp && emp.role) || '').toLowerCase();
+    seenRole[roleKey] = (seenRole[roleKey] || 0) + 1;
+    const w = capped ? 1 / seenRole[roleKey] : 1;
+    const c = capped ? { ...c0, revenueAdd: c0.revenueAdd > 0 ? Math.round(c0.revenueAdd * w) : c0.revenueAdd, costAdd: c0.costAdd < 0 ? Math.round(c0.costAdd * w) : c0.costAdd } : c0;
+    if (c.revenueAdd > 0) rawRevAdd += c.revenueAdd;
+    if (c.costAdd < 0) rawSave += c.costAdd; else posCost += c.costAdd;
     out.revenueMult *= c.revenueMult;
     out.revenueAdd += c.revenueAdd;
     out.costAdd += c.costAdd;
@@ -284,6 +305,20 @@ export function roleEffects(S, biz) {
     }
   }
   out.revenueMult = Number(out.revenueMult.toFixed(4));
+  if (capped) {
+    const baseRev = Math.max(0, Number(biz?.monthlyRev) || 0);
+    const revCeil = Math.round(ROLE_REVENUE_ADD_CEILING * baseRev), saveCeil = Math.round(ROLE_COST_SAVING_CEILING * baseRev);
+    const negRevAdd = out.revenueAdd - rawRevAdd;
+    const revAdd = Math.min(rawRevAdd, revCeil), save = Math.max(rawSave, -saveCeil);
+    out.revenueAdd = revAdd + negRevAdd;
+    out.costAdd = save + posCost;
+    out.roleCeilingHit = (rawRevAdd > revCeil) || (rawSave < -saveCeil);
+    if (baseRev > 0 && (revAdd > 0 || save < 0)) {
+      /* v772 - THE SENTENCE SAYS WHAT THE ROSTER DID THIS MONTH AND NOTHING ABOUT WHY IT STOPPED THERE (parent, 6 Dec 2026).
+         The ceiling is an assumption, and a line that explained it would read as though it had been measured. */
+      out.notes.push('The staff together: ' + (revAdd > 0 ? 'extra sales of ' + pctStr(revAdd / baseRev) + ' of takings' : '') + (revAdd > 0 && save < 0 ? ', ' : '') + (save < 0 ? 'costs down ' + pctStr(-save / baseRev) + ' of takings' : '') + '.');
+    }
+  }
   out.revenueAdd = Math.round(out.revenueAdd);
   out.costAdd = Math.round(out.costAdd);
   /* v554 — THE BASE IS REMEMBERED WITH THE EFFECT. A role's money is a share of the month's takings, and it was

@@ -134,7 +134,7 @@ export function ownerHoursIntended(S, biz) {
    not in. That is how a branch with no staff still traded - Edinburgh's August settled 359 units and 519 GBP with an empty
    roster, because the counter was priced from 4,676 minutes of owner time (1,564 units of service cap) that could not be
    there. The same test as normalizeBusiness, read once. */
-function ownerIsInThatCountry(S, biz) {
+export function ownerIsInThatCountry(S, biz) {
   const there = String((biz && biz.country) || (S && S.country) || '');
   const here = String((S && (S.country || S.homeCountry)) || '');
   return !there || !here || there === here;
@@ -165,6 +165,12 @@ export function ownerHoursForBusiness(S, biz) {
   for (let i = 0; i < idx; i++) {
     const other = list[i];
     if (!other || other.manager || other.ownerManaged === false) continue;
+    /* v777 - A SHOP IN A COUNTRY HE IS NOT IN CANNOT EAT THE HOURS HE HAS WHERE HE IS.
+       The allocation skipped the country question while the allocation itself asked it, so a shop abroad consumed his week and then
+       received none of it: Elsayed's Manchester and Edinburgh shops took 36 of his 70 hours in Egypt and were handed nothing, and his
+       Cairo shop - which is in the country he is in - was offered zero of the remaining 34 for the 40 a full-time owner needs. The
+       ledger read 52 hours free while 36 of them were silently spoken for, which is the same fault as a figure nothing charges. */
+    if (!ownerIsInThatCountry(S, other)) continue;
     const needOther = hoursNeededForMode(other.mode);
     if (needOther <= remaining) remaining -= needOther;
   }

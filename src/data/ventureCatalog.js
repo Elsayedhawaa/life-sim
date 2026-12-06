@@ -59,6 +59,62 @@ export const REFERENCE_ROTA_AREA = 45;
 /* v663 - THE ROTA SCALES WITH THE FLOOR. The reference rota is the trade's normal headcount at 45 m2, the neutral unit of
    the frontage factor, so a unit of another size reads that headcount in proportion to its area: a 22 m2 cafe is a
    4-head shop, a 90 m2 one is 16. A JUDGMENT, and the only shape available: no source gives heads per square metre. */
+/* v782 - TWO CAPACITIES, AND THE FLOOR IS ONE OF THEM. Parent ruling, 6 Dec 2026: "The floor sets the ceiling: sales per
+   square metre per year from the sourced figure, times the area ... The crew sets what is actually served: throughput per
+   head times the heads it has, owner included ... Takings are the lower of the two, and the difference is recorded with its
+   reason."
+   RENT IS SOURCED PER SQUARE METRE, in local money per month, with its source and year:
+     EGYPT   1,600 EGP/m2/month in 2025, up from 700 in 2021 - Sherine Badr, head of operations, Safelz real estate
+             consultancy, reported by Masrawy 14 Oct 2025. Average commercial rent, Greater Cairo.
+     BRITAIN 24.94 GBP/m2/month (27.77 GBP/sq ft/year), average high street headline rent over the four quarters to Q3 2024,
+             PMA top rents mid-2024 27.80 - Savills, Shopping Centre and High Street Spotlight Q3 2024.
+     USA     253.8 USD/m2/month (283 USD/sq ft/year), average Manhattan retail asking rent H1 2025 - REBNY Research,
+             Manhattan Retail Report H1 2025. MARKED: prime asking across Manhattan, not a district shop; it is the only
+             readable United States figure found, and its implied door is cross-checked against the reported tenant sales
+             band in the comment below.
+   THE BAND IS SOURCED: real retail carries occupancy cost at 8 to 15 per cent of sales and struggles above 20 (parent,
+   6 Dec 2026). The midpoint, 12 per cent, is the share the ceiling is implied from, so rent over the CEILING sits inside the
+   band by construction. Rent over what the shop actually TAKES can be worse when it is understaffed, and that is the
+   player's to fix by hiring, not a fault in the model.
+   THE CEILING IS IMPLIED, NOT SOURCED: rent per m2 divided by the band's share. The one readable cross-check is the United
+   States, where tenants report 451 to 733 USD per sq ft a year (Tanger and Simon tenant data, published by Shopify, 2026)
+   against a Manhattan asking rent that implies far more; the asking figure is prime, and the note stays with the number. */
+export const SHOP_RENT_PER_M2_V782 = {
+  egy: { monthlyLocal: 1600, year: 2025, currency: 'EGP', source: 'Safelz via Masrawy, 14 Oct 2025: average Greater Cairo commercial rent per m2 per month, 1,600 in 2025 against 700 in 2021' },
+  gbr: { monthlyLocal: 24.94, year: 2024, currency: 'GBP', source: 'Savills Shopping Centre and High Street Spotlight Q3 2024: average high street headline rent 27.77 GBP per sq ft a year (PMA top rents mid-2024: 27.80)' },
+  usa: { monthlyLocal: 253.8, year: 2025, currency: 'USD', source: 'REBNY Manhattan Retail Report H1 2025: average Manhattan retail asking rent 283 USD per sq ft a year - PRIME ASKING, not a district shop; marked' },
+};
+export const SHOP_OCCUPANCY_BAND_V782 = { low: 0.08, high: 0.15, mid: 0.12, source: 'real retail occupancy cost 8-15 per cent of sales, struggling above 20 (parent, 6 Dec 2026); 12 per cent midpoint' };
+/* the ceiling a shop of this floor can take in a month, implied from the sourced rent and the sourced band */
+export function shopCeilingPerM2MonthV782(country) {
+  const row = SHOP_RENT_PER_M2_V782[String(country || '')];
+  if (!row || !(row.monthlyLocal > 0)) return null;
+  return row.monthlyLocal / SHOP_OCCUPANCY_BAND_V782.mid;
+}
+/* v783 - THE CEILING IS A MEASUREMENT WHERE ONE EXISTS, AND THE SERVED FIGURE IS DERIVED FROM IT. Parent ruling, 6 Dec 2026:
+   the ceiling comes from sourced retail sales per square metre per year, directly, per country; rent over it is a diagnostic,
+   never an input. v782 derived the ceiling from rent / 0.12 for every country, which made the band an input.
+   SALES PER SQUARE METRE PER YEAR, measured:
+     USA 6,372 USD/m2/year - the midpoint of 451 to 733 USD per square foot a year, tenant sales reported by Tanger and Simon
+         Property Group, published by Shopify 2026. OUTLET AND MALL TENANT DATA: it is NOT the market the Manhattan prime
+         asking rent (283 USD/sq ft/year, REBNY H1 2025) was measured in, so rent over this ceiling is a MISMATCH to report, not
+         a ratio to tune.
+   Egypt and Britain: no readable sales per square metre was found (ONS FOI "revenue per employee by sector" returned no
+   figures; no Cairo source). Those countries keep the IMPLIED ceiling of v782, rent / band, and are labelled IMPLIED.
+   THE SERVED FIGURE per head is derived from the ceiling: ceiling per m2 x 45 m2 (the area the reference month is priced at) / the reference crew. The reference
+   crew is the model's own assumption (launchOpeningRoster at the reference floor) and is labelled one: it is NOT a sourced sales
+   per employee figure, none was read for any country. If one is found it replaces this derivation in its own commit. */
+export const SHOP_SALES_PER_M2_YEAR_V783 = {
+  usa: { perM2Year: 6372, year: 2026, currency: 'USD', basis: 'midpoint of a 451-733 USD/sq ft/year tenant sales band', source: 'Tanger and Simon Property Group tenant sales per square foot, published by Shopify 2026; outlet and mall tenants, not prime Manhattan' },
+};
+/* { perM2Month, basis: 'measured' | 'implied' } or null */
+export function shopCeilingPerM2V783(country) {
+  const c = String(country || '');
+  const m = SHOP_SALES_PER_M2_YEAR_V783[c];
+  if (m && m.perM2Year > 0) return { perM2Month: m.perM2Year / 12, basis: 'measured', source: m.source };
+  const implied = shopCeilingPerM2MonthV782(c);
+  return implied ? { perM2Month: implied, basis: 'implied', source: 'IMPLIED: sourced rent per m2 / ' + SHOP_OCCUPANCY_BAND_V782.mid + ' occupancy band; no sourced sales per m2 for this country' } : null;
+}
 export function referenceRotaFor(typeId, areaM2 = REFERENCE_ROTA_AREA) {
   /* v664 - a trade whose demand is not footfall has no reference rota: its opening roster is its own, as before v663. */
   if (!FOOTFALL_TRADES.has(String(typeId || ''))) return 0;
