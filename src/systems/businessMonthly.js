@@ -609,7 +609,14 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      card prints one number and the capacity object agrees with it. Launch-gated on floorCapacityV687, so no booked month moves. */
   if (!catalogueBiz && pl.floorCapacity !== null && Number.isFinite(Number(pl.floorCapacity)) && Number(pl.floorCapacity) > 0
       && Number(pl.floorCapacity) < Number(pl.revenue)) {
-    pl.turnedAway = Math.round(Math.max(Number(pl.turnedAway) || 0, Number(pl.revenue) - Number(pl.floorCapacity)));
+    /* v792 - THE THREE NUMBERS ADD UP. This recorded the larger of the door's turned-away and the floor's, so when the door had
+       already turned away more than the floor does, the floor's share was silently dropped and the card's own arithmetic did not
+       close: the door (served + turned away) came out smaller than the takings the month had before the cap. Measured USA 2026,
+       retail shop, full time: 110,282 recorded where the door was 140,510 and the served 26,285, so 3,943 went missing; Egypt
+       2026: 2,546,666 recorded where the door was 3,305,666 and the served 660,000, 99,000 missing. The door turned away one
+       share at its own stage and the floor turns away another from the takings the lifts brought, so the two are added: served
+       plus turned away is then exactly the takings the month held before this line. No net, no cost, no band moves. */
+    pl.turnedAway = Math.round((Number(pl.turnedAway) || 0) + (Number(pl.revenue) - Number(pl.floorCapacity)));
     pl.revenue = Math.max(0, Math.round(Number(pl.floorCapacity)));
   }
   /* v771 - the row's recorded total, scaled to the takings the shop SETTLED at (every lift has landed by here, the staff's role add
