@@ -11,7 +11,10 @@ S.career.businesses = [near, far, up];
 const rn = businessRunway(S, near), rf = businessRunway(S, far);
 assert.ok(rn.losing && rn.months > 0 && rn.months <= 120, 'near runs out inside the horizon: ' + JSON.stringify(rn));
 assert.ok(rf.losing && (rf.months === null || rf.months > 120), 'far is past the horizon: ' + JSON.stringify(rf));
-const text = renderBusinessesScreen(S, [near, far, up], {}).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+/* v766 - the list now carries a week line above the cards, which names the shops nobody runs. These assertions are about the
+   order of the ROWS, so they read the row list itself rather than the whole screen. */
+const html = renderBusinessesScreen(S, [near, far, up], {});
+const text = html.slice(html.indexOf('<div class="bd-biz-list">')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 assert.ok(new RegExp(`losing money, ${rn.months} months? left`).test(text), 'inside the horizon: losing money first, then the count: ' + text.slice(0, 500));
 assert.ok(/Shop far[^]*?losing money(?! ,)/.test(text) && !/Shop far[^]*?months left[^]*?Shop up/.test(text), 'beyond it, just losing money');
 assert.ok(/profit last month/.test(text), 'a profitable row is unchanged');

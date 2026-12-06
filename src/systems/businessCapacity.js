@@ -199,11 +199,21 @@ export function managementCapacityInfo(S) {
   const uncoveredNames = [];
   let managedCount = 0;
   let unmanagedCount = 0;
+  /* v766 - THE NAMES AND THE CLAIM COUNT COME OFF THE SAME WALK. The list screen prints his week, and a count with nobody
+     named sends him hunting through the cards; a count computed somewhere else could disagree with them. Both are counted
+     here, beside the hours, so the line and the cards read one ledger. */
+  const unmanagedNames = [];
+  let claimingCount = 0;
   const atRiskList = [];
   for (const biz of list) {
     if (!biz || typeof biz !== 'object') continue;
+    /* v766 - A CLOSED BUSINESS IS NOT A BUSINESS WITH NOBODY RUNNING IT. His save carries two closed records, and the walk
+       counted both as unmanaged: the list's week line named two shops that no longer exist. A dead record draws no hours and
+       needs no manager, so it is not counted here at all. */
+    if (biz.dead) continue;
     const allocated = ownerHoursForBusiness(S, biz);
     ownerHoursUsed += allocated;
+    if (allocated > 0) claimingCount += 1;
     const uncovered = ownerHoursIntended(S, biz) - allocated;
     if (uncovered > 0) {
       uncoveredHours += uncovered;
@@ -217,14 +227,14 @@ export function managementCapacityInfo(S) {
        it (businessBranches.js reads the same allocated figure). */
     if (!biz.isBranch) {
       if (businessIsManaged(S, biz)) managedCount += 1;
-      else unmanagedCount += 1;
+      else { unmanagedCount += 1; if (biz.name) unmanagedNames.push(biz.name); }
     }
     if (biz.atRisk) atRiskList.push(biz);
   }
   const jobHours = jobHoursFor(S);
   const workloadHours = jobHours + ownerHoursUsed;
   const ownerHoursFree = Math.max(0, OWNER_WEEKLY_HOURS_MAX - workloadHours);
-  return { ownerHoursUsed, ownerHoursFree, jobHours, workloadHours, uncoveredHours, uncoveredNames, managedCount, unmanagedCount, atRiskList };
+  return { ownerHoursUsed, ownerHoursFree, jobHours, workloadHours, uncoveredHours, uncoveredNames, managedCount, unmanagedCount, unmanagedNames, claimingCount, atRiskList };
 }
 
 /* Revenue multiplier for the business's current unmanaged state:

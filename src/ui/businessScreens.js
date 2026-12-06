@@ -252,8 +252,28 @@ export function renderBusinessesScreen(S, listed, totals) {
       return `<button class="bd-alert" data-action="biz-open" data-biz="${esc(f.biz.id)}">${esc(businessLineLabel(f.biz))}: no runway. It loses ${money(S, loss)} a month and its ${word} does not cover it${second ? ', and this is the second warning' : ''}. Fund it or shut it down.</button>`;
     }).join('');
 
+  /* v766 - HIS WEEK, ON THE LIST HE OPENS. managementCapacityInfo already works out the hours he has claimed, the hours he has
+     free and which businesses have nobody running them; nothing printed it, so the week he was spending was invisible. The
+     line reads that ledger and nothing else: no second walk of the businesses, no hours computed here. When a business is
+     named it is the same record the card below shows, so the count and the cards cannot drift apart. */
+  const week = figures.length ? managementCapacityInfo(S) : null;
+  const weekLine = (() => {
+    if (!week) return '';
+    const total = week.ownerHoursUsed + week.jobHours + week.ownerHoursFree;
+    const parts = [];
+    if (week.jobHours > 0) parts.push(`${num(week.jobHours)}h at your job`);
+    if (week.claimingCount > 0) parts.push(`${num(week.ownerHoursUsed)}h claimed by ${week.claimingCount === 1 ? 'one business' : `${week.claimingCount} businesses`}`);
+    parts.push(`${num(week.ownerHoursFree)}h free`);
+    const none = week.unmanagedCount === 0 ? ''
+      : week.unmanagedNames.length === week.unmanagedCount
+        ? `<span class="bd-week-none">Nobody running: ${esc(week.unmanagedNames.join(', '))}.</span>`
+        : `<span class="bd-week-none">${week.unmanagedCount} business${week.unmanagedCount === 1 ? '' : 'es'} with nobody running ${week.unmanagedCount === 1 ? 'it' : 'them'}.</span>`;
+    return `<div class="bd-week"><span><strong>Your week:</strong> ${num(total)}h, ${parts.join(', ')}.</span>${none}</div>`;
+  })();
+
   return `<div class="bd">
     ${fundingWarn ? `<div class="bd-fund-warn">${fundingWarn}</div>` : ''}
+    ${weekLine}
     ${summary}
     ${rows ? `<div class="bd-biz-list">${rows}</div>` : '<div class="bd-empty">No businesses</div>'}
     <button class="bd-cta" data-action="biz-desk" data-desk="start">Open a business</button>
