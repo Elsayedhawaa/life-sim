@@ -46,7 +46,7 @@ import { cloneForPreview, forecastSteadyMonth } from './businessMonthly.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
 import { businessOverheads, repairsUpkeepLocal } from './businessOverheads.js';
 import { itemsPerSqmPerDayFor } from '../data/shopVolume.js';
-import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockCatalogIdFor, stockShareFor, shopCounterHeads, shopSalesPerEmployeeUsdV798, shopCeilingPerM2V783 } from '../data/ventureCatalog.js';
+import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockCatalogIdFor, stockShareFor, shopCounterHeads, shopSalesPerEmployeeUsdV798, shopCeilingPerM2V783, anchorCeilingRatio } from '../data/ventureCatalog.js';
 import { catalogLocalPrice } from './catalogPrice.js';
 import { itemRoleFor, itemLoadMinutes, settlesFromCatalog } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
@@ -1507,8 +1507,21 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
     const ceilingLocal = perM2 && perM2.perM2Month > 0 ? perM2.perM2Month * (Number(areaM2) || REFERENCE_ROTA_AREA) : 0;
     const base = ceilingLocal > 0 ? ceilingLocal : Math.max(0, Number(tierRev) || 0);
     if (!(base > 0)) return null;
-    const headsNeeded = Math.max(1, Math.ceil(base / perHead));
-    return { perHead, headsNeeded, hiresAllowed: Math.max(0, headsNeeded - 1) };
+    /* v799 - THE COUNTER IS WHAT A CATALOGUE SHOP BINDS ON, AND THE FLOOR FIGURE DOES NOT SIZE IT. v798 sized the opening crew
+       by the sourced retail sales per employee, which is a FLOOR capacity: what a shop of these heads can turn over. A shop
+       that sells from an item list binds on the COUNTER instead - items a head can hand over in a month (itemsPerPerson, 3,460
+       at 3 minutes an item) times the trade's own average ticket - and at a small unit the counter is the smaller of the two.
+       Measured on 6d1b4819, USA 2026 cafe 45 m2: the sourced figure sized one head, the counter needs three, so the shop opened
+       one head short of its own ceiling and booked 4,755 items against a ceiling of 9,513 - half its month, and the door limit
+       read "the counter is the limit" before the player had done anything. The crew is now the larger of the two, so a shop
+       never opens unable to serve the ceiling its own trade allows. */
+    const anchorCeilLocal = Math.max(0, Number(anchoredShopMonthlyDemand(tierCountry, S.year, trade, Number(areaM2) || REFERENCE_ROTA_AREA)) || 0) * anchorCeilingRatio(tierCountry);
+    const sellable = anchorCeilLocal > 0 ? anchorCeilLocal : base;
+    const ticketLocal = Math.max(0, Number(shopTicketLocal(S, trade)) || 0);
+    const counterPerHead = ticketLocal > 0 ? itemsPerPerson() * ticketLocal : 0;
+    const counterHeads = counterPerHead > 0 ? Math.ceil(sellable / counterPerHead) : 0;
+    const headsNeeded = Math.max(1, Math.ceil(base / perHead), counterHeads);
+    return { perHead, headsNeeded, hiresAllowed: Math.max(0, headsNeeded - 1), counterPerHead: Math.round(counterPerHead), sellableLocal: Math.round(sellable) };
   })();
   /* v690 - AN OWNER-RUN MICRO COUNTER TRADE HIRES NOBODY, AND THIS IS THE ONE PLACE THAT DECIDES IT. The owner stands at the
      counter himself, so the launch's headcount is zero and both the card's "to open" and the press's hire read the same zero.
