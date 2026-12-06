@@ -1470,7 +1470,9 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
      figures it priced with (createBusiness: ev.revLocal and ev.capitalLocal, which are what biz.monthlyRev becomes), so the crew
      the card bills and the crew the press hires are sized off one number. A caller with nothing to pass falls back to the
      venture catalogue's own row, converted the same way the launch converts it. */
-  const tierCatalog = findVentureRow(S, trade) || getVentureCatalog(trade);
+  /* v804 - and through the alias on the fallback too: a trade whose catalogue is an alias of another has no venture row of
+     its own to fall back from, and the un-aliased lookup answered nothing, which sized the crew off a zero. */
+  const tierCatalog = findVentureRow(S, trade) || getVentureCatalog(catalogVentureId(trade));
   const tierRev = Number(monthlyRev) > 0 ? Math.round(Number(monthlyRev))
     : (tierCatalog && Number(tierCatalog.monthlyRevUsd2026) > 0
       ? Math.round(convertCurrency(Number(tierCatalog.monthlyRevUsd2026), 'usa', tierCountry, S.year)) : 0);
@@ -1529,7 +1531,12 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
      A manager-run launch hires its roster, and a trade too big for one pair of hands hires as before. */
   if (runBy !== 'manager' && microCap) return { roles: [], heads: 0, rota: 0 };
   const itemRoles = (() => {
-    const vc = getVentureCatalog(trade);
+    /* v804 - THE SAME ALIAS, A SECOND CONSUMER IN THIS FILE. The roles a trade's items are made by decide the order the crew
+       is drawn in, and this read the DATA module's catalogue, which carries no alias: for a roastery it returned nothing, so
+       the roster was not led by the role its items are made by and opened chef-first while every item it sells is a barista's.
+       The parent's ruling on this one, 6 Dec 2026: "nearly harmless" is what the alias looked like on the cafe before it was
+       not - a roster that ignores the rule is wrong whether or not the current catalogue makes it visible. */
+    const vc = getVentureCatalog(catalogVentureId(trade));
     if (!vc || !Array.isArray(vc.items) || !vc.items.length) return [];
     return [...new Set(vc.items.map(i => itemRoleFor(trade, i.prepRole || 'staff')))];
   })();

@@ -4,7 +4,7 @@ import{productLaunchOptions,productLaunchCost}from './businessProducts.js';
 import{BUSINESS_IMPROVEMENTS,improvementQuote}from './businessImprovements.js';
 import{staffingRequirement}from './businessSafety.js';
 import{businessProfile}from './businessProfiles.js';
-import{hasCatalog,settlesFromCatalog,displayCatalogFor,catalogCardHtml,migrateLegacyPrices,setItemPriceMult,itemPriceMult,DRINK_IDS,PASTRY_IDS,shopTicketLocal}from './businessCatalog.js';
+import{hasCatalog,settlesFromCatalog,displayCatalogFor,catalogCardHtml,migrateLegacyPrices,setItemPriceMult,itemPriceMult,catalogVentureId,DRINK_IDS,PASTRY_IDS,shopTicketLocal}from './businessCatalog.js';
 import{getVentureCatalog}from '../data/ventureCatalog.js';
 import{benefitsCost}from './businessBenefits.js';
 import{houseBusiness}from './businessPremises.js';
@@ -430,7 +430,12 @@ export function setPrice(S, biz, itemId, dir) {
        drinks, sandwich is the pastries. A tap on "Coffee +10%" moves every drink, which is what it always meant. */
     const LEGACY_GROUP = { coffee: DRINK_IDS, tea: DRINK_IDS, sandwich: PASTRY_IDS };
     const groupIds = LEGACY_GROUP[itemId] || [itemId];
-    const vItem = getVentureCatalog(biz.typeId)?.items.find(i => groupIds.includes(i.id));
+    /* v804 - THE SAME ALIAS, A THIRD CONSUMER THAT MISSED IT. This looked the item up in the DATA module's catalogue, which
+       carries no alias, so on a roastery it found nothing and the tap fell through to the legacy three-item list: the
+       Products tab of a roastery refused every price ("This business prices: Coffee, Tea, Sandwich.") while v557 says a
+       roastery carries the cafe's product list precisely so its owner can price one. Through the alias the item is found and
+       the multiplier the month charges is the one the toast promises. */
+    const vItem = getVentureCatalog(catalogVentureId(biz.typeId))?.items.find(i => groupIds.includes(i.id));
     if (vItem) {
       const ledgerItem = (biz.catalog?.items || []).find(i => i.id === itemId);
       /* the standard price is the catalogue's own local price for the item, from the one price scale, so the toast can
