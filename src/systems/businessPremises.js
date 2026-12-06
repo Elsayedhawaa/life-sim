@@ -1523,7 +1523,18 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
     const counterPerHead = ticketLocal > 0 ? itemsPerPerson() * ticketLocal : 0;
     const counterHeads = counterPerHead > 0 ? Math.ceil(sellable / counterPerHead) : 0;
     const headsNeeded = Math.max(1, Math.ceil(base / perHead), counterHeads);
-    return { perHead, headsNeeded, hiresAllowed: Math.max(0, headsNeeded - 1), counterPerHead: Math.round(counterPerHead), sellableLocal: Math.round(sellable) };
+    /* v822 - THE CREW IS THE UNIT'S AND ITS HOURS', NOT THE UNIT'S ALONE. v798 sized the crew off the unit's ceiling at full
+       opening hours and applied that number to the full-time launch only: the part-time launch took its own coverage rota and
+       never read the cap, so a part-time shop hired MORE heads than a full-time one of the same size. Measured on 8e45ca52,
+       USA 2026 gym at the reference 45 m2: full time hired 2 (the cap said three heads, the owner in one of them) and part time
+       hired 3, which is the inverse of the ruling part time is priced by - a shop open 18 of 40 hours is open less, serves
+       less and hires fewer. The same 18/40 the engine already uses for a part-time shop's opening hours (modeFactor below)
+       scales the ceiling the crew must serve, so the cap is a property of the unit and its hours and a part-time launch is
+       never larger than the full-time launch of the same unit. No new number: the share is OWNER_PART_TIME_HOURS over
+       OWNER_FULL_TIME_HOURS, read here instead of copied. */
+    const hoursShare = String(mode || '') === 'part_time' ? OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS : 1;
+    const headsForMode = Math.max(1, Math.ceil(headsNeeded * hoursShare));
+    return { perHead, headsNeeded, headsForMode, hoursShare, hiresAllowed: Math.max(0, headsForMode - 1), counterPerHead: Math.round(counterPerHead), sellableLocal: Math.round(sellable) };
   })();
   /* v690 - AN OWNER-RUN MICRO COUNTER TRADE HIRES NOBODY, AND THIS IS THE ONE PLACE THAT DECIDES IT. The owner stands at the
      counter himself, so the launch's headcount is zero and both the card's "to open" and the press's hire read the same zero.
@@ -1576,7 +1587,13 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
     }
     const openHours = 12 * 6 * 4.345 * (OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS);
     const coverage = Math.ceil(2 * openHours / (SERVICE.minutesPerMonth / 60)) + 1;
-    const keep = Math.max(1, Math.min(roster.length, microCap ? Math.min(MICRO_HEADS, roster.length) : coverage));
+    /* v822 - THE COVERAGE ROTA READS THE CREW CAP TOO. This branch had no cap at all, which is how a part-time gym opened with
+       three hires against a full-time gym's two: the coverage figure says how many heads keep the counter open for part-time
+       hours, and the cap says how many heads the floor's takings can pay for. The roster is the smaller of the two. A launch
+       the cap says one head runs (the owner) hires nobody, exactly as the full-time path does. */
+    const byMode = Math.min(roster.length, microCap ? Math.min(MICRO_HEADS, roster.length) : coverage);
+    const keep = Math.max(0, Math.min(byMode, sourcedCrew ? sourcedCrew.hiresAllowed : Infinity));
+    if (!keep) return { roles: [], heads: 0, rota: 0 };
     const rolesOut = crewFrom(roster, keep);
     return { roles: rolesOut, heads: rolesOut.length, rota: 0 };
   }

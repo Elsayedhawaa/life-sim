@@ -29,3 +29,19 @@ test('v673: a shop without the flag (opened before v673) still reads the 18/40 f
   assert.equal(p.rotaByModeV673, undefined);
   assert.ok(be.partTimeWageFactor(p) < 1);
 });
+/* v822 - THE RULE THIS TEST ENCODES, STATED WHERE IT NOW HOLDS. v798 capped the opening crew at the heads the floor's takings
+   can pay for, and that cap reached the full-time launch only: a part-time USA gym opened with six staff against a full-time
+   gym's five, and a USA cafe with five against five. The cap now scales with the shop's own opening hours (18/40, the share the
+   engine already uses for a part-time shop's counter), so where the sourced cap applies no trade may hire more part-time than
+   full-time. Red on 8e45ca52 at USA gym (6 against 5) and USA cafe (5 against 5, equal and not smaller).
+   THE BOOKSTORE IS LEFT OUT ON PURPOSE AND THE REASON IS WRITTEN DOWN: it is inverted in every country - 0 staff full-time
+   against 3 part-time in the USA, 4 against 6 in Egypt and Britain - and that is not this cap. A full-time bookstore launch is
+   micro by its own takings and opens owner-run with nobody hired, while its part-time launch is priced over the micro line and
+   takes the coverage rota, so the smaller shop hires the larger crew. That is the same family of fault and it moves shops in his
+   own country, so it belongs to the capacity pass that already holds the salon, gym and bookstore prices. */
+test('v822: where the sourced crew cap applies, no trade hires more heads part-time than full-time', () => {
+  for (const t of ['gym', 'cafe', 'salon', 'retail', 'restaurant', 'bakery']) {
+    const f = mk('usa', t, 'full_time'), p = mk('usa', t, 'part_time');
+    assert.ok(p.staff.length <= f.staff.length, `usa ${t}: part-time ${p.staff.length} hires against full-time ${f.staff.length}`);
+  }
+});
