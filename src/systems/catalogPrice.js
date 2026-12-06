@@ -42,6 +42,25 @@ export function catalogLocalPrice(S, usd, typeId, countryId = null) {
     const f = FOOD_LOCAL_FACTOR[String(where || '')] ?? 1;
     return eraUsdPrice(usd, where, S.year) * f;
   }
+  /* v820 - WHY A WALLET-RELATIVE DEMAND RULE WAS REJECTED, SO NOBODY PROPOSES IT AGAIN IN A MONTH (parent, 6 Dec 2026).
+     The idea was that the demand chain should read an item's price against the local wallet rather than against its own catalogue
+     base, so that a shop charging ten times the local norm would sell fewer units. Measured before anything was committed, by
+     multiplying the chain's price ratio by the ratio between the exchange-rate price and the cost-level price in each country:
+       his four roastery shops (his save, Aug 1998)   main shop +4,391 a month to -4,314; Manchester -749 to -1,199;
+                                                      Alexandria +2,109 to +591
+       the Egyptian cafe        takings 162,815 to 54,994 (units 4,350 to 1,470)
+       the Egyptian restaurant  takings 250,709 to 84,968 (units 2,105 to 706)
+     Two thirds off a cafe and a restaurant that break even on their present basis is not a correction, it is a closure, and his
+     main shop going 8,700 a month underwater is the end of the conversation. And the trades the rule was meant to fix were not
+     demand-bound at all: the Egyptian gym serves 1,236 memberships of 1,236 wanted on nine heads, with a rush ceiling of 1,236
+     and a service ceiling of 1,407, so a smaller appetite cannot take a single membership off it. At the right price a
+     capacity-bound trade simply earns more, which is the capacity job, not this one.
+     SO: cafe, restaurant and bakery keep their basis, because it is what makes them break even. */
+  /* QUEUED, NOT DONE: salon, gym and bookstore. Their nineteen items sit ten times under the wallet (0.10 of the exchange rate
+     in Egypt) while their wages are paid in today's money, so the exchange-rate basis IS right for them. Measured with it
+     applied: gym Egypt 136,517 / -38.8 per cent to 1,436,367 / +75.7 per cent, bookstore Egypt 601,833 / +37.7 to 6,322,336 /
+     +54.5, salon Egypt 35,092 / -268.6 to 112,597 / -26.1. That gym margin is not a price, it is 138 memberships a head a month,
+     and real gyms run 20 to 30 per cent, so the pass waits behind the capacity work rather than minting a money machine first. */
   return eraUsdCost(usd, where, S.year);
 }
 
