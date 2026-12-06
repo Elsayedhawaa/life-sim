@@ -1845,6 +1845,7 @@ function renderBranchArea(S, branch, area) {
       ${tile('People', num(staff))}
       ${tile('Rent', money(S, branchRentNow(branch, pl), country))}
     </div>
+    ${shelfMonthStory(S, branch, pl, country).html}
     ${units ? row('Sold last month', num(units)) : ''}
     ${String(pl?.chain?.limit || '') === 'staff' ? `<div class="bd-note">The team set the month: the roles this shop sells with are not all filled.</div>` : ''}
     ${barsHtml(S, branch)}

@@ -49,4 +49,19 @@ assert.ok(!/shelf was short when the month opened|no restock order/i.test(quiet)
 /* no shelf record at all: the live alert stands on its own */
 biz.lastPL = { ...pl, shelfMonth: null };
 assert.ok(!/shelf was short when the month opened/i.test(flat(renderBusinessWorkspace(S, biz, 'overview'))));
+/* A BRANCH IS A SHOP TOO: his Manchester and Alexandria are branches, rendered by the branch screen, and the note must be there
+   with the same sentence the parent screen prints for the same month. */
+{
+  const parentText = withMonth({});
+  const parentNote = parentText.match(/The shelf was short when the month opened.*?trade\./)[0];
+  biz.isBranch = true; biz.parentBusinessId = 'biz_parent';
+  const branchText = withMonth({});
+  const branchNote = (branchText.match(/The shelf was short when the month opened.*?trade\./) || [])[0];
+  assert.equal(branchNote, parentNote, 'the branch card prints the parent card\'s sentence for the same month');
+  const bp = withMonth({ restockOutcome: 'not_affordable', restockUnits: 0, restockCost: 0, restockNeedCost: 2518, shopOwnMoney: 0, nextMonthShelfFill: 0 });
+  assert.ok(/could not pay/.test(bp) && !/whole of its trade/.test(bp), 'a branch that could not restock says so');
+  biz.lastPL = { ...pl, shelfMonth: null };
+  assert.ok(!/shelf was short/i.test(flat(renderBusinessWorkspace(S, biz, 'overview'))), 'a branch with no settled shelf month is silent');
+  biz.isBranch = false; delete biz.parentBusinessId;
+}
 console.log('v786 shelf month note - OK');
