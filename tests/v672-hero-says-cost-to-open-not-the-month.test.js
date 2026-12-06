@@ -29,7 +29,10 @@ for (const t of ['cafe', 'gym', 'salon']) {
     assert.equal(tone, neg ? 'bad' : 'good', `${t}/${d}: tone follows this district's month (${month[0][1]}${month[0][2]})`);
     assert.ok(hero.includes(neg ? 'Loses money' : 'Makes money'), `${t}/${d}: the word agrees with the table`);
     assert.ok(hero.includes(d), `${t}/${d}: the picked district is named`);
-    assert.ok(!/[\d,]+ EGP to open/.test(text), `${t}/${d}: "to open" is not said a second time`);
+    /* v799 moved this pin, it did not fix a fault: each way row now names what its own press takes, so "to open" appears
+       once per row by design. What this test guards is the hero, so it reads the hero and everything above the way rows. */
+    assert.ok(!/EGP to open/.test(hero.replace(/<[^>]+>/g, ' ')), `${t}/${d}: the hero carries the cost once, not a row price`);
+    assert.ok(!/[\d,]+ EGP to open/.test(text.split('How you run it')[0]), `${t}/${d}: "to open" is not said above the way rows`);
     tones.add(tone);
   }
 }
