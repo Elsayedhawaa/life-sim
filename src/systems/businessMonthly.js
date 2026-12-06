@@ -331,7 +331,17 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
        while other stopped at 0, so costs fell BELOW the visible rows
        (kiosk: pl.costs 5,335 vs visible 5,379). A positive costAdd
        lands in other, as before — never floored. */
-    if (meCostAdd < 0) {
+    /* v775 RULING (parent, 6 Dec 2026): THE ROSTER'S EFFICIENCY IS ALREADY INSIDE A ROW THAT RECORDS A TOTAL.
+       The same argument that took the payroll out of a total-cost row takes the roster's cost saving out with it: if the people
+       are inside the row's figure, so is what they save, and paying a second saving on top is the same double count as paying
+       their wages twice. A trade whose row is a RATE ON WHAT IT BUYS is the other case - a greengrocer's row is a share of its
+       purchases, so nothing about its till, its bookkeeper or its careful stock control is inside it, and there the saving is real
+       and stays. The distinction is the MECHANISM (recordedTotalWins), not the trade's name, so a stock trade that later records a
+       total loses the saving automatically and a service trade that later moves to a rate on purchases gains it. */
+    if (meCostAdd < 0 && pl.recordedTotalWins === true) {
+      /* nothing charged, nothing saved, and no saving line on the month: the row's total is the whole cost of trading */
+      pl.staffSavingsInRow = true;
+    } else if (meCostAdd < 0) {
       pl.staffSavings = (Number(pl.staffSavings) || 0) + (-meCostAdd);
       pl.costs = (Number(pl.costs) || 0) + meCostAdd;
     } else {

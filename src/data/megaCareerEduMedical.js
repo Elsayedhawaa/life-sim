@@ -22357,7 +22357,12 @@ export const EXTRA_BUSINESSES = [
     "label": "Tax and audit practice",
     "capitalUsd2026": 21000,
     "monthlyRevUsd2026": 11400,
-    "monthlyCostUsd2026": 6713,
+    /* v775 SOURCED FROM THE SAME TWO COMPONENTS AS THE ACCOUNTING FIRM, EACH AT ITS MIDPOINT: people costs 64 per cent of fee income
+       at the median of the NatWest Accountancy Report 2024, plus non-people operating cost at 10 points. 74 per cent, so 8,436 on
+       this row's 11,400 of takings. The 10 points are the weakest figure here for the same reason they are in the accounting row:
+       that share is not sourced in this repo.
+       https://www.natwestgroup.com/content/dam/natwest/business-insights/documents/nwb-legal-benchmarking-report-2024.pdf */
+    "monthlyCostUsd2026": 8436,
     "reqMajor": "business",
     "from": 1960,
     "volatility": 0.20,

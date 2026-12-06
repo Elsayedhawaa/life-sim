@@ -55,8 +55,10 @@ for (const [country, id, label] of [['egy', 'logistics', 'logistics'], ['egy', '
      cost saving is a separate named line (v772), so costs + saving is the row's scaled total. */
   assert.equal(pl.recordedTotalWins, true, label + ' launched now charges its row total');
   const scaled = Math.round(pl.recordedCostTotal * pl.revenue / pl.recordedCostRevenue);
-  const saving = -(Number(pl.staffCostAdd) || 0);
-  const gap = Math.abs(pl.costs + Math.min(0, 0) + saving - scaled) / scaled;
+  /* v775 - and the roster's cost saving does NOT ride on top of it: the people are inside the row's total, so what they save is
+     inside it too. The saving that is actually charged is pl.staffSavings, and for this trade it is now zero. */
+  const saving = -(Number(pl.staffSavings) || 0);
+  const gap = Math.abs(pl.costs + saving - scaled) / scaled;
   assert.ok(gap < 0.02, label + ' in ' + country + ': costs ' + pl.costs + ' + staff saving ' + saving + ' against the row total ' + scaled + ' for a month this size (gap ' + (gap * 100).toFixed(1) + '%)');
 }
 
@@ -91,6 +93,18 @@ for (const [country, id, label] of [['egy', 'logistics', 'logistics'], ['egy', '
   assert.ok(Number(after.pl.other) > 3 * Number(before.pl.other),
     'a logistics company launched now pays its declared cost (' + Math.round(after.pl.other) + ') where the old rule paid ' +
     Math.round(before.pl.other) + ', so the flag is doing the work and not the calendar');
+}
+/* FIVE: the saving follows the mechanism, not the trade's name. A trade whose row records a total charges none of the roster's
+   cost saving, because the people and their efficiency are already inside that total; a trade whose row is a rate on what it buys
+   still charges it, because nothing about its till or its stock control is inside a share of its purchases. */
+{
+  const total = settle('usa', 'logistics');
+  assert.equal(total.biz.tradeCostRecordedV769, true, 'a logistics company records a total');
+  assert.equal(Math.round(Number(total.pl.staffSavings) || 0), 0,
+    'a trade whose row records a total charges no roster saving, and its month says so (' + (total.pl.staffSavings || 0) + ')');
+  const stock = settle('egy', 'retail_shop');
+  assert.ok((Number(stock.pl.staffSavings) || 0) > 0,
+    'a trade whose row is a rate on what it buys still charges the roster saving (' + Math.round(Number(stock.pl.staffSavings) || 0) + ')');
 }
 {
   const { pl } = settle('usa', 'law_firm');
