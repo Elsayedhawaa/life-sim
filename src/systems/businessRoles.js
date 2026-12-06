@@ -314,7 +314,9 @@ export function roleEffects(S, biz) {
     out.costAdd = save + posCost;
     out.roleCeilingHit = (rawRevAdd > revCeil) || (rawSave < -saveCeil);
     if (baseRev > 0 && (revAdd > 0 || save < 0)) {
-      out.notes.push('The staff together: ' + (revAdd > 0 ? 'extra sales of ' + pctStr(revAdd / baseRev) + ' of takings' : '') + (revAdd > 0 && save < 0 ? ', ' : '') + (save < 0 ? 'costs down ' + pctStr(-save / baseRev) + ' of takings' : '') + (out.roleCeilingHit ? '. The roster has reached the ceiling on what staff can add; more hands of the same kind add less.' : '.'));
+      /* v772 - THE SENTENCE SAYS WHAT THE ROSTER DID THIS MONTH AND NOTHING ABOUT WHY IT STOPPED THERE (parent, 6 Dec 2026).
+         The ceiling is an assumption, and a line that explained it would read as though it had been measured. */
+      out.notes.push('The staff together: ' + (revAdd > 0 ? 'extra sales of ' + pctStr(revAdd / baseRev) + ' of takings' : '') + (revAdd > 0 && save < 0 ? ', ' : '') + (save < 0 ? 'costs down ' + pctStr(-save / baseRev) + ' of takings' : '') + '.');
     }
   }
   out.revenueAdd = Math.round(out.revenueAdd);
