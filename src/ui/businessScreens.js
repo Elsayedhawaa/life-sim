@@ -1303,7 +1303,22 @@ function placesHtml(S, biz, pl) {
      under it then named a street the shop does not have. */
   const storedDistrict = String((biz.premises && biz.premises.district) || '');
   const districtName = d => String(typeof d === 'string' ? d : (d && (d.name || d.district)) || '');
-  const options = districts.map(d => `<option value="${esc(districtName(d))}"${districtName(d) === storedDistrict ? ' selected' : ''}>${esc(districtName(d))}</option>`).join('');
+  /* v764 - A FIRST PLACEMENT SAYS WHAT IT DOES BEFORE IT DOES IT. The street sets the rent, so a shop with no street on
+     record reads each street's own rent beside it, priced the same way the placement prices it, and the note under the list
+     says the months already traded are not affected. A shop that already stands somewhere is moving, and its list stays
+     names only. */
+  const firstPlacement = !storedDistrict;
+  const streetRent = d => {
+    if (!(biz.premises && biz.premises.kind === 'rented' && biz.premises.unitId)) return null;
+    const u = listCommercialPremises(S, biz.city, biz.country || S.country, biz.figuresCurrency || biz.country || S.country, biz, districtName(d)).find(x => x.unitId === biz.premises.unitId);
+    const v = u ? Math.round(Number(u.monthlyRentLocal) || 0) : 0;
+    return v > 0 ? v : null;
+  };
+  const options = districts.map(d => {
+    const rent = firstPlacement ? streetRent(d) : null;
+    const label = rent ? `${districtName(d)} · ${money(S, rent, country)} a month` : districtName(d);
+    return `<option value="${esc(districtName(d))}"${districtName(d) === storedDistrict ? ' selected' : ''}>${esc(label)}</option>`;
+  }).join('');
   const districtPlaceholder = storedDistrict || !districts.length ? '' : '<option value="" selected>Pick a district</option>';
   /* v764 - A DISTRICT CONTROL IS ONLY DRAWN WHERE A DISTRICT CAN BE SET. The card offered the picker to a shop with no
      premises on record, to one run from home and to one standing in a unit of his own building: three shops whose only
@@ -1344,8 +1359,7 @@ function placesHtml(S, biz, pl) {
       <select id="biz-district-${esc(biz.id)}" data-district="${esc(biz.id)}" data-stored="${esc(storedDistrict)}" aria-label="District">${districtPlaceholder}${options}</select>
       <button class="bd-mini" data-action="biz-set-district" data-biz="${esc(biz.id)}" disabled>${storedDistrict ? 'Move it' : 'Place it'}</button>
     </div>
-    ${storedDistrict ? '' : '<div class="bd-note">Pick the street it stands on, then press Place it.</div>'}`
-      /* v730 - A CITY WITH NO CENSUS ROWS IS NOT A DEAD END. Fifteen districts are on record, all of them Egyptian, so a shop
+    ${storedDistrict ? '' : (firstPlacement ? '<div class="bd-note">Pick the street it stands on, then press Place it. Placing it sets that street and the rent beside it from next month; nothing is charged for a fit-out and the months already traded are not affected.</div>' : '<div class="bd-note">Pick the street it stands on, then press Place it.</div>')}`      /* v730 - A CITY WITH NO CENSUS ROWS IS NOT A DEAD END. Fifteen districts are on record, all of them Egyptian, so a shop
          in Manchester or Edinburgh had a select that said "No districts" and one control that answered "pick from the list"
          with nothing to pick. Nothing is invented for those cities: the card says so plainly, and Place it puts the shop in
          the city itself. The floor and where it trades stay a decision for the shop work, not this card. */

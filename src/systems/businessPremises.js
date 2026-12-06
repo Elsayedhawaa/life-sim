@@ -1647,6 +1647,27 @@ export function setBusinessDistrict(S, biz, district, opts = {}) {
   if (district === String(biz.premises.district || '')) {
     return { ok: true, msg: `${biz.name} already stands in ${district}. Nothing changed and nothing was charged.` };
   }
+  /* v764 - A FIRST PLACEMENT IS NOT A MOVE. A shop opened without choosing where it stands has no street on record, and
+     saying where it is should not charge a fit-out or take a month of trade it never lost. The street sets the rent from the
+     next month, exactly as an accepted rent review does, and the months already traded are untouched. Once a street is on
+     record every later change is a move and pays for itself. */
+  if (!String(biz.premises.district || '')) {
+    const firstUnit = biz.premises.kind === 'rented' && biz.premises.unitId
+      ? listCommercialPremises(S, biz.city, biz.country || S.country, biz.figuresCurrency || biz.country || S.country, biz, district).find(u => u.unitId === biz.premises.unitId)
+      : null;
+    const book = biz.figuresCurrency || biz.country || S.country;
+    const wasRent = Math.round(Number(biz.premises.monthlyRentLocal) || 0);
+    const nowRent = firstUnit ? Math.round(Number(firstUnit.monthlyRentLocal) || 0) : wasRent;
+    biz.premises.district = district;
+    if (firstUnit && nowRent > 0) {
+      biz.premises.monthlyRentLocal = nowRent;
+      biz.premises.valueLocal = firstUnit.valueLocal;
+    }
+    recordJournal(S, `${biz.name} was placed in ${district}, the street it stands on. Rent is ${formatMoney(nowRent, book)} a month from next month${nowRent !== wasRent ? `, was ${formatMoney(wasRent, book)}` : ''}; nothing was charged for a fit-out and no month loses its trade.`, 'business');
+    return {
+      ok: true,
+      msg: `${biz.name} now stands in ${district}. Rent is ${formatMoney(nowRent, book)} a month from next month${nowRent !== wasRent ? `, was ${formatMoney(wasRent, book)}` : ''}. Nothing was charged for a fit-out, and the months already traded are not affected.`,
+    };  }
   if ((biz.history || []).length > 0 && opts.confirmedMove !== true) {
     const preview = districtChangePreview(S, biz, district);
     if (preview.ceilNow !== preview.ceilThen) return { ok: false, needsMoveConfirm: true, kind: 'district', preview, msg: `This changes what ${biz.name}'s district can give it. Check the numbers before you agree.` };
