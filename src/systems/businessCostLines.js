@@ -42,7 +42,24 @@ export function payrollHoursNote(S, biz) {
   const f = partTimeWageFactor(biz);
   if (!(f < 1)) return '';
   const pct = Math.round(f * 100);
-  return `Part-time: the shop opens ${BUSINESS_PART_TIME_HOURS} of the ${BUSINESS_FULL_TIME_HOURS} hours a week, so the month charges ${pct}% of the roster's full-time bill. The roster line above is the full-time bill, the charged line is what the month took.`;
+  const hours = `Part-time: the shop opens ${BUSINESS_PART_TIME_HOURS} of the ${BUSINESS_FULL_TIME_HOURS} hours a week, so the month charges ${pct}% of the roster's full-time bill.`;
+  /* v793 - THE ROSTER LINE IS TODAY'S TEAM, THE CHARGED LINE IS THE SETTLED MONTH. They agree only while the roster has not
+     changed since that month settled: a person who quits, a wage that moves or a hire after the settle leaves the two figures
+     at different bases, and the old sentence read the charge as a share of a roster it never came from. The share is the
+     mode's own 18 of 40, so it is true of the month it was charged in, and the sentence now says which roster it means. */
+  const staff = Array.isArray(biz && biz.staff) ? biz.staff : [];
+  const mgrRow = staff.find((st) => String(st.role || '').toLowerCase() === 'manager') || null;
+  const rosterWages = staff.reduce((n, st) => n + (mgrRow && st === mgrRow ? 0 : (Number(st.wageLocal) || 0)), 0);
+  const bases = payrollBases(S, biz);
+  const charged = bases.settled ? Math.round(Number(bases.settled.wages) || 0) : null;
+  /* no roster and nothing charged: a share of nothing is not a sentence a player should read */
+  if (!(rosterWages > 0)) {
+    return charged > 0 ? `${hours} The roster is empty today, and the charged line is what the month took with the team it had then.` : '';
+  }
+  if (charged === null || Math.abs(Math.round(f * rosterWages) - charged) <= 1) {
+    return `${hours} The roster line above is the full-time bill, the charged line is what the month took.`;
+  }
+  return `${hours} The roster above is the team you have today and the charged line is what the month took when it settled, which was ${pct}% of the roster then. The two differ because the roster changed after that month.`
 }
 /* v554 — ONE FUNCTION OWNS A MONTH'S COST TOTAL.
    The card a player reads and the settlement that takes his money must be the same list, not two lists that happen to
