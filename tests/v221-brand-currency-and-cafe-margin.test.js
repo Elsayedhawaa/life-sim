@@ -3,7 +3,7 @@ import{createNewLifeState,ensureExtendedState}from'../src/core/schema.js';
 import*as B from'../src/systems/businessEngine.js';
 import*as M from'../src/systems/businessManager.js';
 import{computeBusinessMonthFull}from'../src/systems/businessMonthly.js';
-import{convertBusinessFiguresCurrency}from'../src/systems/businessLegacy.js';
+import{convertBusinessFiguresInPlace}from'../src/systems/businessLegacy.js';
 import{brandRevenueMult}from'../src/systems/businessGrowth.js';
 function run(country,id,seed,months){
   const S=createNewLifeState({country,seed,familyTier:'wealthy',birthYear:1995});ensureExtendedState(S);S.year=2025;S.month=3;S.player.age=30;S.money.cash=1e12;
@@ -52,22 +52,32 @@ const byProfit=[...cs].sort((a,b)=>year[b].profit-year[a].profit);
    38,000,040. A bound wide enough to hold a 60-point spread cannot fail, and a bound narrow enough to fail would assert
    something false about the world. So the levels are gone and the relationships carry the test, each of which can fail. */
 const marginOf=c=>{const r=year[c];return Number(r.revenue)>0?r.profit/r.revenue:0;};
-/* THE CURRENCY GUARANTEE. One business, one country, one month, settled in its own money and again with its books in another
-   country's money: the margin is the same to within rounding, because a currency is a unit and not a price. A currency fault
-   breaks this line. */
-function monthAt({booksIn,brand}={}){
+/* THE CURRENCY GUARANTEE, CUT AGAINST THE TRUTH (v766, parent ruling 6 Dec 2026). This block used to settle a shop in its own
+   money and again with its books converted to another country's, and assert the two margins matched. It only ever passed
+   because migrateBusinesses ran inside the month's read path and aligned the books back to the trading country before the
+   month settled: it was comparing a gbr month with a gbr month, and the guarantee it printed was false. Measured without that
+   read, the converted record is half in one money and half in another - rent and wages x1.282 at the rate, revenue x1.016, and
+   the margin moves 23.41% to 22.16%. A business's trading country is the basis of its books, so what is worth guarding is
+   that the load aligns a converted record to the trading country and the month it then settles keeps its margin and its rent. */
+function monthAt({booksIn,align,brand}={}){
   const S=createNewLifeState({country:'gbr',seed:7,familyTier:'wealthy',birthYear:1995});ensureExtendedState(S);
   S.year=2026;S.month=6;S.player.age=30;S.money.cash=1e12;
   B.createBusiness(S,'cafe','T',{mode:'full_time'});const biz=S.career.businesses.at(-1);
-  if(booksIn)convertBusinessFiguresCurrency(S,biz,booksIn);
+  if(booksIn)convertBusinessFiguresInPlace(S,biz,booksIn);
+  if(align)B.migrateBusinesses(S);
   if(brand!=null)biz.brandValue=brand;
-  return computeBusinessMonthFull(S,biz);
+  return { pl: computeBusinessMonthFull(S,biz), biz };
 }
-const own=monthAt(),converted=monthAt({booksIn:'usa'});
 const marginOfPL=pl=>Number(pl.revenue)>0?pl.net/pl.revenue:0;
-/* the two runs must be a different number of money, or this compares a figure with itself and proves nothing */
-assert.ok(Math.abs(converted.revenue/own.revenue-1)>0.01||Math.abs(marginOfPL(converted)-marginOfPL(own))>0.0001,`the converted month is not the same figure as the local one (${Math.round(own.revenue)} against ${Math.round(converted.revenue)})`);
-assert.ok(Math.abs(marginOfPL(own)-marginOfPL(converted))<0.01,`the same month keeps its margin when its books are kept in another country's money (gbr ${(marginOfPL(own)*100).toFixed(2)}% against usa ${(marginOfPL(converted)*100).toFixed(2)}%)`);
+const own=monthAt(), converted=monthAt({booksIn:'usa'}), aligned=monthAt({booksIn:'usa',align:true});
+assert.equal(converted.biz.figuresCurrency,'usa','the conversion is a write and it labels the books');
+/* the record the writer hands back is not consistent on its own, and saying so is the point of this line */
+assert.ok(Math.abs(marginOfPL(converted.pl)-marginOfPL(own.pl))>0.001,`a converted record that has not been aligned is half in one money: gbr ${(marginOfPL(own.pl)*100).toFixed(2)}% against usa ${(marginOfPL(converted.pl)*100).toFixed(2)}%`);
+/* the load aligns it, and then the month is the same month */
+assert.equal(aligned.biz.figuresCurrency,'gbr','the load aligns a converted record to its trading country');
+assert.ok(Math.abs(marginOfPL(aligned.pl)-marginOfPL(own.pl))<0.001,`the aligned month keeps its margin (gbr ${(marginOfPL(own.pl)*100).toFixed(2)}% against aligned ${(marginOfPL(aligned.pl)*100).toFixed(2)}%)`);
+assert.equal(Math.round(aligned.pl.rent||0),Math.round(own.pl.rent||0),'and it keeps its rent line');
+assert.equal(Math.round(aligned.pl.revenue||0),Math.round(own.pl.revenue||0),'and its takings');
 /* THE BRAND GUARANTEE. Brand moves revenue by one multiplier and by nothing else: 1 + (brand above 1,000, capped at 50,000) /
    100,000, so the starting 1,000 is worth exactly nothing, ten times it is worth a tenth, and the cap is 50 per cent. A brand
    that leaked into costs, wages or prices would show up as a second channel here.
