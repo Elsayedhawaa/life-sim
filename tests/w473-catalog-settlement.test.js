@@ -62,7 +62,16 @@ const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S
 S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
 assert.ok(createBusiness(S, 'cafe', 'T').ok !== false);
 const b = S.career.businesses[0];
-for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, b);
+/* v827 - THE FIXTURE RESTOOKS. One launch fill used to last these fourteen months, because the cafe was capped at what two
+   heads could hand over. With the sourced sales-per-head figure scoped to retail the cafe opens on its own five-head
+   coverage rota and sells 16,637 units a month against a launch fill of 19,963, so month thirteen settles with an empty
+   shelf and takes nothing - and 'a trading cafe takes money' went red on a shop that is trading fine and simply has not
+   ordered. Measured USA 2026, 45 m2: shelf 19,963 at launch, 16,637 sold a month, dry at month thirteen, cash untouched
+   because the fixture never orders. A shelf is ordered, not conjured, so the shelf is put back to its launch lines each
+   month and every assertion below keeps its meaning. */
+const fill = { ...(b.shelf || {}) };
+const { shelfSetUnits } = await import('../src/systems/businessCatalog.js');
+for (let m = 0; m < 14; m++) { if (m && Object.keys(fill).length) shelfSetUnits(S, b, fill); S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, b);
   assert.equal(pl.items.length, 7); if (m === 0) assert.deepEqual(pl.capacity, [], 'no capacity line in the opening month');
   assert.ok(Math.abs(pl.items.reduce((t, i) => t + i.revenue, 0) - pl.revenue) <= 7, 'the P&L total is its item lines');
   assert.ok(pl.revenue > 0 && Number.isFinite(pl.revenue), 'a trading cafe takes money'); assert.ok(Array.isArray(pl.capacity)); }
