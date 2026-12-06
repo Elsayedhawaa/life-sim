@@ -45,4 +45,14 @@ assert.ok(frankfurt,'a shop can still open in Frankfurt on the baseline');
 assert.ok(/^BASELINE ESTIMATE/.test(frankfurt.rentBasis||''),'and the card says baseline in its first words: '+frankfurt.rentBasis);
 assert.ok(!/Frankfurt|Berlin|Munich|Hamburg|Stuttgart/.test(frankfurt.rentBasis||''),'and names no city, so nothing reads as a source');
 assert.ok(/not a survey/.test(frankfurt.rentBasis||''),'and says plainly that it is not a survey');
+/* v731 - THE OFFICES OF THE CITIES THAT HAD NONE, AND THE ONE INDUSTRIAL ROW THAT IS PUBLISHED. */
+for(const [city,rate] of [['munich',22.5],['hamburg',21],['frankfurt',15.5],['stuttgart',16]]){
+  const o=commercialFor('deu',city,'office');
+  assert.ok(o,city+' has a sourced office row');
+  assert.equal(o.rentPerSqm,rate,city+' office carries the published median');
+  assert.ok(/neospaces/.test(o.source)&&o.date,city+' office names its index and is dated');
+}
+assert.equal(commercialFor('deu','berlin','office').rentPerSqm,26.9,'the Berlin office stays on Angermann, not on a publisher that contradicts itself');
+assert.equal(commercialFor('deu','berlin','industrial').rentPerSqm,7.5,'Berlin industrial is published and carried');
+for(const city of['munich','hamburg','frankfurt','stuttgart'])assert.equal(commercialFor('deu',city,'industrial'),null,city+' publishes no industrial rent, so no row stands in for it');
 console.log('ok v729 german shop rents');

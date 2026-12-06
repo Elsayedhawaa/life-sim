@@ -288,13 +288,30 @@ export const COMMERCIAL_MARKET = {
   deu_2026: {
     berlin: {
       office: { rentPerSqm: 26.9, basis: 'asking', source: 'Angermann, Berlin office market report, full-year 2025, average rent 26.90 EUR a sq m a month against a 46.10 prime', date: '2025' },
-      shop: { rentPerSqm: 25, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Berlin retail median asking rent 25 EUR a sq m a month on active listings, mean area 190 sq m, 55 per cent of listings state a rent', date: '2026-10-17' }
+      shop: { rentPerSqm: 25, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Berlin retail median asking rent 25 EUR a sq m a month on active listings, mean area 190 sq m, 55 per cent of listings state a rent', date: '2026-10-17' },
+      industrial: { rentPerSqm: 7.5, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Berlin light industrial and trade hall median asking rent 7.50 EUR a sq m a month on active listings', date: '2026-10-17' }
     },
     munich: {
-      shop: { rentPerSqm: 33, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Munich retail median asking rent about 33 EUR a sq m a month on active listings, mean area 140 sq m, 36 per cent of listings state a rent', date: '2026-10-17' }
+      shop: { rentPerSqm: 33, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Munich retail median asking rent about 33 EUR a sq m a month on active listings, mean area 140 sq m, 36 per cent of listings state a rent', date: '2026-10-17' },
+      office: { rentPerSqm: 22.5, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Munich office median asking rent 22.50 EUR a sq m a month on active listings', date: '2026-10-17' }
     },
     hamburg: {
-      shop: { rentPerSqm: 24, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Hamburg retail median asking rent about 24 EUR a sq m a month on active listings, mean area 240 sq m, 50 per cent of listings state a rent', date: '2026-10-17' }
+      shop: { rentPerSqm: 24, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Hamburg retail median asking rent about 24 EUR a sq m a month on active listings, mean area 240 sq m, 50 per cent of listings state a rent', date: '2026-10-17' },
+      office: { rentPerSqm: 21, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Hamburg office median asking rent about 21 EUR a sq m a month on active listings', date: '2026-10-17' }
+    },
+    /* v731 - THE OFFICES OF THE TWO CITIES THAT HAD NO ROW, FROM THE SAME INDEX AND THE SAME READING, so one column of the sheet
+       is not sourced in Berlin and guessed everywhere else. Frankfurt and Stuttgart had a shop row on the baseline and no office
+       row at all; the index prices both offices, 15.50 and about 16 EUR a square metre a month.
+       BERLIN OFFICE STAYS ON ANGERMANN, DELIBERATELY. neospaces contradicts itself on Berlin offices: its detail table says 18
+       with a p25-p75 of 13 to 26 and a -13.9 per cent month, its summary table says 21. Two figures from one publisher are not a
+       row, and averaging them or taking the one that suits would be inventing a number neither table states.
+       INDUSTRIAL: only Berlin is published (7.50, light industrial and trade halls). Munich, Hamburg, Frankfurt and Stuttgart
+       publish none, so those four uses keep the labelled baseline rather than a neighbour's figure. */
+    frankfurt: {
+      office: { rentPerSqm: 15.5, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Frankfurt office median asking rent 15.50 EUR a sq m a month on active listings', date: '2026-10-17' }
+    },
+    stuttgart: {
+      office: { rentPerSqm: 16, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Stuttgart office median asking rent about 16 EUR a sq m a month on active listings', date: '2026-10-17' }
     }
   },
   /* v702 - THE UNITED KINGDOM'S ROWS, FROM THE SAME INDEX THE SHOP ROWS ALREADY USE. Boxpod Rent Index, December 2026:
