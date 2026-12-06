@@ -380,6 +380,41 @@ const canLegallyEarn = S => { try { return canLegallyEarnSalary(S); } catch (_) 
    dropped before it reached him and he never learned about it. A line with no amount is an event, not a figure: the builder
    supplies a full sentence as its label and it prints alone, with no amount and no currency. Money lines come first, biggest
    first, and one event line takes the last place if there is room. An event is never printed with a zero beside it. */
+/* v786 - THE SETTLED MONTH'S SHELF STORY OUTRANKS THE LIVE SHELF WARNING (parent ruling, 6 Dec 2026). A shop that sold a fraction
+   of its door because the shelf was short at the start of the month has already restocked itself out of its own money, and the
+   Takings tile has to say so, or he reads three quarters of the trade as lost and goes to buy stock by hand with household cash.
+   The words branch on restockOutcome, never on the fill: only restocked_in_full earns the reassuring sentence. Not affordable,
+   restocked in part and no order placed say the shop could not cover its own order, because those are real. Every figure is the
+   model's (month.shelfMonth); nothing here computes a takings figure. A month the shelf did not touch, and a month with no
+   shelf record, say nothing here, so the live-shelf alert keeps its own job for a month that has not settled. */
+const SHELF_PROBLEM = new Set(['restocked_in_part', 'not_affordable', 'no_order_placed']);
+function shelfMonthStory(S, biz, pl, country) {
+  const f = pl && pl.shelfMonth;
+  if (!f || f.unit !== 'items') return { html: '', speaks: false };
+  const problem = SHELF_PROBLEM.has(f.restockOutcome);
+  const reassure = f.restockOutcome === 'restocked_in_full' && f.shelfShortAtStart;
+  if (!problem && !reassure) return { html: '', speaks: false };
+  const ch = pl.chain || {};
+  const sold = Math.max(0, Math.round(Number(ch.unitsMonth) || 0));
+  const lost = Math.max(0, Math.round(Number(f.unitsLostToShelf) || 0));
+  const fill = f.nextMonthShelfFill;
+  const cover = fill === null || fill === undefined ? '' : fill >= 1 ? 'the whole of its trade' : `${Math.round(fill * 100)} per cent of its trade`;
+  const opened = f.shelfShortAtStart && lost > 0
+    ? `The shelf was short when the month opened, so the shop sold ${num(sold)} of the ${num(sold + lost)} items its street wanted.`
+    : 'The shelf was short when the month opened.';
+  let text;
+  if (f.restockOutcome === 'restocked_in_full') {
+    text = `${opened} The shop bought ${num(f.restockUnits)} items for ${money(S, f.restockCost, country)} out of its own money, so next month the shelf covers ${cover || 'its trade'}.`;
+  } else if (f.restockOutcome === 'restocked_in_part') {
+    text = `${opened} The shop could only pay for part of its restock out of its own money: ${num(f.restockUnits)} items for ${money(S, f.restockCost, country)}${f.restockNeedCost ? ` of the ${money(S, f.restockNeedCost, country)} the order needed` : ''}. ${cover ? `Next month the shelf covers ${cover}.` : ''}`;
+  } else if (f.restockOutcome === 'not_affordable') {
+    text = `${opened} The shop's own money, ${money(S, f.shopOwnMoney, country)}, could not pay for the restock${f.restockNeedCost ? `, which would have cost ${money(S, f.restockNeedCost, country)}` : ''}. ${cover ? `Next month the shelf covers ${cover}.` : ''}`;
+  } else {
+    text = `The shelf ran short and the shop has no restock order placed.${cover ? ` The shelf now covers ${cover}.` : ''}`;
+  }
+  return { html: `<div class="bd-note">${esc(text.replace(/\s+/g, ' ').trim())}</div>`, speaks: true };
+}
+
 function varianceLinesHtml(S, biz, pl, country, limit) {
   const all = pl && Array.isArray(pl.varianceLines) ? pl.varianceLines : [];
   const amountOf = l => Math.round(Math.abs(Number(l.amountLocal) || 0));
@@ -480,6 +515,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
   const emptyShelf = emptyShelfMonth(S, biz);
   const shelfEmpty = settlesFromCatalog(biz.typeId) && emptyShelf.empty;
   const shelfMonthWorth = emptyShelf.worth;
+  const shelfStory = shelfMonthStory(S, biz, pl, country);
   /* v565 - THE SHELF WARNS BEFORE IT BITES. A line about to run out is named here, on the screen he opens, with what is
      left and the cover it gives; the month it runs dry says which line did it, instead of only "no stock" after the fact. */
   const shelfRows = pl && Array.isArray(pl.items) ? pl.items.map(it => {
@@ -506,6 +542,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${money2}
     ${rampNoteHtml(biz, rw)}
     ${varianceLinesHtml(S, biz, pl, country, 2)}
+    ${shelfStory.html}
     ${barsHtml(S, biz)}
     ${onSiteHtml(S, biz)}
     ${sectionHead('The business')}
@@ -518,7 +555,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${runFromNoteHtml(S, biz)}
     ${rosterManager(biz) || biz.manager ? '' : row('Hours a week', biz.mode === 'full_time' ? String(BUSINESS_FULL_TIME_HOURS) : String(BUSINESS_PART_TIME_HOURS))}
     ${capacity.length ? sectionHead('What stopped a sale') + capacity.map(c => row(c.role, `needs ${num(c.neededHours)} h · has ${num(c.availableHours)} h`, 'warn')).join('') : ''}
-    ${shelfEmpty ? `<button class="bd-alert" data-action="biz-tab" data-area="products">The shelf is empty: this month sells nothing and costs you about ${money(S, shelfMonthWorth, country)} of takings. Order stock on Products before the month ends.</button>` : stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : shelfLine}
+    ${shelfStory.speaks ? '' : shelfEmpty ? `<button class="bd-alert" data-action="biz-tab" data-area="products">The shelf is empty: this month sells nothing and costs you about ${money(S, shelfMonthWorth, country)} of takings. Order stock on Products before the month ends.</button>` : stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : shelfLine}
     ${expiredLine}
     ${companyStateHtml(biz)}
     <button class="bd-cta" data-action="biz-tab" data-area="${next.area}">${esc(next.label)}</button>`;
