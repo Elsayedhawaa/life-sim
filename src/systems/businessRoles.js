@@ -1,6 +1,7 @@
 import{renderPortraitSvg}from '../ui/portraits.js';
 import{STAFF_BENEFITS,employeeBenefitsCost,benefitsCost}from './businessBenefits.js';
 import{staffPreference,fulfillEmployeeRequest,staffActionQuote,employeePerson}from './businessPeople.js';
+import{shopOwnMoney}from './businessCatalog.js';
 /* ============================================================================
    World Life 2.0 — Business Roles, Real (v2.17 W3, §4)
    Hiring in real positions with real titles and real effects.
@@ -408,18 +409,25 @@ export function trainBusinessEmployee(S, biz, staffId) {
   if ((Number(emp.skill) || 0) >= TRAIN_MAX_SKILL) {
     return { ok: false, msg: `${emp.name} is already as good as training can make them (skill ${Math.round(emp.skill)}).` };
   }
-  const cost = Math.round(convertCurrency(trainingCostFor(emp),biz.figuresCurrency||biz.country||S.country,S.country,S.year));
-  if ((Number(S.money.cash) || 0) < cost) {
-    return { ok: false, msg: `Training ${emp.name} costs ${formatMoney(cost,S.country)}, not enough cash.` };
+  /* v794 - THE SHOP PAYS TO TRAIN ITS OWN PEOPLE, IN ITS OWN MONEY. The course was priced in the shop's country and then taken
+     out of the household wallet in the player's currency, so a Manchester course left a UK shop's books untouched and left his
+     Egyptian cash lighter, and the button on a pound card quoted Egyptian pounds. The cost is the shop's cost, so it comes out
+     of the shop's own money (capital plus what it has kept) in the shop's currency, and a shop that cannot afford it says so
+     instead of quietly reaching into his pocket. */
+  const bookCur = biz.figuresCurrency || biz.country || S.country;
+  const cost = Math.max(0, Math.round(trainingCostFor(emp)));
+  const own = shopOwnMoney(biz);
+  if (own < cost) {
+    return { ok: false, msg: `${biz.name} has ${formatMoney(own, bookCur)} of its own money and the course costs ${formatMoney(cost, bookCur)}. Training is paid by the shop, not by you.` };
   }
   const before = Math.round(Number(emp.skill) || 0);
-  walletMove(S, -cost, `Training, ${emp.name} (${emp.role})`, 'business');
+  biz.retainedEarnings = Math.round((Number(biz.retainedEarnings) || 0) - cost);
   emp.skill = clamp((Number(emp.skill) || 0) + TRAIN_SKILL_GAIN, 0, TRAIN_MAX_SKILL);
   const after = Math.round(emp.skill);
   fulfillEmployeeRequest(S,biz,emp,'training');
-  recordJournal(S, `Sent ${emp.name} (${emp.role}) on a training course at ${biz.name} for ${formatMoney(cost,S.country)}. Skill ${before} → ${after}.`, 'career');
+  recordJournal(S, `Sent ${emp.name} (${emp.role}) on a training course at ${biz.name} for ${formatMoney(cost, bookCur)} of the shop's money. Skill ${before} → ${after}.`, 'career');
   stampMonthEffects(S, biz);
-  return { ok: true, msg: `Trained ${emp.name}: skill ${before} → ${after} (+${TRAIN_SKILL_GAIN}) for ${formatMoney(cost,S.country)}.`, cost, skillGain: TRAIN_SKILL_GAIN, newSkill: after, employee: emp };
+  return { ok: true, msg: `Trained ${emp.name}: skill ${before} → ${after} (+${TRAIN_SKILL_GAIN}) for ${formatMoney(cost, bookCur)} of the shop's money.`, cost, skillGain: TRAIN_SKILL_GAIN, newSkill: after, employee: emp };
 }
 
 /* ------------------------------------------------------------------ */
@@ -578,7 +586,7 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
                 by the Train button below with nothing saying so. The day off goes through the rota's own action (giveDayOff, which
                 already fulfils the request), so there is one day-off mechanic, not two. */''}
           ${emp.request?.kind==='rest'?`<button class="btn btn-sm" data-action="biz-ops-dayoff" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" title="Answer the time-off question: a day off next month, morale +8, a little less trade">Give the day off · morale +8</button>`:''}
-          ${emp.request?.kind==='training'?`<span class="muted" style="align-self:center">Answer with Train below · it pays for the course</span>`:''}
+          ${emp.request?.kind==='training'?`<span class="muted" style="align-self:center">The course costs ${formatMoney(trainCost,countryId)} from the shop's own money</span>`:''}
           ${emp.request?`<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-accept="no">Decline request</button>`:''}
           <section class="biz-person-section"><h5>Pay &amp; conduct</h5><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
           ${[['raise','Raise 10% · '+formatMoney(staffActionQuote(S,biz,emp,'raise').wage,countryId)+'/mo'],['cut','Offer 10% pay cut'],['bonus','Bonus · '+formatMoney(staffActionQuote(S,biz,emp,'bonus').cost,countryId)],['warn','Give warning']].map(([kind,label])=>`<button class="btn btn-sm" data-action="biz-staff-action" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-kind="${kind}">${escHtml(label)}</button>`).join('')}</div><div class="muted">Pay cuts require agreement. Warnings reduce trust.</div></section>

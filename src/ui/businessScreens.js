@@ -39,6 +39,7 @@ import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml, roleLabel, trainingCostFor, TRAIN_SKILL_GAIN, NO_STAFF_LINE } from '../systems/businessRoles.js';
+import { shopOwnMoney } from '../systems/businessCatalog.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
 import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
 import { renderBranchesHtml } from '../systems/businessBranches.js';
@@ -84,6 +85,18 @@ const bracketMoney = (S, v, cur) => { const n = Math.round(Number(v) || 0); retu
 const monthShort = m => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Math.max(0, Math.min(11, (Number(m) || 1) - 1))];
 /* The settled month by name: "April 1997". A card that says only "Last month" cannot be checked against the ledger. */
 const monthName = (y, m) => `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Math.max(0, Math.min(11, (Number(m) || 1) - 1))]} ${Number(y) || ''}`.trim();
+
+/* v786c - ONE OWNER FOR "THIS MONTH" OR "LAST MONTH" OVER A SETTLED RECORD. The tense follows the record's month against the
+   calendar: a settled month that is the current month is "This month", the month before is "Last month", anything older is
+   "Last settled month". The branch hero used to print "Last month, September 1998" and its tile "Last month" over the same
+   record the workspace hero called "This month, September 1998": one record under two labels. */
+function settledTense(S, pl, hasPL) {
+  if (!hasPL || !pl) return { word: 'Last month', isThis: false, isLast: true, has: false };
+  const nowIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+  const plIdx = (Number(pl.year) || 0) * 12 + (Number(pl.month) || 1);
+  const isThis = plIdx === nowIdx, isLast = plIdx === nowIdx - 1;
+  return { word: isThis ? 'This month' : isLast ? 'Last month' : 'Last settled month', isThis, isLast, has: true };
+}
 
 const TABS = [['overview', 'Overview'], ['money', 'Money'], ['team', 'Team'], ['products', 'Products'], ['places', 'Places'], ['growth', 'Growth'], ['more', 'More']];
 
@@ -173,8 +186,8 @@ const RUNWAY_HORIZON_MONTHS = 120;
 /* EVERY ROW SAYS WHAT ITS FIGURE IS. A profitable row used to carry nothing and a losing one said "Never runs out", which
    is not true of a business losing money: what it means is that the loss outlives the ten-year horizon, so it says
    "losing money" and stops. No row is left without a label. */
-function rowNote(m, rw) {
-  if (m.net >= 0) return 'profit last month';
+function rowNote(S, m, rw) {
+  if (m.net >= 0) return `profit ${settledTense(S, m, true).word.toLowerCase()}`;
   /* v586 — a company under a month of money is not "0 months left": the row says the same thing the company card says */
   /* v223 T9b - THE LEAD NEVER FLIPS. A losing row read "99 months left" on one shop and "losing money" on the next, and a row
      changed its first words as the months passed. Every loss leads with "losing money"; the countdown follows it only
@@ -214,7 +227,7 @@ export function renderBusinessesScreen(S, listed, totals) {
        printed. */
     const place = biz.premises?.unitId ? (biz.premises.district || biz.premises.label || '') : (biz.premises?.district || '');
     const meta = [biz.city || '', place, branches ? `${branches} branch${branches === 1 ? '' : 'es'}` : '', biz.isBranch ? 'Branch' : ''].filter(Boolean).join(' · ');
-    const left = hasPL ? rowNote(m, rw) : 'No month yet';
+    const left = hasPL ? rowNote(S, m, rw) : 'No month yet';
     const open = biz.isBranch
       ? `data-action="biz-branch" data-biz="${esc(biz.parentBusinessId || '')}" data-branch="${esc(biz.id)}"`
       : `data-action="biz-open" data-biz="${esc(biz.id)}"`;
@@ -229,9 +242,12 @@ export function renderBusinessesScreen(S, listed, totals) {
   const counted = settled.length === figures.length
     ? `${settled.length} business${settled.length === 1 ? '' : 'es'}`
     : `${settled.length} of ${figures.length} businesses`;
+  /* one word for the whole sum: when the records are not all from the same month the sum is of the last settled months */
+  const summaryWords = [...new Set(settled.map(f => settledTense(S, f.m, true).word))];
+  const summaryWord = summaryWords.length === 1 ? summaryWords[0] : 'Last settled month';
   const summary = settled.length ? `
     <div class="bd-summary">
-      <div class="bd-summary-top"><span>Last month · ${counted}</span><strong class="${sum.net < 0 ? 'neg' : 'pos'}">${signed(S, sum.net)}</strong></div>
+      <div class="bd-summary-top"><span>${summaryWord} · ${counted}</span><strong class="${sum.net < 0 ? 'neg' : 'pos'}">${signed(S, sum.net)}</strong></div>
       <div class="bd-summary-grid">
         ${tile('Takings', money(S, sum.rev))}
         ${tile('Costs', cost(S, sum.cost))}
@@ -380,6 +396,41 @@ const canLegallyEarn = S => { try { return canLegallyEarnSalary(S); } catch (_) 
    dropped before it reached him and he never learned about it. A line with no amount is an event, not a figure: the builder
    supplies a full sentence as its label and it prints alone, with no amount and no currency. Money lines come first, biggest
    first, and one event line takes the last place if there is room. An event is never printed with a zero beside it. */
+/* v786 - THE SETTLED MONTH'S SHELF STORY OUTRANKS THE LIVE SHELF WARNING (parent ruling, 6 Dec 2026). A shop that sold a fraction
+   of its door because the shelf was short at the start of the month has already restocked itself out of its own money, and the
+   Takings tile has to say so, or he reads three quarters of the trade as lost and goes to buy stock by hand with household cash.
+   The words branch on restockOutcome, never on the fill: only restocked_in_full earns the reassuring sentence. Not affordable,
+   restocked in part and no order placed say the shop could not cover its own order, because those are real. Every figure is the
+   model's (month.shelfMonth); nothing here computes a takings figure. A month the shelf did not touch, and a month with no
+   shelf record, say nothing here, so the live-shelf alert keeps its own job for a month that has not settled. */
+const SHELF_PROBLEM = new Set(['restocked_in_part', 'not_affordable', 'no_order_placed']);
+function shelfMonthStory(S, biz, pl, country) {
+  const f = pl && pl.shelfMonth;
+  if (!f || f.unit !== 'items') return { html: '', speaks: false };
+  const problem = SHELF_PROBLEM.has(f.restockOutcome);
+  const reassure = f.restockOutcome === 'restocked_in_full' && f.shelfShortAtStart;
+  if (!problem && !reassure) return { html: '', speaks: false };
+  const ch = pl.chain || {};
+  const sold = Math.max(0, Math.round(Number(ch.unitsMonth) || 0));
+  const lost = Math.max(0, Math.round(Number(f.unitsLostToShelf) || 0));
+  const fill = f.nextMonthShelfFill;
+  const cover = fill === null || fill === undefined ? '' : fill >= 1 ? 'the whole of its trade' : `${Math.round(fill * 100)} per cent of its trade`;
+  const opened = f.shelfShortAtStart && lost > 0
+    ? `The shelf was short when the month opened, so the shop sold ${num(sold)} of the ${num(sold + lost)} items its street wanted.`
+    : 'The shelf was short when the month opened.';
+  let text;
+  if (f.restockOutcome === 'restocked_in_full') {
+    text = `${opened} The shop bought ${num(f.restockUnits)} items for ${money(S, f.restockCost, country)} out of its own money, so next month the shelf covers ${cover || 'its trade'}.`;
+  } else if (f.restockOutcome === 'restocked_in_part') {
+    text = `${opened} The shop could only pay for part of its restock out of its own money: ${num(f.restockUnits)} items for ${money(S, f.restockCost, country)}${f.restockNeedCost ? ` of the ${money(S, f.restockNeedCost, country)} the order needed` : ''}. ${cover ? `Next month the shelf covers ${cover}.` : ''}`;
+  } else if (f.restockOutcome === 'not_affordable') {
+    text = `${opened} The shop's own money, ${money(S, f.shopOwnMoney, country)}, could not pay for the restock${f.restockNeedCost ? `, which would have cost ${money(S, f.restockNeedCost, country)}` : ''}. ${cover ? `Next month the shelf covers ${cover}.` : ''}`;
+  } else {
+    text = `The shelf ran short and the shop has no restock order placed.${cover ? ` The shelf now covers ${cover}.` : ''}`;
+  }
+  return { html: `<div class="bd-note">${esc(text.replace(/\s+/g, ' ').trim())}</div>`, speaks: true };
+}
+
 function varianceLinesHtml(S, biz, pl, country, limit) {
   const all = pl && Array.isArray(pl.varianceLines) ? pl.varianceLines : [];
   const amountOf = l => Math.round(Math.abs(Number(l.amountLocal) || 0));
@@ -394,6 +445,57 @@ function varianceLinesHtml(S, biz, pl, country, limit) {
   });
   if (lines.length < limit && events.length) lines.push(`<div class="bd-note">${esc(String(events[0].label).trim())}</div>`);
   return lines.join('');
+}
+
+/* v792 - THE MONTH CARD SAYS WHY IT LOST MONEY, IN THE SAME VOICE AS THE SHELF NOTE (parent ruling, 6 Dec 2026).
+   A losing month printed "Nobody runs it" and, where there was a roster, three payroll rows; neither said why the month
+   lost. The reason is the month's own arithmetic, costs against takings, and the payroll is the line that matters most
+   often enough that the card has to name it: the fixture shop that took 7,140 against 25,124 of costs was dying of a
+   21,739 payroll, not of its shelf. So the note reads the month's own figures - takings, costs, the payroll charge, rent -
+   and says them in one place, beside the shelf note that explains the takings.
+   It speaks only on a settled month that lost money: a month that made money needs no explanation, and a month that has
+   not settled has nothing to read. Where the card has already printed the payroll charge (the parent overview's payroll
+   rows), the note does not print the figure a second time; it says which cost is the biggest instead.
+   A month settled before the roster was kept carries a wage bill that belongs to no one on the Team tab, and the note says
+   so rather than letting a player hunt for people who are not there. */
+function payrollMonthStory(S, biz, pl, country, opts = {}) {
+  if (!pl) return { html: '', speaks: false };
+  const net = Math.round(Number(pl.net) || 0);
+  if (!(net < 0)) return { html: '', speaks: false };
+  const revenue = Math.round(Number(pl.revenue) || 0);
+  const costs = Math.round(Number(pl.costs) || 0);
+  if (!(costs > 0)) return { html: '', speaks: false };
+  const rent = Math.round(Number(pl.rent) || 0);
+  const other = Math.round(Number(pl.other) || 0);
+  const managerWage = Math.round(Number(pl.manager) || 0);
+  const payroll = monthPayroll(pl);
+  const roster = Array.isArray(biz.staff) ? biz.staff : [];
+  const people = roster.filter(e => String(e.role || '').toLowerCase() !== 'manager').length;
+  /* the month was settled before the roster record: its wage bill is real money and no team on the card owns it */
+  const legacy = pl.staffWages == null && Number(pl.wages) > 0;
+  const took = revenue > 0 ? `The month took ${money(S, revenue, country)} and cost ${money(S, costs, country)}.` : `The month took nothing and cost ${money(S, costs, country)}.`;
+  const parts = [took];
+  if (legacy) {
+    parts.push(`It was settled before the roster was kept, so its ${money(S, Number(pl.wages), country)} of wages is not a team on the Team tab.`);
+  } else if (!(payroll > 0)) {
+    parts.push('Nobody is on the payroll, so the rent and the bills are what it cost.');
+  } else if (opts.payrollPrinted) {
+    /* the payroll figure is already on this card; say which cost is the biggest without printing it twice */
+    const biggest = [{ name: 'payroll', amount: payroll }, { name: 'rent', amount: rent }, { name: 'goods and bills', amount: other }]
+      .sort((a, b) => b.amount - a.amount)[0];
+    parts.push(biggest.name === 'payroll'
+      ? 'The payroll was the biggest of those costs.'
+      : `The biggest cost was ${biggest.name === 'rent' ? 'the rent' : 'the goods and bills'} at ${money(S, biggest.amount, country)}.`);
+  } else {
+    const who = people > 0 ? ` for ${num(people)} ${people === 1 ? 'person' : 'people'}` : (managerWage > 0 ? ", all of it the manager's wage" : '');
+    const over = payroll > revenue ? ', more than the shop took' : '';
+    parts.push(`The payroll was ${money(S, payroll, country)}${who}${over}.`);
+    /* the payroll is not the reason on a shop that loses on its goods: name the biggest line so the card does not blame the team */
+    const biggest = [{ name: 'the goods and bills', amount: other }, { name: 'the rent', amount: rent }].sort((a, b) => b.amount - a.amount)[0];
+    if (biggest && biggest.amount > payroll) parts.push(`The biggest cost was ${biggest.name} at ${money(S, biggest.amount, country)}.`);
+  }
+  const text = parts.join(' ').replace(/\s+/g, ' ').trim();
+  return { html: `<div class="bd-note">${esc(text)}</div>`, speaks: true };
 }
 
 function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
@@ -480,6 +582,9 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
   const emptyShelf = emptyShelfMonth(S, biz);
   const shelfEmpty = settlesFromCatalog(biz.typeId) && emptyShelf.empty;
   const shelfMonthWorth = emptyShelf.worth;
+  const shelfStory = shelfMonthStory(S, biz, pl, country);
+  /* the payroll rows above already print the charge on this card, so the story does not print the same figure again */
+  const payrollStory = payrollMonthStory(S, biz, pl, country, { payrollPrinted: payrollNote !== '' });
   /* v565 - THE SHELF WARNS BEFORE IT BITES. A line about to run out is named here, on the screen he opens, with what is
      left and the cover it gives; the month it runs dry says which line did it, instead of only "no stock" after the fact. */
   const shelfRows = pl && Array.isArray(pl.items) ? pl.items.map(it => {
@@ -506,6 +611,8 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${money2}
     ${rampNoteHtml(biz, rw)}
     ${varianceLinesHtml(S, biz, pl, country, 2)}
+    ${shelfStory.html}
+    ${payrollStory.html}
     ${barsHtml(S, biz)}
     ${onSiteHtml(S, biz)}
     ${sectionHead('The business')}
@@ -518,7 +625,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${runFromNoteHtml(S, biz)}
     ${rosterManager(biz) || biz.manager ? '' : row('Hours a week', biz.mode === 'full_time' ? String(BUSINESS_FULL_TIME_HOURS) : String(BUSINESS_PART_TIME_HOURS))}
     ${capacity.length ? sectionHead('What stopped a sale') + capacity.map(c => row(c.role, `needs ${num(c.neededHours)} h · has ${num(c.availableHours)} h`, 'warn')).join('') : ''}
-    ${shelfEmpty ? `<button class="bd-alert" data-action="biz-tab" data-area="products">The shelf is empty: this month sells nothing and costs you about ${money(S, shelfMonthWorth, country)} of takings. Order stock on Products before the month ends.</button>` : stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : shelfLine}
+    ${shelfStory.speaks ? '' : shelfEmpty ? `<button class="bd-alert" data-action="biz-tab" data-area="products">The shelf is empty: this month sells nothing and costs you about ${money(S, shelfMonthWorth, country)} of takings. Order stock on Products before the month ends.</button>` : stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : shelfLine}
     ${expiredLine}
     ${companyStateHtml(biz)}
     <button class="bd-cta" data-action="biz-tab" data-area="${next.area}">${esc(next.label)}</button>`;
@@ -697,7 +804,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
       ${tile('Profit', signed(S, profit, country), profit < 0 ? 'neg' : 'pos')}
       ${keptTile}
     </div>
-    ${sectionHead('Last month')}
+    ${sectionHead(settledTense(S, pl, hasPL).word)}
     ${chainNote}
     ${supplierNote}
     ${row('Takings', money(S, net.revenue, country), 'strong')}
@@ -1425,14 +1532,14 @@ function capitalIn(S, biz) {
    left printing the parent's cards; it comes back with the desk behind it. */
 function branchGrowthHtml(S, branch) {
   const country = branch.country || S.country;
-  const { net, hasPL } = monthOf(S, branch);
+  const { net, hasPL, pl } = monthOf(S, branch);
   const cap = businessLevelCap(branch);
   const atCap = Number.isFinite(cap) && branch.level >= cap;
   return `
     <div class="bd-tiles">
       ${tile('Level', Number.isFinite(cap) ? `${branch.level}/${cap}` : String(branch.level))}
       ${tile('Repeat customers', `${Math.round((Number(branch.repeatRate) || 0) * 100)}%`)}
-      ${tile('Last month', hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
+      ${tile(settledTense(S, pl, hasPL).word, hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
       ${tile('Capital in', money(S, capitalIn(S, branch), country))}
     </div>
     ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling for this unit. A bigger one lifts it.</div>` : ''}
@@ -1803,12 +1910,14 @@ function renderBranchArea(S, branch, area) {
   if (area.startsWith('more')) return moreHtml(S, branch, area);
   const units = Array.isArray(pl?.items) ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0) : 0;
   return `<div class="bd-tiles">
-      ${tile('Last month', hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
+      ${tile(settledTense(S, pl, hasPL).word, hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
       ${tile('Takings', hasPL ? money(S, net.revenue, country) : '—')}
       ${tile('People', num(staff))}
       ${tile('Rent', money(S, branchRentNow(branch, pl), country))}
     </div>
-    ${units ? row('Sold last month', num(units)) : ''}
+    ${shelfMonthStory(S, branch, pl, country).html}
+    ${payrollMonthStory(S, branch, pl, country).html}
+    ${units ? row(`Sold ${settledTense(S, pl, hasPL).word.toLowerCase()}`, num(units)) : ''}
     ${String(pl?.chain?.limit || '') === 'staff' ? `<div class="bd-note">The team set the month: the roles this shop sells with are not all filled.</div>` : ''}
     ${barsHtml(S, branch)}
     ${branch.parentBusinessId ? `<button class="bd-cta" data-action="biz-open" data-biz="${esc(branch.parentBusinessId)}">Open the parent business</button>` : ''}`;
@@ -1825,15 +1934,22 @@ function branchStaffRowHtml(S, branch, emp, country) {
   const staffId = esc(String(emp && emp.id || ''));
   const kind = emp && emp.request ? String(emp.request.kind || '') : '';
   const wants = kind === 'raise' ? ' · wants a pay review' : kind === 'rest' ? ' · wants time off' : kind === 'training' ? ' · wants training' : '';
-  /* the charge the press makes, in the money it is charged in: the engine converts the course to the household's currency */
-  const trainCost = Math.round(convertCurrency(trainingCostFor(emp), branch.figuresCurrency || branch.country || S.country, S.country, S.year));
+  /* v794 - THE SHOP PAYS FOR ITS OWN TRAINING, IN ITS OWN MONEY. The course is priced in the shop's currency and taken from the
+     shop's own money, so the button quotes the shop's currency on a card that is in the shop's currency, and a shop that cannot
+     afford it says so on the button instead of reaching into the player's wallet. */
+  const bookCur = branch.figuresCurrency || branch.country || S.country;
+  const trainCost = Math.max(0, Math.round(trainingCostFor(emp)));
+  const trainAfford = shopOwnMoney(branch) >= trainCost;
+  const skillNow = Math.round(Number(emp && emp.skill) || 0);
+  const skillNext = Math.min(95, skillNow + TRAIN_SKILL_GAIN);
   const acts = [
     kind === 'raise' ? `<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${bizId}" data-staff="${staffId}" data-accept="yes">Raise 10%</button>` : '',
     `<button class="btn btn-sm" data-action="biz-ops-dayoff" data-biz="${bizId}" data-staff="${staffId}">Give the day off · morale +8</button>`,
-    `<button class="btn btn-sm" data-action="biz-train" data-biz="${bizId}" data-staff="${staffId}" title="Training course: +${TRAIN_SKILL_GAIN} skill, costs ${money(S, trainCost, S.country)}">Train · ${money(S, trainCost, S.country)}</button>`,
+    `<button class="btn btn-sm" data-action="biz-train" data-biz="${bizId}" data-staff="${staffId}" ${trainAfford ? '' : 'disabled'} title="Training course: +${TRAIN_SKILL_GAIN} skill, costs ${money(S, trainCost, bookCur)}${trainAfford ? " from the shop's own money" : ', which the shop cannot pay'}">Train · ${money(S, trainCost, bookCur)}${trainAfford ? '' : ' · the shop cannot pay'}</button>`,
     kind ? `<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${bizId}" data-staff="${staffId}" data-accept="no">Decline request</button>` : ''
   ].filter(Boolean).join('');
-  const trainNote = kind === 'training' ? '<div class="bd-note">Answer with Train · it pays for the course out of your own money.</div>' : '';
+  /* v794 - THE NOTE STATES THE CONSEQUENCE, NOT THE BUTTON TO PRESS. What the course costs, who pays it, and what the person gets. */
+  const trainNote = kind === 'training' ? `<div class="bd-note">The course costs ${money(S, trainCost, bookCur)} from the shop's own money and takes ${esc(emp.name)} from skill ${skillNow} to ${skillNext}.</div>` : '';
   return `<div class="bd-person"><span><strong>${esc(emp.name)}</strong><small>${esc(emp.role || 'staff')}${esc(wants)}</small></span><span class="bd-person-pay">${money(S, emp.wageLocal, country)}</span><div class="bd-person-acts">${acts}${trainNote}</div></div>`;
 }
 
@@ -1886,7 +2002,7 @@ export function renderBranchScreen(S, parent, branch, area = 'overview') {
       <h2>${esc(businessLineLabel(branch))}</h2>
       <p class="bd-meta">${esc([branch.city || '', branchKindWord(branch), 'Branch'].filter(Boolean).join(' · '))}</p>
     </div>
-    <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}"><div><span>${hasPL && pl ? `Last month, ${esc(monthName(pl.year, pl.month))}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net, country) : '—'}</strong></div></div>
+    <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}"><div><span>${hasPL && pl ? `${settledTense(S, pl, hasPL).word}, ${esc(monthName(pl.year, pl.month))}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net, country) : '—'}</strong></div></div>
     ${blockedRoleParts(branch).length ? `<button class="bd-alert" data-action="biz-tab" data-area="team">${esc(capFirst(blockedRoleParts(branch).join(', and ')))}</button>` : ''}
     ${runFromNoteHtml(S, branch)}
     ${tabsHtml(branch, area)}
@@ -2298,7 +2414,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${licenceNote}
     ${company ? `<div class="bd-hero"><div><span>To open</span><strong>${money(S, openTotal, country)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`
     : runsNow ? `<div class="bd-hero ${Math.round(pm.net) < 0 ? 'is-bad' : 'is-good'}">
-      <div><span>Last month, ${esc(monthName(pm.year, pm.month))}</span><strong>${signed(S, Math.round(pm.net), country)}</strong></div>
+      <div><span>${settledTense(S, pm, true).word}, ${esc(monthName(pm.year, pm.month))}</span><strong>${signed(S, Math.round(pm.net), country)}</strong></div>
       <em>${esc(['Trading', bp.city || S.city || ''].filter(Boolean).join(' · '))}</em>
     </div>`
     : (() => {
@@ -2327,7 +2443,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
     ${owned.map(b => { const bm = monthOf(S, b).net; return `<button class="bd-biz" data-action="biz-open" data-biz="${esc(b.id)}">
       <span class="bd-biz-name">${esc(businessLineLabel(b))}<small>${esc([b.city || '', b.isBranch ? 'Branch' : ''].filter(Boolean).join(' · '))}</small></span>
-      <span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong><small>${bm.hasPL ? 'last month' : 'no month yet'}</small></span>
+      <span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong><small>${bm.hasPL ? settledTense(S, bm, true).word.toLowerCase() : 'no month yet'}</small></span>
     </button>`; }).join('')}` : ''}
     ${company ? ventureViabilityWarningHtml(S, bp, ev) : ''}
     ${sectionHead('How you run it')}

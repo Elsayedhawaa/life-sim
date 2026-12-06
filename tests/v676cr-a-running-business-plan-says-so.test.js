@@ -17,11 +17,14 @@ assert.ok(traded && traded.lastPL, 'the fixture holds a business that has traded
 const html = B.renderBusinessPlanScreen(S, traded);
 const text = flat(html);
 assert.ok(!/To open/.test(text), 'a running business does not offer to open itself: ' + text.slice(0, 300));
-assert.match(text, /Last month, May 1998/, 'the top of its screen says what it did last month');
+/* v786e - the word follows the record against the calendar (the fixture clock is May 1998, so the May record is this month; it used to be called last month) */
+const idx = traded.lastPL.year * 12 + traded.lastPL.month, now = S.year * 12 + S.month;
+const tense = idx === now ? 'This month' : idx === now - 1 ? 'Last month' : 'Last settled month';
+assert.ok(text.includes(tense + ', May 1998'), 'the top of its screen says which month it did: ' + tense);
 assert.match(text, /Trading · /, 'and that it is trading, where');
 assert.ok(!/First month's rent|Hiring the team|First stock/.test(text), 'no opening costs are named over a business that is open');
 assert.ok(!/Where it trades/.test(text), 'and no district is offered for a door it has already taken');
-const hero = (html.match(/Last month, May 1998<\/span><strong>([^<]*)/) || [])[1];
+const hero = (html.match(new RegExp(tense + ', May 1998</span><strong>([^<]*)')) || [])[1];
 const total = (html.match(/A month<\/span><span class="bd-row-value">([^<]*)/) || [])[1];
 const n = t => Number(String(t).replace(/[^\d−-]/g, '').replace('−', '-'));
 assert.equal(n(hero), n(total), 'the headline is the month the table settles: ' + hero + ' against ' + total);
