@@ -1548,6 +1548,15 @@ function openingRoster(typeId){
 }
 /* v682/v687 - THE TRADE'S REFERENCE FLOOR: the smallest legal unit it can stand in, which is the size its row was
    modelled at. The demand anchor scales from here, and so does what the floor can serve. */
+/* v783b - ONE REFERENCE AREA, NAMED ONCE. The month's reference was priced at 45 m2 (v768: the trade's own shop, not its 6 m2
+   stall) while the crew's reference was still floorReferenceAreaFor, the smallest rentable unit (6 m2 for retail_shop). Two
+   reference areas for one trade. 45 is right for a demandFromFloor trade that is not a footfall trade, for the reason v768
+   gives: the takings rows are a shop's month, and the stall stays a stall. Everything that prices a reference month, a
+   reference crew or a per-head figure for such a trade reads THIS function. Other trades keep floorReferenceAreaFor; the
+   legacy crew call below is not changed for them, because it would move booked months. */
+export function floorModelledAreaFor(S, bp) {
+  return (bp && bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id))) ? REFERENCE_ROTA_AREA : floorReferenceAreaFor(S, bp);
+}
 export function floorReferenceAreaFor(S, bp) {
   try {
     const areas = (listCommercialPremises(S, S?.city, S?.country, S?.country, bp) || [])
@@ -1571,14 +1580,18 @@ export const FLOOR_CAPACITY_HEADROOM = 1.10;
    floorServeCapacityLocal, the throughput per head times the heads the shop has, owner included. Takings are the lower of
    the two, and which one bound them is recorded, because a shop at its ceiling needs a bigger unit and a shop under it needs
    another pair of hands. A country with no sourced rent has no ceiling and keeps the crew figure alone. */
-export function shopCeilingForAreaV783(country, areaM2) {
+/* v783 - the sourced rent and sales are RETAIL SHOP figures: only the retail shop reads them. Another trade that sets demandFromFloor
+   (a logistics company, say) keeps the model it had, until it has its own sourced row. */
+export const SHOP_CEILING_TRADES_V783 = new Set(['retail_shop']);
+export function shopCeilingForAreaV783(country, areaM2, typeId = 'retail_shop') {
+  if (!SHOP_CEILING_TRADES_V783.has(String(typeId))) return 0;
   const area = Number(areaM2) || 0;
   const c = shopCeilingPerM2V783(country);
   return c && area > 0 ? Math.round(c.perM2Month * area) : 0;
 }
 export function shopFloorCeilingLocalV782(S, biz) {
   if (!biz || biz.floorCapacityV687 !== true) return null;
-  const c = shopCeilingForAreaV783(biz.country || S.country, biz.premises && biz.premises.areaM2);
+  const c = shopCeilingForAreaV783(biz.country || S.country, biz.premises && biz.premises.areaM2, biz.typeId);
   return c > 0 ? c : null;
 }
 /* v783 - the month's capacity record, in the chain shop's names (businessCatalog.js chain record): wantedUnits, unitsMonth,
@@ -1590,17 +1603,20 @@ export function shopCapacityV782(S, biz) {
   if (!biz || biz.floorCapacityV687 !== true || settlesFromCatalog(biz.typeId)) return null;
   const ceiling = shopFloorCeilingLocalV782(S, biz);
   const perM2 = ceiling === null ? null : shopCeilingPerM2V783(biz.country || S.country);
-  const served = floorServeCapacityLocal(S, biz, perM2 ? { perM2Month: perM2.perM2Month } : null);
+  const detail = {};
+  const served = floorServeCapacityLocal(S, biz, perM2 ? { perM2Month: perM2.perM2Month, detail } : null);
+  /* the heads (owner included) a unit of this size needs for the floor to be the limit: the ceiling over what one head serves */
+  const headsForCeiling = ceiling !== null && detail.perHead > 0 ? Math.ceil(ceiling / (detail.perHead * FLOOR_CAPACITY_HEADROOM)) : null;
   if (ceiling === null && served === null) return null;
   const takings = Math.round(Math.min(ceiling === null ? Infinity : ceiling, served === null ? Infinity : served));
   const bound = ceiling !== null && takings === Math.round(ceiling) ? 'floor' : 'service';
-  return { ceiling, served, takings, bound, unit: 'money', wantedUnits: ceiling, unitsMonth: takings, serviceUnits: served, lostUnits: ceiling === null ? 0 : Math.max(0, ceiling - takings), limit: bound, ceilingBasis: perM2 ? perM2.basis : null, ceilingSource: perM2 ? perM2.source : null, perHeadBasis: perM2 ? 'IMPLIED: ceiling per m2 x 45 m2 reference month / the model\'s reference crew (an assumption, not a sourced sales per employee)' : null };
+  return { ceiling, served, takings, bound, unit: 'money', headsNow: detail.headsNow ?? null, headsForCeiling, referenceArea: detail.refArea ?? null, wantedUnits: ceiling, unitsMonth: takings, serviceUnits: served, lostUnits: ceiling === null ? 0 : Math.max(0, ceiling - takings), limit: bound, ceilingBasis: perM2 ? perM2.basis : null, ceilingSource: perM2 ? perM2.source : null, perHeadBasis: perM2 ? 'IMPLIED: ceiling per m2 x 45 m2 reference month / the model\'s reference crew (an assumption, not a sourced sales per employee)' : null };
 }
 export function floorServeCapacityLocal(S, biz, opts = null) {
   if (!biz) return null;
   const bp = findVentureRow(S, biz.typeId);
   if (!bp) return null;
-  const refArea = floorReferenceAreaFor(S, bp);
+  const refArea = opts && opts.perM2Month > 0 ? floorModelledAreaFor(S, bp) : floorReferenceAreaFor(S, bp);
   /* v696 - A LICENSED FIRM'S BILLINGS PER HEAD ARE THE ONES ITS ROSTER WAS HIRED ON. The trade's reference month is priced
      in the year it is read, so a firm founded in 2025 and still carrying its 2025 payroll was allowed 21 per cent more
      takings a head the moment the calendar turned, and its margin went from 43 to 49 on the year change alone. A licensed
@@ -1609,7 +1625,7 @@ export function floorServeCapacityLocal(S, biz, opts = null) {
   const refYear = biz.licensedHandsCapV696 === true ? (Number(biz.foundedYear) || Number(S.year) || 2026) : Number(S.year) || 2026;
   const pricing = ventureLocalPricing(refYear === Number(S.year) ? S : { country: biz.country || S.country, year: refYear }, bp);
   /* v783 - where the country has a ceiling per m2, the reference month the crew is priced from is that ceiling over the reference floor, so the per-head figure depends on the country */
-  const refDemand = opts && opts.perM2Month > 0 ? Math.max(1, opts.perM2Month * REFERENCE_ROTA_AREA) : Math.max(1, Number(pricing.revLocal) || 0);
+  const refDemand = opts && opts.perM2Month > 0 ? Math.max(1, opts.perM2Month * refArea) : Math.max(1, Number(pricing.revLocal) || 0);
   let modelledHeads = 1;
   /* v690 - the reference crew is the crew the trade OPENS WITH at its reference floor. For a micro counter trade opened
      owner-run that is the owner alone (no hires), so the reference floor's door is served by one pair of hands and per-head
@@ -1623,6 +1639,7 @@ export function floorServeCapacityLocal(S, biz, opts = null) {
   } catch (_) { modelledHeads = 1; }
   const headsNow = Math.max(0, (Array.isArray(biz.staff) ? biz.staff.length : 0) + (biz.manager ? 0 : 1));
   const perHead = refDemand / modelledHeads;
+  if (opts && opts.detail) { opts.detail.perHead = perHead; opts.detail.modelledHeads = modelledHeads; opts.detail.headsNow = headsNow; opts.detail.refArea = refArea; }
   return Math.round(perHead * headsNow * FLOOR_CAPACITY_HEADROOM);
 }
 
@@ -1810,12 +1827,10 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      shop's month - 120,000 EGP for the retail trade - and the anchor was the 6 m2 market stall, so a real 250 m2 floor multiplied
      them by 41.7. Anchored at the 45 m2 unit the rota is already anchored at (REFERENCE_ROTA_AREA), the same shop scales 5.6
      times. The stall stays a stall: it is still rentable, it is just no longer the size the trade's takings were written for. */
-  const modelledArea = (bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id)))
-    ? REFERENCE_ROTA_AREA
-    : floorRefArea;
+  const modelledArea = floorModelledAreaFor(S, bp);
   /* v782 - THE CARD PRICES THE CEILING, NOT THE REFERENCE MONTH: the sourced rent per square metre over the sourced band,
      times the floor. Where the country has no sourced rent the trade keeps the floor factor it had. */
-    const ceilingDoorV782 = shopCeilingForAreaV783(launchCountryFor(S, bp, opts) || S.country, Number(launchArea) > 0 ? Number(launchArea) : modelledArea);
+    const ceilingDoorV782 = shopCeilingForAreaV783(launchCountryFor(S, bp, opts) || S.country, Number(launchArea) > 0 ? Number(launchArea) : modelledArea, bp.id);
   const floorFactor = ceilingDoorV782 > 0
     ? Math.max(0.1, ceilingDoorV782 / Math.max(1, Number(ev.revLocal) || 1))
     : (bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id)))

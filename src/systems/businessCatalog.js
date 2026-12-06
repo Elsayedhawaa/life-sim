@@ -867,7 +867,7 @@ export function catalogCardHtml(S, biz, opts = {}) {
      When there is no settled month the same month is computed on a throwaway run - same premises, same district, same
      staff, same prices - and the door is read off that. Nothing is written: the ledger the run builds is discarded. */
   const ch = last && last.chain ? last.chain : currentChainFor(S, biz, { year: S.year });
-  const limitWords = { staff: 'the roles you have not filled', service: 'what the staff can serve', stock: 'what was on the shelf', people: 'how many people came in' };
+  const limitWords = { staff: 'the roles you have not filled', service: 'what the staff can serve', floor: 'the size of the unit', stock: 'what was on the shelf', people: 'how many people came in' };
 
   /* v558 - THE DOOR, IN FIVE LINES THE PLAYER CAN MULTIPLY HIMSELF. Every step says where its number came from: the
      street it stands on, the share who come in, what a visit buys, what the staff can serve, and which of those stopped
