@@ -3,6 +3,7 @@ import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import * as B from '../src/systems/businessEngine.js';
 import * as M from '../src/systems/businessManager.js';
 import { computeBusinessMonthFull } from '../src/systems/businessMonthly.js';
+import * as R from '../src/systems/businessRoles.js';
 import { stockShareFor } from '../src/data/ventureCatalog.js';
 
 /* v769 - A RATE ON WHAT THE SHOP BUYS NEEDS A SHOP THAT BUYS SOMETHING.
@@ -29,7 +30,7 @@ function settle(country, id, months = 1, mutate = null) {
   const sl = M.managerShortlist(S, { country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staffRoles: [] });
   B.createBusiness(S, id, 'T', { runBy: 'manager', manager: sl[2] || sl[0], mode: 'full_time' });
   const biz = S.career.businesses.at(-1);
-  if (mutate) mutate(biz);
+  if (mutate) mutate(biz, S);
   let pl = null;
   for (let m = 0; m < months; m++) {
     S.month = (S.month % 12) + 1; if (S.month === 1) S.year++;
@@ -50,10 +51,13 @@ for (const [country, id, label] of [['egy', 'logistics', 'logistics'], ['egy', '
   assert.ok(biz.tradeCostRecordedV769 === true, label + ' launched now carries the recorded-cost rule');
   const declared = Number(biz.monthlyCost) || 0;
   assert.ok(declared > 0, label + ' row must declare a monthly cost, or this test is measuring nothing');
-  const ratio = (Number(pl.other) || 0) / declared;
-  assert.ok(ratio > 0.85 && ratio < 1.15,
-    label + ' in ' + country + ' settles ' + Math.round(pl.other) + ' of other costs against the ' + Math.round(declared) +
-    ' its row declares, a ratio of ' + ratio.toFixed(2) + '; a trade with no shelf must pay the cost its row records, because a rate on the stock it sells does not exist for it');
+  /* v771: the row's total is charged whole, scaled to the takings the month settled at, with the people inside it. The staff's own
+     cost saving is a separate named line (v772), so costs + saving is the row's scaled total. */
+  assert.equal(pl.recordedTotalWins, true, label + ' launched now charges its row total');
+  const scaled = Math.round(pl.recordedCostTotal * pl.revenue / pl.recordedCostRevenue);
+  const saving = -(Number(pl.staffCostAdd) || 0);
+  const gap = Math.abs(pl.costs + Math.min(0, 0) + saving - scaled) / scaled;
+  assert.ok(gap < 0.02, label + ' in ' + country + ': costs ' + pl.costs + ' + staff saving ' + saving + ' against the row total ' + scaled + ' for a month this size (gap ' + (gap * 100).toFixed(1) + '%)');
 }
 
 /* TWO: a trade that DOES buy stock still pays the rate, and the rate is still 1522 on 39,530. This is the assertion that stops
@@ -87,5 +91,17 @@ for (const [country, id, label] of [['egy', 'logistics', 'logistics'], ['egy', '
   assert.ok(Number(after.pl.other) > 3 * Number(before.pl.other),
     'a logistics company launched now pays its declared cost (' + Math.round(after.pl.other) + ') where the old rule paid ' +
     Math.round(before.pl.other) + ', so the flag is doing the work and not the calendar');
+}
+{
+  const { pl } = settle('usa', 'law_firm');
+  assert.ok(pl.costContradiction > 0 && pl.other < 0 && String(pl.costContradictionNote).length > 40,
+    'a US law firm whose payroll, rent and overheads exceed its row total names the shortfall and does not floor it');
+}
+{
+  const { biz, pl } = settle('usa', 'logistics');
+  assert.equal(biz.roleCeilingV772, true);
+  assert.ok(pl.staffRevenueShare > 0 && pl.staffRevenueShare <= 0.16 && /per cent of takings/.test(pl.staffLiftNote || ''), 'roster sum is capped and printed: ' + pl.staffLiftNote);
+  const { pl: old } = settle('usa', 'logistics', 1, (b, S) => { delete b.roleCeilingV772; R.stampMonthEffects(S, b); });
+  assert.ok(old.staffRevenueShare > 0.2, 'a roster launched before v772 keeps its uncapped sum (' + old.staffRevenueShare + ')');
 }
 console.log('ok v769 a trade with no shelf keeps its recorded cost');

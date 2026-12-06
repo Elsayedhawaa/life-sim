@@ -1885,6 +1885,8 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     /* v769 - AND ONLY A TRADE THAT BUYS STOCK PAYS IT AT THAT RATE. A shop launched now with no shelf of its own keeps the cost its
        row records, because there is nothing for a share of purchases to be a share OF. Shops already open are untouched. */
     tradeCostRecordedV769: !!launchOpen,
+    /* v772 - a roster launched now has diminishing gain per hand of a kind and a ceiling (businessRoles.js roleEffects) */
+    roleCeilingV772: !!launchOpen,
     /* v690 - a micro counter trade opened owner-run hires nobody: the owner is behind the counter */
     ownerAtCounterV690: !!ownerAtCounter,
     /* v666 RULING (parent, 4 Dec 2026): brand follows customers served only for FOOTFALL trades (cafe, retail, salon, restaurant).
@@ -2641,6 +2643,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      overheads - what it buys and the services it runs on - and that figure was only ever visible as a remainder inside
      "other". It is carried on the month now so the card can print it as a line with a name instead of a plug. */
   let tradeCostOut = null;
+  let recordedTotalWins = false, recordedCostTotal = 0, recordedCostRevenue = 0, namedInsideCost = 0;
   if (cat && cat.cogs != null) {
     const oh = businessOverheads(S, biz, { takings: revenue, goods: cat.cogs, spoilage: cat.spoilage });
     overheadLines = oh.lines;
@@ -2694,12 +2697,21 @@ export function computeBusinessMonth(S, biz, opts = {}) {
          something else. A trade with no stock share keeps the recorded remainder, which is what it paid before v689, and its
          declared cost reaches the month. The rate stays exactly where it was sourced, on the trades that buy stock. */
       const buysStock = stockShareFor(biz.typeId) > 0;
+      /* v771 RULING (parent, 6 Dec 2026): THE ROW'S TOTAL WINS, IT SCALES TO THE SETTLED DOOR, AND THE PEOPLE ARE INSIDE IT.
+         A v1 row's monthly cost is a TOTAL operating cost, payroll included, so charging it and then the roster's wages on top
+         counted the people twice. This function only records the three figures the fold needs (the recorded total, the takings
+         it was written for, and the payroll and rent named inside it); the fold in businessMonthly.js, where the settled takings
+         are known, sets the line. WHAT A ROW'S MARGIN MEANS: the margin of the row's own month, with the row's own staffing and no
+         role add. It is a baseline, not a target; a staffed shop is judged against the trade's sourced band. */
+      recordedTotalWins = biz.tradeCostRecordedV769 === true && !buysStock;
+      if (recordedTotalWins) { recordedCostTotal = Math.round((Number(otherBase) || 0) * costMult); recordedCostRevenue = Math.max(1, Number(biz.monthlyRev) || 1); namedInsideCost = staffWages + benefits + managerWage + rent; }
       tradeCost = (biz.tradeCostV689 === true && (buysStock || biz.tradeCostRecordedV769 !== true))
         ? Math.max(0, Math.round(TRADE_COST_SHARE_OF_TAKINGS * (Number(biz.monthlyRev) || 0) * servedShareV687))
         : Math.max(0, Math.round(((Number(otherBase) || 0) - refOverheads) * servedShareV687));
       tradeCostOut = tradeCost;
     }
-    other = Math.max(0, Math.round(stockLine + tradeCost + oh.total + (cat ? cat.cogsDelta : 0)));
+    if (!recordedTotalWins) other = Math.max(0, Math.round(stockLine + tradeCost + oh.total + (cat ? cat.cogsDelta : 0)));
+    else other = Math.max(0, recordedCostTotal - namedInsideCost);
   } else {
     other = Math.max(0, Math.round(otherBase * costMult * servedShareV687 + (cat ? cat.cogsDelta : 0)));
   }
@@ -2731,7 +2743,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        by side has to be able to tell */
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
-    revenue, floorCapacity, turnedAway, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax,
+    revenue, floorCapacity, turnedAway, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
     variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }

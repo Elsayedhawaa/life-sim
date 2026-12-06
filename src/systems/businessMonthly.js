@@ -319,6 +319,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   const meCostAdd = (Number(me.costAdd) || 0) - (Number(me._roleCostAdd) || 0) + Math.round((Number(me._roleCostAdd) || 0) * roleScale);
   if (!catalogueBiz && me.revenueMult !== 1) pl.revenue = Math.round(pl.revenue * me.revenueMult);
   if (!catalogueBiz && meRevAdd !== 0) pl.revenue = Math.max(0, Math.round(pl.revenue + meRevAdd));
+  if (!catalogueBiz) { pl.staffRevenueAdd = Math.round(meRevAdd); pl.staffCostAdd = Math.round(meCostAdd); }
   if (catalogueBiz) pl.demandBoostApplied = { mult: Number(me.revenueMult) || 1, add: Math.round(Number(me.revenueAdd) || 0) };
   if (meCostAdd !== 0) {
     /* v2.20 I3 — ONE cost identity: costs = rent + wages + other +
@@ -589,7 +590,30 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
       pl.revenue = Math.max(0, Math.round(handsCap));
     }
   }
+  /* v771 - the row's recorded total, scaled to the takings the shop SETTLED at (every lift has landed by here, the staff's role add
+     included, as ruled), less the payroll and rent named inside it. The overhead lines are inside the total, so the line carries
+     the total less everything named. NO FLOOR: where the people and the rent exceed the row's figure the line goes negative and
+     the shortfall is named on the month, not absorbed. The staff's own cost saving stays its own named line (staffSavings). */
+  if (pl.recordedTotalWins === true && Number(pl.recordedCostRevenue) > 0) {
+    const scaledTotal = Math.round(pl.recordedCostTotal * (Math.max(0, Number(pl.revenue) || 0) / pl.recordedCostRevenue));
+    const ohTotal = (Array.isArray(pl.overheads) ? pl.overheads : []).reduce((n, o) => n + (Number(o.amount) || 0), 0);
+    pl.recordedScaledTotal = scaledTotal;
+    /* businessCostLines prints rent, payroll and overheads as their own rows and 'other' as other minus the overhead lines and
+       the decisions' and robbery lines, so the line is set to make those rows add to the scaled total. */
+    pl.other = scaledTotal - pl.namedInsideCost + (Number(pl.decisionCost) || 0) + (Number(pl.safetyCost) || 0);
+    pl.costContradiction = pl.namedInsideCost + ohTotal > scaledTotal ? pl.namedInsideCost + ohTotal - scaledTotal : 0;
+    pl.costContradictionNote = pl.costContradiction > 0
+      ? 'The row records ' + scaledTotal + ' a month of total cost for a month this size, and the payroll, rent and overheads it carries come to ' + (pl.namedInsideCost + ohTotal) + ': the row is too low for the people the trade takes, and the shortfall is ' + pl.costContradiction + '.'
+      : null;
+  }
+  /* v772 - WHAT THE ROSTER IS WORTH, AS ONE NUMBER ON THE MONTH. Each person's own sentence stays; the sum of their extra sales
+     over the month's settled takings, and of their cost saving over the month's costs, is stated once so a player can read what
+     his people are worth instead of adding ten percentages that are each priced on a different base. */
+  const _staffAdd = Number(pl.staffRevenueAdd) || 0, _staffCost = Number(pl.staffCostAdd) || 0;
+  if (_staffAdd > 0 && pl.revenue > 0) pl.staffRevenueShare = _staffAdd / pl.revenue;
   pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));
+  if (_staffCost < 0 && pl.costs + -_staffCost > 0) pl.staffCostShare = -_staffCost / (pl.costs - _staffCost);
+  if (pl.staffRevenueShare || pl.staffCostShare) pl.staffLiftNote = 'Staff: ' + (pl.staffRevenueShare ? '+' + (100 * pl.staffRevenueShare).toFixed(1) + ' per cent of takings' : '') + (pl.staffRevenueShare && pl.staffCostShare ? ', ' : '') + (pl.staffCostShare ? '-' + (100 * pl.staffCostShare).toFixed(1) + ' per cent of costs' : '') + ' from the roster.';
   pl.profit = pl.revenue - pl.costs;
   /* v577 - TAX FOLLOWS THE COUNTRY THE SHOP TRADES IN, not the player's. This call site passed neither the country nor the
      book, so a Manchester shop paid Egypt's brackets and its own month said so on the card. */
