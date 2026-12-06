@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { renderLandlordSectionHtml } from '../src/ui/propertyLandlord.js';
-import { landlordRentForMonth, arrearsCeilingLocal, normalizeLandlordState, tenantArrearsLocal } from '../src/systems/propertyLandlord.js';
+import { landlordRentForMonth, arrearsCeilingLocal, normalizeLandlordState, tenantArrearsLocal, rentNetOfManagement } from '../src/systems/propertyLandlord.js';
 
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
@@ -37,9 +37,16 @@ const card = text(S);
 assert.match(card, /Owes 446,698 EGP, \d+ missed months at the rent this home was charged then, so no more rent is being added until the balance comes down/, 'the card counts the months the balance was built over, and names no second rent: ' + card.slice(card.indexOf('Tenant'), card.indexOf('Tenant') + 400));
 assert.ok(!/63,203/.test(card), 'and never the recovered rent the engine has since corrected');
 assert.ok(!card.includes(cap.toLocaleString('en-US')), 'and the cap itself is not printed on the card');
-assert.equal(446698 - cap, 111676, 'the cap itself is unchanged: the excess is balance minus the cap, to the unit');
-/* a balance exactly at the cap still reads "at the six-month cap", with no excess invented */
-const atCap = life(cap, 6);
+/* v676de - the ceiling is six months of the rent the card prints, for every tenancy, so this pins the relationship rather than the
+   number the recovered booked rent produced: the cap is six times the rent on the line above it, and the excess is balance minus it. */
+assert.equal(cap, Math.round(rentNetOfManagement(S, prop(S)).gross * 6), 'the cap is six months of the rent the card prints: ' + cap);
+assert.equal(446698 - cap, 446698 - Math.round(rentNetOfManagement(S, prop(S)).gross * 6), 'the excess is balance minus the cap, to the unit');
+/* a balance exactly at the cap still reads "at the six-month cap", with no excess invented.
+   v676de - THE AT-CAP SCENE IS BUILT AT THE PRINTED RENT, not at the recovered one: the ceiling is six months of the rent on the card,
+   and the months the clause counts are that same rent, so six missed months land exactly on it. */
+const atCap = life(0, 6);
+const atCapRent = Math.round(rentNetOfManagement(atCap, prop(atCap)).gross);
+{ const atT = normalizeLandlordState(atCap, prop(atCap)).tenant; atT.arrearsBookedRentLocal = atCapRent; atT.arrearsLocal = atCapRent * 6; }
 assert.match(text(atCap), new RegExp(`Owes ${cap.toLocaleString('en-US')} EGP, \\d+ missed months at the rent this home was charged then, so no more rent is being added`), 'at the cap the clause says so, and names no excess');
 const under = life(10000);
 assert.ok(!/no more rent is being added/.test(text(under)), 'a tenant under the cap carries no cap clause');

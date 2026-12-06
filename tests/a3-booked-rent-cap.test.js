@@ -37,9 +37,13 @@ const line = (amount, sep) => `Karim is late with the rent on Villa this month${
   /* 5,000 net a month is 5,682 gross: six months of it is 34,092, and six additions is the count that accounts for a balance there. */
   const { S, p, t } = scene({ arrears: 39000, diary: [line(30000, ', '), line(25000, ', '), line(20000, ', '), line(15000, ', '), line(10000, ', '), line(5000, ', ')] });
   assert.equal(arrearsBookedRentLocal(S, p, t), 5682, 'the booked rent is the mean of the additions, grossed up out of the management cut');
-  assert.equal(arrearsCeilingLocal(S, p, t), 34092, 'and the cap is six months of it');
+  /* v676de - ONE BASE FOR THE CAP: six months of the rent the card prints, not of the recovered booked rent. The booked rent still
+     counts the additions for the clause; it no longer sets the ceiling. This balance (39,000) sits under six months of the 9,250 rent,
+     so the clause is silent, which is the second half of the same rule. */
+  assert.equal(arrearsCeilingLocal(S, p, t), 6 * rentNetOfManagement(S, p).gross, 'the cap is six months of the rent the card prints: ' + arrearsCeilingLocal(S, p, t));
+  assert.equal(arrearsCeilingLocal(S, p, t), 55500, 'which for this tenancy is six times 9,250');
   /* the card speaks the rent it prints; the recovered rent and the cap stay here and off the screen (a3b) */
-  assert.match(arrearsCapClause(S, p, t), /^6 missed months at the rent this home was charged then, so no more rent is being added until the balance comes down$/, 'the card counts the months and names no second rent: ' + arrearsCapClause(S, p, t));
+  assert.equal(arrearsCapClause(S, p, t), '', 'a balance under the ceiling carries no cap clause: ' + arrearsCapClause(S, p, t));
 }
 
 /* (2) two eras in one run: the save cannot name the rent, so the cap falls back to the rent the card prints (v676cd), and the
@@ -64,7 +68,9 @@ const line = (amount, sep) => `Karim is late with the rent on Villa this month${
   normalizeLandlordState(S, p).lease.rentNative = Math.round(gross * 2);
   p.nativeMonthlyRent = Math.round(gross * 2);
   landlordRentForMonth(S, p);
-  assert.equal(arrearsBookedRentLocal(S, p, t), gross, 'the cap does not creep with the rent');
-  assert.equal(arrearsCeilingLocal(S, p, t), 6 * gross, 'and the cap stays where it was set');
+  assert.equal(arrearsBookedRentLocal(S, p, t), gross, 'the recorded rent does not creep with the rent');
+  /* v676de - THE CEILING FOLLOWS THE RENT ON THE CARD. It is a limit on what can be added at today's rent, so a rent change moves it;
+     what must not creep is the recorded rent the clause counts months with. */
+  assert.equal(arrearsCeilingLocal(S, p, t), 6 * Math.round(gross * 2), 'and the ceiling moves with the rent the card prints: ' + arrearsCeilingLocal(S, p, t));
 }
 console.log('a3 booked-rent cap: one era gives a cap, two eras give none, and a recorded cap does not creep - OK');

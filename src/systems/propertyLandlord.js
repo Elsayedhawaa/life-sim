@@ -1412,16 +1412,13 @@ export function arrearsBookedRentLocal(S, prop, t) {
    six months of it. A stored figure already above the ceiling is not restated: it simply stops there, and one line says
    so, naming the figure and the ceiling. */
 export function arrearsCeilingLocal(S, prop, t) {
-  if (!t) return Math.round(rentNetOfManagement(S, prop).gross * ARREARS_CEILING_MONTHS);
-  const booked = arrearsBookedRentLocal(S, prop, t);
-  if (booked > 0) return Math.round(booked * ARREARS_CEILING_MONTHS);
-  /* v676cd - A CAP THAT CANNOT BE DERIVED FAILS CLOSED, NOT OPEN. The cap is six months of the rent the arrears were booked at, and
-     when that rent cannot be named this returned 0 - which addArrears read as "no cap", so the month went on whole and the balance
-     grew for ever with nothing stopping it. That is how the terrace reached 536,702 with a ceiling of nothing. The fallback is the
-     rent the card prints, the same figure the month is booked from, so the cap is at least six months of what the player can see.
-     Only a home with no rent at all leaves it at 0, and addArrears then stops the accrual and says why rather than growing a debt
-     because a derivation failed. */
-  const printed = rentNetOfManagement(S, prop).gross;
+  /* v676de - ONE BASE FOR THE CAP: THE RENT THE CARD PRINTS. It was six months of the rent the arrears were booked at, and for a
+     legacy balance that rent is a mean recovered from the charge history - his villa 63,203, a figure no screen shows, against the
+     9,250 the card prints - so the tester saw two tenants on one rule with two bases: Sophie's terrace 7,236 (six times her renewed
+     1,206, which is right) and Karim's villa 379,218 (six times a rent nobody can see). Six months of the rent the tenancy is charged
+     now is the figure a player can check on the screen above the clause, and it is the same rule for every tenancy. A stored balance
+     already above it is never restated: addArrears stops adding at the ceiling, so nothing moves except the figure that is named. */
+  const printed = t ? rentNetOfManagement(S, prop).gross : rentNetOfManagement(S, prop).gross;
   return printed > 0 ? Math.round(printed * ARREARS_CEILING_MONTHS) : 0;
 }
 /* Said once, when a home has no rent the game can price: nothing is added to the balance and the player is told why. */
