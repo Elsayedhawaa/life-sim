@@ -12,8 +12,8 @@
    converted once from the money it was written in, and the anchor is the trade's own 45 m2 shop. */
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
-import { convertCurrency } from '../src/data/economy.js';
-import { ventureLocalPricingIn, ventureEraFactor, ventureWageScale, findVentureRow, evaluateBusinessLaunch, floorReferenceAreaFor, createBusiness } from '../src/systems/businessEngine.js';
+import { convertCurrency, REFERENCE_YEAR } from '../src/data/economy.js';
+import { ventureLocalPricingIn, ventureEraFactor, localEraFactor, ventureWageScale, findVentureRow, evaluateBusinessLaunch, floorReferenceAreaFor, createBusiness } from '../src/systems/businessEngine.js';
 import { REFERENCE_ROTA_AREA } from '../src/data/ventureCatalog.js';
 
 const state = (country, city) => { const s = createNewLifeState({ country, seed: 768 }); ensureExtendedState(s); s.player.age = 40; s.year = 2026; s.month = 1; s.money.cash = 1e12; s.city = city; return s; };
@@ -37,6 +37,19 @@ const usa = ventureLocalPricingIn(sUsa, retail, 'usa');
 assert.equal(usa.revLocal, Math.round(convertCurrency(120000, 'egy', 'usa', 2026) * ventureWageScale('usa', 2026) * era));
 assert.ok(usa.revLocal < 48967, `a New York shop's shop month is ${usa.revLocal}, below the 48,967 the fixed 50 produced`);
 assert.ok(usa.revLocal > 30000, 'and it is still a New York shop month, because the wage ratio is the model and it stays');
+
+/* THE INVARIANT THAT MAKES "PRICED AT ITS OWN ROW" MEAN SOMETHING (parent, 6 Dec 2026): played in the row's own reference year, a
+   row prices at its own figure EXACTLY, not within a tolerance. The rows are 2026 figures - the fields are named ...Usd2026 and
+   REFERENCE_YEAR is 2026 - so an era factor anchored anywhere else multiplies every row by a one-year step for no reason. This fails
+   loudly if anyone re-anchors the factor: it was dividing by 2025, which put this 120,000 EGP row at 145,631 in 2026. */
+assert.equal(REFERENCE_YEAR, 2026, 'the rows are 2026 figures');
+assert.equal(ventureEraFactor(2026), 1, 'played in its own year, the dollar era factor is exactly one');
+assert.equal(localEraFactor('egy', 2026), 1, 'and so is the Egyptian one');
+assert.equal(egy.revLocal, 120000, 'so the Egyptian retail row prices at its own 120,000 EGP, exactly');
+const s2026usa = state('usa', 'New York');
+assert.equal(ventureLocalPricingIn(s2026usa, retail, 'usa').revLocal,
+  Math.round(convertCurrency(120000, 'egy', 'usa', 2026) * ventureWageScale('usa', 2026)),
+  'and a New York shop is one conversion and one wage level, with nothing left over');
 
 /* THE FLOOR FACTOR IS ANCHORED AT THE TRADE'S OWN SHOP, NOT AT THE STALL. The stall stays rentable and stays 6 m2. */
 assert.equal(floorReferenceAreaFor(sUsa, retail), 6, 'the market stall is still the smallest rentable unit');

@@ -40,7 +40,7 @@ import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm, companyStakeWorth } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
-import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice } from '../data/economy.js';
+import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice, REFERENCE_YEAR } from '../data/economy.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
 import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedical.js';
 /* v2.11 W2 owns businessStaff.js. It is imported here so a closure
@@ -420,7 +420,13 @@ export function labourShareRepricing(bp, pricing, wageBillLocal) {
 export function ventureEraFactor(year = 2026) {
   const y = Number(year) || 2026;
   const usd = (yy) => { const m = eraSalary(getCountry('egy').annualSalaryTiers2026.mid / 12, 'egy', yy); return convertCurrency(m, 'egy', 'usa', yy); };
-  const f = usd(y) / usd(2025);
+  /* v778 - THE DENOMINATOR IS THE YEAR THE ROW IS WRITTEN IN, WHICH IS 2026, NOT 2025. The comment above this function has said
+     "an anchor of 2026, so 2026 is exactly 1" since v2.21, and the code divided by 2025: playing 2026 therefore multiplied every
+     venture row by the one-year step to 2026 (1.0701 in dollars) for no reason, and an era factor's only job is to take a figure
+     denominated in one year and express it in the year being played. Rows are 2026 figures - the fields are named ...Usd2026 and
+     REFERENCE_YEAR is 2026 - so the ratio is level(played) over level(2026), and played in its own reference year a row returns
+     itself exactly. That is the invariant tests/v768 asserts. */
+  const f = usd(y) / usd(REFERENCE_YEAR);
   return Number.isFinite(f) && f > 0 ? Math.min(4, Math.max(0.1, f)) : 1;
 }
 /* v770 - THE ERA FACTOR IS NOT A PRICE INDEX, AND AN EGYPTIAN ROW TRADED IN EGYPT NEEDS ONE.
@@ -441,7 +447,10 @@ export function localEraFactor(countryId, year = 2026) {
   const mid = c.annualSalaryTiers2026 && c.annualSalaryTiers2026.mid ? c.annualSalaryTiers2026.mid / 12 : null;
   if (!mid) return 1;
   const now = eraSalary(mid, countryId, Number(year) || 2026);
-  const base = eraSalary(mid, countryId, 2025);
+  /* v778 - same fault, same fix: the denominator is the row's own reference year. Dividing by 2025 multiplied an Egyptian row traded
+     in Egypt by 1.2136 at 2026, which put a 120,000 row at 145,631 and made v768's "priced at its own row" false by a different
+     route than the one v768 removed. */
+  const base = eraSalary(mid, countryId, REFERENCE_YEAR);
   const f = now / base;
   return Number.isFinite(f) && f > 0 ? Math.min(100, Math.max(0.01, f)) : 1;
 }
