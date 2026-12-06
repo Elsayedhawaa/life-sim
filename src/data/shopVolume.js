@@ -46,15 +46,12 @@ export const ITEMS_PER_SQM_PER_DAY = {
      until its own row says so. 261 is a frozen-food store of Heron's size and 607 is a household-goods group four times our floor -
      one publisher, two trades, neither of them ours; the conservative end is taken and labelled an estimate. v764: the tag a
      player reads is "An estimate:", and the three kinds are named above ITEMS_PER_SQM_PER_DAY. */
-  /* v826 - EGYPT, ASSUMED AND MARKED ASSUMED. No Egyptian sales-per-square-metre figure was readable: the USDA FAS Retail
-     Foods Annual for Egypt (Cairo post, EG2024-0024, 2 October 2024) gives the market's shape - small local grocers over 13bn
-     USD and about 60 per cent of it - and no rate. So the row is derived from the two European measures this file already
-     carries: Britain's estimate at 12.03 items a square metre a day (B&M's filed 261 pounds a square foot a year) and
-     Germany's sourced 12.98 (HDE's 591.4bn over 124.8 million square metres). Egypt's neighbourhood shop is a smaller-basket,
-     more frequent top-up format, so the row takes the lower end of that pair rounded down: 10 items a square metre a day.
-     ASSUMED, NOT SOURCED, and it says so to the player. It answers this file's own objection to the big floor because the
-     volume is per square metre rather than flat. */
-  egy: { rate: 10, converge: true, basis: 'An assumed figure: 10 items a square metre a day, the lower end of the file\'s own British estimate (12.03) and German sourced rate (12.98) rounded down for Egypt\'s smaller basket. No Egyptian sales-per-square-metre figure was readable; USDA FAS EG2024-0024 carries none.', source: null, date: '2026', sourced: false, kind: 'assumed' },
+  /* v832 - EGYPT KEEPS ITS ANCHOR. v826 gave Egypt an assumed row here, 10 items a square metre a day, derived from Britain's
+     estimate and Germany's sourced rate. Ruling (parent, 7 Dec 2026): the catalogue's own reference month is the base every
+     other calibration is measured against, and an assumed row derived from two other countries must not overwrite a sourced
+     anchor - that is this file's own rule and it applies to a row the parent approved as much as to one picked to fit. A
+     per-square-metre row is kept only for a country with no anchor at all, and it says assumed there. Egypt therefore falls
+     back to the catalogue month below, 10,305 items over 45 square metres, which is what v744, v745, v753 and v730 read. */
   gbr: { rate: 261 * 10.7639 / 365 / 0.64, converge: true, basis: 'An estimate: B&M Annual Report 2025, 261 pounds of sales a square foot a year - the conservative end of one publisher\'s own range, 261 to 607 (the group average of 5.6bn over about 21,500 thousand square feet, against Heron\'s 546m across stores averaging 3,000 square feet). 2,809.37 a square metre a year, 7.70 a day, 12.03 items at the catalogue\'s 64-penny item. Not a measured British rate.', source: 'https://www.bandmretail.com/~/media/Files/B/Bmstores-Corp/documents/investors/company-meetings/agm/2025/bm-ar-and-accounts-2025.pdf', date: 'FY25, 52 weeks to 29 March 2025', sourced: false, kind: 'estimated' },
   /* v756 - GERMANY IS SOURCED, TWO ROUTES. Route one: HDE's own sales-area series puts Germany's retail sales area at 124.8
      million square metres in 2025, and HDE's turnover series puts in-store retail at 591.4 billion euros the same year - 4,739
