@@ -1039,6 +1039,43 @@ export function normalisePropertyNameSeparators(S) {
   }
   return changed;
 }
+/* v676dn - A NAME IS A NAME, WHEREVER THE GAME COMPOSED IT. The separator repair covered businesses and properties; people, cars,
+   lands and inventory items keep their own name fields and nothing repaired them, which is a half-fix that looks done until a name
+   lands in one of those four places. Same rule, same comma, one function for the four. */
+export function normaliseOtherNameSeparators(S) {
+  if (!S) return 0;
+  const comma = (v) => (typeof v === 'string' && v.includes(' — ')) ? v.split(' — ').join(', ') : v;
+  let changed = 0;
+  const fix = (obj, key) => {
+    if (!obj || typeof obj[key] !== 'string' || !obj[key].includes(' — ')) return;
+    const oldName = obj[key];
+    obj[key] = comma(oldName);
+    changed++;
+    /* the diary quotes the old spelling of a person's full name; it moves with the name */
+    if (key === 'fullName') for (const e of (S.journal || [])) if (e && e.text && String(e.text).includes(oldName)) e.text = String(e.text).split(oldName).join(obj[key]);
+  };
+  for (const p of Object.values(S.people || {})) { fix(p, 'fullName'); fix(p, 'name'); fix(p, 'firstName'); fix(p, 'lastName'); }
+  for (const c of (S.cars || [])) fix(c, 'name');
+  for (const l of (S.housing && S.housing.lands) || []) fix(l, 'name');
+  for (const it of (S.inventory || [])) fix(it, 'name');
+  return changed;
+}
+/* v676dn - A DASH ALREADY IN THE DIARY IS A LINE THE PLAYER CAN STILL READ. The writers that emitted one are gone (no source
+   string holds a dash any more: w389 passes on the whole source), but the lines they wrote are in the save and print as written.
+   The repair converts the spaced dash to a comma, the same conversion the names get. Idempotent by construction: after one pass no
+   spaced dash is left, so a second pass changes nothing and returns 0. */
+export function normaliseJournalDashes(S) {
+  if (!S) return 0;
+  let changed = 0;
+  const fix = (row) => {
+    if (!row || typeof row.text !== 'string' || !row.text.includes(' — ')) return;
+    row.text = row.text.split(' — ').join(', ');
+    changed++;
+  };
+  for (const e of (S.journal || [])) fix(e);
+  for (const r of (S.repairLog || [])) fix(r);
+  return changed;
+}
 export function noteRepair(S, text, key = '', when = null) {
   if (!S || !text) return;
   const k = String(key || text).slice(0, 80);
@@ -2126,6 +2163,8 @@ export function ensureExtendedState(S, opts) {
     const out = ensureExtendedStateInner(S, opts);
     normaliseBusinessNameSeparators(S);
     normalisePropertyNameSeparators(S);
+    normaliseOtherNameSeparators(S);
+    normaliseJournalDashes(S);
     renameBranchesInJournal(S);
     dropCountryFromMoveLines(S);
     return out;
