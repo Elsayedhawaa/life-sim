@@ -27,11 +27,11 @@ const cardFor = (S, id) => {
 const S = openSave();
 const sophie = cardFor(S, 'prop_84');
 assert.match(sophie, /Deposit held: 4,308 EGP/, 'her deposit is held: ' + sophie);
-assert.match(sophie, /one month taken against a rent this save never recorded; the \w+ stands at 11,643 EGP a month now/, 'and says the signing rent was never recorded, naming the rent now: ' + sophie);
+assert.match(sophie, /one month taken against a rent that was never recorded; the \w+ stands at 11,643 EGP a month now/, 'and says the signing rent was never recorded, naming the rent now: ' + sophie);
 assert.ok(!/no longer on file/.test(sophie), 'and never says the rent was lost: ' + sophie);
 const luke = cardFor(S, 'prop_275');
 assert.match(luke, /Deposit held: 93,715 EGP/, 'his deposit is held: ' + luke);
-assert.match(luke, /one month taken against a rent this save never recorded; the \w+ stands at 17,624 EGP a month now/, 'and says the same, with his rent now: ' + luke);
+assert.match(luke, /one month taken against a rent that was never recorded; the \w+ stands at 17,624 EGP a month now/, 'and says the same, with his rent now: ' + luke);
 assert.ok(!/17,715|93,715 EGP rent/.test(luke), 'and does not divide the amount into a rent it never held: ' + luke);
 const villa = cardFor(S, 'prop_1751');
 assert.match(villa, /Deposit held: 140,086 EGP/, 'the villa deposit is held: ' + villa);

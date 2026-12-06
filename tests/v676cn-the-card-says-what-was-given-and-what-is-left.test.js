@@ -76,6 +76,6 @@ const fresh = () => {
      EGP rent it was signed at" instead of "Taken at a rent no longer on file". The pin still asks that the figure is followed by a
      sentence that starts with a capital, not run into it. */
   /* v676dp - a save with no recorded signing rent says so, naming the rent the home stands at now. */
-  assert.match(c, /EGP\s*,?\s*one month taken against a rent this save never recorded; the \w+ stands at [\d,]+ EGP a month now/, 'the sentence after the figure says what the deposit was taken against: ' + c.slice(c.indexOf('Deposit held:'), c.indexOf('Deposit held:') + 200));
+  assert.match(c, /EGP\s*,?\s*one month taken against a rent that was never recorded; the \w+ stands at [\d,]+ EGP a month now/, 'the sentence after the figure says what the deposit was taken against: ' + c.slice(c.indexOf('Deposit held:'), c.indexOf('Deposit held:') + 200));
 }
 console.log('ok v676cn the card says what was given and what is left');

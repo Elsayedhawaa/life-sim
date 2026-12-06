@@ -243,7 +243,7 @@ function renderTenantCardHtml(S, prop) {
      "no longer on file", which would claim the game had lost a number it never had. */
   const signingWords = signedRentLocal > 0
     ? `, ${esc(monthsCountWord(depMonthsRaw || 1))} of the ${esc(formatMoney(signedRentLocal, S.country))} rent it was let at in ${esc(depositSigningYear(sum, S))}`
-    : `, ${esc(monthsCountWord(depMonthsRaw || 1))} taken against a rent this save never recorded; the ${esc(emptyWord(prop))} stands at ${esc(formatMoney(rentNowLocal, S.country))} a month now`;
+    : `, ${esc(monthsCountWord(depMonthsRaw || 1))} taken against a rent that was never recorded; the ${esc(emptyWord(prop))} stands at ${esc(formatMoney(rentNowLocal, S.country))} a month now`;
   const depositLine = sum.deposit.held ? `
     <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong><span class="muted">${signingWords}</span></div>`
     : (st ? `<div style="margin:6px 0"><strong>Deposit dispute waiting:</strong> <span class="muted">${esc(st.tenantName)} left, damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`
