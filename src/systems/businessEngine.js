@@ -1555,7 +1555,20 @@ function openingRoster(typeId){
    reference crew or a per-head figure for such a trade reads THIS function. Other trades keep floorReferenceAreaFor; the
    legacy crew call below is not changed for them, because it would move booked months. */
 export function floorModelledAreaFor(S, bp) {
-  return (bp && bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id))) ? REFERENCE_ROTA_AREA : floorReferenceAreaFor(S, bp);
+  if (!bp || bp.demandFromFloor !== true || FOOTFALL_TRADES.has(String(bp.id))) return floorReferenceAreaFor(S, bp);
+  /* v786 - THE ROW IS THE MONTH OF THE UNIT THE TRADE OPENS IN, CAPPED AT THE ROTA'S 45 m2 REFERENCE. v768 anchored the
+     takings rows at REFERENCE_ROTA_AREA because a shop's row (120,000 EGP) is a shop's month and not a 6 m2 stall's, and
+     that is right for a trade that opens in a shop. It is wrong for a trade whose own opening unit is the pitch it is named
+     for: the fruit stall opens in a 6 m2 market stall, so v783b's single 45 m2 anchor priced its 55,000 EGP row as a 45 m2
+     shop's month, and at the only unit it can stand in the stall took 4,073 against the pitch's own 5,286 of rent - the
+     launch card opened a crate-and-awning stall at a 6,478 loss in Egypt 2024, and 358 of takings against 450 of rent in
+     1998. The anchor is the area of the unit the trade opens in (launchUnitFor), capped at the 45 m2 reference so a trade
+     that opens in a neighbourhood shop keeps the shop's month v768 measured. At the anchor the factor is 1, so a stall's
+     first month is its own row again and every rung above it scales from there. Launch-only, as v682 was: a booked month
+     keeps the takings it has. */
+  let own = 0;
+  try { const u = launchUnitFor(S, bp.id, null, S.city); own = Number(u && u.areaM2) || 0; } catch (_) { own = 0; }
+  return own > 0 ? Math.min(REFERENCE_ROTA_AREA, own) : REFERENCE_ROTA_AREA;
 }
 export function floorReferenceAreaFor(S, bp) {
   try {
@@ -2898,7 +2911,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        by side has to be able to tell */
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
-    revenue, floorCapacity, turnedAway, capacity: (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) ? shopCapacityV782(S, biz) : null, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
+    revenue, floorCapacity, turnedAway, unitCapacity: (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) ? shopCapacityV782(S, biz) : null, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
     variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }
