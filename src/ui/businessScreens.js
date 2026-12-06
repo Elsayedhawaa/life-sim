@@ -2531,12 +2531,11 @@ export function renderLaunchScreen(S, bp, uiState) {
              that column is not drawn, so the reason lands here instead of printing twice in the same row. */
           : company ? `<em class="bd-why">${num(ev.ownerHoursFree)} h free, not enough for it</em>` : '';
       return `<div class="bd-way">
-        <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo` : label)}</span>
+        <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo` : label)}${wayOpen !== null ? `<small class="bd-open-cost" style="display:block;opacity:.8">${money(S, wayOpen, country)} to open</small>` : ''}</span>
         ${company ? '' : (canRun
           ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}</span>`
           : `<em class="bd-why">${runBy === 'manager' ? 'No manager picked' : `${num(ev.ownerHoursFree)} h free, not enough for it`}</em>`)}
         ${act}
-        ${wayOpen !== null ? `<small class="bd-open-cost">${money(S, wayOpen, country)} to open</small>` : ''}
       </div>`;
     }).join('')}
     ${showMgr ? (() => {
