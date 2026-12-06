@@ -25,14 +25,14 @@ test('the British row is the conservative end of one publisher\'s range', () => 
 
 test('a modelled rate is not a sourced one, and the two words never merge', () => {
   assert.notEqual(itemsPerSqmPerDayFor('gbr').kind, itemsPerSqmPerDayFor('usa').kind, 'Britain and America are not the same kind of row');
-  assert.equal(itemsPerSqmPerDayFor('deu').kind, 'unsourced', 'and Germany is a third');
+  assert.equal(itemsPerSqmPerDayFor('deu').kind, 'sourced', 'and Germany is sourced, a third kind of row');
 });
 
 test('a British player gets the converged shop, on a modelled number', () => {
   const s = createNewLifeState({ country: 'gbr', seed: 5 });
   ensureExtendedState(s); s.player.age = 40; s.year = 2026; s.month = 1; s.money.cash = 1e9;
   const b = createBusiness(s, 'enterprise_retail', 'C', { mode: 'full_time' }).biz;
-  companyAction(s, b, 'niche', 1);
+  companyAction(s, b, 'niche', 0);
   b.enterprise.progress = 100; b.enterprise.stage = 'ready'; b.enterprise.office = 1;
   for (const r of ['sales', 'cashier', 'packager']) hireBusinessEmployee(s, b, r);
   companyAction(s, b, 'open');

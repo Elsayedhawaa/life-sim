@@ -534,12 +534,12 @@ const FORMAT_WORDS = { shop: 'high-street shop', practice: 'practice floor', bac
 export function unitFormatWordsFor(typeId) {
   return unitFamiliesFor(typeId).map(f => ({ family: f.id, words: FORMAT_WORDS[f.id] || f.label }));
 }
-export function unitFamiliesFor(typeId, country) {
+export function unitFamiliesFor(typeId, country, niche) {
   const id = String(typeId || '');
   /* v754 - THE FLOOR GOES WITH THE MODEL. A household-goods floor is only offered where the shop's month is the catalogue's
      month, which needs that country's own sourced items-per-square-metre rate. A country still on the Egyptian anchor keeps the
      old shop family, because a 250 square metre lease charged at the old model's flat volume is a shop that cannot pay its rent. */
-  const rateSourced = !country || itemsPerSqmPerDayFor(country).kind !== 'unsourced';
+  const rateSourced = (!country || itemsPerSqmPerDayFor(country).kind !== 'unsourced') && (niche === undefined || Number(niche) === 0);
   const own = id ? UNIT_FAMILIES.filter(f => f.id !== 'storage' && f.for.includes(id) && (rateSourced || f.id !== 'household_shop')) : [];
   if (own.length > 0) {
     const ceiling = Number(UNIT_CEILING_M2[id]) || 0;
@@ -650,7 +650,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
   const ownRentRow = districtRentRowFor(district);
   const streetIndex = ownRentRow ? 1 : districtRentIndex(city, countryId, district);
   /* v556 — the ladder, for this business's own trade, at this city's own rent. */
-  const families = forBiz ? unitFamiliesFor(forBiz.typeId, forBiz.country) : UNIT_FAMILIES.filter(f => f.id === 'shop');
+  const families = forBiz ? unitFamiliesFor(forBiz.typeId, forBiz.country, forBiz.enterprise ? forBiz.enterprise.niche : undefined) : UNIT_FAMILIES.filter(f => f.id === 'shop');
   /* v699 - A LICENSED PRACTICE GETS ITS OWN OFFICE FLOOR WITHOUT MOVING ANY OTHER COUNTRY'S PRACTICE. The office family is
      added here only for a country that has a sourced per-lawyer area for this trade (PRACTICE_FLOOR), so a country still
      waiting for its own figure keeps the unit it opens in today instead of an imported assumption. */
@@ -1484,10 +1484,10 @@ export function catalogReferenceUnit(S, typeId, cityOverride = null) {
    a shop, which is what every trade without a ladder of its own did before, and a footfall trade keeps its small shop: the
    stall family is a pitch for a market seller, never the address of a practice (v664 already refused a law firm a 6 m2
    stall at a 37.5 per cent margin). Nothing changes for a trade with one legal unit. */
-export function launchUnitFor(S, typeId, district = null, cityOverride = null) {
+export function launchUnitFor(S, typeId, district = null, cityOverride = null, niche = undefined) {
   const city = cityOverride || S.city;
   const country = S.country;
-  const units = (listCommercialPremises(S, city, country, country, { typeId, city, country, figuresCurrency: country }, district || null) || []).filter(u => u.kind === 'rented');
+  const units = (listCommercialPremises(S, city, country, country, { typeId, city, country, figuresCurrency: country, ...(niche === undefined ? {} : { enterprise: { niche } }) }, district || null) || []).filter(u => u.kind === 'rented');
   if (!units.length) return null;
   const id = String(typeId || '');
   let pool;

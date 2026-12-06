@@ -31,7 +31,7 @@ test('and a German player gets the converged shop', () => {
   const s = createNewLifeState({ country: 'deu', seed: 5 });
   ensureExtendedState(s); s.player.age = 40; s.year = 2026; s.month = 1; s.money.cash = 1e9;
   const b = createBusiness(s, 'enterprise_retail', 'C', { mode: 'full_time' }).biz;
-  companyAction(s, b, 'niche', 1);
+  companyAction(s, b, 'niche', 0);
   b.enterprise.progress = 100; b.enterprise.stage = 'ready'; b.enterprise.office = 1;
   for (const r of ['sales', 'cashier', 'packager']) hireBusinessEmployee(s, b, r);
   companyAction(s, b, 'open');

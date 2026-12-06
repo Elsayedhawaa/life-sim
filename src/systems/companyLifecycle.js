@@ -2,6 +2,7 @@ import{unitPriceFor}from '../data/unitPrices.js';
 import{capacityBoundFor}from '../data/capacityBound.js';
 import{shopItemPriceLocal}from '../data/shopPricing.js';
 import{shopItemsPerMonth,itemsPerSqmPerDayFor}from '../data/shopVolume.js';
+import{UNIT_FAMILIES,launchUnitFor,rentBusinessPremises}from './businessPremises.js';
 import{partTimeWageFactor}from './businessEngine.js';
 import{wageFloorFor}from '../data/wageFloors.js';
 import{customerQuote,priceElasticityFor}from'./companyCustomers.js';
@@ -106,7 +107,7 @@ t.priceBasis=m2?'m2':null;/* v728 - A UNIT COST KEEPS ITS PIASTRES. It was round
 /* v748 - A CATALOGUE COST IS NOT OVERWRITTEN BY A NICHE'S COST FACTOR. The factor is a way of filling a gap when nothing better
    is known; where the trade's catalogue already carries what the good costs to buy, that figure is the cost and the factor has no
    business replacing it. The retail shop's item is the first trade with both a catalogue price and a catalogue cost. */
-if(t.sector==='retail'&&itemsPerSqmPerDayFor(b.figuresCurrency||b.country||S.country).kind!=='unsourced'){const _sp=shopItemPriceLocal(b.figuresCurrency||b.country||S.country,S.year);if(_sp&&_sp.cost>0){t.price=_sp.price;t.unitCost=_sp.cost;t.priceUnitPriceRow={unit:'item',price:_sp.price,cost:_sp.cost,basis:_sp.basis,date:_sp.date,source:_sp.source,wired:true};t.unitCostFromRow=true;}/* v749 - THE CONVERGENCE IS STAGED AND THIS GATE IS THE ONLY THING HOLDING IT.
+if(t.sector==='retail'&&Number(t.niche)===0&&itemsPerSqmPerDayFor(b.figuresCurrency||b.country||S.country).kind!=='unsourced'){const _sp=shopItemPriceLocal(b.figuresCurrency||b.country||S.country,S.year);if(_sp&&_sp.cost>0){t.price=_sp.price;t.unitCost=_sp.cost;t.priceUnitPriceRow={unit:'item',price:_sp.price,cost:_sp.cost,basis:_sp.basis,date:_sp.date,source:_sp.source,wired:true};t.unitCostFromRow=true;}/* v749 - THE CONVERGENCE IS STAGED AND THIS GATE IS THE ONLY THING HOLDING IT.
      DO NOT FLIP THIS BECAUSE THE TESTS ARE GREEN. A shop at a real floor (v750, 250 square metres) and a real item price
      loses money in America, Britain and Germany - 2,160, 2,124 and 2,570 a month - because the volume rate standing in for
      them is Egypt's. A player who opens a household-goods shop in any of those three would get a business that cannot profit,
@@ -117,7 +118,21 @@ if(t.sector==='retail'&&itemsPerSqmPerDayFor(b.figuresCurrency||b.country||S.cou
      Germany have no sourced rate and stay closed with their labels intact. One gate for three countries is why a solved country was
      being held by an unsolved one. */
    t.shopConvergedV749=itemsPerSqmPerDayFor(b.figuresCurrency||b.country||S.country).kind!=='unsourced';}
-t.unitCost=t.unitCostFromRow?t.unitCost:Math.max(.01,Math.round(t.price*n[2]*100)/100);t.capacity=t.baseCapacity=nicheCapacity(p,t);t.crewScaled=true;/* v712 - a company opened from here pays the employer's statutory contribution on its payroll (employerBurdenMonthly). It is set at the niche so a company already trading keeps the month it had and no save moves. */t.employerBurden=true;if(t.sector==='hospitality')t.crewExp=.75;if(t.sector==='food')t.capacityBoundV733=true;if(COMPANY_SECTORS[t.sector]?.stock)t.orderToDemandV734=true;if(t.sector!=='construction'&&COMPANY_SECTORS[t.sector])t.overheadsV735=true;t.stage='preparing';return{ok:true,msg:'Business brief chosen. Preparation advances each month.'};}
+/* v757 - THE GATE IS PER BRIEF, NOT PER SECTOR. Retail has three briefs and the household catalogue belongs to one of them: a gifts
+   shop selling 82,000 household consumables at 82 cents is the convergence turned into slop, and it looks deliberate. Specialist
+   gifts and Electronics keep the month they had until their own catalogues exist, and they say so rather than silently wearing
+   Egypt's rate.
+   THE NUMBER BEFORE THE LEASE IS THE NUMBER AFTER IT. The card used to show the niche's own capacity (7,540) and the first settled
+   month showed 82,042, because the floor arrives with the lease: a player watching that jump is being lied to by their own game. The
+   brief now carries the volume of the smallest floor its family offers, which is the unit the desk shows first, and the card says
+   what the figure is. A bigger floor carries more, and that is a choice the player makes rather than a number changing under them. */
+if(t.sector==='retail'&&Number(t.niche)!==0){t.shopCataloguePendingV757=true;}
+
+t.unitCost=t.unitCostFromRow?t.unitCost:Math.max(.01,Math.round(t.price*n[2]*100)/100);t.capacity=t.baseCapacity=nicheCapacity(p,t);t.crewScaled=true;/* v712 - a company opened from here pays the employer's statutory contribution on its payroll (employerBurdenMonthly). It is set at the niche so a company already trading keeps the month it had and no save moves. */t.employerBurden=true;if(t.sector==='hospitality')t.crewExp=.75;if(t.sector==='food')t.capacityBoundV733=true;if(COMPANY_SECTORS[t.sector]?.stock)t.orderToDemandV734=true;if(t.sector!=='construction'&&COMPANY_SECTORS[t.sector])t.overheadsV735=true;if(t.shopConvergedV749){const _fam=UNIT_FAMILIES.find(f=>f.for.includes('enterprise_retail'));const _first=_fam&&_fam.sizes[0];const _vol=_first?shopItemsPerMonth(_first.areaM2,b.figuresCurrency||b.country||S.country):null;if(_vol>0){t.capacity=t.baseCapacity=_vol;t.capacityBasis=_first.areaM2+' square metre '+String(_first.label||'shop').toLowerCase()+': a bigger floor carries more';}}/* v757 - THE BRIEF DECIDES THE FLOOR. The unit is leased before the brief is chosen, so a gifts or electronics shop would open on
+   the household-goods floor and pay a household-goods rent for a trade that is not one. Where the brief is not the household one,
+   the shop moves to the family's own first unit before it trades, at that unit's own rent. */
+if(t.sector==='retail'&&Number(t.niche)!==0&&b.premises&&/household_shop/.test(String(b.premises.unitId||''))){const _u=launchUnitFor(S,'enterprise_retail',null,S.city,Number(t.niche));if(_u&&_u.unitId)rentBusinessPremises(S,b,_u.unitId,{confirmedMove:true});}
+t.stage='preparing';return{ok:true,msg:'Business brief chosen. Preparation advances each month.'};}
 if(kind==='open'){/* v715 - A COUNTRY WITH NO SOURCED WAGE FLOOR DOES NOT OPEN. Its staff would be paid a band times a factor, which is the
    fault this release ends; a business that cannot open says why rather than trading on a wage nobody can check. */
 if(wageFloorFor(b.country||S.country).status==='missing'){const cn=getCountry(b.country||S.country)?.name||(b.country||S.country);return{ok:false,msg:`No statutory minimum wage has been sourced for ${cn} yet, so ${b.name} cannot open.`};}if(t.stage!=='ready')return{ok:false,msg:'Complete preparation first.'};if(t.office<(p.minPremises||0))return{ok:false,msg:'Move into suitable premises before opening.'};if(p.core&&!(b.staff||[]).some(w=>w.role===p.core))return{ok:false,msg:`Hire a ${p.core} before opening.`};t.stage='trading';return{ok:true,msg:'Open for business. Trading starts next month.'};}
