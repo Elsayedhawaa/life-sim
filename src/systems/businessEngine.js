@@ -6,7 +6,7 @@ import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
-import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor } from '../data/ventureCatalog.js';
+import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782 } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
 export { businessValuation } from '../data/businessValuation.js';
@@ -1565,6 +1565,28 @@ export function floorReferenceAreaFor(S, bp) {
    grows with the square metres (v682) and capacity does not, so a bigger shop turns customers away until it hires, which
    is the mechanic working. The owner is a pair of hands too: a self-run shop counts one. */
 export const FLOOR_CAPACITY_HEADROOM = 1.10;
+/* v782 - THE CEILING THE FLOOR SETS, and the served figure the crew sets, as two numbers the player can tell apart.
+   The ceiling is the sourced rent per square metre divided by the sourced occupancy band, times the area: what a unit of
+   that size in that country is worth in a month with everybody it needs on the floor. The served figure is
+   floorServeCapacityLocal, the throughput per head times the heads the shop has, owner included. Takings are the lower of
+   the two, and which one bound them is recorded, because a shop at its ceiling needs a bigger unit and a shop under it needs
+   another pair of hands. A country with no sourced rent has no ceiling and keeps the crew figure alone. */
+export function shopFloorCeilingLocalV782(S, biz) {
+  if (!biz || biz.floorCapacityV687 !== true) return null;
+  const perM2 = shopCeilingPerM2MonthV782(biz.country || S.country);
+  const area = Number(biz.premises && biz.premises.areaM2) || 0;
+  if (!perM2 || !(area > 0)) return null;
+  return Math.round(perM2 * area);
+}
+export function shopCapacityV782(S, biz) {
+  if (!biz || biz.floorCapacityV687 !== true || settlesFromCatalog(biz.typeId)) return null;
+  const ceiling = shopFloorCeilingLocalV782(S, biz);
+  const served = floorServeCapacityLocal(S, biz);
+  if (ceiling === null && served === null) return null;
+  const takings = Math.round(Math.min(ceiling === null ? Infinity : ceiling, served === null ? Infinity : served));
+  const bound = ceiling !== null && takings === Math.round(ceiling) ? 'floor' : served !== null ? 'crew' : null;
+  return { ceiling, served, takings, bound };
+}
 export function floorServeCapacityLocal(S, biz) {
   if (!biz) return null;
   const bp = findVentureRow(S, biz.typeId);
@@ -1781,9 +1803,15 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const modelledArea = (bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id)))
     ? REFERENCE_ROTA_AREA
     : floorRefArea;
-  const floorFactor = (bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id)))
-    ? Math.max(0.1, (Number(launchArea) > 0 ? Number(launchArea) : modelledArea) / modelledArea)
-    : 1;
+  /* v782 - THE CARD PRICES THE CEILING, NOT THE REFERENCE MONTH: the sourced rent per square metre over the sourced band,
+     times the floor. Where the country has no sourced rent the trade keeps the floor factor it had. */
+  const ceilingPerM2V782 = shopCeilingPerM2MonthV782(launchCountryFor(S, bp, opts) || S.country);
+  const ceilingDoorV782 = ceilingPerM2V782 && Number(launchArea) > 0 ? Math.round(ceilingPerM2V782 * Number(launchArea)) : 0;
+  const floorFactor = ceilingDoorV782 > 0
+    ? Math.max(0.1, ceilingDoorV782 / Math.max(1, Number(ev.revLocal) || 1))
+    : (bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id)))
+      ? Math.max(0.1, (Number(launchArea) > 0 ? Number(launchArea) : modelledArea) / modelledArea)
+      : 1;
   /* v664 - ONE OWNER FOR THE HEADS A LAUNCH OPENS WITH: launchOpeningRoster (businessPremises), which the launch card's
      payroll also reads. The press hires exactly the roles the card priced, so "to open" is the wage bill it charges. */
   const launchPlan = launchOpen ? launchOpeningRoster(S, bp.id, { areaM2: launchArea, mode, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, runBy: managerOpt ? 'manager' : 'self' }) : { roles: [], heads: 0, rota: 0 };
@@ -2472,7 +2500,9 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   let floorCapacity = null;
   let turnedAway = 0;
   if (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) {
-    floorCapacity = floorServeCapacityLocal(S, biz);
+    /* v782 - the floor's ceiling and the crew's throughput are both caps now, and takings are the lower of them */
+    const capacity = shopCapacityV782(S, biz);
+    floorCapacity = capacity ? capacity.takings : floorServeCapacityLocal(S, biz);
     if (floorCapacity !== null && floorCapacity < revenue) { turnedAway = revenue - floorCapacity; revenue = Math.max(0, Math.round(floorCapacity)); }
   }
   /* v687 - WHAT THE FLOOR COULD NOT SERVE, THE SHOP DOES NOT BUY. The door and the costs were both scaled to the same modelled
