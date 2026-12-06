@@ -12,7 +12,14 @@ export const UNIT_PRICES = {
   food: {
     gbr: { unit: 'cafe order', price: 5.5, basis: 'average transaction, drink plus food item: 4.50 to 6.50, at the midpoint', date: '2026', source: 'Whito, UK cafe marketing data', url: 'https://whito.co.uk/cafes/uk-cafe-marketing-data/', minutes: 2 },
     usa: { unit: 'cafe order', price: 8.47, basis: 'average ticket at an independent coffee shop, 8.47 in 2026 against 7.82 the year before (a single stated figure; Dojo\'s band of 7.81 to 12.00 brackets it and its 6.80 average spend sits below it)', date: '2026-08-12', source: 'Roastworthy, coffee shop statistics 2026, citing the joe.coffee network of 64,697 independent shops', url: 'https://roastworthy.coffee/coffee-shop-statistics/', minutes: 2 },
-    egy: { unit: 'cafe order', price: 142, basis: 'typical order at the Cairo and Alexandria specialty cafes the index names: 110, 120, 135, 142, 150, 165 and 175 EGP, at the median', date: '2026-10-27', source: 'EatNow, a specialty coffee in Cairo now costs EGP 95', url: 'https://geteatnow.app/blog/a-specialty-coffee-in-cairo-now-costs-egp-95', minutes: 2 }
+    egy: { unit: 'cafe order', price: 142, basis: 'typical order at the Cairo and Alexandria specialty cafes the index names: 110, 120, 135, 142, 150, 165 and 175 EGP, at the median', date: '2026-10-27', source: 'EatNow, a specialty coffee in Cairo now costs EGP 95', url: 'https://geteatnow.app/blog/a-specialty-coffee-in-cairo-now-costs-egp-95', minutes: 2 },
+  },
+  /* ONE ITEM ACROSS A SHOP COUNTER. Two countries have a published basket; the other two have none and are left out, so their
+     retail price keeps the formula and says it is unsourced rather than wearing a figure nobody published.
+     A BASKET IS NOT AN ITEM, SO THE ITEM IS THE BASKET DIVIDED BY ITS OWN COUNT, from the same report and the same year. */
+  retail: {
+    gbr: { unit: 'item', price: 4.22, basis: 'average value of one item in a forecourt convenience basket: 13.09 spent on 3.1 items, excl fuel. The ACS Local Shop Report puts the same basket at 7.81 on 2.7 items, 2.89 an item, and the two disagree: the forecourt report is the 2026 edition and the row carries it rather than averaging the two. The minute is an ASSUMPTION: one minute at the till and the shelf for an item.', date: '2026', source: 'ACS Forecourt Report 2026 (Lumina CTP 2026)', url: 'https://cdn.mercury.emap.com/wp-content/uploads/sites/9/2026/10/', minutes: 1 },
+    usa: { unit: 'item', price: 3.66, basis: 'average value of one item in a convenience-store basket: 7.69 in 2025 over about 2.1 items a trip. The minute is an ASSUMPTION: one minute at the till and the shelf for an item.', date: '2026', source: 'NACS State of the Industry 2026, via Axiobench, updated 25 Nov 2026', url: 'https://axiobench.com/convenience-store-industry-statistics', minutes: 1 }
   }
 };
 
