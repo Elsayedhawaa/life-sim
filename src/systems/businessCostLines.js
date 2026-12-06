@@ -95,7 +95,19 @@ export function businessCostLines(pl) {
   /* the decisions he runs carry their own monthly cost; it sits inside other, and it is named before anything is left over */
   push('decisions', 'Services you run, fixed each month', pl?.decisionCost || 0);
   push('safety', 'Robbery loss', pl?.safetyCost || 0, 'taken, after what security stopped');
-  push('other', 'Other costs', (Number(pl?.other) || 0) - named - (Number(pl?.decisionCost) || 0) - (Number(pl?.safetyCost) || 0));  push('remote', 'Remote management', pl?.remote || 0);
+  /* v797 - A COST LINE CANNOT BE NEGATIVE. This row was left to go negative when the payroll, the rent and the overheads came to
+     more than the month's own cost figure, and the shortfall was named in a note instead of absorbed (v771's ruling). A negative
+     cost line is not a month that saved money, it is the month saying its own cost figure is too low for the people and the
+     premises it carries - and it was that line that showed the composition fault in the first place, so it should not be
+     expressible. The row floors at zero and the shortfall is named on the month (costContradiction) rather than printed as a
+     negative cost. This supersedes v771's no-floor ruling at the parent's instruction, 6 Dec 2026. */
+  const residualOther = (Number(pl?.other) || 0) - named - (Number(pl?.decisionCost) || 0) - (Number(pl?.safetyCost) || 0);
+  push('other', 'Other costs', Math.max(0, residualOther), residualOther < 0 ? "the payroll, the rent and the overheads come to more than the month's own cost figure; the shortfall is named on the month" : '');
+  if (residualOther < 0 && pl) {
+    pl.costContradiction = Math.max(Number(pl.costContradiction) || 0, Math.round(-residualOther));
+    pl.costContradictionNote = pl.costContradictionNote || "The month's own cost figure is " + Math.round(-residualOther) + ' short of the payroll, the rent and the overheads it carries.';
+  }
+  push('remote', 'Remote management', pl?.remote || 0);
   push('reinvest', 'Growth reinvestment', pl?.reinvest || 0);
   push('headOffice', 'Head office', pl?.headOffice || 0);
   push('regionalManager', 'Regional manager', pl?.regionalManager || 0);

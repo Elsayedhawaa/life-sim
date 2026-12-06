@@ -10,7 +10,7 @@ import{computeTechMonth}from './techStartup.js';
 import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLaunch,licensedHandsCap,migrateBusinesses}from './businessEngine.js';
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
-import{OVERHEAD}from './businessOverheads.js';
+import{OVERHEAD,businessOverheads}from './businessOverheads.js';
 import{settlesFromCatalog,catalogItemIds,shelfValueLocal,shelfAddStock,shelfUnitCost,counterRolesFor}from './businessCatalog.js';
 /* ============================================================================
    v2.14 — ONE monthly P&L for a business, with everything folded in.
@@ -607,6 +607,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      shop (250 m2, full time, self-run): the door wanted 3,471,333, the floor and the crew could serve 660,000, and the month
      printed 759,000 - the cap plus the lifts. What the unit cannot serve is turned away here, on the settled takings, so the
      card prints one number and the capacity object agrees with it. Launch-gated on floorCapacityV687, so no booked month moves. */
+  const doorRevenueBeforeFloorCap = Number(pl.revenue) || 0;
   if (!catalogueBiz && pl.floorCapacity !== null && Number.isFinite(Number(pl.floorCapacity)) && Number(pl.floorCapacity) > 0
       && Number(pl.floorCapacity) < Number(pl.revenue)) {
     /* v792 - THE THREE NUMBERS ADD UP. This recorded the larger of the door's turned-away and the floor's, so when the door had
@@ -618,6 +619,29 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
        plus turned away is then exactly the takings the month held before this line. No net, no cost, no band moves. */
     pl.turnedAway = Math.round((Number(pl.turnedAway) || 0) + (Number(pl.revenue) - Number(pl.floorCapacity)));
     pl.revenue = Math.max(0, Math.round(Number(pl.floorCapacity)));
+    /* v797 - WHAT THE FLOOR COULD NOT SERVE, THE SHOP DOES NOT BUY (v687's own rule, applied where the cap now lands). v687 put
+       the goods and the takings-driven overheads on the served share; v788 then moved the cap to the END of the month, after
+       those lines had already been priced on the door, so a shop that served a fifth of its door was still buying stock for the
+       customers it turned away. Measured USA 2026, retail shop, full time, 250 m2: door 40,980, served 26,285, goods priced on
+       the door at 19,686 against 17,118 for what was served - 2,568 of stock bought for nobody.
+       The goods are priced again from the SERVED takings at the trade's own stock share, the trade cost follows the purchases it
+       is a rate on, and the overhead lines are priced again on the served month by the same function that priced them on the
+       door - the same call with the served takings, no factor and no estimate. other is rebuilt from those three parts so the
+       cost rows still add to the month, and the named goods line is the same figure that sits inside it. */
+    if (Number(pl.stockShare) > 0) {
+      const servedShare = pl.revenue / Math.max(1, doorRevenueBeforeFloorCap);
+      const goodsServed = Math.max(0, Math.round(pl.revenue * Number(pl.stockShare)));
+      const tradeCostServed = Math.max(0, Math.round((Number(pl.tradeCost) || 0) * servedShare));
+      let ohTotal = (Array.isArray(pl.overheads) ? pl.overheads : []).reduce((n, o) => n + (Number(o.amount) || 0), 0);
+      try {
+        const oh = businessOverheads(S, biz, { takings: pl.revenue, goods: goodsServed, spoilage: 0 });
+        if (oh && Array.isArray(oh.lines)) { pl.overheads = oh.lines; ohTotal = Number(oh.total) || 0; }
+      } catch (_) { /* the lines it already carried stay, and the total above is theirs */ }
+      pl.goods = goodsServed;
+      pl.tradeCost = tradeCostServed;
+      pl.other = Math.max(0, Math.round(goodsServed + tradeCostServed + ohTotal));
+      pl.stockServedShare = Number(servedShare.toFixed(4));
+    }
   }
   /* v771 - the row's recorded total, scaled to the takings the shop SETTLED at (every lift has landed by here, the staff's role add
      included, as ruled), less the payroll and rent named inside it. The overhead lines are inside the total, so the line carries
