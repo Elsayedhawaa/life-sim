@@ -23,12 +23,14 @@ test('a 250 square metre American shop', () => {
   assert.equal(shopItemsPerMonth(250, 'usa'), 82042, 'sells 82,042 items a month');
 });
 
-test('Britain is still unsourced and still says so', () => {
+test('Britain is modelled, not sourced, and says which', () => {
   const gbr = itemsPerSqmPerDayFor('gbr');
-  assert.equal(gbr.sourced, false, 'no sourced British rate yet');
-  assert.ok(/UNSOURCED/.test(gbr.basis), 'and the row says it in the first word');
+  assert.equal(gbr.sourced, false, 'it is not a measured British rate');
+  assert.equal(gbr.kind, 'modelled', 'it is modelled, and that is its own word');
+  assert.ok(/^MODELLED/.test(gbr.basis), 'and the row says so in its first word');
 });
 
 test('a country with no row at all is unsourced too', () => {
   assert.equal(itemsPerSqmPerDayFor('zzz').sourced, false, 'an unknown country carries the anchor and says so');
+  assert.equal(itemsPerSqmPerDayFor('zzz').kind, 'unsourced', 'and is unsourced, not modelled');
 });

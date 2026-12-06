@@ -20,7 +20,7 @@ export const SHOP_ITEMS_PER_DAY_CEILING = 3000;
 const ANCHOR = { rate: 10305 / 45 / SHOP_DAYS_PER_MONTH, basis: 'the retail venture catalogue: 10,305 items a month over 45 square metres over 30 days, 7.6 items a square metre a day', source: 'the trade\'s own reference month, which the catalogue reproduces', date: '2026' };
 
 export const ITEMS_PER_SQM_PER_DAY = {
-  egy: { rate: ANCHOR.rate, basis: ANCHOR.basis, source: ANCHOR.source, date: '2026', sourced: true },
+  egy: { rate: ANCHOR.rate, basis: ANCHOR.basis, source: ANCHOR.source, date: '2026', sourced: true, kind: 'sourced' },
   /* v753 - THE AMERICAN RATE IS SOURCED. CoStar's retail benchmark, Q3 2023 to Q2 2024, puts a dollar store and a home goods
      store at 300 dollars of sales per square foot a year (the same table gives specialty retail 325). Dollar General's own annual
      report agrees from the other direction: about 40.6 billion of net sales across roughly 20,000 stores averaging 7,500 square
@@ -28,14 +28,21 @@ export const ITEMS_PER_SQM_PER_DAY = {
      8.97 a day, which is 10.94 items a square metre a day at the catalogue's 82-cent item - 1.43 times the Egyptian anchor.
      https://www.slantcre.com/data/retail-benchmarks (compiling CoStar, Q3 2023 - Q2 2024)
      https://www.sec.gov/Archives/edgar/data/29534/000155837025003413/dg-20250131x10k.htm */
-  usa: { rate: 300 * 10.7639 / 12 / SHOP_DAYS_PER_MONTH / 0.82, basis: 'CoStar retail benchmark Q3 2023-Q2 2024: a dollar store and a home goods store both take 300 dollars of sales per square foot a year (specialty retail 325). 3,229.17 a square metre a year, 269.10 a month, 8.97 a day, 10.94 items at the catalogue\'s 82-cent item. Cross-checked against Dollar General\'s 10-K: 40.6bn of sales over about 20,000 stores of 7,500 sq ft is 271 a square foot a year.', source: 'https://www.slantcre.com/data/retail-benchmarks', date: '2023-07 to 2024-06', sourced: true },
-  gbr: { rate: ANCHOR.rate, basis: 'UNSOURCED: CoStar\'s UK retail index gives 61.92 pounds per occupied square foot in Q2 2026, and the published article does not say whether that is annual or quarterly - annual gives 2,497 pounds a month for a 45 square metre shop, quarterly gives 10,000 - so the figure is not used and the Egyptian anchor is carried instead.', source: 'https://retailtimes.co.uk/costar-group-uk-retailers-squeeze-more-sales-per-sq-ft-of-store-space-than-ever-before/', date: '2026', sourced: false },
-  deu: { rate: ANCHOR.rate, basis: 'UNSOURCED: no published items or takings per square metre for a German shop was established, so the Egyptian anchor is carried and the row says so.', source: null, date: '2026', sourced: false }
+  usa: { rate: 300 * 10.7639 / 12 / SHOP_DAYS_PER_MONTH / 0.82, basis: 'CoStar retail benchmark Q3 2023-Q2 2024: a dollar store and a home goods store both take 300 dollars of sales per square foot a year (specialty retail 325). 3,229.17 a square metre a year, 269.10 a month, 8.97 a day, 10.94 items at the catalogue\'s 82-cent item. Cross-checked against Dollar General\'s 10-K: 40.6bn of sales over about 20,000 stores of 7,500 sq ft is 271 a square foot a year.', source: 'https://www.slantcre.com/data/retail-benchmarks', date: '2023-07 to 2024-06', sourced: true, kind: 'sourced' },
+  /* v755 - BRITAIN IS MODELLED, NOT SOURCED, AND THE WORD IS THE POINT. One publisher, two trades: B&M's Annual Report 2025
+     gives 5.6bn of Group revenue against about 21,500 thousand square feet of average retail selling space, which is 261 pounds
+     a square foot a year, and gives its Heron arm separately at 546m across stores averaging 3,000 square feet, which is 607.
+     The small-format figure is frozen food at our shop's size; the group figure is household goods at four times it. They cannot
+     both describe a 250 square metre household-goods shop, so the row takes the conservative end and says MODELLED rather than
+     SOURCED, because a labelled estimate is honest and a pick is not. Bracket: 261 to 607 pounds a square foot a year.
+     https://www.bandmretail.com/~/media/Files/B/Bmstores-Corp/documents/investors/company-meetings/agm/2025/bm-ar-and-accounts-2025.pdf */
+  gbr: { rate: 261 * 10.7639 / 365 / 0.64, basis: 'MODELLED: B&M Annual Report 2025, 261 pounds of sales a square foot a year - the conservative end of one publisher\'s own range, 261 to 607 (the group average of 5.6bn over about 21,500 thousand square feet, against Heron\'s 546m across stores averaging 3,000 square feet). 2,809.37 a square metre a year, 7.70 a day, 12.03 items at the catalogue\'s 64-penny item. Not a measured British rate.', source: 'https://www.bandmretail.com/~/media/Files/B/Bmstores-Corp/documents/investors/company-meetings/agm/2025/bm-ar-and-accounts-2025.pdf', date: 'FY25, 52 weeks to 29 March 2025', sourced: false, kind: 'modelled' },
+  deu: { rate: ANCHOR.rate, basis: 'UNSOURCED: no published items or takings per square metre for a German shop was established, so the Egyptian anchor is carried and the row says so.', source: null, date: '2026', sourced: false, kind: 'unsourced' }
 };
 
 export function itemsPerSqmPerDayFor(country) {
   const key = String(country || '').toLowerCase().trim();
-  return ITEMS_PER_SQM_PER_DAY[key] || { rate: ANCHOR.rate, basis: 'UNSOURCED: no rate for this country at all, so the Egyptian anchor is carried and the row says so.', source: null, date: '2026', sourced: false };
+  return ITEMS_PER_SQM_PER_DAY[key] || { rate: ANCHOR.rate, basis: 'UNSOURCED: no rate for this country at all, so the Egyptian anchor is carried and the row says so.', source: null, date: '2026', sourced: false, kind: 'unsourced' };
 }
 
 /* Items a month from the floor. Null when there is no floor to read: a business with no premises has no shop volume. */

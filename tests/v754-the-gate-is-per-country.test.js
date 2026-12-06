@@ -35,9 +35,9 @@ test('America is live on its sourced rate', () => {
   assert.ok(b.lastPL.profit > 0, 'and making money: ' + Math.round(b.lastPL.profit));
 });
 
-for (const c of ['gbr', 'deu']) {
+for (const c of ['deu']) {
   test(c + ': no sourced rate, so it stays on the month it had', () => {
-    assert.equal(itemsPerSqmPerDayFor(c).sourced, false, c + ' has no sourced rate');
+    assert.equal(itemsPerSqmPerDayFor(c).kind, 'unsourced', c + ' has no rate at all');
     assert.ok(!unitFamiliesFor('enterprise_retail', c).some(f => f.id === 'household_shop'), c + ': and is not offered the new floor');
     const b = matured(c);
     assert.ok(!b.enterprise.shopConvergedV749, c + ': the gate is closed');
@@ -52,6 +52,7 @@ test('no country inherits Egypt\'s number by accident', () => {
   for (const c of ['usa', 'gbr', 'deu', 'egy']) {
     const row = itemsPerSqmPerDayFor(c);
     assert.ok(typeof row.basis === 'string' && row.basis.length > 20, c + ': every row says what it is in its own words');
-    if (!row.sourced) assert.ok(/UNSOURCED/.test(row.basis), c + ': an unsourced row says UNSOURCED in its first word');
+    if (row.kind === 'unsourced') assert.ok(/UNSOURCED/.test(row.basis), c + ': an unsourced row says UNSOURCED in its first word');
+    if (row.kind === 'modelled') assert.ok(/MODELLED/.test(row.basis), c + ': a modelled row says MODELLED, never sourced');
   }
 });

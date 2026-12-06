@@ -539,7 +539,7 @@ export function unitFamiliesFor(typeId, country) {
   /* v754 - THE FLOOR GOES WITH THE MODEL. A household-goods floor is only offered where the shop's month is the catalogue's
      month, which needs that country's own sourced items-per-square-metre rate. A country still on the Egyptian anchor keeps the
      old shop family, because a 250 square metre lease charged at the old model's flat volume is a shop that cannot pay its rent. */
-  const rateSourced = !country || !!itemsPerSqmPerDayFor(country).sourced;
+  const rateSourced = !country || itemsPerSqmPerDayFor(country).kind !== 'unsourced';
   const own = id ? UNIT_FAMILIES.filter(f => f.id !== 'storage' && f.for.includes(id) && (rateSourced || f.id !== 'household_shop')) : [];
   if (own.length > 0) {
     const ceiling = Number(UNIT_CEILING_M2[id]) || 0;
