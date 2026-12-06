@@ -7,7 +7,7 @@ import{settleCompetitionMonth}from'./companyCompetition.js';
 import{applyReceivables}from'./companyReceivables.js';
 import{computeCompanyMonth}from './companyLifecycle.js';
 import{computeTechMonth}from './techStartup.js';
-import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLaunch,licensedHandsCap}from './businessEngine.js';
+import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLaunch,licensedHandsCap,migrateBusinesses}from './businessEngine.js';
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{OVERHEAD}from './businessOverheads.js';
@@ -865,6 +865,10 @@ export function launchMonthPreview(S, bp, opts = {}) {
     });
     if (!res || !res.ok) return null;
     const biz = temp.career.businesses[temp.career.businesses.length - 1];
+    /* v766 - A PREVIEW MIGRATES THE SHADOW IT BUILT, ONCE, AND WRITES NOTHING ELSE. This clone is a load of the save for this
+       quote, and the month it settles reads premises, staff wages and books that the load path is what puts right; the record
+       the press would create takes that same path here, in the shadow, where it is built. The real state is untouched. */
+    try { migrateBusinesses(temp); } catch (_) { /* a quote is worth more than a crash; the figures fall back to the stored ones */ }
     if (FOOTFALL_TRADES.has(String(bp.id))) biz.repeatRate = 0.83;
     /* v668 - ONE OWNER FOR A FOOTFALL SHOP'S CARD MONTH: forecastSteadyMonth, the same function launchDistrictOrder and the district
        cards use, run on the shop the press just built on this copy. Not a second settle with its own month and its own season. */
