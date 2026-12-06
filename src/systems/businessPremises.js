@@ -38,7 +38,7 @@ import { cityForDistrict, commercialFor, eraFactor, shopRentFor } from '../data/
 import { RETAIL_RENT_ROWS } from '../data/egyptDevelopmentCosts.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
 import { BUSINESS_HOME_REV_MULT, createBusiness, evaluateBusinessLaunch, findVentureRow } from './businessEngine.js';
-import { anchoredDoor, doorTakingsFor, districtDoorTable, DISTRICTS_NOT_ON_CARD, OPENING_RAMP, SERVICE, DAYS_PER_MONTH, itemsPerPerson } from './companyDemandChain.js';
+import { anchoredDoor, doorTakingsFor, districtDoorTable, demandChain, DISTRICTS_NOT_ON_CARD, OPENING_RAMP, SERVICE, DAYS_PER_MONTH, itemsPerPerson } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
 import { businessSizeTier } from './businessManager.js';
@@ -542,8 +542,15 @@ export function unitFamiliesFor(typeId, country, niche) {
   const rateSourced = (!country || itemsPerSqmPerDayFor(country).kind !== 'unsourced') && (niche === undefined || Number(niche) === 0);
   const own = id ? UNIT_FAMILIES.filter(f => f.id !== 'storage' && f.for.includes(id) && (rateSourced || f.id !== 'household_shop')) : [];
   if (own.length > 0) {
+    /* v826 - THE CEILING IS THE SHOP FORMAT'S, NOT THE BIG FORMAT'S. v684 capped a stall-family trade at the SMALL SHOP
+       because the pitch and the greengrocer's shop are one trade at two sizes and the medium and large shops are a
+       supermarket, a different format and a different row. That ruling was about the shop family, and applying it to the
+       household-goods family left a retail trade offered a floor format with every one of its rungs clipped away - the
+       family present on the ladder with no size to rent, which is why a retail launch could only ever open in 45 square
+       metres. The household-goods floor is the format v750 gave this trade its own rungs for (250, 500, 750, Dollar
+       General's own store size), so it keeps its sizes and the shop and stall families keep the ceiling. */
     const ceiling = Number(UNIT_CEILING_M2[id]) || 0;
-    return ceiling > 0 ? own.map(f => ({ ...f, sizes: f.sizes.filter(sz => Number(sz.areaM2) <= ceiling) })) : own;
+    return ceiling > 0 ? own.map(f => ({ ...f, sizes: f.id === 'household_shop' ? f.sizes : f.sizes.filter(sz => Number(sz.areaM2) <= ceiling) })) : own;
   }
   /* No family of its own. A TRADE still gets one format and one only - the shop family - because a clinic or a builder
      is not a market pitch and is not a warehouse; the stall and the store were only ever offered here through the
@@ -1499,9 +1506,32 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
      resell a shelf, so it applies only to a trade with a stock share. */
   const sourcedCrew = (() => {
     if (!(stockShareFor(trade) > 0)) return null;
-    const row = shopSalesPerEmployeeUsdV798(tierCountry);
+    /* v827 - THE SALES A HEAD CARRIES IS A RATIO TO THE WAGE, NOT A DOLLAR FIGURE CONVERTED AT THE EXCHANGE RATE. v798 read
+       the sourced United States figure for the United States alone. Carrying it into another country by converting it at that
+       country's rate says an Egyptian retail worker sells 369,697 USD a year, about 1.5 million EGP a month, and it sized a
+       250 square metre shop at three heads against a reference rota of twenty-two. The figure is right and the conversion is
+       wrong: it assumes a worker's output is the same number of dollars everywhere.
+       THE RATIO: 369,697 USD a year (Census SUSB 2022, the v798 row) over QCEW 2022 average annual pay for retail trade,
+       NAICS 44-45, 40,455 USD, which is 9.14. The 40,455 was read from a QCEW-based table that marks the 2022 figure as
+       published rather than estimated, because bls.gov itself refused to load from this build's network; the caveat is
+       recorded here rather than the figure being dropped.
+       THE WAGE IS THE TRADE'S OWN COUNTER WAGE IN THAT COUNTRY, through roleWageLocal for the counter role its roster opens
+       with, so the rule travels with what a shop actually pays: Egypt 8,240 a month for a cashier, which is 75,301 of sales
+       a head a month.
+       THE FLOOR IT IS DIVIDED INTO IS THE DOOR THE DISTRICT BRINGS, NOT THE TRADE'S ANCHOR DEMAND FOR THE FLOOR. The anchor
+       keeps rising with square metres while the passing trade stops at the frontage the street can carry, so an anchor reading
+       hired 18 heads for a 750 square metre shop that sells exactly what the 500 sells, 144,000 of wages on 881,204. The door
+       is read through the same demandChain the settled month reads, which is why this is one rule and not a second one beside
+       the month's.
+       MEASURED, Egypt retail 2025, fresh launch, owner-run: 1 / 6 / 11 / 11 heads at 45 / 250 / 500 / 750 m2, the owner
+       standing in one of them. */
+    const row = shopSalesPerEmployeeUsdV798('usa');
     if (!row) return null;
-    const perHead = Number(convertCurrency(row.annualUsd / 12, 'usa', tierCountry, S.year)) || 0;
+    const US_ANNUAL_PAY_V827 = 40455;
+    const rolesForWage = staffRolesForType(trade) || [];
+    const counterRole = rolesForWage.find(r => SHOP_COUNTER_ROLES_V780.has(String(r || '').toLowerCase())) || rolesForWage[0] || 'cashier';
+    const counterWageLocal = Number(roleWageLocal(S, counterRole, tierCountry, { typeId: trade, shopPayrollV780: true })) || 0;
+    const perHead = counterWageLocal > 0 ? (Number(row.annualUsd) / US_ANNUAL_PAY_V827) * counterWageLocal : 0;
     if (!(perHead > 0)) return null;
     /* the unit's own ceiling, not the trade's reference month: tierRev is the reference month's takings and is the wrong base for
        a unit of another size. */
@@ -1509,20 +1539,26 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
     const ceilingLocal = perM2 && perM2.perM2Month > 0 ? perM2.perM2Month * (Number(areaM2) || REFERENCE_ROTA_AREA) : 0;
     const base = ceilingLocal > 0 ? ceilingLocal : Math.max(0, Number(tierRev) || 0);
     if (!(base > 0)) return null;
-    /* v799 - THE COUNTER IS WHAT A CATALOGUE SHOP BINDS ON, AND THE FLOOR FIGURE DOES NOT SIZE IT. v798 sized the opening crew
-       by the sourced retail sales per employee, which is a FLOOR capacity: what a shop of these heads can turn over. A shop
-       that sells from an item list binds on the COUNTER instead - items a head can hand over in a month (itemsPerPerson, 3,460
-       at 3 minutes an item) times the trade's own average ticket - and at a small unit the counter is the smaller of the two.
-       Measured on 6d1b4819, USA 2026 cafe 45 m2: the sourced figure sized one head, the counter needs three, so the shop opened
-       one head short of its own ceiling and booked 4,755 items against a ceiling of 9,513 - half its month, and the door limit
-       read "the counter is the limit" before the player had done anything. The crew is now the larger of the two, so a shop
-       never opens unable to serve the ceiling its own trade allows. */
-    const anchorCeilLocal = Math.max(0, Number(anchoredShopMonthlyDemand(tierCountry, S.year, trade, Number(areaM2) || REFERENCE_ROTA_AREA)) || 0) * anchorCeilingRatio(tierCountry);
+    /* v827 - THE DOOR AT THIS FLOOR, in the city the launch is in, through the month's own chain. */
+    const areaForDoor = Number(areaM2) || REFERENCE_ROTA_AREA;
+    const anchorRev = Math.max(0, Number(anchoredShopMonthlyDemand(tierCountry, S.year, trade, areaForDoor)) || 0);
+    const priceRow = launchRotaCapacity(S, trade, []);
+    const avgPriceLocal = priceRow && Number(priceRow.price) > 0 ? Number(priceRow.price) : 0;
+    const doorLine = avgPriceLocal > 0 ? anchoredDoor({ anchorMonthlyRevenue: anchorRev, avgItemPrice: avgPriceLocal, country: tierCountry }) : { anchorFootfallDay: 0, anchorUnitsCap: 0 };
+    const doorChain = avgPriceLocal > 0
+      ? demandChain(S, { typeId: trade, country: tierCountry, city: S.city, premises: { kind: 'shop', district: null, city: S.city, areaM2: areaForDoor } },
+        { quality: 0, condition: 90, skill: 50, priceRatio: 1, serviceUnits: Infinity, anchorFootfallDay: doorLine.anchorFootfallDay, anchorUnitsCap: doorLine.anchorUnitsCap })
+      : null;
+    const doorTakingsLocal = doorChain ? Math.max(0, Number(doorChain.unitsMonth) || 0) * avgPriceLocal : anchorRev;
+    const doorBase = doorTakingsLocal > 0 ? doorTakingsLocal : base;
+    /* v799 - THE COUNTER STAYS A FLOOR. A shop never opens unable to serve the door it is handed: items a head can hand over in
+       a month (itemsPerPerson, 3,460 at 3 minutes an item) times the trade's own average ticket. */
+    const anchorCeilLocal = Math.max(0, anchorRev) * anchorCeilingRatio(tierCountry);
     const sellable = anchorCeilLocal > 0 ? anchorCeilLocal : base;
     const ticketLocal = Math.max(0, Number(shopTicketLocal(S, trade)) || 0);
     const counterPerHead = ticketLocal > 0 ? itemsPerPerson() * ticketLocal : 0;
     const counterHeads = counterPerHead > 0 ? Math.ceil(sellable / counterPerHead) : 0;
-    const headsNeeded = Math.max(1, Math.ceil(base / perHead), counterHeads);
+    const headsNeeded = Math.max(1, Math.ceil(doorBase / perHead), counterHeads);
     /* v822 - THE CREW IS THE UNIT'S AND ITS HOURS', NOT THE UNIT'S ALONE. v798 sized the crew off the unit's ceiling at full
        opening hours and applied that number to the full-time launch only: the part-time launch took its own coverage rota and
        never read the cap, so a part-time shop hired MORE heads than a full-time one of the same size. Measured on 8e45ca52,

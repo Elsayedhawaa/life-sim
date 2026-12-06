@@ -583,9 +583,20 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      a week, so a sick rota cost that shop nothing and the mishap line priced to 0.000. The cap is now the rota's available
      minutes over SERVICE.minutesPerPoint (10,380 paid minutes a head, so a cafe head is the TPLH-checked 3,460 items), which
      is the same figure it was for a full rota with nobody off, and it moves with the owner's hours and with a week lost. */
-  if (biz.demandAnchorV656 === true) {
+  /* v825 - EVERY TRADE IS CAPPED BY ITS OWN PEOPLE, NOT ONLY THE ANCHORED ONES. The service cap ran only for a shop with
+     demandAnchorV656, so a GYM and a BOOKSTORE - neither of them a footfall trade, so neither anchored - had no staff cap at
+     all: the Egyptian gym served 1,236 memberships on nine heads because nothing in its month asked what nine people can
+     serve. Measured on a fresh Egypt launch: cafe, salon and bakery are anchored and capped, gym and bookstore are not. The
+     cap is the same arithmetic for every trade - the rota's available minutes over what one head serves, with the trade's own
+     per-head figure where it has one (ventureCatalog SERVES_PER_HEAD_MONTH_V822) - so it is not a second rule, it is the one
+     rule reaching the trades it never reached. A saved shop opened before the anchor keeps the month it always had only where
+     the launch flag is absent AND the trade is anchored; a gym or a bookstore has never had the cap, so there is no month of
+     theirs to restate and no grace to give. */
+  {
     const rotaMinutes = Object.values(roleHave).reduce((a, m) => a + (Number(m) || 0), 0);
-    const capUnits = (rotaMinutes / STAFF_MINUTES_PER_MONTH) * itemsPerPerson(bindLoad || SERVICE.minutesPerPoint);
+    /* v822 - and the trade's own per-head figure: a gym membership, a salon client and a book are not 3-minute counter
+       transactions, so the cap multiplies the rota by what the trade's own head serves (ventureCatalog SERVES_PER_HEAD_MONTH_V822). */
+    const capUnits = (rotaMinutes / STAFF_MINUTES_PER_MONTH) * itemsPerPerson(bindLoad || SERVICE.minutesPerPoint, biz.typeId);
     serviceUnits = Math.min(Number.isFinite(serviceUnits) ? serviceUnits : Infinity, Math.max(1, capUnits));
   }
   const chain = frontage
@@ -749,7 +760,7 @@ export function hireFigures(biz, role, wage) {
   /* v601 - A HIRE ROW IS NEVER EMPTY. It said nothing at all when the month carried no usable chain, so a player could not
      tell what a hire adds in either direction. Every row now says one of two things: the items and money it adds, or one
      plain line saying what is stopping it. */
-  const serves = Math.max(0, Math.round(Number(ch && ch.itemsPerPersonMonth) || itemsPerPerson()));
+  const serves = Math.max(0, Math.round(Number(ch && ch.itemsPerPersonMonth) || itemsPerPerson(SERVICE.minutesPerPoint, biz && biz.typeId)));
   const usable = !!(ch && ch.frontage && Number(ch.staffOnService) > 0 && Number(ch.rushUnits) > 0);
   const units = Number(ch && ch.unitsMonth) || 0;
   const contribution = units > 0 ? (Number(pl.revenue) - Number(pl.goods)) / units : 0;

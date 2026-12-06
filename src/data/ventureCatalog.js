@@ -104,6 +104,35 @@ export function shopCeilingPerM2MonthV782(country) {
    THE SERVED FIGURE per head is derived from the ceiling: ceiling per m2 x 45 m2 (the area the reference month is priced at) / the reference crew. The reference
    crew is the model's own assumption (launchOpeningRoster at the reference floor) and is labelled one: it is NOT a sourced sales
    per employee figure, none was read for any country. If one is found it replaces this derivation in its own commit. */
+/* v822 - WHAT ONE HEAD CAN SERVE IN A MONTH, PER TRADE, WITH THE CITATION BESIDE IT. The engine's figure has always been an
+   arithmetic one: 173 paid hours (10,380 minutes) over the minutes an item takes, so a five-minute membership is 2,076 a head
+   and a two-minute book is 5,190. That is a COUNTER throughput and it is right for a cafe; it is wrong wherever the trade's
+   unit is not a counter transaction but a customer held for a month or a professional's own book of clients.
+   MEASURED, before this table: the Egyptian gym served 1,236 memberships on nine heads, 138 a head, and at the exchange-rate
+   basis earned 75.7 per cent against a real 20 to 30; the salon's stylists were allowed 173 cuts a head; a bookseller 5,190
+   books.
+   SOURCED figures, with what each one actually says:
+     gym: staff to member 1:50 to 1:100 fully staffed, 1:100 to 1:200 hybrid, 1:200+ 24/7 access-only, boutique 1:20 to 1:50.
+          VERVE Pulse gym metrics glossary, https://vervepulse.io/gym-metrics-glossary, read 6 December 2026. A small shop
+          with a counter is the hybrid case, so 100 memberships a head is the MIDPOINT of that band and is named as such.
+     salon: "the average stylist services 100 clients per month", average ticket 67 dollars, 8 visits a year. SalonOps,
+          https://salonops.com/the-truth-behind-the-numbers/, read 6 December 2026. BusinessDojo's 8 to 12 clients a chair a
+          day, https://dojobusiness.com/blogs/news/hair-salon-revenue-per-chair, agrees at 8 x 26 = 208 for a six-day chair
+          and 12 x 26 = 312 for a full book, so 100 is the conservative end and is kept.
+     bookstore: DERIVED, not read as a bookseller figure. U.S. Census SUSB 2022 retail trade, 30,808 USD of sales a head a
+          month (already the v798 row) over the catalogue's average cover of about 19 USD = 1,600 books a head. Named derived
+          because the division is mine.
+   Every other trade keeps the counter arithmetic, and the cafe in particular keeps it: its 3,460 items a head is the TPLH
+   figure the counter cap was built on and nothing here beats it. */
+export const SERVES_PER_HEAD_MONTH_V822 = {
+  gym: { units: 100, unit: 'memberships', basis: 'midpoint of the 1:100 to 1:200 hybrid staff-to-member band', source: 'VERVE Pulse gym metrics glossary, https://vervepulse.io/gym-metrics-glossary', year: 2026, kind: 'sourced' },
+  salon: { units: 100, unit: 'clients', basis: 'an average stylist services about 100 clients a month at an average ticket of 67 dollars', source: 'SalonOps, https://salonops.com/the-truth-behind-the-numbers/', year: 2019, kind: 'sourced' },
+  bookstore: { units: 1600, unit: 'books', basis: 'SUSB retail 30,808 USD of sales a head a month over the catalogue average cover of about 19 USD', source: 'U.S. Census SUSB 2022 (the v798 row), divided by the catalogue ticket', year: 2022, kind: 'derived' },
+};
+export function servesPerHeadMonthV822(trade) {
+  const row = SERVES_PER_HEAD_MONTH_V822[String(trade || '')];
+  return row && row.units > 0 ? row : null;
+}
 /* v798 - WHAT ONE HEAD SERVES, SOURCED. v783 derived the served figure from the ceiling and a JUDGED reference crew and said so
    in its own comment ("it is NOT a sourced sales per employee figure, none was read for any country. If one is found it
    replaces this derivation in its own commit"). This is that figure for the United States.

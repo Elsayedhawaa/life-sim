@@ -5,7 +5,7 @@
    neighbourhood shop serves a believable number of people and stated as such here,
    never on a player screen. */
 import { DISTRICT_CENSUS, GROWTH, populationFactor } from '../data/supermarketDemand.js';
-import { anchorCeilingRatio } from '../data/ventureCatalog.js';
+import { anchorCeilingRatio, servesPerHeadMonthV822 } from '../data/ventureCatalog.js';
 import { cityForDistrict } from '../data/propertyMarket.js';
 import { shopDemand } from './shopDemand.js';
 
@@ -39,7 +39,12 @@ export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 3, itemsPer
    so one screen cannot print two different figures for what a person serves. The cap used to count 160 paid hours a month
    while this one counted 173, which is how the same shop came to read 3,200 a head on the cap and 3,460 on the rota: a
    month is 4.345 weeks of 40 hours, not four weeks, and wages are charged for the month. */
-export function itemsPerPerson(minutesPerItem = SERVICE.minutesPerPoint) {
+export function itemsPerPerson(minutesPerItem = SERVICE.minutesPerPoint, trade = null) {
+  /* v822 - A TRADE WITH A SOURCED PER-HEAD FIGURE READS IT HERE, IN THE ONE PLACE EVERY CALLER GOES THROUGH. A gym
+     membership, a salon client and a book are not counter transactions at 3 minutes an item; the table in ventureCatalog
+     carries what one head serves for those trades with its citation, and every other trade keeps the minutes arithmetic. */
+  const row = trade ? servesPerHeadMonthV822(trade) : null;
+  if (row) return Math.max(1, Number(row.units) || 0);
   return Math.max(1, SERVICE.minutesPerMonth / Math.max(0.01, Number(minutesPerItem) || SERVICE.minutesPerPoint));
 }
 
@@ -211,7 +216,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      the same 12 minutes an item the service cap already uses (order, make, carry, clean), and the rota is the month's items
      divided by it. A shop serving three hundred people a day does not run on three people, and this is the figure that says
      so: customers a day, times items a visit, times the days in the month, divided by what one pair of hands can do. */
-  const itemsPerPersonMonth = itemsPerPerson(minutesPerItem);
+  const itemsPerPersonMonth = itemsPerPerson(minutesPerItem, b && b.typeId);
   /* the rota the door asks for, not the rota the current staff can carry: what it would take to serve what comes in */
   const rotaNeeded = Math.max(0, Math.ceil(wantedMonth / itemsPerPersonMonth));
   return { ...who, frontage, areaM2, frontageFactor: Math.round(frontageFactor * 100) / 100, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, rotaNeeded, itemsPerPersonMonth: Math.round(itemsPerPersonMonth), priceFit, qualityFit, stockFit,
