@@ -57,7 +57,7 @@ import { businessOverheads } from './businessOverheads.js';
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
 import { alignBusinessBooksToCountry } from './businessLegacy.js';
-import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId } from './businessCatalog.js';
+import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -2563,7 +2563,17 @@ export function computeBusinessMonth(S, biz, opts = {}) {
 
   let revMult = 1;
   /* GAME DESIGN: the part-time cut is the owner's 18 hours a week. With a manager running the business the owner's hours are not what limits trade, so the cut does not apply (the manager's wage is already charged). */
-  const partTimeOwnerRun = biz.mode === 'part_time' && !biz.manager;
+  /* v806 - THE PART-TIME CUT HAS NO SUBJECT ONCE SOMEBODY IS WORKING THE FLOOR. v222 cut a part-time shop's takings to 60 per cent
+     because the owner's 18 hours are the shop's hours; the rule asked whether the OWNER runs it part-time and never asked whether
+     anybody else is behind the counter. So a part-time shop that hired a person paid that person's wage and kept the 40 per cent
+     cut for hours nobody was working - the shop paying twice for one absence. Measured on 8356ffc5, Egypt 1998, a 45 m2 roastery
+     with its team cleared: owner behind the counter (mode flips to full time) took 4,451 units and 10,836; one employee on the
+     floor took 3,220 units and 7,920 for a wage of 446, and the door read demandMult 0.738 against the owner month's 1.211 -
+     that 0.61 is this 0.6. The test is the counter's own rule, counterRolesFor (businessCatalog.js:348), which is the same rule
+     catalogMonth uses to decide whose minutes serve the counter: a cleaner on the payroll is not a person serving, and a second
+     copy of "is anybody on the floor" is how the alias class of fault happens. Parent's ruling, 6 Dec 2026. */
+  const someoneServes = !!biz.manager || counterRolesFor(biz).length > 0;
+  const partTimeOwnerRun = biz.mode === 'part_time' && !someoneServes;
   if (partTimeOwnerRun) revMult *= BUSINESS_PART_TIME_REV_MULT;
   if (biz.premises?.kind === 'home') revMult *= BUSINESS_HOME_REV_MULT;
   if (biz.remote) revMult *= 0.7;
