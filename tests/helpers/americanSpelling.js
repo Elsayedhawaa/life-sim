@@ -40,7 +40,10 @@ export const CSSWORDS = [
   w(/\bgray\b/gi, stem('gray', 'grey')),
   w(/theaters?\b/gi, stem('theater', 'theatre')),
 ];
-export const KEEP_CONTEXT = /Medical Center|Cancer Center|Dental Center|Great Park Neighborhoods|Hamburg-Eppendorf|UCSF/;
+/* Real institutions keep their own spelling. These two are the exact legal names of a US statute and a US federal agency:
+   "Fair Labor Standards Act" and "U.S. Department of Labor". Rewriting them to the British form would make a sourced wage row
+   cite something that does not exist, which is a worse fault than the spelling it fixes. Added for v715's wage floor rows. */
+export const KEEP_CONTEXT = /Medical Center|Cancer Center|Dental Center|Great Park Neighborhoods|Hamburg-Eppendorf|UCSF|Fair Labor Standards Act|Department of Labor/;
 export const isIdLike = t => /^[a-z0-9_.:\-]+$/.test(t);
 export const isCssy = t => /style\s*=|class\s*=|<\/?[a-z]|[a-z-]+\s*:\s*[^;]*;|var\(--|#[0-9a-f]{3,6}\b|rgba?\(/i.test(t);
 const okBoundary = (t, idx, len) => { const b = t[idx - 1] || '', a = t[idx + len] || ''; return !(/[\w\-#.$@_/]/.test(b) || /[\w\-_]/.test(a)); };
