@@ -1331,15 +1331,24 @@ export function rentIsOverLine(rentLocal, payLocal) {
   if (!(pay > 0) || !(rent > 0)) return false;
   return rent - pay * TENANT_MAX_RENT_SHARE > 0.5;
 }
+/* v766 (parent ruling, 6 Dec 2026) - A PERSON'S INCOME IS IN THE PERSON'S OWN COUNTRY'S MONEY. The field was read here as the
+   home's country's money and converted into his, which is the same figure only while the tenant lives in the country the home
+   stands in: a tenant in one country renting a home in another was measured against the wrong exchange rate. The person's own
+   country owns the figure; the rent is still converted into his money. */
+export function tenantPayCountry(S, prop, t) {
+  const person = S?.people?.[t?.personId];
+  return (person && (person.residenceCountry || person.country)) || (prop && prop.country) || S.country;
+}
 export function tenancyOverLine(S, prop, t) {
-  /* the tenant's pay is stored in the home's own money; the rent on the card is in the player's. Convert before comparing, or a
-     London tenant on 1,461 GBP reads as 1,461 EGP and the share comes out a hundred times wrong. */
+  /* the tenant's pay is stored in the tenant's own country's money; the rent on the card is in the player's. Convert before
+     comparing, or a London tenant on 1,461 GBP reads as 1,461 EGP and the share comes out a hundred times wrong. */
   const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeNative) || 0;
-  const payLocal = payNative > 0 ? Math.round(convertCurrency(payNative, prop.country || S.country, S.country, S.year)) : 0;
+  const payCountry = tenantPayCountry(S, prop, t);
+  const payLocal = payNative > 0 ? Math.round(convertCurrency(payNative, payCountry, S.country, S.year)) : 0;
   const rentLocal = effectiveMonthlyRentLocal(S, prop);
   const sharePct = payLocal > 0 ? Math.round((rentLocal / payLocal) * 100) : 0;
   const carryNative = carryRentNative(S, prop, t);
-  const maxRentLocal = carryNative > 0 ? Math.round(convertCurrency(carryNative, prop.country || S.country, S.country, S.year)) : 0;
+  const maxRentLocal = carryNative > 0 ? Math.round(convertCurrency(carryNative, payCountry, S.country, S.year)) : 0;
   return {
     over: rentIsOverLine(rentLocal, payLocal),
     payLocal,
@@ -2295,7 +2304,10 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     const carryNative = carryRentNative(S, prop, t);
     if (!(carryNative > 0)) return { ok: false, msg: `${t.name} has no pay to carry a rent from.` };
     const marketLocal = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
-    L.lease.rentNative = carryNative;
+    /* v766 - THE RENT A LEASE SIGNS IS IN THE HOME'S MONEY; THE CARRY RENT IS IN THE TENANT'S. A tenant who lives in one country and
+       rents a home in another was signing a lease at 40% of their pay as though it were already the home's money. */
+    const carryHomeMoney = Math.round(convertCurrency(carryNative, tenantPayCountry(S, prop, t), prop.country || S.country, S.year));
+    L.lease.rentNative = carryHomeMoney;
     writeRentInForce(S, prop, L.lease.rentNative);
     L.lease.monthsLeft = 12;
     L.lease.timeGiven = false; /* v676ck - a new term starts with no grace behind it */
