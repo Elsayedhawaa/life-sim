@@ -1,7 +1,7 @@
 import{unitPriceFor}from '../data/unitPrices.js';
 import{capacityBoundFor}from '../data/capacityBound.js';
 import{shopItemPriceLocal}from '../data/shopPricing.js';
-import{shopItemsPerMonth}from '../data/shopVolume.js';
+import{shopItemsPerMonth,itemsPerSqmPerDayFor}from '../data/shopVolume.js';
 import{partTimeWageFactor}from './businessEngine.js';
 import{wageFloorFor}from '../data/wageFloors.js';
 import{customerQuote,priceElasticityFor}from'./companyCustomers.js';
@@ -106,14 +106,17 @@ t.priceBasis=m2?'m2':null;/* v728 - A UNIT COST KEEPS ITS PIASTRES. It was round
 /* v748 - A CATALOGUE COST IS NOT OVERWRITTEN BY A NICHE'S COST FACTOR. The factor is a way of filling a gap when nothing better
    is known; where the trade's catalogue already carries what the good costs to buy, that figure is the cost and the factor has no
    business replacing it. The retail shop's item is the first trade with both a catalogue price and a catalogue cost. */
-if(t.sector==='retail'){const _sp=shopItemPriceLocal(b.figuresCurrency||b.country||S.country,S.year);if(_sp&&_sp.cost>0){t.price=_sp.price;t.unitCost=_sp.cost;t.priceUnitPriceRow={unit:'item',price:_sp.price,cost:_sp.cost,basis:_sp.basis,date:_sp.date,source:_sp.source,wired:true};t.unitCostFromRow=true;}/* v749 - THE CONVERGENCE IS STAGED AND THIS GATE IS THE ONLY THING HOLDING IT.
+if(t.sector==='retail'&&itemsPerSqmPerDayFor(b.figuresCurrency||b.country||S.country).sourced){const _sp=shopItemPriceLocal(b.figuresCurrency||b.country||S.country,S.year);if(_sp&&_sp.cost>0){t.price=_sp.price;t.unitCost=_sp.cost;t.priceUnitPriceRow={unit:'item',price:_sp.price,cost:_sp.cost,basis:_sp.basis,date:_sp.date,source:_sp.source,wired:true};t.unitCostFromRow=true;}/* v749 - THE CONVERGENCE IS STAGED AND THIS GATE IS THE ONLY THING HOLDING IT.
      DO NOT FLIP THIS BECAUSE THE TESTS ARE GREEN. A shop at a real floor (v750, 250 square metres) and a real item price
      loses money in America, Britain and Germany - 2,160, 2,124 and 2,570 a month - because the volume rate standing in for
      them is Egypt's. A player who opens a household-goods shop in any of those three would get a business that cannot profit,
      which is worse than a trade priced with an unsourced multiplier, because at least the multiplier lets them play. The single
      thing between this gate and live is a sourced items-per-square-metre rate for each country (shopVolume.js). Until it exists,
-     this stays off. Parent ruling, 6 Dec 2026. */
-   t.shopConvergedV749=true;}
+     this stays off. Parent ruling, 6 Dec 2026.
+     v754 - THE GATE IS PER COUNTRY, NOT ONE FLAG FOR THREE. America's rate is sourced (v753), so America goes live on it; Britain and
+     Germany have no sourced rate and stay closed with their labels intact. One gate for three countries is why a solved country was
+     being held by an unsolved one. */
+   t.shopConvergedV749=!!itemsPerSqmPerDayFor(b.figuresCurrency||b.country||S.country).sourced;}
 t.unitCost=t.unitCostFromRow?t.unitCost:Math.max(.01,Math.round(t.price*n[2]*100)/100);t.capacity=t.baseCapacity=nicheCapacity(p,t);t.crewScaled=true;/* v712 - a company opened from here pays the employer's statutory contribution on its payroll (employerBurdenMonthly). It is set at the niche so a company already trading keeps the month it had and no save moves. */t.employerBurden=true;if(t.sector==='hospitality')t.crewExp=.75;if(t.sector==='food')t.capacityBoundV733=true;if(COMPANY_SECTORS[t.sector]?.stock)t.orderToDemandV734=true;if(t.sector!=='construction'&&COMPANY_SECTORS[t.sector])t.overheadsV735=true;t.stage='preparing';return{ok:true,msg:'Business brief chosen. Preparation advances each month.'};}
 if(kind==='open'){/* v715 - A COUNTRY WITH NO SOURCED WAGE FLOOR DOES NOT OPEN. Its staff would be paid a band times a factor, which is the
    fault this release ends; a business that cannot open says why rather than trading on a wage nobody can check. */
