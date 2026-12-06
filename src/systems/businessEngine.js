@@ -6,7 +6,7 @@ import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
-import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783 } from '../data/ventureCatalog.js';
+import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783, getVentureCatalog } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
 export { businessValuation } from '../data/businessValuation.js';
@@ -57,7 +57,7 @@ import { businessOverheads } from './businessOverheads.js';
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
 import { alignBusinessBooksToCountry } from './businessLegacy.js';
-import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor } from './businessCatalog.js';
+import { catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -2395,7 +2395,7 @@ export function shelfMonthFactsV784(S, biz, pl) {
   else if (cost >= need) outcome = 'restocked_in_full';
   else if (cost > 0) outcome = 'restocked_in_part';
   else outcome = 'not_affordable';
-  const rate = restockRateItems({ items: pl.items, chain: ch });
+  const rate = restockRateItems({ items: pl.items, chain: ch }, biz);
   let want = 0, cover = 0;
   for (const it of rate) {
     const w = Math.max(0, Number(it.units) || 0);
@@ -2406,7 +2406,14 @@ export function shelfMonthFactsV784(S, biz, pl) {
      must not read as 'nothing needed' just because nothing was sold */
   let nextFill = want > 0 ? Math.min(1, cover / want) : null;
   if (want <= 0 && Number(ch.wantedUnits) > 0) nextFill = Math.min(1, shelfUnits / Number(ch.wantedUnits));
-  if (outcome === 'none_needed' && shortAtStart && nextFill !== null && nextFill < 1) outcome = 'no_order_placed';
+  let needNow = null;
+  if (outcome === 'none_needed' && shortAtStart && nextFill !== null && nextFill < 1) {
+    /* the month records no order when its own money bought none of it (pl.stockOrder is written only for units > 0), so the
+       need is read again off the shelf it left: money still needed means the shop could not pay, not that it forgot */
+    const q = shopRestockQuote(S, biz, undefined, rate);
+    if (q && q.ok && q.cost > 0) { outcome = 'not_affordable'; needNow = Math.round(q.cost); }
+    else outcome = 'no_order_placed';
+  }
   return {
     shelfShortAtStart: shortAtStart,
     shelfStartUnits: Math.round(startUnits),
@@ -2414,7 +2421,7 @@ export function shelfMonthFactsV784(S, biz, pl) {
     restockOutcome: outcome,
     restockUnits: so ? Math.round(Number(so.units) || 0) : 0,
     restockCost: cost,
-    restockNeedCost: needKnown ? need : null,
+    restockNeedCost: needKnown ? need : needNow,
     restockPaidFromMonth: so ? Math.max(0, Math.round(Number(so.paidFromMonth) || 0)) : 0,
     shopOwnMoney: Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0))),
     nextMonthShelfUnits: Math.round(shelfUnits),
@@ -2423,14 +2430,30 @@ export function shelfMonthFactsV784(S, biz, pl) {
   };
 }
 
-function restockRateItems(cat) {
+function restockRateItems(cat, biz) {
   const items = Array.isArray(cat && cat.items) ? cat.items : [];
   const ch = (cat && cat.chain) || {};
   const sold = Math.max(0, Math.round(Number(ch.unitsMonth) || 0));
   const wanted = Math.max(0, Number(ch.wantedUnits) || 0);
   const service = Number.isFinite(Number(ch.serviceUnits)) ? Math.max(0, Number(ch.serviceUnits)) : wanted;
   const serve = Math.max(0, Math.round(Math.min(wanted > 0 ? wanted : service, service > 0 ? service : wanted)));
-  if (!(sold > 0) || !(serve > sold)) return items;
+  /* v785 - A SHELF THAT RAN DRY SOLD NOTHING, AND AN ORDER SIZED FROM WHAT SOLD IS AN ORDER FOR NOTHING. Parent ruling, 6 Dec
+     2026: when the month sold nothing and the street wanted trade, the order is sized from what the street wanted, spread over
+     the menu by the catalogue's own baseline mix, so a shop with money, a street outside and an empty shelf restocks instead
+     of staying dry until the player orders by hand. Only the month that sold NOTHING takes this path: any month that sold
+     something sizes from what sold, exactly as before. */
+  if (!(sold > 0)) {
+    if (!(serve > 0) || !biz) return items;
+    try {
+      const vc = getVentureCatalog(catalogVentureId(biz.typeId));
+      const lines = (vc && Array.isArray(vc.items)) ? vc.items : [];
+      const totalBase = lines.reduce((n, l) => n + Math.max(0, Number(l.baselineUnitsPerMonth) || 0), 0);
+      if (!(totalBase > 0)) return items;
+      const byId = new Map(items.map(it => [it.id, it]));
+      return lines.map(l => ({ ...(byId.get(l.id) || { id: l.id }), id: l.id, units: Math.round(serve * Math.max(0, Number(l.baselineUnitsPerMonth) || 0) / totalBase) }));
+    } catch (_) { return items; }
+  }
+  if (!(serve > sold)) return items;
   const k = serve / sold;
   return items.map(it => ({ ...it, units: Math.round((Number(it.units) || 0) * k) }));
 }
@@ -2709,7 +2732,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   if (cat && settlesFromCatalog(biz.typeId) && !isMoveMonth) {
     try {
       /* v578 - the rate the order is priced at is the trade the shop could serve, not the month the shelf allowed it to sell */
-      const rateItems = restockRateItems(cat);
+      const rateItems = restockRateItems(cat, biz);
       const q = shopRestockQuote(S, biz, undefined, rateItems);
       if (q.ok) {
         const own = Math.max(0, Math.round(Number(biz.stockCashMonthStart))) || 0;
@@ -2750,7 +2773,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      would cost to fix, before the month with nothing in it. A shop with money of its own never starves: it is the shop
      that has none left that runs dry, and then it dies of the losses that took its money, which is what the journal says. */
   if (settlesFromCatalog(biz.typeId)) {
-    const coverDays = shopShelfCoverDays(biz, cat && cat.items);
+    const coverDays = shopShelfCoverDays(biz, cat && cat.items && cat.items.some(i => Number(i.units) > 0) ? cat.items : restockRateItems(cat, biz));
     if (coverDays !== null && coverDays < SHOP_COVER_WARN_DAYS) {
       if (biz.shelfWarnMonthKey !== shelfMonthKey) {
         biz.shelfWarnMonthKey = shelfMonthKey;
@@ -2918,7 +2941,7 @@ export function buyShelfFromMonth(S, biz, monthNet) {
   if (!biz || !settlesFromCatalog(biz.typeId) || !(net > 0)) return { spent: 0, units: 0 };
   const last = biz.lastPL;
   if (!last || !Array.isArray(last.items)) return { spent: 0, units: 0 };
-  const rateItems = restockRateItems({ items: last.items, chain: last.chain });
+  const rateItems = restockRateItems({ items: last.items, chain: last.chain }, biz);
   const q = shopRestockQuote(S, biz, undefined, rateItems);
   if (!q.ok || !(q.cost > 0)) return { spent: 0, units: 0 };
   const pay = Math.min(q.cost, net);
