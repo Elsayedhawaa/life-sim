@@ -1,6 +1,6 @@
 import assert from'node:assert/strict';
 import{shopItemPriceLocal,SHOP_REFERENCE_ITEM}from'../src/data/shopPricing.js';
-import{shopItemsPerMonth}from'../src/data/shopVolume.js';
+import{shopItemsPerMonth,itemsPerSqmPerDayFor,SHOP_DAYS_PER_MONTH}from'../src/data/shopVolume.js';
 /* v745 - THE ITEM IS THE SAME GOOD EVERYWHERE, AND WAGE LEVELS REACH THE WAGE BILL AND NOT THE LOAF.
    The retail month priced its item from a salary base in local money, so the same household good came out at 46 dollars in
    America and 2 dollars 80 in Egypt. This file converts the catalogue's own weighted price - 0.815 sold against 0.531 bought -
@@ -23,7 +23,14 @@ assert.ok(rows.usa.price < 1, 'an American item is under a dollar: ' + rows.usa.
 assert.ok(rows.egy.price > 30 && rows.egy.price < 70, 'and the Egyptian one is tens of pounds, not hundreds: ' + rows.egy.price);
 /* price and volume are separate objects: the volume never reads the price */
 assert.equal(shopItemsPerMonth(45, 'egy'), 10305, 'the volume still comes from the floor alone');
-assert.equal(shopItemsPerMonth(45, 'usa'), 10305, 'in every country');
+/* v764 - THE VOLUME NEVER READS THE PRICE, AND IT DOES READ EACH COUNTRY'S OWN RATE. This line said every country gave 10,305 items from 45
+   square metres, which was true only while every country carried Egypt's anchor. v753 sourced the American rate, v755 modelled Britain's and
+   v756 sourced Germany's, so the figure differs by country by design. The subject of the line is that volume is the floor times the country's
+   row and never a function of the item's price, so it is derived from each row instead of pinned to one country's number. */
+for (const c of ['usa', 'gbr', 'deu', 'egy']) {
+  const row = itemsPerSqmPerDayFor(c);
+  assert.equal(shopItemsPerMonth(45, c), Math.round(45 * row.rate * SHOP_DAYS_PER_MONTH), c + ': the volume comes from the floor and the country\'s rate, never from the price');
+}
 console.log('ok v745 the item is the same good everywhere');
 
 /* v746 - AND THE SHOP SELLS EIGHT THINGS, NOT ONE BLENDED THING. The month's units split across the catalogue's items in the

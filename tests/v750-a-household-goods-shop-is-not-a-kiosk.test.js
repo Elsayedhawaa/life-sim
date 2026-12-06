@@ -28,7 +28,9 @@ test('rent follows the metres', () => {
   const s = createNewLifeState({ country: 'usa', seed: 5 });
   ensureExtendedState(s); s.player.age = 40; s.year = 2026; s.month = 1; s.money.cash = 1e9;
   const b = createBusiness(s, 'enterprise_retail', 'C', { mode: 'full_time' }).biz;
-  companyAction(s, b, 'niche', 1);
+  /* v764 - THE HOUSEHOLD SHOP IS BRIEF 0. v757 moves a shop whose brief is not the household one back to its own family's first unit before
+     it trades, so brief 1 stands in a 45 square metre kiosk on purpose. This test is about the household-goods floor. */
+  companyAction(s, b, 'niche', 0);
   b.enterprise.progress = 100; b.enterprise.stage = 'ready'; b.enterprise.office = 1;
   for (const r of ['sales', 'cashier', 'packager']) hireBusinessEmployee(s, b, r);
   companyAction(s, b, 'open');
@@ -44,7 +46,7 @@ test('the four countries at a real floor', () => {
     const s = createNewLifeState({ country: c, seed: 5 });
     ensureExtendedState(s); s.player.age = 40; s.year = 2026; s.month = 1; s.money.cash = 1e9;
     const b = createBusiness(s, 'enterprise_retail', 'C', { mode: 'full_time' }).biz;
-    companyAction(s, b, 'niche', 1);
+    companyAction(s, b, 'niche', 0); /* v764 - the household brief, which is the floor this test is about */
     b.enterprise.progress = 100; b.enterprise.stage = 'ready'; b.enterprise.office = 1;
     for (const r of ['sales', 'cashier', 'packager']) hireBusinessEmployee(s, b, r);
     companyAction(s, b, 'open');

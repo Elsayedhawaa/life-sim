@@ -15,7 +15,12 @@ for (const c of ['egy','gbr','usa','deu','jpn','fra']) {
   assert.ok(month / SHOP_DAYS_PER_MONTH <= SHOP_ITEMS_PER_DAY_CEILING, c + ': a 45 m2 shop does not sell ' + Math.round(month / 30) + ' items a day');
   const row = itemsPerSqmPerDayFor(c);
   assert.ok(row.basis && row.basis.length > 20, c + ': the rate carries its basis in words');
-  if (!row.sourced) assert.ok(/UNSOURCED/.test(row.basis), c + ': and an unsourced rate says so on the row');
+  /* v764 - A RATE THAT IS NOT SOURCED SAYS WHAT IT IS, IN WHATEVER WORD IT IS. This line required the word UNSOURCED, which was the only
+     word the file had when it was written. v755 put Britain on a labelled estimate (one publisher's own range, the conservative end) and
+     v763 let that row converge by its own flag, so Britain's row says MODELLED rather than UNSOURCED. The rule is unchanged - a rate that
+     is not a measurement says so on its own row - so the assertion accepts either word rather than pinning one that only three countries
+     used to need. */
+  if (!row.sourced) assert.ok(/UNSOURCED|MODELLED|An estimate/i.test(row.basis), c + ': and a rate that is not sourced says so on the row');
 }
 /* the floor scales, and it scales linearly: a 90 m2 shop is two 45 m2 shops */
 assert.equal(shopItemsPerMonth(90,'egy'), 2 * shopItemsPerMonth(45,'egy'), 'the volume follows the floor');

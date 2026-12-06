@@ -11,14 +11,17 @@ const {createBusiness}=await import('../src/systems/businessEngine.js');
 const {companyAction}=await import('../src/systems/companyLifecycle.js');
 const {hireBusinessEmployee}=await import('../src/systems/businessStaff.js');
 const {settleHouseholdMonth}=await import('../src/systems/economyEngine.js');
-const {shopItemsPerMonth}=await import('../src/data/shopVolume.js');
+const {shopItemsPerMonth,itemsPerSqmPerDayFor,SHOP_DAYS_PER_MONTH}=await import('../src/data/shopVolume.js');
 const {shopItemPriceLocal}=await import('../src/data/shopPricing.js');
 
 function matured(country) {
   const s = createNewLifeState({ country, seed: 5 });
   ensureExtendedState(s); s.player.age = 40; s.year = 2026; s.month = 1; s.money.cash = 1e9;
   const b = createBusiness(s, 'enterprise_retail', 'C', { mode: 'full_time' }).biz;
-  companyAction(s, b, 'niche', 1);
+  /* v764 - THE HOUSEHOLD BRIEF IS THE ONE WHOSE CAPACITY IS ITS FLOOR. v757 keeps Specialist gifts and Electronics (briefs 1 and 2) on the
+     month they had, in their own family's first unit, so their capacity is deliberately not the household floor's figure. The shop this
+     test describes is the household-goods shop, brief 0. */
+  companyAction(s, b, 'niche', 0);
   b.enterprise.progress = 100; b.enterprise.stage = 'ready'; b.enterprise.office = 1;
   for (const r of ['sales', 'cashier', 'packager']) hireBusinessEmployee(s, b, r);
   companyAction(s, b, 'open');
@@ -44,5 +47,9 @@ test('a shop with no lease has no capacity to guess at', () => {
   const b = createBusiness(s, 'enterprise_retail', 'C', { mode: 'full_time' }).biz;
   companyAction(s, b, 'niche', 1);
   assert.equal(shopItemsPerMonth(0, 'usa'), null, 'no floor, no items to claim');
-  assert.equal(shopItemsPerMonth(45, 'usa'), 10305, 'and a 45 square metre shop carries the rate the volume function gives it');
+  /* v764 - 10,305 WAS THE EGYPTIAN ANCHOR'S FIGURE, NOT AMERICA'S. v753 sourced the American rate (300 dollars a square foot a year at the
+     catalogue's 82-cent item, 10.94 items a square metre a day), so the figure is derived from America's own row instead of pinned to a
+     number that belonged to another country's. */
+  const usaRate = itemsPerSqmPerDayFor('usa').rate;
+  assert.equal(shopItemsPerMonth(45, 'usa'), Math.round(45 * usaRate * SHOP_DAYS_PER_MONTH), 'and a 45 square metre shop carries the rate the volume function gives it');
 });

@@ -6,7 +6,10 @@ import{unitFamiliesFor,familyOfUnitId,premisesFamilyAllowed}from'../src/systems/
    resolved to the shop family. */
 const fam = id => unitFamiliesFor(id).map(f => f.id);
 assert.deepEqual(fam('enterprise_food'), ['shop'], 'a cafe trades from a shop');
-assert.deepEqual(fam('enterprise_retail'), ['shop'], 'a shop trades from a shop');
+/* v764 - v750 GAVE THIS TRADE ITS OWN FAMILY. The household-goods shop stopped renting the shop family's 45 square metre kiosk and took its
+   own floor, 250/500/750 square metres from Dollar General's 7,500 square feet, and v750 took enterprise_retail out of the shop family. The
+   subject of this line is unchanged - the trade has one family and it is the one it actually occupies - so the assertion follows v750. */
+assert.deepEqual(fam('enterprise_retail'), ['household_shop'], 'a household-goods shop trades from its own family, not the kiosk shop family');
 assert.deepEqual(fam('enterprise_pharmacy'), ['shop'], 'a pharmacy trades from a shop');
 assert.ok(fam('enterprise_manufacturing').includes('yard'), 'a factory trades from industrial space, not a shop: ' + fam('enterprise_manufacturing').join(','));
 assert.ok(!fam('enterprise_manufacturing').includes('shop'), 'and not from a shop');

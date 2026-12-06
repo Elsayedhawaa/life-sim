@@ -14,7 +14,10 @@ function niche(country) {
   const s = createNewLifeState({ country, seed: 5 });
   ensureExtendedState(s); s.player.age = 40; s.year = 2026; s.month = 1; s.money.cash = 1e9;
   const b = createBusiness(s, 'enterprise_retail', 'C', { mode: 'full_time' }).biz;
-  companyAction(s, b, 'niche', 1);
+  /* v764 - BRIEF 0 IS THE HOUSEHOLD SHOP. v757 made the household catalogue the property of one brief, Everyday essentials, and left
+     Specialist gifts and Electronics on the month they had with shopCataloguePendingV757. This test's subject is the shop whose item IS
+     the catalogue's item, which is brief 0; asking for brief 1 was asking a different trade whether it wears the catalogue's price. */
+  companyAction(s, b, 'niche', 0);
   return b.enterprise;
 }
 
