@@ -13,7 +13,10 @@ const cycleLen=p.cycle?(sector==='construction'?(CONSTRUCTION_CYCLE[Number(t.nic
        identity is that one, with `other` spelled the way the month spells it: the stack lines plus burden plus inventory for
        a stacked facility, and fixed plus variable plus inventory plus burden for everything else. */
       const other=pl.facilityLines?(pl.facilityLines.total+pl.burden+pl.inventoryCost):(pl.fixed+pl.variableCost+pl.inventoryCost+pl.burden);
-      assert.equal(pl.costs,pl.wages+pl.rent+pl.manager+other,sector+' costs are wages + rent + manager + other');assert.equal(pl.net,pl.profit-pl.tax);if(cycleLen&&i<cycleLen-1){assert.equal(pl.revenue,0);assert.ok(pl.variableCost>0);}totalRev+=pl.revenue;const history=b.history.length;assert.equal(computeBusinessMonthFull(S,b),pl);assert.equal(b.history.length,history);}assert.ok(totalRev>0,sector+' no sales');assert.equal(JSON.parse(JSON.stringify(b)).enterprise.sector,sector);console.log(sector,'preparation/core/premises/funding/units-cost-reconciliation/cycle/reload passed');}
+      /* v728 - TO HALF A CURRENCY UNIT. The month books costs in whole units while a stock invoice now carries its piastres (a unit
+   cost of 3.56 is not charged as 4.00), so the sum of the lines sits a fraction from the posted figure. Half a unit is exactly
+   one rounding; a real disagreement of a unit or more still fails. */
+assert.ok(Math.abs(pl.costs-(pl.wages+pl.rent+pl.manager+other))<=0.5,sector+' costs are wages + rent + manager + other to half a unit: '+pl.costs+' against '+(pl.wages+pl.rent+pl.manager+other));assert.equal(pl.net,pl.profit-pl.tax);if(cycleLen&&i<cycleLen-1){assert.equal(pl.revenue,0);assert.ok(pl.variableCost>0);}totalRev+=pl.revenue;const history=b.history.length;assert.equal(computeBusinessMonthFull(S,b),pl);assert.equal(b.history.length,history);}assert.ok(totalRev>0,sector+' no sales');assert.equal(JSON.parse(JSON.stringify(b)).enterprise.sector,sector);console.log(sector,'preparation/core/premises/funding/units-cost-reconciliation/cycle/reload passed');}
 // Actual household posting: reserve reduces in the business and covers the same
 // operating loss in cash flow. Compare identical worlds with/without reserve.
 const {settleHouseholdMonth}=await import('../src/systems/economyEngine.js');
