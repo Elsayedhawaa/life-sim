@@ -40,7 +40,11 @@ test('a losing month reads its own figures and names the biggest cost, not the t
 });
 
 test('a shop dying of payroll says the payroll is the biggest cost', () => {
-  const { S, biz } = shop({ rent: 40000, staff: 0 });
+  /* v795 moved this fixture's balance, not the rule it asserts. The shop's goods and bills line rose from 56,660 to 62,005 when
+     the shelf month started charging for what the shop serves, which pushed it above the 60,000 payroll the row's five heads
+     cost, so the fixture no longer died of its payroll. It now carries a payroll that is the biggest line by 17,995 (ten heads
+     at 8,000 against the same 62,005), which is what the test is about; nothing in the model is changed to make this true. */
+  const { S, biz } = shop({ rent: 40000, staff: 10, wage: 8000 });
   const pl = biz.lastPL;
   assert.ok(pl.net < 0 && pl.wages > pl.rent && pl.wages > pl.other, 'the fixture dies of wages: wages ' + pl.wages + ' rent ' + pl.rent + ' other ' + pl.other);
   const s = story(renderBusinessWorkspace(S, biz, 'overview'));
