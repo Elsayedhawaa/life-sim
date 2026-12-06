@@ -423,6 +423,28 @@ export function ventureEraFactor(year = 2026) {
   const f = usd(y) / usd(2025);
   return Number.isFinite(f) && f > 0 ? Math.min(4, Math.max(0.1, f)) : 1;
 }
+/* v770 - THE ERA FACTOR IS NOT A PRICE INDEX, AND AN EGYPTIAN ROW TRADED IN EGYPT NEEDS ONE.
+   ventureEraFactor measures Egypt's mid salary in DOLLARS in the year against 2025: 360 EGP at 1990's rate of 1.55 is 232 dollars,
+   16,480 at 2025's 49.23 is 335, and 232/335 is the 0.694 it returns for 1990. Egypt's wage in dollars barely moved across those
+   thirty-five years; its wage in Egyptian money moved 45.8 times. So a row written in Egyptian money, traded in Egypt, was being
+   deflated by 0.694 for 1990 when the money it is written in had moved 45.8 times, and a 1990 Egyptian accounting firm came out
+   earning 347 months of a 1990 salary against the 10.8 the era model is supposed to hold (tests/v221-venture-era-scale.test.js).
+   The old code got this right by accident: it divided the row by a fixed 50 and multiplied by the year's exchange rate, and the
+   rate supplied the deflation. v768 removed the double conversion and removed the only thing doing that job, so this restores it
+   from the price level itself.
+   IT APPLIES ONLY WHERE THE CONVERSION IS AN IDENTITY - a row written in Egyptian money and traded in Egypt. Where the money is
+   converted into another country the exchange rate still carries the Egyptian price level into that country's money, and putting
+   this factor on top would deflate twice. Rows written in dollars keep the dollar factor, which is what it was written for. */
+export function localEraFactor(countryId, year = 2026) {
+  const c = getCountry(countryId);
+  if (!c || c.id !== countryId) return 1;
+  const mid = c.annualSalaryTiers2026 && c.annualSalaryTiers2026.mid ? c.annualSalaryTiers2026.mid / 12 : null;
+  if (!mid) return 1;
+  const now = eraSalary(mid, countryId, Number(year) || 2026);
+  const base = eraSalary(mid, countryId, 2025);
+  const f = now / base;
+  return Number.isFinite(f) && f > 0 ? Math.min(100, Math.max(0.01, f)) : 1;
+}
 /* v558 - the conversion lives in catalogPrice.js so the Products card and the settled month cannot drift apart. */
 export { catalogLocalPrice } from './catalogPrice.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
@@ -451,9 +473,10 @@ const rowCurrency = (bp) => (bp && bp.baseCurrency === 'egy' ? 'egy' : 'usa');
    factor is anchored at the trade's own 45 m2 shop instead of the 6 m2 stall. */
 export function ventureLocalPricingIn(S, bp, countryId) {
   const country = countryId || S.country;
-  const era = ventureEraFactor(S.year);
-  const scale = ventureWageScale(country, S.year) * era;
   const from = rowCurrency(bp);
+  /* v770 - see localEraFactor: the identity conversion is the one case the exchange rate used to deflate for us. */
+  const era = from === country ? localEraFactor(country, S.year) : ventureEraFactor(S.year);
+  const scale = ventureWageScale(country, S.year) * era;
   const revLocal = Math.round(convertCurrency(rowBase(bp, bp.baseRevEgp, bp.monthlyRevUsd2026), from, country, S.year) * scale);
   return {
     scale, /* the wage ratio times the era factor, and the card says what it is */
