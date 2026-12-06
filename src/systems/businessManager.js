@@ -57,7 +57,7 @@ import { monthlyMidSalary } from './businessStaff.js';
 /* v2.14 merge: takeOverBusiness checks free hours against the capacity
    rule (businessCapacity.js owns the 70h week). Importing it here is
    cycle-free: businessCapacity imports only core/data, never this file. */
-import { managementCapacityInfo, hoursNeededForMode, businessIsManaged, ownerHoursForBusiness, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
+import { managementCapacityInfo, unmanagedCardLine, hoursNeededForMode, businessIsManaged, ownerHoursForBusiness, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
 
 function managerWalletAmount(S,biz,amount){return Math.round(convertCurrency(amount,biz.figuresCurrency||biz.country||S.country,S.country,S.year));}
 function managerWalletMove(S,biz,amount,note){walletMove(S,managerWalletAmount(S,biz,amount),note,'business');}
@@ -1022,8 +1022,13 @@ export function renderManagerSectionHtml(S, biz) {
     const promo = promotable.length > 0
       ? `<div style="margin-top:6px;">Promote from within (skill ${PROMOTE_MIN_SKILL}+, morale ${PROMOTE_MIN_MORALE}+, no hiring fee): ${promotable.map(e => `<button class="btn btn-sm" data-action="biz-promote-manager" data-biz="${esc(biz.id)}" data-staff="${esc(e.id)}">Promote ${esc(e.name)}</button>`).join(' ')}</div>`
       : `<div class="muted" style="font-size:12px;margin-top:6px;">Promote from within: nobody on the team has skill ${PROMOTE_MIN_SKILL}+ and morale ${PROMOTE_MIN_MORALE}+ right now.</div>`;
-    const unmanagedNote = isUnmanaged(S, biz)
-      ? `<div style="margin-top:6px;"><strong>Unmanaged${biz.unmanagedMonths > 0 ? `, ${biz.unmanagedMonths} month${biz.unmanagedMonths > 1 ? 's' : ''}` : ''}.</strong> No manager and no owner-hours. <button class="btn btn-sm" data-action="biz-take-over" data-biz="${esc(biz.id)}">Run it yourself</button></div>`
+    /* v808 - THE LINE CARRIES THE DECISION. "No manager and no owner-hours" said the state and left him nothing to do; the slide
+       it used to threaten is cut on purpose (businessCapacity.js unmanagedRevenueMult), so what the card has to offer is the
+       choice that exists: a manager, the hours it takes off his week, and - for a shop abroad - the fact that his hours were
+       never going to arrive there. The sentence is built in businessCapacity.js beside the rule it explains. */
+    const unmanagedLine = isUnmanaged(S, biz) ? unmanagedCardLine(S, biz) : { speaks: false, sentence: '' };
+    const unmanagedNote = unmanagedLine.speaks
+      ? `<div style="margin-top:6px;"><strong>${esc(unmanagedLine.sentence)}</strong> <button class="btn btn-sm" data-action="biz-take-over" data-biz="${esc(biz.id)}">Run it yourself</button></div>`
       : '';
     /* v2.20 I4 — the hours line reads the ALLOCATED figure, not the
        intent: a business the owner means to run but has no hours

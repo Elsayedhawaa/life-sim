@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { createBusiness } from '../src/systems/businessEngine.js';
+import { unmanagedCardLine } from '../src/systems/businessCapacity.js';
+
+/* v808 - AN UNMANAGED SHOP CARRIES THE DECISION, NOT THE PUNISHMENT. Parent ruling, 6 Dec 2026: the unmanaged slide stays cut,
+   because "a slide he can only watch is a punishment with no decision in it" - and the card must not answer with "nothing is
+   being charged for it today", which is true and useless. The choice the model offers is a manager, which takes the shop's hours
+   off his week, and a shop abroad needs the distance said out loud: his own hours do not cross a border.
+
+   Two of his four shops are exactly this today - Manchester and Edinburgh, both unmanaged because he is in Egypt. The assertions
+   are on the sentence the card prints, and on the branch that must stay silent: a managed shop is never lectured. */
+const shop = (country) => {
+  const S = createNewLifeState({ country: 'gbr', seed: 5 });
+  ensureExtendedState(S);
+  S.year = 1998; S.month = 8; S.money.cash = 1e9; S.player.age = 30;
+  const biz = createBusiness(S, 'roastery_chain', 'T', { runBy: 'self', mode: 'part_time' }).biz;
+  S.country = country;              // where he is
+  S.career.businesses = [biz];
+  biz.manager = null;
+  return [S, biz];
+};
+
+test('v808 a shop abroad is not sold a manager on hours that were never there', () => {
+  const [S, biz] = shop('egy');     // the shop is in gbr, he is in egy
+  const line = unmanagedCardLine(S, biz);
+  assert.equal(line.speaks, true, 'an unmanaged shop speaks');
+  assert.match(line.sentence, /cannot reach it, because they do not cross a border/, 'the distance is stated once: ' + line.sentence);
+  assert.equal((line.sentence.match(/do not cross a border/g) || []).length, 1, 'and not said twice: ' + line.sentence);
+  assert.doesNotMatch(line.sentence, /\b(GBR|EGY|USA)\b/, 'no country code on the card: ' + line.sentence);
+  assert.doesNotMatch(line.sentence, /free them for another shop/,
+    'a manager cannot free hours from a shop his hours were never in: ' + line.sentence);
+  assert.match(line.sentence, /The lever is the people you pay\./, 'so it says what the lever actually is: ' + line.sentence);
+});
+
+test('v808 an empty shop abroad is offered the cheapest way out first', () => {
+  const [S, biz] = shop('egy');     // abroad, and nobody on the floor: his Edinburgh
+  biz.staff = []; biz.employees = 0;
+  const line = unmanagedCardLine(S, biz);
+  assert.match(line.sentence, /nobody on the floor at all/, 'it says nobody serves it: ' + line.sentence);
+  assert.match(line.sentence, /somebody behind the counter, a manager, or closing it/,
+    'and offers the hire first, which is cheaper than a manager and also puts a person on the floor: ' + line.sentence);
+});
+
+test('v808 a shop at home keeps the manager claim, because there it is true', () => {
+  const [S, biz] = shop('gbr');     // the shop is in the country he is in
+  biz.ownerManaged = false;         // and he is not giving it his hours either
+  const staffed = unmanagedCardLine(S, biz);
+  assert.match(staffed.sentence, /runs on the \d+ people you hired/, 'it says what the shop runs on: ' + staffed.sentence);
+  assert.match(staffed.sentence, /A manager would take the \d+ hours a week this shop needs off your week and free them for another shop/,
+    'and the manager claim is kept at home: ' + staffed.sentence);
+  assert.doesNotMatch(staffed.sentence, /cross a border/, 'a shop in his own country is not told about borders: ' + staffed.sentence);
+  biz.staff = []; biz.employees = 0;
+  const empty = unmanagedCardLine(S, biz);
+  assert.match(empty.sentence, /nobody on the floor at all/, 'and a shop with no hands says that: ' + empty.sentence);
+  assert.match(empty.sentence, /A manager would take the \d+ hours a week it needs, or your own hours would/,
+    'and at home the owner\'s own hours are one of the ways out: ' + empty.sentence);
+});
+
+test('v808 a managed shop is never lectured', () => {
+  const [S, biz] = shop('egy');
+  biz.manager = { personId: null, wageLocal: 3000, loyalty: 70, skill: 60 };
+  const line = unmanagedCardLine(S, biz);
+  assert.equal(line.speaks, false, 'a managed shop prints nothing here');
+});

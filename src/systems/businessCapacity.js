@@ -78,6 +78,7 @@ import{careerHours}from'./careerSchedule.js';
 import { clamp } from '../core/rng.js';
 import { recordJournal } from '../core/schema.js';
 import { contractRuleFor } from '../data/economy.js';
+import { getCountry } from '../data/countries.js';
 
 /* Weekly hours a business needs from its owner, by mode — mirrors
    BUSINESS_FULL_TIME_HOURS / BUSINESS_PART_TIME_HOURS in
@@ -272,6 +273,44 @@ export function applyUnmanagedDecay(S, biz) {
   biz.atRisk = false;
   biz.unmanagedSince = null;
   return { revenueMult: 1, moraleDelta: 0, flagged: false };
+}
+
+/* v808 - AN UNMANAGED SHOP CARRIES THE DECISION, AND ONLY THE DECISION THAT IS TRUE FOR IT. Parent ruling, 6 Dec 2026: the slide
+   stays cut - "a slide he can only watch is a punishment with no decision in it" - and the card must not answer with "nothing is
+   being charged for it today", which is true and useless. But the two cases are not the same case, and the first draft of this
+   line said they were: it told him a manager would take the hours off his week "for another shop" on a shop ABROAD, where his
+   hours were never there to take. His hours do not cross a border - the same sentence said so two clauses earlier - so on a shop
+   abroad a manager frees nothing and the only lever is the people he pays. On a shop AT HOME the manager claim is true and is
+   kept. Two of his four shops are the abroad case: Manchester and Edinburgh, both unmanaged because he is in Egypt.
+   The line speaks only about a business that is unmanaged and not closed, and it says what the shop runs on: the people he
+   hired, or nobody at all. */
+export function unmanagedCardLine(S, biz) {
+  if (!biz || typeof biz !== 'object' || biz.dead) return { speaks: false, sentence: '' };
+  if (businessIsManaged(S, biz)) return { speaks: false, sentence: '' };
+  const staff = Array.isArray(biz.staff) ? biz.staff.filter(w => w && w.role) : [];
+  const heads = staff.length;
+  const needHours = hoursNeededForMode(biz.mode);
+  const abroad = !ownerIsInThatCountry(S, biz);
+  const runsOn = heads > 0
+    ? `It runs on the ${heads === 1 ? 'person' : heads + ' people'} you hired.`
+    : 'It has nobody on the floor at all, so it serves no customer.';
+  if (abroad) {
+    /* THE HONEST ABROAD SENTENCE: nothing of his is there to free, so a manager is not sold on freed hours. */
+    const decision = heads > 0
+      ? 'A manager would not free your hours here, because none of them were ever in this shop. The lever is the people you pay.'
+      : 'The choice is somebody behind the counter, a manager, or closing it.';
+    return {
+      speaks: true, heads, hoursNeeded: needHours, abroad,
+      sentence: `Unmanaged: no manager here, and your own hours cannot reach it, because they do not cross a border. ${runsOn} ${decision}`
+    };
+  }
+  const decision = heads > 0
+    ? `A manager would take the ${needHours} hours a week this shop needs off your week and free them for another shop.`
+    : `A manager would take the ${needHours} hours a week it needs, or your own hours would.`;
+  return {
+    speaks: true, heads, hoursNeeded: needHours, abroad,
+    sentence: `Unmanaged: no manager here and none of your hours are on it. ${runsOn} ${decision}`
+  };
 }
 
 /* The monthly business tick: one month of decay for every business in
