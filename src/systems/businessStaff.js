@@ -651,7 +651,12 @@ export function monthlyStaffTick(S, biz) {
       emp.request = null;
       queueScene(S, {
         key: `biz_quit_${emp.id}_${S.year}_${S.month}`,
-        baseId:'business_quit_notice',
+        /* v795 - A QUIT NOTICE IS COUNTED PER BUSINESS, NOT ONCE PER LIFE. The shared cosmetic cap refused the third quit
+           notice a player ever saw, so the fourth person to walk out of his shops walked out in silence: the journal line is
+           where he looks afterwards, and the notice is how he finds out while he can still act. Sixteen covers a shop losing
+           its whole roster, and the count is per business so one busy shop cannot spend another's. */
+        baseId: `business_quit_notice_${biz.id}`,
+        maxPerLife: 16,
         category: 'career',
         title: `${emp.name} quit`,
         text: `${emp.name}, your ${emp.role} at ${biz.name}, has handed in their notice. Three months of unresolved low morale. Hire a replacement or reduce work.`,
