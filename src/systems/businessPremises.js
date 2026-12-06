@@ -48,7 +48,7 @@ import { businessOverheads, repairsUpkeepLocal } from './businessOverheads.js';
 import { itemsPerSqmPerDayFor } from '../data/shopVolume.js';
 import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockCatalogIdFor, stockShareFor, shopCounterHeads, shopSalesPerEmployeeUsdV798, shopCeilingPerM2V783, anchorCeilingRatio } from '../data/ventureCatalog.js';
 import { catalogLocalPrice } from './catalogPrice.js';
-import { itemRoleFor, itemLoadMinutes, settlesFromCatalog } from './businessCatalog.js';
+import { itemRoleFor, itemLoadMinutes, settlesFromCatalog, catalogVentureId } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
 import { staffRolesForType, roleWageLocal, SHOP_COUNTER_ROLES_V780 } from './businessStaff.js';
 import { payrollBases } from './businessCostLines.js';
@@ -1606,7 +1606,15 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
 }
 
 export function launchRotaCapacity(S, typeId, roles) {
-  const vc = getVentureCatalog(typeId);
+  /* v803 - THE ALIAS IS PART OF THE TRADE, AND THIS LOOKUP DID NOT READ IT. A roastery is a cafe that roasts (v557): its item
+     list, its prices and its roles all come from the cafe through CATALOG_ALIAS in businessCatalog.js, and every other
+     catalogue consumer goes through catalogVentureId. This function read the DATA module's getVentureCatalog directly, which
+     has no alias, so for a roastery it returned null here, and the caller read that as "no capacity": rotaUnits 0, stockUnits
+     0, the opening stock plan fell back to the catalogue's baseline mix, and the shop opened with a sixth of what its own
+     door wanted. Measured USA 2026: launchRotaCapacity('cafe', ['barista','waiter','cleaner']) gave 5,916 units and a 3.82
+     price; the same call for 'roastery_chain' gave {} and {} for ['chef','barista','cashier'] as well. The roastery then
+     opened with 2,951 units against a door wanting 18,741, sold 2,505 and read "stock" as its limiter for ever. */
+  const vc = getVentureCatalog(catalogVentureId(typeId));
   if (!vc || !Array.isArray(vc.items) || !vc.items.length) return null;
   const items = vc.items.map(i => ({ load: itemLoadMinutes(i), weight: Math.max(0.01, Number(i.baselineUnitsPerMonth) || 1), role: itemRoleFor(typeId, i.prepRole || 'staff'), price: catalogLocalPrice(S, i.priceUsd2026, typeId), cost: catalogLocalPrice(S, i.unitCostUsd2026, typeId) }));
   const wsum = items.reduce((a, x) => a + x.weight, 0) || 1;
