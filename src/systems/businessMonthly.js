@@ -840,26 +840,24 @@ function priceVarianceLines(S, bizBefore, pl, rngAtEntry, opts) {
     offIds.push(c.id);
     const measure = c.measure === 'spoilage' ? 'spoilage' : 'takings';
     let off = null;
-    const rngAfter = S.rngState;
-    /* the replay is a copy of the month, not a second month: whatever it writes to the life's own records is put back */
-    const journalBefore = Array.isArray(S.journal) ? S.journal.slice() : null;
-    const seqBefore = S.seq;
+    /* v796 - A MEASUREMENT THAT WRITES IS NOT A MEASUREMENT. The replay runs on a copy of the whole life, not on the life's
+       own records: its journal lines, its sequence, its scenes and anything else the month engine touches land on the copy and
+       are thrown away with it. The old code replayed on the real state and put the journal and the sequence back afterwards,
+       which is a restore that had to remember every field the replay writes, and every field it forgot was a leak into the
+       diary. Nothing is restored now, because nothing is written. */
+    let sandbox = null;
     try {
       let copy = null;
       try { copy = structuredClone(bizBefore); } catch (e) { try { copy = JSON.parse(JSON.stringify(bizBefore)); } catch (e2) { copy = null; } }
       if (!copy) break;
       copy.lastPL = null; copy.lastMonth = null; copy._monthlyFoldMonth = null; copy._chainLevers = null;
       if (copy.receivables) copy.receivables = { ...copy.receivables, lastMonth: null };
-      if (typeof rngAtEntry === 'number') S.rngState = rngAtEntry;
-      const p2 = computeBusinessMonthFull(S, copy, { ...opts, varianceOff: [...offIds] });
+      try { sandbox = structuredClone(S); } catch (e) { try { sandbox = JSON.parse(JSON.stringify(S)); } catch (e2) { sandbox = null; } }
+      if (!sandbox) break;
+      if (typeof rngAtEntry === 'number') sandbox.rngState = rngAtEntry;
+      const p2 = computeBusinessMonthFull(sandbox, copy, { ...opts, varianceOff: [...offIds] });
       off = p2 ? { takings: Math.round(Number(p2.revenue) || 0), spoilage: Math.round(Number(p2.spoilage) || 0) } : null;
     } catch (e) { off = null; }
-    finally {
-      if (typeof rngAfter === 'number') S.rngState = rngAfter;
-      /* the journal is newest first, so the replay's entries sit at the front and truncating the tail would eat real history */
-      if (journalBefore && Array.isArray(S.journal)) { S.journal.length = 0; for (const e of journalBefore) S.journal.push(e); }
-      if (seqBefore !== undefined) S.seq = seqBefore;
-    }
     if (!off) continue;
     /* a bad batch is not measured in takings: it is measured on the row it lands on, the spoilage write-off */
     const amount = (measure === 'spoilage' ? runS - off.spoilage : runT - off.takings);

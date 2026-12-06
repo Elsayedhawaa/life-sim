@@ -2026,7 +2026,7 @@ const isCompanyVenture = bp => String(bp && bp.id || '').startsWith('enterprise_
    and this projection already makes one, so the rent and the unit it is for are read off the same business the total comes from
    instead of being asked of a district quote a company never has. The screen can then say what the month of rent is and put it
    in what opening costs, which is what the engine charges. */
-function openingProjection(S, bp, unitsPerMonth = 0) {
+function openingProjection(S, bp, unitsPerMonth = 0, extra = {}) {
   const ev = evaluateBusinessLaunch(S, bp);
   /* v572 - what it costs to open includes the first stock, and the copy this quote runs on must be able to pay for it.
      v574 - THE STOCK ON THE BILL IS THE STOCK THE CARD PRINTS. The card sizes the first stock from the rota the shop opens
@@ -2035,10 +2035,26 @@ function openingProjection(S, bp, unitsPerMonth = 0) {
   const stockAdd = Math.round(Number(openingStockPlan(S, bp.id, unitsPerMonth > 0 ? { unitsPerMonth } : undefined).cost) || 0);
   /* The same three ways the Open buttons offer, in the same order: himself full-time, himself part-time, a manager. A
      launch refused because he has a job falls through to the next, exactly as the screen does. */
-  const attempts = [{ mode: 'full_time', runBy: 'self' }, { mode: 'part_time', runBy: 'self' }, { mode: 'full_time', runBy: 'manager' }];
+  /* v799 - THE DRY RUN IS THE BUTTON'S OWN CALL. The Open button carries the unit it priced and the stock its own row needs,
+     so the copy is launched with those same parameters and the ledger it writes is the bill that button takes. */
+  const attempts = (extra.mode && extra.runBy)
+    ? [{ mode: extra.mode, runBy: extra.runBy }]
+    : [{ mode: 'full_time', runBy: 'self' }, { mode: 'part_time', runBy: 'self' }, { mode: 'full_time', runBy: 'manager' }];
+  /* v799 - EVERY ALTERNATIVE PRICES ITSELF. The loop used to stop at the first way that worked, so the card carried one price
+     and the player read it as the price of the button he meant to press. Each way is quoted now and the first that works is
+     still the one the card's month speaks for, but every row can name what its own press takes. */
+  const byWay = {};
+  let first = null;
   for (const a of attempts) {
     try {
       const opts = { mode: a.mode, runBy: a.runBy };
+      if (extra.district) opts.district = extra.district;
+      if (extra.unitId) opts.unitId = extra.unitId;
+      if (extra.unitLabel) opts.unitLabel = extra.unitLabel;
+      if (Number(extra.unitRent) > 0) opts.unitRent = Number(extra.unitRent);
+      if (Number(extra.unitCondition) > 0) opts.unitCondition = Number(extra.unitCondition);
+      if (Number(extra.stockMonthUnits) > 0) opts.stockMonthUnits = Number(extra.stockMonthUnits);
+      if (extra.manager) opts.manager = extra.manager;
       const clone = cloneForPreview(S);
       if (!clone) continue;
       if (a.runBy === 'manager') {
@@ -2053,6 +2069,16 @@ function openingProjection(S, bp, unitsPerMonth = 0) {
       clone.career.businesses = [];
       clone.career.business = null;
       clone.money = clone.money || {};
+      /* v799 - THE CARD ASKS THE LAUNCH WHAT IT COSTS. The dry run below IS a launch of this alternative, so the entries it
+         writes to the copy's own ledger are what the press takes for it, and they are summed and named rather than priced a
+         second time on the card. */
+      const led = () => (clone.ledger || (clone.money && clone.money.ledger) || []);
+      /* v799c - THE LEDGER IS NEWEST FIRST AND CAPPED AT 400 LINES, so its length stops growing once it is full and a count
+         of lines before the launch tells you nothing about which lines the launch wrote. On his own save the ledger is full,
+         so the slice below came back empty and the card lost its parts and every row lost its price. The newest line before
+         the launch is the marker instead: everything in front of it afterwards is what the launch wrote. */
+      const ledBefore = led().length;
+      const ledHead = led()[0] || null;
       clone.money.cash = Math.max(Number(clone.money.cash) || 0, Number(ev.capitalLocal) || 0) + stockAdd;
       const made = launchSmallBusiness(clone, bp.id, 'Projection', opts) || createBusiness(clone, bp.id, 'Projection', opts);
       if (made && made.ok !== false) {
@@ -2061,18 +2087,31 @@ function openingProjection(S, bp, unitsPerMonth = 0) {
         if (c > 0) {
           const prem = (b && b.premises) || {};
           const staff = (b && b.staff) || [];
-          return {
+          const all = led();
+          const cut = ledHead ? all.indexOf(ledHead) : all.length;
+          const parts = (cut >= 0 ? all.slice(0, cut) : all.slice(0, Math.max(0, all.length - ledBefore)))
+            .map(e => ({ label: String((e && (e.label || e.reason)) || ''), amount: Math.abs(Math.round(Number(e && e.delta) || 0)) }))
+            .filter(x => x.amount > 0 && x.label);
+          const ledgerCost = parts.reduce((n, x) => n + x.amount, 0);
+          const res = {
+            /* cost stays the business's own capital plus the card's stock for callers that read it as that;
+               ledgerCost is what the press takes for this alternative, and it is what the card prints */
             cost: c + stockAdd,
+            ledgerCost,
+            parts,
             rent: Math.round(Number(prem.monthlyRentLocal) || 0),
             unitLabel: String(prem.label || ''),
             staff: staff.length,
             wages: staff.reduce((a, e) => a + Math.round(Number(e.wageLocal) || 0), 0)
           };
+          byWay[a.mode + ':' + a.runBy] = res;
+          if (!first) first = res;
         }
       }
     } catch (_) {}
   }
-  return { cost: Math.round(Number(ev.capitalLocal) || 0), rent: 0, unitLabel: '', staff: 0, wages: 0 };
+  if (first) return { ...first, byWay };
+  return { cost: Math.round(Number(ev.capitalLocal) || 0), ledgerCost: 0, parts: [], byWay, rent: 0, unitLabel: '', staff: 0, wages: 0 };
 }
 function openingCost(S, bp, unitsPerMonth = 0) { return openingProjection(S, bp, unitsPerMonth).cost; }
 
@@ -2253,8 +2292,13 @@ export function renderLaunchScreen(S, bp, uiState) {
   const quoteUsable = !company && (districtQuote.ok || districtQuote.usable);
   const preview = quoteUsable ? launchPreviewMonth(S, bp.id, launchDistrict, headlineWay) : null;
   /* computed after the preview, so the stock on the bill is the stock the card prints */
-  const openProj = openingProjection(S, bp, (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0));
-  const openCost = openProj.cost;
+  const openProj = openingProjection(S, bp, (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0),
+    quoteUsable ? { district: launchDistrict, unitId: districtQuote.unitId, unitLabel: districtQuote.unit && districtQuote.unit.label, unitRent: districtQuote.rent, unitCondition: 90, stockMonthUnits: (preview && preview.monthUnits) || 0, ...headlineWay } : {});
+  /* v799 - THE HEADLINE IS THE LAUNCH'S OWN TOTAL. It used to be capital plus openingStockPlan's default quantity plus the
+     district quote's rent and payroll, three calculations of a bill the launch already writes, and the stock line behind it
+     was the default shelf rather than the shelf that launch buys. The projection's dry run writes the charges to its own
+     ledger, so the total and its parts come from there and nothing is added up a second time on the card. */
+  const openCost = Number(openProj.ledgerCost) > 0 ? openProj.ledgerCost : openProj.cost;
   const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0) });
   const stockCostUi = stockPlan.ok ? Math.round(Number(stockPlan.cost) || 0) : 0;
   /* openingCost already carries the stock (it reads the same plan), so this is the one figure he pays */
@@ -2264,7 +2308,8 @@ export function renderLaunchScreen(S, bp, uiState) {
      at the press, so they are named and not added. */
   const firstRent = quoteUsable ? Math.round(Number(districtQuote.rent) || 0) : (company ? openProj.rent : 0);
   const firstStaff = quoteUsable ? Math.round(Number(districtQuote.payroll) || 0) : 0;
-  const openTotal = openCost + firstRent + firstStaff;
+  /* the ledger total already carries the first month's rent and the onboarding wages, so they are named and not added again */
+  const openTotal = openCost;
   /* v572 - the districts this venture can open in, each priced at the door it would rent, so he picks the place and the
      month he is agreeing to on the same card. */
   const staffed = !company && districtQuote.ok
@@ -2284,17 +2329,29 @@ export function renderLaunchScreen(S, bp, uiState) {
       <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>a month, as it opens</small>${full}</span>
     </button>`;
   }).join('');
-  const staffNote = firstStaff > 0
-    ? `<div class="bd-note">Hiring the team: ${money(S, firstStaff, country)}, one month's wage for its ${(districtQuote.roles || []).length} people, paid when it opens, included in what it costs to open. The month's Payroll below is all ${(districtQuote.roles || []).length}.</div>`
-    : (company && openProj.staff > 0
-      ? `<div class="bd-note">Hiring the team: ${money(S, openProj.wages, country)}, one month's wage for its ${openProj.staff} ${openProj.staff === 1 ? 'person' : 'people'}, charged in the month it trades, not at the press.</div>`
-      : '');
-  const rentNote = firstRent > 0
-    ? `<div class="bd-note">First month's rent: ${money(S, firstRent, country)} for ${esc(company ? openProj.unitLabel : districtQuote.unit.label)}, ${company ? 'charged when it opens' : 'paid when it opens'}, included in what it costs to open.</div>`
-    : '';
-  const stockNote = stockPlan.ok && stockCostUi > 0
-    ? `<div class="bd-note">First stock: ${money(S, stockCostUi, country)} for ${num(stockPlan.units)} units, about six weeks of the trade it opens with. Bought at launch, included in what it costs to open.</div>`
-    : '';
+  /* v799 - THE PARTS UNDER THE HEADLINE COME FROM THE SAME LEDGER AS THE HEADLINE. These notes used to price the bill again
+     from the district quote and the default stock plan, so the card could print a shelf the launch does not buy and a hiring
+     line that was not the onboarding it pays. The projection's dry run writes one entry per charge, so the parts are grouped
+     from those entries and nothing under the headline is computed a second time. */
+  const openPartsNote = (() => {
+    const parts = (openProj && Array.isArray(openProj.parts)) ? openProj.parts : [];
+    if (!parts.length) return '';
+    const sum = re => parts.filter(x => re.test(x.label)).reduce((n, x) => n + x.amount, 0);
+    const stock = sum(/opening stock/i);
+    const rent = sum(/rent/i);
+    const capital = sum(/startup capital/i);
+    const hireRows = parts.filter(x => /onboarding/i.test(x.label));
+    const hires = hireRows.reduce((n, x) => n + x.amount, 0);
+    const who = hireRows.length;
+    const lines = [
+      stock ? `First stock: ${money(S, stock, country)}` : '',
+      hires ? `Hiring the team: ${money(S, hires, country)} for ${who} ${who === 1 ? 'person' : 'people'}. The month's Payroll below is all ${who}.` : '',
+      rent ? `First month's rent: ${money(S, rent, country)}${company && openProj.unitLabel ? ` for ${esc(openProj.unitLabel)}` : ''}` : '',
+      capital ? `The capital it holds: ${money(S, capital, country)}` : ''
+    ].filter(Boolean);
+    if (!lines.length) return '';
+    return `<div class="bd-note">What the press takes, the same charges the launch writes. ${lines.join(' · ')}</div>`;
+  })();
   /* A staged company has no month to print: it sells nothing until it is fitted out and opened. Its screen prints what
      opening costs and says so, instead of a month of standing costs dressed as a result. */
   const priced = company ? [] : waysFor(S, bp);
@@ -2431,9 +2488,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       <em>${esc([verdict, where].filter(Boolean).join(' · '))}</em>
     </div>`;
     })()}
-    ${runsNow ? '' : stockNote}
-    ${runsNow ? '' : rentNote}
-    ${runsNow ? '' : staffNote}
+    ${runsNow ? '' : openPartsNote}
     ${company ? '' : `${(districtRows && !runsNow) ? `${sectionHead('Where it trades')}
     ${districtRows}` : ''}
     ${sectionHead(pmSettled ? 'The month that settled' : 'The month')}
@@ -2458,6 +2513,18 @@ export function renderLaunchScreen(S, bp, uiState) {
           : launchPreviewMonth(S, bp.id, launchDistrict, { mode, runBy, manager: mgrForRow ? { name: mgrForRow.name, skill: mgrForRow.skill, wage: mgrForRow.wage, loyalty: mgrForRow.loyalty, personId: mgrForRow.personId } : null, stockMonthUnits: preview && preview.monthUnits });
       const wp = rowPrev && rowPrev.pl ? Math.round(rowPrev.pl.net) : null;
       const rowStockUnits = rowPrev && rowPrev.monthUnits ? Math.round(rowPrev.monthUnits) : 0;
+      /* v799 - THE ROW NAMES WHAT ITS OWN PRESS TAKES. Quoted with the same unit, the same shelf and the same way its button
+         carries, so the price on the button he would press is the bill that button takes rather than the price of a way he
+         cannot take. */
+      const wayQ = !canRun ? null
+        : (sameAsHeadline && Number(openProj.ledgerCost) > 0 ? openProj
+          : openingProjection(S, bp, rowStockUnits, {
+            mode, runBy,
+            ...(mgrForRow ? { manager: { name: mgrForRow.name, skill: mgrForRow.skill, wage: mgrForRow.wage, loyalty: mgrForRow.loyalty, personId: mgrForRow.personId || null } } : {}),
+            ...(quoteUsable ? { district: launchDistrict, unitId: districtQuote.unitId, unitLabel: districtQuote.unit && districtQuote.unit.label, unitRent: districtQuote.rent, unitCondition: 90 } : {}),
+            stockMonthUnits: rowStockUnits
+          }));
+      const wayOpen = wayQ && Number(wayQ.ledgerCost) > 0 ? Number(wayQ.ledgerCost) : null;
       const m = wp !== null && wp !== undefined ? { net: Math.round(wp), hasPL: true } : monthOfWay(mode, runBy);
       /* A PRESS THAT CANNOT SUCCEED IS NOT RENDERED. The engine refuses a self-run launch without the free hours, and a
          manager launch with no manager picked, with a toast at the top of the page: on a phone the player pressed Open and
@@ -2471,7 +2538,7 @@ export function renderLaunchScreen(S, bp, uiState) {
              that column is not drawn, so the reason lands here instead of printing twice in the same row. */
           : company ? `<em class="bd-why">${num(ev.ownerHoursFree)} h free, not enough for it</em>` : '';
       return `<div class="bd-way">
-        <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo` : label)}</span>
+        <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo` : label)}${wayOpen !== null ? `<small class="bd-open-cost" style="display:block;opacity:.8">${money(S, wayOpen, country)} to open</small>` : ''}</span>
         ${company ? '' : (canRun
           ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}</span>`
           : `<em class="bd-why">${runBy === 'manager' ? 'No manager picked' : `${num(ev.ownerHoursFree)} h free, not enough for it`}</em>`)}
