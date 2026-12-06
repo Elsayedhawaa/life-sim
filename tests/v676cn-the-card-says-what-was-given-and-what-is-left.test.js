@@ -72,6 +72,9 @@ const fresh = () => {
   const prop = S.housing.properties.find(p => p.id === 'prop_84');
   const c = card(S);
   assert.ok(c.includes('Deposit held:'), 'the deposit line prints');
-  assert.match(c, /EGP\s*\.\s*Taken at a rent no longer on file/, 'the sentence after the figure starts with a capital: ' + c.slice(c.indexOf('Deposit held:'), c.indexOf('Deposit held:') + 140));
+  /* v676dj - a one-month deposit names its own signing rent, so the sentence after the figure now reads ", one month of the 4,308
+     EGP rent it was signed at" instead of "Taken at a rent no longer on file". The pin still asks that the figure is followed by a
+     sentence that starts with a capital, not run into it. */
+  assert.match(c, /EGP\s*,?\s*(One|one) month of the [\d,]+ EGP rent it was signed at/, 'the sentence after the figure starts with a capital: ' + c.slice(c.indexOf('Deposit held:'), c.indexOf('Deposit held:') + 160));
 }
 console.log('ok v676cn the card says what was given and what is left');
