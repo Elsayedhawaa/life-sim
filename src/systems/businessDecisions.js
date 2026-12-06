@@ -111,13 +111,15 @@
    ========================================================================== */
 
 import { rand, clamp } from '../core/rng.js';
-import { nextId, recordJournal, walletMove, companyStakeWorth } from '../core/schema.js';
+import { nextId, recordJournal, walletMove, companyStakeWorth, ensureExtendedState } from '../core/schema.js';
+import { computeBusinessMonthFull } from './businessMonthly.js';
 import { formatMoney } from '../data/countries.js';
 import { settlesFromCatalog } from './businessCatalog.js';
 import { demandChain, CONVERSION } from './companyDemandChain.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { industryForBusiness, businessMonthIndex, computeBusinessTax } from './businessEngine.js';
-import { monthlyMidSalary, averageMorale } from './businessStaff.js';
+import { monthlyMidSalary, averageMorale, hireBusinessEmployee, staffRolesForType, roleWageLocal } from './businessStaff.js';
+import { closeBusiness } from './businessEngine.js';
 
 export { computeBusinessTax }; /* re-exported so the coordinator's fold has it from this module too */
 
@@ -218,6 +220,9 @@ export function decisionIdsForType(typeId, group) {
   /* v594 - A FRUIT STALL'S DECISIONS STAY WITH THE FRUIT STALL. They sit in the food group, so every café, bakery and
      restaurant was offered morning wholesale runs, price boards, a regulars' box and bicycle delivery: fourteen decisions
      on a coffee shop, eight of them reading "nobody more". The trade gets its own list or none of theirs. */
+  /* v776 - the three ways out of a shop with nobody on the floor are offered on every trade, and they read as AVAILABLE only when
+     the shop is actually in that state (counterEmpty). */
+  for (const id of COUNTER_DECISIONS) if (!ids.includes(id)) ids.push(id);
   if (String(typeId || '') !== 'fruit_stall') return ids.filter(id => !String(id).startsWith('fruit_'));
   return ids;
 }
@@ -1578,6 +1583,112 @@ const DEFS = [
 ];
 
 export const DECISION_DEFS = DEFS;
+/* v776 RULING (parent, 6 Dec 2026): A SHOP WITH NOBODY ON THE FLOOR MUST ASK HIM A QUESTION.
+   A catalogue shop's item lines are bounded by the people on the floor - every line comes back bound "people" - so a shop with no
+   staff, whose owner's hours are committed elsewhere, sells nothing at all and still pays its rent and its named overhead lines every
+   month. Elsayed's Edinburgh shop did exactly that for seventeen months: revenue 0, costs 1,870 a month, and nothing ever asked him
+   anything. So at the first settled month in which such a shop takes nothing, three decisions appear on its own Decisions tab, each
+   priced, and the card says plainly what is happening, because that sentence is what makes the choice obvious.
+   GATED ON THE MONTH, NOT ON A FLAG: offered only while the shop has no staff, no manager, is not already run by its owner at the
+   counter, and took nothing in the month it last settled. A shop that is trading is never asked. */
+const COUNTER_DECISIONS = ['counter_hire', 'counter_close'];
+function counterEmpty(S, biz) {
+  if (!biz) return false;
+  if ((biz.staff || []).length > 0 || biz.manager) return false;
+  if (biz.ownerAtCounterV690 === true) return false;
+  const pl = biz.lastPL;
+  if (!pl) return false;
+  return (Number(pl.revenue) || 0) <= 0;
+}
+function counterFigures(S, biz) {
+  const pl = biz.lastPL || {};
+  return {
+    costs: Math.round(Number(pl.costs) || 0),
+    rent: Math.round(Number(pl.rent) || 0),
+    net: Math.round(Number(pl.profit) || 0),
+    repeat: Number(biz.repeatRate ?? 0.5)
+  };
+}
+function counterWage(S, biz) {
+  try {
+    const roles = staffRolesForType(biz.typeId) || [];
+    const role = roles[0] || 'barista';
+    return { role, wage: Math.round(roleWageLocal(S, role, biz.country || S.country, { typeId: biz.typeId }) || 0) };
+  } catch (e) { return { role: 'barista', wage: 0 }; }
+}
+const counterSentence = (S, biz) => {
+  const f = counterFigures(S, biz);
+  return "Nobody is on the floor, so this shop is billing you while it serves no customer: it took nothing last month and paid " + fmt(S, f.costs) + " to sit there.";
+};
+/* THE TRADE A HAND WOULD ACTUALLY RESTORE, MEASURED RATHER THAN PROMISED (parent, 6 Dec 2026). A shop's regulars are gone by the
+   time it reaches this card, so the trade a new hire brings back is not the trade the shop used to do. The card would be guessing if
+   it quoted the old figure, so the hire is tried on a copy of the save and the month it would settle is quoted instead - the same
+   preview a launch card runs, and for the same reason. Cached per month so a re-render cannot settle it twice. */
+function counterPreview(S, biz, mode) {
+  const key = String(businessMonthIndex(S)) + ':' + mode;
+  if (biz._counterPreview && biz._counterPreview.key === key) return biz._counterPreview;
+  let out = null;
+  try {
+    const copy = JSON.parse(JSON.stringify(S));
+    ensureExtendedState(copy);
+    const b2 = (copy.career.businesses || []).find(b => b && b.id === biz.id);
+    if (b2) {
+      const w = counterWage(S, biz);
+      hireBusinessEmployee(copy, b2, w.role);
+      copy.month = (Number(copy.month) % 12) + 1;
+      if (copy.month === 1) copy.year = (Number(copy.year) || 0) + 1;
+      const pl = computeBusinessMonthFull(copy, b2);
+      if (pl) out = { revenue: Math.round(Number(pl.revenue) || 0), profit: Math.round(Number(pl.profit) || 0), costs: Math.round(Number(pl.costs) || 0) };
+    }
+  } catch (e) { out = null; }
+  biz._counterPreview = { key, ...(out || {}) };
+  return biz._counterPreview;
+}
+DEFS.push(
+  {
+    id: 'counter_hire', group: 'counter',
+    label: () => "Put somebody on the floor",
+    cost: () => 0,
+    effectText: (S, biz) => {
+      if (!counterEmpty(S, biz)) return "Put a hand on the floor of this shop.";
+      const f = counterFigures(S, biz), w = counterWage(S, biz), pv = counterPreview(S, biz, 'hire');
+      const measured = (pv && pv.revenue != null)
+        ? " On the month it would settle it takes about " + fmt(S, pv.revenue) + " and " + (pv.profit >= 0 ? "makes " + fmt(S, pv.profit) : "loses " + fmt(S, -pv.profit)) + "."
+        : "";
+      return counterSentence(S, biz) + " A " + String(w.role).replace(/_/g, ' ') + " costs about " + fmt(S, w.wage) +
+        " a month and serves the floor again." + measured + " The trade comes back slowly, because the shop's regulars are down to " +
+        Math.round(f.repeat * 100) + " in 100: what a hand brings first is passing trade.";
+    },
+    available: (S, biz) => counterEmpty(S, biz) ? { ok: true } : { ok: false, reason: "This shop has somebody on the floor, or it is trading." },
+    apply(S, biz) {
+      const w = counterWage(S, biz);
+      const r = hireBusinessEmployee(S, biz, w.role);
+      if (!r || r.ok === false) return { ok: false, msg: (r && r.msg) || "The hire was refused." };
+      logDecision(S, biz, 'counter_hire', this.label(S, biz), "Hired a " + String(w.role).replace(/_/g, ' ') + " at " + fmt(S, w.wage) + " a month to serve the floor at " + biz.name + ", where it had been taking nothing.");
+      return { ok: true, msg: "Somebody is on the floor at " + biz.name + " from next month, at " + fmt(S, w.wage) + " a month." };
+    }
+  },
+  {
+    id: 'counter_close', group: 'counter',
+    label: () => "Close it",
+    cost: () => 0,
+    effectText: (S, biz) => {
+      if (!counterEmpty(S, biz)) return "Close this shop.";
+      const f = counterFigures(S, biz);
+      const value = Math.round(Number(biz.premises && biz.premises.valueLocal) || 0);
+      const lease = Math.round(Number(biz.premises && biz.premises.leaseMonthsLeft) || 0);
+      return counterSentence(S, biz) + " Shut it: the " + fmt(S, f.rent) + " of rent stops" +
+        (lease > 0 ? ", the lease has " + lease + " month" + (lease > 1 ? "s" : "") + " to run" : ", the lease has no months left on it") +
+        ", and the fit-out is worth about " + fmt(S, value) + ".";
+    },
+    available: (S, biz) => counterEmpty(S, biz) ? { ok: true } : { ok: false, reason: "This shop has somebody on the floor, or it is trading." },
+    apply(S, biz) {
+      const r = closeBusiness(S, biz, "Closed: it took nothing and had nobody on the floor.", {});
+      if (r && r.ok === false) return { ok: false, msg: r.msg || "The closure was refused." };
+      return { ok: true, msg: biz.name + " is closed." };
+    }
+  }
+);
 export function decisionDef(id) { return DEFS.find(d => d.id === id) || null; }
 
 /* ------------------------------------------------------------------ *
