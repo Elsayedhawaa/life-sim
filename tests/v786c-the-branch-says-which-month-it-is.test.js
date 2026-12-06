@@ -7,7 +7,7 @@ globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) 
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const { createBusiness } = await import('../src/systems/businessEngine.js');
 const { computeBusinessMonthFull } = await import('../src/systems/businessMonthly.js');
-const { renderBusinessWorkspace, renderBranchScreen } = await import('../src/ui/businessScreens.js');
+const { renderBusinessWorkspace, renderBranchScreen, renderLaunchScreen } = await import('../src/ui/businessScreens.js');
 const S = createNewLifeState({ country: 'gbr', seed: 11 }); ensureExtendedState(S);
 S.year = 2026; S.month = 4; S.player.age = 30; S.money.cash = 6e7;
 const biz = createBusiness(S, 'roastery_chain', 'R', { runBy: 'self', mode: 'full_time' }).biz;
@@ -38,6 +38,18 @@ S.month = 4; r = heroTile('growth'); assert.equal(r.tile, 'This month', 'the gro
     const money = flat(renderBusinessWorkspace(S, biz, 'money'));
     assert.ok(money.includes(cap + ' ') || money.includes(cap), 'money tab names ' + cap + ': ' + money.slice(0, 160));
     biz.isBranch = true; biz.parentBusinessId = 'biz_parent';
+  }
+  S.month = 4;
+}
+/* the launch screen's hero over his own settled business reads the same word */
+{
+  const { findVentureRow } = await import('../src/systems/businessEngine.js');
+  biz.isBranch = false; delete biz.parentBusinessId; biz.typeId = 'roastery_chain';
+  for (const [m, want] of [[4, 'This month'], [5, 'Last month'], [8, 'Last settled month']]) {
+    S.month = m;
+    const t = flat(renderLaunchScreen(S, { ...findVentureRow(S, biz.typeId), lastPL: biz.lastPL }, {}));
+    const got = (t.match(/(This month|Last month|Last settled month), April 2026/) || [])[1];
+    assert.equal(got, want, 'launch hero follows the record: ' + t.slice(0, 160));
   }
   S.month = 4;
 }

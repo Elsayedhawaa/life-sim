@@ -2351,7 +2351,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${licenceNote}
     ${company ? `<div class="bd-hero"><div><span>To open</span><strong>${money(S, openTotal, country)}</strong></div><em>Sells nothing until it is fitted out and opened</em></div>`
     : runsNow ? `<div class="bd-hero ${Math.round(pm.net) < 0 ? 'is-bad' : 'is-good'}">
-      <div><span>Last month, ${esc(monthName(pm.year, pm.month))}</span><strong>${signed(S, Math.round(pm.net), country)}</strong></div>
+      <div><span>${settledTense(S, pm, true).word}, ${esc(monthName(pm.year, pm.month))}</span><strong>${signed(S, Math.round(pm.net), country)}</strong></div>
       <em>${esc(['Trading', bp.city || S.city || ''].filter(Boolean).join(' · '))}</em>
     </div>`
     : (() => {
