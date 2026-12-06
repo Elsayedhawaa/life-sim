@@ -57,7 +57,8 @@ import { monthlyMidSalary } from './businessStaff.js';
 /* v2.14 merge: takeOverBusiness checks free hours against the capacity
    rule (businessCapacity.js owns the 70h week). Importing it here is
    cycle-free: businessCapacity imports only core/data, never this file. */
-import { managementCapacityInfo, unmanagedCardLine, hoursNeededForMode, businessIsManaged, ownerHoursForBusiness, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
+import { managementCapacityInfo, unmanagedCardLine, hoursNeededForMode, businessIsManaged, ownerHoursForBusiness, ownerIsInThatCountry, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
+import { counterRolesFor } from './businessCatalog.js';
 
 function managerWalletAmount(S,biz,amount){return Math.round(convertCurrency(amount,biz.figuresCurrency||biz.country||S.country,S.country,S.year));}
 function managerWalletMove(S,biz,amount,note){walletMove(S,managerWalletAmount(S,biz,amount),note,'business');}
@@ -1035,14 +1036,26 @@ export function renderManagerSectionHtml(S, biz) {
        left for says so in plain words instead of claiming 18 hrs/week. */
     const allocatedHours = ownerHoursForBusiness(S, biz);
     const needHours = hoursNeededForMode(biz.mode);
+    /* v810 - ON A SHOP ABROAD THE LINE DOES NOT OFFER FREE TIME. "It is unmanaged until you hire a manager or free up time" promised a
+       lever that does not exist for a shop in another country: his hours do not cross a border, and the note directly under this line
+       says so. The line keeps the state it can vouch for and drops the half that cannot happen; the note underneath carries the why. */
+    const abroadShop = !ownerIsInThatCountry(S, biz);
     const selfRunLine = !biz.ownerManaged ? 'nobody is running it.'
       : allocatedHours >= needHours ? `you run it yourself (${allocatedHours} hrs/week).`
-      : `you mean to run it yourself, but your week is full. No hours left for it (it needs ${needHours} hrs/week). It is unmanaged until you hire a manager or free up time.`;
+      : `you mean to run it yourself, but your week is full. No hours left for it (it needs ${needHours} hrs/week). It is unmanaged until you hire a manager${abroadShop ? '.' : ' or free up time.'}`;
+    /* v810 - THE HIRE THAT DOES NOT PUT ANYBODY ON THE FLOOR SAYS SO WHERE THE HIRE IS OFFERED. A manager runs the shop; it does not
+       stand behind the counter, so on a shop with nobody on the floor it costs a wage and serves no customer. Measured on his
+       Edinburgh: a manager alone left wanted 0, units 0, staffOnService 0 and added 2,534 a month. The counter rule is
+       counterRolesFor, the same one the month uses, so there is no second copy of "is anybody on the floor". */
+    const nobodyOnTheFloor = counterRolesFor(biz).length === 0;
+    const floorNote = nobodyOnTheFloor
+      ? `<div class="muted" style="margin-top:6px;">A manager runs the shop and does not stand behind the counter. With nobody on the floor, this hire costs a wage and serves no customer.</div>`
+      : '';
     return `<div class="biz-manager-section" style="margin-top:10px;">${head}
       <div class="muted">No manager, ${selfRunLine}</div>
       ${unmanagedNote}
       <div style="margin-top:6px;"><strong>Candidates for ${esc(biz.name)}</strong> (${esc(businessSizeTier(S, biz))} business, better managers want bigger businesses)</div>
-      ${rangeLine}
+      ${rangeLine}${floorNote}
       ${cands}${promo}${sueRow}</div>`;
   }
   const fx = applyManagerEffects(S, biz);

@@ -308,7 +308,7 @@ export function unmanagedCardLine(S, biz) {
        cheaper than a manager and also puts a person on the floor. */
     const decision = heads > 0
       ? ''
-      : 'The way out is to hire somebody behind the counter, put a manager in, or close it.';
+      : 'The way out is to hire somebody behind the counter, or close it.';
     return {
       speaks: true, heads, hoursNeeded: needHours, abroad,
       sentence: `Your own hours cannot reach this shop, because they do not cross a border. ${runsOn}${decision ? ' ' + decision : ''}`
@@ -316,7 +316,7 @@ export function unmanagedCardLine(S, biz) {
   }
   const decision = heads > 0
     ? `Running it yourself would take the ${needHours} hours a week it needs, or a manager would cover those hours and leave your week free for another shop.`
-    : `The way out is to hire somebody behind the counter, put a manager in, or work the ${needHours} hours a week yourself.`;
+    : `The way out is to hire somebody behind the counter, or work the ${needHours} hours a week yourself.`;
   return {
     speaks: true, heads, hoursNeeded: needHours, abroad,
     sentence: `None of your hours are on it. ${runsOn} ${decision}`

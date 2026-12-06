@@ -41,8 +41,9 @@ test('v808 an empty shop abroad is offered the cheapest way out first', () => {
   biz.staff = []; biz.employees = 0;
   const line = unmanagedCardLine(S, biz);
   assert.match(line.sentence, /nobody behind the counter, so it serves no customer/, 'it says nobody serves it: ' + line.sentence);
-  assert.match(line.sentence, /hire somebody behind the counter, put a manager in, or close it/,
-    'and offers the hire first, which is cheaper than a manager and also puts a person on the floor: ' + line.sentence);
+  assert.match(line.sentence, /hire somebody behind the counter, or close it/,
+    'and offers the hire, which is the only one of the two that puts a person on the floor: ' + line.sentence);
+  assert.doesNotMatch(line.sentence, /manager/, 'a manager alone serves nobody, so it is not offered as the way out: ' + line.sentence);
 });
 
 test('v808 a shop at home keeps the manager claim, because there it is true', () => {
@@ -56,8 +57,9 @@ test('v808 a shop at home keeps the manager claim, because there it is true', ()
   biz.staff = []; biz.employees = 0;
   const empty = unmanagedCardLine(S, biz);
   assert.match(empty.sentence, /nobody behind the counter, so it serves no customer/, 'and a shop with no hands says that: ' + empty.sentence);
-  assert.match(empty.sentence, /hire somebody behind the counter, put a manager in, or work the \d+ hours a week yourself/,
+  assert.match(empty.sentence, /hire somebody behind the counter, or work the \d+ hours a week yourself/,
     'and at home the owner\'s own hours are one of the ways out, with the verb and the person named: ' + empty.sentence);
+  assert.doesNotMatch(empty.sentence, /manager/, 'and no manager, for the same reason as abroad: ' + empty.sentence);
 });
 
 /* v809 - NO BRANCH ENDS ON A WORD THAT WANTS SOMETHING AFTER IT. "or your own hours would" read as a sentence that got cut off

@@ -137,14 +137,20 @@ function settleMonths(S, biz, months) {
   assert.match(man.basis, /not a trade measure/, 'the term says what it is not');
   assert.equal(shopLocationTerm('Cairo', 'egy'), null, 'a country with no reference reads no term rather than a borrowed one');
 
+  /* v810 - SIX HEADS, NOT FOUR, AND THE REASON IS THE PART-TIME CUT. v806 stopped charging the 0.6 part-time cut once somebody is
+     behind the counter, which raised this fixture's demand by 1/0.6. At four heads both cities now hit the counter cap before the
+     door does, and that cap is a figure about the rota, not about the street: both shops booked 15,185 with limit "service". The
+     assertion below is about the street term separating the two cities as they grow, so the fixture grows to six heads, where the
+     door binds again and the term has something to separate (Manchester 16,457 against Edinburgh 15,257, limit people). The model
+     is unchanged; the fixture was standing on a cut that no longer exists. */
   const rows = {};
   for (const city of ['Manchester', 'Edinburgh']) {
     const { S, biz } = loaded('gbr', city, 1998);
-    biz.staff = roster(4);
+    biz.staff = roster(6);
     rows[city] = settleMonths(S, biz, 3);
   }
   assert.ok(rows.Manchester.revenue > rows.Edinburgh.revenue,
-    `at four heads the two cities must not book the same month (Manchester ${rows.Manchester.revenue}, Edinburgh ${rows.Edinburgh.revenue})`);
+    `at six heads the two cities must not book the same month (Manchester ${rows.Manchester.revenue}, Edinburgh ${rows.Edinburgh.revenue})`);
   assert.ok(rows.Manchester.net > 0 && rows.Edinburgh.net > 0, 'and both cover their costs');
 }
 
