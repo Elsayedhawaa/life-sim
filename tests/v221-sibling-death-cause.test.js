@@ -19,6 +19,15 @@ const mk = (tier = 'very_wealthy') => { let S; for (let sd = 1; sd < 120; sd++) 
      settleNpcCompanyHoldings, which writes the owner-savings sentence for a company its owner founded. */
   for (const s of biz.staff) s.wageLocal = 12000;
   p.career.savingsLocal = 0; for (let i = 0; i < 6 && !biz.dead; i++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; settleNpcCompanyHoldings(S); p.career.savingsLocal = 0; }
-  assert.ok(biz.dead, 'it closed'); assert.match(biz.deathCause, /used up the owner's savings/); assert.doesNotMatch(biz.deathCause, /Inherited/);
+  /* v779 - THE SENTENCE MOVED BECAUSE THE ECONOMICS MOVED, AND THE NEW ONE IS THE TRUE ONE. This used to pin "months of losses used up
+     the owner's savings", which was the estate path's sentence: with the old anchor the stall opened with 49,439 of capital and lost
+     21,685 a month, so it survived on paper while the fixture drained the owner's savings to zero and the estate path killed it after
+     three misses. v768 anchored the floor factor at the trade's own 45 m2 shop instead of the 6 m2 stall, which cut a venture's launch
+     takings and its opening capital by 45/6 = 7.5 times for every unit size (measured, USA 2025: the 6 m2 fruit stall's launch takings
+     21,753 -> 2,753, the 250 m2 retail shop 1,977,583 -> 250,250). The stall now opens with capital it cannot cover a month of losses
+     with, so it dies with its capital gone - measured at death: capital 0, equity 0 - and the distress writer's sentence, "months of
+     losses that ate all its capital", is what actually happened. The savings sentence described something the fixture had already set
+     to zero. The founded-versus-inherited distinction this test exists for is unchanged and still asserted below. */
+  assert.ok(biz.dead, 'it closed'); assert.match(biz.deathCause, /ate all its capital/); assert.doesNotMatch(biz.deathCause, /Inherited/);
 }
 console.log('PASS v221-sibling-death-cause');
