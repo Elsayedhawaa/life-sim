@@ -2245,6 +2245,16 @@ function projectMonth(S, bp, mode, runBy) {
 /* ---------------------------------------------------------------- 6. the launch screen */
 /* THE MANAGER WAY NEEDS A MANAGER, AND THE SHORTLIST IS DRAWN ON A COPY. managerShortlist takes rng draws from the state it
    is handed, so asking it about his own save would move the game's dice every time the screen was drawn. */
+/* v808 - WHAT THE CARD SAYS WHEN NOTHING CAN BE OPENED. No figure, because there is no launch to read one from, and a number
+   nobody can press is the same class as a button that refuses silently. The sentence names the facts that are true, so the
+   player knows what would change the answer. */
+export function launchBlockerSentence({ hoursFree = 0, selfFullTimeOk = true, selfPartTimeOk = true, hasManager = true, shortText = '' } = {}) {
+  const why = [];
+  if (!selfFullTimeOk && !selfPartTimeOk) why.push(`${hoursFree} h free a week`);
+  if (!hasManager) why.push('no manager to run it');
+  if (shortText) why.push(`${shortText} more than he has`);
+  return why.length ? `No way to open this today: ${why.join(', ')}.` : 'No way to open this today.';
+}
 function launchManagers(S, ev) {
   try {
     const clone = cloneForPreview(S);
@@ -2305,6 +2315,13 @@ export function renderLaunchScreen(S, bp, uiState) {
   const firstStaff = quoteUsable ? Math.round(Number(districtQuote.payroll) || 0) : 0;
   /* the ledger total already carries the first month's rent and the onboarding wages, so they are named and not added again */
   const openTotal = openCost;
+  /* v808 - the facts that stop every way, in the order they stop him: his own hours, a manager, then the money. */
+  const openKnown = Number(openProj.ledgerCost) > 0 && Array.isArray(openProj.parts) && openProj.parts.length > 0;
+  const openShort = Math.max(0, Math.round((Number(ev.capitalLocal) || 0) - (Number(S.money.cash) || 0)));
+  const openBlocker = launchBlockerSentence({
+    hoursFree: ev.ownerHoursFree, selfFullTimeOk: ev.selfRunFullTimeOk, selfPartTimeOk: ev.selfRunPartTimeOk,
+    hasManager: !!mgrFirst, shortText: openShort > 0 ? money(S, openShort, country) : ''
+  });
   /* v572 - the districts this venture can open in, each priced at the door it would rent, so he picks the place and the
      month he is agreeing to on the same card. */
   const staffed = !company && districtQuote.ok
@@ -2481,12 +2498,22 @@ export function renderLaunchScreen(S, bp, uiState) {
       const where = districtQuote.ok && districtQuote.district ? districtQuote.district : '';
       const shown = where ? (pm ? Math.round(pm.net) : (headMonth ? headMonth.net : null)) : null;
       const verdict = shown === null ? '' : (shown < 0 ? 'Loses money' : 'Makes money');
+      /* v808 - A FIGURE NOBODY CAN PRESS IS NOT A PRICE. When none of the three ways can be launched there is no ledger to read,
+         so the hero has no number to carry and the old fallback printed one it had computed beside the launch instead: the only
+         figure on the card, at the one moment the shop is furthest from openable, and the one figure nothing else on the screen
+         could check. The hero says what is true instead, and names the facts that make it true. */
+      if (!openKnown) {
+        return `<div class="bd-hero">
+      <div><span>Not openable yet</span></div>
+      <em>${esc(openBlocker)}</em>
+    </div>`;
+      }
       return `<div class="bd-hero ${shown === null ? '' : (shown < 0 ? 'is-bad' : 'is-good')}">
       <div><span>To open</span><strong>${money(S, openTotal, country)}</strong></div>
       <em>${esc([verdict, where].filter(Boolean).join(' · '))}</em>
     </div>`;
     })()}
-    ${runsNow ? '' : openPartsNote}
+    ${runsNow || !openKnown ? '' : openPartsNote}
     ${company ? '' : `${(districtRows && !runsNow) ? `${sectionHead('Where it trades')}
     ${districtRows}` : ''}
     ${sectionHead(pmSettled ? 'The month that settled' : 'The month')}
