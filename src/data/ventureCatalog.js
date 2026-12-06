@@ -91,6 +91,30 @@ export function shopCeilingPerM2MonthV782(country) {
   if (!row || !(row.monthlyLocal > 0)) return null;
   return row.monthlyLocal / SHOP_OCCUPANCY_BAND_V782.mid;
 }
+/* v783 - THE CEILING IS A MEASUREMENT WHERE ONE EXISTS, AND THE SERVED FIGURE IS DERIVED FROM IT. Parent ruling, 6 Dec 2026:
+   the ceiling comes from sourced retail sales per square metre per year, directly, per country; rent over it is a diagnostic,
+   never an input. v782 derived the ceiling from rent / 0.12 for every country, which made the band an input.
+   SALES PER SQUARE METRE PER YEAR, measured:
+     USA 6,372 USD/m2/year - the midpoint of 451 to 733 USD per square foot a year, tenant sales reported by Tanger and Simon
+         Property Group, published by Shopify 2026. OUTLET AND MALL TENANT DATA: it is NOT the market the Manhattan prime
+         asking rent (283 USD/sq ft/year, REBNY H1 2025) was measured in, so rent over this ceiling is a MISMATCH to report, not
+         a ratio to tune.
+   Egypt and Britain: no readable sales per square metre was found (ONS FOI "revenue per employee by sector" returned no
+   figures; no Cairo source). Those countries keep the IMPLIED ceiling of v782, rent / band, and are labelled IMPLIED.
+   THE SERVED FIGURE per head is derived from the ceiling: ceiling per m2 x 45 m2 (the area the reference month is priced at) / the reference crew. The reference
+   crew is the model's own assumption (launchOpeningRoster at the reference floor) and is labelled one: it is NOT a sourced sales
+   per employee figure, none was read for any country. If one is found it replaces this derivation in its own commit. */
+export const SHOP_SALES_PER_M2_YEAR_V783 = {
+  usa: { perM2Year: 6372, year: 2026, currency: 'USD', basis: 'midpoint of a 451-733 USD/sq ft/year tenant sales band', source: 'Tanger and Simon Property Group tenant sales per square foot, published by Shopify 2026; outlet and mall tenants, not prime Manhattan' },
+};
+/* { perM2Month, basis: 'measured' | 'implied' } or null */
+export function shopCeilingPerM2V783(country) {
+  const c = String(country || '');
+  const m = SHOP_SALES_PER_M2_YEAR_V783[c];
+  if (m && m.perM2Year > 0) return { perM2Month: m.perM2Year / 12, basis: 'measured', source: m.source };
+  const implied = shopCeilingPerM2MonthV782(c);
+  return implied ? { perM2Month: implied, basis: 'implied', source: 'IMPLIED: sourced rent per m2 / ' + SHOP_OCCUPANCY_BAND_V782.mid + ' occupancy band; no sourced sales per m2 for this country' } : null;
+}
 export function referenceRotaFor(typeId, areaM2 = REFERENCE_ROTA_AREA) {
   /* v664 - a trade whose demand is not footfall has no reference rota: its opening roster is its own, as before v663. */
   if (!FOOTFALL_TRADES.has(String(typeId || ''))) return 0;

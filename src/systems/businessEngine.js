@@ -6,7 +6,7 @@ import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
-import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782 } from '../data/ventureCatalog.js';
+import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783 } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
 export { businessValuation } from '../data/businessValuation.js';
@@ -1571,23 +1571,32 @@ export const FLOOR_CAPACITY_HEADROOM = 1.10;
    floorServeCapacityLocal, the throughput per head times the heads the shop has, owner included. Takings are the lower of
    the two, and which one bound them is recorded, because a shop at its ceiling needs a bigger unit and a shop under it needs
    another pair of hands. A country with no sourced rent has no ceiling and keeps the crew figure alone. */
+export function shopCeilingForAreaV783(country, areaM2) {
+  const area = Number(areaM2) || 0;
+  const c = shopCeilingPerM2V783(country);
+  return c && area > 0 ? Math.round(c.perM2Month * area) : 0;
+}
 export function shopFloorCeilingLocalV782(S, biz) {
   if (!biz || biz.floorCapacityV687 !== true) return null;
-  const perM2 = shopCeilingPerM2MonthV782(biz.country || S.country);
-  const area = Number(biz.premises && biz.premises.areaM2) || 0;
-  if (!perM2 || !(area > 0)) return null;
-  return Math.round(perM2 * area);
+  const c = shopCeilingForAreaV783(biz.country || S.country, biz.premises && biz.premises.areaM2);
+  return c > 0 ? c : null;
 }
+/* v783 - the month's capacity record, in the chain shop's names (businessCatalog.js chain record): wantedUnits, unitsMonth,
+   serviceUnits, lostUnits, limit. The chain counts ITEMS; a single shop has no item ledger, so these are MONEY, local
+   currency a month, and `unit: 'money'` says so (chain rows carry 'items'). wantedUnits is the FLOOR CEILING here, not the
+   people the door brings. limit: 'floor' when the unit is full (needs a bigger unit), 'service' when the crew binds (needs
+   another pair of hands). */
 export function shopCapacityV782(S, biz) {
   if (!biz || biz.floorCapacityV687 !== true || settlesFromCatalog(biz.typeId)) return null;
   const ceiling = shopFloorCeilingLocalV782(S, biz);
-  const served = floorServeCapacityLocal(S, biz);
+  const perM2 = ceiling === null ? null : shopCeilingPerM2V783(biz.country || S.country);
+  const served = floorServeCapacityLocal(S, biz, perM2 ? { perM2Month: perM2.perM2Month } : null);
   if (ceiling === null && served === null) return null;
   const takings = Math.round(Math.min(ceiling === null ? Infinity : ceiling, served === null ? Infinity : served));
-  const bound = ceiling !== null && takings === Math.round(ceiling) ? 'floor' : served !== null ? 'crew' : null;
-  return { ceiling, served, takings, bound };
+  const bound = ceiling !== null && takings === Math.round(ceiling) ? 'floor' : 'service';
+  return { ceiling, served, takings, bound, unit: 'money', wantedUnits: ceiling, unitsMonth: takings, serviceUnits: served, lostUnits: ceiling === null ? 0 : Math.max(0, ceiling - takings), limit: bound, ceilingBasis: perM2 ? perM2.basis : null, ceilingSource: perM2 ? perM2.source : null, perHeadBasis: perM2 ? 'IMPLIED: ceiling per m2 x 45 m2 reference month / the model\'s reference crew (an assumption, not a sourced sales per employee)' : null };
 }
-export function floorServeCapacityLocal(S, biz) {
+export function floorServeCapacityLocal(S, biz, opts = null) {
   if (!biz) return null;
   const bp = findVentureRow(S, biz.typeId);
   if (!bp) return null;
@@ -1599,7 +1608,8 @@ export function floorServeCapacityLocal(S, biz) {
      hiring. Only the licensed cap reads this, so the shop cap below keeps the year's prices. */
   const refYear = biz.licensedHandsCapV696 === true ? (Number(biz.foundedYear) || Number(S.year) || 2026) : Number(S.year) || 2026;
   const pricing = ventureLocalPricing(refYear === Number(S.year) ? S : { country: biz.country || S.country, year: refYear }, bp);
-  const refDemand = Math.max(1, Number(pricing.revLocal) || 0);
+  /* v783 - where the country has a ceiling per m2, the reference month the crew is priced from is that ceiling over the reference floor, so the per-head figure depends on the country */
+  const refDemand = opts && opts.perM2Month > 0 ? Math.max(1, opts.perM2Month * REFERENCE_ROTA_AREA) : Math.max(1, Number(pricing.revLocal) || 0);
   let modelledHeads = 1;
   /* v690 - the reference crew is the crew the trade OPENS WITH at its reference floor. For a micro counter trade opened
      owner-run that is the owner alone (no hires), so the reference floor's door is served by one pair of hands and per-head
@@ -1805,8 +1815,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     : floorRefArea;
   /* v782 - THE CARD PRICES THE CEILING, NOT THE REFERENCE MONTH: the sourced rent per square metre over the sourced band,
      times the floor. Where the country has no sourced rent the trade keeps the floor factor it had. */
-  const ceilingPerM2V782 = shopCeilingPerM2MonthV782(launchCountryFor(S, bp, opts) || S.country);
-  const ceilingDoorV782 = ceilingPerM2V782 && Number(launchArea) > 0 ? Math.round(ceilingPerM2V782 * Number(launchArea)) : 0;
+    const ceilingDoorV782 = shopCeilingForAreaV783(launchCountryFor(S, bp, opts) || S.country, Number(launchArea) > 0 ? Number(launchArea) : modelledArea);
   const floorFactor = ceilingDoorV782 > 0
     ? Math.max(0.1, ceilingDoorV782 / Math.max(1, Number(ev.revLocal) || 1))
     : (bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id)))
@@ -2787,7 +2796,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        by side has to be able to tell */
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
-    revenue, floorCapacity, turnedAway, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
+    revenue, floorCapacity, turnedAway, capacity: (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) ? shopCapacityV782(S, biz) : null, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
     variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }
