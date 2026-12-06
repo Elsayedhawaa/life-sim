@@ -3,6 +3,7 @@ import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { COUNTRY_IDS } from '../src/data/countries.js';
 import { tradeSaleOffer, franchiseBusiness, franchiseThreshold } from '../src/systems/businessExits.js';
 import { assignCareerWork } from '../src/systems/careerWork.js';
+import { migrateBusinesses } from '../src/systems/businessEngine.js';
 
 /* v2.44 — business-exit buyers, franchisees and the aviation work event are
    country-flavored: a life outside Egypt never meets the Egyptian name
@@ -39,6 +40,8 @@ for (const c of COUNTRY_IDS) {
   for (let seed = 1; seed <= 40; seed++) {
     const S = life(c, seed * 977);
     const biz = bizFixture(); S.career.business = biz;
+    /* v766 - a hand-built record enters the session the way a save does. */
+    migrateBusinesses(S);
     const offer = tradeSaleOffer(S, biz, {});
     if (offer && offer.buyer) seen.add(offer.buyer);
   }
@@ -52,6 +55,8 @@ for (const c of COUNTRY_IDS) {
   for (let seed = 1; seed <= 40; seed++) {
     const S = life(c, seed * 131);
     const biz = bizFixture(); S.career.business = biz;
+    /* v766 - a hand-built record enters the session the way a save does. */
+    migrateBusinesses(S);
     const th = franchiseThreshold(S, biz);
     if (!th.ok) continue;
     const r = franchiseBusiness(S, biz, {});
