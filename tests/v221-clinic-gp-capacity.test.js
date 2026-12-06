@@ -28,7 +28,13 @@ import{hireBusinessEmployee}from'../src/systems/businessStaff.js';
    same clinic is +4,198. If the street volume is ever the thing that turns out to be wrong, that is the number to start
    from, and it is a volume to source, not a rent or a wage to bend.
    Nobody may clear this by tuning a sourced figure. If it goes green, it goes green because a source moved. */
-const PINNED={egy:{net:-14218,units:313,needs:343,brings:334}};
+/* v830 - THE PIN MOVES BECAUSE THE POWER LINE MOVED, AND ONLY THAT. The -14,218 was read before the CIBSE TM46 power row
+   (v830): measured on the same fixture, the only line that differs is utilities, 1,677 before and 986 now, 691 a month of
+   the 829 the pin was off by; the other 138 was already inside the 500 tolerance when the pin was written. Everything else
+   is identical to the pound - takings 71,142, wages 20,000, rent 36,000, other 16,539, card fees 1,423, repairs 3,600,
+   insurance 2,200, consultations 313. The loss is still the sourced truth the comment above describes; its size moved with
+   a sourced power row, not with a nudge. */
+const PINNED={egy:{net:-13389,units:313,needs:343,brings:334}};
 for(const c of['gbr','usa','deu']){
 const s=createNewLifeState({country:c,seed:5});ensureExtendedState(s);s.player.age=40;s.year=2026;s.month=1;s.money.cash=1e9;s.education.degrees=['medicine'];
 const b=createBusiness(s,'enterprise_clinic','C',{mode:'full_time'}).biz;companyAction(s,b,'niche',0);b.enterprise.progress=100;b.enterprise.stage='ready';b.enterprise.office=1;
