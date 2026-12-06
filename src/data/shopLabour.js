@@ -54,6 +54,22 @@ export const SALES_PER_LABOUR_HOUR = {
     date: '2019',
     kind: 'sourced',
   },
+  /* BRITAIN IS MODELLED FROM ITS OWN HOUSEHOLD-GOODS TRADE, AND THE BRACKET IS NAMED. Dunelm Group's Annual Report and preliminary
+     results for the 52 weeks to 28 June 2025 give total revenue of 1,771.0 million pounds and around 12,000 colleagues - 147,583
+     pounds of sales a person, 70.95 pounds of takings an hour over a 2,080-hour year. That is the right trade: a household-goods
+     retailer, not a grocer. Tesco's Annual Report 2025 gives 63.6bn of group sales and more than 340,000 colleagues, which is 90
+     pounds an hour, and it is the ceiling rather than the middle because food turns faster than furnishings; it corroborates the
+     order of magnitude and is not used as the rate. MODELLED, not SOURCED: one retailer's own accounts, in the trade, at the
+     conservative end of a 70.95 to 90 bracket.
+     https://corporate.dunelm.com/media/a05ozxqe/dunelm-fy25-prelim-results-final.pdf
+     https://www.tescoplc.com/media/ky0bfwpo/tesco_ar25_interactive.pdf */
+  gbr: {
+    rate: 1771.0e6 / 12000 / HOURS_PER_FULL_TIME_YEAR,
+    basis: 'MODELLED: Dunelm Group FY25 (52 weeks to 28 June 2025) total revenue 1,771.0 million pounds over around 12,000 colleagues - 147,583 pounds of sales a person, 70.95 pounds of takings an hour over a 2,080-hour year. Cross-checked against Tesco FY25 (63.6bn group sales, more than 340,000 colleagues, 90 pounds an hour), which is the ceiling because food turns faster than furnishings. One retailer, in the trade, at the conservative end of a 70.95 to 90 bracket.',
+    source: 'https://corporate.dunelm.com/media/a05ozxqe/dunelm-fy25-prelim-results-final.pdf',
+    date: 'FY25, 52 weeks to 28 June 2025',
+    kind: 'modelled',
+  },
   /* BRITAIN AND EGYPT HAVE NO ROW, AND THAT IS THE ROW. No published pair of retail sales and retail employment was reached for
      either, so their shops keep the payroll they had rather than wearing America's productivity or Germany's. The absence is
      stated here so the next reader knows it is a gap and not an oversight. */

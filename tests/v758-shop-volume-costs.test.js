@@ -40,6 +40,10 @@ test('every labour rate follows from the figures its basis names', () => {
   const usa = SALES_PER_LABOUR_HOUR.usa;
   assert.equal(Math.round(usa.rate * 100) / 100, Math.round(653943e6 / 15501300 / (HOURS_PER_FULL_TIME_YEAR / 12) * 100) / 100,
     'the American rate is Census retail sales over BLS retail employment over a 2,080-hour year');
+  const gbr = SALES_PER_LABOUR_HOUR.gbr;
+  assert.equal(Math.round(gbr.rate * 100) / 100, Math.round(1771.0e6 / 12000 / HOURS_PER_FULL_TIME_YEAR * 100) / 100,
+    'the British rate is Dunelm\'s FY25 revenue over its 12,000 colleagues over a 2,080-hour year');
+  assert.equal(gbr.kind, 'modelled', 'and it says it is modelled, not sourced: one retailer, at the conservative end');
   const deu = SALES_PER_LABOUR_HOUR.deu;
   assert.equal(Math.round(deu.rate * 100) / 100, Math.round((165000 / priceFactor('deu', 2019)) / HOURS_PER_FULL_TIME_YEAR * 100) / 100,
     'the German rate is 165,000 euros of 2019 money lifted to 2026 and divided by a 2,080-hour year');
@@ -54,7 +58,7 @@ test('every labour rate follows from the figures its basis names', () => {
 
 test('hours follow the takings and nothing else', () => {
   assert.equal(shopLabourHoursFor(0, 'usa'), null, 'a shop that took nothing takes no hours');
-  assert.equal(shopLabourHoursFor(1000, 'gbr'), null, 'a country with no row takes no hours from this file');
+  assert.equal(shopLabourHoursFor(1000, 'fra'), null, 'a country with no row takes no hours from this file');
   assert.equal(Math.round(shopLabourHoursFor(243400, 'usa')), 1000, 'a thousand hours of takings at the American rate');
 });
 
@@ -76,7 +80,7 @@ test('three per cent of the goods bought goes to handling, shrink and delivery',
 
 test('a country with no rate keeps the month it had, and says so', () => {
   assert.equal(shopLabourRowFor('egy'), null, 'Egypt has no labour rate');
-  assert.equal(shopLabourRowFor('gbr'), null, 'Britain has no labour rate');
+  assert.equal(shopLabourRowFor('fra'), null, 'France has no labour rate either');
   const pl = shopAt('egy', 'small').pl;
   assert.equal(pl.volumeLabour, 0, 'no volume labour is invented for Egypt');
   assert.equal(pl.volumeHandling, 0, 'and no handling line either');
