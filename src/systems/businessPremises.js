@@ -705,7 +705,12 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
         rentPerSqm: perSqm,
         rentIndex: Math.round(streetIndex * 100) / 100,
         rentDistrict: district || null,
-        rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate ? rate.source : 'a USD baseline for this unit kind, no per-sqm source for this city'),
+        /* v730 - THE BASELINE SAYS IT IS A BASELINE, IN THE FIRST WORD, AND CARRIES NO PLACE NAME THAT COULD BE MISTAKEN FOR A SOURCE.
+   A city with no published per-square-metre rent (Frankfurt and Stuttgart for shops, and the office and industrial uses of
+   several cities) keeps the USD figure it always had, and a shop may still open there: failing closed on a whole city removes
+   content the player can use, and a rent that says on the card it is an estimate is not the same as a number that looks real.
+   What the label must never do is read as though a survey produced it, so it opens with BASELINE ESTIMATE and names no city. */
+rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate ? rate.source : 'BASELINE ESTIMATE: no published rent per square metre for this city and this kind of unit, so the figure is the game\'s own baseline, converted at today\'s rate. It is not a survey.'),
         rentDistrictFallback: fam.use === 'shop' ? !ownRentRow : undefined,
         rentDistrictRow: ownRentRow ? { place: ownRentRow.place, low: rate.low, high: rate.high, date: ownRentRow.date, source: ownRentRow.source } : undefined,
         monthlyRentLocal: Math.round(convertCurrency(rentLocal, countryId, figuresCurrency, S.year)),

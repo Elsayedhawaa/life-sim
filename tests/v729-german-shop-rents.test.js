@@ -36,4 +36,13 @@ assert.ok(/neospaces/.test(small.rentBasis||''),'and the card says where the rat
 /* The Egyptian rows were already right; the source string now names the adverts they came from. */
 assert.ok(/Truhaus/.test(commercialFor('egy','new_cairo','shop').source),'the Cairo shop rent names its adverts');
 assert.equal(commercialFor('egy','new_cairo','shop').rentPerSqm,1286,'and carries the same rate it carried before');
+/* v730 - THE CITY WITH NO SOURCE KEEPS A RENT AND SAYS IT IS A BASELINE. A shop may still open in Frankfurt; what it must not
+   do is read a survey into a number nobody surveyed. The label opens with the word baseline and names no city. */
+const F=createNewLifeState({country:'deu',seed:5});ensureExtendedState(F);F.player.age=40;F.year=2026;F.month=1;F.money.cash=1e9;
+const fb=createBusiness(F,'enterprise_food','C',{mode:'full_time'}).biz;
+const frankfurt=listCommercialPremises(F,'Frankfurt','deu','deu','deu',fb).find(u=>u.areaM2===45);
+assert.ok(frankfurt,'a shop can still open in Frankfurt on the baseline');
+assert.ok(/^BASELINE ESTIMATE/.test(frankfurt.rentBasis||''),'and the card says baseline in its first words: '+frankfurt.rentBasis);
+assert.ok(!/Frankfurt|Berlin|Munich|Hamburg|Stuttgart/.test(frankfurt.rentBasis||''),'and names no city, so nothing reads as a source');
+assert.ok(/not a survey/.test(frankfurt.rentBasis||''),'and says plainly that it is not a survey');
 console.log('ok v729 german shop rents');
