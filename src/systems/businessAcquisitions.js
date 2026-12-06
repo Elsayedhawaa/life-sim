@@ -42,7 +42,7 @@ import{businessIllustration}from '../ui/businessVisuals.js';
    ========================================================================== */
 
 import { rand, randInt, clamp } from '../core/rng.js';
-import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/schema.js';
+import { nextId, recordJournal, noteRepair, walletMove, ensureExtendedState } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import {
@@ -90,6 +90,72 @@ function escHtml(str) {
    it is absent the hidden truth is rolled randomly, so a real game
    listing can hide something and a test listing can hide exactly one
    thing. */
+/* v766 - A LISTING STANDS IN ITS OWN CITY, IN ITS OWN TRADE'S KIND OF PLACE (parent ruling, 6 Dec 2026).
+   This asked the catalogue with no city and no trade and took the small shop it found, so every listing in a state carried the
+   same premises: four businesses in four cities, all reading one shop's label, rent and value. The unit is now resolved the way a
+   launch resolves it — in the listing's own city, for the listing's own trade, in the listing's own book currency — and the rung
+   that comes back first is the smallest unit that trade opens in. No draws are taken here, so nothing about the life shifts. */
+export function listingPremisesUnit(S, listing) {
+  try {
+    const country = (listing && listing.country) || S.country;
+    const city = listing && listing.city;
+    const book = (listing && listing.figuresCurrency) || country;
+    const units = (listCommercialPremises(S, city, country, book, { typeId: listing && listing.typeId, country }) || [])
+      .filter(u => u && u.kind === 'rented');
+    return units[0] || null;
+  } catch (_) { return null; }
+}
+/* One record shape for a listing's premises, whether it is generated or repaired, so the card and the P&L read one figure. */
+function listingPremisesRecord(S, listing) {
+  const unit = listingPremisesUnit(S, listing);
+  const country = (listing && listing.country) || S.country;
+  if (!unit) {
+    return houseBusiness(S, { typeId: listing.typeId, city: listing.city, country, figuresCurrency: (listing && listing.figuresCurrency) || country })
+      || { kind: 'unhoused', unitId: null, label: 'No premises', monthlyRentLocal: 0, conditionPct: 90 };
+  }
+  return {
+    kind: 'rented',
+    unitId: unit.unitId,
+    label: unit.label,
+    city: unit.city || (listing && listing.city) || null,
+    monthlyRentLocal: Number(unit.monthlyRentLocal) || 0,
+    conditionPct: unit.conditionPct || 90,
+    valueLocal: Number(unit.valueLocal) || 0,
+    rentedYear: Number(listing && listing.foundedYear) || S.year,
+    rentedMonth: Number(listing && listing.foundedMonth) || S.month || 1,
+    lastDecayYear: S.year,
+    leaseMonthsLeft: 12,
+    lastReviewYear: null,
+    lastReviewMonth: null,
+    pendingReview: null
+  };
+}
+/* A save written before this carried the one shop on every listing. The offer, the ask and the seller's claim are the seller's
+   and are left exactly as they were; what is corrected is where the business trades and what that costs a month, which is the
+   figure the card printed and the P&L will charge. No draw is taken, so nothing about the life shifts. */
+export function repairForSaleListingPremises(S) {
+  const list = S && S.career && S.career.forSaleListings;
+  if (!Array.isArray(list) || !list.length) return 0;
+  if (S.migrations && S.migrations.forSaleListingPremisesRepaired) return 0;
+  let fixed = 0;
+  for (const listing of list) {
+    try {
+      if (!listing || !listing.city) continue;
+      const next = listingPremisesRecord(S, listing);
+      const held = listing.premises || {};
+      if (String(held.unitId || '') === String(next.unitId || '')
+        && Number(held.monthlyRentLocal) === Number(next.monthlyRentLocal)
+        && String(held.city || '') === String(next.city || '')) continue;
+      listing.premises = next;
+      fixed += 1;
+    } catch (_) { /* one listing that cannot be placed does not stop the others */ }
+  }
+  S.migrations = { ...(S.migrations || {}), forSaleListingPremisesRepaired: true };
+  if (fixed > 0) {
+    noteRepair(S, `The businesses for sale were all listed from one shop in one city. Each now stands in a unit in its own city, at that city's rent. ${fixed} listing${fixed === 1 ? '' : 's'} corrected.`, 'for-sale-listing-premises');
+  }
+  return fixed;
+}
 export function makeForSaleListing(S, overrides = {}) {
   ensureExtendedState(S);
   const ventures = listAllBusinessVentures(S);
@@ -148,25 +214,9 @@ export function makeForSaleListing(S, overrides = {}) {
     history: []
   };
   seedStartingStaff(S, draft, 3);
-  /* Premises: a small rented shop from the game's own commercial
-     catalogue — the rent shown is the rent the P&L will charge. */
-  const shop = (listCommercialPremises(S) || []).find(u => u.unitId === 'comm_shop')
-    || (listCommercialPremises(S) || [])[0];
-  draft.premises = shop ? {
-    kind: 'rented',
-    unitId: shop.unitId,
-    label: shop.label,
-    monthlyRentLocal: shop.monthlyRentLocal,
-    conditionPct: shop.conditionPct || 90,
-    valueLocal: shop.valueLocal || 0,
-    rentedYear: draft.foundedYear,
-    rentedMonth: draft.foundedMonth,
-    lastDecayYear: S.year,
-    leaseMonthsLeft: 12,
-    lastReviewYear: null,
-    lastReviewMonth: null,
-    pendingReview: null
-  } : (houseBusiness(S, { typeId: draft.typeId, city: draft.city, country: draft.country || S.country, figuresCurrency: draft.figuresCurrency || S.country }) || { kind: 'unhoused', unitId: null, label: 'No premises', monthlyRentLocal: 0, conditionPct: 90 });
+  /* Premises: the unit a business of this trade is offered in this city, at this city's rent — the rent shown is the rent the
+     P&L will charge. */
+  draft.premises = listingPremisesRecord(S, draft);
 
   const wages = (draft.staff || []).reduce((sum, st) => sum + (Number(st.wageLocal) || 0), 0);
   const rent = Number(draft.premises?.monthlyRentLocal) || 0;

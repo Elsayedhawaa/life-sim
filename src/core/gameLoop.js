@@ -10,6 +10,7 @@ import{restoreAgingSignScene}from'../systems/mortalityModel.js';
 import{restoreScholarshipEndedScene}from'../systems/educationFunding.js';
 import{restoreBusinessFateScene}from'../systems/businessFate.js';
 import { migrateBusinesses, restoreBusinessMoveScene } from '../systems/businessEngine.js';
+import { repairForSaleListingPremises } from '../systems/businessAcquisitions.js';
 import { backfillIdentityRecords } from '../systems/identityRecords.js';
 import{restoreLandlordScene,reconcileLeaseRenewalScenes}from'../systems/propertyLandlord.js';
 import{restoreInformationScene}from'../systems/completeLifeSystems.js';
@@ -452,6 +453,10 @@ export function loadGameFromStorage() {
       /* A tenant's stored pay is read before the load repairs it, so the diary can say the old figure. */
       const tenantPayBefore = snapshotTenantPay(parsed);
       ensureExtendedState(parsed, { deferNotice: true });
+      /* v766 - THE BUSINESSES FOR SALE STAND IN THEIR OWN CITIES. A save written while every listing shared one shop is repaired
+         here, once: the offers and their asks are the sellers' and do not move, only where each business trades and its rent. */
+      let listingsPlaced = 0;
+      try { listingsPlaced = repairForSaleListingPremises(parsed); } catch (_) { /* the list opens as it was saved */ }
       /* v561 - A REPAIRED SAVE IS WRITTEN BACK. Loading repairs a business in memory: a home or a store becomes a real
          unit with a rent, a branch whose parent is gone goes back to the business it belongs to, and the stored manager
          record takes the roster row's name and wage. Without writing it back, the file on the device kept the home
@@ -483,7 +488,7 @@ export function loadGameFromStorage() {
         const goalsFixed = migrateGoalDoneFromStages(parsed);
         /* v676bl - the reach-out memories a save already carried twice are merged once, here, before the save is written back. */
         const memoriesMerged = migrateOneReachOutMemory(parsed);
-        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten || egyBaseMoved || egySeriesMoved || memoriesMerged) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten || egyBaseMoved || egySeriesMoved || memoriesMerged || listingsPlaced > 0) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
       } catch (_) { try { announcePropertyReprice(parsed); announceBookValue(parsed); } catch (__) {} }
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;
