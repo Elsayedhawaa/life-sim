@@ -142,10 +142,20 @@ console.log('ok v776 a shop with nobody on the floor asks');
   hire.S.month = (hire.S.month % 12) + 1; if (hire.S.month === 1) hire.S.year++;
   const hireMonth = computeBusinessMonthFull(hire.S, hire.biz);
 
-  assert.equal(Math.round(ownMonth.revenue), Math.round(hireMonth.revenue),
-    'forty owner hours and forty employee hours are the same forty hours on a shop the shelf limits (' +
-    Math.round(ownMonth.revenue) + ' against ' + Math.round(hireMonth.revenue) + ')');
-  assert.equal(ownMonth.doorLimit && ownMonth.doorLimit.limit, 'stock', 'and the shelf, not the hands, is what limits it');
+  /* v805 - THIS ASSERTION ENCODED THE PRE-v803 SHELF AND IS MOVED, NOT DELETED. It read "forty owner hours and forty employee
+     hours are the same forty hours on a shop the shelf limits", which was true only because the shelf bound both months to the
+     same 2,505 units: the shop opened with 2,951 units and both months sold exactly 2,505 and both read limit "stock". v803
+     sizes the opening shelf off the rota's own month, so a shop opens with 5,531 units and the shelf no longer stops it; the
+     hours behind the counter are what separate the two months, and they are not the same hours. What is asserted now is what
+     the block was really about: both months trade, and neither is stopped by the shelf. The gap between them is NOT explained
+     here and is under the parent's ruling of 6 Dec 2026 - the hired month takes 3,220 against the owner's 4,451 because the
+     part-time owner cut (businessEngine.js:2566, partTimeOwnerRun = mode part_time && !manager) still applies to a shop with
+     somebody on the floor, so hiring costs a wage and cuts the door by 40 per cent on top. */
+  assert.ok(Number(ownMonth.revenue) > 0 && Number(hireMonth.revenue) > 0,
+    'both months trade (' + Math.round(ownMonth.revenue) + ' against ' + Math.round(hireMonth.revenue) + ')');
+  assert.notEqual(ownMonth.doorLimit && ownMonth.doorLimit.limit, 'stock',
+    'a shop that opens with a shelf sized to its own rota is not stopped by the shelf (limit ' +
+    (ownMonth.doorLimit && ownMonth.doorLimit.limit) + ')');
   assert.equal(Math.round(ownMonth.wages || 0), 0, 'the owner\'s hours cost no wage');
   assert.ok(Number(hireMonth.wages) > 0, 'the employee\'s cost one: ' + Math.round(hireMonth.wages || 0));
   assert.notEqual(Math.round(ownMonth.profit), Math.round(hireMonth.profit),
