@@ -366,7 +366,7 @@ export const UNIT_FAMILIES = [
      prop_brokerage, audit_tax_firm, realestate and travel_agency - and each says so below and in the office family.
      The other three are single-format: a print shop on an office floor with no machines is not a print shop, and a
      consultancy behind a shop window is just a shop. */
-    id: 'shop', use: 'shop', label: 'Shop', for: ['shop', 'cafe', 'restaurant', 'bakery', 'roastery_chain', 'retail', 'retail_shop', 'mobile_shop', 'pharmacy', 'salon', 'barber', 'bookstore', 'fruit_stall', 'ecommerce', 'supermarket', 'gym', 'car_wash', 'pet_grooming', 'photo_studio', 'travel_agency', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'dental_center', 'vet_clinic', 'physio_clinic', 'diagnostic_lab', 'prop_brokerage', 'realestate'],
+    id: 'shop', use: 'shop', label: 'Shop', for: ['enterprise_food', 'enterprise_retail', 'enterprise_pharmacy', 'shop', 'cafe', 'restaurant', 'bakery', 'roastery_chain', 'retail', 'retail_shop', 'mobile_shop', 'pharmacy', 'salon', 'barber', 'bookstore', 'fruit_stall', 'ecommerce', 'supermarket', 'gym', 'car_wash', 'pet_grooming', 'photo_studio', 'travel_agency', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'dental_center', 'vet_clinic', 'physio_clinic', 'diagnostic_lab', 'prop_brokerage', 'realestate'],
     sizes: [
       { key: 'small', label: 'Small shop', areaM2: 45, levelCap: 4, desc: 'A street-level shop with a window and passing trade.' },
       { key: 'medium', label: 'Medium shop', areaM2: 90, levelCap: 6, desc: 'Twice the floor: more seats, more stock, more room to serve.' },
@@ -423,7 +423,7 @@ export const UNIT_FAMILIES = [
     ]
   },
   {
-    id: 'yard', use: 'industrial', label: 'Yard', for: ['enterprise_construction'],
+    id: 'yard', use: 'industrial', label: 'Yard', for: ['enterprise_construction', 'enterprise_manufacturing'],
     sizes: [
       { key: 'small', label: 'Small yard', areaM2: 180, levelCap: 4, desc: 'A workshop and a place to park the van.' },
       { key: 'medium', label: 'Medium yard', areaM2: 600, levelCap: 6, desc: 'A yard for materials, plant and more than one crew.' },
