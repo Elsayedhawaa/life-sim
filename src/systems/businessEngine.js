@@ -57,7 +57,7 @@ import { businessOverheads } from './businessOverheads.js';
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
 import { alignBusinessBooksToCountry } from './businessLegacy.js';
-import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId } from './businessCatalog.js';
+import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId, hasFrontage } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -272,6 +272,18 @@ export function listAllBusinessVentures(S) {
   return list;
 }
 
+/* v817 - WHAT A TRADE WITH NO FRONTAGE IS WORTH A MONTH, FROM ITS OWN ROW. The footfall anchor is turnover per head times the
+   trade's reference rota, and it returns 0 for a trade with no door (v664). A studio's row is its market: the monthly revenue
+   the trade is filed at (monthlyRevUsd2026, USD of 2026), converted by the one FX function the rest of this file uses, is what
+   that trade is worth a month at reference. No figure is invented here; it is the row's own. */
+function studioMonthlyDemandLocal(S, biz) {
+  try {
+    const row = findVentureRow(S, biz && biz.typeId);
+    const usd = Number(row && row.monthlyRevUsd2026) || 0;
+    if (!(usd > 0)) return 0;
+    return Math.round(convertCurrency(usd, 'usa', (biz && biz.country) || S.country, S.year));
+  } catch (_) { return 0; }
+}
 export function findVentureRow(S, typeId) {
   return listAllBusinessVentures(S).find(b => b.id === typeId) || null;
 }
@@ -2752,7 +2764,19 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const doorStreet = doorAnchoredV677 && anchorBaseLocal > 0
     ? shopLocationTerm(biz.city || biz.premises?.city, biz.country || S.country)
     : null;
-  const anchorMonthlyRevenue = doorStreet ? Math.round(anchorBaseLocal * doorStreet.term) : anchorBaseLocal;
+  /* v817 - A TRADE WITH NO FRONTAGE IS ANCHORED TO ITS OWN ROW, WHICH IS THE ONLY FIGURE THAT SAYS WHAT IT IS WORTH. The anchor
+     above is a footfall anchor and anchoredShopMonthlyDemand returns 0 for a trade with no door (v664: "no footfall, no anchor"),
+     so a software studio's month read no anchor at all: its audience was the sum of its catalogue's item weights times reach
+     times marketing, and its takings were those units at the items' own prices. Nothing in that sentence is the venture's row,
+     which is why the studio settled 50,629 EGP a year in Egypt against a row that says 9,500 USD a month, at -252 per cent.
+     A studio's row IS its market: the monthly revenue the trade is filed at, converted to the money being played, is what it is
+     worth at reference. The levers still move the month around it (reach, marketing, price, and the supplier quality the month
+     already applies), and the rota's service cap still sits on top. */
+  /* ONLY A TRADE WITH NO DOOR READS ITS ROW THIS WAY, and that is the catalogue's own hasFrontage rule, not a second copy of it.
+     Without the test this read a BOOKSTORE's row whenever the bookshop's footfall anchor came back empty, and the bookshop's
+     month moved: v221-viability-calibration caught it (bookstore warns, and it settles profitable). */
+  const rowAnchorLocal = (!hasFrontage(biz) && anchorBaseLocal <= 0) ? studioMonthlyDemandLocal(S, biz) : 0;
+  const anchorMonthlyRevenue = doorStreet ? Math.round(anchorBaseLocal * doorStreet.term) : (anchorBaseLocal || rowAnchorLocal);
   seedShelfIfNeeded(S, biz, () => {
     /* the same month, priced on a copy with nothing on the shelf: the units it would sell tell the seed how big the
        shop's trade is now. The copy is thrown away. */

@@ -200,13 +200,30 @@ export const VENTURE_CATALOG = [
     ],
   },
   {
+    /* v817 - THE STUDIO'S BASELINES ARE WHOLE UNITS A MONTH, BECAUSE A MONTH CANNOT SELL A THIRD OF A PROJECT. This file's rule is
+       that the catalogue reproduces the venture's monthly revenue and cost, and the studio's did not: it reproduced 9,500 USD of
+       revenue only by selling 0.33 of a web build and 0.17 of a mobile app a month, and a settled month sells whole units, so the
+       two projects rounded to nothing and the month kept only the retainers and the seats. Measured on the settled month at v816:
+       USA four heads, takings 5,053 against a row of 9,500, -478 per cent against a 14-26 band. A project is now priced as the
+       month of it that the row's own arithmetic implies, so every line sells at least one unit a month and the mix adds up to the
+       row:
+         web build        6,000 a build every three months  -> 2,000 a month, 1 a month, 2,400 minutes (a build's 7,200 / 3)
+         mobile app      14,000 a build every six months    -> 2,333 a month, 1 a month, 2,600 minutes (15,600 / 6)
+         analytics       1,800 x 0.8 a month                -> 1,467 a month, 1 a month, the same 1,200 minutes
+         support retainer and SaaS seats were already whole and are untouched
+       Revenue 2,000 + 2,333 + 1,900 + 1,800 + 1,467 = 9,500 USD a month, the row's own figure, and goods 800 + 1,000 + 640 + 360
+       + 572 = 3,372, which is the same monthly goods line the fractional mix charged, so the row's 5,900 still leaves 2,528 of
+       fixed cost and nothing about the trade's cost changed with the units. The analytics cost is 572 because 700 x (1,467/1,800)
+       is 570.5 and the month has to land on the row's own 3,372: it is the residual of that line, not a price chosen for a test.
+       The minutes are the same work as before, spread the same way, so the rota reads what it read. NOTHING WAS PRICED TO THE
+       BAND: the band is 14-26 and this is the row's arithmetic, and where it lands is where it lands. */
     ventureId: 'software_studio',
     items: [
-      { id: 'web_build',         label: 'Web build',           priceUsd2026: 6000,  unitCostUsd2026: 2400, baselineUnitsPerMonth: 0.33, prepMinutes: 7200,  elasticity: -0.8, prepRole: 'developer' },
-      { id: 'mobile_app_build',  label: 'Mobile app build',    priceUsd2026: 14000, unitCostUsd2026: 6000, baselineUnitsPerMonth: 0.17, prepMinutes: 15600, elasticity: -0.8, prepRole: 'developer' },
+      { id: 'web_build',         label: 'Web build',           priceUsd2026: 2000,  unitCostUsd2026: 800,  baselineUnitsPerMonth: 1,    prepMinutes: 2400,  elasticity: -0.8, prepRole: 'developer' },
+      { id: 'mobile_app_build',  label: 'Mobile app build',    priceUsd2026: 2333,  unitCostUsd2026: 1000, baselineUnitsPerMonth: 1,    prepMinutes: 2600,  elasticity: -0.8, prepRole: 'developer' },
       { id: 'support_retainer',  label: 'Support retainer',    priceUsd2026: 950,   unitCostUsd2026: 320,  baselineUnitsPerMonth: 2,    prepMinutes: 720,   elasticity: -0.7, prepRole: 'developer' },
       { id: 'saas_seats',        label: 'SaaS seats',          priceUsd2026: 45,    unitCostUsd2026: 9,    baselineUnitsPerMonth: 40,   prepMinutes: 18,    elasticity: -1.3, prepRole: 'developer' },
-      { id: 'analytics_retainer', label: 'Analytics retainer', priceUsd2026: 1800,  unitCostUsd2026: 700,  baselineUnitsPerMonth: 0.8,  prepMinutes: 1200,  elasticity: -0.7, prepRole: 'developer' }
+      { id: 'analytics_retainer', label: 'Analytics retainer', priceUsd2026: 1467,  unitCostUsd2026: 572,  baselineUnitsPerMonth: 1,    prepMinutes: 1200,  elasticity: -0.7, prepRole: 'developer' }
     ],
   },
   {

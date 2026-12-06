@@ -345,10 +345,16 @@ export function displayCatalogFor(typeId) {
    carry the same item), exposed so the mishap table can ask whether a person's absence can reach the counter at all: a
    roastery's counter is its chefs and waiters, a shop whose items are rung up is its cashiers, and a cleaner's week off
    moves nothing. */
+/* v817 - WHICH TRADES HAVE A DOOR, IN ONE PLACE. A frontage is what a shop has and a trade that sells its own time does not: a
+   cafe, a pharmacy, a bookshop catch the people who walk past, and a software studio has no pavement to stand on. That one fact
+   decides three things now - whose counter the staff are on, whether the month keeps a shelf, and whether the trade is anchored
+   to its row or to its district - so it is one exported rule rather than a comparison copied into each of them. A second trade
+   with no door joins this line. */
+export function hasFrontage(biz) { return !!biz && biz.typeId !== 'software_studio'; }
 export function counterRolesFor(biz) {
   const c = getVentureCatalog(biz && biz.typeId);
   if (!c || !Array.isArray(c.items)) return [];
-  const frontage = biz.typeId !== 'software_studio';
+  const frontage = hasFrontage(biz);
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   const out = new Set();
   for (const role of new Set(c.items.map(i => itemRoleFor(biz.typeId, i.prepRole || 'staff')))) {
@@ -435,7 +441,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const load = items.reduce((a, x) => a + x.weight * x.load, 0) / weightSum;
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   const ownerMinutes = Math.max(0, Number(ownerHoursPerWeek) || 0) * WEEKS_PER_MONTH * 60;
-  const frontage = biz.typeId !== 'software_studio';
+  const frontage = hasFrontage(biz);
   const shortages = [];
   let serviceUnits = Infinity;
   let bindLoad = 0, bindHours = 0;
@@ -499,7 +505,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      catalogue base, and marketing moves the rest. The floor is on the audience, not on revenue, so a studio that
      sells nothing still earns nothing — it just is not invisible. */
   const reach = 0.3 + 0.7 * demandIndex;
-  const audience = Math.round(weightSum2 * reach * (1 + .3 * marketing));
+  let audience = Math.round(weightSum2 * reach * (1 + .3 * marketing));
   /* v656 - THE DOOR'S LEVEL IS THE TRADE'S OWN TURNOVER PER HEAD, NOT THE DISTRICT'S POPULATION. The door used to be
      set by the catchment alone (1 in 100 residents walking past times the conversion), so a shop's trade had nothing to
      do with what the trade actually turns over per person, and a two-person roastery booked a month that could not pay
@@ -513,6 +519,49 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const weightAll = items.reduce((a, x) => a + Math.max(0.01, x.weight || 1), 0);
   const avgItemPrice = items.reduce((a, x) => a + x.price * Math.max(0.01, x.weight || 1), 0) / Math.max(0.01, weightAll);
   const { anchorFootfallDay, anchorUnitsCap } = anchoredDoor({ anchorMonthlyRevenue: anchorRevenue, avgItemPrice, country: biz.country || ctx.country });
+  /* v817 - THE AUDIENCE OF A TRADE WITH NO DOOR IS ITS ROW'S WORTH, NOT ITS ITEM WEIGHTS. Every item weight summed, times reach,
+     times marketing, is a count of catalogue units: it has nothing in it that knows what the trade is worth, which is why the
+     software studio settled 50,629 EGP a year in Egypt against a row of 9,500 USD a month, at -252 per cent against a 14-26 band.
+     A trade with no frontage is anchored to its row's monthly revenue (businessEngine passes it as anchorMonthlyRevenue now), and
+     the levers still move the month around that anchor, which is what stops it becoming a fixed payout:
+       reach          reputation and demand index, unchanged from the footfall path (a new studio reaches three in ten)
+       marketing      the marketing and sales heads on the payroll, unchanged (1 + 0.3 a head)
+       price          the catalogue's own per-item elasticity, applied once, in the ledger: the anchor below sets the units at
+                      the catalogue's base prices and the ledger is what moves them when a price is changed, so a dearer item
+                      sells fewer units and leaves more on each one
+       supplier       the supplier quality and a missed delivery still multiply the wanted units below, as they do for a shop
+       the rota       the service cap is applied after all of it, so a studio still cannot hand over more than its people can
+     The price response is NOT re-derived here. The first cut of this anchor multiplied the audience by the price ratio to the power
+     -0.6 and the ledger then applied each item's own elasticity on top of it, so a tenth on the price moved the month twice: the
+     studio's takings FELL 3.7 per cent when it raised its prices, which is a lever pointing the wrong way. The catalogue's own
+     elasticity is the one price response this file already has, every shop reads it, and the anchor sets the units at base prices
+     and lets it act. The anchor is the row's figure, and nothing here reads a settled month, so no history is rewritten. */
+  const baseAvgPrice = items.reduce((a, x) => a + (Number(x.basePrice) || 0) * Math.max(0.01, x.weight || 1), 0) / Math.max(0.01, weightAll);
+  /* THE LEVERS AROUND A NO-DOOR ANCHOR, AND WHY THEY ARE NOT THE FOOTFALL REACH. reach above is 0.3 + 0.7 x demandIndex, and
+     demandIndex is the trade's own takings over its own base, so a studio with no history reaches three in ten of its base and
+     can only climb as its own takings build the index. That is right for a shop whose base is a catchment: nobody walks into a
+     shop that opened last week. It is wrong for a trade with no door, because its base is not a catchment, it is the trade's own
+     filed revenue, and the fixed point of that loop is the row itself reached only in the limit: measured on this branch the
+     Egypt studio sat at 30 per cent of its row for its whole first year, -146 per cent against a 14-26 band.
+     So a no-door trade opens AT its row, not at a third of it: 0.85 at no trading history (a trade nobody has heard of sits a
+     seventh under its filed revenue), 1.0 at reference, and marketing and sales heads on the payroll add 30 per cent each. The
+     ASSUMPTIONS are the 0.85 and the 0.3 a head; the anchor itself is the row's own figure, read nowhere else. */
+  /* QUALITY, FOR A TRADE WITH NO SHELF TO PUT IT ON. A shop's quality reaches its month through the supplier it buys on, and
+     this file's only supplier record is the coffee house, so a studio's quality was the one lever the anchor could not move: the
+     team's skill was computed above and read by the frontage chain alone, and hiring a better developer changed nothing but the
+     wage bill. The rule used here is the file's own, from businessQualityMult: each ten points of quality is one per cent more
+     demand, and 50 (the standard house) is 1.00, so a team at the trade's ordinary skill reads exactly the anchor and a better
+     one reads above it. The size is the shop rule and it is small on purpose; if a professional trade's quality should count for
+     more than a shop's, that is a ruling and a source, not a number moved to make a margin. */
+  const skillLeverage = 1 + (Math.max(0, Math.min(100, Number(skill) || 50)) - 50) / 1000;
+  const noDoorLeverage = (1 + 0.3 * marketing) * (0.85 + 0.15 * Math.max(0, Math.min(1, Number(demandIndex) || 0))) * skillLeverage;
+  const anchoredAudience = anchorRevenue > 0 && baseAvgPrice > 0
+    ? Math.round((anchorRevenue / baseAvgPrice) * noDoorLeverage)
+    : 0;
+  /* A NO-DOOR TRADE ONLY. This override first shipped without the frontage test and moved a BOOKSTORE's month: a shop with a door
+     keeps its footfall audience, which is what its district, its frontage and its conversion are for, and only a trade with no door
+     takes its audience from its row. Caught by v221-viability-calibration (bookstore warns, and it settles profitable). */
+  if (!frontage && anchoredAudience > 0) audience = anchoredAudience;
   /* v663 - THE CAP IS THE ROTA. The service cap was built from each role's own load, and those loads came out so large that
      two people on the payroll booked a full 45 m2 cafe's month (measured: 2 heads 214,409, 8 heads 210,282), so a player
      could staff a counter with two and sell as if eight were behind it. What one person hands over in a month is
@@ -565,6 +614,14 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const wantedUnits = Math.round((frontage ? (rushCapped ? Math.max(0, Math.round(rushUnits)) : doorUnits) : audience) * supplierQuality * supplierShort);
   /* once a shop has a shelf it keeps one: an empty shelf is a shop that cannot sell, not a shop without stock */
   const hasShelf = !!biz.shelf && Object.keys(biz.shelf).length > 0;
+  /* v817 - WHICH TRADES HAVE A SHELF, AND WHY. A shelf is a thing a customer takes away: a cafe's cups, a shop's stock, a
+     pharmacy's boxes. A trade with no frontage sells its own time and its own product, so it has nothing on a shelf to run out
+     of, and applying the shop rule to it is how the software studio came to read limit "stock" and sell 115 units of a 729-unit
+     month off an empty shelf: it was being told to restock a shop it does not have. THE LIST IS THE FRONTAGE FLAG ABOVE, which
+     is one line (biz.typeId !== 'software_studio'): frontage trades hold stock, a trade with no frontage does not. Every other
+     trade that settles from a catalogue - logistics, community_pharmacy, the professional trades - has premises and a shelf, and
+     keeps the stock rule. If a second no-door trade is ever added, it joins that flag, not a second list. */
+  const hasStock = hasShelf && frontage;
   const stockBefore = {};
   for (const it of items) stockBefore[it.id] = Math.max(0, Number(it.stock) || 0);
   /* v615 - WHAT THE SHELF LOSES, AND THE BAD BATCH SIZED ON THIS MONTH'S OWN TAKINGS. A bad batch is proposed as points of
@@ -577,7 +634,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      its own hours and its own share of the month's demand; the rows come back together in the catalogue's order. */
   /* a shop opened before v635 settles as it always did: one pool of minutes for every item */
   const settlePooled = rate => settleItemLedger({ version: 1, lastMonth: null, lastResult: null, items: items.map(x => ({ ...x, history: [] })) },
-    { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: hasShelf, spoilageRate: hasShelf ? rate : 0 });
+    { month: 0, capacity: Math.max(0, serviceUnits * load), demand: wantedUnits, workforceFactor: 1, stocked: hasStock, spoilageRate: hasStock ? rate : 0 });
   const settleWith = rate => {
     if (!biz.itemMinutesV635) return settlePooled(rate);
     const roles = [...new Set(items.map(x => x.role))];
@@ -589,14 +646,14 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
       cum += wantedUnits * mine.reduce((a, x) => a + x.weight, 0) / mixW;
       const demand = Math.max(0, Math.round(cum) - given); given += demand;
       const got = settleItemLedger({ version: 1, lastMonth: null, lastResult: null, items: mine.map(x => ({ ...x, history: [] })) },
-        { month: 0, capacity: Math.max(0, roleHave[role] || 0), demand, workforceFactor: 1, stocked: hasShelf, spoilageRate: hasShelf ? rate : 0 });
+        { month: 0, capacity: Math.max(0, roleHave[role] || 0), demand, workforceFactor: 1, stocked: hasStock, spoilageRate: hasStock ? rate : 0 });
       rows.push(...got.rows);
     }
     return { rows: rows.sort((a, b) => items.findIndex(x => x.id === a.id) - items.findIndex(x => x.id === b.id)) };
   };
   const baseRate = shelfSpoilageRate(biz.typeId) + Math.max(0, Number(levers.spoilageAdd) || 0);
   let settled = settleWith(baseRate);
-  const batchPoints = hasShelf ? Math.max(0, Math.min(BAD_BATCH.maxPoints, Number(levers.batchPoints) || 0)) : 0;
+  const batchPoints = hasStock ? Math.max(0, Math.min(BAD_BATCH.maxPoints, Number(levers.batchPoints) || 0)) : 0;
   if (batchPoints > 0) {
     const shelfWorth = items.reduce((a, x) => a + (Number(x.stockValue) || 0), 0);
     const takings = settled.rows.reduce((a, r) => a + (Number(r.revenue) || 0), 0);
@@ -656,8 +713,8 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   for (const r of settled.rows) {
     shelfAfter[r.id] = Math.max(0, Math.round((stockBefore[r.id] || 0) - (Number(r.units) || 0) - (Number(r.expired) || 0) + (Number(r.received) || 0)));
   }
-  return { shelfAfter, shelfRate: hasShelf ? shelfSpoilageRate(biz.typeId) : 0,
-    revenue: Math.max(0, Math.round(revenueExact)), cogs: Math.round(cogsExact), spoilage: hasShelf ? Math.round(spoilageExact) : null, cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
+  return { shelfAfter, shelfRate: hasStock ? shelfSpoilageRate(biz.typeId) : 0,
+    revenue: Math.max(0, Math.round(revenueExact)), cogs: Math.round(cogsExact), spoilage: hasStock ? Math.round(spoilageExact) : null, cogsDelta: cogsExact - cogsDefault, demandIndex: Math.round(demandIndex * 1000) / 1000,
     items: outItems, bestSellerId: best && best.revenue > 0 ? best.id : null, capacity: shortages,
     chain: { ...chain, wantedUnits, unitsMonth: soldUnits, serviceUnits: servedUnits, lostUnits: Math.round(lostUnits), limit: limitWord, frontage,
       itemsPerHour: load > 0 ? Math.round(60 / load) : null, mixMinutes: Math.round(load * 100) / 100,
