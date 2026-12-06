@@ -85,6 +85,18 @@ const monthShort = m => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug',
 /* The settled month by name: "April 1997". A card that says only "Last month" cannot be checked against the ledger. */
 const monthName = (y, m) => `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Math.max(0, Math.min(11, (Number(m) || 1) - 1))]} ${Number(y) || ''}`.trim();
 
+/* v786c - ONE OWNER FOR "THIS MONTH" OR "LAST MONTH" OVER A SETTLED RECORD. The tense follows the record's month against the
+   calendar: a settled month that is the current month is "This month", the month before is "Last month", anything older is
+   "Last settled month". The branch hero used to print "Last month, September 1998" and its tile "Last month" over the same
+   record the workspace hero called "This month, September 1998": one record under two labels. */
+function settledTense(S, pl, hasPL) {
+  if (!hasPL || !pl) return { word: 'Last month', isThis: false, isLast: true, has: false };
+  const nowIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+  const plIdx = (Number(pl.year) || 0) * 12 + (Number(pl.month) || 1);
+  const isThis = plIdx === nowIdx, isLast = plIdx === nowIdx - 1;
+  return { word: isThis ? 'This month' : isLast ? 'Last month' : 'Last settled month', isThis, isLast, has: true };
+}
+
 const TABS = [['overview', 'Overview'], ['money', 'Money'], ['team', 'Team'], ['products', 'Products'], ['places', 'Places'], ['growth', 'Growth'], ['more', 'More']];
 
 function tabsHtml(biz, area, extra = []) {
@@ -1462,14 +1474,14 @@ function capitalIn(S, biz) {
    left printing the parent's cards; it comes back with the desk behind it. */
 function branchGrowthHtml(S, branch) {
   const country = branch.country || S.country;
-  const { net, hasPL } = monthOf(S, branch);
+  const { net, hasPL, pl } = monthOf(S, branch);
   const cap = businessLevelCap(branch);
   const atCap = Number.isFinite(cap) && branch.level >= cap;
   return `
     <div class="bd-tiles">
       ${tile('Level', Number.isFinite(cap) ? `${branch.level}/${cap}` : String(branch.level))}
       ${tile('Repeat customers', `${Math.round((Number(branch.repeatRate) || 0) * 100)}%`)}
-      ${tile('Last month', hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
+      ${tile(settledTense(S, pl, hasPL).word, hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
       ${tile('Capital in', money(S, capitalIn(S, branch), country))}
     </div>
     ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling for this unit. A bigger one lifts it.</div>` : ''}
@@ -1840,7 +1852,7 @@ function renderBranchArea(S, branch, area) {
   if (area.startsWith('more')) return moreHtml(S, branch, area);
   const units = Array.isArray(pl?.items) ? pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0) : 0;
   return `<div class="bd-tiles">
-      ${tile('Last month', hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
+      ${tile(settledTense(S, pl, hasPL).word, hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
       ${tile('Takings', hasPL ? money(S, net.revenue, country) : '—')}
       ${tile('People', num(staff))}
       ${tile('Rent', money(S, branchRentNow(branch, pl), country))}
@@ -1924,7 +1936,7 @@ export function renderBranchScreen(S, parent, branch, area = 'overview') {
       <h2>${esc(businessLineLabel(branch))}</h2>
       <p class="bd-meta">${esc([branch.city || '', branchKindWord(branch), 'Branch'].filter(Boolean).join(' · '))}</p>
     </div>
-    <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}"><div><span>${hasPL && pl ? `Last month, ${esc(monthName(pl.year, pl.month))}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net, country) : '—'}</strong></div></div>
+    <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}"><div><span>${hasPL && pl ? `${settledTense(S, pl, hasPL).word}, ${esc(monthName(pl.year, pl.month))}` : 'No month settled yet'}</span><strong>${hasPL ? signed(S, net.net, country) : '—'}</strong></div></div>
     ${blockedRoleParts(branch).length ? `<button class="bd-alert" data-action="biz-tab" data-area="team">${esc(capFirst(blockedRoleParts(branch).join(', and ')))}</button>` : ''}
     ${runFromNoteHtml(S, branch)}
     ${tabsHtml(branch, area)}
