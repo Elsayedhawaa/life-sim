@@ -27,9 +27,11 @@ each country's money at purchasing power. That is right for a tradable good and 
 local margins. It is the same fault as item one with a smaller footprint: it makes a dollar item out of a pound item, where the
 sourcing should make a dollar item out of a dollar shop.
 
-**3. The floor is a kiosk.** The game's smallest premises is 45 square metres. A household-goods shop is 100 to 400 square metres,
-so the default retail shop is a fifth to a ninth of a real one, and the volume that follows from it is a fifth to a ninth of a real
-shop's. A country-sourced volume rate and a real shop's floor are two different fixes for the same loss, and the second is cheaper.
+**3. The floor was a kiosk, and is not any more.** Every seller rented the shop family, whose smallest unit is 45 square metres, so
+a household-goods shop stood in a kiosk and carried a kiosk's stock. v750 gave retail its own family: 250, 500 and 750 square
+metres, anchored on Dollar General's own report of a 7,500 square foot store, with rent following the metres. That change alone
+took a 250 square metre shop from 8,450 to 46,945 dollars of takings in America and from -11,096 to -2,160 of profit. It did not
+close the American gap: the shop still loses 4.6 per cent of its takings, and that remainder is items one and two, not the floor.
 
 **4. The venture row's headline is generous by 6.5 per cent.** The venture row's reference revenue for an Egyptian retail trade is
 501,859 pounds; the catalogue month at the same volume is 469,000. The two figures will be found side by side by anyone reading the
