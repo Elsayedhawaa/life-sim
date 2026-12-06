@@ -909,7 +909,9 @@ export function launchMonthPreview(S, bp, opts = {}) {
          no loss for a shop that settles near -46,000 a month in Egypt. Footfall trades are built the way the press builds them
          (launchOpeningRoster is the one owner of the heads, hired inside createBusiness) on this throwaway copy of the state,
          and settle the steady month (repeat rate 0.83, the same figure forecastSteadyMonth quotes) with no weather draw. */
-      preview: !FOOTFALL_TRADES.has(String(bp.id))
+      /* v790 - a caller may ask for the month the press builds (pressBuild), which is what the loss-risk warning needs; the
+         card's estimate keeps the preview build it has always used. */
+      preview: opts.pressBuild === true ? false : !FOOTFALL_TRADES.has(String(bp.id))
     });
     if (!res || !res.ok) return null;
     const biz = temp.career.businesses[temp.career.businesses.length - 1];

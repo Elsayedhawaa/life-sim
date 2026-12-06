@@ -707,6 +707,17 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
          pairing is right for both: when there is a manager month, the card quotes its takings beside its costs. The
          underlying margins are untouched; this only stops the card comparing two different owners. */
       if (qMgr && Number(qMgr.revenue) > 0) result.expectedRevFullTimeHome = qMgr.revenue;
+      /* v790 - THE LOSS-RISK WARNING ASKS THE MONTH THE PRESS CREATES, AND ASKS IT ONCE. The estimate above is a preview build
+         (v668 built the footfall shops the way the press builds them and left every other trade on `preview: true`), and the two
+         builds do not hire the same crew: measured on the tutoring centre (USA 2025, part-time, manager-run) the preview month
+         carries 3 staff and 35,352 of costs while the month the press actually creates carries 6 staff and 15,943. So the warning
+         compared a preview's cost against a preview's takings and called a shop that settles at +17,633 a loss. It now asks the
+         press's own month for BOTH numbers, so it cannot be pulled apart by an estimate: the question is whether the month the
+         press creates spends more than it takes, and it is answered on that month alone. The card's estimate is untouched. */
+      try {
+        const qPress = quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1, pressBuild: true });
+        if (qPress) result.pressManagerMonth = { revenue: Number(qPress.revenue) || 0, costs: Number(qPress.costs) || 0, net: Number(qPress.net) || 0 };
+      } catch (_) { /* a quote that cannot be taken leaves the warning on the estimate it had */ }
     }
   }
   /* v640 - A TECH FOUNDER'S CARD QUOTES THE MONTH IT WILL SETTLE. A staged venture kept the household estimate path above, so the card said 546 a month where the month charged 785 (the cloud line was never on it). The costs now come from the same opening month the other ventures are quoted from, in the launch's own room, so the card and the first month are one figure. Revenue stays the staged zero. */
@@ -763,14 +774,23 @@ function ventureViabilityNotesHtml(S, bp, ev = null) {
   const e = ev || (bp ? evaluateBusinessLaunch(S, bp) : null);
   if (!e) return base;
   const mw = Number(e.managerWageEstimateLocal) || 0, eft = Number(e.expectedRevFullTimeHome) || 0;
+  /* v790 - both numbers the manager lines compare come from the month the press creates, never from the estimate */
+  const pmN = e.pressManagerMonth || null;
+  const pmRev = pmN && pmN.revenue > 0 ? pmN.revenue : eft;
+  const pmCost = pmN && pmN.costs > 0 ? pmN.costs : (Number(e.monthlyCostManagerRunHome) || 0);
   const fmt = (n) => formatMoney(Math.round(n), S.country);
   /* v2.21 GAME DESIGN: when the manager's wage alone takes over a fifth of expected full-time sales, a slow stretch turns the business into a loss. The 20% threshold is mine, not sourced. */
   /* v668 - a manager-run month that is a loss is said once, by the loss line below; this line is only for a month that still earns. */
-  const mrcFirst = Number(e.monthlyCostManagerRunHome) || 0;
-  if (mw > 0 && eft > 0 && mw / eft > 0.2 && !(mrcFirst > eft)) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Thin margin with a manager</strong> · A manager would take about ${Math.round(100 * mw / eft)}% of expected monthly sales (${fmt(mw)} of ${fmt(eft)}). Run it yourself, or expect a loss in any slow stretch.</div>`;
+  const mrcFirst = pmCost;
   /* v2.21 GAME DESIGN: the manager-run scenario itself. When expected full-time sales leave under 10% after every cost with a manager (wages, other costs, the manager's wage), a slow month is a loss, so the launch screen says so plainly before the player commits. The 10% threshold is mine, not sourced. */
-  const mrc = Number(e.monthlyCostManagerRunHome) || 0;
-  if (mrc > 0 && eft > 0 && (eft - mrc) / eft < 0.1) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">${(eft - mrc) >= 0 ? 'Thin margin if a manager runs it' : 'Loses money if a manager runs it'}</strong> · With a manager, expected full-time sales of ${fmt(eft)}/mo leave ${(eft - mrc) >= 0 ? `only ${fmt(eft - mrc)}` : `a gap of ${fmt(mrc - eft)}`} after about ${fmt(mrc)}/mo of costs. ${(eft - mrc) >= 0 ? 'Run it yourself for a real profit, or expect little from a manager in a good month and a loss in a slow one.' : 'Run it yourself to cover the gap, or do not hand it to a manager.'}</div>`;
+  const mrc = pmCost;
+  /* v790 - ONE QUESTION, ASKED OF ONE MONTH: does the month the press creates spend more than it takes? Both figures come from
+     that month and nowhere else, so the warning cannot be pulled apart by an estimate. The two threshold lines that used to sit
+     here - the manager's wage over a fifth of sales, and a margin under ten per cent - are gone: both are judgements about a
+     month that EARNS, and both fired on shops that settle at a comfortable profit (car_wash earns 14,514 a month with a manager
+     and its wage share is 27 per cent; bookstore earns 418 and its margin is 0.9 per cent). A screen that tells him he will lose
+     money on a shop that then earns is worse than no warning, and "thin" is not a loss. */
+  if (pmCost > 0 && pmRev > 0 && pmCost > pmRev) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loses money if a manager runs it</strong> · With a manager, expected full-time sales of ${fmt(pmRev)}/mo leave a gap of ${fmt(pmCost - pmRev)} after about ${fmt(pmCost)}/mo of costs. Run it yourself to cover the gap, or do not hand it to a manager.</div>`;
   return base;
 }
 function ventureViabilityBaseHtml(S, bp, ev = null) {
@@ -784,6 +804,10 @@ function ventureViabilityBaseHtml(S, bp, ev = null) {
   const managerWage = Number(e.managerWageEstimateLocal) || 0;
   const expectedPT = Number(e.expectedRevPartTimeHome) || 0;
   const expectedFT = Number(e.expectedRevFullTimeHome) || 0;
+  /* v790 - the manager lines in the base warning read the month the press creates, like the notes above */
+  const pmN = e.pressManagerMonth || null;
+  const pmRev = pmN && pmN.revenue > 0 ? pmN.revenue : expectedFT;
+  const pmCost = pmN && pmN.costs > 0 ? pmN.costs : (Number(e.monthlyCostManagerRunHome) || 0);
   const selfPT = (Number(e.monthlyCostPartTimeHomeSelf) || 0);
   const mgrPT = (Number(e.monthlyCostPartTimeHomeManagerRun) || 0);
   if(bp&&bp.id.startsWith('enterprise_')){
@@ -796,8 +820,8 @@ function ventureViabilityBaseHtml(S, bp, ev = null) {
   }
   const warn=(mode,takings,cost,manager=false)=>`<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loss risk</strong> · ${mode}${manager?' + manager':''} · Scenario check: if sales match the assumed ${fmt(takings)}/mo, costs run about ${fmt(cost-takings)}/mo higher. Real months vary, and sales may come in higher or lower than this estimate. Profit is unknown until the first month settles. <span title="Assumption, not a prediction. Real revenue varies and a loss reduces your cash." aria-label="Information">ⓘ</span><details><summary>Assumptions and costs</summary>Assumed sales ${fmt(takings)}/mo<br>Wages ${fmt(wages)}/mo · Other ${fmt(mode==='Part-time'?otherPT:other)}/mo${manager?` · Manager ${fmt(managerWage)}/mo`:''}</details></div>`;
   if(selfPT>expectedPT)return warn('Part-time',expectedPT,selfPT);
-  const mgrRun=Number(e.monthlyCostManagerRunHome)||0;
-  if(mgrRun>expectedFT)return warn('Part-time',expectedFT,mgrRun,true);
+  const mgrRun=pmCost;
+  if(mgrRun>pmRev)return warn('Part-time',pmRev,mgrRun,true);
   const selfFT=Number(e.monthlyCostFullTimeHomeSelf)||0;
   if(selfFT>expectedFT)return warn('Full-time',expectedFT,selfFT);
   return '';
