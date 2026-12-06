@@ -250,7 +250,12 @@ export const COMMERCIAL_MARKET = {
      square metre a month against a 46.10 prime, which is the average the row carries and the prime it does not. */
   jpn_2026: {
     tokyo: {
-      shop: { rentPerSqm: 7783, basis: 'asking', source: 'AtHome, 50 tsubo and under rental shop listings, Tokyo nine areas, Apr-Sep 2025, median asking ground-floor rent 25,729 JPY a tsubo a month, / 3.30579', date: '2025-H1' }
+      shop: { rentPerSqm: 7783, basis: 'asking', source: 'AtHome, 50 tsubo and under rental shop listings, Tokyo nine areas, Apr-Sep 2025, median asking ground-floor rent 25,729 JPY a tsubo a month, / 3.30579', date: '2025-H1' },
+      /* v739 - TOKYO OFFICES. Miki Shoji's monthly office market survey puts the Tokyo average asking rent for October 2026 at
+         24,245 JPY a tsubo a month across the five central wards, which at 3.30579 square metres to the tsubo is 7,334 JPY a
+         square metre a month. It is the AVERAGE the survey publishes, not a Grade A headline, because a generic practice is
+         what the game opens and a prime figure would be the wrong population. https://e-miki.com/rent/tokyo.html */
+      office: { rentPerSqm: 7334, basis: 'asking', source: 'Miki Shoji office market survey, Tokyo five central wards, October 2026, average asking rent 24,245 JPY a tsubo a month / 3.30579', date: '2026-10' }
     }
   },
   /* v706 - PARIS SHOPS. Point de Vente's March 2026 reading of the Paris commercial market puts the median observed rent on
@@ -259,6 +264,14 @@ export const COMMERCIAL_MARKET = {
      row leaves out. Paris is the only French city with a sourced row, so Lyon, Marseille, Toulouse and Bordeaux stay closed.
      https://www.pointdevente.fr/fr/actualites/l-immobilier-commercial-a-paris-analyse-point-de-vente-de-mars-2026-a648 */
   fra_2026: {
+    /* v739 - FRANCE HAD A PARIS SHOP ROW AND NO OFFICE ROW AT ALL, so every French practice was priced off a converted US
+       baseline. ImmoStat's third-quarter 2026 result - the joint survey of BNP Paribas Real Estate, CBRE, JLL and Cushman &
+       Wakefield - puts the average facial rent for second-hand Ile-de-France offices at 449 EUR a square metre a year, which is
+       37.42 a square metre a month. It is an AVERAGE across transactions, not a prime headline, and it is Ile-de-France rather
+       than national, so the row says both. https://www.immostat.com/resultats-immostat-pour-le-t3-2026/ */
+    _national: {
+      office: { rentPerSqm: 37.42, basis: 'achieved', source: 'ImmoStat, Ile-de-France offices, Q3 2026, average facial rent 449 EUR a sq m a year for second-hand space, / 12', date: '2026-Q3' }
+    },
     paris: {
       shop: { rentPerSqm: 43.62, basis: 'asking', source: 'Point de Vente, Paris commercial market, March 2026, median observed shop rent 43.62 EUR a sq m a month (about 523 a year)', date: '2026-03' }
     }
