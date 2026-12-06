@@ -68,7 +68,10 @@ export function expectedItemSales(ledger,{month,capacity,demand,workforceFactor=
  }
  return out;
 }
-export function quoteItemOrder(item,quantity,inputFactor=1,reliability=1){const q=Math.max(0,Math.floor(quantity)),unit=Math.max(1,Math.round(item.input*inputFactor));if(!q||item.pending||!item.active)return null;return{quantity:q,unit,cost:q*unit,reliability};}
+/* v730 - the unit cost the order charges is the real one, not a whole currency unit: a card that shows 2
+   while the month banks 1.72 is the same fault the P&L had before v747. Rounding happens only in display. */
+export function itemUnitCost(item,inputFactor=1){return Math.max(0.01,Math.round(item.input*inputFactor*100)/100);}
+export function quoteItemOrder(item,quantity,inputFactor=1,reliability=1){const q=Math.max(0,Math.floor(quantity)),unit=itemUnitCost(item,inputFactor);if(!q||item.pending||!item.active)return null;return{quantity:q,unit,cost:Math.round(q*unit*100)/100,reliability};}
 export function settleItemLedger(ledger,{month,capacity,demand,inputFactor=1,priceFactor=1,stocked=false,deliveryRoll=0,spoilageRate=0,workforceFactor=1,inputLedger=null,recipes=null,meteredInputs=false}){if(ledger.lastMonth===month&&ledger.lastResult)return ledger.lastResult;const items=ledger.items,active=items.filter(x=>x.active),weight=active.reduce((sum,x)=>sum+x.weight,0),planned=Math.max(0,capacity)*Math.max(0,Math.min(1,workforceFactor)),pool=Math.max(0,Math.floor(demand)),rows=[];let remaining=planned,remainingDemand=pool,invoice=0,spending=0;
  // Equal-weight capacity allocation is computed before production. Spare capacity
  // is intentionally left unused rather than giving earlier rows unfair priority.

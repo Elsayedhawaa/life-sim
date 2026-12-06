@@ -603,9 +603,19 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     const add = shelfWorth > 0 ? Math.min(BAD_BATCH.maxRateAdd, batchPoints * takings / shelfWorth) : 0;
     if (add > 0) settled = settleWith(baseRate + add);
   }
+  /* v730 - THE COST OF ONE UNIT IS THE COST THE MONTH CHARGED FOR IT. This row carried the catalogue's input price, which
+     the month never charges: the goods line charges what the shelf paid, so the card said 0.27 a unit for a coffee while
+     the month's own row said 0.29, and the cash-shortfall branch below charged that 0.29. The row now carries cogs over the
+     units it sold - the charged figure - and falls back to the catalogue's price only on a line that sold nothing, where
+     there is no charged figure to print. */
+  const shelfUnitCharged = (r, it) => {
+    const sold = Number(r.units) || 0;
+    if (sold > 0) return Math.max(0.01, Math.round(((Number(r.direct) || 0) / sold) * 100) / 100);
+    return Math.max(0.01, Math.round((Number(it.input) || 0) * 100) / 100);
+  };
   const outItems = settled.rows.map(r => {
     const it = items.find(x => x.id === r.id) || {};
-    return { id: r.id, label: it.name, expired: Math.round(Number(r.expired) || 0), expiredCost: Math.round((Number(r.expiredCost) || 0) * 100) / 100, shelfBefore: Math.round(stockBefore[r.id] || 0), role: it.role === 'staff' ? null : it.role, price: Math.max(0.01, Math.round(Number(r.price) * 100) / 100), unitCost: Math.max(0.01, Math.round((Number(it.input) || 0) * 100) / 100),
+    return { id: r.id, label: it.name, expired: Math.round(Number(r.expired) || 0), expiredCost: Math.round((Number(r.expiredCost) || 0) * 100) / 100, shelfBefore: Math.round(stockBefore[r.id] || 0), role: it.role === 'staff' ? null : it.role, price: Math.max(0.01, Math.round(Number(r.price) * 100) / 100), unitCost: shelfUnitCharged(r, it),
       /* THE SUPPLIER'S PRICE LANDS ON THE GOODS LINE, HERE. The shelf is priced at what it was bought for, so a cheaper
          supplier never reached the goods cost; the month charges the goods it sold at the price of the house it buys from. */
       /* v613 - THE HOUSE HE BUYS FROM IS IN THE COST OF THE STOCK, NOT A TAX ON THE SALE. The supplier's multiplier used to
