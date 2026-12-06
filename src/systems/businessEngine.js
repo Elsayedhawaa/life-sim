@@ -484,14 +484,26 @@ export function ventureLocalPricingIn(S, bp, countryId) {
   const country = countryId || S.country;
   const from = rowCurrency(bp);
   /* v770 - see localEraFactor: the identity conversion is the one case the exchange rate used to deflate for us. */
-  const era = from === country ? localEraFactor(country, S.year) : ventureEraFactor(S.year);
-  const scale = ventureWageScale(country, S.year) * era;
-  const revLocal = Math.round(convertCurrency(rowBase(bp, bp.baseRevEgp, bp.monthlyRevUsd2026), from, country, S.year) * scale);
+  /* v787 - A ROW READ IN A PAST YEAR OUTSIDE ITS OWN COUNTRY IS BROUGHT TO THAT YEAR IN ITS OWN PRICE LEVEL FIRST, and only
+     then converted. v768's own principle is that a row is converted once, in the money it was written in; this path was
+     converting a 2026 Egyptian amount at the reading year's exchange rate and then multiplying by the DOLLAR era factor,
+     so Egypt's own deflator was never applied and a historical exchange rate did its work instead. The size of the error is
+     the exchange rate's, not the era's: 55,000 EGP - a fruit stall's month - buys 768 pounds at the 2026 rate and 10,402 at
+     the 1998 rate, 13.5 times more, so the same stall read in Britain 1998 took 81,831 where Britain 2026 takes 10,533. A
+     row written in 2026 Egyptian money has to be brought to the reading year in Egypt's price level (localEraFactor of the
+     row's OWN country) and converted at that year's rate; the wage ratio then does the country scaling, and the dollar era
+     factor has no business here because the era has already been applied in the country the row was written in. The
+     identity path (a row read in its own country) is untouched: it is the one his own shops take. */
+  const sameCountry = from === country;
+  const rowEra = sameCountry ? localEraFactor(country, S.year) : localEraFactor(from, S.year);
+  const scale = ventureWageScale(country, S.year) * (sameCountry ? rowEra : 1);
+  const rowMoney = (amount) => sameCountry ? Number(amount) || 0 : Math.round((Number(amount) || 0) * rowEra);
+  const revLocal = Math.round(convertCurrency(rowMoney(rowBase(bp, bp.baseRevEgp, bp.monthlyRevUsd2026)), from, country, S.year) * scale);
   return {
     scale, /* the wage ratio times the era factor, and the card says what it is */
-    capitalLocal: Math.round(convertCurrency(rowBase(bp, bp.baseCapitalEgp, bp.capitalUsd2026), from, country, S.year) * scale),
+    capitalLocal: Math.round(convertCurrency(rowMoney(rowBase(bp, bp.baseCapitalEgp, bp.capitalUsd2026)), from, country, S.year) * scale),
     revLocal,
-    costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(rowBase(bp, bp.baseCostEgp, bp.monthlyCostUsd2026), from, country, S.year) * scale))
+    costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(rowMoney(rowBase(bp, bp.baseCostEgp, bp.monthlyCostUsd2026)), from, country, S.year) * scale))
   };
 }
 export function ventureLocalPricing(S, bp) {
