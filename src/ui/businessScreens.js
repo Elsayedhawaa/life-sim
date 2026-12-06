@@ -446,6 +446,57 @@ function varianceLinesHtml(S, biz, pl, country, limit) {
   return lines.join('');
 }
 
+/* v792 - THE MONTH CARD SAYS WHY IT LOST MONEY, IN THE SAME VOICE AS THE SHELF NOTE (parent ruling, 6 Dec 2026).
+   A losing month printed "Nobody runs it" and, where there was a roster, three payroll rows; neither said why the month
+   lost. The reason is the month's own arithmetic, costs against takings, and the payroll is the line that matters most
+   often enough that the card has to name it: the fixture shop that took 7,140 against 25,124 of costs was dying of a
+   21,739 payroll, not of its shelf. So the note reads the month's own figures - takings, costs, the payroll charge, rent -
+   and says them in one place, beside the shelf note that explains the takings.
+   It speaks only on a settled month that lost money: a month that made money needs no explanation, and a month that has
+   not settled has nothing to read. Where the card has already printed the payroll charge (the parent overview's payroll
+   rows), the note does not print the figure a second time; it says which cost is the biggest instead.
+   A month settled before the roster was kept carries a wage bill that belongs to no one on the Team tab, and the note says
+   so rather than letting a player hunt for people who are not there. */
+function payrollMonthStory(S, biz, pl, country, opts = {}) {
+  if (!pl) return { html: '', speaks: false };
+  const net = Math.round(Number(pl.net) || 0);
+  if (!(net < 0)) return { html: '', speaks: false };
+  const revenue = Math.round(Number(pl.revenue) || 0);
+  const costs = Math.round(Number(pl.costs) || 0);
+  if (!(costs > 0)) return { html: '', speaks: false };
+  const rent = Math.round(Number(pl.rent) || 0);
+  const other = Math.round(Number(pl.other) || 0);
+  const managerWage = Math.round(Number(pl.manager) || 0);
+  const payroll = monthPayroll(pl);
+  const roster = Array.isArray(biz.staff) ? biz.staff : [];
+  const people = roster.filter(e => String(e.role || '').toLowerCase() !== 'manager').length;
+  /* the month was settled before the roster record: its wage bill is real money and no team on the card owns it */
+  const legacy = pl.staffWages == null && Number(pl.wages) > 0;
+  const took = revenue > 0 ? `The month took ${money(S, revenue, country)} and cost ${money(S, costs, country)}.` : `The month took nothing and cost ${money(S, costs, country)}.`;
+  const parts = [took];
+  if (legacy) {
+    parts.push(`It was settled before the roster was kept, so its ${money(S, Number(pl.wages), country)} of wages is not a team on the Team tab.`);
+  } else if (!(payroll > 0)) {
+    parts.push('Nobody is on the payroll, so the rent and the bills are what it cost.');
+  } else if (opts.payrollPrinted) {
+    /* the payroll figure is already on this card; say which cost is the biggest without printing it twice */
+    const biggest = [{ name: 'payroll', amount: payroll }, { name: 'rent', amount: rent }, { name: 'goods and bills', amount: other }]
+      .sort((a, b) => b.amount - a.amount)[0];
+    parts.push(biggest.name === 'payroll'
+      ? 'The payroll was the biggest of those costs.'
+      : `The biggest cost was ${biggest.name === 'rent' ? 'the rent' : 'the goods and bills'} at ${money(S, biggest.amount, country)}.`);
+  } else {
+    const who = people > 0 ? ` for ${num(people)} ${people === 1 ? 'person' : 'people'}` : (managerWage > 0 ? ", all of it the manager's wage" : '');
+    const over = payroll > revenue ? ', more than the shop took' : '';
+    parts.push(`The payroll was ${money(S, payroll, country)}${who}${over}.`);
+    /* the payroll is not the reason on a shop that loses on its goods: name the biggest line so the card does not blame the team */
+    const biggest = [{ name: 'the goods and bills', amount: other }, { name: 'the rent', amount: rent }].sort((a, b) => b.amount - a.amount)[0];
+    if (biggest && biggest.amount > payroll) parts.push(`The biggest cost was ${biggest.name} at ${money(S, biggest.amount, country)}.`);
+  }
+  const text = parts.join(' ').replace(/\s+/g, ' ').trim();
+  return { html: `<div class="bd-note">${esc(text)}</div>`, speaks: true };
+}
+
 function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
   const country = biz.country || S.country;
   const branches = biz.isBranch ? [] : listBranches(S, biz);
@@ -531,6 +582,8 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
   const shelfEmpty = settlesFromCatalog(biz.typeId) && emptyShelf.empty;
   const shelfMonthWorth = emptyShelf.worth;
   const shelfStory = shelfMonthStory(S, biz, pl, country);
+  /* the payroll rows above already print the charge on this card, so the story does not print the same figure again */
+  const payrollStory = payrollMonthStory(S, biz, pl, country, { payrollPrinted: payrollNote !== '' });
   /* v565 - THE SHELF WARNS BEFORE IT BITES. A line about to run out is named here, on the screen he opens, with what is
      left and the cover it gives; the month it runs dry says which line did it, instead of only "no stock" after the fact. */
   const shelfRows = pl && Array.isArray(pl.items) ? pl.items.map(it => {
@@ -558,6 +611,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${rampNoteHtml(biz, rw)}
     ${varianceLinesHtml(S, biz, pl, country, 2)}
     ${shelfStory.html}
+    ${payrollStory.html}
     ${barsHtml(S, biz)}
     ${onSiteHtml(S, biz)}
     ${sectionHead('The business')}
@@ -1861,6 +1915,7 @@ function renderBranchArea(S, branch, area) {
       ${tile('Rent', money(S, branchRentNow(branch, pl), country))}
     </div>
     ${shelfMonthStory(S, branch, pl, country).html}
+    ${payrollMonthStory(S, branch, pl, country).html}
     ${units ? row(`Sold ${settledTense(S, pl, hasPL).word.toLowerCase()}`, num(units)) : ''}
     ${String(pl?.chain?.limit || '') === 'staff' ? `<div class="bd-note">The team set the month: the roles this shop sells with are not all filled.</div>` : ''}
     ${barsHtml(S, branch)}
