@@ -1206,12 +1206,26 @@ export function moveOutOfRetiredFamily(S, biz) {
   if (!p || String(p.kind || '') !== 'rented' || !p.unitId) return null;
   const family = familyOfUnitId(p.unitId);
   if (!family) return null;
-  if (unitFamiliesFor(biz.typeId).some(f => f.id === family)) return null;
+  /* v730 - THE SAME QUESTION, ASKED THE SAME WAY. v754 made a trade's floor go with the model: the household-goods floor
+     is only offered where the country's own items-per-square-metre rate is sourced, and a country still on the Egyptian
+     anchor keeps the shop family. listCommercialPremises asks unitFamiliesFor with the business's country and niche, and
+     this guard asked it with neither, so in India a shop opened on comm_shop was judged to be standing in a family its
+     trade may no longer rent, and was moved - to the same unit, at the same rent, with a Timeline card saying it had
+     moved from somewhere it had never been. */
+  if (unitFamiliesFor(biz.typeId, biz.country || S.country, biz.enterprise ? biz.enterprise.niche : undefined).some(f => f.id === family)) return null;
   const wasLabel = String(p.label || 'unit').toLowerCase();
   const wasRent = Number(p.monthlyRentLocal) || 0;
   const before = { ...p };
   const unit = houseBusiness(S, biz);
   if (!unit) return null;
+  /* v730 - A MOVE TO WHERE IT ALREADY STANDS IS NOT A MOVE. The repair pass houses a business in the first unit its trade may
+     rent, and that is often the unit it is standing in: the placement is a no-op, and announcing it would tell the player a
+     shop had moved from itself. */
+  if (String(unit.unitId || '') === String(p.unitId || '') && Number(biz.premises?.monthlyRentLocal || 0) === Number(p.monthlyRentLocal || 0)) {
+    biz.premises = before;
+    biz.maxLevel = businessLevelCap(biz);
+    return null;
+  }
   const book = biz.figuresCurrency || biz.country || S.country;
   const rent = Number(biz.premises?.monthlyRentLocal) || 0;
   biz.premises.movedFrom = { label: wasLabel, rent: wasRent };
