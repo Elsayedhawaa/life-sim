@@ -372,11 +372,16 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
 /* WHY NOBODY RUNS IT. The engine already records the last quit (who, when, why) and writes it to the journal; the screen
    said only "Nobody runs it", so a manager leaving looked like a person vanishing. This prints that record and nothing
    else: no name and no date when the company never hired a manager, and the recorded reason, never a warning of its own. */
+/* v812 - THE STATE IS SAID ONCE, BY THE CHIP. Parent ruling, 6 Dec 2026: "Keep the chip 'Nobody runs it' and keep the note.
+   Cut 'Nobody has been hired as manager', because the chip already says the state and the note is the only one of the three
+   that says why and what to do about it." So an unmanaged shop with no manager ever hired now prints nothing here: the
+   card's own alert already says nobody runs it, and the story note says why and what to do. The recorded quit stays - who
+   left, when and why is a fact the chip does not carry. */
 function unmanagedNote(biz, managed) {
   if (managed) return '';
   const quit = biz.lastManagerQuit;
   const box = 'font-size:12px;margin:-4px 2px 8px;';
-  if (!quit || !quit.name) return `<div style="${box}">Nobody has been hired as manager</div>`;
+  if (!quit || !quit.name) return '';
   const when = `${monthShort(Number(quit.month) || 1)} ${Number(quit.year) || ''}`.trim();
   const why = String(quit.reason || '').trim();
   return `<div style="${box}">${esc(String(quit.name))} quit ${esc(when)}${why ? `: ${esc(why)}` : ''}</div>`;
