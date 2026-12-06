@@ -81,7 +81,7 @@ for (const c of ['usa','egy','jpn']) {
     if (d > worst) { worst = d; worstSeed = seed; }
   }
   year[c] = sumYear/n; first[c] = sumFirst/n;
-  assert.ok(worst <= DRIFT_SEED_MAX, c + ' nine-lawyer law firm, seed ' + worstSeed + ', has drifted ' + (worst*100).toFixed(1) + ' points from its own month one, past the ten-point ceiling on a single seed, which is the sourced band's own width');
+  assert.ok(worst <= DRIFT_SEED_MAX, c + ' nine-lawyer law firm, seed ' + worstSeed + ', has drifted ' + (worst*100).toFixed(1) + ' points from its own month one, past the ten-point ceiling on a single seed, which is the sourced band\'s own width');
   /* The drift assertion runs for every country and runs first, so the guarantee is checked and green even on the day the
      band assertion below is red: a red must name one fault, not hide the other checks behind it. */
   assert.ok(Math.abs(year[c] - first[c]) <= DRIFT_MAX, c + ' law twelve-month margin ' + (year[c]*100).toFixed(1) + '% has drifted from month one at ' + (first[c]*100).toFixed(1) + '%, more than two points, which is the growth-without-payroll fault');
