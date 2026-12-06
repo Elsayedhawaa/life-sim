@@ -18,8 +18,9 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 const B = await import('../src/systems/businessEngine.js');
 const M = await import('../src/systems/businessManager.js');
 const { computeBusinessMonthFull } = await import('../src/systems/businessMonthly.js');
+const BS = await import('../src/systems/businessStaff.js');
 
-const months = (country, id, seed, n) => {
+const months = (country, id, seed, n, heads = 0) => {
   const S = createNewLifeState({ country, seed, familyTier: 'wealthy', birthYear: 1995 });
   ensureExtendedState(S); S.year = 2025; S.month = 3; S.player.age = 30; S.money.cash = 1e12;
   S.education.degrees.push('law');
@@ -28,6 +29,16 @@ const months = (country, id, seed, n) => {
   const sl = M.managerShortlist(S, { country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staffRoles: [] });
   B.createBusiness(S, id, 'T', { runBy: 'manager', manager: sl[2] || sl[0], mode: 'full_time' });
   const biz = S.career.businesses.at(-1);
+  /* v833 - THE CREW IS HIRED TO THE SIZE THIS CASE MEASURES, NOT LEFT TO THE LAUNCH'S. This fixture used to open the law firm
+     with NINE heads without saying so, because the launch path reached the hire loop twice and hired its roster twice. With the
+     double hire fixed the firm opens with six, and six is not enough capacity for its demand: measured on this tree, six heads
+     sell exactly their capacity every month - takings 74,901 six months running, to the pound - so the margin moves only by
+     rounding (0.2439 to 0.2462, the 0.24 points this case failed on) and the case proves nothing about a month. The nine heads
+     are hired on purpose, the same firm the fixture was written against: takings 93,143 / 102,934 / 88,728 / 112,351 / 112,351 /
+     102,037 and a margin spread of 16.8 points. WHAT THE DOUBLE HIRE WAS PROPPING UP is therefore this: the firm's capacity, not
+     its cost model. A six-head US law firm is pinned at its ceiling every month; that is a separate question for the parent, not
+     something to paper over here. */
+  while (heads && biz.staff.length < heads) { S.rngState = 424242; const hired = BS.hireBusinessEmployee(S, biz, biz.staff[0]?.role || 'lawyer', null); if (!hired || hired.ok === false) break; }
   const rows = [];
   for (let m = 0; m < n; m++) {
     S.month = (S.month % 12) + 1; if (S.month === 1) S.year++;
@@ -39,7 +50,7 @@ const months = (country, id, seed, n) => {
 };
 
 for (const id of ['law_firm', 'retail_shop']) {
-  const { rows } = months('usa', id, 1, 6);
+  const { rows } = months('usa', id, 1, 6, id === 'law_firm' ? 9 : 0);
   assert.ok(rows.length >= 4, `${id}: the fixture settles several months`);
   const margins = rows.map(pl => pl.profit / pl.revenue);
   const spread = Math.max(...margins) - Math.min(...margins);

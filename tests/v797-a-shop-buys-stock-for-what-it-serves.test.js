@@ -12,6 +12,7 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 const { createBusiness } = await import('../src/systems/businessEngine.js');
 const { computeBusinessMonthFull } = await import('../src/systems/businessMonthly.js');
 const { businessCostLines } = await import('../src/systems/businessCostLines.js');
+const bs = await import('../src/systems/businessStaff.js');
 
 const mk = (country) => { const S = createNewLifeState({ country, seed: 11 }); ensureExtendedState(S); S.year = 2026; S.month = 3; S.player.age = 30; S.money.cash = 6e7; return S; };
 
@@ -41,6 +42,14 @@ for (const country of ['usa', 'egy', 'gbr']) {
   const made = createBusiness(S, 'law_firm', 'L', { runBy: 'self', mode: 'full_time' });
   assert.ok(made && made.ok !== false, 'the law firm opens for this fixture: ' + (made && made.msg));
   const biz = made.biz;
+  /* v833 - THE CREW IS HIRED TO THE SIZE THIS CASE NEEDS, NOT LEFT TO THE LAUNCH'S. This fixture used to open with NINE heads
+     without saying so, because a part-time-style launch reached the hire loop twice and hired its roster twice; with the double
+     hire fixed the same law firm opens with six and its month carries its people (Other 8,507, residual +4,305), so the guard
+     below had nothing to guard. Measured on this tree: six heads, wages 30,737, Other 8,507, residual +4,305; nine heads hired
+     with the draws pinned, wages 51,227, Other 2,595, residual -4,184, shortfall named 13,773. The case is a month whose own
+     figure cannot carry its people and premises, so the fixture hires to nine on purpose and says why. */
+  const role = biz.staff[0]?.role || 'lawyer';
+  while (biz.staff.length < 9) { S.rngState = 424242; const hired = bs.hireBusinessEmployee(S, biz, role, null); if (!hired || hired.ok === false) break; }
   const pl = computeBusinessMonthFull(S, biz);
   assert.ok(pl, 'the law firm prices a month');
   const rows = businessCostLines(pl);
