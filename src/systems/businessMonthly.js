@@ -600,6 +600,18 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
       pl.revenue = Math.max(0, Math.round(handsCap));
     }
   }
+  /* v788 - THE FLOOR'S CAP IS THE LAST WORD ON A SHOP'S TAKINGS, at the same place v696 puts a licensed firm's hands cap and for
+     the same reason: every lift the month carries - the manager's policy, the brand, the market swing, a decision's promise, the
+     reinvestment boost - lands on the takings after the engine's door cap, and all of them are demand, not price. They bring
+     people the crew has to serve, so they belong inside the cap and not on top of it. Measured on the Egypt 2026 Maadi retail
+     shop (250 m2, full time, self-run): the door wanted 3,471,333, the floor and the crew could serve 660,000, and the month
+     printed 759,000 - the cap plus the lifts. What the unit cannot serve is turned away here, on the settled takings, so the
+     card prints one number and the capacity object agrees with it. Launch-gated on floorCapacityV687, so no booked month moves. */
+  if (!catalogueBiz && pl.floorCapacity !== null && Number.isFinite(Number(pl.floorCapacity)) && Number(pl.floorCapacity) > 0
+      && Number(pl.floorCapacity) < Number(pl.revenue)) {
+    pl.turnedAway = Math.round(Math.max(Number(pl.turnedAway) || 0, Number(pl.revenue) - Number(pl.floorCapacity)));
+    pl.revenue = Math.max(0, Math.round(Number(pl.floorCapacity)));
+  }
   /* v771 - the row's recorded total, scaled to the takings the shop SETTLED at (every lift has landed by here, the staff's role add
      included, as ruled), less the payroll and rent named inside it. The overhead lines are inside the total, so the line carries
      the total less everything named. NO FLOOR: where the people and the rent exceed the row's figure the line goes negative and
