@@ -127,7 +127,14 @@ if(t.sector==='retail'&&Number(t.niche)===0&&itemsPerSqmPerDayFor(b.figuresCurre
      Britain keeps the month it had and its row says it is awaiting a size-matched source. The labour row stays in shopLabour.js for
      the day that source arrives. This is not a number moved to be comfortable: it is a number withdrawn because it cannot carry
      the weight of deciding whether a country works. */
-   t.shopConvergedV749=itemsPerSqmPerDayFor(b.figuresCurrency||b.country||S.country).kind==='sourced';/* v758 - A CONVERGED SHOP PAYS FOR THE VOLUME IT SERVES. The payroll used to be the crew and nothing else, so a 750 square
+   /* v763 - THE GATE REQUIRES A SOURCED ROW, WITH ONE NAMED EXCEPTION AND A MEASURED REASON. v762 closed Britain on the rule that an
+     estimate cannot decide whether a country's shop exists; measured, the month Britain kept was worse - 7,540 items for 4,826 of
+     takings against a 6,000 rent, a loss of 14,691 a month at the smallest floor. A labelled estimate that earns 743 beats a measured
+     month that bleeds fifteen thousand. So the rule stands for every country that has not been measured, and Britain carries an
+     explicit converge flag on its own row, MODELLED, with the 261 to 607 bracket and the reason beside it. The next country does not
+     inherit Egypt's rate by accident; it inherits nothing until its row says so. */
+   const _volRow=itemsPerSqmPerDayFor(b.figuresCurrency||b.country||S.country);
+   t.shopConvergedV749=(_volRow.kind==='sourced'||_volRow.converge===true);/* v758 - A CONVERGED SHOP PAYS FOR THE VOLUME IT SERVES. The payroll used to be the crew and nothing else, so a 750 square
      metre shop selling three times a 250 square metre one was charged the same wages. Where the country publishes retail sales and
      retail employment (shopLabour.js) the month charges the hours those takings take, paid at the shop's own wage and never below
      the statutory floor; where it does not, the payroll stands and the row says the rate is unsourced. Three per cent of the goods
