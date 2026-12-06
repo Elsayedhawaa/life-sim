@@ -172,7 +172,7 @@ console.log('education OK');
     const price = T.familyFortune.homeOffer.price;
     F.resolveHome(T, 'rent');
     const p = T.housing.properties[T.housing.properties.length - 1];
-    assert.ok(T.housing.properties.length === prior + 1 && p.gifted && p.valueLocal > 0 && p.rentedOut, 'a real owned, rentable property');
+    assert.ok(T.housing.properties.length === prior + 1 && p.gifted && p.valueInPlayerMoney > 0 && p.rentedOut, 'a real owned, rentable property');
     assert.ok(T.familyFortune.netWorthLocal === nw - price && T.money.cash === cash, 'value leaves the estate, not the player cash');
     assert.ok(price <= T.familyFortune.netWorthLocal * 0.2 + price * 0, 'bounded by the estate');
   }
