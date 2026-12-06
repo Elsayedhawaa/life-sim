@@ -97,7 +97,7 @@ const m2=JOB_M2[t.sector]?.[Number(value)];
 const sourcedVisit=(t.sector==='clinic'&&Number(value)===0)?GP_VISIT_PRICE_LOCAL[b.figuresCurrency||b.country||S.country]:null;t.price=m2?Math.max(1,Math.round(eraBuildCostPerM2(b.figuresCurrency||b.country||S.country,S.year)*m2)):(sourcedVisit?Math.max(1,Math.round(sourcedVisit)):Math.max(1,Math.round(base*n[1])));/* v723 - A UNIT PRICE THAT COMES FROM ITS OWN ROW. Where the country has a sourced price for what this trade sells, that is
    the starting price and the month carries its basis, source and date; where it does not, the formula's price stands and the
    card can say it is unsourced. */
-{const _up=unitPriceFor(t.sector,b.figuresCurrency||b.country||S.country);if(_up){t.price=_up.price;t.priceUnitPriceRow={unit:_up.unit,price:_up.price,basis:_up.basis,date:_up.date,source:_up.source,minutes:_up.minutes};}}
+{const _up=unitPriceFor(t.sector,b.figuresCurrency||b.country||S.country);if(_up&&_up.wired!==false){t.price=_up.price;t.priceUnitPriceRow={unit:_up.unit,price:_up.price,basis:_up.basis,date:_up.date,source:_up.source,minutes:_up.minutes};}}
 t.priceBasis=m2?'m2':null;/* v728 - A UNIT COST KEEPS ITS PIASTRES. It was rounded to whole currency units, so a US cafe order priced at 8.47 with a 3.56
    ingredient cost was charged 4.00: an eight per cent price rise lifted the goods line thirty-three per cent. Egypt at 142 hides
    it (59.60 rounds to 60); a low-ticket country cannot. Two decimals, as the catalogue prices its items. */
