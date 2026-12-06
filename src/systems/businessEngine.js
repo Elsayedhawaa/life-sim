@@ -1898,6 +1898,12 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      (v633): their trade's own roles, plus the starter heads. Their demand is a catchment and their capacity is their own
      per-head load, so a cafe's reference rota has no business staffing them. */
   const launchOpen = !preview && !isCompanyLaunch(bp.id) && (opts.unitId || defaultUnit);
+  /* v821 - A PREVIEW IS PRICED AS THE BUSINESS THE PRESS WILL CREATE. Every rule below says "a shop launched now", and a
+     preview was reading them as false because a preview has no premises unit and so never counts as an open launch. The card
+     then quoted the trade's old goods path: on the dental clinic (USA 2025, owner-run part-time) the preview charged 89,849 of
+     trade cost against the press month's 22,831, and the card overstated the month by 41,366. A preview is not a business that
+     opened before the rule; it is the one about to be created. */
+  const previewAsPress = !!preview && !isCompanyLaunch(bp.id);
   /* v682 - THE FLOOR IS PART OF THE DEMAND (parent ruling, 5 Dec 2026). A trade's takings used to come from the venture
      row alone, so the 6 m2 market stall and the 45 m2 shop took exactly the same money and the unit was only a rent
      multiplier: the ladder above the cheapest rung was a trap, and a bigger shop earned the same and cost forty times as
@@ -1931,7 +1937,18 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
       : 1;
   /* v664 - ONE OWNER FOR THE HEADS A LAUNCH OPENS WITH: launchOpeningRoster (businessPremises), which the launch card's
      payroll also reads. The press hires exactly the roles the card priced, so "to open" is the wage bill it charges. */
-  const launchPlan = launchOpen ? launchOpeningRoster(S, bp.id, { areaM2: launchArea, mode, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, runBy: managerOpt ? 'manager' : 'self' }) : { roles: [], heads: 0, rota: 0 };
+  /* v821 - THE SECOND HALF: A PREVIEW HIRES THE ROSTER THE PRESS HIRES. A preview hired nobody, so its wage row was the
+     part-time estimate (7,448 on the dental clinic) against the press month's 33,100 for six heads, and fixing only the cost
+     rules above made the card UNDERSTATE the month instead of overstating it, which is the worse error: a card that flatters a
+     loss-making shop is the fault v668 was written to stop.
+     THE AREA IT IS SIZED AT IS THE TRADE'S REFERENCE UNIT (catalogReferenceUnit), and that is A SIZING SOURCE, NOT A PREMISES
+     CHOICE: the preview does not choose where the shop goes, does not rent anything, and does not buy stock (line 1969 still
+     refuses a preview its opening stock). It reads the reference unit only so the crew it prices is the crew the press would
+     hire on the rung the card quotes, which is the same unit the card's own rent line already reads. */
+  const previewRefUnit = previewAsPress ? catalogReferenceUnit(S, bp.id) : null;
+  const launchPlan = (launchOpen || previewAsPress)
+    ? launchOpeningRoster(S, bp.id, { areaM2: Number(launchArea) > 0 ? Number(launchArea) : (Number(previewRefUnit && previewRefUnit.areaM2) || modelledArea), mode, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, runBy: managerOpt ? 'manager' : 'self' })
+    : { roles: [], heads: 0, rota: 0 };
   const launchRoles = launchPlan.roles;
   /* v663 - THE LAUNCH ROTA IS THE LARGER OF THE WORKLOAD AND THE OPENING HOURS, plus a margin. Workload is the door's
      items over what one head hands over in a month (itemsPerPerson, 3,460, the TPLH-checked figure). Coverage is the
@@ -2035,14 +2052,14 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     /* v671 - a shop LAUNCHED NOW gets v660's shelf rule (spoiled stock does not return to the shelf); a shop already open keeps the old return (businessMonthly.js) */
     shelfV671: true,
     /* v673 - a shop launched now is staffed by mode for every trade (launchOpeningRoster), so its roster is already the part-time roster and the wage row is not cut again */
-    rotaByModeV673: !!launchOpen,
+    rotaByModeV673: !!(launchOpen || previewAsPress),
     /* v689 - a shop launched now pays trade cost on what it buys, not on the door its launch was priced against */
-    tradeCostV689: !!launchOpen,
+    tradeCostV689: !!(launchOpen || previewAsPress),
     /* v769 - AND ONLY A TRADE THAT BUYS STOCK PAYS IT AT THAT RATE. A shop launched now with no shelf of its own keeps the cost its
        row records, because there is nothing for a share of purchases to be a share OF. Shops already open are untouched. */
-    tradeCostRecordedV769: !!launchOpen,
+    tradeCostRecordedV769: !!(launchOpen || previewAsPress),
     /* v772 - a roster launched now has diminishing gain per hand of a kind and a ceiling (businessRoles.js roleEffects) */
-    roleCeilingV772: !!launchOpen,
+    roleCeilingV772: !!(launchOpen || previewAsPress),
     /* v690 - a micro counter trade opened owner-run hires nobody: the owner is behind the counter */
     ownerAtCounterV690: !!ownerAtCounter,
     /* v780 - a shop launched now opens on the FTE rota (launchOpeningRoster -> shopPayrollV780) and pays its counter the
