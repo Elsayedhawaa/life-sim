@@ -1261,7 +1261,7 @@ export function rentAffordabilityClause(S, prop, t) {
      conditional on the share, not on the multiple, so a tenancy at 45% of pay carries it too; and it claims only what
      the record supports, that this tenancy stands as signed, because a pay that fell after signing is not a date the
      game stores. */
-  if (r.times > TENANT_MAX_RENT_SHARE) {
+  if (rentIsOverLine(r.rentLocal, r.payLocal)) {
     /* a5 - WHAT HAPPENS AT THE END OF THE TERM. A sitting tenancy over the 40% line is grandfathered, and the card said so and
        stopped there, which leaves the one question the figure raises unanswered: this rent cannot carry on past the lease, because
        the next tenancy at it would be refused. The term left is named, so the line is a fact about this lease and not a threat. */
@@ -1270,7 +1270,10 @@ export function rentAffordabilityClause(S, prop, t) {
     const tail = left > 0
       ? `; the lease has ${left} ${left === 1 ? 'month' : 'months'} to run, and it cannot be renewed at this rent`
       : ', and this one stands as signed';
-    return `${line}, more than the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of pay a new tenancy can be let at${tail}`;
+    /* v676dc - AND THE WORD FOLLOWS THE FIGURE IT SITS BESIDE. Where the rounded share is the line itself (40% of pay, one currency
+       unit over it), "more than 40%" contradicts the 40% printed two words earlier; that case reads "just over". */
+    const overWord = r.pct <= Math.round(TENANT_MAX_RENT_SHARE * 100) ? 'just over' : 'more than';
+    return `${line}, ${overWord} the ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of pay a new tenancy can be let at${tail}`;
   }
   return line;
 }
@@ -1314,6 +1317,16 @@ export function carryRentNative(S, prop, t) {
 export function rentOverLineSentence(S, prop, { name, rentLocal, payLocal }) {
   return `${name} earns ${formatMoney(Math.round(Number(payLocal) || 0), S.country)} a month: ${formatMoney(Math.round(Number(rentLocal) || 0), S.country)} rent is more than ${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of that.`;
 }
+/* v676dc - THE 40% LINE IS A BOUNDARY, NOT A TRAP FOR FLOATING POINT. A rent at exactly 40% of pay came out a hair over the line
+   (rentLocal > payLocal * 0.4 on two rounded money figures), so the card read "the rent takes 40% of their pay, more than the 40% of
+   pay a new tenancy can be let at": a boundary compared with the wrong operator, printed on the same line as the figure that proves
+   it wrong. One comparison now decides it for every reader, and it works in money rather than in a float ratio: a rent is over the
+   line only when it is over it by more than half a currency unit. At the line, it is at the line. */
+export function rentIsOverLine(rentLocal, payLocal) {
+  const rent = Number(rentLocal) || 0, pay = Number(payLocal) || 0;
+  if (!(pay > 0) || !(rent > 0)) return false;
+  return rent - pay * TENANT_MAX_RENT_SHARE > 0.5;
+}
 export function tenancyOverLine(S, prop, t) {
   /* the tenant's pay is stored in the home's own money; the rent on the card is in the player's. Convert before comparing, or a
      London tenant on 1,461 GBP reads as 1,461 EGP and the share comes out a hundred times wrong. */
@@ -1324,7 +1337,7 @@ export function tenancyOverLine(S, prop, t) {
   const carryNative = carryRentNative(S, prop, t);
   const maxRentLocal = carryNative > 0 ? Math.round(convertCurrency(carryNative, prop.country || S.country, S.country, S.year)) : 0;
   return {
-    over: payLocal > 0 ? rentLocal > payLocal * TENANT_MAX_RENT_SHARE : false,
+    over: rentIsOverLine(rentLocal, payLocal),
     payLocal,
     rentLocal,
     sharePct,
