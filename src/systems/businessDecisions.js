@@ -113,13 +113,14 @@
 import { rand, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, companyStakeWorth, ensureExtendedState } from '../core/schema.js';
 import { computeBusinessMonthFull } from './businessMonthly.js';
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, getCountry } from '../data/countries.js';
 import { settlesFromCatalog } from './businessCatalog.js';
 import { demandChain, CONVERSION } from './companyDemandChain.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { industryForBusiness, businessMonthIndex, computeBusinessTax } from './businessEngine.js';
 import { monthlyMidSalary, averageMorale, hireBusinessEmployee, staffRolesForType, roleWageLocal } from './businessStaff.js';
 import { closeBusiness } from './businessEngine.js';
+import { ownerIsInThatCountry, hoursNeededForMode, ownerHoursForBusiness } from './businessCapacity.js';
 
 export { computeBusinessTax }; /* re-exported so the coordinator's fold has it from this module too */
 
@@ -1591,7 +1592,7 @@ export const DECISION_DEFS = DEFS;
    priced, and the card says plainly what is happening, because that sentence is what makes the choice obvious.
    GATED ON THE MONTH, NOT ON A FLAG: offered only while the shop has no staff, no manager, is not already run by its owner at the
    counter, and took nothing in the month it last settled. A shop that is trading is never asked. */
-const COUNTER_DECISIONS = ['counter_hire', 'counter_close'];
+const COUNTER_DECISIONS = ['counter_hire', 'counter_owner', 'counter_close'];
 function counterEmpty(S, biz) {
   if (!biz) return false;
   if ((biz.staff || []).length > 0 || biz.manager) return false;
@@ -1616,6 +1617,19 @@ function counterWage(S, biz) {
     return { role, wage: Math.round(roleWageLocal(S, role, biz.country || S.country, { typeId: biz.typeId }) || 0) };
   } catch (e) { return { role: 'barista', wage: 0 }; }
 }
+/* WHICH BUSINESS GIVES UP THE HOURS, BY NAME (parent, 6 Dec 2026). Taking the floor is not free: the hours he spends there are hours
+   another business of his does not get. The ledger already knows who holds them, so the card names that business rather than quoting a
+   number of hours. */
+function counterHoursGiver(S, biz) {
+  try {
+    const list = (S.career && Array.isArray(S.career.businesses)) ? S.career.businesses : [];
+    const holders = list.filter(b => b && b.id !== biz.id && ownerHoursForBusiness(S, b) > 0);
+    if (!holders.length) return "";
+    const names = holders.map(b => b.name).filter(Boolean);
+    if (!names.length) return "";
+    return " The hours come from " + names.join(' and ') + ", which has them now.";
+  } catch (e) { return ""; }
+}
 const counterSentence = (S, biz) => {
   const f = counterFigures(S, biz);
   return "Nobody is on the floor, so this shop is billing you while it serves no customer: it took nothing last month and paid " + fmt(S, f.costs) + " to sit there.";
@@ -1633,8 +1647,14 @@ function counterPreview(S, biz, mode) {
     ensureExtendedState(copy);
     const b2 = (copy.career.businesses || []).find(b => b && b.id === biz.id);
     if (b2) {
-      const w = counterWage(S, biz);
-      hireBusinessEmployee(copy, b2, w.role);
+      if (mode === 'owner') {
+        b2.ownerManaged = true;
+        b2.mode = 'full_time';
+        b2.ownerHoursPerWeek = ownerHoursForBusiness(copy, b2);
+      } else {
+        const w = counterWage(S, biz);
+        hireBusinessEmployee(copy, b2, w.role);
+      }
       copy.month = (Number(copy.month) % 12) + 1;
       if (copy.month === 1) copy.year = (Number(copy.year) || 0) + 1;
       const pl = computeBusinessMonthFull(copy, b2);
@@ -1666,6 +1686,41 @@ DEFS.push(
       if (!r || r.ok === false) return { ok: false, msg: (r && r.msg) || "The hire was refused." };
       logDecision(S, biz, 'counter_hire', this.label(S, biz), "Hired a " + String(w.role).replace(/_/g, ' ') + " at " + fmt(S, w.wage) + " a month to serve the floor at " + biz.name + ", where it had been taking nothing.");
       return { ok: true, msg: "Somebody is on the floor at " + biz.name + " from next month, at " + fmt(S, w.wage) + " a month." };
+    }
+  },
+  {
+    id: 'counter_owner', group: 'counter',
+    label: () => "Stand behind the counter yourself",
+    cost: () => 0,
+    effectText: (S, biz) => {
+      if (!counterEmpty(S, biz)) return "Stand behind the counter of this shop yourself.";
+      if (!ownerIsInThatCountry(S, biz)) {
+        const here = (getCountry(S.country) || {}).name || String(S.country || '').toUpperCase();
+        const there = (getCountry(biz.country || S.country) || {}).name || String(biz.country || '').toUpperCase();
+        return counterSentence(S, biz) + " You cannot take this counter: you are in " + here + " and this shop trades in " +
+          there + ", and your own hours do not cross a border. Hire somebody or close it.";
+      }
+      const pv = counterPreview(S, biz, 'owner');
+      const measured = (pv && pv.revenue != null)
+        ? " On the month it would settle it takes about " + fmt(S, pv.revenue) + " and " + (pv.profit >= 0 ? "makes " + fmt(S, pv.profit) : "loses " + fmt(S, -pv.profit)) + "."
+        : "";
+      return counterSentence(S, biz) + " Take the floor yourself: " + hoursNeededForMode('full_time') + " hours a week of your own, no wage at all, and the shop is served again." +
+        counterHoursGiver(S, biz) + measured;
+    },
+    /* VISIBLE EVEN WHEN IT CANNOT BE TAKEN, AND SAYING WHY (parent, 6 Dec 2026): a missing option with no reason is how a player
+       concludes the game is broken rather than the situation. His hours do not cross a border (v674), so a shop abroad shows the card
+       locked with that sentence. */
+    available: (S, biz) => counterEmpty(S, biz) && ownerIsInThatCountry(S, biz)
+      ? { ok: true }
+      : { ok: false, reason: counterEmpty(S, biz) ? "You are not in the country this shop trades in, so your hours cannot reach it." : "This shop has somebody on the floor, or it is trading." },
+    apply(S, biz) {
+      if (!ownerIsInThatCountry(S, biz)) return { ok: false, msg: "You are not in the country this shop trades in." };
+      biz.ownerManaged = true;
+      biz.mode = 'full_time';
+      /* ownerHoursPerWeek is derived from the capacity ledger by normalizeBusiness on the next load, so it is not set by hand here:
+         one source for the owner's minutes. */
+      logDecision(S, biz, 'counter_owner', this.label(S, biz), "Took the floor at " + biz.name + " himself, after a month in which it took nothing with nobody serving.");
+      return { ok: true, msg: "You are behind the counter at " + biz.name + " from next month, on " + hoursNeededForMode('full_time') + " hours a week of your own." };
     }
   },
   {
