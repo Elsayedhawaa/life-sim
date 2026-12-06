@@ -64,3 +64,17 @@ test('each way prices its own press, not the first one that works', () => {
   assert.ok(shown.includes(paid['part_time:self']), 'the part-time row names the part-time press');
   assert.notEqual(paid['part_time:self'], paid['full_time:self'], 'the two presses differ, so one figure cannot serve both');
 });
+
+test('the parts and the row prices survive a full ledger', () => {
+  /* the ledger is newest first and capped at 400 lines, so on a save that has been played for a while its length stops
+     growing and a count taken before the launch says nothing about what the launch wrote. This is the state his own save is
+     in, and it took the parts and every row price off the card. */
+  const S = fresh();
+  S.ledger = Array.from({ length: 400 }, (_, i) => ({ label: 'old line ' + i, delta: -1, category: 'general' }));
+  const html = card(S);
+  const flat = plain(html);
+  assert.ok(flat.includes('What the press takes'), 'the card still names the parts: ' + flat.slice(0, 200));
+  const rows = [...flat.matchAll(/([\d,]+) EGP to open/g)].map(m => Number(m[1].replace(/,/g, '')));
+  assert.ok(rows.length >= 2, 'the way rows still name their own press: ' + JSON.stringify(rows));
+  assert.ok(rows.includes(headlineOf(html)), 'the headline is still one of the presses on a row');
+});
