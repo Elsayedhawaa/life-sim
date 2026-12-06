@@ -65,19 +65,20 @@ test('a shop remembers the district its rent was priced for', () => {
   assert.equal(b.enterprise.districtV759, 'Downtown Cairo', 'and the month read it');
 });
 
-/* THE TEST IS THE FLOOR AGAINST THE HOUSEHOLDS, NOT A DISTRICT NAME. A 250 square metre shop in Downtown Cairo is small against
-   2,909 households and profits; the same shop at 750 square metres is three times the floor for the same households and loses
-   money. Downtown is chosen on purpose and the choice is the argument: it is the cheapest rent row in the city, so the loss at 750
-   cannot be blamed on rent. The district's pool is 610,047 a month whatever the floor, and a 750 square metre shop's costs are
-   more than that. That is a decision a player can make and regret. */
-test('a floor too big for its district loses money, and a small one in the same district does not', () => {
+/* THE TEST IS THE FLOOR AGAINST THE HOUSEHOLDS, NOT A DISTRICT NAME - AND IT IS READ AFTER v760, WHEN CAIRO HAS ONE RENT.
+   Downtown Cairo carries 2,909 households, so the district's whole household-goods pool is 610,047 a month and a shop there is
+   capped at it whatever its floor is. At the city rent that pool does not cover a 250 square metre shop's costs, let alone a 750,
+   so Downtown loses at both sizes and the floor decides how badly. The district that can carry a shop is uncapped and profits. That
+   is the behaviour the cap exists for: the district decides what a shop can sell, and a floor too big for it is a loss a player can
+   make and regret. */
+test('a small district caps the shop at any floor, and both sizes lose money there', () => {
   const small = cairoShop('Downtown Cairo', 'small');
   const big = cairoShop('Downtown Cairo', 'large');
   assert.equal(big.b.premises.areaM2, 750, 'the big floor is 750 square metres');
-  assert.ok(small.pl.profit > 0, `250 square metres in the same district profits: ${Math.round(small.pl.profit)}`);
-  assert.ok(big.pl.profit < 0, `750 square metres loses money: ${Math.round(big.pl.profit)}`);
-  assert.ok(big.b.enterprise.districtCappedV759, 'and the district is what capped it');
+  assert.ok(small.b.enterprise.districtCappedV759 && big.b.enterprise.districtCappedV759, 'the district caps both');
   assert.equal(big.b.enterprise.districtCeilingV759.ceiling, small.b.enterprise.districtCeilingV759.ceiling, 'the pool is the district\'s, not the floor\'s');
+  assert.ok(small.pl.profit < 0, `250 square metres in 2,909 households loses money: ${Math.round(small.pl.profit)}`);
+  assert.ok(big.pl.profit < small.pl.profit, `and 750 square metres loses more: ${Math.round(big.pl.profit)} against ${Math.round(small.pl.profit)}`);
   assert.ok(Math.abs(big.pl.revenue - big.b.enterprise.districtCeilingV759.ceiling) < big.pl.price * 2, 'its takings are the ceiling, to a couple of items');
 });
 

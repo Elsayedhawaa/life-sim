@@ -119,7 +119,15 @@ if(t.sector==='retail'&&Number(t.niche)===0&&itemsPerSqmPerDayFor(b.figuresCurre
      v754 - THE GATE IS PER COUNTRY, NOT ONE FLAG FOR THREE. America's rate is sourced (v753), so America goes live on it; Britain and
      Germany have no sourced rate and stay closed with their labels intact. One gate for three countries is why a solved country was
      being held by an unsolved one. */
-   t.shopConvergedV749=itemsPerSqmPerDayFor(b.figuresCurrency||b.country||S.country).kind!=='unsourced';/* v758 - A CONVERGED SHOP PAYS FOR THE VOLUME IT SERVES. The payroll used to be the crew and nothing else, so a 750 square
+   /* v762 - BRITAIN IS OFF THE CONVERGENCE UNTIL A SIZE-MATCHED SOURCE EXISTS. Parent ruling, 6 Dec 2026: with the labour row
+     wired, the modelled volume rate left a British shop earning 743 a month against a 133,593 opening cost - a fifteen-year payback,
+     which is not a thin business but not a business. A figure that decides whether a country's shop exists has to be sourced at the
+     right size, not estimated at the safe end. B&M's 261 and 607 pounds a square foot are one publisher measuring two different
+     trades - a frozen-food store of Heron's size and a household-goods group four times our floor - and neither is our shop, so
+     Britain keeps the month it had and its row says it is awaiting a size-matched source. The labour row stays in shopLabour.js for
+     the day that source arrives. This is not a number moved to be comfortable: it is a number withdrawn because it cannot carry
+     the weight of deciding whether a country works. */
+   t.shopConvergedV749=itemsPerSqmPerDayFor(b.figuresCurrency||b.country||S.country).kind==='sourced';/* v758 - A CONVERGED SHOP PAYS FOR THE VOLUME IT SERVES. The payroll used to be the crew and nothing else, so a 750 square
      metre shop selling three times a 250 square metre one was charged the same wages. Where the country publishes retail sales and
      retail employment (shopLabour.js) the month charges the hours those takings take, paid at the shop's own wage and never below
      the statutory floor; where it does not, the payroll stands and the row says the rate is unsourced. Three per cent of the goods

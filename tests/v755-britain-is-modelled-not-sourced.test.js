@@ -28,16 +28,17 @@ test('a modelled rate is not a sourced one, and the two words never merge', () =
   assert.equal(itemsPerSqmPerDayFor('deu').kind, 'sourced', 'and Germany is sourced, a third kind of row');
 });
 
-test('a British player gets the converged shop, on a modelled number', () => {
+/* v762 - BRITAIN IS OFF THE CONVERGENCE, AND THE ROW STAYS. Parent ruling, 6 December 2026: with the labour row wired, the modelled
+   volume rate left a British shop earning 743 a month against a 133,593 opening cost. A figure that decides whether a country's shop
+   exists has to be sourced at the right size, so Britain keeps the month it had until a size-matched source exists. The subject of
+   this file is unchanged - the British row is MODELLED, never SOURCED, and its bracket is written beside it - but the gate now
+   requires a sourced row, so a British player does NOT get the converged shop on an estimate. */
+test('a British player does not get the converged shop on a modelled number', () => {
   const s = createNewLifeState({ country: 'gbr', seed: 5 });
   ensureExtendedState(s); s.player.age = 40; s.year = 2026; s.month = 1; s.money.cash = 1e9;
   const b = createBusiness(s, 'enterprise_retail', 'C', { mode: 'full_time' }).biz;
   companyAction(s, b, 'niche', 0);
-  b.enterprise.progress = 100; b.enterprise.stage = 'ready'; b.enterprise.office = 1;
-  for (const r of ['sales', 'cashier', 'packager']) hireBusinessEmployee(s, b, r);
-  companyAction(s, b, 'open');
-  for (let m = 0; m < 13; m++) { s.month = (m % 12) + 1; companyAction(s, b, 'order', 'full'); settleHouseholdMonth(s); }
-  assert.equal(b.enterprise.shopConvergedV749, true, 'the gate is open for Britain');
-  assert.equal(b.lastPL.units, shopItemsPerMonth(b.premises.areaM2, 'gbr'), 'selling what its floor carries');
-  assert.ok(b.lastPL.profit > 0, 'and making money on the modelled rate: ' + Math.round(b.lastPL.profit));
+  assert.ok(!b.enterprise.shopConvergedV749, 'the gate requires a sourced row, and Britain\'s is modelled');
+  assert.ok(b.enterprise.shopCataloguePendingV757 === undefined || b.enterprise.shopCataloguePendingV757 === true, 'so the shop keeps the month it had');
+  assert.equal(itemsPerSqmPerDayFor('gbr').kind, 'modelled', 'and the row stays in the file, labelled, for the day its source arrives');
 });
