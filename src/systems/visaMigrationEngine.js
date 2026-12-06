@@ -24,7 +24,7 @@ import {
 import { convertFinancesOnCountryMove } from './economyEngine.js';
 import { payShape } from './payShape.js';
 import { enrollInUniversity, findRealJobForPerson } from './careerEducationEngine.js';
-import { getBusinesses, buildRelocationBusinessChoices, applyRelocationBusinessDecision, restoreBusinessLocal, convertBusinessFiguresCurrency } from './businessLegacy.js';
+import { getBusinesses, buildRelocationBusinessChoices, applyRelocationBusinessDecision, restoreBusinessLocal, convertBusinessFiguresInPlace } from './businessLegacy.js';
 import { emitFact, spawnWorkplaceCast, rememberDeed } from './soulEngine.js';
 
 export function hasValidPassport(S) {
@@ -494,7 +494,7 @@ export function finishPendingRelocation(S) {
      player currency (its home stays the origin country); a business in
      the destination country stops being remote — the owner is home. */
   for (const biz of getBusinesses(S)) {
-    if (biz.remote) convertBusinessFiguresCurrency(S, biz, S.country);
+    if (biz.remote) convertBusinessFiguresInPlace(S, biz, S.country);
   }
   for (const biz of getBusinesses(S)) {
     if (biz.remote && biz.country === S.country) restoreBusinessLocal(S, biz);

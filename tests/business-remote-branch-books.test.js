@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createNewLifeState,ensureExtendedState} from '../src/core/schema.js';
 import {createBusiness,migrateBusinesses,computeBusinessMonth} from '../src/systems/businessEngine.js';
-import {convertBusinessFiguresCurrency} from '../src/systems/businessLegacy.js';
+import {convertBusinessFiguresInPlace} from '../src/systems/businessLegacy.js';
 import {openBranchOfType,branchTypeSetupCost} from '../src/systems/businessBranches.js';
 import {listCommercialPremises} from '../src/systems/businessPremises.js';
 import {roleWageLocal} from '../src/systems/businessStaff.js';
@@ -16,7 +16,7 @@ import {roleWageLocal} from '../src/systems/businessStaff.js';
    now. Measured after the fix: opening the branch moves the setup and nothing else out of the wallet, and the first month
    that settles carries the rent once. */
 for(const residence of ['usa','gbr','egy']){
- const s=createNewLifeState({country:'egy',seed:24});ensureExtendedState(s);s.year=2026;s.player.age=30;s.money.cash=1e7;assert(createBusiness(s,'cafe','Remote Cafe',{mode:'full_time'}).ok);const parent=s.career.businesses[0];s.country=residence;s.city=residence==='egy'?'Cairo':'Abroad';convertBusinessFiguresCurrency(s,parent,residence);s.money.cash=1e7;
+ const s=createNewLifeState({country:'egy',seed:24});ensureExtendedState(s);s.year=2026;s.player.age=30;s.money.cash=1e7;assert(createBusiness(s,'cafe','Remote Cafe',{mode:'full_time'}).ok);const parent=s.career.businesses[0];s.country=residence;s.city=residence==='egy'?'Cairo':'Abroad';convertBusinessFiguresInPlace(s,parent,residence);s.money.cash=1e7;
  /* the parent trades in Egypt, so migrateBusinesses puts its books back in Egyptian pounds before the branch is built */
  migrateBusinesses(s);
  const quote=branchTypeSetupCost(s,parent,'Alexandria','shop');const rent=listCommercialPremises(s,'Alexandria','egy','egy').find(u=>u.unitId==='comm_shop');const before=s.money.cash;const r=openBranchOfType(s,parent,'Alexandria','shop');assert(r.ok);const b=r.branch;

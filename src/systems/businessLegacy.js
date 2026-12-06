@@ -267,7 +267,7 @@ export function setWillPrimaryHeir(S, personId) {
 /* Pure data for the decision UI (and for probes): one entry per business
    the player must decide about before the move completes. `currency` is
    the currency the figures are currently in (biz.figuresCurrency — see
-   convertBusinessFiguresCurrency — else the business's country), so the
+   convertBusinessFiguresInPlace — else the business's country), so the
    decision text never labels player-currency figures as origin money. */
 export function buildRelocationBusinessChoices(S) {
   return getBusinesses(S).map(biz => {
@@ -301,7 +301,7 @@ export function buildRelocationBusinessChoices(S) {
    business itself stays in its origin country; only the books are
    re-denominated, and a later move converts them again from wherever
    they currently are. */
-export function convertBusinessFiguresCurrency(S, biz, toCountry) {
+export function convertBusinessFiguresInPlace(S, biz, toCountry) {
   if (!biz || !toCountry) return { ok: false, msg: 'No business or destination.' };
   const from = biz.figuresCurrency || biz.country || S.country;
   if (from === toCountry) {
@@ -319,7 +319,7 @@ export function convertBusinessFiguresCurrency(S, biz, toCountry) {
   if(biz.compliance)for(const h of biz.compliance.history||[])for(const key of ['base','premium','gross','deductible','limit','claim','uninsured','cost','auditFee'])if(Number.isFinite(h[key]))h[key]=conv(h[key]);
   if(biz.contracts){for(const o of biz.contracts.orders||[])for(const key of ['price','total','deposit','escrow','penalty','materialCost','inputPaid','penaltyPaid','refunded','releasedDeposit'])if(Number.isFinite(o[key]))o[key]=conv(o[key]);}
   if(biz.receivables){for(const i of biz.receivables.invoices||[]){for(const k of ['original','balance','writeoff'])if(Number.isFinite(i[k]))i[k]=conv(i[k]);if(i.factor)for(const k of ['gross','paid','fee'])i.factor[k]=conv(i.factor[k]);}for(const h of biz.receivables.history||[])for(const k of ['earned','credit','cashSales','collected','badDebt','cashRevenue','outstanding'])h[k]=conv(h[k]);}
-  if(biz.growth){for(const entry of biz.growth.history||[])entry.cost=conv(entry.cost);for(const location of biz.growth.locations||[]){location.monthly=conv(location.monthly);if(location.site){convertBusinessFiguresCurrency(S,location.site,toCountry);if(location.site.manager?.employee)location.site.manager.employee.wageLocal=conv(location.site.manager.employee.wageLocal);}}if(biz.growth.project)biz.growth.project.monthly=conv(biz.growth.project.monthly);}
+  if(biz.growth){for(const entry of biz.growth.history||[])entry.cost=conv(entry.cost);for(const location of biz.growth.locations||[]){location.monthly=conv(location.monthly);if(location.site){convertBusinessFiguresInPlace(S,location.site,toCountry);if(location.site.manager?.employee)location.site.manager.employee.wageLocal=conv(location.site.manager.employee.wageLocal);}}if(biz.growth.project)biz.growth.project.monthly=conv(biz.growth.project.monthly);}
   if(biz.operating?.history)for(const entry of biz.operating.history)entry.cost=conv(entry.cost);
   if(biz.trustPlan){biz.trustPlan.monthlyFee=conv(biz.trustPlan.monthlyFee);biz.trustPlan.currency=toCountry;}
   if(biz.equipment){for(const l of biz.equipment.lots)for(const key of ['cost','bookValue','monthly','repairPaid','terminationFee'])if(l[key]!=null)l[key]=conv(l[key]);for(const l of biz.equipment.lots)if(l.replacement)for(const key of ['cost','monthly'])l.replacement[key]=conv(l.replacement[key]);if(biz.equipment.terminationFees)biz.equipment.terminationFees=conv(biz.equipment.terminationFees);if(biz.equipment.distributions)biz.equipment.distributions=conv(biz.equipment.distributions);}
@@ -365,7 +365,7 @@ export function alignBusinessBooksToCountry(S, biz) {
   const country = biz.country || S.country;
   const book = biz.figuresCurrency || S.country;
   if (!country || country === book) return { ok: true, changed: false };
-  convertBusinessFiguresCurrency(S, biz, country);
+  convertBusinessFiguresInPlace(S, biz, country);
   return { ok: true, changed: true, from: book, to: country };
 }
 
@@ -578,7 +578,7 @@ export function deliverInheritedBusinesses(nextS, outcome, continuingChildId, de
     if(trust)continue;
     if (heir && heir.id === continuingChildId) {
       if (!Array.isArray(nextS.career.businesses)) nextS.career.businesses = [];
-      const copy = structuredClone(biz);copy.heirId=heir.id;convertBusinessFiguresCurrency(nextS,copy,nextS.country);
+      const copy = structuredClone(biz);copy.heirId=heir.id;convertBusinessFiguresInPlace(nextS,copy,nextS.country);
 
 
       nextS.career.businesses.push(copy);
