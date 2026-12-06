@@ -385,7 +385,10 @@ function graceUntilWords(S, t) {
      May said "until July" and ended in August. One date, computed the way the countdown computes it. */
   const idx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1) + n;
   const m = ((idx - 1) % 12) + 1, y = Math.floor((idx - 1) / 12);
-  return `, until ${MONTH_NAMES[m - 1] || ''} ${y}`;
+  /* v676dd - THE DATE IS A LIMIT, NOT A PROMISE. "3 months left, until August 1998" reads as a guarantee of three months, and the
+     grace can end in June because she found work: the tester's card promised August and the diary said it ended early. The same
+     month, computed the same way, now reads as the end of the limit. */
+  return `, at most until ${MONTH_NAMES[m - 1] || ''} ${y}`;
 }
 
 export function renderLandlordSectionHtml(S) {

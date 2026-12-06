@@ -22,7 +22,9 @@ const sophie = (S) => {
   S.year = 1998; S.month = 5;
   t.jobLost = true; t.graceMonthsLeft = 3; t.graceMonthsGiven = 3; t.graceEndedEarly = null;
   const card = flat(UI.renderLandlordSectionHtml(S));
-  assert.match(card, /3 months left, until August 1998/, 'the card names the month the countdown ends: ' + card.slice(card.indexOf('You gave'), card.indexOf('You gave') + 160));
+  /* v676dd - the date reads as the end of the limit, not a promise: the grace can end early when they find work. */
+  assert.match(card, /3 months left, at most until August 1998/, 'the card names the month the countdown can end: ' + card.slice(card.indexOf('You gave'), card.indexOf('You gave') + 160));
+  assert.ok(!/left, until August 1998/.test(card), 'and does not promise it');
   let found = null;
   for (let seed = 1; seed < 400 && !found; seed++) {
     const C = openSave();

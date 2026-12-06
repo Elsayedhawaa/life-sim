@@ -39,7 +39,7 @@ const fresh = () => {
   t.graceMonthsLeft = 1;
   const c = card(S);
   assert.ok(!/You gave them/.test(c), 'no claim about what was given when the save does not know: ' + c.slice(c.indexOf('Time to find work'), c.indexOf('Time to find work') + 90));
-  assert.match(c, /Time to find work: 1 month left, until \w+ \d{4}/, 'it prints the month left and the month it ends: ' + c.slice(c.indexOf('Time to find work'), c.indexOf('Time to find work') + 90));
+  assert.match(c, /Time to find work: 1 month left, at most until \w+ \d{4}/, 'it prints the month left and the month it ends: ' + c.slice(c.indexOf('Time to find work'), c.indexOf('Time to find work') + 90));
 }
 
 /* (c) the run-out month: no grace left, so no grace sentence */
