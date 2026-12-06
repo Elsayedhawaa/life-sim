@@ -1020,6 +1020,25 @@ export function normaliseBusinessNameSeparators(S) {
   }
   return changed;
 }
+/* v676dl - A PROPERTY NAME CARRIES NO EM DASH TO THE PLAYER. Names in an old save read "New Town Georgian Terrace — Victorian
+   Bay-Window Terrace", the separator the game used when that home was bought; the business names were repaired to a comma and the
+   property names were not, so the dash printed on the tenant card and in the journal. Same rule as the business repair: the name
+   becomes a comma, and the copies that quote the old spelling move with it. w389 could not see it because the dash lives in save
+   data, not in a source string. */
+export function normalisePropertyNameSeparators(S) {
+  if (!S || !S.housing || !Array.isArray(S.housing.properties)) return 0;
+  let changed = 0;
+  for (const prop of S.housing.properties) {
+    if (!prop || typeof prop.name !== 'string' || !prop.name.includes(' — ')) continue;
+    const oldName = prop.name;
+    const newName = oldName.split(' — ').join(', ');
+    prop.name = newName;
+    changed++;
+    for (const e of (S.journal || [])) if (e && e.text && String(e.text).includes(oldName)) e.text = String(e.text).split(oldName).join(newName);
+    for (const r of (S.repairLog || [])) if (r && r.text && String(r.text).includes(oldName)) r.text = String(r.text).split(oldName).join(newName);
+  }
+  return changed;
+}
 export function noteRepair(S, text, key = '', when = null) {
   if (!S || !text) return;
   const k = String(key || text).slice(0, 80);
@@ -2106,6 +2125,7 @@ export function ensureExtendedState(S, opts) {
   try {
     const out = ensureExtendedStateInner(S, opts);
     normaliseBusinessNameSeparators(S);
+    normalisePropertyNameSeparators(S);
     renameBranchesInJournal(S);
     dropCountryFromMoveLines(S);
     return out;
