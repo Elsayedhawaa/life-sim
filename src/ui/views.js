@@ -2034,8 +2034,11 @@ function renderFormerTenantsHtml(S) {
     const cid = r.country || S.country;
     const counted = receivableCountedLocal(S, r);
     const face = Math.round(Number(r.balance) || 0);
+    /* v676dg - the same words as the Finance row: the deposit paid the rent owed first, and the row says so. */
+    const keptLocal = Math.max(0, Math.round(Number(prop && prop.landlord && prop.landlord.deposit && prop.landlord.deposit.arrearsKeptLocal) || 0));
+    const keptClause = keptLocal > 0 ? ` · the ${formatMoney(keptLocal, cid)} deposit you held came off it, from ${formatMoney(face + keptLocal, cid)}` : '';
     const holds = counted < face ? ` · they hold ${formatMoney(counted, cid)}, which is all that can be collected` : '';
-    out.push(`<div class="item-row"><div class="item-row-main"><strong>${esc(name)}</strong> <span class="muted">· former tenant${prop ? ` at ${esc(prop.name)}` : ''}</span><span style="display:block">Owed ${esc(formatMoney(face, cid))} in rent · counted in your net worth at ${esc(formatMoney(counted, cid))}${esc(holds)}</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" data-action="collect-personal-loan" data-id="${esc(r.id)}">Request repayment</button><button class="btn btn-sm" data-action="write-off-tenant-debt" data-id="${esc(r.id)}">Write it off</button></div></div>`);
+    out.push(`<div class="item-row"><div class="item-row-main"><strong>${esc(name)}</strong> <span class="muted">· former tenant${prop ? ` at ${esc(prop.name)}` : ''}</span><span style="display:block">Owed ${esc(formatMoney(face, cid))} in rent${esc(keptClause)} · counted in your net worth at ${esc(formatMoney(counted, cid))}${esc(holds)}</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" data-action="collect-personal-loan" data-id="${esc(r.id)}">Request repayment</button><button class="btn btn-sm" data-action="write-off-tenant-debt" data-id="${esc(r.id)}">Write it off</button></div></div>`);
   }
   if (!out.length) return '';
   return `<div class="card" id="people-former-tenants"><div class="section-head"><h3>Former tenants who still owe you</h3><span class="muted">${out.length}</span></div>${out.join('')}<div class="muted" style="font-size:0.82rem;margin-top:6px">The debt stays on your books after the tenancy ends. The same figures are on the Finance tab.</div></div>`;
@@ -5679,6 +5682,13 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           if (pace) return '<span class="muted">The balance waits until the rent comes in.' + tail + '</span>';
           return '<span class="muted">' + tail.trim() + '</span>';
         })() : '<button class="btn btn-sm" data-action="collect-personal-loan" data-id="' + esc(r.rec ? r.rec.id : '') + '">Request repayment</button>';
+        /* v676dg - THE ROW SAYS WHERE THE DEPOSIT WENT. A tenant's deposit pays the rent owed first, so the debt on this card is what
+           was left after it: on his save Sophie owed 536,702, the 4,308 deposit came off it, and the row read 532,394 with no word
+           about the 4,308. Letting her go raised his net worth by 536,702 (the debt plus the deposit liability leaving), and writing
+           the debt off took 532,394 out, so a player adding up the screen found two figures for one debt. The figures do not change;
+           the row names both and says the deposit came off. */
+        const keptLocal = Math.max(0, Math.round(Number(r.prop && r.prop.landlord && r.prop.landlord.deposit && r.prop.landlord.deposit.arrearsKeptLocal) || 0));
+        const keptClause = keptLocal > 0 ? ' · the ' + esc(formatMoney(keptLocal, S.country)) + ' deposit you held came off it, from ' + esc(formatMoney(r.owed + keptLocal, S.country)) : '';
         const counted = r.t || !r.rec ? '' : ' · Counted in your net worth: ' + esc(formatMoney(receivableCountedLocal(S, r.rec), r.rec.country)) + (receivableCountedLocal(S, r.rec) < r.owed ? ' · You can only collect what they actually have.' : '');
         /* v676df - EVERY OPEN RENT DEBT ON THIS CARD CAN BE WRITTEN OFF. The button used to need a receivable record, which a tenancy
            only gets when a settled month adopts its arrears, so a debt the card was printing (an eviction in progress, an opening
@@ -5686,7 +5696,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
            press; a former tenant's names the record, as before. */
         const wo = r.rec ? ' <button class="btn btn-sm" data-action="write-off-tenant-debt" data-id="' + esc(r.rec.id) + '">Write it off</button>'
           : (r.t && r.prop ? ' <button class="btn btn-sm" data-action="write-off-rent-debt" data-prop="' + esc(r.prop.id) + '">Write it off</button>' : '');
-        return '<div class="item-row"><span>' + name + where + ' · Owed ' + esc(formatMoney(r.owed, S.country)) + ' in rent' + counted + '</span>' + how + wo + '</div>';
+        return '<div class="item-row"><span>' + name + where + ' · Owed ' + esc(formatMoney(r.owed, S.country)) + ' in rent' + keptClause + counted + '</span>' + how + wo + '</div>';
       }).join('') + '</div>';
     })()}
     ${(S.money.personalReceivables||[]).some(l=>l.status==='open'&&!String(l.id).startsWith('receivable_prop_'))?'<div class="card"><h3>Personal Loans You Funded</h3>'+(S.money.personalReceivables||[]).filter(l=>l.status==='open'&&!String(l.id).startsWith('receivable_prop_')).map(l=>'<div class="item-row"><span>'+esc(S.people[l.personId]?.firstName||'Borrower')+' · Owed '+esc(formatMoney(l.balance,l.country))+' · Due '+Math.floor((l.dueAt-1)/12)+'/'+((l.dueAt-1)%12+1)+' · Actual available savings limit collection.</span><button class="btn btn-sm" data-action="collect-personal-loan" data-id="'+esc(l.id)+'">Request repayment</button></div>').join('')+'</div>':''}
