@@ -22,9 +22,15 @@ for (const country of ['usa', 'gbr', 'egy']) {
   assert.equal(cap.unit, 'money');
   assert.equal(cap.ceilingBasis, m ? 'measured' : 'implied', `${country}: a measurement and an inference are told apart`);
   for (const k of ['wantedUnits', 'unitsMonth', 'serviceUnits', 'lostUnits', 'limit']) assert.ok(k in cap, `${country}: chain field ${k}`);
-  /* the launch crew is the counter rota, below what the floor needs: the crew binds */
-  assert.equal(cap.limit, 'service', `${country}: the opening crew binds`);
-  assert.ok(cap.headsForCeiling > cap.headsNow, `${country}: a 250 m2 unit needs more heads than its counter rota`);
+  /* WHICH CAPACITY BINDS IS A RELATIONSHIP, NOT A WORD. It used to be the crew in every country, because the served figure was
+     the ceiling over a judged reference crew. v798 sourced that figure for the United States (Census SUSB 2022, 369,697 USD of
+     sales a head a year), so the opening counter rota there already serves the ceiling and the floor binds; where the per-head is
+     still v783's implied derivation (Egypt, Britain) the opening rota is below what the floor needs and the crew binds. The test
+     asserts whichever the two figures say, and that the month serves what the lower one allows. */
+  const bindsByCrew = cap.headsNow < cap.headsForCeiling;
+  assert.equal(cap.limit, bindsByCrew ? 'service' : 'floor', `${country}: the limit names the lower capacity (heads now ${cap.headsNow}, needed ${cap.headsForCeiling})`);
+  if (bindsByCrew) assert.ok(cap.takings < cap.ceiling, `${country}: a crew-bound month serves less than the ceiling`);
+  else assert.equal(cap.takings, cap.ceiling, `${country}: a floor-bound month serves the ceiling`);
   /* at full staffing the floor binds, one head short the crew does */
   const fill = n => { biz.staff = Array.from({ length: n }, (_, i) => ({ id: 'x' + i, role: 'sales', wageLocal: 1 })); };
   fill(cap.headsForCeiling - 1);

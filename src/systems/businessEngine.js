@@ -6,7 +6,7 @@ import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
-import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783, getVentureCatalog } from '../data/ventureCatalog.js';
+import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783, shopSalesPerEmployeeUsdV798, getVentureCatalog } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
 export { businessValuation } from '../data/businessValuation.js';
@@ -1689,7 +1689,15 @@ export function floorServeCapacityLocal(S, biz, opts = null) {
     modelledHeads = Math.max(1, (Number(plan && plan.heads) || 0) + 1);
   } catch (_) { modelledHeads = 1; }
   const headsNow = Math.max(0, (Array.isArray(biz.staff) ? biz.staff.length : 0) + (biz.manager ? 0 : 1));
-  const perHead = refDemand / modelledHeads;
+  /* v798 - THE HEAD SERVES WHAT THE SOURCE SAYS IT SERVES. v783 derived this as the ceiling over a judged reference crew; where a
+     sourced sales-per-employee exists it replaces the derivation, converted from the money it was measured in to the month's own.
+     Measured USA 2026, retail shop 250 m2: the derivation said 5,257 USD a month a head against the source's 30,808, so five
+     heads were allowed to serve a fifth of the door they could actually serve. The figure is retail trade measured on firms that
+     buy and resell a shelf, so it applies only to a trade with a stock share: a US logistics company and a law firm keep the
+     crew they had, which is what v769 checks. Every other country keeps the derivation. */
+  const _sourcedPerHead = stockShareFor(biz.typeId) > 0 ? shopSalesPerEmployeeUsdV798(biz.country || S.country) : null;
+  const sourcedPerHead = _sourcedPerHead ? convertCurrency(_sourcedPerHead.annualUsd / 12, 'usa', biz.country || S.country, refYear) : 0;
+  const perHead = sourcedPerHead > 0 ? sourcedPerHead : refDemand / modelledHeads;
   if (opts && opts.detail) { opts.detail.perHead = perHead; opts.detail.modelledHeads = modelledHeads; opts.detail.headsNow = headsNow; opts.detail.refArea = refArea; }
   return Math.round(perHead * headsNow * FLOOR_CAPACITY_HEADROOM);
 }

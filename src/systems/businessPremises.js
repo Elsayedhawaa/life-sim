@@ -46,7 +46,7 @@ import { cloneForPreview, forecastSteadyMonth } from './businessMonthly.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
 import { businessOverheads, repairsUpkeepLocal } from './businessOverheads.js';
 import { itemsPerSqmPerDayFor } from '../data/shopVolume.js';
-import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockCatalogIdFor, stockShareFor, shopCounterHeads } from '../data/ventureCatalog.js';
+import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockCatalogIdFor, stockShareFor, shopCounterHeads, shopSalesPerEmployeeUsdV798, shopCeilingPerM2V783 } from '../data/ventureCatalog.js';
 import { catalogLocalPrice } from './catalogPrice.js';
 import { itemRoleFor, itemLoadMinutes, settlesFromCatalog } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
@@ -1488,6 +1488,28 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
      whose whole roster is counter work, and whatever the cap says the roster keeps a head for every role the trade's own
      catalogue items are made by. */
   const microCap = micro && isCounterTrade(trade);
+  /* v798 - NOBODY IS HIRED THAT THE FLOOR DOES NOT NEED. The opening crew used to come from the trade's reference rota, which is
+     the headcount its 45 m2 reference month was priced from; with the served figure sourced (SHOP_SALES_PER_EMPLOYEE_V798) the
+     crew a unit needs is its own ceiling divided by what one head serves, rounded up, and the owner stands in one of those
+     places. A 250 m2 shop's 132,750 ceiling needs five heads at 30,808 a head, which is the four hires it opens with; a 45 m2
+     shop's 23,895 ceiling needs one head, so it hires nobody and the owner runs it. Without this cap the small shop opened with
+     the reference rota's four hires and paid wages it could not earn back. The figure is retail trade on firms that buy and
+     resell a shelf, so it applies only to a trade with a stock share. */
+  const sourcedCrew = (() => {
+    if (!(stockShareFor(trade) > 0)) return null;
+    const row = shopSalesPerEmployeeUsdV798(tierCountry);
+    if (!row) return null;
+    const perHead = Number(convertCurrency(row.annualUsd / 12, 'usa', tierCountry, S.year)) || 0;
+    if (!(perHead > 0)) return null;
+    /* the unit's own ceiling, not the trade's reference month: tierRev is the reference month's takings and is the wrong base for
+       a unit of another size. */
+    const perM2 = shopCeilingPerM2V783(tierCountry);
+    const ceilingLocal = perM2 && perM2.perM2Month > 0 ? perM2.perM2Month * (Number(areaM2) || REFERENCE_ROTA_AREA) : 0;
+    const base = ceilingLocal > 0 ? ceilingLocal : Math.max(0, Number(tierRev) || 0);
+    if (!(base > 0)) return null;
+    const headsNeeded = Math.max(1, Math.ceil(base / perHead));
+    return { perHead, headsNeeded, hiresAllowed: Math.max(0, headsNeeded - 1) };
+  })();
   /* v690 - AN OWNER-RUN MICRO COUNTER TRADE HIRES NOBODY, AND THIS IS THE ONE PLACE THAT DECIDES IT. The owner stands at the
      counter himself, so the launch's headcount is zero and both the card's "to open" and the press's hire read the same zero.
      Without this the card kept charging for two heads the press no longer hired: 146,305 to open against 129,825 charged.
@@ -1515,7 +1537,8 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
        A micro trade keeps the two-head cap, and a part-time shop keeps the part-time coverage below. */
     const shop = shopPayrollV780(trade, country || S.country, monthlyRev);
     if (shop && String(mode || '') !== 'part_time' && roster.length >= 2) {
-      const want = microCap ? Math.min(MICRO_HEADS, roster.length) : Math.min(roster.length, shop.fte);
+      const want = Math.min(microCap ? Math.min(MICRO_HEADS, roster.length) : Math.min(roster.length, shop.fte),
+        sourcedCrew ? sourcedCrew.hiresAllowed : Infinity);
       /* THE FOUR HANDS ARE COUNTER HANDS. The trade's role list opens with a manager and a cleaner, and paying those two
          out of a 45 m2 shop's door is how ten heads became a shop with a bookkeeper: the positions shopPayrollV780 counts
          are people serving and stocking, so the crew is drawn from the trade's counter roles and only falls back to the
@@ -1526,7 +1549,8 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
       return { roles: rolesOut, heads: rolesOut.length, rota: 0, shop };
     }
     if (String(mode || '') !== 'part_time' || roster.length < 2) {
-      const want = microCap ? Math.min(MICRO_HEADS, roster.length) : roster.length;
+      const want = Math.min(microCap ? Math.min(MICRO_HEADS, roster.length) : roster.length,
+        sourcedCrew ? sourcedCrew.hiresAllowed : Infinity);
       const rolesOut = crewFrom(roster, want);
       return { roles: rolesOut, heads: rolesOut.length, rota: 0 };
     }
@@ -1553,10 +1577,17 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
   const ROTA_PAID_HOURS = SERVICE.minutesPerMonth / 60;
   const anchor = anchoredShopMonthlyDemand(country || S.country, S.year, trade, Number(areaM2) || REFERENCE_ROTA_AREA);
   const cap = launchRotaCapacity(S, trade, full);
-  if (!cap || !(cap.price > 0) || !(anchor > 0)) return { roles: full, heads: full.length, rota };
+  if (!cap || !(cap.price > 0) || !(anchor > 0)) {
+    /* v798 - the sourced crew cap applies here too: a launch whose rota cannot be priced used to open on the trade's whole
+       reference rota whatever the floor could take, which is the overstaffing this commit exists to stop. */
+    const keep = sourcedCrew ? Math.max(0, Math.min(full.length, sourcedCrew.hiresAllowed)) : full.length;
+    const rolesOut = keep > 0 ? crewFrom(full, keep) : [];
+    return { roles: rolesOut, heads: rolesOut.length, rota };
+  }
   const workloadHeads = Math.ceil((anchor / cap.price) / itemsPerPerson());
   const coverageHeads = Math.ceil(2 * ROTA_OPEN_HOURS_MONTH / ROTA_PAID_HOURS) + 1;
-  const want = Math.max(1, Math.min(full.length, microCap ? MICRO_HEADS : Math.max(workloadHeads, coverageHeads)));
+  const want = Math.max(1, Math.min(full.length, microCap ? MICRO_HEADS : Math.max(workloadHeads, coverageHeads),
+    sourcedCrew ? sourcedCrew.hiresAllowed : Infinity));
   const rolesOut = crewFrom(full, want);
   return { roles: rolesOut, heads: rolesOut.length, rota };
 }

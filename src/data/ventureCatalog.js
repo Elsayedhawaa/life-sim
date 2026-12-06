@@ -104,6 +104,25 @@ export function shopCeilingPerM2MonthV782(country) {
    THE SERVED FIGURE per head is derived from the ceiling: ceiling per m2 x 45 m2 (the area the reference month is priced at) / the reference crew. The reference
    crew is the model's own assumption (launchOpeningRoster at the reference floor) and is labelled one: it is NOT a sourced sales
    per employee figure, none was read for any country. If one is found it replaces this derivation in its own commit. */
+/* v798 - WHAT ONE HEAD SERVES, SOURCED. v783 derived the served figure from the ceiling and a JUDGED reference crew and said so
+   in its own comment ("it is NOT a sourced sales per employee figure, none was read for any country. If one is found it
+   replaces this derivation in its own commit"). This is that figure for the United States.
+   U.S. Census Bureau, Statistics of U.S. Businesses (SUSB) 2022, us_state_naics_detailedsizes_2022, United States totals,
+   NAICS 44-45 Retail Trade, enterprise employment size under 20: 915.1 billion USD of receipts over 2,475,311 employees =
+   369,697 USD of sales per employee a year, 30,808 a month. The same table's annual payroll over employment is 35,256 USD a
+   year for that band (36,685 all firms), which is 2,938 and 3,057 USD a month against the model's 3,061 a head - the wage the
+   model charges is confirmed by the source that replaces the capacity beside it. The band is the conservative one: SUSB counts
+   every employee, part-timers included, so sales per full-time head is higher, not lower.
+   Every other country keeps v783's IMPLIED derivation (ceiling over the reference crew), labelled, until a readable sales per
+   employee is found for it. No figure is invented for a country that has none. */
+export const SHOP_SALES_PER_EMPLOYEE_V798 = {
+  usa: { annualUsd: 369697, year: 2022, currency: 'USD', basis: 'firms under 20 employees: 915.1bn USD receipts / 2,475,311 employees', source: 'U.S. Census Bureau, Statistics of U.S. Businesses (SUSB) 2022, us_state_naics_detailedsizes_2022, NAICS 44-45 Retail Trade, United States; payroll per employee 35,256 USD a year in the same band' },
+};
+/* the sourced sales one head serves in a year, in USD of the year it was measured, or null */
+export function shopSalesPerEmployeeUsdV798(country) {
+  const row = SHOP_SALES_PER_EMPLOYEE_V798[String(country || '')];
+  return row && row.annualUsd > 0 ? row : null;
+}
 export const SHOP_SALES_PER_M2_YEAR_V783 = {
   usa: { perM2Year: 6372, year: 2026, currency: 'USD', basis: 'midpoint of a 451-733 USD/sq ft/year tenant sales band', source: 'Tanger and Simon Property Group tenant sales per square foot, published by Shopify 2026; outlet and mall tenants, not prime Manhattan' },
 };
