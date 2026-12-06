@@ -2065,10 +2065,23 @@ function renamePersonIncomeField(p) {
   delete p.career.monthlyIncomeLocal;
   return 1;
 }
+/* v766 - A JOB RECORD KEEPS ONE WAGE. A save old enough to carry career.job.monthlyIncomeLocal holds the same money under a second
+   name: the hand-over copied it straight into the job's monthlyGross, and monthlyGross is the payslip the person reads. So the
+   legacy figure is folded into monthlyGross when the payslip has none, and deleted either way, in one pass, so a later load cannot
+   resurrect it. A real payslip is never overwritten (parent ruling, 6 Dec 2026). */
+function foldLegacyJobWage(p) {
+  const job = p && p.career && p.career.job;
+  if (!job || typeof job !== 'object' || job.monthlyIncomeLocal === undefined) return 0;
+  const legacy = Number(job.monthlyIncomeLocal) || 0;
+  if (!(Number(job.monthlyGross) > 0) && legacy > 0) job.monthlyGross = legacy;
+  delete job.monthlyIncomeLocal;
+  return 1;
+}
 export function repairPersonRecord(S, p) {
   if (!p || typeof p !== 'object') return 0;
   let n = 0;
   n += renamePersonIncomeField(p);
+  n += foldLegacyJobWage(p);
   if (!p.career || typeof p.career !== 'object') {
     p.career = { title: defaultCareerTitleForAge(p.age), employer: null, track: null, monthlyIncomeNative: 0, savingsLocal: 0 };
     n += 1;
@@ -2271,6 +2284,7 @@ function ensureExtendedStateInner(S, opts) {
   repairPersonRecords(S);
   /* v766 - the player's own career carries the same field, and repairPersonRecords leaves the player out. */
   try { renamePersonIncomeField(S.player); } catch (_) {}
+  try { foldLegacyJobWage(S.player); } catch (_) {}
   // Refresh only the selected balanced-goal definition, not earned history.
   if(S.ambition==='balanced'&&Array.isArray(S.goals)){
     const goal=S.goals.find(g=>g.id==='g_ambition');

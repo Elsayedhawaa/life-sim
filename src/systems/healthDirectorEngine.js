@@ -529,7 +529,7 @@ export function continueAsChild(S, childId) {
        so an heir whose wage lives on the job record came out unemployed ("Seeking Next Step", "No
        work right now") while the shelf said Operations Coordinator. Either wage field now counts,
        and the wage is copied onto the career so the new life has one. */
-    const heirWage = Number(child.career?.monthlyIncomeNative || child.career?.job?.monthlyIncomeLocal || 0);
+    const heirWage = Number(child.career?.monthlyIncomeNative || child.career?.job?.monthlyGross || child.career?.job?.monthlyIncomeLocal || 0);
     if(child.career?.job && heirWage>0){
       nextS.career.employed=true;
       nextS.career.job={...child.career.job,bossId:null};
