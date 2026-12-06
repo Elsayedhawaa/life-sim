@@ -15,7 +15,11 @@ import{launchUnitFor,listCommercialPremises}from'../src/systems/businessPremises
   assert.equal(unit.unitId,'unit_backoffice_small',`a cleaning contractor opens in a back office, not a shop (was comm_shop)`);
   assert.equal(unit.label,'Back office',`and the card says back office (was "Small shop")`);
   assert.equal(unit.areaM2,30,`30 m2, the size of a back office and a store (was 45)`);
-  assert.equal(unit.rentPerSqm,31,`priced at the sourced London office rate, 31.39 a sq m (was 17 a sq m at the shop median)`);
+  /* v721 - RE-CUT: v718 gave the contractor's back office its own sourced row (Glenny Q1 2026, secondary industrial, 15.70 a
+   sq m), because the office median is the price of a unit with a shop window and a reception, which a contractor's store is
+   not. The assertion now pins the back-office row, and the office median is asserted NOT to be what this unit pays. */
+  assert.equal(unit.rentPerSqm,16,`priced at the sourced London back-office rate, 15.70 a sq m (v718; the office median was 31.39)`);
+  assert.notEqual(unit.rentPerSqm,31,'and it no longer pays the prime-office median');
   assert.notEqual(unit.unitId,'comm_shop',`the shop rung is not what a contractor gets`);
 }
 /* 2. v705, TOKYO SHOPS READ A SOURCED ROW. Before: Japan had no commercial sheet, so a Tokyo shop fell through to the USD
