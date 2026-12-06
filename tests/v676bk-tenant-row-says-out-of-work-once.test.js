@@ -15,7 +15,16 @@ const sophie = rowOf(text, 'Sophie Turner', 'Luke Walker');
 assert.equal((sophie.match(/out of work/g) || []).length, 1, 'out of work is said once in the row: ' + sophie);
 assert.match(sophie, /out of work, was a Driver at NHS Guy's & St Thomas'\./, 'and the job is still named as what it was');
 /* v676co - the larger total now names the deposit inside it, so the standing carries the balance, the deposit share and the count */
-assert.match(sophie, /Rents New Town Georgian Terrace[^,]*, 56 months, owes 536,702 EGP, with the 4,308 EGP deposit you hold against it, which would leave 532,394 EGP if they went, 6 late payments\./, 'the standing carries the balance, the deposit share and the count: ' + sophie);
+/* v676dp-recut - one fact an assertion, and none of them cares how two property names are joined. This used to be a single
+   regex with [^,]* spanning the join, which pinned the em dash between the two property names: v676dl turned that em dash into
+   a comma, the right fix for player text, and the row went red while every fact it asserts was still on it. Split, the test
+   fails if a fact goes missing and does not care what separates two names. */
+assert.match(sophie, /Rents New Town Georgian Terrace/, 'the standing names the property they rent: ' + sophie);
+assert.match(sophie, /56 months/, 'the standing carries how long they have rented: ' + sophie);
+assert.match(sophie, /owes 536,702 EGP/, 'the standing carries the balance: ' + sophie);
+assert.match(sophie, /with the 4,308 EGP deposit you hold against it/, 'the standing carries the deposit share: ' + sophie);
+assert.match(sophie, /which would leave 532,394 EGP if they went/, 'the standing carries what a departure would leave: ' + sophie);
+assert.match(sophie, /6 late payments\./, 'the standing carries the count of late payments: ' + sophie);
 assert.ok(!/56 months, out of work/.test(sophie), 'and no longer repeats the job in the standing');
 
 /* a tenant with a job: unchanged */
