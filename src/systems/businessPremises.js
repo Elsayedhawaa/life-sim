@@ -554,6 +554,8 @@ export function premisesFamilyAllowed(typeId, unitId) {
 
 /* The city's own commercial rent per square metre a month, and where the figure comes from. Null when nothing is
    sourced for this city and use, which the caller turns into the old USD baseline rather than a guess. */
+const USE_WORD = { shop: 'shop', office: 'office', industrial: 'industrial space' };
+
 export function commercialRentPerSqm(S, city, countryId, use) {
   /* The market sheet keys Cairo's commercial stock by its district name, so a business trading in "Cairo" reads the
      Cairo sheet rather than falling through to the USD baseline. */
@@ -710,7 +712,12 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
    several cities) keeps the USD figure it always had, and a shop may still open there: failing closed on a whole city removes
    content the player can use, and a rent that says on the card it is an estimate is not the same as a number that looks real.
    What the label must never do is read as though a survey produced it, so it opens with BASELINE ESTIMATE and names no city. */
-rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate ? rate.source : 'BASELINE ESTIMATE: no published rent per square metre for this city and this kind of unit, so the figure is the game\'s own baseline, converted at today\'s rate. It is not a survey.'),
+/* v738 - THE FALLBACK SPEAKS. Parent ruling, 6 Dec 2026: the fault was never that a baseline exists, it was that it was
+       silent. Fourteen countries have no sourced rent for some use, and a player there is better served by a playable number
+       that says what it is than by a locked door. So the row keeps the converted baseline and its basis names the country,
+       the use, and what would replace it. Nothing here pretends to be a survey. */
+       rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate ? rate.source : `BASELINE ESTIMATE: ${countryId} has no sourced ${USE_WORD[fam.use] || fam.use} rent per square metre, so this figure is the game's own baseline converted at today's rate and it is not a survey. A published asking rent per square metre for ${USE_WORD[fam.use] || fam.use} in ${countryId} is what would replace it.`),
+       rentSourced: !!(backRow || rate),
         rentDistrictFallback: fam.use === 'shop' ? !ownRentRow : undefined,
         rentDistrictRow: ownRentRow ? { place: ownRentRow.place, low: rate.low, high: rate.high, date: ownRentRow.date, source: ownRentRow.source } : undefined,
         monthlyRentLocal: Math.round(convertCurrency(rentLocal, countryId, figuresCurrency, S.year)),
