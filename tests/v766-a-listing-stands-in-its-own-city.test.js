@@ -30,7 +30,7 @@ const CITIES = getCountry('egy').cities || [];
   assert.notEqual(a.premises.monthlyRentLocal, b.premises.monthlyRentLocal,
     `one shop's rent is not both cities' rent: ${a.premises.monthlyRentLocal} vs ${b.premises.monthlyRentLocal}`);
   assert.ok(a.premises.monthlyRentLocal > 0 && b.premises.monthlyRentLocal > 0, 'both carry a rent the P&L can charge');
-  assert.notEqual(a.premises.valueLocal, b.premises.valueLocal, 'and the premises value follows the city too');
+  assert.notEqual(a.premises.valueNative, b.premises.valueNative, 'and the premises value follows the city too');
 }
 
 /* case 2: a trade that trades from an office is offered an office, not a shop */
@@ -46,7 +46,7 @@ const CITIES = getCountry('egy').cities || [];
 /* case 3: a save written while every listing shared one shop is repaired once, and nothing else about the offer moves */
 {
   const S = open();
-  const stale = { kind: 'rented', unitId: 'comm_shop', label: 'Small shop', monthlyRentLocal: 565, conditionPct: 90, valueLocal: 122337, leaseMonthsLeft: 12 };
+  const stale = { kind: 'rented', unitId: 'comm_shop', label: 'Small shop', monthlyRentLocal: 565, conditionPct: 90, valueNative: 122337, leaseMonthsLeft: 12 };
   S.career.forSaleListings = [
     { id: 'lst_1', name: 'Nile Roast', typeId: 'cafe', typeLabel: 'Cafe', country: 'egy', city: 'Alexandria', ask: 900000, statedAnnualProfit: 120000, premises: { ...stale } },
     { id: 'lst_2', name: 'Delta Bake', typeId: 'bakery', typeLabel: 'Bakery', country: 'egy', city: 'Mansoura', ask: 640000, statedAnnualProfit: 80000, premises: { ...stale } },

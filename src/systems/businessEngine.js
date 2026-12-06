@@ -1004,7 +1004,7 @@ export function migrateBusinesses(S) {
     alignBusinessBooksToCountry(S, biz);
     try {
       const unit = listCommercialPremises(S, biz.city, country, country, biz).find(u => u.unitId === biz.premises?.unitId);
-      if (unit && biz.premises) { biz.premises.monthlyRentLocal = unit.monthlyRentLocal; biz.premises.valueLocal = unit.valueLocal; }
+      if (unit && biz.premises) { biz.premises.monthlyRentLocal = unit.monthlyRentLocal; biz.premises.valueNative = unit.valueNative; }
     } catch (_) { /* a city with no rent table keeps the converted rent */ }
     const bp = findVentureRow(S, biz.typeId);
     if (bp && !biz.catalog) { const q = ventureLocalPricingIn(S, bp, country); biz.monthlyCost = Math.max(otherCostsFloor(Math.round(Number(biz.monthlyRev) || 0)), q.costLocal); }
@@ -1896,7 +1896,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
          22 m2 cafe read the 45 m2 anchor and the card, the anchor and the rota all priced the wrong floor. */
       areaM2: Number(launchUnit?.areaM2 || opts.unitAreaM2) || undefined, sizeKey: launchUnit?.sizeKey || opts.unitSizeKey || undefined,
       label: opts.unitLabel || 'Rented premises', monthlyRentLocal: rent,
-      conditionPct: Number(opts.unitCondition) || 90, valueLocal: 0,
+      conditionPct: Number(opts.unitCondition) || 90, valueNative: 0,
       rentedYear: S.year, rentedMonth: S.month, lastDecayYear: S.year, leaseMonthsLeft: 12,
       lastReviewYear: null, lastReviewMonth: null, pendingReview: null
     };
@@ -1910,7 +1910,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
       district: defaultUnit.district || null, districtFromUnit: !!defaultUnit.district, kind: 'rented', unitId: defaultUnit.unitId,
       areaM2: Number(defaultUnit.areaM2) || undefined, sizeKey: defaultUnit.sizeKey || undefined,
       label: defaultUnit.label, monthlyRentLocal: defaultUnit.monthlyRentLocal, conditionPct: defaultUnit.conditionPct,
-      valueLocal: defaultUnit.valueLocal, rentedYear: S.year, rentedMonth: S.month, lastDecayYear: S.year, leaseMonthsLeft: 12,
+      valueNative: defaultUnit.valueNative, rentedYear: S.year, rentedMonth: S.month, lastDecayYear: S.year, leaseMonthsLeft: 12,
       lastReviewYear: null, lastReviewMonth: null, pendingReview: null
     };
     if (rentUpfront > 0) walletMove(S, -rentUpfront, `First month's rent, ${defaultUnit.label} for ${name}`, 'business');

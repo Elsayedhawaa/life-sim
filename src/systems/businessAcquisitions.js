@@ -120,7 +120,7 @@ function listingPremisesRecord(S, listing) {
     city: unit.city || (listing && listing.city) || null,
     monthlyRentLocal: Number(unit.monthlyRentLocal) || 0,
     conditionPct: unit.conditionPct || 90,
-    valueLocal: Number(unit.valueLocal) || 0,
+    valueNative: Number(unit.valueNative) || 0,
     rentedYear: Number(listing && listing.foundedYear) || S.year,
     rentedMonth: Number(listing && listing.foundedMonth) || S.month || 1,
     lastDecayYear: S.year,

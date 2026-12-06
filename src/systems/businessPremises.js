@@ -555,6 +555,36 @@ export function unitFamiliesFor(typeId, country, niche) {
 
 /* Which family a saved unit id belongs to, so a business standing in the wrong kind of place can be found on load.
    Unit ids keep their legacy spellings for the small step of each family (comm_shop and friends). */
+/* v766 - THE OLD NAME IS MOVED ACROSS, ONCE, AND THE FIGURE KEEPS ITS WORTH. A premises record written before the split kept its
+   value in whichever currency its caller passed; the figure is converted to the unit's own country's money so the record means
+   what its name now says, and the old name is deleted. Nothing of his moves: a shop whose book is already its own country's, which
+   is every shop on his save, comes out with the same figure it had. */
+export function migratePremisesValueNative(S) {
+  let moved = 0;
+  const one = (premises, fromCountry, toCountry) => {
+    if (!premises || typeof premises !== 'object' || premises.valueLocal === undefined) return;
+    const from = fromCountry || S.country;
+    const to = premises.country || toCountry || S.country;
+    if (premises.valueNative === undefined) {
+      premises.valueNative = Math.round(convertCurrency(Number(premises.valueLocal) || 0, from, to, S.year));
+    }
+    delete premises.valueLocal;
+    moved += 1;
+  };
+  const businesses = [];
+  try {
+    for (const b of (S.career?.businesses || [])) if (b) businesses.push(b);
+    if (S.career?.business) businesses.push(S.career.business);
+  } catch (_) { /* a save with no career has nothing to move */ }
+  for (const biz of businesses) {
+    try { one(biz.premises, biz.figuresCurrency || biz.country, biz.country); } catch (_) {}
+    try { for (const br of (biz.branches || [])) one(br && br.premises, (br && (br.figuresCurrency || br.country)) || biz.figuresCurrency || biz.country, (br && br.country) || biz.country); } catch (_) {}
+  }
+  for (const l of (S.career?.forSaleListings || [])) {
+    try { one(l && l.premises, (l && (l.figuresCurrency || l.country)), l && l.country); } catch (_) {}
+  }
+  return moved;
+}
 export function familyOfUnitId(unitId) {
   const id = String(unitId || '');
   if (!id) return null;
@@ -784,7 +814,10 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
         rentDistrictFallback: fam.use === 'shop' ? !ownRentRow : undefined,
         rentDistrictRow: ownRentRow ? { place: ownRentRow.place, low: rate.low, high: rate.high, date: ownRentRow.date, source: ownRentRow.source } : undefined,
         monthlyRentLocal: Math.round(convertCurrency(rentLocal, countryId, figuresCurrency, S.year)),
-        valueLocal: Math.round(convertCurrency(rentLocal * 180, countryId, figuresCurrency, S.year)),
+        /* v766 - A UNIT'S VALUE IS IN ITS OWN CITY'S MONEY (parent ruling, 6 Dec 2026). It was converted to whichever currency the
+           caller passed, so the same field held GBP on a Manchester shop and EGP on an Alexandria one. The unit now carries its own
+           city's money and the reader converts to the business's book. */
+        valueNative: Math.round(rentLocal * 180),
         conditionPct: 90,
         desc: sz.desc,
         locked: false, /* the rent is the gate: a bigger unit costs more every month */
@@ -803,7 +836,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
       label: `${pr.name} (owned)`,
       areaM2: pr.areaM2 || null,
       monthlyRentLocal: 0,
-      valueLocal: Math.round(convertCurrency(Number(pr.valueLocal||0),S.country,figuresCurrency,S.year)),
+      valueNative: Math.round(convertCurrency(Number(pr.valueInPlayerMoney ?? pr.valueLocal ?? 0), S.country, countryId, S.year)),
       conditionPct: Number(pr.conditionPct ?? 100),
       desc: 'A property you already own. No rent, and its condition is the shop’s condition.',
       propId: pr.id,
@@ -826,7 +859,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
       label: `${u.projectName || 'Your building'} ${u.number} (your building)`,
       areaM2: u.sizeSqm || null,
       monthlyRentLocal: 0,
-      valueLocal: Math.round(convertCurrency(unitSaleNow(S, u) || 0, u.country || S.country, figuresCurrency, S.year)),
+      valueNative: Math.round(unitSaleNow(S, u) || 0),
       conditionPct: Number(u.conditionPct ?? 90),
       district: unitDistrict(S, u),
       desc: letRent > 0 ? `A shop floor in a building you built. No rent. It could be let for ${formatMoney(letRent, u.country || S.country)} a month, which you give up while the shop is in it.` : 'A shop floor in a building you built. No rent.',
@@ -1043,7 +1076,7 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     frontageM: frontageFromArea(Number(unit.areaM2) || null),
     monthlyRentLocal: unit.monthlyRentLocal,
     conditionPct: unit.conditionPct,
-    valueLocal: unit.valueLocal,
+    valueNative: unit.valueNative,
     /* v579 - A MOVE DOES NOT MAKE A SHOP NEW. The opening ramp (half the settled trade in the first month, full after a
        year) was restarted by every lease and every move, so a shop with years of custom moved onto a better street and
        traded like a shop that opened last week: the premises desk quoted the move at its real trade and the settled month
@@ -1661,7 +1694,7 @@ export function setBusinessDistrict(S, biz, district, opts = {}) {
     biz.premises.district = district;
     if (firstUnit && nowRent > 0) {
       biz.premises.monthlyRentLocal = nowRent;
-      biz.premises.valueLocal = firstUnit.valueLocal;
+      biz.premises.valueNative = firstUnit.valueNative;
     }
     recordJournal(S, `${biz.name} was placed in ${district}, the street it stands on. Rent is ${formatMoney(nowRent, book)} a month from next month${nowRent !== wasRent ? `, was ${formatMoney(wasRent, book)}` : ''}; nothing was charged for a fit-out and no month loses its trade.`, 'business');
     return {
@@ -1689,7 +1722,7 @@ export function setBusinessDistrict(S, biz, district, opts = {}) {
   biz.premises.district = district || null;
   if (repriced && newRent > 0) {
     biz.premises.monthlyRentLocal = repriced.monthlyRentLocal;
-    biz.premises.valueLocal = repriced.valueLocal;
+    biz.premises.valueNative = repriced.valueNative;
   }
   if (fitOut > 0) walletMove(S, -fitOut, `Fit-out, moving ${biz.name} to ${district}`, 'business');
   /* v572 - THE FITTED-OUT MONTH IS THE NEXT ONE. The flag was stamped with the month that had just settled, so the lost month

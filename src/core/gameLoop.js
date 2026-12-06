@@ -42,7 +42,7 @@ import { restoreKeysScene, restoreHomeScene, districtPpmFor } from '../systems/f
 import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jobRecordRepair.js';
 import { tickFamilyFortuneYearly, tickFamilyFortuneMonthly } from '../systems/familyFortune.js';
 import { settleHouseholdMonth, settleChildAllowanceYear, tickAssetsAnnually, redenominateTurkishLiraAt2005, migrateTurLiraOldUnits } from '../systems/economyEngine.js';
-import { migrateEgyptDistrictRentV760 } from '../systems/businessPremises.js';
+import { migrateEgyptDistrictRentV760, migratePremisesValueNative } from '../systems/businessPremises.js';
 import { tickCompaniesMonthly, findOrCreateCompany } from '../systems/npcCompanies.js';
 import { tickWorld } from '../systems/worldRoster.js';
 import { tickHomeLandlord, restoreHomeLandlordScene } from '../systems/homeLandlord.js';
@@ -465,6 +465,9 @@ export function loadGameFromStorage() {
       try {
         delete parsed.businessRepairPending;
         migrateBusinesses(parsed);
+        /* v766 - a premises value written before the split moves to the name that says whose money it is. */
+        let premisesValuesMoved = 0;
+        try { premisesValuesMoved = migratePremisesValueNative(parsed); } catch (_) { /* the record keeps its old field for one load */ }
         /* v624 - THE PLAYER'S OWN NUMBERS AND CHOICES ARE WRITTEN ONCE, THEN PRINTED FROM THE RECORD. The licence number,
            the passport number, the birthplace and the face were all being derived in the renderers, so nothing carried
            them and two screens could disagree. The backfill fills only what a record lacks and the save is written back,
@@ -488,7 +491,7 @@ export function loadGameFromStorage() {
         const goalsFixed = migrateGoalDoneFromStages(parsed);
         /* v676bl - the reach-out memories a save already carried twice are merged once, here, before the save is written back. */
         const memoriesMerged = migrateOneReachOutMemory(parsed);
-        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten || egyBaseMoved || egySeriesMoved || memoriesMerged || listingsPlaced > 0) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten || egyBaseMoved || egySeriesMoved || memoriesMerged || listingsPlaced > 0 || premisesValuesMoved > 0) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
       } catch (_) { try { announcePropertyReprice(parsed); announceBookValue(parsed); } catch (__) {} }
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;

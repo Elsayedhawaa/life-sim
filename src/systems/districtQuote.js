@@ -46,7 +46,7 @@ function quoteUncached(S, biz, unitId, district) {
     label: unit.label,
     monthlyRentLocal: unit.monthlyRentLocal,
     conditionPct: unit.conditionPct,
-    valueLocal: unit.valueLocal,
+    valueNative: unit.valueNative,
     rentedYear: openedYear,
     rentedMonth: openedMonth,
     leaseMonthsLeft: unit.kind === 'rented' ? 12 : null,
