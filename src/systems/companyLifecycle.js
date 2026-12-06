@@ -3,7 +3,8 @@ import{capacityBoundFor}from '../data/capacityBound.js';
 import{shopItemPriceLocal}from '../data/shopPricing.js';
 import{shopItemsPerMonth,itemsPerSqmPerDayFor}from '../data/shopVolume.js';
 import{shopLabourRowFor,shopLabourHoursFor,HOURS_PER_FULL_TIME_YEAR}from '../data/shopLabour.js';
-import{UNIT_FAMILIES,launchUnitFor,rentBusinessPremises}from './businessPremises.js';
+import{districtShopCeilingItems}from '../data/districtCap.js';
+import{UNIT_FAMILIES,launchUnitFor,rentBusinessPremises,listCommercialPremises}from './businessPremises.js';
 import{partTimeWageFactor}from './businessEngine.js';
 import{wageFloorFor}from '../data/wageFloors.js';
 import{customerQuote,priceElasticityFor}from'./companyCustomers.js';
@@ -123,7 +124,7 @@ if(t.sector==='retail'&&Number(t.niche)===0&&itemsPerSqmPerDayFor(b.figuresCurre
      retail employment (shopLabour.js) the month charges the hours those takings take, paid at the shop's own wage and never below
      the statutory floor; where it does not, the payroll stands and the row says the rate is unsourced. Three per cent of the goods
      bought goes to handling, shrink and delivery. Both are set here, at the niche, so a business already trading keeps its month. */
-   if(t.shopConvergedV749&&shopLabourRowFor(b.figuresCurrency||b.country||S.country))t.shopVolumeCostsV758=true;}
+   if(t.shopConvergedV749&&shopLabourRowFor(b.figuresCurrency||b.country||S.country))t.shopVolumeCostsV758=true;if(t.shopConvergedV749)t.shopDistrictCapV759=true;}
 /* v757 - THE GATE IS PER BRIEF, NOT PER SECTOR. Retail has three briefs and the household catalogue belongs to one of them: a gifts
    shop selling 82,000 household consumables at 82 cents is the convergence turned into slop, and it looks deliberate. Specialist
    gifts and Electronics keep the month they had until their own catalogues exist, and they say so rather than silently wearing
@@ -232,6 +233,13 @@ if(t.capacityBoundV733){const _cb=capacityBoundFor(S,{...b,enterprise:t});if(_cb
    /* and the shelf is topped up to the same figure, because an order sized on the old constant would leave the trade capped by its
       stock at 3,300 whatever its people could deliver - the wall would move, the month would not. */
    t.capacity=_cb.unitsPerMonth;}}
+/* v759 - THE DISTRICT CAPS THE DOOR. Who lives outside is a limit the building cannot lift: a 250 square metre shop in a shiyakha
+   of 10,563 people was taking 189 per cent of everything those households spend on household goods in a month. The ceiling is the
+   district's households times their spend times the share a shop can win (districtCap.js), and where no population is known - the
+   Western cities in this game have names and no populations - no cap is applied and the row says so. */
+if(t.shopDistrictCapV759&&demand>0){/* The district lives on the unit a shop rents, not on the premises record, so it is read once from the unit and kept. */
+if(t.districtV759===undefined){const _cn=b.figuresCurrency||b.country||S.country,_uid=b.premises&&b.premises.unitId;let _d=b.premises&&b.premises.district||null;if(!_d&&_uid){const _l=listCommercialPremises(S,(b.premises&&b.premises.city)||S.city,_cn,_cn,{typeId:b.typeId,country:_cn,enterprise:{niche:t.niche}},null)||[];const _u=_l.find(x=>x.unitId===_uid);_d=(_u&&(_u.rentDistrict||_u.district))||null;}t.districtV759=_d||null;}
+const _cap=districtShopCeilingItems(S,b,t.price,t.districtV759);if(_cap){t.districtCeilingV759=_cap;if(_cap.items>0&&_cap.items<demand){demand=_cap.items;t.districtCappedV759=true;}else t.districtCappedV759=false;}}
 units=Math.min(capacity,demand,p.stock?t.stock:Infinity);if(p.stock)t.stock-=units;if(t.orderToDemandV734)t.demandLastMonth=Math.round(demand);else variableCost=units*Math.max(1,Math.round(t.unitCost*(op?.input||1)*(1-activityValue(b,'materials',now))*(t.sector==='logistics'?1-activityValue(b,'fuel',now):1)*(t.sector==='education'?1-activityValue(b,'print',now):1)));}t.quality=Math.max(20,Math.min(95,t.quality+(skilled.length?skilled.reduce((a,w)=>a+(w.skill||0),0)/skilled.length-50:0)*.015));}
 /* v561 - A LICENSED TRADE NEEDS ITS LICENSED ROLE HERE TOO. A company's month is priced by this function, not by the
    shop month, so the block that stops a clinic trading without a doctor had no effect on a clinic: it took its units at

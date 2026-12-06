@@ -445,7 +445,7 @@ export function buyBusiness(S, listingId, opts = {}) {
   if (!listing.premises) {
     const housed = houseBusiness(S, { typeId: listing.typeId, city: listing.city, country: listing.country || S.country, figuresCurrency: listing.figuresCurrency || S.country });
     if (!housed) return { ok: false, msg: `There is no unit to rent in ${listing.city} for ${listing.name}. It is not bought.` };
-    listing.premises = { kind: 'rented', unitId: housed.unitId, label: housed.label, district: housed.district || null, city: listing.city, monthlyRentLocal: Number(housed.monthlyRentLocal) || 0, conditionPct: 90 };
+    listing.premises = { kind: 'rented', unitId: housed.unitId, label: housed.label, district: housed.rentDistrict || housed.district || null, city: listing.city, monthlyRentLocal: Number(housed.monthlyRentLocal) || 0, conditionPct: 90 };
   }
   const premises = { ...listing.premises };
   if (h.leaseEnding && !diligent) premises.leaseMonthsLeft = h.leaseEnding.monthsLeft;

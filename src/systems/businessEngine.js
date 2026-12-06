@@ -1185,7 +1185,7 @@ export function tradeOutOfStore(S, biz) {
   const rent = Number(unit.monthlyRentLocal) || 0;
   const wasLabel = String(p.label || 'storage unit').toLowerCase();
   const wasRentStore = Number(p.monthlyRentLocal) || 0;
-  const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
+  const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.rentDistrict || unit.district || null, city,
     monthlyRentLocal: rent, conditionPct: Number(p.conditionPct) || 90, movedFromStore: true, movedAt: monthIndexOf(S), placedVia: 'move',
     movedFrom: { label: wasLabel, rent: wasRentStore } });
   const storeText = heldFrom ? moveTextHeld(biz, unit, rent, book, heldFrom) : moveText(biz, 'a storage unit', wasRentStore, unit, rent, book);
@@ -1258,7 +1258,7 @@ export function houseFromHome(S, biz) {
   const rent = Number(unit.monthlyRentLocal) || 0;
   const wasLabel = String(p?.label || 'home').toLowerCase();
   const wasRent = Number(p?.monthlyRentLocal) || 0;
-  const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
+  const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.rentDistrict || unit.district || null, city,
     monthlyRentLocal: rent, conditionPct: 90, movedFromHome: true, movedAt: monthIndexOf(S), placedVia: 'move',
     movedFrom: { label: wasLabel, rent: wasRent } });
   const text = heldFrom ? moveTextHeld(biz, unit, rent, book, heldFrom) : moveText(biz, 'home', wasRent, unit, rent, book);

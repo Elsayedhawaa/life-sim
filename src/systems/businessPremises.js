@@ -979,7 +979,11 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     walletMove(S, -rentCharge, `First month's rent, ${unit.label} for ${biz.name} (this month's books had already settled)`, 'business');
   }
   /* v572 - the district he picked on the confirm panel is part of the move, not a second decision afterwards */
-  const keepDistrict = unit.district || opts.district || (biz.premises && biz.premises.district ? biz.premises.district : null);
+  /* v759 - A SHOP REMEMBERS THE DISTRICT ITS RENT WAS PRICED FOR. The unit carries rentDistrict - the district whose rent row set
+     the rate - and nothing copied it onto the premises, so every rented shop stood in "nowhere" and no rule that needed to know who
+     lives outside the door could run. unit.district stays what it always meant (a unit in the player's own building); this is the
+     district the rent came from, kept so the month can read it. Existing premises keep the null they had. */
+  const keepDistrict = unit.district || unit.rentDistrict || opts.district || (biz.premises && biz.premises.district ? biz.premises.district : null);
   /* v624 - A UNIT THE PLAYER TAKES IS A PLACEMENT ON RECORD, AND IT SUPERSEDES A HELD MOVE. v621 taught the repair path to
      drop a held move the moment a unit was placed, but the player's own confirm wrote this record by hand and left the held
      one in place: the lease repair had held a small shop for next month, the player then signed the medium one, and the
