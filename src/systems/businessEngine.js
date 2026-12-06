@@ -66,7 +66,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { holdsDegree } from './qualifications.js';
-import { businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade, launchUnitFor, catalogReferenceUnit } from './businessPremises.js';
+import { shopPayrollV780, businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade, launchUnitFor, catalogReferenceUnit } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -1836,7 +1836,9 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
   /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */
   const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || (defaultUnit ? defaultUnit.monthlyRentLocal : 0)));
-  const staffUpfront = hireRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, launchCountryFor(S, bp, opts), { typeId: bp.id, country: launchCountryFor(S, bp, opts), figuresCurrency: launchCountryFor(S, bp, opts) })) || 0), 0);
+  /* v780 - the onboarding bill is the wage the hires will actually be paid, sourced shop wage included */
+  const launchStaffLike = { typeId: bp.id, country: launchCountryFor(S, bp, opts), figuresCurrency: launchCountryFor(S, bp, opts), shopPayrollV780: !!launchPlan.shop };
+  const staffUpfront = hireRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, launchCountryFor(S, bp, opts), launchStaffLike)) || 0), 0);
   const openBill = ev.capitalLocal + stockCost + rentUpfront + staffUpfront;
   if (!preview && openBill > (Number(S.money?.cash) || 0) && (stockCost > 0 || rentUpfront > 0)) {
     return { ok: false, msg: `Opening this needs ${formatMoney(ev.capitalLocal, S.country)} of startup capital${stockCost ? `, ${formatMoney(stockCost, S.country)} of first stock` : ''}${rentUpfront ? `, ${formatMoney(rentUpfront, S.country)} of first month's rent` : ''}${staffUpfront ? ` and ${formatMoney(staffUpfront, S.country)} to hire the staff it takes` : ''}, ${formatMoney(openBill, S.country)} together, and you have ${formatMoney(S.money?.cash || 0, S.country)} in cash.` };
@@ -1898,6 +1900,9 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     roleCeilingV772: !!launchOpen,
     /* v690 - a micro counter trade opened owner-run hires nobody: the owner is behind the counter */
     ownerAtCounterV690: !!ownerAtCounter,
+    /* v780 - a shop launched now opens on the FTE rota (launchOpeningRoster -> shopPayrollV780) and pays its counter the
+       sourced retail wage (businessStaff.js). Set at launch only, so every business already on the books keeps its crew. */
+    shopPayrollV780: !!launchOpen && !!shopPayrollV780(bp.id, launchCountryFor(S, bp, opts) || S.country, ev.revLocal),
     /* v666 RULING (parent, 4 Dec 2026): brand follows customers served only for FOOTFALL trades (cafe, retail, salon, restaurant).
        Law, clinic and gym keep the profit-based brand: items a month is not a measure for a high-price, low-volume trade, and
        giving a law firm the customers rule cut its brand-driven takings (egy law year-1 pre-tax 19.5% against the 22-36% band). */
@@ -1937,7 +1942,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const managerRuns = String(opts.runBy || biz.runBy || 'self') === 'manager';
   const starterCount = fromHome ? (managerRuns ? 1 : 0) : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
   /* v676bi's line stands: the seed stands down only for a COUNTER trade that hires a roster. */
-  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, isCounterTrade(bp.id) ? 0 : starterCount, { noManager: true });
+  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, (isCounterTrade(bp.id) || !!launchPlan.shop) ? 0 : starterCount, { noManager: true });
   /* v680 - A SHOP THAT PAYS FOR ITS STOCK FROM A SHARE OF ITS TAKINGS SAYS SO AT LAUNCH (ventureCatalog.stockShareFor), so
      a shop opened before the goods line existed keeps the overhead lump it was launched on and no save moves. */
   if (!settlesFromCatalog(bp.id) && stockShareFor(bp.id) > 0) biz.stockLineV680 = true;
