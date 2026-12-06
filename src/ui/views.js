@@ -2036,7 +2036,9 @@ function renderFormerTenantsHtml(S) {
     const face = Math.round(Number(r.balance) || 0);
     /* v676dg - the same words as the Finance row: the deposit paid the rent owed first, and the row says so. */
     const keptLocal = Math.max(0, Math.round(Number(prop && prop.landlord && prop.landlord.deposit && prop.landlord.deposit.arrearsKeptLocal) || 0));
-    const keptClause = keptLocal > 0 ? ` · the ${formatMoney(keptLocal, cid)} deposit you held came off it, from ${formatMoney(face + keptLocal, cid)}` : '';
+    const depMonths = Math.max(1, Math.round(Number(prop && prop.landlord && prop.landlord.deposit && prop.landlord.deposit.months) || 1));
+    const depWords = depMonths === 1 ? "a month's rent when the tenancy was signed, not topped up since" : depMonths + " months' rent when the tenancy was signed, not topped up since";
+    const keptClause = keptLocal > 0 ? ` · the ${formatMoney(keptLocal, cid)} deposit you held (${depWords}) came off it, from ${formatMoney(face + keptLocal, cid)}` : '';
     const holds = counted < face ? ` · they hold ${formatMoney(counted, cid)}, which is all that can be collected` : '';
     out.push(`<div class="item-row"><div class="item-row-main"><strong>${esc(name)}</strong> <span class="muted">· former tenant${prop ? ` at ${esc(prop.name)}` : ''}</span><span style="display:block">Owed ${esc(formatMoney(face, cid))} in rent${esc(keptClause)} · counted in your net worth at ${esc(formatMoney(counted, cid))}${esc(holds)}</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" data-action="collect-personal-loan" data-id="${esc(r.id)}">Request repayment</button><button class="btn btn-sm" data-action="write-off-tenant-debt" data-id="${esc(r.id)}">Write it off</button></div></div>`);
   }
@@ -5688,7 +5690,12 @@ export function renderFinanceTabHtml(S, uiState = {}) {
            the debt off took 532,394 out, so a player adding up the screen found two figures for one debt. The figures do not change;
            the row names both and says the deposit came off. */
         const keptLocal = Math.max(0, Math.round(Number(r.prop && r.prop.landlord && r.prop.landlord.deposit && r.prop.landlord.deposit.arrearsKeptLocal) || 0));
-        const keptClause = keptLocal > 0 ? ' · the ' + esc(formatMoney(keptLocal, S.country)) + ' deposit you held came off it, from ' + esc(formatMoney(r.owed + keptLocal, S.country)) : '';
+        /* v676dh - AND HOW THE DEPOSIT WAS SET. It is a month's rent at the rate the tenancy was signed at and it is not raised when
+           the rent rises (his save: 4,308 against a rent now at 11,643), which is why it covers only part of the debt. The row says
+           it, so the two figures do not look like two answers to one question. */
+        const depMonths = Math.max(1, Math.round(Number(r.prop && r.prop.landlord && r.prop.landlord.deposit && r.prop.landlord.deposit.months) || 1));
+        const depWords = depMonths === 1 ? 'a month\'s rent when the tenancy was signed, not topped up since' : depMonths + ' months\' rent when the tenancy was signed, not topped up since';
+        const keptClause = keptLocal > 0 ? ' · the ' + esc(formatMoney(keptLocal, S.country)) + ' deposit you held (' + depWords + ') came off it, from ' + esc(formatMoney(r.owed + keptLocal, S.country)) : '';
         const counted = r.t || !r.rec ? '' : ' · Counted in your net worth: ' + esc(formatMoney(receivableCountedLocal(S, r.rec), r.rec.country)) + (receivableCountedLocal(S, r.rec) < r.owed ? ' · You can only collect what they actually have.' : '');
         /* v676df - EVERY OPEN RENT DEBT ON THIS CARD CAN BE WRITTEN OFF. The button used to need a receivable record, which a tenancy
            only gets when a settled month adopts its arrears, so a debt the card was printing (an eviction in progress, an opening
