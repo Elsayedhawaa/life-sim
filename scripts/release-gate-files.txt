@@ -40,6 +40,7 @@ v221-business-events-need-trading.test.js
 v221-clinic-gp-capacity.test.js
 v221-clinic-price-and-core-copy.test.js
 v221-company-demand-swing.test.js
+v221-conversion-trial.test.js
 v221-crew-scales-with-premises.test.js
 v221-default-friend-rotates.test.js
 v221-facility-sector.test.js
@@ -61,9 +62,11 @@ v221-open-blocker-hint.test.js
 v221-out-of-stock-hint.test.js
 v221-prep-months-not-losing-streak.test.js
 v221-professional-margins.test.js
+v221-queue-margins.test.js
 v221-repeat-cap.test.js
 v221-small-shop-margins.test.js
 v221-staffing-coverage-note.test.js
+v221-venture-labour-share.test.js
 v221-volume-costs.test.js
 v222-blocker-names-a-control.test.js
 v222-company-open-states.test.js
@@ -79,6 +82,7 @@ v223-launch-card-is-the-settle-everywhere-part2.test.js
 v223-promotion-pays-the-hire-wage.test.js
 v223-tender-standing-line.test.js
 v223-trade-sale-staff-sentence.test.js
+v235-micro-manager.test.js
 v495-construction-1987.test.js
 v497-staged-payments.test.js
 v498-district-row-prints-its-rent.test.js
