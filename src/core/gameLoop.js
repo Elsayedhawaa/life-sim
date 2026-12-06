@@ -31,7 +31,7 @@ import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
    ========================================================================== */
 
 import { chance } from './rng.js';
-import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, announcePropertyReprice, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
+import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, announcePropertyReprice, announceBookValue, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency, hasHousePriceSeries } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION, FINISHING_TIERS, setLandValueLocal } from '../data/megaRealEstate.js';
@@ -472,7 +472,7 @@ export function loadGameFromStorage() {
         const egyBaseMoved = migrateEgyptBaseCorrection(parsed);
         /* era-c1 0057 runs before the revaluation notice, so the figure the notice prints is the figure the header will show. */
         const egySeriesMoved = migrateEgyptMarketSeries(parsed);
-        const announced = announcePropertyReprice(parsed);
+        const announced = announcePropertyReprice(parsed); announceBookValue(parsed);
         /* A let home whose lease carries no signed rent takes the rent it pays today, silently: it moves no figure. */
         const leasesFrozen = freezeLeaseRents(parsed);
         try { alignStoredRentToLease(parsed); } catch (_) { /* the stored rent copy is not worth a failed load */ }
@@ -484,7 +484,7 @@ export function loadGameFromStorage() {
         /* v676bl - the reach-out memories a save already carried twice are merged once, here, before the save is written back. */
         const memoriesMerged = migrateOneReachOutMemory(parsed);
         if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten || egyBaseMoved || egySeriesMoved || memoriesMerged) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
-      } catch (_) { try { announcePropertyReprice(parsed); } catch (__) {} }
+      } catch (_) { try { announcePropertyReprice(parsed); announceBookValue(parsed); } catch (__) {} }
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;
         if(!scene.eventId&&scene.key==='formal_bankruptcy_filing')return parsed.money.cash<0&&parsed.year>parsed.money.bankruptUntilYear?buildInsolvencyScene(parsed):null;

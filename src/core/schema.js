@@ -2138,6 +2138,36 @@ export function heldDepositsLocal(S) {
   for (const prop of (S?.housing?.properties || [])) { const dep = prop?.landlord?.deposit; if (dep && dep.held && Number(dep.amountLocal) > 0) n += Number(dep.amountLocal); }
   return Math.round(n);
 }
+/* v767 - THE BOOK-VALUE CHANGE IS SAID ONCE, AFTER THE LOAD HAS SETTLED. Net worth now counts what a company is worth on the
+   books rather than the capitalised earnings a buyer might pay for it. A figure on his screen moving by a large amount with
+   nothing in the journal is the silent move the guard exists to stop, so the first load that carries this says it, with the
+   amount worked out from his own companies rather than a constant. It is said here, at the end of the load, because a company's
+   capital line and its account are recomputed while the state settles: asked earlier the difference is still zero, and a zero
+   that burned the once-only flag would mean the sentence never got said at all. Nothing is written and the flag stays unset
+   when the difference really is zero, so a later load can still say it. */
+export function announceBookValue(S) {
+  /* delta is what the old figure was worth LESS what the books say now, so a positive delta is a drop on his screen. */
+  if (!S || (S.migrations && S.migrations.bookValueAnnounced)) return false;
+  let delta = 0;
+  try {
+    const businesses = S.career?.businesses?.length ? S.career.businesses : (S.career?.business ? [S.career.business] : []);
+    const seen = new Set();
+    for (const biz of businesses) {
+      if (!biz || seen.has(biz.id)) continue;
+      seen.add(biz.id);
+      try {
+        const was = convertCurrency(ownedCompanyNetValue(biz, businessValuation({ ...biz, equityOwned: 100 }, S)), biz.figuresCurrency || biz.country || S.country, S.country, S.year);
+        delta += was - companyStakeWorth(S, biz);
+      } catch (_) {}
+    }
+  } catch (_) { return false; }
+  if (!(Math.abs(delta) >= 1)) return false;
+  try {
+    recordJournal(S, `You had your businesses valued properly. On the books, not on a hoped-for multiple. Net worth is ${formatMoney(Math.round(Math.abs(delta)), S.country)} ${delta > 0 ? 'lower' : 'higher'} than you thought.`, 'life');
+    S.migrations = { ...(S.migrations || {}), bookValueAnnounced: true };
+    return true;
+  } catch (_) { return false; }
+}
 export function announcePropertyReprice(S) {
   const pending = S && pendingPropertyReprice.get(S);
   if (!pending) return false;
