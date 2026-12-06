@@ -823,6 +823,22 @@ export function formatMoney(amount, countryIdOrCurrency = 'egy', compact = false
   return `${sign}${shown} ${code}`;
 }
 
+/* v730 - A UNIT PRICE KEEPS ITS PIASTRES WHATEVER ITS SIZE. formatMoney rounds anything at or over 100 to whole
+   units, which is right for a total and wrong for a price a player multiplies: a rent of 1,488.50 a unit printed
+   1,489 and the sum under it did not add up. A per-unit figure prints two decimals whenever it has them. */
+export function formatUnitMoney(amount, countryIdOrCurrency = 'egy') {
+  const n = Number(amount) || 0;
+  const sign = n < 0 ? '−' : '';
+  const abs = Math.abs(n);
+  const cObj = COUNTRIES[countryIdOrCurrency];
+  const code = cObj ? cObj.currency : String(countryIdOrCurrency || 'USD').toUpperCase();
+  const exact = Math.round(abs * 100) / 100;
+  const shown = Number.isInteger(exact)
+    ? exact.toLocaleString('en-US')
+    : exact.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${sign}${shown} ${code}`;
+}
+
 /* v646 - THE WORD "ABOUT" PROMISES A ROUNDED FIGURE, SO THE FIGURE IS ROUNDED.
    A sentence that reads "about 3,418,577 EGP" gives seven significant figures,
    which is a precision the word denies; a card that says "about" and then an
