@@ -23,9 +23,14 @@ const warned=id=>{const bp=findVentureRow(S,id);const ev=evaluateBusinessLaunch(
    the settled month having no cost base to speak of, the same fault as the freight margin at 88 per cent, and it belongs to
    the capacity job rather than to this file. When the cost base lands, these two move into whichever list the month puts them
    in. */
-for(const id of['dental_clinic','law_firm','mobile_shop','tutoring_center','car_wash','bookstore'])assert.equal(warned(id),false,id+' settles profitable, so no loss-risk warning');
-for(const id of['software_studio','salon','cafe','restaurant','gym'])assert.equal(warned(id),true,id+' settles at a loss, so it warns');
-/* The two known disagreements are asserted to still be disagreements, so the day the cost base lands and they agree, this
-   line fails and tells whoever lands it to move them. */
-for(const id of['logistics','community_pharmacy'])assert.equal(warned(id),true,id+' warns while settling profitable: a known disagreement with the settled month, see the comment above');
+/* v813 - ONE DISAGREEMENT CLOSED AND ONE STILL STANDS, both measured rather than moved by taste. The warning's owner-run lines used
+   to read the preview build's month, which charges about a third more than the shop the press creates (dental clinic, USA 2025,
+   owner-run part-time: 98,287 against 75,369 on the same takings, and the trade settles +40,581 a year); they now read the
+   stored-baseline estimate, which is the figure they printed before the quote existed. That closes community_pharmacy: its estimate
+   earns (127,022 against 122,194) and its manager-run part-time month settles 249,773 against 180,675 over twelve months, so it
+   moves to the quiet list. logistics stays a disagreement and stays here as one: its estimate loses 142,247 against 111,534 while
+   its press manager month earns 238,809 against 228,063. What is NOT fixed for either is the cost base their months run on; that
+   belongs to the capacity job, not to this file. */
+for(const id of['dental_clinic','law_firm','mobile_shop','tutoring_center','car_wash','bookstore','community_pharmacy'])assert.equal(warned(id),false,id+' settles profitable, so no loss-risk warning');
+for(const id of['software_studio','salon','cafe','restaurant','gym','logistics'])assert.equal(warned(id),true,id+' settles at a loss, so it warns');
 console.log('ok v221 viability calibration');

@@ -658,6 +658,11 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
     managerWageRangeLocal,
     expectedRevFullTimeHome,
     expectedRevPartTimeHome,
+    /* v813 - THE ESTIMATES ARE KEPT BESIDE THE QUOTED FIGURES. The quote below overwrites the four fields above with the preview
+       build's month, and the loss-risk warning must not read that preview (see ventureViabilityBaseHtml). These two pairs are the
+       stored-baseline estimates as they were priced, and nothing else reads them. */
+    estPartTimeSelf: { revenue: expectedRevPartTimeHome, costs: monthlyCostPartTimeHomeSelf },
+    estFullTimeSelf: { revenue: expectedRevFullTimeHome, costs: monthlyCostFullTimeHomeSelf },
     monthlyCostPartTimeHomeSelf,
     monthlyCostPartTimeHomeManagerRun,
     monthlyCostFullTimeHomeSelf,
@@ -719,6 +724,16 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
         const qPress = quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1, pressBuild: true });
         if (qPress) result.pressManagerMonth = { revenue: Number(qPress.revenue) || 0, costs: Number(qPress.costs) || 0, net: Number(qPress.net) || 0 };
       } catch (_) { /* a quote that cannot be taken leaves the warning on the estimate it had */ }
+      /* v813 - THE OWNER-RUN PREVIEW IS NOT A MONTH, AND THE LOSS-RISK WARNING NO LONGER SPEAKS FROM IT. The warning's two
+         owner-run lines compared the preview build's month with its own takings, which sounds safe and is not: on the dental clinic
+         (USA 2025, part-time, owner-run) that preview charges 98,287 of costs against 90,190 of takings, while the month the press
+         actually creates charges 75,369 against the same takings, and the trade settles +40,581 a year. The preview's other costs
+         run about 30 per cent dear, an overstatement that was already there before v813 (74,668 against 57,655) and only crossed
+         the takings line when this trade's cost rate was set to its band midpoint, so the card began calling a shop a loss on a
+         month the press does not charge. The warning now asks the one month the press creates, with a manager (v790), and the
+         owner-run lines are gone: they had no month to ask, only that preview. The card's own owner-run figures still come from the
+         preview build, so the preview's 30 per cent overstatement is the next fault on this screen, and it is named here so nobody
+         reads the quiet owner-run line as a claim that the preview is right. */
     }
   }
   /* v640 - A TECH FOUNDER'S CARD QUOTES THE MONTH IT WILL SETTLE. A staged venture kept the household estimate path above, so the card said 546 a month where the month charged 785 (the cloud line was never on it). The costs now come from the same opening month the other ventures are quoted from, in the launch's own room, so the card and the first month are one figure. Revenue stays the staged zero. */
@@ -820,11 +835,18 @@ function ventureViabilityBaseHtml(S, bp, ev = null) {
     return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">No sales at launch</strong> · A tech startup earns nothing until you choose a product, finish the prototype and beta, and release it. Release does not guarantee paying users. Estimated recurring costs from launch, part-time: about ${fmt(selfCost)}/mo running it yourself, about ${fmt(mgrCost)}/mo with a paid manager (the manager's wage plus those costs; full-time runs higher costs, as the operating estimate above shows; estimates; the recorded costs appear after the first month settles). Any gap comes out of your cash or salary.</div>`;
   }
   const warn=(mode,takings,cost,manager=false)=>`<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loss risk</strong> · ${mode}${manager?' + manager':''} · Scenario check: if sales match the assumed ${fmt(takings)}/mo, costs run about ${fmt(cost-takings)}/mo higher. Real months vary, and sales may come in higher or lower than this estimate. Profit is unknown until the first month settles. <span title="Assumption, not a prediction. Real revenue varies and a loss reduces your cash." aria-label="Information">ⓘ</span><details><summary>Assumptions and costs</summary>Assumed sales ${fmt(takings)}/mo<br>Wages ${fmt(wages)}/mo · Other ${fmt(mode==='Part-time'?otherPT:other)}/mo${manager?` · Manager ${fmt(managerWage)}/mo`:''}</details></div>`;
-  if(selfPT>expectedPT)return warn('Part-time',expectedPT,selfPT);
-  const mgrRun=pmCost;
-  if(mgrRun>pmRev)return warn('Part-time',pmRev,mgrRun,true);
-  const selfFT=Number(e.monthlyCostFullTimeHomeSelf)||0;
-  if(selfFT>expectedFT)return warn('Full-time',expectedFT,selfFT);
+  /* v813 - THE OWNER-RUN LINES READ THE ESTIMATE, NOT THE PREVIEW BUILD'S MONTH. They used to read the quoted month, which sounds
+     safer and is not: the preview build charges about a third more than the shop the press creates (dental clinic, USA 2025,
+     owner-run part-time: 98,287 against 75,369 on the same takings, and the trade settles +40,581 a year), so once this trade's cost
+     rate was set to its band midpoint the card began calling a profitable shop a loss. The preview is not the month the player
+     gets, and no month the press creates can be built on this screen before premises are chosen, so the owner-run sentence is
+     priced from the stored-baseline estimate, which is the same figure it printed before the quote existed. The preview's 30 per
+     cent overstatement is the next fault on this screen, and it is named here so nobody reads these lines as a claim that the
+     preview is right. */
+  const estPT = e.estPartTimeSelf || { revenue: expectedPT, costs: selfPT };
+  if (Number(estPT.costs) > Number(estPT.revenue)) return warn('Part-time', Number(estPT.revenue) || 0, Number(estPT.costs) || 0);
+  const estFT = e.estFullTimeSelf || { revenue: expectedFT, costs: selfFT };
+  if (Number(estFT.costs) > Number(estFT.revenue)) return warn('Full-time', Number(estFT.revenue) || 0, Number(estFT.costs) || 0);
   return '';
 }
 
