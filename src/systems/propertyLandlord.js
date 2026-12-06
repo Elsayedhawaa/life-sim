@@ -808,7 +808,11 @@ export function signTenant(S, prop, cand, opts = {}) {
   /* v617 - THE DEPOSIT IS THE RENT IT WAS TAKEN AGAINST. */
   if (S.housing) S.housing.depositLiabilityNoted = true;
   L.deposit = { months: depositMonths, amountLocal: depositLocal, rentAtSigningLocal: Math.round(convertCurrency(rentNative, countryId, S.country, S.year)), held: true, returnedLocal: 0, keptLocal: 0 };
-  L.lease = { termMonths: 12, monthsLeft: 12, count: (L.lease?.count || 0) + 1, renewalOffered: false, rentNative: Math.round(rentNative), signedYear: S.year };
+  /* v676dp - THE LEASE RECORDS THE RENT THE TERM WAS SIGNED AT. It held only the rent in force, so a deposit taken years earlier could
+     not be checked against anything: Luke's 93,715 and Sophie's 4,308 sat on either side of today's rent with no record of what
+     either tenancy was let at, and the question was unanswerable rather than wrong. From here a new tenancy carries both figures. */
+  L.lease = { termMonths: 12, monthsLeft: 12, count: (L.lease?.count || 0) + 1, renewalOffered: false, rentNative: Math.round(rentNative), signedYear: S.year,
+    signedRentNative: Math.round(rentNative), signedRentLocal: Math.round(convertCurrency(rentNative, countryId, S.country, S.year)) };
   writeRentInForce(S, prop, Math.round(rentNative)); /* v676aw - the stored rent is the rent signed */
   if (prop.rentStaleValue) delete prop.rentStaleValue;
   L.voidMonths = 0;
@@ -2192,6 +2196,14 @@ export function correctedRentAtLeaseEvent(S, prop, L = normalizeLandlordState(S,
   return { beforeLocal, afterLocal };
 }
 
+/* v676dp - a new term stamps the rent it was signed at, the same two fields a new tenancy writes. The rent in force is written
+   first in each branch, so this reads the figure the term actually carries rather than a second computation of it. */
+function stampSignedRent(S, prop) {
+  const L = prop && prop.landlord;
+  if (!L || !L.lease) return;
+  L.lease.signedRentNative = Math.round(effectiveMonthlyRentNative(S, prop));
+  L.lease.signedRentLocal = Math.round(effectiveMonthlyRentLocal(S, prop));
+}
 export function renewLease(S, propId, choice, raisePct = 5) {
   ensureExtendedState(S);
   const prop = (S.housing?.properties || []).find(p => p.id === propId);
@@ -2234,6 +2246,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
        line said "renewed at the same 13,975" about a rent that had just changed, which is a past-tense claim about a change that did
        not happen. The renewal is the fact; the figure is not asserted here. */
     recordJournal(S, `${t.name} renewed the lease on ${prop.name} for another 12 months.${Math.abs(mkt - now) / Math.max(1, now) >= 0.02 ? ` The home would let for ${formatMoney(mkt, S.country)} a month today (${mkt > now ? '+' : ''}${Math.round((mkt / Math.max(1, now) - 1) * 100)}%).` : ''}`, 'money');
+    stampSignedRent(S, prop);
     return { ok: true, outcome: 'renewed', msg: `Lease renewed for 12 months.` };
   }
   if (choice === 'raise') {
@@ -2252,6 +2265,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       L.lease.count = (Number(L.lease.count) || 0) + 1;
       t.relationship = clamp(t.relationship - 5);
       recordJournal(S, `${t.name} accepted a ${pct}% rent rise on ${prop.name}. Now ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month for another 12 months.`, 'money');
+    stampSignedRent(S, prop);
       return { ok: true, outcome: 'accepted', pct, msg: `${t.name} accepted the ${pct}% rise, ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.` };
     }
     if (rand(S) < 0.5) {
@@ -2266,6 +2280,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       L.lease.count = (Number(L.lease.count) || 0) + 1;
       t.relationship = clamp(t.relationship - 3);
       recordJournal(S, `${t.name} pushed back on the ${pct}% rise at ${prop.name} and you met halfway at ${halfPct}%. Now ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
+    stampSignedRent(S, prop);
       return { ok: true, outcome: 'negotiated', pct: halfPct, msg: `${t.name} negotiated you down to ${halfPct}%, ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.` };
     }
     const name = t.name;
@@ -2297,6 +2312,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
        renewal card puts in front of him - threw ReferenceError and the month did not advance. Same reader as tenantPayNeededNative. */
     const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
     recordJournal(S, `${t.name} renewed the lease on ${prop.name} at ${formatMoney(carryLocal, S.country)}/month, the most their ${formatMoney(Math.round(convertCurrency(payNative, prop.country || S.country, S.country, S.year)), S.country)} pay can carry (${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it), for another 12 months. The ${homeNoun(prop)} would otherwise let for ${formatMoney(marketLocal, S.country)} a month, so you are ${formatMoney(Math.max(0, marketLocal - carryLocal), S.country)} a month below the market to keep them.`, 'money');
+    stampSignedRent(S, prop);
     return { ok: true, outcome: 'carried', carryLocal, marketLocal, msg: `Renewed at ${formatMoney(carryLocal, S.country)}/month, ${formatMoney(Math.max(0, marketLocal - carryLocal), S.country)} below the market rent.` };
   }
   if (choice === 'sell') {

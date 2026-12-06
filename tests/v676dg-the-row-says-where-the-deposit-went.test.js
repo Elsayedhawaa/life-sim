@@ -30,7 +30,7 @@ const fin = flat(V.renderFinanceTabHtml(S, {}));
 const at = fin.indexOf('Sophie');
 const row = fin.slice(at, at + 300);
 assert.match(row, /Owed 532,394 EGP in rent/, 'the row prints the debt: ' + row);
-assert.match(row, /The 4,308 EGP deposit you held \(a month's rent when the tenancy was signed, not topped up since\) came off it, from 536,702 EGP\./, 'and names the deposit, how it was set, and the figure it came off: ' + row);
+assert.match(row, /The 4,308 EGP deposit you held \(one month, taken against a rent this save never recorded\) came off it, from 536,702 EGP\./, 'and names the deposit, how it was set, and the figure it came off: ' + row);
 assert.ok(!/11,643/.test(row), 'the rent now is not offered as the deposit: ' + row);
 assert.match(row, /Counted in your net worth: 532,394 EGP/, 'with what net worth counts: ' + row);
 assert.ok(row.indexOf('4,308') < row.indexOf('Counted in your net worth'), 'the deposit is said before the net-worth figure, in reading order');
@@ -39,7 +39,7 @@ assert.ok(row.indexOf('4,308') < row.indexOf('Counted in your net worth'), 'the 
 const people = flat(V.renderPeopleTabHtml(S));
 const pAt = people.indexOf('Sophie');
 const pRow = people.slice(pAt, pAt + 300);
-assert.match(pRow, /the 4,308 EGP deposit you held \(a month's rent when the tenancy was signed, not topped up since\) came off it, from 536,702 EGP/, 'the People row says the same: ' + pRow);
+assert.match(pRow, /the 4,308 EGP deposit you held \(one month, taken against a rent this save never recorded\) came off it, from 536,702 EGP/, 'the People row says the same: ' + pRow);
 assert.match(row, /Sophie at New Town Georgian Terrace, Victorian Bay-Window Terrace/, 'and the property name carries a comma, not a dash: ' + row);
 
 /* a tenancy whose deposit covered nothing says nothing about one */

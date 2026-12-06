@@ -2037,7 +2037,11 @@ function renderFormerTenantsHtml(S) {
     /* v676dg - the same words as the Finance row: the deposit paid the rent owed first, and the row says so. */
     const keptLocal = Math.max(0, Math.round(Number(prop && prop.landlord && prop.landlord.deposit && prop.landlord.deposit.arrearsKeptLocal) || 0));
     const depMonths = Math.max(1, Math.round(Number(prop && prop.landlord && prop.landlord.deposit && prop.landlord.deposit.months) || 1));
-    const depWords = depMonths === 1 ? "a month's rent when the tenancy was signed, not topped up since" : depMonths + " months' rent when the tenancy was signed, not topped up since";
+    /* v676dp - the same words as the Finance row: the signing rent when the save holds it, said to be unrecorded when it does not. */
+    const depSignedRent = Math.max(0, Math.round(Number(prop && prop.landlord && prop.landlord.deposit && prop.landlord.deposit.rentAtSigningLocal) || 0));
+    const depWords = depSignedRent > 0
+      ? (depMonths === 1 ? `a month's rent at the ${formatMoney(depSignedRent, cid)} it was signed at` : `${depMonths} months' rent at the ${formatMoney(depSignedRent, cid)} it was signed at`)
+      : (depMonths === 1 ? 'one month, taken against a rent this save never recorded' : `${depMonths} months, taken against a rent this save never recorded`);
     const keptClause = keptLocal > 0 ? ` · the ${formatMoney(keptLocal, cid)} deposit you held (${depWords}) came off it, from ${formatMoney(face + keptLocal, cid)}` : '';
     const holds = counted < face ? ` · they hold ${formatMoney(counted, cid)}, which is all that can be collected` : '';
     out.push(`<div class="item-row"><div class="item-row-main"><strong>${esc(name)}</strong> <span class="muted">· former tenant${prop ? ` at ${esc(prop.name)}` : ''}</span><span style="display:block">Owed ${esc(formatMoney(face, cid))} in rent${esc(keptClause)} · counted in your net worth at ${esc(formatMoney(counted, cid))}${esc(holds)}</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" data-action="collect-personal-loan" data-id="${esc(r.id)}">Request repayment</button><button class="btn btn-sm" data-action="write-off-tenant-debt" data-id="${esc(r.id)}">Write it off</button></div></div>`);
@@ -5694,7 +5698,12 @@ export function renderFinanceTabHtml(S, uiState = {}) {
            the rent rises (his save: 4,308 against a rent now at 11,643), which is why it covers only part of the debt. The row says
            it, so the two figures do not look like two answers to one question. */
         const depMonths = Math.max(1, Math.round(Number(r.prop && r.prop.landlord && r.prop.landlord.deposit && r.prop.landlord.deposit.months) || 1));
-        const depWords = depMonths === 1 ? 'a month\'s rent when the tenancy was signed, not topped up since' : depMonths + ' months\' rent when the tenancy was signed, not topped up since';
+        /* v676dp - the signing rent is named when the save holds it and said to be unrecorded when it does not: dividing the deposit by
+           its months would invent a rent, and "not topped up since" claims a history this save does not have. */
+        const depSignedRent = Math.max(0, Math.round(Number(r.prop && r.prop.landlord && r.prop.landlord.deposit && r.prop.landlord.deposit.rentAtSigningLocal) || 0));
+        const depWords = depSignedRent > 0
+          ? (depMonths === 1 ? 'a month\'s rent at the ' + esc(formatMoney(depSignedRent, S.country)) + ' it was signed at' : depMonths + ' months\' rent at the ' + esc(formatMoney(depSignedRent, S.country)) + ' it was signed at')
+          : (depMonths === 1 ? 'one month, taken against a rent this save never recorded' : depMonths + ' months, taken against a rent this save never recorded');
         const keptClause = keptLocal > 0 ? 'The ' + esc(formatMoney(keptLocal, S.country)) + ' deposit you held (' + depWords + ') came off it, from ' + esc(formatMoney(r.owed + keptLocal, S.country)) + '.' : '';
         const countedLine = r.t || !r.rec ? '' : 'Counted in your net worth: ' + esc(formatMoney(receivableCountedLocal(S, r.rec), r.rec.country)) + (receivableCountedLocal(S, r.rec) < r.owed ? '. You can only collect what they actually have.' : '');
         /* v676df - EVERY OPEN RENT DEBT ON THIS CARD CAN BE WRITTEN OFF. The button used to need a receivable record, which a tenancy

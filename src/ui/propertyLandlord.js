@@ -231,24 +231,19 @@ function renderTenantCardHtml(S, prop) {
   /* v676dj - A ONE-MONTH DEPOSIT IS ITS OWN SIGNING RENT. The card fell back to "taken at a rent no longer on file" whenever the
      signing rent was not stored, and for a deposit of one month the amount IS that rent: Sophie's 4,308 against a rent now at
      11,643, Luke's 93,715. The figure is read from the record, so a two-month deposit divides by its months and says so. */
-  /* the record's own months and amount, whether or not depositAtSigning could read a rent out of it (it refuses a single month) */
+  /* the record's own months and amount, and the rent the tenancy was signed at when the save holds one */
   const depMonthsRaw = Math.max(0, Math.round(Number(sum.deposit && sum.deposit.months) || 0));
   const depAmountRaw = Math.max(0, Math.round(Number(sum.deposit && sum.deposit.amountLocal) || 0));
-  const storedRent = atSigning && Number(atSigning.rentLocal) > 0 ? Number(atSigning.rentLocal) : 0;
-  const signingRent = storedRent || (depMonthsRaw > 0 && depAmountRaw > 0 ? Math.round(depAmountRaw / depMonthsRaw) : 0);
-  /* A DERIVED SIGNING RENT IS CHECKED AGAINST THE RENT THE HOME STANDS AT. Sophie's 4,308 is a month's rent she signed at, with the
-     rent since raised to 11,643. Luke's record holds one month at 93,715 against a rent now of 17,624, which is not a month's rent
-     at any rate that flat let for: the record holds a lump, so the card names both figures and claims neither as the signing rent. */
+  const signedRentLocal = Math.max(0, Math.round(Number(sum.deposit && sum.deposit.rentAtSigningLocal) || 0));
   const rentNowLocal = effectiveMonthlyRentLocal(S, prop);
-  const derived = storedRent ? 0 : signingRent;
-  const derivedFits = derived > 0 && (!(rentNowLocal > 0) || derived <= rentNowLocal * 2);
-  const signingWords = storedRent
-    ? `, ${esc(monthsCountWord(depMonthsRaw || 1))} of the ${esc(formatMoney(storedRent, S.country))} rent it was let at in ${esc(depositSigningYear(sum, S))}`
-    : derivedFits
-      ? `, ${esc(monthsCountWord(depMonthsRaw || 1))} of the ${esc(formatMoney(derived, S.country))} rent it was signed at`
-      : (derived > 0
-        ? `, ${esc(monthsCountWord(depMonthsRaw || 1))}, recorded at ${esc(formatMoney(derived, S.country))}; the rent it stands at now is ${esc(formatMoney(rentNowLocal, S.country))}`
-        : '. Taken at a rent no longer on file.');
+  /* v676dp - A RENT THIS SAVE NEVER RECORDED IS SAID, NOT GUESSED. A deposit taken before the lease carried a signing rent cannot be
+     checked against anything: Luke's 93,715 sits 5.3 times today's rent and Sophie's 4,308 sits below it, which is what an
+     unrecorded field looks like from both sides. The card names the deposit and the rent the home stands at now and says the
+     signing rent was never recorded. It does not divide the amount by the months to invent one, and it does not say the rent is
+     "no longer on file", which would claim the game had lost a number it never had. */
+  const signingWords = signedRentLocal > 0
+    ? `, ${esc(monthsCountWord(depMonthsRaw || 1))} of the ${esc(formatMoney(signedRentLocal, S.country))} rent it was let at in ${esc(depositSigningYear(sum, S))}`
+    : `, ${esc(monthsCountWord(depMonthsRaw || 1))} taken against a rent this save never recorded; the ${esc(emptyWord(prop))} stands at ${esc(formatMoney(rentNowLocal, S.country))} a month now`;
   const depositLine = sum.deposit.held ? `
     <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong><span class="muted">${signingWords}</span></div>`
     : (st ? `<div style="margin:6px 0"><strong>Deposit dispute waiting:</strong> <span class="muted">${esc(st.tenantName)} left, damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`

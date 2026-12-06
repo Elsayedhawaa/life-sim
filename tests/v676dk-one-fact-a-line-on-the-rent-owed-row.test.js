@@ -18,7 +18,7 @@ const row = card.slice(card.indexOf('Sophie'), card.indexOf('Money History') > 0
 const lines = (row.match(/<span style="display:block">/g) || []).length;
 assert.ok(lines >= 3, 'the row prints its facts on separate lines, found ' + lines + ': ' + row.slice(0, 400));
 assert.ok(row.includes('<span style="display:block">Owed 532,394 EGP in rent</span>'), 'what she owes has its own line: ' + row);
-assert.ok(/<span style="display:block">The 4,308 EGP deposit you held \(a month's rent when the tenancy was signed, not topped up since\) came off it, from 536,702 EGP\.<\/span>/.test(row), 'where the deposit went has its own line: ' + row);
+assert.ok(/<span style="display:block">The 4,308 EGP deposit you held \(one month, taken against a rent this save never recorded\) came off it, from 536,702 EGP\.<\/span>/.test(row), 'where the deposit went has its own line: ' + row);
 assert.ok(row.includes('<span style="display:block">Counted in your net worth: 532,394 EGP</span>'), 'what net worth counts has its own line: ' + row);
 assert.ok(!/in rent · /.test(row), 'and no middle-dot chain carries the facts any more: ' + row);
 /* the controls sit in their own cell, one per action, each naming its own debt */
