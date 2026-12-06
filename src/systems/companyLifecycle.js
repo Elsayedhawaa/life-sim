@@ -1,6 +1,7 @@
 import{unitPriceFor}from '../data/unitPrices.js';
 import{capacityBoundFor}from '../data/capacityBound.js';
 import{shopItemPriceLocal}from '../data/shopPricing.js';
+import{shopItemsPerMonth}from '../data/shopVolume.js';
 import{partTimeWageFactor}from './businessEngine.js';
 import{wageFloorFor}from '../data/wageFloors.js';
 import{customerQuote,priceElasticityFor}from'./companyCustomers.js';
@@ -105,7 +106,7 @@ t.priceBasis=m2?'m2':null;/* v728 - A UNIT COST KEEPS ITS PIASTRES. It was round
 /* v748 - A CATALOGUE COST IS NOT OVERWRITTEN BY A NICHE'S COST FACTOR. The factor is a way of filling a gap when nothing better
    is known; where the trade's catalogue already carries what the good costs to buy, that figure is the cost and the factor has no
    business replacing it. The retail shop's item is the first trade with both a catalogue price and a catalogue cost. */
-if(t.sector==='retail'){const _sp=shopItemPriceLocal(b.figuresCurrency||b.country||S.country,S.year);if(_sp&&_sp.cost>0){t.price=_sp.price;t.unitCost=_sp.cost;t.priceUnitPriceRow={unit:'item',price:_sp.price,cost:_sp.cost,basis:_sp.basis,date:_sp.date,source:_sp.source,wired:true};t.unitCostFromRow=true;}}
+if(t.sector==='retail'){const _sp=shopItemPriceLocal(b.figuresCurrency||b.country||S.country,S.year);if(_sp&&_sp.cost>0){t.price=_sp.price;t.unitCost=_sp.cost;t.priceUnitPriceRow={unit:'item',price:_sp.price,cost:_sp.cost,basis:_sp.basis,date:_sp.date,source:_sp.source,wired:true};t.unitCostFromRow=true;}t.shopConvergedV749=true;}
 t.unitCost=t.unitCostFromRow?t.unitCost:Math.max(.01,Math.round(t.price*n[2]*100)/100);t.capacity=t.baseCapacity=nicheCapacity(p,t);t.crewScaled=true;/* v712 - a company opened from here pays the employer's statutory contribution on its payroll (employerBurdenMonthly). It is set at the niche so a company already trading keeps the month it had and no save moves. */t.employerBurden=true;if(t.sector==='hospitality')t.crewExp=.75;if(t.sector==='food')t.capacityBoundV733=true;if(COMPANY_SECTORS[t.sector]?.stock)t.orderToDemandV734=true;if(t.sector!=='construction'&&COMPANY_SECTORS[t.sector])t.overheadsV735=true;t.stage='preparing';return{ok:true,msg:'Business brief chosen. Preparation advances each month.'};}
 if(kind==='open'){/* v715 - A COUNTRY WITH NO SOURCED WAGE FLOOR DOES NOT OPEN. Its staff would be paid a band times a factor, which is the
    fault this release ends; a business that cannot open says why rather than trading on a wage nobody can check. */
@@ -164,7 +165,7 @@ let units=0,demand=0,capacity=0;const before=t.cycleMonth,cycleLen=t.sector==='c
      goes out with); the settle multiplied capacity by a list of its own that also counted fit-out, so a builder owning
      every tool and machine read 96% on the screen and zero crews in the month. Capacity reads the panel's number now. */
 siteGear=t.sector==='construction'?(gearPlan.siteFactor??gearPlan.factor):gearPlan.factor,crewFTE=t.sector==='construction'?skilled.reduce((n,w)=>n+staffFTE(w),0):0,crews=t.sector==='construction'?Math.floor(crewFTE/CREW_STAFF):0;
-capacity=t.sector==='construction'?Math.max(0,Math.round(crews*(complianceQuote(S,b)?.capacity||1)*core*(managed?1:.2)*(op?.capacity||1)*spacePlan(b).factor*siteGear)):Math.floor(t.capacity*(complianceQuote(S,b)?.capacity||1)*team*core*(managed?1:.2)*(op?.capacity||1)*spacePlan(b).factor*gearPlan.factor);if(p.cycle&&core&&team>0&&managed)capacity=Math.max(1,capacity);const season=t.sector==='education'?([1,.95,1,1,.9,.65,.6,.7,1.25,1.15,1.05,.8][S.month-1]||1):t.sector==='retail'&&S.month===12?1.3:1;const sales=staff.filter(w=>w.role==='sales'||w.role==='marketing').reduce((n,w)=>n+staffFTE(w),0);t.reach=Math.min(30,(t.reach||.6)+.035+sales*.08+(t.quality>70?.025:0));const competition=1+Math.sin((S.year*12+S.month+(b.id?.length||0))*.7)*.06;demand=Math.round(nicheCapacity(p,t)*t.reach*Math.min(1.3,.45+t.quality*.005)*Math.max(.2,world)*season*competition*(op?.demand||1)*(competitionQuote(S,b)?.demand||1)*(customerQuote(S,b)?.demand||1)/Math.max(.5,ratio**priceElasticityFor(t.sector)));/* v554 — CONSTRUCTION IS NOT SOLD TO PEOPLE WALKING PAST. A builder's work comes from the bids it puts in and the   projects that come back from them: the pipeline. Its demand step is named for that, and it is its own number on the
+capacity=t.sector==='construction'?Math.max(0,Math.round(crews*(complianceQuote(S,b)?.capacity||1)*core*(managed?1:.2)*(op?.capacity||1)*spacePlan(b).factor*siteGear)):Math.floor(t.capacity*(complianceQuote(S,b)?.capacity||1)*team*core*(managed?1:.2)*(op?.capacity||1)*spacePlan(b).factor*gearPlan.factor);if(p.cycle&&core&&team>0&&managed)capacity=Math.max(1,capacity);const season=t.sector==='education'?([1,.95,1,1,.9,.65,.6,.7,1.25,1.15,1.05,.8][S.month-1]||1):t.sector==='retail'&&S.month===12?1.3:1;const sales=staff.filter(w=>w.role==='sales'||w.role==='marketing').reduce((n,w)=>n+staffFTE(w),0);t.reach=Math.min(30,(t.reach||.6)+.035+sales*.08+(t.quality>70?.025:0));const competition=1+Math.sin((S.year*12+S.month+(b.id?.length||0))*.7)*.06;demand=Math.round((t.shopConvergedV749&&capacity>0?capacity:nicheCapacity(p,t))*t.reach*Math.min(1.3,.45+t.quality*.005)*Math.max(.2,world)*season*competition*(op?.demand||1)*(competitionQuote(S,b)?.demand||1)*(customerQuote(S,b)?.demand||1)/Math.max(.5,ratio**priceElasticityFor(t.sector)));/* v554 — CONSTRUCTION IS NOT SOLD TO PEOPLE WALKING PAST. A builder's work comes from the bids it puts in and the   projects that come back from them: the pipeline. Its demand step is named for that, and it is its own number on the
    screen. The rates are ASSUMPTIONS with nothing measured behind them, stated here and never on a player screen. */
 if(t.sector==='construction'){
   const estimators=staff.filter(w=>['architect','technician'].includes(w.role)).reduce((n,w)=>n+staffFTE(w),0);
@@ -191,6 +192,11 @@ if(!delayed&&t.cycleMonth>=cycleLen){units=core?(t.wipUnits||0):0;if(t.sector===
    3,300 would leave the unsourced constant deciding every month, and the chain would only ever bind in a country whose staff could
    deliver less than 3,300, which none do. So where the flag is on, capacity IS what the people can deliver. A business opened
    before this keeps the constant it was created with, because the flag is set at the niche and no save carries it. */
+/* v749 - A SHOP'S CAPACITY IS ITS FLOOR, NOT A NUMBER CHOSEN FOR IT. A retail shop's month is as many items as its square metres
+   carry at this country's rate, so the lease decides how much the shop can sell and a 45 square metre shop is a 45 square metre shop
+   in every country. Until the lease exists there is no capacity to know, and the month says nothing rather than guessing. Set at the
+   niche, so a shop already trading keeps the month it had and no save moves. */
+if(t.shopConvergedV749){const _area=Number(b.premises&&b.premises.areaM2)||0;const _vol=_area>0?shopItemsPerMonth(_area,b.figuresCurrency||b.country||S.country):0;capacity=_vol>0?_vol:0;if(_vol>0){t.capacity=t.baseCapacity=_vol;}/* the shop's stock order and its screen read the same floor figure the month does, so what it buys and what it can sell are one number */}
 if(t.capacityBoundV733){const _cb=capacityBoundFor(S,{...b,enterprise:t});if(_cb&&_cb.unitsPerMonth>0){capacity=_cb.unitsPerMonth;
    /* and the shelf is topped up to the same figure, because an order sized on the old constant would leave the trade capped by its
       stock at 3,300 whatever its people could deliver - the wall would move, the month would not. */
