@@ -260,7 +260,7 @@ function renderTenantCardHtml(S, prop) {
      cycle sits 12% below its baseline - but the same word for two things reads as a contradiction. Rents are named here; house prices
      are named there. */
   const rentCycleWords = sum.market.state === 'falling' ? 'the fall in rents'
-    : sum.market.state === 'rising' ? 'the rise in rents' : 'flat rents';
+    : sum.market.state === 'rising' ? 'the rise in rents' : 'what homes like it let for now';
   /* v676t - the line says when the answer is due, in the same words the card uses. */
   const renewalDue = leaseRenewalDeadline(S, prop);
   /* v676ar - ONE SENTENCE, WHOLE. The renewal block used to end its sentence at the point where the tenant leaves and
@@ -287,12 +287,15 @@ function renderTenantCardHtml(S, prop) {
     : renewCapped
       ? 'renew at the most their pay can carry, sell with the tenant in place, or let them go at the lease end'
       : 'renew, raise the rent or sell with the tenant in place';
-  const rentNote = `condition ${Math.round(sum.conditionPct)}% and ${esc(rentCycleWords)} are already in that rent`;
+  /* v676dm - A PERCENTAGE WITH NO NOUN IS NOT A SENTENCE. The note read "condition 32% and flat rents are already in that rent":
+     a bare figure the player has to decode, and "flat rents" for a home that may not be a flat. It names the scale and says what
+     the market is doing in words. */
+  const rentNote = `its condition, ${Math.round(sum.conditionPct)} out of 100, and ${esc(rentCycleWords)} are already reflected in that rent`;
   const rentFigure = `<strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong>`;
   const leaseLine = t ? `
     <div style="margin:6px 0">${renewalNow
       ? `<strong>Renewal waiting for your answer.</strong> <span class="muted">The 12-month lease is up. The rent is ${rentFigure}; ${rentNote}. You can ${renewalOfferWords}.${renewalDue ? ` ${esc(renewalDue.text)}` : ''}</span>`
-      : `<strong>Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left</strong> <span class="muted">of a 12-month lease at ${rentFigure} (${rentNote}).</span>`}
+      : `<strong>Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left</strong> <span class="muted">of a 12-month lease at ${rentFigure}; ${rentNote}.</span>`}
     </div>` : '';
 
   const damageHtml = openDamage.length ? `

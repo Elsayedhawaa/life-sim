@@ -37,5 +37,7 @@ assert.ok(mk.rentIndex !== 1, 'the Egypt rent cycle is off its baseline in this 
 assert.match(panel, new RegExp(`Rents ${mk.state === 'falling' ? 'falling' : mk.state === 'rising' ? 'rising' : 'steady'}`), 'the panel calls the rent cycle rents: ' + panel.slice(0, 600));
 assert.ok(!/×\s*\d/.test(panel), 'no bare multiplier on the panel: ' + panel.slice(0, 600));
 assert.ok(!panel.includes(`Market ${mk.label}`), 'and no longer calls it the market');
-assert.ok(panel.includes('the fall in rents are already in that rent'), 'the lease line names what is already in the rent: ' + panel.slice(0, 900));
+/* v676dm - the note names the scale and the market in words: "its condition, 85 out of 100, and the fall in rents are already
+   reflected in that rent". */
+assert.ok(panel.includes('the fall in rents are already reflected in that rent'), 'the lease line names what is already in the rent: ' + panel.slice(0, 900));
 assert.ok(!/falling market|rising market/.test(panel), 'and no longer says "the falling market"');
