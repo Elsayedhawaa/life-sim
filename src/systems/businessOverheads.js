@@ -107,7 +107,15 @@ export function premisesSize(biz) {
   if (kind === 'home' || /home|kitchen at home/.test(label)) return { band: 0, area: realArea || 18, hours: 200, name: 'home', kwh: 0.10 };
   if (/stall|kiosk|cart|market/.test(label)) return { band: 1, area: realArea || 12, hours: 220, name: 'stall', kwh: 0.15 };
   if (/warehouse|depot|yard|factory|production|farm|estate/.test(label)) return { band: 3, area: realArea || 400, hours: 260, name: 'large', kwh: 0.05 };
-  if (/campus|office|studio|clinic|showroom/.test(label)) return { band: 3, area: realArea || 220, hours: 320, name: 'large', kwh: 0.05 };
+  /* v751 - ONE ROOM IS NOT A FLOOR. Every label containing clinic, office or studio was billed as a large premises: band 3 for
+     insurance and 320 hours of power a month, whatever the floor said. A first practice rents one consulting room (30 square
+     metres since v624) and was paying a floor's insurance and a floor's hours for it. The band and the hours now follow the floor
+     the business actually has: a room of 45 square metres or less is a small premises with a room's hours, anything larger stays
+     a large one. */
+  if (/campus|office|studio|clinic|showroom|room|consulting|surgery|practice/.test(label)) {
+    const area = realArea || 220, oneRoom = area <= 45;
+    return oneRoom ? { band: 2, area, hours: 240, name: 'shop', kwh: 0.05 } : { band: 3, area, hours: 320, name: 'large', kwh: 0.05 };
+  }
   if (/restaurant|centre|center|hotel/.test(label)) return { band: 3, area: realArea || 220, hours: 320, name: 'large', kwh: 0.153 };
   return { band: 2, area: realArea || 70, hours: 300, name: 'shop', kwh: 0.153 };
 }
@@ -130,6 +138,8 @@ export function repairsUpkeepLocal(S, biz) {
 
 /* One function owns the overhead bill: the settlement and the screen both read it, so they cannot disagree.
    takings and goods are the settled month; marketing is what the player chose to spend. */
+/* v751 - the trades that sell a service and keep no stock on a shelf. */
+const NO_SHELF = new Set(['clinic', 'education', 'facility', 'logistics', 'construction']);
 export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 0, spoilage = null } = {}) {
   const rev = Math.max(0, Math.round(Number(takings) || 0));
   const g = Math.max(0, Math.round(Number(goods) || 0));
@@ -170,10 +180,13 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
     ['repairs', repairs],
     ['insurance', insurance],
     /* a shelf shop counts its spoilage; a shop without one keeps the modelled 4% */
-    [spoilage == null ? 'waste' : 'spoilageWriteOff', spoilage == null ? Math.round(g * OVERHEAD.waste.rate) : Math.max(0, Math.round(Number(spoilage) || 0))],
+    /* v751 - A PRACTICE HAS NO SHELF TO SPOIL. The write-off was charged to every trade as four per cent of its goods, so a
+       one-doctor clinic paid a spoilage bill on consumables it does not hold as stock. A trade that sells a service rather than
+       stock is not charged for stock it does not keep. */
+    [spoilage == null ? 'waste' : 'spoilageWriteOff', spoilage != null ? Math.max(0, Math.round(Number(spoilage) || 0)) : (NO_SHELF.has(biz?.enterprise?.sector) ? 0 : Math.round(g * OVERHEAD.waste.rate))],
     ['marketing', Math.max(0, Math.round(Number(marketing) || 0))]
   ];
-  const lines = rows.map(([id, amount]) => ({ id, label: OVERHEAD[id].label, amount, basis: OVERHEAD[id].basis })).filter(l => l.id !== 'marketing' || l.amount > 0);
+  const lines = rows.map(([id, amount]) => ({ id, label: OVERHEAD[id].label, amount, basis: OVERHEAD[id].basis })).filter(l => (l.id !== 'marketing' || l.amount > 0) && !(l.id === 'waste' && l.amount === 0));
   const total = lines.reduce((a, l) => a + l.amount, 0);
   return { lines, total, size };
 }

@@ -14,12 +14,21 @@ import{hireBusinessEmployee}from'../src/systems/businessStaff.js';
      first practice rents, so 36,000 a month;
    - the doctor is 20,000 a month, a consultant's wage by Egyptian medical pay (talentsnexus.io, March 2026: specialist
      8,000 to 15,000, consultant 15,000 to 40,000).
-   At those three sourced numbers the clinic nets -5,408 a month: the unit needs about 343 appointments a month and the
+   v751 - THE PIN MOVED BECAUSE THE ECONOMY MOVED, AND HERE IS THE WHOLE OF IT. v735 gave every trade an overheads bill it had
+   never paid: card fees on takings, power, repairs at a tenth of the rent, insurance by size. The clinic's -5,408 was computed
+   with no overheads at all, so it was stale the moment the bill existed. Two of the new rows were also wrong in kind for a
+   practice, and both are fixed: a 30 m2 consulting room was billed at a shop's power intensity because the words "consulting
+   room" matched no premises family, and a practice with no shelf was charged a four per cent write-off on stock it does not keep.
+   What is left is an ordinary overheads bill of about 8,900 a month - card fees 1,423, power 1,677, repairs 3,600, insurance
+   2,200 - and no part of it is sourced for a clinic: it is the general business bill, which is the weakness in this row and is
+   named rather than hidden. The three sourced numbers above are untouched.
+   At those three sourced numbers the clinic now nets -14,218 a month, overheads included: the unit needs about 343 appointments a
+   month and the
    last settled month brought 334 (313 on the average of the three months before it). At the other reading of 250, where the patient pays the 250 rather than the 213 the lever charges, the
    same clinic is +4,198. If the street volume is ever the thing that turns out to be wrong, that is the number to start
    from, and it is a volume to source, not a rent or a wage to bend.
    Nobody may clear this by tuning a sourced figure. If it goes green, it goes green because a source moved. */
-const PINNED={egy:{net:-5408,units:313,needs:343,brings:334}};
+const PINNED={egy:{net:-14218,units:313,needs:343,brings:334}};
 for(const c of['gbr','usa','deu']){
 const s=createNewLifeState({country:c,seed:5});ensureExtendedState(s);s.player.age=40;s.year=2026;s.month=1;s.money.cash=1e9;s.education.degrees=['medicine'];
 const b=createBusiness(s,'enterprise_clinic','C',{mode:'full_time'}).biz;companyAction(s,b,'niche',0);b.enterprise.progress=100;b.enterprise.stage='ready';b.enterprise.office=1;
