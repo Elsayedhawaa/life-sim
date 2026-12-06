@@ -299,7 +299,7 @@ export function spawnWorkplaceCast(S, employerName, track, monthlyGross) {
     jobTitle: 'Department Manager',
     employer: employerName,
     track,
-    monthlyIncomeLocal: Math.round(monthlyGross * 1.85),
+    monthlyIncomeNative: Math.round(monthlyGross * 1.85),
     savingsLocal: Math.round(monthlyGross * 18),
     affection: 52,
     respect: 58,
@@ -320,7 +320,7 @@ export function spawnWorkplaceCast(S, employerName, track, monthlyGross) {
     jobTitle: S.career.job?.title || 'Specialist',
     employer: employerName,
     track,
-    monthlyIncomeLocal: Math.round(monthlyGross * rand(S) * 0.3 + monthlyGross * 0.85),
+    monthlyIncomeNative: Math.round(monthlyGross * rand(S) * 0.3 + monthlyGross * 0.85),
     savingsLocal: Math.round(monthlyGross * 5),
     affection: 56,
     respect: 56,
@@ -439,8 +439,8 @@ function npcGiveJob(S, person) {
   const entryPay = eraSalary(pCountry.annualSalaryTiers2026.entry / 12, person.residenceCountry, S.year);
   const mult = 0.75 + (person.traits.ambition / 140);
   person.career.title = person.vitals.smarts >= 78 ? 'Analyst' : 'Operations Coordinator';
-  person.career.monthlyIncomeLocal = Math.round(entryPay * mult); person.career.incomeIndexYear = S.year;
-  person.career.savingsLocal = Math.max(Number(person.career.savingsLocal) || 0, Math.round(person.career.monthlyIncomeLocal * 2));
+  person.career.monthlyIncomeNative = Math.round(entryPay * mult); person.career.incomeIndexYear = S.year;
+  person.career.savingsLocal = Math.max(Number(person.career.savingsLocal) || 0, Math.round(person.career.monthlyIncomeNative * 2));
 }
 
 function npcSpouseLabelFor(S, person, spouseGender) {
@@ -678,7 +678,7 @@ function npcMove(S, person) {
     // a real job). Otherwise they stay put.
     const spouse = npcSpouseOf(S, person);
     const spouseAbroad = spouse && spouse.residenceCountry && spouse.residenceCountry !== fromCountry;
-    const income = Number(person.career.monthlyIncomeLocal) || 0;
+    const income = Number(person.career.monthlyIncomeNative) || 0;
     const monthsCover = income > 0 ? (Number(person.career.savingsLocal) || 0) / income : 0;
     const sponsored = income > 0 && person.traits.ambition > 75;
     if (!spouseAbroad && monthsCover < 6 && !sponsored) return false;
@@ -724,7 +724,7 @@ function npcLeaveHome(S, person) {
   person.city = spouse ? (spouse.city || person.city) : (cities.length ? npcPick(S, cities) : person.city);
   person.leftHome = true;
   person.householdWith = person.id;
-  if (reason === 'work' && person.age >= 22 && !(Number(person.career.monthlyIncomeLocal) > 0)) npcGiveJob(S, person);
+  if (reason === 'work' && person.age >= 22 && !(Number(person.career.monthlyIncomeNative) > 0)) npcGiveJob(S, person);
   const kin = npcKinWord(person);
   /* v643 - "MOVING TO EGYPT" WHEN THE HOUSEHOLD IS IN EGYPT SAYS NOTHING. The destination named the country even when
      the household was already there, so a move to New Cairo read as a move to Egypt. The country is named only when it
@@ -755,7 +755,7 @@ export function npcRelocateMoney(S, person, fromCountry, toCountry) {
   const midOf = id => eraSalary((getCountry(id).annualSalaryTiers2026.mid || 1) / 12, id, S.year);
   const ratio = midOf(toCountry) / Math.max(1, midOf(fromCountry));
   const pay = v => Math.max(1, Math.round((Number(v) || 0) * ratio));
-  if (Number(c.monthlyIncomeLocal) > 0) { c.monthlyIncomeLocal = pay(c.monthlyIncomeLocal); c.incomeIndexYear = S.year; }
+  if (Number(c.monthlyIncomeNative) > 0) { c.monthlyIncomeNative = pay(c.monthlyIncomeNative); c.incomeIndexYear = S.year; }
   if (Number(c.savingsLocal) > 0) c.savingsLocal = conv(c.savingsLocal);
   if (c.formerJob && Number(c.formerJob.income) > 0) { c.formerJob.income = pay(c.formerJob.income); c.formerJob.incomeIndexYear = S.year; }
 }
@@ -770,7 +770,7 @@ function npcMaybeLeaveHome(S, person) {
 
 export function npcJobChange(S, person) {
   if(person.career?.businessEmployeeId&&(S.career.businesses||[]).some(b=>b.id===person.career.businessEmployeeId&&((b.staff||[]).some(e=>e.personId===person.id)||b.manager?.personId===person.id)))return;
-  const income = Number(person.career.monthlyIncomeLocal) || 0;
+  const income = Number(person.career.monthlyIncomeNative) || 0;
   const title = person.career.title || '';
   if (person.age < 22 || person.age >= 63 || title === 'Retired') return;
   if (income <= 0) {
@@ -779,10 +779,10 @@ export function npcJobChange(S, person) {
     if ((title === 'Seeking Work' || title === 'Unemployed') && npcChance(S, 0.20)) {
       const fj = person.career.formerJob;
       if (fj && fj.title && fj.income > 0 && S.year - fj.year <= 8) {
-        person.career.title = fj.title; person.career.monthlyIncomeLocal = fj.income; person.career.incomeIndexYear = fj.incomeIndexYear;
+        person.career.title = fj.title; person.career.monthlyIncomeNative = fj.income; person.career.incomeIndexYear = fj.incomeIndexYear;
       } else npcGiveJob(S, person);
       delete person.career.formerJob; person.career.rehiredYear = S.year;
-      recordJournal(S, `Your ${npcKinWord(person)} ${person.firstName} found a new job as ${withArticle(person.career.title.toLowerCase())} in ${person.city} (${formatMoney(person.career.monthlyIncomeLocal, person.residenceCountry)}/mo).`, 'career');
+      recordJournal(S, `Your ${npcKinWord(person)} ${person.firstName} found a new job as ${withArticle(person.career.title.toLowerCase())} in ${person.city} (${formatMoney(person.career.monthlyIncomeNative, person.residenceCountry)}/mo).`, 'career');
     }
     return;
   }
@@ -790,7 +790,7 @@ export function npcJobChange(S, person) {
   if (!(person.career.rehiredYear && S.year - person.career.rehiredYear < 3) && npcChance(S, person.traits.reliability < 40 ? 0.03 : 0.015)) {
     /* Remember the job, so a physician who loses a post is not rehired as an entry-level analyst. */
     person.career.formerJob = { title, income, incomeIndexYear: person.career.incomeIndexYear || S.year, year: S.year };
-    person.career.monthlyIncomeLocal = 0;
+    person.career.monthlyIncomeNative = 0;
     person.career.title = 'Seeking Work';
     person.career.jobLosses = (Number(person.career.jobLosses) || 0) + 1;
     const he = person.gender === 'f' ? 'She' : person.gender === 'm' ? 'He' : 'They', own = person.gender === 'f' ? 'her' : person.gender === 'm' ? 'his' : 'their';
@@ -810,8 +810,8 @@ export function npcJobChange(S, person) {
     else if (title.startsWith('Lead ')) person.career.title = `Principal ${baseTitle}`;
     else if (title.startsWith('Principal ')) person.career.title = title; // already at the top; the pay still rises
     else person.career.title = `Senior ${title.replace(/^(Apprentice \/|Apprentice|Junior|Trainee|Assistant|Graduate) /, '')}`; /* "Senior Junior Data Analyst" is a contradiction */
-    person.career.monthlyIncomeLocal = Math.round(income * 1.18);
-    recordJournal(S, `Your ${npcKinWord(person)} ${person.firstName} was promoted to ${person.career.title.toLowerCase()} in ${person.city}. Now earning ${formatMoney(person.career.monthlyIncomeLocal, person.residenceCountry)}/mo.`, 'career');
+    person.career.monthlyIncomeNative = Math.round(income * 1.18);
+    recordJournal(S, `Your ${npcKinWord(person)} ${person.firstName} was promoted to ${person.career.title.toLowerCase()} in ${person.city}. Now earning ${formatMoney(person.career.monthlyIncomeNative, person.residenceCountry)}/mo.`, 'career');
     return;
   }
   /* A career change starts again at entry pay, so it is only drawn for someone who earns about that already; a physician or pilot does not become a driver. GAME DESIGN (not a real-world figure): up to 1.8x the entry pay. */
@@ -822,7 +822,7 @@ export function npcJobChange(S, person) {
       const pCountry = getCountry(person.residenceCountry || S.country);
       const entryPay = eraSalary(pCountry.annualSalaryTiers2026.entry / 12, person.residenceCountry, S.year);
       person.career.title = next;
-      person.career.monthlyIncomeLocal = Math.round(entryPay * (0.75 + (person.traits.ambition / 140))); person.career.incomeIndexYear = S.year;
+      person.career.monthlyIncomeNative = Math.round(entryPay * (0.75 + (person.traits.ambition / 140))); person.career.incomeIndexYear = S.year;
       recordJournal(S, `Your ${npcKinWord(person)} ${person.firstName} changed careers and is now working as ${withArticle(next.toLowerCase())} in ${person.city}.`, 'career');
     }
   }
@@ -842,14 +842,14 @@ export function tickNpcAutonomyYearly(S) {
     const pCountry = getCountry(person.residenceCountry || S.country);
     const managedEmployment=person.career?.businessEmployeeId&&(S.career.businesses||[]).some(b=>b.id===person.career.businessEmployeeId&&((b.staff||[]).some(e=>e.personId===person.id)||b.manager?.personId===person.id));
     if(person.career?.npcCompanyPayroll){}
-    else if(managedEmployment){person.career.savingsLocal=(person.career.savingsLocal||0)+Math.round(person.career.monthlyIncomeLocal*12*.12);}
-    else if (person.age < 5 && !person.career.monthlyIncomeLocal) {
+    else if(managedEmployment){person.career.savingsLocal=(person.career.savingsLocal||0)+Math.round(person.career.monthlyIncomeNative*12*.12);}
+    else if (person.age < 5 && !person.career.monthlyIncomeNative) {
       person.career.title = 'Infant / Preschool';
-    } else if (person.age >= 5 && person.age < 12 && !person.career.monthlyIncomeLocal) {
+    } else if (person.age >= 5 && person.age < 12 && !person.career.monthlyIncomeNative) {
       person.career.title = 'Primary School Pupil';
-    } else if (person.age >= 12 && person.age < 18 && !person.career.monthlyIncomeLocal) {
+    } else if (person.age >= 12 && person.age < 18 && !person.career.monthlyIncomeNative) {
       person.career.title = 'Secondary Student';
-    } else if (person.age >= 18 && person.age < 22 && !person.career.monthlyIncomeLocal) {
+    } else if (person.age >= 18 && person.age < 22 && !person.career.monthlyIncomeNative) {
       /* v3.2: the 18-22 label follows the actual funded-education record.
          Only an active parent-funded course (or a completed one, not yet
          22) makes a university student. Everyone else is a school leaver;
@@ -858,7 +858,7 @@ export function tickNpcAutonomyYearly(S) {
          label once, honestly: no enrollment was ever recorded. */
       const studying = !!person.parentFundedCourse && !person.parentFundedCourse.paused && person.parentFundedCourse.monthsRemaining > 0;
       person.career.title = (studying || person.education?.degree) ? 'University Student' : 'School Leaver';
-    } else if (person.age === 22 && (!person.career.monthlyIncomeLocal || ['Unemployed', 'Seeking Work', 'University Student', 'School Leaver'].includes(person.career.title))) {
+    } else if (person.age === 22 && (!person.career.monthlyIncomeNative || ['Unemployed', 'Seeking Work', 'University Student', 'School Leaver'].includes(person.career.title))) {
       /* v3.2 (GAME DESIGN, disclosed): the schooling the player actually
          paid for feeds the first job. A completed funded course (the
          degree) moves pay into a graduate band (x1.35) with a graduate
@@ -879,12 +879,12 @@ export function tickNpcAutonomyYearly(S) {
         person.career.title = person.vitals.smarts >= 78 ? 'Analyst' : 'Operations Coordinator';
         if (intlYears >= 6) { mult *= 1.10; path = 'finished the international schooling you funded'; }
       }
-      person.career.monthlyIncomeLocal = Math.round(entryPay * mult); person.career.incomeIndexYear = S.year;
-      person.career.savingsLocal = Math.round(person.career.monthlyIncomeLocal * 2);
+      person.career.monthlyIncomeNative = Math.round(entryPay * mult); person.career.incomeIndexYear = S.year;
+      person.career.savingsLocal = Math.round(person.career.monthlyIncomeNative * 2);
       if (person.role === 'child') {
-        recordJournal(S, `Your ${person.gender === 'f' ? 'daughter' : 'son'} ${person.firstName} ${path} and started working as ${withArticle(person.career.title.toLowerCase())} (${formatMoney(person.career.monthlyIncomeLocal, person.residenceCountry)}/mo).`, 'relationship');
+        recordJournal(S, `Your ${person.gender === 'f' ? 'daughter' : 'son'} ${person.firstName} ${path} and started working as ${withArticle(person.career.title.toLowerCase())} (${formatMoney(person.career.monthlyIncomeNative, person.residenceCountry)}/mo).`, 'relationship');
       }
-    } else if (person.age > 22 && person.career.monthlyIncomeLocal > 0 && person.career.title !== 'Retired') {
+    } else if (person.age > 22 && person.career.monthlyIncomeNative > 0 && person.career.title !== 'Retired') {
       /* v322 GAME DESIGN (numbers a game call, not a pension study):
          retirement timing reads the NPC's actual money instead of firing
          at exactly 64 for everyone. From 60, savings of at least 5x the
@@ -894,7 +894,7 @@ export function tickNpcAutonomyYearly(S) {
          regardless. The pension stays 52% of the last income, as before.
          A worker who stays on past 62 still gets the era index and saves;
          before this, nothing happened at 63 and everyone stopped at 64. */
-      const annual = person.career.monthlyIncomeLocal * 12;
+      const annual = person.career.monthlyIncomeNative * 12;
       const npcSavings = Number(person.career.savingsLocal) || 0;
       const canAffordToStop = npcSavings >= annual * 5;
       const mustKeepWorking = npcSavings < annual;
@@ -908,11 +908,11 @@ export function tickNpcAutonomyYearly(S) {
       const retires = person.age >= 70 || (person.age >= 64 && !mustKeepWorking) || (person.age >= 60 && canAffordToStop) || fundedByPlayer;
       if (retires) {
         person.career.retiredYear = S.year; /* recorded transition: a real income dropped to the pension rate */
-        person.career.previousIncomeLocal = person.career.monthlyIncomeLocal;
+        person.career.previousIncomeLocal = person.career.monthlyIncomeNative;
         person.career.title = 'Retired';
         const relied = fundedByPlayer && !canAffordToStop && (person.age < 64 || mustKeepWorking);
         if (sup && relied) sup.relied = true;
-        person.career.monthlyIncomeLocal = Math.round(person.career.monthlyIncomeLocal * 0.52);
+        person.career.monthlyIncomeNative = Math.round(person.career.monthlyIncomeNative * 0.52);
         const kin = person.role === 'father' || person.role === 'mother';
         if (kin && relied) {
           recordJournal(S, `Your ${person.role} retired at ${person.age} because you promised to top up the pension. About half the old salary now comes from you, every month.`, 'family');
@@ -931,7 +931,7 @@ export function tickNpcAutonomyYearly(S) {
            near the market line (34k INR/mo in 1998) earned ~8x the market line
            by 2026. GAME DESIGN: no extra annual raise beyond index + promotions. */
         const saveRate = person.traits.materialism > 70 ? 0.06 : 0.16;
-        person.career.savingsLocal += Math.round(person.career.monthlyIncomeLocal * 12 * saveRate);
+        person.career.savingsLocal += Math.round(person.career.monthlyIncomeNative * 12 * saveRate);
         const kin = person.role === 'father' || person.role === 'mother';
         if (kin && person.age >= 64 && mustKeepWorking && !person.career.keptWorkingNoted) {
           person.career.keptWorkingNoted = true; /* journal once, not every year */
@@ -1461,7 +1461,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
 
   if (action === 'wasta_referral') {
     if (S.player.age < 18) return { ok: false, msg: 'Wait until adulthood.' };
-    if (p.age < 24 || p.career.monthlyIncomeLocal <= 0) {
+    if (p.age < 24 || p.career.monthlyIncomeNative <= 0) {
       return { ok: false, msg: `${p.firstName} isn’t in a senior position to refer you right now.` };
     }
     const cdKey = `wasta_ask_${p.id}_${S.year}`;
@@ -1824,7 +1824,7 @@ export function openConversationScene(S, personId, rebuild = false) {
     choices: [
       {
         label: 'Ask how work is going',
-        available: () => (p.career?.monthlyIncomeLocal || 0) > 0,
+        available: () => (p.career?.monthlyIncomeNative || 0) > 0,
         effect: (st) => {
           /* v2.15 W3 — the conversation costs 2 social energy and is a real contact. */
           if (oncePerTurn(st, `talk_${p.id}`)) { repeatTalkReward(st, p); return; }

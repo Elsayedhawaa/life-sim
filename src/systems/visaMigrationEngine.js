@@ -282,7 +282,7 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
         sp.city = S.city;
         /* A moved spouse gets a REAL job in her field at a real company in
            the new country — never a converted figure (v86.62 correction). */
-        if (sp.career.monthlyIncomeLocal > 0 || sp.career.employed) {
+        if (sp.career.monthlyIncomeNative > 0 || sp.career.employed) {
           findRealJobForPerson(S, sp, destCountry);
         }
         // The couple's shared relocation plan records the arrival.
@@ -1020,7 +1020,7 @@ export function sponsorFamilyReunification(S) {
     sp.city = S.city;
     // A reunited spouse gets a REAL job in her field at a real company
     // here — never a converted figure.
-    if (sp.career.monthlyIncomeLocal > 0 || sp.career.employed) findRealJobForPerson(S, sp, S.country);
+    if (sp.career.monthlyIncomeNative > 0 || sp.career.employed) findRealJobForPerson(S, sp, S.country);
     rememberDeed(S, sp, 'supported_crisis', `Reunited the household in ${cObj.name}.`, { affection: 14, trust: 12, resentment: -16 });
   }
   for (const cid of S.relations.childIds) {
@@ -1304,7 +1304,7 @@ export function sponsorLetterAsk(spec) {
    player actually knows, with their own income from their own career record; the letter that is submitted is written to
    S.legal.visaSponsor so the player can see whose name the desk read and what it said. */
 function sponsorIncomeLocal(p) {
-  return Math.max(0, Number(p?.career?.monthlyIncomeLocal || p?.monthlyIncomeLocal || 0));
+  return Math.max(0, Number(p?.career?.monthlyIncomeNative || p?.monthlyIncomeNative || 0));
 }
 /* v626 - WHAT A LETTER IS WORTH FOR THIS TRIP. The desk used to set the sponsor's MONTHLY income against the trip's whole
    cost, two quantities of different kinds: a man holding a hundred million was refused because his father earned 1,337 a

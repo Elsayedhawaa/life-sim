@@ -12,6 +12,6 @@ for(let i=0;i<4000&&!s.gameOver&&s.year<2026;i++){
 }
 const mom=s.people[s.relations.motherId];
 const market=m.marketMonthlyGross('ind',2026,'medicine',3);
-const inc=mom.career.monthlyIncomeLocal;
+const inc=mom.career.monthlyIncomeNative;
 assert.ok(inc < market*3, `NPC physician mother ${inc} should stay within 3x the market specialist line ${market}`);
 console.log('ok v221 npc no double raise');

@@ -13,7 +13,7 @@ function scene({ pay, rent, monthsLeft }) {
   ensureExtendedState(S);
   S.year = 1998; S.month = 5; S.player.age = 28;
   S.people.p_k = { id: 'p_k', firstName: 'Karim', fullName: 'Karim Soliman', alive: true, age: 38, residenceCountry: 'egy',
-    career: { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeLocal: pay, incomeIndexYear: 1998 } };
+    career: { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeNative: pay, incomeIndexYear: 1998 } };
   const p = { id: 'prop_v', name: 'Test Villa', shape: 'villa', country: 'egy', valueLocal: 3000000, nativeValue: 3000000, valueBaseLocal: 3000000,
     conditionPct: 85, rentedOut: true, tenantMode: 'long_term',
     landlord: { tenant: { personId: 'p_k', name: 'Karim Soliman', jobTitle: 'Nurse', employer: 'Dar Al Fouad Hospital', monthlyIncomeLocal: pay,

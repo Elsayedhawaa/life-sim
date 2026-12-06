@@ -26,7 +26,7 @@ export function syncSiblingCompanies(S) {
   let n = 0;
   for (const id of S.relations?.siblingIds || []) {
     const p = S.people?.[id]; if (!p?.alive || (p.age ?? 0) < MIN_AGE || !p.career) continue;
-    const c = p.career; if ((p.ownedBusinesses || []).length || c.siblingCompanyYear || c.title === 'Retired' || !(Number(c.monthlyIncomeLocal) > 0)) continue;
+    const c = p.career; if ((p.ownedBusinesses || []).length || c.siblingCompanyYear || c.title === 'Retired' || !(Number(c.monthlyIncomeNative) > 0)) continue;
     const typeId = siblingFieldFor(c.title); if (!typeId) continue;
     if (h01(S, id, S.year) >= YEARLY_ODDS) continue;
     const r = foundSiblingCompany(S, id, typeId); if (r.ok) n++;

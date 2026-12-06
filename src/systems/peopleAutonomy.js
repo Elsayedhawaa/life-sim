@@ -20,7 +20,7 @@ export function tickPeopleAutonomy(S){
   let kind;
   if(p.rel.trust<40||p.rel.respect<35)kind='fallout';
   else if(p.vitals.health<40)kind='illness';
-  else {const choices=['call','help'];if(p.age>=18&&S.player.age>=18&&p.career.savingsLocal<(p.career.monthlyIncomeLocal||0)*2&&p.rel.trust>=55&&m.independence<70)choices.push('money');kind=choices[Math.floor(roll/12)%choices.length];}
+  else {const choices=['call','help'];if(p.age>=18&&S.player.age>=18&&p.career.savingsLocal<(p.career.monthlyIncomeNative||0)*2&&p.rel.trust>=55&&m.independence<70)choices.push('money');kind=choices[Math.floor(roll/12)%choices.length];}
   const amount=kind==='money'?Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult*.25,S.country,S.year)):0;
   m.pending={kind,at:now,amount,country:S.country};m.goal=kind;m.lastDecision=now;slots--;
  }

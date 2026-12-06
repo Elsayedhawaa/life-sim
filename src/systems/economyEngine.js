@@ -257,7 +257,7 @@ export function scaleStoredTurkishLira(S, f) {
   }
   for (const p of Object.values(S.people || {})) {
     if (!p || !p.career || (p.residenceCountry || S.country) !== 'tur') continue;
-    p.career.monthlyIncomeLocal = r(p.career.monthlyIncomeLocal);
+    p.career.monthlyIncomeNative = r(p.career.monthlyIncomeNative);
     p.career.savingsLocal = r(p.career.savingsLocal);
     if (Number.isFinite(p.career.previousIncomeLocal)) p.career.previousIncomeLocal = r(p.career.previousIncomeLocal);
   }
@@ -1685,7 +1685,7 @@ function settleHouseholdMonthRows(S) {
     .filter(sp => sp && sp.alive && sp.relationshipProgress?.stage!=='separated' && sp.residenceCountry === S.country);
 
   for (const sp of coResidentSpouses) {
-    const spIncome = Number(sp.career?.monthlyIncomeLocal) || 0;
+    const spIncome = Number(sp.career?.monthlyIncomeNative) || 0;
     if (spIncome <= 0) continue;
     const split = S.marriage.householdSplit || 'traditional_provider';
     const share = split === 'shared_50_50' ? 0.55 : split === 'proportional' ? 0.40 : 0.25;
@@ -2239,7 +2239,7 @@ export function childcareMonthlyCost(S) {
   const spouse = (S.relations?.spouseIds || [])
     .map(id => S.people?.[id])
     .find(sp => sp && sp.alive && sp.relationshipProgress?.stage !== 'separated' && (sp.residenceCountry || S.country) === S.country);
-  if (spouse && !(Number(spouse.career?.monthlyIncomeLocal) > 0)) return { total: 0, kids: 0 };
+  if (spouse && !(Number(spouse.career?.monthlyIncomeNative) > 0)) return { total: 0, kids: 0 };
   const kids = (S.relations?.childIds || []).filter(id => {
     const c = S.people?.[id];
     return c && c.alive && c.age < 6 && (c.residenceCountry || S.country) === S.country;

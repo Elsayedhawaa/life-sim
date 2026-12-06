@@ -68,7 +68,7 @@ import { PEOPLE_REQUESTS } from '../src/systems/peopleAutonomy.js';
   S.player.age = 30;
   const dad = Object.values(S.people).find(p => p && p.alive && p.id !== 'player' && p.role === 'father');
   assert.ok(dad, 'a life should hold a father');
-  dad.age = 60; dad.career.title = 'Driver'; dad.career.monthlyIncomeLocal = 9000;
+  dad.age = 60; dad.career.title = 'Driver'; dad.career.monthlyIncomeNative = 9000;
   dad.career.savingsLocal = 0; dad.career.retiredYear = null; dad.residenceCountry = 'egy';
   const q = retirementSupportQuote(S, dad.id);
   assert.ok(q.ok, q.reason);

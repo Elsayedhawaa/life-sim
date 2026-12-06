@@ -80,7 +80,7 @@ function npcSnapshot(S) {
     people[id] = {
       alive: !!p.alive, role: p.role || '', city: p.city || '',
       res: p.residenceCountry || '', title: p.career?.title || '',
-      income: p.career?.monthlyIncomeLocal || 0,
+      income: p.career?.monthlyIncomeNative || 0,
       savings: p.career?.savingsLocal || 0,
       spouseId: p.spouseId || p.partnerId || p.spouse || null,
       spouses: [...(p.spouseIds || [])],
@@ -328,9 +328,9 @@ function adultFreezeState(seed) {
   // Pin the parents to working age with real income, so the yearly tick
   // has something deterministic to move (raises + savings).
   const dad = S.people[S.relations.fatherId];
-  if (dad) { dad.age = 40; dad.birthYear = 1980; dad.career.title = 'Accountant'; dad.career.monthlyIncomeLocal = 20000; dad.career.savingsLocal = 100000; }
+  if (dad) { dad.age = 40; dad.birthYear = 1980; dad.career.title = 'Accountant'; dad.career.monthlyIncomeNative = 20000; dad.career.savingsLocal = 100000; }
   const mom = S.people[S.relations.motherId];
-  if (mom) { mom.age = 38; mom.birthYear = 1982; mom.career.title = 'School Teacher'; mom.career.monthlyIncomeLocal = 12000; mom.career.savingsLocal = 50000; }
+  if (mom) { mom.age = 38; mom.birthYear = 1982; mom.career.title = 'School Teacher'; mom.career.monthlyIncomeNative = 12000; mom.career.savingsLocal = 50000; }
   return S;
 }
 {
@@ -372,7 +372,7 @@ function adultFreezeState(seed) {
   const S = createNewLifeState({ seed: 778, country: 'egy', birthYear: 1990, familyTier: 'middle', gender: 'm' });
   ensureExtendedState(S);
   const dad = S.people[S.relations.fatherId];
-  if (dad) { dad.age = 30; dad.birthYear = 1960; dad.career.title = 'Accountant'; dad.career.monthlyIncomeLocal = 20000; dad.career.savingsLocal = 100000; }
+  if (dad) { dad.age = 30; dad.birthYear = 1960; dad.career.title = 'Accountant'; dad.career.monthlyIncomeNative = 20000; dad.career.savingsLocal = 100000; }
   const age0 = S.player.age, year0 = S.year;
   const dad0 = dad.career.savingsLocal;
   const scene = forceSceneOpen(S, 'v210-freeze-probe-child');

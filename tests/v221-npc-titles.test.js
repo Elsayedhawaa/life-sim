@@ -8,8 +8,8 @@ assert.ok(!/Graduate Specialist/.test(fs.readFileSync(new URL('../src/systems/so
 const s=createNewLifeState({country:'usa',seed:5});ensureExtendedState(s);s.player.age=40;
 const p=Object.values(s.people).find(x=>x.role==='mother');p.age=42;p.alive=true;
 const before='Physician';let changed=0;
-for(let i=0;i<6000;i++){p.career.title=before;p.career.monthlyIncomeLocal=19000;p.career.employed=true;so.npcJobChange(s,p);if(!p.career.title.includes(before)&&p.career.title!=='Seeking Work')changed++;}
+for(let i=0;i<6000;i++){p.career.title=before;p.career.monthlyIncomeNative=19000;p.career.employed=true;so.npcJobChange(s,p);if(!p.career.title.includes(before)&&p.career.title!=='Seeking Work')changed++;}
 assert.equal(changed,0,'a physician earning far above entry pay never becomes a driver or shop manager');
-let low=0;for(let i=0;i<6000;i++){p.career.title='Driver';p.career.monthlyIncomeLocal=2000;so.npcJobChange(s,p);if(p.career.title!=='Driver')low++;}
+let low=0;for(let i=0;i<6000;i++){p.career.title='Driver';p.career.monthlyIncomeNative=2000;so.npcJobChange(s,p);if(p.career.title!=='Driver')low++;}
 assert.ok(low>0,'someone near entry pay can still change careers');
 console.log('PASS v221-npc-titles');

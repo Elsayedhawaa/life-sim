@@ -25,7 +25,7 @@ const tick = (S, p) => { S.month++; if (S.month > 12) { S.month = 1; S.year++; }
      top of the distribution. So the home that fails it is one whose rent sits above 40% of even that, carried by a sitting tenant
      whose pay covers it: the shape an old save holds, and the reason this rule exists. */
   L.lease.rentNative = 300000;
-  S.people[L.tenant.personId].career.monthlyIncomeLocal = 900000;
+  S.people[L.tenant.personId].career.monthlyIncomeNative = 900000;
   L.tenant.monthlyIncomeLocal = 900000;
   assert.equal(rentAffordability(S, p).affordable, false);
   L.lease.monthsLeft = 8; tick(S, p);

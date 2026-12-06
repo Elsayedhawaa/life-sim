@@ -11,7 +11,7 @@ const mk = () => {
   s.year = 2026; s.month = 1; s.player.age = 40; s.money.cash = 2_000_000; s.money.savings = 0;
   const dad = s.people[s.relations.fatherId];
   dad.age = 62; dad.alive = true;
-  dad.career = { title: 'Accountant', monthlyIncomeLocal: 4000, savingsLocal: 10000 };
+  dad.career = { title: 'Accountant', monthlyIncomeNative: 4000, savingsLocal: 10000 };
   return { s, dad };
 };
 
@@ -46,7 +46,7 @@ const mk = () => {
   const { tickNpcAutonomyYearly } = await import('../src/systems/soulEngine.js');
   tickNpcAutonomyYearly(s);
   assert.equal(dad.career.title, 'Retired', 'the pledge carried him into retirement his savings could not');
-  assert.equal(dad.career.monthlyIncomeLocal, Math.round(4000 * 0.52), 'pension is 52% of the last income');
+  assert.equal(dad.career.monthlyIncomeNative, Math.round(4000 * 0.52), 'pension is 52% of the last income');
   assert.equal(dad.career.retirementSupport.relied, true, 'recorded as relying on the pledge');
   /* without the pledge, the same money picture keeps him working */
   const m2 = mk();
@@ -85,13 +85,13 @@ const mk = () => {
   {const _r=fundParentRetirement(s, dad.id);assert.ok(_r.ok,"fundParentRetirement(s, dad.id) refused: "+_r.msg);}
   /* simulate the retirement the pledge enabled (the soulEngine path) */
   dad.career.retiredYear = s.year; dad.career.previousIncomeLocal = 4000;
-  dad.career.title = 'Retired'; dad.career.monthlyIncomeLocal = Math.round(4000 * 0.52);
+  dad.career.title = 'Retired'; dad.career.monthlyIncomeNative = Math.round(4000 * 0.52);
   dad.career.retirementSupport.relied = true;
   s.money.cash = 0; s.money.savings = 0; dad.career.savingsLocal = 0;
   settleHouseholdMonth(s); settleHouseholdMonth(s); settleHouseholdMonth(s);
   assert.equal(dad.career.retirementSupport.active, false);
   assert.equal(dad.career.title, 'Part-time (out of retirement)');
-  assert.equal(dad.career.monthlyIncomeLocal, Math.round(4000 * 0.35), 'real recorded part-time income');
+  assert.equal(dad.career.monthlyIncomeNative, Math.round(4000 * 0.35), 'real recorded part-time income');
   console.log('return-to-work pass');
 }
 

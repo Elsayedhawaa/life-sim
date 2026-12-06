@@ -15,7 +15,7 @@ function addKid(s,id,age=5){
   s.people[id]={id,firstName:id,fullName:id,gender:'m',age,alive:true,role:'child',
     residenceCountry:'gbr',traits:{ambition:50,materialism:50,reliability:50},
     vitals:{smarts:60},rel:{affection:70,trust:70,resentment:0,memories:[],promises:[]},
-    career:{title:'',monthlyIncomeLocal:0}};
+    career:{title:'',monthlyIncomeNative:0}};
   s.relations.childIds.push(id);
 }
 const housingJournals=s=>s.journal.filter(j=>j.category==='housing');
@@ -75,7 +75,7 @@ const housingJournals=s=>s.journal.filter(j=>j.category==='housing');
   s.people.sp1={id:'sp1',firstName:'Jo',fullName:'Jo',gender:'f',age:30,alive:true,role:'spouse',
     residenceCountry:'gbr',relationshipProgress:{stage:'married'},
     traits:{ambition:50,materialism:50,reliability:50},vitals:{smarts:60},
-    rel:{affection:70,trust:70,resentment:0,memories:[],promises:[]},career:{title:'',monthlyIncomeLocal:0}};
+    rel:{affection:70,trust:70,resentment:0,memories:[],promises:[]},career:{title:'',monthlyIncomeNative:0}};
   for(let i=1;i<=4;i++)addKid(s,'k'+i); // 6 with spouse, 5 without
   settleHouseholdMonth(s);
   assert.equal(s.housing.crowdingHousehold,6); // 2.0 exactly -> no hit (rule is >2)

@@ -4,7 +4,7 @@ const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) 
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const { renderPeopleTabHtml } = await import('../src/ui/views.js');
 const s = createNewLifeState({ country: 'egy', seed: 11, birthYear: 1995, gender: 'male' }); ensureExtendedState(s); s.player.age = 35; s.year = 2030; s.month = 3;
-const f = s.people[s.relations.fatherId]; f.alive = true; f.age = 59; f.residenceCountry = s.country; f.career = { ...(f.career || {}), title: 'Department Manager', monthlyIncomeLocal: 6019, savingsLocal: 1000 }; delete f.career.retiredYear; delete f.career.retirementSupport;
+const f = s.people[s.relations.fatherId]; f.alive = true; f.age = 59; f.residenceCountry = s.country; f.career = { ...(f.career || {}), title: 'Department Manager', monthlyIncomeNative: 6019, savingsLocal: 1000 }; delete f.career.retiredYear; delete f.career.retirementSupport;
 const text = renderPeopleTabHtml(s, {}).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const m = /The pension would pay (\d+)%; you can pledge the other (\d+)%, ([\d,]+) [A-Z]{3}\/month/.exec(text);
 assert.ok(m, 'the pledge sentence is on the card: ' + text.slice(text.indexOf('Still working') - 40, text.indexOf('Still working') + 300));

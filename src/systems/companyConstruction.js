@@ -313,7 +313,7 @@ export function fireSiteStaff(S, b, staffId) {
     if (Array.isArray(crew.workerIds)) crew.workerIds = crew.workerIds.filter(id => id !== staffId);
     if (!crew.engineerId || !crew.workerIds.length) crew.incomplete = true;
   }
-  try { const p = employeePerson(S, b, emp); if (p) { p.career.employed = false; p.career.employer = null; p.career.monthlyIncomeLocal = 0; } } catch (_) {}
+  try { const p = employeePerson(S, b, emp); if (p) { p.career.employed = false; p.career.employer = null; p.career.monthlyIncomeNative = 0; } } catch (_) {}
   staffHistory(S, b, emp.id, `Let go. Severance ${formatMoney(charge, book)}.`);
   logLine(S, b, `${emp.name} was let go. Severance ${formatMoney(charge, book)} came out of the account.`);
   recordJournal(S, `Let ${emp.name} go from ${b.name}. Severance ${formatMoney(charge, book)} came out of the company account.`, 'career');

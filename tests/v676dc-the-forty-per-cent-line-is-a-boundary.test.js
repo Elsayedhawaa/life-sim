@@ -15,7 +15,7 @@ function withPay(S, payLocal) {
   const prop = villa(S);
   const t = P.normalizeLandlordState(S, prop).tenant;
   S.people[t.personId].career = S.people[t.personId].career || {};
-  S.people[t.personId].career.monthlyIncomeLocal = payLocal;
+  S.people[t.personId].career.monthlyIncomeNative = payLocal;
   return { prop, t };
 }
 const rent = (S) => P.tenancyOverLine(S, villa(S), P.normalizeLandlordState(S, villa(S)).tenant).rentLocal;

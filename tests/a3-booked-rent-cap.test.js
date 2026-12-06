@@ -26,7 +26,7 @@ function scene({ arrears = 0, diary = [], jobLost = false } = {}) {
   st.lease = { termMonths: 12, monthsLeft: 9, count: 1, renewalOffered: false, rentNative: 9250, signedYear: 1997, legacyRentFrozen: { year: 1998, month: 5 } };
   p.nativeMonthlyRent = 9250;
   S.people = { tp: { id: 'tp', firstName: 'Karim', fullName: 'Karim Soliman', alive: true, age: 40, role: 'tenant',
-    nationality: 'egy', residenceCountry: 'egy', career: { title: 'Nurse', employer: 'Clinic', wageModel: 1, monthlyIncomeLocal: 406 }, rel: {}, traits: {} } };
+    nationality: 'egy', residenceCountry: 'egy', career: { title: 'Nurse', employer: 'Clinic', wageModel: 1, monthlyIncomeNative: 406 }, rel: {}, traits: {} } };
   S.journal = diary.map(text => ({ text, type: 'money' })); S.sceneQueue = []; S.activeScene = null;
   return { S, p, t: st.tenant };
 }

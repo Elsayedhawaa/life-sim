@@ -13,7 +13,7 @@ function life({ pay, rent, reliability = 82 }) {
   const S = createNewLifeState({ country: 'egy', seed: 5, birthYear: 1970, familyTier: 'middle', gender: 'm' });
   ensureExtendedState(S);
   S.year = 1998; S.month = 5; S.player.age = 28; S.pacing = 'monthly';
-  S.people.p_k = { id: 'p_k', firstName: 'Karim', lastName: 'Soliman', fullName: 'Karim Soliman', alive: true, age: 38, residenceCountry: 'egy', career: pay > 0 ? { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeLocal: pay, incomeIndexYear: 1998 } : null };
+  S.people.p_k = { id: 'p_k', firstName: 'Karim', lastName: 'Soliman', fullName: 'Karim Soliman', alive: true, age: 38, residenceCountry: 'egy', career: pay > 0 ? { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeNative: pay, incomeIndexYear: 1998 } : null };
   S.housing.properties = [{ id: 'prop_v', name: 'Test Villa', shape: 'villa', country: 'egy', valueLocal: 3000000, nativeValue: 3000000, valueBaseLocal: 3000000, conditionPct: 85, rentedOut: true, tenantMode: 'long_term',
     landlord: { tenant: { personId: 'p_k', name: 'Karim Soliman', jobTitle: 'Nurse', employer: 'Dar Al Fouad Hospital', monthlyIncomeLocal: pay, reliability, relationship: 46, monthsHere: 17, lateMonths: 8, arrearsLocal: 0, jobLost: false, eviction: null, graceMonthsLeft: 0, paidOnTimeLastMonth: false },
       deposit: { months: 1, amountLocal: 30000, held: true, returnedLocal: 0, keptLocal: 0 }, lease: { termMonths: 12, monthsLeft: 9, count: 1, renewalOffered: false, rentNative: rent, signedYear: 1997 }, damage: [], pendingMoves: [], voidMonths: 0, monthsSinceMaintenance: 2 } }];
@@ -42,7 +42,7 @@ assert.equal(rentAffordabilityClause(C, prop(C), prop(C).landlord.tenant), 'thei
 assert.match(text(C), /pay is not on file/, 'and the card prints it');
 /* and a person who is on file with no pay this month is a different answer from one who is not on file at all */
 const C2 = life({ pay: 0, rent: 32657 });
-C2.people.p_k.career = { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeLocal: 0 };
+C2.people.p_k.career = { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeNative: 0 };
 assert.equal(rentAffordabilityClause(C2, prop(C2), prop(C2).landlord.tenant), 'they have no pay this month, so the rent cannot be measured against it', 'on file, no pay this month');
 
 /* (d) the clause and the roll read the same numbers: the miss line repeats it word for word */

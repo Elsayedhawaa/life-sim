@@ -15,7 +15,7 @@ function saveLike(over = {}) {
   const S = createNewLifeState({ country: 'egy', seed: 41, birthYear: 1970, familyTier: 'middle', gender: 'm' });
   ensureExtendedState(S);
   S.year = 1998; S.month = 5; S.player.age = 28; S.money.cash = 2197204;
-  S.people.p_karim = { id: 'p_karim', firstName: 'Karim', lastName: 'Soliman', alive: true, age: 40, career: { employer: 'Dar Al Fouad', jobTitle: 'Nurse', monthlyIncomeLocal: 112069 } };
+  S.people.p_karim = { id: 'p_karim', firstName: 'Karim', lastName: 'Soliman', alive: true, age: 40, career: { employer: 'Dar Al Fouad', jobTitle: 'Nurse', monthlyIncomeNative: 112069 } };
   S.housing.properties = [{
     id: 'prop_1751', name: 'Custom-Built Villa', shape: 'villa', country: 'egy', valueLocal: 13056469, nativeValue: 13056469, valueBaseLocal: 9000000,
     rentedOut: true, tenantMode: 'long_term', conditionPct: 72, nativeMonthlyRent: 73513, monthsSinceMaintenance: 2,

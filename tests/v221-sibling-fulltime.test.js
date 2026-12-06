@@ -5,7 +5,7 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 const C = await import('../src/systems/siblingCompanies.js');
 const { settleNpcCompanyHoldings } = await import('../src/systems/companyEstate.js');
 const mk = (tier = 'very_wealthy') => { let S; for (let sd = 1; sd < 120; sd++) { S = createNewLifeState({ seed: sd, country: 'usa', birthYear: 1990, familyTier: tier, gender: 'm' }); ensureExtendedState(S); if (S.relations.siblingIds.length >= 2) break; } S.year = 2025; return S; };
-{ const S = mk(); const [a, b] = S.relations.siblingIds; const p = S.people[a]; p.age = 40; p.alive = true; p.career = { title: 'Senior Teacher', employer: 'X LLP', monthlyIncomeLocal: 9000, savingsLocal: 5e6 };
+{ const S = mk(); const [a, b] = S.relations.siblingIds; const p = S.people[a]; p.age = 40; p.alive = true; p.career = { title: 'Senior Teacher', employer: 'X LLP', monthlyIncomeNative: 9000, savingsLocal: 5e6 };
   {const _r=C.foundSiblingCompany(S, a, 'tutoring_center');assert.ok(_r.ok,"C.foundSiblingCompany(S, a, 'tutoring_center') refused: "+_r.msg);} const biz = p.ownedBusinesses[0];
   assert.equal(biz.mode, 'full_time'); assert.ok(biz.manager, 'still run by a paid manager'); assert.equal(p.career.title, 'Senior Teacher', 'the sibling keeps their job');
   /* it is not promised to succeed: only that the owner-hours cut is not applied and ownership, manager and job stay as they were */

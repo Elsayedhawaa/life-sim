@@ -108,7 +108,7 @@ console.log('--- §2 tenant loses their job ---');
   t.reliability = 100;
   t.jobLost = true;
   const person = S.people[t.personId];
-  person.career.monthlyIncomeLocal = 0;
+  person.career.monthlyIncomeNative = 0;
   settleHouseholdMonth(S);
   const partial = ledgerLines(S, new RegExp(`^Rent from ${prop.name} — paid by ${t.name} \\(partial`));
   check('jobless tenant pays only part of the rent', partial.length === 1 && partial[0].delta > 0 && partial[0].delta < Math.round(effectiveMonthlyRentLocal(S, prop) * 0.88), partial.map(l => l.label).join(' | '));

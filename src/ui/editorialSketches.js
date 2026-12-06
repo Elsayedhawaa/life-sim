@@ -503,7 +503,7 @@ export function renderSocialConstellationSvg(S, opts = {}) {
         const aff = nd.p.rel?.affection ?? 60;
         const res = nd.p.rel?.resentment ?? 0;
         const hasOpenPromise = (nd.p.rel?.promises || []).some(pr => pr.status === 'open');
-        const canWasta = ((nd.p.rel?.respect || 0) + (nd.p.rel?.trust || 0)) >= 108 && (nd.p.career?.monthlyIncomeLocal || 0) > 0;
+        const canWasta = ((nd.p.rel?.respect || 0) + (nd.p.rel?.trust || 0)) >= 108 && (nd.p.career?.monthlyIncomeNative || 0) > 0;
         const stroke = res >= 40 ? tone.resent : canWasta ? tone.wasta : aff >= 70 ? tone.bond : tone.neutral;
         const sw = (1.0 + (aff / 100) * 1.8).toFixed(2);
         const mx = (cx + nd.x) / 2;
@@ -522,7 +522,7 @@ export function renderSocialConstellationSvg(S, opts = {}) {
       ${placed.map((nd, idx) => {
         const aff = Math.round(nd.p.rel?.affection ?? 60);
         const res = nd.p.rel?.resentment ?? 0;
-        const canWasta = ((nd.p.rel?.respect || 0) + (nd.p.rel?.trust || 0)) >= 108 && (nd.p.career?.monthlyIncomeLocal || 0) > 0;
+        const canWasta = ((nd.p.rel?.respect || 0) + (nd.p.rel?.trust || 0)) >= 108 && (nd.p.career?.monthlyIncomeNative || 0) > 0;
         const ringCol = res >= 40 ? tone.resent : canWasta ? tone.wasta : aff >= 70 ? tone.bond : (dark ? '#8FA8D8' : '#1D3557');
         const pImg = resolveInkPortraitFile(nd.p);
         const tag = nd.tag;

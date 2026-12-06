@@ -80,7 +80,7 @@ export function introducePartnerProspect(S, channel = 'social') {
     excludeNames: used,
     traits: channel === 'family_intro' ? { traditionalism: randInt(S, 62, 92) } : undefined,
     jobTitle: partnerWorks ? pick(S, ['Pharmacist', 'Architect', 'Teacher', 'Financial Analyst', 'Software Designer', 'Physician']) : 'Graduate',
-    monthlyIncomeLocal: partnerWorks ? Math.round(basePay * (0.9 + rand(S) * 0.7)) : 0,
+    monthlyIncomeNative: partnerWorks ? Math.round(basePay * (0.9 + rand(S) * 0.7)) : 0,
     savingsLocal: Math.round(basePay * randInt(S, 2, 10)),
     affection: channel === 'family_intro' ? 58 : 70,
     trust: 62,

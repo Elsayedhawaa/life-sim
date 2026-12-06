@@ -11,7 +11,7 @@ const S = createNewLifeState({ country: 'egy', seed: 7, birthYear: 1970 }); ensu
 S.year = 1998; S.month = 5; S.player.age = 28;
 const person = (id, pay, country) => ({ id, firstName: id, fullName: id, alive: true, age: 40, role: 'tenant',
   nationality: country, residenceCountry: country, country,
-  career: { title: 'Nurse', employer: 'Clinic', wageModel: 1, monthlyIncomeLocal: pay }, rel: {}, traits: {} });
+  career: { title: 'Nurse', employer: 'Clinic', wageModel: 1, monthlyIncomeNative: pay }, rel: {}, traits: {} });
 S.people = {
   karim: person('karim', 406, 'egy'),
   luke: person('luke', 1461, 'gbr')
@@ -29,14 +29,14 @@ assert.equal(egyProp.landlord.tenant.monthlyIncomeLocal, undefined, 'the stale p
 assert.equal(egyProp.landlord.tenant.monthlyIncomeNative, 406, 'the native copy follows the person');
 assert.equal(gbrProp.landlord.tenant.monthlyIncomeLocal, undefined, 'and the London tenancy keeps no player-currency copy either');
 assert.equal(gbrProp.landlord.tenant.monthlyIncomeNative, 1461);
-assert.equal(S.people.karim.career.monthlyIncomeLocal, 406, 'the person is where the pay lives');
+assert.equal(S.people.karim.career.monthlyIncomeNative, 406, 'the person is where the pay lives');
 
 /* Idempotent, and it moves no money: nothing is journalled, no person's pay changes. */
 const before = JSON.stringify({ a: egyProp.landlord.tenant, b: gbrProp.landlord.tenant, k: S.people.karim.career, l: S.people.luke.career });
 pi.reconcilePersonIncomes(S);
 assert.equal(JSON.stringify({ a: egyProp.landlord.tenant, b: gbrProp.landlord.tenant, k: S.people.karim.career, l: S.people.luke.career }), before, 'a second load changes nothing');
 assert.equal(S.journal.length, 0, 'no journal line: the copy moves no money');
-assert.equal(S.people.karim.career.monthlyIncomeLocal, 406, 'the person\'s pay is untouched');
+assert.equal(S.people.karim.career.monthlyIncomeNative, 406, 'the person\'s pay is untouched');
 
 /* The card prints the person's pay, and with no person record it prints the native copy, never the stale local one. */
 const card = ui.tenantPayText(S, egyProp, S.people.karim, egyProp.landlord.tenant);

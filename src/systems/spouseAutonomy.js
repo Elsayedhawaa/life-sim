@@ -28,7 +28,7 @@ export function tickSpouseAutonomy(S){
  else {
   const options=[];
   if(monthsSinceContact(S,sp)>=3)options.push('boundary');
-  if(m.ambition>65&&!m.careerActed&&sp.age>=22&&sp.age<63&&!(sp.career.monthlyIncomeLocal>0))options.push('career');
+  if(m.ambition>65&&!m.careerActed&&sp.age>=22&&sp.age<63&&!(sp.career.monthlyIncomeNative>0))options.push('career');
   const femaleAge=sp.gender==='f'?sp.age:S.player.age;
   if(m.wantsChildren&&m.family>60&&S.relations.childIds.length<2&&femaleAge<43&&sp.gender!==S.player.gender&&!S.marriage.pregnancy&&!S.marriage.tryingForBaby)options.push('kids');
   if(m.thrift>65&&S.money.lifestyleMode!=='frugal')options.push('budget');
@@ -37,7 +37,7 @@ export function tickSpouseAutonomy(S){
   if(m.thrift<45&&S.money.cash>spouseRequestCost(S,'spending')*4)options.push('spending');
   if(!options.length)continue;
   kind=options[Math.floor(hash/6)%options.length];
-  if(kind==='career'){m.careerActed=true;sp.career.monthlyIncomeLocal=eraSalary(getCountry(sp.residenceCountry||S.country).annualSalaryTiers2026.entry/12,sp.residenceCountry||S.country,S.year);sp.career.title='Operations Coordinator';rememberChoice(S,sp,'career','accepted work');recordJournal(S,`${sp.firstName} accepted a job. Shared income starts next month.`,'family');}
+  if(kind==='career'){m.careerActed=true;sp.career.monthlyIncomeNative=eraSalary(getCountry(sp.residenceCountry||S.country).annualSalaryTiers2026.entry/12,sp.residenceCountry||S.country,S.year);sp.career.title='Operations Coordinator';rememberChoice(S,sp,'career','accepted work');recordJournal(S,`${sp.firstName} accepted a job. Shared income starts next month.`,'family');}
   if(kind==='move')m.moveTargetId=target.id;
  }
  m.goal=kind;m.lastDecision=now;m.pending={kind,at:now};

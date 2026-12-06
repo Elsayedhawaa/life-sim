@@ -703,7 +703,7 @@ export function investigateEmbezzlement(S, biz) {
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   for (const e of staff) e.morale = clamp((Number(e.morale) || 0) - 8, 5, 100);
   recordJournal(S, `The audit proved it: ${mgr.name} skimmed ${formatMoney(stolen, biz.figuresCurrency || biz.country || S.country)} from ${biz.name}. ${formatMoney(recovered, biz.figuresCurrency || biz.country || S.country)} was recovered (half); the rest is gone. ${mgr.name} was fired on the spot with no severance, and the team is shaken (morale −8). You can still take them to court.`, 'money');
-  if(biz.manager?.personId&&S.people[biz.manager.personId]){S.people[biz.manager.personId].career.employed=false;S.people[biz.manager.personId].career.employer=null;S.people[biz.manager.personId].career.monthlyIncomeLocal=0;S.people[biz.manager.personId].career.businessEmployeeId=null;}
+  if(biz.manager?.personId&&S.people[biz.manager.personId]){S.people[biz.manager.personId].career.employed=false;S.people[biz.manager.personId].career.employer=null;S.people[biz.manager.personId].career.monthlyIncomeNative=0;S.people[biz.manager.personId].career.businessEmployeeId=null;}
   biz.manager = null;
   biz.ownerManaged = false;
   biz.ownerHoursPerWeek = 0;
@@ -778,7 +778,7 @@ export function managerQuits(S, biz, reason = 'low loyalty') {
     text: `${mgr.name} has left ${biz.name} (${reason}). The business is unmanaged until you hire a new manager or take it over yourself.`,
     choices: [{ label: 'Understood: I need a new manager', dismiss: true }]
   });
-  if(biz.manager?.personId&&S.people[biz.manager.personId]){S.people[biz.manager.personId].career.employed=false;S.people[biz.manager.personId].career.employer=null;S.people[biz.manager.personId].career.monthlyIncomeLocal=0;S.people[biz.manager.personId].career.businessEmployeeId=null;}
+  if(biz.manager?.personId&&S.people[biz.manager.personId]){S.people[biz.manager.personId].career.employed=false;S.people[biz.manager.personId].career.employer=null;S.people[biz.manager.personId].career.monthlyIncomeNative=0;S.people[biz.manager.personId].career.businessEmployeeId=null;}
   biz.manager = null;
   biz.ownerManaged = false;
   biz.ownerHoursPerWeek = 0;
@@ -815,7 +815,7 @@ export function fireManager(S, biz) {
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   for (const e of staff) e.morale = clamp((Number(e.morale) || 0) - 8, 5, 100);
   recordJournal(S, `You fired ${mgr.name} as manager of ${biz.name}. Severance ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} came out of your own pocket; the remaining team is shaken (morale −8). ${biz.name} is unmanaged until you hire a replacement or run it yourself.`, 'career');
-  if(biz.manager?.personId&&S.people[biz.manager.personId]){S.people[biz.manager.personId].career.employed=false;S.people[biz.manager.personId].career.employer=null;S.people[biz.manager.personId].career.monthlyIncomeLocal=0;S.people[biz.manager.personId].career.businessEmployeeId=null;}
+  if(biz.manager?.personId&&S.people[biz.manager.personId]){S.people[biz.manager.personId].career.employed=false;S.people[biz.manager.personId].career.employer=null;S.people[biz.manager.personId].career.monthlyIncomeNative=0;S.people[biz.manager.personId].career.businessEmployeeId=null;}
   if(mgr.familyHire&&S.people[mgr.personId]?.rel){const rel=S.people[mgr.personId].rel;rel.trust=Math.max(0,(rel.trust||50)-15);rel.affection=Math.max(0,(rel.affection||50)-10);}
   biz.manager = null;
   biz.ownerManaged = false;

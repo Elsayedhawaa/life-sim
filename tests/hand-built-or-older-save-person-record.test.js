@@ -1,6 +1,6 @@
 /* v650 — HAND-BUILT OR OLDER SAVES: a person record the loops can read.
    Audit (his save): p_900 Yara Hawaa (child, 8) and p_901 Hoda Fahmy (wife, 30) arrived with no career, no rel and no
-   relationshipProgress. The yearly NPC tick (soulEngine tickNpcAutonomyYearly) reads person.career.monthlyIncomeLocal,
+   relationshipProgress. The yearly NPC tick (soulEngine tickNpcAutonomyYearly) reads person.career.monthlyIncomeNative,
    person.rel.lastContactTurn and iterates person.rel.promises with no guard, so Next Month threw and the month died
    with nothing on screen. Red before v650: the 24-month loop throws. Green after: the loader fills the engine's own
    default for the three records once, and the spouse fate card built from the same life has pressable choices. */
@@ -50,7 +50,7 @@ assert.equal(throws, 0, `${throws} of 24 months threw (first: ${firstError})`);
 /* 2. The records the loader filled are the engine's own defaults. */
 assert.equal(S.people.p_900.career.title, 'Primary School Pupil', 'a child of 8 is at primary school');
 assert.equal(S.people.p_901.career.title, 'Seeking Work', 'an adult with no job seeks work');
-assert.equal(S.people.p_900.career.monthlyIncomeLocal, 0);
+assert.equal(S.people.p_900.career.monthlyIncomeNative, 0);
 assert.equal(S.people.p_901.career.savingsLocal, 0);
 assert.equal(S.people.p_901.rel.affection, 65);
 assert.ok(Array.isArray(S.people.p_901.rel.promises), 'the promise loop has an array to walk');

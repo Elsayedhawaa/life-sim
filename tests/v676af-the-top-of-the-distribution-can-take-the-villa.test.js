@@ -91,6 +91,6 @@ assert.ok(t.householdKind, 'and what kind of household: ' + t.householdKind);
 /* v676af: the tenancy keeps no copy of the pay since v676bc deleted it (the one source is the person's career income), so the
    guard reads the single source. It failed before only because the deleted field reads undefined, and undefined is not greater
    than a number. */
-assert.ok(Number(S.people[t.personId]?.career?.monthlyIncomeLocal) >= aff.needNative, 'on an income that carries the rent');
+assert.ok(Number(S.people[t.personId]?.career?.monthlyIncomeNative) >= aff.needNative, 'on an income that carries the rent');
 
 console.log('v676af the top of the distribution can take the villa: OK');

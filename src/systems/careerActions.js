@@ -582,7 +582,7 @@ function doTransfer(S, destCountry) {
     const oldJob = `${spouse.career.title} at ${spouse.career.employer}`;
     spouse.career.title = 'Seeking Work';
     spouse.career.employer = null;
-    spouse.career.monthlyIncomeLocal = 0;
+    spouse.career.monthlyIncomeNative = 0;
     recordJournal(S, `${spouse.firstName} left ${oldJob} in ${countryNameInSentence(oldCountry)} for the move to ${destName}. They will need to find work there.`, 'career');
   }
   if (children.length) {

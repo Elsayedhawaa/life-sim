@@ -11,7 +11,7 @@ S.year = 1998; S.month = 5; S.player.age = 28; S.money.cash = 900_000_000;
 const p = { id: 'h1', name: 'Terrace', country: 'gbr', shape: 'house', nativeValue: 400000, valueYear: 1995, valueLocal: 0, conditionPct: 50, gardenM2: 200, footprintM2: 100, areaM2: 140, nativeMonthlyRent: 0, rentedOut: true };
 S.housing.properties = [p]; S.housing.currentHomeId = 'other'; setPropertyValueLocal(S, p);
 const L = pl.normalizeLandlordState(S, p);
-S.people.pp = { id: 'pp', firstName: 'Sophie', lastName: 'T', fullName: 'Sophie T', alive: true, age: 34, career: { jobTitle: 'Driver', employer: 'X', monthlyIncomeLocal: 90000 } };
+S.people.pp = { id: 'pp', firstName: 'Sophie', lastName: 'T', fullName: 'Sophie T', alive: true, age: 34, career: { jobTitle: 'Driver', employer: 'X', monthlyIncomeNative: 90000 } };
 L.tenant = { personId: 'pp', name: 'Sophie', jobTitle: 'Driver', employer: 'X', monthlyIncomeLocal: 90000, reliability: 80, relationship: 60, monthsHere: 3, lateMonths: 0, arrearsLocal: 0, arrearsNoted: false, jobLost: false, graceMonthsLeft: 0, eviction: null };
 L.lease = { termMonths: 12, monthsLeft: 9, count: 1, renewalOffered: false }; /* a lease from before it held a rent */
 /* v676bc - THE LOAD PASS DOES NOT ASK THE MARKET. This lease carries no last charge, so the load pass has no figure to freeze it at

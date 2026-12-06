@@ -42,7 +42,7 @@ function blocks(S) {
   const prop = S.housing.properties.find(p => p.id === 'prop_1751');
   const L = normalizeLandlordState(S, prop);
   L.tenant.monthsHere = 12;
-  S.people[L.tenant.personId].career.monthlyIncomeLocal = 90000;
+  S.people[L.tenant.personId].career.monthlyIncomeNative = 90000;
   L.lease.monthsLeft = 0; L.lease.renewalOffered = true;
   const b = blocks(S).find(x => /You can renew, raise the rent/.test(x));
   assert.match(b, /You can renew, raise the rent or sell with the tenant in place\./, 'the plain choices: ' + b);

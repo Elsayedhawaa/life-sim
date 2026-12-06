@@ -19,7 +19,7 @@ function mk(country, year, { employed = true, spouseWorks = null, kidAges = [3] 
   });
   if (spouseWorks !== null) {
     S.relations.spouseIds = ['sp'];
-    S.people.sp = { id: 'sp', fullName: 'Spouse', age: 29, alive: true, residenceCountry: country, relationshipProgress: { stage: 'married' }, career: { monthlyIncomeLocal: spouseWorks ? 15000 : 0 } };
+    S.people.sp = { id: 'sp', fullName: 'Spouse', age: 29, alive: true, residenceCountry: country, relationshipProgress: { stage: 'married' }, career: { monthlyIncomeNative: spouseWorks ? 15000 : 0 } };
   }
   return S;
 }

@@ -26,7 +26,7 @@ function scene({ seed = 5, reliability = 40, arrears = 0 } = {}) {
   /* a3 - the tenancy's arrears stand at the rent this home is charged, which is the rent a cap is six months of. */
   st.tenant.arrearsBookedRentLocal = L.rentNetOfManagement(S, p).gross;
   S.people = { tp: { id: 'tp', firstName: 'Karim', fullName: 'Karim Soliman', alive: true, age: 40, role: 'tenant',
-    nationality: 'egy', residenceCountry: 'egy', career: { title: 'Nurse', employer: 'Clinic', wageModel: 1, monthlyIncomeLocal: 0 }, rel: {}, traits: {} } };
+    nationality: 'egy', residenceCountry: 'egy', career: { title: 'Nurse', employer: 'Clinic', wageModel: 1, monthlyIncomeNative: 0 }, rel: {}, traits: {} } };
   S.journal = []; S.sceneQueue = []; S.activeScene = null;
   return { S, p, t: st.tenant };
 }
@@ -85,10 +85,10 @@ const ceilingOf = (S, p) => Math.round(gross(S, p) * 6);
     if (!t.jobLost) found = S.journal.find(e => /found a new job/.test(e.text));
   }
   assert.ok(found, `he finds work inside two years: ${S.journal.map(e => e.text).join(' | ')}`);
-  assert.ok(S.people.tp.career.monthlyIncomeLocal > 0, 'and is paid again');
+  assert.ok(S.people.tp.career.monthlyIncomeNative > 0, 'and is paid again');
   /* v676bc: the tenancy keeps no copy of the pay; the person's record is the one figure, and the card reads it. */
   assert.ok(!(Number(t.monthlyIncomeLocal) > 0), 'the tenancy record carries no second copy of his pay');
-  assert.ok(S.people.tp.career.monthlyIncomeLocal > 0, 'the person is paid again');
+  assert.ok(S.people.tp.career.monthlyIncomeNative > 0, 'the person is paid again');
   assert.ok(!/out of work/i.test(plain(renderLandlordSectionHtml(S, p))), 'the out-of-work label is gone from the card');
 }
 console.log('tenant arrears and return to work: ok');

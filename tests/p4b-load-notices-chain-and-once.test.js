@@ -14,7 +14,7 @@ const mkStore = obj => { const st = new Map([['world_life_2_save_v1', JSON.strin
 const S = createNewLifeState({ country: 'egy', seed: 31, birthYear: 1970, familyTier: 'middle', gender: 'm' });
 ensureExtendedState(S);
 S.year = 1998; S.month = 5; S.player.age = 28;
-S.people.p_karim = { id: 'p_karim', firstName: 'Karim', lastName: 'Soliman', fullName: 'Karim Soliman', alive: true, age: 38, residenceCountry: 'egy', career: { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeLocal: 118637, incomeIndexYear: 1998 } };
+S.people.p_karim = { id: 'p_karim', firstName: 'Karim', lastName: 'Soliman', fullName: 'Karim Soliman', alive: true, age: 38, residenceCountry: 'egy', career: { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeNative: 118637, incomeIndexYear: 1998 } };
 const home = (id, name, country, valueLocal, tenant, dep) => ({ id, name, shape: 'villa', country, valueLocal, nativeValue: valueLocal, valueBaseLocal: valueLocal, conditionPct: 85, rentedOut: true, tenantMode: 'long_term',
   landlord: { tenant, deposit: { months: 1, amountLocal: dep, held: true, returnedLocal: 0, keptLocal: 0 }, lease: { termMonths: 12, monthsLeft: 9, count: 1, renewalOffered: false, rentNative: 32657, signedYear: 1997 }, damage: [], pendingMoves: [], voidMonths: 0, monthsSinceMaintenance: 2 } });
 const karim = { personId: 'p_karim', name: 'Karim Soliman', jobTitle: 'Nurse', employer: 'Dar Al Fouad Hospital', monthlyIncomeLocal: 112069, reliability: 48, relationship: 46, monthsHere: 17, lateMonths: 0, arrearsLocal: 0, jobLost: false, eviction: null, graceMonthsLeft: 0 };

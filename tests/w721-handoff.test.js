@@ -28,7 +28,7 @@ function dyingParent(heir = {}) {
   assert.ok(out, 'the hand-over happens');
   assert.equal(out.career.employed, true, 'the heir is still employed');
   assert.equal(out.career.job?.title, 'Operations Coordinator', 'the job is the one the shelf named');
-  assert.equal(out.career.monthlyIncomeLocal, 9000, 'the wage comes with the job');
+  assert.equal(out.career.monthlyIncomeNative, 9000, 'the wage comes with the job');
   assert.equal(out.career.job.monthlyGross, 9000, 'the payslip has the wage to print, not the legal floor');
   assert.equal(out.education.highSchoolScore, 65, 'the recorded leaving score is kept, not re-derived from smarts');
 }
@@ -50,7 +50,7 @@ function dyingParent(heir = {}) {
 
 // 4. a retired heir arrives retired, with his own pension, and is not offered work again
 {
-  const S = dyingParent({ career: { title: 'Retired', retiredYear: 2055, monthlyIncomeLocal: 4200, monthlyPension: 4200, statePensionMonthly: 3600, pensionIndexedYear: 2056 } });
+  const S = dyingParent({ career: { title: 'Retired', retiredYear: 2055, monthlyIncomeNative: 4200, monthlyPension: 4200, statePensionMonthly: 3600, pensionIndexedYear: 2056 } });
   const out = H.continueAsChild(S, 'p_heir');
   assert.equal(out.career.retired, true, 'the heir is retired, not looking for work');
   assert.equal(out.career.employed, false, 'no job is invented');

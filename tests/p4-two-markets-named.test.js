@@ -22,7 +22,7 @@ S.housing.properties = [{
   lastMarketChange: { year: 1998, realChange: 0.07, label: 'strong housing market' },
   landlord: { tenant: { personId: 'p_karim', name: 'Karim Soliman', jobTitle: 'Nurse', employer: 'Dar Al Fouad', monthlyIncomeLocal: 112069, reliability: 48, relationship: 46, monthsHere: 17, lateMonths: 8, arrearsLocal: 446698, jobLost: false, eviction: null, graceMonthsLeft: 0 }, deposit: { months: 2, amountLocal: 140086, held: true }, lease: { termMonths: 12, monthsLeft: 9, count: 1, renewalOffered: false }, damage: [], pendingMoves: [] }
 }];
-S.people.p_karim = { id: 'p_karim', firstName: 'Karim', lastName: 'Soliman', fullName: 'Karim Soliman', alive: true, age: 40, career: { employer: 'Dar Al Fouad', jobTitle: 'Nurse', monthlyIncomeLocal: 112069 } };
+S.people.p_karim = { id: 'p_karim', firstName: 'Karim', lastName: 'Soliman', fullName: 'Karim Soliman', alive: true, age: 40, career: { employer: 'Dar Al Fouad', jobTitle: 'Nurse', monthlyIncomeNative: 112069 } };
 
 /* The card names house prices, and it derives them from the number it stores, so a save written by an older build reads right now. */
 const card = strip(renderRealEstateTabHtml(S, {}));

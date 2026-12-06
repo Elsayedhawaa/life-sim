@@ -53,7 +53,7 @@ const tick = (S, prop) => { S.month += 1; if (S.month > 12) { S.month = 1; S.yea
   const S = openSave();
   const prop = S.housing.properties.find(p => p.id === 'prop_84');
   const t = P.normalizeLandlordState(S, prop).tenant;
-  S.people[t.personId].career.monthlyIncomeLocal = 0;
+  S.people[t.personId].career.monthlyIncomeNative = 0;
   const why = P.leaseOverReason(S, prop, t);
   assert.ok(!/0%/.test(why), 'the share is not printed as 0%: ' + why);
   assert.ok(!/over the 40% line/.test(why), 'and 0% is not called over the line: ' + why);

@@ -50,7 +50,7 @@ function adultLife(over = {}) {
 function addPerson(S, opts, rel = {}) {
   const p = createPerson(S, opts);
   Object.assign(p.rel, { affection: 50, trust: 50, respect: 50, resentment: 10 }, rel);
-  p.career.savingsLocal = 0; p.career.monthlyIncomeLocal = 0;
+  p.career.savingsLocal = 0; p.career.monthlyIncomeNative = 0;
   S.people[p.id] = p;
   return p;
 }
@@ -60,10 +60,10 @@ console.log('--- §0 verb counts (audit method) ---');
 {
   const S = adultLife();
   const spouse = addPerson(S, { age: 30, gender: 'f', role: 'spouse', relationLabel: 'Wife' });
-  spouse.residenceCountry = 'egy'; spouse.city = 'Cairo'; spouse.career.savingsLocal = 500000; spouse.career.monthlyIncomeLocal = 20000;
+  spouse.residenceCountry = 'egy'; spouse.city = 'Cairo'; spouse.career.savingsLocal = 500000; spouse.career.monthlyIncomeNative = 20000;
   S.relations.spouseIds = [spouse.id];
   const friend = addPerson(S, { age: 34, gender: 'm', role: 'friend', relationLabel: 'Friend' });
-  friend.residenceCountry = 'gbr'; friend.city = 'London'; friend.career.savingsLocal = 800000; friend.career.monthlyIncomeLocal = 40000;
+  friend.residenceCountry = 'gbr'; friend.city = 'London'; friend.career.savingsLocal = 800000; friend.career.monthlyIncomeNative = 40000;
   S.relations.friendIds = [friend.id];
   const kid = addPerson(S, { age: 10, gender: 'f', role: 'child', relationLabel: 'Daughter' });
   kid.residenceCountry = 'egy'; kid.city = 'Cairo';
@@ -188,7 +188,7 @@ console.log('--- §4 Circle: Ask for help ---');
   const S = adultLife();
   const spouse = addPerson(S, { age: 30, gender: 'f', role: 'spouse', relationLabel: 'Wife' }, { affection: 90, trust: 90, resentment: 0 });
   spouse.residenceCountry = 'egy'; spouse.city = 'Cairo';
-  spouse.career.savingsLocal = 5_000_000; spouse.career.monthlyIncomeLocal = 20000;
+  spouse.career.savingsLocal = 5_000_000; spouse.career.monthlyIncomeNative = 20000;
   spouse.traits.warmth = 80; spouse.traits.materialism = 20;
   const r = openAskHelpScene(S, spouse.id);
   check('ask-for-help opens a scene', r.ok && !!S.activeScene, r.msg);
@@ -226,7 +226,7 @@ console.log('--- §5 Circle: Real conversation ---');
 {
   const S = adultLife();
   const spouse = addPerson(S, { age: 30, gender: 'f', role: 'spouse', relationLabel: 'Wife' });
-  spouse.residenceCountry = 'egy'; spouse.city = 'Cairo'; spouse.career.monthlyIncomeLocal = 20000;
+  spouse.residenceCountry = 'egy'; spouse.city = 'Cairo'; spouse.career.monthlyIncomeNative = 20000;
   const r = openConversationScene(S, spouse.id);
   check('conversation opens a scene', r.ok && !!S.activeScene, r.msg);
   check('conversation scene has trait/history choices', S.activeScene.choices.length >= 3, `${S.activeScene.choices.length} choices`);

@@ -57,7 +57,7 @@ assert.equal(home.nativeValue, 300000);
     const p = { id: 'f', name: 'Fixture flat', country: 'gbr', nativeValue: value, valueLocal: value, nativeMonthlyRent: 1, conditionPct: 100, rentedOut: true, tenantMode: 'long_term' };
     S.housing.properties = [p]; return { S, p }; };
   { const { S, p } = mk(120000); const rent = effectiveMonthlyRentNative(S, p);
-    {const _r=findTenant(S, p);assert.ok(_r.ok,"findTenant(S, p) refused: "+_r.msg);} const t = normalizeLandlordState(S, p).tenant; const pay = S.people[t.personId].career.monthlyIncomeLocal;
+    {const _r=findTenant(S, p);assert.ok(_r.ok,"findTenant(S, p) refused: "+_r.msg);} const t = normalizeLandlordState(S, p).tenant; const pay = S.people[t.personId].career.monthlyIncomeNative;
     assert.ok(pay >= rent * 3, `a rent of ${rent} is carried by a pay of ${pay}: a third of it or less`);
     /* v676y - the pool now runs to senior titles and the pay carries an employer/person premium on the rung, so the ceiling on
        "not the top of the board" is the board's own top rather than five times the rent. What must hold is the rule itself. */
@@ -66,7 +66,7 @@ assert.equal(home.nativeValue, 300000);
   { const { S, p } = mk(30000000); const rent = effectiveMonthlyRentNative(S, p);
     const found = findTenant(S, p);
     if (!found.ok) { assert.ok(true, 'once rentAffordability exists (0085) a rent nobody can carry is refused before any tenant is drawn'); }
-    else { const t = normalizeLandlordState(S, p).tenant; const pay = S.people[t.personId].career.monthlyIncomeLocal;
+    else { const t = normalizeLandlordState(S, p).tenant; const pay = S.people[t.personId].career.monthlyIncomeNative;
     assert.ok(pay > 0 && pay < rent, `pay ${pay} is not lifted to fit a rent of ${rent} that nobody could carry`); } }
 }
 console.log('200-month fixture: 11 late, arrears stand without a plan and clear on one');

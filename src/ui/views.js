@@ -1976,7 +1976,7 @@ function renderTenantsCardHtml(S) {
     const person = t && S.people && S.people[t.personId];
     if (!t || !person) continue;
     const cid = prop.country || person.residenceCountry || S.country;
-    const pay = Number(person.career && person.career.monthlyIncomeLocal) || 0;
+    const pay = Number(person.career && person.career.monthlyIncomeNative) || 0;
     /* P4 item 3 - THE LATE COUNT IS CARRIED BESIDE THE BALANCE. It printed only when nothing was owed ("3 late payments, paid up"), so
        a tenant 536,702 behind read as "owes 536,702" with no count of the months behind it, and the diary is deliberately quiet about a
        run of misses at the cap. The count is the counter that silence belongs to. */
@@ -2587,7 +2587,7 @@ function renderNpcCardHtml(S, p) {
             <span class="npc-role-badge">${esc(relationLabelText(S, p))} · ${esc(pCountry.name)}</span>
           </div>
           <div class="muted" style="font-size:0.8rem">
-            ${esc(workTitleWord(p.career.title))}${p.role === 'sibling' ? esc(siblingEmployerLine(S, p.id)) : ''}${p.career.monthlyIncomeLocal > 0 ? ` (${esc(formatMoney(p.career.monthlyIncomeLocal, p.residenceCountry, true))}/mo${p.career.title === 'Retired' ? ' pension' : ''})` : ''}${(Number(p.career.holdingsIncomeLocal) || 0) >= (Number(p.career.monthlyIncomeLocal) || 0) * 0.1 && p.career.holdingsIncomeLocal > 0 ? `, plus ${esc(formatMoney(p.career.holdingsIncomeLocal, p.residenceCountry, true))}/mo from the family's company and savings` : ''} · Traits: <strong>${esc(p.traitTags.join(', '))}</strong>
+            ${esc(workTitleWord(p.career.title))}${p.role === 'sibling' ? esc(siblingEmployerLine(S, p.id)) : ''}${p.career.monthlyIncomeNative > 0 ? ` (${esc(formatMoney(p.career.monthlyIncomeNative, p.residenceCountry, true))}/mo${p.career.title === 'Retired' ? ' pension' : ''})` : ''}${(Number(p.career.holdingsIncomeLocal) || 0) >= (Number(p.career.monthlyIncomeNative) || 0) * 0.1 && p.career.holdingsIncomeLocal > 0 ? `, plus ${esc(formatMoney(p.career.holdingsIncomeLocal, p.residenceCountry, true))}/mo from the family's company and savings` : ''} · Traits: <strong>${esc(p.traitTags.join(', '))}</strong>
           </div>
           ${['father', 'mother', 'sibling', 'spouse', 'partner', 'child'].includes(p.role) ? `
             <div class="muted" style="font-size:0.8rem">
@@ -2664,7 +2664,7 @@ function renderNpcCardHtml(S, p) {
              twin and are untouched. */ ''}
         ${p.residenceCountry === S.country ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="family_meal">Friday Meal${socialEnergyCostLabel(S, p, 'interact:family_meal')}</button>` : ''}
         ${S.player.age >= 18 ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="financial_support">Send Support${socialEnergyCostLabel(S, p, 'interact:financial_support')}</button>` : ''}
-        ${(S.player.age >= 18 && p.age >= 24 && (p.career?.monthlyIncomeLocal || 0) > 0) ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="wasta_referral">Ask Career / Wasta Referral${socialEnergyCostLabel(S, p, 'interact:wasta_referral')}</button>` : ''}
+        ${(S.player.age >= 18 && p.age >= 24 && (p.career?.monthlyIncomeNative || 0) > 0) ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="wasta_referral">Ask Career / Wasta Referral${socialEnergyCostLabel(S, p, 'interact:wasta_referral')}</button>` : ''}
         ${(p.role === 'child' && p.age >= 5) ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="mentor_child">Mentor Studies${socialEnergyCostLabel(S, p, 'interact:mentor_child')}</button>` : ''}
         ${p.rel.resentment > 10 ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="reconcile">Apologize / Clear Air${socialEnergyCostLabel(S, p, 'interact:reconcile')}</button>` : ''}
         ${/* v2.12 W5: Circle verbs: Call, Visit, Gift, Ask for help, Conversation.

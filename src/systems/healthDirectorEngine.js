@@ -525,15 +525,15 @@ export function continueAsChild(S, childId) {
     nextS.education.highSchoolScore = Number(child.education?.highSchoolScore) || clamp(child.vitals.smarts, 65, 95);
     nextS.education.degrees=child.education?.degree?[child.education.degree]:[];
     nextS.money.parentalAllowanceActive = false;
-    /* v721 THE JOB THE SHELF PROMISED. The hand-off read the wage only from career.monthlyIncomeLocal,
+    /* v721 THE JOB THE SHELF PROMISED. The hand-off read the wage only from career.monthlyIncomeNative,
        so an heir whose wage lives on the job record came out unemployed ("Seeking Next Step", "No
        work right now") while the shelf said Operations Coordinator. Either wage field now counts,
        and the wage is copied onto the career so the new life has one. */
-    const heirWage = Number(child.career?.monthlyIncomeLocal || child.career?.job?.monthlyIncomeLocal || 0);
+    const heirWage = Number(child.career?.monthlyIncomeNative || child.career?.job?.monthlyIncomeLocal || 0);
     if(child.career?.job && heirWage>0){
       nextS.career.employed=true;
       nextS.career.job={...child.career.job,bossId:null};
-      nextS.career.monthlyIncomeLocal=heirWage;
+      nextS.career.monthlyIncomeNative=heirWage;
       /* v721 THE PAYSLIP PRINTS THE WAGE HE HAS. The payslip reads job.monthlyGross; a job record that
          carries only the monthly wage left it to the legal floor for the country and year (8,500 EGP
          for a 9,000 EGP post in Egypt). The wage is the gross when the record names none. */
@@ -549,7 +549,7 @@ export function continueAsChild(S, childId) {
     || /^retired$/i.test(String(child.career?.title || ''))
     || (Number(child.career?.retiredYear) && !child.career?.job));
   if (childRetired) {
-    const pension = Math.max(0, Number(child.career?.monthlyPension || child.career?.statePensionMonthly || child.career?.monthlyIncomeLocal || 0));
+    const pension = Math.max(0, Number(child.career?.monthlyPension || child.career?.statePensionMonthly || child.career?.monthlyIncomeNative || 0));
     nextS.career.employed = false;
     nextS.career.job = null;
     nextS.career.retired = true;

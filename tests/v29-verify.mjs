@@ -83,7 +83,7 @@ function baseState(seed, country = 'egy') {
 {
   const S = baseState(106);
   S.relations.spouseIds = [];
-  const sp = { id: 'sp1', name: 'Rana', firstName: 'Rana', role: 'spouse', alive: true, gender: 'f', birthYear: 1992, birthMonth: 1, country: 'egy', residenceCountry: 'egy', city: 'Cairo', career: { title: 'Nurse', monthlyIncomeLocal: 20000, savingsLocal: 100000 }, rel: { affection: 80, respect: 80, trust: 80, resentment: 0, chemistry: 70, lastContactTurn: 0, memories: [], promises: [], currentWant: null }, traits: {}, vitals: { health: 80, happiness: 70, stress: 30, smarts: 60, looks: 70 }, values: { integrity: 60, family: 65, ambition: 60 }, reputation: 55, skills: {} };
+  const sp = { id: 'sp1', name: 'Rana', firstName: 'Rana', role: 'spouse', alive: true, gender: 'f', birthYear: 1992, birthMonth: 1, country: 'egy', residenceCountry: 'egy', city: 'Cairo', career: { title: 'Nurse', monthlyIncomeNative: 20000, savingsLocal: 100000 }, rel: { affection: 80, respect: 80, trust: 80, resentment: 0, chemistry: 70, lastContactTurn: 0, memories: [], promises: [], currentWant: null }, traits: {}, vitals: { health: 80, happiness: 70, stress: 30, smarts: 60, looks: 70 }, values: { integrity: 60, family: 65, ambition: 60 }, reputation: 55, skills: {} };
   S.people.sp1 = sp; S.relations.spouseIds = ['sp1'];
   S.marriage.householdSplit = 'traditional_provider';
   S.career.employed = true; S.career.job = { employer: 'Nile Care Hospital', title: 'Doctor', track: 'medicine', level: 2, monthlyGross: 20000, startYear: 2018, monthsInRole: 12, performance: 75, workMode: 'normal', bossId: null };

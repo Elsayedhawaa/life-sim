@@ -1626,12 +1626,12 @@ export function findRealJobForPerson(S, person, countryId) {
   title = titleAtEmployer(title, employer);
   const baseEntry = eraSalary(getCountry(countryId).annualSalaryTiers2026.entry / 12, countryId, S.year);
   const monthlyGross = Math.round(baseEntry * payShape(countryId, trackId, payMult, mult));
-  // NPCs keep the flat career shape (title/employer/track/monthlyIncomeLocal)
+  // NPCs keep the flat career shape (title/employer/track/monthlyIncomeNative)
   // and also carry a job object for any code that reads career.job.
   person.career.title = title;
   person.career.employer = employer;
   person.career.track = trackId;
-  person.career.monthlyIncomeLocal = monthlyGross;
+  person.career.monthlyIncomeNative = monthlyGross;
   person.career.employed = true;
   person.career.job = {
     employer, title, track: trackId, level: rungIdx, monthlyGross,

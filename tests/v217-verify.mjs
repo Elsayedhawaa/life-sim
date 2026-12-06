@@ -93,7 +93,7 @@ function addSpouse(S, affection = 72) {
   return S.people['sp1'];
 }
 function addFriend(S, affection = 68) {
-  S.people['fr1'] = { id: 'fr1', fullName: 'Omar Adel', alive: true, age: 34, employer: 'Orascom Construction', jobTitle: 'Site Engineer', track: 'construction', career: { monthlyIncomeLocal: 20000, employer: 'Orascom Construction', title: 'Site Engineer', track: 'civil_eng' }, rel: { affection, trust: 60, respect: 60 } };
+  S.people['fr1'] = { id: 'fr1', fullName: 'Omar Adel', alive: true, age: 34, employer: 'Orascom Construction', jobTitle: 'Site Engineer', track: 'construction', career: { monthlyIncomeNative: 20000, employer: 'Orascom Construction', title: 'Site Engineer', track: 'civil_eng' }, rel: { affection, trust: 60, respect: 60 } };
   S.relations.friendIds = ['fr1'];
   return S.people['fr1'];
 }

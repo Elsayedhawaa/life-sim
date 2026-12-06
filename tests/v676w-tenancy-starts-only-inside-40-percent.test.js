@@ -52,7 +52,7 @@ assert.equal(TENANT_MAX_RENT_SHARE, 0.4, 'the share is 40%');
   assert.equal(normalizeLandlordState(S, p).tenant.name, picked.fullName, 'the person on the button is the person who moved in');
   assert.equal(tenantSearchFor(S, p), null, 'the list is cleared once one signs');
   const t = normalizeLandlordState(S, p).tenant;
-  const pay = S.people[t.personId].career.monthlyIncomeLocal;
+  const pay = S.people[t.personId].career.monthlyIncomeNative;
   assert.ok(pay >= effectiveMonthlyRentNative(S, p) / 0.4, 'the signed tenancy sits inside the line');
 }
 
@@ -101,7 +101,7 @@ assert.equal(TENANT_MAX_RENT_SHARE, 0.4, 'the share is 40%');
   const { S, p } = life('egy', 4000000, 2026);
   const L = normalizeLandlordState(S, p);
   L.tenant = { personId: 'p_old', name: 'Old Tenant', jobTitle: 'Nurse', employer: 'Hospital', monthlyIncomeLocal: 500, reliability: 70, relationship: 60, monthsHere: 6, lateMonths: 0, arrearsLocal: 0, arrearsNoted: false, jobLost: false, graceMonthsLeft: 0, eviction: null };
-  S.people.p_old = { id: 'p_old', firstName: 'Old', lastName: 'Tenant', fullName: 'Old Tenant', alive: true, age: 40, residenceCountry: 'egy', career: { employer: 'Hospital', title: 'Nurse', monthlyIncomeLocal: 500 } };
+  S.people.p_old = { id: 'p_old', firstName: 'Old', lastName: 'Tenant', fullName: 'Old Tenant', alive: true, age: 40, residenceCountry: 'egy', career: { employer: 'Hospital', title: 'Nurse', monthlyIncomeNative: 500 } };
   L.lease = { termMonths: 12, monthsLeft: 8, count: 1, renewalOffered: false, rentNative: effectiveMonthlyRentNative(S, p), signedYear: 2026 };
   const rent = effectiveMonthlyRentNative(S, p);
   assert.ok(rent > 500 / TENANT_MAX_RENT_SHARE, 'the fixture is genuinely over the line');

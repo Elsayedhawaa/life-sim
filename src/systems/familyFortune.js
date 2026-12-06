@@ -1209,7 +1209,7 @@ export function syncSiblingStanding(S, f) {
   for (const id of aliveSiblings(S)) {
     const p = S.people[id]; if (!p || (p.age ?? 0) < 22) continue;
     p.career = p.career || {};
-    const c = p.career, income = Number(c.monthlyIncomeLocal) || 0;
+    const c = p.career, income = Number(c.monthlyIncomeNative) || 0;
     /* titles stamped by the first version of this feature are put back to the plain starting role, once */
     if (!c.familyMigrated && (c.familyPostSince || c.familyStanding === 'holder' || c.familyStanding === 'investor' || c.familyStanding === 'post')) {
       c.familyMigrated = true; c.familyStanding = undefined; c.familyPostSince = undefined; if (c.employer === co) c.employer = null;
@@ -1218,7 +1218,7 @@ export function syncSiblingStanding(S, f) {
     }
     if (c.title === 'Retired') continue;
     if (c.familyStanding === 'works' && !live) { /* the company was sold: the sale rule says any job there is gone, for a sibling as for you. Pay stops with it; nothing is invented in its place and the NPC career machinery takes over from Seeking Work. */
-      c.familyStanding = 'left'; if (c.employer === co) c.employer = null; c.monthlyIncomeLocal = 0; c.title = 'Seeking Work'; n++;
+      c.familyStanding = 'left'; if (c.employer === co) c.employer = null; c.monthlyIncomeNative = 0; c.title = 'Seeking Work'; n++;
       recordJournal(S, `${p.firstName || 'Your sibling'} lost the job at ${co} when it was sold and is looking for work.`, 'family');
       continue;
     }

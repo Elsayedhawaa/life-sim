@@ -558,7 +558,7 @@ function buildHeadhunterOffer(S) {
     jobTitle: 'Recruiter',
     employer,
     track: job.track,
-    monthlyIncomeLocal: Math.round(monthlyGross * 0.9),
+    monthlyIncomeNative: Math.round(monthlyGross * 0.9),
     affection: 55,
     respect: 55,
     trust: 55
@@ -781,7 +781,7 @@ export function ensureSeniorColleague(S) {
     jobTitle: `Senior ${job.title}`,
     employer: job.employer,
     track: job.track,
-    monthlyIncomeLocal: Math.round(job.monthlyGross * 1.6),
+    monthlyIncomeNative: Math.round(job.monthlyGross * 1.6),
     affection: 58,
     respect: 60,
     trust: 58
@@ -899,7 +899,7 @@ export function maybeSpawnRival(S, opts = {}) {
       jobTitle: job.title,
       employer: job.employer,
       track: job.track,
-      monthlyIncomeLocal: Math.round(job.monthlyGross * (0.9 + cmRand(S) * 0.2)),
+      monthlyIncomeNative: Math.round(job.monthlyGross * (0.9 + cmRand(S) * 0.2)),
       affection: 52,
       respect: 55,
       trust: 52

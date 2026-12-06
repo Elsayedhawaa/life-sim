@@ -26,14 +26,14 @@ for (const track of ['data_science', 'analytics', 'ai_automation']) {
 
 // 3. a father rehired is not laid off again at once, and the second loss reads differently
 const s = mk(9);
-const dad = { id: 'd', alive: true, role: 'father', firstName: 'Nabil', gender: 'm', age: 45, city: 'Cairo', residenceCountry: 'egy', traits: { reliability: 10, ambition: 10 }, career: { title: 'Accountant', monthlyIncomeLocal: 9000, rehiredYear: s.year } };
+const dad = { id: 'd', alive: true, role: 'father', firstName: 'Nabil', gender: 'm', age: 45, city: 'Cairo', residenceCountry: 'egy', traits: { reliability: 10, ambition: 10 }, career: { title: 'Accountant', monthlyIncomeNative: 9000, rehiredYear: s.year } };
 s.people.d = dad;
 for (let i = 0; i < 400; i++) npcJobChange(s, dad);
 assert.equal(dad.career.jobLosses || 0, 0, 'no layoff within three years of rehire');
 delete dad.career.rehiredYear;
 const lines = [];
 for (let i = 0; i < 3000 && lines.length < 2; i++) {
-  dad.career = { title: 'Accountant', monthlyIncomeLocal: 9000, jobLosses: lines.length };
+  dad.career = { title: 'Accountant', monthlyIncomeNative: 9000, jobLosses: lines.length };
   const n = s.journal.length; npcJobChange(s, dad);
   if (dad.career.title === 'Seeking Work') lines.push(s.journal[s.journal.length - 1]?.text || s.journal[0]?.text);
 }

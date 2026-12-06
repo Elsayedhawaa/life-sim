@@ -59,7 +59,7 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
     result=Math.abs(score(S.player)-score(spouse))<25?'shared':score(S.player)>score(spouse)?'player':'spouse';
   }
   const playerIncome=Math.max(0,S.career.job?.monthlyGross||S.career.monthlyPension||0);
-  const spouseIncome=Math.max(0,convertCurrency(spouse.career?.monthlyIncomeLocal||0,spouse.residenceCountry||S.country,S.country,S.year));
+  const spouseIncome=Math.max(0,convertCurrency(spouse.career?.monthlyIncomeNative||0,spouse.residenceCountry||S.country,S.country,S.year));
   const payer=result==='player'?'spouse':result==='spouse'?'player':playerIncome>=spouseIncome?'player':'spouse';
   const monthly=children.length?Math.round((payer==='player'?playerIncome:spouseIncome)*Math.min(.4,(result==='shared'?.10:.20)+Math.max(0,children.length-1)*.05)):0;
   const order={id:nextId(S,'divorce'),spouseId:spouse.id,year:S.year,month:S.month,country:S.country,legalFees:fee,spouseAward,soldAssets:sold,keptAssets:kept,financialTransfers,assetMode,custody:result,childIds:children.map(c=>c.id),payer,monthlySupport:monthly,arrears:0,contested,baselineKnown:!!baseline};
@@ -109,7 +109,7 @@ export function completeSupportReviews(S){
  for(const o of S.marriage.divorceOrders||[]){if(!o.reviewPending||now<o.reviewPending.dueAt)continue;
   const count=o.childIds.filter(id=>S.people[id]?.alive&&S.people[id].age<18).length;
   const player=Math.max(0,S.career.retired?S.career.monthlyPension||0:S.career.job?.monthlyGross||0);
-  const ex=S.people[o.spouseId];const exIncome=Math.max(0,convertCurrency(Number(ex?.career?.monthlyIncomeLocal)||0,ex?.residenceCountry||S.country,S.country,S.year));
+  const ex=S.people[o.spouseId];const exIncome=Math.max(0,convertCurrency(Number(ex?.career?.monthlyIncomeNative)||0,ex?.residenceCountry||S.country,S.country,S.year));
   const payer=o.custody==='player'?'spouse':o.custody==='spouse'?'player':player>=exIncome?'player':'spouse';
   if(payer!==o.payer&&o.arrears>0){o.reviewPending=null;o.lastReviewAt=now;recordJournal(S,'Support review requires a separate arrears settlement before changing payer here. Existing arrears and order preserved.','family');continue;}
   const income=payer==='player'?player:exIncome;const rate=Math.min(.4,(o.custody==='shared'?.1:.2)+Math.max(0,count-1)*.05);

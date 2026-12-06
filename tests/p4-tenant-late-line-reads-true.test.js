@@ -20,7 +20,7 @@ function saveLike(over = {}) {
   const S = createNewLifeState({ country: 'egy', seed: 41, birthYear: 1970, familyTier: 'middle', gender: 'm' });
   ensureExtendedState(S);
   S.year = 1998; S.month = 5; S.player.age = 28; S.pacing = 'monthly'; S.money.cash = 2197204;
-  S.people['p_sophie'] = { id: 'p_sophie', firstName: 'Sophie', lastName: 'Turner', alive: true, age: 34, career: { employer: 'John Lewis', jobTitle: 'Shop assistant', monthlyIncomeLocal: 0, previousIncomeNative: 40000 } };
+  S.people['p_sophie'] = { id: 'p_sophie', firstName: 'Sophie', lastName: 'Turner', alive: true, age: 34, career: { employer: 'John Lewis', jobTitle: 'Shop assistant', monthlyIncomeNative: 0, previousIncomeNative: 40000 } };
   const tenant = {
     personId: 'p_sophie', name: 'Sophie Turner', jobTitle: 'Shop assistant', employer: 'John Lewis',
     monthlyIncomeLocal: 0, reliability: 52, relationship: 50, monthsHere: 40, lateMonths: 6, arrearsLocal: 536702,
@@ -61,7 +61,7 @@ const lines = (S, re) => (S.journal || []).filter(e => re.test(String(e.text)));
 /* (b) A miss while the balance is at the cap: the rent did not come in, and the balance did not grow. The line says both. */
 function lateState(over) {
   const S = saveLike({ jobLost: false, monthlyIncomeLocal: 120000, lateMonths: 6, ...over });
-  S.people.p_sophie.career.monthlyIncomeLocal = 120000;
+  S.people.p_sophie.career.monthlyIncomeNative = 120000;
   const prop = S.housing.properties[0];
   setTenancyArrearsLocal(S, prop, prop.landlord.tenant, arrearsCeilingLocal(S, prop));
   return { S, prop };

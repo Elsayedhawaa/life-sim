@@ -28,7 +28,7 @@ const uk = spec('uk_visitor');
 /* a sponsor living abroad: the desk converts his money into the applicant's before it counts it */
 let S = short();
 const trip = consularTripFunds(S, uk).total;
-S.people.sp1 = { id: 'sp1', firstName: 'Tarek', familyName: 'Ragab', fullName: 'Tarek Ragab', age: 45, alive: true, relationship: 'uncle', residenceCountry: 'gbr', career: { monthlyIncomeLocal: 1000, savingsLocal: 0 } };
+S.people.sp1 = { id: 'sp1', firstName: 'Tarek', familyName: 'Ragab', fullName: 'Tarek Ragab', age: 45, alive: true, relationship: 'uncle', residenceCountry: 'gbr', career: { monthlyIncomeNative: 1000, savingsLocal: 0 } };
 const cands = sponsorCandidates(S, uk);
 assert.equal(cands.length, 1);
 assert.equal(cands[0].name, 'Tarek Ragab');
@@ -53,7 +53,7 @@ assert.equal(S.legal.visaSponsor, undefined, 'no letter was read because none wa
 
 /* a sponsor whose letter is too weak for a trip the applicant cannot pay for: refused, both figures named, fee forfeited */
 S = short();
-S.people.sp2 = { id: 'sp2', firstName: 'Samir', familyName: 'Ragab', fullName: 'Samir Ragab', age: 50, alive: true, relationship: 'cousin', career: { monthlyIncomeLocal: 100 } };
+S.people.sp2 = { id: 'sp2', firstName: 'Samir', familyName: 'Ragab', fullName: 'Samir Ragab', age: 50, alive: true, relationship: 'cousin', career: { monthlyIncomeNative: 100 } };
 const cashBefore = S.money.cash;
 const r2 = applyConsularTouristVisa(S, 'uk_visitor');
 assert.equal(r2.ok, false);
@@ -72,7 +72,7 @@ assert.ok(/is missing/.test(r3.msg), 'the refusal says what the trip is short by
 
 /* a letter the desk cannot price is refused, not set against a different money */
 S = short();
-S.people.sp4 = { id: 'sp4', firstName: 'Nabil', familyName: 'Ragab', fullName: 'Nabil Ragab', age: 44, alive: true, relationship: 'uncle', residenceCountry: 'zzz', career: { monthlyIncomeLocal: 900000 } };
+S.people.sp4 = { id: 'sp4', firstName: 'Nabil', familyName: 'Ragab', fullName: 'Nabil Ragab', age: 44, alive: true, relationship: 'uncle', residenceCountry: 'zzz', career: { monthlyIncomeNative: 900000 } };
 const r4 = applyConsularTouristVisa(S, 'uk_visitor');
 assert.equal(r4.ok, false);
 assert.ok(/no rate to value it/.test(r4.msg), 'the refusal says the letter could not be valued');

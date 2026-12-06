@@ -48,7 +48,7 @@ const strip = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const prop = S.housing.properties.find(p => p.id === 'prop_1751');
   const L = normalizeLandlordState(S, prop);
   L.tenant.monthsHere = 12;
-  S.people[L.tenant.personId].career.monthlyIncomeLocal = 90000; /* comfortably over the 9,250 rent */
+  S.people[L.tenant.personId].career.monthlyIncomeNative = 90000; /* comfortably over the 9,250 rent */
   L.lease.monthsLeft = 0; L.lease.renewalOffered = true;
   const card = strip(renderLandlordSectionHtml(S));
   assert.ok(/Renew, same rent \(9,250 EGP\/mo\)/.test(card), 'a rent the pay carries keeps the plain button: ' + card.slice(0, 800));

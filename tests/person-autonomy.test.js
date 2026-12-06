@@ -20,8 +20,8 @@ function wait(s,fn,test){for(let i=0;i<120;i++){fn(s);if(test())return;s.month++
  request(s,p,'spending');s.money.cash=0;assert.equal(answerSpouseDecision(s,p.id,true).ok,false);assert.ok(m.pending);
 }
 {
- const[s,p,m]=household();m.ambition=100;m.family=0;m.adventure=0;m.thrift=50;p.career.monthlyIncomeLocal=0;
- wait(s,tickSpouseAutonomy,()=>p.career.monthlyIncomeLocal>0);assert.ok(m.careerActed);
+ const[s,p,m]=household();m.ambition=100;m.family=0;m.adventure=0;m.thrift=50;p.career.monthlyIncomeNative=0;
+ wait(s,tickSpouseAutonomy,()=>p.career.monthlyIncomeNative>0);assert.ok(m.careerActed);
  m.pending=null;m.lastDecision=null;p.rel.trust=10;p.rel.affection=10;m.independence=100;
  wait(s,tickSpouseAutonomy,()=>p.relationshipProgress.stage==='separated');assert.equal(p.householdWith,p.id);
  m.pending=null;m.lastDecision=null;p.rel.trust=80;p.rel.affection=80;

@@ -19,7 +19,7 @@ function founder(cash) {
   S.money.cash = cash; S.money.savings = 3000;
   S.legal.passports = [{ country: 'egy', issuedYear: 1993, expiresYear: 2003 }];
   S.legal.touristVisas = [];
-  const mk = (id, name, rel, income, extra = {}) => { S.people[id] = { id, firstName: name, familyName: 'X', fullName: name + ' X', age: 40, alive: true, relationship: rel, residenceCountry: 'egy', career: { monthlyIncomeLocal: income }, ...extra }; return id; };
+  const mk = (id, name, rel, income, extra = {}) => { S.people[id] = { id, firstName: name, familyName: 'X', fullName: name + ' X', age: 40, alive: true, relationship: rel, residenceCountry: 'egy', career: { monthlyIncomeNative: income }, ...extra }; return id; };
   S.relations.fatherId = mk('p_f', 'Hesham', 'father', 21185);
   S.relations.motherId = mk('p_m', 'Menna', 'mother', 16427);
   S.relations.friendIds = [mk('p_fr', 'Ali', 'friend', 784)];

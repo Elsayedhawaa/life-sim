@@ -9,7 +9,7 @@ import { wageFactor } from '../data/economy.js';
 export function indexNpcIncome(S, p) {
   const c = p?.career;
   if (!c || !p.alive || p.id === 'player') return false;
-  const income = Number(c.monthlyIncomeLocal) || 0;
+  const income = Number(c.monthlyIncomeNative) || 0;
   if (income <= 0 || c.title === 'Retired' || c.retiredYear || c.npcCompanyPayroll || c.businessEmployeeId) return false;
   if (!(p.age < 63)) return false;
   const country = p.residenceCountry || S.country;
@@ -20,7 +20,7 @@ export function indexNpcIncome(S, p) {
   if (c.incomeIndexYear >= S.year) return false;
   const a = wageFactor(country, c.incomeIndexYear), b = wageFactor(country, S.year);
   if (!(a > 0) || !(b > 0)) { c.incomeIndexYear = S.year; return false; }
-  c.monthlyIncomeLocal = Math.max(1, Math.round(income * (b / a)));
+  c.monthlyIncomeNative = Math.max(1, Math.round(income * (b / a)));
   if (Number(c.holdingsIncomeLocal) > 0) c.holdingsIncomeLocal = Math.round(c.holdingsIncomeLocal * (b / a)); /* a parent's holdings income moves with the same index */
   c.incomeIndexYear = S.year;
   return true;

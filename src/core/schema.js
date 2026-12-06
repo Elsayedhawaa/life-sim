@@ -136,7 +136,7 @@ export function createPerson(S, opts = {}) {
       ),
       employer: opts.employer || null,
       track: opts.track || null,
-      monthlyIncomeLocal: Math.max(0, Number(opts.monthlyIncomeLocal || 0)),
+      monthlyIncomeNative: Math.max(0, Number(opts.monthlyIncomeNative || opts.monthlyIncomeLocal || 0)),
       savingsLocal: Math.max(0, Number(opts.savingsLocal || 0))
     },
     rel: {
@@ -445,7 +445,7 @@ export function createNewLifeState(opts = {}) {
     city: S.city,
     skinToneIdx: player.appearance.skinToneIdx,
     jobTitle: (familyTierId === 'wealthy' || familyTierId === 'very_wealthy') ? 'Company Director' : familyTierId === 'upper_middle' ? 'Senior Consultant' : familyTierId === 'middle' ? 'Accountant' : 'Technician',
-    monthlyIncomeLocal: dadMonthly,
+    monthlyIncomeNative: dadMonthly,
     savingsLocal: Math.round((dadMonthly + momMonthly) * tier.savingsMonths),
     affection: randInt(S, 72, 95),
     respect: 70,
@@ -465,7 +465,7 @@ export function createNewLifeState(opts = {}) {
     city: S.city,
     skinToneIdx: player.appearance.skinToneIdx,
     jobTitle: momWorks ? (familyTierId === 'upper_middle' || familyTierId === 'wealthy' || familyTierId === 'very_wealthy' ? 'Specialist Physician' : 'School Teacher') : 'Homemaker',
-    monthlyIncomeLocal: momMonthly,
+    monthlyIncomeNative: momMonthly,
     savingsLocal: Math.round(dadMonthly * (tier.savingsMonths * 0.4)),
     traits: { warmth: randInt(S, 68, 96) },
     affection: randInt(S, 80, 98),
@@ -1997,14 +1997,14 @@ export function syncPlayerCareerMirror(S) {
     pc.title = job.title || 'Employed';
     pc.employer = job.employer || null;
     pc.track = job.track || null;
-    pc.monthlyIncomeLocal = Math.max(0, Number(job.monthlyGross || 0));
+    pc.monthlyIncomeNative = Math.max(0, Number(job.monthlyGross || 0));
     pc.employed = true;
     pc.job = job;
   } else if (S.career.business) {
     pc.title = 'Business Owner';
     pc.employer = S.career.business.name || null;
     pc.track = null;
-    pc.monthlyIncomeLocal = 0; // business profit flows via the ledger, not a salary
+    pc.monthlyIncomeNative = 0; // business profit flows via the ledger, not a salary
     pc.employed = false;
     pc.job = null;
   } else {
@@ -2017,7 +2017,7 @@ export function syncPlayerCareerMirror(S) {
       : 'Seeking Work';
     pc.employer = null;
     pc.track = null;
-    pc.monthlyIncomeLocal = 0;
+    pc.monthlyIncomeNative = 0;
     pc.employed = false;
     pc.job = null;
   }
@@ -2035,7 +2035,7 @@ export function registerPersonIncomeHook(fn) { personIncomeHook = fn; }
 /* v650 — A PERSON RECORD THE LOOPS CAN READ.
    Hand-built and migrated people can arrive with no career, no rel and no relationshipProgress at all. The monthly
    ticks read those three with no guard: tickRelationshipProgression reads sp.rel.trust (relationshipProgression.js:20),
-   and tickNpcAutonomyYearly reads person.career.monthlyIncomeLocal and walks person.rel.promises (soulEngine.js:815,
+   and tickNpcAutonomyYearly reads person.career.monthlyIncomeNative and walks person.rel.promises (soulEngine.js:815,
    942, 950). One such person threw on every Next Month and the month died with nothing on screen (audit, his save:
    p_900 Yara Hawaa, child, 8, and p_901 Hoda Fahmy, wife, 30).
    The shape is filled once, here, with the same defaults createPerson writes above: not a guard in every loop, and no
@@ -2051,14 +2051,29 @@ function defaultCareerTitleForAge(age) {
     : 'Seeking Work';
 }
 
+/* v766 - ONE NAME, ONE MONEY (parent ruling, 6 Dec 2026). A person's monthly income was called monthlyIncomeLocal and held the
+   money of the country that person lives in, while a tenancy's monthlyIncomeLocal held the player's money: one name, two
+   moneys, on the same person in the same month. Poppy Turner's People row read 6,131 and her tenancy's Local read 32,418, both
+   said to be "local". The person's field is now monthlyIncomeNative, which is what it always held, and the old name is moved
+   across rather than re-read: the same figure under the name that says whose money it is. */
+function renamePersonIncomeField(p) {
+  if (!p || typeof p !== 'object' || !p.career || typeof p.career !== 'object') return 0;
+  if (p.career.monthlyIncomeLocal === undefined) return 0;
+  if (p.career.monthlyIncomeNative === undefined || !Number.isFinite(Number(p.career.monthlyIncomeNative))) {
+    p.career.monthlyIncomeNative = Number(p.career.monthlyIncomeLocal) || 0;
+  }
+  delete p.career.monthlyIncomeLocal;
+  return 1;
+}
 export function repairPersonRecord(S, p) {
   if (!p || typeof p !== 'object') return 0;
   let n = 0;
+  n += renamePersonIncomeField(p);
   if (!p.career || typeof p.career !== 'object') {
-    p.career = { title: defaultCareerTitleForAge(p.age), employer: null, track: null, monthlyIncomeLocal: 0, savingsLocal: 0 };
+    p.career = { title: defaultCareerTitleForAge(p.age), employer: null, track: null, monthlyIncomeNative: 0, savingsLocal: 0 };
     n += 1;
   } else {
-    if (!Number.isFinite(Number(p.career.monthlyIncomeLocal))) p.career.monthlyIncomeLocal = 0;
+    if (!Number.isFinite(Number(p.career.monthlyIncomeNative))) p.career.monthlyIncomeNative = 0;
     if (!Number.isFinite(Number(p.career.savingsLocal))) p.career.savingsLocal = 0;
   }
   if (!p.rel || typeof p.rel !== 'object') {
@@ -2254,6 +2269,8 @@ function ensureExtendedStateInner(S, opts) {
   }
   /* v650 — every other person's career, rel and relationshipProgress, filled once (see repairPersonRecords). */
   repairPersonRecords(S);
+  /* v766 - the player's own career carries the same field, and repairPersonRecords leaves the player out. */
+  try { renamePersonIncomeField(S.player); } catch (_) {}
   // Refresh only the selected balanced-goal definition, not earned history.
   if(S.ambition==='balanced'&&Array.isArray(S.goals)){
     const goal=S.goals.find(g=>g.id==='g_ambition');

@@ -30,7 +30,7 @@ const noMoney = (S) => {
   for (const p of educationFamilyPayers(S)) {
     if (!p.career) continue;
     p.career.savingsLocal = 0;
-    p.career.monthlyIncomeLocal = 0;
+    p.career.monthlyIncomeNative = 0;
   }
   S.education.familyReserve = { local: 0, years: 0, setYear: S.year, country: S.country, eraIndexed: true };
 };

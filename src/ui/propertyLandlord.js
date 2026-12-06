@@ -127,7 +127,7 @@ export function renderMarketCardHtml(S) {
    hook keeps from that same number. The player-currency copy is never printed: a stored tenant can still carry one
    from the year he moved in (Karim Soliman read 112,069 against the board's 406 for the same nurse). */
 export function tenantPayText(S, prop, person, t) {
-  const fromPerson = Number(person?.career?.monthlyIncomeLocal);
+  const fromPerson = Number(person?.career?.monthlyIncomeNative);
   const native = Number.isFinite(fromPerson) ? fromPerson : Number(t?.monthlyIncomeNative);
   const cid = prop.country || person?.residenceCountry || S.country;
   if (!Number.isFinite(native)) return 'pay not on file';

@@ -17,7 +17,7 @@ function life({ rent = 30000, pay = 1000, monthsLeft = 6 } = {}) {
   const S = createNewLifeState({ country: 'egy', seed: 91, birthYear: 1970 });
   ensureExtendedState(S);
   S.year = 1998; S.month = 5; S.player.age = 27; S.money.cash = 1e6;
-  S.people.p_t = { id: 'p_t', firstName: 'Karim', lastName: 'Soliman', fullName: 'Karim Soliman', alive: true, age: 40, residenceCountry: 'egy', career: { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeLocal: pay } };
+  S.people.p_t = { id: 'p_t', firstName: 'Karim', lastName: 'Soliman', fullName: 'Karim Soliman', alive: true, age: 40, residenceCountry: 'egy', career: { employer: 'Dar Al Fouad Hospital', title: 'Nurse', monthlyIncomeNative: pay } };
   const p = { id: 'prop_v', name: 'Test Villa', shape: 'villa', country: 'egy', nativeValue: 4000000, valueLocal: 4000000, conditionPct: 90, rentedOut: true, tenantMode: 'long_term' };
   S.housing.properties = [p];
   const L = normalizeLandlordState(S, p);

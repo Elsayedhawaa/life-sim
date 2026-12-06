@@ -20,7 +20,7 @@ function scene({ arrears = 536702, jobLost = false, reliability = 100 } = {}) {
     jobLost, graceMonthsLeft: 0, eviction: null, paymentPlan: false };
   st.lease = { termMonths: 12, monthsLeft: 999, count: 1, renewalOffered: false };
   S.people = { tp: { id: 'tp', firstName: 'Karim', fullName: 'Karim Soliman', alive: true, age: 40, role: 'tenant',
-    nationality: 'egy', residenceCountry: 'egy', career: { title: 'Nurse', employer: 'Clinic', wageModel: 1, monthlyIncomeLocal: 1000000 }, rel: {}, traits: {} } };
+    nationality: 'egy', residenceCountry: 'egy', career: { title: 'Nurse', employer: 'Clinic', wageModel: 1, monthlyIncomeNative: 1000000 }, rel: {}, traits: {} } };
   S.journal = []; S.sceneQueue = []; S.activeScene = null;
   S.money.personalReceivables = [];
   return { S, p, t: st.tenant };

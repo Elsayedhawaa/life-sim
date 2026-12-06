@@ -51,18 +51,18 @@ export function retirementSupportQuote(S, parentId) {
   if (c.retirementSupport?.active) return { ok: false, reason: 'The pledge is already running.' };
   if (c.title === 'Retired' || c.retiredYear) return { ok: false, reason: 'Already retired, the pledge had to come before.' };
   if ((p.age ?? 0) < 58) return { ok: false, reason: 'Retirement funding opens from age 58.' };
-  if (!(c.monthlyIncomeLocal > 0)) return { ok: false, reason: 'No recorded income to top up.' };
+  if (!(c.monthlyIncomeNative > 0)) return { ok: false, reason: 'No recorded income to top up.' };
   /* soulEngine lets a parent stop from 60 with five years of pay saved; a parent who already holds that needs no pledge. */
-  if ((Number(c.savingsLocal) || 0) >= c.monthlyIncomeLocal * 12 * 5) return { ok: false, canStopAlone: true, reason: `${p.firstName} already has enough put by to stop, so there is nothing to top up.` };
+  if ((Number(c.savingsLocal) || 0) >= c.monthlyIncomeNative * 12 * 5) return { ok: false, canStopAlone: true, reason: `${p.firstName} already has enough put by to stop, so there is nothing to top up.` };
   const R = p.residenceCountry || S.country;
-  const monthlyNative = Math.round(c.monthlyIncomeLocal * RETIREMENT_TOPUP_SHARE);
+  const monthlyNative = Math.round(c.monthlyIncomeNative * RETIREMENT_TOPUP_SHARE);
   const monthlyPlayer = Math.round(convertCurrency(monthlyNative, R, S.country, S.year));
   return {
     ok: true, parentId, parentName: p.firstName, role: p.role, age: p.age, country: R,
     monthlyNative, monthlyPlayer,
     pledgePercent: Math.round(RETIREMENT_TOPUP_SHARE * 100), pensionPercent: Math.round((1 - RETIREMENT_TOPUP_SHARE) * 100),
     retiresNow: p.age >= 60,
-    incomeLocal: c.monthlyIncomeLocal,
+    incomeLocal: c.monthlyIncomeNative,
   };
 }
 
@@ -92,6 +92,6 @@ export function cancelParentRetirementSupport(S, parentId) {
 export function returnToWorkPartTime(S, p, sup) {
   const base = Number(p.career.previousIncomeLocal) || 0;
   p.career.title = 'Part-time (out of retirement)';
-  p.career.monthlyIncomeLocal = Math.round(base * RETURN_WORK_SHARE);
+  p.career.monthlyIncomeNative = Math.round(base * RETURN_WORK_SHARE);
   recordJournal(S, `Without the pledged support, your ${p.role} could not afford to stay retired. Back to part-time work at about a third of the old salary.`, 'family');
 }

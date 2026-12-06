@@ -467,7 +467,7 @@ export function snapshotTenantPay(S) {
   for (const prop of (S?.housing?.properties || [])) {
     const t = prop?.landlord?.tenant;
     const c = t && S.people?.[t.personId]?.career;
-    if (c && Number.isFinite(Number(c.monthlyIncomeLocal))) out.push({ propId: prop.id, personId: t.personId, pay: Number(c.monthlyIncomeLocal) });
+    if (c && Number.isFinite(Number(c.monthlyIncomeNative))) out.push({ propId: prop.id, personId: t.personId, pay: Number(c.monthlyIncomeNative) });
   }
   return out;
 }
@@ -477,7 +477,7 @@ export function announceTenantPayRewrite(S, before) {
     const prop = (S.housing?.properties || []).find(p => p.id === b.propId);
     const t = prop?.landlord?.tenant;
     if (!t || t.personId !== b.personId) continue;
-    const now = Number(S.people?.[t.personId]?.career?.monthlyIncomeLocal);
+    const now = Number(S.people?.[t.personId]?.career?.monthlyIncomeNative);
     if (Number.isFinite(now) && Math.round(now) !== Math.round(b.pay)) moved.push({ name: t.name, job: t.jobTitle, cid: prop.country || S.country, was: Math.round(b.pay), now: Math.round(now) });
   }
   if (!moved.length) return 0;
@@ -767,7 +767,7 @@ export function signTenant(S, prop, cand, opts = {}) {
     familyName: cand.familyName,
     jobTitle,
     employer,
-    monthlyIncomeLocal: incomeNative,
+    monthlyIncomeNative: incomeNative,
     affection: randInt(S, 55, 80),
     respect: randInt(S, 55, 80),
     trust: randInt(S, 55, 80)
@@ -1032,7 +1032,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     t.jobLost = true;
     t.graceMonthsLeft = 0;
     const person = S.people?.[t.personId];
-    if (person) person.career.monthlyIncomeLocal = 0;
+    if (person) person.career.monthlyIncomeNative = 0;
     recordJournal(S, `${t.name}, your tenant at ${prop.name}, lost their job at ${t.employer}. They cannot pay the full rent now. Give them time to find work, or start an eviction.`, 'money');
     queueScene(S, decorateLandlordScene(S, {
       key: `tenant_job_${prop.id}_${S.year}_${S.month}`,
@@ -1070,7 +1070,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       const person = S.people?.[t.personId];
       if (person) {
         person.career.employer = newEmployer;
-        person.career.monthlyIncomeLocal = incomeNative;
+        person.career.monthlyIncomeNative = incomeNative;
       }
       t.relationship = clamp(t.relationship + 8);
       /* P4 item 3 - THE LINE CLAIMED THE RENT WAS BEING PAID AGAIN AND THE MONTHS AFTER IT CONTRADICTED IT. On his save it was written
@@ -1236,7 +1236,7 @@ export function rentPayRatio(S, prop, t) {
   const line = tenancyOverLine(S, prop, t);
   const rentLocal = line.rentLocal;
   const payLocal = line.payLocal;
-  const payNative = Number(person?.career?.monthlyIncomeLocal) || 0;
+  const payNative = Number(person?.career?.monthlyIncomeNative) || 0;
   /* v676ax - THREE ANSWERS, NOT TWO. A person with no record on file, a person with a record and no pay this month, and a pay
      that cannot be converted because the rate is missing are three different things, and only the first two can be told apart
      from the third by reading the person rather than the tenancy's stale copy. */
@@ -1311,7 +1311,7 @@ export function leaseOverReason(S, prop, t) {
    back: two roundings, and a button offering 3,090 that wrote 3,088. The rent a tenancy is carried at is now computed once, in
    the home's money, and every reader converts that one figure. */
 export function carryRentNative(S, prop, t) {
-  const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
+  const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeNative) || 0;
   return payNative > 0 ? Math.round(payNative * TENANT_MAX_RENT_SHARE) : 0;
 }
 /* v676cj - ONE SENTENCE FOR THE 40% LINE, ON BOTH PATHS. The door said "Luke Walker earns 1,461 GBP a month: 17,624 EGP rent is
@@ -1334,7 +1334,7 @@ export function rentIsOverLine(rentLocal, payLocal) {
 export function tenancyOverLine(S, prop, t) {
   /* the tenant's pay is stored in the home's own money; the rent on the card is in the player's. Convert before comparing, or a
      London tenant on 1,461 GBP reads as 1,461 EGP and the share comes out a hundred times wrong. */
-  const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
+  const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeNative) || 0;
   const payLocal = payNative > 0 ? Math.round(convertCurrency(payNative, prop.country || S.country, S.country, S.year)) : 0;
   const rentLocal = effectiveMonthlyRentLocal(S, prop);
   const sharePct = payLocal > 0 ? Math.round((rentLocal / payLocal) * 100) : 0;
@@ -2310,7 +2310,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     /* v676be - THE PAY THE LINE NAMES HAS TO BE BOUND HERE. The line prints what their pay supports, and payNative was removed from
        this function when the carry rent moved into carryRentNative, so answering "renew at what they can carry" - the button the
        renewal card puts in front of him - threw ReferenceError and the month did not advance. Same reader as tenantPayNeededNative. */
-    const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeLocal) || 0;
+    const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeNative) || 0;
     recordJournal(S, `${t.name} renewed the lease on ${prop.name} at ${formatMoney(carryLocal, S.country)}/month, the most their ${formatMoney(Math.round(convertCurrency(payNative, prop.country || S.country, S.country, S.year)), S.country)} pay can carry (${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it), for another 12 months. The ${homeNoun(prop)} would otherwise let for ${formatMoney(marketLocal, S.country)} a month, so you are ${formatMoney(Math.max(0, marketLocal - carryLocal), S.country)} a month below the market to keep them.`, 'money');
     stampSignedRent(S, prop);
     return { ok: true, outcome: 'carried', carryLocal, marketLocal, msg: `Renewed at ${formatMoney(carryLocal, S.country)}/month, ${formatMoney(Math.max(0, marketLocal - carryLocal), S.country)} below the market rent.` };

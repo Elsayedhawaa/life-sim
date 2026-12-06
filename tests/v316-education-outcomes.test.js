@@ -10,7 +10,7 @@ function lifeWithChild(age){
     age,birthYear:s.year-age,alive:true,role:'child',relationLabel:'Your daughter',
     residenceCountry:'gbr',city:'London',traits:{ambition:50,materialism:50,reliability:50},
     vitals:{smarts:80},rel:{affection:70,trust:70,resentment:0,memories:[],promises:[]},
-    career:{title:'',monthlyIncomeLocal:0}};
+    career:{title:'',monthlyIncomeNative:0}};
   s.relations.childIds=['kid1'];
   return s;
 }
@@ -34,7 +34,7 @@ const kid=s=>s.people.kid1;
 {
   const s=lifeWithChild(22);tickNpcAutonomyYearly(s);
   assert.equal(kid(s).career.title,'Analyst'); // smarts 80 >= 78
-  assert.ok(kid(s).career.monthlyIncomeLocal>0);
+  assert.ok(kid(s).career.monthlyIncomeNative>0);
   assert.match(s.journal[0].text,/finished school and started working/);
 }
 // 4. completed funded degree: graduate band (x1.35) and graduate title, journal names the cause
@@ -43,7 +43,7 @@ const kid=s=>s.people.kid1;
   kid(s).education={degree:'Game undergraduate course'};
   tickNpcAutonomyYearly(s);tickNpcAutonomyYearly(base);
   assert.equal(kid(s).career.title,'Graduate Analyst');
-  assert.ok(Math.abs(kid(s).career.monthlyIncomeLocal/kid(base).career.monthlyIncomeLocal-1.35)<0.01);
+  assert.ok(Math.abs(kid(s).career.monthlyIncomeNative/kid(base).career.monthlyIncomeNative-1.35)<0.01);
   assert.match(s.journal[0].text,/graduated with the degree you funded/);
 }
 // 5. 6+ international years: x1.10 premium, no title change; fewer years: no premium
@@ -52,18 +52,18 @@ const kid=s=>s.people.kid1;
   kid(s).schoolHistory=Array.from({length:6},(_,i)=>({tier:'international'}));
   tickNpcAutonomyYearly(s);tickNpcAutonomyYearly(base);
   assert.equal(kid(s).career.title,kid(base).career.title);
-  assert.ok(Math.abs(kid(s).career.monthlyIncomeLocal/kid(base).career.monthlyIncomeLocal-1.10)<0.01);
+  assert.ok(Math.abs(kid(s).career.monthlyIncomeNative/kid(base).career.monthlyIncomeNative-1.10)<0.01);
   assert.match(s.journal[0].text,/international schooling you funded/);
   const s2=lifeWithChild(22);
   kid(s2).schoolHistory=Array.from({length:5},()=>({tier:'international'}));
   tickNpcAutonomyYearly(s2);
-  assert.equal(kid(s2).career.monthlyIncomeLocal,kid(base).career.monthlyIncomeLocal);
+  assert.equal(kid(s2).career.monthlyIncomeNative,kid(base).career.monthlyIncomeNative);
 }
 // 6. legacy guard: empty schoolHistory is ordinary schooling, not a punishment (same pay as no record)
 {
   const s=lifeWithChild(22);kid(s).schoolHistory=[];
   const base=lifeWithChild(22);
   tickNpcAutonomyYearly(s);tickNpcAutonomyYearly(base);
-  assert.equal(kid(s).career.monthlyIncomeLocal,kid(base).career.monthlyIncomeLocal);
+  assert.equal(kid(s).career.monthlyIncomeNative,kid(base).career.monthlyIncomeNative);
 }
 console.log('v316 education-outcomes OK');

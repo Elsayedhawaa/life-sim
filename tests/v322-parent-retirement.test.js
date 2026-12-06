@@ -14,7 +14,7 @@ function setWorker(p,{age,income,savings,materialism=50}){
   p.age=age; p.alive=true;
   p.career=p.career||{};
   p.career.title='Department Manager';
-  p.career.monthlyIncomeLocal=income;
+  p.career.monthlyIncomeNative=income;
   p.career.savingsLocal=savings;
   p.traits=p.traits||{}; p.traits.materialism=materialism;
   delete p.career.retiredYear;
@@ -27,7 +27,7 @@ const jtext=s=>(s.journal||[]).map(j=>typeof j==='string'?j:j.text).join('\n');
   setWorker(f,{age:61,income:10000,savings:10000*12*6});
   tickNpcAutonomyYearly(s);
   assert.equal(f.career.title,'Retired');
-  assert.equal(f.career.monthlyIncomeLocal,5200);
+  assert.equal(f.career.monthlyIncomeNative,5200);
   assert.equal(f.career.previousIncomeLocal,10000);
   assert.equal(f.career.retiredYear,s.year);
   assert.match(jtext(s),/retired early at 61/);
@@ -38,7 +38,7 @@ const jtext=s=>(s.journal||[]).map(j=>typeof j==='string'?j:j.text).join('\n');
   setWorker(f,{age:65,income:8000,savings:20000}); // < 1x annual (96k)
   tickNpcAutonomyYearly(s);
   assert.equal(f.career.title,'Department Manager','still working');
-  assert.ok(f.career.monthlyIncomeLocal>0);
+  assert.ok(f.career.monthlyIncomeNative>0);
   assert.match(jtext(s),/keeps working/);
   const n1=(jtext(s).match(/keeps working/g)||[]).length;
   tickNpcAutonomyYearly(s);
@@ -61,7 +61,7 @@ const jtext=s=>(s.journal||[]).map(j=>typeof j==='string'?j:j.text).join('\n');
   setWorker(f,{age:64,income:10000,savings:10000*12*2});
   tickNpcAutonomyYearly(s);
   assert.equal(f.career.title,'Retired');
-  assert.equal(f.career.monthlyIncomeLocal,5200);
+  assert.equal(f.career.monthlyIncomeNative,5200);
   assert.match(jtext(s),/retired at 64/);
 }
 // 5. young worker untouched; retired NPCs not re-processed
@@ -70,11 +70,11 @@ const jtext=s=>(s.journal||[]).map(j=>typeof j==='string'?j:j.text).join('\n');
   setWorker(f,{age:45,income:10000,savings:10000*12*9}); // rich but under 60
   tickNpcAutonomyYearly(s);
   assert.equal(f.career.title,'Department Manager','no early retirement before 60');
-  f.career.title='Retired'; f.career.monthlyIncomeLocal=5200; f.career.retiredYear=2008;
+  f.career.title='Retired'; f.career.monthlyIncomeNative=5200; f.career.retiredYear=2008;
   const before={...f.career};
   tickNpcAutonomyYearly(s);
   assert.equal(f.career.title,'Retired');
   assert.equal(f.career.retiredYear,2008,'not re-retired');
-  assert.equal(f.career.monthlyIncomeLocal,5200,'pension unchanged');
+  assert.equal(f.career.monthlyIncomeNative,5200,'pension unchanged');
 }
 console.log('v322 parent-retirement OK');

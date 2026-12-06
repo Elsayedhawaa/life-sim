@@ -7,7 +7,7 @@
    promotions (a flat 18%). A person's number now comes from the board for the job the card names.
 
    WHAT A PERSON EARNS, AND WHAT A FAMILY HAS, ARE TWO NUMBERS.
-   career.monthlyIncomeLocal      the pay of the job named in career.title, from the board. In the person's own currency.
+   career.monthlyIncomeNative      the pay of the job named in career.title, from the board. In the person's own currency.
    career.holdingsIncomeLocal     parents only: what the family company, rents and savings pay them on top of the job.
                                   It carries the old wealth-tier uplift unchanged, so the family's total money does not move.
    Money readers that mean "everything this parent has coming in" (what the family can fund, what a school asks) read
@@ -113,7 +113,7 @@ export function boardRungTitle(year, trackId, level) {
 export function totalMonthlyIncomeLocal(p) {
   const c = p && p.career;
   if (!c) return 0;
-  return Math.max(0, Number(c.monthlyIncomeLocal) || 0) + Math.max(0, Number(c.holdingsIncomeLocal) || 0);
+  return Math.max(0, Number(c.monthlyIncomeNative) || 0) + Math.max(0, Number(c.holdingsIncomeLocal) || 0);
 }
 
 /* The job a parent holds, by wealth tier, so a parent saved without a title still reads from the board. */
@@ -131,7 +131,7 @@ export function reconcilePersonIncome(S, p) {
   const country = p.residenceCountry || S.country;
   const year = S.year;
   const isParent = p.role === 'father' || p.role === 'mother';
-  const income = Number(c.monthlyIncomeLocal) || 0;
+  const income = Number(c.monthlyIncomeNative) || 0;
   if (income <= 0) { return false; }
   /* A retired parent draws the pension rule on the last job's pay. */
   if (c.title === 'Retired') {
@@ -143,7 +143,7 @@ export function reconcilePersonIncome(S, p) {
     c.wageModel = 1;
     if (income > pension * 1.5) {
       c.holdingsIncomeLocal = Math.max(0, Math.round((Number(c.holdingsIncomeLocal) || 0) + income - pension));
-      c.monthlyIncomeLocal = pension;
+      c.monthlyIncomeNative = pension;
       if (Number(c.previousIncomeLocal) > 0) c.previousIncomeLocal = Math.round(w);
       return true;
     }
@@ -155,15 +155,15 @@ export function reconcilePersonIncome(S, p) {
   if (!(w > 0)) return false;
   c.wageModel = 1;
   if (p.role === 'tenant') {
-    if (c.monthlyIncomeLocal === w) return false;
-    c.monthlyIncomeLocal = w;
+    if (c.monthlyIncomeNative === w) return false;
+    c.monthlyIncomeNative = w;
     return true;
   }
   if (income <= w * 1.5) return false;
   const bt = boardTitleFor(c.title, year, trackHint);
   if (bt) c.title = bt;
   if (isParent) c.holdingsIncomeLocal = Math.max(0, Math.round((Number(c.holdingsIncomeLocal) || 0) + income - w));
-  c.monthlyIncomeLocal = w;
+  c.monthlyIncomeNative = w;
   return true;
 }
 
@@ -185,7 +185,7 @@ export function reconcilePersonIncomes(S) {
          sitting tenant kept the pay of the year he moved in. Karim Soliman's record read 112,069 a month (the old
          "1.6 times the rent he was found for" figure) against the board's 406 for the same nurse, 276 times out.
          Nothing that moves money reads either copy; the card is the only reader. */
-      const native = Number(person.career.monthlyIncomeLocal) || 0;
+      const native = Number(person.career.monthlyIncomeNative) || 0;
       const from = prop.country || person.residenceCountry || S.country;
       const local = Math.round(convertCurrency(native, from, S.country, S.year));
       if (Number(t.monthlyIncomeNative) !== native) t.monthlyIncomeNative = native;

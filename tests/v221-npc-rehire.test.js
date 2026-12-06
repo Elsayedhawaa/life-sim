@@ -5,18 +5,18 @@ const {createNewLifeState,ensureExtendedState}=await import('../src/core/schema.
 const {npcJobChange}=await import('../src/systems/soulEngine.js');
 const S=createNewLifeState({country:'swe',seed:31});ensureExtendedState(S);
 const p=S.people[S.relations.motherId];
-p.age=45;p.alive=true;p.career.title='Lead Specialist Physician';p.career.monthlyIncomeLocal=150000;p.career.incomeIndexYear=S.year;delete p.career.businessEmployeeId;
+p.age=45;p.alive=true;p.career.title='Lead Specialist Physician';p.career.monthlyIncomeNative=150000;p.career.incomeIndexYear=S.year;delete p.career.businessEmployeeId;
 let lost=false,rehired=false;
 for(let i=0;i<20000&&!rehired;i++){
   npcJobChange(S,p);
   if(p.career.title==='Seeking Work')lost=true;
   else if(lost){rehired=true;}
-  if(!lost&&p.career.title!=='Lead Specialist Physician'){p.career.title='Lead Specialist Physician';p.career.monthlyIncomeLocal=150000;}
+  if(!lost&&p.career.title!=='Lead Specialist Physician'){p.career.title='Lead Specialist Physician';p.career.monthlyIncomeNative=150000;}
 }
 assert.ok(lost,'the NPC lost the job in the run');
 assert.ok(rehired,'the NPC was rehired');
 assert.equal(p.career.title,'Lead Specialist Physician','same line of work after rehire');
-assert.equal(p.career.monthlyIncomeLocal,150000,'same income after rehire');
+assert.equal(p.career.monthlyIncomeNative,150000,'same income after rehire');
 console.log("PASS v221-npc-rehire-income");
 console.log('PASS v221-npc-rehire');
 // the family's own firm never makes its heir redundant
