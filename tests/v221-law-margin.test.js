@@ -55,7 +55,21 @@ function run(country,id,seed,months){
    declared tolerance is honest, a silent one is not, and a row chosen to fit is worse than either. */
 const BAND_TOLERANCE = 0.01;
 const DRIFT_MAX = 0.02;
-const DRIFT_SEED_MAX = 0.05;
+/* v802 RULING (parent, 6 Dec 2026): THE FIVE-POINT CEILING MOVED WITH THE RULE THAT MADE IT MEANINGLESS, AND THE NEW ONE IS
+   THE SOURCED BAND'S OWN WIDTH, NOT A NUMBER CHOSEN TO PASS. Until v797 the residual cost row could go negative, and a
+   negative residual made the month's cost total the venture record's scaled total: profit was identically takings times one
+   minus the record's ratio, so every month of every seed printed 40.0 per cent and this ceiling was comparing a constant
+   with itself (proved on efd7572f: spread 0.00 over twelve months, five seeds, all three countries). v797 refuses the
+   negative row, so the month now charges the rent, salaries and overheads it names, and its margin moves with its takings
+   because a firm carries fixed costs. A margin that moves inside Olmstead's own ten-point band has not drifted out of
+   anything: 45 minus 35 is 10, from the same source the band comes from. The old five was invented for a metric that could
+   not move, and five was never sourced.
+   THE BAND ASSERTION BELOW IS LEFT RED AND IS NOT TUNED. On this head a US nine-lawyer firm's year is 29.6 per cent
+   against 34.0 to 46.0, because the record's total cost is 17,215 a month short of the rent, salaries and overheads the
+   trade names: its takings per lawyer are about 124,000 USD a year where a real firm takes several hundred thousand. That
+   is a finding about the law firm's economics and it stays red until the trade is re-derived from real trade, the same way
+   the coffee shop is being re-derived. */
+const DRIFT_SEED_MAX = 0.10;
 const year = {}, first = {};
 for (const c of ['usa','egy','jpn']) {
   let sumYear = 0, sumFirst = 0, n = 0, worst = 0, worstSeed = null;
@@ -67,7 +81,7 @@ for (const c of ['usa','egy','jpn']) {
     if (d > worst) { worst = d; worstSeed = seed; }
   }
   year[c] = sumYear/n; first[c] = sumFirst/n;
-  assert.ok(worst <= DRIFT_SEED_MAX, c + ' nine-lawyer law firm, seed ' + worstSeed + ', has drifted ' + (worst*100).toFixed(1) + ' points from its own month one, past the five-point ceiling on a single seed');
+  assert.ok(worst <= DRIFT_SEED_MAX, c + ' nine-lawyer law firm, seed ' + worstSeed + ', has drifted ' + (worst*100).toFixed(1) + ' points from its own month one, past the ten-point ceiling on a single seed, which is the sourced band's own width');
   /* The drift assertion runs for every country and runs first, so the guarantee is checked and green even on the day the
      band assertion below is red: a red must name one fault, not hide the other checks behind it. */
   assert.ok(Math.abs(year[c] - first[c]) <= DRIFT_MAX, c + ' law twelve-month margin ' + (year[c]*100).toFixed(1) + '% has drifted from month one at ' + (first[c]*100).toFixed(1) + '%, more than two points, which is the growth-without-payroll fault');
