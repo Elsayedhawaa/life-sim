@@ -108,8 +108,22 @@ for (const [country, id, label] of [['egy', 'logistics', 'logistics'], ['egy', '
 }
 {
   const { pl } = settle('usa', 'law_firm');
-  assert.ok(pl.costContradiction > 0 && pl.other < 0 && String(pl.costContradictionNote).length > 40,
-    'a US law firm whose payroll, rent and overheads exceed its row total names the shortfall and does not floor it');
+  /* v816, ruled by the owner: THE FLOOR IS RIGHT AND THE NEGATIVE LINE WAS THE NONSENSE. A residual line going below zero is not a
+     fact about the trade, it is arithmetic left over. The month books the larger of the row's recorded total and rent plus payroll
+     plus manager, and where the named cost exceeds the row it SAYS so in words. What this holds: the shortfall is named, the words
+     are there, no line item is negative, and the month's cost is at least the named floor - so a month that went quiet about it,
+     or one that quietly charged less than the people and the rent, still fails. */
+  const named = (Number(pl.rent) || 0) + (Number(pl.payroll) || 0) + (Number(pl.manager) || 0);
+  assert.ok(pl.costContradiction > 0,
+    'a US law firm whose payroll, rent and overheads exceed its row total has a shortfall to name: ' + pl.costContradiction);
+  assert.ok(String(pl.costContradictionNote || '').length > 40 && /shortfall/i.test(pl.costContradictionNote),
+    'and the month says so in words rather than going quiet: ' + pl.costContradictionNote);
+  assert.ok(Number(pl.other) >= 0,
+    'no negative residual line: the month does not print ' + pl.other + ' as a cost');
+  assert.ok(Number(pl.costs) >= named - 1,
+    'the month books at least rent plus payroll plus manager: ' + pl.costs + ' against ' + named);
+  assert.ok(Number(pl.costs) >= Number(pl.recordedCostTotal) - 1,
+    'and at least the row total it records: ' + pl.costs + ' against ' + pl.recordedCostTotal);
 }
 {
   const { biz, pl } = settle('usa', 'logistics');
