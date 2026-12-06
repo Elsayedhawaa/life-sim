@@ -43,7 +43,7 @@ const block = (txt) => { const i = txt.indexOf('Former tenants who still owe you
   /* v676cw batch - the row names the home as well as the person now, so the pin is the figure both screens print for her, not the
      sentence around it. */
   const finCard = fin.slice(fin.indexOf('Rent Owed to You'));
-  const finRow = finCard.match(/Sophie[^·]{0,90}· Owed ([\d,]+) EGP in rent/);
+  const finRow = finCard.match(/Sophie.{0,140}?Owed ([\d,]+) EGP in rent/);
   assert.ok(finRow, 'Finance has her row: ' + finCard.slice(0, 200));
   const peopleFigure = (b.match(/Owed ([\d,]+) EGP in rent/) || [])[1];
   assert.equal(finRow[1], peopleFigure, 'and Finance prints the same figure People does: ' + finRow[1] + ' vs ' + peopleFigure);

@@ -5695,15 +5695,25 @@ export function renderFinanceTabHtml(S, uiState = {}) {
            it, so the two figures do not look like two answers to one question. */
         const depMonths = Math.max(1, Math.round(Number(r.prop && r.prop.landlord && r.prop.landlord.deposit && r.prop.landlord.deposit.months) || 1));
         const depWords = depMonths === 1 ? 'a month\'s rent when the tenancy was signed, not topped up since' : depMonths + ' months\' rent when the tenancy was signed, not topped up since';
-        const keptClause = keptLocal > 0 ? ' · the ' + esc(formatMoney(keptLocal, S.country)) + ' deposit you held (' + depWords + ') came off it, from ' + esc(formatMoney(r.owed + keptLocal, S.country)) : '';
-        const counted = r.t || !r.rec ? '' : ' · Counted in your net worth: ' + esc(formatMoney(receivableCountedLocal(S, r.rec), r.rec.country)) + (receivableCountedLocal(S, r.rec) < r.owed ? ' · You can only collect what they actually have.' : '');
+        const keptClause = keptLocal > 0 ? 'The ' + esc(formatMoney(keptLocal, S.country)) + ' deposit you held (' + depWords + ') came off it, from ' + esc(formatMoney(r.owed + keptLocal, S.country)) + '.' : '';
+        const countedLine = r.t || !r.rec ? '' : 'Counted in your net worth: ' + esc(formatMoney(receivableCountedLocal(S, r.rec), r.rec.country)) + (receivableCountedLocal(S, r.rec) < r.owed ? '. You can only collect what they actually have.' : '');
         /* v676df - EVERY OPEN RENT DEBT ON THIS CARD CAN BE WRITTEN OFF. The button used to need a receivable record, which a tenancy
            only gets when a settled month adopts its arrears, so a debt the card was printing (an eviction in progress, an opening
            month) carried the money and no control over it. A live tenancy's button names the property and the record is made at the
            press; a former tenant's names the record, as before. */
         const wo = r.rec ? ' <button class="btn btn-sm" data-action="write-off-tenant-debt" data-id="' + esc(r.rec.id) + '">Write it off</button>'
           : (r.t && r.prop ? ' <button class="btn btn-sm" data-action="write-off-rent-debt" data-prop="' + esc(r.prop.id) + '">Write it off</button>' : '');
-        return '<div class="item-row"><span>' + name + where + ' · Owed ' + esc(formatMoney(r.owed, S.country)) + ' in rent' + keptClause + counted + '</span>' + how + wo + '</div>';
+        /* v676dk - ONE FACT A LINE. The row ran three separate facts together with middle dots - what is owed, where the deposit
+           went, what net worth counts - which the play tester reads as slop: a player cannot tell which figure answers which
+           question. Each fact now has its own line and the figures keep their words. */
+        const howLine = r.t && how ? '<span style="display:block">' + how + '</span>' : '';
+        const requestBtn = r.t ? '' : '<button class="btn btn-sm" data-action="collect-personal-loan" data-id="' + esc(r.rec ? r.rec.id : '') + '">Request repayment</button>';
+        return '<div class="item-row"><div class="item-row-main"><strong>' + name + '</strong>' + where
+          + '<span style="display:block">Owed ' + esc(formatMoney(r.owed, S.country)) + ' in rent</span>'
+          + (keptClause ? '<span style="display:block">' + keptClause + '</span>' : '')
+          + howLine
+          + (countedLine ? '<span style="display:block">' + countedLine + '</span>' : '')
+          + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + requestBtn + wo + '</div></div>';
       }).join('') + '</div>';
     })()}
     ${(S.money.personalReceivables||[]).some(l=>l.status==='open'&&!String(l.id).startsWith('receivable_prop_'))?'<div class="card"><h3>Personal Loans You Funded</h3>'+(S.money.personalReceivables||[]).filter(l=>l.status==='open'&&!String(l.id).startsWith('receivable_prop_')).map(l=>'<div class="item-row"><span>'+esc(S.people[l.personId]?.firstName||'Borrower')+' · Owed '+esc(formatMoney(l.balance,l.country))+' · Due '+Math.floor((l.dueAt-1)/12)+'/'+((l.dueAt-1)%12+1)+' · Actual available savings limit collection.</span><button class="btn btn-sm" data-action="collect-personal-loan" data-id="'+esc(l.id)+'">Request repayment</button></div>').join('')+'</div>':''}

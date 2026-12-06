@@ -41,8 +41,8 @@ rec.status = 'settled'; // what the resolving month leaves behind
 // The one figure, printed on all three screens.
 const owed = live.toLocaleString('en-US');
 const c = card(S);
-assert.match(c, new RegExp('Sophie at New Town Georgian Terrace[^·]*· Owed ' + owed + ' EGP in rent'), 'Finance lists her at the live arrears: ' + c);
-assert.match(c, /Karim at Custom-Built Villa[^·]*· Owed 446,698 EGP in rent/, 'and Karim beside her: ' + c);
+assert.match(c, new RegExp('Sophie at New Town Georgian Terrace.{0,140}?Owed ' + owed + ' EGP in rent'), 'Finance lists her at the live arrears: ' + c);
+assert.match(c, /Karim at Custom-Built Villa.{0,140}?Owed 446,698 EGP in rent/, 'and Karim beside her: ' + c);
 const people = flat(V.renderPeopleTabHtml(S, {}));
 const j = people.indexOf('Sophie');
 assert.ok(j >= 0, 'People still lists her');
@@ -54,6 +54,6 @@ assert.ok(/Sophie at New Town/.test(c) && /Karim at Custom-Built/.test(c), 'both
 // And the figure does not depend on the record: open, settled or gone, Finance reads the tenancy.
 for (const status of ['open', 'settled', 'written_off']) {
   rec.status = status;
-  assert.match(card(S), new RegExp('Sophie at New Town Georgian Terrace[^·]*· Owed ' + owed + ' EGP in rent'), 'the row survives a record whose status is ' + status);
+  assert.match(card(S), new RegExp('Sophie at New Town Georgian Terrace.{0,140}?Owed ' + owed + ' EGP in rent'), 'the row survives a record whose status is ' + status);
 }
 console.log('Passed v676cx the month a lease decision resolves keeps the debt');

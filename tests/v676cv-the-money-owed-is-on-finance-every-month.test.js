@@ -18,8 +18,8 @@ const villa = (S) => S.housing.properties.find(p => p.landlord && p.landlord.ten
   assert.deepEqual(S.money.personalReceivables || [], [], 'the fixture holds no receivable records');
   const c = card(S);
   assert.ok(c, 'Finance prints the card with no receivable on file: ' + flat(V.renderFinanceTabHtml(S, {})).slice(0, 200));
-  assert.match(c, /Sophie at New Town Georgian Terrace[^·]*· Owed 536,702 EGP in rent/, 'Sophie\'s 536,702 is listed');
-  assert.match(c, /Karim at Custom-Built Villa[^·]*· Owed 446,698 EGP in rent/, 'and Karim\'s 446,698');
+  assert.match(c, /Sophie at New Town Georgian Terrace.{0,140}?Owed 536,702 EGP in rent/, 'Sophie\'s 536,702 is listed');
+  assert.match(c, /Karim at Custom-Built Villa.{0,140}?Owed 446,698 EGP in rent/, 'and Karim\'s 446,698');
 }
 
 // 2. The month a receivable is not open - what the lease decision leaves behind - the debt still lists.
@@ -31,9 +31,9 @@ const villa = (S) => S.housing.properties.find(p => p.landlord && p.landlord.ten
   assert.ok(rec && Math.round(rec.balance) === 446698, 'the arrears adopt onto a receivable at the same balance');
   rec.status = 'settled'; // the month the lease decision resolved
   const c = card(S);
-  assert.match(c, /Karim[^·]*· Owed 446,698 EGP in rent/, 'a receivable that is not open does not hide a live tenant\'s debt: ' + c);
+  assert.match(c, /Karim.{0,140}?Owed 446,698 EGP in rent/, 'a receivable that is not open does not hide a live tenant\'s debt: ' + c);
   rec.status = 'open';
-  assert.match(card(S), /Karim[^·]*· Owed 446,698 EGP in rent/, 'and it is the same figure when the record is open');
+  assert.match(card(S), /Karim.{0,140}?Owed 446,698 EGP in rent/, 'and it is the same figure when the record is open');
 }
 
 // 3. A debt that outlived the tenancy keeps its own row and its controls.
@@ -44,7 +44,7 @@ const villa = (S) => S.housing.properties.find(p => p.landlord && p.landlord.ten
   P.adoptTenancyArrears(S, prop, t);
   prop.landlord.tenant = null;
   const c = card(S);
-  assert.match(c, /Karim at Custom-Built Villa[^·]*· Owed 446,698 EGP in rent/, 'the former tenant\'s row is there: ' + c);
+  assert.match(c, /Karim at Custom-Built Villa.{0,140}?Owed 446,698 EGP in rent/, 'the former tenant\'s row is there: ' + c);
   assert.match(c, /Request repayment/, 'with the request button');
   assert.match(c, /Write it off/, 'and the write-off button');
   assert.equal((c.match(/Sophie at /g) || []).length, 1, 'a live tenant is listed once, not once per record');
