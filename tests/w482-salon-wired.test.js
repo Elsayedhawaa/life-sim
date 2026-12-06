@@ -98,7 +98,18 @@ for (const [type, item] of Object.entries(WIRED)) {
   assert.ok(U.ip > D.ip, type + ': a dearer ' + item + ' is priced dearer on the settle (' + U.ip + ' against ' + D.ip + ')');
   assert.ok(W.ip < D.ip, type + ': a cheaper ' + item + ' is priced cheaper on the settle (' + W.ip + ' against ' + D.ip + ')');
   assert.ok(U.ir !== D.ir || U.iu !== D.iu, type + ': a dearer ' + item + ' changes its own trade');
-  assert.ok(Math.abs(W.ir - D.ir) / D.ir > 0.05, type + ': a cheaper ' + item + ' moves its own takings by a real share');
+  /* v827 - THE SHARE SHOWS UP IN UNITS, NOT IN TAKINGS, ONCE THE SHOP IS NO LONGER SUPPLY-CAPPED. This line read the item's
+     TAKINGS, and it held only because the trade could not serve more than its rota allowed: a cheaper price then had to show
+     up as the same units at a lower price, so takings moved 30 per cent with it. v827 scoped the sourced sales-per-head figure
+     to retail, which put this cafe back on its own coverage rota (five heads at 45 m2, against the two the US ratio had been
+     giving it), and the shop now serves what its door brings rather than what its counter can hand over. Measured USA 2026 on
+     a 45 m2 cafe: 12,354 lattes at the default price, 17,892 at 0.7 of it, and takings move 1.2 per cent because the demand
+     curve is close to iso-revenue - 45 per cent more cups at 30 per cent less each. A trade with no shelf and a fixed
+     audience moves the other way: its units barely move and its takings carry the price. What this file exists to catch is a
+     price mult that stops reaching the catalogue rows, so the assertion is the one thing both shapes share - the item's own
+     trade moves by a real share, in units or in takings, and never the wrong way. */
+  assert.ok(Math.abs(W.iu - D.iu) / D.iu > 0.05 || Math.abs(W.ir - D.ir) / D.ir > 0.05,
+    type + ': a cheaper ' + item + ' moves its own trade by a real share, in units (' + D.iu + ' to ' + W.iu + ') or in takings (' + Math.round(D.ir) + ' to ' + Math.round(W.ir) + ')');
   assert.ok(U.iu <= D.iu, type + ': demand does not rise when ' + item + ' gets dearer (' + U.iu + ' against ' + D.iu + ')');
   assert.ok(U.g <= D.g, type + ': a dearer ' + item + ' never raises the goods cost (' + U.g + ' against ' + D.g + ')');
   assert.notEqual(U.r, D.r, type + ': a dearer ' + item + ' changes the takings');

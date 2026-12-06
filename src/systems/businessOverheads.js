@@ -21,10 +21,12 @@ export const OVERHEAD = {
      the assumption (0.153 kWh per square metre per open hour: lights, refrigeration, a coffee machine and air
      conditioning); the price of a kWh is not. 0.153 x 2.74 is the 0.42 the old line charged, so no amount moved, but
      the number now rests on a tariff anyone can check. */
+  /* v830 - SUPERSEDED AS A RATE, KEPT AS THE FALLBACK for a premises whose size carries no intensity of its own. The bill now
+     reads a benchmark a square metre a YEAR per trade (ENERGY_INTENSITY_V830) spread over the floor's open hours. */
   utilitiesPerSqmHour: { rate: 0.153, label: 'Power, water and gas', basis: 'ASSUMPTION: 0.153 kWh per square metre per open hour, for lights, coffee machines, refrigeration and air conditioning, priced at the published commercial tariff.' },
   commercialTariffPerKwh: { rate: 2.74, label: 'Power, water and gas', basis: 'Egypt commercial electricity tariff, 601-1,000 kW bracket and other commercial subscribers: 2.74 EGP a kWh (April 2026).', url: 'https://see.news/egypt-increases-electricity-prices-for-commercial-sector-between-20-to-90' },
   repairsShareOfPremises: { rate: 0.10, label: 'Repairs and upkeep', basis: 'ASSUMPTION: repairs run at 10% of what the premises cost a month while it is in good condition, and more as it wears.' },
-  utilities: { label: 'Power, water and gas', basis: 'ASSUMPTION: 0.153 kWh a square metre an open hour where the place cooks, refrigerates or displays goods, 0.05 where it is an office, workshop, depot or yard, priced at the published commercial tariff.' },
+  utilities: { label: 'Power, water and gas', basis: 'CIBSE TM46:2008 benchmark a square metre a year for the trade, spread over the hours the premises is open (165 general retail, 310 small food store, 400 supermarket; the trade-to-row mapping is assumed), 0.05 a square metre an open hour where it is an office, workshop, depot or yard, priced at the country\'s own tariff.' },
   repairs: { label: 'Repairs and upkeep', basis: 'ASSUMPTION: repairs run at 10% of what the premises cost a month while it is in good condition, and more as it wears.' },
   /* v554 — INSURANCE AND ACCOUNTING WAS THE BILL THAT WAS WRONG. It charged 0.22 of the country's mid monthly salary,
      which on an Egyptian shop came to 8,360 EGP a month against 45,000 of takings. Bookkeeping for a Cairo small
@@ -54,10 +56,15 @@ export const OVERHEAD = {
    tariff 601-1,000 kW bracket, 2.74 EGP a kWh in 2026 money (the figure this file already carried).
    A shop buys on a small-user tariff, not an industrial contract: SMALL_USER_PREMIUM is the labelled assumption that a
    single small premises pays 1.7 times the industrial average, the same rule in every country. */
+/* v830 - THE PREMIUM IS FOR A ROW THAT IS NOT ALREADY A COMMERCIAL RATE. It was written to lift an INDUSTRIAL average to what
+   a single small premises pays, and it was then applied to every row - including Egypt's, which is the published commercial
+   601-1,000 kW bracket. Charging 1.7 on top of a commercial bracket is a second premium on a rate that was already the right
+   one, and on the Egyptian shop it priced power at 4.08 EGP a kWh where the tariff says 2.74. It now applies only where the
+   row is a domestic or industrial average, which is what it was written for. */
 const SMALL_USER_PREMIUM = 1.7;
 const ENERGY_RATES = {
   /* country: [local money per kWh, the year the source measured it, what it is] */
-  egy: [2.74, 2026, 'Egypt commercial tariff, 601-1,000 kW bracket, 2026'],
+  egy: [2.74, 2026, 'Egypt commercial tariff, 601-1,000 kW bracket, 2026', true],
   gbr: [0.0395, 1997, 'UK industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA)'],
   usa: [0.0267, 1997, 'US industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA)'],
   deu: [0.0397, 1997, 'EU average industrial electricity, 1997 (Hansard 2 Jul 1999 / IEA), no German row sourced'],
@@ -84,13 +91,50 @@ export function energyRateSourced(country) { return ['egy', 'gbr', 'usa'].includ
 export function energyRateLocal(country, year) {
   const id = String(country || 'egy');
   const row = ENERGY_RATES[id] || ENERGY_RATES.egy;
-  const [rate, measuredYear, basis] = row;
+  const [rate, measuredYear, basis, commercial] = row;
   const lift = (y) => { try { const f = Number(eraFactor(id, y)); return f > 0 ? Math.max(0.01, Math.min(6, f)) : 1; } catch (e) { return 1; } };
   const at = lift(measuredYear);
   const now = lift(year);
   const local = (Number(rate) || 0) * (now / at);
-  /* a small premises pays the small-user premium over the industrial average, in every country the same way */
-  return { perKwh: local * SMALL_USER_PREMIUM, basis, sourced: energyRateSourced(id) };
+  /* a small premises pays the small-user premium over an industrial or domestic average; a row that is already the
+     commercial bracket it would be buying on is not charged it again (v830). */
+  return { perKwh: commercial ? local : local * SMALL_USER_PREMIUM, basis, commercial: !!commercial, sourced: energyRateSourced(id) };
+}
+
+/* v830 - THE POWER BILL READS A BENCHMARK A SQUARE METRE A YEAR, PER TRADE, AND NOT ONE INTENSITY FOR EVERY SHOP.
+   What it charged before: 0.153 kWh a square metre an open hour at 300 open hours, which is 551 kWh a square metre a year -
+   above a supermarket's benchmark, and charged to a bookshop. Measured on a 250 m2 Egyptian shop at 333 a m2, that line was
+   46,769 a month, 59 per cent of the whole overhead bill and 10 per cent of takings, and it is what turned a rung that reads
+   +1,973 (0.4 per cent) into something a player would call break-even.
+   THE BENCHMARKS: CIBSE TM46:2008 Table 1, the operational benchmark set behind UK display energy certificates
+   (https://www.cibse.org/knowledge-research/knowledge-portal/tm46-energy-benchmarks/, table reproduced at
+   https://www.valeofglamorgan.gov.uk/Documents/Our%20Council/Achieving%20our%20vision/Partnerships,%20Policies%20%26%20Plans/Local%20Service%20Board/Carbon%20Management/Arup%20and%20Carbon%20Trust%20Report%20-%20%20Appendix%20C%20CIBSE%20Benchmarks.PDF):
+     general street retail and services  165 kWh a square metre a year
+     small food store                    310
+     large food store (supermarket)      400
+   WHICH TRADE TAKES WHICH ROW IS ASSUMED. TM46 is a United Kingdom stock benchmark and it is keyed by building type, not by
+   the game's trade ids, so the mapping below is mine: a shop that resells a shelf reads general retail; a trade that cooks,
+   bakes, refrigerates or sells food to eat reads the small food store; a supermarket reads the large food store. The numbers
+   are the source's; the pairing is the assumption, and it says so on every row.
+   A trade with no shop front (an office, a studio, a depot, a yard) keeps the intensities it had: this pass is the shop bill,
+   and the office and warehouse rows are not touched here. */
+export const ENERGY_INTENSITY_V830 = {
+  retail: { kwhPerM2Year: 165, basis: 'ASSUMED MAPPING: CIBSE TM46:2008 general street retail and services, 165 kWh a square metre a year', source: 'CIBSE TM46:2008 Table 1' },
+  food: { kwhPerM2Year: 310, basis: 'ASSUMED MAPPING: CIBSE TM46:2008 small food store, 310 kWh a square metre a year', source: 'CIBSE TM46:2008 Table 1' },
+  supermarket: { kwhPerM2Year: 400, basis: 'ASSUMED MAPPING: CIBSE TM46:2008 large food store (supermarket), 400 kWh a square metre a year', source: 'CIBSE TM46:2008 Table 1' },
+};
+export function energyIntensityV830(biz) {
+  const t = String(biz?.typeId || biz?.enterprise?.sector || '').toLowerCase();
+  if (/supermarket|hypermarket/.test(t)) return ENERGY_INTENSITY_V830.supermarket;
+  if (/cafe|restaurant|bakery|patisserie|roastery|food|stall|butcher|greengrocer|deli|juice|ice_cream|chicken|fish/.test(t)) return ENERGY_INTENSITY_V830.food;
+  return ENERGY_INTENSITY_V830.retail;
+}
+/* the same benchmark as a rate per square metre per open hour, which is what the bill multiplies: a year of that intensity
+   spread over the hours this premises is actually open in it. */
+function shopKwhPerHour(biz, hours) {
+  const row = energyIntensityV830(biz);
+  const h = Number(hours) > 0 ? Number(hours) : 300;
+  return row.kwhPerM2Year / (h * 12);
 }
 
 export function premisesSize(biz) {
@@ -105,7 +149,7 @@ export function premisesSize(biz) {
      floor, so a 45 m2 shop was billed as 70 m2. The premises' own area wins whenever it has one. */
   const realArea = Number(biz?.premises?.areaM2) || 0;
   if (kind === 'home' || /home|kitchen at home/.test(label)) return { band: 0, area: realArea || 18, hours: 200, name: 'home', kwh: 0.10 };
-  if (/stall|kiosk|cart|market/.test(label)) return { band: 1, area: realArea || 12, hours: 220, name: 'stall', kwh: 0.15 };
+  if (/stall|kiosk|cart|market/.test(label)) return { band: 1, area: realArea || 12, hours: 220, name: 'stall', kwh: shopKwhPerHour(biz, 220) };
   if (/warehouse|depot|yard|factory|production|farm|estate/.test(label)) return { band: 3, area: realArea || 400, hours: 260, name: 'large', kwh: 0.05 };
   /* v751 - ONE ROOM IS NOT A FLOOR. Every label containing clinic, office or studio was billed as a large premises: band 3 for
      insurance and 320 hours of power a month, whatever the floor said. A first practice rents one consulting room (30 square
@@ -116,8 +160,9 @@ export function premisesSize(biz) {
     const area = realArea || 220, oneRoom = area <= 45;
     return oneRoom ? { band: 2, area, hours: 240, name: 'shop', kwh: 0.05 } : { band: 3, area, hours: 320, name: 'large', kwh: 0.05 };
   }
-  if (/restaurant|centre|center|hotel/.test(label)) return { band: 3, area: realArea || 220, hours: 320, name: 'large', kwh: 0.153 };
-  return { band: 2, area: realArea || 70, hours: 300, name: 'shop', kwh: 0.153 };
+  if (/restaurant|centre|center|hotel/.test(label)) return { band: 3, area: realArea || 220, hours: 320, name: 'large', kwh: shopKwhPerHour(biz, 320) };
+  /* v830 - and the last rung of the ladder is the shop bill's own: the trade's benchmark over this floor's open hours. */
+  return { band: 2, area: realArea || 70, hours: 300, name: 'shop', kwh: shopKwhPerHour(biz, 300) };
 }
 
 /* v607 - ONE FIGURE FOR WHAT THE PLACE TAKES TO KEEP. The month's Repairs and upkeep line and the price of putting the place

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { createBusiness, computeBusinessMonth } from '../src/systems/businessEngine.js';
 import { businessOverheads } from '../src/systems/businessOverheads.js';
-import { setItemPriceMult } from '../src/systems/businessCatalog.js';
+import { setItemPriceMult, shelfSetUnits } from '../src/systems/businessCatalog.js';
 
 /* v554 REPLACED THE ENGINE THIS TEST WAS WRITTEN AGAINST. A catalogue business used to pay one lump of a tenth of its
    takings - a flat 37,401 a month for this cafe whatever it sold - and this file pinned that lump. From v554 a business
@@ -31,13 +31,24 @@ function assertLedgerMonth(S, biz, pl) {
   for (const it of pl.items) assert.ok(Math.abs((it.revenue || 0) - (it.units || 0) * (it.price || 0)) <= Math.max(1, 0.01 * (it.revenue || 0)), biz.typeId + ' ' + it.id + ' takes its units at its own price');
 }
 
+/* v827 - THE FIXTURE RESTOOKS. One launch fill used to last the fourteen months this file settles, because the cafe was
+   capped at what two heads could hand over (11,665 units a month). With the sourced figure scoped to retail, the cafe opens
+   on its own five-head coverage rota and serves 16,637 a month, so its launch fill runs dry at month thirteen and month
+   fourteen settles with nothing to sell and no goods to charge. That is the shop doing its job - a shelf is ordered, not
+   conjured - so the fixture puts the shelf back to its launch lines each month rather than asserting how long one order lasts.
+   What this file checks is unchanged: every month's goods are the items' own cost, and a month that sells charges goods. */
 function run(mult) {
   const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S);
   S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
   createBusiness(S, 'cafe', 'T'); const biz = S.career.businesses[0];
   if (mult) setItemPriceMult(biz, 'latte', mult);
+  const fill = { ...(biz.shelf || {}) };
   const out = [];
-  for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, biz); assertLedgerMonth(S, biz, pl); out.push(pl); }
+  for (let m = 0; m < 14; m++) {
+    if (m && Object.keys(fill).length) shelfSetUnits(S, biz, fill);
+    S.month = (S.month % 12) + 1; if (S.month === 1) S.year++;
+    const pl = computeBusinessMonth(S, biz); assertLedgerMonth(S, biz, pl); out.push(pl);
+  }
   return out;
 }
 const def = run(0);
