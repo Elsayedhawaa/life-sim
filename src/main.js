@@ -256,7 +256,9 @@ import {
   maintainProperty,
   fixDamage,
   settleDeposit,
-  endTenancy
+  endTenancy,
+  ensureTenancyReceivable,
+  tenantArrearsLocal
 } from './systems/propertyLandlord.js';
 import {
   buyCompoundOrDistrictUnit,
@@ -2515,6 +2517,20 @@ if (typeof document !== 'undefined') {
 
     if(action==='collect-personal-loan'){handleActionResult(settlePersonalReceivable(S,btn.dataset.id));return;}
     if(action==='write-off-tenant-debt'){handleActionResult(writeOffTenantDebt(S,btn.dataset.id));return;}
+    /* v676df - A RENT DEBT IN A LIVE TENANCY CAN BE WRITTEN OFF FROM FINANCE. The card offered Write it off only when a receivable
+       record already existed, and a tenancy's arrears become one only when a settled month adopts them: during an eviction, when
+       nothing collects the balance and the record may not exist yet, the row printed the money with no control over it at all.
+       The button now carries the property, and the record is made at the press if it is missing. */
+    if(action==='write-off-rent-debt'){
+      const prop=(S.housing?.properties||[]).find(p=>p.id===btn.dataset.prop);
+      const t=prop&&prop.landlord&&prop.landlord.tenant;
+      if(!t){handleActionResult({ok:false,msg:'That tenancy is over.'});return;}
+      const owed=tenantArrearsLocal(S,prop,t);
+      if(!(owed>0)){handleActionResult({ok:false,msg:'Nothing is owed on it.'});return;}
+      const rec=ensureTenancyReceivable(S,prop,t,owed);
+      handleActionResult(writeOffTenantDebt(S,rec.id));
+      return;
+    }
     if(action==='pay-player-rent-arrears'){handleActionResult(payPlayerRentArrears(S));return;}
     if(action==='repair-player-rental'){handleActionResult(repairPlayerRentalDamage(S,btn.dataset.id));return;}
     if (action === 'rent-home') {

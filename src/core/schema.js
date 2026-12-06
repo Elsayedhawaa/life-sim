@@ -1272,6 +1272,11 @@ export function receivableCountedLocal(S, r) {
   /* A RENT DEBT WITH NO BORROWER ON THE BOOKS COUNTS AT NOTHING. It used to count at face, which put money in net worth that
      nothing can collect: the whole point of this rule is that a rent debt is worth what the debtor actually holds. */
   if (!p) return 0;
+  /* v676df - A LIVE TENANCY'S ARREARS COUNT AT NOTHING, WHICH IS THE RULE NET WORTH ALREADY APPLIES. netWorthLines skips a debt
+     whose tenancy is still running, but this reader answered at face value, so a writer that asked what the debt was worth (the
+     write-off line) told the player his net worth fell by money that was never counted. The rule lives here now, once. */
+  { const prop = (S.housing?.properties || []).find(x => x && x.id === r.propId);
+    if (prop && prop.landlord && prop.landlord.tenant && prop.landlord.tenant.personId === r.personId) return 0; }
   const native = Math.max(0, Number(p.career && p.career.savingsLocal) || 0);
   const available = Math.max(0, Math.floor(convertCurrency(native, p.residenceCountry || S.country, r.country || S.country, S.year)));
   return Math.min(face, available);

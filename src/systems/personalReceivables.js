@@ -18,7 +18,12 @@ export function writeOffTenantDebt(S,id){
   const name=p?`${p.firstName||''} ${p.lastName||''}`.trim()||'Your former tenant':'Your former tenant';
   const counted=receivableCountedLocal(S,l);
   l.status='written_off';l.writtenOff=amount;l.balance=0;l.countedAtWriteOff=counted;l.reason='You wrote it off.';
-  const nwWords=counted>0?`Your net worth is ${formatMoney(counted,l.country||S.country)} lower for it.`:`None of it was counted in your net worth, since ${name} had nothing to pay it with, so your net worth does not move.`;
+  /* v676df - THE SENTENCE NAMES THE REASON THE NET WORTH DID NOT MOVE. It assumed the only reason a rent debt counted at nothing was
+     an empty pocket, but a debt whose tenancy is still running is not in net worth at all, and the player can now write one off from
+     Finance during an eviction. */
+  const liveProp=(S.housing?.properties||[]).find(x=>x&&x.id===l.propId);
+  const liveTenancy=!!(liveProp&&liveProp.landlord&&liveProp.landlord.tenant&&liveProp.landlord.tenant.personId===l.personId);
+  const nwWords=counted>0?`Your net worth is ${formatMoney(counted,l.country||S.country)} lower for it.`:(liveTenancy?`The tenancy is still running, so the balance was not in your net worth: your net worth does not move.`:`None of it was counted in your net worth, since ${name} had nothing to pay it with, so your net worth does not move.`);
   recordJournal(S,`You wrote off the ${formatMoney(amount,l.country||S.country)} ${name} still owed you for rent. ${nwWords}`,'money');
   return{ok:true,amount,counted,msg:`Written off: ${formatMoney(amount,l.country||S.country)}.`};
 }

@@ -5680,7 +5680,12 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           return '<span class="muted">' + tail.trim() + '</span>';
         })() : '<button class="btn btn-sm" data-action="collect-personal-loan" data-id="' + esc(r.rec ? r.rec.id : '') + '">Request repayment</button>';
         const counted = r.t || !r.rec ? '' : ' · Counted in your net worth: ' + esc(formatMoney(receivableCountedLocal(S, r.rec), r.rec.country)) + (receivableCountedLocal(S, r.rec) < r.owed ? ' · You can only collect what they actually have.' : '');
-        const wo = r.rec ? ' <button class="btn btn-sm" data-action="write-off-tenant-debt" data-id="' + esc(r.rec.id) + '">Write it off</button>' : '';
+        /* v676df - EVERY OPEN RENT DEBT ON THIS CARD CAN BE WRITTEN OFF. The button used to need a receivable record, which a tenancy
+           only gets when a settled month adopts its arrears, so a debt the card was printing (an eviction in progress, an opening
+           month) carried the money and no control over it. A live tenancy's button names the property and the record is made at the
+           press; a former tenant's names the record, as before. */
+        const wo = r.rec ? ' <button class="btn btn-sm" data-action="write-off-tenant-debt" data-id="' + esc(r.rec.id) + '">Write it off</button>'
+          : (r.t && r.prop ? ' <button class="btn btn-sm" data-action="write-off-rent-debt" data-prop="' + esc(r.prop.id) + '">Write it off</button>' : '');
         return '<div class="item-row"><span>' + name + where + ' · Owed ' + esc(formatMoney(r.owed, S.country)) + ' in rent' + counted + '</span>' + how + wo + '</div>';
       }).join('') + '</div>';
     })()}
