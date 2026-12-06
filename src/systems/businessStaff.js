@@ -246,8 +246,9 @@ export function monthlyMidSalary(S, countryId) {
    every sector passes through it and no screen has to remember to. A country with no statutory floor at all (Italy, Sweden,
    Singapore, Switzerland) is left alone, because there is no floor to respect. A country nobody has sourced gets nothing
    invented here; hiring there is refused in hireBusinessEmployee and says why. */
-export function withWageFloor(wage, country) {
-  const floor = floorMonthlyWage(country);
+export function withWageFloor(wage, country, year) {
+  /* v729 - the floor is asked for the year being paid, so a rate that took effect in 2025 cannot price a 1998 wage. */
+  const floor = floorMonthlyWage(country, year);
   const w = Math.max(1, Math.round(Number(wage) || 0));
   return floor && floor > w ? floor : w;
 }
@@ -256,14 +257,14 @@ export function roleWageLocal(S, role, countryId, biz = null) {
   /* an Egyptian SUPERMARKET role with a dated supermarket posting (a cafe or a mobile shop keeps the calibrated factor) is paid that posting, moved to the year played on the same wage
      index as everything else; every other role keeps the calibrated factor below */
   const sw = biz && biz.typeId === 'supermarket' && (countryId || S.country) === 'egy' ? sourcedWage(role) : null;
-  if (sw) return withWageFloor(Math.round(sw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026)), countryId || S.country);
+  if (sw) return withWageFloor(Math.round(sw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026)), countryId || S.country, S.year);
   /* v556 - A CAFE PAYS A CAFE WAGE. These roles were priced off the country's mid salary band, which put a barista on
      0.65 of 35,891 = 23,329 and a chef on the full band at 35,890, two to four times what the Ministry of Labour
      advertises for the same jobs in Cairo in the same month. A role with a dated posting is paid that posting. */
   const fw = biz && (countryId || S.country) === 'egy' && (FOOD_BIZ_TYPES.includes(biz.typeId) || biz.enterprise?.sector === 'food') ? foodWage(role) : null;
-  if (fw) return withWageFloor(Math.round(fw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026)), countryId || S.country);
+  if (fw) return withWageFloor(Math.round(fw.perMonth * wageFactor('egy', S.year) / wageFactor('egy', 2026)), countryId || S.country, S.year);
   const base = monthlyMidSalary(S, countryId);
-  return withWageFloor(Math.max(1, Math.round(base * roleWageFactor(role))), countryId || S.country);
+  return withWageFloor(Math.max(1, Math.round(base * roleWageFactor(role))), countryId || S.country, S.year);
 }
 
 /* ------------------------------------------------------------------ */

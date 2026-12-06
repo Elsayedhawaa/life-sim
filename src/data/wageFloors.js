@@ -32,7 +32,7 @@ export const WAGE_FLOORS = {
   tur: { monthly: 33030, basis: 'asgari ücret, net monthly', date: '2026-01-01', source: 'T.C. Çalışma ve Sosyal Güvenlik Bakanlığı, asgari ücret', url: 'https://www.csgb.gov.tr/poco-pages/asgari-ucret/' },
   egy: { monthly: 7000, basis: 'private-sector minimum wage', date: '2025-03-01', source: 'Egypt State Information Service, private-sector minimum wage', url: 'https://www.sis.gov.eg/Story/204802/Egypt-raises-minimum-wage-for-private-sector-to-EGP-7,000?lang' },
   sau: { monthly: 4000, basis: 'Nitaqat minimum wage for Saudi nationals', date: '2026-01-01', source: 'Saudi Press Agency, minimum wage decision', url: 'https://www.spa.gov.sa/en/e6780322f3' },
-  ita: { statutory: false, basis: 'no statutory minimum wage; pay is set by national collective agreements', source: 'Eurofound, Italy — minimum wage', url: 'https://www.eurofound.europa.eu/en/countries/italy/minimum-wage' },
+  ita: { statutory: false, basis: 'no statutory minimum wage; pay is set by national collective agreements', source: 'Eurofound, Italy, minimum wage', url: 'https://www.eurofound.europa.eu/en/countries/italy/minimum-wage' },
   swe: { statutory: false, basis: 'no statutory minimum wage; pay is set by collective agreements', source: 'Medlingsinstitutet, the collective bargaining system', url: 'https://mi.se/english/the-collective-bargaining-system' },
   sgp: { statutory: false, basis: 'no minimum wage; pay is by negotiation, with sectoral Progressive Wage Model floors', source: 'Ministry of Manpower, does the Employment Act regulate salary', url: 'https://www.mom.gov.sg/faq/salary/does-the-employment-act-regulate-the-amount-of-salary-to-be-paid' },
   uae: { statutory: false, basis: 'no general minimum wage for private-sector workers; a floor applies only to Emirati nationals under Emiratisation support', source: 'TaxAdvisors.ae guide to the UAE minimum wage (secondary source: the Labour Law sets no general floor)', url: 'https://taxadvisors.ae/guides/minimum-wage-uae/' },
@@ -57,8 +57,17 @@ export function wageFloorFor(country) {
   };
 }
 
-/* The monthly wage a role may not fall under, or null where the law sets no floor. */
-export function floorMonthlyWage(country) {
+/* The monthly wage a role may not fall under, or null where the law sets no floor.
+   v729 - A FLOOR FROM 2025 DOES NOT PRICE A WAGE IN 1998. The rows are the rate a statute sets and the date it took effect,
+   and every wage in the game is era-scaled to the year played. A floor compared against such a wage without the same
+   treatment is a figure from the wrong year: Egypt's 7,000 a month lifted a 1998 Cairo barista from 471 to 7,000, a
+   fourteen-fold rise from a law passed twenty-seven years after the month being billed, and his cafe's opening month went
+   from a small profit to a 31,671 loss. A year before the row's own date has no sourced floor, so nothing is invented for
+   it and the model's wage stands. The date on the row decides, never the caller's guess. */
+export function floorMonthlyWage(country, year) {
   const f = wageFloorFor(country);
-  return f.status === 'floor' ? f.monthly : null;
+  if (f.status !== 'floor') return null;
+  const from = Number(String(f.date || '').slice(0, 4));
+  if (year != null && from && Number(year) < from) return null;
+  return f.monthly;
 }
