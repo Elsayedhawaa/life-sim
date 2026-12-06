@@ -16970,7 +16970,7 @@ export const V1_BUSINESS_TYPES = [
        have to come out of the remainder, which puts the total at 96 to 98 per cent. Midpoint 97, so 242,500 on this row's 250,000.
        https://ncpa.org/newsroom/news-releases/2024/10/27/ncpa-releases-2024-digest-report
        https://www.medariadvisors.com/post/the-kpis-that-quietly-decide-a-pharmacy-s-profitability */
-    "monthlyOverheadEGP": 242500,
+    "monthlyOverheadEGP": 231250,
     "baseRevenueEGP": 250000,
     "maxLevel": 5,
     "staffRoles": [
@@ -17003,7 +17003,7 @@ export const V1_BUSINESS_TYPES = [
     "id": "dental_clinic",
     "label": "Small dental clinic",
     "startupEGP": 2200000,
-    "monthlyOverheadEGP": 202240,
+    "monthlyOverheadEGP": 273600,
     "baseRevenueEGP": 380000,
     "maxLevel": 6,
     "staffRoles": [
@@ -17020,7 +17020,7 @@ export const V1_BUSINESS_TYPES = [
     "id": "vet_clinic",
     "label": "Veterinary clinic",
     "startupEGP": 1400000,
-    "monthlyOverheadEGP": 144417,
+    "monthlyOverheadEGP": 204000,
     "baseRevenueEGP": 240000,
     "maxLevel": 5,
     "staffRoles": [
@@ -17037,7 +17037,7 @@ export const V1_BUSINESS_TYPES = [
     "id": "physio_clinic",
     "label": "Physiotherapy clinic",
     "startupEGP": 1200000,
-    "monthlyOverheadEGP": 122170,
+    "monthlyOverheadEGP": 171600,
     "baseRevenueEGP": 220000,
     "maxLevel": 5,
     "staffRoles": [
@@ -17074,6 +17074,15 @@ export const V1_BUSINESS_TYPES = [
     "desc": "Your name on the door, a case list and a filing room.",
     "from": 1960
   },
+  /* v813 - THE PROFESSIONAL ROWS ARE PRICED OFF A REVENUE FLOOR, NOT A REVENUE TARGET. Parent's ruling, 6 Dec 2026: in the month
+     the margin is one minus the larger of the row's cost rate and the named cost over revenue, so the cost rate sets the margin
+     and revenue only has to clear a floor - named cost divided by one minus the band's midpoint. Above that floor, raising
+     revenue changes nothing about the margin. Every row here that could not pay its roster was below its floor: payroll, rent
+     and manager came to 150,000 to 177,000 a month, near-identical across the family, while revenue per head ran from 218 to
+     2,225 USD a month, and a nine-person firm on 3,600 USD a month was 400 USD a head against a payroll of 266. Rows that
+     already cleared their floor keep their revenue and move only their cost rate. NOTHING IS LOWERED: revenue here only rises,
+     to the floor, and no band, tolerance or roster changes. The cost rate is one minus the band's midpoint, so each row settles
+     at the middle of the band its own citation defines. */
   {
     "id": "accounting_firm",
     "label": "Accounting firm",
@@ -17083,8 +17092,8 @@ export const V1_BUSINESS_TYPES = [
        not sourced in this repo; it is placed at 10 points, the middle of the 8 to 12 that small-practice benchmarks usually show, and
        THAT TEN POINTS IS THE WEAKEST FIGURE IN THIS ROW. 64 plus 10 is 74, so 133,200 on this row's 180,000 of takings.
        https://www.natwestgroup.com/content/dam/natwest/business-insights/documents/nwb-legal-benchmarking-report-2024.pdf */
-    "monthlyOverheadEGP": 133200,
-    "baseRevenueEGP": 180000,
+    "monthlyOverheadEGP": 171600,
+    "baseRevenueEGP": 240000,
     "maxLevel": 6,
     "staffRoles": [
       "accountant",
@@ -17099,8 +17108,8 @@ export const V1_BUSINESS_TYPES = [
     "id": "architecture_studio",
     "label": "Architecture studio",
     "startupEGP": 600000,
-    "monthlyOverheadEGP": 84120,
-    "baseRevenueEGP": 170000,
+    "monthlyOverheadEGP": 174660,
+    "baseRevenueEGP": 213000,
     "maxLevel": 6,
     "staffRoles": [
       "architect",
@@ -17167,8 +17176,8 @@ export const V1_BUSINESS_TYPES = [
     "id": "consulting",
     "label": "Consulting firm",
     "startupEGP": 200000,
-    "monthlyOverheadEGP": 46500,
-    "baseRevenueEGP": 120000,
+    "monthlyOverheadEGP": 182400,
+    "baseRevenueEGP": 228000,
     "maxLevel": 5,
     "staffRoles": [
       "consultant",
@@ -22213,7 +22222,7 @@ export const EXTRA_BUSINESSES = [
     "label": "Software and automation agency",
     "capitalUsd2026": 15000,
     "monthlyRevUsd2026": 12500,
-    "monthlyCostUsd2026": 8076,
+    "monthlyCostUsd2026": 9375,
     "reqMajor": "cs",
     "from": 2018,
     "volatility": 0.45,
@@ -22280,7 +22289,7 @@ export const EXTRA_BUSINESSES = [
     "label": "Law firm",
     "capitalUsd2026": 24000,
     "monthlyRevUsd2026": 12800,
-    "monthlyCostUsd2026": 7643,
+    "monthlyCostUsd2026": 8960,
     "reqMajor": "law",
     "from": 1960,
     "volatility": 0.20,
@@ -22324,7 +22333,7 @@ export const EXTRA_BUSINESSES = [
     "label": "Dental clinic",
     "capitalUsd2026": 54000,
     "monthlyRevUsd2026": 17800,
-    "monthlyCostUsd2026": 11455,
+    "monthlyCostUsd2026": 12816,
     "reqMajor": "medicine",
     "from": 1960,
     "volatility": 0.20,
@@ -22362,7 +22371,7 @@ export const EXTRA_BUSINESSES = [
        this row's 11,400 of takings. The 10 points are the weakest figure here for the same reason they are in the accounting row:
        that share is not sourced in this repo.
        https://www.natwestgroup.com/content/dam/natwest/business-insights/documents/nwb-legal-benchmarking-report-2024.pdf */
-    "monthlyCostUsd2026": 8436,
+    "monthlyCostUsd2026": 8151,
     "reqMajor": "business",
     "from": 1960,
     "volatility": 0.20,
@@ -22373,7 +22382,7 @@ export const EXTRA_BUSINESSES = [
     "label": "Interior fit-out firm",
     "capitalUsd2026": 31000,
     "monthlyRevUsd2026": 13600,
-    "monthlyCostUsd2026": 9404,
+    "monthlyCostUsd2026": 11152,
     "reqMajor": "engineering",
     "from": 1960,
     "volatility": 0.35,

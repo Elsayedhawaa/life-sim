@@ -1250,6 +1250,12 @@ export const BUSINESS_TYPES = [
     "maxLevel": 5
   },
   {
+    /* v813 - LEFT EXACTLY WHERE IT WAS, AND THIS IS WHY. This row is not one of the thirteen: raising its revenue does not move
+       its month. Measured at v813, the settled month reads 50,629 EGP a year in Egypt, 8,709 USD in the USA and 7,958 in GBR,
+       at -252 to -284 per cent against a 14-26 band, before and after the other rows were refloored. A studio has no frontage,
+       so its takings come from its own audience-and-price path rather than from this row; the row's revenue only reaches the
+       launch estimate. The fault is in that path, not in the row, and moving the row would hide it. That is the next fault
+       after this one, and it is named here so nobody reads these unchanged figures as an oversight. */
     "id": "software_studio",
     "label": "Software & Digital Consultancy",
     "capitalUsd2026": 12000,
@@ -1276,7 +1282,7 @@ export const BUSINESS_TYPES = [
     "label": "Interior Finishing & Contracting Firm",
     "capitalUsd2026": 38000,
     "monthlyRevUsd2026": 13000,
-    "monthlyCostUsd2026": 9460,
+    "monthlyCostUsd2026": 11440,
     "volatility": 0.35,
     "reqMajor": "engineering",
     "from": 1960,

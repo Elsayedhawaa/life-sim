@@ -651,9 +651,16 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     const scaledTotal = Math.round(pl.recordedCostTotal * (Math.max(0, Number(pl.revenue) || 0) / pl.recordedCostRevenue));
     const ohTotal = (Array.isArray(pl.overheads) ? pl.overheads : []).reduce((n, o) => n + (Number(o.amount) || 0), 0);
     pl.recordedScaledTotal = scaledTotal;
-    /* businessCostLines prints rent, payroll and overheads as their own rows and 'other' as other minus the overhead lines and
-       the decisions' and robbery lines, so the line is set to make those rows add to the scaled total. */
-    pl.other = scaledTotal - pl.namedInsideCost + (Number(pl.decisionCost) || 0) + (Number(pl.safetyCost) || 0);
+    /* v813 - THE TOTAL IS A FLOOR, NOT A TARGET. Parent's ruling, 6 Dec 2026. The stored row is what this trade costs at this
+       size, and it is the right figure until the player hires past it: rent, payroll and the manager's wage are money that
+       actually leaves, and a month that books less than it pays is telling him a hire is free. So the effective total is the
+       larger of the row's figure and the cost named inside it, and the residual line is set from that larger figure - which is
+       what stops it going negative however many people he hires. The contradiction note stays, because it still names the gap
+       between the row and the people it is being asked to carry. */
+    const namedFloor = Math.round((Number(pl.rent) || 0) + (Number(pl.wages) || 0) + (Number(pl.manager) || 0));
+    const effectiveTotal = Math.max(scaledTotal, namedFloor);
+    pl.costFloorRaised = effectiveTotal > scaledTotal ? effectiveTotal - scaledTotal : 0;
+    pl.other = effectiveTotal - pl.namedInsideCost + (Number(pl.decisionCost) || 0) + (Number(pl.safetyCost) || 0);
     pl.costContradiction = pl.namedInsideCost + ohTotal > scaledTotal ? pl.namedInsideCost + ohTotal - scaledTotal : 0;
     pl.costContradictionNote = pl.costContradiction > 0
       ? 'The row records ' + scaledTotal + ' a month of total cost for a month this size, and the payroll, rent and overheads it carries come to ' + (pl.namedInsideCost + ohTotal) + ': the row is too low for the people the trade takes, and the shortfall is ' + pl.costContradiction + '.'
@@ -665,6 +672,11 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   const _staffAdd = Number(pl.staffRevenueAdd) || 0, _staffCost = Number(pl.staffCostAdd) || 0;
   if (_staffAdd > 0 && pl.revenue > 0) pl.staffRevenueShare = _staffAdd / pl.revenue;
   pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));
+  /* v813 - AND THE SAME FLOOR ON THE TOTAL THE MONTH BOOKS, so no assembly of lines can put the month below the money it pays. */
+  if (pl.recordedTotalWins === true) {
+    const namedFloor2 = Math.round((Number(pl.rent) || 0) + (Number(pl.wages) || 0) + (Number(pl.manager) || 0));
+    if (namedFloor2 > pl.costs) { pl.costFloorRaised = (Number(pl.costFloorRaised) || 0) + (namedFloor2 - pl.costs); pl.costs = namedFloor2; }
+  }
   if (_staffCost < 0 && pl.costs + -_staffCost > 0) pl.staffCostShare = -_staffCost / (pl.costs - _staffCost);
   if (pl.staffRevenueShare || pl.staffCostShare) pl.staffLiftNote = 'Staff: ' + (pl.staffRevenueShare ? '+' + (100 * pl.staffRevenueShare).toFixed(1) + ' per cent of takings' : '') + (pl.staffRevenueShare && pl.staffCostShare ? ', ' : '') + (pl.staffCostShare ? '-' + (100 * pl.staffCostShare).toFixed(1) + ' per cent of costs' : '') + ' from the roster.';
   pl.profit = pl.revenue - pl.costs;
