@@ -13,7 +13,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { convertCurrency, REFERENCE_YEAR } from '../src/data/economy.js';
-import { ventureLocalPricingIn, ventureEraFactor, localEraFactor, ventureWageScale, findVentureRow, evaluateBusinessLaunch, floorReferenceAreaFor, createBusiness } from '../src/systems/businessEngine.js';
+import { ventureLocalPricingIn, ventureEraFactor, localEraFactor, ventureWageScale, findVentureRow, evaluateBusinessLaunch, floorReferenceAreaFor, createBusiness, shopCeilingForAreaV783 } from '../src/systems/businessEngine.js';
 import { REFERENCE_ROTA_AREA } from '../src/data/ventureCatalog.js';
 
 const state = (country, city) => { const s = createNewLifeState({ country, seed: 768 }); ensureExtendedState(s); s.player.age = 40; s.year = 2026; s.month = 1; s.money.cash = 1e12; s.city = city; return s; };
@@ -56,12 +56,16 @@ assert.equal(floorReferenceAreaFor(sUsa, retail), 6, 'the market stall is still 
 assert.equal(REFERENCE_ROTA_AREA, 45, 'the anchor is the unit the rota is anchored at');
 const ev = evaluateBusinessLaunch(sUsa, retail);
 assert.ok(Math.abs(ev.revLocal - usa.revLocal) <= 1, 'the launch reads the same figure the pricing owner produces');
-/* a launch on a 250 m2 floor books the shop month times 250/45, which is 5.6, not the 41.7 the stall anchor produced */
+/* a launch on a 250 m2 floor books the country's sourced ceiling per square metre times the floor (v782), not the 250/45 the
+   v768 floor factor produced and not the 41.7 the stall anchor produced before it. v782 SUPERSEDED the floor factor for this
+   trade: its takings now come from shopCeilingForAreaV783, so 227,667 is a figure that no longer exists in the model and must
+   not be restored. The 250 m2 unit and the one conversion above are still what this test is about. */
 const s2 = state('usa', 'New York');
 const made = createBusiness(s2, 'retail_shop', 'T', { mode: 'full_time' });
 const biz = made.biz;
 assert.equal(Math.round(biz.premises.areaM2), 250, 'the shop opens on the 250 m2 unit');
-assert.equal(Math.round(biz.monthlyRev), Math.round(ev.revLocal * (250 / 45)), 'the floor factor is 250/45');
+assert.equal(Math.round(biz.monthlyRev), Math.round(shopCeilingForAreaV783('usa', 250, 'retail_shop')),
+  'the floor factor is the country\'s ceiling per square metre over the floor (v782 superseded the 250/45 factor)');
 assert.ok(Math.round(biz.monthlyRev) < 2040292 / 5, 'and nowhere near the 2,040,292 the stall anchor booked');
 
 console.log('v768: a venture\'s money is converted once from the money it was written in, the floor factor is anchored at the trade\'s own shop, and the wage ratio stays as the stated model.');

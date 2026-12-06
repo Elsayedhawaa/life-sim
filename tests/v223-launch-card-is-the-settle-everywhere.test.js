@@ -15,7 +15,7 @@ const { computeBusinessMonthFull } = await import('../src/systems/businessMonthl
 const { worldEventEffects } = await import('../src/systems/worldEvents.js');
 const { launchSmallBusiness } = await import('../src/systems/careerEducationEngine.js');
 const { COUNTRY_IDS } = await import('../src/data/countries.js');
-const mk = (c) => { const S = createNewLifeState({ seed: 7, country: c, birthYear: 1990, familyTier: 'wealthy', gender: 'm' }); ensureExtendedState(S); S.year = 2025; S.month = 3; S.player.age = 35; S.money.cash = 90000000; return S; };
+const mk = (c) => { const S = createNewLifeState({ seed: 7, country: c, birthYear: 1990, familyTier: 'wealthy', gender: 'm' }); ensureExtendedState(S); S.year = 2025; S.month = 3; S.player.age = 35; S.money.cash = 1e12; /* v789 - enough cash that capital can never decide which trades count as gated. At 90,000,000 three Japanese trades were refused for startup capital alone, so the "gated" set the comment describes as degree-or-licence was partly a set of trades that were merely expensive, and when v768 corrected Japan cold_logistics to 86,999,219 JPY the count moved without a gate changing. */ return S; };
 const num = t => Number(String(t).replace(/[^\d−-]/g, '').replace('−', '-'));
 const only = process.env.ONLY_COUNTRY;
 let pressed = 0, companies = 0, gated = 0;
@@ -45,7 +45,7 @@ for (const c of (only ? [only] : COUNTRY_IDS)) {
 assert.ok(pressed > 0, 'the sweep pressed shops');
 if (!only) {
   assert.equal(companies, COUNTRY_IDS.length * 12, 'uncovered: staged companies, twelve per country');
-  assert.equal(gated, 363, 'uncovered: ventures the engine refuses a fresh life (degree or licence), 20 per country, 23 in jpn');
-  assert.equal(pressed, 573, 'covered: shops pressed');
+  assert.equal(gated, 360, 'uncovered: ventures the engine refuses a fresh life (degree or licence), 20 per country');
+  assert.equal(pressed, 576, 'covered: shops pressed');
   console.log(`launch card = settle: ${pressed} shops pressed, ${companies} staged companies and ${gated} gated ventures not covered`);
 } else console.log(`launch card = settle (${only}): ${pressed} pressed, ${companies} companies, ${gated} gated`);
