@@ -600,6 +600,25 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
       pl.revenue = Math.max(0, Math.round(handsCap));
     }
   }
+  /* v788 - THE FLOOR'S CAP IS THE LAST WORD ON A SHOP'S TAKINGS, at the same place v696 puts a licensed firm's hands cap and for
+     the same reason: every lift the month carries - the manager's policy, the brand, the market swing, a decision's promise, the
+     reinvestment boost - lands on the takings after the engine's door cap, and all of them are demand, not price. They bring
+     people the crew has to serve, so they belong inside the cap and not on top of it. Measured on the Egypt 2026 Maadi retail
+     shop (250 m2, full time, self-run): the door wanted 3,471,333, the floor and the crew could serve 660,000, and the month
+     printed 759,000 - the cap plus the lifts. What the unit cannot serve is turned away here, on the settled takings, so the
+     card prints one number and the capacity object agrees with it. Launch-gated on floorCapacityV687, so no booked month moves. */
+  if (!catalogueBiz && pl.floorCapacity !== null && Number.isFinite(Number(pl.floorCapacity)) && Number(pl.floorCapacity) > 0
+      && Number(pl.floorCapacity) < Number(pl.revenue)) {
+    /* v792 - THE THREE NUMBERS ADD UP. This recorded the larger of the door's turned-away and the floor's, so when the door had
+       already turned away more than the floor does, the floor's share was silently dropped and the card's own arithmetic did not
+       close: the door (served + turned away) came out smaller than the takings the month had before the cap. Measured USA 2026,
+       retail shop, full time: 110,282 recorded where the door was 140,510 and the served 26,285, so 3,943 went missing; Egypt
+       2026: 2,546,666 recorded where the door was 3,305,666 and the served 660,000, 99,000 missing. The door turned away one
+       share at its own stage and the floor turns away another from the takings the lifts brought, so the two are added: served
+       plus turned away is then exactly the takings the month held before this line. No net, no cost, no band moves. */
+    pl.turnedAway = Math.round((Number(pl.turnedAway) || 0) + (Number(pl.revenue) - Number(pl.floorCapacity)));
+    pl.revenue = Math.max(0, Math.round(Number(pl.floorCapacity)));
+  }
   /* v771 - the row's recorded total, scaled to the takings the shop SETTLED at (every lift has landed by here, the staff's role add
      included, as ruled), less the payroll and rent named inside it. The overhead lines are inside the total, so the line carries
      the total less everything named. NO FLOOR: where the people and the rent exceed the row's figure the line goes negative and
@@ -897,7 +916,9 @@ export function launchMonthPreview(S, bp, opts = {}) {
          no loss for a shop that settles near -46,000 a month in Egypt. Footfall trades are built the way the press builds them
          (launchOpeningRoster is the one owner of the heads, hired inside createBusiness) on this throwaway copy of the state,
          and settle the steady month (repeat rate 0.83, the same figure forecastSteadyMonth quotes) with no weather draw. */
-      preview: !FOOTFALL_TRADES.has(String(bp.id))
+      /* v790 - a caller may ask for the month the press builds (pressBuild), which is what the loss-risk warning needs; the
+         card's estimate keeps the preview build it has always used. */
+      preview: opts.pressBuild === true ? false : !FOOTFALL_TRADES.has(String(bp.id))
     });
     if (!res || !res.ok) return null;
     const biz = temp.career.businesses[temp.career.businesses.length - 1];

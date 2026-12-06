@@ -484,14 +484,26 @@ export function ventureLocalPricingIn(S, bp, countryId) {
   const country = countryId || S.country;
   const from = rowCurrency(bp);
   /* v770 - see localEraFactor: the identity conversion is the one case the exchange rate used to deflate for us. */
-  const era = from === country ? localEraFactor(country, S.year) : ventureEraFactor(S.year);
-  const scale = ventureWageScale(country, S.year) * era;
-  const revLocal = Math.round(convertCurrency(rowBase(bp, bp.baseRevEgp, bp.monthlyRevUsd2026), from, country, S.year) * scale);
+  /* v787 - A ROW READ IN A PAST YEAR OUTSIDE ITS OWN COUNTRY IS BROUGHT TO THAT YEAR IN ITS OWN PRICE LEVEL FIRST, and only
+     then converted. v768's own principle is that a row is converted once, in the money it was written in; this path was
+     converting a 2026 Egyptian amount at the reading year's exchange rate and then multiplying by the DOLLAR era factor,
+     so Egypt's own deflator was never applied and a historical exchange rate did its work instead. The size of the error is
+     the exchange rate's, not the era's: 55,000 EGP - a fruit stall's month - buys 768 pounds at the 2026 rate and 10,402 at
+     the 1998 rate, 13.5 times more, so the same stall read in Britain 1998 took 81,831 where Britain 2026 takes 10,533. A
+     row written in 2026 Egyptian money has to be brought to the reading year in Egypt's price level (localEraFactor of the
+     row's OWN country) and converted at that year's rate; the wage ratio then does the country scaling, and the dollar era
+     factor has no business here because the era has already been applied in the country the row was written in. The
+     identity path (a row read in its own country) is untouched: it is the one his own shops take. */
+  const sameCountry = from === country;
+  const rowEra = sameCountry ? localEraFactor(country, S.year) : localEraFactor(from, S.year);
+  const scale = ventureWageScale(country, S.year) * (sameCountry ? rowEra : 1);
+  const rowMoney = (amount) => sameCountry ? Number(amount) || 0 : Math.round((Number(amount) || 0) * rowEra);
+  const revLocal = Math.round(convertCurrency(rowMoney(rowBase(bp, bp.baseRevEgp, bp.monthlyRevUsd2026)), from, country, S.year) * scale);
   return {
     scale, /* the wage ratio times the era factor, and the card says what it is */
-    capitalLocal: Math.round(convertCurrency(rowBase(bp, bp.baseCapitalEgp, bp.capitalUsd2026), from, country, S.year) * scale),
+    capitalLocal: Math.round(convertCurrency(rowMoney(rowBase(bp, bp.baseCapitalEgp, bp.capitalUsd2026)), from, country, S.year) * scale),
     revLocal,
-    costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(rowBase(bp, bp.baseCostEgp, bp.monthlyCostUsd2026), from, country, S.year) * scale))
+    costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(rowMoney(rowBase(bp, bp.baseCostEgp, bp.monthlyCostUsd2026)), from, country, S.year) * scale))
   };
 }
 export function ventureLocalPricing(S, bp) {
@@ -696,6 +708,17 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
          pairing is right for both: when there is a manager month, the card quotes its takings beside its costs. The
          underlying margins are untouched; this only stops the card comparing two different owners. */
       if (qMgr && Number(qMgr.revenue) > 0) result.expectedRevFullTimeHome = qMgr.revenue;
+      /* v790 - THE LOSS-RISK WARNING ASKS THE MONTH THE PRESS CREATES, AND ASKS IT ONCE. The estimate above is a preview build
+         (v668 built the footfall shops the way the press builds them and left every other trade on `preview: true`), and the two
+         builds do not hire the same crew: measured on the tutoring centre (USA 2025, part-time, manager-run) the preview month
+         carries 3 staff and 35,352 of costs while the month the press actually creates carries 6 staff and 15,943. So the warning
+         compared a preview's cost against a preview's takings and called a shop that settles at +17,633 a loss. It now asks the
+         press's own month for BOTH numbers, so it cannot be pulled apart by an estimate: the question is whether the month the
+         press creates spends more than it takes, and it is answered on that month alone. The card's estimate is untouched. */
+      try {
+        const qPress = quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1, pressBuild: true });
+        if (qPress) result.pressManagerMonth = { revenue: Number(qPress.revenue) || 0, costs: Number(qPress.costs) || 0, net: Number(qPress.net) || 0 };
+      } catch (_) { /* a quote that cannot be taken leaves the warning on the estimate it had */ }
     }
   }
   /* v640 - A TECH FOUNDER'S CARD QUOTES THE MONTH IT WILL SETTLE. A staged venture kept the household estimate path above, so the card said 546 a month where the month charged 785 (the cloud line was never on it). The costs now come from the same opening month the other ventures are quoted from, in the launch's own room, so the card and the first month are one figure. Revenue stays the staged zero. */
@@ -752,14 +775,23 @@ function ventureViabilityNotesHtml(S, bp, ev = null) {
   const e = ev || (bp ? evaluateBusinessLaunch(S, bp) : null);
   if (!e) return base;
   const mw = Number(e.managerWageEstimateLocal) || 0, eft = Number(e.expectedRevFullTimeHome) || 0;
+  /* v790 - both numbers the manager lines compare come from the month the press creates, never from the estimate */
+  const pmN = e.pressManagerMonth || null;
+  const pmRev = pmN && pmN.revenue > 0 ? pmN.revenue : eft;
+  const pmCost = pmN && pmN.costs > 0 ? pmN.costs : (Number(e.monthlyCostManagerRunHome) || 0);
   const fmt = (n) => formatMoney(Math.round(n), S.country);
   /* v2.21 GAME DESIGN: when the manager's wage alone takes over a fifth of expected full-time sales, a slow stretch turns the business into a loss. The 20% threshold is mine, not sourced. */
   /* v668 - a manager-run month that is a loss is said once, by the loss line below; this line is only for a month that still earns. */
-  const mrcFirst = Number(e.monthlyCostManagerRunHome) || 0;
-  if (mw > 0 && eft > 0 && mw / eft > 0.2 && !(mrcFirst > eft)) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Thin margin with a manager</strong> · A manager would take about ${Math.round(100 * mw / eft)}% of expected monthly sales (${fmt(mw)} of ${fmt(eft)}). Run it yourself, or expect a loss in any slow stretch.</div>`;
+  const mrcFirst = pmCost;
   /* v2.21 GAME DESIGN: the manager-run scenario itself. When expected full-time sales leave under 10% after every cost with a manager (wages, other costs, the manager's wage), a slow month is a loss, so the launch screen says so plainly before the player commits. The 10% threshold is mine, not sourced. */
-  const mrc = Number(e.monthlyCostManagerRunHome) || 0;
-  if (mrc > 0 && eft > 0 && (eft - mrc) / eft < 0.1) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">${(eft - mrc) >= 0 ? 'Thin margin if a manager runs it' : 'Loses money if a manager runs it'}</strong> · With a manager, expected full-time sales of ${fmt(eft)}/mo leave ${(eft - mrc) >= 0 ? `only ${fmt(eft - mrc)}` : `a gap of ${fmt(mrc - eft)}`} after about ${fmt(mrc)}/mo of costs. ${(eft - mrc) >= 0 ? 'Run it yourself for a real profit, or expect little from a manager in a good month and a loss in a slow one.' : 'Run it yourself to cover the gap, or do not hand it to a manager.'}</div>`;
+  const mrc = pmCost;
+  /* v790 - ONE QUESTION, ASKED OF ONE MONTH: does the month the press creates spend more than it takes? Both figures come from
+     that month and nowhere else, so the warning cannot be pulled apart by an estimate. The two threshold lines that used to sit
+     here - the manager's wage over a fifth of sales, and a margin under ten per cent - are gone: both are judgements about a
+     month that EARNS, and both fired on shops that settle at a comfortable profit (car_wash earns 14,514 a month with a manager
+     and its wage share is 27 per cent; bookstore earns 418 and its margin is 0.9 per cent). A screen that tells him he will lose
+     money on a shop that then earns is worse than no warning, and "thin" is not a loss. */
+  if (pmCost > 0 && pmRev > 0 && pmCost > pmRev) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loses money if a manager runs it</strong> · With a manager, expected full-time sales of ${fmt(pmRev)}/mo leave a gap of ${fmt(pmCost - pmRev)} after about ${fmt(pmCost)}/mo of costs. Run it yourself to cover the gap, or do not hand it to a manager.</div>`;
   return base;
 }
 function ventureViabilityBaseHtml(S, bp, ev = null) {
@@ -773,6 +805,10 @@ function ventureViabilityBaseHtml(S, bp, ev = null) {
   const managerWage = Number(e.managerWageEstimateLocal) || 0;
   const expectedPT = Number(e.expectedRevPartTimeHome) || 0;
   const expectedFT = Number(e.expectedRevFullTimeHome) || 0;
+  /* v790 - the manager lines in the base warning read the month the press creates, like the notes above */
+  const pmN = e.pressManagerMonth || null;
+  const pmRev = pmN && pmN.revenue > 0 ? pmN.revenue : expectedFT;
+  const pmCost = pmN && pmN.costs > 0 ? pmN.costs : (Number(e.monthlyCostManagerRunHome) || 0);
   const selfPT = (Number(e.monthlyCostPartTimeHomeSelf) || 0);
   const mgrPT = (Number(e.monthlyCostPartTimeHomeManagerRun) || 0);
   if(bp&&bp.id.startsWith('enterprise_')){
@@ -785,8 +821,8 @@ function ventureViabilityBaseHtml(S, bp, ev = null) {
   }
   const warn=(mode,takings,cost,manager=false)=>`<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loss risk</strong> · ${mode}${manager?' + manager':''} · Scenario check: if sales match the assumed ${fmt(takings)}/mo, costs run about ${fmt(cost-takings)}/mo higher. Real months vary, and sales may come in higher or lower than this estimate. Profit is unknown until the first month settles. <span title="Assumption, not a prediction. Real revenue varies and a loss reduces your cash." aria-label="Information">ⓘ</span><details><summary>Assumptions and costs</summary>Assumed sales ${fmt(takings)}/mo<br>Wages ${fmt(wages)}/mo · Other ${fmt(mode==='Part-time'?otherPT:other)}/mo${manager?` · Manager ${fmt(managerWage)}/mo`:''}</details></div>`;
   if(selfPT>expectedPT)return warn('Part-time',expectedPT,selfPT);
-  const mgrRun=Number(e.monthlyCostManagerRunHome)||0;
-  if(mgrRun>expectedFT)return warn('Part-time',expectedFT,mgrRun,true);
+  const mgrRun=pmCost;
+  if(mgrRun>pmRev)return warn('Part-time',pmRev,mgrRun,true);
   const selfFT=Number(e.monthlyCostFullTimeHomeSelf)||0;
   if(selfFT>expectedFT)return warn('Full-time',expectedFT,selfFT);
   return '';
@@ -1557,7 +1593,20 @@ function openingRoster(typeId){
    reference crew or a per-head figure for such a trade reads THIS function. Other trades keep floorReferenceAreaFor; the
    legacy crew call below is not changed for them, because it would move booked months. */
 export function floorModelledAreaFor(S, bp) {
-  return (bp && bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id))) ? REFERENCE_ROTA_AREA : floorReferenceAreaFor(S, bp);
+  if (!bp || bp.demandFromFloor !== true || FOOTFALL_TRADES.has(String(bp.id))) return floorReferenceAreaFor(S, bp);
+  /* v786 - THE ROW IS THE MONTH OF THE UNIT THE TRADE OPENS IN, CAPPED AT THE ROTA'S 45 m2 REFERENCE. v768 anchored the
+     takings rows at REFERENCE_ROTA_AREA because a shop's row (120,000 EGP) is a shop's month and not a 6 m2 stall's, and
+     that is right for a trade that opens in a shop. It is wrong for a trade whose own opening unit is the pitch it is named
+     for: the fruit stall opens in a 6 m2 market stall, so v783b's single 45 m2 anchor priced its 55,000 EGP row as a 45 m2
+     shop's month, and at the only unit it can stand in the stall took 4,073 against the pitch's own 5,286 of rent - the
+     launch card opened a crate-and-awning stall at a 6,478 loss in Egypt 2024, and 358 of takings against 450 of rent in
+     1998. The anchor is the area of the unit the trade opens in (launchUnitFor), capped at the 45 m2 reference so a trade
+     that opens in a neighbourhood shop keeps the shop's month v768 measured. At the anchor the factor is 1, so a stall's
+     first month is its own row again and every rung above it scales from there. Launch-only, as v682 was: a booked month
+     keeps the takings it has. */
+  let own = 0;
+  try { const u = launchUnitFor(S, bp.id, null, S.city); own = Number(u && u.areaM2) || 0; } catch (_) { own = 0; }
+  return own > 0 ? Math.min(REFERENCE_ROTA_AREA, own) : REFERENCE_ROTA_AREA;
 }
 export function floorReferenceAreaFor(S, bp) {
   try {
@@ -2900,7 +2949,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        by side has to be able to tell */
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
-    revenue, floorCapacity, turnedAway, capacity: (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) ? shopCapacityV782(S, biz) : null, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
+    revenue, floorCapacity, turnedAway, unitCapacity: (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) ? shopCapacityV782(S, biz) : null, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
     variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }
