@@ -16,7 +16,7 @@ const {settleHouseholdMonth}=await import('../src/systems/economyEngine.js');
 
 test('the British row is the conservative end of one publisher\'s range', () => {
   const row = itemsPerSqmPerDayFor('gbr');
-  assert.equal(row.kind, 'modelled', 'MODELLED, not sourced');
+  assert.equal(row.kind, 'estimated', 'an estimate, not sourced');
   assert.equal(row.sourced, false, 'and it does not claim to be measured');
   assert.ok(/261 to 607/.test(row.basis), 'the bracket is in the row, not only in a commit message');
   assert.ok(/B&M/.test(row.basis), 'with the publisher named');
@@ -43,7 +43,7 @@ test('a British player gets the converged shop, on a modelled number that says s
   companyAction(s, b, 'open');
   for (let m = 0; m < 13; m++) { s.month = (m % 12) + 1; companyAction(s, b, 'order', 'full'); settleHouseholdMonth(s); }
   assert.equal(b.enterprise.shopConvergedV749, true, 'the flag on its own row opens the gate for Britain');
-  assert.equal(itemsPerSqmPerDayFor('gbr').kind, 'modelled', 'and the row still says MODELLED, never SOURCED');
+  assert.equal(itemsPerSqmPerDayFor('gbr').kind, 'estimated', 'and the row still says it is an estimate, never a sourced rate');
   assert.equal(b.lastPL.units, shopItemsPerMonth(b.premises.areaM2, 'gbr'), 'selling what its floor carries');
   assert.ok(b.lastPL.profit > 0, 'and making money on the modelled rate: ' + Math.round(b.lastPL.profit));
 });

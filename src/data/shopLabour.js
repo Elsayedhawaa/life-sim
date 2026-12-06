@@ -56,13 +56,14 @@ export const SALES_PER_LABOUR_HOUR = {
     date: '2019',
     kind: 'sourced',
   },
-  /* BRITAIN IS MODELLED FROM ITS OWN HOUSEHOLD-GOODS TRADE, AND THE BRACKET IS NAMED. Dunelm Group's Annual Report and preliminary
+  /* BRITAIN IS AN ESTIMATE BUILT FROM ITS OWN HOUSEHOLD-GOODS TRADE, AND THE BRACKET IS NAMED. Dunelm Group's Annual Report and preliminary
      results for the 52 weeks to 28 June 2025 give total revenue of 1,771.0 million pounds and around 12,000 colleagues - 147,583
      pounds of sales a person, 70.95 pounds of takings an hour over a 2,080-hour year. That is the right trade: a household-goods
      retailer, not a grocer. Tesco's Annual Report 2025 gives 63.6bn of group sales and more than 340,000 colleagues, which is 90
      pounds an hour, and it is the ceiling rather than the middle because food turns faster than furnishings; it corroborates the
-     order of magnitude and is not used as the rate. MODELLED, not SOURCED: one retailer's own accounts, in the trade, at the
-     conservative end of a 70.95 to 90 bracket.
+     order of magnitude and is not used as the rate. AN ESTIMATE, not SOURCED: one retailer's own accounts, in the trade, at the
+     conservative end of a 70.95 to 90 bracket. v764: the tag a player reads is "An estimate:", and the three kinds are named
+     above SALES_PER_LABOUR_HOUR.
      https://corporate.dunelm.com/media/a05ozxqe/dunelm-fy25-prelim-results-final.pdf
      https://www.tescoplc.com/media/ky0bfwpo/tesco_ar25_interactive.pdf */
   gbr: {

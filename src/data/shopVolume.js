@@ -32,19 +32,20 @@ export const ITEMS_PER_SQM_PER_DAY = {
      https://www.slantcre.com/data/retail-benchmarks (compiling CoStar, Q3 2023 - Q2 2024)
      https://www.sec.gov/Archives/edgar/data/29534/000155837025003413/dg-20250131x10k.htm */
   usa: { rate: 300 * 10.7639 / 12 / SHOP_DAYS_PER_MONTH / 0.82, basis: 'CoStar retail benchmark Q3 2023-Q2 2024: a dollar store and a home goods store both take 300 dollars of sales per square foot a year (specialty retail 325). 3,229.17 a square metre a year, 269.10 a month, 8.97 a day, 10.94 items at the catalogue\'s 82-cent item. Cross-checked against Dollar General\'s 10-K: 40.6bn of sales over about 20,000 stores of 7,500 sq ft is 271 a square foot a year.', source: 'https://www.slantcre.com/data/retail-benchmarks', date: '2023-07 to 2024-06', sourced: true, kind: 'sourced' },
-  /* v755 - BRITAIN IS MODELLED, NOT SOURCED, AND THE WORD IS THE POINT. One publisher, two trades: B&M's Annual Report 2025
+  /* v755 - BRITAIN IS AN ESTIMATE, NOT SOURCED, AND THE WORD IS THE POINT. One publisher, two trades: B&M's Annual Report 2025
      gives 5.6bn of Group revenue against about 21,500 thousand square feet of average retail selling space, which is 261 pounds
      a square foot a year, and gives its Heron arm separately at 546m across stores averaging 3,000 square feet, which is 607.
      The small-format figure is frozen food at our shop's size; the group figure is household goods at four times it. They cannot
-     both describe a 250 square metre household-goods shop, so the row takes the conservative end and says MODELLED rather than
-     SOURCED, because a labelled estimate is honest and a pick is not. Bracket: 261 to 607 pounds a square foot a year.
+     both describe a 250 square metre household-goods shop, so the row takes the conservative end and says it is an estimate rather than a
+     sourced rate, because a labelled estimate is honest and a pick is not. Bracket: 261 to 607 pounds a square foot a year.
      https://www.bandmretail.com/~/media/Files/B/Bmstores-Corp/documents/investors/company-meetings/agm/2025/bm-ar-and-accounts-2025.pdf */
-  /* v763 - MODELLED, AND IT CONVERGES BY ITS OWN FLAG. v762 closed Britain on the rule that an estimate cannot decide whether a
+  /* v763 - AN ESTIMATE, AND IT CONVERGES BY ITS OWN FLAG. v762 closed Britain on the rule that an estimate cannot decide whether a
      country's shop exists; measured, the month Britain kept was worse - 7,540 items for 4,826 of takings against a 6,000 rent, a loss
      of 14,691 a month. The old British month priced an item at 64 pence where America's old month priced one at 46 dollars, which is
      why it bled. So the row converges on its own named flag rather than on the general rule, and the next country inherits nothing
      until its own row says so. 261 is a frozen-food store of Heron's size and 607 is a household-goods group four times our floor -
-     one publisher, two trades, neither of them ours; the conservative end is taken and labelled MODELLED. */
+     one publisher, two trades, neither of them ours; the conservative end is taken and labelled an estimate. v764: the tag a
+     player reads is "An estimate:", and the three kinds are named above ITEMS_PER_SQM_PER_DAY. */
   gbr: { rate: 261 * 10.7639 / 365 / 0.64, converge: true, basis: 'An estimate: B&M Annual Report 2025, 261 pounds of sales a square foot a year - the conservative end of one publisher\'s own range, 261 to 607 (the group average of 5.6bn over about 21,500 thousand square feet, against Heron\'s 546m across stores averaging 3,000 square feet). 2,809.37 a square metre a year, 7.70 a day, 12.03 items at the catalogue\'s 64-penny item. Not a measured British rate.', source: 'https://www.bandmretail.com/~/media/Files/B/Bmstores-Corp/documents/investors/company-meetings/agm/2025/bm-ar-and-accounts-2025.pdf', date: 'FY25, 52 weeks to 29 March 2025', sourced: false, kind: 'estimated' },
   /* v756 - GERMANY IS SOURCED, TWO ROUTES. Route one: HDE's own sales-area series puts Germany's retail sales area at 124.8
      million square metres in 2025, and HDE's turnover series puts in-store retail at 591.4 billion euros the same year - 4,739

@@ -43,7 +43,7 @@ test('every labour rate follows from the figures its basis names', () => {
   const gbr = SALES_PER_LABOUR_HOUR.gbr;
   assert.equal(Math.round(gbr.rate * 100) / 100, Math.round(1771.0e6 / 12000 / HOURS_PER_FULL_TIME_YEAR * 100) / 100,
     'the British rate is Dunelm\'s FY25 revenue over its 12,000 colleagues over a 2,080-hour year');
-  assert.equal(gbr.kind, 'modelled', 'and it says it is modelled, not sourced: one retailer, at the conservative end');
+  assert.equal(gbr.kind, 'estimated', 'and it says it is an estimate, not sourced: one retailer, at the conservative end');
   const deu = SALES_PER_LABOUR_HOUR.deu;
   assert.equal(Math.round(deu.rate * 100) / 100, Math.round((165000 / priceFactor('deu', 2019)) / HOURS_PER_FULL_TIME_YEAR * 100) / 100,
     'the German rate is 165,000 euros of 2019 money lifted to 2026 and divided by a 2,080-hour year');
@@ -52,7 +52,7 @@ test('every labour rate follows from the figures its basis names', () => {
     assert.match(row.source, /^https:\/\//, `${country} names where its figures came from`);
     assert.match(row.basis, /\d/, `${country} states its arithmetic in words`);
     assert.match(row.date, /\d{4}/, `${country} carries the year of its figures`);
-    assert.ok(['sourced', 'modelled'].includes(row.kind), `${country} says whether it is sourced or modelled`);
+    assert.ok(['sourced', 'estimated'].includes(row.kind), `${country} says whether it is sourced or an estimate`);
   }
 });
 
