@@ -9,14 +9,17 @@ for(const[sector,p]of Object.entries(COMPANY_SECTORS)){const S=createNewLifeStat
 const cycleLen=p.cycle?(sector==='construction'?(CONSTRUCTION_CYCLE[Number(t.niche)||0]||p.cycle):p.cycle):0;const months=cycleLen||(p.stock?2:1);let totalRev=0;for(let i=0;i<months;i++){S.month++;if(S.month>12){S.month=1;S.year++;}pl=computeBusinessMonthFull(S,b);assert.equal(pl.revenue,pl.units*pl.price);/* v716 RE-CUT, once, against the arithmetic the cost stack landed on. The old identity was wages + rent + manager + fixed +
        variableCost + inventoryCost, and it stopped being the month's arithmetic in two steps: v712 added the employer's
        statutory contribution to the month (burden), and v714/v716 replaced the flat overhead and the input cost of a facility
-       trade with the sourced stack lines. The month has always added its costs as wages + rent + manager + other, so the
+       trade with the sourced stack lines. The month adds its costs as wages + rent + manager + other + overheadsTotal (the overhead term since v735), so the
        identity is that one, with `other` spelled the way the month spells it: the stack lines plus burden plus inventory for
        a stacked facility, and fixed plus variable plus inventory plus burden for everything else. */
       const other=pl.facilityLines?(pl.facilityLines.total+pl.burden+pl.inventoryCost):(pl.fixed+pl.variableCost+pl.inventoryCost+pl.burden);
       /* v728 - TO HALF A CURRENCY UNIT. The month books costs in whole units while a stock invoice now carries its piastres (a unit
    cost of 3.56 is not charged as 4.00), so the sum of the lines sits a fraction from the posted figure. Half a unit is exactly
    one rounding; a real disagreement of a unit or more still fails. */
-assert.ok(Math.abs(pl.costs-(pl.wages+pl.rent+pl.manager+other))<=0.5,sector+' costs are wages + rent + manager + other to half a unit: '+pl.costs+' against '+(pl.wages+pl.rent+pl.manager+other));assert.equal(pl.net,pl.profit-pl.tax);if(cycleLen&&i<cycleLen-1){assert.equal(pl.revenue,0);assert.ok(pl.variableCost>0);}totalRev+=pl.revenue;const history=b.history.length;assert.equal(computeBusinessMonthFull(S,b),pl);assert.equal(b.history.length,history);}assert.ok(totalRev>0,sector+' no sales');assert.equal(JSON.parse(JSON.stringify(b)).enterprise.sector,sector);console.log(sector,'preparation/core/premises/funding/units-cost-reconciliation/cycle/reload passed');}
+/* v737 - THE COST IDENTITY NOW CARRIES THE OVERHEAD TERM. v735 gave the non-wage lines their own named term in the cost line, so
+   the identity this asserts is wages + rent + manager + other + overheadsTotal, to the same half a unit and no wider. The subject
+   is unchanged: the cost line equals the sum of its named parts. */
+assert.ok(Math.abs(pl.costs-(pl.wages+pl.rent+pl.manager+other+(Number(pl.overheadsTotal)||0)))<=0.5,sector+' costs are wages + rent + manager + other + overheadsTotal to half a unit: '+pl.costs+' against '+(pl.wages+pl.rent+pl.manager+other+(Number(pl.overheadsTotal)||0)));assert.equal(pl.net,pl.profit-pl.tax);if(cycleLen&&i<cycleLen-1){assert.equal(pl.revenue,0);assert.ok(pl.variableCost>0);}totalRev+=pl.revenue;const history=b.history.length;assert.equal(computeBusinessMonthFull(S,b),pl);assert.equal(b.history.length,history);}assert.ok(totalRev>0,sector+' no sales');assert.equal(JSON.parse(JSON.stringify(b)).enterprise.sector,sector);console.log(sector,'preparation/core/premises/funding/units-cost-reconciliation/cycle/reload passed');}
 // Actual household posting: reserve reduces in the business and covers the same
 // operating loss in cash flow. Compare identical worlds with/without reserve.
 const {settleHouseholdMonth}=await import('../src/systems/economyEngine.js');
