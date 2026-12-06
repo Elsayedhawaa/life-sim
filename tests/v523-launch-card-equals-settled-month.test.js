@@ -23,8 +23,11 @@ for (const [seed, type, district] of [[7, 'cafe', 'Heliopolis'], [11, 'cafe', 'H
   const card = bs.renderLaunchScreen(S0, bp, { ['bizLaunchDistrict_' + type]: district });
   const rows = [...card.matchAll(/<div class="bd-way">[\s\S]*?<\/div>/g)].map(m => m[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
   const btns = [...card.matchAll(/<button[^>]*data-action="launch-business"[^>]*>/g)].map(m => m[0]);
-  assert.equal(btns.length, 3, `${type}: three ways on the card`);
+  /* v799e, ruled by the owner: a price that belongs to a person he has not chosen is not a price, so the manager row carries no figure until a manager is picked. The card now offers two priced ways and a chooser, and this test pins that shape end to end. */
+  assert.equal(btns.length, 2, `${type}: two priced ways on the card`);
   assert.equal(rows.length, 3);
+  assert.ok(/Choose a manager/.test(rows[2]), `${type}: the third way is the manager chooser: ${rows[2]}`);
+  assert.ok(!/EGP/.test(rows[2]), `${type}: the manager chooser prints no figure: ${rows[2]}`);
   const settled = [], printed = [];
   btns.forEach((btn, i) => {
     const d = k => { const m = btn.match(new RegExp('data-' + k + '="([^"]*)"')); return m ? m[1] : undefined; };
@@ -55,7 +58,7 @@ for (const [seed, type, district] of [[7, 'cafe', 'Heliopolis'], [11, 'cafe', 'H
     }
     settled.push(net); printed.push(cardNet); checked++;
   });
-  assert.equal(new Set(printed).size, 3, `${type}: the three rows print three different numbers: ${printed}`);
+  assert.equal(new Set(printed).size, 2, `${type}: the two priced rows print two different numbers: ${printed}`);
 }
-assert.equal(checked, 9);
+assert.equal(checked, 6);
 console.log('v523 ok', checked, 'launches, card = settled month to the unit');
