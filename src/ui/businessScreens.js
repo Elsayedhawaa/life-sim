@@ -39,6 +39,7 @@ import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml, roleLabel, trainingCostFor, TRAIN_SKILL_GAIN, NO_STAFF_LINE } from '../systems/businessRoles.js';
+import { shopOwnMoney } from '../systems/businessCatalog.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
 import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
 import { renderBranchesHtml } from '../systems/businessBranches.js';
@@ -1933,15 +1934,22 @@ function branchStaffRowHtml(S, branch, emp, country) {
   const staffId = esc(String(emp && emp.id || ''));
   const kind = emp && emp.request ? String(emp.request.kind || '') : '';
   const wants = kind === 'raise' ? ' · wants a pay review' : kind === 'rest' ? ' · wants time off' : kind === 'training' ? ' · wants training' : '';
-  /* the charge the press makes, in the money it is charged in: the engine converts the course to the household's currency */
-  const trainCost = Math.round(convertCurrency(trainingCostFor(emp), branch.figuresCurrency || branch.country || S.country, S.country, S.year));
+  /* v794 - THE SHOP PAYS FOR ITS OWN TRAINING, IN ITS OWN MONEY. The course is priced in the shop's currency and taken from the
+     shop's own money, so the button quotes the shop's currency on a card that is in the shop's currency, and a shop that cannot
+     afford it says so on the button instead of reaching into the player's wallet. */
+  const bookCur = branch.figuresCurrency || branch.country || S.country;
+  const trainCost = Math.max(0, Math.round(trainingCostFor(emp)));
+  const trainAfford = shopOwnMoney(branch) >= trainCost;
+  const skillNow = Math.round(Number(emp && emp.skill) || 0);
+  const skillNext = Math.min(95, skillNow + TRAIN_SKILL_GAIN);
   const acts = [
     kind === 'raise' ? `<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${bizId}" data-staff="${staffId}" data-accept="yes">Raise 10%</button>` : '',
     `<button class="btn btn-sm" data-action="biz-ops-dayoff" data-biz="${bizId}" data-staff="${staffId}">Give the day off · morale +8</button>`,
-    `<button class="btn btn-sm" data-action="biz-train" data-biz="${bizId}" data-staff="${staffId}" title="Training course: +${TRAIN_SKILL_GAIN} skill, costs ${money(S, trainCost, S.country)}">Train · ${money(S, trainCost, S.country)}</button>`,
+    `<button class="btn btn-sm" data-action="biz-train" data-biz="${bizId}" data-staff="${staffId}" ${trainAfford ? '' : 'disabled'} title="Training course: +${TRAIN_SKILL_GAIN} skill, costs ${money(S, trainCost, bookCur)}${trainAfford ? " from the shop's own money" : ', which the shop cannot pay'}">Train · ${money(S, trainCost, bookCur)}${trainAfford ? '' : ' · the shop cannot pay'}</button>`,
     kind ? `<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${bizId}" data-staff="${staffId}" data-accept="no">Decline request</button>` : ''
   ].filter(Boolean).join('');
-  const trainNote = kind === 'training' ? '<div class="bd-note">Answer with Train · it pays for the course out of your own money.</div>' : '';
+  /* v794 - THE NOTE STATES THE CONSEQUENCE, NOT THE BUTTON TO PRESS. What the course costs, who pays it, and what the person gets. */
+  const trainNote = kind === 'training' ? `<div class="bd-note">The course costs ${money(S, trainCost, bookCur)} from the shop's own money and takes ${esc(emp.name)} from skill ${skillNow} to ${skillNext}.</div>` : '';
   return `<div class="bd-person"><span><strong>${esc(emp.name)}</strong><small>${esc(emp.role || 'staff')}${esc(wants)}</small></span><span class="bd-person-pay">${money(S, emp.wageLocal, country)}</span><div class="bd-person-acts">${acts}${trainNote}</div></div>`;
 }
 
