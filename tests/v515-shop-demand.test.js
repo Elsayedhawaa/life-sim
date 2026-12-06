@@ -38,21 +38,36 @@ const t = shopDemand({ typeId: 'cafe', district: 'Smouha', year: 2026 });
 assert(t.ok && t.ceilingMonthly > 0 && t.poolMonthly > t.ceilingMonthly);
 const refusedPlace = setBusinessDistrict(s, biz, 'Maadi');
 assert(!refusedPlace.ok, 'a Cairo district is refused for an Alexandria shop');
-/* v532: placing a traded shop in a district is previewed and confirmed, like a move */
-const dAsk = setBusinessDistrict(s, biz, 'Smouha');
-assert.equal(dAsk.needsMoveConfirm, true);
-assert(setBusinessDistrict(s, biz, 'Smouha', { confirmedMove: true }).ok);
+/* v764 (parent ruling, 6 Dec 2026): A FIRST PLACEMENT IS NOT A MOVE. The shop has no street on record, so placing it sets
+   the street and reprices the rent from next month, charges no fit-out and loses no month of trade, once per shop, and it
+   does not ask for a confirmation it does not need. v532's preview belongs to a real move, asserted on one below. */
+const cashBefore = Number(s.money.cash) || 0;
+const moveIdxBefore = Number(biz.premises.moveMonthIdx) || 0;
+const placeAsk = setBusinessDistrict(s, biz, 'Smouha');
+assert(placeAsk.ok, 'the first placement goes through: ' + placeAsk.msg);
+assert.equal(placeAsk.needsMoveConfirm, undefined, 'a first placement does not ask for confirmation');
 assert.equal(biz.premises.district, 'Smouha');
-/* v557: a move costs a fit-out and one month trades nothing. v572: that month is the month AFTER the move, which is the
-   month the move preview tells him about, so the month he taps in still trades and the next one does not. */
-assert.equal(Math.round(month(s, biz, 5).revenue), 0, 'the fitted-out month trades nothing');
-const placed = month(s, biz, 6);
-assert(placed.districtCeiling && placed.districtCeiling.district === 'Smouha', 'ceiling record present');
+assert.equal(Number(s.money.cash) || 0, cashBefore, 'a first placement charges no fit-out');
+assert.equal(Number(biz.premises.moveMonthIdx) || 0, moveIdxBefore, 'a first placement marks no new fitted-out month');
+/* v557: a move costs a fit-out and one month trades nothing; v572: that month is the month AFTER the move, so the month he
+   taps in still trades. A first placement loses no month: the month after it trades. */
+assert(Math.round(month(s, biz, 5).revenue) > 0, 'the month after a first placement still trades');
+/* v532: a REAL MOVE, off a street he already chose, is previewed and confirmed, and carries the fit-out and the lost month. */
+const dAsk = setBusinessDistrict(s, biz, 'Borg El Arab');
+assert.equal(dAsk.needsMoveConfirm, true, 'a move off a street he already chose is confirmed');
+assert(setBusinessDistrict(s, biz, 'Borg El Arab', { confirmedMove: true }).ok);
+assert.equal(biz.premises.district, 'Borg El Arab');
+assert.equal(Math.round(month(s, biz, 6).revenue), 0, 'the fitted-out month trades nothing');
+const placed = month(s, biz, 7);
+assert(placed.districtCeiling && placed.districtCeiling.district === 'Borg El Arab', 'ceiling record present');
 assert(placed.revenue > 0, 'never zero');
 assert(placed.revenue <= placed.districtCeiling.ceiling * 1.02 + 1000 || !placed.districtCeiling.limited);
 console.log('CAFE chain', plain.revenue, 'placed', placed.revenue, JSON.stringify(placed.districtCeiling));
 // a small district holds the shop to its ceiling, through the whole monthly pipeline
-assert(setBusinessDistrict(s, biz, 'Borg El Arab', { confirmedMove: true }).ok);
+/* v764: pressing Place it on the street the shop already stands on changes nothing and charges nothing - it is not a move. */
+const sameStreet = setBusinessDistrict(s, biz, 'Borg El Arab', { confirmedMove: true });
+assert(sameStreet.ok, 'the street it already stands on is accepted without a charge: ' + sameStreet.msg);
+assert.equal(biz.premises.district, 'Borg El Arab');
 /* v572: the fitted-out month is the month after the move, so it is the only month here that trades nothing */
 const fitOut = Number(biz.premises.moveMonthIdx);
 for (let i = 0; i < 6; i++) { s.month = 5 + (i % 6); if (s.year * 12 + s.month === fitOut) continue; delete biz.receivables; biz.retainedCash = 2000000; biz.capitalInvested = Math.max(Number(biz.capitalInvested) || 0, 2000000); stockUp(); const r = computeBusinessMonth(s, biz); assert(r.districtCeiling && r.revenue > 0); assert(r.revenue <= r.districtCeiling.ceiling, 'never past the ceiling: ' + r.revenue + ' vs ' + r.districtCeiling.ceiling); }
