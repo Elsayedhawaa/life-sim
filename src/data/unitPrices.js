@@ -14,6 +14,14 @@ export const UNIT_PRICES = {
     usa: { unit: 'cafe order', price: 8.47, basis: 'average ticket at an independent coffee shop, 8.47 in 2026 against 7.82 the year before (a single stated figure; Dojo\'s band of 7.81 to 12.00 brackets it and its 6.80 average spend sits below it)', date: '2026-08-12', source: 'Roastworthy, coffee shop statistics 2026, citing the joe.coffee network of 64,697 independent shops', url: 'https://roastworthy.coffee/coffee-shop-statistics/', minutes: 2 },
     egy: { unit: 'cafe order', price: 142, basis: 'typical order at the Cairo and Alexandria specialty cafes the index names: 110, 120, 135, 142, 150, 165 and 175 EGP, at the median', date: '2026-10-27', source: 'EatNow, a specialty coffee in Cairo now costs EGP 95', url: 'https://geteatnow.app/blog/a-specialty-coffee-in-cairo-now-costs-egp-95', minutes: 2 },
   },
+  /* v743 - THE RETAIL ROWS ARE THE WRONG POPULATION FOR THIS SHOP, AND THE CATALOGUE IS THE MODEL.
+     The retail venture in ventureCatalog sells eight household consumables - laundry liquid, dishwashing liquid, paper towel, toilet
+     tissue, hand soap, bin-bag rolls, storage containers, cleaning cloths - at USD 2026 prices from 0.45 to 1.70, weighted to a
+     mean of 0.815 an item against a mean cost of 0.531, a 34.9 per cent gross margin over 10,305 items a month. The sourced
+     basket rows below are a convenience basket's average ITEM, 4.22 in Britain and 3.66 in America: four to five times the price
+     of the thing this shop actually sells. Wiring them would not source the shop's price, it would replace a coherent catalogue
+     with a different trade's average - the specialty-cafe fault in a new dress. The rows stay as data marked wired:false, and the
+     comment is here so nobody wires them later believing the shop was unsourced.
   /* v742 - THE RETAIL ROWS ARE NOT WIRED YET, AND THE MEASUREMENT IS WHY. Applying 4.22 as a shop's price while its item cost
      still came from the old formula took a British shop from -231 a month to -7,276 and an American one from 2,239 to -12,054:
      a price six times lower against a cost that had not moved is not a correction, it is half a pair. A unit row is a price AND

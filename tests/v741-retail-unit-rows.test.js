@@ -20,3 +20,21 @@ assert.equal(unitPriceFor('retail', 'egy'), null, 'Egypt has no published basket
 assert.equal(unitPriceFor('retail', 'deu'), null, 'and neither does Germany');
 for (const row of unitPriceRows()) assert.ok(five(row), 'every unit price row carries its five facts: ' + row.sector + ' ' + row.country);
 console.log('ok v741 retail unit rows');
+
+/* v743 - AND THE ROW IS THE WRONG POPULATION FOR THIS SHOP, WHICH IS WHY IT IS NOT WIRED.
+   The retail venture's catalogue sells eight household consumables at a weighted 0.815 an item against a 0.531 cost, a 34.9 per
+   cent gross margin. A convenience basket's average item is four to five times that, so the sourced row documents a different
+   trade rather than this one's price, and the catalogue stays the model. */
+import{VENTURE_CATALOG}from'../src/data/ventureCatalog.js';
+const retail = (VENTURE_CATALOG || []).find(v => v && v.ventureId === 'retail');
+assert.ok(retail && Array.isArray(retail.items) && retail.items.length > 0, 'the retail venture carries its own item catalogue');
+const units = retail.items.reduce((n, it) => n + (Number(it.baselineUnitsPerMonth) || 0), 0);
+const meanPrice = retail.items.reduce((n, it) => n + it.priceUsd2026 * it.baselineUnitsPerMonth, 0) / units;
+const meanCost = retail.items.reduce((n, it) => n + it.unitCostUsd2026 * it.baselineUnitsPerMonth, 0) / units;
+assert.ok(meanPrice > 0.7 && meanPrice < 0.95, 'the catalogue item averages under a dollar: ' + meanPrice.toFixed(3));
+assert.ok(1 - meanCost / meanPrice > 0.3, 'at a gross margin above thirty per cent: ' + (100 * (1 - meanCost / meanPrice)).toFixed(1));
+for (const c of ['gbr', 'usa']) {
+  const row = unitPriceFor('retail', c);
+  assert.ok(row.price > meanPrice * 3, c + ': and the sourced basket item is several times this shop\'s item, so the row is a different trade (' + row.price + ' against ' + meanPrice.toFixed(2) + ')');
+  assert.equal(row.wired, false, c + ': which is why it is not wired');
+}
