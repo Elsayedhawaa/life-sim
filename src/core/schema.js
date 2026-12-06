@@ -272,7 +272,7 @@ export function createNewLifeState(opts = {}) {
         : 'apartment',
       monthlyRent: 0,
       landlordStrictness: 50,
-      properties: [],       // { id, catalogId, name, shape, finishing, furnishedRooms:{}, upgrades:[], country, city, rooms, areaM2, nativeValue, valueLocal, rentedOut, nativeMonthlyRent, installmentRemaining, nativeInstallmentRemaining, nativeMonthlyInstallment, monthsLeft }
+      properties: [],       // { id, catalogId, name, shape, finishing, furnishedRooms:{}, upgrades:[], country, city, rooms, areaM2, nativeValue, valueInPlayerMoney, rentedOut, nativeMonthlyRent, installmentRemaining, nativeInstallmentRemaining, nativeMonthlyInstallment, monthsLeft }
       lands: [],            // { id, catalogId, name, country, city, areaM2, nativeValue, buildProject: null | { typeId, label, shape, finishId, monthsLeft, totalMonths, progressPct } }
       staff: []             // { id, roleKey, name, monthlyCostLocal }
     },
@@ -1406,7 +1406,7 @@ export function netWorthLines(S) {
   }
   for (const prop of S.housing.properties) {
     /* GAME DESIGN: the unaccrued mark-up of an instalment plan is a future cost paid through the instalments, not a debt today. installmentMarkupShare (set at purchase, 0 on old saves) is its share of the remaining balance. */
-    const equity = (Number(prop.valueLocal) || 0) - Math.max(0,Number(prop.installmentRemaining)||0) * (1 - Math.min(0.9, Math.max(0, Number(prop.installmentMarkupShare) || 0)));
+    const equity = (Number(prop.valueInPlayerMoney) || 0) - Math.max(0,Number(prop.installmentRemaining)||0) * (1 - Math.min(0.9, Math.max(0, Number(prop.installmentMarkupShare) || 0)));
     put('home:' + prop.id, prop.name || 'A home', equity);
   }
   for (const land of (S.housing.lands || [])) {
@@ -2139,7 +2139,7 @@ export function repairPersonRecords(S) {
    (opts.deferNotice) and calls announcePropertyReprice when every repair is done; every other caller keeps the immediate line.
    The pending figure lives in a WeakMap, never on the save, so a save written between the two steps cannot carry it. */
 const pendingPropertyReprice = new WeakMap();
-function propertyValueSum(S) { return ((S.housing && S.housing.properties) || []).reduce((n, p) => n + (Number(p && p.valueLocal) || 0), 0); }
+function propertyValueSum(S) { return ((S.housing && S.housing.properties) || []).reduce((n, p) => n + (Number(p && p.valueInPlayerMoney) || 0), 0); }
 /* Each home follows its own country's history, so the line names the countries the homes are in, not the household's. */
 function propertyCountriesPhrase(S) {
   const ids = [...new Set(((S.housing && S.housing.properties) || []).map(p => (p && p.country) || S.country))];

@@ -22,7 +22,7 @@ function life() {
 function emptyHome(S, country, rentNative) {
   const p = {
     id: 'prop_' + country, name: country === 'gbr' ? 'New Town Georgian Terrace' : 'Katameya Villa', shape: 'terrace',
-    country, city: country === 'gbr' ? 'London' : 'Cairo', valueLocal: 2490197, nativeValue: 2490197,
+    country, city: country === 'gbr' ? 'London' : 'Cairo', valueInPlayerMoney: 2490197, nativeValue: 2490197,
     nativeMonthlyRent: rentNative, rentedOut: true, tenantMode: 'long_term', conditionPct: 32, areaM2: 120, rooms: 5,
     landlord: { tenant: null, deposit: { months: 0, amountLocal: 0, held: false }, lease: { termMonths: 12, monthsLeft: 12, count: 0 }, damage: [], pendingMoves: [] }
   };

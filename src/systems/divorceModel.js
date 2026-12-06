@@ -23,7 +23,7 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
   if(!prenup){
     S.housing.properties=(S.housing.properties||[]).filter(p=>{
       if(baseline?.propertyIds?.includes(p.id))return true;
-      const value=Math.max(0,Number(p.valueLocal)||convertCurrency(p.nativeValue||0,p.country||S.country,S.country,S.year));
+      const value=Math.max(0,Number(p.valueInPlayerMoney)||convertCurrency(p.nativeValue||0,p.country||S.country,S.country,S.year));
       const debt=p.nativeInstallmentRemaining!=null?convertCurrency(p.nativeInstallmentRemaining,p.country||S.country,S.country,S.year):Number(p.installmentRemaining)||0;
       if(assetMode==='buyout'){buyoutEquity+=Math.max(0,value-debt);kept.push({id:p.id,name:p.name,country:p.country,value,debt,kind:'property'});return true;}
       const closingFee=Math.round(value*.025);assetProceeds+=value-closingFee-debt;sold.push({id:p.id,name:p.name,country:p.country,value,debt,closingFee,kind:'property'});
@@ -123,7 +123,7 @@ export function completeSupportReviews(S){
 export function divorceBuyoutRequired(S,spouseId){
  const couple=getCoupleForSpouse(S,spouseId);
  const base=couple?.assetBaseline;
- const homes=(S.housing.properties||[]).filter(p=>!base?.propertyIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,(p.valueLocal||0)-(p.installmentRemaining||0)),0);
+ const homes=(S.housing.properties||[]).filter(p=>!base?.propertyIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,(p.valueInPlayerMoney||0)-(p.installmentRemaining||0)),0);
  const cars=(S.cars||[]).filter(p=>!base?.carIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,(p.valueLocal||0)-(S.money.loans||[]).filter(l=>l.carId===p.id).reduce((a,l)=>a+(l.balance||0),0)),0);
  const liquid=Math.max(0,S.money.cash+S.money.savings-(base?convertCurrency(base.liquid,base.country,S.country,S.year):0));
  return Math.ceil((homes+cars+liquid)*.5)+eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest,S.country,S.year);

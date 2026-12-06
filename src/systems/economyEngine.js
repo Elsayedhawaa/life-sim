@@ -521,7 +521,7 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     hasGarden: spec.hasGarden === true,
     hasPool: spec.hasPool === true,
     nativeValue: spec.nativeValue,
-    valueLocal: Math.round(convertCurrency(spec.nativeValue, spec.country, S.country, S.year)),
+    valueInPlayerMoney: Math.round(convertCurrency(spec.nativeValue, spec.country, S.country, S.year)),
     valueYear: S.year, /* v518 - the year this home's money is in, so its value follows the house-price curve from here */
     nativeMonthlyRent: spec.nativeMonthlyRent || 0,
     rentedOut: !(opts.moveIn !== false && spec.country === S.country),
@@ -600,13 +600,13 @@ export function tickAssetsAnnually(S) {
        value, so it says so. */
     const label = housingMarketLabel(realGain);
     prop.lastMarketChange={year:S.year,realChange:Math.round(realGain*1000)/1000,label};
-    const oldValue = Math.round(Number(prop.valueLocal) || 0);
+    const oldValue = Math.round(Number(prop.valueInPlayerMoney) || 0);
     const fxBefore = convertCurrency(1, pCountry, S.country, S.year - 1), fxNow = convertCurrency(1, pCountry, S.country, S.year);
     const fxMove = pCountry === S.country || !fxBefore ? 0 : fxNow / fxBefore - 1;
     if(prop.ruralCabin){const ratio=eraLocalCost(10000,pCountry,S.year)/eraLocalCost(10000,pCountry,S.year-1);prop.annualTaxNative=Math.round((prop.annualTaxNative||0)*ratio);prop.annualInsuranceNative=Math.round((prop.annualInsuranceNative||0)*ratio);}
     setPropertyValueLocal(S, prop);
     /* Every move of a home's value is said, in the shape the rent lines use: old figure, new figure, percentage, reason. */
-    const newValue = Math.round(Number(prop.valueLocal) || 0);
+    const newValue = Math.round(Number(prop.valueInPlayerMoney) || 0);
     if (oldValue > 0 && newValue !== oldValue) {
       const pct = x => `${x >= 0 ? '+' : '-'}${Math.abs(x * 100).toFixed(1)}%`;
       const reasons = [`${getCountry(pCountry).name} house prices ${hInf >= 0 ? 'rose' : 'fell'} ${Math.abs(hInf * 100).toFixed(1)}% in ${S.year}`];
@@ -1076,7 +1076,7 @@ function settleHouseholdMonthRows(S) {
   if (S) refillSocialEnergy(S); /* v2.15 W3 */
   if (!S || S.player.age < 18) return;
 
-  /* P4(a) - THE RENT EACH LET HOME IS CHARGING AS THE MONTH OPENS, taken before this settlement rewrites valueLocal from nativeValue
+  /* P4(a) - THE RENT EACH LET HOME IS CHARGING AS THE MONTH OPENS, taken before this settlement rewrites valueInPlayerMoney from nativeValue
      and the market rent moves with it. A lease from an older save that carries no signed rent is frozen at this figure, so the rent
      the player was being charged last month is the rent the lease holds - not the market figure this month's turn happens to price. */
   const rentInForceOpen = new Map();
@@ -1559,7 +1559,7 @@ function settleHouseholdMonthRows(S) {
 
   /* 8. RENTAL INCOME & PROPERTY INSTALLMENTS (AQSAT / MORTGAGES) */
   for (const prop of S.housing.properties) {
-    /* v675 - NO BARE CONVERSION HERE ANY MORE. This line rewrote valueLocal from nativeValue with no house-price index and
+    /* v675 - NO BARE CONVERSION HERE ANY MORE. This line rewrote valueInPlayerMoney from nativeValue with no house-price index and
        no improvements, so for the length of one settlement the field held a number no model produced, and the landlord
        tick at the end of this same loop quietly repaired it. Every reader in that window, a save included, saw the wrong
        figure. The load path reprices every home (schema.js) and the tick's own writer keeps it current, so the write is
@@ -1644,7 +1644,7 @@ function settleHouseholdMonthRows(S) {
           debtMissedWarning(S, `missed_inst_${prop.id}`, `Second Missed Instalment, ${prop.name}`,
             `You have missed two monthly instalments on ${prop.name}. One more missed payment and the lender will foreclose and auction the property.`);
         } else if (prop.missedMonths >= 3) {
-          const auctionValue = Math.round(prop.valueLocal * 0.70);
+          const auctionValue = Math.round(prop.valueInPlayerMoney * 0.70);
           const shortfall = Math.max(0, prop.installmentRemaining - auctionValue);
           const surplus = Math.max(0, auctionValue - prop.installmentRemaining);
           S.housing.properties = S.housing.properties.filter(x => x.id !== prop.id);
@@ -1736,7 +1736,7 @@ function settleHouseholdMonthRows(S) {
   } else if(S.housing.mode==='parents'&&S.player.age>=24)S.housing.familyBoardMonthly=0;
 
   for(const p of S.housing.properties||[])if(p.ruralCabin){
-    const costs=(Number(p.annualTaxNative)||0)+(Number(p.annualInsuranceNative)||0)+(Number(p.valueLocal)>0?convertCurrency(Number(p.valueLocal),S.country,p.country||S.country,S.year):(Number(p.nativeValue)||0))*(p.maintenanceRate||.03);
+    const costs=(Number(p.annualTaxNative)||0)+(Number(p.annualInsuranceNative)||0)+(Number(p.valueInPlayerMoney)>0?convertCurrency(Number(p.valueInPlayerMoney),S.country,p.country||S.country,S.year):(Number(p.nativeValue)||0))*(p.maintenanceRate||.03);
     const monthly=Math.round(convertCurrency(costs/12,p.country,S.country,S.year));netDelta-=monthly;summary.housing+=monthly;
   }
 

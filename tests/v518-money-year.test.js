@@ -21,12 +21,12 @@ const bought = buyProperty(s, item.id, 'egy', false, false);
 assert(bought.ok, 'buy: ' + bought.msg);
 const prop = s.housing.properties.slice(-1)[0];
 assert.equal(prop.valueYear, 2026, 'the home records the year its money is in');
-const atPurchase = prop.valueLocal;
+const atPurchase = prop.valueInPlayerMoney;
 
 // twelve months of the real landlord tick: the number on the card must not move because of the stamp
 for (let m = 1; m <= 12; m++) { s.month = m; tickLandlordMonth(s, prop); }
-assert(Math.abs(prop.valueLocal - atPurchase) / atPurchase < 0.06,
-  `a home bought this year does not jump on the tick: ${atPurchase} -> ${prop.valueLocal}`);
+assert(Math.abs(prop.valueInPlayerMoney - atPurchase) / atPurchase < 0.06,
+  `a home bought this year does not jump on the tick: ${atPurchase} -> ${prop.valueInPlayerMoney}`);
 
 // played forward to 2035 the value follows the country's own house-price curve
 s.year = 2035; s.month = 1; tickLandlordMonth(s, prop);
@@ -34,9 +34,9 @@ s.year = 2035; s.month = 1; tickLandlordMonth(s, prop);
 tickAssetsAnnually(s);
 /* e16c89e9: the district index feeds rent only; capital value follows the house-price curve alone, in the year's money. */
 const expected = atPurchase * (housePriceFactor('egy', 2035) / housePriceFactor('egy', 2026));
-assert(Math.abs(prop.valueLocal - expected) / expected < 0.03,
-  `the value follows the house curve: ${prop.valueLocal} against ${Math.round(expected)}`);
-assert(prop.valueLocal > atPurchase * 2, `a 2026 home is worth more than twice as much in 2035: ${atPurchase} -> ${prop.valueLocal}`);
+assert(Math.abs(prop.valueInPlayerMoney - expected) / expected < 0.03,
+  `the value follows the house curve: ${prop.valueInPlayerMoney} against ${Math.round(expected)}`);
+assert(prop.valueInPlayerMoney > atPurchase * 2, `a 2026 home is worth more than twice as much in 2035: ${atPurchase} -> ${prop.valueInPlayerMoney}`);
 
 // and the sale pays it, not the 2026 figure
 const cashBefore = s.money.cash;
@@ -52,10 +52,10 @@ const bought2 = buyProperty(s2, item.id, 'egy', false, false);
 assert(bought2.ok);
 const old = s2.housing.properties.slice(-1)[0];
 delete old.valueYear; delete old.valueBaseLocal;
-const legacy = old.valueLocal;
+const legacy = old.valueInPlayerMoney;
 tickLandlordMonth(s2, old);
 assert.equal(old.valueYear, 2032, 'the clock starts at the year it is first seen');
-assert(Math.abs(old.valueLocal - legacy) / legacy < 0.06, `no jump on load: ${legacy} -> ${old.valueLocal}`);
+assert(Math.abs(old.valueInPlayerMoney - legacy) / legacy < 0.06, `no jump on load: ${legacy} -> ${old.valueInPlayerMoney}`);
 
 /* --- 2. BUSINESS CAPITAL: the figure is money from the year it went in --- */
 const biz = { id: 'b1', name: 'Harbour cafe', capitalInvested: 100000, retainedCash: 0, staff: [], country: 'egy', foundedYear: 2026, capitalYear: 2026 };

@@ -10,11 +10,11 @@ for (let y = 1991; y < 2012 && !year; y++) if (housePriceFactor('jpn', y) < hous
 assert.ok(year, 'a Japanese year with a falling index exists');
 const s = createNewLifeState({ country: 'jpn', seed: 7 }); ensureExtendedState(s);
 s.year = year - 1;
-s.housing.properties = [{ id: 'house', name: 'House', country: 'jpn', nativeValue: 100000000, valueYear: year - 1, valueLocal: 0, nativeMonthlyRent: 0 }];
+s.housing.properties = [{ id: 'house', name: 'House', country: 'jpn', nativeValue: 100000000, valueYear: year - 1, valueInPlayerMoney: 0, nativeMonthlyRent: 0 }];
 setPropertyValueLocal(s, s.housing.properties[0]);
-const was = s.housing.properties[0].valueLocal; s.year = year;
+const was = s.housing.properties[0].valueInPlayerMoney; s.year = year;
 tickAssetsAnnually(s);
-const now = s.housing.properties[0].valueLocal;
+const now = s.housing.properties[0].valueInPlayerMoney;
 assert.ok(now < was, 'the value fell in a year the index fell');
 assert.ok(Math.abs(now / was - housePriceFactor('jpn', year) / housePriceFactor('jpn', year - 1)) < 0.001, 'by the index, no more, no less');
 console.log('Index-driven downturn produces actual property loss.');

@@ -1,6 +1,6 @@
 /* ============================================================================
    ONE OWNER FOR WHAT A HOME IS WORTH.
-   Six places used to write prop.valueLocal with two different formulas: some
+   Six places used to write prop.valueInPlayerMoney with two different formulas: some
    repriced from the native price, some grew the local figure from the district
    index and never touched the native price, one copied a premises quote. The
    number depended on the order things happened to you, so Real Estate, net
@@ -22,19 +22,33 @@ export function propertyValueLocal(S, prop) {
   const cid = prop.country || S.country;
   const native = Number(prop.nativeValue) || 0;
   const improvements = Number(prop.improvementNative) || 0;
-  if (native <= 0) return Math.max(0, Math.round(Number(prop.valueLocal) || 0));
+  if (native <= 0) return Math.max(0, Math.round(Number(prop.valueInPlayerMoney) || 0));
   const from = Number(prop.valueYear) || S.year;
   const factor = from === S.year ? 1 : (housePriceFactor(cid, S.year) || 1) / (housePriceFactor(cid, from) || 1);
   const market = Math.round(native * factor);
   return Math.round(convertCurrency(market + improvements, cid, S.country, S.year));
 }
 
+/* v766 - THE OLD NAME IS MOVED ACROSS ONCE, AND THE FIGURE CONVERTS NOWHERE (parent ruling, 6 Dec 2026). A home's value is what
+   it is worth to him, already in his own money, so this is a rename and not a change of basis: the number he had is the number he
+   keeps. The old name is deleted in the same pass, and a home already on the new name is left exactly as it stands. */
+export function migrateHomeValueInPlayerMoney(S) {
+  let moved = 0;
+  for (const prop of (S && S.housing && S.housing.properties) || []) {
+    if (!prop || typeof prop !== 'object' || prop.valueLocal === undefined) continue;
+    if (prop.valueInPlayerMoney === undefined) prop.valueInPlayerMoney = Math.round(Number(prop.valueLocal) || 0);
+    delete prop.valueLocal;
+    moved += 1;
+  }
+  return moved;
+}
+
 /* The one writer. Callers change nativeValue or improvementNative, then call this. */
 export function setPropertyValueLocal(S, prop, opts = {}) {
   const v = propertyValueLocal(S, prop);
   if (prop && typeof prop === 'object') {
-    const before = Number(prop.valueLocal) || 0;
-    prop.valueLocal = v;
+    const before = Number(prop.valueInPlayerMoney) || 0;
+    prop.valueInPlayerMoney = v;
     /* v676ab - ONLY A CORRECTION MARKS THE RENT STALE, AND IT SAYS SO AT THE CALL. A renovation, an improvement or a market move
        raises or lowers a home's value honestly: none of them is a correction of a value the game had wrong, and none of them may
        reprice a rent mid-lease (lease-rent-frozen exists because one did). The flag is an argument, defaulting to false, so the next
@@ -51,7 +65,7 @@ export function setPropertyValueLocal(S, prop, opts = {}) {
    so in one line. Nothing else may multiply nativeValue. */
 export function scalePropertyValue(S, prop, mult) {
   const before = propertyValueLocal(S, prop);
-  prop.nativeValue = Math.round((Number(prop.nativeValue) || convertCurrency(Number(prop.valueLocal) || 0, S.country, prop.country || S.country, S.year)) * mult);
+  prop.nativeValue = Math.round((Number(prop.nativeValue) || convertCurrency(Number(prop.valueInPlayerMoney) || 0, S.country, prop.country || S.country, S.year)) * mult);
   const after = setPropertyValueLocal(S, prop);
   return { before, after };
 }

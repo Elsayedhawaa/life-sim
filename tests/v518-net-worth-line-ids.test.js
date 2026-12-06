@@ -10,7 +10,7 @@ const S = sc.createNewLifeState({ country: 'egy', seed: 33, birthYear: 1960 }); 
 S.year = 2089; S.month = 2; S.player.age = 89;
 S.money.cash = 1234567.4; S.money.savings = 7654321.4;
 S.cars = [{ id: 'c1', name: 'Estate wagon', valueLocal: 2000000.4 }, { id: 'c2', name: 'Roadster', valueLocal: 3000000.4 }, { id: 'c2', name: 'Twin of c2', valueLocal: 10.4 }];
-S.housing.properties = [{ id: 'p1', name: 'Family home', valueLocal: 1000000.4 }];
+S.housing.properties = [{ id: 'p1', name: 'Family home', valueInPlayerMoney: 1000000.4 }];
 const lines = sc.netWorthLines(S);
 const byId = Object.fromEntries(lines.map(l => [l.id, l]));
 assert.equal(byId['car:c1'].value, 2000000, 'a car is its own line, rounded once');

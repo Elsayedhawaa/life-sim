@@ -129,7 +129,7 @@ const deed = (id, catalogId, country, areaM2) => ({ id, catalogId, name: 'A plot
   const S = state(54);
   /* A home bought this year does not move under the load reprice, so any movement here would be the plot's. */
   S.housing.properties = [{ id: 'h1', name: 'A flat', country: 'egy', city: 'Cairo', areaM2: 120, shape: 'apartment',
-    rooms: 3, conditionPct: 100, valueYear: S.year, nativeValue: 900000, improvementNative: 0, monthsLeft: 0, valueLocal: 900000 }];
+    rooms: 3, conditionPct: 100, valueYear: S.year, nativeValue: 900000, improvementNative: 0, monthsLeft: 0, valueInPlayerMoney: 900000 }];
   S.housing.lands = [deed('lnd_stale', 'land_nc_5th', 'egy', 500)];
   const land = S.housing.lands[0];
   setLandValueLocal(S, land);

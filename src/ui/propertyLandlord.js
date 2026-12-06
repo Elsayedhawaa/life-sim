@@ -310,7 +310,7 @@ function renderTenantCardHtml(S, prop) {
         </div>`).join('')}
     </div>` : '';
 
-  const maintainCost = Math.max(250, Math.round((Number(prop.valueLocal) || 0) * 0.008));
+  const maintainCost = Math.max(250, Math.round((Number(prop.valueInPlayerMoney) || 0) * 0.008));
   const actions = [];
   if (!t) {
     /* A BUTTON THAT CAN ONLY REFUSE IS WORSE THAN NO BUTTON. With no tenant in the country able to pay this rent, the search
@@ -430,5 +430,5 @@ export function renderLandlordSectionHtml(S) {
 /* Kept for the verify script: the maintenance price the button shows,
    so the UI and the action can never disagree. */
 export function maintainCostLocal(S, prop) {
-  return Math.max(250, Math.round((Number(prop?.valueLocal) || 0) * 0.008));
+  return Math.max(250, Math.round((Number(prop?.valueInPlayerMoney) || 0) * 0.008));
 }

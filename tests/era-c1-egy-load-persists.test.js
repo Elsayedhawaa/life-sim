@@ -15,7 +15,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 const home = () => ({
   id: 'prop_1751', country: 'egy', city: 'Katameya / Eastern Cairo', shape: 'villa', finishing: 'super_lux',
   name: 'Custom-Built Villa (Katameya / Eastern Cairo)', catalogId: 'land_hs_egy_katameya-eastern-cairo',
-  areaM2: 390, indoorM2: 390, plotM2: 400, nativeValue: 11641669, valueLocal: 13056469, valueYear: 1996,
+  areaM2: 390, indoorM2: 390, plotM2: 400, nativeValue: 11641669, valueInPlayerMoney: 13056469, valueYear: 1996,
   valueBaseLocal: 8871112, baseValueLocal: 8871112, conditionPct: 84.9, rentedOut: true,
 });
 const save = () => ({ country: 'egy', year: 1998, month: 5, housing: { properties: [home()], lands: [] }, journal: [], migrations: { v245PpmRebase: true } });
@@ -31,8 +31,8 @@ assert.equal(district.ppm2026, 139445, 'and it is the tag midpoint carried forwa
 const S = load(save());
 const p = S.housing.properties[0];
 assert.notEqual(p.nativeValue, 11641669, 'the stored value actually moved');
-assert.equal(p.valueLocal, propertyValueLocal(S, p), 'the card is the value the home is worth');
-assert.equal(p.valueLocal, p.nativeValue, 'and the card is the stored figure, not that figure grown a second time from valueYear');
+assert.equal(p.valueInPlayerMoney, propertyValueLocal(S, p), 'the card is the value the home is worth');
+assert.equal(p.valueInPlayerMoney, p.nativeValue, 'and the card is the stored figure, not that figure grown a second time from valueYear');
 const finish = FINISHING_TIERS.find((t) => t.id === 'super_lux');
 const shell = Math.round(390 * district.ppm2026 * 0.05763 / 5) * 5;
 assert.ok(Math.abs(p.nativeValue - shell * finish.costMult) < 2000, 'the home is 390 m2 of the district at the catalogue finishing multiplier (got ' + p.nativeValue + ')');
@@ -47,22 +47,22 @@ assert.equal(lines.length, 1, 'one entry for one correction: ' + lines.map((j) =
 const line = String(lines[0].text);
 assert.ok(line.includes('Custom-Built Villa (Katameya / Eastern Cairo)'), 'the entry names the home as the save does: ' + line);
 assert.ok(line.includes(fmt(13056469)), 'it carries the figure his card showed, 13,056,469: ' + line);
-assert.ok(line.includes(fmt(p.valueLocal)), 'and the figure it shows now: ' + line);
+assert.ok(line.includes(fmt(p.valueInPlayerMoney)), 'and the figure it shows now: ' + line);
 assert.ok(!line.includes(fmt(11641669)), 'and never the internal nativeValue his card never showed: ' + line);
 assert.ok(!/balance|nothing is forgiven/i.test(line), 'no balance clause: his debt is zero');
 
 /* 5. THE TEST THAT WOULD HAVE CAUGHT IT: a second load of the same save changes neither the value nor the journal */
 const stored = JSON.parse(JSON.stringify(S));
-const card = stored.housing.properties[0].valueLocal;
+const card = stored.housing.properties[0].valueInPlayerMoney;
 const before = stored.journal.length;
 load(stored);
-assert.equal(stored.housing.properties[0].valueLocal, card, 'a second load leaves the card alone');
+assert.equal(stored.housing.properties[0].valueInPlayerMoney, card, 'a second load leaves the card alone');
 assert.equal(stored.housing.properties[0].nativeValue, p.nativeValue, 'and the stored value alone');
 assert.equal(stored.journal.length, before, 'and adds no entry');
 
 /* 6. and the same holds for the plain written-then-read save, which is the shape that failed in the browser */
 const reloaded = JSON.parse(JSON.stringify(load(save())));
-assert.equal(reloaded.housing.properties[0].valueLocal, p.valueLocal, 'a written and re-read save holds the corrected card');
+assert.equal(reloaded.housing.properties[0].valueInPlayerMoney, p.valueInPlayerMoney, 'a written and re-read save holds the corrected card');
 assert.equal(EGY_BASE_CORRECTION, 0.5016, 'the published catalogue constant is untouched by this pass');
 
-console.log('era-c1 0060 pass: card ' + fmt(p.valueLocal) + ', rent ' + Math.round(p.valueLocal * 0.035 / 12) + ' a month, one entry, second load inert');
+console.log('era-c1 0060 pass: card ' + fmt(p.valueInPlayerMoney) + ', rent ' + Math.round(p.valueInPlayerMoney * 0.035 / 12) + ' a month, one entry, second load inert');

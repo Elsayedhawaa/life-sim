@@ -10,7 +10,7 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 const { renovateProperty } = await import('../src/systems/completeLifeSystems.js');
 const v = await import('../src/ui/views.js');
 
-const prop = { id: 'villa', name: 'Custom-Built Villa', country: 'egy', shape: 'villa', valueLocal: 2490273, conditionPct: 42, finishing: 'standard', monthsLeft: 0, incidents: [] };
+const prop = { id: 'villa', name: 'Custom-Built Villa', country: 'egy', shape: 'villa', valueInPlayerMoney: 2490273, conditionPct: 42, finishing: 'standard', monthsLeft: 0, incidents: [] };
 const scene = () => {
   const S = createNewLifeState({ country: 'egy', seed: 9, birthYear: 1986, familyTier: 'middle', gender: 'm' });
   ensureExtendedState(S);
@@ -18,7 +18,7 @@ const scene = () => {
   S.housing.properties = [{ ...prop }]; S.housing.currentHomeId = 'villa';
   return S;
 };
-const renovationCost = p => Math.round(p.valueLocal * ((100 - p.conditionPct) * 0.0022)); // the unchanged formula, written out here so the test fails on the button text and not on a missing export
+const renovationCost = p => Math.round(p.valueInPlayerMoney * ((100 - p.conditionPct) * 0.0022)); // the unchanged formula, written out here so the test fails on the button text and not on a missing export
 const num = n => Math.round(n).toLocaleString('en-US');
 
 { // the tester's villa: the price is on the button, and it is the price the press takes
@@ -35,11 +35,11 @@ const num = n => Math.round(n).toLocaleString('en-US');
   const S = scene();
   const shown = renovationCost(S.housing.properties[0]);
   const before = S.money.cash;
-  const valueBefore = S.housing.properties[0].valueLocal;
+  const valueBefore = S.housing.properties[0].valueInPlayerMoney;
   const r = renovateProperty(S, 'villa');
   assert.ok(r.ok, 'the press succeeded');
   assert.equal(before - S.money.cash, shown, 'the cash taken equals the price the button showed');
-  const valueAfter = S.housing.properties[0].valueLocal;
+  const valueAfter = S.housing.properties[0].valueInPlayerMoney;
   assert.ok(valueAfter > valueBefore, 'the villa is worth more');
   assert.ok(r.msg.includes(`${num(shown)} EGP`), 'the toast names what it cost');
   assert.ok(r.msg.includes(`${num(valueAfter)} EGP`) && r.msg.includes(`${num(valueBefore)} EGP`), 'the toast names the value added and where it started');

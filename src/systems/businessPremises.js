@@ -836,7 +836,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
       label: `${pr.name} (owned)`,
       areaM2: pr.areaM2 || null,
       monthlyRentLocal: 0,
-      valueNative: Math.round(convertCurrency(Number(pr.valueInPlayerMoney ?? pr.valueLocal ?? 0), S.country, countryId, S.year)),
+      valueNative: Math.round(convertCurrency(Number(pr.valueInPlayerMoney ?? pr.valueInPlayerMoney ?? 0), S.country, countryId, S.year)),
       conditionPct: Number(pr.conditionPct ?? 100),
       desc: 'A property you already own. No rent, and its condition is the shop’s condition.',
       propId: pr.id,

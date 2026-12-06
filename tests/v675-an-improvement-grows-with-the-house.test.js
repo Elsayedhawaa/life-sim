@@ -40,8 +40,8 @@ for (const [country, value] of [['gbr', 200000], ['egy', 900000]]) {
     const S = state(country);
     const prop = house(country, value);
     S.housing.properties = [prop];
-    prop.valueLocal = propertyValueLocal(S, prop); /* what the load path leaves, so the screens have a number */
-    const valueBefore = prop.valueLocal;
+    prop.valueInPlayerMoney = propertyValueLocal(S, prop); /* what the load path leaves, so the screens have a number */
+    const valueBefore = prop.valueInPlayerMoney;
     const nativeBefore = prop.nativeValue;
 
     const res = act(S, prop);

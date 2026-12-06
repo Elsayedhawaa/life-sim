@@ -1,6 +1,6 @@
 import { queueChildhoodDecisions, restoreChildhoodScene } from '../systems/childhoodScenes.js';
 import { refreshGoalsProgress, migrateGoalDoneFromStages } from '../systems/goalFacts.js';
-import { setPropertyValueLocal } from '../systems/propertyValue.js';
+import { setPropertyValueLocal, migrateHomeValueInPlayerMoney } from '../systems/propertyValue.js';
 import { freezeLeaseRents, alignStoredRentToLease, announceHeldDeposits, snapshotTenantPay, announceTenantPayRewrite, computeMarketState } from '../systems/propertyLandlord.js';
 export { refreshGoalsProgress };
 import {restoreSpouseConversation,spouseConversationCurrent} from '../systems/spouseAutonomy.js';
@@ -238,7 +238,7 @@ function migrateV245PpmRebase(S) {
    has not been applied to this save yet, and the stored value itself when it has, so the number he reads is the number that
    was on his screen before this load in both cases. */
 function sayCorrection(S, prop, c, before, after) {
-  /* THE FIGURE HE READS IS THE FIGURE HIS CARD SHOWED. The entry names valueLocal, the field the card prints, not the
+  /* THE FIGURE HE READS IS THE FIGURE HIS CARD SHOWED. The entry names valueInPlayerMoney, the field the card prints, not the
      internal nativeValue, so it cannot tell him his home was worth a number his own screen never showed. */
   const cardWas = Number(prop.correctionCardBefore) > 0 ? Number(prop.correctionCardBefore) : 0;
   const baseApplied = !(S.migrations && S.migrations.egyBaseCorrection === true && S.migrations.egyCorrectionSaid !== false);
@@ -296,7 +296,7 @@ export function migrateEgyptMarketSeries(S) {
       const rebased = ppm && area ? Math.round(eraLocalHouseCost(ppm * area, c, S.year) * finishMult) : 0;
       if (rebased > 0 && Number(prop.nativeValue) > 0) {
         const before = Number(prop.nativeValue);
-        if (!Number.isFinite(prop.correctionCardBefore)) prop.correctionCardBefore = Number(prop.valueLocal) || 0;
+        if (!Number.isFinite(prop.correctionCardBefore)) prop.correctionCardBefore = Number(prop.valueInPlayerMoney) || 0;
         const ratio = rebased / before;
         prop.nativeValue = rebased;
         /* THE FIGURE IS NOW IN THIS YEAR'S MONEY, SO THE HOME STOPS GROWING FROM ITS OLD valueYear. Without this the card
@@ -308,7 +308,7 @@ export function migrateEgyptMarketSeries(S) {
         }
         if (Number.isFinite(prop.nativeRemaining) && prop.nativeRemaining > 0) prop.nativeRemaining = Math.round(prop.nativeRemaining * ratio);
         setPropertyValueLocal(S, prop);
-        sayCorrection(S, prop, c, before, Number(prop.valueLocal) || rebased);
+        sayCorrection(S, prop, c, before, Number(prop.valueInPlayerMoney) || rebased);
         moved++;
         continue;
       }
@@ -320,10 +320,10 @@ export function migrateEgyptMarketSeries(S) {
     const ratio = now === from ? 1 : newRatio / Math.max(1e-9, oldRatio);
     const before = Number(prop.nativeValue) || 0;
     if (!(before > 0)) continue;
-    if (Math.abs(ratio - 1) < 0.001) { setPropertyValueLocal(S, prop); sayCorrection(S, prop, c, before, Number(prop.valueLocal) || before); moved++; continue; }
+    if (Math.abs(ratio - 1) < 0.001) { setPropertyValueLocal(S, prop); sayCorrection(S, prop, c, before, Number(prop.valueInPlayerMoney) || before); moved++; continue; }
     prop.nativeValue = Math.max(1, Math.round(before * ratio));
     setPropertyValueLocal(S, prop);
-    sayCorrection(S, prop, c, before, Number(prop.valueLocal) || prop.nativeValue);
+    sayCorrection(S, prop, c, before, Number(prop.valueInPlayerMoney) || prop.nativeValue);
     moved++;
   }
   return moved > 0;
@@ -369,7 +369,7 @@ export function migrateEgyptBaseCorrection(S) {
     const c = prop.country || S.country;
     if (c !== 'egy') continue;
     const before = Number(prop.nativeValue) || 0;
-    if (!Number.isFinite(prop.correctionCardBefore)) prop.correctionCardBefore = Number(prop.valueLocal) || 0;
+    if (!Number.isFinite(prop.correctionCardBefore)) prop.correctionCardBefore = Number(prop.valueInPlayerMoney) || 0;
     const debtMoved = scale(prop);
     setPropertyValueLocal(S, prop);
     touched++;
@@ -468,6 +468,9 @@ export function loadGameFromStorage() {
         /* v766 - a premises value written before the split moves to the name that says whose money it is. */
         let premisesValuesMoved = 0;
         try { premisesValuesMoved = migratePremisesValueNative(parsed); } catch (_) { /* the record keeps its old field for one load */ }
+        /* v766 - a home's value moves to the name that says whose money it is; the figure does not change basis. */
+        let homesValuesMoved = 0;
+        try { homesValuesMoved = migrateHomeValueInPlayerMoney(parsed); } catch (_) { /* the record keeps its old field for one load */ }
         /* v624 - THE PLAYER'S OWN NUMBERS AND CHOICES ARE WRITTEN ONCE, THEN PRINTED FROM THE RECORD. The licence number,
            the passport number, the birthplace and the face were all being derived in the renderers, so nothing carried
            them and two screens could disagree. The backfill fills only what a record lacks and the save is written back,
@@ -491,7 +494,7 @@ export function loadGameFromStorage() {
         const goalsFixed = migrateGoalDoneFromStages(parsed);
         /* v676bl - the reach-out memories a save already carried twice are merged once, here, before the save is written back. */
         const memoriesMerged = migrateOneReachOutMemory(parsed);
-        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten || egyBaseMoved || egySeriesMoved || memoriesMerged || listingsPlaced > 0 || premisesValuesMoved > 0) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
+        if (parsed.businessRepairPending || identityFilled || countriesRepaired > 0 || announced || goalsFixed || leasesFrozen || depositsSaid || payRewritten || egyBaseMoved || egySeriesMoved || memoriesMerged || listingsPlaced > 0 || premisesValuesMoved > 0 || homesValuesMoved > 0) { delete parsed.businessRepairPending; writeSave(localStorage, parsed); }
       } catch (_) { try { announcePropertyReprice(parsed); announceBookValue(parsed); } catch (__) {} }
       const restore = scene => {
         if (!scene || scene.familyBufferId) return null;

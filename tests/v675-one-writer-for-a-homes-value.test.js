@@ -1,5 +1,5 @@
 // v675 - ONE WRITER FOR A HOME'S VALUE. The monthly settlement, the TRY
-// redenomination and the change of country each rewrote valueLocal as a bare
+// redenomination and the change of country each rewrote valueInPlayerMoney as a bare
 // currency conversion of nativeValue: no house-price index, no improvements.
 // The settlement's write sat at the top of the property loop and the landlord
 // tick repaired it at the end of the same loop, so every reader in between saw
@@ -21,7 +21,7 @@ const files = [];
   }
 })(ROOT);
 
-// 1. No file other than the owner puts a number into a home's valueLocal, and
+// 1. No file other than the owner puts a number into a home's valueInPlayerMoney, and
 //    no file other than the owner converts a home's nativeValue at all.
 {
   const offenders = [];
@@ -30,7 +30,7 @@ const files = [];
     if (rel === 'src/systems/propertyValue.js') continue;
     const lines = fs.readFileSync(f, 'utf8').split('\n');
     lines.forEach((line, i) => {
-      if (/(^|[^.\w])prop\.valueLocal\s*=/.test(line)) offenders.push(`${rel}:${i + 1} writes prop.valueLocal`);
+      if (/(^|[^.\w])prop\.valueInPlayerMoney\s*=/.test(line)) offenders.push(`${rel}:${i + 1} writes prop.valueInPlayerMoney`);
       if (/convertCurrency\(\s*(Number\(\s*)?prop\.nativeValue/.test(line)) offenders.push(`${rel}:${i + 1} converts prop.nativeValue`);
     });
   }
@@ -53,7 +53,7 @@ const files = [];
   };
   for (const name of ['scaleStoredTurkishLira', 'settleHouseholdMonthRows', 'convertFinancesOnCountryMove']) {
     const body = bodyOf(name);
-    assert.ok(!/prop\.valueLocal\s*=/.test(body), name + ' does not write prop.valueLocal itself');
+    assert.ok(!/prop\.valueInPlayerMoney\s*=/.test(body), name + ' does not write prop.valueInPlayerMoney itself');
     assert.ok(!/convertCurrency\(\s*(Number\(\s*)?prop\.nativeValue/.test(body), name + ' does not convert nativeValue itself');
   }
   /* Two of them re-express the value themselves, so they must go through the writer. The settlement does not re-express it
@@ -82,13 +82,13 @@ const files = [];
   };
   S.housing.properties = [prop];
 
-  prop.valueLocal = propertyValueLocal(S, prop); /* what the load path leaves, so the tick starts from a real value */
-  const before = prop.valueLocal;
+  prop.valueInPlayerMoney = propertyValueLocal(S, prop); /* what the load path leaves, so the tick starts from a real value */
+  const before = prop.valueInPlayerMoney;
   tickLandlordMonth(S, prop);
 
   const owned = propertyValueLocal(S, prop);
   const bare = Math.round(convertCurrency(prop.nativeValue, prop.country, S.country, S.year));
-  assert.equal(prop.valueLocal, owned, 'the value left behind is the owner\'s');
+  assert.equal(prop.valueInPlayerMoney, owned, 'the value left behind is the owner\'s');
   assert.notEqual(owned, bare, 'and it is not a bare conversion of the stored price');
   assert.ok(housePriceFactor('gbr', 1998) > housePriceFactor('gbr', 1995), 'the index rose over these years, so the two differ');
   assert.ok(before > bare, 'the grown value is above the bare conversion on this home');

@@ -1188,7 +1188,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
     const offPlanProp = (S.housing.properties || []).find(p => (p.monthsLeft || 0) >= 12);
     if (offPlanProp) {
       addOnce('ad_offplan_delay', () => {
-        const compCredit = Math.max(500, Math.round((offPlanProp.valueLocal || 50000) * 0.04));
+        const compCredit = Math.max(500, Math.round((offPlanProp.valueInPlayerMoney || 50000) * 0.04));
         return {
           key: 'ad_offplan_delay',
           category: 'money',

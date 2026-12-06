@@ -10,14 +10,14 @@ const { housePriceFactor, convertCurrency } = await import('../src/data/economy.
 const S = createNewLifeState({ country: 'egy', seed: 782, birthYear: 1972 });
 ensureExtendedState(S);
 S.year = 1998; S.player.age = 26;
-const mk = (id, country, native, vy) => ({ id, name: id, country, nativeValue: native, valueYear: vy, valueLocal: 0, rentable: false, tenantRent: 0 });
+const mk = (id, country, native, vy) => ({ id, name: id, country, nativeValue: native, valueYear: vy, valueInPlayerMoney: 0, rentable: false, tenantRent: 0 });
 S.housing.properties = [mk('Flat', 'gbr', 443067, 1995), mk('Villa', 'egy', 10027692, 1996)];
 for (const p of S.housing.properties) setPropertyValueLocal(S, p);
-const before = S.housing.properties.map(p => p.valueLocal);
+const before = S.housing.properties.map(p => p.valueInPlayerMoney);
 S.year = 1999; S.journal = [];
 tickAssetsAnnually(S);
-const after = S.housing.properties.map(p => p.valueLocal);
-const owner = S.housing.properties.map(p => { const v = p.valueLocal; setPropertyValueLocal(S, p); return [v, p.valueLocal]; });
+const after = S.housing.properties.map(p => p.valueInPlayerMoney);
+const owner = S.housing.properties.map(p => { const v = p.valueInPlayerMoney; setPropertyValueLocal(S, p); return [v, p.valueInPlayerMoney]; });
 const idx = c => housePriceFactor(c, 1999) / housePriceFactor(c, 1998);
 const fx = convertCurrency(1, 'gbr', 'egy', 1999) / convertCurrency(1, 'gbr', 'egy', 1998);
 assert.ok(Math.abs(after[0] / before[0] - idx('gbr') * fx) < 0.0005, `UK flat moves by its index and the rate only: ${after[0] / before[0]}`);

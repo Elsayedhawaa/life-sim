@@ -287,7 +287,7 @@ export function upgradePropertyFinishing(S, propId, targetFinishId) {
   const curF = FINISHING_TIERS[Math.max(0, curIdx)];
   const nextF = FINISHING_TIERS[nextIdx];
   const diffMult = Math.max(0.08, nextF.costMult - curF.costMult);
-  const costPlayer = Math.round(prop.valueLocal * diffMult * 0.65);
+  const costPlayer = Math.round(prop.valueInPlayerMoney * diffMult * 0.65);
 
   if (S.money.cash < costPlayer) return { ok: false, msg: `Need ${formatMoney(costPlayer, S.country)} for ${nextF.label} finishing works.` };
   { const paid = purchase(S, costPlayer, `Upgraded ${prop.name} to ${nextF.label}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
@@ -796,7 +796,7 @@ export function purchaseLandPlot(S, landId) {
     city: plot.city || getCountry(plot.country).cities[0],
     areaM2: area,
     nativeValue: nativeCost,
-    valueLocal: costInPlayer,
+    valueInPlayerMoney: costInPlayer,
     buildProject: null
   };
   S.housing.lands.push(rec);
@@ -2826,7 +2826,7 @@ function sittingTenantRentNote(prop) {
    after the press (317,749 EGP for 136,965 of value on the tester's villa). The formula is unchanged. */
 export function renovationCost(prop) {
   const deficit = 100 - (Number(prop?.conditionPct ?? 85));
-  return Math.max(250, Math.round((Number(prop?.valueLocal) || 0) * (deficit * 0.0022)));
+  return Math.max(250, Math.round((Number(prop?.valueInPlayerMoney) || 0) * (deficit * 0.0022)));
 }
 
 export function renovateProperty(S, propId) {
@@ -2851,7 +2851,7 @@ export function renovateProperty(S, propId) {
 
 export function sellOwnedProperty(S, propId, {complete=false}={}) {
   /* v519b - THE PRICE THE CARD PRINTED IS THE PRICE THE BUYER PAYS. The card prints homeSaleQuote(S, prop) from the home as the
-     save holds it. ensureExtendedState below is a load repair: it re-derives every home's valueLocal from its stored
+     save holds it. ensureExtendedState below is a load repair: it re-derives every home's valueInPlayerMoney from its stored
      nativeValue, so a home whose stored value and nativeValue disagree is revalued the moment this action runs. Quoting after
      that repair locked a different price from the one on the screen (a home printed at 11,282,044 gross / 10,999,993 net at 66%
      condition was listed at 1,628,640 / 1,587,924 once the repair had reset its value to the 1,800,000 nativeValue held). The
@@ -3267,7 +3267,7 @@ export function tickMegaSystemsMonthly(S) {
           hasGarden:land.areaM2-footprintBuilt>0,poolM2:0,terraceM2:0,courtyardM2:0,parkingM2:0,
           outdoorAnnualNative:Math.round(finishedNativeVal/Math.max(1,bp.builtArea)*Math.max(0,land.areaM2-footprintBuilt)*.001),
           nativeValue: finishedNativeVal,
-          valueLocal: Math.round(convertCurrency(finishedNativeVal, land.country, S.country, S.year)),
+          valueInPlayerMoney: Math.round(convertCurrency(finishedNativeVal, land.country, S.country, S.year)),
           nativeMonthlyRent: 0, canLive: !!fin.canLive, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
           rentedOut: land.country !== S.country,
           nativeInstallmentRemaining: 0,
@@ -3280,7 +3280,7 @@ export function tickMegaSystemsMonthly(S) {
         land.buildProject = null;
         S.housing.lands = S.housing.lands.filter(x => x.id !== land.id);
         checkRealEstateResidencyUnlocks(S, newProp);
-        recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueLocal, S.country)} (+${Math.round(28 * qual)}% over the land and what you spent)!`, 'milestone');
+        recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueInPlayerMoney, S.country)} (+${Math.round(28 * qual)}% over the land and what you spent)!`, 'milestone');
       }
     }
   }

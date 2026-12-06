@@ -23,7 +23,7 @@ console.log('ok v221 instalment home value');
   const c = mk(plan.id);
   assert.ok(c.r.prop.installmentMarkupShare > 0.2, 'the plan records how much of the debt is mark-up');
   const drop = c.before - c.after;
-  assert.ok(Math.abs(drop) < c.r.prop.valueLocal * 0.01, `net worth must not fall by the whole mark-up at signing (fell ${drop} on a ${c.r.prop.valueLocal} home)`);
+  assert.ok(Math.abs(drop) < c.r.prop.valueInPlayerMoney * 0.01, `net worth must not fall by the whole mark-up at signing (fell ${drop} on a ${c.r.prop.valueInPlayerMoney} home)`);
   const old = structuredClone(c.s); delete old.housing.properties[0].installmentMarkupShare;
   assert.ok(computeNetWorthLocal(old) < computeNetWorthLocal(c.s), 'a property without the field (old save) is counted as before');
   console.log('ok v221 installment net worth');

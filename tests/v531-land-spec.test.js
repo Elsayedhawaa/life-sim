@@ -59,7 +59,7 @@ const advance = (S, n) => { for (let i = 0; i < n && S.housing.lands.length; i++
   const p2 = S2.housing.properties.slice(-1)[0];
   assert.equal(p2.canLive, true);
   assert.ok(p2.nativeMonthlyRent > 0, 'a finished villa must let');
-  assert.ok(p2.valueLocal > p.valueLocal, 'the full spec must be worth more than the shell');
+  assert.ok(p2.valueInPlayerMoney > p.valueInPlayerMoney, 'the full spec must be worth more than the shell');
   assert.equal(p2.spec.finishId, 'ultra_super_lux', 'the finished property keeps the spec it was built to');
   assert.equal(p2.bedrooms, 5);
   assert.equal(p2.floors, 3);

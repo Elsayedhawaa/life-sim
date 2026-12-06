@@ -15,12 +15,12 @@ const grown = Math.round(1000000 * ((housePriceFactor('egy', 2010) || 1) / (hous
 assert.notEqual(grown, 1000000, 'the fixture spans a real move in the price curve');
 
 const { propertyValueLocal, addPropertyImprovementNative } = await import('../src/systems/propertyValue.js');
-prop.valueLocal = propertyValueLocal(S, prop);
-const onCard = prop.valueLocal;
+prop.valueInPlayerMoney = propertyValueLocal(S, prop);
+const onCard = prop.valueInPlayerMoney;
 assert.equal(onCard, Math.round(convertCurrency(grown, 'egy', S.country, S.year)), 'the card shows the market value at this year');
 
 addPropertyImprovementNative(S, prop, 200000);
-const afterImprovement = prop.valueLocal;
+const afterImprovement = prop.valueInPlayerMoney;
 assert.ok(afterImprovement > onCard, 'the improvement adds value');
 assert.equal(afterImprovement, Math.round(convertCurrency(grown + 200000, 'egy', S.country, S.year)), 'the improvement is added to the market value, not substituted for it');
 console.log('ok property value one owner');

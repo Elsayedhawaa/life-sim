@@ -77,7 +77,7 @@ export function normalizeLandlordState(S, prop) {
   if (!Array.isArray(L.pendingMoves)) L.pendingMoves = [];
   if (typeof L.voidMonths !== 'number') L.voidMonths = 0;
   if (typeof L.monthsSinceMaintenance !== 'number') L.monthsSinceMaintenance = 0;
-  if (typeof L.baseValueLocal !== 'number') L.baseValueLocal = Number(prop.valueLocal) || 0;
+  if (typeof L.baseValueLocal !== 'number') L.baseValueLocal = Number(prop.valueInPlayerMoney) || 0;
   if (!('depositSettlement' in L)) L.depositSettlement = null;
   if (typeof prop.conditionPct !== 'number') prop.conditionPct = 100;
   return L;
@@ -186,8 +186,8 @@ export function residentialMarketRentNative(S, prop) {
   const countryId = prop.country || S.country;
   /* Today's value in the home's own money. nativeValue is the price in valueYear's money and no longer moves each year, so the
      rent is read from the value the owner computed for this year, not from the stored price. */
-  const valueNative = Number(prop.valueLocal) > 0
-    ? convertCurrency(Number(prop.valueLocal), S.country, countryId, S.year)
+  const valueNative = Number(prop.valueInPlayerMoney) > 0
+    ? convertCurrency(Number(prop.valueInPlayerMoney), S.country, countryId, S.year)
     : Number(prop.nativeValue) || 0;
   const monthly = (valueNative * residentialGrossYield(countryId, S.year)) / 12;
   return Math.max(1, Math.round(monthly));
@@ -920,7 +920,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
   const market = marketStateFor(S, prop.country || S.country);
   const cid = prop.country || S.country;
   if (!Number(prop.valueYear)) prop.valueYear = S.year;
-  if (!(Number(prop.valueBaseLocal) > 0)) prop.valueBaseLocal = Math.round((Number(prop.valueLocal) || 0) / (market.priceIndex || 1));
+  if (!(Number(prop.valueBaseLocal) > 0)) prop.valueBaseLocal = Math.round((Number(prop.valueInPlayerMoney) || 0) / (market.priceIndex || 1));
   const fromHouse = housePriceFactor(cid, prop.valueYear) || 1;
   const toHouse = housePriceFactor(cid, S.year) || 1;
   /* The district index is a RENT signal, not a capital one: it no longer writes the
@@ -1172,7 +1172,7 @@ export function damageCostLocal(S, prop, spec) {
   const cObj = getCountry(prop.country || S.country);
   const floorNative = eraLocalCost((cObj.monthlyBasket2026.utilities || 0) * 2, prop.country || S.country, S.year);
   const floorLocal = Math.round(convertCurrency(floorNative, prop.country || S.country, S.country, S.year));
-  return Math.max(floorLocal, Math.round((Number(prop.valueLocal) || 0) * spec.pctOfValue));
+  return Math.max(floorLocal, Math.round((Number(prop.valueInPlayerMoney) || 0) * spec.pctOfValue));
 }
 
 /* ------------------------------------------------------------------ *
@@ -2304,7 +2304,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
        answer the next one: the reply mark carries the count it was given in. */
     L.lease.count = (Number(L.lease.count) || 0) + 1;
     L.lease.signedYear = S.year;
-    L.lease.rentBasisValueNative = Math.round(convertCurrency(Number(prop.valueLocal) || 0, S.country, prop.country || S.country, S.year));
+    L.lease.rentBasisValueNative = Math.round(convertCurrency(Number(prop.valueInPlayerMoney) || 0, S.country, prop.country || S.country, S.year));
     t.relationship = clamp(t.relationship + 4);
     const carryLocal = effectiveMonthlyRentLocal(S, prop);
     /* v676be - THE PAY THE LINE NAMES HAS TO BE BOUND HERE. The line prints what their pay supports, and payNative was removed from
@@ -2369,7 +2369,7 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
   const condFactor = 0.72 + (conditionPct / 100) * 0.28;
   /* the price a buyer agreed when the home was listed is the price that closes */
   const locked = !withTenant && prop.salePending && Number(prop.salePending.grossSale) > 0 ? Math.round(prop.salePending.grossSale) : 0;
-  const grossSale = locked || Math.round((Number(prop.valueLocal) || 0) * condFactor * (withTenant ? 0.9 : 1));
+  const grossSale = locked || Math.round((Number(prop.valueInPlayerMoney) || 0) * condFactor * (withTenant ? 0.9 : 1));
   const closingFee = Math.round(grossSale * 0.025);
   const debtPayoff = Math.max(0, Math.round(prop.installmentRemaining || 0));
   return { grossSale, closingFee, debtPayoff, netProceeds: grossSale - closingFee - debtPayoff };
@@ -2404,7 +2404,7 @@ export function maintainProperty(S, propId) {
   const L = normalizeLandlordState(S, prop);
   const conditionPct = prop.conditionPct ?? 100;
   if (conditionPct >= 98) return { ok: false, msg: `${prop.name} is in good shape. Nothing to maintain yet.` };
-  const cost = Math.max(250, Math.round((Number(prop.valueLocal) || 0) * 0.008));
+  const cost = Math.max(250, Math.round((Number(prop.valueInPlayerMoney) || 0) * 0.008));
   if ((Number(S.money?.cash) || 0) < cost) {
     return { ok: false, msg: `Maintenance on ${prop.name} costs ${formatMoney(cost, S.country)} (wear and tear, condition +10), not enough cash.` };
   }
