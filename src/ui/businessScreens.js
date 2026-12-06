@@ -1386,7 +1386,7 @@ function leaseCardHtml(S, biz, pl) {
       const rentLine = isHeld && streetRent > 0 && streetRent !== rentOf(u)
         ? `rent ${money(S, rentOf(u), country)} a month, the rent you pay · an average ${esc(String(city || ''))} street asks ${money(S, streetRent, country)}`
         : `rent ${money(S, rentOf(u), country)} a month`;
-      return `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · ${rentLine}</small></span>${confirm}</div>`;
+      return `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m² · up to level ${u.levelCap} · ${rentLine}</small></span>${confirm}</div>`;
     }).join('')}` : '';
   return `${sizeRows}${sectionHead('What each district would take')}
     <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the going rate, and each row prints the rate that street asks a month. Your own lease is the rent you signed, which is the rent the month charges.</div>
