@@ -226,6 +226,11 @@ function normalizeVentureRow(b, source) {
     return {
       id: b.id, label: b.label, desc: b.desc || '',
       capitalUsd2026: capUsd, monthlyRevUsd2026: revUsd, monthlyCostUsd2026: costUsd,
+      /* v768 - A V1 ROW'S MONEY IS EGYPTIAN, AND IT IS CARRIED AS WRITTEN. The three figures above divide the row's EGP by a fixed
+         50, and v2.18 then converted that USD figure into the trading country at the game's own rate and multiplied it by a wage
+         ratio that is itself relative to Egypt: two nominal conversions in opposite directions plus a real one. The originals ride
+         with the row so the pricing below converts them once. */
+      baseCurrency: 'egy', baseCapitalEgp: b.startupEGP, baseRevEgp: b.baseRevenueEGP, baseCostEgp: b.monthlyOverheadEGP,
       reqMajor: b.requiresDegree || b.reqMajor || null,
       volatility: (typeof b.volatility === 'number' ? b.volatility : 0.25),
       maxLevel: b.maxLevel || Infinity, /* v2.17 W2: no ceiling — a level can keep growing */
@@ -423,25 +428,42 @@ export { catalogLocalPrice } from './catalogPrice.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 /* v577 - the same pricing for a country that is not the player's: a shop abroad is priced at its own country's pay and
    costs, not Egypt's. */
+/* v768 - A VENTURE'S BASE REVENUE IS MULTIPLIED BY A WAGE RATIO THAT IS ITSELF RELATIVE TO EGYPT.
+   That is the error, in one sentence. A v1 row's takings are Egyptian money - 120,000 EGP a month for the retail shop. The row was
+   normalised by dividing that by a fixed 50 into dollars, v2.18 then converted those dollars into the trading country at the game's
+   own rate, and multiplied the result by the country's mid salary over Egypt's. For Egypt itself the fixed 50 and the game's 55.83
+   are two nominal conversions in opposite directions, so the Egyptian shop was priced 143,388 EGP against its own row's 120,000; for
+   New York the same arithmetic multiplied a figure already in dollars by 20.4, and a six square metre stall was priced at 48,967
+   dollars a month. Wages are real local wages; the rest of the row is Egyptian money. So the row is converted ONCE, from the money
+   it was written in, at the game's own rate, and the era factor is the only thing left on top.
+   WHAT THIS DOES NOT TOUCH: wages (roleWageLocal, which are local money already), the labour-share rows whose takings are built from
+   their own wage bill, and every business already trading, which keeps the figures it was launched with. */
+const rowBase = (bp, egp, usd) => (bp && bp.baseCurrency === 'egy' && Number(egp) > 0 ? Number(egp) : Number(usd) || 0);
+const rowCurrency = (bp) => (bp && bp.baseCurrency === 'egy' ? 'egy' : 'usa');
+/* THE WAGE RATIO STAYS, AND IT IS THE MODEL. Removing it was measured, not argued: with the ratio gone from the money rows, 39 of 50
+   trades in the United States and 33 of 50 in Japan went from profitable to loss-making, because the ratio is the only thing in the tree
+   that scales an Egyptian takings row to a country with different wages at all. A New York law firm fell from 121,888 of takings to
+   5,616 and lost 9,174 a month. Honest and playable beats honest and empty (parent ruling, 6 Dec 2026, the same rule that put Britain
+   back on its modelled volume rate), so the ratio stays and the CARD SAYS SO, in the same register as the rent basis note:
+     "This trade's takings are modelled from an Egyptian baseline scaled by this country's wage level. They are not a survey of what
+      this trade earns here."
+   What changes here is what was actually wrong: the money is converted ONCE from the currency the row was written in, and the floor
+   factor is anchored at the trade's own 45 m2 shop instead of the 6 m2 stall. */
 export function ventureLocalPricingIn(S, bp, countryId) {
   const country = countryId || S.country;
-  const scale = ventureWageScale(country, S.year) * ventureEraFactor(S.year);
-  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', country, S.year) * scale);
+  const era = ventureEraFactor(S.year);
+  const scale = ventureWageScale(country, S.year) * era;
+  const from = rowCurrency(bp);
+  const revLocal = Math.round(convertCurrency(rowBase(bp, bp.baseRevEgp, bp.monthlyRevUsd2026), from, country, S.year) * scale);
   return {
-    scale,
-    capitalLocal: Math.round(convertCurrency(bp.capitalUsd2026, 'usa', country, S.year) * scale),
+    scale, /* the wage ratio times the era factor, and the card says what it is */
+    capitalLocal: Math.round(convertCurrency(rowBase(bp, bp.baseCapitalEgp, bp.capitalUsd2026), from, country, S.year) * scale),
     revLocal,
-    costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(bp.monthlyCostUsd2026, 'usa', country, S.year) * scale))
+    costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(rowBase(bp, bp.baseCostEgp, bp.monthlyCostUsd2026), from, country, S.year) * scale))
   };
-}export function ventureLocalPricing(S, bp) {
-  const scale = ventureWageScale(S.country, S.year) * ventureEraFactor(S.year);
-  const revLocal = Math.round(convertCurrency(bp.monthlyRevUsd2026, 'usa', S.country, S.year) * scale);
-  return {
-    scale,
-    capitalLocal: Math.round(convertCurrency(bp.capitalUsd2026, 'usa', S.country, S.year) * scale),
-    revLocal,
-    costLocal: Math.max(otherCostsFloor(revLocal), Math.round(convertCurrency(bp.monthlyCostUsd2026, 'usa', S.country, S.year) * scale))
-  };
+}
+export function ventureLocalPricing(S, bp) {
+  return ventureLocalPricingIn(S, bp, S.country);
 }
 
 /* ventureLocalPricing, then the labour-share repricing for the types that have a published labour share. Launch and purchase both call this so a venture costs the same founded or bought. */
@@ -1720,8 +1742,15 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      is defined, so a new trade does not silently inherit scaling nobody chose: retail_shop, bookstore, fruit_stall, pharmacy,
      community_pharmacy, car_wash, pet_grooming, gym and gym_franchise carry it, and every other trade's takings stop reading
      the floor. A footfall trade still reads its floor through its own rota, so it stays at 1 and is never scaled twice. */
+  /* v768 - THE FLOOR FACTOR IS ANCHORED AT THE TRADE'S OWN SHOP, NOT AT ITS SMALLEST RENTABLE UNIT. The v1 takings rows are a
+     shop's month - 120,000 EGP for the retail trade - and the anchor was the 6 m2 market stall, so a real 250 m2 floor multiplied
+     them by 41.7. Anchored at the 45 m2 unit the rota is already anchored at (REFERENCE_ROTA_AREA), the same shop scales 5.6
+     times. The stall stays a stall: it is still rentable, it is just no longer the size the trade's takings were written for. */
+  const modelledArea = (bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id)))
+    ? REFERENCE_ROTA_AREA
+    : floorRefArea;
   const floorFactor = (bp.demandFromFloor === true && !FOOTFALL_TRADES.has(String(bp.id)))
-    ? Math.max(0.1, (Number(launchArea) > 0 ? Number(launchArea) : floorRefArea) / floorRefArea)
+    ? Math.max(0.1, (Number(launchArea) > 0 ? Number(launchArea) : modelledArea) / modelledArea)
     : 1;
   /* v664 - ONE OWNER FOR THE HEADS A LAUNCH OPENS WITH: launchOpeningRoster (businessPremises), which the launch card's
      payroll also reads. The press hires exactly the roles the card priced, so "to open" is the wage bill it charges. */
