@@ -61,7 +61,7 @@ import { renderLots } from '../systems/companyLots.js';
 import { renderCompliance } from '../systems/companyCompliance.js';
 import { renderCompetition } from '../systems/companyCompetition.js';
 import { renderCustomers } from '../systems/companyCustomers.js';
-import { MONTH_NAMES, businessLineLabel } from '../core/schema.js';
+import { MONTH_NAMES, businessLineLabel, ledgerMarker, ledgerSince } from '../core/schema.js';
 
 /* ---------------------------------------------------------------- words and figures */
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2072,13 +2072,11 @@ function openingProjection(S, bp, unitsPerMonth = 0, extra = {}) {
       /* v799 - THE CARD ASKS THE LAUNCH WHAT IT COSTS. The dry run below IS a launch of this alternative, so the entries it
          writes to the copy's own ledger are what the press takes for it, and they are summed and named rather than priced a
          second time on the card. */
-      const led = () => (clone.ledger || (clone.money && clone.money.ledger) || []);
       /* v799c - THE LEDGER IS NEWEST FIRST AND CAPPED AT 400 LINES, so its length stops growing once it is full and a count
          of lines before the launch tells you nothing about which lines the launch wrote. On his own save the ledger is full,
-         so the slice below came back empty and the card lost its parts and every row lost its price. The newest line before
-         the launch is the marker instead: everything in front of it afterwards is what the launch wrote. */
-      const ledBefore = led().length;
-      const ledHead = led()[0] || null;
+         so the slice came back empty and the card lost its parts and every row lost its price.
+         v805 - the marker and the read are the schema's own pair now, so nothing on a screen does that arithmetic. */
+      const ledMark = ledgerMarker(clone);
       clone.money.cash = Math.max(Number(clone.money.cash) || 0, Number(ev.capitalLocal) || 0) + stockAdd;
       const made = launchSmallBusiness(clone, bp.id, 'Projection', opts) || createBusiness(clone, bp.id, 'Projection', opts);
       if (made && made.ok !== false) {
@@ -2087,9 +2085,7 @@ function openingProjection(S, bp, unitsPerMonth = 0, extra = {}) {
         if (c > 0) {
           const prem = (b && b.premises) || {};
           const staff = (b && b.staff) || [];
-          const all = led();
-          const cut = ledHead ? all.indexOf(ledHead) : all.length;
-          const parts = (cut >= 0 ? all.slice(0, cut) : all.slice(0, Math.max(0, all.length - ledBefore)))
+          const parts = ledgerSince(clone, ledMark)
             .map(e => ({ label: String((e && (e.label || e.reason)) || ''), amount: Math.abs(Math.round(Number(e && e.delta) || 0)) }))
             .filter(x => x.amount > 0 && x.label);
           const ledgerCost = parts.reduce((n, x) => n + x.amount, 0);

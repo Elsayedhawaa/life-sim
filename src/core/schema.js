@@ -1183,6 +1183,24 @@ export function recordLedgerEntry(S, delta, label, category = 'general', account
   if (S.ledger.length > LEDGER_KEEP) archiveLedgerEntries(S, S.ledger.splice(LEDGER_KEEP));
 }
 
+/* v805 - EVERYTHING WRITTEN SINCE THIS MARKER. The ledger is newest first and capped at LEDGER_KEEP lines, so its length is
+   not a position: once it is full a new line pushes the oldest one off the end and the count never changes. A caller that
+   wants the lines one piece of work wrote takes the newest line before the work as a marker, then reads what sits in front
+   of it. Two faults this afternoon came from reading the ledger by a count taken before a write; this is the one place that
+   answers "what did this write", and callers read it rather than doing the arithmetic themselves. */
+export function ledgerMarker(S) {
+  const led = (S && Array.isArray(S.ledger)) ? S.ledger : [];
+  return led[0] || null;
+}
+/* The lines written after the marker, newest first. Empty when there is no marker to read from, which is the honest answer:
+   the caller knows nothing was written in front of a line that is not there. */
+export function ledgerSince(S, marker) {
+  const led = (S && Array.isArray(S.ledger)) ? S.ledger : [];
+  if (!marker) return led.slice();
+  const at = led.indexOf(marker);
+  return at >= 0 ? led.slice(0, at) : [];
+}
+
 /* How many lines the ledger keeps in front of him. */
 export const LEDGER_KEEP = 400;
 /* The money of the lines that left the ledger, one total per month and per currency: an entry keeps its own currency, so an
