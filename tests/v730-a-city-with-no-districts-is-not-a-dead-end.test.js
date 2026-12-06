@@ -12,7 +12,7 @@ const P = await import('../src/systems/businessPremises.js');
 const B = await import('../src/ui/businessScreens.js');
 
 const S = openSave();
-const shop = (S.career.businesses || []).find(b => b.name === 'Hawaa Tech');
+const shop = (S.career.businesses || []).find(b => b.name === 'Testfield Tech');
 assert.ok(shop && !shop.isBranch, 'the fixture holds a shop of his own, not a branch');
 /* a city the census has never covered */
 shop.city = 'Manchester'; shop.country = 'gbr'; shop.figuresCurrency = 'gbr';
@@ -27,11 +27,11 @@ const placed = P.setBusinessDistrict(S, shop, '');
 assert.ok(placed.ok, 'pressing it places the shop rather than refusing: ' + JSON.stringify(placed));
 assert.match(placed.msg, /stands in Manchester/, 'and says where it stands: ' + placed.msg);
 html = B.renderBusinessWorkspace(S, shop, 'places');
-assert.match(html.replace(/<[^>]+>/g, ' '), /so Hawaa Tech trades from the city itself/, 'the card says what it did');
+assert.match(html.replace(/<[^>]+>/g, ' '), /so Testfield Tech trades from the city itself/, 'the card says what it did');
 assert.ok(!/Place it/.test(html), 'and stops asking');
 
 /* where rows exist, the control wants a choice, and never sends him to a list he cannot see */
-const cairo = (S.career.businesses || []).find(b => b.name === 'Hawaa Tech' && b.city === 'Cairo') || shop;
+const cairo = (S.career.businesses || []).find(b => b.name === 'Testfield Tech' && b.city === 'Cairo') || shop;
 cairo.city = 'Cairo'; cairo.country = 'egy'; cairo.figuresCurrency = 'egy'; cairo.premises.districtCityOnly = false;
 assert.ok(P.districtsForCity('Cairo', 'egy').length > 0, 'Cairo has districts on record');
 const asked = P.setBusinessDistrict(S, cairo, '');

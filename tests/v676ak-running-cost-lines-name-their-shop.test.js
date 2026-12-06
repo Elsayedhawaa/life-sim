@@ -1,5 +1,5 @@
 // v676ak - THE RUNNING-COST LINES NAME THEIR SHOP TOO.
-// v676ai named the place on every revenue line. The same statement still printed "Hawaa Specialty: running costs" - the biggest
+// v676ai named the place on every revenue line. The same statement still printed "Testfield Specialty: running costs" - the biggest
 // running cost on it, 18,084 EGP - beside "Hawaa Specialty, Second shop Edinburgh: running costs", so the one figure a reader most
 // needs to place was the one they could not. The same rule now covers both families: the name carries the city when the stored name
 // does not, the shop is found by name or name-plus-city, and no two shop lines on one statement share a label. A stored month is
@@ -56,7 +56,7 @@ assert.equal(placed, costLines, 'every running-cost line on a shop that exists s
 
 /* the biggest one, in the words the statement prints */
 const html = renderMonthlyStatementHtml(S, stmts[stmts.length - 1]);
-assert.ok(/Hawaa Specialty, Cairo: running costs/.test(html), 'the Cairo shop names Cairo on its running-cost line');
-assert.ok(!/Hawaa Specialty: running costs/.test(html), 'and no line names the shop without its place');
+assert.ok(/Testfield Specialty, Cairo: running costs/.test(html), 'the Cairo shop names Cairo on its running-cost line');
+assert.ok(!/Testfield Specialty: running costs/.test(html), 'and no line names the shop without its place');
 
 console.log('v676ak running-cost lines name their shop: ok');
