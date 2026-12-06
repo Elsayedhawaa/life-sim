@@ -20,7 +20,7 @@ import { businessCostLines, payrollHoursNote } from '../systems/businessCostLine
 import { benefitsCost } from '../systems/businessBenefits.js';
 import { businessLevelCap, districtRentIndex, districtsForCity, HOME_STAFF_CAP, listCommercialPremises, premisesAreaM2, premisesFactsFor, premisesFrontageM } from '../systems/businessPremises.js';
 import { districtMonthQuote } from '../systems/districtQuote.js';
-import { businessIsManaged, managementCapacityInfo } from '../systems/businessCapacity.js';
+import { businessIsManaged, managementCapacityInfo, unmanagedCardLine } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
 import { expandBlocker, evaluateBusinessLaunch, createBusiness, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
@@ -382,6 +382,19 @@ function unmanagedNote(biz, managed) {
   return `<div style="${box}">${esc(String(quit.name))} quit ${esc(when)}${why ? `: ${esc(why)}` : ''}</div>`;
 }
 
+/* v811 - THE UNMANAGED SHOP'S SENTENCE REACHES THE CARD THE PLAYER OPENS. v808 built it in businessCapacity.js
+   (unmanagedCardLine) and wired it to one screen only, the manager section behind the Team tab's "Manager & work schedule"
+   disclosure - and a branch has no manager section, so Manchester's card, the shop that is both unmanaged and short of
+   stock, said nothing anywhere about being unmanaged. It now prints in the story block, under the month's numbers, beside
+   the shelf and payroll stories, which are the same bd-note and the same place. The string is the builder's, rendered as
+   returned: nothing here edits, shortens or rewraps it. A managed shop returns speaks:false and this prints nothing, so the
+   card cannot call a shop unmanaged when it is not. */
+function unmanagedStoryHtml(S, biz) {
+  const line = unmanagedCardLine(S, biz);
+  if (!line.speaks) return '';
+  return `<div class="bd-note">${esc(line.sentence)}</div>`;
+}
+
 const canLegallyEarn = S => { try { return canLegallyEarnSalary(S); } catch (_) { return true; } };
 
 /* ---- overview */
@@ -612,6 +625,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${varianceLinesHtml(S, biz, pl, country, 2)}
     ${shelfStory.html}
     ${payrollStory.html}
+    ${unmanagedStoryHtml(S, biz)}
     ${barsHtml(S, biz)}
     ${onSiteHtml(S, biz)}
     ${sectionHead('The business')}
@@ -1925,6 +1939,7 @@ function renderBranchArea(S, branch, area) {
     </div>
     ${shelfMonthStory(S, branch, pl, country).html}
     ${payrollMonthStory(S, branch, pl, country).html}
+    ${unmanagedStoryHtml(S, branch)}
     ${units ? row(`Sold ${settledTense(S, pl, hasPL).word.toLowerCase()}`, num(units)) : ''}
     ${String(pl?.chain?.limit || '') === 'staff' ? `<div class="bd-note">The team set the month: the roles this shop sells with are not all filled.</div>` : ''}
     ${barsHtml(S, branch)}
