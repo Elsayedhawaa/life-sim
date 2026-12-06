@@ -2533,8 +2533,18 @@ const DOOR_LIMIT_WORDS = {
   staff: 'The team is the limit: a post needed more hours than the staff gave it, so the shop could not serve the trade it had. Hire for that post on the Team tab.'
 };
 const DOOR_LIMIT_FALLBACK = 'This month did not record which of the street, the counter, the shelf or the team limited it.';
-export function doorLimitLine(chain) {
+/* v807 - A SHOP WITH NOBODY ON THE FLOOR IS NOT A SHOP ONE POST SHORT. 'staff' is chainLimit's word for a month whose hands
+   were zero, and its sentence offered the player a hire "for that post" - but a shop with no roster, no manager and no owner
+   hours has no post and no team: it has nobody serving, and the way out is the counter card, not a role on the Team tab. His
+   Edinburgh shop reads this today: 0 units, limit "staff", 750 a month of rent and overhead, and a sentence about hiring for a
+   post that does not exist. The caller passes the business when it has one; a caller with only the chain keeps the old words. */
+export function doorLimitLine(chain, biz = null) {
   const limit = chain && chain.limit ? String(chain.limit) : '';
+  if (limit === 'staff' && biz) {
+    let serves = true;
+    try { serves = !!biz.manager || counterRolesFor(biz).length > 0 || biz.ownerAtCounterV690 === true; } catch (_) { serves = true; }
+    if (!serves) return { limit, sentence: 'Nobody is on the floor: there is no team, no manager and no owner hours at this shop, so it serves no customer while it pays its rent. Put somebody behind the counter or close it.' };
+  }
   return { limit: limit || 'not recorded', sentence: DOOR_LIMIT_WORDS[limit] || DOOR_LIMIT_FALLBACK };
 }
 
@@ -2987,7 +2997,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain || unknownChain(); }
   else { pl.chain = unknownChain(); }
   /* v677 - the binding limit rides with the month, in the state and in a sentence the card can print */
-  pl.doorLimit = doorLimitLine(pl.chain);
+  pl.doorLimit = doorLimitLine(pl.chain, biz);
   if (shopCeil && shopCeil.d.ok) pl.districtCeiling = { district: shopCeil.d.district, ceiling: Math.round(shopCeil.ceilingMonthly), shops: shopCeil.shops, pool: Math.round(shopCeil.d.poolMonthly), limited: !!shopCeil.limited, chain: Math.round(shopCeil.chainMonthly), shareOfPool: shopCeil.shareOfPool };
   biz.lastPL = pl;
   /* ONE ROW PER MONTH. The month can be settled twice on the player path (a preview run, then the real one), and each
