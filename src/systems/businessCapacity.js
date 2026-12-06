@@ -291,25 +291,35 @@ export function unmanagedCardLine(S, biz) {
   const heads = staff.length;
   const needHours = hoursNeededForMode(biz.mode);
   const abroad = !ownerIsInThatCountry(S, biz);
+  /* v809 - EVERY BRANCH IS A SENTENCE A SHOP OWNER CAN READ OFF A PHONE. The first version ended the at-home no-team branch on
+     "or your own hours would", an auxiliary with nothing after it, at the end of a block: on the page it read as a sentence that
+     got cut off. So each branch now finishes the verb and names who does it - hire somebody behind the counter, put a manager
+     in, work the hours yourself - and the label "Unmanaged: no manager here" is gone, because the line above the block already
+     says "No manager" and the chip says it a third time. A fact stated once, in the branch where it decides something. */
   const runsOn = heads > 0
     ? `It runs on the ${heads === 1 ? 'person' : heads + ' people'} you hired.`
-    : 'It has nobody on the floor at all, so it serves no customer.';
+    : 'It has nobody behind the counter, so it serves no customer.';
   if (abroad) {
-    /* THE HONEST ABROAD SENTENCE: nothing of his is there to free, so a manager is not sold on freed hours. */
+    /* THE HONEST ABROAD SENTENCE: nothing of his is there to free, so a manager is not sold on freed hours - and on a staffed
+       shop the note says nothing about a manager at all. The paragraph above it has just named his takings, his payroll and his
+       biggest cost, so an instruction to go and hire reads as advice about the smaller of his two costs, on a shop where a
+       manager frees no hours. It ends on the fact that decides the case: his hours do not cross a border, and the shop runs on
+       the people he hired. An empty shop still needs a way out, and that one names the hire first, because a counter hand is
+       cheaper than a manager and also puts a person on the floor. */
     const decision = heads > 0
-      ? 'A manager would not free your hours here, because none of them were ever in this shop. The lever is the people you pay.'
-      : 'The choice is somebody behind the counter, a manager, or closing it.';
+      ? ''
+      : 'The way out is to hire somebody behind the counter, put a manager in, or close it.';
     return {
       speaks: true, heads, hoursNeeded: needHours, abroad,
-      sentence: `Unmanaged: no manager here, and your own hours cannot reach it, because they do not cross a border. ${runsOn} ${decision}`
+      sentence: `Your own hours cannot reach this shop, because they do not cross a border. ${runsOn}${decision ? ' ' + decision : ''}`
     };
   }
   const decision = heads > 0
-    ? `A manager would take the ${needHours} hours a week this shop needs off your week and free them for another shop.`
-    : `A manager would take the ${needHours} hours a week it needs, or your own hours would.`;
+    ? `Running it yourself would take the ${needHours} hours a week it needs, or a manager would cover those hours and leave your week free for another shop.`
+    : `The way out is to hire somebody behind the counter, put a manager in, or work the ${needHours} hours a week yourself.`;
   return {
     speaks: true, heads, hoursNeeded: needHours, abroad,
-    sentence: `Unmanaged: no manager here and none of your hours are on it. ${runsOn} ${decision}`
+    sentence: `None of your hours are on it. ${runsOn} ${decision}`
   };
 }
 

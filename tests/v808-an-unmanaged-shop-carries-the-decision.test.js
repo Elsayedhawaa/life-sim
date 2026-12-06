@@ -26,20 +26,22 @@ test('v808 a shop abroad is not sold a manager on hours that were never there', 
   const [S, biz] = shop('egy');     // the shop is in gbr, he is in egy
   const line = unmanagedCardLine(S, biz);
   assert.equal(line.speaks, true, 'an unmanaged shop speaks');
-  assert.match(line.sentence, /cannot reach it, because they do not cross a border/, 'the distance is stated once: ' + line.sentence);
+  assert.match(line.sentence, /cannot reach this shop, because they do not cross a border/, 'the distance is stated once: ' + line.sentence);
   assert.equal((line.sentence.match(/do not cross a border/g) || []).length, 1, 'and not said twice: ' + line.sentence);
   assert.doesNotMatch(line.sentence, /\b(GBR|EGY|USA)\b/, 'no country code on the card: ' + line.sentence);
   assert.doesNotMatch(line.sentence, /free them for another shop/,
     'a manager cannot free hours from a shop his hours were never in: ' + line.sentence);
-  assert.match(line.sentence, /The lever is the people you pay\./, 'so it says what the lever actually is: ' + line.sentence);
+  assert.doesNotMatch(line.sentence, /\blever\b/, 'and no model word: ' + line.sentence);
+  assert.doesNotMatch(line.sentence, /manager/i, 'no advice about a manager under a paragraph about his costs: ' + line.sentence);
+  assert.match(line.sentence, /It runs on the \d+ people you hired\.$/, 'it ends on the fact that decides the case: ' + line.sentence);
 });
 
 test('v808 an empty shop abroad is offered the cheapest way out first', () => {
   const [S, biz] = shop('egy');     // abroad, and nobody on the floor: his Edinburgh
   biz.staff = []; biz.employees = 0;
   const line = unmanagedCardLine(S, biz);
-  assert.match(line.sentence, /nobody on the floor at all/, 'it says nobody serves it: ' + line.sentence);
-  assert.match(line.sentence, /somebody behind the counter, a manager, or closing it/,
+  assert.match(line.sentence, /nobody behind the counter, so it serves no customer/, 'it says nobody serves it: ' + line.sentence);
+  assert.match(line.sentence, /hire somebody behind the counter, put a manager in, or close it/,
     'and offers the hire first, which is cheaper than a manager and also puts a person on the floor: ' + line.sentence);
 });
 
@@ -48,14 +50,33 @@ test('v808 a shop at home keeps the manager claim, because there it is true', ()
   biz.ownerManaged = false;         // and he is not giving it his hours either
   const staffed = unmanagedCardLine(S, biz);
   assert.match(staffed.sentence, /runs on the \d+ people you hired/, 'it says what the shop runs on: ' + staffed.sentence);
-  assert.match(staffed.sentence, /A manager would take the \d+ hours a week this shop needs off your week and free them for another shop/,
-    'and the manager claim is kept at home: ' + staffed.sentence);
+  assert.match(staffed.sentence, /Running it yourself would take the \d+ hours a week it needs, or a manager would cover those hours and leave your week free for another shop/,
+    'and the manager claim is kept at home, as the alternative to his own week: ' + staffed.sentence);
   assert.doesNotMatch(staffed.sentence, /cross a border/, 'a shop in his own country is not told about borders: ' + staffed.sentence);
   biz.staff = []; biz.employees = 0;
   const empty = unmanagedCardLine(S, biz);
-  assert.match(empty.sentence, /nobody on the floor at all/, 'and a shop with no hands says that: ' + empty.sentence);
-  assert.match(empty.sentence, /A manager would take the \d+ hours a week it needs, or your own hours would/,
-    'and at home the owner\'s own hours are one of the ways out: ' + empty.sentence);
+  assert.match(empty.sentence, /nobody behind the counter, so it serves no customer/, 'and a shop with no hands says that: ' + empty.sentence);
+  assert.match(empty.sentence, /hire somebody behind the counter, put a manager in, or work the \d+ hours a week yourself/,
+    'and at home the owner\'s own hours are one of the ways out, with the verb and the person named: ' + empty.sentence);
+});
+
+/* v809 - NO BRANCH ENDS ON A WORD THAT WANTS SOMETHING AFTER IT. "or your own hours would" read as a sentence that got cut off
+   in place on a card, where there is no next line to rescue it. Every branch has to finish its verb and name who does it. */
+test('v809 every branch of the note is a finished sentence', () => {
+  const seen = [];
+  for (const where of ['egy', 'gbr']) for (const hands of [2, 0]) {
+    const [S, biz] = shop(where);
+    if (where === 'gbr') biz.ownerManaged = false;   // at home, unmanaged means he is not giving it his week either
+    if (!hands) { biz.staff = []; biz.employees = 0; }
+    const line = unmanagedCardLine(S, biz);
+    assert.doesNotMatch(line.sentence, /\b(would|could|will|can|might|should|must|to|or|and|because|if)\s*\.\s*$/,
+      'not on an auxiliary with nothing after it: ' + line.sentence);
+    for (const clause of line.sentence.split(/(?<=\.)\s+/)) {
+      assert.ok(clause.trim().split(/\s+/).length >= 4, 'no stub clause: ' + clause + ' in ' + line.sentence);
+    }
+    seen.push(line.sentence);
+  }
+  assert.equal(seen.length, 4, 'all four branches were read');
 });
 
 test('v808 a managed shop is never lectured', () => {
