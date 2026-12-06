@@ -4,7 +4,7 @@ import { setPropertyValueLocal } from '../systems/propertyValue.js';
 import { setLandValueLocal } from '../data/megaRealEstate.js';
 import { ensureWorld } from '../systems/worldRoster.js';
 import{ownedCompanyNetValue}from'../systems/companyLiability.js';
-import { businessValuation } from '../data/businessValuation.js';
+import { businessValuation, companyBookValue } from '../data/businessValuation.js';
 /* ============================================================================
    World Life 2.0 — Canonical State & Unified Person Schema
    ONE Person shape for player, parents, siblings, classmates, friends, boss,
@@ -1316,8 +1316,11 @@ export function businessLineLabel(biz) {
 
 /* ONE FIGURE FOR WHAT HIS SHARE OF A COMPANY IS WORTH. The company line of the net-worth list and every sentence that says
    "you own N%" read this, so a stake named in a journal line equals the net-worth line to the unit. Whole household units. */
+/* v767 - NET WORTH CARRIES WHAT THE SHOP IS WORTH ON THE BOOKS, NOT WHAT A BUYER WOULD PAY FOR IT. The capitalised earnings multiple is a
+   sale price and lives on the card until the shop is actually sold; counting it here put 2.8 years of profit into his score on top of the
+   cash that same profit had already paid him. See companyBookValue in businessValuation.js. */
 export function companyStakeWorth(S, biz) {
-  return convertCurrency(ownedCompanyNetValue(biz, businessValuation({ ...biz, equityOwned: 100 }, S)), biz.figuresCurrency || biz.country || S.country, S.country, S.year);
+  return convertCurrency(ownedCompanyNetValue(biz, companyBookValue(S, biz)), biz.figuresCurrency || biz.country || S.country, S.country, S.year);
 }
 /* What a receivable is COUNTED at in net worth, in household money. A personal loan counts at face value; a former tenant's rent
    debt counts up to the debtor's own savings, which is all that can ever be collected from them. */
@@ -1428,7 +1431,7 @@ export function netWorthLines(S) {
     /* v624 - S goes in: a construction company is valued on its gear, brand, goodwill and its own account, the same parts its card and every sale read, so money moved into it is still his money. */
     put('company:' + biz.id, businessLineLabel(biz), companyStakeWorth(S, biz));
   }
-  for(const t of S.companyTrusts||[]){if(t.status!=='active')continue;const fraction=t.beneficiaries.filter(x=>x.personId==='player').reduce((n,x)=>n+x.fraction,0);put('trust:' + (t.id || t.company?.id), (t.company && t.company.name) || 'A company trust', convertCurrency((ownedCompanyNetValue(t.company,businessValuation({...t.company,equityOwned:100},S))+t.cash-(t.estateDebt||0))*fraction,t.currency,S.country,S.year));}
+  for(const t of S.companyTrusts||[]){if(t.status!=='active')continue;const fraction=t.beneficiaries.filter(x=>x.personId==='player').reduce((n,x)=>n+x.fraction,0);put('trust:' + (t.id || t.company?.id), (t.company && t.company.name) || 'A company trust', convertCurrency((ownedCompanyNetValue(t.company,companyBookValue(S,t.company))+t.cash-(t.estateDebt||0))*fraction,t.currency,S.country,S.year)); /* v767 - a trust holding a company carries that company at its books, the same as the stake he holds himself: the sale multiple is what a buyer would pay, and it is not counted until the company is sold. */}
   { let owed = 0; for(const order of S.marriage?.divorceOrders||[])if(order.payer==='player')owed+=convertCurrency(Math.max(0,order.arrears||0),order.country,S.country,S.year); put('divorceArrears','Divorce payments you owe',-owed); }
   put('creditCards', 'Credit cards', -(S.creditCards || []).reduce((n, cc) => n + Math.max(0, Number(cc.balance) || 0), 0));
   put('instalments', 'Buy-now-pay-later', -(S.bnplPlans || []).reduce((n, plan) => n + Math.max(0, Number(plan.balanceRemaining??plan.monthlyPay*plan.monthsLeft)||0), 0));

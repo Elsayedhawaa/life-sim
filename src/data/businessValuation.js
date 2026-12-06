@@ -103,6 +103,31 @@ export function businessValuation(biz, S) {
   const equity = Math.max(0, Math.min(1, (biz?.equityOwned ?? 100) / 100));
   return Math.round(businessValueParts(biz, S).value * equity);
 }
+/* v767 - WHAT THE SHOP IS WORTH ON THE BOOKS, WHICH IS NOT WHAT A BUYER WOULD PAY FOR IT.
+   Net worth counted a business at 0.7 x capital + 2.8 years of its average profit + its cash + its assets. The profit multiple is a SALE
+   PRICE: on the live tree an Egyptian household shop that had settled thirteen months showed 5,304,849 of profit, 5,202,551 of it already
+   sitting in the player's cash, and a company line of 13,836,521 - so his net worth rose 18,913,608, 3.57 times what the shop had actually
+   earned. The multiple was counting the same money a second time, on the one number a player uses as a score.
+   Until it is sold, a business is carried at what it holds: its capital, its stock, its cash, and its equipment and receivables. The multiple
+   stays on the card, labelled as what someone would pay for it, and it reaches the player's net worth when he sells and the buyer's money
+   arrives as cash. */
+export function companyStockValue(biz) {
+  const t = biz && (biz.enterprise || biz.tech);
+  if (!t) return 0;
+  if (biz.catalog && Array.isArray(biz.catalog.items)) {
+    return Math.round(biz.catalog.items.reduce((n, i) => n + Math.max(0, Number(i.stock) || 0) * Math.max(0, Number(i.cost ?? i.input) || 0), 0));
+  }
+  const units = Math.max(0, Number(t.stock) || 0);
+  const unit = Math.max(0, Number(t.unitCost) || 0);
+  return Math.round(units * unit);
+}
+export function companyBookValue(S, biz) {
+  const parts = businessValueParts({ ...biz, equityOwned: 100 }, S);
+  /* A construction company's books are its gear, its brand and the money in its account: it has no 0.7 x capital line and no retained-cash
+     line, so reading only the shop's three parts would have carried it at zero and taken a site company off his net worth entirely. */
+  if (isSiteCompany(biz)) return Math.round(parts.gear + parts.brand + parts.account + companyStockValue(biz));
+  return Math.round(parts.capitalLine + companyStockValue(biz) + parts.cash + parts.assets);
+}
 export function businessSalvage(biz) {
   const equity = Math.max(0, Math.min(1, (biz?.equityOwned ?? 100) / 100));
   return Math.round((Math.max(0, Number(biz?.capitalInvested) || 0) * .5 + Math.max(0, Number(biz?.retainedCash) || 0)+serverAssetValue(biz)+equipmentAssetValue(biz)+receivableValue(biz)) * equity);
