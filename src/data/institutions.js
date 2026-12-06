@@ -1250,17 +1250,19 @@ export const BUSINESS_TYPES = [
     "maxLevel": 5
   },
   {
-    /* v813 - LEFT EXACTLY WHERE IT WAS, AND THIS IS WHY. This row is not one of the thirteen: raising its revenue does not move
-       its month. Measured at v813, the settled month reads 50,629 EGP a year in Egypt, 8,709 USD in the USA and 7,958 in GBR,
-       at -252 to -284 per cent against a 14-26 band, before and after the other rows were refloored. A studio has no frontage,
-       so its takings come from its own audience-and-price path rather than from this row; the row's revenue only reaches the
-       launch estimate. The fault is in that path, not in the row, and moving the row would hide it. That is the next fault
-       after this one, and it is named here so nobody reads these unchanged figures as an oversight. */
+    /* v818 - THE COST IS SET FROM THE BAND MIDPOINT, AND THE ROW'S OWN TWO FIGURES DID NOT AGREE WHEN IT WAS FOUND.
+       9,500 against 5,900 is a 37.9 per cent margin, and the band for this trade tops out at 26: the row was claiming a margin
+       its own band says no studio makes. Parent ruling, 6 Dec 2026: the row's cost is a TOTAL cost and the row contradicts
+       itself, so the cost comes from the band midpoint the way the thirteen were set (20 per cent on 9,500 is 7,600) and the
+       revenue is NOT moved to make the cost work. The revenue stays 9,500, which is the figure the month is anchored to since
+       v817 (the studio is no longer settled from its item weights alone), so this row now reaches the month as well as the
+       launch estimate. The 5,900 it carried was, measured, the size of the studio's payroll alone: at v817 the Egypt month paid
+       6,618 USD of wages and manager's pay before rent, goods or overheads. */
     "id": "software_studio",
     "label": "Software & Digital Consultancy",
     "capitalUsd2026": 12000,
     "monthlyRevUsd2026": 9500,
-    "monthlyCostUsd2026": 5900,
+    "monthlyCostUsd2026": 7600,
     "volatility": 0.38,
     "reqMajor": "cs",
     "from": 1990,

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { createBusiness, computeBusinessMonth, catalogLocalPrice } from '../src/systems/businessEngine.js';
-import { foodDrinkPriceFactor, eraUsdPrice, eraUsdCost, FOOD_DRINK_PRICE_FACTOR_OVERRIDES } from '../src/data/economy.js';
+import { foodDrinkPriceFactor, eraUsdPrice, eraUsdCost, convertCurrency, FOOD_DRINK_PRICE_FACTOR_OVERRIDES } from '../src/data/economy.js';
 import { catalogCardHtml, setItemPriceMult, catalogMonth } from '../src/systems/businessCatalog.js';
 import { catalogBaseline } from '../src/data/ventureCatalog.js';
 /* A shop's month does not depend on the food price level: the level scales item price and unit cost together. For every country, the same
@@ -51,7 +51,13 @@ assert.ok(esp < lat && lat < dbl, 'dearer in USD is dearer in Cairo (' + esp + '
    prices (3.60 and 2.40) are 1.5 apart; twice the USD price does come out as twice the price (4.80 -> 2 x 27.17). If this is a price rounding it is
    harmless; if it is not, it is a rounding fault in a price. Look here first if a Cairo menu ratio is ever questioned. */
 assert.notEqual(esp, eraUsdCost(2.4, 'egy', 2026), 'a cafe is priced through the food conversion, not the plain cost conversion');
-assert.equal(catalogLocalPrice(S2, 2.4, 'software_studio'), eraUsdCost(2.4, 'egy', 2026), 'software unchanged');
+/* v818 - THE STUDIO MOVED OFF THE COST CONVERSION BY RULING (parent, 6 Dec 2026). A studio sells its work at the country's
+   exchange rate, the same basis its own row is filed and converted on, and the plain cost conversion it used before priced the
+   Egyptian pound at about a tenth of what it is (4.68 to the dollar against 49.23). This line used to pin that behaviour as
+   "software unchanged", which was the error itself, so it now pins the exchange-rate basis; the no-venture line below still
+   pins the cost conversion as the default for anything with no catalogue of its own. */
+assert.equal(catalogLocalPrice(S2, 2.4, 'software_studio'), convertCurrency(2.4, 'usa', 'egy', 2026), 'the studio sells at the exchange rate');
+assert.notEqual(catalogLocalPrice(S2, 2.4, 'software_studio'), eraUsdCost(2.4, 'egy', 2026), 'and not at the plain cost conversion');
 assert.equal(catalogLocalPrice(S2, 2.4), eraUsdCost(2.4, 'egy', 2026), 'no venture: unchanged');
 assert.ok(/data-item="espresso"/.test(catalogCardHtml(S2, { typeId: 'cafe', staff: [] })));
 /* margins: price and unit cost must scale together, so every item's margin in Egypt and Japan is within 1 point of the USA's */

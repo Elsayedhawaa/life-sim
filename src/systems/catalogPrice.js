@@ -16,6 +16,15 @@ export function catalogLocalPrice(S, usd, typeId, countryId = null) {
      the cost level used for local services. On the cost level a corner shop's whole month came to 3,091 EGP of takings
      against a 45,840 wage bill, because 1.10 USD of shelf price became 5.9 EGP. */
   if (typeId === 'retail' || typeId === 'retail_shop' || typeId === 'ecommerce') return convertCurrency(usd, 'usa', where, S.year);
+  /* v818 - A STUDIO SELLS ITS WORK AT THE COUNTRY'S EXCHANGE RATE, LIKE A SHOP SELLS A BOTTLE OF DETERGENT. It fell through to
+     eraUsdCost below, the cost level used for local services, which priced the Egyptian pound at about a tenth of what it is: a
+     2,000 USD web build printed at 9,365 EGP, about 4.68 to the dollar, while the row it is anchored to (and the wages and rent
+     its own month is charged) convert at 49.2, the game's own FX. Ten and a half times apart, which is why the Egyptian studio
+     had to hand over 675 units a month to reach its row where the USA hands over 58 for the same row, and why the manager
+     staffed nine heads in Egypt against four in the USA. A web build is priced at the exchange rate, not at a local cost level:
+     the work is sold to clients who pay in dollars, and its own row is filed in dollars. Parent ruling, 6 Dec 2026: the row's
+     money is the local money its costs are charged in, and the catalogue was wrong by a factor of ten. */
+  if (typeId === 'software_studio') return convertCurrency(usd, 'usa', where, S.year);
   /* v557 - a roastery sells food and drink, so its items convert at the price level like a cafe's, not at the cost level. */
   if (typeId === 'cafe' || typeId === 'restaurant' || typeId === 'bakery' || typeId === 'roastery_chain') {
     /* v560 - A CAIRO CUP IS NOT A NEW YORK CUP. The food and drink conversion carries a country factor that puts a 1997
