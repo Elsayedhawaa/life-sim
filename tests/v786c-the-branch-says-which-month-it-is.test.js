@@ -22,4 +22,23 @@ let r = heroTile(); assert.equal(r.hero, 'This month'); assert.equal(r.tile, 'Th
 S.month = 5; r = heroTile(); assert.equal(r.hero, 'Last month'); assert.equal(r.tile, 'Last month');
 S.month = 8; r = heroTile(); assert.equal(r.hero, 'Last settled month'); assert.equal(r.tile, 'Last settled month');
 S.month = 4; r = heroTile('growth'); assert.equal(r.tile, 'This month', 'the growth tile follows the same word: ' + r.tile);
+/* the rest of the same record: the branch's sold row, the portfolio row and its summary, the profit note, and the parent's Money tab */
+{
+  const { renderBusinessesScreen } = await import('../src/ui/businessScreens.js');
+  const words = (h) => ({ sold: (flat(h).match(/Sold (this month|last month|last settled month)/) || [])[1], small: (flat(h).match(/(this month|last month|last settled month) (?:Open|\u203a|$)/) || [])[1] });
+  for (const [m, want] of [[4, 'this month'], [5, 'last month'], [8, 'last settled month']]) {
+    S.month = m;
+    const branchSold = (flat(renderBranchScreen(S, null, biz, 'overview')).match(/Sold (this month|last month|last settled month)/) || [])[1];
+    assert.equal(branchSold, want, 'the sold row follows the record: ' + branchSold);
+    biz.isBranch = false; delete biz.parentBusinessId;
+    const list = flat(renderBusinessesScreen(S, [biz]));
+    const cap = want[0].toUpperCase() + want.slice(1);
+    assert.ok(list.includes(cap + ' \u00b7 1 business'), 'the summary says ' + cap + ': ' + list.slice(0, 200));
+    if (want !== 'last month') assert.ok(!/last month/i.test(list.replace(/last settled month/gi, '')), 'no stray "last month" on the portfolio over a record from another month: ' + want);
+    const money = flat(renderBusinessWorkspace(S, biz, 'money'));
+    assert.ok(money.includes(cap + ' ') || money.includes(cap), 'money tab names ' + cap + ': ' + money.slice(0, 160));
+    biz.isBranch = true; biz.parentBusinessId = 'biz_parent';
+  }
+  S.month = 4;
+}
 console.log('v786c branch month label - OK');

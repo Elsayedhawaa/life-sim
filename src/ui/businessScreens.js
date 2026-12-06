@@ -185,8 +185,8 @@ const RUNWAY_HORIZON_MONTHS = 120;
 /* EVERY ROW SAYS WHAT ITS FIGURE IS. A profitable row used to carry nothing and a losing one said "Never runs out", which
    is not true of a business losing money: what it means is that the loss outlives the ten-year horizon, so it says
    "losing money" and stops. No row is left without a label. */
-function rowNote(m, rw) {
-  if (m.net >= 0) return 'profit last month';
+function rowNote(S, m, rw) {
+  if (m.net >= 0) return `profit ${settledTense(S, m, true).word.toLowerCase()}`;
   /* v586 — a company under a month of money is not "0 months left": the row says the same thing the company card says */
   /* v223 T9b - THE LEAD NEVER FLIPS. A losing row read "99 months left" on one shop and "losing money" on the next, and a row
      changed its first words as the months passed. Every loss leads with "losing money"; the countdown follows it only
@@ -226,7 +226,7 @@ export function renderBusinessesScreen(S, listed, totals) {
        printed. */
     const place = biz.premises?.unitId ? (biz.premises.district || biz.premises.label || '') : (biz.premises?.district || '');
     const meta = [biz.city || '', place, branches ? `${branches} branch${branches === 1 ? '' : 'es'}` : '', biz.isBranch ? 'Branch' : ''].filter(Boolean).join(' · ');
-    const left = hasPL ? rowNote(m, rw) : 'No month yet';
+    const left = hasPL ? rowNote(S, m, rw) : 'No month yet';
     const open = biz.isBranch
       ? `data-action="biz-branch" data-biz="${esc(biz.parentBusinessId || '')}" data-branch="${esc(biz.id)}"`
       : `data-action="biz-open" data-biz="${esc(biz.id)}"`;
@@ -241,9 +241,12 @@ export function renderBusinessesScreen(S, listed, totals) {
   const counted = settled.length === figures.length
     ? `${settled.length} business${settled.length === 1 ? '' : 'es'}`
     : `${settled.length} of ${figures.length} businesses`;
+  /* one word for the whole sum: when the records are not all from the same month the sum is of the last settled months */
+  const summaryWords = [...new Set(settled.map(f => settledTense(S, f.m, true).word))];
+  const summaryWord = summaryWords.length === 1 ? summaryWords[0] : 'Last settled month';
   const summary = settled.length ? `
     <div class="bd-summary">
-      <div class="bd-summary-top"><span>Last month · ${counted}</span><strong class="${sum.net < 0 ? 'neg' : 'pos'}">${signed(S, sum.net)}</strong></div>
+      <div class="bd-summary-top"><span>${summaryWord} · ${counted}</span><strong class="${sum.net < 0 ? 'neg' : 'pos'}">${signed(S, sum.net)}</strong></div>
       <div class="bd-summary-grid">
         ${tile('Takings', money(S, sum.rev))}
         ${tile('Costs', cost(S, sum.cost))}
@@ -746,7 +749,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
       ${tile('Profit', signed(S, profit, country), profit < 0 ? 'neg' : 'pos')}
       ${keptTile}
     </div>
-    ${sectionHead('Last month')}
+    ${sectionHead(settledTense(S, pl, hasPL).word)}
     ${chainNote}
     ${supplierNote}
     ${row('Takings', money(S, net.revenue, country), 'strong')}
@@ -1858,7 +1861,7 @@ function renderBranchArea(S, branch, area) {
       ${tile('Rent', money(S, branchRentNow(branch, pl), country))}
     </div>
     ${shelfMonthStory(S, branch, pl, country).html}
-    ${units ? row('Sold last month', num(units)) : ''}
+    ${units ? row(`Sold ${settledTense(S, pl, hasPL).word.toLowerCase()}`, num(units)) : ''}
     ${String(pl?.chain?.limit || '') === 'staff' ? `<div class="bd-note">The team set the month: the roles this shop sells with are not all filled.</div>` : ''}
     ${barsHtml(S, branch)}
     ${branch.parentBusinessId ? `<button class="bd-cta" data-action="biz-open" data-biz="${esc(branch.parentBusinessId)}">Open the parent business</button>` : ''}`;
@@ -2377,7 +2380,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
     ${owned.map(b => { const bm = monthOf(S, b).net; return `<button class="bd-biz" data-action="biz-open" data-biz="${esc(b.id)}">
       <span class="bd-biz-name">${esc(businessLineLabel(b))}<small>${esc([b.city || '', b.isBranch ? 'Branch' : ''].filter(Boolean).join(' · '))}</small></span>
-      <span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong><small>${bm.hasPL ? 'last month' : 'no month yet'}</small></span>
+      <span class="bd-biz-fig"><strong class="${bm.hasPL ? (bm.net < 0 ? 'neg' : 'pos') : ''}">${bm.hasPL ? signed(S, bm.net, country) : '—'}</strong><small>${bm.hasPL ? settledTense(S, bm, true).word.toLowerCase() : 'no month yet'}</small></span>
     </button>`; }).join('')}` : ''}
     ${company ? ventureViabilityWarningHtml(S, bp, ev) : ''}
     ${sectionHead('How you run it')}
