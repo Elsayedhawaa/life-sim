@@ -1505,7 +1505,13 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
      the reference rota's four hires and paid wages it could not earn back. The figure is retail trade on firms that buy and
      resell a shelf, so it applies only to a trade with a stock share. */
   const sourcedCrew = (() => {
+    /* v827 - RETAIL ONLY. v798 applied this figure to every trade with a stock share, and a cafe has one, so on the ratio
+       tree a 45 m2 Egyptian cafe opened with one head against five on main: a cafe's labour is not resale margin and the
+       figure was never sourced for it. The trade that buys and resells a shelf is the one the ratio describes, so the rule
+       reaches the retail trade and nothing else. A later pass that wants a cafe's own figure sources it for the cafe; it does
+       not inherit this one. */
     if (!(stockShareFor(trade) > 0)) return null;
+    if (!/^enterprise_retail$|^retail$|^retail_shop$/.test(String(trade || ''))) return null;
     /* v827 - THE SALES A HEAD CARRIES IS A RATIO TO THE WAGE, NOT A DOLLAR FIGURE CONVERTED AT THE EXCHANGE RATE. v798 read
        the sourced United States figure for the United States alone. Carrying it into another country by converting it at that
        country's rate says an Egyptian retail worker sells 369,697 USD a year, about 1.5 million EGP a month, and it sized a
@@ -1528,8 +1534,22 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
     const row = shopSalesPerEmployeeUsdV798('usa');
     if (!row) return null;
     const US_ANNUAL_PAY_V827 = 40455;
-    const rolesForWage = staffRolesForType(trade) || [];
-    const counterRole = rolesForWage.find(r => SHOP_COUNTER_ROLES_V780.has(String(r || '').toLowerCase())) || rolesForWage[0] || 'cashier';
+    /* THE COUNTER ROLE IS THE ONE THAT MAKES MOST OF THE ITEMS, not the first name on the roster: retail's items are six
+       cashier lines and two sales lines, so the trade's counter wage is the cashier's. */
+    const counterRole = (() => {
+      const vc = getVentureCatalog(catalogVentureId(trade));
+      const work = new Map();
+      if (vc && Array.isArray(vc.items)) {
+        for (const it of vc.items) {
+          const role = itemRoleFor(trade, it.prepRole || 'staff');
+          work.set(role, (work.get(role) || 0) + Math.max(0.01, Number(it.baselineUnitsPerMonth) || 1) * Math.max(0.01, itemLoadMinutes(it)));
+        }
+      }
+      const best = [...work.entries()].sort((a, b) => b[1] - a[1])[0];
+      if (best) return best[0];
+      const rolesForWage = staffRolesForType(trade) || [];
+      return rolesForWage.find(r => SHOP_COUNTER_ROLES_V780.has(String(r || '').toLowerCase())) || rolesForWage[0] || 'cashier';
+    })();
     const counterWageLocal = Number(roleWageLocal(S, counterRole, tierCountry, { typeId: trade, shopPayrollV780: true })) || 0;
     const perHead = counterWageLocal > 0 ? (Number(row.annualUsd) / US_ANNUAL_PAY_V827) * counterWageLocal : 0;
     if (!(perHead > 0)) return null;
@@ -1547,7 +1567,7 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
     const doorLine = avgPriceLocal > 0 ? anchoredDoor({ anchorMonthlyRevenue: anchorRev, avgItemPrice: avgPriceLocal, country: tierCountry }) : { anchorFootfallDay: 0, anchorUnitsCap: 0 };
     const doorChain = avgPriceLocal > 0
       ? demandChain(S, { typeId: trade, country: tierCountry, city: S.city, premises: { kind: 'shop', district: null, city: S.city, areaM2: areaForDoor } },
-        { quality: 0, condition: 90, skill: 50, priceRatio: 1, serviceUnits: Infinity, anchorFootfallDay: doorLine.anchorFootfallDay, anchorUnitsCap: doorLine.anchorUnitsCap })
+        { quality: 30, condition: 90, skill: 50, priceRatio: 1, serviceUnits: Infinity, anchorFootfallDay: doorLine.anchorFootfallDay, anchorUnitsCap: doorLine.anchorUnitsCap })
       : null;
     const doorTakingsLocal = doorChain ? Math.max(0, Number(doorChain.unitsMonth) || 0) * avgPriceLocal : anchorRev;
     const doorBase = doorTakingsLocal > 0 ? doorTakingsLocal : base;
@@ -1558,7 +1578,12 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
     const ticketLocal = Math.max(0, Number(shopTicketLocal(S, trade)) || 0);
     const counterPerHead = ticketLocal > 0 ? itemsPerPerson() * ticketLocal : 0;
     const counterHeads = counterPerHead > 0 ? Math.ceil(sellable / counterPerHead) : 0;
-    const headsNeeded = Math.max(1, Math.ceil(doorBase / perHead), counterHeads);
+    /* v827 - A HEAD IS A WHOLE PERSON. A shop hires the number of whole heads its month pays for, rounded down, with the
+       owner standing in one of them: a shop that hires on a round-up goes broke on the month it rounds wrong. The counter
+       side keeps its own rounding up, because that is a capacity - a shop that cannot hand over what its door brings has lost
+       the sale, which is not a rounding question. */
+    const doorHeads = Math.max(1, Math.floor(doorBase / perHead));
+    const headsNeeded = Math.max(1, doorHeads, counterHeads);
     /* v822 - THE CREW IS THE UNIT'S AND ITS HOURS', NOT THE UNIT'S ALONE. v798 sized the crew off the unit's ceiling at full
        opening hours and applied that number to the full-time launch only: the part-time launch took its own coverage rota and
        never read the cap, so a part-time shop hired MORE heads than a full-time one of the same size. Measured on 8e45ca52,
@@ -1587,10 +1612,15 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
     if (!vc || !Array.isArray(vc.items) || !vc.items.length) return [];
     return [...new Set(vc.items.map(i => itemRoleFor(trade, i.prepRole || 'staff')))];
   })();
-  /* the roles the items are made by come first, so a trimmed crew can still produce what the trade sells */
+  /* the roles the items are made by come first, so a trimmed crew can still produce what the trade sells.
+     v828 - AND EACH OF THEM AS MANY TIMES AS THE LIST GIVES IT. This kept one head per item role at the front and pushed
+     every repeat behind the trade's other roles, so the work-proportional serving order built below was thrown away and a
+     seven-head retail crew still came out one cashier, one sales hand, a technician, a packager, a cleaner and a security
+     guard. The list's own order is kept now, which is what makes the serving heads follow the work. */
   const crewFrom = (list, want) => {
-    const ordered = [...itemRoles.filter(r => list.includes(r)), ...list.filter(r => !itemRoles.includes(r))];
-    return ordered.slice(0, Math.max(want, itemRoles.length));
+    const serving = list.filter(r => itemRoles.includes(r));
+    const rest = list.filter(r => !itemRoles.includes(r));
+    return [...serving, ...rest].slice(0, Math.max(want, itemRoles.length));
   };
   /* v673 RULING (parent, 4 Dec 2026): PART TIME IS ROTA-PRICED FOR EVERY TRADE, NOT ONLY THE FOOTFALL ONES. A gym or a clinic that
      opens part-time hours opens a counter for 18/40 of the hours, so it hires the coverage rota for those hours and pays it as
@@ -1635,7 +1665,43 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
   }
   const rota = referenceRotaFor(trade, Number(areaM2) || REFERENCE_ROTA_AREA);
   const core = roster.length ? roster : ['Staff member'];
-  const full = Array.from({ length: Math.max(0, rota) }, (_, i) => core[i % core.length]);
+  /* v828 - THE CREW IS THE WORK BEFORE IT IS THE ROLE LIST. The opening crew was the trade's staff role list cycled, so a
+     retail shop's third head was a technician, the fourth a packager and the fifth a cleaner while ONE cashier made six of
+     its eight items. Measured on the v827 tree, Egypt retail: the counter could serve 24,991 items a month at two heads and
+     the same 24,991 at ten, so the third through tenth heads added wages and no serving capacity, and the rush on that one
+     cashier trimmed the 500 and 750 m2 door to the same 21,958 items - 881,204 of takings on both floors while the frontage
+     brought 28,175 and 43,070. A trade's work is its catalogue: each item names the role that makes it and carries its own
+     minutes, so the serving heads are now allocated to those roles in proportion to the work they carry, and the trade's
+     other roles (cleaner, security, packager) follow after them. The headcount is unchanged - this decides who the heads
+     are, not how many. */
+  const servingOrder = (() => {
+    const vc = getVentureCatalog(catalogVentureId(trade));
+    if (!vc || !Array.isArray(vc.items) || !vc.items.length) return [];
+    const work = new Map();
+    for (const it of vc.items) {
+      const role = itemRoleFor(trade, it.prepRole || 'staff');
+      const w = Math.max(0.01, Number(it.baselineUnitsPerMonth) || 1) * Math.max(0.01, itemLoadMinutes(it));
+      work.set(role, (work.get(role) || 0) + w);
+    }
+    const pairs = [...work.entries()].sort((a, b) => b[1] - a[1]);
+    if (!pairs.length) return [];
+    const heads = new Map(pairs.map(([r]) => [r, 0]));
+    const out = [];
+    for (let k = 0; k < Math.max(0, rota); k++) {
+      let pick = pairs[0][0];
+      let best = -1;
+      for (const [role, w] of pairs) {
+        const score = w / (heads.get(role) + 1);
+        if (score > best) { best = score; pick = role; }
+      }
+      heads.set(pick, heads.get(pick) + 1);
+      out.push(pick);
+    }
+    return out;
+  })();
+  const full = servingOrder.length >= 2
+    ? [...servingOrder, ...Array.from({ length: Math.max(0, rota) }, (_, i) => core[i % core.length])]
+    : Array.from({ length: Math.max(0, rota) }, (_, i) => core[i % core.length]);
   if (full.length < 2) return { roles: full, heads: full.length, rota };
   /* the larger of the work the door brings and the hours the counter is open, plus no margin (the peak head is already in
      the coverage figure; measured at 45 m2, three heads net more than four or five because the door is the shop's demand) */
@@ -1659,8 +1725,13 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
   }
   const workloadHeads = Math.ceil((anchor / cap.price) / itemsPerPerson());
   const coverageHeads = Math.ceil(2 * ROTA_OPEN_HOURS_MONTH / ROTA_PAID_HOURS) + 1;
-  const want = Math.max(1, Math.min(full.length, microCap ? MICRO_HEADS : Math.max(workloadHeads, coverageHeads),
-    sourcedCrew ? sourcedCrew.hiresAllowed : Infinity));
+  /* v827 - THE SOURCED FIGURE IS THE CREW, NOT A CEILING OVER IT. v798 took the smaller of the reference rota and the
+     sourced crew, so at 250 m2 the coverage rota's four heads beat the sourced five and the shop opened one head short of
+     what its own takings pay for. The rota was never a sourced figure; it was a stand-in. A shop opening bigger than its
+     reference rota says is correct when its takings pay for it. A trade with no sourced figure keeps the rota it had. */
+  const want = sourcedCrew
+    ? Math.max(1, Math.min(full.length, sourcedCrew.hiresAllowed))
+    : Math.max(1, Math.min(full.length, microCap ? MICRO_HEADS : Math.max(workloadHeads, coverageHeads)));
   const rolesOut = crewFrom(full, want);
   return { roles: rolesOut, heads: rolesOut.length, rota };
 }

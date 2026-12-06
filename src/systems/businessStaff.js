@@ -448,7 +448,33 @@ export function teamMoraleFactor(biz) {
 /* ------------------------------------------------------------------ */
 /* Hire / fire                                                         */
 /* ------------------------------------------------------------------ */
-export const MAX_STAFF_PER_BUSINESS = 12;
+/* v829 - THE FLAT TWELVE GOES. It was not a realism rule, it was a guard, and a guard that bound: a 750 m2 shop's takings
+   paid for nineteen heads and it opened with twelve, keeping the wages of seven it never paid, which flattered exactly the
+   rung the v827 ratio was built to judge. What replaces it is a ceiling per trade per square metre, so a bigger floor carries
+   more heads and the ratio binds instead of a number nobody sourced.
+   RETAIL'S FIGURE IS ASSUMED, not read: one member of shop staff per 20 m2 of selling floor. It is a guard, not a rule, and
+   it is deliberately loose enough that the ratio reaches its own crew first - at 45, 250, 500 and 750 m2 it allows 3, 13,
+   25 and 38 heads against crews of 2, 5, 12 and 19, so nothing in this pass is clipped by it, not even at the reference
+   45 m2 floor. A sourced shop-floor density would replace it in its own commit, and until then it says assumed on its face.
+   EVERY OTHER TRADE KEEPS A LOOSE ROW, because no per-m2 figure was read for any of them and a tight default would silently
+   re-cap a cafe or a salon that no one asked to touch: one head per 4 m2, which only bites on a floor nobody has. */
+export const STAFF_PER_M2_V829 = {
+  retail: { headsPerM2: 0.05, basis: 'ASSUMED: one member of shop staff per 20 m2 of selling floor', kind: 'assumed' },
+  default: { headsPerM2: 0.25, basis: 'ASSUMED GUARD: one head per 4 m2, loose on purpose so no trade is re-capped by a figure nobody read', kind: 'assumed' },
+};
+/* A hard sanity cap, well above anything the model can plan: the biggest crew the ratio asks for in this pass is nineteen at
+   750 m2, and the per-m2 guard allows 38 there. It is here so nothing can run away, and it must never be the thing that binds
+   a real shop: at one head per 20 m2 it only bites past 1,200 m2. */
+export const STAFF_ABSOLUTE_CAP_V829 = 60;
+/* The ceiling for one business, in heads. An area nobody recorded falls back to the absolute cap rather than to a number that
+   would refuse a hire the shop's own month pays for. */
+export function staffCeilingV829(biz) {
+  const area = Number(biz?.premises?.areaM2 ?? biz?.areaM2 ?? biz?.floorSqm ?? biz?.sizeSqm);
+  const type = String(biz?.typeId || biz?.enterprise?.sector || '');
+  const row = /^enterprise_retail$|^retail$|^retail_shop$/.test(type) ? STAFF_PER_M2_V829.retail : STAFF_PER_M2_V829.default;
+  if (!(area > 0)) return STAFF_ABSOLUTE_CAP_V829;
+  return Math.max(1, Math.min(STAFF_ABSOLUTE_CAP_V829, Math.ceil(area * row.headsPerM2)));
+}
 
 /* v557 - ONE-TIME CORRECTION OF EVERY WAGE PAID ON THE OLD COUNTRY BAND. His manager sits on 1,737 a month because the
    manager's wage was priced off a country band that put a cafe's staff two to four times above what the same jobs pay.
@@ -512,11 +538,13 @@ export function hireBusinessEmployee(S, biz, roleId, tierId) {
   }
   /* A floor with a bigger rota than a small venture (the supermarket the player runs) carries its own cap. */
   const home = biz.premises && biz.premises.kind === 'home';
-  const staffCap = home ? 2 : (Number(biz.staffCap) > 0 ? Number(biz.staffCap) : MAX_STAFF_PER_BUSINESS);
+  /* v829 - the cap is the trade's own ceiling for this floor, not one flat number for every business in the game. A business
+     that carries its own cap (the supermarket's rota) still wins: it knows its own floor better than a per-m2 guard does. */
+  const staffCap = home ? 2 : (Number(biz.staffCap) > 0 ? Number(biz.staffCap) : staffCeilingV829(biz));
   if (staff.length >= staffCap) {
     return { ok: false, msg: home
       ? `A home holds two people. ${biz.name} already has ${staff.length}. Sign a lease to hire anyone else.`
-      : `${biz.name} already has the maximum ${staffCap} employees.` };
+      : `${biz.name} already holds ${staffCap} staff for its floor. A bigger floor carries more, a smaller one fewer.` };
   }
   const bookCountry=biz.figuresCurrency||biz.country||S.country;
   const tier=tierId&&biz.catalog?STAFF_TIERS[tierId]:null;if(tierId&&!tier)return{ok:false,msg:'Choose a listed experience tier for an item-catalog company.'};
