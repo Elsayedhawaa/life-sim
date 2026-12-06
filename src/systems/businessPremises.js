@@ -630,19 +630,60 @@ export function districtRentRowFor(district, use = 'shop') {
     || normPlace(r.place).split(' ').includes(want)) || null;
 }
 
+/* v760 - THE DISTRICT RENT GRADIENT IS WITHDRAWN, AND THIS FUNCTION NOW SAYS WHY.
+   It used to price a district by its own population against the city's median population, which is not a rent and was never
+   claimed to be one: it made Downtown Cairo 0.08 of the city rate (103 EGP a square metre a month, when Savills Egypt measured
+   1,092 in Downtown itself in May 2024) and Ameriya 5.62 (7,223 a square metre for a working district). Fifteen districts priced
+   by how many people sleep in them, ranking the city inside out.
+   TWO ROUTES PUT A CAIRO SHOP AT 1,100 TO 1,300 EGP A SQUARE METRE A MONTH. Savills Egypt, May 2024: West Cairo 1,068, East
+   Cairo 1,239, Downtown Cairo 1,092 - so Downtown is within a tenth of the city average, not a tenth of it. Truhaus's 235 New
+   Cairo shop adverts, 19 November 2026, median asking 1,286, which is the city rate the game already carries and which sits inside
+   the consultancy's range once two years of inflation are allowed for.
+   NEITHER ROUTE GIVES A PER-DISTRICT GRADIENT. Savills splits Cairo three ways (West, East, Downtown) and JLL's Q3 2026 Cairo
+   retail report publishes year-on-year changes and no absolute rents. So every Egyptian shop pays the city rate, the unit row says
+   the gradient is not published, and the district still decides how much a shop can SELL - which is the cap in districtCap.js and
+   is sourced. An honest single rate beats fifteen indices that rank the city inside out.
+   https://dailynewsegypt.com/2024/05/22/rents-rise-by-24-east-cairo-at-forefront-of-demand-savills-egypt/ */
 export function districtRentIndex(city, countryId, district) {
-  if (!district) return 1;
-  const own = Number(DISTRICT_CENSUS[district]?.pop) || 0;
-  const pops = Object.keys(DISTRICT_CENSUS)
-    .filter(d => cityForDistrict(d, countryId) === city)
-    .map(d => Number(DISTRICT_CENSUS[d]?.pop) || 0)
-    .filter(n => n > 0)
-    .sort((a, b) => a - b);
-  if (!own || !pops.length) return 1;
-  const mid = pops.length >> 1;
-  const median = pops.length % 2 ? pops[mid] : (pops[mid - 1] + pops[mid]) / 2;
-  if (!(median > 0)) return 1;
-  return own / median;
+  return 1;
+}
+
+/* v760 - A LEASE PRICED BY THE WITHDRAWN INDEX IS RE-PRICED ONCE, IN THE OPEN. Leaving it would leave his shop paying a phantom
+   rent no new shop can be charged, for the rest of the save. Silent would be wrong too, so each re-priced lease writes its own
+   journal line with the old rent, the new rent and the reason. Runs once per save (S.migrations.v760EgyptDistrictRent). */
+export function migrateEgyptDistrictRentV760(S) {
+  if (!S) return 0;
+  /* businesses live under the career in this save format */
+  const list = (S.career && Array.isArray(S.career.businesses)) ? S.career.businesses : (Array.isArray(S.businesses) ? S.businesses : null);
+  if (!list) return 0;
+  S.migrations = S.migrations || {};
+  if (S.migrations.v760EgyptDistrictRent) return 0;
+  S.migrations.v760EgyptDistrictRent = true;
+  let moved = 0;
+  for (const b of list) {
+    const p = b && b.premises;
+    if (!p || String(p.kind || 'home') !== 'rented') continue;
+    const country = b.figuresCurrency || b.country || S.country;
+    if (String(country).toLowerCase() !== 'egy') continue;
+    const area = Number(p.areaM2) || 0;
+    if (!(area > 0)) continue;
+    /* ONLY A LEASE THE POPULATION INDEX PRICED MOVES. A district with its own sourced rent row (Nasr City and Maadi carry
+       ejarat.com price indices) was never priced by the withdrawn index and keeps the rent it signed. */
+    if (Number(p.rentIndex ?? 1) === 1) continue;
+    const units = listCommercialPremises(S, p.city || S.city, country, country,
+      { typeId: b.typeId, country, enterprise: b.enterprise ? { niche: b.enterprise.niche } : null }, null) || [];
+    const u = units.find(x => x.unitId === p.unitId) || units.find(x => Number(x.areaM2) === area);
+    const perSqm = u ? Number(u.rentPerSqm) : 0;
+    if (!(perSqm > 0)) continue;
+    const before = Number(p.monthlyRentLocal) || 0;
+    const after = Math.max(1, Math.round(perSqm * area));
+    p.rentIndex = 1;
+    if (Math.abs(after - before) < 1) continue;
+    p.monthlyRentLocal = after;
+    moved += 1;
+    recordJournal(S, `${b.name}: rent re-priced from ${formatMoney(before, country)} to ${formatMoney(after, country)} a month. The district rent index that priced the old figure has been withdrawn: it set rent by how many people live in a district, and the two published routes for Cairo (Savills Egypt, May 2024, and the Truhaus advert median, November 2026) both put a shop at 1,100 to 1,300 EGP a square metre, with Downtown within a tenth of the city average. Every Egyptian shop now pays the city rate; the district decides what a shop can sell, not what its floor costs.`, 'money');
+  }
+  return moved;
 }
 
 export function listCommercialPremises(S, cityId, countryId=S.country, figuresCurrency=S.country, forBiz=null, district=null) {

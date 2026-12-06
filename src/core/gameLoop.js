@@ -41,6 +41,7 @@ import { restoreKeysScene, restoreHomeScene, districtPpmFor } from '../systems/f
 import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jobRecordRepair.js';
 import { tickFamilyFortuneYearly, tickFamilyFortuneMonthly } from '../systems/familyFortune.js';
 import { settleHouseholdMonth, settleChildAllowanceYear, tickAssetsAnnually, redenominateTurkishLiraAt2005, migrateTurLiraOldUnits } from '../systems/economyEngine.js';
+import { migrateEgyptDistrictRentV760 } from '../systems/businessPremises.js';
 import { tickCompaniesMonthly, findOrCreateCompany } from '../systems/npcCompanies.js';
 import { tickWorld } from '../systems/worldRoster.js';
 import { tickHomeLandlord, restoreHomeLandlordScene } from '../systems/homeLandlord.js';
@@ -496,6 +497,7 @@ export function loadGameFromStorage() {
       };
       migrateV245HouseRebase(parsed);
       migrateTurLiraOldUnits(parsed); /* pre-2005 Turkish saves re-expressed in old lira */
+      migrateEgyptDistrictRentV760(parsed); /* v760: Egyptian leases priced by the withdrawn district index re-priced to the city rate, once, in the journal */
       migrateV245PpmRebase(parsed);
       migrateV675LandAlignment(parsed);
       migrateV245FamilyBoss(parsed);
