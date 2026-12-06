@@ -722,6 +722,17 @@ if (typeof document !== 'undefined') {
       return;
     }
     const el = e.target;
+    /* v764 - THE PLACE IT BUTTON IS DEAD UNTIL A STREET IS CHOSEN. Pressing it with the placeholder showing answered "Choose
+       a district first" in a toast and left the card exactly as it was, which read as a control wired to nothing (play test
+       on the pin). The button is drawn disabled and this turns it on the moment the list carries a choice. */
+    if (el && el.dataset && el.dataset.district) {
+      const picker = el.closest('.bd-picker') || el.parentElement;
+      const place = picker && picker.querySelector('[data-action="biz-set-district"]');
+      /* v764 - and it stays dead while the list still names the street the shop stands on: pressing it there was a move in
+         the engine (a month's rent as a fit-out and a month without trade) for a card that would not change. */
+      if (place) place.disabled = !el.value || el.value === String(el.dataset.stored || '');
+      return;
+    }
     if (!el || !el.dataset || !el.dataset.filter) return;
     if (el.tagName !== 'SELECT') return;
     const key = el.dataset.filter;

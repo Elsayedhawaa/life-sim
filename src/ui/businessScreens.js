@@ -1305,6 +1305,17 @@ function placesHtml(S, biz, pl) {
   const districtName = d => String(typeof d === 'string' ? d : (d && (d.name || d.district)) || '');
   const options = districts.map(d => `<option value="${esc(districtName(d))}"${districtName(d) === storedDistrict ? ' selected' : ''}>${esc(districtName(d))}</option>`).join('');
   const districtPlaceholder = storedDistrict || !districts.length ? '' : '<option value="" selected>Pick a district</option>';
+  /* v764 - A DISTRICT CONTROL IS ONLY DRAWN WHERE A DISTRICT CAN BE SET. The card offered the picker to a shop with no
+     premises on record, to one run from home and to one standing in a unit of his own building: three shops whose only
+     possible answer to Place it was a refusal in a toast, so the one control on the section read as dead. Where no district
+     can be set, the card says where the shop trades and why there is nothing to pick, and draws no control at all. */
+  const districtNoPick = !biz.premises || biz.premises.kind === 'unhoused'
+    ? `No premises are on record for ${biz.name}, so there is no district to pick.`
+    : biz.premises.kind === 'home'
+      ? `${biz.name} runs from home, so there is no district to pick.`
+      : biz.premises.districtFromUnit
+        ? `${biz.name} stands in ${biz.premises.district || 'its building'}: it trades from a unit in your own building there.`
+        : '';
   return `
     <div class="bd-tiles${isConstructionCompany(biz) && !branches.length && place ? ' bd-tiles-3' : ''}">
       ${place ? tile('Where', esc(place)) : ''}
@@ -1326,11 +1337,14 @@ function placesHtml(S, biz, pl) {
       : (biz.premises ? '' : `${sectionHead('Customers')}<div class="bd-note">No premises on record for this business.</div>`)}
     ${movePreviewHtml(S, biz)}
     ${sectionHead('District')}
-    ${districts.length
+    ${districtNoPick
+      ? `<div class="bd-note">${esc(districtNoPick)}</div>`
+      : districts.length
       ? `<div class="bd-picker">
-      <select id="biz-district-${esc(biz.id)}" aria-label="District">${districtPlaceholder}${options}</select>
-      <button class="bd-mini" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place it</button>
-    </div>`
+      <select id="biz-district-${esc(biz.id)}" data-district="${esc(biz.id)}" data-stored="${esc(storedDistrict)}" aria-label="District">${districtPlaceholder}${options}</select>
+      <button class="bd-mini" data-action="biz-set-district" data-biz="${esc(biz.id)}" disabled>${storedDistrict ? 'Move it' : 'Place it'}</button>
+    </div>
+    ${storedDistrict ? '' : '<div class="bd-note">Pick the street it stands on, then press Place it.</div>'}`
       /* v730 - A CITY WITH NO CENSUS ROWS IS NOT A DEAD END. Fifteen districts are on record, all of them Egyptian, so a shop
          in Manchester or Edinburgh had a select that said "No districts" and one control that answered "pick from the list"
          with nothing to pick. Nothing is invented for those cities: the card says so plainly, and Place it puts the shop in

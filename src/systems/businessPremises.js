@@ -1639,6 +1639,14 @@ export function setBusinessDistrict(S, biz, district, opts = {}) {
     biz.premises.district = null;
     return { ok: true, msg: `${biz.name} is no longer placed in a district.` };
   }
+  /* v764 - PRESSING PLACE IT ON THE STREET THE SHOP ALREADY STANDS ON IS NOT A MOVE. The button is drawn with the stored
+     street already chosen, so the press that changes nothing on the card was still a move in the engine: it repriced the
+     rent, charged a month's rent as a fit-out and took the next month's trade, and the card looked exactly as it did before
+     (measured on a Cairo shop standing in Maadi: 27,675 EGP charged, rent 5,000 to 27,675, a month without trade). A move
+     needs a move. */
+  if (district === String(biz.premises.district || '')) {
+    return { ok: true, msg: `${biz.name} already stands in ${district}. Nothing changed and nothing was charged.` };
+  }
   if ((biz.history || []).length > 0 && opts.confirmedMove !== true) {
     const preview = districtChangePreview(S, biz, district);
     if (preview.ceilNow !== preview.ceilThen) return { ok: false, needsMoveConfirm: true, kind: 'district', preview, msg: `This changes what ${biz.name}'s district can give it. Check the numbers before you agree.` };
@@ -1682,9 +1690,16 @@ function districtDemandHtml(S, biz) {
   if (d.kind === 'refused') return `<p class="muted" style="margin:4px 0"><strong>On the general business chain, no district figure.</strong> ${esc(d.refusal)}</p>`;
   const list = districtsForCity(biz.city || S.city, biz.country || S.country);
   const fromUnit = !!(biz.premises && biz.premises.districtFromUnit);
-  const sel = fromUnit ? `<p class="muted" style="margin:4px 0">District: ${esc(biz.premises.district)} (from the unit)</p>` : list.length && biz.premises ? `<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><label class="muted" for="biz-district-${esc(biz.id)}">District</label><select id="biz-district-${esc(biz.id)}">
+  /* v764 - THE SAME CONTROL, THE SAME RULE AS THE PLACES CARD. It was drawn for a shop run from home, which can never be
+     placed in a district, and its button answered "Choose a district first" with the placeholder still showing: a control
+     that could not do what it looked like it did. Where a district can be set, the button stays dead until a street is
+     chosen and the note says so. */
+  const canPick = !!(biz.premises && biz.premises.kind !== 'home');
+  const sel = fromUnit ? `<p class="muted" style="margin:4px 0">District: ${esc(biz.premises.district)} (from the unit)</p>`
+    : list.length && canPick ? `<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><label class="muted" for="biz-demand-district-${esc(biz.id)}">District</label><select id="biz-demand-district-${esc(biz.id)}" data-district="${esc(biz.id)}" data-stored="${esc(biz.premises.district || '')}">
       ${biz.premises.district ? '' : '<option value="" selected disabled>Where does it stand?</option>'}${list.map(x => `<option value="${esc(x)}"${biz.premises.district === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
-      <button class="btn btn-sm" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place the shop here</button></div>` : '';
+      <button class="btn btn-sm" data-action="biz-set-district" data-biz="${esc(biz.id)}" disabled>${biz.premises.district ? 'Move the shop here' : 'Place the shop here'}</button></div>${biz.premises.district ? '' : '<p class="muted" style="margin:4px 0">Pick the street it stands on, then press Place the shop here.</p>'}`
+    : '';
   if (!d.ok) return `<p class="muted" style="margin:4px 0"><strong>On the general business chain.</strong> ${esc(d.refusal)}</p>${sel}`;
   const shops = sameDistrictShops(S, biz);
   const shared = shops > 1 ? ` You have ${shops} cafes in ${esc(d.district)} and they share the room, so each gets ${money(d.ceilingMonthly / shops)}.` : '';
