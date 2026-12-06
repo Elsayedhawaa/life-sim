@@ -1940,7 +1940,7 @@ export function renderStartScreen(S, ventures, uiState) {
     const self = company ? null : projectedMonth(S, bp);
     const locked = !ev.ok;
     return `<button class="bd-start${locked ? ' is-locked' : ''}" data-action="biz-plan" data-type="${esc(bp.id)}">
-      <span class="bd-start-name">${esc(bp.label)}<small>${esc(`${sectorLabel(bp)}${company ? ' · company' : ''}`)}</small>${company ? '<small class="bd-start-note">Sells nothing until it is fitted out and opened</small>' : ''}</span>
+      <span class="bd-start-name">${esc(bp.label)}<small>${esc(`${sectorLabel(bp)}${company ? ' · company' : ''}`)}</small>${company ? '<small class="bd-start-note">Sells nothing until it is fitted out and opened</small>' : ''}${(!company && self && Number(self.net) < 0) ? '<small class="bd-start-note">Loses money as it opens. Its month stays negative at this size.</small>' : ''}</span>
       <span class="bd-start-fig">
         <strong>${money(S, cost, country)}</strong>
         ${company ? '' : `<small>${self ? `${signed(S, self.net, country)} a month` : (locked && ev.locks && ev.locks.length ? esc(ev.locks[0]) : 'no month priced')}</small>`}

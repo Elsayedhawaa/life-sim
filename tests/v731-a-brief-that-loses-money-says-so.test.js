@@ -1,0 +1,32 @@
+// v731 (play tester, on the pin): two of the seven US retail options lose money forever, Electronics & Trading Shop and
+// Salon, and a player picking one walks into a business that cannot work with nothing on the card saying so. The month is
+// the truth and it stays on the card; what was missing is one plain sentence for a brief whose month is negative, and only
+// for those. The option is not hidden and no profit is faked.
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { listAllBusinessVentures } from '../src/systems/businessEngine.js';
+import { renderStartScreen } from '../src/ui/businessScreens.js';
+
+const S = createNewLifeState({ country: 'usa', seed: 7 });
+ensureExtendedState(S); S.year = 2026; S.month = 1; S.player.age = 30; S.money.cash = 1e9;
+const ventures = listAllBusinessVentures(S);
+assert.ok(ventures.length > 10, 'the start screen has its ventures');
+const html = renderStartScreen(S, ventures, {});
+const cards = html.split('<button class="bd-start').slice(1).map(seg => ({
+  name: (seg.match(/bd-start-name">([^<]*)/) || [])[1],
+  note: /Loses money as it opens/.test(seg),
+  negative: /<small>−[^<]*a month<\/small>/.test(seg),
+  month: (seg.match(/<small>(−[^<]*) a month<\/small>/) || [])[1] || null,
+}));
+assert.ok(cards.length > 10, 'every card renders');
+/* one sentence for every card whose month is negative, and for no other */
+for (const c of cards) assert.equal(c.note, c.negative, `${c.name}: the sentence follows the month, not the card (month ${c.month})`);
+const losers = cards.filter(c => c.negative);
+assert.ok(losers.length >= 2, 'the fixture holds briefs that lose money: ' + losers.map(c => c.name).join(', '));
+const electronics = cards.find(c => /Electronics/.test(c.name));
+assert.ok(electronics && electronics.note, 'the electronics brief says so plainly');
+const working = cards.find(c => /^Retail shop$/.test(c.name));
+assert.ok(working && !working.note, 'the brief that does work does not carry it: ' + (working && working.month));
+/* it is a sentence on the card, not a hidden option: every venture is still offered */
+assert.equal(cards.length, ventures.length, 'no option was taken off the list to avoid the sentence');
+console.log('ok v731 negative brief says so');
