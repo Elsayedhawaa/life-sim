@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import * as B from '../src/systems/businessEngine.js';
+import * as M from '../src/systems/businessManager.js';
+import { computeBusinessMonthFull } from '../src/systems/businessMonthly.js';
+import { stockShareFor } from '../src/data/ventureCatalog.js';
+
+/* v769 - A RATE ON WHAT THE SHOP BUYS NEEDS A SHOP THAT BUYS SOMETHING.
+   v689 anchored the trade-cost line at 1522 of cost on 39,530 of purchases - 3.85 per cent of takings - because the reference
+   greengrocer's pitch pays that on the stock it sells. That is a rate on PURCHASES, so it only means anything for a trade that
+   resells a shelf. It was applied to every rented trade instead, and for a trade with no shelf it did not re-price the cost, it
+   REPLACED it: an Egyptian logistics company whose row declares 486,300 EGP a month of cost (9,295 USD, priced at the row's own
+   money) was charged 53,015 on a 796,055 month, and the figure its row states was never read at all. A logistics company with no
+   operating costs is not a margin fault, it is a cost that never reached the month.
+
+   THE RATE STAYS WHERE IT WAS SOURCED. A trade that does buy stock - the retail shop at 65.1 per cent of takings, the bakery at
+   23.9 - still pays the rate on the door, and this test holds it to that so the fix cannot quietly become a change of rate.
+   SHOPS ALREADY OPEN DO NOT MOVE. The rule rides on tradeCostRecordedV769, set at launch, so a business that is already trading
+   keeps the cost line it has been settling with. The third assertion below is the same business with the flag taken off, which is
+   what every save written before this version looks like. */
+function settle(country, id, months = 1, mutate = null) {
+  const S = createNewLifeState({ country, seed: 1, familyTier: 'wealthy', birthYear: 1995 });
+  ensureExtendedState(S);
+  S.year = 2025; S.month = 3; S.player.age = 30; S.money.cash = 1e13;
+  S.education.degrees.push('law', 'pharmacy', 'medicine', 'business');
+  const bp = B.listAllBusinessVentures(S).find(b => b.id === id);
+  const ev = B.evaluateBusinessLaunch(S, bp);
+  assert.ok(ev.ok, id + ' in ' + country + ' should be launchable for this test: ' + (ev.locks || []).join(' '));
+  const sl = M.managerShortlist(S, { country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staffRoles: [] });
+  B.createBusiness(S, id, 'T', { runBy: 'manager', manager: sl[2] || sl[0], mode: 'full_time' });
+  const biz = S.career.businesses.at(-1);
+  if (mutate) mutate(biz);
+  let pl = null;
+  for (let m = 0; m < months; m++) {
+    S.month = (S.month % 12) + 1; if (S.month === 1) S.year++;
+    for (const a of [...(biz.managerAsks || [])]) { try { M.answerManagerAsk(S, biz, a.id, true); } catch (e) {} }
+    pl = computeBusinessMonthFull(S, biz);
+    biz.lastPL = null;
+    if (!pl) break;
+  }
+  return { biz, pl };
+}
+
+/* ONE: the row's own cost reaches the month. A logistics company is the trade that showed it worst - 79.8 per cent margin on the
+   launch month because nine tenths of its declared cost was never charged - and a pharmacy is the second, at 48.1. Both now pay
+   what their rows say, within the overhead lines that are re-priced on the real floor. */
+for (const [country, id, label] of [['egy', 'logistics', 'logistics'], ['egy', 'pharmacy', 'pharmacy']]) {
+  const { biz, pl } = settle(country, id);
+  assert.equal(stockShareFor(id), 0, label + ' buys no stock, so the rate on purchases has nothing to be a rate of');
+  assert.ok(biz.tradeCostRecordedV769 === true, label + ' launched now carries the recorded-cost rule');
+  const declared = Number(biz.monthlyCost) || 0;
+  assert.ok(declared > 0, label + ' row must declare a monthly cost, or this test is measuring nothing');
+  const ratio = (Number(pl.other) || 0) / declared;
+  assert.ok(ratio > 0.85 && ratio < 1.15,
+    label + ' in ' + country + ' settles ' + Math.round(pl.other) + ' of other costs against the ' + Math.round(declared) +
+    ' its row declares, a ratio of ' + ratio.toFixed(2) + '; a trade with no shelf must pay the cost its row records, because a rate on the stock it sells does not exist for it');
+}
+
+/* TWO: a trade that DOES buy stock still pays the rate, and the rate is still 1522 on 39,530. This is the assertion that stops
+   the fix from becoming a rate change: the retail shop is the trade the rate was anchored on, and its trade cost is still a share
+   of what it buys. */
+{
+  const { biz, pl } = settle('egy', 'retail_shop');
+  assert.ok(stockShareFor('retail_shop') > 0, 'the retail shop is the trade the 3.85 per cent rate was anchored on');
+  assert.ok(biz.tradeCostRecordedV769 === true, 'a shop launched now carries the flag');
+  const share = (Number(pl.tradeCost) || 0) / Math.max(1, Number(pl.revenue) || 0);
+  /* The rate is charged on the door the shop is assumed to take, and only the served part of that door becomes takings, so the
+     line reads as a little under 3.85 per cent of what the shop actually sells. What matters is that it is still a rate on the
+     door and not the row's recorded figure, which is what the second assertion holds. */
+  assert.ok(share > 0.015 && share < B.TRADE_COST_SHARE_OF_TAKINGS + 0.001,
+    'a retail shop pays ' + (share * 100).toFixed(2) + ' per cent of takings as trade cost, and the sourced rate is ' +
+    (B.TRADE_COST_SHARE_OF_TAKINGS * 100).toFixed(2) + ' on the door it is assumed to take; a shop with a shelf keeps the rate on what it buys');
+  assert.ok(Number(pl.tradeCost) < 0.5 * (Number(biz.monthlyCost) || 1),
+    'a retail shop pays ' + Math.round(pl.tradeCost) + ' of trade cost against the ' + Math.round(biz.monthlyCost) +
+    ' its row records, so the recorded figure did not take the line over from the rate');
+}
+
+/* THREE: a business already open does not move. The same logistics company with the launch flag taken off - which is what every
+   save written before this version holds - settles the line it has always settled. If this assertion ever fails, the fix has
+   reached into saves that were promised not to move. */
+{
+  const before = settle('egy', 'logistics', 1, (biz) => { delete biz.tradeCostRecordedV769; });
+  const after = settle('egy', 'logistics');
+  assert.ok(Number(before.pl.other) < 0.25 * Number(before.biz.monthlyCost),
+    'a logistics company already trading keeps the line it settles today (' + Math.round(before.pl.other) + ' of ' +
+    Math.round(before.biz.monthlyCost) + ' declared); existing saves must not move');
+  assert.ok(Number(after.pl.other) > 3 * Number(before.pl.other),
+    'a logistics company launched now pays its declared cost (' + Math.round(after.pl.other) + ') where the old rule paid ' +
+    Math.round(before.pl.other) + ', so the flag is doing the work and not the calendar');
+}
+console.log('ok v769 a trade with no shelf keeps its recorded cost');

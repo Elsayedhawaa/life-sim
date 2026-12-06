@@ -1859,6 +1859,9 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     rotaByModeV673: !!launchOpen,
     /* v689 - a shop launched now pays trade cost on what it buys, not on the door its launch was priced against */
     tradeCostV689: !!launchOpen,
+    /* v769 - AND ONLY A TRADE THAT BUYS STOCK PAYS IT AT THAT RATE. A shop launched now with no shelf of its own keeps the cost its
+       row records, because there is nothing for a share of purchases to be a share OF. Shops already open are untouched. */
+    tradeCostRecordedV769: !!launchOpen,
     /* v690 - a micro counter trade opened owner-run hires nobody: the owner is behind the counter */
     ownerAtCounterV690: !!ownerAtCounter,
     /* v666 RULING (parent, 4 Dec 2026): brand follows customers served only for FOOTFALL trades (cafe, retail, salon, restaurant).
@@ -2657,7 +2660,18 @@ export function computeBusinessMonth(S, biz, opts = {}) {
          purchases, 6.18%. Applied to purchases it lands at the same share of takings on every rung, and the pitch's own figure
          does not move. What the fee is made of - market fees, bags, ice, transport of stock, waste - is not sourced in this
          repo; the rate is anchored to the reference pitch until a composition is cited. */
-      tradeCost = biz.tradeCostV689 === true
+      /* v769 - A RATE ON WHAT THE SHOP BUYS NEEDS A SHOP THAT BUYS SOMETHING.
+         v689 anchored this line at 3.85 per cent of takings, the rate the reference greengrocer's pitch pays on the stock it sold
+         (1522 of cost on 39,530 of purchases). That is a rate on PURCHASES, so it only means anything for a trade that resells a
+         shelf: stockShareFor answers that, and it is 0 for logistics, pharmacy, print, law and every other trade whose cost is
+         services, fuel, vehicles or a laboratory rather than goods. Applying the rate to them did not re-price their cost, it
+         REPLACED it: an Egyptian logistics company whose row declares 486,300 EGP a month of cost (9,295 USD) was charged 30,648
+         of trade cost plus its overhead lines on a 796,055 month - 53,015 all told, a tenth of what its row says it spends, and
+         the row's own figure was never read. That is a fault, not a data gap: the row declares the money and the month spent
+         something else. A trade with no stock share keeps the recorded remainder, which is what it paid before v689, and its
+         declared cost reaches the month. The rate stays exactly where it was sourced, on the trades that buy stock. */
+      const buysStock = stockShareFor(biz.typeId) > 0;
+      tradeCost = (biz.tradeCostV689 === true && (buysStock || biz.tradeCostRecordedV769 !== true))
         ? Math.max(0, Math.round(TRADE_COST_SHARE_OF_TAKINGS * (Number(biz.monthlyRev) || 0) * servedShareV687))
         : Math.max(0, Math.round(((Number(otherBase) || 0) - refOverheads) * servedShareV687));
       tradeCostOut = tradeCost;
