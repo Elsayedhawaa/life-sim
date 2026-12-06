@@ -361,12 +361,29 @@ export const PRACTICE_FLOOR = {
 
 export const UNIT_FAMILIES = [
   {
+    /* v750 - A HOUSEHOLD-GOODS SHOP IS NOT A KIOSK. Every seller rented the shop family, whose smallest unit is 45 square metres,
+       so the trade that sells eight household consumables - laundry liquid, storage containers - stood in a kiosk and could carry
+       only a kiosk's stock. A neighbourhood household-goods shop is a big floor: Dollar General's own annual report says its stores
+       average about 7,500 square feet of selling space and its new format about 8,500, with four fifths of them in towns of 20,000
+       people or fewer - which is exactly the neighbourhood shop this trade is. 7,500 sq ft is 697 square metres, so the largest
+       unit here is 750 and the smaller two are that floor's half and third: a first shop at 250 square metres, a growing one at 500,
+       and a chain-format one at 750. Rent follows the metres at the district's sourced per-square-metre asking rent, so a bigger
+       floor costs a bigger rent and nothing is discounted.
+       https://www.sec.gov/Archives/edgar/data/29534/000155837025003413/dg-20250131x10k.htm */
+    id: 'household_shop', use: 'shop', label: 'Household-goods shop', for: ['enterprise_retail', 'retail', 'retail_shop'],
+    sizes: [
+      { key: 'small', label: 'Neighbourhood shop', areaM2: 250, levelCap: 4, desc: 'A neighbourhood household-goods shop: aisles, a stock room and a till by the door.' },
+      { key: 'medium', label: 'Medium shop', areaM2: 500, levelCap: 6, desc: 'Twice the floor and twice the range, with room to keep stock in the aisles you sell from.' },
+      { key: 'large', label: 'Large shop', areaM2: 750, levelCap: 8, desc: 'The floor a chain discount store runs at: a full range under one roof.' }
+    ]
+  },
+  {
     /* v685 - A TRADE MAY LIST A SECOND FORMAT ONLY WHEN THE DATA SAYS WHY, IN WORDS, NEXT TO THE LIST (parent ruling,
      5 Dec 2026). Five trades really are practised both on a high street and on an office floor - law_chambers,
      prop_brokerage, audit_tax_firm, realestate and travel_agency - and each says so below and in the office family.
      The other three are single-format: a print shop on an office floor with no machines is not a print shop, and a
      consultancy behind a shop window is just a shop. */
-    id: 'shop', use: 'shop', label: 'Shop', for: ['enterprise_food', 'enterprise_retail', 'enterprise_pharmacy', 'shop', 'cafe', 'restaurant', 'bakery', 'roastery_chain', 'retail', 'retail_shop', 'mobile_shop', 'pharmacy', 'salon', 'barber', 'bookstore', 'fruit_stall', 'ecommerce', 'supermarket', 'gym', 'car_wash', 'pet_grooming', 'photo_studio', 'travel_agency', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'dental_center', 'vet_clinic', 'physio_clinic', 'diagnostic_lab', 'prop_brokerage', 'realestate'],
+    id: 'shop', use: 'shop', label: 'Shop', for: ['enterprise_food', 'enterprise_pharmacy', 'shop', 'cafe', 'restaurant', 'bakery', 'roastery_chain', 'mobile_shop', 'pharmacy', 'salon', 'barber', 'bookstore', 'fruit_stall', 'ecommerce', 'supermarket', 'gym', 'car_wash', 'pet_grooming', 'photo_studio', 'travel_agency', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'dental_center', 'vet_clinic', 'physio_clinic', 'diagnostic_lab', 'prop_brokerage', 'realestate'],
     sizes: [
       { key: 'small', label: 'Small shop', areaM2: 45, levelCap: 4, desc: 'A street-level shop with a window and passing trade.' },
       { key: 'medium', label: 'Medium shop', areaM2: 90, levelCap: 6, desc: 'Twice the floor: more seats, more stock, more room to serve.' },
