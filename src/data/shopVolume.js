@@ -19,6 +19,9 @@ export const SHOP_ITEMS_PER_DAY_CEILING = 3000;
 
 const ANCHOR = { rate: 10305 / 45 / SHOP_DAYS_PER_MONTH, basis: 'the retail venture catalogue: 10,305 items a month over 45 square metres over 30 days, 7.6 items a square metre a day', source: 'the trade\'s own reference month, which the catalogue reproduces', date: '2026' };
 
+/* v764 - THE THREE KINDS OF ROW, NAMED. 'sourced' is the country's own published rate. 'estimated' is built from a named
+   source but is not that country's own measured rate, and it is what Britain is. 'unsourced' is no rate at all, and the anchor
+   stands in. The word a player reads is "an estimate", never "modelled": modelled is our trade, not their world. */
 export const ITEMS_PER_SQM_PER_DAY = {
   egy: { rate: ANCHOR.rate, basis: ANCHOR.basis, source: ANCHOR.source, date: '2026', sourced: true, kind: 'sourced' },
   /* v753 - THE AMERICAN RATE IS SOURCED. CoStar's retail benchmark, Q3 2023 to Q2 2024, puts a dollar store and a home goods
@@ -42,7 +45,7 @@ export const ITEMS_PER_SQM_PER_DAY = {
      why it bled. So the row converges on its own named flag rather than on the general rule, and the next country inherits nothing
      until its own row says so. 261 is a frozen-food store of Heron's size and 607 is a household-goods group four times our floor -
      one publisher, two trades, neither of them ours; the conservative end is taken and labelled MODELLED. */
-  gbr: { rate: 261 * 10.7639 / 365 / 0.64, converge: true, basis: 'MODELLED: B&M Annual Report 2025, 261 pounds of sales a square foot a year - the conservative end of one publisher\'s own range, 261 to 607 (the group average of 5.6bn over about 21,500 thousand square feet, against Heron\'s 546m across stores averaging 3,000 square feet). 2,809.37 a square metre a year, 7.70 a day, 12.03 items at the catalogue\'s 64-penny item. Not a measured British rate.', source: 'https://www.bandmretail.com/~/media/Files/B/Bmstores-Corp/documents/investors/company-meetings/agm/2025/bm-ar-and-accounts-2025.pdf', date: 'FY25, 52 weeks to 29 March 2025', sourced: false, kind: 'modelled' },
+  gbr: { rate: 261 * 10.7639 / 365 / 0.64, converge: true, basis: 'An estimate: B&M Annual Report 2025, 261 pounds of sales a square foot a year - the conservative end of one publisher\'s own range, 261 to 607 (the group average of 5.6bn over about 21,500 thousand square feet, against Heron\'s 546m across stores averaging 3,000 square feet). 2,809.37 a square metre a year, 7.70 a day, 12.03 items at the catalogue\'s 64-penny item. Not a measured British rate.', source: 'https://www.bandmretail.com/~/media/Files/B/Bmstores-Corp/documents/investors/company-meetings/agm/2025/bm-ar-and-accounts-2025.pdf', date: 'FY25, 52 weeks to 29 March 2025', sourced: false, kind: 'estimated' },
   /* v756 - GERMANY IS SOURCED, TWO ROUTES. Route one: HDE's own sales-area series puts Germany's retail sales area at 124.8
      million square metres in 2025, and HDE's turnover series puts in-store retail at 591.4 billion euros the same year - 4,739
      euros a square metre a year. Route two: Action, the variety chain whose largest market is Germany, publishes net sales per

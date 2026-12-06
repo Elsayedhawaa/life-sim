@@ -779,7 +779,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
        silent. Fourteen countries have no sourced rent for some use, and a player there is better served by a playable number
        that says what it is than by a locked door. So the row keeps the converted baseline and its basis names the country,
        the use, and what would replace it. Nothing here pretends to be a survey. */
-       rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate ? rate.source : `BASELINE ESTIMATE: ${countryNameInSentence(countryId)} has no sourced ${USE_WORD[fam.use] || fam.use} rent per square metre, so this figure is the game's own baseline converted at today's rate and it is not a survey. A published asking rent per square metre for ${USE_WORD[fam.use] || fam.use} in ${countryNameInSentence(countryId)} is what would replace it.`),
+       rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate ? rate.source : `BASELINE ESTIMATE: ${countryNameInSentence(countryId)} has no sourced ${USE_WORD[fam.use] || fam.use} rent per square metre, so this figure is our own baseline converted at today's rate and it is not a survey. A published asking rent per square metre for ${USE_WORD[fam.use] || fam.use} in ${countryNameInSentence(countryId)} is what would replace it.`),
        rentSourced: !!(backRow || rate),
         rentDistrictFallback: fam.use === 'shop' ? !ownRentRow : undefined,
         rentDistrictRow: ownRentRow ? { place: ownRentRow.place, low: rate.low, high: rate.high, date: ownRentRow.date, source: ownRentRow.source } : undefined,

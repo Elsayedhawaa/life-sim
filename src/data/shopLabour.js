@@ -33,6 +33,8 @@ export const HOURS_PER_FULL_TIME_YEAR = 2080;
    Dividing 2026 takings by a 2019 rate would overstate the hours by the whole of the inflation since. */
 const in2026 = (amount, country, year) => amount / (priceFactor(country, year) || 1);
 
+/* v764 - 'sourced' is the country's own published figure; 'estimated' is built from a named source that is not that country's
+   own measured rate, and it is what Britain is. A player reads "an estimate", never "modelled". */
 export const SALES_PER_LABOUR_HOUR = {
   /* AMERICA IS SOURCED, AND FROM TWO PUBLISHERS RATHER THAN ONE. Census retail sales (the monthly retail trade survey, September
      2026: 653,943 million dollars) over BLS retail employment (15,501.3 thousand, all employees, latest seasonally adjusted) is
@@ -49,7 +51,7 @@ export const SALES_PER_LABOUR_HOUR = {
      2,080-hour year that is 79.33 euros of takings an hour. One route, not two, and the row says which. */
   deu: {
     rate: in2026(165000, 'deu', 2019) / HOURS_PER_FULL_TIME_YEAR,
-    basis: 'Handelsdaten (Destatis trade statistics): net turnover per person employed in German retail excluding motor vehicles, 165,000 euros a year in 2019, lifted to 2026 money with the game\'s German consumer-price factor (2019 prices are 80.73 per cent of 2026) - 204,383 euros, 98.26 euros of takings an hour over a 2,080-hour year.',
+    basis: 'Handelsdaten (Destatis trade statistics): net turnover per person employed in German retail excluding motor vehicles, 165,000 euros a year in 2019, lifted to 2026 money with our German consumer-price factor (2019 prices are 80.73 per cent of 2026) - 204,383 euros, 98.26 euros of takings an hour over a 2,080-hour year.',
     source: 'https://www.handelsdaten.de/deutschsprachiger-einzelhandel/umsatz-je-beschaeftigten-einzelhandel-deutschland-zeitreihe',
     date: '2019',
     kind: 'sourced',
@@ -65,10 +67,10 @@ export const SALES_PER_LABOUR_HOUR = {
      https://www.tescoplc.com/media/ky0bfwpo/tesco_ar25_interactive.pdf */
   gbr: {
     rate: 1771.0e6 / 12000 / HOURS_PER_FULL_TIME_YEAR,
-    basis: 'MODELLED: Dunelm Group FY25 (52 weeks to 28 June 2025) total revenue 1,771.0 million pounds over around 12,000 colleagues - 147,583 pounds of sales a person, 70.95 pounds of takings an hour over a 2,080-hour year. Cross-checked against Tesco FY25 (63.6bn group sales, more than 340,000 colleagues, 90 pounds an hour), which is the ceiling because food turns faster than furnishings. One retailer, in the trade, at the conservative end of a 70.95 to 90 bracket.',
+    basis: 'An estimate: Dunelm Group FY25 (52 weeks to 28 June 2025) total revenue 1,771.0 million pounds over around 12,000 colleagues - 147,583 pounds of sales a person, 70.95 pounds of takings an hour over a 2,080-hour year. Cross-checked against Tesco FY25 (63.6bn group sales, more than 340,000 colleagues, 90 pounds an hour), which is the ceiling because food turns faster than furnishings. One retailer, in the trade, at the conservative end of a 70.95 to 90 bracket.',
     source: 'https://corporate.dunelm.com/media/a05ozxqe/dunelm-fy25-prelim-results-final.pdf',
     date: 'FY25, 52 weeks to 28 June 2025',
-    kind: 'modelled',
+    kind: 'estimated',
   },
   /* BRITAIN AND EGYPT HAVE NO ROW, AND THAT IS THE ROW. No published pair of retail sales and retail employment was reached for
      either, so their shops keep the payroll they had rather than wearing America's productivity or Germany's. The absence is
