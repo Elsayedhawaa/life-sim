@@ -199,9 +199,9 @@ export const PROPERTY_MARKET = {
 export const COMMERCIAL_MARKET = {
   egy_2026: {
     new_cairo: {
-      office: { salePerSqm: 158100, rentPerSqm: 1200, basis: 'asking', source: 'reviewer: New Cairo office adverts, Nov 2026 medians' },
+      office: { salePerSqm: 158100, rentPerSqm: 1200, basis: 'asking', source: 'Truhaus, New Cairo office adverts, Property Finder Egypt, 19 Nov 2026, medians' },
       office_grade_a: { rentPerSqm: 1454, basis: 'report', source: 'reviewer: Knight Frank Q2 2026 Grade A Cairo rent' },
-      shop: { salePerSqm: 229900, rentPerSqm: 1286, basis: 'asking', source: 'reviewer: New Cairo shop adverts, Nov 2026 medians' },
+      shop: { salePerSqm: 229900, rentPerSqm: 1286, basis: 'asking', source: 'Truhaus, 235 New Cairo shop rent adverts, Property Finder Egypt, 19 Nov 2026, median asking rent 1,286 EGP a sq m a month' },
       /* v703 - EGYPT HAD NO INDUSTRIAL ROW AT ALL. Every warehouse, roastery and yard in the country was priced by a special
          case in commercialRentPerSqm that held the SANAD figure in code and moved it city to city by the ratio each city's
          shop rent bears to Cairo's. The figure was sourced - SANAD warehouse leases, 30 Oct 2026, median 200 EGP a square
@@ -274,9 +274,27 @@ export const COMMERCIAL_MARKET = {
       shop: { rentPerSqm: 248.5, basis: 'asking', source: 'Kvadr index, median advertised Stockholm shop rent 2,982 SEK a sq m a year over 82 listings, / 12', date: '2026-11' }
     }
   },
+  /* v729 - GERMANY'S SHOP RENTS, CITY BY CITY, AND THE TWO CITIES THE SOURCE CANNOT PRICE. A German shop used to fall through
+     to a USD baseline - 450 EUR a month for 45 sq m, 10 a square metre, labelled "no per-sqm source for this city" - which is
+     not a German rent, it is a placeholder wearing one. neospaces publishes advertised rents net cold per square metre a month
+     from its own listing database, with the mean area of each sample, read on 1 December 2026: Berlin 25 EUR over a mean 190
+     sq m (55 per cent of listings state a rent), Munich about 33 over 140 sq m (36 per cent), Hamburg about 24 over 240 sq m
+     (50 per cent). Those are the three cities the game uses that the source prices.
+     FRANKFURT AND STUTTGART HAVE NO ROW, AND THAT IS THE SOURCE'S ANSWER, NOT AN OMISSION: Frankfurt is "zu wenige Angaben"
+     (too few listings state a rent) and Stuttgart states none at all. They keep the labelled baseline rather than take
+     Berlin's or Munich's number, which is the parent's ruling of 5 Dec 2026, and the card says on the unit that the rate is
+     unsourced. Whether a shop should open there at all is a ruling, not a figure.
+     https://neospaces.de/de/angebotsmieten-index */
   deu_2026: {
     berlin: {
-      office: { rentPerSqm: 26.9, basis: 'asking', source: 'Angermann, Berlin office market report, full-year 2025, average rent 26.90 EUR a sq m a month against a 46.10 prime', date: '2025' }
+      office: { rentPerSqm: 26.9, basis: 'asking', source: 'Angermann, Berlin office market report, full-year 2025, average rent 26.90 EUR a sq m a month against a 46.10 prime', date: '2025' },
+      shop: { rentPerSqm: 25, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Berlin retail median asking rent 25 EUR a sq m a month on active listings, mean area 190 sq m, 55 per cent of listings state a rent', date: '2026-10-17' }
+    },
+    munich: {
+      shop: { rentPerSqm: 33, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Munich retail median asking rent about 33 EUR a sq m a month on active listings, mean area 140 sq m, 36 per cent of listings state a rent', date: '2026-10-17' }
+    },
+    hamburg: {
+      shop: { rentPerSqm: 24, basis: 'asking', source: 'neospaces Angebotsmieten-Index, read 1 Dec 2026, Hamburg retail median asking rent about 24 EUR a sq m a month on active listings, mean area 240 sq m, 50 per cent of listings state a rent', date: '2026-10-17' }
     }
   },
   /* v702 - THE UNITED KINGDOM'S ROWS, FROM THE SAME INDEX THE SHOP ROWS ALREADY USE. Boxpod Rent Index, December 2026:
@@ -542,9 +560,16 @@ export function retailRentFor(place) {
 /* Shops: a district retail rent where the sheet has one, the city pair where it does not, and the fallback says so.
    Rents are per sqm per month, which is how the ads are quoted; sales are per sqm. */
 const CITY_SHOP = {
-  'new cairo': { country: 'egy', salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'advert medians, Nov 2026', date: '2026-11' },
-  cairo: { country: 'egy', salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'advert medians, Nov 2026', date: '2026-11' },
-  alexandria: { country: 'egy', salePerSqm: 90000, rentPerSqmMonth: 459, source: 'asking prices, no institutional report', date: '2026-11' },
+  /* v729 - THE CAIRO AND ALEXANDRIA ROWS ARE TRUHAUS'S ADVERT MEDIANS, NAMED. The rate was already 1,286 and 459, and the
+     source string only said "advert medians, Nov 2026". Truhaus read every public office, clinic and shop advert in Cairo,
+     Giza and Alexandria on 19 November 2026 on Property Finder Egypt: 22,617 adverts, 22,357 kept after removing repeats and
+     anything without a size. New Cairo's shop rent is the median of 235 rent adverts, 1,286 EGP a square metre a month, and
+     Alexandria's the median of 124, 459. The spread across the city is what the district rows would carry if the game priced
+     districts: Heliopolis 600, Nasr City 483, Mohandessin 648, Sheikh Zayed 1,200, Fifth Settlement 2,000.
+     ASKING PRICES, NOT COMPLETED DEALS, and the figure is monthly. https://truhausegypt.com/en/journal/office-clinic-shop-prices-cairo-giza-alexandria-2026 */
+  'new cairo': { country: 'egy', salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'Truhaus, 235 New Cairo shop rent adverts, Property Finder Egypt, 19 Nov 2026, median asking rent 1,286 EGP a sq m a month', date: '2026-11-19' },
+  cairo: { country: 'egy', salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'Truhaus, 235 New Cairo shop rent adverts, Property Finder Egypt, 19 Nov 2026, median asking rent 1,286 EGP a sq m a month', date: '2026-11-19' },
+  alexandria: { country: 'egy', salePerSqm: 90000, rentPerSqmMonth: 459, source: 'Truhaus, 124 Alexandria shop rent adverts, Property Finder Egypt, 19 Nov 2026, median asking rent 459 EGP a sq m a month', date: '2026-11-19' },
   /* THE UK ROW IS A LISTING MEDIAN, NOT A PRIME PITCH. Boxpod Rent Index, December 2026: the median asking rent on whole
      units that carry both a rent and a size, from 1,554 UK shop listings. Manchester GBP 20.15 a sq ft a year from 153
      listings (+4.3% on the month), Edinburgh GBP 18.67 from 22 listings (unchanged). Rents in this table are per sq m per
