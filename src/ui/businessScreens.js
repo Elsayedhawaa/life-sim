@@ -1377,7 +1377,16 @@ function leaseCardHtml(S, biz, pl) {
       const confirm = pv
         ? `<div class="bd-confirm">${confirmRows}<button class="bd-cta" data-action="biz-move-confirm" data-biz="${esc(biz.id)}">Sign it</button><button class="bd-cta is-ghost" data-action="biz-move-cancel">Keep it where it is</button></div>`
         : `<button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one</button>`;
-      return `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · rent ${money(S, rentOf(u), country)} a month</small></span>${confirm}</div>`;
+      /* v809 - THE STREET RATE BESIDE THE LEASE, ON THE ONE ROW THAT HIDES IT. The ladder prices every size at today's market
+         except the unit he holds, which reads the rent his lease charges: so the one size he is actually paying for is the one
+         size whose going rate he cannot see, and he cannot tell whether his lease is above the street or under it. Where the
+         two differ the row names both, and says which is his. */
+      const isHeld = held && String(u.unitId || '') === held && Number(biz.premises?.monthlyRentLocal) > 0;
+      const streetRent = Math.round(Number(u.monthlyRentLocal) || 0);
+      const rentLine = isHeld && streetRent > 0 && streetRent !== rentOf(u)
+        ? `rent ${money(S, rentOf(u), country)} a month, the rent you pay · an average ${esc(String(city || ''))} street asks ${money(S, streetRent, country)}`
+        : `rent ${money(S, rentOf(u), country)} a month`;
+      return `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m2 · up to level ${u.levelCap} · ${rentLine}</small></span>${confirm}</div>`;
     }).join('')}` : '';
   return `${sizeRows}${sectionHead('What each district would take')}
     <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the going rate, and each row prints the rate that street asks a month. Your own lease is the rent you signed, which is the rent the month charges.</div>
