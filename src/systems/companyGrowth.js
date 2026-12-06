@@ -27,7 +27,14 @@ export function ensureGrowth(b){return b.growth||(b.growth={version:1,month:null
    parent's own bill, which already sees the branch's takings and its stock, so they are charged once either way. */
 export function branchOverheadLocal(S,b,location){
   /* the unit the site's own books would carry: the same record splitLocation writes, so the two bills cannot differ */
-  const unit={country:b.country,figuresCurrency:b.figuresCurrency,premises:{kind:'rented',label:location.name,monthlyRentLocal:location.monthly}};
+  /* v834 - THE BRANCH'S BILL IS THE ONE ITS OWN BOOKS CHARGE. This built the branch a stub unit carrying only country, book
+     and premises, so the bill it priced was missing what the site's own record carries: no typeId, so the power line fell to
+     the general-retail benchmark (165 kWh a square metre a year) instead of the cafe's small-food row (310), and no floor, so
+     it priced a default area instead of the area splitLocation copies from the parent. Measured on the v625 fixture: the
+     branch's own book charged 109 of power and 248 of standing bills; the stub priced 90 without a floor and 58 with one, so
+     the shared books came out 19 cheaper than the split ones for one branch (2,670 against 2,689). The unit is now the parent
+     record with the branch's own premises on it, which is the same record splitLocation writes, so the two bills cannot differ. */
+  const unit={...b,premises:{kind:'rented',label:location.name,monthlyRentLocal:location.monthly,areaM2:Number(b.premises?.areaM2)>0?Number(b.premises.areaM2):undefined}};
   try{return businessOverheads(S,unit,{takings:0,goods:0}).total;}catch(e){return 0;}
 }
 export function growthQuote(S,b,base){const g=ensureGrowth(b),now=S.year*12+S.month,staff=b.staff||[],core={pharmacy:'pharmacist',clinic:'doctor',logistics:'driver',education:'teacher'}[b.enterprise?.sector];const open=g.locations.filter(x=>!x.site);const staffed=Math.min(open.length,Math.floor(Math.max(0,staff.length-3)/3),core?Math.max(0,staff.filter(x=>x.role===core).length-1):99);return{g,base,now,staffed,capacity:(1+g.equipment*.2+staffed*.5)*(1+activityValue(b,'capacity',now)),demand:(g.leadsUntil>=now?1.2:1)*(1+activityValue(b,'demand',now)),input:g.efficiencyUntil>=now?.92:1,fixed:g.equipment*base*.025+open.reduce((a,x)=>a+x.monthly,0),branchCount:open.length,branchOverheads:open.reduce((n,x)=>n+branchOverheadLocal(S,b,x),0)};}

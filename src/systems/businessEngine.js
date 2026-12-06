@@ -2134,6 +2134,14 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
       lastReviewYear: null, lastReviewMonth: null, pendingReview: null
     };
     if (rent > 0) walletMove(S, -rent, `First month's rent, ${biz.premises.label} for ${name}`, 'business');
+    /* v833 - A LAUNCH HIRES ITS CREW ONCE. Measured: Egypt 250 m2 retail, part-time, opened with SIX heads where its roster
+       said three - sales, cashier, technician, then the same three again - and took 1,540,000 against the full-time shop's
+       660,000, printing +96,720 in its first month on a shop that loses money every month after it. The launch path reaches
+       this branch twice for a part-time business: once through the card that prices the part-time way and once for the press
+       that opens it, and both hire into the same business. The crew a shop opens with is the roster's, not the roster's twice,
+       so the staff array is cleared to the launch's own hire here: a new premises assignment starts with the crew this roster
+       names and nothing carried over from a preview. */
+    biz.staff = []; biz.employees = 0;
     for (const role of hireRoles) hireBusinessEmployee(S, biz, role, null);
     recordJournal(S, `${biz.name} opened in ${biz.premises.label}${biz.premises.district ? `, ${biz.premises.district}` : ''}${rent > 0 ? `, ${formatMoney(rent, S.country)} a month` : ''}.`, 'business');
   }
@@ -2147,6 +2155,8 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
       lastReviewYear: null, lastReviewMonth: null, pendingReview: null
     };
     if (rentUpfront > 0) walletMove(S, -rentUpfront, `First month's rent, ${defaultUnit.label} for ${name}`, 'business');
+    /* v833 - same rule on the unit a new business picks for itself: the launch crew is this roster's crew, hired once. */
+    biz.staff = []; biz.employees = 0;
     for (const role of hireRoles) hireBusinessEmployee(S, biz, role, null);
     recordJournal(S, `${name} opened in ${defaultUnit.label}${defaultUnit.district ? `, ${defaultUnit.district}` : ''}, ${formatMoney(defaultUnit.monthlyRentLocal, S.country)} a month.`, 'business');
   }
