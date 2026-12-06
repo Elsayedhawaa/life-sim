@@ -1550,7 +1550,13 @@ export function setBusinessDistrict(S, biz, district, opts = {}) {
   /* v532 — an empty district is not a decision to confirm: a shop with no district is a hole in the record, so the screen
      asks him where it stands and nothing is previewed with a 0 against 0. */
   if (!district) {
-    if ((biz.premises.district || null) === null) return { ok: false, msg: `${biz.name} is not placed in a district yet. Pick the district it stands in from the list.` };
+    /* v730 - SAY WHAT THE CARD CAN DO. With rows to choose from, the control wants a choice; with no rows on record for the
+       city, the shop stands in the city itself and says so, rather than sending the player back to an empty list. */
+    if (!list.length) {
+      biz.premises.districtCityOnly = true;
+      return { ok: true, msg: `${biz.name} stands in ${biz.city || S.city}. No districts are on record for ${biz.city || S.city}, so it trades from the city itself.` };
+    }
+    if ((biz.premises.district || null) === null) return { ok: false, msg: `Choose a district first.` };
     biz.premises.district = null;
     return { ok: true, msg: `${biz.name} is no longer placed in a district.` };
   }

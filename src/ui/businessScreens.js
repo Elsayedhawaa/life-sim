@@ -1326,10 +1326,19 @@ function placesHtml(S, biz, pl) {
       : (biz.premises ? '' : `${sectionHead('Customers')}<div class="bd-note">No premises on record for this business.</div>`)}
     ${movePreviewHtml(S, biz)}
     ${sectionHead('District')}
-    <div class="bd-picker">
-      <select id="biz-district-${esc(biz.id)}" aria-label="District">${districtPlaceholder}${options || '<option value="">No districts</option>'}</select>
+    ${districts.length
+      ? `<div class="bd-picker">
+      <select id="biz-district-${esc(biz.id)}" aria-label="District">${districtPlaceholder}${options}</select>
       <button class="bd-mini" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place it</button>
-    </div>
+    </div>`
+      /* v730 - A CITY WITH NO CENSUS ROWS IS NOT A DEAD END. Fifteen districts are on record, all of them Egyptian, so a shop
+         in Manchester or Edinburgh had a select that said "No districts" and one control that answered "pick from the list"
+         with nothing to pick. Nothing is invented for those cities: the card says so plainly, and Place it puts the shop in
+         the city itself. The floor and where it trades stay a decision for the shop work, not this card. */
+      : biz.premises && biz.premises.districtCityOnly
+        ? `<div class="bd-note">No districts are on record for ${esc(biz.city || S.city || 'this city')}, so ${esc(biz.name)} trades from the city itself.</div>`
+        : `<div class="bd-note">No districts are on record for ${esc(biz.city || S.city || 'this city')}.</div>
+    <div class="bd-picker"><button class="bd-mini" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place it</button></div>`}
     ${branches.length ? sectionHead('Branches') + branches.map(br => {
       const bm = monthOf(S, br).net;
       /* v607 - A BRANCH ROW IS THE BRANCH'S OWN MONEY, AND ITS SECOND LINE NAMES THE BRANCH. This row printed the parent's
