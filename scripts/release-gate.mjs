@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /* THE RELEASE GATE - THE MONEY AND COMPANY PATHS, IN ONE COMMAND.
-   Parent ruling, 7 Dec 2026: a full run of the 1,283 files takes twenty to twenty-five minutes on one core, and four of
-   those ran in one night, half of it spent on files that never touch a settlement. The gate is the files that settle a month
-   or price a cost row - those that import businessMonthly, companyLifecycle, companyGroup, businessCostLines, companyCatalog,
-   companyBranches or businessOverheads - plus the as-saved four-shop probe, with one full run per release rather than per
-   change.
-   A GATE THAT SILENTLY SHRINKS IS WORSE THAN NO GATE, so this refuses to report green when the count it ran is not the count
-   the list says. A missing file is a hard failure, not a skipped one.
+   Parent ruling, 7 Dec 2026: a full run of the 1,283 files takes twenty to twenty-five minutes on one core, and four of those
+   ran in one night, half of it spent on files that never touch a settlement. The gate is the files that settle a month or
+   price a cost row - those importing businessMonthly, companyLifecycle, companyGroup, businessCostLines, companyCatalog,
+   companyBranches or businessOverheads - plus the as-saved four-shop probe, with one full run per release, not per change.
+   A GATE THAT SILENTLY SHRINKS IS WORSE THAN NO GATE. So each file is run on its own and counted by its own exit status: the
+   count that ran must equal the count the list says, a missing file is a hard failure, and a file that dies without a verdict
+   counts as red. node's own TAP summary cannot be trusted for this - it counts the test() calls inside the files, so a
+   thirty-four file slice read as eighty-five.
    Usage: node scripts/release-gate.mjs [--part i/n] [--list FILE]
-          --part i/n runs slice i of n of the list (for a box that cannot hold the whole run in one call).
    Exit: 0 green, 1 red or count mismatch or missing file, 2 usage. */
 import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -26,7 +26,6 @@ if (!existsSync(listPath)) { console.error(`release-gate: the list is missing: $
 const listed = readFileSync(listPath, 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
 if (!listed.length) { console.error('release-gate: the list is empty; that is not a green gate.'); process.exit(2); }
 
-/* every listed file must exist: a renamed or deleted test is a hard failure, never a quiet drop from the set */
 const missing = listed.filter(f => !existsSync(resolve(root, 'tests', f)));
 if (missing.length) {
   console.error(`release-gate: ${missing.length} listed file(s) do not exist - fix the list or restore the file, the gate will not run short:`);
@@ -34,8 +33,7 @@ if (missing.length) {
   process.exit(1);
 }
 
-let run = listed;
-let partLabel = '';
+let run = listed, partLabel = '';
 if (partArg) {
   const m = /^(\d+)\/(\d+)$/.exec(partArg);
   if (!m) { console.error('release-gate: --part wants i/n, e.g. --part 1/3'); process.exit(2); }
@@ -45,26 +43,29 @@ if (partArg) {
   run = listed.slice((i - 1) * size, i * size);
   partLabel = ` part ${i}/${n}`;
 }
-
 console.log(`release-gate${partLabel}: list ${listed.length} files, running ${run.length}${partArg ? ' (this slice; the gate needs every slice)' : ''}`);
 
-/* 1. the settlement files */
-const res = spawnSync(process.execPath, ['--test', ...run.map(f => 'tests/' + f)], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
-const out = (res.stdout || '') + (res.stderr || '');
-const num = (label) => { const m = new RegExp('^# ' + label + ' (\\d+)$', 'm').exec(out); return m ? Number(m[1]) : null; };
-const tests = num('tests'), pass = num('pass'), fail = num('fail');
-const reds = out.split('\n').filter(l => l.startsWith('not ok ')).map(l => l.replace(/^not ok \d+ - /, '').trim());
-if (tests === null) {
-  console.error('release-gate: the test run produced no summary line, so nothing can be called green. Output follows.');
-  console.error(out.split('\n').slice(-40).join('\n'));
+/* 1. every settlement file, one process each, counted by its own verdict */
+const reds = [], slow = [];
+let ran = 0, passed = 0;
+const started = Date.now();
+for (const file of run) {
+  const t0 = Date.now();
+  const res = spawnSync(process.execPath, ['--test', 'tests/' + file], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const secs = (Date.now() - t0) / 1000;
+  ran++;
+  if (res.status === 0) passed++; else reds.push(`${file} (exit ${res.status === null ? 'killed' : res.status})`);
+  if (secs >= 10) slow.push(`${file} ${secs.toFixed(0)}s`);
+  if (ran % 20 === 0) console.log(`  ... ${ran}/${run.length}, ${reds.length} red so far`);
+}
+const elapsed = ((Date.now() - started) / 1000).toFixed(0);
+if (ran !== run.length) {
+  console.error(`release-gate: ran ${ran} files but the list says ${run.length} for this slice - a gate that runs fewer files than it lists is not a gate. RED.`);
   process.exit(1);
 }
-if (tests !== run.length) {
-  console.error(`release-gate: ran ${tests} files but the list says ${run.length} for this slice - a gate that runs fewer files than it lists is not a gate. RED.`);
-  process.exit(1);
-}
-console.log(`release-gate${partLabel}: ${tests} of ${run.length} files settled, ${pass} passed, ${fail} failed`);
-if (fail) { console.error('release-gate: RED. Failing files:'); for (const r of reds) console.error('  ' + r); process.exit(1); }
+console.log(`release-gate${partLabel}: ${ran} of ${run.length} files settled in ${elapsed}s, ${passed} passed, ${reds.length} failed`);
+if (slow.length) console.log('  slow files: ' + slow.join(', '));
+if (reds.length) { console.error('release-gate: RED. Failing files:'); for (const r of reds) console.error('  ' + r); process.exit(1); }
 
 /* 2. the four-shop as-saved probe: the only check that reads the player's own shops */
 const probe = resolve(root, 'scripts/four-shops-probe.mjs');
