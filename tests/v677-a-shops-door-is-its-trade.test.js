@@ -26,6 +26,15 @@ function shopIn(country, city, year) {
   return { S, biz };
 }
 
+/* v766 - a shop that exists in a save that has been opened: the load migrations have run once. The month no longer runs them
+   (they were reaching the world through resolveBusiness inside consumeReinvestBoost, which is the read-writes-the-save fault the
+   render fix removed), so a fixture that means "a shop in a loaded game" says so. */
+function loaded(country, city, year) {
+  const r = shopIn(country, city, year);
+  migrateBusinesses(r.S);
+  return r;
+}
+
 function roster(n) {
   const staff = [];
   for (let i = 0; i < n; i++) {
@@ -49,6 +58,11 @@ function settleMonths(S, biz, months) {
   const { S, biz } = shopIn('gbr', 'Manchester', 1998);
   assert.equal(biz.doorAnchoredV677, undefined, 'a shop that predates the anchor does not carry the flag yet');
   biz.staff = roster(2);
+  /* v766 - THE LOAD CONVERTS IT, SO THE TEST LOADS. This block used to reach the conversion through a read the month happened to
+     make (consumeReinvestBoost -> resolveBusiness -> migrateBusinesses), which is the write the render fix removed: a month and a
+     screen both normalised the save as a side effect of reading it. The conversion this block pins is a load-path conversion, so
+     the fixture takes the load path. The assertions below are unchanged. */
+  migrateBusinesses(S);
   const pl = settleMonths(S, biz, 3);
   assert.equal(biz.doorAnchoredV677, true, 'the load path puts it on the trade anchor');
   /* the door is no longer the ward: the ward's pavement brought about 1,400 units a month to this shop, and the anchored
@@ -93,7 +107,7 @@ function settleMonths(S, biz, months) {
 
 // 4. THE COUNTER IS STILL THE LIMIT WHEN THE STREET IS BUSY, AND THE MONTH SAYS SO IN WORDS.
 {
-  const { S, biz } = shopIn('gbr', 'Manchester', 1998);
+  const { S, biz } = loaded('gbr', 'Manchester', 1998);
   biz.staff = roster(2);
   biz.repeatRate = 0.83;
   const pl = settleMonths(S, biz, 3);
@@ -105,7 +119,7 @@ function settleMonths(S, biz, months) {
 
 // 5. THE STREET BECOMES THE LIMIT WHEN THE COUNTER CAN SERVE IT, AND SAYS SO.
 {
-  const { S, biz } = shopIn('gbr', 'Edinburgh', 1998);
+  const { S, biz } = loaded('gbr', 'Edinburgh', 1998);
   biz.staff = roster(6);
   const pl = settleMonths(S, biz, 3);
   assert.equal(pl.chain.limit, 'people', 'six people on a small street serve everything that walks past');
@@ -125,7 +139,7 @@ function settleMonths(S, biz, months) {
 
   const rows = {};
   for (const city of ['Manchester', 'Edinburgh']) {
-    const { S, biz } = shopIn('gbr', city, 1998);
+    const { S, biz } = loaded('gbr', city, 1998);
     biz.staff = roster(4);
     rows[city] = settleMonths(S, biz, 3);
   }

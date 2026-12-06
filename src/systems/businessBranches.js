@@ -114,14 +114,16 @@ function escHtml(str) {
    ------------------------------------------------------------------ */
 
 export function listBranches(S, bizRef) {
-  migrateBusinesses(S);
+  /* v766 - A LOOKUP DOES NOT MIGRATE. This ran migrateBusinesses on every call, and the businesses list calls it once per row,
+     so drawing the screen normalised every business in the save as it printed: a record with no mode came back as full time and
+     the hours changed from 18 to 40 between one render and the next. The migration belongs on load (gameLoop) and at creation
+     (normalizeBusiness); a reader reads what is stored. */
   const parent = resolveBusiness(S, bizRef);
   if (!parent) return [];
   return (S.career.businesses || []).filter(b => b && b.isBranch && b.parentBusinessId === parent.id);
 }
 
 export function findBranch(S, branchId) {
-  migrateBusinesses(S);
   return (S.career.businesses || []).find(b => b && b.id === branchId && b.isBranch) || null;
 }
 

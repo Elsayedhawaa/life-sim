@@ -3956,7 +3956,8 @@ function fixBranchHireButtons(S, branchesHtml) {
    The deep desks it held (operating, hiring, manager, premises, brand, loans, decisions, contracts, lots, risk,
    competitors, customers, equipment, succession) are each one screen under More, in the same new chrome. */
 function renderVenturesSubtabHtml(S, uiState, allVentures) {
-  migrateBusinesses(S);
+  /* v766 - THE SCREEN DOES NOT MIGRATE. This normalised every business as it drew the list, so rendering wrote to the save. Load
+     migrates (gameLoop) and creation normalises (normalizeBusiness); the screen reads what is stored. */
   const businesses = S.career.businesses || [];
   const desk = uiState.bizDesk || 'owned';
   const portfolioBusinesses = businesses.filter(b => b && !b.isBranch && !b.dead);

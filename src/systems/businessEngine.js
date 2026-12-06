@@ -469,7 +469,8 @@ export function launchCountryFor(S, bp, opts = null) {
 export function evaluateBusinessLaunch(S, bp, mode = null) {
   ensureExtendedState(S);
   const launchCountry = launchCountryFor(S, bp);
-  migrateBusinesses(S);
+  /* v766 - A PREVIEW DOES NOT MIGRATE: the Start screen calls this to price a launch, and it was normalising every business in the
+     save while doing it. The launch's own record is normalised when it is created. */
   const locks = [];
   if ((S.player?.age ?? 0) < 19) locks.push('You must be 19 or older to register a company.');
   if (bp.reqMajor && !holdsDegree(S, bp.reqMajor)) {
@@ -1324,7 +1325,8 @@ export function syncBusinessMirror(S) {
 }
 
 export function resolveBusiness(S, bizRef) {
-  migrateBusinesses(S);
+  /* v766 - A LOOKUP DOES NOT MIGRATE. resolveBusiness is called by every screen that names a business, and migrating here wrote to
+     the save as the screen drew. Load migrates (gameLoop) and creation normalises (normalizeBusiness); a reader reads what is stored. */
   if (!bizRef) return S.career.business || null;
   if (typeof bizRef === 'object') return bizRef;
   const direct = (S.career.businesses || []).find(b => b.id === bizRef);
@@ -1340,7 +1342,7 @@ export function resolveBusiness(S, bizRef) {
    Total = job hours + ALLOCATED business hours. Over 50 -> "Stretched".
    ------------------------------------------------------------------ */
 export function computeWorkload(S) {
-  migrateBusinesses(S);
+  /* v766 - A LOOKUP DOES NOT MIGRATE (see resolveBusiness): the header and the cards read stored hours. */
   /* v2.20 I4 — ONE hour computation. The workload is the ALLOCATED
      hours from the single allocation walk in businessCapacity.js
      (managementCapacityInfo), not the intended hours: a business whose
