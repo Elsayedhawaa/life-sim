@@ -1,5 +1,6 @@
 import{unitPriceFor}from '../data/unitPrices.js';
 import{capacityBoundFor}from '../data/capacityBound.js';
+import{shopItemPriceLocal}from '../data/shopPricing.js';
 import{partTimeWageFactor}from './businessEngine.js';
 import{wageFloorFor}from '../data/wageFloors.js';
 import{customerQuote,priceElasticityFor}from'./companyCustomers.js';
@@ -101,7 +102,11 @@ const sourcedVisit=(t.sector==='clinic'&&Number(value)===0)?GP_VISIT_PRICE_LOCAL
 t.priceBasis=m2?'m2':null;/* v728 - A UNIT COST KEEPS ITS PIASTRES. It was rounded to whole currency units, so a US cafe order priced at 8.47 with a 3.56
    ingredient cost was charged 4.00: an eight per cent price rise lifted the goods line thirty-three per cent. Egypt at 142 hides
    it (59.60 rounds to 60); a low-ticket country cannot. Two decimals, as the catalogue prices its items. */
-t.unitCost=Math.max(.01,Math.round(t.price*n[2]*100)/100);t.capacity=t.baseCapacity=nicheCapacity(p,t);t.crewScaled=true;/* v712 - a company opened from here pays the employer's statutory contribution on its payroll (employerBurdenMonthly). It is set at the niche so a company already trading keeps the month it had and no save moves. */t.employerBurden=true;if(t.sector==='hospitality')t.crewExp=.75;if(t.sector==='food')t.capacityBoundV733=true;if(COMPANY_SECTORS[t.sector]?.stock)t.orderToDemandV734=true;if(t.sector!=='construction'&&COMPANY_SECTORS[t.sector])t.overheadsV735=true;t.stage='preparing';return{ok:true,msg:'Business brief chosen. Preparation advances each month.'};}
+/* v748 - A CATALOGUE COST IS NOT OVERWRITTEN BY A NICHE'S COST FACTOR. The factor is a way of filling a gap when nothing better
+   is known; where the trade's catalogue already carries what the good costs to buy, that figure is the cost and the factor has no
+   business replacing it. The retail shop's item is the first trade with both a catalogue price and a catalogue cost. */
+if(t.sector==='retail'){const _sp=shopItemPriceLocal(b.figuresCurrency||b.country||S.country,S.year);if(_sp&&_sp.cost>0){t.price=_sp.price;t.unitCost=_sp.cost;t.priceUnitPriceRow={unit:'item',price:_sp.price,cost:_sp.cost,basis:_sp.basis,date:_sp.date,source:_sp.source,wired:true};t.unitCostFromRow=true;}}
+t.unitCost=t.unitCostFromRow?t.unitCost:Math.max(.01,Math.round(t.price*n[2]*100)/100);t.capacity=t.baseCapacity=nicheCapacity(p,t);t.crewScaled=true;/* v712 - a company opened from here pays the employer's statutory contribution on its payroll (employerBurdenMonthly). It is set at the niche so a company already trading keeps the month it had and no save moves. */t.employerBurden=true;if(t.sector==='hospitality')t.crewExp=.75;if(t.sector==='food')t.capacityBoundV733=true;if(COMPANY_SECTORS[t.sector]?.stock)t.orderToDemandV734=true;if(t.sector!=='construction'&&COMPANY_SECTORS[t.sector])t.overheadsV735=true;t.stage='preparing';return{ok:true,msg:'Business brief chosen. Preparation advances each month.'};}
 if(kind==='open'){/* v715 - A COUNTRY WITH NO SOURCED WAGE FLOOR DOES NOT OPEN. Its staff would be paid a band times a factor, which is the
    fault this release ends; a business that cannot open says why rather than trading on a wage nobody can check. */
 if(wageFloorFor(b.country||S.country).status==='missing'){const cn=getCountry(b.country||S.country)?.name||(b.country||S.country);return{ok:false,msg:`No statutory minimum wage has been sourced for ${cn} yet, so ${b.name} cannot open.`};}if(t.stage!=='ready')return{ok:false,msg:'Complete preparation first.'};if(t.office<(p.minPremises||0))return{ok:false,msg:'Move into suitable premises before opening.'};if(p.core&&!(b.staff||[]).some(w=>w.role===p.core))return{ok:false,msg:`Hire a ${p.core} before opening.`};t.stage='trading';return{ok:true,msg:'Open for business. Trading starts next month.'};}
