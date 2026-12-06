@@ -40,3 +40,35 @@ export function shopItemPriceLocal(country, year = 2026) {
     priceUsd2026: SHOP_REFERENCE_ITEM.priceUsd2026
   };
 }
+
+/* THE SHOP SELLS EIGHT THINGS, NOT ONE BLENDED THING. A month's units split across the catalogue's items in the catalogue's own
+   proportions, each at its own price and its own cost, so the card can name what moved: laundry liquid is 0.73 to buy and 1.10
+   to sell, storage containers are 1.09 to buy and 1.70 to sell, and a month that sells more of one than the other has a different
+   margin from a month that does not. The proportions are the catalogue's mix ratio and nothing here invents one. */
+export function shopMix() {
+  if (!(UNITS > 0)) return [];
+  return ITEMS.map(it => ({
+    id: it.id, label: it.label,
+    share: (Number(it.baselineUnitsPerMonth) || 0) / UNITS,
+    priceUsd2026: Number(it.priceUsd2026) || 0,
+    costUsd2026: Number(it.unitCostUsd2026) || 0
+  }));
+}
+
+/* One month at the mix: what the units take, what they cost, and the lines behind it. Null when there is no catalogue. */
+export function shopMonthAtMix(units, country, year = 2026) {
+  const n = Number(units);
+  if (!(n > 0) || !SHOP_REFERENCE_ITEM) return null;
+  const c = String(country || '').toLowerCase().trim();
+  const y = Number(year) || 2026;
+  const lines = shopMix().map(m => {
+    const u = n * m.share;
+    const price = convertCurrency(m.priceUsd2026, 'usa', c, y);
+    const cost = convertCurrency(m.costUsd2026, 'usa', c, y);
+    return { id: m.id, label: m.label, units: u, price: Math.round(price * 100) / 100, cost: Math.round(cost * 100) / 100,
+      revenue: u * price, goods: u * cost };
+  });
+  const revenue = lines.reduce((s, l) => s + l.revenue, 0);
+  const goods = lines.reduce((s, l) => s + l.goods, 0);
+  return { lines, revenue, goods, margin: revenue > 0 ? 1 - goods / revenue : null, units: n };
+}

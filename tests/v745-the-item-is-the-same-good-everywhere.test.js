@@ -25,3 +25,21 @@ assert.ok(rows.egy.price > 30 && rows.egy.price < 70, 'and the Egyptian one is t
 assert.equal(shopItemsPerMonth(45, 'egy'), 10305, 'the volume still comes from the floor alone');
 assert.equal(shopItemsPerMonth(45, 'usa'), 10305, 'in every country');
 console.log('ok v745 the item is the same good everywhere');
+
+/* v746 - AND THE SHOP SELLS EIGHT THINGS, NOT ONE BLENDED THING. The month's units split across the catalogue's items in the
+   catalogue's own proportions, each at its own price and cost, so a month that sells more laundry liquid than storage containers
+   has a different margin from one that does not, and the card can name what moved. */
+import{shopMix,shopMonthAtMix}from'../src/data/shopPricing.js';
+const mix = shopMix();
+assert.equal(mix.length, 8, 'the shop sells the catalogue\'s eight items');
+assert.ok(Math.abs(mix.reduce((s, m) => s + m.share, 0) - 1) < 1e-9, 'and their shares are the catalogue\'s mix ratio, summing to one');
+for (const c of ['usa','egy']) {
+  const m = shopMonthAtMix(10305, c, 2026);
+  assert.ok(m && m.lines.length === 8, c + ': a month splits across all eight items');
+  assert.equal(Math.round(m.lines.reduce((s, l) => s + l.units, 0)), 10305, c + ': and the units are the shop\'s own units, split not multiplied');
+  assert.ok(Math.abs(m.margin - 0.349) < 0.01, c + ': the mix keeps the trade\'s margin: ' + (100 * m.margin).toFixed(1));
+  const storage = m.lines.find(l => l.id === 'storage'), laundry = m.lines.find(l => l.id === 'laundry');
+  assert.ok(storage.price > laundry.price, c + ': the expensive line is priced as the expensive line, not averaged away');
+}
+assert.equal(shopMonthAtMix(0, 'usa', 2026), null, 'no units, no month');
+console.log('ok v746 the shop sells eight things');
