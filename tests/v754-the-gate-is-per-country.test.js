@@ -35,7 +35,7 @@ test('America is live on its sourced rate', () => {
   assert.ok(b.lastPL.profit > 0, 'and making money: ' + Math.round(b.lastPL.profit));
 });
 
-for (const c of ['deu']) {
+for (const c of []) {
   test(c + ': no sourced rate, so it stays on the month it had', () => {
     assert.equal(itemsPerSqmPerDayFor(c).kind, 'unsourced', c + ' has no rate at all');
     assert.ok(!unitFamiliesFor('enterprise_retail', c).some(f => f.id === 'household_shop'), c + ': and is not offered the new floor');

@@ -37,7 +37,15 @@ export const ITEMS_PER_SQM_PER_DAY = {
      SOURCED, because a labelled estimate is honest and a pick is not. Bracket: 261 to 607 pounds a square foot a year.
      https://www.bandmretail.com/~/media/Files/B/Bmstores-Corp/documents/investors/company-meetings/agm/2025/bm-ar-and-accounts-2025.pdf */
   gbr: { rate: 261 * 10.7639 / 365 / 0.64, basis: 'MODELLED: B&M Annual Report 2025, 261 pounds of sales a square foot a year - the conservative end of one publisher\'s own range, 261 to 607 (the group average of 5.6bn over about 21,500 thousand square feet, against Heron\'s 546m across stores averaging 3,000 square feet). 2,809.37 a square metre a year, 7.70 a day, 12.03 items at the catalogue\'s 64-penny item. Not a measured British rate.', source: 'https://www.bandmretail.com/~/media/Files/B/Bmstores-Corp/documents/investors/company-meetings/agm/2025/bm-ar-and-accounts-2025.pdf', date: 'FY25, 52 weeks to 29 March 2025', sourced: false, kind: 'modelled' },
-  deu: { rate: ANCHOR.rate, basis: 'UNSOURCED: no published items or takings per square metre for a German shop was established, so the Egyptian anchor is carried and the row says so.', source: null, date: '2026', sourced: false, kind: 'unsourced' }
+  /* v756 - GERMANY IS SOURCED, TWO ROUTES. Route one: HDE's own sales-area series puts Germany's retail sales area at 124.8
+     million square metres in 2025, and HDE's turnover series puts in-store retail at 591.4 billion euros the same year - 4,739
+     euros a square metre a year. Route two: Action, the variety chain whose largest market is Germany, publishes net sales per
+     square metre in its own investor presentation at about 5,540 euros. 4,739 is 394.90 a square metre a month, 12.98 a day,
+     17.31 items at the catalogue's 75-cent item. The conservative route is taken and the other is named beside it.
+     https://einzelhandel.de/presse/zahlenfaktengrafiken/739-branchenstatistik/5067-entwicklung-der-verkaufsflaeche
+     https://www.handelsdaten.de/deutschsprachiger-einzelhandel/umsatz-einzelhandel-deutschland-zeitreihe-2015-2025
+     https://www.3i.com/media/0hkffvm0/2026-action-cms-presentation_vfinal.pdf */
+  deu: { rate: 591.4e9 / 124.8e6 / 365 / 0.75, basis: 'HDE 2025: 591.4bn of in-store retail turnover over 124.8 million square metres of sales area - 4,738.78 euros a square metre a year, 394.90 a month, 12.98 a day, 17.31 items at the catalogue\'s 75-cent item. Cross-checked against Action\'s own net sales per square metre, about 5,540 (3i Action Capital Markets Seminar, 26 March 2026); the conservative route is taken.', source: 'https://www.handelsdaten.de/deutschsprachiger-einzelhandel/umsatz-einzelhandel-deutschland-zeitreihe-2015-2025', date: '2025', sourced: true, kind: 'sourced' },
 };
 
 export function itemsPerSqmPerDayFor(country) {
