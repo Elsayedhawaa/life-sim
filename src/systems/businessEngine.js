@@ -2359,6 +2359,70 @@ export function computeBusinessTax(S, profit, countryId = null, bookCurrency = n
    smaller shelf, sells less again, and the shortage compounds every month however well it is run. The trade it could serve
    is the lower of the people the door brought and the items the staff can hand over; the order keeps the mix the month sold,
    scaled to that trade. */
+/* v784 - WHAT THE SHELF DID THIS MONTH, AS FACTS THE SCREEN CAN SAY. A catalogue shop that loses trade to an empty shelf looks
+   broken, and the shop has already restocked itself out of its own money for the month after; nothing on the month said so.
+   Parent ruling, 6 Dec 2026: expose three facts and one number, and say which of two things happened. NO money moves and
+   nothing is read back by the month: these are read off the settled month and the shelf it left.
+     shelfShortAtStart   did the shelf run short, so the month sold less than the street wanted (limit 'stock')
+     shelfStartUnits     units on the shelf when the month opened (sum of the items' shelfBefore)
+     unitsLostToShelf    items the street wanted that the shelf could not give (0 unless the limit was the shelf)
+     restockOutcome      'none_needed' | 'restocked_in_full' | 'restocked_in_part' | 'not_affordable' | 'no_order_placed' | 'not_run'
+                         in_full = the shop paid for everything its order needed out of its own money; in_part = it paid for some;
+                         not_affordable = its own money bought none of it, a real problem; no_order_placed = the shelf ran short and
+                         the shop placed no order at all (it had sold nothing to size one from), a real problem; not_run = a move month
+     restockUnits, restockCost, restockNeedCost   what it bought, what that cost, what the whole order would have cost (local currency)
+     shopOwnMoney        what the shop could pay from after the order (capital plus kept earnings), never his household cash
+     nextMonthShelfUnits the units on the shelf now
+     nextMonthShelfFill  0..1, the share of this month's trade (at the rate the shop could serve) the shelf now covers: one number
+   Units are ITEMS, in the chain's own sense. */
+export function shelfMonthFactsV784(S, biz, pl) {
+  if (!biz || !pl || !settlesFromCatalog(biz.typeId) || !Array.isArray(pl.items)) return null;
+  const ch = pl.chain || {};
+  const startUnits = pl.items.reduce((n, i) => n + (Number(i.shelfBefore) || 0), 0);
+  const shortAtStart = ch.limit === 'stock';
+  const so = pl.stockOrder || null;
+  /* a shop whose own money bought none of its order gets what the MONTH kept spent on stock instead (buyShelfFromMonth, which
+     writes a record with no `need`): that is a part-restock paid from the month's profit, not 'nothing needed' */
+  const needKnown = !!so && so.need != null;
+  const need = so ? Math.max(0, Math.round(Number(needKnown ? so.need : so.cost) || 0)) : 0;
+  const cost = so ? Math.max(0, Math.round(Number(so.cost) || 0)) : 0;
+  const key = businessMonthIndex(S);
+  const moveMonth = Number(biz.premises && biz.premises.moveMonthIdx != null ? biz.premises.moveMonthIdx : biz.moveMonthIdx) === key;
+  let outcome;
+  if (moveMonth) outcome = 'not_run';
+  else if (!so || !(need > 0)) outcome = 'none_needed';
+  else if (so && !needKnown && cost > 0) outcome = 'restocked_in_part';
+  else if (cost >= need) outcome = 'restocked_in_full';
+  else if (cost > 0) outcome = 'restocked_in_part';
+  else outcome = 'not_affordable';
+  const rate = restockRateItems({ items: pl.items, chain: ch });
+  let want = 0, cover = 0;
+  for (const it of rate) {
+    const w = Math.max(0, Number(it.units) || 0);
+    want += w; cover += Math.min(w, Math.max(0, Number((biz.shelf || {})[it.id]) || 0));
+  }
+  const shelfUnits = Object.values(biz.shelf || {}).reduce((n, v) => n + (Number(v) || 0), 0);
+  /* a month that sold nothing has no rate to size an order from, and the street's own want stands in for it: an empty shelf
+     must not read as 'nothing needed' just because nothing was sold */
+  let nextFill = want > 0 ? Math.min(1, cover / want) : null;
+  if (want <= 0 && Number(ch.wantedUnits) > 0) nextFill = Math.min(1, shelfUnits / Number(ch.wantedUnits));
+  if (outcome === 'none_needed' && shortAtStart && nextFill !== null && nextFill < 1) outcome = 'no_order_placed';
+  return {
+    shelfShortAtStart: shortAtStart,
+    shelfStartUnits: Math.round(startUnits),
+    unitsLostToShelf: shortAtStart ? Math.round(Number(ch.lostUnits) || 0) : 0,
+    restockOutcome: outcome,
+    restockUnits: so ? Math.round(Number(so.units) || 0) : 0,
+    restockCost: cost,
+    restockNeedCost: needKnown ? need : null,
+    restockPaidFromMonth: so ? Math.max(0, Math.round(Number(so.paidFromMonth) || 0)) : 0,
+    shopOwnMoney: Math.max(0, Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0))),
+    nextMonthShelfUnits: Math.round(shelfUnits),
+    nextMonthShelfFill: nextFill === null ? null : Math.round(nextFill * 1000) / 1000,
+    unit: 'items'
+  };
+}
+
 function restockRateItems(cat) {
   const items = Array.isArray(cat && cat.items) ? cat.items : [];
   const ch = (cat && cat.chain) || {};

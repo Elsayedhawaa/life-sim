@@ -108,7 +108,7 @@ import { recordJournal } from '../core/schema.js';
 import { FOOTFALL_TRADES } from '../data/ventureCatalog.js';
 import { formatMoney } from '../data/countries.js';
 import { applySupplierMonth, chosenSupplier, inputForItem, catalogSupplierLine } from './businessSuppliers.js';
-import { computeBusinessMonth, computeBusinessTax, businessMonthIndex, buyShelfFromMonth } from './businessEngine.js';
+import { computeBusinessMonth, computeBusinessTax, businessMonthIndex, buyShelfFromMonth, shelfMonthFactsV784 } from './businessEngine.js';
 import { companyDemandSwing } from './companyDemandSwing.js';
 import { applyManagerEffects, managerShortlist } from './businessManager.js';
 import { applyDecisionEffects, foldDecisionEffectsIntoPL } from './businessDecisions.js';
@@ -851,6 +851,8 @@ export function computeBusinessMonthFull(S,biz,opts={}){const rngAtEntry=S&&type
   if(out&&settlesFromCatalog(biz.typeId)){try{const got=buyShelfFromMonth(S,biz,out.net)||{spent:0,units:0};const cap=Math.min(Math.max(0,Math.round(Number(got.spent)||0)),Math.max(0,Math.round(Number(out.net)||0)));out.shelfPaidFromMonth=cap;out.householdPaid=Math.round(Number(out.net)||0)-cap;if(got.units>0){out.stockOrder=out.stockOrder?{...out.stockOrder,units:Number(out.stockOrder.units||0)+got.units,cost:Math.round(Number(out.stockOrder.cost)||0)+Math.round(Number(got.spent)||0),paidFromMonth:cap}:{units:got.units,cost:Math.round(Number(got.spent)||0),paidFromMonth:cap,partial:true};}}catch(_){out.shelfPaidFromMonth=0;out.householdPaid=Math.round(Number(out.net)||0);}}
   /* v614 - THE SEASON AND THE WEATHER GET A NUMBER ONLY WHERE ONE CAN BE MEASURED, here, after the month has settled. */
   if(out&&out.variance&&out.variance.causes&&out.variance.causes.length&&!opts.varianceOff)out.varianceLines=priceVarianceLines(S,bizBefore,out,rngAtEntry,opts);
+  /* v784 - the shelf's month as facts (businessEngine shelfMonthFactsV784); read off the settled month, moves no money */
+  if(out&&settlesFromCatalog(biz.typeId)){try{out.shelfMonth=shelfMonthFactsV784(S,biz,out);}catch(_e4){out.shelfMonth=null;}}
   return out;}
 
 
