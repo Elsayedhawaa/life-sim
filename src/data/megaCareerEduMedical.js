@@ -16963,7 +16963,14 @@ export const V1_BUSINESS_TYPES = [
     "demandFromFloor": true,
     "label": "Small pharmacy",
     "startupEGP": 1500000,
-    "monthlyOverheadEGP": 173000,
+    /* v774 SOURCED, AT THE MIDPOINT OF ITS RANGE. The NCPA 2024 Digest puts an independent pharmacy's gross profit margin at 19.7
+       per cent for 2023, the lowest in its ten-year lookback, so the goods it sells are 80.3 per cent of its sales; payroll is 10.6
+       per cent of sales, unchanged for two years (the Digest's release of 27 Oct 2024, and Medari Advisors' note of 26 Dec 2025
+       citing the same Digest). Goods and payroll together are 91 per cent, and rent, the rest of the operating cost and any profit
+       have to come out of the remainder, which puts the total at 96 to 98 per cent. Midpoint 97, so 242,500 on this row's 250,000.
+       https://ncpa.org/newsroom/news-releases/2024/10/27/ncpa-releases-2024-digest-report
+       https://www.medariadvisors.com/post/the-kpis-that-quietly-decide-a-pharmacy-s-profitability */
+    "monthlyOverheadEGP": 242500,
     "baseRevenueEGP": 250000,
     "maxLevel": 5,
     "staffRoles": [
@@ -17046,7 +17053,15 @@ export const V1_BUSINESS_TYPES = [
     "id": "law_firm",
     "label": "Small law firm",
     "startupEGP": 900000,
-    "monthlyOverheadEGP": 115000,
+    /* v774 SOURCED, AT THE MIDPOINT OF ITS RANGE. Olmstead & Associates, the source the margin band already uses, puts the profit
+       available to partners before any draw at 35 to 45 per cent of revenue, so cash costs are 55 to 65 per cent; the midpoint is
+       60, and this row's cost is 144,000 on its own 240,000 of takings. Cross-checked from the other direction: the 2025 Financial
+       Benchmarking Survey of 145 English and Welsh firms puts median total salary costs at 63.5 per cent of fee income and median net
+       margin at 22.6, so cash costs are 77.4 per cent - but that figure carries a notional salary for the equity partners of about 20
+       points, and without it the figure is 57 per cent, inside Olmstead's range.
+       https://d17yqm1j5pr274.cloudfront.net/Uploads/q/v/l/financialbenchmarkingsurveymarch2025_9253.pdf
+       https://www.natwestgroup.com/content/dam/natwest/business-insights/documents/nwb-legal-benchmarking-report-2024.pdf */
+    "monthlyOverheadEGP": 144000,
     "baseRevenueEGP": 240000,
     "maxLevel": 6,
     "staffRoles": [
@@ -17063,7 +17078,12 @@ export const V1_BUSINESS_TYPES = [
     "id": "accounting_firm",
     "label": "Accounting firm",
     "startupEGP": 700000,
-    "monthlyOverheadEGP": 79008,
+    /* v774 SOURCED FROM TWO COMPONENTS, EACH AT ITS MIDPOINT. People costs are 64 per cent of fee income at the median of the NatWest
+       Accountancy Report 2024 (2023: 64 per cent). Non-people operating cost - rent, software, professional indemnity, marketing - is
+       not sourced in this repo; it is placed at 10 points, the middle of the 8 to 12 that small-practice benchmarks usually show, and
+       THAT TEN POINTS IS THE WEAKEST FIGURE IN THIS ROW. 64 plus 10 is 74, so 133,200 on this row's 180,000 of takings.
+       https://www.natwestgroup.com/content/dam/natwest/business-insights/documents/nwb-legal-benchmarking-report-2024.pdf */
+    "monthlyOverheadEGP": 133200,
     "baseRevenueEGP": 180000,
     "maxLevel": 6,
     "staffRoles": [
@@ -17096,7 +17116,13 @@ export const V1_BUSINESS_TYPES = [
     "id": "logistics",
     "label": "Logistics company",
     "startupEGP": 3000000,
-    "monthlyOverheadEGP": 464761,
+    /* v774 SOURCED, AT THE MIDPOINT OF ITS RANGE AND NOT AT THE END THAT FITS.
+       Marten Transport's 2024 annual report states its operating ratio - operating expenses as a percentage of operating revenue -
+       at 92.0 per cent for 2023 and 96.6 for 2024, with the segments at 92.6 brokerage, 92.8 dedicated, 99.3 truckload and 106.7
+       intermodal. So road freight runs 92 to 99 per cent of its takings, the midpoint is 95.5, and this row's cost is 573,000 on
+       its own 600,000 of takings. The 3 to 13 per cent band the margin test uses is the top of that range, not its middle.
+       https://www.marten.com/wp-content/uploads/2026/03/2024-Annual-Report.pdf */
+    "monthlyOverheadEGP": 573000,
     "baseRevenueEGP": 600000,
     "maxLevel": 5,
     "staffRoles": [
@@ -22364,7 +22390,13 @@ export const EXTRA_BUSINESSES = [
     "label": "Refrigerated haulage",
     "capitalUsd2026": 68000,
     "monthlyRevUsd2026": 18200,
-    "monthlyCostUsd2026": 14609,
+    /* v774 SOURCED, AT THE MIDPOINT OF ITS RANGE. Refrigerated haulage is road freight with a refrigeration unit on it, so the range
+       is the one Marten Transport states for the industry: operating expenses at 92.0 per cent of operating revenue in 2023 and 96.6
+       in 2024, segments 92.6 to 106.7. Midpoint 95.5, so 17,381 on this row's 18,200 of takings. What refrigeration adds over a dry
+       trailer is energy, which sits inside that range's spread rather than outside it; there is no separate sourced figure for
+       refrigerated haulage in this repo and none is invented here.
+       https://www.marten.com/wp-content/uploads/2026/03/2024-Annual-Report.pdf */
+    "monthlyCostUsd2026": 17381,
     "reqMajor": null,
     "from": 1960,
     "volatility": 0.30,
