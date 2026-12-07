@@ -663,9 +663,19 @@ export function commercialRentPerSqm(S, city, countryId, use) {
    reads the high end (the frontage factor v655 already carries). A district with no row is priced on the city's own figure
    and the unit carries rentDistrictFallback so the card can say whose number it is. */
 const normPlace = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-export function districtRentRowFor(district, use = 'shop') {
+export function districtRentRowFor(district, use = 'shop', cityId = null, countryId = null) {
   const want = normPlace(district);
   if (!want || use !== 'shop') return null;
+  /* v853 - A ROW FROM ANOTHER CITY IS NOT THIS STREET'S RENT. Parent ruling, 7 Dec 2026. The lookup took a district NAME and no
+     city, and one of its four tests is a single-word token match against the row's whole place string, so a district the table
+     does not carry could be priced off a row that belongs somewhere else - the route by which an unpriced Cairo district read
+     the Alexandria pair at 459 a square metre. The district must now be one of THIS city's districts before any row is used:
+     a shop in Cairo may only read a Cairo street, and a name the city does not have falls through to the city's own rate with
+     rentDistrictFallback set, which the card says in words. */
+  if (cityId) {
+    const mine = (districtsForCity(cityId, countryId || undefined) || []).map(d => normPlace(d));
+    if (!mine.includes(want)) return null;
+  }
   const rows = (RETAIL_RENT_ROWS || []).filter(r => /m2/i.test(String(r.unit || '')) && Number(r.low) > 0);
   return rows.find(r => normPlace(r.district) === want || normPlace(r.place).split(' ').slice(-2).join(' ') === want || normPlace(r.place) === want
     || normPlace(r.place).split(' ').includes(want)) || null;
@@ -729,7 +739,7 @@ export function migrateEgyptDistrictRentV760(S) {
 
 export function listCommercialPremises(S, cityId, countryId=S.country, figuresCurrency=S.country, forBiz=null, district=null) {
   const city = cityId || S.city;
-  const ownRentRow = districtRentRowFor(district);
+  const ownRentRow = districtRentRowFor(district, 'shop', city, countryId);
   const streetIndex = ownRentRow ? 1 : districtRentIndex(city, countryId, district);
   /* v556 — the ladder, for this business's own trade, at this city's own rent. */
   const families = forBiz ? unitFamiliesFor(forBiz.typeId, forBiz.country, forBiz.enterprise ? forBiz.enterprise.niche : undefined) : UNIT_FAMILIES.filter(f => f.id === 'shop');
@@ -2198,6 +2208,7 @@ export function renderBusinessPremisesSection(S, biz) {
             <div class="item-row-main">
               <strong>${esc(u.label)}</strong>
               <span>${u.areaM2 ? `${u.areaM2} m² · ` : ''}${u.kind === 'rented' ? `Rent: <strong class="figs">${rentWords}/mo</strong>` : 'No rent, you own it'} · Condition ${Math.round(u.conditionPct)}%${u.desc ? ` · ${esc(u.desc)}` : ''}</span>
+              ${u.kind === 'rented' && u.rentDistrictFallback ? `<span>A ${esc(biz.city || S.city || 'city')} rate, not a street rate: there is no published rent for ${esc(u.rentDistrict || 'this district')}, so this is the city's own figure per square metre.</span>` : ''}
               ${chargeNote}
             </div>
             <button class="btn btn-sm ${inUse ? 'btn-navy' : ''}" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}" ${inUse ? 'disabled' : ''}>${label}</button>
