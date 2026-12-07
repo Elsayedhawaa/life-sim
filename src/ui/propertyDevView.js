@@ -50,7 +50,10 @@ export function devQuoteText(S, market, sizeSqm, floors, district = null) {
     build = market ? buildCostTotal(market, sizeSqm, floors, null, S.country || 'egy', S.year) : null;
   }
   const floorsText = floors + (floors === 1 ? ' floor' : ' floors');
-  return 'A ' + sizeSqm + ' m² plot with ' + floorsText + ': ' + money(S, price) + ' for the plot' + (build != null ? ', ' + money(S, build) + ' to build' : '') + '.';
+  /* v904 - the quote names the finish band it prices, so a figure here and a figure on the custom-build screen read as a
+     ladder between finishes rather than as two answers to one question. */
+  const bandName = String((buildKindCost(null, 'apartments', S.country || 'egy', S.year) || {}).grade || 'mid');
+  return 'A ' + sizeSqm + ' m² plot with ' + floorsText + ': ' + money(S, price) + ' for the plot' + (build != null ? ', ' + money(S, build) + ' to build on the ' + bandName + '-finish band' : '') + '.';
 }
 
 /* v498 — a supermarket floor the player runs: the staffing in numbers, the wage bill beside the rent the floor gives
@@ -432,7 +435,7 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
           <button class="btn btn-primary btn-sm" id="dev-buy-btn" data-action="dev-buy-plot" ${dq && dq.blocker ? 'disabled' : ''}>Buy plot</button>
         </div>
-        <p class="muted" id="dev-build-line" style="margin-top:6px${dq && dq.blocker ? ';display:none' : ''}">Construction is ${money(S, build)}. The build takes ${buildMonths(floors)} months.</p>
+        <p class="muted" id="dev-build-line" style="margin-top:6px${dq && dq.blocker ? ';display:none' : ''}">Construction is ${money(S, build)}. The build takes ${buildMonths(floors)} months. It is priced on the ${esc(String((grade && grade.grade) || 'mid'))}-finish band.</p>
         
       </div>`;
   } else if (market) {
@@ -444,7 +447,7 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
           <button class="btn btn-primary btn-sm" data-action="dev-buy-plot">Buy plot</button>
         </div>
-        <p class="muted" style="margin-top:6px">A build takes ${buildMonths(floors)} months (six plus one per floor, an estimate). Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm${construction.range ? ` (band ${money(S, construction.range.low)} to ${money(S, construction.range.high)})` : ''}, paid 10% on start and the rest in monthly instalments.</p><p class="muted">Margin: pick a district, it is not shown on a city-wide plot.</p>
+        <p class="muted" style="margin-top:6px">A build takes ${buildMonths(floors)} months (six plus one per floor, an estimate). Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm${construction.range ? ` (band ${money(S, construction.range.low)} to ${money(S, construction.range.high)})` : ''}, paid 10% on start and the rest in monthly instalments. This is the ${esc(String(construction.grade || 'mid'))}-finish band, the one the construction sheet prices${construction.source ? ` (${esc(construction.source)})` : ''}; the custom-build screen prices the finish you pick there, so a different finish shows a different figure for the same square metre.</p><p class="muted">Margin: pick a district, it is not shown on a city-wide plot.</p>
         
       </div>`;
   } else {
@@ -646,7 +649,7 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
   }).join('');
 
   const unitList = units.length ? `<div><h3>Your buildings (${[...new Set(units.map(u => u.projectName || ''))].length})</h3>
-    <p class="muted">${summary.rented} let, ${money(S, summary.monthlyRent)} a month coming in. Rent is on the resale market; the sale price is the new-build price for the district.</p>
+    <p class="muted">${summary.rented} let, ${money(S, summary.monthlyRent)} a month coming in. Rent is on the resale market; the sale price is the new-build price for the district. That sheet is a 2026 asking price, scaled to this year by the general price index, the same way the land rows are.</p>
     ${buildingCards}
     
   </div>` : '';
