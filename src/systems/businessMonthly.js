@@ -229,7 +229,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   if (biz.supplierNotes && biz.supplierNotes.length) pl.supplierNotes = [...biz.supplierNotes];
   /* WHO HE BUYS FROM, ON THE MONTH. One short line, so the money tab can say it without a hunt. */
   try { const line = catalogSupplierLine(biz, catalogItemIds(biz.typeId)); if (line) pl.supplierLine = line; } catch (e) {}
-  const safeguards=tickBusinessSafety(S,biz);pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
+  const safeguards=tickBusinessSafety(S,biz,S&&S.quoteMode?{forceTheft:false}:{});pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
   /* v2.17 W2 — the BASE other-costs line, captured before decisions
      (step 6), shocks (step 3.6) or monthEffects (step 5.5) add to it:
      the supply-chain discount (step 9.5) cuts only this line, never a

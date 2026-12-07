@@ -2140,6 +2140,11 @@ function launchDryRun(S, bp, extra = {}) {
     c.career.job = null;
     c.money = c.money || {};
     c.money.cash = 1e12;
+    /* v860 - A QUOTE IS NOT A MONTH THAT HAPPENED. The dry run settles a real month on this copy, and the settle draws the
+       month's random events: a robbery lands in the quote at 4 per cent and charges 5 per cent of the takings, so the same
+       shop priced from two different streets could print "Robbery loss" on one card and not the other, with a different total
+       and a different set of lines. The copy is marked a quote, and a quote settles with the random events held out. */
+    c.quoteMode = true;
     return c;
   };
   let pressPlan = null;
@@ -2610,7 +2615,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     return `<button class="bd-biz is-street${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
       <span class="bd-biz-name">${esc(r.district)}</span>
       <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>first month</small></span>
-      ${streetRent > 0 ? `<span class="bd-biz-rent">Rent ${money(S, streetRent, country)} a month</span>` : ''}
+      ${streetRent > 0 ? `<span class="bd-biz-rent"><span class="bd-biz-rent-k">Rent</span> <strong class="bd-biz-rent-amt">${num(streetRent)}</strong> <small class="bd-biz-rent-tail">${code(country)} a month</small></span>` : ''}
       <span class="bd-biz-meta">${num(r.visits)} visits a day</span>
       ${(crew || full) ? `<span class="bd-biz-extra">${crew}${full}</span>` : ''}
     </button>`;
@@ -2770,13 +2775,13 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${planCostRows.filter(l => l.id !== 'goods').map(l => row(l.id === 'wages' ? 'Payroll' : l.label, l.amount < 0 ? `+${money(S, -l.amount, country)}` : money(S, l.amount, country), '', l.id === 'wages' ? (payrollHeads > 0 ? `${payrollHeads} on the payroll` : (l.detail || '')) : (l.detail || ''))).join('')}
       ${planCostRows.filter(l => l.id === 'goods').map(l => row('Goods for what it sells', money(S, l.amount, country), '', l.detail || '')).join('')}
       ${(!hasGoodsRow && sellsStock) ? row('Goods for what it sells', 'not priced yet', '', 'this trade sells stock and the month charges nothing for it, so the figures below are its costs alone') : ''}
-      ${pmTax > 0 ? row('Tax', money(S, pmTax, country)) : ''}
+      ${row('Tax', pmTax > 0 ? money(S, pmTax, country) : 'none', '', pmTax > 0 ? '' : 'this month makes no profit, so it pays none')}
       ${row(pmSettled ? 'A month' : 'First month', signed(S, Math.round(pm.net), country), pm.net < 0 ? 'neg' : 'total')}
       ${steadyMonth ? row('Steady month', signed(S, Math.round(steadyMonth.net), country), steadyMonth.net < 0 ? 'neg' : '', 'a projection: the month it settles into, not the month it opens') : ''}
       ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, moved out of the shop's cash into stock`) : ''}
       ${pm && Number(pm.shelfPaidFromMonth) > 0 ? row('Kept in the shop for stock', money(S, pm.shelfPaidFromMonth, country), '', 'paid for the shelf out of the first month, before it reached you') : ''}
       ${(!pmSettled && !company) ? shelfFundNote(S, country, pm, openProj) : ''}
-      ${(!pmSettled && districtQuote.district) ? `<div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : ''}` : '';
+      ${(!pmSettled && districtQuote.district) ? `<div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}.${(districtQuote.rota && Number(districtQuote.rota.unitsMonth) > 0) ? ` The rota you open with serves ${num(districtQuote.rota.unitsMonth)} items a month.` : ''}</div>` : ''}` : '';
   /* v676cp - the company plan reads the same writer, and "Other costs" stops being a remainder floored at zero: a month whose
      named parts overshot its costs used to print a column that added up to something else. The lines are the month's own now,
      and when they do not add up to the month's costs the screen prints the cost as one honest figure rather than bending a row
@@ -2949,6 +2954,8 @@ export function launchPreviewMonth(S, typeId, district, opts = {}) {
 export function launchStaffedMonth(S, typeId, district, opts = {}) {
   try {
     const copy = JSON.parse(JSON.stringify(S));
+    /* v860 - the staffed row is a quote too, so it settles without the month's random events */
+    copy.quoteMode = true;
     copy.career = copy.career || {};
     copy.career.businesses = [];
     copy.career.employed = false;
