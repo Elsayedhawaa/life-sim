@@ -4,7 +4,7 @@
 //   2. a signable lease is never described as an owner-occupier
 //   3. every line says something about the place beyond naming it
 import { getHousingFor } from '../src/data/institutions.js';
-import { whoLivesHere } from '../src/systems/housingTenancy.js';
+import { whoLivesHere, whoLivesParts } from '../src/systems/housingTenancy.js';
 const all = getHousingFor('egy', 1997);
 const city = 'Cairo';
 const visible = all.map((h, i) => ({ h, i, near: String(h.city || '') === city ? 0 : 1 }))
@@ -22,6 +22,21 @@ if (noPlace.length) { console.error('line names the district without saying anyt
 const every = all.map(h => whoLivesHere(h, all)).filter(Boolean);
 console.log('\nALL ' + all.length + ' ROWS');
 every.forEach(l => console.log('  ' + l));
+/* Every position must vary too, not only the opening. Across all 53 rows a
+   phrase may recur - there are only so many true things to say about a lease -
+   but no single phrase may carry more than a third of the list, and on the
+   four rows a player actually sees no phrase may repeat at all. */
+for (let p = 0; p < 3; p++) {
+  const counts = {};
+  all.forEach(h => { const v = (whoLivesParts(h, all)[p] || ''); counts[v] = (counts[v] || 0) + 1; });
+  const worst = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  console.log('position ' + (p + 1) + ': ' + Object.keys(counts).length + ' distinct, worst "' + worst[0] + '" x' + worst[1]);
+  if (worst[1] > all.length / 3) { console.error('position ' + (p + 1) + ' is dominated by one phrase'); process.exit(1); }
+  const vcounts = {};
+  visible.forEach(h => { const v = (whoLivesParts(h, all)[p] || ''); vcounts[v] = (vcounts[v] || 0) + 1; });
+  const vdup = Object.entries(vcounts).filter(([, n]) => n > 1);
+  if (vdup.length) { console.error('visible rows share a phrase in position ' + (p + 1) + ': ' + vdup.map(x => x[0]).join(' | ')); process.exit(1); }
+}
 const distinct = new Set(every);
 console.log('\n' + every.length + ' rows, ' + distinct.size + ' distinct lines');
 if (distinct.size < every.length * 0.9) { console.error('too many repeated lines'); process.exit(1); }

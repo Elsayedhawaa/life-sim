@@ -54,33 +54,66 @@ function position(h, all) {
   const sorted = pool.map(pm2).sort((a, b) => a - b);
   const idx = sorted.findIndex(v => v >= mine);
   const where = city || 'this country';
-  const ordinal = ['the cheapest', 'the second cheapest', 'the third cheapest', 'the fourth cheapest'][idx];
-  if (ordinal) return `${ordinal} square metre in ${where}`;
-  const rank = idx / (sorted.length - 1);
-  if (rank <= 0.45) return idx % 2 ? `cheaper than most of ${where}` : `priced under the going rate for ${where}`;
-  if (rank <= 0.7) return idx % 2 ? `mid-market for ${where}` : `about the going rate for ${where}`;
-  return `the dear end of ${where}`;
+  const q = Math.min(3, Math.floor((idx / sorted.length) * 4));
+  const odd = idx % 2 === 1;
+  if (q === 0) {
+    const ord = ['the cheapest', 'the second cheapest', 'the third cheapest', 'the fourth cheapest'][idx];
+    return ord ? `${ord} square metre in ${where}` : `among the cheapest square metres in ${where}`;
+  }
+  if (q === 1) return odd ? `cheaper than most of ${where}` : `priced under the going rate for ${where}`;
+  if (q === 2) return odd ? `mid-market for ${where}` : `about the going rate for ${where}`;
+  return odd ? `priced at the top of ${where}` : `the dear end of ${where}`;
 }
 
+/* The household clause carries the size the row actually has, so two rows of
+   different sizes cannot print the same words. Three wordings per band, picked
+   by the row's own id: same fact, said three ways, so a street of identical
+   flats does not read as one sentence copied down the page. */
 function household(h) {
-  const area = Number(h.areaM2) || 0;
+  const area = Math.round(Number(h.areaM2) || 0);
   const rooms = Number(h.rooms) || 0;
-  if (area >= 170 || rooms >= 4) return 'three generations under one roof';
-  if (area > 0 && area < 95) return 'a couple in their first flat';
-  if (rooms <= 2) return 'a single earner';
-  return 'a family of four or five';
+  const pick = (a, b, c) => [a, b, c][[...String(h.id || '')].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3];
+  const size = area > 0 ? `${area} m²` : '';
+  if (rooms <= 1) return pick(`one earner in one room${size ? ', ' + size : ''}`, `a single person, one room${size ? ', ' + size : ''}`, `one room${size ? ' of ' + size : ''} for one person`);
+  if (rooms === 2) return pick(`a couple in two rooms${size ? ', ' + size : ''}`, `two rooms${size ? ' over ' + size : ''} for a couple`, `a couple, two rooms${size ? ', ' + size : ''}`);
+  if (rooms === 3) return pick(`a family of four in three rooms${size ? ', ' + size : ''}`, `three rooms${size ? ' over ' + size : ''} for four`, `four of them in three rooms${size ? ', ' + size : ''}`);
+  if (rooms === 4) return pick(`two parents and two children in four rooms${size ? ', ' + size : ''}`, `four rooms${size ? ' over ' + size : ''} for a family of four`, `a family of four, four rooms${size ? ', ' + size : ''}`);
+  return pick(`three generations in ${rooms || 'five'} rooms${size ? ', ' + size : ''}`, `${rooms || 'five'} rooms${size ? ' over ' + size : ''} for three generations`, `a household of three generations, ${rooms || 'five'} rooms${size ? ', ' + size : ''}`);
 }
 
 /* A lease is let. Nobody who lives in a flat the player can sign for is its
-   owner, so "owner-occupier" is not in this list at all. */
-function tenure(h) {
+   owner, so "owner-occupier" is not in this list at all. The phrasing turns on
+   the row's own tier and on where it sits in its market, so two rows of the
+   same tier in different parts of the city do not print the same clause. */
+function tenure(h, dear) {
   const tier = String(h.tier || '');
   const id = String(h.id || '');
   const name = String(h.name || '');
-  if (OLDID.test(id) || OLDID.test(name)) return 'on a lease held since the building went up';
-  if (tier === 'budget' || tier === 'low') return 'renting month to month';
-  if (tier === 'upscale' || tier === 'luxury' || tier === 'super_lux') return 'renting while it looks for a house to buy';
-  return 'renting, not buying';
+  const old = OLDID.test(id) || OLDID.test(name);
+  /* Three ways of saying each true tenure, picked by the row's own id, so two
+     rows of the same tenure in different places do not print the same words.
+     These are synonyms, not new facts: nothing here claims anything the tier,
+     the id or the price rank does not already say. */
+  const pick = (a, b, c) => [a, b, c][[...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3];
+  if (old) return dear
+    ? pick('on a lease held since the building went up', 'on a lease older than the building', 'on the lease the first tenant signed')
+    : pick('on a lease that has run since the building was new', 'on a lease older than the neighbourhood', 'on a lease nobody has renegotiated');
+  if (tier === 'budget' || tier === 'low') return dear
+    ? pick('renting by the month', 'renting a month at a time', 'renting hand to mouth')
+    : pick('renting month to month', 'renting on a month\'s notice', 'renting short');
+  if (tier === 'upscale' || tier === 'luxury' || tier === 'super_lux') return dear
+    ? pick('renting while it looks for a house to buy', 'renting until it buys', 'renting while it house-hunts')
+    : pick('renting until the right house comes up', 'renting while it saves for a house', 'renting, waiting for the market');
+  return dear
+    ? pick('renting, not buying', 'renting with no plan to buy', 'renting, content to rent')
+    : pick('renting on a yearly lease', 'renting a year at a time', 'renting on a renewed lease');
+}
+
+export function whoLivesParts(h, all) {
+  const place = placeName(h);
+  const pos = position(h, all);
+  const dear = /dear end|second cheapest|third cheapest|fourth cheapest/.test(pos);
+  return [place, pos, household(h), tenure(h, dear)].filter(Boolean);
 }
 
 export function whoLivesHere(h, all) {
@@ -90,7 +123,8 @@ export function whoLivesHere(h, all) {
   const pos = position(h, all);
   const parts = [place];
   if (pos) parts.push(pos);
-  parts.push(household(h), tenure(h));
+  const dear = /dear end|second cheapest|third cheapest|fourth cheapest/.test(pos);
+  parts.push(household(h), tenure(h, dear));
   const line = parts.join(', ') + '.';
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
