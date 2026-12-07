@@ -31,6 +31,9 @@ function quoteUncached(S, biz, unitId, district) {
   let temp;
   try { temp = cloneWorld(S); }
   catch (e) { try { temp = JSON.parse(JSON.stringify(S)); } catch (e2) { return null; } }
+  /* v861 - the row is a quote: it settles with the month's random events held out, so the same street prices the same whichever
+     clone asked for it */
+  temp.quoteMode = true;
   const b = ((temp.career && temp.career.businesses) || []).find(x => x && x.id === biz.id);
   if (!b) return null;
   const book = b.figuresCurrency || b.country || temp.country;

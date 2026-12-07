@@ -125,6 +125,10 @@ import {
 } from './businessGrowth.js';
 
 function computeBusinessMonthOperating(S, biz, opts = {}) {
+  /* v861 - A QUOTE HOLDS OUT EVERY RANDOM EVENT, NOT JUST THE ROBBERY. A state marked as a quote settles with no theft and no
+     variance, so a figure a player is asked to decide on is the same figure whichever clone it was computed from. A real
+     settled month is never marked, so it still draws both. */
+  if(S&&S.quoteMode&&!opts.varianceOff)opts={...opts,varianceOff:true};
   if (!biz) return null;
   const monthIdx = businessMonthIndex(S);
   const alreadyFoldedThisMonth = biz._monthlyFoldMonth === monthIdx;
