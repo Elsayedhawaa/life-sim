@@ -154,12 +154,64 @@ export function shopSalesPerEmployeeUsdV798(country) {
 }
 export const SHOP_SALES_PER_M2_YEAR_V783 = {
   usa: { perM2Year: 6372, year: 2026, currency: 'USD', basis: 'midpoint of a 451-733 USD/sq ft/year tenant sales band', source: 'Tanger and Simon Property Group tenant sales per square foot, published by Shopify 2026; outlet and mall tenants, not prime Manhattan' },
+  /* v840 - EGYPT'S CEILING IS THE RENT THE GAME CHARGES OVER THE 8 PER CENT FLOOR OF THE BAND, NOT THE 12 PER CENT MIDPOINT,
+     and it is labelled DERIVED because the division is ours. 610 EGP a square metre a month / 0.08 = 7,625 a month, 91,500 a
+     year. It is the same number the door is derived from in SHOP_SALES_PER_M2_MONTH_V840, so the ceiling and the charge stand
+     on one basis: a Cairo shop that books its door sits exactly at the ceiling, and a district renting above 610 leaves room
+     above it. The rent is the measured advert level (Truhaus and Property Finder Egypt, 19 Nov 2026, Nasr City 610 as
+     charged), not the 1,600 consultancy average a first draft used. Band: SHOP_OCCUPANCY_BAND_V782.low. */
+  egy: { perM2Year: 91500, year: 2026, currency: 'EGP', kind: 'derived', basis: 'DERIVED: the 610 EGP a sq m a month this game charges a Nasr City shop unit over the 8 per cent floor of the occupancy band (not the 12 per cent midpoint)', source: 'rent: Truhaus and Property Finder Egypt Cairo retail adverts, 19 Nov 2026, Nasr City 610 EGP a sq m a month as charged; band: SHOP_OCCUPANCY_BAND_V782.low' },
 };
+/* v840 - EGYPT'S SHOP SALES PER SQUARE METRE A MONTH, DERIVED FROM THE RENT THE GAME ALREADY CHARGES. Parent ruling,
+   7 Dec 2026: the door (sales per square metre), not the staff saving, is the line that made every shop unprofitable, and the
+   retail trade is to read its door off the floor at a rate derived from the rent it pays.
+   THE RENT IS THE MEASURED ADVERT LEVEL, NOT A CONSULTANCY AVERAGE. A first draft of this row derived the door from the 1,600
+   EGP a square metre a month a press report quotes for Greater Cairo (Safelz via Masrawy, 14 Oct 2025). The parent's own
+   verified Cairo retail advert file says 610 for a Nasr City unit, which is what this game charges today (RETAIL_RENT_ROWS,
+   Truhaus and Property Finder Egypt, 19 Nov 2026, the Nasr City row 483 before the street index, 610 as charged). A
+   listing-by-listing file that was verified beats a market average nobody here read, so THE RENT DOES NOT MOVE and the door
+   is derived from the rent the shop actually pays: 610 over the 8 per cent floor of the occupancy band is 7,625 EGP a square
+   metre a month.
+   THE SAME 7,625 IS THE CEILING (SHOP_SALES_PER_M2_YEAR_V783.egy), so the door and the ceiling stand on one number and a shop
+   that books its door sits exactly at the ceiling.
+   CROSS-CHECK, AND IT HOLDS: Spinneys Egypt is about 30 stores on about EGP 4bn of sales a year (Rekomndplus, Dutch fund
+   RNAF III acquiring Spinneys Egypt for 53m USD), with formats from under 900 square metres of selling space to 11,000
+   (Mohanad Adly, Spinneys Egypt CEO, Zawya interview). 4bn / 12 / 30 = 11.1m EGP a store a month, which is 7,400 a square
+   metre at a 1,500 square metre average selling space and 4,400 at 2,500. Neither source publishes an average selling space
+   (Zawya gives only the two ends of the format range; USDA EG2025-0010 gives 31 branches and no area), so the average is
+   ASSUMED and the bracket is 4,400 to 7,400. 7,625 is the top of that bracket and the same order of magnitude.
+   THIS IS A DERIVED ROW, NOT A READ SALES-PER-SQUARE-METRE FIGURE: Euromonitor's Egyptian supermarket tables (value sales,
+   outlets, selling space) are paywalled, BIM publishes no Egypt revenue by segment, and Kazyon publishes stores and staff
+   only. A published Cairo sales per square metre replaces it in its own commit with its own measurement.
+   https://truhausegypt.com/en/journal/office-clinic-shop-prices-cairo-giza-alexandria-2026
+   https://www.zawya.com/en/business/an-interview-with-mohanad-adly-ceo-of-spinneys-egypt-gj3jtbrq */
+export const SHOP_SALES_PER_M2_MONTH_V840 = {
+  egy: { retail: { perM2Month: 7625, year: 2026, currency: 'EGP', kind: 'derived',
+    basis: 'DERIVED, not read: the 610 EGP a sq m a month this game already charges a Nasr City shop unit, over the 8 per cent floor of the occupancy band (610 / 0.08 = 7,625); cross-checked against Spinneys Egypt at 4,400 to 7,400 a sq m a month on an assumed 1,500 to 2,500 sq m average selling space',
+    source: "rent: the game's own charged rent, Truhaus and Property Finder Egypt Cairo retail adverts, 19 Nov 2026 (Nasr City row 483 before the street index, 610 as charged); cross-check: Spinneys Egypt about 30 stores on about EGP 4bn a year, Rekomndplus and the Zawya interview with its CEO; band: SHOP_OCCUPANCY_BAND_V782.low" } },
+};
+export function shopSalesPerM2MonthV840(country, trade) {
+  const row = SHOP_SALES_PER_M2_MONTH_V840[String(country || '')];
+  const r = row && row[String(trade || '')];
+  return r && r.perM2Month > 0 ? r : null;
+}
+/* v840 - THE TRADE'S GROSS MARGIN, SOURCED. A discounter's goods line is its margin, not the catalogue's item costs. The
+   retail catalogue's household items carry a 65.1 per cent goods share, which is a grocer's mix at list prices; BIM 2024
+   files 17.5 per cent gross margin on TL 519,567m of sales (gross profit TL 90,817m). Parent ruling, 7 Dec 2026: goods to
+   82.5 per cent. THIS IS A RULE OVER THE MONTH, NOT A CATALOGUE EDIT: the item prices and costs stay as they are, and when
+   the catalogue's costs are re-sourced for Egypt this rule retires. The catalogue is a separate job. */
+export const TRADE_GROSS_MARGIN_V840 = {
+  retail: { margin: 0.175, year: 2024, basis: 'gross profit TL 90,817m on sales TL 519,567m', source: 'BIM 2024 Integrated Annual Report, gross margin 17.5 per cent' },
+};
+export function tradeGrossMarginV840(trade) {
+  const row = TRADE_GROSS_MARGIN_V840[String(trade || '')];
+  return row && row.margin > 0 && row.margin < 1 ? row : null;
+}
 /* { perM2Month, basis: 'measured' | 'implied' } or null */
 export function shopCeilingPerM2V783(country) {
   const c = String(country || '');
   const m = SHOP_SALES_PER_M2_YEAR_V783[c];
-  if (m && m.perM2Year > 0) return { perM2Month: m.perM2Year / 12, basis: 'measured', source: m.source };
+  if (m && m.perM2Year > 0) return { perM2Month: m.perM2Year / 12, basis: m.kind || 'measured', source: m.source };
   const implied = shopCeilingPerM2MonthV782(c);
   return implied ? { perM2Month: implied, basis: 'implied', source: 'IMPLIED: sourced rent per m2 / ' + SHOP_OCCUPANCY_BAND_V782.mid + ' occupancy band; no sourced sales per m2 for this country' } : null;
 }
@@ -181,6 +233,19 @@ export function anchoredMonthlyDemand(country, year, heads) {
 export function anchoredShopMonthlyDemand(country, year, typeId, areaM2 = REFERENCE_ROTA_AREA) {
   /* v664 - no footfall, no anchor: a catchment trade's door is its catchment, not a shop's turnover per head. */
   if (!FOOTFALL_TRADES.has(String(typeId || ''))) return 0;
+  /* v840 - WHERE A SOURCED SALES PER SQUARE METRE EXISTS, THE DOOR IS THE FLOOR AT THAT RATE. The rota anchor above reads a
+     national turnover per full-time head, so a 45 m2 shop and a 750 m2 floor with the same rota book the same door and the
+     door does not know its own size. The rate is per square metre a month and the year is the row's own, scaled to the year
+     being played by this file's price index. */
+  const sqm = shopSalesPerM2MonthV840(country, typeId);
+  if (sqm) {
+    const a = Number(areaM2);
+    const area = Number.isFinite(a) && a > 0 ? a : REFERENCE_ROTA_AREA;
+    const y = Number(year) || 2026;
+    const idx = Number(priceFactor(String(country || ''), y)) / (Number(priceFactor(String(country || ''), sqm.year)) || 1);
+    const f = Number.isFinite(idx) && idx > 0 ? idx : 1;
+    return Math.max(0, Math.round(area * sqm.perM2Month * f));
+  }
   return anchoredMonthlyDemand(country, year, referenceRotaFor(typeId, areaM2));
 }
 /* v472 step 1: product and service catalogue per venture (data only, nothing reads it yet).
@@ -376,8 +441,19 @@ export const STOCK_SHARE_BY_TRADE = {
      produce. */
   fruit_stall: 0.65
 };
+/* v840 - A TRADE'S GOODS SHARE, SOURCED WHERE A FILED MARGIN BEATS THE CATALOGUE'S OWN MIX. The retail catalogue's eight
+   household items price at a 65.1 per cent goods share, which is a grocer's mix at list prices. BIM 2024 Integrated Annual
+   Report files gross profit TL 90,817m on sales TL 519,567m, a 17.5 per cent gross margin, so goods are 82.5 per cent. Parent
+   ruling, 7 Dec 2026: goods to 82.5 per cent. This row is read before the catalogue's own mix, so the month's goods line and
+   the preview's agree, and it retires when the catalogue's item costs are re-sourced for Egypt - that is a separate job.
+   https://english.bim.com.tr/AnnualReports/2024/2024%20TSRS%20Compliant%20Integrated%20Annual%20Report.pdf */
+export const STOCK_SHARE_SOURCED_V840 = {
+  retail: { share: 0.825, year: 2024, basis: 'goods 82.5 per cent of takings, from a 17.5 per cent gross margin', source: 'BIM 2024 Integrated Annual Report, gross profit TL 90,817m on sales TL 519,567m' },
+};
 export function stockShareFor(ventureId) {
   const id = stockCatalogIdFor(ventureId);
+  const sourced = STOCK_SHARE_SOURCED_V840[String(id || ventureId || '')];
+  if (sourced && sourced.share > 0) return sourced.share;
   const c = VENTURE_CATALOG.find(x => x.ventureId === id);
   if (c && Array.isArray(c.items) && c.items.length) {
     const rev = c.items.reduce((a, i) => a + (Number(i.baselineUnitsPerMonth) || 0) * (Number(i.priceUsd2026) || 0), 0);

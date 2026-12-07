@@ -20,7 +20,12 @@ for (const country of ['usa', 'gbr', 'egy']) {
   const cap = shopCapacityV782(S, biz);
   assert.equal(cap.ceiling, Math.round(perM2Month * biz.premises.areaM2), `${country}: ceiling is the sourced per m2 times the area`);
   assert.equal(cap.unit, 'money');
-  assert.equal(cap.ceilingBasis, m ? 'measured' : 'implied', `${country}: a measurement and an inference are told apart`);
+  /* v840 - THE LABEL COMES FROM THE ROW, NOT FROM THE ROW'S EXISTENCE. Every other figure in this test is derived from the row,
+     and the label was the one thing that was not: a row meant 'measured', so a row that is itself a division (Egypt's ceiling is
+     the sourced rent over the 8 per cent floor of the band) could only be labelled by pretending the division was a measurement.
+     The row now declares its own kind, the card carries it, and this asserts the card says what the row says. Parent ruling,
+     7 Dec 2026: the ceiling moves to rent over 0.08. */
+  assert.equal(cap.ceilingBasis, m ? (m.kind || 'measured') : 'implied', `${country}: a measurement and an inference are told apart`);
   for (const k of ['wantedUnits', 'unitsMonth', 'serviceUnits', 'lostUnits', 'limit']) assert.ok(k in cap, `${country}: chain field ${k}`);
   /* WHICH CAPACITY BINDS IS A RELATIONSHIP, NOT A WORD. It used to be the crew in every country, because the served figure was
      the ceiling over a judged reference crew. v798 sourced that figure for the United States (Census SUSB 2022, 369,697 USD of

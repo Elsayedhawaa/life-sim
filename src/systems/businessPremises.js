@@ -786,6 +786,11 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
       /* v718 - A CONTRACTOR'S BACK OFFICE IS A SECONDARY INDUSTRIAL UNIT, NOT A PRIME OFFICE. Where the city has a sourced
          back-office row it is the rate, and the unit says so in its own basis and source. */
       const backRow = fam.id === 'backoffice' ? facilityBackOfficeRent(countryId, city) : null;
+      /* v840 - THE RENT DOES NOT MOVE. Parent ruling, 7 Dec 2026: the 1,600 a square metre a month a press report quotes for
+         Greater Cairo is a consultancy average, and the parent's own verified Cairo retail advert file says 610 for a Nasr City
+         unit, which is what this table already charges. A listing-by-listing file that was verified beats an average nobody
+         read, so every floor, 45 through 750, keeps the measured advert rent it pays today and the DOOR is derived from it
+         (ventureCatalog SHOP_SALES_PER_M2_MONTH_V840: 610 / 0.08 = 7,625 a square metre a month). */
       const perSqm = backRow ? Math.max(1, Math.round(backRow.perSqmMonth * eraFactor(countryId, S.year)))
         : rate ? rate.perSqm : Math.round(convertCurrency(fallback * rentMultFor(countryId), 'usa', countryId, S.year) * eraFactor(countryId, S.year));
       /* the unit's area at the city rate, moved by the street it stands on */

@@ -8,7 +8,7 @@ import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
 import { cloneWorld } from '../core/cloneWorld.js';
 import { applyStaffSavingsFold } from './businessMonthEffects.js';
-import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783, shopSalesPerEmployeeUsdV798, getVentureCatalog } from '../data/ventureCatalog.js';
+import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783, shopSalesPerEmployeeUsdV798, getVentureCatalog, tradeGrossMarginV840 } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
 export { businessValuation } from '../data/businessValuation.js';
@@ -2909,6 +2909,13 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     if (Array.isArray(cat.items)) for (const it of cat.items) { it.units = 0; it.revenue = 0; it.cogs = 0; }
     if (cat.chain) cat.chain = Object.assign({}, cat.chain, { unitsMonth: 0, limit: 'moved' });
   }  if (cat) revenue = cat.revenue;
+  /* v840 - A DISCOUNTER PAYS ITS TRADE'S MARGIN FOR GOODS, NOT THE CATALOGUE'S ITEM COSTS. Parent ruling, 7 Dec 2026: goods
+     to 82.5 per cent of takings. The retail catalogue's household items carry a 65.1 per cent goods share at list prices; BIM
+     2024 files 17.5 per cent gross margin on TL 519,567m of sales. The line is set here, once, after the month's takings are
+     known, so the shelf, the overheads and the card all read one goods figure. It reads the trade's own row, so no other
+     trade's goods line moves, and it retires when the catalogue's own costs are re-sourced for Egypt. */
+  const grossMarginRow = tradeGrossMarginV840(biz.typeId);
+  if (cat && cat.cogs != null && grossMarginRow && revenue > 0) cat.cogs = Math.max(0, Math.round(revenue * (1 - grossMarginRow.margin)));
   /* v560 - A LICENSED TRADE NEEDS ITS LICENSED ROLE ON THE PAYROLL BEFORE IT TRADES. A clinic with no doctor takes no
      patients, a pharmacy with no pharmacist dispenses nothing, a law office with no lawyer takes no brief. The month is
      refused, not discounted, and the missing role is named on the business so a screen can say it in one line. The rule

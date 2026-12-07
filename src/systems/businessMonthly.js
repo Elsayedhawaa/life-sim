@@ -10,6 +10,7 @@ import{computeTechMonth}from './techStartup.js';
 import{createBusiness,launchPreviewState,registerLaunchQuote,registerMonthRunner,evaluateBusinessLaunch,licensedHandsCap,migrateBusinesses}from './businessEngine.js';
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
+import{tradeGrossMarginV840}from'../data/ventureCatalog.js';
 import{OVERHEAD,businessOverheads}from './businessOverheads.js';
 import{settlesFromCatalog,catalogItemIds,shelfValueLocal,shelfAddStock,shelfUnitCost,counterRolesFor}from './businessCatalog.js';
 /* ============================================================================
@@ -449,6 +450,20 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     /* a shop that changed address this month serves nobody while it is fitted out: no items, no goods. Step 3.1 has
        already zeroed the takings line, and the item lines have to go with it, while the rent and wages still run. */
     if (pl.moveLostTrade) for (const it of pl.items) { it.units = 0; it.revenue = 0; it.cogs = 0; }
+    /* v840 - A DISCOUNTER BUYS ON ITS TRADE'S TERMS, NOT THE CATALOGUE'S LIST COSTS. Parent ruling, 7 Dec 2026: goods to 82.5
+       per cent of takings. The retail catalogue's eight household items are priced at a 65.1 per cent goods share; BIM 2024
+       files gross profit TL 90,817m on sales TL 519,567m, a 17.5 per cent gross margin. The item cost is set here, before the
+       till test and before the goods line is summed, so the item lines, the Goods row, the cash the till needs and the cost
+       total all read one number. OPEN: the shelf is still bought at the catalogue's list cost, so the difference between the
+       two reads as the trade's buying terms; it closes when the catalogue's own costs are re-sourced for Egypt, which is a
+       separate job. https://english.bim.com.tr/AnnualReports/2024/2024%20TSRS%20Compliant%20Integrated%20Annual%20Report.pdf */
+    const gmRowV840 = tradeGrossMarginV840(biz.typeId);
+    if (gmRowV840) for (const it of pl.items) {
+      const price = Number(it.price) || 0;
+      if (!(price > 0)) continue;
+      it.unitCost = Math.round(price * (1 - gmRowV840.margin) * 1000) / 1000;
+      it.cogs = Math.round(it.unitCost * (Number(it.units) || 0));
+    }
     /* v558 - A SHOP THAT CANNOT PAY FOR ITS GOODS CANNOT SELL THEM. A catalogue shop buys its inputs as it sells, so the
        till has to cover the goods before the goods go out of the door. When the cash on hand cannot cover the month's
        goods, the shop sells only what the cash can buy, and the month records the shortfall by name instead of charging
