@@ -23,7 +23,7 @@ import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo, unmanagedCardLine } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
-import { expandBlocker, evaluateBusinessLaunch, createBusiness, findVentureRow, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
+import { expandBlocker, evaluateBusinessLaunch, createBusiness, findVentureRow, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, shopCeilingForAreaV783 } from '../systems/businessEngine.js';
 import { computeBusinessMonthFull, cloneForPreview, launchRowWords, forecastSteadyMonth } from '../systems/businessMonthly.js';
 import { hashSeed } from '../core/rng.js';
 import { worldEventEffects } from '../systems/worldEvents.js';
@@ -2341,13 +2341,15 @@ function defaultLaunchDistrict(S, typeId) {
   } catch (_e) { /* no district on record: the card falls back to the unit it opens in */ }
   return null;
 }
-function launchDoorFor(S, bp, pickedDistrict) {
+function launchDoorFor(S, bp, pickedDistrict, pickedUnitId = null) {
   const company = isCompanyVenture(bp);
   const defaultDistrict = (!pickedDistrict && !company) ? defaultLaunchDistrict(S, bp.id) : null;
   const district = pickedDistrict || defaultDistrict;
   /* v883 - NO UNIT, NO MONTH ON THE CARD TOO: a trade no rung of its own ladder can hold has no quote (launchDistrictQuote
      answers null), and the card must say so rather than read a quote that is not there. */
-  const quote = company ? { ok: false, rows: [] } : (launchDistrictQuote(S, bp.id, district, S.city) || { ok: false, rows: [] });
+  /* v888 - THE UNIT HE PICKED PRICES THE CARD. The pick is a unit id on the picked street; launchDistrictQuote resolves it
+     there and falls back to launchUnitFor's own choice when nothing is picked, so this line is the same card it was. */
+  const quote = company ? { ok: false, rows: [] } : (launchDistrictQuote(S, bp.id, district, S.city, null, pickedUnitId) || { ok: false, rows: [] });
   const usable = !company && (quote.ok || quote.usable);
   return { district, quote, usable };
 }
@@ -2534,7 +2536,10 @@ export function renderLaunchScreen(S, bp, uiState) {
      unit of the venture in this city, businessEngine.js v581) and the shop trades in that unit's district. The card prices
      that district, so the card and the shop it opens are one shop. */
   const pickedDistrict = (uiState && uiState[`bizLaunchDistrict_${bp.id}`]) || null;
-  const door = launchDoorFor(S, bp, pickedDistrict);
+  /* v888 - THE SIZE HE PICKED. Stored by main.js on the same uiState the street pick lives on, and cleared there when he
+     changes street, so a unit from one street can never be priced on another. */
+  const pickedUnit = (uiState && uiState[`bizLaunchUnit_${bp.id}`]) || null;
+  const door = launchDoorFor(S, bp, pickedDistrict, pickedUnit);
   const launchDistrict = door.district;
   const districtQuote = door.quote;
   /* v573 - THE CARD ASKS THE SETTLE, TWICE. The month at the top is the month the engine settles for the shop as he opens
@@ -2601,7 +2606,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   /* v572 - the districts this venture can open in, each priced at the door it would rent, so he picks the place and the
      month he is agreeing to on the same card. */
   const staffed = !company && districtQuote.ok
-    ? districtQuote.rows.map(r => ({ district: r.district, visits: r.visits, takings: r.takings, run: launchStaffedMonth(S, bp.id, r.district, { mode: headlineWay.mode }), open: launchPreviewMonth(S, bp.id, r.district, { ...headlineWay, steady: false }) }))
+    ? districtQuote.rows.map(r => ({ district: r.district, visits: r.visits, takings: r.takings, run: launchStaffedMonth(S, bp.id, r.district, { mode: headlineWay.mode, unitId: pickedUnit || undefined }), open: launchPreviewMonth(S, bp.id, r.district, { ...headlineWay, steady: false, unitId: pickedUnit || undefined }) }))
     : [];
   /* EVERY ROW IS THE MONTH PRESSING OPEN THERE GIVES: the same settle as the headline after picking that district. The
      counter hired for the whole door is a second, labelled figure, because it is a different shop (more people, more wages). */
@@ -2692,7 +2697,8 @@ export function renderLaunchScreen(S, bp, uiState) {
     const r = launchPreviewMonth(S, bp.id, launchDistrict, {
       mode, runBy,
       manager: mgr ? { name: mgr.name, skill: mgr.skill, wage: mgr.wage, loyalty: mgr.loyalty, personId: mgr.personId } : null,
-      stockMonthUnits: preview && preview.monthUnits
+      stockMonthUnits: preview && preview.monthUnits,
+      unitId: pickedUnit || undefined
     });
     return r && r.pl ? Math.round(r.pl.net) : null;
   };
@@ -2727,6 +2733,35 @@ export function renderLaunchScreen(S, bp, uiState) {
   })();
   const pmSettled = !!settledPL;
   const runsNow = pmSettled;
+  /* v888 - THE SIZE IS A CHOICE, NOT THE ENGINE'S. Until now the only thing this card let him pick was the street; the unit
+     came from launchUnitFor, which for a footfall trade answers the smallest shop rung that holds the crew, and because the
+     crew is area-blind that was the 250 m2 at every trade and every country. The 500 and the 750 the street rents existed in
+     the data and nowhere in the game: a bigger shop was reachable only by opening a 250 and then moving into one. This is the
+     picker. It lists the units THIS street rents, each with its floor, the rent it charges and the ceiling the floor could
+     take, and the one in force is marked - which is launchUnitFor's own choice until he picks another, so a player who does
+     not care gets exactly the shop he got before. The rent is flat per square metre (USA 22.0, Egypt 610.0 on the retail
+     ladder), so the trade-off the card is showing him is real: more floor, more rent, more ceiling, the same crew unless he
+     hires. */
+  const unitRows = (!company && !runsNow) ? (() => {
+    let list = [];
+    try {
+      list = (listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }, launchDistrict) || [])
+        .filter(u => u.kind === 'rented' && Number(u.areaM2) > 0);
+    } catch (_e) { list = []; }
+    if (list.length < 2) return '';
+    const held = String(pickedUnit || (districtQuote && districtQuote.unit && districtQuote.unit.unitId) || '');
+    const rowsHtml = list.map(u => {
+      let ceil = 0;
+      try { ceil = Math.round(Number(shopCeilingForAreaV783(S.country, u.areaM2, bp.id)) || 0); } catch (_e) { ceil = 0; }
+      const on = String(u.unitId) === held;
+      return `<button class="bd-biz is-street${on ? ' is-picked' : ''}" data-action="biz-launch-unit" data-type="${esc(bp.id)}" data-unit="${esc(u.unitId)}">
+      <span class="bd-biz-name">${esc(u.label || 'Unit')} \u00b7 ${num(u.areaM2)} m2</span>
+      <span class="bd-biz-fig"><strong>${money(S, Math.round(Number(u.monthlyRentLocal) || 0), country)}</strong><small>rent a month</small></span>
+      ${ceil > 0 ? `<span class="bd-biz-meta">the floor could take ${money(S, ceil, country)} a month${on ? ' \u00b7 picked' : ''}</span>` : (on ? `<span class="bd-biz-meta">picked</span>` : '')}
+    </button>`;
+    }).join('');
+    return `${sectionHead('Which unit')}${rowsHtml}<div class="bd-note">A bigger unit is a bigger rent at the same rate a square metre, and a bigger floor the ceiling allows for. What the crew you open with can serve may be less than that ceiling, and the month below prices the crew you actually hire.</div>`;
+  })() : '';
   /* v841 - DOING NOTHING IS NOT THE CHEAP CHOICE, AND THE CARD SAYS WHICH DOOR IT IS.
      With no street picked the card prices the engine's default door. On the shop catalogue that is the city's base rent,
      which is dearer than every street the card lists; on the household-goods floor it is the dearest street outright
@@ -2871,7 +2906,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${runsNow || !openKnown ? '' : openPartsNote}
     ${(!company && districtDefaultNote) ? districtDefaultNote : ''}
     ${company ? '' : `${(districtRows && !runsNow) ? `${sectionHead('Where it trades')}
-    ${gapsNoteAbove}${districtRows}` : ''}
+    ${gapsNoteAbove}${districtRows}` : ''}${runsNow ? '' : unitRows}
     ${gapsNoteAbove ? '' : `${sectionHead(pmSettled ? 'The month that settled' : `The month · ${monthHeadingWay}`)}
     ${pmSettled ? `<div class="bd-note">The same month its card carries, line for line.</div>`
       : (pm ? `<div class="bd-note">${launchMonthNoteText({ mode: headlineWay.mode, runBy: headlineWay.runBy })}</div>` : '')}
@@ -2971,7 +3006,11 @@ export function launchPreviewMonth(S, typeId, district, opts = {}) {
        the first street the card lists), so the plan's month and the card's month are one month and the test that compares them
        has nothing to compare but agreement. */
     const street = district || defaultLaunchDistrict(S, typeId);
-    const quote = launchDistrictQuote(S, typeId, street, S.city);
+    /* v888 - THE QUOTE IS THE PICKED UNIT'S QUOTE. This resolved the street's default unit and then priced the month at
+       quote.rent, so a picked 750 m2 was built at 750 m2 with a 250 m2 rent in the row above it: measured Egypt Cairo, the
+       picked unit's month read rent 152,500 for a 750 m2 shop whose lease is 457,500. The pick is passed to the quote here,
+       so the rent, the unit label and the month are one unit. */
+    const quote = launchDistrictQuote(S, typeId, street, S.city, null, opts.unitId || null);
     /* the unit the card quotes, or the one the caller names: the launch screen quotes the cheapest legal unit in the district,
        and a caller that has already picked a bigger one (a test, or a future size row) prices that one through this same path */
     const unitId = opts.unitId || quote.unitId;
@@ -3010,7 +3049,10 @@ export function launchStaffedMonth(S, typeId, district, opts = {}) {
     copy.career.job = null;
     copy.money = copy.money || {};
     copy.money.cash = 1e12;
-    const quote = launchDistrictQuote(copy, typeId, district, copy.city);
+    /* v888 - THE STREET ROW PRICES THE UNIT HE PICKED. The row resolved its own unit (launchUnitFor's choice) while the hero
+       above it priced the picked one, so a card with a 750 m2 hero listed four streets at 250 m2 rents and first months. One
+       unit across the whole card: the pick is passed here and the row is that unit's month on that street. */
+    const quote = launchDistrictQuote(copy, typeId, district, copy.city, null, opts.unitId || null);
     if (!quote.ok || !quote.unitId) return null;
     const res = createBusiness(copy, typeId, 'Preview', {
       district, unitId: quote.unitId, unitLabel: quote.unit && quote.unit.label, unitRent: quote.rent, unitCondition: 90,

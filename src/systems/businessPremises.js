@@ -2034,7 +2034,7 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null, n
   if (practiceUnit) return practiceUnit;
   return fitting[0] || null;
 }
-export function launchDistrictQuote(S, typeId, district = null, cityOverride = null, mode = null) {
+export function launchDistrictQuote(S, typeId, district = null, cityOverride = null, mode = null, unitId = null) {
   const city = cityOverride || S.city;
   const country = S.country;
   /* v882 - NO UNIT, NO MONTH. When no rung of the trade's own ladder holds the crew its counter brings, launchUnitFor answers
@@ -2077,7 +2077,14 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
     const list = listCommercialPremises(S, city, country, country, bizLike, name || null).filter(x => x.kind === 'rented');
     return list[0] || null;
   };
-  const unit = unitOnStreet(street) || units[0] || null;
+  /* v888 - THE UNIT THE PLAYER PICKED IS THE UNIT THE CARD PRICES. Until now the only thing a launch could choose was the
+     street, and launchUnitFor answered the unit for it: for a footfall trade that is the smallest shop rung that holds the
+     crew, and because the crew is area-blind that was always the 250 m2, so the 500 and the 750 the street rents were priced
+     nowhere and openable only by moving a shop that already trades. A unit id asked for here is resolved on the same street's
+     list and priced instead; anything else - no id, an id that street does not rent - falls back to launchUnitFor exactly as
+     before, so a player who does not care gets the shop he always got. */
+  const chosenUnit = unitId ? (units.find(u => String(u.unitId) === String(unitId)) || null) : null;
+  const unit = chosenUnit || unitOnStreet(street) || units[0] || null;
   const rent = Math.round(Number(unit && unit.monthlyRentLocal) || 0);
   /* The manager is not on this payroll: he runs it himself, or he hires one and pays that man's own wage. */
   /* v664 - THE PAYROLL IS THE LAUNCH'S OWN ROSTER, from the one function that decides it (launchOpeningRoster), so the card's

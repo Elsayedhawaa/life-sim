@@ -1074,6 +1074,19 @@ if (typeof document !== 'undefined') {
     /* v572 - the district he picks on the launch card. It prices the door on that card, and the shop opens in it. */
     if (action === 'biz-launch-district') {
       uiState[`bizLaunchDistrict_${btn.dataset.type}`] = btn.dataset.district || null;
+      /* v888 - A UNIT IS A UNIT ON ONE STREET. The picker lists the units the picked street rents, so a unit picked on one
+         street must not survive a change of street: it is not on the new street's list, and launchDistrictQuote would fall
+         back to launchUnitFor's choice while the card still marked the old one. Cleared here, the card re-marks the new
+         street's own default. */
+      uiState[`bizLaunchUnit_${btn.dataset.type}`] = null;
+      renderApp();
+      return;
+    }
+
+    /* v888 - the size he picked on the launch card. It is a unit id on the street already picked, and it prices the card,
+       the press and the lease that follows them; launchDistrictQuote resolves it on that street's own list. */
+    if (action === 'biz-launch-unit') {
+      uiState[`bizLaunchUnit_${btn.dataset.type}`] = btn.dataset.unit || null;
       renderApp();
       return;
     }
