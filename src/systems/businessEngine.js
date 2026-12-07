@@ -3231,8 +3231,14 @@ export function computeBusinessMonth(S, biz, opts = {}) {
          recorded remainder applies (an old save that never carried the v689 flag) the line is taken back out and the remainder
          stands exactly as it did, which is what keeps existing saves from moving. */
       const rateApplies = biz.tradeCostV689 === true && (buysStock || biz.tradeCostRecordedV769 !== true);
+      /* v885 - A TRADE WITH NO CATALOGUE HAS NO SHELF TO BUY, SO IT PAYS NO TRADE COST. The remainder this branch charges a
+         trade with a recorded row is a rate on what the shop buys, and a trade that sells no items buys nothing: measured
+         Egypt 2026 car wash, 45 m2, owner-run, the month charged 19,528 of trade cost on 60,481 of takings while the card
+         printed no such row at all, so the month paid a line the card never showed. stockShareFor('car_wash') is 0 and the
+         overheads never add the row; this branch was the second writer. Zero here for a trade whose catalogue has no items. */
+      const noShelfV885 = !(cat && Array.isArray(cat.items) && cat.items.length > 0);
       const lineTradeCost = (oh.lines.find(l => l.id === 'tradeCost') || {}).amount || 0;
-      tradeCost = rateApplies
+      tradeCost = (rateApplies || noShelfV885)
         ? 0
         : Math.max(0, Math.round(((Number(otherBase) || 0) - refOverheads) * servedShareV687));
       tradeCostOut = rateApplies ? lineTradeCost : tradeCost;
