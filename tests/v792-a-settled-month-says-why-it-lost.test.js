@@ -53,7 +53,14 @@ test('a shop dying of payroll says the payroll is the biggest cost', () => {
 });
 
 test('a month that made money says nothing about why it lost', () => {
-  const { S, biz } = shop({ rent: 40000, staff: 8 });
+  /* v886 - THE FIXTURE'S RENT, NOT THE RULE. This fixture was calibrated on the pre-v879 month: at 40,000 rent and eight
+     chefs the cafe took 114,990 EGP and cost 110,372, so it earned 4,618. v879 then priced the month from the cafe's own
+     catalogue instead of the estimate, which put the goods and bills line up by 16,669 on the same takings, and the same
+     shop now costs 127,041 and loses 12,051 - so the fixture stopped being a month that earned, which is the only thing this
+     test is about. The rent comes down to 20,000 EGP, which is a Maadi shop of this size at the Cairo median of 592 EGP a
+     square metre a month (123 advertised positions read 2026-12-07), and the month earns 9,147. Nothing in the model is
+     changed to make this true, and the assertions and the story's wording are untouched. */
+  const { S, biz } = shop({ rent: 20000, staff: 8 });
   assert.ok(biz.lastPL.net > 0, 'the fixture earns: ' + biz.lastPL.net);
   assert.deepEqual(story(renderBusinessWorkspace(S, biz, 'overview')), []);
 });
