@@ -12,7 +12,7 @@ import { supplierPriceMult, businessQualityMult, supplierOptions, chosenSupplier
    the Products card, not charged a second time.
    Capacity: the prep minutes the month needs against the hours of the staff in each item's role plus the owner's own hours. A
    shortfall is reported with the role's name. It informs; it does not cut revenue, so existing saves keep their numbers. */
-import { unitCostOf, getVentureCatalog as getCatalogData } from '../data/ventureCatalog.js';
+import { unitCostOf, getVentureCatalog as getCatalogData, stockCatalogIdFor } from '../data/ventureCatalog.js';
 import { walletMove, recordJournal } from '../core/schema.js';
 /* v478: a catalogue can exist as data before settlement and the card are wired to it. Only these ventures settle from their catalogue. */
 /* THE SPLIT: A TRADE WHOSE STOCK IS COUNTABLE IS CATALOGUED, AND THE STOCK SHARE IS ONLY FOR STOCK THAT CANNOT BE
@@ -26,7 +26,13 @@ export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant
    build and price a product list at all; before this the Products tab of a roastery had no catalogue to render and
    printed an empty list with no way to add anything. */
 const CATALOG_ALIAS = { roastery_chain: 'cafe' };
-export function catalogVentureId(typeId) { return CATALOG_ALIAS[typeId] || typeId; }
+/* v879 - THE CATALOGUE ID RESOLVES THROUGH THE ONE RESOLVER. CATALOG_ALIAS knew only roastery_chain, so getVentureCatalog
+   ('retail_shop') asked for a catalogue named retail_shop, found none, and returned null - and the month, the launch card and
+   every other reader quietly took the legacy estimate instead. That is the fallback this commit is about: a trade that settles
+   from its catalogue by settlesFromCatalog's own answer, priced by an estimate because the data lookup used a second, shorter
+   alias table. stockCatalogIdFor is the resolver the catalogue, the stock share and the footfall test already use (v875), so
+   the alias lives in one place and retail_shop reaches its catalogue. */
+export function catalogVentureId(typeId) { return CATALOG_ALIAS[typeId] || stockCatalogIdFor(typeId) || typeId; }
 const getVentureCatalog = id => { const v = catalogVentureId(id); return WIRED_CATALOG_VENTURE_IDS.includes(v) ? getCatalogData(v) : null; };
 import { formatMoney } from '../data/countries.js';
 import { BAD_BATCH } from '../data/shopMishaps.js';

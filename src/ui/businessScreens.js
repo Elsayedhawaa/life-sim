@@ -2199,7 +2199,12 @@ function launchDryRun(S, bp, extra = {}) {
       const pCopy = freshCopy();
       const dry = createBusiness(pCopy, bp.id, '', { ...pressOpts(monthUnits), __dryRun: true });
       pressPlan = (dry && dry.__stockPlan && dry.__stockPlan.ok) ? dry.__stockPlan : null;
-    } catch (_) { pressPlan = null; }
+    } catch (_) {
+      /* v879 - A FAILED STOCK PLAN REFUSES THE QUOTE. This left pressPlan null and let the press size its own shelf, so the card
+         printed a month built on a shelf the button would not buy - two shelves again, one of them invented. A quote that cannot
+         carry the plan it says it carries prints no month instead. */
+      return null;
+    }
   }
   /* THE PRESS ITSELF, on a fresh copy, carrying that same shelf */
   const copy = freshCopy();
@@ -2982,7 +2987,13 @@ export function launchPreviewMonth(S, typeId, district, opts = {}) {
     });
     if (!dry) return null;
     return { pl: dry.pl, steady: dry.steady, quote, biz: dry.biz, monthUnits: dry.monthUnits, plan: dry.stockPlan || openingStockPlan(S, typeId, { unitsPerMonth: dry.monthUnits }) };
-  } catch (e) { return null; }
+  } catch (e) {
+    /* v879 - A MONTH THAT CANNOT BE BUILT IS A REFUSAL, NOT A NULL. This returned null for any throw, and every caller read null
+       as "no month to show" - which is the same thing the card says when a trade cannot be opened at all. It still returns null
+       so no caller changes shape, but the reason travels with it: the card prints its own "No month priced for this one." and
+       the reason is there for anything that wants to be specific, rather than the failure being invisible. */
+    return { pl: null, refused: true, reason: String((e && e.message) || '') };
+  }
 }
 
 /* v573 - THE DISTRICT ROW, STAFFED FOR ITS DOOR. The same throwaway copy again: the shop opens there, the counter is

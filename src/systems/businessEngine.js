@@ -785,7 +785,12 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
       try {
         const qPress = quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1, pressBuild: true, cashAside: true });
         if (qPress) result.pressManagerMonth = { revenue: Number(qPress.revenue) || 0, costs: Number(qPress.costs) || 0, net: Number(qPress.net) || 0 };
-      } catch (_) { /* a quote that cannot be taken leaves the warning on the estimate it had */ }
+      } catch (_) {
+        /* v879 - NO ESTIMATE STANDS IN FOR A MONTH THAT COULD NOT BE BUILT. This left the loss line priced off the stored
+           baseline when the press quote threw, which is the card printing an estimate as if it were the month. The flag below
+           makes the loss lines say nothing at all rather than say something untrue. */
+        result.pressQuoteFailed = true;
+      }
     } else {
       /* NO MONTH, AND THE CARD SAYS WHY. The press refused this shop for a reason its capital cannot fix, so there is no month
          to print and no estimate that may stand in for one. The stored-baseline scenarios are cleared, which is what stops the
@@ -864,9 +869,15 @@ function ventureViabilityNotesHtml(S, bp, ev = null) {
   if (!e) return base;
   /* a shop with no month has nothing for the manager lines to ask, and the estimate they would fall back to is not a month */
   if (e.monthQuote && e.monthQuote.state === 'locked') return base;
+  /* v879 - and the notes above refuse the same way: no loss line off an estimate where the press quote could not be taken. */
+  if (e.pressQuoteFailed) return base;
   const mw = Number(e.managerWageEstimateLocal) || 0, eft = Number(e.expectedRevFullTimeHome) || 0;
   /* v790 - both numbers the manager lines compare come from the month the press creates, never from the estimate */
   const pmN = e.pressManagerMonth || null;
+  /* v879 - WHERE THE PRESS QUOTE COULD NOT BE TAKEN, THE LOSS LINES ARE NOT PRICED AT ALL. The fallbacks below are the stored
+     baseline, and a baseline is not the month the press creates: printing a gap from it told him a shop would lose money on a
+     number nobody built. */
+  if (e.pressQuoteFailed) return '';
   const pmRev = pmN && pmN.revenue > 0 ? pmN.revenue : eft;
   const pmCost = pmN && pmN.costs > 0 ? pmN.costs : (Number(e.monthlyCostManagerRunHome) || 0);
   const fmt = (n) => formatMoney(Math.round(n), S.country);
@@ -3161,6 +3172,12 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        line inside the overheads now (businessOverheads), priced on this month's own takings, so "other" is the goods plus the
        named lines and the card prints it by name. Parent ruling, 7 Dec 2026: one writer, one row, not a second deduction. */
     tradeCostOut = (oh.lines.find(l => l.id === 'tradeCost') || {}).amount || 0;
+    /* v879 - A CATALOGUE MONTH SAYS WHAT SHARE OF ITS TAKINGS IS STOCK. The month's served re-price in businessMonthly only runs
+       where stockShare is above zero, and this branch never set it, so a catalogue shop kept every takings-driven line priced on
+       the door it was assumed to take while the revenue it reported was the served figure: measured on the retail shop, Egypt
+       2026, its trade cost read 9.56 per cent of what it actually sold against a 3.85 rate. The share is the trade's own, from
+       the same accessor the rented branch and the shelf use. */
+    stockShare = Math.max(0, Number(stockShareFor(biz.typeId)) || 0);
     overheadLines = oh.lines;
     other = Math.max(0, Math.round(cat.cogs + oh.total));
   } else if ((biz.stockLineV680 === true && stockShareFor(biz.typeId) > 0) || (String((biz.premises && biz.premises.kind) || '') === 'rented' && findVentureRow(S, biz.typeId))) {
