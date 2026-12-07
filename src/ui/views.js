@@ -4,6 +4,7 @@ import { holdsDegree } from '../systems/qualifications.js';
 import { discretionaryLock } from '../core/discretionary.js';
 import { listPhrase } from '../core/listPhrase.js';
 import { faraidSentence } from '../systems/estateShares.js';
+import { whoLivesHere } from '../systems/housingTenancy.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
 import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal } from '../systems/familyFortune.js';
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
@@ -4609,7 +4610,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               facts: 'Billed from the next monthly turn.',
               figs: [['RENT / MO', `<span class="figs" style="color:#141413">${esc(formatMoney(rCost, S.country))}</span>`], ['DUE AT SIGNING', `<span class="figs" style="color:#141413">${esc(formatMoney(quote.dueOnSigning, S.country))}</span>`]],
               reqs: [], chip: enough ? ['#2F6B4F', 'CASH OK'] : ['#8A5E12', 'NEED CASH'],
-              note: `Deposit refunded when you move out. Cash needed: ${esc(formatMoney(quote.cashRequired, S.country))}, the ${esc(formatMoney(quote.dueOnSigning, S.country))} due at signing plus the first month's rent.`,
+              note: `${esc(whoLivesHere(h))} Deposit refunded when you move out. Cash needed: ${esc(formatMoney(quote.cashRequired, S.country))}, the ${esc(formatMoney(quote.dueOnSigning, S.country))} due at signing plus the first month's rent.`,
               btn: `<button class="btn btn-sm" data-action="rent-home" data-id="${h.id}">Sign Lease</button>`,
             });
           }).join('')}
