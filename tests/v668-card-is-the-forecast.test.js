@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
-const sc = await import('../src/core/schema.js'); const B = await import('../src/systems/businessEngine.js'); const M = await import('../src/systems/businessManager.js'); const bm = await import('../src/systems/businessMonthly.js');
+const sc = await import('../src/core/schema.js'); const B = await import('../src/systems/businessEngine.js'); const M = await import('../src/systems/businessManager.js'); const bm = await import('../src/systems/businessMonthly.js'); const C = await import('../src/data/countries.js');
 /* v668 - A FOOTFALL SHOP'S LAUNCH CARD PRINTS THE MONTH THE TILL SETTLES. Parent ruling, 4 Dec 2026: one owner (launchOpeningRoster
    for the heads, forecastSteadyMonth for the month), no second wage estimate. Before: the card quoted a preview shop that hired no rota
    (egy manager-run cafe: sales 104,561 against costs 166,039 on the card's own wage lines, USA wages 4,915), and the real shop's steady
@@ -24,6 +24,16 @@ for (const country of ['egy', 'usa']) {
   assert.equal(ev.monthQuote.steadyManager.costs, f.costs, `${country}: the manager-run steady month is the forecast's costs`);
   assert.notEqual(ev.expectedRevFullTimeHome, f.revenue, `${country}: the card's headline is the first month, not the steady month`);
   const html = B.ventureViabilityWarningHtml(S, bp, ev).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  if (f.net < 0) { assert.match(html, /Loses money if a manager runs it/); assert.equal((html.match(/gap of/g) || []).length, 1, `${country}: the gap prints once`); assert.doesNotMatch(html, /Thin margin/); }
+  if (f.net < 0) {
+    assert.match(html, /Loses money if a manager runs it/);
+    assert.equal((html.match(/gap of/g) || []).length, 1, `${country}: the gap prints once`);
+    assert.doesNotMatch(html, /Thin margin/);
+    /* v876 - AND THE GAP IS THE ONE THE STEADY MONTH RUNS, TO THE POUND. The sentence used to be reachable only when the FIRST
+       month lost money, and a footfall shop's first month carries opening trade, so the card printed a steady row losing 3,050 a
+       month on Egypt and said nothing about it. The figure asserted here is read off that month (costs less takings), not pinned
+       from the catalogue, so a month that moves moves the sentence with it. */
+    const gap = C.formatMoney(Math.round(f.costs - f.revenue), country);
+    assert.ok(html.includes(gap), `${country}: the card names the gap the steady month actually runs (${gap})`);
+  }
 }
 console.log('Passed v668 card is the forecast');

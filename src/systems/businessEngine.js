@@ -882,7 +882,16 @@ function ventureViabilityNotesHtml(S, bp, ev = null) {
      and its wage share is 27 per cent; bookstore earns 418 and its margin is 0.9 per cent). A screen that tells him he will lose
      money on a shop that then earns is worse than no warning, and "thin" is not a loss. */
   if (pmCost > 0 && pmRev > 0 && pmCost > pmRev) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loses money if a manager runs it</strong> · With a manager, expected full-time sales of ${fmt(pmRev)}/mo leave a gap of ${fmt(pmCost - pmRev)} after about ${fmt(pmCost)}/mo of costs. Run it yourself to cover the gap, or do not hand it to a manager.</div>`;
-
+  /* v876 - THE CARD CARRIES TWO MONTHS, SO THE LOSS QUESTION IS ASKED OF BOTH. v790 asked only the first month the press
+     settles, and on a footfall shop that month carries opening trade: measured on the cafe, Egypt 2025, the first month takes
+     195,575 against 158,089 of costs while the steady month the same card prints takes 133,929 against 136,979. The card showed
+     a steady row losing 3,050 a month and said nothing about it, because the only month the warning asked was the one that earns.
+     A loss the card itself prints is a loss he must be told about, and the sentence names which month it is: the first month's
+     trade is opening trade, it does not last, and the steady month is what the shop settles into. */
+  const smM = e.monthQuote && e.monthQuote.steadyManager ? e.monthQuote.steadyManager : null;
+  if (smM && Number(smM.revenue) > 0 && Number(smM.costs) > 0 && Number(smM.costs) > Number(smM.revenue)) {
+    return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loses money if a manager runs it</strong> · The first month takes ${fmt(pmRev)} against ${fmt(pmCost)} of costs, but that is opening trade and it does not last. Once it settles, expected full-time sales of ${fmt(smM.revenue)}/mo leave a gap of ${fmt(smM.costs - smM.revenue)} after about ${fmt(smM.costs)}/mo of costs. Run it yourself to cover the gap, or do not hand it to a manager.</div>`;
+  }
   return base;
 }
 function ventureViabilityBaseHtml(S, bp, ev = null) {
