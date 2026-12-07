@@ -2781,10 +2781,10 @@ export function renderLaunchScreen(S, bp, uiState) {
       return `<button class="bd-biz is-street${on ? ' is-picked' : ''}" data-action="biz-launch-unit" data-type="${esc(bp.id)}" data-unit="${esc(u.unitId)}">
       <span class="bd-biz-name">${esc(u.label || 'Unit')} \u00b7 ${num(u.areaM2)} m2</span>
       <span class="bd-biz-fig"><strong>${money(S, Math.round(Number(u.monthlyRentLocal) || 0), country)}</strong><small>rent a month</small></span>
-      ${ceil > 0 ? `<span class="bd-biz-meta">the floor could take ${money(S, ceil, country)} a month${on ? ' \u00b7 picked' : ''}</span>` : (on ? `<span class="bd-biz-meta">picked</span>` : '')}
+      ${ceil > 0 ? `<span class="bd-biz-meta">this rent needs ${money(S, ceil, country)} of sales a month to be 8 per cent of turnover${on ? ' \u00b7 picked' : ''}</span>` : (on ? `<span class="bd-biz-meta">picked</span>` : '')}
     </button>`;
     }).join('');
-    return `${sectionHead('Which unit')}${rowsHtml}<div class="bd-note">A bigger unit is a bigger rent at the same rate a square metre, and a bigger floor the ceiling allows for. What the crew you open with can serve may be less than that ceiling, and the month below prices the crew you actually hire.</div>`;
+    return `${sectionHead('Which unit')}${rowsHtml}<div class="bd-note">A bigger unit is a bigger rent at the same rate a square metre. The figure beside each unit is what its rent needs the shop to sell for the rent to be 8 per cent of turnover - it is a requirement of the lease, not a promise about the floor, and it is not what the crew you open with can serve. The month below prices the crew you actually hire.</div>`;
   })() : '';
   /* v841 - DOING NOTHING IS NOT THE CHEAP CHOICE, AND THE CARD SAYS WHICH DOOR IT IS.
      With no street picked the card prices the engine's default door. On the shop catalogue that is the city's base rent,
