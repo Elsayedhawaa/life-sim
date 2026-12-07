@@ -13,8 +13,14 @@
 import { eraSalary, convertCurrency } from '../data/economy.js';
 import { getCountry } from '../data/countries.js';
 import { eraFactor } from '../data/propertyMarket.js';
+import { stockShareFor, TRADE_COST_SHARE_OF_TAKINGS } from '../data/ventureCatalog.js';
 
 export const OVERHEAD = {
+  /* v876 - THE TRADE COST IS A NAMED LINE. v689 anchored it at 3.85 per cent of takings (1,522 of cost on the reference pitch's
+     39,530 of purchases) and v769 held it to a trade that buys a shelf, but it was charged in one branch of the engine, so the
+     catalogue month - which is every footfall trade - paid it not at all and the card could not print it. It is a line here now,
+     built by the same writer as every other line, and it carries its own basis. */
+  tradeCost: { label: 'Trade cost', basis: 'The reference greengrocer pitch pays 1,522 of trade cost on 39,530 of purchases, 3.85 per cent of takings (v689); charged to a trade that resells a shelf.' },
   cardFees: { rate: 0.02, label: 'Card machine', basis: 'ASSUMPTION: 2% of takings, what a card acquirer keeps on a small merchant.' },
   waste: { rate: 0.04, label: 'Waste and spoilage', basis: 'ASSUMPTION: 4% of the goods bought, what does not sell before it turns.' },
   /* v554 — THE POWER BILL IS PRICED AT THE PUBLISHED TARIFF, not at a money figure per square metre. The intensity is
@@ -231,6 +237,9 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
     [spoilage == null ? 'waste' : 'spoilageWriteOff', spoilage != null ? Math.max(0, Math.round(Number(spoilage) || 0)) : (NO_SHELF.has(biz?.enterprise?.sector) ? 0 : Math.round(g * OVERHEAD.waste.rate))],
     ['marketing', Math.max(0, Math.round(Number(marketing) || 0))]
   ];
+  /* v876 - THE TRADE COST IS PRICED HERE, OFF THE TAKINGS THE MONTH IS SETTLING ON, and only where the trade resells a shelf
+     (stockShareFor above 0). One writer, one row, one name. */
+  if (stockShareFor(biz?.typeId) > 0) rows.push(['tradeCost', Math.max(0, Math.round(TRADE_COST_SHARE_OF_TAKINGS * rev))]);
   const lines = rows.map(([id, amount]) => ({ id, label: OVERHEAD[id].label, amount, basis: OVERHEAD[id].basis })).filter(l => (l.id !== 'marketing' || l.amount > 0) && !(l.id === 'waste' && l.amount === 0));
   const total = lines.reduce((a, l) => a + l.amount, 0);
   return { lines, total, size };

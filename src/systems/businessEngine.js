@@ -8,7 +8,7 @@ import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
 import { cloneWorld } from '../core/cloneWorld.js';
 import { applyStaffSavingsFold } from './businessMonthEffects.js';
-import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783, shopSalesPerEmployeeUsdV798, getVentureCatalog, tradeGrossMarginV840 } from '../data/ventureCatalog.js';
+import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783, shopSalesPerEmployeeUsdV798, getVentureCatalog, tradeGrossMarginV840, TRADE_COST_SHARE_OF_TAKINGS } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
 export { businessValuation } from '../data/businessValuation.js';
@@ -89,7 +89,9 @@ export const BUSINESS_PART_TIME_REV_MULT = 0.6;
 /* v689 - what a stock trade spends beyond the stock itself, as a share of its takings: the reference pitch's own 1,522 on
    the 39,530 the pitch is priced at, 3.85%. Read off the reference rung and applied to takings at every rung, so a 6 m2 pitch
    and a 45 m2 shop pay the same share and the pitch's own figure is exactly what it was. */
-export const TRADE_COST_SHARE_OF_TAKINGS = 1522 / 39530;
+/* v876 - the rate has one home, in ventureCatalog, where the named-line writer can read it; re-exported here because this
+   file's callers import it from here. */
+export { TRADE_COST_SHARE_OF_TAKINGS };
 
 /* The share of a full-time wage bill an owner-run part-time shop pays: the hours ratio, from the two constants. */
 /* v669 RULING (parent, 4 Dec 2026): PART TIME IS CUT ONCE. A footfall shop launched now already opens a smaller rota in part time
@@ -880,6 +882,7 @@ function ventureViabilityNotesHtml(S, bp, ev = null) {
      and its wage share is 27 per cent; bookstore earns 418 and its margin is 0.9 per cent). A screen that tells him he will lose
      money on a shop that then earns is worse than no warning, and "thin" is not a loss. */
   if (pmCost > 0 && pmRev > 0 && pmCost > pmRev) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loses money if a manager runs it</strong> · With a manager, expected full-time sales of ${fmt(pmRev)}/mo leave a gap of ${fmt(pmCost - pmRev)} after about ${fmt(pmCost)}/mo of costs. Run it yourself to cover the gap, or do not hand it to a manager.</div>`;
+
   return base;
 }
 function ventureViabilityBaseHtml(S, bp, ev = null) {
@@ -3143,6 +3146,12 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   let recordedTotalWins = false, recordedCostTotal = 0, recordedCostRevenue = 0, namedInsideCost = 0;
   if (cat && cat.cogs != null) {
     const oh = businessOverheads(S, biz, { takings: revenue, goods: cat.cogs, spoilage: cat.spoilage });
+    /* v876 - THE CATALOGUE MONTH PAYS THE TRADE COST, AND IT IS READ OFF THE LINE THE WRITER PRICED. v689 anchored the cost at
+       3.85 per cent of takings and v769 held it to a trade that buys a shelf, but it was written into the rented-shop branch only,
+       so every catalogue trade - which is every footfall trade - carried 0.00 per cent where the rate is 3.85. It is a named
+       line inside the overheads now (businessOverheads), priced on this month's own takings, so "other" is the goods plus the
+       named lines and the card prints it by name. Parent ruling, 7 Dec 2026: one writer, one row, not a second deduction. */
+    tradeCostOut = (oh.lines.find(l => l.id === 'tradeCost') || {}).amount || 0;
     overheadLines = oh.lines;
     other = Math.max(0, Math.round(cat.cogs + oh.total));
   } else if ((biz.stockLineV680 === true && stockShareFor(biz.typeId) > 0) || (String((biz.premises && biz.premises.kind) || '') === 'rented' && findVentureRow(S, biz.typeId))) {
@@ -3160,6 +3169,9 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     const oh = businessOverheads(S, biz, { takings: revenue, goods: stockLine, spoilage: 0 });
     overheadLines = oh.lines;
     let tradeCost = 0;
+    /* v876 - the trade cost line the overheads writer added, where this branch has decided not to charge it (a recorded
+       remainder) so it is taken back out of "other" instead of being charged beside the remainder. */
+    let otherLineTradeCost = 0;
     if (String((biz.premises && biz.premises.kind) || '') === 'rented' && findVentureRow(S, biz.typeId)) {
       /* THE REST OF THE CATALOGUE COST, AS RECORDED. The catalogue states one monthly cost for the trade, written for the floor
          the trade used to open in; the part of it that is that floor's power, repairs, insurance, card and waste is the part
@@ -3171,7 +3183,10 @@ export function computeBusinessMonth(S, biz, opts = {}) {
       let refOverheads = 0;
       if (ref) {
         try {
-          refOverheads = businessOverheads(S, { premises: { kind: 'rented', label: ref.label, monthlyRentLocal: ref.monthlyRentLocal, areaM2: ref.areaM2, conditionPct: 90 }, typeId: biz.typeId, country: biz.country, figuresCurrency: biz.figuresCurrency || biz.country }, { takings: assumedRev, goods: 0 }).total;
+          const refOh = businessOverheads(S, { premises: { kind: 'rented', label: ref.label, monthlyRentLocal: ref.monthlyRentLocal, areaM2: ref.areaM2, conditionPct: 90 }, typeId: biz.typeId, country: biz.country, figuresCurrency: biz.figuresCurrency || biz.country }, { takings: assumedRev, goods: 0 });
+          /* v876 - the reference unit's overhead share is its power, repairs, insurance, card and waste, not its trade cost: the
+             trade cost is charged on this shop's own takings below, and taking it out of the remainder here would remove it twice. */
+          refOverheads = Math.max(0, Number(refOh.total) - ((refOh.lines.find(l => l.id === 'tradeCost') || {}).amount || 0));
         } catch (e) { refOverheads = 0; }
       }
       /* v689 RULING (parent, 5 Dec 2026): TRADE COST FOLLOWS WHAT THE TRADE BUYS, NOT THE DOOR THE LAUNCH WAS PRICED ON.
@@ -3202,12 +3217,19 @@ export function computeBusinessMonth(S, biz, opts = {}) {
          role add. It is a baseline, not a target; a staffed shop is judged against the trade's sourced band. */
       recordedTotalWins = biz.tradeCostRecordedV769 === true && !buysStock;
       if (recordedTotalWins) { recordedCostTotal = Math.round((Number(otherBase) || 0) * costMult); recordedCostRevenue = Math.max(1, Number(biz.monthlyRev) || 1); namedInsideCost = staffWages + benefits + managerWage + rent; }
-      tradeCost = (biz.tradeCostV689 === true && (buysStock || biz.tradeCostRecordedV769 !== true))
-        ? Math.max(0, Math.round(TRADE_COST_SHARE_OF_TAKINGS * (Number(biz.monthlyRev) || 0) * servedShareV687))
+      /* v876 - ONE WRITER FOR THE RATE. The trade cost is a named line inside the overheads now, priced on this month's own
+         takings, so the rate is not charged a second time here: where the rate applies the line IS the line, and where the row's
+         recorded remainder applies (an old save that never carried the v689 flag) the line is taken back out and the remainder
+         stands exactly as it did, which is what keeps existing saves from moving. */
+      const rateApplies = biz.tradeCostV689 === true && (buysStock || biz.tradeCostRecordedV769 !== true);
+      const lineTradeCost = (oh.lines.find(l => l.id === 'tradeCost') || {}).amount || 0;
+      tradeCost = rateApplies
+        ? 0
         : Math.max(0, Math.round(((Number(otherBase) || 0) - refOverheads) * servedShareV687));
-      tradeCostOut = tradeCost;
+      tradeCostOut = rateApplies ? lineTradeCost : tradeCost;
+      if (!rateApplies) otherLineTradeCost = lineTradeCost;
     }
-    if (!recordedTotalWins) other = Math.max(0, Math.round(stockLine + tradeCost + oh.total + (cat ? cat.cogsDelta : 0)));
+    if (!recordedTotalWins) other = Math.max(0, Math.round(stockLine + tradeCost + oh.total - otherLineTradeCost + (cat ? cat.cogsDelta : 0)));
     else other = Math.max(0, recordedCostTotal - namedInsideCost);
   } else {
     other = Math.max(0, Math.round(otherBase * costMult * servedShareV687 + (cat ? cat.cogsDelta : 0)));

@@ -654,8 +654,10 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
         if (oh && Array.isArray(oh.lines)) { pl.overheads = oh.lines; ohTotal = Number(oh.total) || 0; }
       } catch (_) { /* the lines it already carried stay, and the total above is theirs */ }
       pl.goods = goodsServed;
-      pl.tradeCost = tradeCostServed;
-      pl.other = Math.max(0, Math.round(goodsServed + tradeCostServed + ohTotal));
+      /* v876 - the trade cost is one of the lines the call above prices, on the served takings, so it is read back from the
+         lines rather than scaled a second time here: adding it again charged the shop twice for one cost. */
+      pl.tradeCost = (Array.isArray(pl.overheads) ? (pl.overheads.find(o => o.id === 'tradeCost') || {}).amount : 0) || tradeCostServed;
+      pl.other = Math.max(0, Math.round(goodsServed + ohTotal));
       pl.stockServedShare = Number(servedShare.toFixed(4));
     }
   }

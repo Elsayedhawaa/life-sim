@@ -450,6 +450,12 @@ export const STOCK_SHARE_BY_TRADE = {
 export const STOCK_SHARE_SOURCED_V840 = {
   retail: { share: 0.825, year: 2024, basis: 'goods 82.5 per cent of takings, from a 17.5 per cent gross margin', source: 'BIM 2024 Integrated Annual Report, gross profit TL 90,817m on sales TL 519,567m' },
 };
+/* v876 - THE TRADE COST'S RATE, WHERE THE NAMED-LINE WRITER CAN READ IT. v689 anchored it at 3.85 per cent of takings: 1,522
+   of cost on the 39,530 the reference greengrocer's pitch is priced at. It lived in businessEngine, which meant the only place
+   that could charge it was one branch of the engine; it lives here now so businessOverheads, the one writer of the month's named
+   lines, prices it as a line with a name instead of an unnamed remainder inside "other". The rate itself is unchanged. */
+export const TRADE_COST_SHARE_OF_TAKINGS = 1522 / 39530;
+
 export function stockShareFor(ventureId) {
   const id = stockCatalogIdFor(ventureId);
   const sourced = STOCK_SHARE_SOURCED_V840[String(id || ventureId || '')];
