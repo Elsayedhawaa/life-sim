@@ -5,7 +5,7 @@ import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { purchaseLandPlot, startCustomConstructionOnLand, respecLandBuild, landBuildQuote, tickMegaSystemsMonthly } from '../src/systems/completeLifeSystems.js';
 import { specQuote, lockedFields, LOCK_PROGRESS_PCT, defaultSpec } from '../src/systems/landSpec.js';
 import { landValueNow, setLandValueLocal, LAND_PLOTS } from '../src/data/megaRealEstate.js';
-import { convertCurrency, eraLocalHouseCost } from '../src/data/economy.js';
+import { convertCurrency, eraLocalHouseCost, eraBuildCostPerM2 } from '../src/data/economy.js';
 
 const PLOT = 'land_hs_egy_katameya-eastern-cairo';
 const FULL = { typeId: 'detached_villa', floors: 3, coverage: 60, bedrooms: 5, bathrooms: 4, finishId: 'ultra_super_lux', contractorId: 'premium' };
@@ -147,9 +147,13 @@ const advance = (S, n) => { for (let i = 0; i < n && S.housing.lands.length; i++
 
 // 7. The quote itself: area, months and money all move with the spec.
 {
-  const convert = usd => convertCurrency(usd, 'usa', 'egy', 1996);
-  const full = specQuote(FULL, 400, convert);
-  const cheap = specQuote(CHEAP, 400, convert);
+  /* v886 - THE RATE IS THE ERA RATE, NOT A DOLLAR ONE. specQuote takes the country's era build rate for the year being
+     played (eraBuildCostPerM2, the writer the Develop tab and the extensions use) instead of a dollar rate and a
+     converter, so the call is shaped the way the screen now calls it. The player and the plot are both in Egypt here, so
+     the converter is the identity. */
+  const rates = { perM2: eraBuildCostPerM2('egy', 1996), convert: n => n };
+  const full = specQuote(FULL, 400, rates);
+  const cheap = specQuote(CHEAP, 400, rates);
   assert.equal(full.builtArea, 720);
   assert.equal(full.footprintM2, 240);
   assert.equal(cheap.builtArea, 160);

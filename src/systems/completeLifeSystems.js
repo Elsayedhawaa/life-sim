@@ -808,11 +808,19 @@ export function purchaseLandPlot(S, landId) {
 /* v531 — A CUSTOM BUILD STARTS FROM A SPEC THE PLAYER CHOSE. landBuildQuote is the one function the screen, the ledger and
    the settlement read (specQuote does the arithmetic). The old call with a project id and a finish id still works: it is
    turned into a spec, so no path starts a build without one. */
-const specMoney = (S, land) => usd => convertCurrency(usd, 'usa', S.country, S.year);
+/* v886 — AND IT IS PRICED WHERE IT IS BUILT, IN THE YEAR IT IS BUILT. The base rate is eraBuildCostPerM2 for the PLOT's
+   country and the year being played, which is the same writer the Develop tab and the extensions use; only the currency
+   changes when the player lives somewhere else. The old line here turned a US dollar rate into the player's money, so a
+   Cairo villa was priced at a Washington rate and then carried by the exchange rate alone. */
+const specRates = (S, land) => {
+  const country = (land && land.country) || S.country;
+  const perM2 = eraBuildCostPerM2(country, S.year);
+  return { perM2, convert: n => (country === S.country ? n : convertCurrency(n, country, S.country, S.year)) };
+};
 export function landBuildQuote(S, landId, spec) {
   const land = S.housing.lands.find(l => l.id === landId);
   if (!land) return null;
-  return specQuote(spec, Number(land.areaM2) || 0, specMoney(S, land));
+  return specQuote(spec, Number(land.areaM2) || 0, specRates(S, land));
 }
 export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   ensureExtendedState(S);
@@ -843,7 +851,7 @@ export function respecLandBuild(S, ownedLandId, spec) {
      from before the spec has no stored total, so it is its invested cost in the player's money */
   const prevTotal = Number(bp.totalCostPlayer) || Math.round(convertCurrency(bp.totalInvestedNative || 0, land.country, S.country, S.year));
   const paid = Math.max(0, prevTotal - (Number(bp.remainingDrawPlayer) || 0));
-  const r = repriceInProgress(old, spec, Number(land.areaM2) || 0, specMoney(S, land), bp.progressPct || 0, paid);
+  const r = repriceInProgress(old, spec, Number(land.areaM2) || 0, specRates(S, land), bp.progressPct || 0, paid);
   const q = r.quote;
   Object.assign(bp, {
     typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec, builtArea: q.builtArea,

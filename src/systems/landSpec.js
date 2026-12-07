@@ -1,16 +1,26 @@
-/* v531 — THE SPEC OF A CUSTOM BUILD ON OWNED LAND. One function (specQuote) owns every figure the spec screen prints, the
-   ledger charges and the settlement uses. Every rate is the one the build already used: the base rate per m² (USD 780 for
-   a villa, 950 for a building, 650 otherwise), the existing FINISHING_TIERS cost multipliers, and the existing build
-   months rule (6 + floors, as the Develop tab uses). Contractor tiers and the area term in the duration are estimates and
-   say so. Nothing here reads the DOM or the state. */
+/* v886 — A CUSTOM BUILD IS PRICED IN THE YEAR AND THE COUNTRY IT IS BUILT IN, OFF THE GAME'S OWN ERA BUILD RATE.
+   Before this the screen took a US dollar rate per m2 (780 for a villa, 950 for a building, 650 otherwise) and multiplied
+   it by the year's exchange rate, with no price index and no country cost level anywhere in it. That was the only
+   property price in the game drawn that way: the land catalogue, the Develop tab's land rows and every house and
+   apartment go through the era house-price factor, and eraBuildCostPerM2 (the extensions and renovation rate) goes
+   through eraUsdCost, which applies the country's cost level and its consumer-price index. The dollar path therefore
+   drifted away from the EGP series the rest of the game is built on, and it drifted further every year the pound moved:
+   on the served tree a December 1993 Egyptian villa was charged 3,514 a square metre while the same square metre on the
+   Develop tab cost 361, a factor of ten.
+   THE ONE WRITER NOW IS eraBuildCostPerM2. specQuote takes that rate as its base for a full finish, and the type, finish
+   and contractor ladders are dimensionless ratios on top of it, so a change in the era rate reaches every spec screen in
+   every country and year without a second base to keep in step. */
 import { FINISHING_TIERS } from '../data/megaRealEstate.js';
 
+/* THE TYPES KEEP THEIR SPREAD, NOT THEIR DOLLARS. The old absolute rates were 780 (villa, twin house), 950 (apartment
+   building, commercial building) and 650 (chalet); what survives is the ratio between them, because the absolute is now
+   the era rate for the country being built in. */
 export const SPEC_TYPES = [
-  { id: 'detached_villa', label: 'Detached villa', shape: 'villa', usdPerM2: 780, rentable: true, canSell: true },
-  { id: 'twin_house', label: 'Twin house', shape: 'villa', usdPerM2: 780, rentable: true, canSell: true },
-  { id: 'apartment_building', label: 'Apartment building', shape: 'apartment', usdPerM2: 950, rentable: true, canSell: true },
-  { id: 'chalet', label: 'Chalet', shape: 'villa', usdPerM2: 650, rentable: true, canSell: true },
-  { id: 'commercial_building', label: 'Commercial building', shape: 'apartment', usdPerM2: 950, rentable: true, canSell: true }
+  { id: 'detached_villa', label: 'Detached villa', shape: 'villa', typeMult: 1.0, rentable: true, canSell: true },
+  { id: 'twin_house', label: 'Twin house', shape: 'villa', typeMult: 1.0, rentable: true, canSell: true },
+  { id: 'apartment_building', label: 'Apartment building', shape: 'apartment', typeMult: 950 / 780, rentable: true, canSell: true },
+  { id: 'chalet', label: 'Chalet', shape: 'villa', typeMult: 650 / 780, rentable: true, canSell: true },
+  { id: 'commercial_building', label: 'Commercial building', shape: 'apartment', typeMult: 950 / 780, rentable: true, canSell: true }
 ];
 export const SPEC_FINISH_IDS = ['core_shell', 'semi_finished', 'standard', 'super_lux', 'ultra_super_lux'];
 export const SPEC_FINISH_LABELS = { core_shell: 'Core and shell', semi_finished: 'Semi-finished', standard: 'Full finish', super_lux: 'Super lux', ultra_super_lux: 'Ultra super lux' };
@@ -22,6 +32,21 @@ export const CONTRACTORS = [
   { id: 'premium', label: 'Premium contractor', cost: 1.12, time: 0.8, quality: 1.06 }
 ];
 export const MOBILISATION = 0.35; /* the share paid on breaking ground, as the build always took */
+
+/* THE FINISH LADDER, ON THE SHEET'S OWN BANDS. egyptDevelopmentCosts.js BUILD_GRADES (varnda.com, 26 Nov 2026) prices a
+   whole square metre, structure and finish together: structure 3,500-5,500 (mid 4,500) plus economy finishing
+   3,500-4,700, so an economy build is 8,600, a mid build 9,850, a super-lux 11,500 and a high-end 13,500. Read against
+   the mid band that is 0.457 for structure alone, 0.873 for economy, 1.168 for super lux and 1.371 for high end, and the
+   five rungs the screen offers take those ratios:
+     core and shell   0.46  structure only, no finishing
+     semi-finished    0.67  structure plus about half the economy finishing (4,500 + 2,050 = 6,550)
+     full finish      1.00  the sheet's mid band, which is what eraBuildCostPerM2 already costs (9,850 against 10,145)
+     super lux        1.17  the sheet's super-lux band
+     ultra super lux  1.37  the sheet's high-end band
+   The ladder runs 0.46 to 1.37, a spread of 3.0x, and it is the sheet's spread rather than a chosen one. The old ladder
+   ran 0.80 to 1.38 on top of a base that was already several times too dear, which is how a 1993 villa came to read
+   3,514 a square metre against the sheet's 494 high-end rate. */
+export const SPEC_FINISH_MULT = { core_shell: 0.46, semi_finished: 0.67, standard: 1.0, super_lux: 1.17, ultra_super_lux: 1.37 };
 
 export function defaultSpec() {
   return { typeId: 'detached_villa', floors: 2, coverage: 50, bedrooms: 4, bathrooms: 3, finishId: 'standard', contractorId: 'standard' };
@@ -37,22 +62,27 @@ export function normaliseSpec(spec) {
   if (!CONTRACTORS.some(c => c.id === s.contractorId)) s.contractorId = d.contractorId;
   return s;
 }
-/* the whole quote. `convert` turns USD into the player's money (the caller passes convertCurrency bound to country and year). */
-export function specQuote(spec, plotM2, convert) {
+/* the whole quote. `rates` is { perM2, convert }: perM2 is the era rate for a full-finish build in the plot's own country
+   for the year being played (eraBuildCostPerM2), and convert carries that country's money into the player's. */
+export function specQuote(spec, plotM2, rates) {
   const s = normaliseSpec(spec);
   const type = SPEC_TYPES.find(t => t.id === s.typeId);
   const finish = FINISHING_TIERS.find(f => f.id === s.finishId);
   const con = CONTRACTORS.find(c => c.id === s.contractorId);
+  const perM2Base = Number(rates && rates.perM2) > 0 ? Number(rates.perM2) : 0;
+  const convert = rates && typeof rates.convert === 'function' ? rates.convert : (n => n);
   const footprintM2 = Math.round(plotM2 * s.coverage / 100);
   const builtArea = footprintM2 * s.floors;
-  const usd = builtArea * type.usdPerM2 * finish.costMult * con.cost;
-  const total = Math.round(convert(usd));
+  const finishMult = SPEC_FINISH_MULT[s.finishId] || 1;
+  const perM2Native = perM2Base * type.typeMult * finishMult * con.cost;
+  const total = Math.round(convert(perM2Native * builtArea));
   const upfront = Math.round(total * MOBILISATION);
   const baseMonths = 6 + s.floors + builtArea / 500;
   const months = Math.max(6, Math.round(baseMonths * con.time));
   return {
     spec: s, type, finish, contractor: con, plotM2, footprintM2, builtArea, gardenM2: Math.max(0, plotM2 - footprintM2),
-    ratePerM2Usd: Math.round(type.usdPerM2 * finish.costMult * con.cost), total, upfront, months,
+    ratePerM2: Math.round(convert(perM2Native)), ratePerM2Native: Math.round(perM2Native), finishMult,
+    total, upfront, months,
     monthly: Math.ceil((total - upfront) / months), canLive: !!finish.canLive, rentMult: finish.rentMult, quality: con.quality
   };
 }
@@ -60,11 +90,11 @@ export function specQuote(spec, plotM2, convert) {
    the share still to build. Floors and coverage lock above 25% progress. */
 export const LOCK_PROGRESS_PCT = 25;
 export function lockedFields(progressPct) { return Number(progressPct) > LOCK_PROGRESS_PCT ? ['floors', 'coverage'] : []; }
-export function repriceInProgress(oldQuote, newSpecInput, plotM2, convert, progressPct, paidSoFar) {
+export function repriceInProgress(oldQuote, newSpecInput, plotM2, rates, progressPct, paidSoFar) {
   let spec = normaliseSpec(newSpecInput);
   const locked = lockedFields(progressPct);
   for (const f of locked) spec[f] = oldQuote.spec[f];
-  const q = specQuote(spec, plotM2, convert);
+  const q = specQuote(spec, plotM2, rates);
   const share = 1 - Math.min(100, Math.max(0, progressPct)) / 100;
   const monthsLeft = Math.max(1, Math.round(q.months * share));
   const remaining = Math.max(0, q.total - paidSoFar);
