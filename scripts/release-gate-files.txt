@@ -191,3 +191,4 @@ v676cm-miss-line-pay-currency.test.js
 v676ci-hire-tenant-at-shop.test.js
 v675-a-rent-moves-only-at-a-lease-event.test.js
 tests/lease-renewal-no-pay-dead-end.test.js
+tests/one-pricer-per-business.test.js
