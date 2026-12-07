@@ -2596,9 +2596,31 @@ export function renderLaunchScreen(S, bp, uiState) {
     const openWages = openStaff.reduce((a, e) => a + Math.round(Number(e.wageLocal) || 0), 0);
     const crew = openStaff.length > 0
       ? `<small>${openStaff.length} on the payroll, ${money(S, openWages, country)} in wages</small>` : '';
+    /* v858 - A STREET ROW WITH TWO RIGHT-HAND LINES STACKS, SO NOTHING IS CLIPPED. The row put the street and the visits on one
+       line with the crew and the full-rota lines stacked in the money column, and on a card that carries both, at 390 px, that
+       left the left column about 90 px: "689 visits a day" clipped to "689 VISITS A _", ellipsis and all, on every street of the
+       retail card. Where the row carries both lines it now lays out as a column - street and figure on the first line, the visits
+       on the next, the crew and the rota under both at full width - so every figure gets a line it fits on. A row with one line
+       in the money column is not squeezed and keeps the layout it had, character for character. The rota line stays: it is the
+       better month on every street of that card. */
+    const figLine = `<span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>first month</small>`;
+    /* v858 - THE ROW PRINTS THE RENT IT IS ASKING, read off the same dry run as its net (op.rent is that month's own rent
+       line), so a street choice is visibly a rent choice and the figure beside it is priced with the figure under it. The
+       city-wide quote carries one rent for the whole city (the unit the card prices when no street is picked); the rent that
+       street's month charges is the district's own, and it is the one this row prints. */
+    const streetRent = op ? Math.round(Number(op.rent) || 0) : Math.round(Number(r.open && r.open.quote && r.open.quote.rent) || 0);
+    if (crew && full) {
+      return `<button class="bd-biz is-street${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
+      <span class="bd-biz-name">${esc(r.district)}</span>
+      ${figLine}</span>
+      ${streetRent > 0 ? `<span class="bd-biz-rent">Rent ${money(S, streetRent, country)} a month</span>` : ''}
+      <span class="bd-biz-meta">${num(r.visits)} visits a day</span>
+      <span class="bd-biz-extra">${crew}${full}</span>
+    </button>`;
+    }
     return `<button class="bd-biz${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
       <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day</small></span>
-      <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>first month</small>${crew}${full}</span>
+      ${figLine}${crew}${full}</span>
     </button>`;
   }).join('');
   /* v799 - THE PARTS UNDER THE HEADLINE COME FROM THE SAME LEDGER AS THE HEADLINE. These notes used to price the bill again
