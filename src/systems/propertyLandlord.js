@@ -1694,13 +1694,13 @@ export function landlordRentForMonth(S, prop) {
      while the player was being asked the very question that answers them. While a renewal is pending and the rent is over the line
      the month takes no rent and books no arrears; the renewal card that is already up decides - renew at what they can carry, or
      let them go. Nothing is forgiven: the card offers the rent the pay supports, and a tenant who will not carry it leaves. */
-  if (L.lease && L.lease.renewalOffered && Number(L.lease.monthsLeft) <= 0 && !(Number(t.graceMonthsLeft) > 0) && !t.eviction) {
-    const pendingShare = tenancyOverLine(S, prop, t);
-    if (pendingShare.payLocal > 0 && pendingShare.rentLocal > pendingShare.maxRentLocal) {
-      result.leaseRenewalPending = true;
-      return result;
-    }
-  }
+  /* v676cl - THE PAUSE HOLDS THE ARREARS DECISION, NOT THE RENT. v676bd stopped the whole month here, so a tenancy whose renewal
+     was pending landed no rent at all, even from a tenant who paid every month: the player lost income for a decision that was his
+     to make, and nothing on the card said so. What the pause is for is not adding arrears while the rent is being re-decided, so
+     that is all it does now: the rent side is accounted as in any other month, and only a shortfall waits for the answer. */
+  const renewalPending = !!(L.lease && L.lease.renewalOffered && Number(L.lease.monthsLeft) <= 0 && !(Number(t.graceMonthsLeft) > 0) && !t.eviction
+    && (() => { const share = tenancyOverLine(S, prop, t); return share.payLocal > 0 && share.rentLocal > share.maxRentLocal; })());
+  if (renewalPending) result.leaseRenewalPending = true;
   if (t.eviction) {
     /* An evicted tenant pays nothing while the case runs. */
     return result;
@@ -1718,7 +1718,7 @@ export function landlordRentForMonth(S, prop) {
   if (t.jobLost) {
     t.paidOnTimeLastMonth = false; /* out of work is not a late payment on the card, but the rent is not coming in either */
     const paid = t.reliability >= 60 ? Math.round(rentLocal * 0.4) : 0;
-    addArrears(S, prop, t, rentOwed - paid);
+    if (!renewalPending) addArrears(S, prop, t, rentOwed - paid);
     t.relationship = clamp(t.relationship - 2 - arrearsPull(S, prop, t, rentOwed));
     if (paid > 0) {
       result.amount = paid;
@@ -1730,7 +1730,7 @@ export function landlordRentForMonth(S, prop) {
       recordJournal(S, `${t.name} now owes ${formatMoney(tenantArrearsLocal(S, prop, t), S.country)} in unpaid rent on ${prop.name}.`, 'money');
     }
     noteStandingCue(S, prop, t, standingBefore, 'no rent came in while they are out of work');
-    offerArrearsDecision(S, prop, t, rentOwed);
+    if (!renewalPending) offerArrearsDecision(S, prop, t, rentOwed);
     return result;
   }
   /* A reliable tenant pays on time; an unreliable one is late, but rarely: across the population this is one
@@ -1748,7 +1748,7 @@ export function landlordRentForMonth(S, prop) {
        misses in could miss three more with nothing in the diary, and a line saying the rent was being paid again stood alone. */
     const resumed = t.lateMonths > 0 && t.paidOnTimeLastMonth === true;
     t.lateMonths += 1;
-    const added = addArrears(S, prop, t, rentOwed);
+    const added = renewalPending ? 0 : addArrears(S, prop, t, rentOwed);
     t.paidOnTimeLastMonth = false;
     t.relationship = clamp(t.relationship - 4 - arrearsPull(S, prop, t, rentOwed));
     /* One line when the lateness starts, one when it comes back after a clean month, one when it hardens; the decision scene
@@ -1761,14 +1761,16 @@ export function landlordRentForMonth(S, prop) {
     if (added <= 0) t.capLineMonth = monthIndex(S);
     const capState = arrearsCapState(S, prop, t);
     const reason = missReasonClause(S, prop, t);
-    recordJournal(S, added > 0
+    if (renewalPending) {
+      recordJournal(S, `${t.name} did not pay the ${formatMoney(rentOwed, S.country)} rent on ${prop.name} this month. ${reason} The renewal is still waiting on your answer, so nothing is added to the ${formatMoney(tenantArrearsLocal(S, prop, t), S.country)} owed until you answer it.`, 'money');
+    } else recordJournal(S, added > 0
       ? `${t.name} did not pay the ${formatMoney(rentOwed, S.country)} rent on ${prop.name} this month. ${reason} ${formatMoney(tenantArrearsLocal(S, prop, t), S.country)} is now owed.`
       : `${t.name} did not pay the ${formatMoney(rentOwed, S.country)} rent on ${prop.name} this month. ${reason} The ${formatMoney(capState.balance, S.country)} owed is already ${capState.over ? `over the six-month cap of ${formatMoney(capState.cap, S.country)}` : 'at the six-month cap'}, so it does not grow.`);
     noteStandingCue(S, prop, t, standingBefore, 'the rent was missed');
-    offerArrearsDecision(S, prop, t, rentOwed);
+    if (!renewalPending) offerArrearsDecision(S, prop, t, rentOwed);
     return result;
   }
-  offerArrearsDecision(S, prop, t, rentOwed);
+  if (!renewalPending) offerArrearsDecision(S, prop, t, rentOwed);
   let paid = rentLocal;
   /* THE TICK: a tenant who is working pays a slice off the balance every month they pay the rent, whether or not they are
      reliable or on a plan. This is the wire that carries the labour market into the player's money: no job, no instalment,
