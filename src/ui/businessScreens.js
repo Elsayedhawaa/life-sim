@@ -2846,9 +2846,13 @@ export function renderLaunchScreen(S, bp, uiState) {
          figure on the card, at the one moment the shop is furthest from openable, and the one figure nothing else on the screen
          could check. The hero says what is true instead, and names the facts that make it true. */
       if (!openKnown) {
+        /* v872 - A SENTENCE THAT WRAPS SETS LEFT. Right-aligned, "No way to open this today: You must be 19 or older to register
+           a company." broke over two lines with both of them flush right, which leaves a ragged left edge on the sentence doing
+           the most important job on the card. A short aside stays where it was; only one long enough to wrap moves. */
+        const blockerText = String(openBlocker || '');
         return `<div class="bd-hero">
       <div><span>Not openable yet</span></div>
-      <em>${esc(openBlocker)}</em>
+      <em${blockerText.length > 60 ? ' class="is-long"' : ''}>${esc(openBlocker)}</em>
     </div>`;
       }
       return `<div class="bd-hero ${shown === null ? '' : (shown < 0 ? 'is-bad' : 'is-good')}">
