@@ -2540,11 +2540,30 @@ export function renderLaunchScreen(S, bp, uiState) {
     const net = op ? Math.round(op.net) : null;
     const openHeads = r.open && r.open.biz ? (r.open.biz.staff || []).length : 0;
     const pl = r.run && r.run.pl;
-    const full = pl && r.run && r.run.staffed > openHeads
-      ? `<small>full rota of ${r.run.staffed}: ${signed(S, Math.round(pl.net), country)}, payroll ${money(S, Math.round(pl.wages), country)}</small>` : '';
+    /* v848 - THE ROW QUOTES THE CREW THE PRESS HIRES, AND THE BIGGER ROTA ONLY WHEN IT EARNS MORE. The row printed a second
+       figure, "full rota of N", on every street where the door's counter took more people than the launch hires, without
+       asking whether that rota earned anything for its wages. Measured on the launch card, Egypt Cairo 2026, full-time, all
+       four streets and all five shop trades: the full rota nets LESS than the crew the press actually hires in every one of the
+       twenty cells - cafe Nasr City 57,173 as it opens against -122,556 with the full rota of ten, restaurant 108,521 against
+       62,297 with twelve, retail 28,138 against 24,443 with three, bakery -12,716 against -123,115 with twelve, salon -2,685
+       against -120,415 with twelve. The bigger rota is also a shop he cannot open: the launch hires its own opening rota, so the
+       line offered a worse month under the words "full rota", and on a bakery or a salon it turned a small loss into a large
+       one beside a figure he could have had. The line now prints only when the bigger rota's own month beats the one the press
+       gives him, which is the only case where it is a choice he can make and the only case where it is worth reading. */
+    const fullNet = pl ? Math.round(pl.net) : null;
+    const full = fullNet !== null && r.run && r.run.staffed > openHeads && (net === null || fullNet > net)
+      ? `<small>full rota of ${r.run.staffed}: ${signed(S, fullNet, country)}, payroll ${money(S, Math.round(pl.wages), country)}</small>` : '';
+    /* v848 - THE ROW NAMES THE CREW ITS FIGURE IS. The headline is the month the press settles on that street, and the press
+       hires its opening rota there; the row said the figure but never who it pays. The month table names the payroll, and a
+       player comparing four streets had four nets and no way to see that two of them are the same two people. It is read off
+       the same dry run the figure comes from (r.open.biz.staff), so the headcount and the wages are the ones the button hires. */
+    const openStaff = (r.open && r.open.biz && Array.isArray(r.open.biz.staff)) ? r.open.biz.staff : [];
+    const openWages = openStaff.reduce((a, e) => a + Math.round(Number(e.wageLocal) || 0), 0);
+    const crew = openStaff.length > 0
+      ? `<small>${openStaff.length} on the payroll, ${money(S, openWages, country)} in wages</small>` : '';
     return `<button class="bd-biz${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
       <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day</small></span>
-      <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>first month</small>${full}</span>
+      <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>first month</small>${crew}${full}</span>
     </button>`;
   }).join('');
   /* v799 - THE PARTS UNDER THE HEADLINE COME FROM THE SAME LEDGER AS THE HEADLINE. These notes used to price the bill again
