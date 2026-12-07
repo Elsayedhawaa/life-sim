@@ -161,6 +161,63 @@ export const SHOP_SALES_PER_M2_YEAR_V783 = {
      above it. The rent is the measured advert level (Truhaus and Property Finder Egypt, 19 Nov 2026, Nasr City 610 as
      charged), not the 1,600 consultancy average a first draft used. Band: SHOP_OCCUPANCY_BAND_V782.low. */
   egy: { perM2Year: 91500, year: 2026, currency: 'EGP', kind: 'derived', basis: 'DERIVED: the 610 EGP a sq m a month this game charges a Nasr City shop unit over the 8 per cent floor of the occupancy band (not the 12 per cent midpoint)', source: 'rent: Truhaus and Property Finder Egypt Cairo retail adverts, 19 Nov 2026, Nasr City 610 EGP a sq m a month as charged; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  /* v882 - EVERY COUNTRY WITH A SHOP HAS A CEILING, SO NO FLOOR FALLS BACK TO A TRADE'S TAKINGS. v783 left the ceiling to a
+     sourced sales per square metre for two countries and let every other country fall back: first to rent over the 0.12 band
+     midpoint, and where even that rent row was missing (Japan, Germany, and every country v782 never filled) to NOTHING, so
+     the floor's ceiling became the trade's reference takings - a number about a trade, not about a floor. Measured Japan 2026:
+     shopCeilingPerM2V783('jpn') answered null, a 45 m2 retail shop's ceiling came from the trade's takings instead of its
+     floor, and its counter asked four heads where the floor holds three. Each row below is DERIVED the way Egypt's is, on the
+     same basis and labelled the same way: the rent this game already charges that country's own shop unit, over the 8 per cent
+     floor of the occupancy band. No figure is read from a market report and none is invented: the input is the rent the game
+     charges, which carries its own source in the rent table. THE BASIS IS STATED IN EACH ROW, and where a country's ladder has
+     no 45 m2 rung (Germany opens on a 250 m2 shop) the row says which rung it used. Egypt's row reads its 250 m2 rung (610 a
+     sq m) and the others read their 45 m2 rung; that difference is named here rather than smoothed away.
+     A PUBLISHED SALES PER SQUARE METRE FOR ANY OF THESE COUNTRIES REPLACES ITS ROW IN ITS OWN COMMIT WITH ITS OWN MEASUREMENT. */
+  sau: { perM2Year: 4200, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 28 a sq m a month this game charges a 45 m2 shop unit in Saudi Arabia, over the 8 per cent floor of the occupancy band (28 / 0.08 = 350 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for Saudi Arabia (Riyadh, the 45 m2 shop rung at 1260 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  uae: { perM2Year: 5550, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 37 a sq m a month this game charges a 45 m2 shop unit in the United Arab Emirates, over the 8 per cent floor of the occupancy band (37 / 0.08 = 462 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for the United Arab Emirates (Dubai, the 45 m2 shop rung at 1665 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  deu: { perM2Year: 3750, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 25 a sq m a month this game charges a 250 m2 shop unit in Germany, over the 8 per cent floor of the occupancy band (25 / 0.08 = 312 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for Germany (Berlin, the 250 m2 shop rung at 6250 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  can: { perM2Year: 1650, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 11 a sq m a month this game charges a 45 m2 shop unit in Canada, over the 8 per cent floor of the occupancy band (11 / 0.08 = 138 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for Canada (Toronto, the 45 m2 shop rung at 495 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  aus: { perM2Year: 1950, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 13 a sq m a month this game charges a 45 m2 shop unit in Australia, over the 8 per cent floor of the occupancy band (13 / 0.08 = 162 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for Australia (Sydney, the 45 m2 shop rung at 585 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  nld: { perM2Year: 1650, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 11 a sq m a month this game charges a 45 m2 shop unit in the Netherlands, over the 8 per cent floor of the occupancy band (11 / 0.08 = 138 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for the Netherlands (Amsterdam, the 45 m2 shop rung at 495 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  fra: { perM2Year: 6600, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 44 a sq m a month this game charges a 45 m2 shop unit in France, over the 8 per cent floor of the occupancy band (44 / 0.08 = 550 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for France (Paris, the 45 m2 shop rung at 1980 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  jpn: { perM2Year: 1167450, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 7783 a sq m a month this game charges a 45 m2 shop unit in Japan, over the 8 per cent floor of the occupancy band (7783 / 0.08 = 97288 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for Japan (Tokyo, the 45 m2 shop rung at 350235 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  ita: { perM2Year: 1050, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 7 a sq m a month this game charges a 45 m2 shop unit in Italy, over the 8 per cent floor of the occupancy band (7 / 0.08 = 88 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for Italy (Milan, the 45 m2 shop rung at 315 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  sgp: { perM2Year: 3300, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 22 a sq m a month this game charges a 45 m2 shop unit in Singapore, over the 8 per cent floor of the occupancy band (22 / 0.08 = 275 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for Singapore (Singapore, the 45 m2 shop rung at 990 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  bra: { perM2Year: 3000, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 20 a sq m a month this game charges a 45 m2 shop unit in Brazil, over the 8 per cent floor of the occupancy band (20 / 0.08 = 250 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for Brazil (Sao Paulo, the 45 m2 shop rung at 900 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  ind: { perM2Year: 41700, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 278 a sq m a month this game charges a 45 m2 shop unit in India, over the 8 per cent floor of the occupancy band (278 / 0.08 = 3475 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for India (Bengaluru, the 45 m2 shop rung at 12510 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  che: { perM2Year: 2400, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 16 a sq m a month this game charges a 45 m2 shop unit in Switzerland, over the 8 per cent floor of the occupancy band (16 / 0.08 = 200 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for Switzerland (Zurich, the 45 m2 shop rung at 720 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  swe: { perM2Year: 37350, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 249 a sq m a month this game charges a 45 m2 shop unit in Sweden, over the 8 per cent floor of the occupancy band (249 / 0.08 = 3112 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for Sweden (Stockholm, the 45 m2 shop rung at 11205 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
+  tur: { perM2Year: 25800, year: 2026, currency: 'local', kind: 'derived',
+    basis: 'DERIVED: the 172 a sq m a month this game charges a 45 m2 shop unit in Turkey, over the 8 per cent floor of the occupancy band (172 / 0.08 = 2150 a month, x12)',
+    source: 'rent: the game\'s own charged shop rent for Turkey (Istanbul, the 45 m2 shop rung at 7740 a month), 2026 rent rows; band: SHOP_OCCUPANCY_BAND_V782.low' },
 };
 /* v840 - EGYPT'S SHOP SALES PER SQUARE METRE A MONTH, DERIVED FROM THE RENT THE GAME ALREADY CHARGES. Parent ruling,
    7 Dec 2026: the door (sales per square metre), not the staff saving, is the line that made every shop unprofitable, and the
