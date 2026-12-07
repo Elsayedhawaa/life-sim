@@ -2340,7 +2340,9 @@ function launchDoorFor(S, bp, pickedDistrict) {
   const company = isCompanyVenture(bp);
   const defaultDistrict = (!pickedDistrict && !company) ? defaultLaunchDistrict(S, bp.id) : null;
   const district = pickedDistrict || defaultDistrict;
-  const quote = company ? { ok: false, rows: [] } : launchDistrictQuote(S, bp.id, district, S.city);
+  /* v883 - NO UNIT, NO MONTH ON THE CARD TOO: a trade no rung of its own ladder can hold has no quote (launchDistrictQuote
+     answers null), and the card must say so rather than read a quote that is not there. */
+  const quote = company ? { ok: false, rows: [] } : (launchDistrictQuote(S, bp.id, district, S.city) || { ok: false, rows: [] });
   const usable = !company && (quote.ok || quote.usable);
   return { district, quote, usable };
 }

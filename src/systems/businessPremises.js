@@ -2025,6 +2025,15 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null, n
 export function launchDistrictQuote(S, typeId, district = null, cityOverride = null, mode = null) {
   const city = cityOverride || S.city;
   const country = S.country;
+  /* v882 - NO UNIT, NO MONTH. When no rung of the trade's own ladder holds the crew its counter brings, launchUnitFor answers
+     null and the press refuses the launch in words. The card kept quoting it anyway: this function fell through to the street's
+     first unit and printed a rent, a payroll and a month for a shop that cannot open (measured USA 2026, enterprise retail: the
+     press refuses it, the card printed 112,489 to open against 17,178 before the default-unit rule). A card that prices a trade
+     the press will not open is the same fault as a card that quotes a payroll the floor will not pay, so the quote answers
+     nothing here and the card says so in the sentence the press already uses. */
+  let holdsV882 = true;
+  try { holdsV882 = !!launchUnitFor(S, typeId, null, city); } catch (_e) { holdsV882 = true; }
+  if (!holdsV882) return null;
   /* v856 - the ticket is read through the same alias: a trade with no catalogue of its own priced every street at zero. */
   const bizLike = { typeId: stockCatalogIdFor(typeId) || catalogVentureId(typeId), city, country, figuresCurrency: country };
   const ticket = shopTicketLocal(S, bizLike);
