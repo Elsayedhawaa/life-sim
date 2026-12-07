@@ -2492,7 +2492,12 @@ function projectMonth(S, bp, mode, runBy) {
 /* v808 - WHAT THE CARD SAYS WHEN NOTHING CAN BE OPENED. No figure, because there is no launch to read one from, and a number
    nobody can press is the same class as a button that refuses silently. The sentence names the facts that are true, so the
    player knows what would change the answer. */
-export function launchBlockerSentence({ hoursFree = 0, selfFullTimeOk = true, selfPartTimeOk = true, hasManager = true, shortText = '' } = {}) {
+export function launchBlockerSentence({ hoursFree = 0, selfFullTimeOk = true, selfPartTimeOk = true, hasManager = true, hardText = '', shortText = '' } = {}) {
+  /* v871 - THE REASON PLAYING LONGER CANNOT FIX GOES FIRST, AND STANDS ALONE. A fresh Egypt life was told "No way to open this
+     today: 26,448 EGP more than he has" when the fact that stopped him was being 18: no amount of trading opens a company he is
+     too young to register, so the card sent him to earn money for the wrong reason. Money is named only when money is the only
+     thing in the way. */
+  if (hardText) return `No way to open this today: ${hardText}`;
   const why = [];
   if (!selfFullTimeOk && !selfPartTimeOk) why.push(`${hoursFree} h free a week`);
   if (!hasManager) why.push('no manager to run it');
@@ -2572,9 +2577,18 @@ export function renderLaunchScreen(S, bp, uiState) {
   /* v808 - the facts that stop every way, in the order they stop him: his own hours, a manager, then the money. */
   const openKnown = Number(openProj.ledgerCost) > 0 && Array.isArray(openProj.parts) && openProj.parts.length > 0;
   const openShort = Math.max(0, Math.round((Number(ev.capitalLocal) || 0) - (Number(S.money.cash) || 0)));
+  /* v871 - WHAT STOPS HIM, ONCE, IN THE ORDER IT STOPS HIM. The card said the money twice, in the banner and again in the
+     footer, and it led with the money even where the money was not the thing in the way. A lock that playing longer cannot fix
+     (his age, his residency, a licence) leads; the money is named only when it is the only thing in the way; and the footer
+     prints only the locks the banner has not already spoken for. */
+  const moneyLockRe = /^Needs [\s\S]*startup capital/i;
+  const cardLocks = (ev.locks || []).filter(l => !/ degree\.$/.test(String(l)));
+  const hardLock = cardLocks.find(l => !moneyLockRe.test(String(l))) || '';
+  const moneyLock = cardLocks.find(l => moneyLockRe.test(String(l))) || '';
   const openBlocker = launchBlockerSentence({
     hoursFree: ev.ownerHoursFree, selfFullTimeOk: ev.selfRunFullTimeOk, selfPartTimeOk: ev.selfRunPartTimeOk,
-    hasManager: !!mgrFirst, shortText: openShort > 0 ? money(S, openShort, country) : ''
+    hasManager: !!mgrFirst, hardText: hardLock,
+    shortText: (!hardLock && openShort > 0) ? money(S, openShort, country) : ''
   });
   /* v572 - the districts this venture can open in, each priced at the door it would rent, so he picks the place and the
      month he is agreeing to on the same card. */
@@ -2795,8 +2809,16 @@ export function renderLaunchScreen(S, bp, uiState) {
   /* THE DEGREE HE IS MISSING SITS AT THE TOP OF THE CARD. On a contracting company the only thing the card could say was
      "A month —" and "No month priced for this one"; the reason was three sections further down. It is the first thing under
      the name now, and it prints there instead of at the bottom, so it is not said twice. */
+  /* v871 - THE GAPS ARE EXPLAINED BEFORE THEY ARE READ. With no month priced, every street row printed a bare dash and the
+     reason for the dashes sat under them, in a month section that had no month in it. The sentence moves above the rows and
+     the empty month section goes, so the player reads why the figures are missing before he reads four gaps. */
+  const noMonthPriced = !pm && !headMonth;
+  const gapsNoteAbove = (noMonthPriced && districtRows && !runsNow) ? '<div class="bd-empty">No month priced for this one.</div>' : '';
   const licenceLock = (ev.locks || []).find(l => / degree\.$/.test(String(l))) || '';
   const otherLocks = (ev.locks || []).filter(l => l !== licenceLock);
+  /* v871 - nothing is said twice: the banner owns the lock that stops him, and money is not named at all where it is not the
+     reason he cannot open the shop */
+  const footerLocks = otherLocks.filter(l => l !== hardLock && !moneyLockRe.test(String(l)));
   const licenceNote = licenceLock ? `<div class="bd-note warn">${esc(licenceLock)}</div>` : '';
   return `<div class="bd">
     <div class="bd-head">
@@ -2837,11 +2859,11 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${runsNow || !openKnown ? '' : openPartsNote}
     ${(!company && districtDefaultNote) ? districtDefaultNote : ''}
     ${company ? '' : `${(districtRows && !runsNow) ? `${sectionHead('Where it trades')}
-    ${districtRows}` : ''}
-    ${sectionHead(pmSettled ? 'The month that settled' : `The month · ${monthHeadingWay}`)}
+    ${gapsNoteAbove}${districtRows}` : ''}
+    ${gapsNoteAbove ? '' : `${sectionHead(pmSettled ? 'The month that settled' : `The month · ${monthHeadingWay}`)}
     ${pmSettled ? `<div class="bd-note">The same month its card carries, line for line.</div>`
       : (pm ? `<div class="bd-note">${launchMonthNoteText({ mode: headlineWay.mode, runBy: headlineWay.runBy })}</div>` : '')}
-    ${pm ? districtMonth : opens(headMonth)}`}
+    ${pm ? districtMonth : opens(headMonth)}`}`}
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
     ${owned.map(b => { const bm = monthOf(S, b).net; return `<button class="bd-biz" data-action="biz-open" data-biz="${esc(b.id)}">
       <span class="bd-biz-name">${esc(businessLineLabel(b))}<small>${esc([b.city || '', b.isBranch ? 'Branch' : ''].filter(Boolean).join(' · '))}</small></span>
@@ -2908,7 +2930,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       </button>`).join('');
     })() : ''}
     ${mgrPick ? `<button class="bd-link" data-action="biz-launch-clear-manager" data-type="${esc(bp.id)}">Change the manager</button>` : ''}
-    ${otherLocks.length ? `<div class="bd-note warn">${otherLocks.map(esc).join(' · ')}</div>` : ''}
+    ${footerLocks.length ? `<div class="bd-note warn">${footerLocks.map(esc).join(' · ')}</div>` : ''}
     <button class="bd-link" data-action="biz-back">‹ All businesses</button>
   </div>`;
 }
