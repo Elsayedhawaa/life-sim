@@ -34,7 +34,7 @@ import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, 
 import { getCountry, countryNameInSentence } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures, SHOP_STANDING_ORDER_DAYS } from '../systems/businessCatalog.js';
-import { launchDistrictQuote, launchRotaCapacity, launchUnitFor } from '../systems/businessPremises.js';
+import { launchDistrictQuote, launchRotaCapacity, launchUnitFor, unitStreet } from '../systems/businessPremises.js';
 import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
@@ -1458,7 +1458,7 @@ function leaseCardHtml(S, biz, pl) {
         const settled = !!biz.lastPL && Number(biz.lastPL.year) === S.year && Number(biz.lastPL.month) === S.month;
         const tradedNow = (biz.history || []).length > 0;
         const oldStreet = biz.premises && biz.premises.district ? String(biz.premises.district) : null;
-        const newStreet = u.district || u.rentDistrict || null;
+        const newStreet = unitStreet(u);
         const shut = oldStreet && newStreet && oldStreet === String(newStreet) ? MOVE_FITOUT_DAYS_SAME_STREET : MOVE_FITOUT_DAYS_OTHER_STREET;
         return `The first month's rent, ${rent}, is charged ${settled ? "now, because this month's books have already settled" : "in this month's books, which have not settled yet"}.${tradedNow ? ` Moving here shuts the shop ${shut} days for the fit-out: the trade those days would have taken is lost, and the rent and the wages still run.` : ''}`;
       })();

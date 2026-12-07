@@ -737,6 +737,15 @@ export function migrateEgyptDistrictRentV760(S) {
   return moved;
 }
 
+/* v865 - THE STREET A UNIT STANDS ON, IN ONE PLACE. A rented unit names its street as rentDistrict; a unit in the player's own
+   building names it as district (and that district is why it cannot be moved). Readers asked one field or the other, and the
+   launch card's default street asked .district of a rented unit, got nothing, and priced the catalogue's default unit while the
+   month settled on the unit's own street. Every reader goes through this now. A unit listed with no street returns null, and a
+   caller that needs a street resolves one from the street table rather than treating null as an answer. */
+export function unitStreet(unit) {
+  if (!unit) return null;
+  return unit.rentDistrict || unit.district || null;
+}
 export function listCommercialPremises(S, cityId, countryId=S.country, figuresCurrency=S.country, forBiz=null, district=null) {
   const city = cityId || S.city;
   const ownRentRow = districtRentRowFor(district, 'shop', city, countryId);
@@ -948,7 +957,7 @@ export function businessMovePreview(S, biz, unitId, districtPick = null) {
   /* v572 - ONE FLOW. The unit sets the rent, the district sets the door, and both come from the same rows the lease card
      prints. A unit with no district of its own takes the one he picks on this panel, so the preview and the card cannot
      give two answers for the same decision. */
-  const district = unit.district || districtPick || (cur && cur.district) || null;
+  const district = unitStreet(unit) || districtPick || (cur && cur.district) || null;
   const therePremises = { kind: unit.typeKind === 'office' ? 'office' : 'shop', district, city: biz.city || S.city || null };
   /* NOW is the month that settled, not a chain rebuilt from scratch: his shop took 18,583 through 103 visits a day, and a
      fresh chain without his decisions would say 27 visits and 4,871. THERE is the district's own row from the lease card, or
@@ -1143,7 +1152,7 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
      the rate - and nothing copied it onto the premises, so every rented shop stood in "nowhere" and no rule that needed to know who
      lives outside the door could run. unit.district stays what it always meant (a unit in the player's own building); this is the
      district the rent came from, kept so the month can read it. Existing premises keep the null they had. */
-  const keepDistrict = unit.district || unit.rentDistrict || opts.district || (biz.premises && biz.premises.district ? biz.premises.district : null);
+  const keepDistrict = unitStreet(unit) || opts.district || (biz.premises && biz.premises.district ? biz.premises.district : null);
   /* v624 - A UNIT THE PLAYER TAKES IS A PLACEMENT ON RECORD, AND IT SUPERSEDES A HELD MOVE. v621 taught the repair path to
      drop a held move the moment a unit was placed, but the player's own confirm wrote this record by hand and left the held
      one in place: the lease repair had held a small shop for next month, the player then signed the medium one, and the
@@ -2198,7 +2207,7 @@ export function renderBusinessPremisesSection(S, biz) {
     const rentWords = u.kind === 'rented' ? esc(formatMoney(u.monthlyRentLocal, cur)) : '';
     const inUse = !!(p && p.unitId === u.unitId);
     const oldStreet = biz.premises && biz.premises.district ? String(biz.premises.district) : null;
-    const newStreet = u.district || u.rentDistrict || null;
+    const newStreet = unitStreet(u);
     const shutDays = oldStreet && newStreet && oldStreet === String(newStreet) ? MOVE_FITOUT_DAYS_SAME_STREET : MOVE_FITOUT_DAYS_OTHER_STREET;
     const chargeNote = (u.kind === 'rented' && !inUse)
       ? `<span>The first month's rent, <strong class="figs">${rentWords}</strong>, is charged ${monthBooksSettled

@@ -68,7 +68,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { holdsDegree } from './qualifications.js';
-import { shopPayrollV780, businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade, launchUnitFor, catalogReferenceUnit } from './businessPremises.js';
+import { shopPayrollV780, businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade, launchUnitFor, catalogReferenceUnit, unitStreet } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
    the same tier-scaled curve the shortlist asks on (businessManager.js),
@@ -1351,7 +1351,7 @@ export function tradeOutOfStore(S, biz) {
   const rent = Number(unit.monthlyRentLocal) || 0;
   const wasLabel = String(p.label || 'storage unit').toLowerCase();
   const wasRentStore = Number(p.monthlyRentLocal) || 0;
-  const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.rentDistrict || unit.district || null, city,
+  const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unitStreet(unit), city,
     monthlyRentLocal: rent, conditionPct: Number(p.conditionPct) || 90, movedFromStore: true, movedAt: monthIndexOf(S), placedVia: 'move',
     movedFrom: { label: wasLabel, rent: wasRentStore } });
   const storeText = heldFrom ? moveTextHeld(biz, unit, rent, book, heldFrom) : moveText(biz, 'a storage unit', wasRentStore, unit, rent, book);
@@ -1438,7 +1438,7 @@ export function houseFromHome(S, biz) {
   const rent = Number(unit.monthlyRentLocal) || 0;
   const wasLabel = String(p?.label || 'home').toLowerCase();
   const wasRent = Number(p?.monthlyRentLocal) || 0;
-  const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.rentDistrict || unit.district || null, city,
+  const heldFrom = placePremises(S, biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unitStreet(unit), city,
     monthlyRentLocal: rent, conditionPct: 90, movedFromHome: true, movedAt: monthIndexOf(S), placedVia: 'move',
     movedFrom: { label: wasLabel, rent: wasRent } });
   const text = heldFrom ? moveTextHeld(biz, unit, rent, book, heldFrom) : moveText(biz, 'home', wasRent, unit, rent, book);
@@ -1941,7 +1941,11 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     /* v676bj - THE PRESS OPENS IN THE UNIT THE CARD QUOTED. This picked the first rung of the ladder while the card now quotes
        the trade's own cheapest legal unit, so a stall would have been quoted a 6 m2 market stall at 5,286 and then opened in
        a 45 m2 shop at 39,645. One function decides the unit for both (launchUnitFor). */
-    ? launchUnitFor(S, bp.id, null, S.city)
+    /* v865 - A LAUNCH TOLD ITS STREET OPENS ON IT. This asked for the trade's cheapest unit in the whole city and dropped
+       opts.district, so a press that named a district without naming a unit opened the shop on a street nobody chose and the
+       premises record carried no district at all (measured: launchSmallBusiness('cafe', district 'Nasr City') came back with
+       premises.district null). The street it was told is the street it opens on. */
+    ? launchUnitFor(S, bp.id, opts.district || null, S.city)
     : null;
   /* v560 - A TRADE WITH NOWHERE TO TRADE IS REFUSED, NOT STARTED AT HOME. Home is not a premises: no shopfront, no rent.
      A launch that cannot be given a unit in this city says so and stops, instead of opening a business with no address. */
@@ -2222,7 +2226,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v581 - the unit it opens in when the card named none: the median street of its own city, at that street's rent */
   if (!preview && !opts.unitId && defaultUnit) {
     biz.premises = {
-      district: defaultUnit.district || null, districtFromUnit: !!defaultUnit.district, kind: 'rented', unitId: defaultUnit.unitId,
+      district: unitStreet(defaultUnit), districtFromUnit: !!defaultUnit.district, kind: 'rented', unitId: defaultUnit.unitId,
       areaM2: Number(defaultUnit.areaM2) || undefined, sizeKey: defaultUnit.sizeKey || undefined,
       label: defaultUnit.label, monthlyRentLocal: defaultUnit.monthlyRentLocal, conditionPct: defaultUnit.conditionPct,
       valueNative: defaultUnit.valueNative, rentedYear: S.year, rentedMonth: S.month, lastDecayYear: S.year, leaseMonthsLeft: 12,

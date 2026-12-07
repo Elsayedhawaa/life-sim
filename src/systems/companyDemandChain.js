@@ -255,7 +255,11 @@ export function anchoredDoor({ anchorMonthlyRevenue = 0, avgItemPrice = 0, count
   return { anchorFootfallDay: units / (TICKET.unitsPerVisit * DAYS_PER_MONTH) / CONVERSION.base, anchorUnitsCap: units * anchorCeilingRatio(country) };
 }
 
-export function doorTakingsFor(S, { typeId = 'cafe', city = null, country = null, premises = null, perVisitLocal = 0, itemsPerVisit = 0, anchor = null } = {}) {
+export function doorTakingsFor(S, { typeId = null, city = null, country = null, premises = null, perVisitLocal = 0, itemsPerVisit = 0, anchor = null } = {}) {
+  /* v865 - A MISSING TRADE IS NOT A CAFE. typeId defaulted to 'cafe', so any caller that forgot to name the trade was quietly
+     priced as a cafe: the whole demand chain, its ticket and its per-head capacity. Every caller in src names its trade, and a
+     caller that does not now gets no door instead of a cafe's. */
+  if (!typeId) return { visitsDay: 0, footfallDay: 0, itemsPerVisit: 0, takingsMonth: 0 };
   const c = country || S?.country || 'egy';
   const ch = demandChain(S, { typeId, country: c, city: city || null, premises: premises || { kind: 'shop', district: null, city: city || null } }, anchor ? { anchorFootfallDay: anchor.anchorFootfallDay, anchorUnitsCap: anchor.anchorUnitsCap } : {});
   const pv = Math.max(0, Number(perVisitLocal) || 0);
@@ -273,7 +277,9 @@ export function doorTakingsFor(S, { typeId = 'cafe', city = null, country = null
    the same two functions the settled month uses: the chain above (people, passing trade, conversion, ticket) and the
    district's cafe room in shopDemand. Nothing here is a separate estimate: the row IS what that shop would sell there.
    A thin district is not refused, it is shown. */
-export function districtDoorTable(S, { typeId = 'cafe', city = null, country = null, ticketLocal = 0, perDay = false, perVisitLocal = 0, itemsPerVisit = 0, anchor = null } = {}) {
+export function districtDoorTable(S, { typeId = null, city = null, country = null, ticketLocal = 0, perDay = false, perVisitLocal = 0, itemsPerVisit = 0, anchor = null } = {}) {
+  /* v865 - A MISSING TRADE IS NOT A CAFE, here as in doorTakingsFor: the default priced every unnamed trade as a cafe's street. */
+  if (!typeId) return [];
   const y = Number(S?.year) || 2026;
   const c = country || S?.country || 'egy';
   const rows = [];
