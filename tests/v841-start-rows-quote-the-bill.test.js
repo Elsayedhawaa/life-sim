@@ -89,8 +89,11 @@ for (const job of [false, true]) {
   }
 }
 
-/* THE DOOR HE DOES NOT PICK. With no street picked the card prices the engine's default unit, which rents an average street;
-   on the Cairo shop that is dearer than every street the card lists, and the card used to charge it without a word. */
+/* THE DOOR HE DOES NOT PICK. The rule moved on 7 Dec (v864, parent ruling): a card with no street picked used to charge the
+   engine's catalogue unit - a rent no street on the card charges - and warn that doing nothing cost more than the cheapest
+   street. It now opens on a real street the card lists and names it, so the note says which street and what it charges, and
+   the quote for "no street picked" is the quote for that street. What this block holds is the invariant that survives: the
+   note and the quote name the same street at the same rent, and that rent is a street's own. */
 {
   const S = fixture({ cash: 650000 });
   const bp = findVentureRow(S, 'cafe');
@@ -98,22 +101,22 @@ for (const job of [false, true]) {
   const units = (quote.rows || []).map(r => ({ district: r.district, rent: Math.round(Number((launchUnitFor(S, 'cafe', r.district, S.city) || {}).monthlyRentLocal) || 0) })).filter(u => u.rent > 0);
   assert.ok(units.length >= 2, 'the card lists more than one street');
   const cheap = units.reduce((a, b) => (b.rent < a.rent ? b : a));
-  const dear = units.reduce((a, b) => (b.rent > a.rent ? b : a));
   const def = Math.round(Number(quote.rent) || 0);
-  assert.ok(def > cheap.rent, `the default door (${def}) really is dearer than ${cheap.district} (${cheap.rent}) on this fixture`);
+  assert.ok(quote.district, `the quote for no street picked names a street (got ${quote.district})`);
+  assert.ok(units.some(u => u.district === quote.district), `the street the quote names (${quote.district}) is one the card lists`);
+  assert.equal(def, units.find(u => u.district === quote.district).rent,
+    `the default door (${def}) is that street's own rent (${units.find(u => u.district === quote.district).rent})`);
+  assert.equal(def, launchUnitFor(S, 'cafe', null, S.city).monthlyRentLocal,
+    'the unit asked for with no street is the unit on the street the quote names');
 
   const html = renderLaunchScreen(S, bp, {});
   const note = (html.match(/No street picked:[^<]*/) || [])[0] || '';
-  assert.ok(note, 'the card says what the default door costs');
-  assert.ok(note.includes(def.toLocaleString('en-US')), `the note names the default rent ${def}: "${note}"`);
-  /* v841 (third commit): the note names the unit and the floor, the rent charged, and what doing nothing costs against the
-     cheapest street. It no longer prints the range, so this pins the words it prints now. */
+  assert.ok(note, 'the card says which street it opens on');
+  assert.ok(note.includes(quote.district), `the note names the street the quote names (${quote.district}): "${note}"`);
+  assert.ok(note.includes(def.toLocaleString('en-US')), `the note names that street's rent ${def}: "${note}"`);
   assert.ok(note.includes('Small shop'), `the note names the unit: "${note}"`);
   assert.ok(note.includes('45 m2'), `the note names the floor: "${note}"`);
-  assert.ok(note.includes(cheap.rent.toLocaleString('en-US')), `the note names the cheapest street's rent ${cheap.rent}: "${note}"`);
-  assert.ok(note.includes(cheap.district), `the note names the street that saves: "${note}"`);
-  assert.ok(note.includes((def - cheap.rent).toLocaleString('en-US')), `the note says what doing nothing costs (${def - cheap.rent}): "${note}"`);
-  /* The note's numbers are the card's own rents, not a second estimate. */
+  /* The note's rent is the card's own rent for that street, not a second estimate. */
   for (const u of units) {
     const q = launchDistrictQuote(S, 'cafe', u.district, S.city);
     assert.equal(Math.round(Number(q.rent) || 0), u.rent, `${u.district}: the note's rent is the rent the card charges for that street`);

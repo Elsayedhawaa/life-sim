@@ -1894,10 +1894,28 @@ export function catalogReferenceUnit(S, typeId, cityOverride = null) {
    a shop, which is what every trade without a ladder of its own did before, and a footfall trade keeps its small shop: the
    stall family is a pitch for a market seller, never the address of a practice (v664 already refused a law firm a 6 m2
    stall at a 37.5 per cent margin). Nothing changes for a trade with one legal unit. */
+/* v868 - NO STREET PICKED IS ONE STREET, EVERYWHERE. The card resolved a default street for the note, but the quote, the unit
+   and every caller that passed no district still priced the catalogue's default unit: on his save the card named Nasr City at
+   1,575 while launchDistrictQuote(S,'cafe',null) returned rent 2,655 and the start row quoted 45,765 for the same "no street
+   picked". One resolver now, read by the quote, the unit and the card, so "no street picked" means the first street the card
+   lists - the same row the street list prints first. A trade with no rows keeps null and falls back as before. */
+export function defaultLaunchStreet(S, typeId, cityOverride = null) {
+  try {
+    const city = cityOverride || S.city;
+    const country = S.country;
+    const doorType = stockCatalogIdFor(typeId) || catalogVentureId(typeId);
+    const ticket = shopTicketLocal(S, { typeId: doorType, city, country, figuresCurrency: country });
+    let rows = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket }) || [];
+    rows = rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
+    return rows[0] ? String(rows[0].district) : null;
+  } catch (_e) { return null; }
+}
 export function launchUnitFor(S, typeId, district = null, cityOverride = null, niche = undefined) {
   const city = cityOverride || S.city;
   const country = S.country;
-  const units = (listCommercialPremises(S, city, country, country, { typeId, city, country, figuresCurrency: country, ...(niche === undefined ? {} : { enterprise: { niche } }) }, district || null) || []).filter(u => u.kind === 'rented');
+  /* a unit asked for with no street is the unit on the street the card names (v868) */
+  const street = district || defaultLaunchStreet(S, typeId, city);
+  const units = (listCommercialPremises(S, city, country, country, { typeId, city, country, figuresCurrency: country, ...(niche === undefined ? {} : { enterprise: { niche } }) }, street || null) || []).filter(u => u.kind === 'rented');
   if (!units.length) return null;
   const id = String(typeId || '');
   let pool;
@@ -1930,11 +1948,15 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
   let rows = [];
   try { rows = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket }) || []; } catch (e) { rows = []; }
   rows = rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
+  /* v868 - A QUOTE WITH NO STREET PICKED IS THE QUOTE FOR THE STREET THE CARD NAMES. It priced the catalogue's default unit
+     (45,765 on his save) while the card named Nasr City at 27,450, so the note and the quote disagreed about the same words.
+     The street is resolved from these same rows, first row first, exactly as defaultLaunchStreet does. */
+  const street = district || (rows[0] ? String(rows[0].district) : null);
   /* v561 - ONE UNIT, ONE RENT. The card priced the unit at the city's base rent while the premises desk priced the same
      unit on the street it stands on, so the card said 2,110 and the desk said 3,195 for one unit and the month charged the
      card's figure. The card prices the unit at the district it is quoting, which is the figure the month will charge. */
-  const units = listCommercialPremises(S, city, country, country, bizLike, district || null).filter(u => u.kind === 'rented');
-  const unit = launchUnitFor(S, typeId, district || null, city) || units[0] || null;
+  const units = listCommercialPremises(S, city, country, country, bizLike, street || null).filter(u => u.kind === 'rented');
+  const unit = launchUnitFor(S, typeId, street || null, city) || units[0] || null;
   const rent = Math.round(Number(unit && unit.monthlyRentLocal) || 0);
   /* The manager is not on this payroll: he runs it himself, or he hires one and pays that man's own wage. */
   /* v664 - THE PAYROLL IS THE LAUNCH'S OWN ROSTER, from the one function that decides it (launchOpeningRoster), so the card's
@@ -1968,7 +1990,7 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
     return { district: r.district, takings: door, visits: Math.round(Number(r.visitsDay) || 0), rent, payroll,
       after: door - rent - payroll, firstMonth: first, firstGoods: goods, running: run, net: first - goods - payroll - rent - run };
   });
-  const picked = district ? priced.find(r => r.district === district) || null : null;
+  const picked = street ? priced.find(r => r.district === street) || null : null;
   /* the first month: the street's share of the door, and never more than the rota can serve */
   const firstShare = OPENING_RAMP.firstShare;
   const doorFirst = picked ? Math.round(picked.takings * firstShare) : 0;

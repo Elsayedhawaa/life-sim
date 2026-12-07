@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { findVentureRow } from '../src/systems/businessEngine.js';
-import { launchUnitFor, districtsForCity } from '../src/systems/businessPremises.js';
+import { launchUnitFor, launchDistrictQuote, districtsForCity } from '../src/systems/businessPremises.js';
 import { renderLaunchScreen } from '../src/ui/businessScreens.js';
 
 const store = new Map();
@@ -38,22 +38,23 @@ for (const [id, unitWords] of [['cafe', ['Small shop', '45']], ['retail', ['Smal
     assert.ok(note.includes(word), `${id}: the note names the unit and its floor (${word})`);
   }
 
-  /* The note's rent is the rent the press charges, priced the same way the picked street is priced. */
+  /* THE RULE MOVED (v864, parent ruling): the note no longer prices a catalogue unit nobody can pick and no longer says what
+     doing nothing costs against the cheapest street. It names the street the card opens on and what that street charges, and
+     the quote for no street picked is that street's quote. What this holds is the invariant that survives: the note, the
+     quote and the unit all name one street at one rent, and that rent is a street's own. */
   const streets = (districtsForCity(S.city, S.country) || []).map(d => {
     const u = launchUnitFor(S, bp.id, d, S.city);
     return { district: d, rent: Math.round(Number(u && u.monthlyRentLocal) || 0) };
   }).filter(x => x.rent > 0);
   const cheap = streets.reduce((a, b) => (b.rent < a.rent ? b : a));
-  const dear = streets.reduce((a, b) => (b.rent > a.rent ? b : a));
-  assert.ok(note.includes(money(cheap.rent)), `${id}: the note names the cheapest street's rent ${cheap.rent}: "${note}"`);
-  assert.ok(note.includes(cheap.district), `${id}: the note names the street that saves`);
+  const q0 = launchDistrictQuote(S, bp.id, null, S.city);
+  assert.ok(q0.district, `${id}: the quote for no street picked names a street`);
+  assert.ok(note.includes(q0.district), `${id}: the note names the street the quote names (${q0.district}): "${note}"`);
   const charged = Number((note.match(/at ([\d,]+) EGP a month in rent/) || [])[1].replace(/,/g, ''));
   assert.ok(charged > 0, `${id}: the note states the rent charged`);
-  /* Where the unplaced door really is the dearest street (the household floor), the note must say so; where it is not, it
-     must not claim it. */
-  assert.equal(note.includes('dearest'), charged === dear.rent,
-    `${id}: the note calls the door the dearest street only where it is (charged ${charged}, dearest ${dear.district} ${dear.rent})`);
-  assert.ok(note.includes(money(charged - cheap.rent)), `${id}: the note says what doing nothing costs (${charged - cheap.rent})`);
+  assert.equal(charged, Math.round(Number(q0.rent) || 0), `${id}: the note's rent is the quote's rent for that street`);
+  assert.equal(charged, streets.find(x => x.district === q0.district).rent, `${id}: and it is that street's own rent`);
+  assert.ok(!note.includes('dearest'), `${id}: the note no longer calls the default door the dearest street: "${note}"`);
 
   /* Picking a street retires the note: the card is no longer pricing a default. */
   const picked = renderLaunchScreen(S, bp, { [`bizLaunchDistrict_${id}`]: cheap.district });
@@ -66,7 +67,7 @@ for (const id of ['cafe', 'retail_shop']) {
   const bp = findVentureRow(S, id);
   const grab = (html) => ({
     open: (html.match(/To open<\/span><strong>([^<]*)</) || [])[1] || '',
-    takings: (html.match(/Takings[\s\S]{0,120}?bd-row-value">([^<]*)</) || [])[1] || '',
+    takings: (html.match(/Takings[\s\S]{0,300}?bd-row-value">([^<]*)</) || [])[1] || '',
     first: (html.match(/First month[\s\S]{0,240}?bd-row-value">([^<]*)</) || [])[1] || '',
     goods: (html.match(/Goods for what it sells[\s\S]{0,200}?bd-row-value">([^<]*)</) || [])[1] || ''
   });

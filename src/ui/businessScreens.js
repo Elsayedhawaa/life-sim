@@ -34,7 +34,7 @@ import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, 
 import { getCountry, countryNameInSentence } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures, SHOP_STANDING_ORDER_DAYS } from '../systems/businessCatalog.js';
-import { launchDistrictQuote, launchRotaCapacity, launchUnitFor, unitStreet } from '../systems/businessPremises.js';
+import { launchDistrictQuote, launchRotaCapacity, launchUnitFor, unitStreet, defaultLaunchStreet } from '../systems/businessPremises.js';
 import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
@@ -2348,11 +2348,9 @@ function launchWayFor(ev, mgrFirst) {
    first street the card itself lists, read off the same table the rows come from, so the unplaced card is one street's rent,
    one street's trade and one street's visits, and the card names the street. */
 function defaultLaunchDistrict(S, typeId) {
-  try {
-    const rows = (launchDistrictQuote(S, typeId, null, S.city) || {}).rows || [];
-    const first = rows.find(r => r && r.district);
-    if (first) return String(first.district);
-  } catch (_e) { /* fall through to the unit's own district */ }
+  /* v868 - one resolver, in the systems layer: the quote, the unit and the card all read defaultLaunchStreet, so this is a
+     thin alias and no surface can resolve a different default street from another. */
+  try { const st = defaultLaunchStreet(S, typeId, S.city); if (st) return String(st); } catch (_e) { /* fall through */ }
   try {
     const units = (listCommercialPremises(S, S.city, S.country, S.country, { typeId, city: S.city, country: S.country }) || [])
       .filter(u => u.kind === 'rented' && u.district);
