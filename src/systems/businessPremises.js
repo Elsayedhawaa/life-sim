@@ -31,6 +31,7 @@ import{facilityBackOfficeRent}from '../data/facilityBackOfficeRents.js';
    ========================================================================== */
 
 import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/schema.js';
+import { ownerRotaMinutes } from './businessCapacity.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
@@ -1713,7 +1714,11 @@ export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, 
      counter himself, so the launch's headcount is zero and both the card's "to open" and the press's hire read the same zero.
      Without this the card kept charging for two heads the press no longer hired: 146,305 to open against 129,825 charged.
      A manager-run launch hires its roster, and a trade too big for one pair of hands hires as before. */
-  if (runBy !== 'manager' && microCap) return { roles: [], heads: 0, rota: 0 };
+  /* v878 - v690's HARD ZERO GOES. It returned empty roles, zero heads and ZERO ROTA for an owner-run micro counter shop, so the
+     owner's own hours vanished from the roster and businessCatalog was left computing them a second time. The shop still hires
+     nobody; what changes is that the roster now states the hours the owner actually works, from the one writer. Parent ruling,
+     7 Dec 2026 13:35. */
+  if (runBy !== 'manager' && microCap) return { roles: [], heads: 0, rota: ownerRotaMinutes({ mode: mode || 'part_time', runBy }), owner: ownerRotaMinutes({ mode: mode || 'part_time', runBy }) };
   const itemRoles = (() => {
     /* v804 - THE SAME ALIAS, A SECOND CONSUMER IN THIS FILE. The roles a trade's items are made by decide the order the crew
        is drawn in, and this read the DATA module's catalogue, which carries no alias: for a roastery it returned nothing, so

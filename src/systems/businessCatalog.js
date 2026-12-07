@@ -34,7 +34,7 @@ import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
 import { recipeValueFactor } from './companyRecipes.js';
 import { demandChain, chainLimit, SERVICE, itemsPerPerson, anchoredDoor } from './companyDemandChain.js';
-import { ownerHoursForBusiness, hoursNeededForMode } from './businessCapacity.js';
+import { ownerHoursForBusiness, hoursNeededForMode, ownerRotaMinutes } from './businessCapacity.js';
 import { anchorCeilingRatio } from '../data/ventureCatalog.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 
@@ -480,7 +480,9 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const weightSum = items.reduce((a, x) => a + x.weight, 0) || 1;
   const load = items.reduce((a, x) => a + x.weight * x.load, 0) / weightSum;
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
-  const ownerMinutes = Math.max(0, Number(ownerHoursPerWeek) || 0) * WEEKS_PER_MONTH * 60;
+  /* v878 - THE OWNER'S MINUTES COME FROM THE ONE WRITER (businessCapacity.ownerRotaMinutes). ownerHoursPerWeek still wins when a
+     caller passes one; otherwise the owner works his mode's hours and none when a manager runs the shop. */
+  const ownerMinutes = ownerRotaMinutes({ mode: biz.mode || 'part_time', runBy: biz.runBy || 'self', hoursPerWeek: ownerHoursPerWeek });
   const frontage = hasFrontage(biz);
   const shortages = [];
   let serviceUnits = Infinity;

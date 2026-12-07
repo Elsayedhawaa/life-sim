@@ -102,6 +102,17 @@ export function hoursNeededForMode(mode) {
   return mode === 'full_time' ? OWNER_FULL_TIME_HOURS : OWNER_PART_TIME_HOURS;
 }
 
+/* v878 - THE OWNER'S HOURS ARE WRITTEN ONCE, HERE, AND BOTH THE LAUNCH ROSTER AND THE MONTH READ THEM. Parent ruling,
+   7 Dec 2026 13:35: the roster owns the owner's hours and businessCatalog reads them from there; ownerMinutes is deleted
+   rather than left beside it. A part-time owner contributes 18 hours of rota and a full-time one 40, and a manager-run shop
+   has no owner hours at all. */
+export const WEEKS_PER_MONTH_V878 = 4.345;
+export function ownerRotaMinutes({ mode = 'part_time', runBy = 'self', hoursPerWeek = null } = {}) {
+  if (String(runBy || 'self') === 'manager') return 0;
+  const h = Number.isFinite(Number(hoursPerWeek)) && Number(hoursPerWeek) > 0 ? Number(hoursPerWeek) : hoursNeededForMode(mode);
+  return Math.max(0, Math.round(h * WEEKS_PER_MONTH_V878 * 60));
+}
+
 /* The player's job hours this week (0 when not employed). Mirrors the
    job-hours rule in computeWorkload exactly. */
 export function jobHoursFor(S) {
