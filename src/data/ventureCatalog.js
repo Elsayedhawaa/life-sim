@@ -277,7 +277,11 @@ export function referenceRotaFor(typeId, areaM2 = REFERENCE_ROTA_AREA) {
   if (!FOOTFALL_TRADES.has(String(typeId || ''))) return 0;
   const n = REFERENCE_ROTA[String(typeId || '')] || 8;
   const a = Number(areaM2);
-  const f = Number.isFinite(a) && a > 0 ? a / REFERENCE_ROTA_AREA : 1;
+  /* Phase 2 crew/size/wages - MODELLED: demand and the rota that serves it scale with
+     frontage (sqrt of area, the same shape demandChain's frontageFactor uses), not with
+     floor area itself. Linear scaling made a 90 m2 cafe book 2.25x a 45 m2 cafe's takings
+     on the same crew while rent alone scaled with area: bigger unit, free money. */
+  const f = Number.isFinite(a) && a > 0 ? Math.sqrt(a / REFERENCE_ROTA_AREA) : 1;
   return Math.max(1, Math.round(n * f));
 }
 /* The month a shop's heads are worth at that anchor. One head is the floor: a shop with nobody on the rota still has

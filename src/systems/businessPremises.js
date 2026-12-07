@@ -51,7 +51,7 @@ import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, re
 import { catalogLocalPrice } from './catalogPrice.js';
 import { itemRoleFor, itemLoadMinutes, settlesFromCatalog, catalogVentureId, openingStockPlan, shelfValueLocal, SHOP_STANDING_ORDER_DAYS } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
-import { staffRolesForType, roleWageLocal, SHOP_COUNTER_ROLES_V780, staffCeilingV829 } from './businessStaff.js';
+import { staffRolesForType, roleWageLocal, SHOP_COUNTER_ROLES_V780, staffCeilingV829, SHOP_WAGE_TYPES } from './businessStaff.js';
 import { payrollBases } from './businessCostLines.js';
 
 /* --------------------------------------------------------------------------
@@ -1646,6 +1646,17 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
      whose whole roster is counter work, and whatever the cap says the roster keeps a head for every role the trade's own
      catalogue items are made by. */
   const microCap = micro && isCounterTrade(trade);
+  /* Phase 2 crew/size/wages - MODELLED: the coverage rota scales with frontage. Two
+     positions at the 45 m2 reference floor, positions in proportion to sqrt(area/45)
+     (the frontage shape demandChain already uses), FTE from open hours over paid hours,
+     plus the peak head. 45/90/180 m2 full-time = 5/7/9 heads; before this the coverage
+     figure was a flat 5 at every size, so a bigger floor hired nobody extra. */
+  const coverageHeadsPhase2 = (() => {
+    const area = Number(areaM2) > 0 ? Number(areaM2) : REFERENCE_ROTA_AREA;
+    const modeShare = String(mode || '') === 'part_time' ? OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS : 1;
+    const positions = 2 * Math.sqrt(area / REFERENCE_ROTA_AREA);
+    return Math.ceil(positions * (12 * 6 * 4.345 * modeShare) / (SERVICE.minutesPerMonth / 60)) + 1;
+  })();
   /* v798 - NOBODY IS HIRED THAT THE FLOOR DOES NOT NEED. The opening crew used to come from the trade's reference rota, which is
      the headcount its 45 m2 reference month was priced from; with the served figure sourced (SHOP_SALES_PER_EMPLOYEE_V798) the
      crew a unit needs is its own ceiling divided by what one head serves, rounded up, and the owner stands in one of those
@@ -1820,7 +1831,10 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
        A micro trade keeps the two-head cap, and a part-time shop keeps the part-time coverage below. */
     const shop = shopPayrollV780(trade, country || S.country, monthlyRev);
     if (shop && String(mode || '') !== 'part_time' && roster.length >= 2) {
-      const want = Math.min(microCap ? Math.min(MICRO_HEADS, roster.length) : Math.min(roster.length, shop.fte),
+      /* Phase 2: the counter FTE was sized off reference takings and never moved with the
+         floor; the coverage rota for this floor is the floor under it. The sourced-crew
+         cap (retail_shop) still binds where it exists. */
+      const want = Math.min(microCap ? Math.min(MICRO_HEADS, roster.length) : Math.max(shop.fte, coverageHeadsPhase2),
         sourcedCrew ? sourcedCrew.hiresAllowed : Infinity);
       /* THE FOUR HANDS ARE COUNTER HANDS. The trade's role list opens with a manager and a cleaner, and paying those two
          out of a 45 m2 shop's door is how ten heads became a shop with a bookkeeper: the positions shopPayrollV780 counts
@@ -1832,21 +1846,27 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
       return { roles: rolesOut, heads: rolesOut.length, rota: 0, shop };
     }
     if (String(mode || '') !== 'part_time' || roster.length < 2) {
-      const want = Math.min(microCap ? Math.min(MICRO_HEADS, roster.length) : roster.length,
+      /* Phase 2: a shopfront trade (gym, bookstore kin) opens on its floor's coverage
+         rota, not on the length of its role list at every size. Other trades keep
+         their roster. Roles cycle when the floor needs more heads than roles named. */
+      const shopWant = SHOP_WAGE_TYPES.has(trade) && !microCap ? coverageHeadsPhase2 : roster.length;
+      const want = Math.min(microCap ? Math.min(MICRO_HEADS, roster.length) : shopWant,
         sourcedCrew ? sourcedCrew.hiresAllowed : Infinity);
-      const rolesOut = crewFrom(roster, want);
+      const base = crewFrom(roster, Math.min(want, roster.length));
+      const rolesOut = base.length ? Array.from({ length: want }, (_, i) => base[i % base.length]) : [];
       return { roles: rolesOut, heads: rolesOut.length, rota: 0 };
     }
-    const openHours = 12 * 6 * 4.345 * (OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS);
-    const coverage = Math.ceil(2 * openHours / (SERVICE.minutesPerMonth / 60)) + 1;
+    const coverage = coverageHeadsPhase2;
     /* v822 - THE COVERAGE ROTA READS THE CREW CAP TOO. This branch had no cap at all, which is how a part-time gym opened with
        three hires against a full-time gym's two: the coverage figure says how many heads keep the counter open for part-time
        hours, and the cap says how many heads the floor's takings can pay for. The roster is the smaller of the two. A launch
        the cap says one head runs (the owner) hires nobody, exactly as the full-time path does. */
-    const byMode = Math.min(roster.length, microCap ? Math.min(MICRO_HEADS, roster.length) : coverage);
+    const byMode = microCap ? Math.min(MICRO_HEADS, roster.length)
+      : (SHOP_WAGE_TYPES.has(trade) ? coverage : Math.min(roster.length, coverage));
     const keep = Math.max(0, Math.min(byMode, sourcedCrew ? sourcedCrew.hiresAllowed : Infinity));
     if (!keep) return { roles: [], heads: 0, rota: 0 };
-    const rolesOut = crewFrom(roster, keep);
+    const basePt = crewFrom(roster, Math.min(keep, roster.length));
+    const rolesOut = basePt.length ? Array.from({ length: keep }, (_, i) => basePt[i % basePt.length]) : [];
     return { roles: rolesOut, heads: rolesOut.length, rota: 0 };
   }
   const rota = referenceRotaFor(trade, Number(areaM2) || REFERENCE_ROTA_AREA);
@@ -1897,9 +1917,6 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
      ship. The owner's part-time week is 18 hours against a 40-hour full week (businessCapacity.js), so a part-time counter is
      open for 18/40 of the hours and its coverage need is 18/40 of the full-time figure. The workload side already knows the
      smaller door, so the rota is the larger of the two as before. */
-  const modeFactor = String(mode || '') === 'part_time' ? OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS : 1;
-  const ROTA_OPEN_HOURS_MONTH = 12 * 6 * 4.345 * modeFactor;
-  const ROTA_PAID_HOURS = SERVICE.minutesPerMonth / 60;
   const anchor = anchoredShopMonthlyDemand(country || S.country, S.year, trade, Number(areaM2) || REFERENCE_ROTA_AREA);
   const cap = launchRotaCapacity(S, trade, full);
   if (!cap || !(cap.price > 0) || !(anchor > 0)) {
@@ -1910,7 +1927,7 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
     return { roles: rolesOut, heads: rolesOut.length, rota };
   }
   const workloadHeads = Math.ceil((anchor / cap.price) / itemsPerPerson());
-  const coverageHeads = Math.ceil(2 * ROTA_OPEN_HOURS_MONTH / ROTA_PAID_HOURS) + 1;
+  const coverageHeads = coverageHeadsPhase2;
   /* v827 - THE SOURCED FIGURE IS THE CREW, NOT A CEILING OVER IT. v798 took the smaller of the reference rota and the
      sourced crew, so at 250 m2 the coverage rota's four heads beat the sourced five and the shop opened one head short of
      what its own takings pay for. The rota was never a sourced figure; it was a stand-in. A shop opening bigger than its
