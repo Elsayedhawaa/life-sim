@@ -265,9 +265,19 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     const idx = S.year * 12 + S.month;
     if (p && p.kind !== 'home' && Number(p.moveMonthIdx) === idx && biz._moveLostApplied !== idx) {
       biz._moveLostApplied = idx;
+      /* v844 - THE FIT-OUT IS DAYS, NOT THE WHOLE MONTH. Parent ruling, 7 Dec 2026: ten days shut for a move on the same
+         street, twenty for a different one, and the lost trade is the share of the month those days represent. The month used
+         to be zeroed outright, so a 500 m2 and a 750 m2 move both settled the same nothing and the shop closed on a rent it
+         had never been given a chance to earn. No move zeroes a month again. */
+      const fitDays = Math.max(0, Math.min(30, Math.round(Number(p.fitOutDays) || 20)));
+      const fitShare = Math.min(1, fitDays / 30.4);
       pl.moveLostTrade = true;
       pl.revenueBeforeMove = pl.revenue;
-      pl.revenue = 0;
+      pl.fitOutDays = fitDays;
+      pl.fitOutShare = Number(fitShare.toFixed(4));
+      /* ONE APPLICATION, NEVER TWO: a catalogue trade has already scaled its own month, item lines, goods and shelf in the
+         engine's move block, so this rule only scales a trade that carries no item lines of its own. */
+      if (!(Array.isArray(pl.items) && pl.items.length)) pl.revenue = Math.round(Number(pl.revenue) * (1 - fitShare));
     }
   }
 
@@ -449,7 +459,15 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   if (catalogueBiz && Array.isArray(pl.items) && pl.items.length) {
     /* a shop that changed address this month serves nobody while it is fitted out: no items, no goods. Step 3.1 has
        already zeroed the takings line, and the item lines have to go with it, while the rent and wages still run. */
-    if (pl.moveLostTrade) for (const it of pl.items) { it.units = 0; it.revenue = 0; it.cogs = 0; }
+    if (pl.moveLostTrade) {
+      /* v844 - the item lines keep the days' trade, not nothing: the shop sold what the open days could serve */
+      const keep = 1 - (Number(pl.fitOutShare) || 0);
+      for (const it of pl.items) {
+        it.units = Math.round((Number(it.units) || 0) * keep);
+        it.revenue = Math.round((Number(it.revenue) || 0) * keep);
+        it.cogs = Math.round((Number(it.cogs) || 0) * keep);
+      }
+    }
     /* v840 - A DISCOUNTER BUYS ON ITS TRADE'S TERMS, NOT THE CATALOGUE'S LIST COSTS. Parent ruling, 7 Dec 2026: goods to 82.5
        per cent of takings. The retail catalogue's eight household items are priced at a 65.1 per cent goods share; BIM 2024
        files gross profit TL 90,817m on sales TL 519,567m, a 17.5 per cent gross margin. The item cost is set here, before the

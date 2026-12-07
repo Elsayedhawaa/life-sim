@@ -2913,11 +2913,35 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      opened with, and nothing is seeded back in: the stock he bought is the stock he keeps. The staff and the manager are
      untouched already, because neither is read from the premises. */
   if (cat && Number(biz.premises?.moveMonthIdx ?? biz.moveMonthIdx) === shelfMonthKey) {
+    /* v844 - THE SHOP TRADES THE DAYS IT IS OPEN. Parent ruling, 7 Dec 2026: a move shuts the shop for ten days on the same
+       street and twenty on a different one, and the lost trade is the share of the month those days represent. This block
+       used to zero the month outright: revenue, item lines, goods and the shelf all to nothing, so a 500 m2 and a 750 m2 move
+       settled the same zero takings against a doubled rent and the shop closed in its first month at the bigger floor. Every
+       figure below is scaled by the open share, the shelf is depleted by the units actually sold, and the chain keeps its own
+       numbers so the card can say how many days it was shut. */
+    const fitDays = Math.max(0, Math.min(30, Math.round(Number(biz.premises?.fitOutDays) || 20)));
+    const keep = 1 - Math.min(1, fitDays / 30.4);
     const opening = biz.shelfMonthStart || biz.shelf || {};
-    cat.shelfAfter = Object.assign({}, opening);
-    cat.spoilage = 0; cat.cogs = 0; cat.revenue = 0;
-    if (Array.isArray(cat.items)) for (const it of cat.items) { it.units = 0; it.revenue = 0; it.cogs = 0; }
-    if (cat.chain) cat.chain = Object.assign({}, cat.chain, { unitsMonth: 0, limit: 'moved' });
+    const after = cat.shelfAfter || {};
+    const shelfKept = {};
+    for (const id of Object.keys(opening)) {
+      const o = Number(opening[id]) || 0;
+      const a = Number(after[id]) || 0;
+      shelfKept[id] = Math.max(0, Math.round(o - (o - a) * keep));
+    }
+    cat.shelfAfter = shelfKept;
+    cat.spoilage = Math.round((Number(cat.spoilage) || 0) * keep);
+    cat.cogs = Math.round((Number(cat.cogs) || 0) * keep);
+    cat.revenue = Math.round((Number(cat.revenue) || 0) * keep);
+    cat.moveLostTrade = true;
+    cat.fitOutDays = fitDays;
+    cat.fitOutShare = Number((1 - keep).toFixed(4));
+    if (Array.isArray(cat.items)) for (const it of cat.items) {
+      it.units = Math.round((Number(it.units) || 0) * keep);
+      it.revenue = Math.round((Number(it.revenue) || 0) * keep);
+      it.cogs = Math.round((Number(it.cogs) || 0) * keep);
+    }
+    if (cat.chain) cat.chain = Object.assign({}, cat.chain, { unitsMonth: Math.round((Number(cat.chain.unitsMonth) || 0) * keep), limit: 'moved', fitOutDays: fitDays });
   }  if (cat) revenue = cat.revenue;
   /* v840 - A DISCOUNTER PAYS ITS TRADE'S MARGIN FOR GOODS, NOT THE CATALOGUE'S ITEM COSTS. Parent ruling, 7 Dec 2026: goods
      to 82.5 per cent of takings. The retail catalogue's household items carry a 65.1 per cent goods share at list prices; BIM
@@ -2963,7 +2987,10 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      order is added on top of this one, never overruled by it. */
   let stockOrder = null;
   const isMoveMonth = Number(biz.premises?.moveMonthIdx ?? biz.moveMonthIdx) === shelfMonthKey;
-  if (cat && settlesFromCatalog(biz.typeId) && !isMoveMonth) {
+  /* v844 - A FITTED-OUT SHOP STILL RESTOCKS. The standing order was skipped on a move month because that month sold nothing;
+     now it trades the days it is open, so skipping the order left the shelf short and the month after the move read limit
+     "stock" on a floor it had just paid to stock. */
+  if (cat && settlesFromCatalog(biz.typeId)) {
     try {
       /* v578 - the rate the order is priced at is the trade the shop could serve, not the month the shelf allowed it to sell */
       const rateItems = restockRateItems(cat, biz);

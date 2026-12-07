@@ -42,13 +42,13 @@ import { anchoredDoor, doorTakingsFor, districtDoorTable, demandChain, DISTRICTS
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
 import { businessSizeTier } from './businessManager.js';
-import { cloneForPreview, forecastSteadyMonth } from './businessMonthly.js';
+import { cloneForPreview, forecastSteadyMonth, computeBusinessMonthFull } from './businessMonthly.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
 import { businessOverheads, repairsUpkeepLocal } from './businessOverheads.js';
 import { itemsPerSqmPerDayFor } from '../data/shopVolume.js';
 import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockCatalogIdFor, stockShareFor, shopCounterHeads, shopSalesPerEmployeeUsdV798, shopCeilingPerM2V783, anchorCeilingRatio } from '../data/ventureCatalog.js';
 import { catalogLocalPrice } from './catalogPrice.js';
-import { itemRoleFor, itemLoadMinutes, settlesFromCatalog, catalogVentureId } from './businessCatalog.js';
+import { itemRoleFor, itemLoadMinutes, settlesFromCatalog, catalogVentureId, openingStockPlan, shelfValueLocal } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
 import { staffRolesForType, roleWageLocal, SHOP_COUNTER_ROLES_V780 } from './businessStaff.js';
 import { payrollBases } from './businessCostLines.js';
@@ -994,7 +994,14 @@ export function businessMovePreview(S, biz, unitId, districtPick = null) {
     ceilingKnown, curCeil: lastCeil, newCeil,
     /* the month it is fitted out trades nothing: the same number the door says it would take, lost once. A business coming
        out of home opens its first shopfront and trades from it, so it loses nothing (v624). */
-    fittedOut: !(!cur || String(cur.kind || 'home') === 'home'), fittedOutCost: thereDoor.takingsMonth,
+    fittedOut: !(!cur || String(cur.kind || 'home') === 'home'),
+    /* v844 - WHAT THE SHUT DAYS COST, in days and in money, so the confirm dialog can say it before he signs */
+    fittedOutDays: (!cur || String(cur.kind || 'home') === 'home') ? 0
+      : ((cur.district && district && String(cur.district) === String(district)) ? MOVE_FITOUT_DAYS_SAME_STREET : MOVE_FITOUT_DAYS_OTHER_STREET),
+    fittedOutCost: (!cur || String(cur.kind || 'home') === 'home') ? 0
+      : Math.round(thereDoor.takingsMonth * (((cur.district && district && String(cur.district) === String(district)) ? MOVE_FITOUT_DAYS_SAME_STREET : MOVE_FITOUT_DAYS_OTHER_STREET) / 30.4)),
+    /* v844 - AND WHAT THE SHELF FOR THE NEW FLOOR COSTS, against the stock he already carries */
+    shelfResize: (() => { try { return resizeShelfForFloor(S, biz, unit.areaM2, district, {}); } catch (_e) { return null; } })(),
     sameDistrict: !!(cur && district && cur.district === district), districtRows, districtPicked: !!districtPick,
     /* WHY THERE IS OR IS NOT A PICKER, so the panel can say it instead of leaving a button that never explains itself:
        'districts' rows to pick from, 'no-ticket' a venture whose door no district prices, 'no-districts' a city the
@@ -1007,6 +1014,48 @@ export function businessMovePreview(S, biz, unitId, districtPick = null) {
        instead of calling the move a loss */
     turnsLoss: !!district && curAfter !== null && newAfter !== null && curAfter >= 0 && newAfter < 0
   };
+}
+
+/* v844 - A MOVE IS A FIT-OUT OF DAYS, NOT A WIPED MONTH. Parent ruling, 7 Dec 2026: a move on the same street closes the shop
+   for ten days and a move to a different street for twenty, the lost trade is the share of the month those days represent, and
+   no move ever zeroes a month's takings again. The days are kept on the premises record so the month that settles reads them. */
+export const MOVE_FITOUT_DAYS_SAME_STREET = 10;
+export const MOVE_FITOUT_DAYS_OTHER_STREET = 20;
+/* the default the month falls back to when an older save carries a move and no day count */
+export const MOVE_FITOUT_DAYS_DEFAULT = 20;
+
+/* v844 - A BIGGER FLOOR HAS TO PAY: THE SHELF MOVES WITH THE SHOP. A moved shop kept the shelf it opened with, so a 500 and a
+   750 floor both sold what a 250 shelf could serve and the month read limit "stock" at both: measured on egy/Cairo retail,
+   2026, 250 m2 took 2,296,873, 500 took 2,417,920 and 750 took the same 2,417,920, while the rent rose with the unit. The
+   shelf is now sized to what the shop can serve at the new floor, by settling one month on a copy with the shelf out of the way
+   (the same probe the press uses at launch), and the player pays the difference between that shelf and the stock he already
+   holds, which is the number the confirm dialog shows him before he commits. */
+export function resizeShelfForFloor(S, biz, areaM2, district = null, opts = {}) {
+  const trade = String(biz.typeId || '');
+  const held = Math.round(Number(shelfValueLocal(S, biz)) || 0);
+  const probe = JSON.parse(JSON.stringify(biz));
+  probe.premises = { ...(probe.premises || {}), areaM2: Number(areaM2) || null, district: district || (probe.premises && probe.premises.district) || null };
+  probe.premises.moveMonthIdx = null; probe.premises.moveYear = null; probe.premises.moveMonth = null;
+  probe._moveLostApplied = null;
+  probe.shelf = {}; for (const k of Object.keys(biz.shelf || {})) probe.shelf[k] = 1000000;
+  probe.shelfSeeded = true;
+  let served = 0;
+  try {
+    const st = cloneForPreview(S) || JSON.parse(JSON.stringify(S));
+    st.career = st.career || {};
+    st.career.businesses = [probe];
+    const pl = computeBusinessMonthFull(st, probe, { varianceOff: true });
+    served = (pl && Array.isArray(pl.items) ? pl.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
+  } catch (_e) { served = 0; }
+  const plan = served > 0 ? openingStockPlan(S, trade, { unitsPerMonth: Math.round(served) }) : null;
+  const need = plan && plan.ok ? Math.round(Number(plan.cost) || 0) : 0;
+  const extra = Math.max(0, need - held);
+  if (opts.charge && plan && plan.ok) {
+    if (extra > 0) walletMove(S, -extra, `Stock for the bigger floor at ${biz.name}`, 'business');
+    biz.shelf = Object.assign({}, plan.lines);
+    biz.shelfSeeded = true; biz.shelfMonthKey = null; biz.shelfMonthStart = null;
+  }
+  return { ok: !!(plan && plan.ok), served: Math.round(served), need, held, extra };
 }
 
 export function rentBusinessPremises(S, biz, unitId, opts = {}) {
@@ -1062,6 +1111,10 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
      between units, where a street of customers is really left behind. */
   const wasHomed = !biz.premises || String(biz.premises.kind || 'home') === 'home';
   const nextMoveIdx = wasHomed ? null : S.year * 12 + S.month + 1;
+  /* v844 - HOW LONG THE SHOP IS SHUT. Ten days for a move on the same street, twenty for a different one (parent ruling, 7 Dec
+     2026). A first opening in a unit has no fit-out at all. */
+  const oldStreet = biz.premises && biz.premises.district ? String(biz.premises.district) : null;
+  const fitOutDays = wasHomed ? 0 : ((oldStreet && oldStreet === String(unit.district || unit.rentDistrict || opts.district || '')) ? MOVE_FITOUT_DAYS_SAME_STREET : MOVE_FITOUT_DAYS_OTHER_STREET);
   /* v624 - THE RENT IS TAKEN ONCE, IN THE MONTH IT BELONGS TO. This charged a month of rent at signing and the month's own
      P&L charged the same month again, so every player who signed a rented unit paid it twice - and on a business whose
      books are in another currency the signing charge went through a converter, which is how a 20,655 EGP branch rent
@@ -1110,7 +1163,8 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     lastReviewYear: null,
     lastReviewMonth: null,
     pendingReview: null,
-    /* the month that will settle next is the fit-out: no trade, rent and wages still running */
+    /* the month that will settle next is the fit-out: the shop shuts for these days, rent and wages still running */
+    fitOutDays,
     moveMonthIdx: nextMoveIdx,
     moveYear: nextMoveIdx ? Math.floor((nextMoveIdx - 1) / 12) : null,
     moveMonth: nextMoveIdx ? ((nextMoveIdx - 1) % 12) + 1 : null,
@@ -1118,10 +1172,18 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
   recordJournal(S, oldLabel
     ? `${biz.name} moved out of ${oldLabel} and into ${unit.label}${unit.kind === 'rented' ? ` at ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)} a month` : ' (a property you own, so no rent)'}.`
     : `${biz.name} set up in ${unit.label}${unit.kind === 'rented' ? ` at ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)} a month` : ' (a property you own, so no rent)'}.`, 'business');
+  /* v844 - THE SHELF MOVES WITH THE SHOP. Only a move between units: a first lease is given its shelf by the launch. */
+  let shelfMoved = null;
+  if (!wasHomed) {
+    try { shelfMoved = resizeShelfForFloor(S, biz, unit.areaM2, keepDistrict, { charge: true }); } catch (_e) { shelfMoved = null; }
+    if (shelfMoved && shelfMoved.ok && shelfMoved.extra > 0) {
+      recordJournal(S, `${biz.name}: the shelf for ${unit.label} cost ${formatMoney(shelfMoved.extra, biz.figuresCurrency || biz.country || S.country)}, ${shelfMoved.served} units a month at this floor.`, 'money');
+    }
+  }
   return {
-    ok: true,
+    ok: true, shelfMoved, fitOutDays,
     msg: unit.kind === 'rented'
-      ? `${biz.name} is now in ${unit.label}, ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)} a month, charged every month from the P&L.`
+      ? `${biz.name} is now in ${unit.label}, ${formatMoney(unit.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country)} a month, charged every month from the P&L.${fitOutDays ? ` It shuts for ${fitOutDays} days while it is fitted out.` : ''}${shelfMoved && shelfMoved.extra > 0 ? ` The shelf for this floor costs ${formatMoney(shelfMoved.extra, biz.figuresCurrency || biz.country || S.country)} more.` : ''}`
       : `${biz.name} now trades from ${unit.label}. No rent, you own it.`,
   };
 }
@@ -1398,9 +1460,14 @@ export function applyMoveLostTrade(S, biz, pl) {
   const idx = S.year * 12 + S.month;
   if (biz._moveLostApplied === idx) return pl;
   biz._moveLostApplied = idx;
+  /* v844 - the same days rule the month applies, so this copy can never say something the settlement does not */
+  const days = Math.max(0, Math.min(30, Math.round(Number(biz.premises && biz.premises.fitOutDays) || MOVE_FITOUT_DAYS_DEFAULT)));
+  const share = Math.min(1, days / 30.4);
   pl.moveLostTrade = true;
   pl.revenueBeforeMove = pl.revenue;
-  pl.revenue = 0;
+  pl.fitOutDays = days;
+  pl.fitOutShare = Number(share.toFixed(4));
+  pl.revenue = Math.round(Number(pl.revenue) * (1 - share));
   return pl;
 }
 
@@ -1976,6 +2043,8 @@ export function setBusinessDistrict(S, biz, district, opts = {}) {
      never landed anywhere: the P&L for that month was already written. It is stamped on the month that will settle next,
      which is the month the preview tells him he will trade nothing. */
   const nextIdx = S.year * 12 + S.month + 1;
+  /* v844 - a district change is a move to a different street: twenty days shut, never a wiped month */
+  biz.premises.fitOutDays = MOVE_FITOUT_DAYS_OTHER_STREET;
   biz.premises.moveMonthIdx = nextIdx;
   biz.premises.moveYear = Math.floor((nextIdx - 1) / 12);
   biz.premises.moveMonth = ((nextIdx - 1) % 12) + 1;
