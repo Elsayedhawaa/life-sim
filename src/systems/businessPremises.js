@@ -2165,14 +2165,44 @@ export function renderBusinessPremisesSection(S, biz) {
         </div>
       </div>` : '';
   const ownUnits = units.filter((u) => u.typeKind === 'devunit');
-  const renderUnitRows = (list) => list.map((u) => `
+  /* v852 - THE ROW NAMES WHAT SIGNING TAKES, AND WHEN. Parent ruling, 7 Dec 2026: a row that says "Rent: 457,500/mo" and a
+     button that says "Rent this unit" tells him nothing about the money leaving his wallet when he presses it, and the only
+     place that was said was the launch card. THE BRANCH IS NOT A BUG, IT IS ACCOUNTING: rentBusinessPremises takes the first
+     month's rent out of the wallet at signing when this month's books have already settled, and leaves it to the month's own
+     P&L when they have not, so the row reads the same branch it does and names which one applies. On a MOVE the row also names
+     the fit-out, because a move has trade to lose: ten days shut on the same street, twenty on a different one, and the rent
+     and the wages run through it - the same figure the move panel prints after he presses, said here before he does. A first
+     rent has no trade to lose, so that sentence is on the move branch only. */
+  const monthBooksSettled = !!biz.lastPL && Number(biz.lastPL.year) === S.year && Number(biz.lastPL.month) === S.month;
+  const renderUnitRows = (list) => list.map((u) => {
+    const cur = biz.figuresCurrency || biz.country || S.country;
+    const rentWords = u.kind === 'rented' ? esc(formatMoney(u.monthlyRentLocal, cur)) : '';
+    const inUse = !!(p && p.unitId === u.unitId);
+    const oldStreet = biz.premises && biz.premises.district ? String(biz.premises.district) : null;
+    const newStreet = u.district || u.rentDistrict || null;
+    const shutDays = oldStreet && newStreet && oldStreet === String(newStreet) ? MOVE_FITOUT_DAYS_SAME_STREET : MOVE_FITOUT_DAYS_OTHER_STREET;
+    const chargeNote = (u.kind === 'rented' && !inUse)
+      ? `<span>The first month's rent, <strong class="figs">${rentWords}</strong>, is charged ${monthBooksSettled
+        ? 'now, because this month&#39;s books have already settled'
+        : 'in this month&#39;s books, which have not settled yet'}.${traded
+        ? ` Moving here shuts the shop ${shutDays} days for the fit-out: the trade those days would have taken is lost, and the rent and the wages still run.`
+        : ''}</span>`
+      : '';
+    const label = inUse
+      ? '✓ In use'
+      : (u.kind === 'rented'
+        ? `${traded ? 'Move this branch here' : 'Rent this unit'} · ${rentWords}`
+        : (traded ? 'Move this branch here, no rent' : 'Use this property'));
+    return `
           <div class="item-row">
             <div class="item-row-main">
               <strong>${esc(u.label)}</strong>
-              <span>${u.areaM2 ? `${u.areaM2} m² · ` : ''}${u.kind === 'rented' ? `Rent: <strong class="figs">${esc(formatMoney(u.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : 'No rent, you own it'} · Condition ${Math.round(u.conditionPct)}%${u.desc ? ` · ${esc(u.desc)}` : ''}</span>
+              <span>${u.areaM2 ? `${u.areaM2} m² · ` : ''}${u.kind === 'rented' ? `Rent: <strong class="figs">${rentWords}/mo</strong>` : 'No rent, you own it'} · Condition ${Math.round(u.conditionPct)}%${u.desc ? ` · ${esc(u.desc)}` : ''}</span>
+              ${chargeNote}
             </div>
-            <button class="btn btn-sm ${(p && p.unitId === u.unitId) ? 'btn-navy' : ''}" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}" ${(p && p.unitId === u.unitId) ? 'disabled' : ''}>${(p && p.unitId === u.unitId) ? '✓ In use' : (traded ? (u.kind === 'rented' ? 'Move this branch here' : 'Move this branch here, no rent') : (u.kind === 'rented' ? 'Rent this unit' : 'Use this property'))}</button>
-          </div>`).join('');
+            <button class="btn btn-sm ${inUse ? 'btn-navy' : ''}" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}" ${inUse ? 'disabled' : ''}>${label}</button>
+          </div>`;
+  }).join('');
   return `
     <div class="card" style="margin-top:8px">
       <div class="section-head"><h4>Premises, ${esc(biz.name)}</h4></div>

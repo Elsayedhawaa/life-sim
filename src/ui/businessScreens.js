@@ -18,7 +18,7 @@ import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches, branchTypeLabel } from '../systems/businessBranches.js';
 import { businessCostLines, payrollHoursNote } from '../systems/businessCostLines.js';
 import { benefitsCost } from '../systems/businessBenefits.js';
-import { businessLevelCap, districtRentIndex, districtsForCity, HOME_STAFF_CAP, listCommercialPremises, premisesAreaM2, premisesFactsFor, premisesFrontageM } from '../systems/businessPremises.js';
+import { businessLevelCap, districtRentIndex, districtsForCity, HOME_STAFF_CAP, listCommercialPremises, premisesAreaM2, premisesFactsFor, premisesFrontageM, MOVE_FITOUT_DAYS_SAME_STREET, MOVE_FITOUT_DAYS_OTHER_STREET } from '../systems/businessPremises.js';
 import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo, unmanagedCardLine } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
@@ -1447,9 +1447,24 @@ function leaseCardHtml(S, biz, pl) {
         pv.newRent !== undefined ? `<div class="bd-note">Rent there ${money(S, pv.newRent, country)}</div>` : '',
         pv.cost ? `<div class="bd-note">Cost now ${money(S, pv.cost, country)}</div>` : ''
       ].join('') : '';
+      /* v852 - THE SAME SENTENCE AS THE PREMISES ROW, ON THE SECOND SURFACE. Parent ruling, 7 Dec 2026: a row that names the
+         money on one panel and not the other is worse than neither. The branch is read exactly as rentBusinessPremises reads it
+         (biz.lastPL against S.year and S.month), the figure is the unit's own first month's rent, and the fit-out sentence is
+         printed on the move branch only, because a first rent has no trade to lose. */
+      const signNote = (() => {
+        if (pv) return '';
+        const cur = biz.figuresCurrency || biz.country || S.country;
+        const rent = money(S, Math.round(Number(u.monthlyRentLocal) || 0), cur);
+        const settled = !!biz.lastPL && Number(biz.lastPL.year) === S.year && Number(biz.lastPL.month) === S.month;
+        const tradedNow = (biz.history || []).length > 0;
+        const oldStreet = biz.premises && biz.premises.district ? String(biz.premises.district) : null;
+        const newStreet = u.district || u.rentDistrict || null;
+        const shut = oldStreet && newStreet && oldStreet === String(newStreet) ? MOVE_FITOUT_DAYS_SAME_STREET : MOVE_FITOUT_DAYS_OTHER_STREET;
+        return `The first month's rent, ${rent}, is charged ${settled ? "now, because this month's books have already settled" : "in this month's books, which have not settled yet"}.${tradedNow ? ` Moving here shuts the shop ${shut} days for the fit-out: the trade those days would have taken is lost, and the rent and the wages still run.` : ''}`;
+      })();
       const confirm = pv
         ? `<div class="bd-confirm">${confirmRows}<button class="bd-cta" data-action="biz-move-confirm" data-biz="${esc(biz.id)}">Sign it</button><button class="bd-cta is-ghost" data-action="biz-move-cancel">Keep it where it is</button></div>`
-        : `<button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one</button>`;
+        : `${signNote ? `<div class="bd-note">${signNote}</div>` : ''}<button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one · ${money(S, Math.round(Number(u.monthlyRentLocal) || 0), biz.figuresCurrency || biz.country || S.country)}</button>`;
       /* v809 - THE STREET RATE BESIDE THE LEASE, ON THE ONE ROW THAT HIDES IT. The ladder prices every size at today's market
          except the unit he holds, which reads the rent his lease charges: so the one size he is actually paying for is the one
          size whose going rate he cannot see, and he cannot tell whether his lease is above the street or under it. Where the
