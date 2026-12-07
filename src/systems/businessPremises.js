@@ -1907,10 +1907,17 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null, n
 export function launchDistrictQuote(S, typeId, district = null, cityOverride = null, mode = null) {
   const city = cityOverride || S.city;
   const country = S.country;
-  const bizLike = { typeId, city, country, figuresCurrency: country };
+  /* v856 - the ticket is read through the same alias: a trade with no catalogue of its own priced every street at zero. */
+  const bizLike = { typeId: stockCatalogIdFor(typeId) || catalogVentureId(typeId), city, country, figuresCurrency: country };
   const ticket = shopTicketLocal(S, bizLike);
+  /* v856 - A TRADE WITH NO CATALOGUE OF ITS OWN READS THE DOOR THROUGH ITS ALIAS. retail_shop is the game's retail venture id
+     and it is in NO_CATALOG_VENTURE_IDS, so launchRotaCapacity returned null and the door table returned no rows for it: the
+     retail card came back ok:false with nothing to print, fell through to the "No street picked" note, and that note priced a
+     default unit and called it the dearest street in the city - a choice the card did not offer. The stock and the rota already
+     read retail_shop through the catalogue alias (STOCK_CATALOG_ALIAS); the door reads it the same way now. */
+  const doorType = stockCatalogIdFor(typeId) || catalogVentureId(typeId);
   let rows = [];
-  try { rows = districtDoorTable(S, { typeId, city, country, ticketLocal: ticket }) || []; } catch (e) { rows = []; }
+  try { rows = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket }) || []; } catch (e) { rows = []; }
   rows = rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
   /* v561 - ONE UNIT, ONE RENT. The card priced the unit at the city's base rent while the premises desk priced the same
      unit on the street it stands on, so the card said 2,110 and the desk said 3,195 for one unit and the month charged the

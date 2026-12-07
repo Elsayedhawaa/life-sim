@@ -2670,6 +2670,11 @@ export function renderLaunchScreen(S, bp, uiState) {
      press actually charges (the dry run's own premises rent), prices every street the city has through launchUnitFor, the
      same writer that charges the picked street, and names the unit and its floor. */
   const districtDefaultNote = (() => {
+    /* v856 - THE NOTE KEEPS SPEAKING ON A CARD THAT HAS STREETS, AND SAYS WHICH STREET IT IS MEASURED AGAINST. The sentence
+       about doing nothing is the one place the card tells him the price of not choosing, and the state it describes - rows
+       offered, nothing picked - is the state almost every card is in when it opens. What read wrong was the words: on a card
+       carrying four streets it called the default door "the dearest street in the city" with nothing to compare against, so
+       it now names the cheapest of the streets it is listing and says the default door is dearer than all of them. */
     if (company || runsNow || launchDistrict) return '';
     const prem = (openProj && openProj.biz && openProj.biz.premises) || null;
     const def = Math.round(Number((openProj && openProj.rent) || (prem && prem.monthlyRentLocal) || 0));
@@ -2685,9 +2690,17 @@ export function renderLaunchScreen(S, bp, uiState) {
     const cheap = streets.reduce((a, b) => (b.rent < a.rent ? b : a));
     const dear = streets.reduce((a, b) => (b.rent > a.rent ? b : a));
     const save = def - cheap.rent;
-    const standing = def >= dear.rent ? ', the dearest street in the city' : '';
+    /* v856 - the streets the card actually prints under this note, read off the quote the card prices them from. */
+    const listsStreets = !!(districtQuote && districtQuote.ok && Array.isArray(districtQuote.rows) && districtQuote.rows.length > 0);
+    const standing = def >= dear.rent
+      ? (listsStreets
+        ? `, the dearest street in the city, dearer than every street it lists. The cheapest it lists is ${esc(cheap.district)} at ${money(S, cheap.rent, country)}`
+        : ', the dearest street in the city')
+      : '';
     const tail = save > 0
-      ? ` Doing nothing costs ${money(S, save, country)} a month more than ${esc(cheap.district)}, at ${money(S, cheap.rent, country)}.`
+      ? (standing && listsStreets
+        ? ` Doing nothing costs ${money(S, save, country)} a month more than that.`
+        : ` Doing nothing costs ${money(S, save, country)} a month more than ${esc(cheap.district)}, at ${money(S, cheap.rent, country)}.`)
       : ` ${esc(cheap.district)} is the cheapest at ${money(S, cheap.rent, country)} a month.`;
     return `<div class="bd-note">No street picked: this shop opens in ${unitWords} at ${money(S, def, country)} a month in rent${standing}.${tail}</div>`;
   })();
