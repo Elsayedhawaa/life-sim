@@ -18,7 +18,7 @@ const card = (cc, id, ui = {}) => {
 for (const [cc, id] of [['egy', 'salon'], ['egy', 'retail_shop']]) {
   const { html, text } = card(cc, id);
   /* the month section's bottom line is the "A month" row (v223: every shop card prints the settle's layout, the old "Profit" row belonged to the estimate fallback) */
-  const aMonth = [...text.matchAll(/A month\s+([−-][\d,]+) /g)];
+  const aMonth = [...text.matchAll(/First month\s+([−-][\d,]+) /g)];
   /* test updated for the hero now saying what it costs to open (v672b), not a fault fixed: the month figure prints once in the table's bottom line, so it is read there and "to open" is read from the hero */
   const profit = aMonth[aMonth.length - 1] || null, head = profit;
   assert.equal(aMonth.length, 1, `${cc} ${id}: the month prints once in the table`);

@@ -22,7 +22,7 @@ for (const t of ['cafe', 'gym', 'salon']) {
     assert.ok(/<span>To open<\/span><strong>[\d,]+ EGP<\/strong>/.test(hero), `${t}/${d}: hero is the cost to open`);
     assert.ok(!/A month/.test(hero), `${t}/${d}: the hero does not say "A month"`);
     const text = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    const month = [...text.matchAll(/A month ([+\u2212-])([\d,]+) EGP/g)];
+    const month = [...text.matchAll(/First month ([+\u2212-])([\d,]+) EGP/g)];
     assert.equal(month.length, 1, `${t}/${d}: the month prints once in the table`);
     const neg = month[0][1] !== '+';
     const tone = (hero.match(/is-(good|bad)/) || [])[1];

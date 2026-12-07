@@ -33,7 +33,7 @@ for (const c of (only ? [only] : COUNTRIES)) {
     const S = mk(c);
     const h = renderLaunchScreen(S, be.findVentureRow(S, r.id), {});
     /* test updated for the hero now saying what it costs to open (v672b), not a fault fixed: the month figure prints once in the table's bottom line, so it is read there and "to open" is read from the hero */
-    const hm0 = (h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/A month ([+\u2212-][\d,]+)/) || [])[1];
+    const hm0 = (h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/First month ([+\u2212-][\d,]+)/) || [])[1];
     const hm = hm0 === undefined ? '\u2014' : hm0; /* a card that prices no month (a degree-locked trade) prints none */
     if (/Sells nothing until it is fitted out/.test(h)) { companies++; continue; }
     const btn = (h.match(/<button class="bd-mini" data-action="launch-business"[^>]*data-mode="full_time" data-runby="self"[^>]*>/) || [''])[0];

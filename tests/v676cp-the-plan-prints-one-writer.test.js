@@ -28,10 +28,10 @@ const html = B.renderBusinessPlanScreen(S, cafe);
 assert.ok(!/Other charges/.test(html), 'no "Other charges" plug anywhere on the plan');
 const bill = rowsOf(html, 'The month');
 assert.ok(bill.length > 3, 'the month section prints rows: ' + JSON.stringify(bill));
-const total = bill.find(r => r.label === 'A month');
+const total = bill.find(r => r.label === 'First month');
 assert.ok(total, 'the month prints its total: ' + JSON.stringify(bill.map(r => r.label)));
 assert.match(html.replace(/<[^>]+>/g, ' '), /As it opens: the first month/, 'a month that has not traded says it is the month as it opens');
-const costRows = bill.filter(r => !/^(Takings|A month|Stock ordered|Kept in the shop for stock)$/.test(r.label));
+const costRows = bill.filter(r => !/^(Takings|First month|Steady month|Stock ordered|Kept in the shop for stock)$/.test(r.label));
 const pm = (() => {
   const q = B.launchPreviewMonth(S, 'cafe', null, { mode: 'full_time', runBy: 'self' });
   return q && q.pl;
@@ -65,7 +65,7 @@ assert.equal(tTotal.value, Math.round(traded.lastPL.net), 'the plan\'s month is 
 assert.ok(!/As it opens: the first month/.test(tHtml.replace(/<[^>]+>/g, ' ')), 'a settled month is not called a forecast');
 assert.match(tHtml.replace(/<[^>]+>/g, ' '), /May 1998/, 'and it says which month settled');
 const tLines = L.businessCostLines(traded.lastPL);
-const tCosts = tBill.filter(r => !/^(Takings|A month|Stock ordered|Kept in the shop for stock)$/.test(r.label));
+const tCosts = tBill.filter(r => !/^(Takings|A month|First month|Steady month|Stock ordered|Kept in the shop for stock)$/.test(r.label));
 for (const l of tLines) {
   const printed = tCosts.find(r => r.label === modelLabel(l));
   assert.equal(printed.value, Math.abs(R(l.amount)), 'the settled ' + l.label + ' row prints the month\'s own figure');

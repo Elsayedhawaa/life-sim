@@ -13,7 +13,7 @@ const mk = () => { const S = createNewLifeState({ seed: 7, country: 'egy', birth
 const num = t => Number(String(t).replace(/[^\d−-]/g, '').replace('−', '-'));
 const text = h => h.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
 /* test updated for the hero now saying what it costs to open (v672b), not a fault fixed: the month figure prints once in the table's bottom line, so it is read there and "to open" is read from the hero */
-const heroOf = h => num((h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/A month ([+\u2212-][\d,]+)/) || [])[1]);
+const heroOf = h => num((h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/First month ([+\u2212-][\d,]+)/) || [])[1]);
 const press = (S, h) => {
   const btn = (h.match(/<button class="bd-mini" data-action="launch-business"[^>]*data-mode="full_time" data-runby="self"[^>]*>/) || [''])[0];
   const at = n => (btn.match(new RegExp(' data-' + n + '="([^"]*)"')) || [])[1];

@@ -23,8 +23,8 @@ import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo, unmanagedCardLine } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
-import { expandBlocker, evaluateBusinessLaunch, createBusiness, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
-import { computeBusinessMonthFull, cloneForPreview, launchRowWords } from '../systems/businessMonthly.js';
+import { expandBlocker, evaluateBusinessLaunch, createBusiness, findVentureRow, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
+import { computeBusinessMonthFull, cloneForPreview, launchRowWords, forecastSteadyMonth } from '../systems/businessMonthly.js';
 import { worldEventEffects } from '../systems/worldEvents.js';
 import { renderSiteTabHtml, crewRosterHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
@@ -2054,88 +2054,150 @@ const isCompanyVenture = bp => String(bp && bp.id || '').startsWith('enterprise_
    and this projection already makes one, so the rent and the unit it is for are read off the same business the total comes from
    instead of being asked of a district quote a company never has. The screen can then say what the month of rent is and put it
    in what opening costs, which is what the engine charges. */
+/* v836 - ONE DRY RUN, THE PRESS'S OWN. The card used to price the bill on one dry run (the launch, on a copy of the save) and
+   the month on another (launchPreviewMonth's own build of the same shop), so the two agreed only while the engine happened to
+   build both the same way. The moment the launch's opening shelf changed, the card's month and the shop's first month were two
+   different shops. There is one dry run now: the button's own call, with the button's own options, settled once. The bill, the
+   first month and the stock all come off that one shop, so the number he is charged is the number he was shown. */
+function launchDryRun(S, bp, extra = {}) {
+  /* a quote is a price, not a wallet test: whether he can pay it is the launch lock, printed beside the figure */
+  const freshCopy = () => {
+    const c = cloneForPreview(S) || JSON.parse(JSON.stringify(S));
+    c.career = c.career || {};
+    c.career.businesses = [];
+    c.career.business = null;
+    c.career.employed = false;
+    c.career.job = null;
+    c.money = c.money || {};
+    c.money.cash = 1e12;
+    return c;
+  };
+  const pressOpts = (stockMonthUnits) => {
+    const o = { mode: extra.mode || 'full_time', runBy: extra.runBy === 'manager' ? 'manager' : 'self' };
+    if (extra.district) o.district = extra.district;
+    if (extra.unitId) o.unitId = extra.unitId;
+    if (extra.unitLabel) o.unitLabel = extra.unitLabel;
+    if (Number(extra.unitRent) > 0) { o.unitRent = Number(extra.unitRent); o.rentUpfrontLocal = Number(extra.unitRent); }
+    if (Number(extra.unitCondition) > 0) o.unitCondition = Number(extra.unitCondition);
+    if (extra.manager) o.manager = extra.manager;
+    if (Number(stockMonthUnits) > 0) o.stockMonthUnits = Math.round(Number(stockMonthUnits));
+    return o;
+  };
+  const stepMonth = (st) => { if (st.month === 12) { st.month = 1; st.year = (st.year || 2000) + 1; } else st.month = (st.month || 1) + 1; };
+  const press = (copy, stockMonthUnits) => {
+    const made = launchSmallBusiness(copy, bp.id, 'Preview', pressOpts(stockMonthUnits)) || createBusiness(copy, bp.id, 'Preview', pressOpts(stockMonthUnits));
+    if (!made || made.ok === false) return null;
+    return (copy.career.businesses || []).slice(-1)[0] || null;
+  };
+  /* WHAT THE SHOP CAN SERVE, with nothing in the way. The shelf is taken out of the question on a throwaway copy and the month
+     is settled, so the figure is the door or the counter, whichever binds. The press sizes its opening shelf from this figure
+     and the button carries it, so the stock on the card is the stock the shop opens with. */
+  let monthUnits = Number(extra.stockMonthUnits) > 0 ? Math.round(Number(extra.stockMonthUnits)) : 0;
+  if (!(monthUnits > 0)) {
+    const probeCopy = freshCopy();
+    const pb = press(probeCopy, 0);
+    if (pb) {
+      pb.rngLock = 1;
+      const probe = JSON.parse(JSON.stringify(pb));
+      probe.shelf = {}; for (const id of Object.keys(pb.shelf || {})) probe.shelf[id] = 1000000;
+      probe.shelfSeeded = true; probe.rngLock = 1;
+      const sampleState = JSON.parse(JSON.stringify(probeCopy));
+      sampleState.career.businesses = [pb];
+      stepMonth(sampleState);
+      const open = computeBusinessMonthFull(sampleState, probe);
+      monthUnits = (open && Array.isArray(open.items) ? open.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
+    }
+  }
+  /* THE PRESS ITSELF, on a fresh copy, with the shelf the button carries */
+  const copy = freshCopy();
+  const ledMark = ledgerMarker(copy);
+  const biz = press(copy, monthUnits);
+  if (!biz) return null;
+  const prem = biz.premises || {};
+  const staff = biz.staff || [];
+  /* THE BILL IS THE LEDGER'S OWN ENTRIES, newest first from the marker, so nothing on the card is added up a second time */
+  const parts = ledgerSince(copy, ledMark)
+    .map(e => ({ label: String((e && (e.label || e.reason)) || ''), amount: Math.abs(Math.round(Number(e && e.delta) || 0)) }))
+    .filter(x => x.amount > 0 && x.label);
+  const ledgerCost = parts.reduce((n, x) => n + x.amount, 0);
+  const stockPart = parts.filter(x => /opening stock/i.test(x.label)).reduce((n, x) => n + x.amount, 0);
+  /* THE MONTH IT SETTLES INTO, on the shelf a trading shop would have, not the stock it opened with. The opening shelf is 1.5
+     months of what the shop can serve at the OPENING repeat rate, so settling the steady month on it leaves the month shelf-bound
+     and a big shop reads worse for ever after than in month one, which is not a projection of anything. The shop is restocked
+     here the way its own standing order restocks it: to a normal month of what it can serve once it has settled. This is a
+     projection and the card labels it as one; it is never the figure the press charges. */
+  let steady = null;
+  if (extra.steady !== false) {
+    try {
+      const sCopy = JSON.parse(JSON.stringify(copy));
+      /* THE STEADY MONTH IS A MONTH AFTER THE FIRST ONE, not the launch month under a different repeat rate: the copy is stepped
+         to the first month and then past it, so the projection cannot land on the same month index the first month settles at. */
+      stepMonth(sCopy);
+      stepMonth(sCopy);
+      const sBiz = (sCopy.career.businesses || []).slice(-1)[0];
+      if (sBiz) {
+        sBiz.repeatRate = 0.83; sBiz.rngLock = 1;
+        /* what it serves in a month at the settled repeat rate, with nothing in the way */
+        const sProbe = JSON.parse(JSON.stringify(sBiz));
+        sProbe.shelf = {}; for (const id of Object.keys(sBiz.shelf || {})) sProbe.shelf[id] = 1000000;
+        sProbe.shelfSeeded = true; sProbe.rngLock = 1;
+        const sState = JSON.parse(JSON.stringify(sCopy));
+        sState.career.businesses = [sBiz];
+        stepMonth(sState);
+        const served = computeBusinessMonthFull(sState, sProbe);
+        const steadyServe = (served && Array.isArray(served.items) ? served.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
+        const sPlan = openingStockPlan(sCopy, bp.id, { unitsPerMonth: steadyServe });
+        if (sPlan.ok) { sBiz.shelf = Object.assign({}, sPlan.lines); sBiz.shelfSeeded = true; }
+        sBiz.shelfMonthKey = null; sBiz.shelfMonthStart = null;
+        steady = forecastSteadyMonth(sCopy, sBiz);
+      }
+    } catch (_) { steady = null; }
+  }
+  /* THE FIRST MONTH, settled the way the game settles it: the next month, on the shop the press just built, with the world's
+     own revenue multiplier. This is the figure the card prints as the first month and the figure the press charges for. */
+  stepMonth(copy);
+  const pl = computeBusinessMonthFull(copy, biz, { worldRevenueMult: worldEventEffects(copy, copy.country).businessRevenue });
+  return {
+    pl, steady, monthUnits, biz,
+    /* cost keeps the meaning the Start row reads: the business's own capital plus the first stock it buys */
+    cost: Math.round(Number(biz.capitalInvested) || 0) + stockPart,
+    ledgerCost, parts,
+    rent: Math.round(Number(prem.monthlyRentLocal) || 0),
+    unitLabel: String(prem.label || ''),
+    staff: staff.length,
+    wages: staff.reduce((a, e) => a + Math.round(Number(e.wageLocal) || 0), 0)
+  };
+}
+
+/* ONE BILL, ONE MONTH, ONE DRY RUN PER WAY. Every way he can run it is quoted by the press's own call with that way's own
+   options, so each row's price is what its button takes and each row's figure is the month that button settles. The first
+   way that prices is still the one the headline speaks for; every way keeps its own figure. */
 function openingProjection(S, bp, unitsPerMonth = 0, extra = {}) {
-  const ev = evaluateBusinessLaunch(S, bp);
-  /* v572 - what it costs to open includes the first stock, and the copy this quote runs on must be able to pay for it.
-     v574 - THE STOCK ON THE BILL IS THE STOCK THE CARD PRINTS. The card sizes the first stock from the rota the shop opens
-     with; this quote sized it from the venture's default, so after the counter times changed the card said "First stock:
-     13,730" over a "33,607 to open" that still carried the old 6,110 units. One figure, from one plan. */
-  const stockAdd = Math.round(Number(openingStockPlan(S, bp.id, unitsPerMonth > 0 ? { unitsPerMonth } : undefined).cost) || 0);
-  /* The same three ways the Open buttons offer, in the same order: himself full-time, himself part-time, a manager. A
-     launch refused because he has a job falls through to the next, exactly as the screen does. */
-  /* v799 - THE DRY RUN IS THE BUTTON'S OWN CALL. The Open button carries the unit it priced and the stock its own row needs,
-     so the copy is launched with those same parameters and the ledger it writes is the bill that button takes. */
   const attempts = (extra.mode && extra.runBy)
     ? [{ mode: extra.mode, runBy: extra.runBy }]
     : [{ mode: 'full_time', runBy: 'self' }, { mode: 'part_time', runBy: 'self' }, { mode: 'full_time', runBy: 'manager' }];
-  /* v799 - EVERY ALTERNATIVE PRICES ITSELF. The loop used to stop at the first way that worked, so the card carried one price
-     and the player read it as the price of the button he meant to press. Each way is quoted now and the first that works is
-     still the one the card's month speaks for, but every row can name what its own press takes. */
   const byWay = {};
   let first = null;
   for (const a of attempts) {
-    try {
-      const opts = { mode: a.mode, runBy: a.runBy };
-      if (extra.district) opts.district = extra.district;
-      if (extra.unitId) opts.unitId = extra.unitId;
-      if (extra.unitLabel) opts.unitLabel = extra.unitLabel;
-      if (Number(extra.unitRent) > 0) opts.unitRent = Number(extra.unitRent);
-      if (Number(extra.unitCondition) > 0) opts.unitCondition = Number(extra.unitCondition);
-      if (Number(extra.stockMonthUnits) > 0) opts.stockMonthUnits = Number(extra.stockMonthUnits);
-      if (extra.manager) opts.manager = extra.manager;
+    const ex = { ...extra, mode: a.mode, runBy: a.runBy, stockMonthUnits: Number(unitsPerMonth) > 0 ? Number(unitsPerMonth) : 0 };
+    if (a.runBy === 'manager' && !ex.manager) {
+      /* The shortlist is drawn off a copy: managerShortlist takes rng draws from the state it is handed, and drawing them
+         from his own save made every screen render move the game's own dice. */
+      const ev = evaluateBusinessLaunch(S, bp);
       const clone = cloneForPreview(S);
       if (!clone) continue;
-      if (a.runBy === 'manager') {
-        /* The shortlist is drawn off the copy: managerShortlist takes rng draws from the state it is handed, and drawing
-           them from his own save made every screen render move the game's own dice. */
-        const list = managerShortlist(clone, { country: S.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null });
-        const pick = list && list[0];
-        if (!pick) continue;
-        opts.manager = { name: pick.name, skill: pick.skill, wage: pick.wage, loyalty: pick.loyalty, personId: pick.personId || null };
-      }
-      clone.career = clone.career || {};
-      clone.career.businesses = [];
-      clone.career.business = null;
-      clone.money = clone.money || {};
-      /* v799 - THE CARD ASKS THE LAUNCH WHAT IT COSTS. The dry run below IS a launch of this alternative, so the entries it
-         writes to the copy's own ledger are what the press takes for it, and they are summed and named rather than priced a
-         second time on the card. */
-      /* v799c - THE LEDGER IS NEWEST FIRST AND CAPPED AT 400 LINES, so its length stops growing once it is full and a count
-         of lines before the launch tells you nothing about which lines the launch wrote. On his own save the ledger is full,
-         so the slice came back empty and the card lost its parts and every row lost its price.
-         v805 - the marker and the read are the schema's own pair now, so nothing on a screen does that arithmetic. */
-      const ledMark = ledgerMarker(clone);
-      clone.money.cash = Math.max(Number(clone.money.cash) || 0, Number(ev.capitalLocal) || 0) + stockAdd;
-      const made = launchSmallBusiness(clone, bp.id, 'Projection', opts) || createBusiness(clone, bp.id, 'Projection', opts);
-      if (made && made.ok !== false) {
-        const b = (clone.career.businesses || []).slice(-1)[0];
-        const c = Math.round(Number(b && b.capitalInvested) || 0);
-        if (c > 0) {
-          const prem = (b && b.premises) || {};
-          const staff = (b && b.staff) || [];
-          const parts = ledgerSince(clone, ledMark)
-            .map(e => ({ label: String((e && (e.label || e.reason)) || ''), amount: Math.abs(Math.round(Number(e && e.delta) || 0)) }))
-            .filter(x => x.amount > 0 && x.label);
-          const ledgerCost = parts.reduce((n, x) => n + x.amount, 0);
-          const res = {
-            /* cost stays the business's own capital plus the card's stock for callers that read it as that;
-               ledgerCost is what the press takes for this alternative, and it is what the card prints */
-            cost: c + stockAdd,
-            ledgerCost,
-            parts,
-            rent: Math.round(Number(prem.monthlyRentLocal) || 0),
-            unitLabel: String(prem.label || ''),
-            staff: staff.length,
-            wages: staff.reduce((a, e) => a + Math.round(Number(e.wageLocal) || 0), 0)
-          };
-          byWay[a.mode + ':' + a.runBy] = res;
-          if (!first) first = res;
-        }
-      }
-    } catch (_) {}
+      const list = managerShortlist(clone, { country: S.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null });
+      const pick = list && list[0];
+      if (!pick) continue;
+      ex.manager = { name: pick.name, skill: pick.skill, wage: pick.wage, loyalty: pick.loyalty, personId: pick.personId || null };
+    }
+    const d = launchDryRun(S, bp, ex);
+    if (!d) continue;
+    byWay[a.mode + ':' + a.runBy] = d;
+    if (!first) first = d;
   }
   if (first) return { ...first, byWay };
-  return { cost: Math.round(Number(ev.capitalLocal) || 0), ledgerCost: 0, parts: [], byWay, rent: 0, unitLabel: '', staff: 0, wages: 0 };
+  return { cost: Math.round(Number(evaluateBusinessLaunch(S, bp).capitalLocal) || 0), ledgerCost: 0, parts: [], byWay, rent: 0, unitLabel: '', staff: 0, wages: 0, pl: null, steady: null, monthUnits: 0, biz: null };
 }
 function openingCost(S, bp, unitsPerMonth = 0) { return openingProjection(S, bp, unitsPerMonth).cost; }
 
@@ -2324,10 +2386,12 @@ export function renderLaunchScreen(S, bp, uiState) {
       : (mgrFirst ? { mode: 'full_time', runBy: 'manager', manager: { name: mgrFirst.name, skill: mgrFirst.skill, wage: mgrFirst.wage, loyalty: mgrFirst.loyalty, personId: mgrFirst.personId } } : { mode: 'part_time', runBy: 'self' });
   /* A COUNTRY WITH NO DISTRICT TABLE STILL OPENS IN A UNIT: the quote has the unit, its rent and the payroll (ok is false only because there are no district rows), so the card prices the shop the press opens instead of falling back to a second estimate. */
   const quoteUsable = !company && (districtQuote.ok || districtQuote.usable);
-  const preview = quoteUsable ? launchPreviewMonth(S, bp.id, launchDistrict, headlineWay) : null;
-  /* computed after the preview, so the stock on the bill is the stock the card prints */
-  const openProj = openingProjection(S, bp, (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0),
-    quoteUsable ? { district: launchDistrict, unitId: districtQuote.unitId, unitLabel: districtQuote.unit && districtQuote.unit.label, unitRent: districtQuote.rent, unitCondition: 90, stockMonthUnits: (preview && preview.monthUnits) || 0, ...headlineWay } : {});
+  /* v836 - ONE DRY RUN FOR THE BILL AND THE MONTH. The press's own call, with the button's own options, settled once: the bill,
+     the first month and the stock all come off the same shop, so the card cannot quote a month the press does not charge. */
+  const openProj = openingProjection(S, bp, 0, quoteUsable
+    ? { district: launchDistrict, unitId: districtQuote.unitId, unitLabel: districtQuote.unit && districtQuote.unit.label, unitRent: districtQuote.rent, unitCondition: 90, ...headlineWay }
+    : { ...headlineWay });
+  const preview = openProj && openProj.pl ? openProj : null;
   /* v799 - THE HEADLINE IS THE LAUNCH'S OWN TOTAL. It used to be capital plus openingStockPlan's default quantity plus the
      district quote's rent and payroll, three calculations of a bill the launch already writes, and the stock line behind it
      was the default shelf rather than the shelf that launch buys. The projection's dry run writes the charges to its own
@@ -2354,7 +2418,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   /* v572 - the districts this venture can open in, each priced at the door it would rent, so he picks the place and the
      month he is agreeing to on the same card. */
   const staffed = !company && districtQuote.ok
-    ? districtQuote.rows.map(r => ({ district: r.district, visits: r.visits, takings: r.takings, run: launchStaffedMonth(S, bp.id, r.district, { mode: headlineWay.mode }), open: launchPreviewMonth(S, bp.id, r.district, headlineWay) }))
+    ? districtQuote.rows.map(r => ({ district: r.district, visits: r.visits, takings: r.takings, run: launchStaffedMonth(S, bp.id, r.district, { mode: headlineWay.mode }), open: launchPreviewMonth(S, bp.id, r.district, { ...headlineWay, steady: false }) }))
     : [];
   /* EVERY ROW IS THE MONTH PRESSING OPEN THERE GIVES: the same settle as the headline after picking that district. The
      counter hired for the whole door is a second, labelled figure, because it is a different shop (more people, more wages). */
@@ -2367,7 +2431,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       ? `<small>full rota of ${r.run.staffed}: ${signed(S, Math.round(pl.net), country)}, payroll ${money(S, Math.round(pl.wages), country)}</small>` : '';
     return `<button class="bd-biz${r.district === launchDistrict ? ' is-picked' : ''}" data-action="biz-launch-district" data-type="${esc(bp.id)}" data-district="${esc(r.district)}">
       <span class="bd-biz-name">${esc(r.district)}<small>${num(r.visits)} visits a day</small></span>
-      <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>a month, as it opens</small>${full}</span>
+      <span class="bd-biz-fig"><strong class="${net === null ? '' : (net < 0 ? 'neg' : 'pos')}">${net === null ? '—' : signed(S, net, country)}</strong><small>first month</small>${full}</span>
     </button>`;
   }).join('');
   /* v799 - THE PARTS UNDER THE HEADLINE COME FROM THE SAME LEDGER AS THE HEADLINE. These notes used to price the bill again
@@ -2452,6 +2516,10 @@ export function renderLaunchScreen(S, bp, uiState) {
   const pmSettled = !!settledPL;
   const runsNow = pmSettled;
   const pm = settledPL || (preview && preview.pl ? preview.pl : null);
+  /* v836 - THE STEADY MONTH IS A PROJECTION AND SAYS SO. It is the month the shop settles into (forecastSteadyMonth, the same
+     function the district cards use), read on the shop the press just built and labelled beside the first month so neither is
+     mistaken for the other. The first month is what he is charged; this is what it becomes. */
+  const steadyMonth = (!pmSettled && preview && preview.steady) ? preview.steady : null;
   /* the rows are the settle's own lines, and the bottom line is their sum: whatever the month charges beyond goods, wages,
      the manager and rent goes in one named line, so the card can never print a total that is not its parts */
   /* v676bl - EVERY COST ROW IS A FIELD THE ENGINE SET, NOT A REMAINDER. The old single row was "whatever is left", so it
@@ -2480,7 +2548,8 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${planCostRows.filter(l => l.id === 'goods').map(l => row('Goods for what it sells', money(S, l.amount, country), '', l.detail || '')).join('')}
       ${(!hasGoodsRow && sellsStock) ? row('Goods for what it sells', 'not priced yet', '', 'this trade sells stock and the month charges nothing for it, so the figures below are its costs alone') : ''}
       ${pmTax > 0 ? row('Tax', money(S, pmTax, country)) : ''}
-      ${row('A month', signed(S, Math.round(pm.net), country), pm.net < 0 ? 'neg' : 'total')}
+      ${row(pmSettled ? 'A month' : 'First month', signed(S, Math.round(pm.net), country), pm.net < 0 ? 'neg' : 'total')}
+      ${steadyMonth ? row('Steady month', signed(S, Math.round(steadyMonth.net), country), steadyMonth.net < 0 ? 'neg' : '', 'a projection: the month it settles into, not the month it opens') : ''}
       ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, moved out of the shop's cash into stock`) : ''}
       ${pm && Number(pm.shelfPaidFromMonth) > 0 ? row('Kept in the shop for stock', money(S, pm.shelfPaidFromMonth, country), '', 'paid for the shelf out of the first month, before it reached you') : ''}
       ${(!pmSettled && districtQuote.district) ? `<div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : ''}` : '';
@@ -2564,23 +2633,21 @@ export function renderLaunchScreen(S, bp, uiState) {
       const mgrForRow = runBy === 'manager' ? mgrPicked : null;
       const canRun = runBy === 'manager' ? !!mgrForRow : (mode === 'full_time' ? ev.selfRunFullTimeOk : ev.selfRunPartTimeOk);
       const sameAsHeadline = headlineWay.mode === mode && headlineWay.runBy === runBy;
-      /* the row's own settled month: its figure AND the stock its own counter needs, so the button buys the stock this row measured */
+      /* the row's own dry run: the press's call with that way's own options, which is also the stock its own counter needs, so
+         the button buys the stock this row measured and the figure is the month that button settles */
       const rowPrev = !canRun ? null
         : sameAsHeadline && preview && preview.pl ? preview
-          : launchPreviewMonth(S, bp.id, launchDistrict, { mode, runBy, manager: mgrForRow ? { name: mgrForRow.name, skill: mgrForRow.skill, wage: mgrForRow.wage, loyalty: mgrForRow.loyalty, personId: mgrForRow.personId } : null, stockMonthUnits: preview && preview.monthUnits });
+          : openingProjection(S, bp, 0, {
+            mode, runBy, steady: false,
+            ...(mgrForRow ? { manager: { name: mgrForRow.name, skill: mgrForRow.skill, wage: mgrForRow.wage, loyalty: mgrForRow.loyalty, personId: mgrForRow.personId } } : {}),
+            ...(quoteUsable ? { district: launchDistrict, unitId: districtQuote.unitId, unitLabel: districtQuote.unit && districtQuote.unit.label, unitRent: districtQuote.rent, unitCondition: 90 } : {})
+          });
       const wp = rowPrev && rowPrev.pl ? Math.round(rowPrev.pl.net) : null;
       const rowStockUnits = rowPrev && rowPrev.monthUnits ? Math.round(rowPrev.monthUnits) : 0;
-      /* v799 - THE ROW NAMES WHAT ITS OWN PRESS TAKES. Quoted with the same unit, the same shelf and the same way its button
-         carries, so the price on the button he would press is the bill that button takes rather than the price of a way he
-         cannot take. */
+      /* v836 - THE ROW'S BILL IS THE ROW'S OWN DRY RUN. rowPrev IS the press's call with the stock this row's button carries,
+         so its ledger is the bill that button takes: one dry run per way, and the price and the figure cannot part company. */
       const wayQ = !canRun ? null
-        : (sameAsHeadline && Number(openProj.ledgerCost) > 0 ? openProj
-          : openingProjection(S, bp, rowStockUnits, {
-            mode, runBy,
-            ...(mgrForRow ? { manager: { name: mgrForRow.name, skill: mgrForRow.skill, wage: mgrForRow.wage, loyalty: mgrForRow.loyalty, personId: mgrForRow.personId || null } } : {}),
-            ...(quoteUsable ? { district: launchDistrict, unitId: districtQuote.unitId, unitLabel: districtQuote.unit && districtQuote.unit.label, unitRent: districtQuote.rent, unitCondition: 90 } : {}),
-            stockMonthUnits: rowStockUnits
-          }));
+        : (sameAsHeadline && Number(openProj.ledgerCost) > 0 ? openProj : rowPrev);
       /* v799e - A PRICE THAT BELONGS TO A PERSON HE HAS NOT CHOSEN IS NOT A PRICE. The manager row was quoted with the first
          name on the shortlist, so the figure read as a promise about a manager he never picked. The row says to choose one
          and carries no price until he does. */
@@ -2626,47 +2693,28 @@ export function renderLaunchScreen(S, bp, uiState) {
    then gets, and a card that disagrees is wrong by definition. This opens the shop on a throwaway copy of the state,
    settles the next month on it with the same engine the game uses, and hands the card that month's own lines. Nothing is
    written back: the copy is thrown away, and the copy's own cash and job are set so the gates of a launch do not fire. */
+/* v836 - THE CARD'S PREVIEW IS THE PRESS'S DRY RUN, NOT A SECOND BUILD. This used to create its own shop, size its own shelf
+   and settle its own month, so it was a different shop from the one the button opens the moment the launch's stock rule moved:
+   the card could quote one first month and the press settle another. It now asks launchDryRun for exactly the call the button
+   makes in that district, with the stock that call measured, and hands back the month that call settles. */
 export function launchPreviewMonth(S, typeId, district, opts = {}) {
   try {
-    const copy = JSON.parse(JSON.stringify(S));
-    copy.career = copy.career || {};
-    copy.career.businesses = [];
-    copy.career.employed = false;
-    copy.career.job = null;
-    copy.money = copy.money || {};
-    copy.money.cash = 1e12;
-    const quote = launchDistrictQuote(copy, typeId, district, copy.city);
-    if (!quote.unitId) return null;
-    const res = createBusiness(copy, typeId, 'Preview', {
-      district, unitId: quote.unitId, unitLabel: quote.unit && quote.unit.label, unitRent: quote.rent, unitCondition: 90,
-      mode: opts.mode || 'part_time', runBy: opts.runBy === 'manager' ? 'manager' : 'self',
-      ...(opts.runBy === 'manager' && opts.manager ? { manager: opts.manager } : {}),
-      stockMonthUnits: Number(opts.stockMonthUnits) || 0
+    const quote = launchDistrictQuote(S, typeId, district, S.city);
+    /* the unit the card quotes, or the one the caller names: the launch screen quotes the cheapest legal unit in the district,
+       and a caller that has already picked a bigger one (a test, or a future size row) prices that one through this same path */
+    const unitId = opts.unitId || quote.unitId;
+    if (!unitId) return null;
+    const bp = findVentureRow(S, typeId) || { id: typeId };
+    const dry = launchDryRun(S, bp, {
+      ...opts,
+      district: district || null,
+      unitId,
+      unitLabel: opts.unitLabel || (quote.unit && quote.unit.label) || '',
+      unitRent: Number(opts.unitRent) > 0 ? Number(opts.unitRent) : quote.rent,
+      unitCondition: 90
     });
-    if (!res || !res.ok) return null;
-    const biz = res.biz || copy.career.businesses[copy.career.businesses.length - 1];
-    if (!biz) return null;
-    biz.rngLock = 1;
-    /* FIRST WHAT IT SELLS IN A MONTH WITH NOTHING IN THE WAY, on a copy that is thrown away, then the shelf that covers
-       six weeks of it. Same sample the legacy shelf seed takes, so the stock he buys at the opening is the stock his own
-       counter will use. The real business then settles once, with that shelf, and the card prints that month. */
-    const step = (st) => { if (st.month === 12) { st.month = 1; st.year += 1; } else st.month += 1; };
-    /* the sample runs on its own copy of the whole state, so it cannot move the dice the real month is about to roll */
-    const sampleState = JSON.parse(JSON.stringify(copy));
-    sampleState.career.businesses = [biz];
-    step(sampleState);
-    const probe = JSON.parse(JSON.stringify(biz));
-    probe.shelf = {}; for (const id of Object.keys(biz.shelf || {})) probe.shelf[id] = 1000000;
-    probe.shelfSeeded = true; probe.rngLock = 1;
-    const open = computeBusinessMonthFull(sampleState, probe);
-    const monthUnits = (open && Array.isArray(open.items) ? open.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
-    const plan = openingStockPlan(copy, typeId, { unitsPerMonth: monthUnits });
-    if (plan.ok) { biz.shelf = Object.assign({}, plan.lines); biz.shelfSeeded = true; }
-    biz.shelfMonthKey = null; biz.shelfMonthStart = null;
-    step(copy);
-    /* the settlement hands the month the world's revenue multiplier; the preview hands it the same one, or the staff-savings line (scaled by the month's takings) came out different */
-    const pl = computeBusinessMonthFull(copy, biz, { worldRevenueMult: worldEventEffects(copy, copy.country).businessRevenue });
-    return { pl, quote, biz, plan, monthUnits };
+    if (!dry) return null;
+    return { pl: dry.pl, steady: dry.steady, quote, biz: dry.biz, monthUnits: dry.monthUnits, plan: openingStockPlan(S, typeId, { unitsPerMonth: dry.monthUnits }) };
   } catch (e) { return null; }
 }
 
