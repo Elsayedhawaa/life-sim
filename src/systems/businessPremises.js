@@ -51,7 +51,7 @@ import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, re
 import { catalogLocalPrice } from './catalogPrice.js';
 import { itemRoleFor, itemLoadMinutes, settlesFromCatalog, catalogVentureId, openingStockPlan, shelfValueLocal, SHOP_STANDING_ORDER_DAYS } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
-import { staffRolesForType, roleWageLocal, SHOP_COUNTER_ROLES_V780 } from './businessStaff.js';
+import { staffRolesForType, roleWageLocal, SHOP_COUNTER_ROLES_V780, staffCeilingV829 } from './businessStaff.js';
 import { payrollBases } from './businessCostLines.js';
 
 /* --------------------------------------------------------------------------
@@ -1579,7 +1579,37 @@ export function shopPayrollV780(typeId, country, monthlyRev) {
   const fte = Math.max(1, Math.round(positions * SHOP_TRADING_V780.hoursPerDay * SHOP_TRADING_V780.daysPerWeek / SHOP_TRADING_V780.contractedHoursPerWeek));
   return { minutes, basket, visitsPerDay, serverHoursPerDay, serving, positions, fte };
 }
-export function launchOpeningRoster(S, typeId, { areaM2 = null, country = null, mode = null, monthlyRev = null, capitalInvested = null, runBy = 'self' } = {}) {
+/* v879 - THE ROSTER A LAUNCH OPENS WITH FITS THE FLOOR IT OPENS ON. The card prices its payroll off this function's roles and
+   the press hires the same roles, but the hire is refused past the floor's own staff ceiling (businessStaff.staffCeilingV829):
+   measured Japan 2026, retail shop on a 45 m2 floor, the roster asked for four heads, the ceiling holds three, so the card
+   quoted a payroll of 1,189,564 while the press hired 892,173 - one head of daylight between what he was told and what he pays.
+   The roster is trimmed to the ceiling here, where the headcount is decided, so the card and the press read one crew. A floor
+   that cannot hold the crew the counter needs is then staff-limited in the month, which is a fact about the floor and shows up
+   as one, rather than a wage line the shop never pays. */
+export function launchOpeningRoster(S, typeId, opts = {}) {
+  const out = launchOpeningRosterBody(S, typeId, opts);
+  if (!out || !Array.isArray(out.roles) || !out.roles.length) return out;
+  /* NO FLOOR, NO CEILING: staffCeilingV829 falls back to the absolute cap when it is handed no area, and trimming a launch to
+     that number would cut a firm's roster for a floor nobody has chosen yet. The ceiling is a fact about a floor, so it only
+     applies where a floor is known. */
+  const area = Number(opts.areaM2) > 0 ? Number(opts.areaM2) : null;
+  if (!area) return out;
+  /* NOBODY HIRED IS NOTHING TO TRIM: the roster's roles still name the trade's roles while its heads are 0 (the owner serves
+     the whole ceiling), and trimming that list turned a shop that hires nobody into one that hires three. */
+  if (Number(out.heads) === 0) return out;
+  const ceiling = staffCeilingV829({ typeId: String(typeId || ''), premises: { kind: 'rented', areaM2: area } });
+  if (!(ceiling > 0) || out.roles.length <= ceiling) return out;
+  const roles = out.roles.slice(0, ceiling);
+  /* a heads of 0 is an answer (the owner serves the whole ceiling), not a missing value: it stays 0 */
+  const outHeads = Number(out.heads);
+  const heads = Number.isFinite(outHeads) ? Math.min(outHeads, roles.length) : roles.length;
+  return { ...out, roles, heads };
+}
+/* v880 - THE UNCAPPED ROSTER AT A FLOOR, for the one caller that decides which floor a trade opens on: the default unit asks
+   whether a rung's ceiling holds the crew the trade would bring to THAT rung, and the wrapper above has already trimmed that
+   crew to whatever floor it was handed, which would make every rung look big enough. */
+export function launchOpeningRosterAskedV880(S, typeId, opts = {}) { return launchOpeningRosterBody(S, typeId, opts); }
+function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mode = null, monthlyRev = null, capitalInvested = null, runBy = 'self' } = {}) {
   const trade = String(typeId || '');
   /* v676bi - A MICRO TRADE OPENS WITH THE TWO IT NEEDS. A fruit stall opened with five heads (cashier, cleaner, security,
      sales, driver) plus two seeded on top: a stall with a security guard and a driver reads as a fake business, and it also
@@ -1925,6 +1955,7 @@ export function defaultLaunchStreet(S, typeId, cityOverride = null) {
     return rows[0] ? String(rows[0].district) : null;
   } catch (_e) { return null; }
 }
+let _crewBusyV880 = false;
 export function launchUnitFor(S, typeId, district = null, cityOverride = null, niche = undefined) {
   const city = cityOverride || S.city;
   const country = S.country;
@@ -1942,11 +1973,48 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null, n
   }
   /* v699 - THE PRACTICE FLOOR IS THE UNIT A LICENSED PRACTICE OPENS IN. It is not the cheapest office rung (that is a 30 m2
      consulting room, which is a first practice's room and not a nine-lawyer firm's floor), so it is chosen by name. */
-  const practiceUnit = units.find(u => u.family === 'practice');
-  if (practiceUnit) return practiceUnit;
   const list = pool.length ? pool : units;
-  return list.slice().sort((a, b) => (Number(a.monthlyRentLocal) || 0) - (Number(b.monthlyRentLocal) || 0)
-    || (Number(a.areaM2) || 0) - (Number(b.areaM2) || 0))[0] || null;
+  const byRent = arr => arr.slice().sort((a, b) => (Number(a.monthlyRentLocal) || 0) - (Number(b.monthlyRentLocal) || 0)
+    || (Number(a.areaM2) || 0) - (Number(b.areaM2) || 0));
+  /* v880 - THE DEFAULT UNIT HOLDS THE TRADE. A launch used to open on the cheapest rung its families name, whatever that floor
+     could hold: measured Japan 2026, a retail shop opened on a 45 m2 shop whose own staff ceiling is three heads while its
+     counter asked for four, so the card quoted a payroll the floor would never pay; measured USA 2025, a law firm opened on a
+     6 m2 office that holds two heads while its roster is three. Both are the same fault - a default chosen by price, not by
+     whether the shop fits - so the default is the smallest rung that holds the crew the trade's own roster asks for, and a
+     trade with no rung big enough opens nowhere and says so rather than opening somewhere wrong.
+     THE CREW IS DERIVED, NOT TYPED: it is the roster launchOpeningRoster returns for the trade with no floor named (so nothing
+     is trimmed), and the ceiling is the one the hire itself enforces (businessStaff.staffCeilingV829), so a new trade gets the
+     right default without anyone remembering a number for it. */
+  let crewV880 = 0;
+  let pricedV880 = null;
+  if (!_crewBusyV880) {
+    _crewBusyV880 = true;
+    try {
+      /* the crew is the one the card quotes: the launch's own priced figures, no floor named so nothing is trimmed */
+      try { const row = findVentureRow(S, id); if (row) pricedV880 = evaluateBusinessLaunch(S, row, 'full_time'); } catch (_e) { pricedV880 = null; }
+      const r = launchOpeningRosterAskedV880(S, id, { country, mode: 'full_time',
+        monthlyRev: pricedV880 ? pricedV880.revLocal : null, capitalInvested: pricedV880 ? pricedV880.capitalLocal : null });
+      crewV880 = Array.isArray(r && r.roles) ? r.roles.length : 0;
+    } catch (_e) { crewV880 = 0; } finally { _crewBusyV880 = false; }
+  }
+  const holdsCrewV880 = u => {
+    const area = Number(u.areaM2);
+    if (!(area > 0)) return false;
+    let asked = 0;
+    try {
+      const r = launchOpeningRosterAskedV880(S, id, { areaM2: area, country, mode: 'full_time',
+        monthlyRev: pricedV880 ? pricedV880.revLocal : null, capitalInvested: pricedV880 ? pricedV880.capitalLocal : null });
+      asked = Array.isArray(r && r.roles) ? r.roles.length : 0;
+    } catch (_e) { asked = 0; }
+    if (!(asked > 0)) return false;
+    return staffCeilingV829({ typeId: id, premises: { kind: 'rented', areaM2: area } }) >= asked;
+  };
+  const fitting = crewV880 > 0 ? byRent(list).filter(holdsCrewV880) : byRent(list);
+  if (!fitting.length) return null;
+  /* v699's practice floor is kept where it can hold the crew: a practice opens in a practice, not in a consulting room */
+  const practiceUnit = fitting.find(u => u.family === 'practice');
+  if (practiceUnit) return practiceUnit;
+  return fitting[0] || null;
 }
 export function launchDistrictQuote(S, typeId, district = null, cityOverride = null, mode = null) {
   const city = cityOverride || S.city;
