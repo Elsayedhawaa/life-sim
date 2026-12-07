@@ -48,7 +48,7 @@ import { businessOverheads, repairsUpkeepLocal } from './businessOverheads.js';
 import { itemsPerSqmPerDayFor } from '../data/shopVolume.js';
 import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockCatalogIdFor, stockShareFor, shopCounterHeads, shopSalesPerEmployeeUsdV798, shopCeilingPerM2V783, anchorCeilingRatio } from '../data/ventureCatalog.js';
 import { catalogLocalPrice } from './catalogPrice.js';
-import { itemRoleFor, itemLoadMinutes, settlesFromCatalog, catalogVentureId, openingStockPlan, shelfValueLocal } from './businessCatalog.js';
+import { itemRoleFor, itemLoadMinutes, settlesFromCatalog, catalogVentureId, openingStockPlan, shelfValueLocal, SHOP_STANDING_ORDER_DAYS } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
 import { staffRolesForType, roleWageLocal, SHOP_COUNTER_ROLES_V780 } from './businessStaff.js';
 import { payrollBases } from './businessCostLines.js';
@@ -2321,6 +2321,36 @@ export function renderBusinessPremisesSection(S, biz) {
      const { rows, defaultPick } = launchDistrictOrder(S, 'cafe', districtNames, 'full_time');
      rows: [{ district, rent, net, warned, warning }]   warning is '' unless warned.
    Nothing is written to the real state: every shop is built and settled on a clone. */
+/* v870 - ONE STEADY MONTH, BUILT ONCE. The card's "Steady month" row and the district rows' forecast were two builds of the
+   same projection and they disagreed on the same shop in the same state: the card stepped the copy past the first month and
+   restocked it to the standing order the shop itself keeps (v858), while the rows settled forecastSteadyMonth on the shop
+   exactly as it was created, carrying the opening cover - a shelf no month it will ever run carries. On the v668 fixture that
+   was 42,508 against 52,214 in Egypt and 18,832 against 18,926 in the USA for one cafe. The recipe lives here now and both
+   readers call it, so a projection is a month after the first one, on the standing-order shelf, wherever it is quoted. */
+export function steadyMonthForLaunch(S, biz, { steps = 2 } = {}) {
+  if (!S || !biz || !biz.id) return null;
+  try {
+    const S2 = JSON.parse(JSON.stringify(S));
+    for (let i = 0; i < steps; i++) {
+      if (S2.month === 12) { S2.month = 1; S2.year = (S2.year || 2000) + 1; } else S2.month = (S2.month || 1) + 1;
+    }
+    const list = (S2.career && S2.career.businesses) || [];
+    const b2 = list.find(x => x && x.id === biz.id);
+    if (!b2) return null;
+    b2.repeatRate = 0.83; b2.rngLock = 1;
+    /* what it serves in a month at the settled repeat rate, with nothing in the way */
+    const probe = JSON.parse(JSON.stringify(b2));
+    probe.shelf = {}; for (const k of Object.keys(b2.shelf || {})) probe.shelf[k] = 1000000;
+    probe.shelfSeeded = true; probe.rngLock = 1;
+    const served = computeBusinessMonthFull(S2, probe);
+    const serveUnits = served && Array.isArray(served.items) ? served.items.reduce((a, x) => a + (Number(x.units) || 0), 0) : 0;
+    /* v858 - the steady month trades on the shelf the shop itself keeps: the standing order's cover, not the opening cover */
+    const plan = openingStockPlan(S2, b2.typeId || biz.id, { unitsPerMonth: serveUnits, coverMonths: SHOP_STANDING_ORDER_DAYS / 30.4 });
+    if (plan && plan.ok) { b2.shelf = Object.assign({}, plan.lines); b2.shelfSeeded = true; }
+    b2.shelfMonthKey = null; b2.shelfMonthStart = null;
+    return forecastSteadyMonth(S2, b2);
+  } catch (_e) { return null; }
+}
 export function launchDistrictOrder(S, typeId, districts = [], mode = null) {
   const wantMode = mode === 'part_time' ? 'part_time' : 'full_time';
   const rows = [];
@@ -2333,7 +2363,8 @@ export function launchDistrictOrder(S, typeId, districts = [], mode = null) {
       if (S2) {
         const made = createBusiness(S2, typeId, 'Preview', { district: d, unitId: q.unitId, unitLabel: q.unit && q.unit.label, unitRent: q.rent, unitCondition: 90, mode: wantMode, runBy: 'self' });
         const b2 = made && made.biz;
-        const f = b2 ? forecastSteadyMonth(S2, b2) : null;
+        /* v870 - the row's forecast is the card's own steady month, from the one writer */
+        const f = b2 ? steadyMonthForLaunch(S2, b2) : null;
         if (f) row = { district: String(d), rent: Math.round(Number(q.rent) || 0), net: Math.round(Number(f.net) || 0), warned: f.warnings.length > 0, warning: f.warnings[0] || '' };
       }
     } catch (_e) { /* a district that cannot be priced keeps its warned row and is never the default pick */ }

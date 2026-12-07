@@ -34,7 +34,7 @@ import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, 
 import { getCountry, countryNameInSentence } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures, SHOP_STANDING_ORDER_DAYS } from '../systems/businessCatalog.js';
-import { launchDistrictQuote, launchRotaCapacity, launchUnitFor, unitStreet, defaultLaunchStreet } from '../systems/businessPremises.js';
+import { launchDistrictQuote, launchRotaCapacity, launchUnitFor, unitStreet, defaultLaunchStreet, steadyMonthForLaunch } from '../systems/businessPremises.js';
 import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
@@ -2220,34 +2220,11 @@ function launchDryRun(S, bp, extra = {}) {
      projection and the card labels it as one; it is never the figure the press charges. */
   let steady = null;
   if (extra.steady !== false) {
-    try {
-      const sCopy = JSON.parse(JSON.stringify(copy));
-      /* THE STEADY MONTH IS A MONTH AFTER THE FIRST ONE, not the launch month under a different repeat rate: the copy is stepped
-         to the first month and then past it, so the projection cannot land on the same month index the first month settles at. */
-      stepMonth(sCopy);
-      stepMonth(sCopy);
-      const sBiz = (sCopy.career.businesses || []).slice(-1)[0];
-      if (sBiz) {
-        sBiz.repeatRate = 0.83; sBiz.rngLock = 1;
-        /* what it serves in a month at the settled repeat rate, with nothing in the way */
-        const sProbe = JSON.parse(JSON.stringify(sBiz));
-        sProbe.shelf = {}; for (const id of Object.keys(sBiz.shelf || {})) sProbe.shelf[id] = 1000000;
-        sProbe.shelfSeeded = true; sProbe.rngLock = 1;
-        const sState = JSON.parse(JSON.stringify(sCopy));
-        sState.career.businesses = [sBiz];
-        stepMonth(sState);
-        const served = computeBusinessMonthFull(sState, sProbe);
-        const steadyServe = (served && Array.isArray(served.items) ? served.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
-        /* v858 - THE STEADY MONTH TRADES ON THE SHELF THE SHOP ITSELF KEEPS. openingStockPlan's default cover is 1.5 months,
-           the OPENING rule; every month after the first is restocked by the shop's own standing order, which buys
-           SHOP_STANDING_ORDER_DAYS of cover. A projection settled on the opening cover quotes a shop that carries a shelf no
-           month it will ever run carries, so the steady month is sized at the depth the standing order keeps. */
-        const sPlan = openingStockPlan(sCopy, bp.id, { unitsPerMonth: steadyServe, coverMonths: SHOP_STANDING_ORDER_DAYS / 30.4 });
-        if (sPlan.ok) { sBiz.shelf = Object.assign({}, sPlan.lines); sBiz.shelfSeeded = true; }
-        sBiz.shelfMonthKey = null; sBiz.shelfMonthStart = null;
-        steady = forecastSteadyMonth(sCopy, sBiz);
-      }
-    } catch (_) { steady = null; }
+    /* v870 - THE CARD'S STEADY MONTH IS THE QUOTE'S STEADY MONTH. This block was the only build of the projection: two month
+       steps, the standing-order shelf, then forecastSteadyMonth. The district rows and the forecast quote built their own on the
+       shop as created and landed on a different number for the same shop (42,508 against 52,214 in Egypt on the v668 fixture).
+       The recipe is steadyMonthForLaunch now, and both readers call it, so there is nothing left to disagree. */
+    steady = steadyMonthForLaunch(copy, biz);
   }
   /* THE FIRST MONTH, settled the way the game settles it: the next month, on the shop the press just built, with the world's
      own revenue multiplier. This is the figure the card prints as the first month and the figure the press charges for. */
