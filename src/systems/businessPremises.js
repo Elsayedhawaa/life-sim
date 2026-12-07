@@ -405,7 +405,11 @@ export const UNIT_FAMILIES = [
   {
     /* v685 - THE SAME RULE HERE. The five dual-format trades are named below with their reason; a consultancy and a
      wedding planner are practised from an office floor and never from a shop window; a print shop keeps the shop. */
-    id: 'office', use: 'office', label: 'Office', for: ['enterprise_clinic', 'tech_founder', 'software_studio', 'saas_ai_agency', 'consulting', 'law_chambers', 'audit_tax_firm', 'prop_brokerage', 'realestate', 'travel_agency', 'wedding_planner', 'cyber_cafe'],
+    /* v842 - A PROPERTY BROKERAGE IS A STREET-FRONT SHOP, NOT A CONSULTING ROOM. Parent ruling, 6 Dec 2026, and the office
+       family still listed prop_brokerage, so it opened in unit_office_room, a 30 square metre consulting room at 36,000 a
+       month, described on the Places tab as the room a first practice rents. It stays in the shop family, which it was always
+       in, and it is out of this one, so the only floor it can open on is a shop. */
+    id: 'office', use: 'office', label: 'Office', for: ['enterprise_clinic', 'tech_founder', 'software_studio', 'saas_ai_agency', 'consulting', 'law_chambers', 'audit_tax_firm', 'realestate', 'travel_agency', 'wedding_planner', 'cyber_cafe'],
     sizes: [
       /* v624 - A FIRST PRACTICE IS ONE ROOM, NOT A FLOOR. Every office started at 60 m2, so a one-doctor clinic opening in New
          Cairo paid 72,000 a month (60 m2 at the city's sourced 1,200 a m2) against the takings one doctor brings, and the

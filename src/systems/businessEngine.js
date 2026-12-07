@@ -2221,6 +2221,16 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
       } catch (_e5) { measuredStockPlan = null; }
     }
   }
+  /* v842 - THE SHELF IS CARRIED AT THE PRICE IT WAS PAID FOR. The opening stock is priced by openingStockPlan with a trade id
+     and no business, so unitCostOf reads the catalogue's current cost (v653's raised figure); the shelf was then carried at
+     unitCostOf(line, biz), and a business with no goodsV653 flag reads legacyUnitCostUsd2026. The flag was never written
+     anywhere in src, only read, so every new cafe and restaurant paid the new cost and carried the old one: measured, the cafe
+     paid 88,818 for 5,461 units and carried them at 54,893, and the 33,925 difference left the player's pocket and never
+     appeared on the shop's books; the restaurant the same shape, 133,480 paid against 91,768 carried. Writing the flag at
+     launch is the fix v653 always intended ("a shop opened before it keeps its old goods costs"), so paid and carried are one
+     figure and the month's goods line uses the cost the shelf actually paid. Retail, bakery and salon carry no legacy cost and
+     are unchanged. */
+  if (!biz.goodsV653) biz.goodsV653 = true;
   const openingPlan = (measuredStockPlan && measuredStockPlan.ok) ? measuredStockPlan : stockPlan;
   const openingCost = Math.round(Number(openingPlan.cost) || 0);
   /* v572 - the first stock, bought and paid for, so the shop can trade in its first month instead of opening empty */
@@ -2228,7 +2238,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     walletMove(S, -openingCost, `Opening stock for ${name}`, 'business');
     shelfSetUnits(S, biz, openingPlan.lines);
     biz.shelfSeeded = true;
-    recordJournal(S, `${biz.name}: opening stock bought, ${openingPlan.units} units for ${formatMoney(openingCost, S.country)}, about six weeks of the trade it opens with.`, 'money');
+    recordJournal(S, `${biz.name}: opening stock bought, ${openingPlan.units} units for ${formatMoney(openingCost, S.country)}, about 32 days of the trade it opens with, a month of it.`, 'money');
   }
   syncBusinessMirror(S);
   const hoursNote = managerOpt
