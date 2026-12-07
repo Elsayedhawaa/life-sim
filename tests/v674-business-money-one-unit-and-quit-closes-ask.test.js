@@ -37,15 +37,24 @@ shop.history = [{ net: -700 }, { net: -700 }, { net: -767 }];
 shop.monthsLosing = 3; /* the stake panel lists a business that is losing */
 const equity = runningCapital(shop);
 assert.equal(equity, 279829, 'the shop holds 279,829 of its own money (pounds), not 279,829 EGP');
-const before = S.journal.length;
+/* v889 RETARGETED THIS ASSERTION; IT DID NOT DELETE IT. v889 moved the serious-trouble warning off the shop's own balance and
+   onto the owner's pocket: it now fires when the household cannot cover three months of the shop's burn, not when the shop's
+   capital runs low, because a catalogue shop's equity is its stock float (v575/v578) and said nothing about whether the man
+   could carry the shop. The capital-left sentence therefore no longer exists by design, and the promise it carried - a business
+   in serious trouble says so in words, with its money in its own unit - now rides on the line that replaced it. The fixture
+   puts the household short of cover, which is what serious trouble means under the new rule; the shop's own figures are the
+   same ones v674 set. */
+S.money.cash = 1500; /* 1.9 months of a 767 a month burn: serious trouble under the v889 cover rule */
 checkDistressAndDeath(S, shop, { net: -767 });
 /* recordJournal writes the newest entry first, so the line is found by text, not by position */
-const line = S.journal.map(j => j.text).find(t => /of its capital is left/.test(t));
+const line = S.journal.map(j => j.text).find(t => /has lost money \d+ months? in a row/.test(t));
 assert.ok(line, 'the serious-trouble line was written');
-assert.match(line, /only 279,829 GBP \([\d,]+ EGP\) of its capital is left/, 'the capital is printed in pounds with the household equivalent: ' + line);
-assert.ok(!/279,829 EGP/.test(line), 'and never with the household label on a pound balance');
-const home = Math.round(convertCurrency(279829, 'gbr', 'egy', S.year));
+assert.match(line, /has lost money 3 months in a row/, 'the warning names the run of losing months: ' + line);
+assert.match(line, /It is losing 767 GBP \([\d,]+ EGP\) a month/, 'the burn is printed in pounds with the household equivalent: ' + line);
+assert.ok(!/767 EGP/.test(line), 'and never with the household label on a pound balance');
+const home = Math.round(convertCurrency(767, 'gbr', 'egy', S.year));
 assert.ok(line.includes(home.toLocaleString('en-US')), 'the home figure is the conversion, not the pound figure relabelled: ' + home);
+assert.match(line, /your own money covers 2 months of it/, 'and says how long the owner can carry it: ' + line);
 
 /* the stake panel and the diary read the same string for the same figure */
 const stake = computeStakes(S).find(s => /Manchester/.test(s.title || ''));

@@ -709,7 +709,10 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      actually settled (the tax line above is the country's, and the engine's own tax call can differ by a bracket), and both
      figures the screen and the settlement use are written here, so no site recomputes them. */
   pl.shelfPaidFromMonth = 0;
-  pl.householdPaid = Math.round(Number(pl.net) || 0);
+  /* v889 - THE FIELD READS THE WAY THE MONEY WENT: what the household PUT IN, positive when he pays and zero when he does not.
+     It printed the month's net, so a shop losing 156,211 reported the household as paid -156,211 - the loss with the opposite
+     sign from the direction the money moved. The month's own net is already on the month. */
+  pl.householdPaid = Math.max(0, Math.round(-(Number(pl.net) || 0)));
   /* v2.17 — THE one place biz.repeatRate moves (0..1, 0.5 neutral):
      the share of customers who come back. Good staff pull it up and
      bad staff pull it down ((avgSkill/100 − 0.5) × 0.04); premium
@@ -919,7 +922,7 @@ export function computeBusinessMonthFull(S,biz,opts={}){const rngAtEntry=S&&type
   /* v578 - THE SHELF IS PAID FOR OUT OF THE MONTH THAT HAS FINALLY SETTLED, which is this point and no earlier: the fold does
      not know the month effects, the growth reinvestment, the country's tax or the receivables, and stock bought with any of
      those still wrong leaves the shop holding units the month never paid for. */
-  if(out&&settlesFromCatalog(biz.typeId)){try{const got=buyShelfFromMonth(S,biz,out.net)||{spent:0,units:0};const cap=Math.min(Math.max(0,Math.round(Number(got.spent)||0)),Math.max(0,Math.round(Number(out.net)||0)));out.shelfPaidFromMonth=cap;out.householdPaid=Math.round(Number(out.net)||0)-cap;if(got.units>0){out.stockOrder=out.stockOrder?{...out.stockOrder,units:Number(out.stockOrder.units||0)+got.units,cost:Math.round(Number(out.stockOrder.cost)||0)+Math.round(Number(got.spent)||0),paidFromMonth:cap}:{units:got.units,cost:Math.round(Number(got.spent)||0),paidFromMonth:cap,partial:true};}}catch(_){out.shelfPaidFromMonth=0;out.householdPaid=Math.round(Number(out.net)||0);}}
+  if(out&&settlesFromCatalog(biz.typeId)){try{const got=buyShelfFromMonth(S,biz,out.net)||{spent:0,units:0};const cap=Math.min(Math.max(0,Math.round(Number(got.spent)||0)),Math.max(0,Math.round(Number(out.net)||0)));out.shelfPaidFromMonth=cap;out.householdPaid=Math.max(0,Math.round(-((Number(out.net)||0)-cap)));if(got.units>0){out.stockOrder=out.stockOrder?{...out.stockOrder,units:Number(out.stockOrder.units||0)+got.units,cost:Math.round(Number(out.stockOrder.cost)||0)+Math.round(Number(got.spent)||0),paidFromMonth:cap}:{units:got.units,cost:Math.round(Number(got.spent)||0),paidFromMonth:cap,partial:true};}}catch(_){out.shelfPaidFromMonth=0;out.householdPaid=Math.round(Number(out.net)||0);}}
   /* v614 - THE SEASON AND THE WEATHER GET A NUMBER ONLY WHERE ONE CAN BE MEASURED, here, after the month has settled. */
   if(out&&out.variance&&out.variance.causes&&out.variance.causes.length&&!opts.varianceOff)out.varianceLines=priceVarianceLines(S,bizBefore,out,rngAtEntry,opts);
   /* v784 - the shelf's month as facts (businessEngine shelfMonthFactsV784); read off the settled month, moves no money */

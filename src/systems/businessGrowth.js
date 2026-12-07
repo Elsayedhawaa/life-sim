@@ -508,27 +508,48 @@ export function checkDistressAndDeath(S, biz, pl) {
   }
   if (net === 0) return { died: false, stage: Number(biz.distressStage) || 0, streak };
   /* A losing month. */
+  /* v889 - THE MAN BEHIND THE SHOP DECIDES, NOT THE SHOP'S BALANCE (parent ruling, 7 Dec 2026). This killed a business the
+     moment its own equity went to zero, and on a catalogue shop that equity is its STOCK FLOAT (v575/v578: the shelf and the
+     stock that left it, with the month's net paid by the household), so it said nothing about whether the owner could carry the
+     shop. Measured Egypt Cairo retail, seed 11, full time self, 6bn in household cash and no debt: the 750 m2 shop died in
+     month two with equity -565,002 because its month lost 541,329 against 500,000 of capital, while the household had paid
+     every penny of those losses and was never asked. The same fixture at 250 m2 and 500 m2 did not die, and GBR 750 died in
+     month five and Germany 750 in month five - the rule fires wherever one month's loss is bigger than the shop's own capital,
+     which is a fact about the capital, not about the man.
+     The burn is what the household has to find each month to keep the shop open; the cover is how many months of it the
+     household could pay. Stage 1 under three months of cover, stage 2 under one, and the shop closes only when the household
+     cannot cover the month at all - no silent verdict, and no death for a player who is solvent. */
+  const burn = Math.max(0, -net);
+  const householdCash = Math.max(0, Number(S.money && S.money.cash) || 0);
+  const coverMonths = burn > 0 ? householdCash / burn : Infinity;
+  biz.distressBurn = Math.round(burn);
+  biz.distressCoverMonths = Number.isFinite(coverMonths) ? Math.round(coverMonths * 10) / 10 : null;
+  biz.distressCoverCost = Math.round(burn);
+  if (burn > 0 && coverMonths <= 0) {
+    /* v889 - THE CAUSE SAYS WHAT HAPPENED UNDER THIS RULE. distressCause still spoke of capital being eaten, which is the old
+       rule's story; the shop closed because the household had nothing left to cover the month, and that is what it says. */
+    const cause = `your money could not cover the ${businessOwnMoney(S, biz, burn)} a month it was losing`;
+    const killed = killBusiness(S, biz, cause);
+    return { died: true, cause, stage: 2, streak, ...killed };
+  }
   const equity = businessEquity(biz);
   const totalIn = Number(biz.totalCapitalIn ?? biz.capitalInvested) || 0;
   const debt = Number(biz.debtLocal) || 0;
   const debtUnpayable = debt > 0 && debt >= totalIn;
-  if ((equity <= 0 || debtUnpayable)) {
-    const cause = distressCause(S, biz, pl);
-    const killed = killBusiness(S, biz, cause);
-    return { died: true, cause, stage: Number(biz.distressStage) || 0, streak, ...killed };
-  }
-  if (streak >= DISTRESS_STAGE2_LOSING_MONTHS || equity < totalIn * DISTRESS_STAGE2_EQUITY_SHARE) {
+  if (burn > 0 && coverMonths < 1) {
     if ((biz.distressStage || 0) < 2) {
       biz.distressStage = 2;
       const cause = distressCause(S, biz, pl);
-      recordJournal(S, `${biz.name} is in serious trouble, ${cause}. It has lost money ${streak} month${streak === 1 ? '' : 's'} in a row and only ${businessOwnMoney(S, biz, Math.max(0, equity))} of its capital is left. Put more money in, cut costs, sell it, or close it now. If the losses go on, it will close on its own and the staff will lose their jobs.`, 'money');
+      recordJournal(S, `${biz.name} is in serious trouble, ${cause}. It is losing ${businessOwnMoney(S, biz, burn)} a month and your own money covers ${biz.distressCoverMonths === null ? 'none of it' : `${biz.distressCoverMonths} month${biz.distressCoverMonths === 1 ? '' : 's'} of it`}. Clearing it takes ${businessOwnMoney(S, biz, burn)} a month: put money in, cut costs, sell it, or close it now. If nothing changes it will close when your money cannot cover a month.`, 'money');
     }
     return { died: false, stage: 2, streak };
   }
-  if (streak >= DISTRESS_STAGE1_LOSING_MONTHS) {
+  /* v889 - STAGE 1 FIRES ON THE COVER, NOT ON A STREAK. Three months of cover is the first warning; it used to need a run of
+     losing months, so a shop that had just started losing got no word at all until the money was nearly gone. */
+  if (burn > 0 && coverMonths < 3) {
     if ((biz.distressStage || 0) < 1) {
       biz.distressStage = 1;
-      recordJournal(S, `${biz.name} has lost money ${streak} months in a row. It is at risk, if the losses go on, the capital will run out and the business will close. Cut costs, change the prices, or put money in.`, 'money');
+      recordJournal(S, `${biz.name} has lost money ${streak} month${streak === 1 ? '' : 's'} in a row. It is losing ${businessOwnMoney(S, biz, burn)} a month and your own money covers ${biz.distressCoverMonths === null ? 'none of it' : `${biz.distressCoverMonths} month${biz.distressCoverMonths === 1 ? '' : 's'} of it`}. Cut costs, change the prices, or put money in before that runs out.`, 'money');
     }
     return { died: false, stage: 1, streak };
   }

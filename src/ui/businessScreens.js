@@ -345,6 +345,29 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
   const country = biz.country || S.country;
   const place = biz.premises?.unitId ? (biz.premises.district || biz.premises.label || '') : (biz.premises?.district || '');
   const meta = [getCountry(country).name, biz.city || '', place, biz.isBranch ? 'Branch' : `Level ${biz.level}${Number.isFinite(cap) ? `/${cap}` : ''}`].filter(Boolean).join(' · ');
+  /* v889 - A SHOP THAT IS DYING SAYS SO, IN WORDS, BEFORE IT DIES (parent ruling, 7 Dec 2026). The stage warnings existed only
+     as journal lines and a shop that fell through zero in one month got none of them; nothing on any card read the stage at
+     all. The three figures are the ones the rule is built on, the same three for every business in every country: the stage,
+     the months of cover the household has at this month's burn, and what it takes each month to clear it. Nothing here is a
+     new figure - checkDistressAndDeath writes all three on the business - and nothing prints for a shop that is making money
+     or is not in trouble. */
+  /* v889 - ONE ANSWER TO "HOW LONG HAVE I GOT". The tile read businessRunway, which is the SHOP'S OWN CAPITAL over the shop's
+     loss (businessGrowth.js:676), while the note above it reads the household's cover - the figure the death rule acts on. On
+     the measured Cairo 250 they read 3 months and 0.8 months on the same card, and the tile did not move when the household's
+     cash moved from 400,000 to 120,000 because it was never reading his cash at all. The cover owns the question; the tile
+     reads it, under a name that says what it is. businessRunway still answers its own question elsewhere (the runway text and
+     the stake panel), and it is no longer printed beside the cover as a second opinion about the same thing. */
+  const distressNote = (() => {
+    if (biz.dead) return '';
+    const stage = Number(biz.distressStage) || 0;
+    const cover = biz.distressCoverMonths;
+    const cost = Math.round(Number(biz.distressCoverCost) || 0);
+    if (stage < 1 && !(typeof cover === 'number' && cover < 3)) return '';
+    const book = biz.figuresCurrency || biz.country || country;
+    const coverWords = typeof cover === 'number' ? `${cover} month${cover === 1 ? '' : 's'}` : 'none';
+    const what = stage >= 2 ? 'This business is close to closing' : 'This business is losing money faster than you can carry it';
+    return `<div class="bd-note"><strong>${esc(what)}.</strong> It loses ${money(S, cost, book)} a month, your money covers ${esc(coverWords)} of it, and clearing it takes ${money(S, cost, book)} a month. If nothing changes it closes when your money cannot cover a month.</div>`;
+  })();
   /* A MONTH CARD NAMES ITS MONTH. "70 months of money" beside a losing month is a countdown nobody asked for and it was
      printed on branches whose loss the parent covers; the card says what the month did and the Money desk keeps the
      countdown under its own label. Sign and colour come from the same field, net.net. */
@@ -389,6 +412,7 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
       : area.startsWith('more') ? moreHtml(S, biz, area)
       : overviewHtml(S, biz, net, pl, hasPL, rw, managed));
   return `<div class="bd">
+    ${distressNote}
     <div class="bd-head">
       <button class="bd-back" data-action="biz-back" aria-label="All businesses">‹ Portfolio</button>
       <h2>${esc(businessLineLabel(biz))}</h2>
@@ -628,7 +652,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
       ${tile('Takings', money(S, net.revenue, country))}
       ${tile('Costs', cost(S, net.costs, country))}
       ${tile('Tax', cost(S, net.tax, country))}
-      ${tile(rw.losing ? 'Cash runway' : 'Kept', rw.losing ? (rw.months === null ? '—' : `${num(rw.months)} month${rw.months === 1 ? '' : 's'}`) : money(S, net.net, country), rw.losing ? (rw.months !== null && rw.months <= 6 ? 'neg' : '') : 'pos')}
+      ${tile(rw.losing ? 'Cover at this loss' : 'Kept', rw.losing ? ((typeof biz.distressCoverMonths === 'number' ? `${biz.distressCoverMonths} month${biz.distressCoverMonths === 1 ? '' : 's'}` : '—')) : money(S, net.net, country), rw.losing ? ((typeof biz.distressCoverMonths === 'number' && biz.distressCoverMonths <= 6) ? 'neg' : '') : 'pos')}
     </div>` : `<div class="bd-empty">The first month settles when this month ends</div>`;
   const stockOut = pl && Array.isArray(pl.items) && pl.items.length && (Number(pl.revenue) || 0) === 0;
   /* v572 - AN EMPTY SHELF IS A MONTH OF NOTHING, SAID BEFORE THE MONTH RUNS. The warning used to arrive as "nothing sold
@@ -853,7 +877,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
      with nothing kept for stock carried the same figure twice in one row of tiles. The runway and the stock tile stay as
      they are; with three tiles the last one takes the full width, so nothing is left where a figure used to be. */
   const keptTile = rw.losing
-    ? tile('Cash runway', rw.months === null ? '—' : `${num(rw.months)} month${rw.months === 1 ? '' : 's'}`, rw.months !== null && rw.months <= 6 ? 'neg' : '')
+    ? tile('Cover at this loss', (typeof biz.distressCoverMonths === 'number' ? `${biz.distressCoverMonths} month${biz.distressCoverMonths === 1 ? '' : 's'}` : '—'), (typeof biz.distressCoverMonths === 'number' && biz.distressCoverMonths <= 6) ? 'neg' : '')
     : (Math.round(keep) !== Math.round(profit) ? tile(keep < 0 ? 'Kept for stock' : 'Kept', signed(S, keep, country), keep < 0 ? 'neg' : 'pos') : '');
   return `${fundHtml}
     <div class="bd-tiles${keptTile ? '' : ' bd-tiles-3'}">
