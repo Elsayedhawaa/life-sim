@@ -12,6 +12,7 @@ import { MONTH_NAMES } from '../core/schema.js';
 import {
   landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, tenantSearchFor, tenantCandidateList, tenantPayNeededNative, TENANT_MAX_RENT_SHARE, marketStateFor, voidMonthCostLocal, voidMonthCostPriced, homeSaleQuote, depositAtSigning, tenancyOverLine, rentAffordability,
   leaseRenewalDeadline, tenantArrearsLocal, tenancyArrearsPaceLocal, arrearsUnaccountedClause, effectiveMonthlyRentLocal } from '../systems/propertyLandlord.js';
+import { tenantHireCandidates, tenantShopJob } from '../systems/tenantShopHiring.js';
 
 /* v676aq - NO BARE MULTIPLIER ON A PLAYER'S SCREEN. The card printed "Rents Falling (×0.88)" and the chart labelled its
    points "×1.11": a multiplier is how the engine holds a factor, not something a player can act on. The same figure is
@@ -324,6 +325,12 @@ function renderTenantCardHtml(S, prop) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-find-tenant" data-id="${esc(prop.id)}"${(!afford.affordable || st?.status==='pending' || searching) ? ' disabled' : ''}>${searching ? 'Candidates below' : 'Find a tenant now'}</button>`);
   }
   if (t && t.jobLost && !t.eviction) {
+    /* v676ci - HIS OWN SHOP CAN TAKE HER. Same city, the shop's own going wage, one button: the tenancy and the business are
+       two things he already owns, and this is where they meet. */
+    for (const c of tenantHireCandidates(S, prop)) {
+      const wageLocal = Math.round(convertCurrency(c.wageNative, prop.country || S.country, S.country, S.year));
+      actions.push(`<button class="btn btn-sm" data-action="tenant-hire-at-shop" data-id="${esc(prop.id)}" data-biz="${esc(c.biz.id)}">Hire them at ${esc(c.biz.name)} (${esc(formatMoney(wageLocal, S.country))} a month)</button>`);
+    }
     actions.push(`<button class="btn btn-sm" data-action="landlord-give-time" data-id="${esc(prop.id)}">Give them 3 months to find work</button>`);
     actions.push(`<button class="btn btn-sm" data-action="landlord-evict" data-id="${esc(prop.id)}">Start eviction (${esc(formatMoney(Math.round(sum.rentLocal * law.costRentMonths), S.country))}, ${law.noticeMonths + law.courtMonths} months)</button>`);
   }

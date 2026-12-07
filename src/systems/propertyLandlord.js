@@ -51,6 +51,8 @@ import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor } from '../d
 import { EMPLOYERS } from '../data/institutions.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { TITLE_TO_BOARD, boardWageFor, boardWageForRung } from './personIncome.js';
+/* v676ci - a tenant who works at one of his shops: the job ends when the tenancy does. */
+import { releaseTenantShopJob } from './tenantShopHiring.js';
 import {
   evictionLawFor, DAMAGE_TYPES, MARKET_STATES, MARKET_CYCLE_LENGTH, TENANT_JOB_TITLES
 } from '../data/propertyLandlordData.js';
@@ -1020,6 +1022,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       L.deposit.returnedLocal = remainder;
       L.deposit.keptLocal = covered;
       recordJournal(S, `The court evicted ${t.name} from ${prop.name} after ${t.eviction.months} months. The deposit covered ${formatMoney(covered, S.country)} of the ${formatMoney(arrears, S.country)} owed in rent; the ${formatMoney(Math.max(0, arrears - covered), S.country)} left stays on your books as money ${t.name} owes you. The ${homeNoun(prop)} is empty. Find a new tenant.`, 'money');
+      releaseTenantShopJob(S, prop, t); /* v676ci - the shop stops paying her when the tenancy ends */
       L.tenant = null;
       L.voidMonths = 0;
       L.lease = { termMonths: 12, monthsLeft: 12, count: L.lease.count, renewalOffered: false };
@@ -1028,7 +1031,9 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
   }
 
   /* --- Job loss: the tenant stops being able to pay. --- */
-  if (!t.jobLost && rand(S) < 0.015) {
+  /* v676ci - A JOB AT HIS OWN SHOP IS NOT LOST TO A DICE ROLL. The roll would zero her pay and leave her staff row on the
+     payroll, two writers for one employment. That job ends when he ends it, or when the tenancy does. */
+  if (!t.jobLost && !t.hiredShopId && rand(S) < 0.015) {
     t.jobLost = true;
     t.graceMonthsLeft = 0;
     const person = S.people?.[t.personId];
@@ -2062,6 +2067,7 @@ export function endTenancy(S, prop, reason = 'left') {
   const deductible = Math.min(total,depositLocal);
   const remainder = Math.max(0,depositLocal-deductible);
   for(const d of L.damage||[])if(d.tenantCaused&&(d.status==='open'||d.status==='ignored')){d.tenantCaused=false;d.previousTenantDamage=true;}
+  releaseTenantShopJob(S, prop, t); /* v676ci - a tenancy that ends takes the job at his shop with it */
   L.tenant = null;
   L.voidMonths = 0;
   L.lease = { termMonths: 12, monthsLeft: 12, count: L.lease.count, renewalOffered: false };

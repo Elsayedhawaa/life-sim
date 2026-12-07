@@ -261,6 +261,8 @@ import {
   ensureTenancyReceivable,
   tenantArrearsLocal
 } from './systems/propertyLandlord.js';
+/* v676ci - a tenant out of work can take a job at his own shop in that city. */
+import { hireTenantAtShop, letTenantGoFromShop } from './systems/tenantShopHiring.js';
 import {
   buyCompoundOrDistrictUnit,
   upgradePropertyFinishing,
@@ -1235,6 +1237,16 @@ if (typeof document !== 'undefined') {
 
     if (action === 'landlord-give-time') {
       handleActionResult(giveTenantTime(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'tenant-hire-at-shop') {
+      handleActionResult(hireTenantAtShop(S, btn.dataset.id, btn.dataset.biz));
+      return;
+    }
+
+    if (action === 'tenant-leave-shop') {
+      handleActionResult(letTenantGoFromShop(S, btn.dataset.biz, btn.dataset.prop));
       return;
     }
 

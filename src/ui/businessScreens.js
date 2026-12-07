@@ -998,6 +998,7 @@ function teamHtml(S, biz, pl) {
   const roster = staff.map(e => `<div class="bd-person" data-action="biz-employee" data-biz="${esc(biz.id)}" data-staff="${esc(e.id)}" data-open="1">
       <span><strong>${esc(e.name)}</strong><small>${esc(e.role || 'staff')} · skill ${num(e.skill)} · ${num(e.hoursPerWeek || 40)} h</small></span>
       <span class="bd-person-pay">${money(S, e.wageLocal, country)}</span>
+      ${e.fromTenancyPropId ? `<button class="btn btn-sm" data-action="tenant-leave-shop" data-biz="${esc(biz.id)}" data-prop="${esc(e.fromTenancyPropId)}">Let them go</button>` : ''}
       <i class="bd-chev">›</i>
     </div>`).join('');
   /* The tier buttons only exist where the engine takes one: an item-catalogue company with a ledger hires at a named
