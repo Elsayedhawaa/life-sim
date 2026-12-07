@@ -2857,7 +2857,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${districtRows}` : ''}
     ${sectionHead(pmSettled ? 'The month that settled' : `The month · ${monthHeadingWay}`)}
     ${pmSettled ? `<div class="bd-note">The same month its card carries, line for line.</div>`
-      : (pm ? `<div class="bd-note">As it opens, ${monthWayPhrase}: the first month's takings and costs, before any month of this one has settled. Its card reads a month once one has.</div>` : '')}
+      : (pm ? `<div class="bd-note">${launchMonthNoteText({ mode: headlineWay.mode, runBy: headlineWay.runBy })}</div>` : '')}
     ${pm ? districtMonth : opens(headMonth)}`}
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
     ${owned.map(b => { const bm = monthOf(S, b).net; return `<button class="bd-biz" data-action="biz-open" data-biz="${esc(b.id)}">
@@ -2938,9 +2938,23 @@ export function renderLaunchScreen(S, bp, uiState) {
    and settle its own month, so it was a different shop from the one the button opens the moment the launch's stock rule moved:
    the card could quote one first month and the press settle another. It now asks launchDryRun for exactly the call the button
    makes in that district, with the stock that call measured, and hands back the month that call settles. */
+/* v867 - THE NOTE ABOVE THE MONTH ROWS HAS ONE WRITER. The screen prints this and a test that checks the wording reads it
+   here, so the words cannot drift into two copies: the test carried its own copy of the sentence and tripped the moment the
+   note learned to say which way the month is priced. */
+export function launchMonthNoteText({ mode = 'full_time', runBy = 'self' } = {}) {
+  const words = runBy === 'manager' ? 'manager-run' : (mode === 'part_time' ? 'part-time' : 'full-time');
+  const phrase = runBy === 'manager' ? 'manager-run' : `${words} with you running it`;
+  return `As it opens, ${phrase}: the first month's takings and costs, before any month of this one has settled. Its card reads a month once one has.`;
+}
 export function launchPreviewMonth(S, typeId, district, opts = {}) {
   try {
-    const quote = launchDistrictQuote(S, typeId, district, S.city);
+    /* v867 - THE PLAN PRICES THE STREET THE CARD NAMES. This priced the catalogue's default unit whenever no district was
+       passed, so the plan's Rent row printed 2,655 while the card, which resolves a default street, printed 1,575 for the same
+       shop on the same save. The default street is resolved here the same way the card resolves it (defaultLaunchDistrict,
+       the first street the card lists), so the plan's month and the card's month are one month and the test that compares them
+       has nothing to compare but agreement. */
+    const street = district || defaultLaunchDistrict(S, typeId);
+    const quote = launchDistrictQuote(S, typeId, street, S.city);
     /* the unit the card quotes, or the one the caller names: the launch screen quotes the cheapest legal unit in the district,
        and a caller that has already picked a bigger one (a test, or a future size row) prices that one through this same path */
     const unitId = opts.unitId || quote.unitId;
@@ -2948,7 +2962,7 @@ export function launchPreviewMonth(S, typeId, district, opts = {}) {
     const bp = findVentureRow(S, typeId) || { id: typeId };
     const dry = launchDryRun(S, bp, {
       ...opts,
-      district: district || null,
+      district: street || null,
       unitId,
       unitLabel: opts.unitLabel || (quote.unit && quote.unit.label) || '',
       unitRent: Number(opts.unitRent) > 0 ? Number(opts.unitRent) : quote.rent,

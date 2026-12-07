@@ -30,7 +30,8 @@ const bill = rowsOf(html, 'The month');
 assert.ok(bill.length > 3, 'the month section prints rows: ' + JSON.stringify(bill));
 const total = bill.find(r => r.label === 'First month');
 assert.ok(total, 'the month prints its total: ' + JSON.stringify(bill.map(r => r.label)));
-assert.match(html.replace(/<[^>]+>/g, ' '), /As it opens: the first month/, 'a month that has not traded says it is the month as it opens');
+/* the wording has one source in the screen, so this reads it there instead of carrying its own copy of the sentence */
+assert.ok(html.replace(/<[^>]+>/g, ' ').includes(B.launchMonthNoteText()), 'a month that has not traded says it is the month as it opens');
 const costRows = bill.filter(r => !/^(Takings|First month|Steady month|Stock ordered|Kept in the shop for stock)$/.test(r.label));
 const pm = (() => {
   const q = B.launchPreviewMonth(S, 'cafe', null, { mode: 'full_time', runBy: 'self' });
