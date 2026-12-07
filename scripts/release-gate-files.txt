@@ -32,10 +32,12 @@ housing-who-lives.test.js
 p4-staff-hire-line.test.js
 statutory-min-wage.test.js
 supermarket-staff.test.js
+tab-title-plain-words.test.js
 tech-arrears-line.test.js
 tech-reserve-pocket.test.js
 tech-startup.test.js
 tenant-arrears-ceiling-first-settle.test.js
+trips-no-home-destination.test.js
 tur-min-wage-tax-exemption.test.js
 v221-brand-currency-and-cafe-margin.test.js
 v221-business-events-need-trading.test.js
