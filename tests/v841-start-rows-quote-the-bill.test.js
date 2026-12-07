@@ -104,10 +104,13 @@ for (const job of [false, true]) {
   const note = (html.match(/No street picked:[^<]*/) || [])[0] || '';
   assert.ok(note, 'the card says what the default door costs');
   assert.ok(note.includes(def.toLocaleString('en-US')), `the note names the default rent ${def}: "${note}"`);
+  /* v841 (third commit): the note names the unit and the floor, the rent charged, and what doing nothing costs against the
+     cheapest street. It no longer prints the range, so this pins the words it prints now. */
+  assert.ok(note.includes('Small shop'), `the note names the unit: "${note}"`);
+  assert.ok(note.includes('45 m2'), `the note names the floor: "${note}"`);
   assert.ok(note.includes(cheap.rent.toLocaleString('en-US')), `the note names the cheapest street's rent ${cheap.rent}: "${note}"`);
-  assert.ok(note.includes(dear.rent.toLocaleString('en-US')), `the note names the dearest street's rent ${dear.rent}: "${note}"`);
   assert.ok(note.includes(cheap.district), `the note names the street that saves: "${note}"`);
-  assert.ok(note.includes((def - cheap.rent).toLocaleString('en-US')), `the note says how much it saves (${def - cheap.rent}): "${note}"`);
+  assert.ok(note.includes((def - cheap.rent).toLocaleString('en-US')), `the note says what doing nothing costs (${def - cheap.rent}): "${note}"`);
   /* The note's numbers are the card's own rents, not a second estimate. */
   for (const u of units) {
     const q = launchDistrictQuote(S, 'cafe', u.district, S.city);

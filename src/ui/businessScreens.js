@@ -2267,8 +2267,27 @@ function launchWayFor(ev, mgrFirst) {
 /* THE ROW'S OWN DRY RUN. One press, on a throwaway copy, with the way the card would open it: the bill is the ledger's total,
    which is what the press takes, and the months are the ones that press settles. A company is priced the same way but prints
    no month, because a staged company sells nothing until it is fitted out and opened. */
+/* THE DOOR THE CARD WILL PRICE, resolved once so the row and the card price the same one. The card has always chosen a
+   default district (the first rented unit's district in this city, businessEngine.js v581) and priced that street; the row
+   priced the venture with no district at all. The figures agreed while both months ran on the save's live dice; v843 seeds
+   the priced month from the district and the unit, so the two stopped agreeing (E-commerce store: row -84,883 against the
+   card's -86,916). One resolver, both surfaces. */
+function launchDoorFor(S, bp, pickedDistrict) {
+  const company = isCompanyVenture(bp);
+  const defaultDistrict = (!pickedDistrict && !company)
+    ? (((listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }) || []).filter(u => u.kind === 'rented')[0] || {}).district || null)
+    : null;
+  const district = pickedDistrict || defaultDistrict;
+  const quote = company ? { ok: false, rows: [] } : launchDistrictQuote(S, bp.id, district, S.city);
+  const usable = !company && (quote.ok || quote.usable);
+  return { district, quote, usable };
+}
+
 function startRowFacts(S, bp, ev) {
-  const proj = openingProjection(S, bp, 0, { ...launchWayFor(ev, null) });
+  const door = launchDoorFor(S, bp, null);
+  const proj = openingProjection(S, bp, 0, door.usable
+    ? { district: door.district, unitId: door.quote.unitId, unitLabel: door.quote.unit && door.quote.unit.label, unitRent: door.quote.rent, unitCondition: 90, ...launchWayFor(ev, null) }
+    : { ...launchWayFor(ev, null) });
   const cost = Number(proj && proj.ledgerCost) > 0 ? Math.round(Number(proj.ledgerCost)) : Math.round(Number(proj && proj.cost) || 0);
   return { cost, first: (proj && proj.pl) || null, steady: (proj && proj.steady) || null };
 }
@@ -2434,11 +2453,9 @@ export function renderLaunchScreen(S, bp, uiState) {
      unit of the venture in this city, businessEngine.js v581) and the shop trades in that unit's district. The card prices
      that district, so the card and the shop it opens are one shop. */
   const pickedDistrict = (uiState && uiState[`bizLaunchDistrict_${bp.id}`]) || null;
-  const defaultDistrict = !pickedDistrict && !company
-    ? (((listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }) || []).filter(u => u.kind === 'rented')[0] || {}).district || null)
-    : null;
-  const launchDistrict = pickedDistrict || defaultDistrict;
-  const districtQuote = company ? { ok: false, rows: [] } : launchDistrictQuote(S, bp.id, launchDistrict, S.city);
+  const door = launchDoorFor(S, bp, pickedDistrict);
+  const launchDistrict = door.district;
+  const districtQuote = door.quote;
   /* v573 - THE CARD ASKS THE SETTLE, TWICE. The month at the top is the month the engine settles for the shop as he opens
      it; each district row is the same settle with the counter hired to serve that district's own door, and it says how many
      people that takes. No arithmetic is copied onto this screen. */
@@ -2449,7 +2466,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   const mgrFirst = !company ? (mgrPicked || (launchManagers(S, ev)[0] || null)) : null;
   const headlineWay = launchWayFor(ev, mgrFirst);
   /* A COUNTRY WITH NO DISTRICT TABLE STILL OPENS IN A UNIT: the quote has the unit, its rent and the payroll (ok is false only because there are no district rows), so the card prices the shop the press opens instead of falling back to a second estimate. */
-  const quoteUsable = !company && (districtQuote.ok || districtQuote.usable);
+  const quoteUsable = door.usable;
   /* v836 - ONE DRY RUN FOR THE BILL AND THE MONTH. The press's own call, with the button's own options, settled once: the bill,
      the first month and the stock all come off the same shop, so the card cannot quote a month the press does not charge. */
   const openProj = openingProjection(S, bp, 0, quoteUsable
@@ -2515,7 +2532,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     const lines = [
       stock ? `First stock: ${money(S, stock, country)}` : '',
       hires ? `Hiring the team: ${money(S, hires, country)} for ${who} ${who === 1 ? 'person' : 'people'}. The month's Payroll below is all ${who}.` : '',
-      rent ? `First month's rent: ${money(S, rent, country)}${company && openProj.unitLabel ? ` for ${esc(openProj.unitLabel)}` : ''}` : '',
+      rent ? `First month's rent: ${money(S, rent, country)} for ${esc(openProj.unitLabel || (openProj.biz && openProj.biz.premises && openProj.biz.premises.label) || 'the unit')}${Number(openProj.biz && openProj.biz.premises && openProj.biz.premises.areaM2) > 0 ? `, ${num(openProj.biz.premises.areaM2)} m2` : ''}` : '',
       capital ? `The capital it holds: ${money(S, capital, country)}` : ''
     ].filter(Boolean);
     if (!lines.length) return '';
@@ -2579,28 +2596,34 @@ export function renderLaunchScreen(S, bp, uiState) {
   })();
   const pmSettled = !!settledPL;
   const runsNow = pmSettled;
-  /* v841 - DOING NOTHING IS NOT THE CHEAP CHOICE. With no street picked the card prices the engine's default door, which rents
-     an average street and, on the Cairo shop, costs more than every street the card lists. A player who picks nothing was
-     being charged the dearest door in silence. The note states what the default rents for and what the streets ask, priced by
-     the same unit writer the picked district's rent comes from, and it disappears the moment a street is picked. */
+  /* v841 - DOING NOTHING IS NOT THE CHEAP CHOICE, AND THE CARD SAYS WHICH DOOR IT IS.
+     With no street picked the card prices the engine's default door. On the shop catalogue that is the city's base rent,
+     which is dearer than every street the card lists; on the household-goods floor it is the dearest street outright
+     (321,500 for the 250 m2 neighbourhood shop, where Nasr City is 152,500). A player who picks nothing was being charged
+     the dearest door in silence, and nothing on the card said which unit he was getting. The note now reads the rent the
+     press actually charges (the dry run's own premises rent), prices every street the city has through launchUnitFor, the
+     same writer that charges the picked street, and names the unit and its floor. */
   const districtDefaultNote = (() => {
     if (company || runsNow || launchDistrict) return '';
-    const rows = (districtQuote && Array.isArray(districtQuote.rows)) ? districtQuote.rows : [];
-    if (!rows.length) return '';
-    const def = Math.round(Number(districtQuote.rent) || 0);
+    const prem = (openProj && openProj.biz && openProj.biz.premises) || null;
+    const def = Math.round(Number((openProj && openProj.rent) || (prem && prem.monthlyRentLocal) || 0));
     if (!(def > 0)) return '';
-    const priced = rows.map(r => {
-      const u = launchUnitFor(S, bp.id, r.district, S.city);
-      return { district: r.district, rent: Math.round(Number(u && u.monthlyRentLocal) || 0) };
+    const streets = (districtsForCity(S.city, S.country) || []).map(d => {
+      const u = launchUnitFor(S, bp.id, d, S.city);
+      return { district: String(d), rent: Math.round(Number(u && u.monthlyRentLocal) || 0) };
     }).filter(x => x.rent > 0);
-    if (!priced.length) return '';
-    const cheap = priced.reduce((a, b) => (b.rent < a.rent ? b : a));
-    const dear = priced.reduce((a, b) => (b.rent > a.rent ? b : a));
+    const unitWords = prem && prem.label
+      ? `the ${esc(prem.label)}${Number(prem.areaM2) > 0 ? `, ${num(prem.areaM2)} m2` : ''}`
+      : 'the unit it opens in';
+    if (!streets.length) return `<div class="bd-note">No street picked: this shop opens in ${unitWords} at ${money(S, def, country)} a month in rent.</div>`;
+    const cheap = streets.reduce((a, b) => (b.rent < a.rent ? b : a));
+    const dear = streets.reduce((a, b) => (b.rent > a.rent ? b : a));
     const save = def - cheap.rent;
-    const street = priced.length === 1
-      ? `The one street on the card rents for ${money(S, cheap.rent, country)} a month.`
-      : `The streets on the card rent for ${money(S, cheap.rent, country)} (${esc(cheap.district)}) to ${money(S, dear.rent, country)} (${esc(dear.district)})`;
-    return `<div class="bd-note">No street picked: this month rents an average street at ${money(S, def, country)} a month. ${street}${save > 0 ? `, so picking ${esc(cheap.district)} saves you ${money(S, save, country)} a month.` : '.'}</div>`;
+    const standing = def >= dear.rent ? ', the dearest street in the city' : '';
+    const tail = save > 0
+      ? ` Doing nothing costs ${money(S, save, country)} a month more than ${esc(cheap.district)}, at ${money(S, cheap.rent, country)}.`
+      : ` ${esc(cheap.district)} is the cheapest at ${money(S, cheap.rent, country)} a month.`;
+    return `<div class="bd-note">No street picked: this shop opens in ${unitWords} at ${money(S, def, country)} a month in rent${standing}.${tail}</div>`;
   })();
   const pm = settledPL || (preview && preview.pl ? preview.pl : null);
   /* v836 - THE STEADY MONTH IS A PROJECTION AND SAYS SO. It is the month the shop settles into (forecastSteadyMonth, the same
@@ -2700,8 +2723,8 @@ export function renderLaunchScreen(S, bp, uiState) {
     </div>`;
     })()}
     ${runsNow || !openKnown ? '' : openPartsNote}
+    ${(!company && districtDefaultNote) ? districtDefaultNote : ''}
     ${company ? '' : `${(districtRows && !runsNow) ? `${sectionHead('Where it trades')}
-    ${districtDefaultNote}
     ${districtRows}` : ''}
     ${sectionHead(pmSettled ? 'The month that settled' : 'The month')}
     ${pmSettled ? `<div class="bd-note">The same month its card carries, line for line.</div>`
