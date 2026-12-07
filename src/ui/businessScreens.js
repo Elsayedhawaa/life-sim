@@ -2558,6 +2558,15 @@ export function renderLaunchScreen(S, bp, uiState) {
   const mgrPicked = (uiState && uiState[`bizLaunchMgr_${bp.id}`]) || null;
   const mgrFirst = !company ? (mgrPicked || (launchManagers(S, ev)[0] || null)) : null;
   const headlineWay = launchWayFor(ev, mgrFirst);
+  /* v866 - THE MONTH SAYS WHICH WAY IT IS PRICED. The table is priced for whichever way prices first - full-time with him
+     running it whenever his week has room, part-time when it does not, a manager's month when neither - and the way was
+     printed only in the row labels below the table. A reader who stopped at the table could not tell which way he was looking
+     at, and comparing two modes by accident is the mistake this card exists to prevent. The heading carries the way in the
+     same words the rows use, and the note above the rows opens with it. */
+  const monthWayWords = headlineWay.runBy === 'manager' ? 'manager-run' : (headlineWay.mode === 'part_time' ? 'part-time' : 'full-time');
+  const monthWayPhrase = headlineWay.runBy === 'manager' ? 'manager-run' : `${monthWayWords} with you running it`;
+  /* the heading carries the way in the words the rows use, and says who runs it where a person does */
+  const monthHeadingWay = headlineWay.runBy === 'manager' ? 'manager-run' : `${monthWayWords}, you run it`;
   /* A COUNTRY WITH NO DISTRICT TABLE STILL OPENS IN A UNIT: the quote has the unit, its rent and the payroll (ok is false only because there are no district rows), so the card prices the shop the press opens instead of falling back to a second estimate. */
   const quoteUsable = door.usable;
   /* v836 - ONE DRY RUN FOR THE BILL AND THE MONTH. The press's own call, with the button's own options, settled once: the bill,
@@ -2846,9 +2855,9 @@ export function renderLaunchScreen(S, bp, uiState) {
     ${(!company && districtDefaultNote) ? districtDefaultNote : ''}
     ${company ? '' : `${(districtRows && !runsNow) ? `${sectionHead('Where it trades')}
     ${districtRows}` : ''}
-    ${sectionHead(pmSettled ? 'The month that settled' : 'The month')}
+    ${sectionHead(pmSettled ? 'The month that settled' : `The month · ${monthHeadingWay}`)}
     ${pmSettled ? `<div class="bd-note">The same month its card carries, line for line.</div>`
-      : (pm ? `<div class="bd-note">As it opens: the first month's takings and costs, before any month of this one has settled. Its card reads a month once one has.</div>` : '')}
+      : (pm ? `<div class="bd-note">As it opens, ${monthWayPhrase}: the first month's takings and costs, before any month of this one has settled. Its card reads a month once one has.</div>` : '')}
     ${pm ? districtMonth : opens(headMonth)}`}
     ${owned.length ? `${sectionHead(owned.length === 1 ? 'You run this one already' : 'You run these already')}
     ${owned.map(b => { const bm = monthOf(S, b).net; return `<button class="bd-biz" data-action="biz-open" data-biz="${esc(b.id)}">
