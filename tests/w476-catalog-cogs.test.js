@@ -67,15 +67,36 @@ assert.ok(def.every(p => p.goods > 0), 'the cafe charges goods in every month');
    survives is the one this file is named for: a cheaper price never sells FEWER units, its goods cost never falls, and where the
    shop does have room it sells more. The strict direction is exercised below, coming down from the dearer latte to the default,
    which is a move the counter can still serve. */
+/* v836 - THE PRICE RESPONSE IS READ ON THE ITEM THE PRICE WAS MOVED ON, NOT ON THE SHOP'S TOTAL. The line here used to be
+   "a cheaper latte never sells fewer units, so its goods cost never falls" for the shop as a whole, and it went red at v836
+   because a shop now opens stocked to its trade. Measured on this fixture, default price against half price, month by month:
+   the latte sells MORE of itself in every month, 2,192 -> 2,307 in month one and 1,836 -> 2,307 in month two, and it sells
+   its whole post-spoilage shelf line of 2,307 units in every month the shop is short. The shop's total goods still fall in
+   six of the fourteen months (month one 15,020 -> 14,356) because the mix behind the latte moves: with the cheap latte on
+   the menu the shop wants 20,678 units against a 20,607 shelf, so it is stock-limited, and the ledger hands the pool out in
+   catalogue order with each item's share divided by its price ratio - so the cheap latte, priced at half, takes 2.3 times its
+   weight share before the mocha's row is reached, and the mocha sells 0 instead of 1,096 units, 1,381 of goods that do not
+   happen. That allocation order is older than this change (measured on f9b69738, the parent commit: the half-price latte also
+   sells 0 mocha there), and a shop with a bigger opening shelf was simply never short enough in month one for it to bite.
+   So the aggregate line is not asserted in either direction, and the item's own line is: the latte never sells fewer units and
+   never costs less in goods when its price is cut, and where the month has room at the counter it sells strictly more. */
 const up = run(2), down = run(0.5);
+const itemOf = (pl, id) => (pl.items || []).find(x => x.id === id) || { units: 0, cogs: 0 };
 let spareMonths = 0;
 for (let i = 0; i < 14; i++) {
+  const latteDef = itemOf(def[i], 'latte'), latteDown = itemOf(down[i], 'latte'), latteUp = itemOf(up[i], 'latte');
   assert.notEqual(up[i].profit, def[i].profit, 'a dearer latte changes profit');
   assert.notEqual(down[i].profit, def[i].profit, 'a cheaper latte changes profit');
   assert.ok(up[i].goods < def[i].goods, 'dearer latte sells fewer, so goods cost falls');
-  assert.ok(down[i].goods >= def[i].goods, 'a cheaper latte never sells fewer, so its goods cost never falls');
-  if (String((def[i].chain || {}).limit || '') !== 'service') { spareMonths++; assert.ok(down[i].goods > def[i].goods, 'with room at the counter a cheaper latte sells more, so goods cost rises'); }
+  assert.ok(latteDown.units >= latteDef.units, 'a cheaper latte never sells fewer of itself');
+  assert.ok(latteDown.cogs >= latteDef.cogs, 'so its own goods cost never falls');
+  assert.ok(latteUp.units <= latteDef.units, 'a dearer latte never sells more of itself');
+  assert.ok(latteUp.cogs <= latteDef.cogs, 'and its own goods cost never rises with it');
+  if (String((def[i].chain || {}).limit || '') === 'people') {
+    spareMonths++;
+    assert.ok(latteDown.units > latteDef.units, 'with the shop selling its whole demand a cheaper latte sells more of itself');
+  }
   assert.ok(up[i].revenue !== def[i].revenue && down[i].revenue !== def[i].revenue, 'the takings move with the price');
 }
-assert.ok(spareMonths > 0 || def.every(p => String((p.chain || {}).limit || '') === 'service'), 'the shop is sold out in every month, which is why the strict cheaper-sells-more line is not asserted here');
+assert.ok(spareMonths > 0, 'the fixture has months where the shop sells its whole demand, which is where the strict line above is asserted');
 console.log('w476 ok');
