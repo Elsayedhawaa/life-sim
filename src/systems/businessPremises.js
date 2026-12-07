@@ -1732,7 +1732,17 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
        side keeps its own rounding up, because that is a capacity - a shop that cannot hand over what its door brings has lost
        the sale, which is not a rounding question. */
     const doorHeads = Math.max(1, Math.floor(doorBase / perHead));
-    const headsNeeded = Math.max(1, doorHeads, counterHeads);
+    /* v884 - THE CATALOGUE DOES NOT DECIDE THE HEADCOUNT. v799 let the counter's capacity raise the crew - items a head can hand
+       over in a month times the trade's ticket - and once v879 gave retail_shop a catalogue with cheap household items, that
+       ticket fell, the counter's figure rose, and a 45 m2 USA shop opened asking six heads where the floor and the crew rule
+       ask none. An item list names the skills a shop must cover and the work one head can hand over; it does not say how many
+       people the shop employs. The bodies come from the floor and the crew rule (doorHeads over perHead, and the floor's own
+       ceiling where the caller trims), and the roles are then assigned to those heads. counterHeads is still computed and
+       returned, so a caller that wants to say the counter is short can say it; it no longer sets the crew. */
+    /* the floor's own ceiling over what one head serves, rounded up: the rule v798 states (a 45 m2 shop opens with nobody
+       hired, a 250 m2 shop with four) and the one the bodies come from. */
+    const ceilingHeads = perHead > 0 && base > 0 ? Math.ceil(base / perHead) : doorHeads;
+    const headsNeeded = Math.max(1, ceilingHeads);
     /* v822 - THE CREW IS THE UNIT'S AND ITS HOURS', NOT THE UNIT'S ALONE. v798 sized the crew off the unit's ceiling at full
        opening hours and applied that number to the full-time launch only: the part-time launch took its own coverage rota and
        never read the cap, so a part-time shop hired MORE heads than a full-time one of the same size. Measured on 8e45ca52,
@@ -1773,7 +1783,9 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
   const crewFrom = (list, want) => {
     const serving = list.filter(r => itemRoles.includes(r));
     const rest = list.filter(r => !itemRoles.includes(r));
-    return [...serving, ...rest].slice(0, Math.max(want, itemRoles.length));
+    /* v884 - and the item roles are a priority order, not a floor on the number of bodies: a shop with eight items and two
+       skills hires the heads the floor pays for and gives them those skills, it does not hire one head per skill. */
+    return [...serving, ...rest].slice(0, Math.max(0, want));
   };
   /* v673 RULING (parent, 4 Dec 2026): PART TIME IS ROTA-PRICED FOR EVERY TRADE, NOT ONLY THE FOOTFALL ONES. A gym or a clinic that
      opens part-time hours opens a counter for 18/40 of the hours, so it hires the coverage rota for those hours and pays it as
