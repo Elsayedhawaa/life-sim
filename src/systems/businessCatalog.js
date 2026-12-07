@@ -127,38 +127,15 @@ export function openingStockPlan(S, bizOrTypeId, opts = {}) {
   let units = 0, cost = 0;
   /* the rota's own month, shared across the lines by the catalogue's own weights, when the caller knows it */
   const rotaUnits = Math.max(0, Number(opts.unitsPerMonth) || 0);
-  /* v835 - THE SHELF A SHOP OPENS WITH IS SIZED TO ITS FLOOR, NOT TO ITS CREW. The opening shelf was 1.5 months of the
-     rota's own month, so the shelf a shop could open with fell as the floor grew: measured on q6c f9b69738, Egypt retail,
-     the launch crew's opening shelf per m2 was 81 at 45 m2, 23 at 250 and 21 at 750, and at 250 and 750 the shelf, not the
-     street, decided the first month (5,847 of 11,716 units at 250 m2; 16,069 of 35,680 at 750). Every month after that the
-     shop's own standing order (SHOP_COVER_TARGET_DAYS = 31) puts 31 days of the trade it can serve on the shelf, and the
-     same measurement at the month-2 open gives 41.7 / 47.8 / 48.5 units a m2 at the three rungs: flat. So the first month
-     was the only month sized off the crew. A caller that knows the floor passes targetUnits = OPENING_SHELF_UNITS_PER_M2 x
-     area, and the opening shelf is then the same figure the shop's own order produces in month two. */
-  const targetUnits = Math.max(0, Math.round(Number(opts.targetUnits) || 0));
   const wsum = vc.items.reduce((a, i2) => a + Math.max(0.01, Number(i2.baselineUnitsPerMonth) || 1), 0) || 1;
-  const weightOf = line => Math.max(0.01, Number(line.baselineUnitsPerMonth) || 1) / wsum;
   for (const line of vc.items) {
-    let n;
-    if (targetUnits > 0) {
-      n = Math.round(targetUnits * weightOf(line));
-    } else {
-      const monthUnits = rotaUnits > 0 ? rotaUnits * weightOf(line) : Number(line.baselineUnitsPerMonth) || 0;
-      n = Math.ceil((monthUnits * 1.5) / keep);
-    }
+    const monthUnits = rotaUnits > 0
+      ? rotaUnits * (Math.max(0.01, Number(line.baselineUnitsPerMonth) || 1) / wsum)
+      : Number(line.baselineUnitsPerMonth) || 0;
+    const n = Math.ceil((monthUnits * 1.5) / keep);
     if (!(n > 0)) continue;
     lines[line.id] = n;
     units += n;
-  }
-  /* the rounding lands on one line so the shelf opens with the target and not with the target plus a remainder */
-  if (targetUnits > 0 && units !== targetUnits && Object.keys(lines).length) {
-    const big = Object.keys(lines).reduce((a, k) => (lines[k] > lines[a] ? k : a), Object.keys(lines)[0]);
-    lines[big] = Math.max(1, lines[big] + (targetUnits - units));
-    units = Object.keys(lines).reduce((a, k) => a + lines[k], 0);
-  }
-  for (const line of vc.items) {
-    const n = lines[line.id];
-    if (!(n > 0)) continue;
     cost += n * (Number(localPrice0(S, unitCostOf(line, bizRef), typeId, bizRef)) || 0) * (bizRef ? supplierPriceMult(bizRef, line.id) : 1);
   }
   return { ok: units > 0, units, cost: Math.round(cost), lines };
@@ -211,12 +188,6 @@ export function shelfOrder(S, biz, itemId, days) {
    16,953, 11,727, 8,109, 5,615, and no trade could stop it. The target is now the month the shelf has to cover. The spoilage
    divisor in shopRestockQuote still buys the extra units that will spoil, so this is a month of trade, not a month of waste. */
 export const SHOP_COVER_TARGET_DAYS = 31;
-/* v835 - THE UNITS OF SHELF A SHOP OPENS WITH, PER SQUARE METRE OF FLOOR. 48 is the top of the range the shop's own
-   standing order already produces at the month-2 open, measured on q6c f9b69738, Egypt retail: 41.7 units a m2 at 45 m2,
-   47.8 at 250 and 48.5 at 750. It is not a new judgement about how much stock a shop should carry: it is the figure the
-   game already reaches one month later, applied to the month it opens. */
-export const OPENING_SHELF_UNITS_PER_M2 = 48;
-
 export const SHOP_COVER_WARN_DAYS = 7;
 export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS, monthItems = null) {
   const cat = getVentureCatalog(biz && biz.typeId);
