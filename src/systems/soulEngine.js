@@ -26,6 +26,7 @@ import { energyCostFor, checkSocialEnergy, spendSocialEnergy, noteSocialContact,
 /* v2.15 W5 — memories are capped at 5 per person (oldest small memory
    forgotten, defining memories never dropped); see npcMemory.js. */
 import { pruneMemories } from './npcMemory.js';
+import { npcReactionLine, npcMoneyAskMakesSense } from './npcReaction.js';
 import { tickNpcHealthLife } from './npcHealthLife.js';
 
 export function getAllKnownLivingPeople(S) {
@@ -1192,6 +1193,7 @@ export function maybePickDominoSoulScene(S) {
 
   /* 1. Materialistic or Struggling Adult Sibling/Friend asks for help when Player is clearly prosperous */
   if (netWorth > annualMidPay * 0.8) {
+    const askAmt = Math.round(Math.min(netWorth * 0.18, annualMidPay * 0.28));
     const candidates = [
       ...S.relations.siblingIds.map(id => S.people[id]),
       ...S.relations.friendIds.map(id => S.people[id])
@@ -1200,12 +1202,13 @@ export function maybePickDominoSoulScene(S) {
       p.rel.resentment < 60 &&
       !p.rel.promises.some(pr => pr.status === 'open') &&
       (!S.cooldowns[`ask_loan_${p.id}`] || S.turn >= S.cooldowns[`ask_loan_${p.id}`]) &&
-      (p.traits.materialism >= 58 || p.career.savingsLocal < annualMidPay * 0.15)
+      /* Phase 4: the ask must read the real situation — a wealthy
+         sibling does not beg, and nobody asks a player who cannot help. */
+      npcMoneyAskMakesSense(S, p, askAmt)
     );
 
     if (candidates.length && chance(S, 0.22)) {
       const asker = pick(S, candidates);
-      const askAmt = Math.round(Math.min(netWorth * 0.18, annualMidPay * 0.28));
       if (askAmt > 0) {
         S.cooldowns[`ask_loan_${asker.id}`] = S.turn + (S.pacing === 'monthly' ? 48 : 4);
         const abroadContext = asker.residenceCountry !== S.country
@@ -1259,72 +1262,10 @@ export function maybePickDominoSoulScene(S) {
 
 /* Generate contextual, age-, role-, personality- and memory-aware dialogue for any NPC! */
 export function generateContextualLine(S, person) {
-  /* Only lines that come from a real record are returned: an open promise,
-     a recent memory, real resentment, or living in another country.
-     Generic personality or age filler ("Good to catch up", "Can we get ice
-     cream") was removed: it was not tied to anything that happened. When
-     nothing real applies the result is '' and the card shows no quote. */
-  if (!person || !person.alive) return '';
-  if (person.age < 18) return '';
-
-  const openProm = person.rel.promises.find(pr => pr.status === 'open');
-  if (openProm) {
-    return `"Don’t forget what we talked about, ${openProm.description} by ${openProm.dueYear}."`;
-  }
-
-  const lastMem = person.rel.memories[0];
-  if (lastMem && (S.year - lastMem.year) <= 2) {
-    if (lastMem.kind === 'broke_promise') {
-      return person.traits.warmth >= 68
-        ? `"I’m still hurt that my trust meant so little when I counted on you."`
-        : `"Words are cheap. You already showed me what a promise is worth."`;
-    }
-    if (lastMem.kind === 'helped_money' || lastMem.kind === 'kept_promise') {
-      return `"I haven’t forgotten how you stood by me (${lastMem.summary.toLowerCase()})."`;
-    }
-    if (lastMem.kind === 'refused_help' && person.rel.resentment >= 25) {
-      return `"I managed on my own last time, and I’ll manage again."`;
-    }
-  }
-
-  if (person.residenceCountry !== S.country) {
-    /* Name the place they actually live in now: a city only if it belongs to their residence country, never a stale one. */
-    const home = getCountry(person.residenceCountry);
-    const here = home.cities.includes(person.city) ? `${person.city}, ${home.name}` : countryInSentence(person.residenceCountry);
-    if (person.role === 'mother' || person.role === 'father') {
-      return `"The house in ${here} feels quieter with you in ${countryInSentence(S.country)}. Take care of your health."`;
-    }
-    /* A line per person, built from that person's own record. The old
-       fallback was one sentence printed identically on every friend living
-       abroad. Nothing recorded, no line: the card is shorter. */
-    const job = person.career && person.career.title && person.career.title !== 'Retired' ? person.career.title : '';
-    const lastYear = Number(person.rel?.lastContactYear) || 0;
-    const gap = lastYear > 0 ? Math.max(0, S.year - lastYear) : 0;
-    /* Three shapes, picked by the person's own id so two people with the same
-       job do not read the same sentence, and every word comes from the
-       record: their job, their city, the year they were last seen. */
-    const lines = [];
-    if (job) lines.push(`"${job} work keeps me here in ${here}. There is a bed for you if you come."`);
-    if (job) lines.push(`"Still ${job} in ${here}. When are you coming to see the place?"`);
-    if (gap >= 2) lines.push(`"${gap} years since I last saw you. Come and put that right in ${here}."`);
-    if (!lines.length) return '';
-    let seed = 0; for (const ch of String(person.id || '')) seed = (seed + ch.charCodeAt(0)) % 997;
-    /* Two friends in the same job would otherwise draw the same shape: the
-       person's rank among the people living abroad in that job shifts it. */
-    if (job) {
-      const peers = Object.values(S.people || {})
-        .filter(q => q && q.alive && q.id !== person.id && q.residenceCountry && q.residenceCountry !== S.country && q.career && q.career.title === job)
-        .map(q => q.id).sort();
-      const before = peers.filter(id => String(id) < String(person.id)).length;
-      seed += before;
-    }
-    return lines[seed % lines.length];
-  }
-
-  if (person.rel.resentment >= 55) {
-    return `"Let’s keep things polite and brief."`;
-  }
-  return '';
+  /* Phase 4: one reaction layer (npcReaction.js) decides what a person
+     says, from traits, mind, memory, money, health and place. Silence
+     when nothing real applies, as before. */
+  return npcReactionLine(S, person, { kind: 'contextual' });
 }
 
 /* The line plus a trailing space, or nothing: for sentences that used to end
@@ -1403,7 +1344,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
       affection: affBoost, respect: 5, resentment: -10
     });
     recordJournal(S, `You surprised ${p.fullName} with a gift (${formatMoney(giftCost, S.country)}). Their face lit up.`, 'relationship');
-    return { ok: true, msg: `Gifted ${p.firstName}!` };
+    return { ok: true, msg: npcReactionLine(S, p, { kind: 'gift' }) || `Gifted ${p.firstName}!` };
   }
 
   if (action === 'financial_support') {
@@ -1418,7 +1359,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
     });
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
     recordJournal(S, `You gave ${formatMoney(supportAmt, S.country)} to support ${p.fullName}.`, 'relationship');
-    return { ok: true, msg: `Sent ${formatMoney(supportAmt, S.country)} to ${p.firstName}.` };
+    return { ok: true, msg: npcReactionLine(S, p, { kind: 'helped', amount: supportAmt }) || `Sent ${formatMoney(supportAmt, S.country)} to ${p.firstName}.` };
   }
 
   if (action === 'ask_for_help') {
@@ -1440,11 +1381,11 @@ export function interactWithPerson(S, personId, action, opts = {}) {
       p.rel.trust = clamp(p.rel.trust - 4);
       rememberDeed(S, p, 'supported_crisis', `Stepped up and gave you ${formatMoney(granted, S.country)}.`, { affection: 3 });
       recordJournal(S, `${p.fullName} stepped in and helped you with ${formatMoney(granted, S.country)} from their own savings.`, 'relationship');
-      return { ok: true, msg: `${p.firstName} helped you with ${formatMoney(granted, S.country)}.` };
+      return { ok: true, msg: `${p.firstName} helped you with ${formatMoney(granted, S.country)}. ${npcReactionLine(S, p, { kind: 'helped', amount: granted })}` };
     } else {
       p.rel.respect = clamp(p.rel.respect - 6);
       recordJournal(S, `You asked ${p.fullName} for financial help, and they turned you down flat.`, 'relationship');
-      return { ok: false, msg: `${p.firstName} refused to lend you money.` };
+      return { ok: false, msg: `${p.firstName} refused to lend you money. ${npcReactionLine(S, p, { kind: 'declined' })}` };
     }
   }
 
@@ -1456,7 +1397,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
     p.rel.affection = clamp(p.rel.affection + 6);
     S.player.vitals.pride = S.player.traits.pride;
     recordJournal(S, `You swallowed your pride and had an honest conversation with ${p.fullName}. Much of the tension eased.`, 'relationship');
-    return { ok: true, msg: `Cleared the air with ${p.firstName}.` };
+    return { ok: true, msg: npcReactionLine(S, p, { kind: 'apology' }) || `Cleared the air with ${p.firstName}.` };
   }
 
   if (action === 'wasta_referral') {
@@ -1739,15 +1680,7 @@ export function openAskHelpScene(S, personId, rebuild = false) {
   const helpEnergy = checkSocialEnergy(S, energyCostFor('askHelp', S, p));
   if (!helpEnergy.ok) return helpEnergy;
   const monthTag = `${S.year}-${String(S.month || 1).padStart(2, '0')}`;
-  const adviceLine = p.traits.warmth >= 70
-    ? `"Take it one step at a time, and don't carry it all alone, that's what family is for."`
-    : p.traits.pride >= 72
-    ? `"Hold your head high, work twice as hard, and let results answer for you."`
-    : p.traits.materialism >= 70
-    ? `"Spend less than you earn, keep something aside, and never borrow for show."`
-    : p.traits.traditionalism >= 72
-    ? `"Honour your duties, keep your word, and the rest will follow."`
-    : `"Sleep on it. The answer looks different in the morning."`;
+  const adviceLine = npcReactionLine(S, p, { kind: 'advice' });
   const scene = {
     key: `askhelp_${p.id}_${S.turn}`,
     baseId: `npc_ask_help_${p.id}`,
@@ -1916,8 +1849,8 @@ export function buildFamilyBackingScene(S,request){
  const amount=Math.round(convertCurrency(request.amount,request.country,S.country,S.year)),key='ask_loan_'+p.id+'_'+request.year;
  const resolved=st=>!!st.legal.familyBackingReplies?.[key];
  const mark=(st,kind)=>{st.legal.familyBackingReplies??={};st.legal.familyBackingReplies[key]={kind,year:st.year,month:st.month};};
- const gift=(st,value)=>{if(resolved(st))return;const result=givePersonalMoney(st,p.id,value);if(!result.ok)return;mark(st,'gift');rememberDeed(st,st.people[p.id],'helped_money','Sent financial support.',{affection:8,respect:7,trust:6});recordJournal(st,'Sent '+formatMoney(value,st.country)+' to '+p.firstName+'. They said it was for '+request.purpose+'. You took no share in it.','family');};
- return{key,category:'relationship',speakerId:p.id,familyBackingSnapshot:request,title:p.firstName+' Asks for Financial Backing',text:p.firstName+' needs '+formatMoney(amount,S.country)+' for '+request.purpose+'. Gifts move actual cash to their savings. A promise records a one-year commitment, without sending money now.',choices:[{label:'Give '+formatMoney(amount,S.country),available:()=>S.money.cash>=amount&&!resolved(S),lockReason:()=>resolved(S)?'You have already answered this.':cashShortReason(S,amount),effect:st=>gift(st,amount)},{label:'Give half · '+formatMoney(Math.round(amount/2),S.country),available:()=>S.money.cash>=Math.round(amount/2)&&!resolved(S),lockReason:()=>resolved(S)?'You have already answered this.':cashShortReason(S,Math.round(amount/2)),effect:st=>gift(st,Math.round(amount/2))},{label:'Promise support within one year',effect:st=>{if(resolved(st)||!st.people[p.id]?.alive)return;createPromise(st,st.people[p.id],'money_help','Support for '+request.purpose,amount,12);mark(st,'promise');noteSocialContact(st,st.people[p.id]);recordJournal(st,'You promised '+p.firstName+' support within a year. No money was sent yet.','family');}},{label:'Decline',effect:st=>{if(resolved(st))return;mark(st,'declined');rememberDeed(st,st.people[p.id],'refused_help','Declined financial support.',{affection:-4,resentment:7});}}]};
+ const gift=(st,value)=>{if(resolved(st))return;const result=givePersonalMoney(st,p.id,value);if(!result.ok)return;mark(st,'gift');rememberDeed(st,st.people[p.id],'helped_money','Sent financial support.',{affection:8,respect:7,trust:6});recordJournal(st,'Sent '+formatMoney(value,st.country)+' to '+p.firstName+' for '+request.purpose+'. '+npcReactionLine(st,st.people[p.id],{kind:'helped',amount:value,purpose:request.purpose}),'family');};
+ return{key,category:'relationship',speakerId:p.id,familyBackingSnapshot:request,title:p.firstName+' Asks for Financial Backing',text:p.firstName+' needs '+formatMoney(amount,S.country)+' for '+request.purpose+'. '+npcReactionLine(S,p,{kind:'ask_money',amount,purpose:request.purpose})+' Gifts move actual cash to their savings. A promise records a one-year commitment, without sending money now.',choices:[{label:'Give '+formatMoney(amount,S.country),available:()=>S.money.cash>=amount&&!resolved(S),lockReason:()=>resolved(S)?'You have already answered this.':cashShortReason(S,amount),effect:st=>gift(st,amount)},{label:'Give half · '+formatMoney(Math.round(amount/2),S.country),available:()=>S.money.cash>=Math.round(amount/2)&&!resolved(S),lockReason:()=>resolved(S)?'You have already answered this.':cashShortReason(S,Math.round(amount/2)),effect:st=>gift(st,Math.round(amount/2))},{label:'Promise support within one year',effect:st=>{if(resolved(st)||!st.people[p.id]?.alive)return;createPromise(st,st.people[p.id],'money_help','Support for '+request.purpose,amount,12);mark(st,'promise');noteSocialContact(st,st.people[p.id]);recordJournal(st,'You promised '+p.firstName+' support within a year. No money was sent yet.','family');}},{label:'Decline',effect:st=>{if(resolved(st))return;mark(st,'declined');rememberDeed(st,st.people[p.id],'refused_help','Declined financial support.',{affection:-4,resentment:7});recordJournal(st,'You declined '+p.firstName+'\'s ask for '+request.purpose+'. '+npcReactionLine(st,st.people[p.id],{kind:'declined',amount,purpose:request.purpose}),'family');}}]};
 }
 export function restoreFamilyBackingScene(S,saved){return saved?.familyBackingSnapshot?buildFamilyBackingScene(S,saved.familyBackingSnapshot):null;}
 
