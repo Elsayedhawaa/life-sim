@@ -59,7 +59,7 @@ import { businessOverheads } from './businessOverheads.js';
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
 import { alignBusinessBooksToCountry } from './businessLegacy.js';
-import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, SHOP_COVER_TARGET_DAYS, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId, hasFrontage } from './businessCatalog.js';
+import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, SHOP_COVER_TARGET_DAYS, SHOP_STANDING_ORDER_DAYS, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId, hasFrontage } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -2217,7 +2217,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
            (a day is serve / 30.4), it costs 1/30 of a month's goods - about 1,170 EGP of stock on that cafe, invisible in the
            month - and it is not a tuned percentage. SHOP_COVER_TARGET_DAYS is 31, so the cover is 32 days over a 30.4-day
            month. */
-        if (serve > 0) measuredStockPlan = openingStockPlan(S, biz, { unitsPerMonth: serve, coverMonths: (SHOP_COVER_TARGET_DAYS + 1) / 30.4 });
+        if (serve > 0) measuredStockPlan = openingStockPlan(S, biz, { unitsPerMonth: serve, coverMonths: SHOP_STANDING_ORDER_DAYS / 30.4 });
       } catch (_e5) { measuredStockPlan = null; }
     }
   }
@@ -2994,7 +2994,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     try {
       /* v578 - the rate the order is priced at is the trade the shop could serve, not the month the shelf allowed it to sell */
       const rateItems = restockRateItems(cat, biz);
-      const q = shopRestockQuote(S, biz, undefined, rateItems);
+      const q = shopRestockQuote(S, biz, SHOP_STANDING_ORDER_DAYS, rateItems);
       if (q.ok) {
         const own = Math.max(0, Math.round(Number(biz.stockCashMonthStart))) || 0;
         let lines = q.lines.map(l => ({ ...l }));

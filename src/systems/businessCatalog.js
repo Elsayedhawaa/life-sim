@@ -195,6 +195,17 @@ export function shelfOrder(S, biz, itemId, days) {
    divisor in shopRestockQuote still buys the extra units that will spoil, so this is a month of trade, not a month of waste. */
 export const SHOP_COVER_TARGET_DAYS = 31;
 export const SHOP_COVER_WARN_DAYS = 7;
+/* v850 - ONE COVER FOR THE SHELF, FORTY-FIVE DAYS, OPENING AND STANDING. Parent ruling, 7 Dec 2026. A shop opened on more cover
+   than it ever restocked to, so its first month was its best and every month after it fell off a cliff: measured on Egypt Cairo
+   2026 retail in the 750 m2 Large shop, Nasr City, the shelf held 159,377 units when it opened, 81,069 at the start of month
+   four and 138,080 at month five, while what its street wanted ran 135,405 to 165,438 units. The standing order kept thirty-two
+   days (SHOP_COVER_TARGET_DAYS + 1) and the launch's own measured shelf was cut to the same thirty-two days by v836, so the shop
+   sold out, read "limit stock" month after month, and could never get back to a full month's trade. Forty-five days is the
+   cover the opening shelf was always meant to carry (openingStockPlan's own default of 1.5 months), and both now read it from
+   this one constant, so a shop opens on what it will keep. THE HONEST LIMIT, documented and not fixed here: what a street wants
+   is read off what the shop sold, so a month the shelf limited still lowers what the next order aims at; that feedback is a
+   demand-model change and is not in this commit. */
+export const SHOP_STANDING_ORDER_DAYS = 45;
 export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS, monthItems = null) {
   const cat = getVentureCatalog(biz && biz.typeId);
   if (!cat || !Array.isArray(cat.items) || !cat.items.length) return { ok: false, lines: [], units: 0, cost: 0 };
