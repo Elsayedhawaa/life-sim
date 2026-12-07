@@ -134,6 +134,31 @@ function monthsListHtml(S, biz, country) {
 function row(label, value, cls = '', note = '') {
   return `<div class="bd-row${cls ? ` ${cls}` : ''}"><span class="bd-row-label">${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span><span class="bd-row-value">${value}</span></div>`;
 }
+/* v839 - THE SHELF IS A MONTHLY BILL, IN MONEY. The shelf was talked about in units on every screen that mentions it - what is
+   on it, what it covers, what was ordered - and in money only on the Money tab's Goods cost line. A shop's shelf is about a
+   month of its own goods, bought again every month, so the card says that in the one unit the player budgets in. The figure
+   is the settled month's own goods cost (pl.goods, the same writer the Money tab's Goods line reads): nothing here prices a
+   shelf of its own, and a month with no goods charges prints nothing. */
+export function shelfMonthRow(S, pl, country) {
+  const aMonth = Math.round(Number(pl && pl.goods) || 0);
+  if (!(aMonth > 0)) return '';
+  return row('Shelf a month', money(S, aMonth, country), '', 'what a month of its trade costs in goods');
+}
+/* v839 - AND THE LAUNCH CARD SAYS IT BEFORE HE PRESSES. The opening shelf is a charge in the bill and the first month's goods
+   are a row in the month table, so what neither of them says is the thing that decides whether the shop survives: a shelf is
+   bought again every month, out of the shop's own money, and a shop opened on a shelf it cannot buy twice runs dry in its
+   second month. The shop's own money is capitalInvested, the field the restock itself reads (businessCatalog.shopOwnMoney,
+   which adds what it has kept - nothing yet on a shop that has not traded), so the comparison is the engine's own two figures
+   and nothing on the card is priced a second time. The shortfall prints only when there is one: a verdict with no number in it
+   when the money is there, and the figure he is short when it is not. */
+export function shelfFundNote(S, country, pm, openProj) {
+  const aMonth = Math.round(Number(pm && pm.goods) || 0);
+  if (!(aMonth > 0)) return '';
+  const held = Math.round(Number(openProj && openProj.biz && openProj.biz.capitalInvested) || 0);
+  if (!(held > 0)) return '';
+  if (held >= aMonth) return `<div class="bd-note">The shelf it has to keep: the Goods line above, bought again every month. The shop's own money covers a month of it.</div>`;
+  return `<div class="bd-note warn">The shelf it has to keep: the Goods line above, bought again every month. The shop's own money does not cover a month of it: it opens about ${money(S, aMonth - held, country)} short and would run dry in its second month.</div>`;
+}
 /* WHY A LICENSED TRADE'S MONTH EARNS NOTHING. A clinic with no doctor takes no patients, and the engine refuses the month
    rather than discounting it. It records which of the two ways the role could be filled is missing: nobody on the payroll
    holds it, and he does not hold it himself. Both are true on a clinic he just opened, so both print, each in the words
@@ -635,6 +660,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${onSiteHtml(S, biz)}
     ${sectionHead('The business')}
     ${row('People', `${num(staff)}${biz.manager && !rosterManager(biz) ? ' + manager' : ''}`)}
+    ${shelfMonthRow(S, pl, country)}
     ${homePayrollNote}
     ${(() => { const c = biz.lastPL ? expandBlocker(S, biz) : null; /* a business that has not settled a month is told what to do by its open note */ return c ? `<div class="bd-note">${esc(c.msg)}</div>` : ''; })()}
     ${payrollNote}
@@ -1946,6 +1972,7 @@ function renderBranchArea(S, branch, area) {
     ${payrollMonthStory(S, branch, pl, country).html}
     ${unmanagedStoryHtml(S, branch)}
     ${units ? row(`Sold ${settledTense(S, pl, hasPL).word.toLowerCase()}`, num(units)) : ''}
+    ${shelfMonthRow(S, pl, country)}
     ${String(pl?.chain?.limit || '') === 'staff' ? `<div class="bd-note">The team set the month: the roles this shop sells with are not all filled.</div>` : ''}
     ${barsHtml(S, branch)}
     ${branch.parentBusinessId ? `<button class="bd-cta" data-action="biz-open" data-biz="${esc(branch.parentBusinessId)}">Open the parent business</button>` : ''}`;
@@ -2552,6 +2579,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${steadyMonth ? row('Steady month', signed(S, Math.round(steadyMonth.net), country), steadyMonth.net < 0 ? 'neg' : '', 'a projection: the month it settles into, not the month it opens') : ''}
       ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, moved out of the shop's cash into stock`) : ''}
       ${pm && Number(pm.shelfPaidFromMonth) > 0 ? row('Kept in the shop for stock', money(S, pm.shelfPaidFromMonth, country), '', 'paid for the shelf out of the first month, before it reached you') : ''}
+      ${(!pmSettled && !company) ? shelfFundNote(S, country, pm, openProj) : ''}
       ${(!pmSettled && districtQuote.district) ? `<div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}. The rota you open with serves ${num(districtQuote.rota ? districtQuote.rota.unitsMonth : 0)} items a month.</div>` : ''}` : '';
   /* v676cp - the company plan reads the same writer, and "Other costs" stops being a remainder floored at zero: a month whose
      named parts overshot its costs used to print a column that added up to something else. The lines are the month's own now,
