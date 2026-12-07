@@ -696,9 +696,24 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
      94,331 of sales against 109,515 of costs for a business that settles at 10,664 against 6,948 the moment a family
      member registers it. The month is a property of the business, not of the refusal, so it is quoted either way. */
   if (!staged && quoteFn && launchPreviewState.depth === 0) {
-    const qSelf = quoteFn(S, bp, { runBy: 'self', mode: 'part_time', months: 1 });
-    const qMgr = quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1 });
+    /* THE CARD QUOTES THE MONTH THE SHOP WILL RUN, IN EITHER MODE. The self quote was taken from a preview build while the
+       manager quote already asked the press's own month (pressBuild), so on a non-footfall trade the two sides described two
+       different shops: measured USA 2025, the part-time audience quoted 23,248 for a shop that settles 20,191 when he runs it
+       himself and 27,308 under a manager - 15 per cent high in one mode and 15 per cent low in the other. Both sides now ask
+       the month the press creates, so the quoted takings, the quoted costs and the warning are one shop per mode. */
+    /* THE PRESS CANNOT BUILD A SHOP IT WOULD REFUSE, AND THE CARD MUST NOT FALL BACK TO THE STORED ESTIMATE. A trade locked
+       behind a degree (software studio: "Needs a Computer Science degree") makes the press month come back empty, and the card
+       then printed the baseline estimate - 4,243 of costs on 19,856 of takings, a shop with no staff and no premises, which is
+       not a month any shop has. v554 put this quote here so a refused card would NOT fall back to the stored multiplier, so a
+       month that cannot be built by the press falls back to the preview build instead, which is the only month there is for a
+       shop the button will not open. */
+    const qSelf = quoteFn(S, bp, { runBy: 'self', mode: 'part_time', months: 1, pressBuild: true })
+      || quoteFn(S, bp, { runBy: 'self', mode: 'part_time', months: 1 });
+    const qMgr = quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1, pressBuild: true })
+      || quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1 });
     if (qSelf && Number(qSelf.revenue) > 0) {
+      /* the stored-baseline full-time scenario, kept before the quote overwrites the two fields it is built from */
+      const ftEstBefore = { revenue: expectedRevFullTimeHome, costs: monthlyCostFullTimeHomeSelf, wages: Math.round(wageEstimateLocal), other: Math.round(costLocal) };
       result.firstMonth = { self: qSelf, manager: qMgr || null };
       result.expectedRevPartTimeHome = qSelf.revenue;
       result.expectedRevFullTimeHome = qSelf.revenue;
@@ -727,6 +742,25 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
          pairing is right for both: when there is a manager month, the card quotes its takings beside its costs. The
          underlying margins are untouched; this only stops the card comparing two different owners. */
       if (qMgr && Number(qMgr.revenue) > 0) result.expectedRevFullTimeHome = qMgr.revenue;
+      /* THE WARNING READ THE PRE-QUOTE ESTIMATE. estPartTimeSelf and estFullTimeSelf were written before the quotes existed and
+         never refreshed, so the loss-risk line compared a manager-run cost against a takings figure no shop settles: measured
+         USA 2025 logistics, assumed sales 111,534 against a shop that settles 163,845, a false 30,713 shortfall. Both scenarios
+         now carry the press month for their own mode, so the warning and the card quote the same two figures. */
+      /* A MANAGER MONTH WITH NO TAKINGS IS NOT A SCENARIO, AND THE CARD MUST NOT QUOTE ONE. The press month for a footfall
+         trade run full time can come back with nothing sold - the shop has no custom yet at that build - and the guard above
+         already refuses that month for the takings line. The same guard belongs here: measured USA 2025, restaurant and bakery
+         both quoted "if sales match the assumed 0 USD/mo, costs run about 39,788 USD/mo higher", a sentence no shop reads as
+         anything but broken. When the manager month has no takings the full-time scenario keeps the estimate it always had. */
+      /* THE LINES THE CARD PRINTS COME OFF THE QUOTED MONTH, NOT OFF THE BASELINE. The card printed Wages and Other from
+         wageEstimateLocal and costLocal * 0.75, and after the quote both of those are already the quoted part-time month's
+         own figures - so the 0.75 was a second application of the part-time factor and the two lines came up short of the
+         total beside them by a quarter of the other-cost line: measured USA 2025, cafe printed Wages 21,515 and Other 17,324
+         against a total of 44,613, 5,774 missing, and 25 of the 64 rows did not add up. The scenario now carries the month's
+         own wage and other lines so the sum closes by construction, and a scenario without a quoted month (the stored
+         baseline, or a manager month with no takings) keeps the estimate lines the card has always printed. */
+      const qLines = (q) => ({ revenue: Number(q.revenue) || 0, costs: Number(q.costs) || 0, wages: Math.round(Number(q.wages) || 0), other: Math.max(0, Math.round((Number(q.costs) || 0) - (Number(q.wages) || 0))), quoted: true });
+      result.estPartTimeSelf = qLines(qSelf);
+      result.estFullTimeSelf = (qMgr && Number(qMgr.revenue) > 0) ? qLines(qMgr) : ftEstBefore;
       /* v790 - THE LOSS-RISK WARNING ASKS THE MONTH THE PRESS CREATES, AND ASKS IT ONCE. The estimate above is a preview build
          (v668 built the footfall shops the way the press builds them and left every other trade on `preview: true`), and the two
          builds do not hire the same crew: measured on the tutoring centre (USA 2025, part-time, manager-run) the preview month
@@ -848,7 +882,12 @@ function ventureViabilityBaseHtml(S, bp, ev = null) {
     const mgrCost=Math.round(Number(e.monthlyCostPartTimeHomeManagerRun)||0),selfCost=Math.round(Number(e.monthlyCostPartTimeHomeSelf)||0);
     return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">No sales at launch</strong> · A tech startup earns nothing until you choose a product, finish the prototype and beta, and release it. Release does not guarantee paying users. Estimated recurring costs from launch, part-time: about ${fmt(selfCost)}/mo running it yourself, about ${fmt(mgrCost)}/mo with a paid manager (the manager's wage plus those costs; full-time runs higher costs, as the operating estimate above shows; estimates; the recorded costs appear after the first month settles). Any gap comes out of your cash or salary.</div>`;
   }
-  const warn=(mode,takings,cost,manager=false)=>`<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loss risk</strong> · ${mode}${manager?' + manager':''} · Scenario check: if sales match the assumed ${fmt(takings)}/mo, costs run about ${fmt(cost-takings)}/mo higher. Real months vary, and sales may come in higher or lower than this estimate. Profit is unknown until the first month settles. <span title="Assumption, not a prediction. Real revenue varies and a loss reduces your cash." aria-label="Information">ⓘ</span><details><summary>Assumptions and costs</summary>Assumed sales ${fmt(takings)}/mo<br>Wages ${fmt(wages)}/mo · Other ${fmt(mode==='Part-time'?otherPT:other)}/mo${manager?` · Manager ${fmt(managerWage)}/mo`:''}</details></div>`;
+  const warn=(mode,sc,manager=false)=>{
+    const takings=Number(sc.revenue)||0, cost=Number(sc.costs)||0;
+    const lw = sc.wages != null ? Number(sc.wages)||0 : wages;
+    const lo = sc.other != null ? Number(sc.other)||0 : (mode==='Part-time'?otherPT:other);
+    return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loss risk</strong> · ${mode}${manager?' + manager':''} · Scenario check: if sales match the assumed ${fmt(takings)}/mo, costs run about ${fmt(cost-takings)}/mo higher. Real months vary, and sales may come in higher or lower than this estimate. Profit is unknown until the first month settles. <span title="Assumption, not a prediction. Real revenue varies and a loss reduces your cash." aria-label="Information">ⓘ</span><details><summary>Assumptions and costs</summary>Assumed sales ${fmt(takings)}/mo<br>Wages ${fmt(lw)}/mo · Other ${fmt(lo)}/mo${manager?` · Manager ${fmt(managerWage)}/mo`:''}</details></div>`;
+  };
   /* v813 - THE OWNER-RUN LINES READ THE ESTIMATE, NOT THE PREVIEW BUILD'S MONTH. They used to read the quoted month, which sounds
      safer and is not: the preview build charges about a third more than the shop the press creates (dental clinic, USA 2025,
      owner-run part-time: 98,287 against 75,369 on the same takings, and the trade settles +40,581 a year), so once this trade's cost
@@ -858,9 +897,9 @@ function ventureViabilityBaseHtml(S, bp, ev = null) {
      cent overstatement is the next fault on this screen, and it is named here so nobody reads these lines as a claim that the
      preview is right. */
   const estPT = e.estPartTimeSelf || { revenue: expectedPT, costs: selfPT };
-  if (Number(estPT.costs) > Number(estPT.revenue)) return warn('Part-time', Number(estPT.revenue) || 0, Number(estPT.costs) || 0);
+  if (Number(estPT.costs) > Number(estPT.revenue)) return warn('Part-time', estPT);
   const estFT = e.estFullTimeSelf || { revenue: expectedFT, costs: selfFT };
-  if (Number(estFT.costs) > Number(estFT.revenue)) return warn('Full-time', Number(estFT.revenue) || 0, Number(estFT.costs) || 0);
+  if (Number(estFT.costs) > Number(estFT.revenue)) return warn('Full-time', estFT);
   return '';
 }
 
