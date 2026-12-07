@@ -7111,7 +7111,10 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
   const q = String(uiState.vacQuery || '').trim().toLowerCase();
   const pilg = ALL_VACATIONS.filter(v => !!v.pilgrimage);
   /* v2.42 — domestic-first ordering: the player's own-country destinations lead the list (stable sort keeps the original order inside each group), so a German life sees German getaways before Egypt's. The raw array is Egypt-first and the slice(0,28) below used to hide every other country's domestic options. */
-  const leisure = ALL_VACATIONS.filter(v => !v.pilgrimage && tripOnOffer(S, v) && (!q || `${v.name} ${v.country || ''}`.toLowerCase().includes(q)))
+  /* v681 (item 35): a trip home is not a holiday. "Visit Family (Home)" was
+     offered to a player who already lives in that country, at 10 days and the
+     same money as Dubai. A place you live is not a destination you fly to. */
+  const leisure = ALL_VACATIONS.filter(v => !v.pilgrimage && !(v.id === 'home' && v.country === S.country) && tripOnOffer(S, v) && (!q || `${v.name} ${v.country || ''}`.toLowerCase().includes(q)))
     .map(v => ({ v, home: vacationFor(S, v).country === S.country ? 0 : 1 }))
     .sort((a, b) => a.home - b.home)
     .map(x => x.v);
