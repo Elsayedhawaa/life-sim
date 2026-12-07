@@ -187,3 +187,4 @@ w631-move-panel-no-chain.test.js
 retail-street-rent.test.js
 v870-card-steady-equals-the-quote.test.js
 v676cl-paused-month-still-pays-rent.test.js
+v676cm-miss-line-pay-currency.test.js

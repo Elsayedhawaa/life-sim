@@ -1288,7 +1288,10 @@ export function missReasonClause(S, prop, t) {
   if (!r.known && r.why === 'no-rate') return 'Their pay and this rent are in currencies with no rate between them, so the share cannot be worked out.';
   if (!r.known || r.why === 'no-pay') return 'They have no pay this month, so there is nothing to take the rent from.';
   if (r.times > 1 / 3) {
-    return `They earn ${formatMoney(r.pay, cid)} a month, so ${rentAffordabilityClause(S, prop, t)}.`;
+    /* v676cm - THE PAY IS PRINTED IN THE MONEY IT IS IN. r.pay is the player-money figure (rentPayRatio's payLocal), and this
+       formatted it with the home's country: a UK tenancy in an Egyptian save read "They earn 5,356 GBP a month" about 5,356 EGP.
+       The home's country is right for the rent and wrong for this number. */
+    return `They earn ${formatMoney(r.pay, S.country)} a month, so ${rentAffordabilityClause(S, prop, t)}.`;
   }
   return 'Their pay covers the rent, so this is a late payment, not a shortfall.';
 }
