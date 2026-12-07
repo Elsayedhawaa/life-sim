@@ -1052,6 +1052,8 @@ export function resizeShelfForFloor(S, biz, areaM2, district = null, opts = {}) 
   let served = 0;
   try {
     const st = cloneForPreview(S) || JSON.parse(JSON.stringify(S));
+    /* v862 - a probe is a quote */
+    st.quoteMode = true;
     st.career = st.career || {};
     st.career.businesses = [probe];
     const pl = computeBusinessMonthFull(st, probe, { varianceOff: true });

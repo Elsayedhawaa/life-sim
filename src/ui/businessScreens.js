@@ -2455,6 +2455,8 @@ function projectMonth(S, bp, mode, runBy) {
   clone.career = clone.career || {};
   clone.career.businesses = [];
   clone.career.business = null;
+  /* v862 - the projection is a quote: no random event lands in a month shown before a decision */
+  clone.quoteMode = true;
   /* The month is a property of the business, not of his wallet: a venture he cannot afford yet still has a month, and
      printing "no month priced" for it would read as unknown rather than unaffordable. The copy is given the capital so
      the engine will price it; whether he can afford it is the launch lock, printed separately. */

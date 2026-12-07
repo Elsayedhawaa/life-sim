@@ -1645,6 +1645,8 @@ function counterPreview(S, biz, mode) {
   try {
     const copy = JSON.parse(JSON.stringify(S));
     ensureExtendedState(copy);
+    /* v862 - a counter preview is a quote */
+    copy.quoteMode = true;
     const b2 = (copy.career.businesses || []).find(b => b && b.id === biz.id);
     if (b2) {
       if (mode === 'owner') {
