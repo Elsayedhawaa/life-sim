@@ -22,6 +22,14 @@ for (const country of ['usa', 'egy', 'gbr']) {
   const S = mk(country);
   const biz = createBusiness(S, 'retail_shop', 'R', { runBy: 'self', mode: 'full_time' }).biz;
   biz.floorCapacityV687 = true;
+  /* v887 - THE MONTH THIS FIXTURE ASKS ABOUT IS A SETTLED ONE, NOT THE LAUNCH MONTH. The premise is a month that turns custom
+     away, and on the launch month after v879 the door is the opening month's own small trade, so nothing is turned away: USA
+     250 m2 opens on 4,572 of takings with 0 turned away, and only in the month after does the door outrun what the floor can
+     serve (door 43,739, served 24,557, turned away 19,182). The fixture therefore settles the launch month and reads the
+     month after it, which is the month this test is about. No assertion is changed, and the trade, the country, the size and
+     the mode are the ones it always had. */
+  computeBusinessMonthFull(S, biz);
+  S.month += 1;
   const pl = computeBusinessMonthFull(S, biz);
   assert.ok(pl && pl.floorCapacity !== null, `${country}: the fixture must reach the floor cap`);
   assert.ok(pl.turnedAway > 0, `${country}: the fixture must turn custom away (${pl.turnedAway})`);
