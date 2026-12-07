@@ -124,7 +124,8 @@ import {
   homeUnitOnMarket,
   HOUSEHOLD_STAFF_CATALOG,
   PROPERTY_DEV_SPECS,
-  landValueNow
+  landValueNow,
+  landPriceIsEstimate
 } from '../data/megaRealEstate.js';
 import {
   CAR_TRIMS,
@@ -4994,7 +4995,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
               <div>
                 <strong>${esc(lnd.name)}</strong>
-                <div class="muted">Land Value: <strong class="figs">${esc(formatMoney(landValueNow(S, lnd), S.country))}</strong></div>
+                <div class="muted">Land Value: <strong class="figs">${esc(formatMoney(landValueNow(S, lnd), S.country))}</strong>${landPriceIsEstimate(lnd, S.year) ? ' <span class="muted">(estimate)</span>' : ''}</div>
               </div>
               ${lnd.buildProject ? `
                 <span class="hud-pill" style="background:#FEF7E6;color:#B67D1E">Building ${esc(lnd.buildProject.label)}: ${lnd.buildProject.progressPct}% (${lnd.buildProject.monthsLeft}m left)</span>

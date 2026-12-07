@@ -501,7 +501,33 @@ export function cityLandMedian(districtName, country = 'egy', era = 2026) {
     cityName = 'Greater Cairo';
   }
   if (!rows.length) return null;
-  return { perPlotSqm: medianOf(rows.map(landPriceOf)), listings: rows.length, date: latestDate(rows), city, cityName };
+  /* v902 - ONE ROW PER DISTRICT, THE ORDINARY ONE. The sheet's own landBasis says the city figure is the median of the
+     ordinary district rows, with the premium rows (the Smouha villa street, Miami Jadida) left out. Counting every row
+     instead put Alexandria at 19,718, the Sidi Gaber row, against the 5,469 the sheet documents, so the city median was a
+     district row wearing the city's name. One best row per district, then the median across districts. */
+  /* the premium rows are the ones premiumLandRows() leaves out of a district, which is what the sheet's own note names:
+     the Smouha villa street and Miami Jadida are excluded from the Alexandria median, and nothing else is. */
+  const premium = new Set();
+  for (const r of rows) {
+    const k = r.district || String(r.place || '').split(',')[0].trim();
+    for (const pr of premiumLandRows(k)) premium.add(pr);
+  }
+  const one = rows.filter(r => !premium.has(r));
+  const ownMedian = one.length ? medianOf(one.map(landPriceOf)) : null;
+  /* v902 - THE CITY FIGURE IS THE SHEET'S OWN, NOT A MEDIAN RE-COMPUTED HERE. The sheet documents a city figure for every
+     city it prices (Alexandria 5,469, Cairo 20,176) and a median computed from the district rows disagreed with it (Cairo
+     came out 31,500). Reading the documented figure is the same rule as the district keys: sourced where a source exists.
+     WHERE THE DOCUMENTED FIGURE IS ANOTHER PLACE'S, THE CITY ANSWER IS AN ESTIMATE. Cairo's own landBasis says its 20,176 is
+     the live New Cairo listing median, not a Cairo figure, so a city-wide Cairo request is marked an estimate; Alexandria's
+     is the median of its own nine district rows, so it is not. */
+  /* the sheet is stored per country for 2026, and its city figures are 2026 money like the rows; landFor scales the answer
+     to the year being played, so the lookup does not move with the era. */
+  const sheet = ((PROPERTY_MARKET[country + '_2026'] || {}).cities || {})[String(city).toLowerCase()] || null;
+  const documented = sheet && Number(sheet.landPricePerSqm) > 0 ? Number(sheet.landPricePerSqm) : null;
+  if (documented == null && ownMedian == null) return null;
+  const figure = documented != null ? documented : ownMedian;
+  const estimate = !!(documented != null && ownMedian != null && Math.abs(documented - ownMedian) / Math.max(documented, ownMedian) > 0.05);
+  return { perPlotSqm: figure, listings: one.length, date: latestDate(rows), city, cityName, documentedCityFigure: documented != null, ownRowsMedian: ownMedian, estimate };
 }
 
 const SALE_AGGREGATE = /all projects|all property|compounds|city average|apartments, all/i;
@@ -539,9 +565,9 @@ export function landFor(districtName, country = 'egy', era = 2026) {
     const f2 = eraFactor(country, era);
     return {
       perPlotSqm: Math.round(fb.perPlotSqm * f2), anchorPerPlotSqm: fb.perPlotSqm, lowestPerPlotSqm: Math.round(fb.perPlotSqm * f2), high: Math.round(fb.perPlotSqm * f2), per: 'plot_sqm',
-      basis: 'asking median of ' + fb.listings + ' plots across ' + fb.cityName, source: 'the city\'s own land rows, not this district\'s', date: fb.date, era, indexRatio: f2,
+      basis: (fb.documentedCityFigure ? 'the city figure the sheet documents' : 'asking median of ' + fb.listings + ' plots across ' + fb.cityName) + (fb.estimate ? ', which the sheet takes from another district\'s listings, so it is an estimate for this city' : ''), source: 'the city\'s own land rows, not this district\'s', date: fb.date, era, indexRatio: f2,
       indexNote: null, place: districtName, listings: fb.listings, tier: 'city', otherRows: [],
-      cityFallback: true, cityName: fb.cityName
+      cityFallback: true, cityName: fb.cityName, estimate: !!fb.estimate
     };
   }
   const f = eraFactor(country, era);

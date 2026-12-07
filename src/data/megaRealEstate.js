@@ -1,5 +1,6 @@
 import {LOCAL_PROPERTY_STYLES} from './localPropertyStyles.js';
 import { eraLocalHouseCost, convertCurrency } from './economy.js';
+import { landFor } from './propertyMarket.js';
 /* ============================================================================
    World Life Complete Edition — 100% v1 Real Estate + 50% Web Expansion
    Includes 230+ Compounds, 40 Unit Types, 111 Land Plots, 38 Payment Plans,
@@ -5692,6 +5693,7 @@ export const LAND_PLOTS = [
     "name": "5th Settlement Plot",
     "country": "egy",
     "city": "New Cairo",
+    "district": "New Cairo",
     "ppm2026": 16051,
     "minArea": 500,
     "maxArea": 1200,
@@ -5703,6 +5705,7 @@ export const LAND_PLOTS = [
     "name": "Green Belt Land Plot",
     "country": "egy",
     "city": "Sheikh Zayed",
+    "district": "Sheikh Zayed",
     "ppm2026": 12038,
     "minArea": 800,
     "maxArea": 2500,
@@ -5802,6 +5805,7 @@ export const LAND_PLOTS = [
     "name": "Borg El Arab Land",
     "country": "egy",
     "city": "Borg El Arab",
+    "district": "Borg El Arab",
     "ppm2026": 4013,
     "minArea": 500,
     "maxArea": 2000,
@@ -5824,6 +5828,7 @@ export const LAND_PLOTS = [
     "name": "Obour City Land",
     "country": "egy",
     "city": "Obour",
+    "district": "Obour",
     "ppm2026": 5016,
     "minArea": 500,
     "maxArea": 1500,
@@ -5868,6 +5873,7 @@ export const LAND_PLOTS = [
     "name": "Agami Seafront Land",
     "country": "egy",
     "city": "Alexandria",
+    "district": "Agami",
     "ppm2026": 4236,
     "minArea": 400,
     "maxArea": 1500,
@@ -5879,6 +5885,7 @@ export const LAND_PLOTS = [
     "name": "Amreya Land",
     "country": "egy",
     "city": "Alexandria",
+    "district": "Amreya",
     "ppm2026": 6019,
     "minArea": 500,
     "maxArea": 3000,
@@ -7118,11 +7125,28 @@ export function landNativeValueNow(S, land) {
   const plot = LAND_PLOTS.find(l => l.id === land.catalogId);
   const area = Number(land.areaM2) || Number(plot && plot.minArea) || 0;
   const country = (plot && plot.country) || land.country || (S && S.country) || 'usa';
+  /* v902 - THE MARKET TABLE IS THE WRITER WHERE IT HAS THIS PLOT'S OWN ROW. A catalogue row that carries a district key
+     reads the listing row for that district (dated asking prices, live 2 Dec 2026) instead of the derived share of the
+     built rate. A row with no key, or a key whose district has no row of its own, keeps the derived figure and the card
+     says estimate, so an estimate is never presented as a listing. */
+  const districtKey = (plot && plot.district) || null;
+  if (districtKey && area) {
+    const row = landFor(districtKey, country, (S && S.year) || 2026);
+    if (row && !row.cityFallback && row.perPlotSqm > 0) return Math.round(row.perPlotSqm * area);
+  }
   if (plot && plot.ppm2026 && area) {
     const v = eraLocalHouseCost(plot.ppm2026 * area, country, (S && S.year) || 2026);
     if (v > 0) return v;
   }
   return Math.max(0, Math.round(Number(land.nativeValue) || Number(land.valueLocal) || 0));
+}
+/* v902 - WHICH PRICE THE CARD IS SHOWING. True when the plot's figure is the catalogue's derived estimate rather than a
+   market listing row for its own district, so the card can say so in words. */
+export function landPriceIsEstimate(plot, year) {
+  const d = plot && plot.district;
+  if (!d) return true;
+  const row = landFor(d, (plot && plot.country) || 'egy', year || 2026);
+  return !(row && !row.cityFallback && row.perPlotSqm > 0);
 }
 /* v675 - ONE WRITER FOR A PLOT, AND A READER THAT DOES NOT WRITE. A deed stored its price on the day it was bought and no
    code path ever wrote it again, so the card and the header count read the catalogue while the saved field drifted: his 5th

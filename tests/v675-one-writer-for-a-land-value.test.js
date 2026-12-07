@@ -21,6 +21,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pairableLandRow } from '../src/data/egyptDevelopmentCosts.js';
+import { eraLocalHouseCost } from '../src/data/economy.js';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { createNewLifeState, ensureExtendedState, computeNetWorthLocal } = await import('../src/core/schema.js');
@@ -81,7 +83,7 @@ const deed = (id, catalogId, country, areaM2) => ({ id, catalogId, name: 'A plot
   assert.equal(S.migrations.v675LandAlignment, true, 'and the flag is what says so');
 }
 
-// 3. A reader never writes, so a catalogue edit cannot reach an owned plot by being looked at.
+// 3. A reader never writes; the market listing row is the writer, and the catalogue is the loser.
 {
   const S = state(52);
   S.housing.lands = [deed('lnd_x', 'land_nc_5th', 'egy', 500)];
@@ -89,20 +91,30 @@ const deed = (id, catalogId, country, areaM2) => ({ id, catalogId, name: 'A plot
   setLandValueLocal(S, land);
   const stored = land.valueLocal;
   const row = LAND_PLOTS.find(l => l.id === 'land_nc_5th');
-  const was = row.ppm2026;
+  const catalogueWas = row.ppm2026;
+  const listing = pairableLandRow('New Cairo');
+  const medianWas = listing.median, lowWas = listing.low;
   const journalBefore = S.journal.length;
   try {
-    row.ppm2026 = was / 2;
+    /* v902 - the catalogue row moves and the deed must not follow it. For a plot whose district has a listing row, the
+       listing is the writer; the catalogue's derived share of the built rate is the loser and cannot overwrite it. */
+    row.ppm2026 = catalogueWas / 2;
     assert.equal(landValueNow(S, land), stored, 'looking at the plot does not re-price it');
     assert.equal(land.valueLocal, stored, 'and it does not write either');
     assert.equal(S.journal.length, journalBefore, 'no journal line, because nothing moved');
+    const fromCatalogue = eraLocalHouseCost(row.ppm2026 * 500, 'egy', 2026);
+    assert.notEqual(landValueNow(S, land), fromCatalogue, 'the deed is the listing, not the halved catalogue row');
 
-    /* The writer is what brings a new catalogue answer to the deed, and only a named event calls it. */
+    /* The writer is what brings a new LISTING answer to the deed, and only a named event calls it. */
+    row.ppm2026 = catalogueWas;
+    if (listing.median != null) listing.median = medianWas / 2; else listing.low = lowWas / 2;
     const moved = setLandValueLocal(S, land);
-    assert.ok(moved < stored, 'the writer brings the new answer to the deed: ' + moved);
+    assert.ok(moved < stored, 'the writer brings the halved listing to the deed: ' + moved);
     assert.equal(land.valueLocal, moved);
+    assert.notEqual(moved, fromCatalogue, 'and the figure it wrote is the listing, not the catalogue');
   } finally {
-    row.ppm2026 = was;
+    row.ppm2026 = catalogueWas;
+    listing.median = medianWas; listing.low = lowWas;
   }
 }
 
