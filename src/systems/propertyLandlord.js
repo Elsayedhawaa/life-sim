@@ -1965,11 +1965,12 @@ export function leaseRenewalScene(S, prop) {
       category: 'money',
       recurring: true,
       title: `Lease ending, ${prop.name}`,
-      text: `${t.name}'s 12-month lease on ${prop.name} is up, and they have no pay to renew it on. Give them three months to find work, or end the tenancy at the lease end. ${due.text}`,
+      text: `${t.name}'s 12-month lease on ${prop.name} is up, and they have no pay to renew it on. Give them three months to find work, renew it anyway at the same rent, or end the tenancy at the lease end. ${due.text}`,
       choices: [
         t.jobLost
           ? { label: 'Give them 3 months to find work', effect: () => giveTenantTime(S, prop.id) }
           : { label: 'Start the eviction', effect: () => startEviction(S, prop.id) },
+        { label: 'Renew for 12 months anyway at the same rent (the rent is still owed)', effect: () => renewLease(S, prop.id, 'anyway') },
         { label: `Let them go at the lease end (the ${homeNoun(prop)} stands empty)`, effect: () => endTenancy(S, prop, leaseOverReason(S, prop, t)) }
       ]
     }, { kind: 'lease_nopay', propId: prop.id, tenantId: t.personId, leaseCount: l.count, nopayFirst: t.jobLost ? 'time' : 'evict' });
@@ -2027,10 +2028,18 @@ export function reconcileLeaseRenewalScenes(S) {
        opened with a choice that silently did nothing: his save carries the mark on both renewals and both leases standing at
        0 months. A standing renewal has no answer on file, so the mark goes. */
     if (S.housing.landlordSceneReplies && S.housing.landlordSceneReplies[key]) delete S.housing.landlordSceneReplies[key];
-    const present = (S.activeScene && S.activeScene.key === key)
-      || (S.sceneQueue || []).some(q => q && q.key === key);
-    if (present) continue;
     const scene = leaseRenewalScene(S, prop);
+    const present = (S.activeScene && S.activeScene.key === key) ? S.activeScene
+      : (S.sceneQueue || []).find(q => q && q.key === key);
+    if (present) {
+      /* A card built before the tenant lost their pay must not keep offering renewals the writer now refuses. */
+      if (scene && (present.landlordSnapshot?.kind !== scene.landlordSnapshot?.kind || JSON.stringify(present.landlordSnapshot?.labels || []) !== JSON.stringify(scene.landlordSnapshot?.labels || []))) {
+        if (present === S.activeScene) S.activeScene = scene;
+        else S.sceneQueue[S.sceneQueue.indexOf(present)] = scene;
+        ensured += 1;
+      }
+      continue;
+    }
     if (scene && queueScene(S, scene)) ensured += 1;
   }
   if (!S.activeScene && Array.isArray(S.sceneQueue) && S.sceneQueue.length) {
@@ -2251,7 +2260,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       return { ok: false, msg: `${rentOverLineSentence(S, prop, { name: t.name, rentLocal: signingLocal, payLocal: over.payLocal })} Renew at ${formatMoney(over.maxRentLocal, S.country)} instead.` };
     }
   }
-  if (choice === 'same') {
+  if (choice === 'same' || choice === 'anyway') {
     L.lease.monthsLeft = 12;
     L.lease.timeGiven = false; /* v676ck - a new term starts with no grace behind it */
     L.lease.renewalOffered = false;
@@ -2472,11 +2481,11 @@ export function restoreLandlordScene(S,saved){
  if(!l?.tenant||l.tenant.personId!==q.tenantId)return false;
  if(q.kind==='job')return l.tenant.jobLost&&!l.tenant.eviction;
  if(q.kind==='arrears')return !l.tenant.eviction&&tenantArrearsLocal(st,p,l.tenant)>0&&l.tenant.arrearsSceneKey===q.key;
- if(q.kind==='lease')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0;
- if(q.kind==='lease_over')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0&&tenancyOverLine(st,prop,l.tenant).over;
+ if(q.kind==='lease'){const line=tenancyOverLine(st,p,l.tenant);return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0&&line.payLocal>0&&!line.over;}
+ if(q.kind==='lease_over'){const line=tenancyOverLine(st,p,l.tenant);return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0&&line.payLocal>0&&line.over;}
  if(q.kind==='lease_nopay')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0&&!(tenancyOverLine(st,prop,l.tenant).payLocal>0)&&!l.tenant.eviction;
  return l.damage.some(d=>d.id===q.damageId&&d.status==='open');};
  if(!valid(S))return null;
- const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_nopay'?(q.nopayFirst==='time'?[st=>giveTenantTime(st,q.propId),st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant))]:[st=>startEviction(st,q.propId),st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant))]):q.kind==='lease_over'?[st=>renewLease(st,q.propId,'carry'),st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
- return{key:q.key,category:'money',title:q.title,text:q.text,landlordSnapshot:q,recurring:q.recurring===true,choices:actions.map((act,i)=>({label:q.labels[i],available:valid,effect:st=>{if(!valid(st))return;st.housing.landlordSceneReplies??={};if(st.housing.landlordSceneReplies[q.key])return;const r=act(st);if(r?.ok)st.housing.landlordSceneReplies[q.key]=true;return r;}}))};
+ const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_nopay'?(q.nopayFirst==='time'?[st=>giveTenantTime(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant))]: [st=>startEviction(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant))]):q.kind==='lease_over'?[st=>renewLease(st,q.propId,'carry'),st=>endTenancy(st,(st.housing.properties.find(p=>p.id===q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,st.housing.properties.find(p=>p.id===q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
+ return{key:q.key,category:'money',title:q.title,text:q.text,landlordSnapshot:q,recurring:q.recurring===true,choices:(q.kind==='lease_nopay'&&q.labels.length===2?[actions[0],actions[2]]:actions.slice(0,q.labels.length)).map((act,i)=>({label:q.labels[i],available:valid,effect:st=>{if(!valid(st))return;st.housing.landlordSceneReplies??={};if(st.housing.landlordSceneReplies[q.key])return;const r=act(st);if(r?.ok)st.housing.landlordSceneReplies[q.key]=true;return r;}}))};
 }

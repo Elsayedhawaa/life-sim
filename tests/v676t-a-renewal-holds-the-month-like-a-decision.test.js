@@ -97,7 +97,7 @@ assert.equal(R.activeScene.key, 'lease_renew_prop_84_1', 'the card is there afte
 saveGameToStorage(R);
 const R2 = loadGameFromStorage();
 assert.equal(R2.activeScene && R2.activeScene.key, 'lease_renew_prop_84_1', 'and after a save and reload');
-assert.equal(R2.activeScene.choices.length, 2, 'with its two ways out: time to find work, or the tenancy ends');
+assert.equal(R2.activeScene.choices.length, 3, 'with time to find work, renewal anyway, or the tenancy ends');
 assert.equal(resolveActiveSceneChoice(R2, 0).ok, true, 'and it answers');
 /* v676t - THE NO-PAY ANSWER GIVES TIME, IT DOES NOT SIGN A RENT. A tenant with no pay takes the path the scene already has. */
 assert.equal(R2.housing.properties.find(p => p.id === 'prop_84').landlord.tenant.graceMonthsLeft, 3, 'with three months to find work');
