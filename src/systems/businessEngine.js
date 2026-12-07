@@ -57,7 +57,7 @@ import { businessOverheads } from './businessOverheads.js';
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
 import { alignBusinessBooksToCountry } from './businessLegacy.js';
-import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId, hasFrontage } from './businessCatalog.js';
+import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, OPENING_SHELF_UNITS_PER_M2, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId, hasFrontage } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -1994,7 +1994,16 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
       stockUnits = Math.round(Math.min(door, cap.unitsMonth > 0 ? cap.unitsMonth : door));
     }
   }
-  const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: stockUnits });
+  /* v835 - THE SHELF IT OPENS WITH IS SIZED TO ITS FLOOR, NOT TO ITS CREW. See OPENING_SHELF_UNITS_PER_M2: the opening
+     shelf was 1.5 months of the rota's month, which at Egypt retail is 81 units a m2 at 45 m2 and 21 at 750, so the shelf
+     decided the first month at 250 and 750 m2 and every month after it was decided by the street. A launch into a unit with
+     a known floor now opens with 48 units a m2, the figure the shop's own 31-day order produces in month two. A preview
+     passes the same unit, so the card prices the shelf the press buys. Trades with no catalogue, and launches with no floor,
+     keep the old quantity. */
+  const openingShelfArea = Number(launchArea || (defaultUnit && defaultUnit.areaM2) || 0);
+  const openingShelfTarget = (openingShelfArea > 0 && settlesFromCatalog(bp.id))
+    ? Math.round(OPENING_SHELF_UNITS_PER_M2 * openingShelfArea) : 0;
+  const stockPlan = openingStockPlan(S, bp.id, openingShelfTarget > 0 ? { targetUnits: openingShelfTarget } : { unitsPerMonth: stockUnits });
   const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
   /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */
   const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || (defaultUnit ? defaultUnit.monthlyRentLocal : 0)));
