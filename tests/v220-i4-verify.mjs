@@ -175,7 +175,7 @@ check('d4 an owned Cairo property is not offered to an Alexandria business', !li
 
 console.log('== (e) level cap is one number ==');
 check('e1 businessLevelCap: home 2, rented no cap', businessLevelCap(ptBiz) === 2 && businessLevelCap(kioskBiz) === Infinity, `home ${businessLevelCap(ptBiz)}, rented ${businessLevelCap(kioskBiz)}`);
-check('e2 card pill states the cap once ("no cap", never "Infinity")', countOcc(vent3, 'Infinity') === 0 && countOcc(vent3, 'Level cap') === 0 && countOcc(vent3, 'Level 1/2') === 1 && countOcc(vent3, 'Level 1 · no cap') === 0, 'desk card "Level 1/2" x1 (selected home business), no "no cap" card — the rented kiosk renders only as a row (I1)');
+check('e2 card pill states the cap once ("no cap", never "Infinity")', countOcc(vent3, 'Infinity') === 0 && countOcc(vent3, 'Level cap') === 0 && countOcc(vent3, 'Size 1 of 2') === 1 && countOcc(vent3, 'Level 1 · no cap') === 0, 'desk card "Size 1 of 2" x1 (selected home business), no "no cap" card — the rented kiosk renders only as a row (I1)');
 ptBiz.level = 2;
 const capRefuse = expandBusiness(S3, ptBiz);
 check('e3 expandBusiness refuses a home business past level 2 with the cap', capRefuse.ok === false && /cannot grow past level 2/.test(capRefuse.msg), capRefuse.msg || '');
@@ -234,7 +234,7 @@ console.log(`  staff summary line: "${staffLine}"`);
    zero-effect-parts invariant holds vacuously. If the line ever returns,
    it must name only real, non-zero parts. */
 check('f4 N4 zero-effect staff summary 1 -> 0 (only real parts named)', n4 === 0 && (staffLine === '(no staff summary line)' || (!/\+0 EGP| 0 EGP|repeat customers 0%|repeat customers \+0%/.test(staffLine) && /^Staff (add|save|cost)/.test(staffLine))), `"${staffLine}" (line removed in the desk redesign)`);
-check('f5 N6 level cap stated twice 1 -> 0 (stated once, in the pill)', n6 === 0 && countOcc(vent1, 'Level 1/2') === 1);
+check('f5 N6 level cap stated twice 1 -> 0 (stated once, in the pill)', n6 === 0 && countOcc(vent1, 'Size 1 of 2') === 1);
 check('f6 NEW-registry dead text 34 -> 0', newDead === 0, `measured ${newDead} (BASE 34; W4 wrote 33, missing one visible "cold start")`);
 /* Desk redesign: branch offers render on the Growth tab. */
 const vent1growth = renderWorkTabHtml(S1, { activeTab: 'life', workSub: 'ventures', bizTab: 'growth' });

@@ -817,7 +817,7 @@ export function renderPropertyCompaniesHtml(S) {
     return `<div class="card">
       <h3>My Companies</h3>
       <p class="muted">A construction company belongs here, with its plots, its sites and its own money.</p>
-      <p class="muted">Start one under Career, Enterprises.</p>
+      <p class="muted">Start one under Career, then Businesses.</p>
     </div>`;
   }
   const cards = companies.map(biz => {

@@ -854,7 +854,7 @@ export function renderBrandHtml(S, biz) {
   const check = breakoutCheck(S, biz);
   const rows = [
     /* v223 T6 - "needs 6" said nothing about what 6 counts; it is the business level. */
-    [`Level ${biz.level} (needs level ${BREAKOUT_MIN_LEVEL})`, biz.level >= BREAKOUT_MIN_LEVEL],
+    [`Size ${biz.level} (needs size ${BREAKOUT_MIN_LEVEL})`, biz.level >= BREAKOUT_MIN_LEVEL],
     [`${check.profitableMonths} profitable ${check.profitableMonths === 1 ? 'month' : 'months'} in a row (needs ${BREAKOUT_MIN_PROFITABLE_MONTHS})`, check.profitableMonths >= BREAKOUT_MIN_PROFITABLE_MONTHS],
     [`${Math.round((Number(biz.repeatRate ?? 0.5)) * 100)}% repeat customers (needs ${Math.round(BREAKOUT_MIN_REPEAT_RATE * 100)}%)`, (Number(biz.repeatRate ?? 0.5)) >= BREAKOUT_MIN_REPEAT_RATE],
     [`Team skill ${Math.round(check.staffSkill)} (needs ${BREAKOUT_MIN_STAFF_SKILL})`, check.staffSkill >= BREAKOUT_MIN_STAFF_SKILL],

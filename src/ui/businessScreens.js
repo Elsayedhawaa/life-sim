@@ -344,7 +344,7 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
   const cap = businessLevelCap(biz);
   const country = biz.country || S.country;
   const place = biz.premises?.unitId ? (biz.premises.district || biz.premises.label || '') : (biz.premises?.district || '');
-  const meta = [getCountry(country).name, biz.city || '', place, biz.isBranch ? 'Branch' : `Level ${biz.level}${Number.isFinite(cap) ? `/${cap}` : ''}`].filter(Boolean).join(' · ');
+  const meta = [getCountry(country).name, biz.city || '', place, biz.isBranch ? 'Branch' : `Size ${biz.level}${Number.isFinite(cap) ? ` of ${cap}` : ''}`].filter(Boolean).join(' · ');
   /* v889 - A SHOP THAT IS DYING SAYS SO, IN WORDS, BEFORE IT DIES (parent ruling, 7 Dec 2026). The stage warnings existed only
      as journal lines and a shop that fell through zero in one month got none of them; nothing on any card read the stage at
      all. The three figures are the ones the rule is built on, the same three for every business in every country: the stage,
@@ -790,7 +790,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
          said the startup had bills it could not pay, so funding 36,336 left the 12,112 of unpaid bills exactly where it was.
          The ask now covers the unpaid bills and then three months at last month's loss, and the button says so. */
       const ask = Math.max(1, owed + burn * 3);
-      fundHtml = `<div class="bd-fund" style="margin:10px 0 84px;padding:10px;border:1px solid var(--line);border-radius:10px">
+      fundHtml = `<div class="bd-fund ui-panel">
         <strong>${(biz.fundingStage || 0) > 0 ? 'No runway left' : 'The reserve does not cover a month'}</strong>
         <p>This startup loses ${money(S, burn)} a month. Its reserve holds ${money(S, reserve)}.${owed > 0 ? ` ${money(S, owed)} of its bills are unpaid so far.` : ''} Put your own money in, or shut it down: if nothing is put in, it closes on its own.</p>
         <button class="btn btn-primary" data-action="tech-action" data-biz="${esc(biz.id)}" data-kind="fund-runway" data-value="${ask}">Fund it: ${money(S, ask)} (${owed > 0 ? `${money(S, owed)} of unpaid bills, then ` : ''}three months at ${money(S, burn)} a month)</button>
@@ -799,7 +799,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     } else if (Math.max(0, Math.round(Number(t.arrears) || 0)) > 0) {
       /* THE DEBT IS DRAWN WHENEVER IT EXISTS. The sentence lived only inside the warning above, so one good month (burn 0)
          or a reserve that covers a month took it off the screen while the arrears were still owed. */
-      fundHtml = `<p class="muted" style="margin:10px 0">${money(S, Math.round(Number(t.arrears)))} of its bills are unpaid so far.</p>`;
+      fundHtml = `<p class="muted ui-my-2">${money(S, Math.round(Number(t.arrears)))} of its bills are unpaid so far.</p>`;
     }
   }
   if (!hasPL) return `${fundHtml}<div class="bd-empty">No month settled yet</div>
@@ -1452,14 +1452,14 @@ function leaseCardHtml(S, biz, pl) {
       : shelfNote
         ? `<div class="bd-note">Every street pays the same this month because the shop sells only what it has on the shelf. The street is not the limit yet: stock is. ${esc(shelfNote)}</div>`
         : levelBinds
-          ? `<div class="bd-note">Every street pays the same this month because the ${esc(String(unit.label || 'unit').toLowerCase())} is at its level ${num(levelCap)} ceiling: what the unit can hold caps the trade, not the address. A bigger unit lifts the ceiling.</div>`
+          ? `<div class="bd-note">Every street pays the same this month because the ${esc(String(unit.label || 'unit').toLowerCase())} is full: what the unit can hold caps the trade, not the address. A bigger unit lifts the ceiling.</div>`
           : '';
   /* v578 - THE SIZE LADDER IS A CHOICE, NOT A FOOTNOTE. The units table has three sizes for his trade and the card only ever
      offered the smallest, so 90 and 180 were real numbers with no control. One row per size: area, the level it lifts the
      business to, its rent, and a button that signs it. */
   const sizes = units.filter(u => u.family === unit.family);
   const sizeRows = sizes.length > 1 ? `${sectionHead('Pick a size')}
-    <div class="bd-note">The bigger the unit, the more trade it can hold and the higher the level it lets the business reach. Rent is monthly: the unit you hold reads the rent you pay, and the other sizes are priced on ${esc(biz.premises?.district ? `${biz.premises.district}'s street` : `an average ${biz.city || S.city} street`)}.</div>
+    <div class="bd-note">The bigger the unit, the more trade it can hold. Rent is monthly: the unit you hold reads the rent you pay, and the other sizes are priced on ${esc(biz.premises?.district ? `${biz.premises.district}'s street` : `an average ${biz.city || S.city} street`)}.</div>
     ${sizes.map(u => {
       /* THE CONFIRM SITS ON THE ROW HE TAPPED. The engine answers "Sign this one" with a priced preview and stores it;
          the panel that confirms it was drawn at the top of this section, so the row under his finger did not change
@@ -1499,7 +1499,7 @@ function leaseCardHtml(S, biz, pl) {
       const rentLine = isHeld && streetRent > 0 && streetRent !== rentOf(u)
         ? `rent ${money(S, rentOf(u), country)} a month, the rent you pay · an average ${esc(String(city || ''))} street asks ${money(S, streetRent, country)}`
         : `rent ${money(S, rentOf(u), country)} a month`;
-      return `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m² · up to level ${u.levelCap} · ${rentLine}</small></span>${confirm}</div>`;
+      return `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m² · holds up to size ${u.levelCap} · ${rentLine}</small></span>${confirm}</div>`;
     }).join('')}` : '';
   return `${sizeRows}${sectionHead('What each district would take')}
     <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the going rate, and each row prints the rate that street asks a month. Your own lease is the rent you signed, which is the rent the month charges.</div>
@@ -1658,12 +1658,12 @@ function branchGrowthHtml(S, branch) {
   const atCap = Number.isFinite(cap) && branch.level >= cap;
   return `
     <div class="bd-tiles">
-      ${tile('Level', Number.isFinite(cap) ? `${branch.level}/${cap}` : String(branch.level))}
+      ${tile('Size', Number.isFinite(cap) ? `${branch.level}/${cap}` : String(branch.level))}
       ${tile('Repeat customers', `${Math.round((Number(branch.repeatRate) || 0) * 100)}%`)}
       ${tile(settledTense(S, pl, hasPL).word, hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
       ${tile('Capital in', money(S, capitalIn(S, branch), country))}
     </div>
-    ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling for this unit. A bigger one lifts it.</div>` : ''}
+    ${atCap ? `<div class="bd-note">This unit is full. A bigger one holds more trade.</div>` : ''}
     ${sectionHead('Grow it')}
     <button class="bd-link" data-action="biz-tab" data-area="places">Sign a bigger unit</button>
     <button class="bd-link" data-action="biz-tab" data-area="more-brand">Brand and marketing</button>
@@ -1676,12 +1676,12 @@ function growthHtml(S, biz, net, cap) {
   const atCap = Number.isFinite(cap) && biz.level >= cap;
   return `
     <div class="bd-tiles">
-      ${tile('Level', Number.isFinite(cap) ? `${biz.level}/${cap}` : String(biz.level))}
+      ${tile('Size', Number.isFinite(cap) ? `${biz.level}/${cap}` : String(biz.level))}
       ${tile('Repeat customers', `${Math.round((Number(biz.repeatRate) || 0) * 100)}%`)}
       ${tile('Branches', num(branches.length))}
       ${tile('Capital in', money(S, capitalIn(S, biz), country))}
     </div>
-    ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling for this unit. A bigger one lifts it.</div>` : ''}
+    ${atCap ? `<div class="bd-note">This unit is full. A bigger one holds more trade.</div>` : ''}
     ${sectionHead('Grow it')}
     <button class="bd-link" data-action="biz-tab" data-area="more-premises">Add a branch: rent another unit</button>
     <button class="bd-link" data-action="biz-tab" data-area="more-brand">Brand and marketing</button>

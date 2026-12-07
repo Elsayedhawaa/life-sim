@@ -1738,7 +1738,7 @@ if (typeof document !== 'undefined') {
         resetLifeScopedUi(uiState);
         uiState.activeTab = 'life';
         saveGameToStorage(S);
-        showToast(`Continuing dynasty as ${S.player.fullName}!`);
+        showToast(`Continuing as ${S.player.fullName}`);
         renderApp();
       }
       return;

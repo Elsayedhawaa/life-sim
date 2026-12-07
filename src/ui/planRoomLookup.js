@@ -107,7 +107,7 @@ export const PLAN_ROOMS = {
     { no: '104', key: 'wc', name: 'VIP Cloakroom & Ablution' },
     { no: '105', key: 'kitchen', name: 'Commercial Catering & Cold' },
     { no: '106', key: 'bathroom', name: 'Staff Quarters (4 Rooms)' },
-    { no: '201', key: 'bedroom', name: 'Sovereign Master Wing + Vault' },
+    { no: '201', key: 'bedroom', name: 'Main bedroom' },
     { no: '202', key: 'bathroom', name: 'Turkish Hammam & Indoor Spa' },
     { no: '203', key: 'kids', name: '4 Royal Family Suites (West)' },
     { no: '204', key: 'office', name: 'Private 12-SEAT Cinema & Gym' },
@@ -232,7 +232,7 @@ export function resolveFurnishTarget(properties, pid, picturedShape, roomNo) {
   }
   const migrated = migrateFurnishedRoomsToNumbers(prop.furnishedRooms || {}, prop.shape);
   if (migrated[room.no]) {
-    return { ok: false, msg: `Room ${room.no} (${room.name}) in ${prop.name} is already furnished.` };
+    return { ok: false, msg: `Room ${room.no} (${regionalRoomName(room, prop.country || '', prop.shape)}) in ${prop.name} is already furnished.` };
   }
   return { ok: true, prop, room };
 }

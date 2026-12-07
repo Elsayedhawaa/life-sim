@@ -8,28 +8,28 @@
    ========================================================================== */
 
 export const SKIN_PALETTES = [
-  { id: 0, label: 'Porcelain Warm',    base: '#F7DDD0', hi: '#FFF0E6', mid: '#E8C2AC', shadow: '#CFA084', deep: '#A8765B', lipUpper: '#B96E68', lipLower: '#CF847D' },
-  { id: 1, label: 'Mediterranean Fair', base: '#F0C7A5', hi: '#FBE0C9', mid: '#DDA982', shadow: '#C38B62', deep: '#9A6542', lipUpper: '#AD625B', lipLower: '#C4776F' },
-  { id: 2, label: 'Nile Olive',         base: '#DFAD80', hi: '#EFC69F', mid: '#C89162', shadow: '#AE7648', deep: '#85532E', lipUpper: '#9B534B', lipLower: '#B3675E' },
-  { id: 3, label: 'Arabian Bronze',     base: '#BE8558', hi: '#D49E72', mid: '#A36B40', shadow: '#88532B', deep: '#633919', lipUpper: '#82423B', lipLower: '#99534B' },
-  { id: 4, label: 'Deep Nubian Umber',  base: '#855437', hi: '#9D6949', mid: '#6C4126', shadow: '#53301A', deep: '#391F0F', lipUpper: '#5E2E2A', lipLower: '#753D38' }
+  { id: 0, label: 'Very fair',    base: '#F7DDD0', hi: '#FFF0E6', mid: '#E8C2AC', shadow: '#CFA084', deep: '#A8765B', lipUpper: '#B96E68', lipLower: '#CF847D' },
+  { id: 1, label: 'Fair', base: '#F0C7A5', hi: '#FBE0C9', mid: '#DDA982', shadow: '#C38B62', deep: '#9A6542', lipUpper: '#AD625B', lipLower: '#C4776F' },
+  { id: 2, label: 'Olive',         base: '#DFAD80', hi: '#EFC69F', mid: '#C89162', shadow: '#AE7648', deep: '#85532E', lipUpper: '#9B534B', lipLower: '#B3675E' },
+  { id: 3, label: 'Brown',     base: '#BE8558', hi: '#D49E72', mid: '#A36B40', shadow: '#88532B', deep: '#633919', lipUpper: '#82423B', lipLower: '#99534B' },
+  { id: 4, label: 'Deep brown',  base: '#855437', hi: '#9D6949', mid: '#6C4126', shadow: '#53301A', deep: '#391F0F', lipUpper: '#5E2E2A', lipLower: '#753D38' }
 ];
 
 export const HAIR_COLORS = [
-  { id: 0, label: 'Espresso Black', main: '#181615', hi: '#3C3532', strand: '#0D0C0B' },
-  { id: 1, label: 'Dark Walnut',    main: '#352218', hi: '#5C3F2F', strand: '#22150F' },
-  { id: 2, label: 'Warm Chestnut',  main: '#613C24', hi: '#8C5B3C', strand: '#422817' },
-  { id: 3, label: 'Golden Honey',   main: '#AF803E', hi: '#D4A862', strand: '#7D5825' },
-  { id: 4, label: 'Copper Auburn',  main: '#783225', hi: '#A34B3A', strand: '#4F1E15' },
-  { id: 5, label: 'Silver Salt',    main: '#9E9A93', hi: '#D6D2CB', strand: '#6E6A64' }
+  { id: 0, label: 'Black', main: '#181615', hi: '#3C3532', strand: '#0D0C0B' },
+  { id: 1, label: 'Dark brown',    main: '#352218', hi: '#5C3F2F', strand: '#22150F' },
+  { id: 2, label: 'Brown',  main: '#613C24', hi: '#8C5B3C', strand: '#422817' },
+  { id: 3, label: 'Light brown',   main: '#AF803E', hi: '#D4A862', strand: '#7D5825' },
+  { id: 4, label: 'Red-brown',  main: '#783225', hi: '#A34B3A', strand: '#4F1E15' },
+  { id: 5, label: 'Grey',    main: '#9E9A93', hi: '#D6D2CB', strand: '#6E6A64' }
 ];
 
 export const IRIS_COLORS = [
-  { id: 0, label: 'Deep Espresso', outer: '#241710', inner: '#4A3122' },
-  { id: 1, label: 'Warm Amber Hazel', outer: '#3D2B18', inner: '#7C5A2B' },
-  { id: 2, label: 'Levantine Olive Green', outer: '#243B2C', inner: '#4F775A' },
-  { id: 3, label: 'Aegean Slate Blue', outer: '#1E3448', inner: '#4D7799' },
-  { id: 4, label: 'Storm Grey', outer: '#2F353B', inner: '#6C757D' }
+  { id: 0, label: 'Dark brown', outer: '#241710', inner: '#4A3122' },
+  { id: 1, label: 'Hazel', outer: '#3D2B18', inner: '#7C5A2B' },
+  { id: 2, label: 'Green', outer: '#243B2C', inner: '#4F775A' },
+  { id: 3, label: 'Blue', outer: '#1E3448', inner: '#4D7799' },
+  { id: 4, label: 'Grey', outer: '#2F353B', inner: '#6C757D' }
 ];
 
 export const FACE_SHAPES = [
@@ -53,7 +53,7 @@ export const HAIR_STYLES = [
 ];
 
 export const BEARD_STYLES = [
-  { id: 0, label: 'Clean-Shaven' },
+  { id: 0, label: 'Clean-shaven' },
   { id: 1, label: 'Stubble' },
   { id: 2, label: 'Short beard' },
   { id: 3, label: 'Goatee and moustache' },
@@ -61,7 +61,7 @@ export const BEARD_STYLES = [
 ];
 
 export const EYEWEAR_STYLES = [
-  { id: 0, label: 'No Eyewear' },
+  { id: 0, label: 'No glasses' },
   { id: 1, label: 'Tortoiseshell frames' },
   { id: 2, label: 'Metal frames' },
   { id: 3, label: 'Gold half-rim frames' }
@@ -129,36 +129,36 @@ function getFaceContourPath(shapeIdx, gender, isBaby, isChild) {
 }
 
 export const INK_PORTRAIT_ARCHETYPES = [
-  { id: 'auto',                label: 'Auto Dynamic Life-Stage Ink Art' },
-  { id: 'p_young_man',         label: 'Mediterranean Gentleman' },
-  { id: 'p_ym_curly_scholar',  label: 'Curly-Haired Scholar & Glasses' },
-  { id: 'p_ym_beard_exec',     label: 'Bearded Executive Blazer' },
-  { id: 'p_ym_creative_linen', label: 'Creative Architect in Olive Linen' },
-  { id: 'p_ym_western',        label: 'Continental Tweed Gentleman' },
-  { id: 'p_ym_east_asian',     label: 'East Asian Minimalist & Glasses' },
+  { id: 'auto',                label: 'Match my age' },
+  { id: 'p_young_man',         label: 'Young man' },
+  { id: 'p_ym_curly_scholar',  label: 'Curly hair and glasses' },
+  { id: 'p_ym_beard_exec',     label: 'Beard and blazer' },
+  { id: 'p_ym_creative_linen', label: 'Olive linen jacket' },
+  { id: 'p_ym_western',        label: 'Tweed jacket' },
+  { id: 'p_ym_east_asian',     label: 'Glasses, plain shirt' },
   { id: 'p_man_shemagh',       label: 'Red shemagh and agal' },
-  { id: 'p_man_ghutra',        label: 'Emirati White Ghutra & Kandura' },
-  { id: 'p_gulf_businessman',  label: 'Gulf Businessman, Thobe & Ghutra' },
-  { id: 'p_doctor_coat',       label: 'Male Physician & Stethoscope' },
-  { id: 'p_young_woman',       label: 'Mediterranean Lady' },
-  { id: 'p_young_mother_baby', label: 'Young Mother Holding Her Baby' },
-  { id: 'p_yw_curly_artist',   label: 'Curly-Haired Creative Woman' },
-  { id: 'p_yw_western',        label: 'Continental Camel-Coat Lady' },
-  { id: 'p_european_student',  label: 'Young European Student' },
-  { id: 'p_yw_east_asian',     label: 'East Asian Terracotta Cardigan' },
-  { id: 'p_woman_hijab',       label: 'Draped Sage Silk Hijab' },
-  { id: 'p_yw_hijab_ochre',    label: 'Golden-Ochre Silk Hijab & Blazer' },
-  { id: 'p_female_doctor',     label: 'Female Physician & Stethoscope' },
-  { id: 'p_teen_boy',          label: 'Adolescent Student (Male)' },
-  { id: 'p_teen_girl',         label: 'Adolescent Student (Female)' },
-  { id: 'p_mature_man',        label: 'Distinguished Senior Executive' },
-  { id: 'p_mm_wali_mustache',  label: 'Traditional Patriarch / Wali' },
-  { id: 'p_mature_woman',      label: 'Distinguished Matriarch' },
-  { id: 'p_mw_hijab_mother',   label: 'Dignified Mother in Silk Hijab' },
-  { id: 'p_elder_sage',        label: 'Silver-Bearded Elder Sage' },
-  { id: 'p_elder_grandfather', label: 'Elder Grandfather, Glasses & Galabeya' },
-  { id: 'p_elder_woman',       label: 'Beloved Grandmother' },
-  { id: 'p_turkish_grandmother', label: 'Turkish Grandmother in Ochre Headscarf' }
+  { id: 'p_man_ghutra',        label: 'White ghutra and kandura' },
+  { id: 'p_gulf_businessman',  label: 'Thobe and ghutra' },
+  { id: 'p_doctor_coat',       label: 'Doctor with stethoscope' },
+  { id: 'p_young_woman',       label: 'Young woman' },
+  { id: 'p_young_mother_baby', label: 'Young mother with baby' },
+  { id: 'p_yw_curly_artist',   label: 'Curly hair' },
+  { id: 'p_yw_western',        label: 'Camel coat' },
+  { id: 'p_european_student',  label: 'Student' },
+  { id: 'p_yw_east_asian',     label: 'Terracotta cardigan' },
+  { id: 'p_woman_hijab',       label: 'Green hijab' },
+  { id: 'p_yw_hijab_ochre',    label: 'Gold hijab and blazer' },
+  { id: 'p_female_doctor',     label: 'Doctor with stethoscope' },
+  { id: 'p_teen_boy',          label: 'Teenage boy' },
+  { id: 'p_teen_girl',         label: 'Teenage girl' },
+  { id: 'p_mature_man',        label: 'Older man in a suit' },
+  { id: 'p_mm_wali_mustache',  label: 'Older man with moustache' },
+  { id: 'p_mature_woman',      label: 'Older woman' },
+  { id: 'p_mw_hijab_mother',   label: 'Mother in a silk hijab' },
+  { id: 'p_elder_sage',        label: 'Older man, grey beard' },
+  { id: 'p_elder_grandfather', label: 'Grandfather in galabeya' },
+  { id: 'p_elder_woman',       label: 'Grandmother' },
+  { id: 'p_turkish_grandmother', label: 'Grandmother in a headscarf' }
 ];
 
 function hashPersonIdentity(person) {
