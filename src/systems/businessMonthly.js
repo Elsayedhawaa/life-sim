@@ -114,6 +114,7 @@ import { applyManagerEffects, managerShortlist } from './businessManager.js';
 import { applyDecisionEffects, foldDecisionEffectsIntoPL } from './businessDecisions.js';
 import { applyOperationsEffects } from './businessOperations.js';
 import { franchiseIncome, reinvestBoost, consumeReinvestBoost } from './businessExits.js';
+import { applyStaffSavingsFold } from './businessMonthEffects.js';
 import { businessIsManaged, unmanagedRevenueMult } from './businessCapacity.js';
 import {
   ensureGrowthState, brandRevenueMult, regionalManagerRevenueMult, regionalManagerWage,
@@ -218,7 +219,8 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   /* v614 - the cause the screen line is priced against has to reach the engine, or the replay is the month it is meant to
      be compared with and every line comes back zero. */
   const varianceOff = opts.varianceOff || null;
-  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { worldRevenueMult: Number(opts.worldRevenueMult) || 1, demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0, contract: Number(me.contractMult) || 1 }, chainLevers, unmanagedInDemand: true, varianceOff, mishaps: opts.mishaps || null } : { varianceOff, mishaps: opts.mishaps || null });
+  /* v838 - THE BASE P&L IS ASKED FOR WITHOUT THE STAFF SAVINGS FOLD: this month folds it itself, once, below */
+  const pl = computeBusinessMonth(S, biz, catalogueBiz ? { staffFold: false, worldRevenueMult: Number(opts.worldRevenueMult) || 1, demandBoost: { mult: Number(me.revenueMult) || 1, add: Number(me.revenueAdd) || 0, contract: Number(me.contractMult) || 1 }, chainLevers, unmanagedInDemand: true, varianceOff, mishaps: opts.mishaps || null } : { staffFold: false, varianceOff, mishaps: opts.mishaps || null });
   /* v594 - THE SUPPLIER LINES GO ON THE MONTH AFTER THE MONTH EXISTS. They were written two lines above the const that
      creates it, so `pl` was in its temporal dead zone: on any save where a supplier had missed a delivery the note array
      was not empty, the line ran, and the whole month fold threw "Cannot access 'pl' before initialization". That took out
@@ -321,34 +323,11 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   if (!catalogueBiz && meRevAdd !== 0) pl.revenue = Math.max(0, Math.round(pl.revenue + meRevAdd));
   if (!catalogueBiz) { pl.staffRevenueAdd = Math.round(meRevAdd); pl.staffCostAdd = Math.round(meCostAdd); }
   if (catalogueBiz) pl.demandBoostApplied = { mult: Number(me.revenueMult) || 1, add: Math.round(Number(me.revenueAdd) || 0) };
-  if (meCostAdd !== 0) {
-    /* v2.20 I3 — ONE cost identity: costs = rent + wages + other +
-       remote + manager + reinvest + headOffice + regionalManager −
-       staffSavings (− supplyChainSaving). A negative costAdd (staff
-       saving money — a tight till, a careful bookkeeper) is its own
-       "Staff savings" line, never a floor on other: the old
-       max(0, other + delta) kept the full negative delta in costs
-       while other stopped at 0, so costs fell BELOW the visible rows
-       (kiosk: pl.costs 5,335 vs visible 5,379). A positive costAdd
-       lands in other, as before — never floored. */
-    /* v775 RULING (parent, 6 Dec 2026): THE ROSTER'S EFFICIENCY IS ALREADY INSIDE A ROW THAT RECORDS A TOTAL.
-       The same argument that took the payroll out of a total-cost row takes the roster's cost saving out with it: if the people
-       are inside the row's figure, so is what they save, and paying a second saving on top is the same double count as paying
-       their wages twice. A trade whose row is a RATE ON WHAT IT BUYS is the other case - a greengrocer's row is a share of its
-       purchases, so nothing about its till, its bookkeeper or its careful stock control is inside it, and there the saving is real
-       and stays. The distinction is the MECHANISM (recordedTotalWins), not the trade's name, so a stock trade that later records a
-       total loses the saving automatically and a service trade that later moves to a rate on purchases gains it. */
-    if (meCostAdd < 0 && pl.recordedTotalWins === true) {
-      /* nothing charged, nothing saved, and no saving line on the month: the row's total is the whole cost of trading */
-      pl.staffSavingsInRow = true;
-    } else if (meCostAdd < 0) {
-      pl.staffSavings = (Number(pl.staffSavings) || 0) + (-meCostAdd);
-      pl.costs = (Number(pl.costs) || 0) + meCostAdd;
-    } else {
-      pl.other = (Number(pl.other) || 0) + meCostAdd;
-      pl.costs = (Number(pl.costs) || 0) + meCostAdd;
-    }
-  }
+  /* v838 - THE FOLD IS ONE FUNCTION NOW (businessMonthEffects.js), so the preview month in businessEngine charges the same
+     saving this month does instead of showing a worse month than the one the player is charged. The reasoning that used to
+     live here - a negative costAdd is its own Staff savings line and never a floor on other, and v775's recorded-total case
+     writes no line at all - is documented there, once. */
+  applyStaffSavingsFold(biz, pl, me);
   if (me.notes.length > 0) {
     pl.monthEffectNotes = [...(pl.monthEffectNotes || []), ...me.notes];
     pl.monthEffectsApplied = true;

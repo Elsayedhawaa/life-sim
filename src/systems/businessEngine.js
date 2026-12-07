@@ -7,6 +7,7 @@ import { businessValuation, businessSalvage } from '../data/businessValuation.js
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
 import { cloneWorld } from '../core/cloneWorld.js';
+import { applyStaffSavingsFold } from './businessMonthEffects.js';
 import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783, shopSalesPerEmployeeUsdV798, getVentureCatalog } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
@@ -3090,7 +3091,20 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      purchase of what is still on the shelf into costs would charge the same stock twice. It is money out of the shop's own
      account this month, printed beside the month so he can see it. */
   const courier = courierFeeFor(biz);
-  const costs = rent + wages + other + remoteCost + managerWage + courier;
+  /* v838 - THE PREVIEW MONTH CHARGES THE STAFF SAVINGS LINE THE SETTLED MONTH DOES. computeBusinessMonthFull (businessMonthly)
+     has folded the roster's cost saving into its month since v2.20, and this function never did: the same Egyptian shop priced
+     -38,159 here and +4,403 on the month the tick actually charges, so a decision quote or a branch screen showed a worse
+     month than the one that settles. Parent ruling, 7 Dec 2026: the two settlements must agree and the full one is right. The
+     fold is one function (businessMonthEffects.applyStaffSavingsFold), called here before profit, tax and net are read off the
+     costs, so the two months cannot drift apart again. */
+  const baseCosts = rent + wages + other + remoteCost + managerWage + courier;
+  /* v838 - the full month (businessMonthly) builds on this pl and folds the saving itself, so it asks for the base and folds once */
+  const folded = opts.staffFold === false
+    ? { costs: baseCosts, other, staffSavings: 0 }
+    : applyStaffSavingsFold(biz, { revenue, costs: baseCosts, other, recordedTotalWins });
+  const costs = folded.costs;
+  other = folded.other;
+  const staffSavings = Math.round(Number(folded.staffSavings) || 0);
   const profit = revenue - costs;
   const taxInfo = computeBusinessTax(S, profit, biz.country || S.country, biz.figuresCurrency || biz.country || S.country);
   const tax = taxInfo.tax;
@@ -3114,7 +3128,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        by side has to be able to tell */
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
-    revenue, floorCapacity, turnedAway, unitCapacity: (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) ? shopCapacityV782(S, biz) : null, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
+    revenue, floorCapacity, turnedAway, unitCapacity: (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) ? shopCapacityV782(S, biz) : null, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, staffSavings, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
     variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }
