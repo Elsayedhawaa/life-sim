@@ -43,9 +43,16 @@ function run(mult) {
   createBusiness(S, 'cafe', 'T'); const biz = S.career.businesses[0];
   if (mult) setItemPriceMult(biz, 'latte', mult);
   const fill = { ...(biz.shelf || {}) };
+  /* v837 - THE FIXTURE PUTS THE LAUNCH COST BACK WITH THE LAUNCH LINES. It restocks the shelf to its launch quantities every
+     month, but the shelf's unit cost was left to drift with whatever each run happened to buy, so the two runs compared below
+     were pricing the same cup off different tins: measured at month 11, the default run's latte sold the same 2,307 units as
+     the half-price run at 1.11 a unit against 1.08, because the two shops had bought different quantities at different
+     invoices. A test of the price response cannot have the cost basis moving under it, so the launch cost is restored with the
+     launch lines and the shelf is the same shelf in every run. */
+  const fillCost = { ...(biz.shelfCost || {}) };
   const out = [];
   for (let m = 0; m < 14; m++) {
-    if (m && Object.keys(fill).length) shelfSetUnits(S, biz, fill);
+    if (m && Object.keys(fill).length) { biz.shelfCost = { ...fillCost }; shelfSetUnits(S, biz, fill); }
     S.month = (S.month % 12) + 1; if (S.month === 1) S.year++;
     const pl = computeBusinessMonth(S, biz); assertLedgerMonth(S, biz, pl); out.push(pl);
   }

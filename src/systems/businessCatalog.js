@@ -283,15 +283,38 @@ export function shelfAddStock(S, biz, itemId, units, unitCost) {
   biz.shelfCost[itemId] = Math.round(((have * haveCost + add * paid) / (have + add)) * 100) / 100;
   return biz.shelf[itemId];
 }
+/* v837 - A SHOP THAT HAS A SHELF KEEPS IT WHEN THE SHELF IS EMPTY. The shelf's record used to keep only the lines with units
+   on them, so when the last line sold out the record was deleted, and the month decides whether a shop has a shelf by asking
+   whether its record has any line in it. A shop that had gone broke therefore stopped being a shelf shop from the next month:
+   it sold its whole door out of nothing, charged goods per unit with no stock bought, reported no spoilage, read the limit
+   as the street, and told the player nothing (shelfMonthFactsV784 saw no short shelf because nothing was limited by it).
+   Measured on a clean 250 m2 retail shop in Egypt before this change: it opened empty at month 7 and sold 10,516 units that
+   month, then 14,911 / 16,084 / 11,799 / 14,678 / 10,940, and the 750 m2 shop sold 31,083 to 46,229 a month from month 4.
+   One rule now answers the question, here, and both the month and the write-back read it: a shop has a shelf if it has one
+   on record or if it has ever held stock (shelfEverStocked), and a shop that has one keeps a line for every item in its
+   catalogue, at zero when the item has run out. A shop that has never held stock is untouched, so a trade with no frontage
+   still has no shelf to run out of. */
+export function shopHasShelf(biz) {
+  if (!biz || typeof biz !== 'object') return false;
+  if (biz.shelfEverStocked) return true;
+  return !!biz.shelf && Object.keys(biz.shelf).length > 0;
+}
 /* The shelf's units are replaced wholesale when a month has sold and spoiled what it sold: the average cost of what is left
    does not change, because a sale takes its own share of the average with it. Lines with no cost on record are valued at
    today's invoice, which is what the opening stock and the migration are. */
 export function shelfSetUnits(S, biz, unitsById) {
   const next = {};
-  for (const [id, n] of Object.entries(unitsById || {})) {
-    const u = Math.round(Math.max(0, Number(n) || 0));
-    if (u > 0) next[id] = u;
+  const keepEmptyLines = shopHasShelf(biz);
+  const wanted = Object.assign({}, unitsById || {});
+  if (keepEmptyLines) {
+    const cat = getVentureCatalog(biz && biz.typeId);
+    if (cat && Array.isArray(cat.items)) for (const it of cat.items) if (!(it.id in wanted)) wanted[it.id] = 0;
   }
+  for (const [id, n] of Object.entries(wanted)) {
+    const u = Math.round(Math.max(0, Number(n) || 0));
+    if (u > 0 || keepEmptyLines) next[id] = u;
+  }
+  if (Object.values(next).some(u => Number(u) > 0)) biz.shelfEverStocked = true;
   biz.shelf = next;
   const costs = {};
   for (const id of Object.keys(next)) {
@@ -629,8 +652,9 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const supplierQuality = businessQualityMult(biz);
   const supplierShort = biz.supplierShortInputs && biz.supplierShortInputs.beans ? 0.5 : 1;
   const wantedUnits = Math.round((frontage ? (rushCapped ? Math.max(0, Math.round(rushUnits)) : doorUnits) : audience) * supplierQuality * supplierShort);
-  /* once a shop has a shelf it keeps one: an empty shelf is a shop that cannot sell, not a shop without stock */
-  const hasShelf = !!biz.shelf && Object.keys(biz.shelf).length > 0;
+  /* once a shop has a shelf it keeps one: an empty shelf is a shop that cannot sell, not a shop without stock (v837: the
+     rule itself lives in shopHasShelf, so the month and the shelf write-back cannot answer it differently) */
+  const hasShelf = shopHasShelf(biz);
   /* v817 - WHICH TRADES HAVE A SHELF, AND WHY. A shelf is a thing a customer takes away: a cafe's cups, a shop's stock, a
      pharmacy's boxes. A trade with no frontage sells its own time and its own product, so it has nothing on a shelf to run out
      of, and applying the shop rule to it is how the software studio came to read limit "stock" and sell 115 units of a 729-unit
