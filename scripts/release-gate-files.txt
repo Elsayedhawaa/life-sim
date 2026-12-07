@@ -170,6 +170,7 @@ v797-a-shop-buys-stock-for-what-it-serves.test.js
 v800-a-shop-opens-able-to-serve-its-ceiling.test.js
 v801-a-month-is-not-the-record-wearing-a-margin.test.js
 v803-a-roastery-reads-the-cafe-capacity.test.js
+v841-start-rows-quote-the-bill.test.js
 w361-staff-badge.test.js
 w476-catalog-cogs.test.js
 w479-restaurant-wired.test.js
