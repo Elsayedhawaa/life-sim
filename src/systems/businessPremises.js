@@ -1983,13 +1983,33 @@ export function catalogReferenceUnit(S, typeId, cityOverride = null) {
    1,575 while launchDistrictQuote(S,'cafe',null) returned rent 2,655 and the start row quoted 45,765 for the same "no street
    picked". One resolver now, read by the quote, the unit and the card, so "no street picked" means the first street the card
    lists - the same row the street list prints first. A trade with no rows keeps null and falls back as before. */
+/* Phase 1 business truth: the launch door is priced through the same anchor the settled month reads (through the
+   catalogue alias, so retail_shop reads the retail anchor), never the catchment alone. A trade with no anchor
+   keeps its catchment door, capped by the same street ceiling in demandChain. */
+const _launchDoorAnchorCache = new Map();
+function launchDoorAnchor(S, typeId, doorType, country, ticket, areaM2 = null) {
+  const area = Number(areaM2) > 0 ? Number(areaM2) : REFERENCE_ROTA_AREA;
+  const key = [country, S.year, typeId, doorType, area, Math.round(Number(ticket) || 0)].join('|');
+  if (_launchDoorAnchorCache.has(key)) return _launchDoorAnchorCache.get(key);
+  const anchorRev = Math.max(0, Number(anchoredShopMonthlyDemand(country, S.year, doorType, area)) || 0);
+  let out = null;
+  if (anchorRev > 0) {
+    const roles = [...new Set(staffRolesForType(typeId) || [])].filter(r => r && r !== 'manager');
+    const rota = launchRotaCapacity(S, typeId, roles);
+    const avgPrice = rota && Number(rota.price) > 0 ? Number(rota.price) : Number(ticket) || 0;
+    if (avgPrice > 0) out = anchoredDoor({ anchorMonthlyRevenue: anchorRev, avgItemPrice: avgPrice, country });
+  }
+  if (_launchDoorAnchorCache.size > 200) _launchDoorAnchorCache.clear();
+  _launchDoorAnchorCache.set(key, out);
+  return out;
+}
 export function defaultLaunchStreet(S, typeId, cityOverride = null) {
   try {
     const city = cityOverride || S.city;
     const country = S.country;
     const doorType = stockCatalogIdFor(typeId) || catalogVentureId(typeId);
     const ticket = shopTicketLocal(S, { typeId: doorType, city, country, figuresCurrency: country });
-    let rows = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket }) || [];
+    let rows = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket, anchor: launchDoorAnchor(S, typeId, doorType, country, ticket) }) || [];
     rows = rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
     return rows[0] ? String(rows[0].district) : null;
   } catch (_e) { return null; }
@@ -2077,7 +2097,7 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
      read retail_shop through the catalogue alias (STOCK_CATALOG_ALIAS); the door reads it the same way now. */
   const doorType = stockCatalogIdFor(typeId) || catalogVentureId(typeId);
   let rows = [];
-  try { rows = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket }) || []; } catch (e) { rows = []; }
+  try { rows = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket, anchor: launchDoorAnchor(S, typeId, doorType, country, ticket) }) || []; } catch (e) { rows = []; }
   rows = rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
   /* v868 - A QUOTE WITH NO STREET PICKED IS THE QUOTE FOR THE STREET THE CARD NAMES. It priced the catalogue's default unit
      (45,765 on his save) while the card named Nasr City at 27,450, so the note and the quote disagreed about the same words.
@@ -2107,6 +2127,15 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
   const chosenUnit = unitId ? (units.find(u => String(u.unitId) === String(unitId)) || null) : null;
   const unit = chosenUnit || unitOnStreet(street) || units[0] || null;
   const rent = Math.round(Number(unit && unit.monthlyRentLocal) || 0);
+  /* the door rows are re-priced on the picked unit's own floor, the floor the settled month reads its anchor on;
+     at the reference floor the first rows already are that price */
+  if (unit && Number(unit.areaM2) > 0 && Number(unit.areaM2) !== REFERENCE_ROTA_AREA) {
+    try {
+      const anchored = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket, areaM2: unit.areaM2, anchor: launchDoorAnchor(S, typeId, doorType, country, ticket, unit.areaM2) }) || [];
+      const kept = anchored.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
+      if (kept.length) rows = kept;
+    } catch (e) { /* keep the reference-area rows */ }
+  }
   /* The manager is not on this payroll: he runs it himself, or he hires one and pays that man's own wage. */
   /* v664 - THE PAYROLL IS THE LAUNCH'S OWN ROSTER, from the one function that decides it (launchOpeningRoster), so the card's
      "to open" is the wage bill the press actually charges. It used to sum every role the trade hires. */

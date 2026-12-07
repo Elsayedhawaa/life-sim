@@ -195,7 +195,17 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   const medianPop = (cityMedianDistrictPop(b?.city || b?.premises?.city || null, b?.country || 'egy') || 0) * populationFactor(S.year);
   const districtModulation = medianPop > 0 && who.pop > 0 && who.sourced && who.district !== undefined && b?.premises?.district ? Math.max(0.6, Math.min(1.6, who.pop / medianPop)) : 1;
   const homeShare = frontage ? 1 : HOME_SHARE.value;
-  const footfallDay = Math.max(0, (anchorFootfallDay > 0 ? anchorFootfallDay * districtModulation * homeShare : catchBase) * frontageFactor * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)));
+  /* Phase 1 business truth - ONE DOOR, ONE CEILING. The street figure the card prints and the cap the settled month
+     reads are the same number: the base door (anchored where the trade has an anchor, catchment where it does not,
+     at the plain conversion a district row is priced with) times the anchor ceiling ratio. Quality, season and
+     marketing lift a shop toward that ceiling; nothing lifts it through, so a shop cannot take more than its
+     street trades. Before this the card priced the door on the catchment alone while the month settled on the
+     anchor, and a retail shop took 382,043 on a street the card said trades 256,018. */
+  const baseFootfallDay = Math.max(0, (anchorFootfallDay > 0 ? anchorFootfallDay * districtModulation * homeShare : catchBase) * frontageFactor);
+  const doorConversion = CONVERSION.base * (0.85 + 0.15 * 0.95);
+  const doorBaseUnits = baseFootfallDay * doorConversion * TICKET.unitsPerVisit * DAYS_PER_MONTH;
+  const doorCeilingUnits = doorBaseUnits * anchorCeilingRatio(b?.country || S?.country || 'usa');
+  const footfallDay = Math.max(0, baseFootfallDay * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)));
   const visitsDay = footfallDay * conversion;
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
   /* v560 - NOBODY SELLS WHAT NOBODY CAN HAND OVER. The month used to be the door's own arithmetic with the service cap
@@ -209,7 +219,9 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   /* the ceiling bounds what the shop EARNS (quality, condition, street, marketing, frontage). The month's own weather, season,
      crisis and the owner's hours are shocks on top of it and still move the month, or a shop at its ceiling would be deaf to a crisis. */
   const shock = Math.max(0, Number(demandMult) || 1);
-  const wantedMonth = unitsCap > 0 && shock > 0 ? Math.min(wantedUncapped / shock, unitsCap) * shock : wantedUncapped;
+  const wantedAnchored = unitsCap > 0 && shock > 0 ? Math.min(wantedUncapped / shock, unitsCap) * shock : wantedUncapped;
+  /* the street ceiling binds last, shocks included: a good season moves a shop up to what its street trades, not past it */
+  const wantedMonth = doorCeilingUnits > 0 ? Math.min(wantedAnchored, doorCeilingUnits) : wantedAnchored;
   const servedMonth = Number.isFinite(serviceUnits) ? Math.min(wantedMonth, Math.max(0, Number(serviceUnits) || 0)) : wantedMonth;
   const unitsMonth = Math.max(0, servedMonth);
   /* v560 - THE ROTA THE TRADE ASKS FOR, NOT A NUMBER THE GAME DECIDED. What one person can hand over in a month comes from
@@ -219,7 +231,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   const itemsPerPersonMonth = itemsPerPerson(minutesPerItem, b && b.typeId);
   /* the rota the door asks for, not the rota the current staff can carry: what it would take to serve what comes in */
   const rotaNeeded = Math.max(0, Math.ceil(wantedMonth / itemsPerPersonMonth));
-  return { ...who, frontage, areaM2, frontageFactor: Math.round(frontageFactor * 100) / 100, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, rotaNeeded, itemsPerPersonMonth: Math.round(itemsPerPersonMonth), priceFit, qualityFit, stockFit,
+  return { ...who, frontage, areaM2, frontageFactor: Math.round(frontageFactor * 100) / 100, footfallBase, footfallDay, conversion, visitsDay, ticket, ticketBase: TICKET.unitsPerVisit, unitsMonth, serviceUnits, rotaNeeded, itemsPerPersonMonth: Math.round(itemsPerPersonMonth), priceFit, qualityFit, stockFit, doorBaseUnits, doorCeilingUnits,
     demandMult: Math.round((Number(demandMult) || 1) * 1000) / 1000,
     footfallShare: Math.round((Number(footfallShare) || 0) * 1000) / 1000,
     ticketShare: Math.round((Number(ticketShare) || 0) * 1000) / 1000,
@@ -277,7 +289,7 @@ export function doorTakingsFor(S, { typeId = null, city = null, country = null, 
    the same two functions the settled month uses: the chain above (people, passing trade, conversion, ticket) and the
    district's cafe room in shopDemand. Nothing here is a separate estimate: the row IS what that shop would sell there.
    A thin district is not refused, it is shown. */
-export function districtDoorTable(S, { typeId = null, city = null, country = null, ticketLocal = 0, perDay = false, perVisitLocal = 0, itemsPerVisit = 0, anchor = null } = {}) {
+export function districtDoorTable(S, { typeId = null, city = null, country = null, ticketLocal = 0, perDay = false, perVisitLocal = 0, itemsPerVisit = 0, anchor = null, areaM2 = null } = {}) {
   /* v865 - A MISSING TRADE IS NOT A CAFE, here as in doorTakingsFor: the default priced every unnamed trade as a cafe's street. */
   if (!typeId) return [];
   const y = Number(S?.year) || 2026;
@@ -285,7 +297,7 @@ export function districtDoorTable(S, { typeId = null, city = null, country = nul
   const rows = [];
   for (const d of Object.keys(DISTRICT_CENSUS)) {
     if (city && cityForDistrict(d, c) !== city) continue;
-    const ch = demandChain(S, { typeId, country: c, city: city || null, premises: { kind: 'shop', district: d, city: city || null } }, anchor ? { anchorFootfallDay: anchor.anchorFootfallDay, anchorUnitsCap: anchor.anchorUnitsCap } : {});
+    const ch = demandChain(S, { typeId, country: c, city: city || null, premises: { kind: 'shop', district: d, city: city || null, areaM2: Number(areaM2) > 0 ? Number(areaM2) : undefined } }, anchor ? { anchorFootfallDay: anchor.anchorFootfallDay, anchorUnitsCap: anchor.anchorUnitsCap } : {});
     const money = shopDemand({ typeId, district: d, year: y, country: c });
     /* v571 - WHAT A VISIT SPENDS, NOT WHAT AN ITEM COSTS. The row used to price the door at the chain's own base basket times
        the shop's average item price, so a shop whose own decisions raised its basket and its prices read 4.20 a visit here
@@ -299,6 +311,11 @@ export function districtDoorTable(S, { typeId = null, city = null, country = nul
       ? Math.round(ch.visitsDay * DAYS_PER_MONTH * pv)
       : Math.round(unitsDay * DAYS_PER_MONTH * Math.max(0, Number(ticketLocal) || 0));
     const ceilingMonth = money.ok ? Math.round(money.ceilingMonthly) : null;
+    /* Phase 1: paidMonth is what the street trades for this shop - the door ceiling the settled month is capped
+       by, priced at the same ticket. It is not the base door a plain shop takes; a good shop lifts toward it. */
+    const streetMonth = pv > 0
+      ? Math.round((Number(ch.doorCeilingUnits) || 0) / TICKET.unitsPerVisit * pv)
+      : Math.round((Number(ch.doorCeilingUnits) || 0) * Math.max(0, Number(ticketLocal) || 0));
     rows.push({
       district: d,
       pop: Math.round(ch.pop),
@@ -308,8 +325,8 @@ export function districtDoorTable(S, { typeId = null, city = null, country = nul
       unitsMonth: Math.round(ch.unitsMonth),
       takingsMonth,
       ceilingMonth,
-      ceilingBinds: ceilingMonth !== null && takingsMonth > ceilingMonth,
-      paidMonth: ceilingMonth !== null ? Math.min(takingsMonth, ceilingMonth) : takingsMonth,
+      ceilingBinds: ceilingMonth !== null && streetMonth > ceilingMonth,
+      paidMonth: ceilingMonth !== null ? Math.min(streetMonth, ceilingMonth) : streetMonth,
       poolMonth: money.ok ? Math.round(money.poolMonthly) : null,
       note: money.ok ? '' : (money.refusal || '')
     });
