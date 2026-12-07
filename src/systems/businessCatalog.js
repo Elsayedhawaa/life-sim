@@ -127,12 +127,18 @@ export function openingStockPlan(S, bizOrTypeId, opts = {}) {
   let units = 0, cost = 0;
   /* the rota's own month, shared across the lines by the catalogue's own weights, when the caller knows it */
   const rotaUnits = Math.max(0, Number(opts.unitsPerMonth) || 0);
+  /* v836 - HOW MANY MONTHS OF TRADE THE SHELF IT OPENS WITH HAS TO CARRY. Six weeks was the convention for a shop's first
+     stock, but a shop's own standing order keeps SHOP_COVER_TARGET_DAYS = 31, so a launch that opens on six weeks opens with
+     half a month more than any month after it, and a food trade spoils that half month every month until it clears: measured
+     on q6c f9b69738, Egypt, the 45 m2 restaurant went 2,291 -> 3,220 units of opening shelf, spoilage 10,883 -> 15,260 and net
+     48,058 -> 44,775. A caller that wants month one to open with exactly what month two would keep passes coverMonths = 1. */
+  const coverMonths = Math.max(0.1, Number(opts.coverMonths) || 1.5);
   const wsum = vc.items.reduce((a, i2) => a + Math.max(0.01, Number(i2.baselineUnitsPerMonth) || 1), 0) || 1;
   for (const line of vc.items) {
     const monthUnits = rotaUnits > 0
       ? rotaUnits * (Math.max(0.01, Number(line.baselineUnitsPerMonth) || 1) / wsum)
       : Number(line.baselineUnitsPerMonth) || 0;
-    const n = Math.ceil((monthUnits * 1.5) / keep);
+    const n = Math.ceil((monthUnits * coverMonths) / keep);
     if (!(n > 0)) continue;
     lines[line.id] = n;
     units += n;

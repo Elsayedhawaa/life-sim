@@ -7,7 +7,7 @@ import{settleCompetitionMonth}from'./companyCompetition.js';
 import{applyReceivables}from'./companyReceivables.js';
 import{computeCompanyMonth}from './companyLifecycle.js';
 import{computeTechMonth}from './techStartup.js';
-import{createBusiness,launchPreviewState,registerLaunchQuote,evaluateBusinessLaunch,licensedHandsCap,migrateBusinesses}from './businessEngine.js';
+import{createBusiness,launchPreviewState,registerLaunchQuote,registerMonthRunner,evaluateBusinessLaunch,licensedHandsCap,migrateBusinesses}from './businessEngine.js';
 import{tickBusinessSafety}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{OVERHEAD,businessOverheads}from './businessOverheads.js';
@@ -986,6 +986,9 @@ export function launchMonthPreview(S, bp, opts = {}) {
 
 /* v554 — the launch screen's figures come from here: the same settlement the month runs. */
 registerLaunchQuote((S, bp, opts = {}) => launchMonthPreview(S, bp, opts));
+/* v836 - the settlement lends its month to the launch, so a launch can ask what the shop it just built could serve without
+   this module being imported back into businessEngine. */
+registerMonthRunner((S, biz, opts = {}) => computeBusinessMonthFull(S, biz, opts || {}));
 
 /* v643 - WHAT A BIG CLIENT WOULD ADD, MEASURED ON THE MONTH. The next month of one business, settled on two copies of the life,
    with and without the client's standing lever. The card prints this takings difference and the effect writes the same lever, so the

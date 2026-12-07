@@ -6,6 +6,7 @@ import{benefitsCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
+import { cloneWorld } from '../core/cloneWorld.js';
 import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783, shopSalesPerEmployeeUsdV798, getVentureCatalog } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
 import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
@@ -57,7 +58,7 @@ import { businessOverheads } from './businessOverheads.js';
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
 import { alignBusinessBooksToCountry } from './businessLegacy.js';
-import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId, hasFrontage } from './businessCatalog.js';
+import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, SHOP_COVER_TARGET_DAYS, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId, hasFrontage } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -1591,6 +1592,12 @@ export const launchPreviewState = { depth: 0 };
 /* v554 — the launch card must quote the month the business would settle, and only the settlement can say what that is. The
    settlement registers itself here, so this module never imports it back. */
 export function registerLaunchQuote(fn) { globalThis.__wlLaunchQuote = typeof fn === 'function' ? fn : null; }
+/* v836 - THE LAUNCH ASKS THE SETTLEMENT FOR A MONTH, WITHOUT IMPORTING IT BACK. The first stock is sized from the trade the
+   shop can serve, and that is a figure only the month's own chain knows: the door and the service capacity. businessMonthly
+   already imports this module, so the settlement registers its month runner here the same way it registers its launch quote,
+   and this module calls it when a launch needs to know what the shop it just built could serve. */
+export function registerMonthRunner(fn) { globalThis.__wlMonthRunner = typeof fn === 'function' ? fn : null; }
+function monthRunnerFor() { return typeof globalThis.__wlMonthRunner === 'function' ? globalThis.__wlMonthRunner : null; }
 function launchQuoteFnFor() { return typeof globalThis.__wlLaunchQuote === 'function' ? globalThis.__wlLaunchQuote : null; }
 /* A BUSINESS HE NAMED IS HIS TO RENAME. createBusiness builds the name from the surname ("Hawaa Tech"), and until now
    nothing wrote biz.name again: the portfolio, the branch list, the journal and every screen that reads the name kept the
@@ -1758,6 +1765,27 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      to the stored estimate and printed 94,331 of sales against 109,515 of costs for a month that settles at 10,664
      against 6,948. The real launch still refuses in the same words; only the quote is allowed through. */
   const preview = opts.preview === true;
+  /* v836 - A LAUNCH THAT REFUSES LEAVES NOTHING BEHIND, AND ITS FIRST STOCK IS 1.5 MONTHS OF WHAT THE SHOP CAN SERVE.
+     Neither the door nor the service capacity is knowable before the shop exists with its premises and its crew, and the
+     affordability check has to come before anything is created. So a real launch is priced on a copy of the state first: the
+     business, its premises and its crew are built there, its own month runs there, and the stock is sized from the chain that
+     month reports (min of the door and the service capacity, times the 1.5 months openingStockPlan already applies). The real
+     state is touched only once that copy has priced the bill, and it then takes the same path carrying the plan the copy
+     measured. A refusal therefore leaves no business, no crew and no spent capital. Measured on q6c f9b69738, Egypt retail:
+     the old quantity was 1.5 months of the ROTA, which at 250 m2 opened with 5,847 units against a door of 11,716 and at 750
+     with 16,069 against 35,680, so the shelf decided the first month at every floor above the smallest; every month after the
+     first the shop's own 31-day order already put it at its door. */
+  const needsServeSizedStock = !preview && !opts.__dryRun && !(opts.__stockPlan && opts.__stockPlan.ok)
+    && settlesFromCatalog(typeId) && FOOTFALL_TRADES.has(String(typeId)) && monthRunnerFor();
+  if (needsServeSizedStock) {
+    let probe = null;
+    try { probe = cloneWorld(S); } catch (_e) { probe = null; }
+    if (probe) {
+      const dry = createBusiness(probe, typeId, customName, { ...opts, __dryRun: true });
+      if (!dry || dry.ok === false) return dry || { ok: false, msg: 'That launch could not be priced.' };
+      if (dry.__stockPlan && dry.__stockPlan.ok) return createBusiness(S, typeId, customName, { ...opts, __stockPlan: dry.__stockPlan });
+    }
+  }
   if (!preview && (S.player?.age ?? 0) < 19) return { ok: false, msg: 'Must be an adult to register a company.' };
   let frontedBy = null;
   if (!preview && !canLegallyEarnSalary(S)) {
@@ -1994,7 +2022,9 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
       stockUnits = Math.round(Math.min(door, cap.unitsMonth > 0 ? cap.unitsMonth : door));
     }
   }
-  const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: stockUnits });
+  const stockPlan = (opts.__stockPlan && opts.__stockPlan.ok)
+    ? opts.__stockPlan
+    : openingStockPlan(S, bp.id, { unitsPerMonth: stockUnits });
   const stockCost = preview ? 0 : Math.round(Number(stockPlan.cost) || 0);
   /* the first month's rent on the unit it opens in is part of what it costs to open, and it is charged before the month */
   const rentUpfront = preview ? 0 : Math.max(0, Math.round(Number(opts.rentUpfrontLocal ?? opts.unitRent) || (defaultUnit ? defaultUnit.monthlyRentLocal : 0)));
@@ -2002,7 +2032,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const launchStaffLike = { typeId: bp.id, country: launchCountryFor(S, bp, opts), figuresCurrency: launchCountryFor(S, bp, opts), shopPayrollV780: !!launchPlan.shop };
   const staffUpfront = hireRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, launchCountryFor(S, bp, opts), launchStaffLike)) || 0), 0);
   const openBill = ev.capitalLocal + stockCost + rentUpfront + staffUpfront;
-  if (!preview && openBill > (Number(S.money?.cash) || 0) && (stockCost > 0 || rentUpfront > 0)) {
+  if (!preview && !opts.__dryRun && openBill > (Number(S.money?.cash) || 0) && (stockCost > 0 || rentUpfront > 0)) {
     return { ok: false, msg: `Opening this needs ${formatMoney(ev.capitalLocal, S.country)} of startup capital${stockCost ? `, ${formatMoney(stockCost, S.country)} of first stock` : ''}${rentUpfront ? `, ${formatMoney(rentUpfront, S.country)} of first month's rent` : ''}${staffUpfront ? ` and ${formatMoney(staffUpfront, S.country)} to hire the staff it takes` : ''}, ${formatMoney(openBill, S.country)} together, and you have ${formatMoney(S.money?.cash || 0, S.country)} in cash.` };
   }
   walletMove(S, -ev.capitalLocal, `Startup capital for ${name}`, 'business');
@@ -2160,12 +2190,44 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     for (const role of hireRoles) hireBusinessEmployee(S, biz, role, null);
     recordJournal(S, `${name} opened in ${defaultUnit.label}${defaultUnit.district ? `, ${defaultUnit.district}` : ''}, ${formatMoney(defaultUnit.monthlyRentLocal, S.country)} a month.`, 'business');
   }
+  /* v836 - WHAT THIS SHOP CAN SERVE, READ OFF ITS OWN MONTH, BEFORE ITS STOCK IS BOUGHT. The door and the service capacity do
+     not depend on the shelf, so a month run with an empty shelf reports both. min(door, service) is the trade the shop can
+     hand over; openingStockPlan turns 1.5 months of it into the shelf it opens with. */
+  let measuredStockPlan = null;
+  if (opts.__dryRun && settlesFromCatalog(bp.id) && FOOTFALL_TRADES.has(String(bp.id))) {
+    const runner = monthRunnerFor();
+    if (runner) {
+      try {
+        /* SIZED TO THE TRADE IT CAN SERVE, THEN CHECKED AGAINST ITS OWN MONTH. A shelf sized to the first month's door can
+           still bind once the shop is known: the launch card quotes the steady month (repeat rate 0.83), whose door is larger
+           than the first month's, so a shelf sized on the first month left the card quoting 6,543 against a settle of 9,308.
+           So the month is run, the shelf sized from it, put on the throwaway shop, and run again, until the door stops growing.
+           Each pass reads the chain the month itself reports, so nothing is re-derived, and 31 days is the cover the shop's own
+           standing order keeps (SHOP_COVER_TARGET_DAYS over a 30.4-day month). */
+        const served = runner(S, biz, { varianceOff: true });
+        const ch = served && served.chain;
+        const door = Math.max(0, Number(ch && ch.doorUnits) || 0);
+        const service = (ch && Number.isFinite(Number(ch.serviceUnits))) ? Math.max(0, Number(ch.serviceUnits)) : door;
+        const serve = Math.round(Math.min(door > 0 ? door : service, service > 0 ? service : door));
+        /* THE SHELF CLEARS THE DOOR BY ONE DAY OF TRADE, NOT BY A PERCENTAGE. A shelf that lands exactly on the door sells the
+           door and then reads 'stock' as its limiter, because the month's own spoilage and the per-line rounding take a unit or
+           two off it first: measured, the launch cafe sold 3,910 of 3,911 and reported stock, and a shop selling everything the
+           street brought must read people. One day is the smallest cushion a counter can hold in units the model already has
+           (a day is serve / 30.4), it costs 1/30 of a month's goods - about 1,170 EGP of stock on that cafe, invisible in the
+           month - and it is not a tuned percentage. SHOP_COVER_TARGET_DAYS is 31, so the cover is 32 days over a 30.4-day
+           month. */
+        if (serve > 0) measuredStockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: serve, coverMonths: (SHOP_COVER_TARGET_DAYS + 1) / 30.4 });
+      } catch (_e5) { measuredStockPlan = null; }
+    }
+  }
+  const openingPlan = (measuredStockPlan && measuredStockPlan.ok) ? measuredStockPlan : stockPlan;
+  const openingCost = Math.round(Number(openingPlan.cost) || 0);
   /* v572 - the first stock, bought and paid for, so the shop can trade in its first month instead of opening empty */
-  if (!preview && stockCost > 0 && stockPlan.units > 0) {
-    walletMove(S, -stockCost, `Opening stock for ${name}`, 'business');
-    shelfSetUnits(S, biz, stockPlan.lines);
+  if (!preview && !opts.__dryRun && openingCost > 0 && openingPlan.units > 0) {
+    walletMove(S, -openingCost, `Opening stock for ${name}`, 'business');
+    shelfSetUnits(S, biz, openingPlan.lines);
     biz.shelfSeeded = true;
-    recordJournal(S, `${biz.name}: opening stock bought, ${stockPlan.units} units for ${formatMoney(stockCost, S.country)}, about six weeks of the trade it opens with.`, 'money');
+    recordJournal(S, `${biz.name}: opening stock bought, ${openingPlan.units} units for ${formatMoney(openingCost, S.country)}, about six weeks of the trade it opens with.`, 'money');
   }
   syncBusinessMirror(S);
   const hoursNote = managerOpt
@@ -2181,7 +2243,9 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     recordJournal(S, `${name} has nobody with hours to run it. You have no free hours left for it. It will sit unmanaged until you hire a manager or free up time, and revenue and staff morale will slip each month it stays unmanaged.`, 'money');
   }
   if (frontedBy) recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name, your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed. You hold ${Math.round(biz.equityOwned)}% of it, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, 'business');
-  return { ok: true, msg: `Launched ${name} (${hoursNote})!`, biz };
+  const launched = { ok: true, msg: `Launched ${name} (${hoursNote})!`, biz };
+  if (opts.__dryRun && measuredStockPlan && measuredStockPlan.ok) launched.__stockPlan = measuredStockPlan;
+  return launched;
 }
 
 /* v2.17 — real-state helpers for the gates that used to read the
