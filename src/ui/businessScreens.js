@@ -25,6 +25,7 @@ import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
 import { expandBlocker, evaluateBusinessLaunch, createBusiness, findVentureRow, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS } from '../systems/businessEngine.js';
 import { computeBusinessMonthFull, cloneForPreview, launchRowWords, forecastSteadyMonth } from '../systems/businessMonthly.js';
+import { hashSeed } from '../core/rng.js';
 import { worldEventEffects } from '../systems/worldEvents.js';
 import { renderSiteTabHtml, crewRosterHtml } from './companyConstructionView.js';
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
@@ -2183,7 +2184,15 @@ function launchDryRun(S, bp, extra = {}) {
   /* THE FIRST MONTH, settled the way the game settles it: the next month, on the shop the press just built, with the world's
      own revenue multiplier. This is the figure the card prints as the first month and the figure the press charges for. */
   stepMonth(copy);
-  const pl = computeBusinessMonthFull(copy, biz, { worldRevenueMult: worldEventEffects(copy, copy.country).businessRevenue });
+  /* v843 - ONE SHOP PRICES THE SAME TWICE. The priced month ran on the clone's own rngState, which is the save's live dice: every
+     render of the card drew again, so the same shop at the same turn and the same district quoted takings 943,594, then
+     1,435,972, then 1,178,267, and a shelf shortfall to match, while the bill stayed put because the bill is the ledger's own
+     entries. The serve probe above and businessEngine.js:2208 already settle their months on a locked rng with the variance off;
+     the figure the player reads did not. The state is now seeded from what the shop is (his seed, the trade, the district, the
+     unit and the way he will run it), so it is the same number every time he opens the card, and it is not the save's dice. */
+  copy.rngState = hashSeed(`${copy.seed}|launch-preview|${bp.id}|${extra.district || ''}|${extra.unitId || ''}|${extra.mode || 'full_time'}|${extra.runBy || 'self'}`);
+  biz.rngLock = 1;
+  const pl = computeBusinessMonthFull(copy, biz, { worldRevenueMult: worldEventEffects(copy, copy.country).businessRevenue, varianceOff: true });
   return {
     pl, steady, monthUnits, biz,
     /* cost keeps the meaning the Start row reads: the business's own capital plus the first stock it buys */
