@@ -106,7 +106,14 @@ const miami = apartmentsAllowedIn('Miami');
 ok(miami.allowed === false, 'Miami must refuse apartments: land 95,000 a plot sqm against 19,950 apartments');
 ok(typeof miami.reason === 'string' && miami.reason.length > 10, 'a refusal must say why');
 ok(apartmentsAllowedIn('Smouha').allowed === false && /fringe or a villa street/.test(apartmentsAllowedIn('Smouha').reason), 'v525: Smouha apartments are refused, its land is a fringe handful and a villa street');
-ok(developMargin('Atlantis', 5).marginPct === null, 'a district with no sourced sale price must not produce a margin');
+/* v903 - RETARGETED, NOT DELETED (parent, 7 Dec 2026). The guard used to refuse a margin where the district had no sale row
+   of its own. A new build now sells at the city's new-build ask, which is sourced for the city but not for the district, so
+   the guard's job is to make sure the figure that comes from it is marked an estimate and that a district with its own row
+   is not. */
+const atlantis = developMargin('Atlantis', 5);
+ok(atlantis.marginPct != null && atlantis.saleEstimate === true, 'a district with no sale row of its own is priced on the city new-build ask and its margin is marked an estimate');
+const ownRow = developMargin('New Cairo', 5);
+ok(ownRow.marginPct != null && ownRow.saleEstimate !== true, 'a district with its own published row carries no estimate mark');
 const choices = plotChoices();
 ok(choices.length >= 15, `the plot list has ${choices.length} districts, expected at least 15`);
 ok(choices[0].perPlotSqm <= 2000, 'the cheapest plot must be a real cheap district');

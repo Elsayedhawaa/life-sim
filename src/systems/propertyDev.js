@@ -239,8 +239,11 @@ export function buildKindBlocker(districtName, kindId, floors, country = 'egy', 
   const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : (landPriceOf(bestLandRow(districtName)) ?? null);
   const mkt = getMarket(country, era, cityName);
   const gate = kindId === 'supermarket' ? null : siteMargin({ district: districtName || null, sizeSqm: 1, floors: Number(floors) || 1, country, era, landPerSqm: plotLand }, mkt, Number(floors) || 1, kindId);
-  if (gate && gate.marginPct != null && gate.marginPct > 40) {
-    return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m²${gate.whole ? ' (' + gate.saleLabel + ')' : ''} against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives ${gate.marginPct}%, which is above anything the sources support, so none is shown for ${useWord} here.`;
+  /* v903 - THE CEILING IS THE DEVELOPER BAND, ON THE NUMBER THAT MATCHES IT. The old 40% gated the all-in margin against a
+     figure no developer reports. The gate is now the developer-comparable margin against the FY2024 band of the four listed
+     developers, with the all-in margin shown beside it on the card. */
+  if (gate && gate.devMarginPct != null && gate.devMarginPct > DEVELOPER_GROSS_MARGIN_BAND.highPct) {
+    return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m²${gate.whole ? ' (' + gate.saleLabel + ')' : ''} against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives a developer margin of ${gate.devMarginPct}%, above the ${DEVELOPER_GROSS_MARGIN_BAND.lowPct} to ${DEVELOPER_GROSS_MARGIN_BAND.highPct}% band the four listed developers reported for FY2024, so none is shown for ${useWord} here.`;
   }
   if (gate && gate.marginPct != null && gate.marginPct <= 0) {
     return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m² against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives ${gate.marginPct}%, so ${useWord} lose money on this plot and none is put up.`;
@@ -288,6 +291,25 @@ export function siteFigures(plot, market, kindId = 'apartments') {
   const saleForKind = (id) => {
     if (id === 'offices') return cityMarket && cityMarket.officeSalePerSqm != null ? { perSqm: cityMarket.officeSalePerSqm, basis: 'city office sale', source: cityMarket.officeSource || cityMarket.source || 'city office sale figure' } : null;
     if (id === 'shops' || id === 'supermarket' || id === 'mall') return cityMarket && cityMarket.shopSalePerSqm != null ? { perSqm: cityMarket.shopSalePerSqm, basis: 'city shop sale', source: cityMarket.shopSource || cityMarket.source || 'city shop sale figure' } : null;
+    /* v903 - A NEW BUILD SELLS AT THE NEW-BUILD ASK, NOT AT THE DISTRICT'S RESALE ASK. saleForDistrict reads published
+       street asks for RESALE stock, so the tab valued a project it was about to build at the price of a flat that already
+       exists, and in Agami that price (8,500 a m2 in 2026) sat below the construction cost (9,850), so every build-and-sell
+       read as a loss. The sheet carries the figure that describes this sale: newBuildPricePerSqm, the city's asking price
+       for a new unit (Alexandria 30,300, premium new build in Smouha 45,200). A city figure is sourced for the city and not
+       for a district without a row of its own, so a sale taken from it is marked an estimate and the card says so; a
+       district with its own published row is not marked. */
+    const nb = cityMarket && cityMarket.newBuildPricePerSqm;
+    if ((id === 'apartments' || id === 'mixed') && nb != null && nb > 0) {
+      const premium = cityMarket.premiumArea && district && String(district).toLowerCase().includes(String(cityMarket.premiumArea).toLowerCase());
+      const per = premium && cityMarket.premiumNewBuildPerSqm ? cityMarket.premiumNewBuildPerSqm : nb;
+      const own = district ? saleForDistrict(district, country, era) : null;
+      /* a district's own published ask is district evidence and it wins where it is the higher of the two: a new build
+         cannot sell for less than the stock already standing in the same street. Where the district's own figure is the
+         lower one, as in Agami (8,500 resale against a 30,300 city new-build ask), it is a resale ask describing old
+         stock and the city's new-build figure is the one that describes this sale, marked an estimate. */
+      if (own && Number(own.perSqm) >= Number(per)) return own;
+      return { perSqm: per, basis: premium ? 'city premium new-build ask' : 'city new-build ask', source: cityMarket.source || 'city new-build ask', estimate: true };
+    }
     return district ? saleForDistrict(district, country, era) : null;
   };
   const sale = saleForKind(kindId);
@@ -305,6 +327,8 @@ export function siteFigures(plot, market, kindId = 'apartments') {
     landFromRecord: recordedLand != null,
     landPerPlotSqm: recordedLand ?? (land ? land.perPlotSqm : (market ? landPricePerSqm(market) : null)),
     land: land || null,
+    /* v902 - a city-wide request whose city figure the sheet takes from another district's listings is an estimate */
+    estimate: !!(land && land.estimate),
     buildPerSqm: build ? build.perSqm : null,
     build: build || null,
     /* the residential index is a fallback for flats only; an office or a shop with no sourced sale is refused rather
@@ -312,6 +336,9 @@ export function siteFigures(plot, market, kindId = 'apartments') {
     salePerSqm: sale ? sale.perSqm : ((kindId === 'apartments' || kindId === 'mixed') && !district && market ? market.newBuildPricePerSqm : null),
     sale: sale || null,
     saleFromDistrict: !!sale,
+    /* v903 - WHOSE FIGURE IS IT. True when the sale side is the city's new-build ask rather than this district's own row,
+       so the margin built on it is an estimate and the card says so. */
+    saleEstimate: !!(sale && sale.estimate),
     /* v525 — WHOSE FIGURE IS IT. landOwn/saleOwn say the district's own published figure was used; when it was not, the
        city median stands in and the card says so, with the city, the count and the date. */
     landOwn: !!(land && !land.cityFallback),
@@ -333,6 +360,24 @@ export function siteFigures(plot, market, kindId = 'apartments') {
    district flat price, the two do not belong in one sentence and "-125.6%" reads as a broken game. Anything at or above
    -40% is shown as a number, however thin; anything under it refuses by name in the player's words. */
 export const MARGIN_FLOOR_PCT = -40;
+
+/* v903 - THE DEVELOPER'S OWN BAND. The 40% ceiling gated the game's all-in margin, which carries 8% soft costs and 22% a
+   year finance over 30 months; a listed developer's reported gross margin carries neither, so gating one against the other
+   compared two different numbers. The gate is now the developer-comparable margin - revenue after net-to-gross, less land
+   and build, before soft costs and finance - against the band four listed Egyptian developers reported for FY2024:
+   Palm Hills 34.3% (revenue 27,167m, gross profit 9,330m), TMG Holding 35.9% (42.6bn, 15.3bn), Emaar Misr 49.9%
+   (19,003m, 9,480m), SODIC 55% (stated gross margin, 5.41bn gross profit). The all-in margin is shown beside it, labelled. */
+export const DEVELOPER_GROSS_MARGIN_BAND = {
+  lowPct: 34,
+  highPct: 55,
+  basis: 'gross margin reported for FY2024 by four listed Egyptian developers',
+  sources: [
+    'Palm Hills Developments (PHDC), FY2024: revenue 27,167m, gross profit 9,330m, 34.3%',
+    'Talaat Moustafa Group Holding (TMG), FY2024: revenue 42.6bn, gross profit 15.3bn, 35.9%',
+    'Emaar Misr (EMFD), FY2024: revenue 19,003m, gross profit 9,480m, 49.9%',
+    'SODIC (OCDI), FY2024: gross profit 5.41bn at a stated 55% gross margin'
+  ]
+};
 const villaLandRefusal = 'the land there is priced for villas, not for flats';
 
 /* The margin the same three figures produce, on the framework's own assumptions (soft costs and finance), so the card
@@ -352,9 +397,12 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
     const v = buildingValuation({ district: fig.district, sizeSqm: plotSqm, floors: n, country: 'egy', era: (market && market.era) || plot?.era || 2026, landPerPlotSqm: fig.landPerPlotSqm, buildKind: kindId });
     if (v && (kindId === 'apartments' || v.shops > 0)) {
       const gross = plotSqm * n;
+      const revenuePerGrossV = v.saleValue / gross;
+      /* v903 - the developer-comparable margin, before soft costs and finance, is what the FY2024 developer band gates */
+      const devMarginPctV = revenuePerGrossV > 0 ? Math.round(((revenuePerGrossV - fig.buildPerSqm - landPerBuildable) / revenuePerGrossV) * 1000) / 10 : null;
       return {
         ...fig, floors: n, landPerBuildable: Math.round(landPerBuildable), revenuePerGross: Math.round(v.saleValue / gross), soft: Math.round(v.soft / gross), finance: Math.round(v.finance / gross),
-        totalCost: Math.round(v.totalCost / gross), softTotal: Math.round(v.soft), financeTotal: Math.round(v.finance), marginPct: v.marginPct, assumptions: MARGIN_ASSUMPTIONS,
+        totalCost: Math.round(v.totalCost / gross), softTotal: Math.round(v.soft), financeTotal: Math.round(v.finance), marginPct: v.marginPct, devMarginPct: devMarginPctV, developerBand: DEVELOPER_GROSS_MARGIN_BAND, assumptions: MARGIN_ASSUMPTIONS,
         ...(v.marginPct != null && v.marginPct < MARGIN_FLOOR_PCT ? { marginPct: null, reason: villaLandRefusal } : {}),
         salePerSqm: fig.salePerSqm, whole: v,
         ...(kindId === 'mixed' ? { saleLabel: 'the whole building: ' + v.shops + ' ground-floor shops at the city shop sale (' + v.shopPerSqm.toLocaleString('en-US') + ' a m²) and ' + v.flats + ' flats at the district ask (' + v.flatPerSqm.toLocaleString('en-US') + ' a m²)' } : {})
@@ -362,6 +410,7 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
     }
   }
   const revenuePerGross = fig.salePerSqm * MARGIN_ASSUMPTIONS.netToGross;
+  const devMarginPct = revenuePerGross > 0 ? Math.round(((revenuePerGross - fig.buildPerSqm - landPerBuildable) / revenuePerGross) * 1000) / 10 : null;
   const soft = revenuePerGross * MARGIN_ASSUMPTIONS.softPctOfRevenue;
   const finance = (landPerBuildable + fig.buildPerSqm * MARGIN_ASSUMPTIONS.financeShareOfBuild) * (MARGIN_ASSUMPTIONS.financeRatePct / 100) * (MARGIN_ASSUMPTIONS.months / 12);
   const totalCost = fig.buildPerSqm + landPerBuildable + soft + finance;
@@ -376,6 +425,8 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
     softTotal: Math.round(soft * (Number(plot?.sizeSqm) > 1 ? Number(plot.sizeSqm) : STANDARD_PLOT.sizeSqm) * n),
     financeTotal: Math.round(finance * (Number(plot?.sizeSqm) > 1 ? Number(plot.sizeSqm) : STANDARD_PLOT.sizeSqm) * n),
     marginPct: Math.round(((revenuePerGross - totalCost) / revenuePerGross) * 1000) / 10 < MARGIN_FLOOR_PCT ? null : Math.round(((revenuePerGross - totalCost) / revenuePerGross) * 1000) / 10,
+    devMarginPct,
+    developerBand: DEVELOPER_GROSS_MARGIN_BAND,
     ...(Math.round(((revenuePerGross - totalCost) / revenuePerGross) * 1000) / 10 < MARGIN_FLOOR_PCT ? { reason: villaLandRefusal } : {}),
     assumptions: MARGIN_ASSUMPTIONS
   };
@@ -401,7 +452,7 @@ export function marginDerivation(m, sizeSqm, floors) {
   }
   const cost = build + land + soft + finance, profit = revenue - cost;
   const marginPct = revenue > 0 ? Math.round((profit / revenue) * 1000) / 10 : null;
-  return { size, floors: n, gross, units, sellable, maxSellable: Math.round(gross * MARGIN_ASSUMPTIONS.netToGross), avgFlat: units ? Math.round(sellable / units) : null, revenue, salePerSqm: Math.round(m.salePerSqm), build, buildPerSqm: Math.round(m.buildPerSqm), land, landPerPlotSqm: Math.round(m.landPerPlotSqm), soft, finance, cost, profit, marginPct,
+  return { size, floors: n, gross, units, sellable, maxSellable: Math.round(gross * MARGIN_ASSUMPTIONS.netToGross), avgFlat: units ? Math.round(sellable / units) : null, saleEstimate: !!(m && m.saleEstimate), devMarginPct: (m && m.devMarginPct != null) ? m.devMarginPct : null, developerBand: DEVELOPER_GROSS_MARGIN_BAND, revenue, salePerSqm: Math.round(m.salePerSqm), build, buildPerSqm: Math.round(m.buildPerSqm), land, landPerPlotSqm: Math.round(m.landPerPlotSqm), soft, finance, cost, profit, marginPct,
     softPct: Math.round(MARGIN_ASSUMPTIONS.softPctOfRevenue * 100), netPct: Math.round(MARGIN_ASSUMPTIONS.netToGross * 100), financeRatePct: MARGIN_ASSUMPTIONS.financeRatePct, financeMonths: MARGIN_ASSUMPTIONS.months, financeBuildPct: Math.round(MARGIN_ASSUMPTIONS.financeShareOfBuild * 100) };
 }
 

@@ -18,7 +18,13 @@ test('v525: Cairo, New Cairo and Fifth Settlement are priced by one function, an
     const cairo = margin('Cairo', f);
     assert.equal(cairo.salePerSqm, keys[0].salePerSqm);
     assert.equal(cairo.buildPerSqm, keys[0].buildPerSqm);
-    assert.equal(cairo.landPerPlotSqm, 31500);
+    /* v902 - MOVED WITH THE REASON (parent, 7 Dec 2026). The city figure was a median recomputed from the district rows,
+       which came out 31,500 and disagreed with the figure the sheet documents for Cairo, 20,176. The code now reads the
+       documented figure. Cairo's own landBasis says its 20,176 is the live New Cairo listing median, so a city-wide Cairo
+       request is an estimate and the card says so; Alexandria's figure is the median of its own nine district rows and is
+       not marked. */
+    assert.equal(cairo.landPerPlotSqm, 20176);
+    assert.equal(cairo.estimate, true, 'a city-wide Cairo request is an estimate: the sheet takes its figure from New Cairo');
     assert.equal(keys[0].landPerPlotSqm, 20176);
     for (const m of keys) {
       assert.equal(m.marginPct, keys[0].marginPct);
@@ -74,7 +80,14 @@ test('v525: every refusal is in player words, with no sheet, row or pairing', ()
 
 test('v525: a margin under -40% refuses by name instead of printing the number', () => {
   assert.equal(MARGIN_FLOOR_PCT, -40);
-  for (const d of ['Agami', 'Nasr City', 'Maadi']) {
+  /* v903 - MOVED, WITH THE REASON (parent, 7 Dec 2026). The floor was calibrated against a sale side taken from the
+     district's RESALE asks. The sale side is now the city new-build ask, a higher figure, so a pairing that used to be
+     refused on that alone now clears the floor and shows a margin. Agami is that case. Nasr City and Maadi still refuse,
+     because their land really is villa-priced (84,033 and 108,018 a plot m2), so the floor keeps a case to test. */
+  const agami = margin('Agami', 5);
+  assert.ok(agami.marginPct != null && agami.marginPct > MARGIN_FLOOR_PCT, 'v903: Agami clears the floor on the new-build sale side: ' + agami.marginPct);
+  assert.equal(buildKindBlocker('Agami', 'apartments', 5, 'egy', 2026), null, 'v903: and it is no longer refused in words');
+  for (const d of ['Nasr City', 'Maadi']) {
     const m = margin(d, 5);
     assert.equal(m.marginPct, null, d);
     assert.equal(m.reason, 'the land there is priced for villas, not for flats', d);
@@ -101,7 +114,7 @@ test('v525: a district with no price of its own is priced on its city, and says 
   assert.equal(nc.landOwn, true);
   assert.equal(nc.saleOwn, true);
   /* the -40% floor still refuses the pairings the sources do not support */
-  assert.equal(margin('Agami', 5).reason, 'the land there is priced for villas, not for flats');
+  assert.ok(margin('Agami', 5).marginPct != null, 'v903: Agami clears the floor on the new-build sale side');
   /* and a district whose city has no flat figure still refuses by name */
   assert.match(buildKindBlocker('Mansoura', 'apartments', 5, 'egy', 2026), /No sourced land price|No published street sale price/);
 });

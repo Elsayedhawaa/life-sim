@@ -198,7 +198,10 @@ export function nominalLine(S, margin, size, floors) {
   const x = marginDerivation(margin, size, floors);
   const np = x && nominalProjection(S, x);
   if (!np || !np.crossesYear) return '';
-  return 'This build finishes in ' + MONTHS_LONG[np.doneMonth - 1] + ' ' + np.doneYear + ', and at today\'s price path that is about ' + np.marginPct + '% in nominal money (an estimate). The higher figure is nominal: prices rise while it is built, so it is not extra buying power.';
+  /* v903 - the sentence carries the estimate mark when the sale side is the city's new-build ask rather than this
+     district's own row, the same way the land card marks the plots priced off the derived figure. */
+  const mark = (x && x.saleEstimate) ? 'The sale side here is the city new-build ask, not this district\'s own row, so this margin is an estimate. ' : '';
+  return mark + 'This build finishes in ' + MONTHS_LONG[np.doneMonth - 1] + ' ' + np.doneYear + ', and at today\'s price path that is about ' + np.marginPct + '% in nominal money (an estimate). The higher figure is nominal: prices rise while it is built, so it is not extra buying power.';
 }
 export function devDerivationHtml(S, district, size, floors) {
   if (!district) return '';
