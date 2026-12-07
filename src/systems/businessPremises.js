@@ -1783,6 +1783,27 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
   const crewFrom = (list, want) => {
     const serving = list.filter(r => itemRoles.includes(r));
     const rest = list.filter(r => !itemRoles.includes(r));
+    /* v905 - EVERY ROLE THE ITEMS ARE MADE BY GETS A HEAD BEFORE ANY ROLE GETS A SECOND (parent, 7 Dec 2026). The order below
+       is work-proportional, so a small crew was all of the biggest role: a manager-run restaurant at 45 m2 opened with three
+       chefs, nobody who could serve a drink, and the catalogue's ledger caps a month at the THINNEST role's hours, so the
+       waiter's zero hands zeroed the whole month - 42,039 of takings on the launch card and 0 in the books. The owner's hours
+       hid it, because v636 gives them to the role the shop is shortest of; a manager works none, so the shop sold nothing at
+       all. The headcount is unchanged: this decides who the heads are, not how many. It is the rule v676bi already states for
+       the other path ("the roster keeps a head for every role the trade's own catalogue items are made by"), applied to this
+       one. */
+    /* v905 - ONLY WHERE NOBODY ELSE COVERS A ROLE. An owner-run shop already has a body for every role: v636 gives his hours to
+       the role the shop is shortest of. A managed shop has none, and it was that shop the fault killed. So the cover applies
+       to a launch nobody works in, and an owner-run roster is left exactly as it was. */
+    const cover = [];
+    if (String(runBy || 'self') === 'manager') {
+      for (const r of itemRoles) if (serving.includes(r) && cover.length < Math.max(0, want)) cover.push(r);
+    }
+    if (cover.length) {
+      const out = [...cover];
+      for (const r of serving) { if (out.length >= Math.max(0, want)) break; out.push(r); }
+      for (const r of rest) { if (out.length >= Math.max(0, want)) break; out.push(r); }
+      return out.slice(0, Math.max(0, want));
+    }
     /* v884 - and the item roles are a priority order, not a floor on the number of bodies: a shop with eight items and two
        skills hires the heads the floor pays for and gives them those skills, it does not hire one head per skill. */
     return [...serving, ...rest].slice(0, Math.max(0, want));
