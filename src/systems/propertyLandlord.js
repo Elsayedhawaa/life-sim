@@ -2251,7 +2251,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
   if (choice === 'same' || choice === 'raise') {
     const over = tenancyOverLine(S, prop, t);
     if (!(over.payLocal > 0)) {
-      return { ok: false, msg: `${t.name} has no pay, so this lease cannot be renewed at a rent. Give them three months to find work, or end the tenancy.` };
+      return { ok: false, msg: `${t.name} has no pay, so this lease cannot be renewed at a rent. Give them three months to find work, renew it anyway at the same rent, or end the tenancy.` };
     }
     const signingLocal = choice === 'raise'
       ? Math.round(effectiveMonthlyRentLocal(S, prop) * (1 + clamp(Number(raisePct) || 5, 1, 20) / 100))
