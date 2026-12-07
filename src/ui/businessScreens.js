@@ -158,7 +158,20 @@ export function shelfFundNote(S, country, pm, openProj) {
   const held = Math.round(Number(openProj && openProj.biz && openProj.biz.capitalInvested) || 0);
   if (!(held > 0)) return '';
   if (held >= aMonth) return `<div class="bd-note">The shelf it has to keep: the Goods line above, bought again every month. The shop's own money covers a month of it.</div>`;
-  return `<div class="bd-note warn">The shelf it has to keep: the Goods line above, bought again every month. The shop's own money does not cover a month of it: it opens about ${money(S, aMonth - held, country)} short and would run dry in its second month.</div>`;
+  /* v841 - WORKING CAPITAL, NOT CAPITAL. The shelf he is buying is spent when he opens, so a month of goods has to be in the
+     shop's own money ON TOP of it. The note printed only capital against a month's goods, which understated the bill by the
+     whole opening shelf; it now names the full figure it needs, the figure it starts with, and what he can do about it, since
+     after v841 there is something to do: the shop card takes his money. Parent ruling, 7 Dec 2026. */
+  return `<div class="bd-note warn">The shelf it has to keep: the Goods line above, bought again every month, and the shelf you buy now is spent when you open. It needs ${money(S, aMonth, country)} of the shop's own money to buy a month of it, it starts with ${money(S, held, country)}, so it is about ${money(S, aMonth - held, country)} short and would run dry in its second month. Put that in from the shop screen once it is open, or open a smaller floor.</div>`;
+}
+/* v841 - WHAT THE SHOP NEEDS PUT IN, in money: a month of its goods less the money it already has of its own. Read off the
+   shop's own last settled month, the same figure the Money tab's Goods row prints, so the card and the shop screen cannot
+   disagree about what a month costs. */
+export function shopFundNeed(biz) {
+  const aMonth = Math.round(Number(biz && biz.lastPL && biz.lastPL.goods) || 0);
+  if (!(aMonth > 0)) return 0;
+  const own = Math.round((Number(biz && biz.capitalInvested) || 0) + (Number(biz && biz.retainedEarnings) || 0));
+  return Math.max(0, aMonth - own);
 }
 /* WHY A LICENSED TRADE'S MONTH EARNS NOTHING. A clinic with no doctor takes no patients, and the engine refuses the month
    rather than discounting it. It records which of the two ways the role could be filled is missing: nobody on the payroll
@@ -917,6 +930,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     })()}
     ${capitalRestatedHtml(S, biz, pl, country)}
     ${biz.debtLocal > 0 ? `<div class="bd-debt"><span>Owed</span><strong class="neg">${money(S, biz.debtLocal, country)}</strong><button class="bd-mini" data-action="biz-repay-debt" data-biz="${esc(biz.id)}">Pay it</button></div>` : ''}
+    ${(() => { const need = shopFundNeed(biz); return need > 0 ? `<div class="bd-debt"><span>Shelf money short</span><strong class="neg">${money(S, need, country)}</strong><button class="bd-mini" data-action="biz-fund" data-biz="${esc(biz.id)}" data-value="${need}">Put it in</button></div>` : ''; })()}
     ${monthsListHtml(S, biz, country)}
     <button class="bd-link" data-action="biz-tab" data-area="more-loans">Loans and exits</button>`;
 }

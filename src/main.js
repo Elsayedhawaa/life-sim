@@ -77,6 +77,7 @@ import {
   takePersonalLoan,
   takeStaffLoan,
   repayBusinessDebt,
+  fundBusinessFromOwner,
   rentHousingUnit,
   buyProperty,
   moveIntoOwnedProperty,
@@ -1377,6 +1378,13 @@ if (typeof document !== 'undefined') {
        from its own profit in the settlement). */
     if (action === 'biz-repay-debt') {
       handleActionResult(repayBusinessDebt(S, findBusiness(S, btn.dataset.biz)));
+      return;
+    }
+
+    /* v841 - the shop card's Put it in button: the owner hands the shop his own money so it can buy stock, because a
+       shop's shelf is bought out of its own money and nothing else. */
+    if (action === 'biz-fund') {
+      handleActionResult(fundBusinessFromOwner(S, findBusiness(S, btn.dataset.biz), Number(btn.dataset.value) || 0));
       return;
     }
 

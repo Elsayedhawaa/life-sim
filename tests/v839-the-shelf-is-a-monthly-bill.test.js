@@ -32,7 +32,8 @@ test('v839 a shop opened on a shelf it cannot buy twice is told so, with the sho
   const S = fixture();
   const html = shelfFundNote(S, 'egy', { goods: 5000 }, { biz: { capitalInvested: 1000 } });
   assert.match(html, /bd-note warn/, 'the warning carries its own weight on the card');
-  assert.match(html, /does not cover a month of it/, 'it says the money is not there');
+  assert.match(html, /it starts with 1,000 EGP/, 'it says what the shop starts with, not only what it lacks');
+  assert.match(html, /needs 5,000 EGP of the shop's own money to buy a month of it/, 'and names the working capital it needs, in full');
   assert.match(html, /4,000 EGP short/, 'and names the figure he is short');
   assert.match(html, /run dry in its second month/, 'and what happens if he presses anyway');
 });

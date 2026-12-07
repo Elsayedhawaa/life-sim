@@ -753,6 +753,41 @@ export function repayBusinessDebt(S, bizRef, amount) {
 }
 
 
+/* v841 - THE OWNER PUTS HIS OWN MONEY INTO THE SHOP, SO IT CAN BUY STOCK. Parent ruling, 7 Dec 2026. A shop's shelf is
+   bought out of shopOwnMoney, which is capitalInvested plus retainedEarnings, and nothing in the game could add to it after
+   the launch: a player with 12,857,503 in his pocket watched his 750 square metre shop run dry in month two because the
+   model would not let him hand it a penny. Measured before this existed: the 750 opens about 4,200,000 short of a month's
+   goods and loses 2,472,942 of month-two trade and 368,229 of profit for it; with that money in the shop's own capital the
+   same months book 6,162,491 of takings and +55,286 in month two instead of 3,689,549 and -312,943.
+   THE MONEY IS HOUSEHOLD MONEY MOVING INTO BOOK MONEY, the same convention as repayBusinessDebt: the wallet moves by what he
+   hands over, capitalInvested moves by the converted figure, and every line prints household money first.
+   THE EDGES: no amount at or below zero, never more than the cash he holds, one transfer per press (the amount comes from the
+   button he pressed, so nothing repeats on its own), and the journal records it so the month statement explains the jump in
+   the shop's own money. NOTE FOR THE COORDINATOR: wire one main.js branch — data-action="biz-fund" -> fundBusinessFromOwner(S,
+   findBusiness(S, btn.dataset.biz), Number(btn.dataset.value) || 0). */
+export function fundBusinessFromOwner(S, bizRef, amount) {
+  if (!S || !S.career) return { ok: false, msg: 'No business found.' };
+  migrateBusinesses(S);
+  const biz = (bizRef && typeof bizRef === 'object')
+    ? bizRef
+    : (S.career.businesses || []).find(b => b && b.id === bizRef);
+  if (!biz) return { ok: false, msg: 'No business found.' };
+  const bookCur = biz.figuresCurrency || biz.country || S.country;
+  const fxRate = bookCur === S.country ? 1 : convertCurrency(1, bookCur, S.country, S.year);
+  const toBook = v => bookCur === S.country ? Math.round(v) : Math.round(v / fxRate);
+  const cash = Math.max(0, Math.round(Number(S.money?.cash) || 0));
+  const wantHome = Math.round(Number(amount) || 0);
+  if (!(wantHome > 0)) return { ok: false, msg: `Put in an amount of money, and it has to be more than nothing. ${biz.name} takes its shelf out of its own money, not out of the till.` };
+  if (wantHome > cash) return { ok: false, msg: `That is more than you hold: you have ${formatMoney(cash, S.country)} in cash, and you asked to put in ${formatMoney(wantHome, S.country)}.` };
+  const addBook = Math.max(1, toBook(wantHome));
+  walletMove(S, -wantHome, `Put into ${biz.name}`, 'business');
+  biz.capitalInvested = Math.round((Number(biz.capitalInvested) || 0) + addBook);
+  const own = Math.round((Number(biz.capitalInvested) || 0) + (Number(biz.retainedEarnings) || 0));
+  recordJournal(S, `You put ${formatMoney(wantHome, S.country)} of your own money into ${biz.name} so it can buy stock. Its own money is now ${formatMoney(own, bookCur)}.`, 'money');
+  return { ok: true, added: addBook, shopOwnMoney: own, msg: `Put ${formatMoney(wantHome, S.country)} into ${biz.name}. Its own money is now ${formatMoney(own, bookCur)}.` };
+}
+
+
 /* The recurring household items that used to be a SECOND monthly pass in
    tickMegaSystemsMonthly (D3) — staff, gamiya, insurance, pets, BNPL,
    cards, Nafis top-up, creator/clinic/syndicate income, solar savings.
