@@ -33,7 +33,7 @@ import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, 
 import { getCountry, countryNameInSentence } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures } from '../systems/businessCatalog.js';
-import { launchDistrictQuote, launchRotaCapacity } from '../systems/businessPremises.js';
+import { launchDistrictQuote, launchRotaCapacity, launchUnitFor } from '../systems/businessPremises.js';
 import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
@@ -2228,39 +2228,69 @@ function openingProjection(S, bp, unitsPerMonth = 0, extra = {}) {
 }
 function openingCost(S, bp, unitsPerMonth = 0) { return openingProjection(S, bp, unitsPerMonth).cost; }
 
-/* ONE MONTH, ONE FUNCTION, BOTH SURFACES. The row and the opening screen used to price the same business twice: the row ran
-   the engine for three months, the screen printed the systems layer's single settled first month, so Specialty Cafe &
-   Bakery read +3,778 a month on the row and +3,716 on its own screen. Both now read this one list: the three ways he can
-   run it, each the real engine for three months on a copy of the save, and the first that prices is the figure on both. */
+/* ONE BILL, ONE MONTH, ONE FUNCTION, BOTH SURFACES. v841 - the claim this comment has always made was false in two ways on the
+   start list, and it is true now. The row priced the bill with openingProjection's .cost, which is the capital plus the opening
+   stock and leaves out the first month's rent and the onboarding the press charges, so eight of nine rows quoted less than the
+   press takes (the cafe read 620,938 and took 697,188); and it priced the month with projectMonth's THIRD month under the words
+   "a month" (the cafe read 37,526 where the first month is 9,917). Both surfaces now read one dry run per row: the same
+   launchWayFor the card's headline uses, the projection's ledger total (the card's "To open") and its first month (the card's
+   "First month"). Nothing on a row is a second estimate.
+   The row carries one month, not two. The settled month the row could have printed came from the dry run's own .steady, while
+   the card's "Steady month" is launchPreviewMonth's preview.steady - two calls, and on the retail shop the dry run had no
+   steady month at all where the card printed one. A row that quotes a month the card does not have is the same fault in
+   miniature, so the settled month stays on the card, where it is explained, and the row prints the month he pays. */
 const RUN_WAYS = [['full_time', 'self'], ['part_time', 'self'], ['full_time', 'manager']];
 
 function waysFor(S, bp) {
   return RUN_WAYS.map(([mode, runBy]) => ({ mode, runBy, m: projectMonth(S, bp, mode, runBy) }));
 }
 
-function projectedMonth(S, bp) {
-  const way = waysFor(S, bp).find(w => w.m);
-  return way ? way.m : null;
+/* THE WAY THE CARD OPENS A LAUNCH, in one place: his own hours if his week has them, then part-time, then a manager he has
+   picked. The card's headline and the start row both read it, so the figure on the list is the figure on the card it opens. */
+function launchWayFor(ev, mgrFirst) {
+  if (ev.selfRunFullTimeOk) return { mode: 'full_time', runBy: 'self' };
+  if (ev.selfRunPartTimeOk) return { mode: 'part_time', runBy: 'self' };
+  return mgrFirst
+    ? { mode: 'full_time', runBy: 'manager', manager: { name: mgrFirst.name, skill: mgrFirst.skill, wage: mgrFirst.wage, loyalty: mgrFirst.loyalty, personId: mgrFirst.personId } }
+    : { mode: 'part_time', runBy: 'self' };
+}
+
+/* THE ROW'S OWN DRY RUN. One press, on a throwaway copy, with the way the card would open it: the bill is the ledger's total,
+   which is what the press takes, and the months are the ones that press settles. A company is priced the same way but prints
+   no month, because a staged company sells nothing until it is fitted out and opened. */
+function startRowFacts(S, bp, ev) {
+  const proj = openingProjection(S, bp, 0, { ...launchWayFor(ev, null) });
+  const cost = Number(proj && proj.ledgerCost) > 0 ? Math.round(Number(proj.ledgerCost)) : Math.round(Number(proj && proj.cost) || 0);
+  return { cost, first: (proj && proj.pl) || null, steady: (proj && proj.steady) || null };
 }
 
 export function renderStartScreen(S, ventures, uiState) {
   const country = S.country;
-  const costOf = new Map();
+  const factsOf = new Map();
   const row = (bp) => {
     const ev = evaluateBusinessLaunch(S, bp);
     const company = isCompanyVenture(bp);
-    if (!costOf.has(bp.id)) costOf.set(bp.id, openingCost(S, bp));
-    const cost = costOf.get(bp.id);
-    /* A staged company sells nothing until it is fitted out and opened, so its row says that and prints what opening
-       costs. A monthly figure for it would print the cost of standing still as if it were the business. */
-    const self = company ? null : projectedMonth(S, bp);
+    if (!factsOf.has(bp.id)) factsOf.set(bp.id, startRowFacts(S, bp, ev));
+    const { cost, first, steady } = factsOf.get(bp.id);
     const locked = !ev.ok;
+    /* THE ROW SAYS WHICH MONTH IT IS. It used to print projectMonth's third month under the words "a month", so one number stood
+       in for the month he pays and the month it settles into. It prints the first month, which is the card's "First month" row
+       and the month the press charges, and the month it settles into beside it when the two differ. */
+    /* A ROW HE CANNOT OPEN SAYS WHY, NOT WHAT IT WOULD HAVE MADE. The lock is the fact that stops him, and a month figure on a
+       shop he cannot afford is a hypothetical dressed as a plan. The row prices the lock first; the month prints only where the
+       press would really run.
+       v841 - THE REASON GETS ITS OWN LINE. The lock is the engine's sentence and it is long, and it sat in the money column
+       with white-space:nowrap, so on every shop he could not afford it ran backwards across the shop's own name. The row now
+       wraps: the figure stays in the money column, the reason prints under both, full width. The words are the engine's. */
+    const why = (locked && ev.locks && ev.locks.length) ? esc(String(ev.locks[0])) : '';
+    const monthLine = first ? `${signed(S, first.net, country)} first month` : 'no month priced';
     return `<button class="bd-start${locked ? ' is-locked' : ''}" data-action="biz-plan" data-type="${esc(bp.id)}">
-      <span class="bd-start-name">${esc(bp.label)}<small>${esc(`${sectorLabel(bp)}${company ? ' · company' : ''}`)}</small>${company ? '<small class="bd-start-note">Sells nothing until it is fitted out and opened</small>' : ''}${(!company && self && Number(self.net) < 0) ? '<small class="bd-start-note">Loses money as it opens. Its month stays negative at this size.</small>' : ''}</span>
+      <span class="bd-start-name">${esc(bp.label)}<small>${esc(`${sectorLabel(bp)}${company ? ' · company' : ''}`)}</small>${company ? '<small class="bd-start-note">Sells nothing until it is fitted out and opened</small>' : ''}${(!company && !locked && steady && Number(steady.net) < 0) ? '<small class="bd-start-note">Loses money as it opens. Its month stays negative at this size.</small>' : ''}</span>
       <span class="bd-start-fig">
         <strong>${money(S, cost, country)}</strong>
-        ${company ? '' : `<small>${self ? `${signed(S, self.net, country)} a month` : (locked && ev.locks && ev.locks.length ? esc(ev.locks[0]) : 'no month priced')}</small>`}
+        ${(company || locked) ? '' : `<small>${monthLine}</small>`}
       </span>
+      ${why ? `<span class="bd-start-why">${why}</span>` : ''}
     </button>`;
   };
   const shops = (ventures || []).filter(b => !isCompanyVenture(b));
@@ -2408,9 +2438,7 @@ export function renderLaunchScreen(S, bp, uiState) {
      and the rows below say why the others are not available instead of quoting a month he cannot have. */
   const mgrPicked = (uiState && uiState[`bizLaunchMgr_${bp.id}`]) || null;
   const mgrFirst = !company ? (mgrPicked || (launchManagers(S, ev)[0] || null)) : null;
-  const headlineWay = ev.selfRunFullTimeOk ? { mode: 'full_time', runBy: 'self' }
-    : ev.selfRunPartTimeOk ? { mode: 'part_time', runBy: 'self' }
-      : (mgrFirst ? { mode: 'full_time', runBy: 'manager', manager: { name: mgrFirst.name, skill: mgrFirst.skill, wage: mgrFirst.wage, loyalty: mgrFirst.loyalty, personId: mgrFirst.personId } } : { mode: 'part_time', runBy: 'self' });
+  const headlineWay = launchWayFor(ev, mgrFirst);
   /* A COUNTRY WITH NO DISTRICT TABLE STILL OPENS IN A UNIT: the quote has the unit, its rent and the payroll (ok is false only because there are no district rows), so the card prices the shop the press opens instead of falling back to a second estimate. */
   const quoteUsable = !company && (districtQuote.ok || districtQuote.usable);
   /* v836 - ONE DRY RUN FOR THE BILL AND THE MONTH. The press's own call, with the button's own options, settled once: the bill,
@@ -2542,6 +2570,29 @@ export function renderLaunchScreen(S, bp, uiState) {
   })();
   const pmSettled = !!settledPL;
   const runsNow = pmSettled;
+  /* v841 - DOING NOTHING IS NOT THE CHEAP CHOICE. With no street picked the card prices the engine's default door, which rents
+     an average street and, on the Cairo shop, costs more than every street the card lists. A player who picks nothing was
+     being charged the dearest door in silence. The note states what the default rents for and what the streets ask, priced by
+     the same unit writer the picked district's rent comes from, and it disappears the moment a street is picked. */
+  const districtDefaultNote = (() => {
+    if (company || runsNow || launchDistrict) return '';
+    const rows = (districtQuote && Array.isArray(districtQuote.rows)) ? districtQuote.rows : [];
+    if (!rows.length) return '';
+    const def = Math.round(Number(districtQuote.rent) || 0);
+    if (!(def > 0)) return '';
+    const priced = rows.map(r => {
+      const u = launchUnitFor(S, bp.id, r.district, S.city);
+      return { district: r.district, rent: Math.round(Number(u && u.monthlyRentLocal) || 0) };
+    }).filter(x => x.rent > 0);
+    if (!priced.length) return '';
+    const cheap = priced.reduce((a, b) => (b.rent < a.rent ? b : a));
+    const dear = priced.reduce((a, b) => (b.rent > a.rent ? b : a));
+    const save = def - cheap.rent;
+    const street = priced.length === 1
+      ? `The one street on the card rents for ${money(S, cheap.rent, country)} a month.`
+      : `The streets on the card rent for ${money(S, cheap.rent, country)} (${esc(cheap.district)}) to ${money(S, dear.rent, country)} (${esc(dear.district)})`;
+    return `<div class="bd-note">No street picked: this month rents an average street at ${money(S, def, country)} a month. ${street}${save > 0 ? `, so picking ${esc(cheap.district)} saves you ${money(S, save, country)} a month.` : '.'}</div>`;
+  })();
   const pm = settledPL || (preview && preview.pl ? preview.pl : null);
   /* v836 - THE STEADY MONTH IS A PROJECTION AND SAYS SO. It is the month the shop settles into (forecastSteadyMonth, the same
      function the district cards use), read on the shop the press just built and labelled beside the first month so neither is
@@ -2641,6 +2692,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     })()}
     ${runsNow || !openKnown ? '' : openPartsNote}
     ${company ? '' : `${(districtRows && !runsNow) ? `${sectionHead('Where it trades')}
+    ${districtDefaultNote}
     ${districtRows}` : ''}
     ${sectionHead(pmSettled ? 'The month that settled' : 'The month')}
     ${pmSettled ? `<div class="bd-note">The same month its card carries, line for line.</div>`

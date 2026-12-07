@@ -3822,12 +3822,13 @@ html[data-theme="dark"] .spine-past { background: #2A251F; }
 .bd-chips button{flex:0 0 auto;appearance:none;border:1px solid var(--line-strong);background:var(--bg-card);color:var(--ink-secondary);border-radius:999px;padding:8px 14px;font:700 11px/1 'DM Sans',sans-serif;cursor:pointer}
 .bd-chips button.active{background:var(--brand-navy);border-color:var(--brand-navy);color:#FFFDF9}
 .bd-start-list{display:flex;flex-direction:column;gap:6px}
-.bd-start{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;appearance:none;background:var(--bg-card);border:1px solid var(--line-soft);border-radius:12px;padding:13px 14px;cursor:pointer;font:inherit;color:inherit}
+.bd-start{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:3px;width:100%;text-align:left;appearance:none;background:var(--bg-card);border:1px solid var(--line-soft);border-radius:12px;padding:13px 14px;cursor:pointer;font:inherit;color:inherit}
 .bd-start.is-locked{opacity:.55}
-.bd-start-name{display:flex;flex-direction:column;gap:3px;min-width:0;font:700 14px/1.25 'DM Sans',sans-serif;color:var(--ink-main)}
+.bd-start-name{grid-column:1;display:flex;flex-direction:column;gap:3px;min-width:0;font:700 14px/1.25 'DM Sans',sans-serif;color:var(--ink-main)}
 .bd-start-name small{font:500 11px/1.35 'DM Sans',sans-serif;color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
-.bd-start-fig{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:0 0 auto;white-space:nowrap}
+.bd-start-fig{grid-column:2;display:flex;flex-direction:column;align-items:flex-end;gap:3px;white-space:nowrap}
 .bd-start-name small.bd-start-note{display:block;white-space:normal;-webkit-line-clamp:3;font:500 11px/1.35 'DM Sans',sans-serif;color:var(--ink-muted);margin-top:1px}
+.bd-start-why{grid-column:1/-1;white-space:normal;font:500 11px/1.35 'DM Sans',sans-serif;color:var(--ink-muted);margin-top:2px}
 .bd-start-fig strong{font:700 14px/1.2 'JetBrains Mono',monospace;color:var(--ink-main)}
 .bd-start-fig small{font:500 10px/1.2 'DM Sans',sans-serif;color:var(--ink-muted)}
 
