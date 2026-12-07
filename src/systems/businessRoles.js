@@ -380,6 +380,13 @@ export function stampMonthEffects(S, biz) {
   biz.monthEffects = me;
   biz._lastRoleEffects = {
     revenueMult: fresh.revenueMult, revenueAdd: fresh.revenueAdd, costAdd: fresh.costAdd,
+    /* v891 - THE BASE TRAVELS WITH THE EFFECT. This stamp dropped _roleBase, _roleRevAdd and _roleCostAdd, so from the second
+       month onward the settlement had no base to re-price against and used 1, so a corner shop's till saving stayed priced on
+       its REFERENCE takings (1,906,250) while the shop took 471,797: 89,784 of "Staff savings" against a 46,000 payroll. The
+       three fields are what v554 and v838 need to price the roster's share on the month it actually traded. */
+    _roleBase: Number(fresh._roleBase) || 0,
+    _roleRevAdd: Number(fresh.revenueAdd) || 0,
+    _roleCostAdd: Number(fresh.costAdd) || 0,
     repeatRateDelta: fresh.repeatRateDelta, moraleDelta: fresh.moraleDelta,
     notes: [...(fresh.notes || [])],
     staffNames: (Array.isArray(biz.staff) ? biz.staff : []).map(e => e.name).filter(Boolean)

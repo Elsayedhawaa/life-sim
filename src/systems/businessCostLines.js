@@ -112,6 +112,8 @@ export function businessCostLines(pl) {
   push('headOffice', 'Head office', pl?.headOffice || 0);
   push('regionalManager', 'Regional manager', pl?.regionalManager || 0);
   push('staffSavings', 'Staff savings', -(Number(pl?.staffSavings) || 0));
+  /* v891 - a credit the month carried that the staff did not earn says so on its own row */
+  push('monthEffectCredit', pl?.monthEffectCreditLabel || 'Month effect credit', -(Number(pl?.monthEffectCredit) || 0), 'a credit the month carried, not a saving the roster made');
   push('supplyChainSaving', 'Supply-chain saving', -(Number(pl?.supplyChainSaving) || 0));
   return rows;
 }

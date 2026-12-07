@@ -8,7 +8,7 @@ import{applyReceivables}from'./companyReceivables.js';
 import{computeCompanyMonth}from './companyLifecycle.js';
 import{computeTechMonth}from './techStartup.js';
 import{createBusiness,launchPreviewState,registerLaunchQuote,registerMonthRunner,evaluateBusinessLaunch,licensedHandsCap,migrateBusinesses}from './businessEngine.js';
-import{tickBusinessSafety}from './businessSafety.js';
+import{tickBusinessSafety,robberyRisk}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{tradeGrossMarginV840}from'../data/ventureCatalog.js';
 import{OVERHEAD,businessOverheads}from './businessOverheads.js';
@@ -233,7 +233,9 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   if (biz.supplierNotes && biz.supplierNotes.length) pl.supplierNotes = [...biz.supplierNotes];
   /* WHO HE BUYS FROM, ON THE MONTH. One short line, so the money tab can say it without a hunt. */
   try { const line = catalogSupplierLine(biz, catalogItemIds(biz.typeId)); if (line) pl.supplierLine = line; } catch (e) {}
-  const safeguards=tickBusinessSafety(S,biz,S&&S.quoteMode?{forceTheft:false}:{});pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
+  /* v891 - THE ROBBERY IS CHARGED ON THE TAKINGS THE SHOP MADE, not on biz.monthlyRev (its reference month): the shop took
+     471,797 and paid a robbery loss on 1,906,250. pl.revenue is final by here, so it is the base. */
+  const safeguards=tickBusinessSafety(S,biz,{...(S&&S.quoteMode?{forceTheft:false}:{}), monthRevenue: pl.revenue});pl.revenue=Math.round(pl.revenue*safeguards.revMult);pl.other+=safeguards.cost;pl.costs+=safeguards.cost;pl.safetyCost=safeguards.cost;pl.safetyNotes=safeguards.notes;
   /* v2.17 W2 — the BASE other-costs line, captured before decisions
      (step 6), shocks (step 3.6) or monthEffects (step 5.5) add to it:
      the supply-chain discount (step 9.5) cuts only this line, never a
@@ -454,6 +456,15 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     if (Array.isArray(pl.items)) for (const it of pl.items) { for (const k of ['units', 'revenue']) if (Number.isFinite(Number(it[k]))) it[k] = it[k] * f; }
   } else if (pl.districtCeiling) pl.districtCeiling.limited = false;
   if (pl.districtCeiling && pl.districtCeiling.pool > 0) pl.districtCeiling.shareOfPool = pl.revenue / pl.districtCeiling.pool;
+  /* v891 - THE ROBBERY IS PRICED ON THE TAKINGS THE SHOP SETTLED AT. Step 3 charged it on the takings as they stood before the
+     role add, the ceiling and the reinvest lift, so the month charged 19,548 where the card promised 22,481 for the same shop:
+     one quantity, two numbers. It is re-priced here, once every lift has landed, and the delta goes to other so the row set
+     still adds to the month. */
+  if (Number(pl.safetyCost) > 0 && biz.safetyEffect && biz.safetyEffect.theft) {
+    const settledLoss = robberyRisk(biz, pl.revenue).loss;
+    const delta = settledLoss - Number(pl.safetyCost);
+    if (delta !== 0) { pl.safetyCost = settledLoss; pl.other = (Number(pl.other) || 0) + delta; pl.costs = (Number(pl.costs) || 0) + delta; }
+  }
   /* v558 - NOTHING IS SOLD THAT DID NOT WALK THROUGH THE DOOR. v557 stretched the item lines to whatever money the
      month had added after the chain settled (a decision's promise, the reinvest boost, a brand multiplier), so 1,300
      door units became 22,556 and the goods they "used" were 23,633 against takings the door never made. The item lines
@@ -826,6 +837,10 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
         revenueMult: Number(roleCarry.revenueMult) || 1,
         revenueAdd: Number(roleCarry.revenueAdd) || 0,
         costAdd: Number(roleCarry.costAdd) || 0,
+        /* v891 - the carried role effect keeps the base it was priced on, or the fold below cannot re-price it (see businessRoles.js) */
+        _roleBase: Number(roleCarry._roleBase) || 0,
+        _roleRevAdd: Number(roleCarry._roleRevAdd) || 0,
+        _roleCostAdd: Number(roleCarry._roleCostAdd) || 0,
         repeatRateDelta: Number(roleCarry.repeatRateDelta) || 0,
         moraleDelta: 0,
         notes: [...(roleCarry.notes || [])]

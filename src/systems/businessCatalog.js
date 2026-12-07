@@ -1,3 +1,4 @@
+import { robberyRisk } from './businessSafety.js';
 import { supplierPriceMult, businessQualityMult, supplierOptions, chosenSupplier, inputForItem } from './businessSuppliers.js';
 /* v473 step 2: settlement from the product catalogue (cafe and software_studio only).
    The monthly revenue of those two ventures is the sum of items sold x price.
@@ -843,7 +844,7 @@ export function hireFigures(biz, role, wage) {
       why = r0 === 'cleaner'
         ? `Keeps the shop clean: hygiene ${n(biz.hygiene ?? 80)} of 100. Below 35 the month loses 15% of sales.`
         : r0 === 'security'
-          ? `Stands between the till and a robbery: safety ${n(safetyNow(biz))} of 100. A robbery takes about ${n(robberyLoss(biz, pl))} EGP.`
+          ? `Stands between the till and a robbery: ${robberySentence(biz, pl)}.`
           : r0 === 'manager'
             ? `Runs the shop so you do not work its ${n(Math.round(Number(hoursNeededForMode(biz.mode)) || 0))} hours a month yourself.`
             : 'Nothing in the month reads this job yet.';
@@ -1087,11 +1088,7 @@ function supportRoleLine(biz, pl, role, n) {
     return `Does not serve the door. It keeps the shop clean: hygiene is ${hygiene} out of 100, and below 35 the month loses 15% of its sales.`;
   }
   if (r === 'security') {
-    const team = biz.staff || [];
-    const skill = team.filter(e => e.role === 'security').reduce((m, e) => Math.max(m, Number(e.skill) || 0), 0);
-    const safety = Math.min(95, 45 + skill * 0.6);
-    const loss = Math.round(revenue * 0.05 * (1 - safety / 120));
-    return `Does not serve the door. It stands between the till and a robbery: safety ${Math.round(safety)} out of 100, and a robbery at that level takes about ${n(loss)} EGP of a month's takings.`;
+    return `Does not serve the door. It stands between the till and a robbery: ${robberySentence(biz, pl)}. The odds and the size are design figures, not a survey.`;
   }
   if (r === 'manager') {
     const hours = Math.round(Number(hoursNeededForMode(biz.mode)) || 0);
@@ -1119,14 +1116,12 @@ export function courierFeeFor(biz) {
   return Math.max(0, Math.round((Number(delivery.monthlyRevenue) || 0) * COURIER.share));
 }
 
-function safetyNow(biz) {
-  const team = biz.staff || [];
-  const skill = team.filter(e => e.role === 'security').reduce((m, e) => Math.max(m, Number(e.skill) || 0), 0);
-  return Math.min(95, 45 + skill * 0.6);
-}
-function robberyLoss(biz, pl) {
-  const revenue = Math.round(Number(pl && pl.revenue) || 0);
-  return Math.round(revenue * 0.05 * (1 - safetyNow(biz) / 120));
+/* v891 - ONE RULE FOR THE ROBBERY, THREE READERS. These two helpers and the inline copy in supportRoleLine were the same
+   arithmetic in three places, and the engine's copy was charged on a different base from the card's. They now read
+   robberyRisk (businessSafety.js), which is the one the month charges. */
+function robberySentence(biz, pl) {
+  const r = robberyRisk(biz, Number(pl && pl.revenue) || 0);
+  return `safety ${n(r.safety)} out of 100. A robbery happens about once in ${n(r.monthsBetween)} months and takes about ${n(r.loss)} EGP of a month's takings, so it costs about ${n(r.expected)} EGP a month on average`;
 }
 
 /* v657 - the shop's recipe factor: each item's recipeValueFactor weighted by its share of the mix. Shops with no input ledger read 1. */

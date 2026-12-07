@@ -27,12 +27,29 @@ export function applyStaffSavingsFold(biz, pl, meIn) {
     pl.staffSavingsInRow = true;
     return pl;
   }
-  if (meCostAdd < 0) {
-    pl.staffSavings = (Number(pl.staffSavings) || 0) + (-meCostAdd);
-    pl.costs = (Number(pl.costs) || 0) + meCostAdd;
-    return pl;
+  /* v891 - A REFUND THAT IS NOT THE STAFF'S DOES NOT WEAR THE STAFF'S NAME (parent, 7 Dec 2026). This fold put every negative
+     month-effect cost into pl.staffSavings, so an operations refund (a delivery, a stock action, anything stamped into the same
+     object) printed as "Staff savings" and made the crew look like it had paid for itself. The role part is the staff's own
+     saving and keeps that line; anything else credits its own row, named for what it is. */
+  const roleCredit = Math.round(roleCostAdd * roleScale);
+  const opsCredit = costAdd - roleCostAdd;
+  if (roleCredit < 0) {
+    if (pl.recordedTotalWins === true) pl.staffSavingsInRow = true;
+    else { pl.staffSavings = (Number(pl.staffSavings) || 0) + (-roleCredit); pl.costs = (Number(pl.costs) || 0) + roleCredit; }
+  } else if (roleCredit > 0) {
+    pl.other = (Number(pl.other) || 0) + roleCredit;
+    pl.costs = (Number(pl.costs) || 0) + roleCredit;
   }
-  pl.other = (Number(pl.other) || 0) + meCostAdd;
-  pl.costs = (Number(pl.costs) || 0) + meCostAdd;
+  if (opsCredit < 0) {
+    if (pl.recordedTotalWins === true) pl.monthEffectCreditInRow = true;
+    else {
+      pl.monthEffectCredit = (Number(pl.monthEffectCredit) || 0) + (-opsCredit);
+      pl.monthEffectCreditLabel = String(me.label || me.name || '').trim() || 'Month effect credit';
+      pl.costs = (Number(pl.costs) || 0) + opsCredit;
+    }
+  } else if (opsCredit > 0) {
+    pl.other = (Number(pl.other) || 0) + opsCredit;
+    pl.costs = (Number(pl.costs) || 0) + opsCredit;
+  }
   return pl;
 }
