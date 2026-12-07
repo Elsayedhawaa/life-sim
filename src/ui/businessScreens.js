@@ -2340,11 +2340,29 @@ function launchWayFor(ev, mgrFirst) {
    priced the venture with no district at all. The figures agreed while both months ran on the save's live dice; v843 seeds
    the priced month from the district and the unit, so the two stopped agreeing (E-commerce store: row -84,883 against the
    card's -86,916). One resolver, both surfaces. */
+/* v864 - NO STREET PICKED IS A STREET, AND IT IS ONE THE CARD LISTS. The default used to be the district of the first rented
+   unit the catalogue hands back, and those units carry no district on the launch list, so the default came back empty: the
+   quote then priced the catalogue's own default unit (45,765 for the cafe's 45 m2 shop, 321,500 for the retail floor, both
+   dearer than every street the card lists) while the month settled on the street that unit stands in. Measured Cairo cafe:
+   the unplaced card printed Takings 191,640 and Rent 45,765, and no street it lists charges 45,765. The default is now the
+   first street the card itself lists, read off the same table the rows come from, so the unplaced card is one street's rent,
+   one street's trade and one street's visits, and the card names the street. */
+function defaultLaunchDistrict(S, typeId) {
+  try {
+    const rows = (launchDistrictQuote(S, typeId, null, S.city) || {}).rows || [];
+    const first = rows.find(r => r && r.district);
+    if (first) return String(first.district);
+  } catch (_e) { /* fall through to the unit's own district */ }
+  try {
+    const units = (listCommercialPremises(S, S.city, S.country, S.country, { typeId, city: S.city, country: S.country }) || [])
+      .filter(u => u.kind === 'rented' && u.district);
+    if (units[0]) return String(units[0].district);
+  } catch (_e) { /* no district on record: the card falls back to the unit it opens in */ }
+  return null;
+}
 function launchDoorFor(S, bp, pickedDistrict) {
   const company = isCompanyVenture(bp);
-  const defaultDistrict = (!pickedDistrict && !company)
-    ? (((listCommercialPremises(S, S.city, S.country, S.country, { typeId: bp.id, city: S.city, country: S.country }) || []).filter(u => u.kind === 'rented')[0] || {}).district || null)
-    : null;
+  const defaultDistrict = (!pickedDistrict && !company) ? defaultLaunchDistrict(S, bp.id) : null;
   const district = pickedDistrict || defaultDistrict;
   const quote = company ? { ok: false, rows: [] } : launchDistrictQuote(S, bp.id, district, S.city);
   const usable = !company && (quote.ok || quote.usable);
@@ -2716,34 +2734,16 @@ export function renderLaunchScreen(S, bp, uiState) {
        offered, nothing picked - is the state almost every card is in when it opens. What read wrong was the words: on a card
        carrying four streets it called the default door "the dearest street in the city" with nothing to compare against, so
        it now names the cheapest of the streets it is listing and says the default door is dearer than all of them. */
-    if (company || runsNow || launchDistrict) return '';
+    if (company || runsNow || !launchDistrict || pickedDistrict) return '';
+    /* v864 - THE UNPLACED CARD NAMES ITS STREET. The default is a real street now (defaultLaunchDistrict), so the note says
+       which one and what it charges, and says the month below is that street's month. No cheapest, no dearest, no average. */
     const prem = (openProj && openProj.biz && openProj.biz.premises) || null;
-    const def = Math.round(Number((openProj && openProj.rent) || (prem && prem.monthlyRentLocal) || 0));
-    if (!(def > 0)) return '';
-    const streets = (districtsForCity(S.city, S.country) || []).map(d => {
-      const u = launchUnitFor(S, bp.id, d, S.city);
-      return { district: String(d), rent: Math.round(Number(u && u.monthlyRentLocal) || 0) };
-    }).filter(x => x.rent > 0);
+    const rent = Math.round(Number((districtQuote && districtQuote.rent) || (openProj && openProj.rent) || (prem && prem.monthlyRentLocal) || 0));
     const unitWords = prem && prem.label
       ? `the ${esc(prem.label)}${Number(prem.areaM2) > 0 ? `, ${num(prem.areaM2)} m2` : ''}`
       : 'the unit it opens in';
-    if (!streets.length) return `<div class="bd-note">No street picked: this shop opens in ${unitWords} at ${money(S, def, country)} a month in rent.</div>`;
-    const cheap = streets.reduce((a, b) => (b.rent < a.rent ? b : a));
-    const dear = streets.reduce((a, b) => (b.rent > a.rent ? b : a));
-    const save = def - cheap.rent;
-    /* v856 - the streets the card actually prints under this note, read off the quote the card prices them from. */
-    const listsStreets = !!(districtQuote && districtQuote.ok && Array.isArray(districtQuote.rows) && districtQuote.rows.length > 0);
-    const standing = def >= dear.rent
-      ? (listsStreets
-        ? `, the dearest street in the city, dearer than every street it lists. The cheapest it lists is ${esc(cheap.district)} at ${money(S, cheap.rent, country)}`
-        : ', the dearest street in the city')
-      : '';
-    const tail = save > 0
-      ? (standing && listsStreets
-        ? ` Doing nothing costs ${money(S, save, country)} a month more than that.`
-        : ` Doing nothing costs ${money(S, save, country)} a month more than ${esc(cheap.district)}, at ${money(S, cheap.rent, country)}.`)
-      : ` ${esc(cheap.district)} is the cheapest at ${money(S, cheap.rent, country)} a month.`;
-    return `<div class="bd-note">No street picked: this shop opens in ${unitWords} at ${money(S, def, country)} a month in rent${standing}.${tail}</div>`;
+    if (!(rent > 0)) return `<div class="bd-note">No street picked: this shop opens on ${esc(launchDistrict)}.</div>`;
+    return `<div class="bd-note">No street picked: this shop opens on ${esc(launchDistrict)}, in ${unitWords} at ${money(S, rent, country)} a month in rent. The month below is that street's month.</div>`;
   })();
   const pm = settledPL || (preview && preview.pl ? preview.pl : null);
   /* v836 - THE STEADY MONTH IS A PROJECTION AND SAYS SO. It is the month the shop settles into (forecastSteadyMonth, the same
@@ -2773,7 +2773,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   const sellsStock = !!(stockPlan && stockPlan.ok);
   const hasGoodsRow = planCostRows.some(l => l.id === 'goods');
   const districtMonth = pm ? `
-      ${row('Takings', money(S, pm.revenue, country), 'strong', (!pmSettled && districtQuote.district) ? `${Math.round(100 * pm.revenue / Math.max(1, districtQuote.door))}% of the ${money(S, districtQuote.door, country)} the street trades once it knows the shop` : '')}
+      ${row('Takings', money(S, pm.revenue, country), 'strong', (!pmSettled && districtQuote.district) ? `the street trades ${money(S, districtQuote.door, country)} a month once it knows the shop, and this shop takes ${money(S, pm.revenue, country)}` : '')}
       ${planCostRows.filter(l => l.id !== 'goods').map(l => row(l.id === 'wages' ? 'Payroll' : l.label, l.amount < 0 ? `+${money(S, -l.amount, country)}` : money(S, l.amount, country), '', l.id === 'wages' ? (payrollHeads > 0 ? `${payrollHeads} on the payroll` : (l.detail || '')) : (l.detail || ''))).join('')}
       ${planCostRows.filter(l => l.id === 'goods').map(l => row('Goods for what it sells', money(S, l.amount, country), '', l.detail || '')).join('')}
       ${(!hasGoodsRow && sellsStock) ? row('Goods for what it sells', 'not priced yet', '', 'this trade sells stock and the month charges nothing for it, so the figures below are its costs alone') : ''}
@@ -2783,7 +2783,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, moved out of the shop's cash into stock`) : ''}
       ${pm && Number(pm.shelfPaidFromMonth) > 0 ? row('Kept in the shop for stock', money(S, pm.shelfPaidFromMonth, country), '', 'paid for the shelf out of the first month, before it reached you') : ''}
       ${(!pmSettled && !company) ? shelfFundNote(S, country, pm, openProj) : ''}
-      ${(!pmSettled && districtQuote.district) ? `<div class="bd-note">This shop trades ${money(S, districtQuote.door, country)} a month once the street knows it, by month ${districtQuote.monthsToFull}.${(districtQuote.rota && Number(districtQuote.rota.unitsMonth) > 0) ? ` The rota you open with serves ${num(districtQuote.rota.unitsMonth)} items a month.` : ''}</div>` : ''}` : '';
+      ${(!pmSettled && districtQuote.district) ? `<div class="bd-note">The street trades ${money(S, districtQuote.door, country)} a month once it knows the shop, by month ${districtQuote.monthsToFull}.${(districtQuote.rota && Number(districtQuote.rota.unitsMonth) > 0) ? ` The rota you open with serves ${num(districtQuote.rota.unitsMonth)} items a month.` : ''}</div>` : ''}` : '';
   /* v676cp - the company plan reads the same writer, and "Other costs" stops being a remainder floored at zero: a month whose
      named parts overshot its costs used to print a column that added up to something else. The lines are the month's own now,
      and when they do not add up to the month's costs the screen prints the cost as one honest figure rather than bending a row
