@@ -957,6 +957,23 @@ export function launchMonthPreview(S, bp, opts = {}) {
       mgr = managerShortlist(temp, { country: temp.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'part_time', manager: null })[0] || null;
       if (!mgr) return null;
     }
+    /* A QUOTE IS A PRICE, NOT A WALLET TEST. A trade locked only by its startup capital (logistics, the roastery and the
+       retail shop at 500,000 of cash) could not be built by the press at all, because the press refuses a launch the player cannot
+       afford, so its quote came back empty and the card fell back to a stored-baseline estimate that is not a month. The caller
+       that wants the month such a shop would settle asks for cashAside: this copy is given exactly the capital the trade needs and
+       not a pound more, so the month is the shop's own month and the lock stays the card's business, printed beside the figure. A
+       refusal money cannot fix (a degree, the age, the residency) is untouched here and still stops the build, which is what makes
+       "no month" an honest answer for those trades. */
+    if (opts.cashAside === true) {
+      try {
+        /* THE SAME RULE THE CARD'S OWN DRY RUN APPLIES (businessScreens.launchDryRun): a quote is a price, not a wallet test, so the
+           copy is given cash it could never run out of and the lock stays the card's business. Giving it exactly the capital was not
+           enough - the launch also pays its first month's rent and its onboarding out of that cash, so the press refused a trade the
+           player could afford by the capital rule alone (logistics: 993,000 of capital, a refusal at exactly 993,000 of cash). */
+        temp.money = temp.money || {};
+        temp.money.cash = Math.max(Number(temp.money.cash) || 0, 1e12);
+      } catch (_) { /* a copy that cannot be priced is refused by the press below, which is the same answer as before */ }
+    }
     const res = createBusiness(temp, bp.id, 'Preview', {
       runBy: opts.runBy === 'manager' ? 'manager' : 'self',
       manager: mgr,
@@ -977,13 +994,17 @@ export function launchMonthPreview(S, bp, opts = {}) {
        the press would create takes that same path here, in the shadow, where it is built. The real state is untouched. */
     temp.quoteMode = true;
     try { migrateBusinesses(temp); } catch (_) { /* a quote is worth more than a crash; the figures fall back to the stored ones */ }
-    if (FOOTFALL_TRADES.has(String(bp.id))) biz.repeatRate = 0.83;
-    /* v668 - ONE OWNER FOR A FOOTFALL SHOP'S CARD MONTH: forecastSteadyMonth, the same function launchDistrictOrder and the district
-       cards use, run on the shop the press just built on this copy. Not a second settle with its own month and its own season. */
+    /* THE QUOTE IS THE FIRST MONTH, IN BOTH KINDS OF TRADE, AND THE STEADY MONTH IS A PROJECTION BESIDE IT. v668 returned
+       forecastSteadyMonth here for a footfall shop and the first month for every other trade, so the card and the tables described
+       two different months of the same shop: measured USA 2025 part-time self-run, the cafe was quoted 70,518 of takings against a
+       card that printed its first month of 60,554, and the roastery 70,518 against 60,554. The steady figure is still worth having
+       and is returned as `steady`, labelled as the projection it is, but the month the quote IS is the month the press settles first,
+       which is the month the launch button charges. The repeat rate 0.83 that forecastSteadyMonth needs is set inside that forecast on
+       its own copy; the first month runs on the shop's own repeat rate, which is what a shop opening today has. */
+    let steady = null;
     if (FOOTFALL_TRADES.has(String(bp.id))) {
       const f = forecastSteadyMonth(temp, biz);
-      if (!f) return null;
-      return { revenue: f.revenue, costs: f.costs, net: f.net, wages: f.wages, rent: f.rent, manager: f.manager, staff: (biz.staff || []).length };
+      if (f) steady = { revenue: f.revenue, costs: f.costs, net: f.net, wages: f.wages, rent: f.rent, manager: f.manager };
     }
     let pl = null;
     for (let i = 0; i < Math.max(1, Number(opts.months) || 1); i++) {
@@ -995,7 +1016,7 @@ export function launchMonthPreview(S, bp, opts = {}) {
     return {
       revenue: Math.round(pl.revenue || 0), costs: Math.round(pl.costs || 0), net: Math.round(pl.net || 0),
       wages: Math.round(pl.wages || 0), rent: Math.round(pl.rent || 0), manager: Math.round(pl.manager || 0),
-      staff: (biz.staff || []).length
+      staff: (biz.staff || []).length, steady
     };
   } catch (e) { return null; }
   finally { launchPreviewState.depth--; }

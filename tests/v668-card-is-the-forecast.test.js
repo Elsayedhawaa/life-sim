@@ -12,8 +12,17 @@ for (const country of ['egy', 'usa']) {
   const sl = M.managerShortlist(S, { country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staffRoles: [] });
   B.createBusiness(S, 'cafe', 'T', { runBy: 'manager', manager: sl[0], mode: 'full_time' });
   const f = bm.forecastSteadyMonth(S, S.career.businesses.at(-1));
-  assert.equal(ev.expectedRevFullTimeHome, f.revenue, `${country}: the card's sales are the forecast's takings`);
-  assert.equal(ev.monthlyCostManagerRunHome, f.costs, `${country}: the card's costs are the forecast's costs`);
+  /* THE CARD CARRIES TWO MONTHS NOW, SO THE TEST PINS BOTH, EACH AGAINST ITS OWN. The card's headline is the FIRST month the
+     press settles and the forecast is the STEADY month it settles into (parent ruling, 7 Dec 2026: the quote is the first month,
+     the steady month stays a labelled projection). v668 was written when the card's manager-run figure WAS the forecast, so it
+     compared one number to one number. It compares four now, and it is stricter, not looser: the manager-run steady month is the
+     forecast's takings and the forecast's costs to the unit, AND the headline is a different figure from it, which is the whole
+     point of carrying two months. Measured on the cafe, egy 2025: first month 195,575 against 150,559, steady month 133,929
+     against 131,822. */
+  assert.ok(ev.monthQuote && ev.monthQuote.steadyManager, `${country}: the card carries the manager-run steady month`);
+  assert.equal(ev.monthQuote.steadyManager.revenue, f.revenue, `${country}: the manager-run steady month is the forecast's takings`);
+  assert.equal(ev.monthQuote.steadyManager.costs, f.costs, `${country}: the manager-run steady month is the forecast's costs`);
+  assert.notEqual(ev.expectedRevFullTimeHome, f.revenue, `${country}: the card's headline is the first month, not the steady month`);
   const html = B.ventureViabilityWarningHtml(S, bp, ev).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   if (f.net < 0) { assert.match(html, /Loses money if a manager runs it/); assert.equal((html.match(/gap of/g) || []).length, 1, `${country}: the gap prints once`); assert.doesNotMatch(html, /Thin margin/); }
 }

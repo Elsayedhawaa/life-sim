@@ -701,16 +701,22 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
        different shops: measured USA 2025, the part-time audience quoted 23,248 for a shop that settles 20,191 when he runs it
        himself and 27,308 under a manager - 15 per cent high in one mode and 15 per cent low in the other. Both sides now ask
        the month the press creates, so the quoted takings, the quoted costs and the warning are one shop per mode. */
-    /* THE PRESS CANNOT BUILD A SHOP IT WOULD REFUSE, AND THE CARD MUST NOT FALL BACK TO THE STORED ESTIMATE. A trade locked
-       behind a degree (software studio: "Needs a Computer Science degree") makes the press month come back empty, and the card
-       then printed the baseline estimate - 4,243 of costs on 19,856 of takings, a shop with no staff and no premises, which is
-       not a month any shop has. v554 put this quote here so a refused card would NOT fall back to the stored multiplier, so a
-       month that cannot be built by the press falls back to the preview build instead, which is the only month there is for a
-       shop the button will not open. */
-    const qSelf = quoteFn(S, bp, { runBy: 'self', mode: 'part_time', months: 1, pressBuild: true })
-      || quoteFn(S, bp, { runBy: 'self', mode: 'part_time', months: 1 });
-    const qMgr = quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1, pressBuild: true })
-      || quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1 });
+    /* THE PRESS CANNOT BUILD A SHOP IT WOULD REFUSE, AND THE CARD MUST NOT FALL BACK TO AN ESTIMATE. A trade locked behind a degree
+       (software studio: "Needs a Computer Science degree") makes the press month come back empty, and the card then printed the
+       baseline estimate - 4,243 of costs on 19,856 of takings, a shop with no staff and no premises, which is not a month any shop
+       has. v554 put this quote here so a refused card would NOT fall back to the stored multiplier, and the preview-build fallback
+       that stood in its place was the same fault wearing a different coat; this change removed it and prints no month where no
+       month can be built. */
+    /* A LOCKED TRADE IS TWO THINGS, AND THE CARD MUST NOT BLUR THEM. A trade locked only by its startup capital is a trade
+       whose month exists: the press builds it here with exactly the capital it needs set aside (cashAside), the month is quoted, and
+       the lock is printed beside the figure by the card that already knows it. A trade the press refuses for a reason money cannot
+       fix - a degree, the age, the residency - has no month at all, and the card now says that instead of printing a stored-baseline
+       estimate dressed as one. v554 put this quote here so a refused card would not fall back to the stored multiplier, and the
+       preview-build fallback that stood in its place was the same fault wearing a different coat: measured on the 64 rows at
+       500,000 of cash, the roastery printed 152,856 of takings and 56,198 of costs from an estimate while the month it would settle
+       is 70,518 against 56,198. Nothing is quoted when nothing can be built, and the reason is carried in monthQuote. */
+    const qSelf = quoteFn(S, bp, { runBy: 'self', mode: 'part_time', months: 1, pressBuild: true, cashAside: true });
+    const qMgr = quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1, pressBuild: true, cashAside: true });
     if (qSelf && Number(qSelf.revenue) > 0) {
       /* the stored-baseline full-time scenario, kept before the quote overwrites the two fields it is built from */
       const ftEstBefore = { revenue: expectedRevFullTimeHome, costs: monthlyCostFullTimeHomeSelf, wages: Math.round(wageEstimateLocal), other: Math.round(costLocal) };
@@ -759,6 +765,12 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
          own wage and other lines so the sum closes by construction, and a scenario without a quoted month (the stored
          baseline, or a manager month with no takings) keeps the estimate lines the card has always printed. */
       const qLines = (q) => ({ revenue: Number(q.revenue) || 0, costs: Number(q.costs) || 0, wages: Math.round(Number(q.wages) || 0), other: Math.max(0, Math.round((Number(q.costs) || 0) - (Number(q.wages) || 0))), quoted: true });
+      /* THE STEADY MONTH RIDES BESIDE EACH WAY'S FIRST MONTH, IN THE WAY THAT WAY RUNS. The card's steady row prints the
+         headline way's projection (self-run when his week has room, a manager otherwise), and the manager-run shop's steady month
+         is a different month of a different shop: measured on the cafe, egy 2025, the self-run steady month takes 178,106 against
+         111,257 while the manager-run one takes 133,929 against 131,822. Carrying both here is what lets a caller compare like with
+         like, and the manager one is forecastSteadyMonth's own figure to the pound (133,929 / 131,822 on that shop). */
+      result.monthQuote = { state: 'quoted', steady: qSelf.steady || null, steadyManager: qMgr && qMgr.steady ? qMgr.steady : null };
       result.estPartTimeSelf = qLines(qSelf);
       result.estFullTimeSelf = (qMgr && Number(qMgr.revenue) > 0) ? qLines(qMgr) : ftEstBefore;
       /* v790 - THE LOSS-RISK WARNING ASKS THE MONTH THE PRESS CREATES, AND ASKS IT ONCE. The estimate above is a preview build
@@ -769,9 +781,19 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
          press's own month for BOTH numbers, so it cannot be pulled apart by an estimate: the question is whether the month the
          press creates spends more than it takes, and it is answered on that month alone. The card's estimate is untouched. */
       try {
-        const qPress = quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1, pressBuild: true });
+        const qPress = quoteFn(S, bp, { runBy: 'manager', mode: FOOTFALL_TRADES.has(String(bp.id)) ? 'full_time' : 'part_time', months: 1, pressBuild: true, cashAside: true });
         if (qPress) result.pressManagerMonth = { revenue: Number(qPress.revenue) || 0, costs: Number(qPress.costs) || 0, net: Number(qPress.net) || 0 };
       } catch (_) { /* a quote that cannot be taken leaves the warning on the estimate it had */ }
+    } else {
+      /* NO MONTH, AND THE CARD SAYS WHY. The press refused this shop for a reason its capital cannot fix, so there is no month
+         to print and no estimate that may stand in for one. The stored-baseline scenarios are cleared, which is what stops the
+         loss-risk lines below speaking a month this shop has never had, and the reason is the engine's own lock sentence. */
+      const locksNow = locks;
+      result.monthQuote = { state: 'locked', reason: locksNow.length ? String(locksNow[0]) : 'This shop cannot be opened yet.' };
+      result.estPartTimeSelf = null;
+      result.estFullTimeSelf = null;
+      result.pressManagerMonth = null;
+    }
       /* v813 - THE OWNER-RUN PREVIEW IS NOT A MONTH, AND THE LOSS-RISK WARNING NO LONGER SPEAKS FROM IT. The warning's two
          owner-run lines compared the preview build's month with its own takings, which sounds safe and is not: on the dental clinic
          (USA 2025, part-time, owner-run) that preview charges 98,287 of costs against 90,190 of takings, while the month the press
@@ -782,7 +804,6 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
          owner-run lines are gone: they had no month to ask, only that preview. The card's own owner-run figures still come from the
          preview build, so the preview's 30 per cent overstatement is the next fault on this screen, and it is named here so nobody
          reads the quiet owner-run line as a claim that the preview is right. */
-    }
   }
   /* v640 - A TECH FOUNDER'S CARD QUOTES THE MONTH IT WILL SETTLE. A staged venture kept the household estimate path above, so the card said 546 a month where the month charged 785 (the cloud line was never on it). The costs now come from the same opening month the other ventures are quoted from, in the launch's own room, so the card and the first month are one figure. Revenue stays the staged zero. */
   if (bp.id === 'tech_founder' && quoteFn && launchPreviewState.depth === 0) {
@@ -821,6 +842,8 @@ export function ventureLowCashNoteHtml(S, bp, ev = null) {
   if (!S || !bp || bp.id.startsWith('enterprise_') || bp.id === 'tech_founder') return '';
   const e = ev || evaluateBusinessLaunch(S, bp);
   if (!e) return '';
+  /* the buffer note prices a bad month off the quoted month, so it says nothing where no month is quoted */
+  if (e.monthQuote && e.monthQuote.state === 'locked') return '';
   const cost = Math.max(Number(e.monthlyCostManagerRunHome) || 0, Number(e.monthlyCostFullTimeHomeSelf) || 0);
   const sales = Number(e.expectedRevFullTimeHome) || 0;
   const worst = cost - 0.5 * sales;
@@ -837,6 +860,8 @@ function ventureViabilityNotesHtml(S, bp, ev = null) {
   if (!S || (bp && (bp.id.startsWith('enterprise_') || bp.id === 'tech_founder'))) return base;
   const e = ev || (bp ? evaluateBusinessLaunch(S, bp) : null);
   if (!e) return base;
+  /* a shop with no month has nothing for the manager lines to ask, and the estimate they would fall back to is not a month */
+  if (e.monthQuote && e.monthQuote.state === 'locked') return base;
   const mw = Number(e.managerWageEstimateLocal) || 0, eft = Number(e.expectedRevFullTimeHome) || 0;
   /* v790 - both numbers the manager lines compare come from the month the press creates, never from the estimate */
   const pmN = e.pressManagerMonth || null;
@@ -861,9 +886,15 @@ function ventureViabilityBaseHtml(S, bp, ev = null) {
   if (!S) return '';
   const e = ev || (bp ? evaluateBusinessLaunch(S, bp) : null);
   if (!e) return '';
+  /* NO MONTH, AND THE CARD SAYS WHY. A shop the press refuses for a reason its capital cannot fix has no month to quote, and
+     the two scenario lines below used to price one anyway from the stored baseline. The card prints the engine's own lock sentence
+     and no figure, because a month on a shop that cannot open is a hypothetical dressed as a plan. */
+  if (e.monthQuote && e.monthQuote.state === 'locked') {
+    return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">No month quoted</strong> · ${String(e.monthQuote.reason || 'This shop cannot be opened yet.')} There is no month to price until that is met, so this card shows none.</div>`;
+  }
+  const other = Number(e.costLocal) || 0;
   const fmt = (n) => formatMoney(Math.round(n), S.country);
   const wages = Number(e.wageEstimateLocal) || 0;
-  const other = Number(e.costLocal) || 0;
   const otherPT = Math.round(other * BUSINESS_PART_TIME_COST_MULT);
   const managerWage = Number(e.managerWageEstimateLocal) || 0;
   const expectedPT = Number(e.expectedRevPartTimeHome) || 0;
