@@ -32,8 +32,13 @@ for (const country of ['egy', 'usa']) {
        month lost money, and a footfall shop's first month carries opening trade, so the card printed a steady row losing 3,050 a
        month on Egypt and said nothing about it. The figure asserted here is read off that month (costs less takings), not pinned
        from the catalogue, so a month that moves moves the sentence with it. */
-    const gap = C.formatMoney(Math.round(f.costs - f.revenue), country);
-    assert.ok(html.includes(gap), `${country}: the card names the gap the steady month actually runs (${gap})`);
+    /* WHICH MONTH'S GAP THE SENTENCE NAMES. The card prints one loss sentence and it names the month it is about: the first
+       month where that month loses, the steady month where the first earns and the steady one does not. The figure asserted is
+       therefore read off the month the sentence is quoting, not off a fixed one, so a month that moves moves the assertion. */
+    const first = ev.pressManagerMonth && Number(ev.pressManagerMonth.net) < 0 ? ev.pressManagerMonth : null;
+    const quoted = first ? Math.round(first.costs - first.revenue) : Math.round(f.costs - f.revenue);
+    const gap = C.formatMoney(quoted, country);
+    assert.ok(html.includes(gap), `${country}: the card names the gap the month it quotes actually runs (${gap})`);
   }
 }
 console.log('Passed v668 card is the forecast');

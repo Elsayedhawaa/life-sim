@@ -109,7 +109,12 @@ export function hoursNeededForMode(mode) {
 export const WEEKS_PER_MONTH_V878 = 4.345;
 export function ownerRotaMinutes({ mode = 'part_time', runBy = 'self', hoursPerWeek = null } = {}) {
   if (String(runBy || 'self') === 'manager') return 0;
-  const h = Number.isFinite(Number(hoursPerWeek)) && Number(hoursPerWeek) > 0 ? Number(hoursPerWeek) : hoursNeededForMode(mode);
+  /* v878 - ZERO HOURS IS AN ANSWER, NOT A MISSING VALUE. The first cut read "no hours given" and "no hours this week" as the same
+     thing and fell back to the mode's hours, so an owner whose week is full of his job - ownerHoursPerWeek 0, which is what the
+     game writes for him - was counted as working a full week at the shop. Only a value that was never supplied takes the mode's
+     hours; a supplied 0 stays 0. */
+  const supplied = hoursPerWeek !== null && hoursPerWeek !== undefined && Number.isFinite(Number(hoursPerWeek));
+  const h = supplied ? Math.max(0, Number(hoursPerWeek)) : hoursNeededForMode(mode);
   return Math.max(0, Math.round(h * WEEKS_PER_MONTH_V878 * 60));
 }
 
