@@ -33,7 +33,7 @@ import { techAction } from '../systems/techStartup.js';
 import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET, openingRampShare, OPENING_RAMP } from '../systems/companyDemandChain.js';
 import { getCountry, countryNameInSentence } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
-import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures } from '../systems/businessCatalog.js';
+import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures, SHOP_STANDING_ORDER_DAYS } from '../systems/businessCatalog.js';
 import { launchDistrictQuote, launchRotaCapacity, launchUnitFor } from '../systems/businessPremises.js';
 import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { staffingRequirement } from '../systems/businessSafety.js';
@@ -2233,7 +2233,11 @@ function launchDryRun(S, bp, extra = {}) {
         stepMonth(sState);
         const served = computeBusinessMonthFull(sState, sProbe);
         const steadyServe = (served && Array.isArray(served.items) ? served.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
-        const sPlan = openingStockPlan(sCopy, bp.id, { unitsPerMonth: steadyServe });
+        /* v858 - THE STEADY MONTH TRADES ON THE SHELF THE SHOP ITSELF KEEPS. openingStockPlan's default cover is 1.5 months,
+           the OPENING rule; every month after the first is restocked by the shop's own standing order, which buys
+           SHOP_STANDING_ORDER_DAYS of cover. A projection settled on the opening cover quotes a shop that carries a shelf no
+           month it will ever run carries, so the steady month is sized at the depth the standing order keeps. */
+        const sPlan = openingStockPlan(sCopy, bp.id, { unitsPerMonth: steadyServe, coverMonths: SHOP_STANDING_ORDER_DAYS / 30.4 });
         if (sPlan.ok) { sBiz.shelf = Object.assign({}, sPlan.lines); sBiz.shelfSeeded = true; }
         sBiz.shelfMonthKey = null; sBiz.shelfMonthStart = null;
         steady = forecastSteadyMonth(sCopy, sBiz);
