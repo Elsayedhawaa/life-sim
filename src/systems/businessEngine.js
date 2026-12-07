@@ -2217,20 +2217,20 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
            (a day is serve / 30.4), it costs 1/30 of a month's goods - about 1,170 EGP of stock on that cafe, invisible in the
            month - and it is not a tuned percentage. SHOP_COVER_TARGET_DAYS is 31, so the cover is 32 days over a 30.4-day
            month. */
-        if (serve > 0) measuredStockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: serve, coverMonths: (SHOP_COVER_TARGET_DAYS + 1) / 30.4 });
+        if (serve > 0) measuredStockPlan = openingStockPlan(S, biz, { unitsPerMonth: serve, coverMonths: (SHOP_COVER_TARGET_DAYS + 1) / 30.4 });
       } catch (_e5) { measuredStockPlan = null; }
     }
   }
-  /* v842 - THE SHELF IS CARRIED AT THE PRICE IT WAS PAID FOR. The opening stock is priced by openingStockPlan with a trade id
-     and no business, so unitCostOf reads the catalogue's current cost (v653's raised figure); the shelf was then carried at
-     unitCostOf(line, biz), and a business with no goodsV653 flag reads legacyUnitCostUsd2026. The flag was never written
-     anywhere in src, only read, so every new cafe and restaurant paid the new cost and carried the old one: measured, the cafe
-     paid 88,818 for 5,461 units and carried them at 54,893, and the 33,925 difference left the player's pocket and never
-     appeared on the shop's books; the restaurant the same shape, 133,480 paid against 91,768 carried. Writing the flag at
-     launch is the fix v653 always intended ("a shop opened before it keeps its old goods costs"), so paid and carried are one
-     figure and the month's goods line uses the cost the shelf actually paid. Retail, bakery and salon carry no legacy cost and
-     are unchanged. */
-  if (!biz.goodsV653) biz.goodsV653 = true;
+  /* v842 - THE SHELF IS CARRIED AT THE PRICE IT WAS PAID FOR. The opening stock was priced by openingStockPlan with a trade id
+     and no business, so unitCostOf read the catalogue's current cost (v653's raised figure); the shelf was then carried at
+     unitCostOf(line, biz), and a business without the goodsV653 flag reads legacyUnitCostUsd2026. The flag is read in two places
+     and written nowhere in src, so every new cafe and restaurant paid the new cost and carried the old one: measured, the cafe
+     paid 90,872 for 5,588 units and carried 56,162, and the 34,710 difference left the player's pocket and never appeared on the
+     shop's books; the restaurant the same shape, 136,556 paid against 93,882 carried. THE PLAN NOW PRICES THE BUSINESS, not its
+     type id: openingStockPlan takes a business, so unitCostOf reads the same flag the shelf is carried at and the shelf is bought
+     at what it will be carried at. The other route - writing goodsV653 at launch - was tried and rejected: it moves the goods
+     line of every new cafe and restaurant, and a shelf bought at one price and carried at another is a pricing fault, not a
+     licence to raise the month. Retail, bakery and salon carry no legacy cost and are unchanged either way. */
   const openingPlan = (measuredStockPlan && measuredStockPlan.ok) ? measuredStockPlan : stockPlan;
   const openingCost = Math.round(Number(openingPlan.cost) || 0);
   /* v572 - the first stock, bought and paid for, so the shop can trade in its first month instead of opening empty */

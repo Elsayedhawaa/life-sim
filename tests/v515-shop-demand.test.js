@@ -57,7 +57,16 @@ const dAsk = setBusinessDistrict(s, biz, 'Borg El Arab');
 assert.equal(dAsk.needsMoveConfirm, true, 'a move off a street he already chose is confirmed');
 assert(setBusinessDistrict(s, biz, 'Borg El Arab', { confirmedMove: true }).ok);
 assert.equal(biz.premises.district, 'Borg El Arab');
-assert.equal(Math.round(month(s, biz, 6).revenue), 0, 'the fitted-out month trades nothing');
+/* v844 - A FIT-OUT IS DAYS, NOT A WIPED MONTH. Parent ruling, 7 Dec 2026: a move shuts the shop for ten days on the same
+   street and twenty on a different one, and the lost trade is the share of the month those days represent. This assertion used
+   to require a zero month, which is the rule the ruling replaced. The expectation is derived from the rule and the day count
+   the premises record carries, not pinned to a figure. */
+const fitMonth = month(s, biz, 6);
+assert.equal(Number(fitMonth.fitOutDays), 20, 'a move to a different street shuts the shop for twenty days');
+const openShare = 1 - (20 / 30.4);
+assert(Math.round(fitMonth.revenue) > 0, 'the fitted-out month trades the days it is open');
+assert(Math.abs(fitMonth.revenue - Math.round(fitMonth.revenueBeforeMove * openShare)) <= 2,
+  'the lost trade is exactly the shut days share: ' + fitMonth.revenue + ' against ' + Math.round(fitMonth.revenueBeforeMove * openShare));
 const placed = month(s, biz, 7);
 assert(placed.districtCeiling && placed.districtCeiling.district === 'Borg El Arab', 'ceiling record present');
 assert(placed.revenue > 0, 'never zero');
