@@ -423,20 +423,25 @@ export const VENTURE_CATALOG = [
      month paid one overhead lump and no stock at all. The cover prices are 2026 US shelf prices (a trade paperback 18.99,
      a hardback 30, a mass market 9.99, a magazine 8.99, a card 6.99) and the unit cost is the trade's own buying terms:
      the standard trade discount is 40% off cover, so the shop pays 60% of it, and promoted titles go to 45-50%, so the band
-     is 55 to 60 per cent and 57.5 is its middle. Sources in STOCK_SHARE_BY_TRADE below. The baseline is about 2,900 units a
-     month, 50,653 of takings, which is the level the trade already books. */
+     is 55 to 60 per cent of cover, a COST share and not a margin. Sources in STOCK_SHARE_BY_TRADE below. The baseline is
+     about 2,900 units a month, 50,653 of takings, which is the level the trade already books.
+     v906 - THE ITEMS PAY WHAT THE DISCOUNT SAYS (parent, 7 Dec 2026). Every line was costed at 42.5 per cent of its cover
+     price, a 57.5 per cent discount - a wholesaler's or a book club's terms, not the standard 40 per cent trade discount
+     the band cites - so the shop read a 57.5 per cent gross margin, a business that does not exist, while its own band says
+     55 to 60 per cent of cover is the COST. Each line is now 60 per cent of cover, the band's thin end: goods 60, gross
+     margin 40. It moves the bookstore's goods line and nothing else. */
   {
     ventureId: 'bookstore',
     items: [
-      { id: 'paperback_fiction', label: 'Paperback fiction', priceUsd2026: 18.99, unitCostUsd2026: 8.07, baselineUnitsPerMonth: 32, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
-      { id: 'hardback_fiction', label: 'Hardback fiction', priceUsd2026: 30.00, unitCostUsd2026: 12.75, baselineUnitsPerMonth: 8, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
-      { id: 'trade_nonfiction', label: 'Trade paperback, non-fiction', priceUsd2026: 21.99, unitCostUsd2026: 9.35, baselineUnitsPerMonth: 15, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
-      { id: 'childrens_book', label: "Children's picture book", priceUsd2026: 18.99, unitCostUsd2026: 8.07, baselineUnitsPerMonth: 9, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
-      { id: 'young_adult', label: 'Young adult novel', priceUsd2026: 14.99, unitCostUsd2026: 6.37, baselineUnitsPerMonth: 9, prepMinutes: 2, elasticity: -1.0, prepRole: 'sales' },
-      { id: 'mass_market', label: 'Mass market paperback', priceUsd2026: 9.99, unitCostUsd2026: 4.25, baselineUnitsPerMonth: 9, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' },
-      { id: 'magazine', label: 'Magazine', priceUsd2026: 8.99, unitCostUsd2026: 3.82, baselineUnitsPerMonth: 11, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
-      { id: 'coffee_table', label: 'Coffee-table book', priceUsd2026: 45.00, unitCostUsd2026: 19.12, baselineUnitsPerMonth: 1, prepMinutes: 3, elasticity: -0.8, prepRole: 'sales' },
-      { id: 'greeting_card', label: 'Greeting card', priceUsd2026: 6.99, unitCostUsd2026: 2.97, baselineUnitsPerMonth: 11, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' }
+      { id: 'paperback_fiction', label: 'Paperback fiction', priceUsd2026: 18.99, unitCostUsd2026: 11.39, baselineUnitsPerMonth: 32, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'hardback_fiction', label: 'Hardback fiction', priceUsd2026: 30.00, unitCostUsd2026: 18.00, baselineUnitsPerMonth: 8, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'trade_nonfiction', label: 'Trade paperback, non-fiction', priceUsd2026: 21.99, unitCostUsd2026: 13.19, baselineUnitsPerMonth: 15, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'childrens_book', label: "Children's picture book", priceUsd2026: 18.99, unitCostUsd2026: 11.39, baselineUnitsPerMonth: 9, prepMinutes: 2, elasticity: -0.9, prepRole: 'sales' },
+      { id: 'young_adult', label: 'Young adult novel', priceUsd2026: 14.99, unitCostUsd2026: 8.99, baselineUnitsPerMonth: 9, prepMinutes: 2, elasticity: -1.0, prepRole: 'sales' },
+      { id: 'mass_market', label: 'Mass market paperback', priceUsd2026: 9.99, unitCostUsd2026: 5.99, baselineUnitsPerMonth: 9, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' },
+      { id: 'magazine', label: 'Magazine', priceUsd2026: 8.99, unitCostUsd2026: 5.39, baselineUnitsPerMonth: 11, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'coffee_table', label: 'Coffee-table book', priceUsd2026: 45.00, unitCostUsd2026: 27.00, baselineUnitsPerMonth: 1, prepMinutes: 3, elasticity: -0.8, prepRole: 'sales' },
+      { id: 'greeting_card', label: 'Greeting card', priceUsd2026: 6.99, unitCostUsd2026: 4.19, baselineUnitsPerMonth: 11, prepMinutes: 1, elasticity: -1.0, prepRole: 'cashier' }
     ],
   }
 ];
@@ -486,8 +491,11 @@ export function hasNoCatalog(ventureId) { return NO_CATALOG_VENTURE_IDS.includes
    stockLineV680, which createBusiness writes at launch. */
 export const STOCK_CATALOG_ALIAS = { retail_shop: 'retail' };
 export function stockCatalogIdFor(ventureId) { const id = String(ventureId || ''); return STOCK_CATALOG_ALIAS[id] || id; }
+/* v906 - THE BAND IS A COST SHARE, NOT A MARGIN. bookstore was written 0.575 and read as though it were a gross margin; it is
+   the share of the cover price the shop pays, so at the standard 40 per cent trade discount it is 0.60, the band's thin end
+   (55 to 60 per cent of cover). Nothing in this row is a margin. */
 export const STOCK_SHARE_BY_TRADE = {
-  bookstore: 0.575,
+  bookstore: 0.60,
   /* v679 - A FRUIT AND VEGETABLE STALL BUYS ITS PRODUCE. Its launch card read "Goods for what it sells: 0 EGP": a stall
      that sells fruit paid nothing for the fruit. Produce is a thin-margin trade and the stall is thinner than a supermarket
      counter: the IFPA's 2025 supermarket produce benchmarks put the department's gross margin at 39% of sales (goods 61%,
