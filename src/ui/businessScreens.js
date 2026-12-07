@@ -2744,13 +2744,21 @@ export function renderLaunchScreen(S, bp, uiState) {
     if (company || runsNow || !launchDistrict || pickedDistrict) return '';
     /* v864 - THE UNPLACED CARD NAMES ITS STREET. The default is a real street now (defaultLaunchDistrict), so the note says
        which one and what it charges, and says the month below is that street's month. No cheapest, no dearest, no average. */
+    /* v869 - THE NOTE NAMES THE UNIT ON EVERY CARD, AND ONLY PROMISES A MONTH WHEN ONE IS BELOW. It read the unit off the dry
+       run's built premises, which exist only once the card has priced a month, so on a save where the shop cannot be opened
+       yet it fell back to "the unit it opens in" while the quote it was already quoting knew the unit and its floor (Small
+       shop, 45 m2 on a fresh Egypt save). The unit now comes from the same quote as the rent, so the sentence names it
+       whether or not a month prints. The second sentence points at the month below, so it is printed only when a month is
+       below it: on a card that refuses, "The month below is that street's month" pointed at nothing. */
     const prem = (openProj && openProj.biz && openProj.biz.premises) || null;
+    const quoteUnit = (districtQuote && districtQuote.unit) || null;
     const rent = Math.round(Number((districtQuote && districtQuote.rent) || (openProj && openProj.rent) || (prem && prem.monthlyRentLocal) || 0));
-    const unitWords = prem && prem.label
-      ? `the ${esc(prem.label)}${Number(prem.areaM2) > 0 ? `, ${num(prem.areaM2)} m2` : ''}`
-      : 'the unit it opens in';
+    const unitLabel = (quoteUnit && quoteUnit.label) || (prem && prem.label) || '';
+    const unitArea = Number((quoteUnit && quoteUnit.areaM2) || (prem && prem.areaM2) || 0);
+    const unitWords = unitLabel ? `the ${esc(unitLabel)}${unitArea > 0 ? `, ${num(unitArea)} m2` : ''}` : '';
     if (!(rent > 0)) return `<div class="bd-note">No street picked: this shop opens on ${esc(launchDistrict)}.</div>`;
-    return `<div class="bd-note">No street picked: this shop opens on ${esc(launchDistrict)}, in ${unitWords} at ${money(S, rent, country)} a month in rent. The month below is that street's month.</div>`;
+    const monthBelow = (preview && preview.pl) ? ` The month below is that street's month.` : '';
+    return `<div class="bd-note">No street picked: this shop opens on ${esc(launchDistrict)}${unitWords ? `, in ${unitWords}` : ''} at ${money(S, rent, country)} a month in rent.${monthBelow}</div>`;
   })();
   const pm = settledPL || (preview && preview.pl ? preview.pl : null);
   /* v836 - THE STEADY MONTH IS A PROJECTION AND SAYS SO. It is the month the shop settles into (forecastSteadyMonth, the same

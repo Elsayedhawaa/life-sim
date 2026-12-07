@@ -921,7 +921,11 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
 export function businessMovePreview(S, biz, unitId, districtPick = null) {
   if (!biz) return { ok: false, msg: 'No business to move.' };
   const book = biz.figuresCurrency || biz.country || S.country;
-  const unit = listCommercialPremises(S, biz.city, biz.country||S.country, book, biz, districtPick || (biz.premises && biz.premises.district) || null).find((u) => u.unitId === unitId);
+  /* v869 - THE UNIT IS LISTED FOR THE STREET HE PICKED, NOT THE ONE HE IS STANDING ON. This listed it for the current
+     premises' district, so once v868 gave every launch a default street the move was silently priced on the street he was
+     leaving: the unit came back carrying that street, unitStreet() returned it, and the panel believed a district had been
+     chosen. A unit with no street picked is listed with none, which is the state the panel asks him to resolve. */
+  const unit = listCommercialPremises(S, biz.city, biz.country||S.country, book, biz, districtPick || null).find((u) => u.unitId === unitId);
   if (!unit) return { ok: false, msg: 'That unit is not available here.' };
   const cur = biz.premises || null;
   const curRent = cur && cur.kind === 'rented' ? Math.round(Number(cur.monthlyRentLocal) || 0) : 0;
@@ -957,7 +961,13 @@ export function businessMovePreview(S, biz, unitId, districtPick = null) {
   /* v572 - ONE FLOW. The unit sets the rent, the district sets the door, and both come from the same rows the lease card
      prints. A unit with no district of its own takes the one he picks on this panel, so the preview and the card cannot
      give two answers for the same decision. */
-  const district = unitStreet(unit) || districtPick || (cur && cur.district) || null;
+  /* v869 - THE STREET THE MOVE IS HEADED TO IS NOT THE STREET HE IS ON. This fell back to the current premises' district, so
+     once v868 resolved a default street for every launch the panel believed a district had been picked the moment the shop
+     had one of its own: the confirm button came up live and "Pick the district above to move." vanished, on a move nobody had
+     chosen a street for. Two questions, two reads: the destination is the unit's own street or the one he picked on this
+     panel, and where he trades now is neither. Nothing is priced for a street he has not chosen - a figure behind a button he
+     cannot press is not a price. */
+  const district = unitStreet(unit) || districtPick || null;
   const therePremises = { kind: unit.typeKind === 'office' ? 'office' : 'shop', district, city: biz.city || S.city || null };
   /* NOW is the month that settled, not a chain rebuilt from scratch: his shop took 18,583 through 103 visits a day, and a
      fresh chain without his decisions would say 27 visits and 4,871. THERE is the district's own row from the lease card, or
