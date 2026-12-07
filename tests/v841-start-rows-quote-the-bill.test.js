@@ -75,7 +75,9 @@ for (const job of [false, true]) {
         assert.equal(row.month, '', `${row.name}: a locked row prints no month (got "${row.month}")`);
         assert.ok(!/startup capital|Needs a|degree/i.test(row.figText), `${row.name}: the reason is not in the money column`);
       } else {
-        assert.equal(row.month, card.first ? `${card.first} first month` : row.month,
+        /* The month line may end with the way it is priced ("· part-time", "· manager-run"); the figure before it is the card's. */
+        const monthFigure = row.month.replace(/ · (part-time|manager-run)$/, '');
+        assert.equal(monthFigure, card.first ? `${card.first} first month` : monthFigure,
           `${row.name}: the row's month is the card's first month (row "${row.month}", card "${card.first}")`);
         assert.ok(!/\ba month\b/.test(row.month), `${row.name}: the row no longer calls one month "a month"`);
         /* One month on the row: the month he pays, labelled. The settled month is the card's, where it is explained. */

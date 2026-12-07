@@ -2285,11 +2285,12 @@ function launchDoorFor(S, bp, pickedDistrict) {
 
 function startRowFacts(S, bp, ev) {
   const door = launchDoorFor(S, bp, null);
+  const way = launchWayFor(ev, null);
   const proj = openingProjection(S, bp, 0, door.usable
-    ? { district: door.district, unitId: door.quote.unitId, unitLabel: door.quote.unit && door.quote.unit.label, unitRent: door.quote.rent, unitCondition: 90, ...launchWayFor(ev, null) }
-    : { ...launchWayFor(ev, null) });
+    ? { district: door.district, unitId: door.quote.unitId, unitLabel: door.quote.unit && door.quote.unit.label, unitRent: door.quote.rent, unitCondition: 90, ...way }
+    : { ...way });
   const cost = Number(proj && proj.ledgerCost) > 0 ? Math.round(Number(proj.ledgerCost)) : Math.round(Number(proj && proj.cost) || 0);
-  return { cost, first: (proj && proj.pl) || null, steady: (proj && proj.steady) || null };
+  return { cost, first: (proj && proj.pl) || null, steady: (proj && proj.steady) || null, way };
 }
 
 export function renderStartScreen(S, ventures, uiState) {
@@ -2299,7 +2300,11 @@ export function renderStartScreen(S, ventures, uiState) {
     const ev = evaluateBusinessLaunch(S, bp);
     const company = isCompanyVenture(bp);
     if (!factsOf.has(bp.id)) factsOf.set(bp.id, startRowFacts(S, bp, ev));
-    const { cost, first, steady } = factsOf.get(bp.id);
+    const { cost, first, steady, way } = factsOf.get(bp.id);
+    /* v841 - THE ROW SAYS WHEN IT IS NOT PRICED THE WAY HE WOULD ASSUME. A shop he runs himself full time is the ordinary case
+       and needs no word. When his own week has no room for it the same shop is priced part-time or under a manager, which is a
+       different bill and a different crew, so the row says which in one word rather than letting two saves disagree in silence. */
+    const wayWord = way && way.runBy === 'manager' ? 'manager-run' : (way && way.mode === 'part_time' ? 'part-time' : '');
     const locked = !ev.ok;
     /* THE ROW SAYS WHICH MONTH IT IS. It used to print projectMonth's third month under the words "a month", so one number stood
        in for the month he pays and the month it settles into. It prints the first month, which is the card's "First month" row
@@ -2316,7 +2321,7 @@ export function renderStartScreen(S, ventures, uiState) {
       <span class="bd-start-name">${esc(bp.label)}<small>${esc(`${sectorLabel(bp)}${company ? ' · company' : ''}`)}</small>${company ? '<small class="bd-start-note">Sells nothing until it is fitted out and opened</small>' : ''}${(!company && !locked && steady && Number(steady.net) < 0) ? '<small class="bd-start-note">Loses money as it opens. Its month stays negative at this size.</small>' : ''}</span>
       <span class="bd-start-fig">
         <strong>${money(S, cost, country)}</strong>
-        ${(company || locked) ? '' : `<small>${monthLine}</small>`}
+        ${(company || locked) ? '' : `<small>${monthLine}${wayWord ? ` · ${wayWord}` : ''}</small>`}
       </span>
       ${why ? `<span class="bd-start-why">${why}</span>` : ''}
     </button>`;
