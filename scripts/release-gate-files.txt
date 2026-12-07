@@ -184,3 +184,4 @@ w483-gym-wired.test.js
 w493-construction-company.test.js
 w494-reputation-not-a-gate.test.js
 w631-move-panel-no-chain.test.js
+retail-street-rent.test.js

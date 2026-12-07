@@ -1966,7 +1966,18 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
      unit on the street it stands on, so the card said 2,110 and the desk said 3,195 for one unit and the month charged the
      card's figure. The card prices the unit at the district it is quoting, which is the figure the month will charge. */
   const units = listCommercialPremises(S, city, country, country, bizLike, street || null).filter(u => u.kind === 'rented');
-  const unit = launchUnitFor(S, typeId, street || null, city) || units[0] || null;
+  /* THE ROW'S RENT IS THE RENT OF THE UNIT ON THAT ROW'S STREET. One unit was resolved for the street the card names and that
+     one rent was then printed on every row, so the district list showed 152,500 on all four Cairo streets while the month, built
+     on the street it was asked for, charged 241,750 on Mohandessin, 164,500 on Heliopolis and 153,750 on Maadi - three of four
+     rows disagreeing with their own month about the same lease. The unit and its rent are resolved per row through the one
+     accessor the card already uses (launchUnitFor), so the figure on the row is the figure the month charges. */
+  const unitOnStreet = (name) => {
+    const u = launchUnitFor(S, typeId, name || null, city);
+    if (u) return u;
+    const list = listCommercialPremises(S, city, country, country, bizLike, name || null).filter(x => x.kind === 'rented');
+    return list[0] || null;
+  };
+  const unit = unitOnStreet(street) || units[0] || null;
   const rent = Math.round(Number(unit && unit.monthlyRentLocal) || 0);
   /* The manager is not on this payroll: he runs it himself, or he hires one and pays that man's own wage. */
   /* v664 - THE PAYROLL IS THE LAUNCH'S OWN ROSTER, from the one function that decides it (launchOpeningRoster), so the card's
@@ -1995,10 +2006,16 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
     const rotaFirst = rota ? Math.round(rota.unitsMonth * rota.price) : null;
     const first = rotaFirst === null ? doorFirst : Math.min(doorFirst, rotaFirst);
     const goods = rota ? Math.round(Math.min(rota.unitsMonth, first / Math.max(0.01, rota.price)) * rota.cost) : 0;
+    /* each row at its own street's unit and rent, the same way the month is charged there */
+    const rowUnit = String(r.district) === String(street) ? unit : unitOnStreet(r.district);
+    const rowRent = Math.round(Number(rowUnit && rowUnit.monthlyRentLocal) || 0);
+    const rowUnitLike = rowUnit
+      ? { kind: 'rented', label: rowUnit.label, areaM2: rowUnit.areaM2, monthlyRentLocal: rowRent, conditionPct: 90 }
+      : { ...unitLike, monthlyRentLocal: rowRent };
     let run = 0;
-    try { run = businessOverheads(S, { premises: unitLike, typeId }, { takings: first, goods }).total; } catch (e) { run = 0; }
-    return { district: r.district, takings: door, visits: Math.round(Number(r.visitsDay) || 0), rent, payroll,
-      after: door - rent - payroll, firstMonth: first, firstGoods: goods, running: run, net: first - goods - payroll - rent - run };
+    try { run = businessOverheads(S, { premises: rowUnitLike, typeId }, { takings: first, goods }).total; } catch (e) { run = 0; }
+    return { district: r.district, takings: door, visits: Math.round(Number(r.visitsDay) || 0), rent: rowRent, payroll,
+      after: door - rowRent - payroll, firstMonth: first, firstGoods: goods, running: run, net: first - goods - payroll - rowRent - run };
   });
   const picked = street ? priced.find(r => r.district === street) || null : null;
   /* the first month: the street's share of the door, and never more than the rota can serve */
