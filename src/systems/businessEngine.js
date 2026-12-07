@@ -1781,6 +1781,10 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   if (needsServeSizedStock) {
     let probe = null;
     try { probe = cloneWorld(S); } catch (_e) { probe = null; }
+    /* v863 - THE SIZING DRY RUN IS A QUOTE. It settles a month to size the opening shelf, and that settle used to draw the
+       month's random events on an unmarked clone, so the shelf could be sized off a robbery that never happened and the shop
+       was left carrying the effect. Marked a quote, it settles with the events held out. The real launch still draws its own. */
+    if (probe) probe.quoteMode = true;
     if (probe) {
       const dry = createBusiness(probe, typeId, customName, { ...opts, __dryRun: true });
       if (!dry || dry.ok === false) return dry || { ok: false, msg: 'That launch could not be priced.' };
