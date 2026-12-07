@@ -1298,7 +1298,20 @@ function movePreviewHtml(S, biz) {
   else if (pv.revThen !== undefined) rows.push(row('Takings there', money(S, pv.revThen, country)));
   if (pv.payroll !== undefined) rows.push(row('Payroll he already pays', money(S, pv.payroll, country)));
   if (priced && pv.newAfter !== undefined && pv.newAfter !== null) rows.push(row('A month after rent and payroll', money(S, pv.newAfter, country), pv.newAfter < 0 ? 'neg' : 'total'));
-  if (pv.fittedOutCost) rows.push(row('The fitted-out month costs', money(S, pv.fittedOutCost, country), '', 'no trade, rent and wages still run'));
+  /* v844 - WHAT THE MOVE COSTS HIM IN THE MONTH HE DOES IT, IN DAYS AND IN MONEY, AND WHAT THE NEW FLOOR'S SHELF COSTS.
+     A move used to shut the shop for the whole month and the panel said "the fitted-out month costs" with no day count; the
+     shop now trades the days it is open (ten shut on the same street, twenty on a different one), so the row names the days,
+     the trade those days would have taken, and the stock the bigger floor needs against the stock he already carries. All of
+     it sits above the button, so the decision is his before he presses. */
+  if (pv.fittedOut) {
+    const shutDays = Math.max(0, Number(pv.fittedOutDays) || 0);
+    rows.push(row(shutDays > 0 ? `Shut ${shutDays} days while it is fitted out` : 'Fitted out this month', money(S, pv.fittedOutCost, country), '',
+      shutDays > 0 ? `the trade those ${shutDays} days would have taken; rent and wages still run` : 'rent and wages still run'));
+  }
+  if (pv.shelfResize && Number(pv.shelfResize.extra) > 0) {
+    rows.push(row('Stock for the new floor', money(S, pv.shelfResize.extra, country), '',
+      `${Number(pv.shelfResize.served) || 0} units a month at this floor, against ${money(S, pv.shelfResize.held, country)} already on the shelf`));
+  }
   if (priced && pv.net !== undefined && pv.net !== null) rows.push(row('Profit now', signed(S, pv.net, country), pv.net < 0 ? 'neg' : ''));
   if (priced && pv.netThen !== undefined && pv.netThen !== null) rows.push(row('Profit there', signed(S, pv.netThen, country), pv.netThen < 0 ? 'neg' : 'total'));
   if (pv.ceilNow !== undefined) rows.push(row('Ceiling now', money(S, pv.ceilNow, country)));
