@@ -1592,6 +1592,12 @@ export function launchOpeningRoster(S, typeId, opts = {}) {
   /* NO FLOOR, NO CEILING: staffCeilingV829 falls back to the absolute cap when it is handed no area, and trimming a launch to
      that number would cut a firm's roster for a floor nobody has chosen yet. The ceiling is a fact about a floor, so it only
      applies where a floor is known. */
+  /* v881 - THE CAP IS SCOPED TO THE FLOOR BEING OPENED. The ceiling is a fact about the floor a shop opens on, so the trim
+     belongs to the two callers that hire against that floor: the launch's hire and the card that quotes it. The reference read
+     that prices the anchor (businessEngine:1823) asks the roster at the reference area to size a month's takings, and a launch
+     cap has no business trimming that: it changed a US law firm's month revenue from 74,901 to 94,865 on a 495 m2 practice the
+     cap never trimmed. The caller says which read it is; nothing is inferred from the area. */
+  if (!opts.floorTrim) return out;
   const area = Number(opts.areaM2) > 0 ? Number(opts.areaM2) : null;
   if (!area) return out;
   /* NOBODY HIRED IS NOTHING TO TRIM: the roster's roles still name the trade's roles while its heads are 0 (the owner serves
@@ -2059,7 +2065,7 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
   /* the card sizes the crew with the launch's own priced figures, so its "to open" bill is the press's own bill */
   let cardPriced = null;
   try { const row = findVentureRow(S, typeId); if (row) cardPriced = evaluateBusinessLaunch(S, row, mode || 'full_time'); } catch (e) { cardPriced = null; }
-  const launchRolesForCard = launchOpeningRoster(S, typeId, { areaM2: unit && unit.areaM2, country, mode,
+  const launchRolesForCard = launchOpeningRoster(S, typeId, { areaM2: unit && unit.areaM2, country, mode, floorTrim: true,
     monthlyRev: cardPriced ? cardPriced.revLocal : null, capitalInvested: cardPriced ? cardPriced.capitalLocal : null });
   /* v780 - THE CARD PAYS THE WAGE THE PRESS PAYS: a shopfront launch is on the FTE rota and its counter on the sourced
      retail wage, so the card's wage bill carries the same flag the business will be created with. */

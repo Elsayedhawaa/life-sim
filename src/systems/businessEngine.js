@@ -2066,7 +2066,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      hire on the rung the card quotes, which is the same unit the card's own rent line already reads. */
   const previewRefUnit = previewAsPress ? catalogReferenceUnit(S, bp.id) : null;
   const launchPlan = (launchOpen || previewAsPress)
-    ? launchOpeningRoster(S, bp.id, { areaM2: Number(launchArea) > 0 ? Number(launchArea) : (Number(previewRefUnit && previewRefUnit.areaM2) || modelledArea), mode, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, runBy: managerOpt ? 'manager' : 'self' })
+    ? launchOpeningRoster(S, bp.id, { areaM2: Number(launchArea) > 0 ? Number(launchArea) : (Number(previewRefUnit && previewRefUnit.areaM2) || modelledArea), mode, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, runBy: managerOpt ? 'manager' : 'self', floorTrim: true })
     : { roles: [], heads: 0, rota: 0 };
   const launchRoles = launchPlan.roles;
   /* v663 - THE LAUNCH ROTA IS THE LARGER OF THE WORKLOAD AND THE OPENING HOURS, plus a margin. Workload is the door's
