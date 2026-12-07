@@ -2142,6 +2142,7 @@ function launchDryRun(S, bp, extra = {}) {
     c.money.cash = 1e12;
     return c;
   };
+  let pressPlan = null;
   const pressOpts = (stockMonthUnits) => {
     const o = { mode: extra.mode || 'full_time', runBy: extra.runBy === 'manager' ? 'manager' : 'self' };
     if (extra.district) o.district = extra.district;
@@ -2151,6 +2152,7 @@ function launchDryRun(S, bp, extra = {}) {
     if (Number(extra.unitCondition) > 0) o.unitCondition = Number(extra.unitCondition);
     if (extra.manager) o.manager = extra.manager;
     if (Number(stockMonthUnits) > 0) o.stockMonthUnits = Math.round(Number(stockMonthUnits));
+    if (pressPlan) o.__stockPlan = pressPlan;
     return o;
   };
   const stepMonth = (st) => { if (st.month === 12) { st.month = 1; st.year = (st.year || 2000) + 1; } else st.month = (st.month || 1) + 1; };
@@ -2178,7 +2180,22 @@ function launchDryRun(S, bp, extra = {}) {
       monthUnits = (open && Array.isArray(open.items) ? open.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
     }
   }
-  /* THE PRESS ITSELF, on a fresh copy, with the shelf the button carries */
+  /* ONE LAUNCH, ONE SHELF, AND IT IS THE ONE THE BUTTON BUYS. This dry run settled the shop three times - a serve probe, a
+     steady-month projection and the first month - and sized stock in four places, each from its own input: measured 2026 Cairo,
+     bakery on Nasr City, 4,454 units (the serve probe's press), 5,674 (the steady projection), 5,218 (the card's own figure
+     below) and 4,996 (the shelf a real launch measures on the shop it builds). Only the last is the shelf the shop opens with,
+     and the first and third were sized and never used. The plan is asked of the press's own path once now - non-preview, so on
+     the unit, the crew and the trade cost the press builds, on a throwaway copy - and handed to every press in this dry run, so
+     the figure the card reports and the shelf the button buys are one object. The steady month keeps its own projection plan and
+     is still labelled as a projection. */
+  if (monthUnits > 0) {
+    try {
+      const pCopy = freshCopy();
+      const dry = createBusiness(pCopy, bp.id, '', { ...pressOpts(monthUnits), __dryRun: true });
+      pressPlan = (dry && dry.__stockPlan && dry.__stockPlan.ok) ? dry.__stockPlan : null;
+    } catch (_) { pressPlan = null; }
+  }
+  /* THE PRESS ITSELF, on a fresh copy, carrying that same shelf */
   const copy = freshCopy();
   const ledMark = ledgerMarker(copy);
   const biz = press(copy, monthUnits);
@@ -2236,7 +2253,7 @@ function launchDryRun(S, bp, extra = {}) {
   biz.rngLock = 1;
   const pl = computeBusinessMonthFull(copy, biz, { worldRevenueMult: worldEventEffects(copy, copy.country).businessRevenue, varianceOff: true });
   return {
-    pl, steady, monthUnits, biz,
+    pl, steady, monthUnits, biz, stockPlan: pressPlan || openingStockPlan(S, bp.id, { unitsPerMonth: monthUnits }),
     /* cost keeps the meaning the Start row reads: the business's own capital plus the first stock it buys */
     cost: Math.round(Number(biz.capitalInvested) || 0) + stockPart,
     ledgerCost, parts,
@@ -2525,7 +2542,10 @@ export function renderLaunchScreen(S, bp, uiState) {
      was the default shelf rather than the shelf that launch buys. The projection's dry run writes the charges to its own
      ledger, so the total and its parts come from there and nothing is added up a second time on the card. */
   const openCost = Number(openProj.ledgerCost) > 0 ? openProj.ledgerCost : openProj.cost;
-  const stockPlan = openingStockPlan(S, bp.id, { unitsPerMonth: (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0) });
+  /* v857 - the card's figure is the plan the dry run bought, not a second one sized from the same number beside it */
+  const stockPlan = (preview && preview.plan && preview.plan.ok)
+    ? preview.plan
+    : openingStockPlan(S, bp.id, { unitsPerMonth: (preview && preview.monthUnits) || (districtQuote.ok && districtQuote.rota ? districtQuote.rota.unitsMonth : 0) });
   const stockCostUi = stockPlan.ok ? Math.round(Number(stockPlan.cost) || 0) : 0;
   /* openingCost already carries the stock (it reads the same plan), so this is the one figure he pays */
   /* v676cq - A COMPANY PAYS A MONTH OF RENT WHEN IT IS CREATED, and this screen used to leave it out of what opening costs
@@ -2905,7 +2925,7 @@ export function launchPreviewMonth(S, typeId, district, opts = {}) {
       unitCondition: 90
     });
     if (!dry) return null;
-    return { pl: dry.pl, steady: dry.steady, quote, biz: dry.biz, monthUnits: dry.monthUnits, plan: openingStockPlan(S, typeId, { unitsPerMonth: dry.monthUnits }) };
+    return { pl: dry.pl, steady: dry.steady, quote, biz: dry.biz, monthUnits: dry.monthUnits, plan: dry.stockPlan || openingStockPlan(S, typeId, { unitsPerMonth: dry.monthUnits }) };
   } catch (e) { return null; }
 }
 

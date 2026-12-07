@@ -2255,7 +2255,10 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   }
   if (frontedBy) recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name, your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed. You hold ${Math.round(biz.equityOwned)}% of it, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, 'business');
   const launched = { ok: true, msg: `Launched ${name} (${hoursNote})!`, biz };
-  if (opts.__dryRun && measuredStockPlan && measuredStockPlan.ok) launched.__stockPlan = measuredStockPlan;
+  /* v857 - THE LAUNCH SAYS WHICH SHELF IT BOUGHT. The card has to print the plan the button buys, and the only place that plan
+     exists is here, after the measurement and the caller's own plan have been resolved. Returning it on every launch (not only
+     on a dry run) is what lets the card ask the press's own path for the shelf instead of sizing a second one beside it. */
+  if (openingPlan && openingPlan.ok) launched.__stockPlan = openingPlan;
   return launched;
 }
 
