@@ -28,6 +28,7 @@ company-space.test.js
 company-specialty.test.js
 egy-housing-era.test.js
 household-scene-staff.test.js
+housing-who-lives.test.js
 p4-staff-hire-line.test.js
 statutory-min-wage.test.js
 supermarket-staff.test.js
