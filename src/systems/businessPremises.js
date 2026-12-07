@@ -968,6 +968,11 @@ export function businessMovePreview(S, biz, unitId, districtPick = null) {
   const stockWeeks = chainKnown && itemsPerVisit > 0 && nowDoor.visitsDay > 0 ? Math.round(shelfHeld / (nowDoor.visitsDay * itemsPerVisit * 7) * 10) / 10 : 0;
   const curAfter = hadMonth ? nowDoor.takingsMonth - curRent - payroll : null;
   const newAfter = hadMonth ? thereDoor.takingsMonth - newRent - payroll : null;
+  /* v841 - THE RENT HE IS LEAVING IS NOT THE RENT HE IS TAKING ON. With no district picked the panel printed "Here, after the
+     rent and the payroll: 576,094" and nothing else, so the only month on the question of moving was the month he already has:
+     he read 576,094 as what the move keeps him, where the new rent alone turns it into a loss. This is that same month on
+     today's takings with the rent there, so the panel can say both before the door is priced. */
+  const hereAtNewRent = hadMonth ? nowDoor.takingsMonth - newRent - payroll : null;
   /* the district's room for this trade, when the model has one: a roastery has none, and the preview says so in words
      rather than printing the zero the code returns when it declines to answer */
   const d = shopDemand({ typeId: biz.typeId, district, year: S.year, country: biz.country || S.country });
@@ -981,7 +986,7 @@ export function businessMovePreview(S, biz, unitId, districtPick = null) {
     ok: true, unit, book, curLabel: cur ? cur.label : 'no premises', curRent, newRent, district,
     takingsNow: nowDoor.takingsMonth, takingsThere: thereDoor.takingsMonth, needsDistrict: !district,
     visitsNow: nowDoor.visitsDay, visitsThere: thereDoor.visitsDay,
-    payroll, curAfter, newAfter, perVisit,
+    payroll, curAfter, newAfter, hereAtNewRent, perVisit,
     ceilingKnown, curCeil: lastCeil, newCeil,
     /* the month it is fitted out trades nothing: the same number the door says it would take, lost once. A business coming
        out of home opens its first shopfront and trades from it, so it loses nothing (v624). */
@@ -2060,7 +2065,7 @@ export function renderBusinessPremisesSection(S, biz) {
     : 'Takings, an estimate: ' + money(pv.takingsNow) + ' last month here.' + (pv.districtRows.length ? ' The door there is not priced until you pick the district below.' : '')) : '';
   const afterLine = pv ? 'Payroll he already pays: ' + money(pv.payroll) + ' a month.' + (pv.district
     ? ' A month after the rent and the payroll: ' + money(pv.curAfter) + ' here, ' + money(pv.newAfter) + ' there.'
-    : ' Here, after the rent and the payroll: ' + money(pv.curAfter) + '.') : '';
+    : ' Here, after the rent and the payroll: ' + money(pv.curAfter) + '. At the rent there, on the same takings: ' + money(pv.hereAtNewRent) + '.') : '';
   /* A MOVE INTO A CITY THAT HAS DISTRICTS NEEDS ONE: the panel asks him to pick, so the button that moves is off until he has. */
   const noDistrict = !!(pv && pv.ok && !pv.district);
   const needsPick = noDistrict && pv.districtRows.length > 0;
