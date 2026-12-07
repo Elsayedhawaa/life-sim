@@ -2325,8 +2325,17 @@ function openingCost(S, bp, unitsPerMonth = 0) { return openingProjection(S, bp,
    miniature, so the settled month stays on the card, where it is explained, and the row prints the month he pays. */
 const RUN_WAYS = [['full_time', 'self'], ['part_time', 'self'], ['full_time', 'manager']];
 
-function waysFor(S, bp) {
-  return RUN_WAYS.map(([mode, runBy]) => ({ mode, runBy, m: projectMonth(S, bp, mode, runBy) }));
+export function waysFor(S, bp, extra = {}) {
+  return RUN_WAYS.map(([mode, runBy]) => {
+    const proj = openingProjection(S, bp, 0, { ...extra, mode, runBy, steady: false });
+    const pl = proj && proj.pl;
+    return { mode, runBy, m: pl ? {
+      revenue: Math.round(Number(pl.revenue) || 0), costs: Math.round(Number(pl.costs) || 0),
+      tax: Math.round(Number(pl.tax) || 0), net: Math.round(Number(pl.net) || 0),
+      wages: Math.round(Number(pl.wages) || 0), rent: Math.round(Number(pl.rent) || 0),
+      manager: Math.round(Number(pl.manager) || 0), staff: proj.biz && Array.isArray(proj.biz.staff) ? proj.biz.staff.length : 0
+    } : null };
+  });
 }
 
 /* THE WAY THE CARD OPENS A LAUNCH, in one place: his own hours if his week has them, then part-time, then a manager he has
@@ -2378,8 +2387,8 @@ function launchDoorFor(S, bp, pickedDistrict, pickedUnitId = null) {
   return { district, quote, usable };
 }
 
-function startRowFacts(S, bp, ev) {
-  const door = launchDoorFor(S, bp, null);
+export function startRowFacts(S, bp, ev, uiState = null) {
+  const door = launchDoorFor(S, bp, uiState && uiState[`bizLaunchDistrict_${bp.id}`], uiState && uiState[`bizLaunchUnit_${bp.id}`]);
   const way = launchWayFor(ev, null);
   const proj = openingProjection(S, bp, 0, door.usable
     ? { district: door.district, unitId: door.quote.unitId, unitLabel: door.quote.unit && door.quote.unit.label, unitRent: door.quote.rent, unitCondition: 90, ...way }
@@ -2394,7 +2403,7 @@ export function renderStartScreen(S, ventures, uiState) {
   const row = (bp) => {
     const ev = evaluateBusinessLaunch(S, bp);
     const company = isCompanyVenture(bp);
-    if (!factsOf.has(bp.id)) factsOf.set(bp.id, startRowFacts(S, bp, ev));
+    if (!factsOf.has(bp.id)) factsOf.set(bp.id, startRowFacts(S, bp, ev, uiState));
     const { cost, first, steady, way } = factsOf.get(bp.id);
     /* v841 - THE ROW SAYS WHEN IT IS NOT PRICED THE WAY HE WOULD ASSUME. A shop he runs himself full time is the ordinary case
        and needs no word. When his own week has no room for it the same shop is priced part-time or under a manager, which is a
@@ -2452,72 +2461,6 @@ function businessKindLabel(bp) {
 function branchKindWord(biz) {
   const words = { shop: 'Second shop', kiosk: 'Kiosk', franchise_outlet: 'Franchise outlet', warehouse: 'Warehouse' };
   return words[String(biz?.branchType || '')] || 'Branch';
-}
-
-/* ---------------------------------------------------------------- 5. the month a launch opens at */
-/* The month is priced by projectMonth, the one function below, and nothing else: the systems layer's single settled first
-   month (evaluateBusinessLaunch's firstMonth) is deliberately not read here, because the row on Start quotes a three-month
-   run and two functions for one business is how the same shop came to print +3,778 on its row and +3,716 on its screen. */
-/* The fallback projection: the real engine, the real month, on a copy of the save with no other businesses in it. Two
-   months are thrown away (a new business fills up slowly) and the third is printed — the same month the first
-   settlement of a launched business produces. */
-function projectMonth(S, bp, mode, runBy) {
-  let clone, made, biz;
-  const opts = { mode, runBy: runBy === 'manager' ? 'manager' : 'self' };
-  /* v594 - A CARD PRICES A MONTH WHILE A DECISION IS OPEN. structuredClone throws the moment the state holds a callback,
-     and an open decision holds one, so the projection gave up and every card read "no month priced". The preview copy
-     drops the scene callbacks and falls back to JSON; nothing here writes to his state. */
-  clone = cloneForPreview(S);
-  if (!clone) return null;
-  if (runBy === 'manager') {
-    /* On the copy, never on his save: managerShortlist draws from the state it is given, so asking it about his own save
-       moved the game's dice every time a row was drawn. That is also why the same business printed a different month
-       each time it was priced. */
-    const evFor = evaluateBusinessLaunch(clone, bp);
-    const list = managerShortlist(clone, { country: clone.country, monthlyRev: evFor.revLocal, capitalInvested: evFor.capitalLocal, staff: [], mode: 'full_time', manager: null });
-    const pick = list && list[0];
-    if (!pick) return null;
-    opts.manager = { name: pick.name, skill: pick.skill, wage: pick.wage, loyalty: pick.loyalty, personId: pick.personId || null };
-  }
-  clone.career = clone.career || {};
-  clone.career.businesses = [];
-  clone.career.business = null;
-  /* v862 - the projection is a quote: no random event lands in a month shown before a decision */
-  clone.quoteMode = true;
-  /* The month is a property of the business, not of his wallet: a venture he cannot afford yet still has a month, and
-     printing "no month priced" for it would read as unknown rather than unaffordable. The copy is given the capital so
-     the engine will price it; whether he can afford it is the launch lock, printed separately. */
-  const evForCash = evaluateBusinessLaunch(S, bp);
-  clone.money = clone.money || {};
-  clone.money.cash = Math.max(Number(clone.money.cash) || 0, Number(evForCash.capitalLocal) || 0);
-  made = launchSmallBusiness(clone, bp.id, 'Projection', opts) || createBusiness(clone, bp.id, 'Projection', opts);
-  if (!made || made.ok === false) return null;
-  biz = (clone.career.businesses || []).slice(-1)[0];
-  if (!biz) return null;
-  if (biz.tech && !biz.tech.niche) { try { techAction(clone, biz, 'niche', 'saas'); } catch (_) {} }
-  let pl = null;
-  for (let i = 1; i <= 36; i++) {
-    clone.month = (clone.month || 1) + 1;
-    if (clone.month > 12) { clone.month = 1; clone.year = (clone.year || 2000) + 1; }
-    if (biz.tech && biz.tech.stage === 'ready') { try { techAction(clone, biz, 'release'); } catch (_) {} }
-    const one = computeBusinessMonthFull(clone, biz);
-    if (!one) continue;
-    pl = one;
-    if (i >= 3 && (Number(one.revenue) || 0) > 0) break;
-  }
-  if (!pl) return null;
-  /* Costs are the costs and tax is its own line: the breakdown subtracts each one, so folding tax into costs would put a
-     tax bill under "Other costs" and print a cost line that is not what it says. */
-  return {
-    revenue: Math.round(Number(pl.revenue) || 0),
-    costs: Math.round(Number(pl.costs) || 0),
-    tax: Math.round(Number(pl.tax) || 0),
-    net: Math.round(Number(pl.net) || 0),
-    wages: Math.round(Number(pl.wages) || 0),
-    rent: Math.round(Number(pl.rent) || 0),
-    manager: Math.round(Number(pl.manager) || 0),
-    staff: (biz.staff || []).length
-  };
 }
 
 /* ---------------------------------------------------------------- 6. the launch screen */
@@ -2700,7 +2643,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   })();
   /* A staged company has no month to print: it sells nothing until it is fitted out and opened. Its screen prints what
      opening costs and says so, instead of a month of standing costs dressed as a result. */
-  const priced = company ? [] : waysFor(S, bp);
+  const priced = company || (preview && preview.pl) ? [] : waysFor(S, bp, quoteUsable ? { district: launchDistrict, unitId: districtQuote.unitId, unitLabel: districtQuote.unit && districtQuote.unit.label, unitRent: districtQuote.rent, unitCondition: 90 } : {});
   const head = priced.find(w => w.m);
   const headMonth = head ? head.m : null;
   const ways = [
