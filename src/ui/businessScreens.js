@@ -2643,7 +2643,7 @@ export function renderLaunchScreen(S, bp, uiState) {
   })();
   /* A staged company has no month to print: it sells nothing until it is fitted out and opened. Its screen prints what
      opening costs and says so, instead of a month of standing costs dressed as a result. */
-  const priced = company || (preview && preview.pl) ? [] : waysFor(S, bp, quoteUsable ? { district: launchDistrict, unitId: districtQuote.unitId, unitLabel: districtQuote.unit && districtQuote.unit.label, unitRent: districtQuote.rent, unitCondition: 90 } : {});
+  const priced = company ? [] : waysFor(S, bp, quoteUsable ? { district: launchDistrict, unitId: districtQuote.unitId, unitLabel: districtQuote.unit && districtQuote.unit.label, unitRent: districtQuote.rent, unitCondition: 90 } : {});
   const head = priced.find(w => w.m);
   const headMonth = head ? head.m : null;
   const ways = [
