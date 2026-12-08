@@ -116,11 +116,11 @@ export const PLAN_ROOMS = {
     { no: '302', key: 'bathroom', name: 'Roof Catering Pantry & WC' }
   ],
   commercial: [
-    { no: '101', key: 'living', name: 'Public Showroom & Reception' },
-    { no: '102', key: 'office', name: 'Executive Director Suite' },
-    { no: '103', key: 'kids', name: 'Boardroom / Consulting Room' },
-    { no: '104', key: 'kitchen', name: 'Staff Pantry & Server Rack' },
-    { no: '105', key: 'bathroom', name: 'ADA Restrooms (M / F)' }
+    { no: '101', key: 'living', name: 'Showroom and reception' },
+    { no: '102', key: 'office', name: 'Manager office' },
+    { no: '103', key: 'kids', name: 'Meeting room' },
+    { no: '104', key: 'kitchen', name: 'Staff kitchen' },
+    { no: '105', key: 'bathroom', name: 'Toilets' }
   ],
   land: []
 };

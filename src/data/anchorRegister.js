@@ -41,11 +41,11 @@ function buildRegister() {
       country === 'gbr' ? 'sourced' : 'modelled', value,
       country === 'gbr'
         ? 'Companies House filed accounts SIC 56102 median turnover per employee, part-time adjusted'
-        : 'UK filed figure converted at the game 2026 rate and scaled by relative wage level; Egypt is a scaled estimate, no Egyptian turnover-per-head figure was reached',
+        : 'UK filed figure converted at the 2026 rate and scaled by relative wage level; Egypt is a scaled estimate, no Egyptian turnover-per-head figure was reached',
       country === 'gbr' ? 'https://compdex.ai/sector/56102, read 4 December 2026' : null));
   }
   out.push(entry('turnover-per-head:fallback', 'unsure', 'USA base for 13 countries with no row',
-    'only gbr/usa/egy/tur/jpn have rows; every other known country reads the USA figure through its own price index, unscaled by wage level. Unsure until each country is measured or modelled on purpose'));
+    'only gbr/usa/egy/tur/jpn have rows; every other known country reads the USA figure through its own price index, not scaled by wage level. Unsure until each country is measured or estimated on purpose'));
   out.push(entry('anchor-ceiling:gbr', 'sourced', ANCHOR_CEILING.gbr.ratio,
     'filed upper quartile over median turnover per employee', ANCHOR_CEILING.gbr.source));
   out.push(entry('anchor-ceiling:default', 'assumed', ANCHOR_CEILING_DEFAULT.ratio,
@@ -165,7 +165,7 @@ function buildRegister() {
     ['property-market', 'sau uae gbr deu can aus nld fra ita sgp bra che swe tur', 'property market rows only for egy/usa/jpn/ind; elsewhere getMarket returns null'],
     ['commercial-market', 'sau uae can aus nld ita sgp bra ind che tur', 'no commercial shop rent row; a labelled USD baseline estimate is charged instead'],
     ['finance-products', 'che swe tur', 'missing from certificates, loans, digital wallets, gov bonds, investment and pension tables (18 sub-cells); product lists are empty, no fallback country'],
-    ['wedding-venue-prices', 'all 18 countries', 'every venue price leaf is modelled, none sourced; sau and uae leaves are identical copies'],
+    ['wedding-venue-prices', 'all 18 countries', 'every venue price leaf is estimated, none sourced; sau and uae leaves are identical copies'],
     ['residential-yield-copies', 'deu nld fra ita che swe can sgp sau uae aus bra tur', 'yield series copied from another country or flat 6% fallback; only gbr/usa/jpn/ind have any measured anchor'],
   ];
   for (const [table, countries, basis] of gaps) {

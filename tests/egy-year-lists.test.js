@@ -119,7 +119,7 @@ import('../src/data/egyCarListByYear.js').then(async (m) => {
   const lines = h.split('\n').filter((l) => /Auto Loan Down:/.test(l));
   assert.ok(lines.length > 5, 'showroom cards print a cash and a down-payment figure');
   for (const l of lines) {
-    assert.ok(/<strong class="figs" style="white-space:nowrap">[^<]*<\/strong> · 25% Auto Loan Down: <span class="figs" style="white-space:nowrap">[^<]*<\/span>/.test(l), 'cash figure and down figure are each nowrap, currency inside: ' + l.slice(0, 160));
+    assert.ok(/<strong class="figs ui-nowrap">[^<]*<\/strong> · 25% Auto Loan Down: <span class="figs ui-nowrap">[^<]*<\/span>/.test(l), 'cash figure and down figure are each nowrap, currency inside: ' + l.slice(0, 160));
   }
   console.log('figure-with-currency ok');
 }

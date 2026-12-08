@@ -649,7 +649,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     serviceUnits = Math.min(Number.isFinite(serviceUnits) ? serviceUnits : Infinity, Math.max(1, capUnits));
   }
   const chain = frontage
-    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026 }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, anchorUnitsCap, anchorFootfallDay, recipeFactor: biz.recipeDemandV657 ? recipeFactorOf(biz, items) : 1, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
+    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026, country: ctx.country || biz.country }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, anchorUnitsCap, anchorFootfallDay, recipeFactor: biz.recipeDemandV657 ? recipeFactorOf(biz, items) : 1, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
 
     /* v560 - A STUDIO WITH NO FRONTAGE IS STILL LIMITED BY ITS PEOPLE. This branch set the month to the whole audience and
        carried the service cap beside it, so a studio sold more than its staff could hand over - the same displayed-but-not-
@@ -799,7 +799,7 @@ export function currentChainFor(S, biz, ctx = {}) {
   if (!S || !biz || !getVentureCatalog(biz.typeId)) return null;
   try {
     const base = Number(biz.lastPL?.revenue) || Number(biz.monthlyRev) || 0;
-    const cat = catalogMonth(biz, base, usd => localPrice0(S, usd, biz.typeId, biz), ownerHoursForBusiness(S, biz), 1, {}, { year: Number(ctx.year) || Number(S.year) || 2026 });
+    const cat = catalogMonth(biz, base, usd => localPrice0(S, usd, biz.typeId, biz), ownerHoursForBusiness(S, biz), 1, {}, { year: Number(ctx.year) || Number(S.year) || 2026, country: biz.country || S.country });
     return cat && cat.chain ? cat.chain : null;
   } catch (e) { return null; }
 }
@@ -1120,6 +1120,7 @@ export function courierFeeFor(biz) {
    arithmetic in three places, and the engine's copy was charged on a different base from the card's. They now read
    robberyRisk (businessSafety.js), which is the one the month charges. */
 function robberySentence(biz, pl) {
+  const n = v => Math.round(Number(v) || 0).toLocaleString('en-US');
   const r = robberyRisk(biz, Number(pl && pl.revenue) || 0);
   return `safety ${n(r.safety)} out of 100. A robbery happens about once in ${n(r.monthsBetween)} months and takes about ${n(r.loss)} EGP of a month's takings, so it costs about ${n(r.expected)} EGP a month on average`;
 }

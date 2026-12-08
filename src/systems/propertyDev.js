@@ -57,10 +57,11 @@ export function buildMonths(floors) { return 6 + Math.max(1, floors); }
 
 /* Construction comes from the city's own figure where it has one, the country's only as a fallback, and a market
    with neither has no build cost at all. */
-export function buildCostTotal(market, sizeSqm, floors, district = null, country = missingCountry(), era = 2026) {
+export function buildCostTotal(market, sizeSqm, floors, district = null, country = null, era = 2026) {
+  country = country || market?.country || (district ? missingCountry() : null);
   /* The grade band is the build price everywhere: the city's carried construction figure (15,000) was a second base for
      the same square metre and is no longer charged. */
-  const row = buildKindCost(district, 'apartments', country, era || (market && market.era) || 2026, market);
+  const row = country ? buildKindCost(district, 'apartments', country, era || (market && market.era) || 2026, market) : null;
   if (row && row.perSqm != null) return Math.round(row.perSqm * sizeSqm * floors);
   const c = constructionFor(market);
   if (!c) return null;

@@ -432,7 +432,24 @@ export function yieldFor(country, era, city) {
    area is plot sqm times floors, so a plot price is plot sqm times this figure and must never be multiplied by the
    floors again: 600 sqm of plot at 25,000 is 15,000,000 whatever is built on it. A district with no sourced row returns
    null rather than pricing a plot off a city-wide average nobody measured. */
-const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/* The district sheet is static data, and norm/cityForDistrict were re-derived on every pricing call:
+   cityForDistrict scanned LAND_ROWS re-normalising every row's district and place with a regex each time,
+   and the demand chain asks it for every census district on every month it settles. Both are pure
+   functions of static tables (and the country/era named in the key), so they are memoised exactly. */
+const _normCache = new Map();
+const norm = (x) => {
+  const key = String(x || '');
+  let v = _normCache.get(key);
+  if (v === undefined) {
+    v = key.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (_normCache.size > 4096) _normCache.clear();
+    _normCache.set(key, v);
+  }
+  return v;
+};
+let _landRowsNorm = null;
+const landRowsNorm = () => _landRowsNorm || (_landRowsNorm = LAND_ROWS.map(r => ({ row: r, district: norm(r.district), place: norm(r.place) })));
+const _cityForDistrictCache = new Map();
 
 /* Every sourced figure in the district sheet is a 2026 asking price. A life in 1986 prices off that anchor through the
    same general price index the rest of the game uses for a licence, a tyre or a service, so a plot is priced in the
@@ -447,9 +464,18 @@ export function eraFactor(country = missingCountry(), era = 2026) {
    city market at all, so offices and shops had no sale price in ten districts that do have one in their city. This maps
    a district to the first place segment that names a real market city. */
 export function cityForDistrict(districtName, country = 'egy', era = 2026) {
+  const cacheKey = country + '|' + era + '|' + String(districtName || '');
+  if (_cityForDistrictCache.has(cacheKey)) return _cityForDistrictCache.get(cacheKey);
+  const answer = cityForDistrictUncached(districtName, country, era);
+  if (_cityForDistrictCache.size > 4096) _cityForDistrictCache.clear();
+  _cityForDistrictCache.set(cacheKey, answer);
+  return answer;
+}
+function cityForDistrictUncached(districtName, country = 'egy', era = 2026) {
   const want = norm(districtName);
   if (!want) return null;
-  const row = LAND_ROWS.find(r => norm(r.district) === want || norm(r.place).includes(want));
+  const found = landRowsNorm().find(r => r.district === want || r.place.includes(want));
+  const row = found ? found.row : undefined;
   const text = norm(String(row?.place || '') + ' ' + String(districtName || ''));
   /* only a real market city counts: the city list is the game's own, so a district named after itself is not treated as
      a city with no commercial figures when its place names the city it belongs to */
@@ -469,7 +495,7 @@ export function cityForDistrict(districtName, country = 'egy', era = 2026) {
 export function landRowsFor(districtName) {
   const want = norm(districtName);
   if (!want) return [];
-  return LAND_ROWS.filter(r => norm(r.district).includes(want) || norm(r.place).includes(want));
+  return landRowsNorm().filter(r => r.district.includes(want) || r.place.includes(want)).map(r => r.row);
 }
 
 /* v525 — A CITY-WIDE FALLBACK, LABELLED AS EXACTLY WHAT IT IS. Where a district has no land price of its own (one

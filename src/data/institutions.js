@@ -1273,7 +1273,8 @@ export const BUSINESS_TYPES = [
     "label": "Private Specialist Clinic",
     "capitalUsd2026": 45000,
     "monthlyRevUsd2026": 14500,
-    "monthlyCostUsd2026": 10694,
+    /* MODELLED total cost at the busy private-clinic margin midpoint 15% (10-20 cited in tests/v221-queue-margins; AAFP three-clinic case about 5): 85% of 14,500. Old 10,694 read 17.5% named-driven. */
+    "monthlyCostUsd2026": 12325,
     "volatility": 0.18,
     "reqMajor": "medicine",
     "from": 1960,

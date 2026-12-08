@@ -359,7 +359,24 @@ const REAL_WAGE_RATIO = {
   /* Real-wage ratios for che/swe/tur are modelled (no WDI real-wage anchor was pulled for them). */
 };
 
+/* Pure function of a static anchor table and the year; it was re-walked on every currency conversion
+   in every priced month. Memoised by table identity + year, so a different table can never read
+   another table's answer. */
+const _curveCache = new WeakMap();
 function interpolateCurve(points, year) {
+  const y = Number(year) || REFERENCE_YEAR;
+  if (points && typeof points === 'object') {
+    let byYear = _curveCache.get(points);
+    if (byYear && byYear.has(y)) return byYear.get(y);
+    const v = interpolateCurveUncached(points, y);
+    if (!byYear) { byYear = new Map(); _curveCache.set(points, byYear); }
+    if (byYear.size > 512) byYear.clear();
+    byYear.set(y, v);
+    return v;
+  }
+  return interpolateCurveUncached(points, y);
+}
+function interpolateCurveUncached(points, year) {
   const y = Number(year) || REFERENCE_YEAR;
   if (!points || !points.length) return 1;
   if (y <= points[0][0]) return points[0][1];
@@ -548,10 +565,19 @@ function pricedCountryId(countryId) {
   return 'usa';
 }
 
+const _usdRateCache = new Map();
 export function usdRate(countryId, year) {
   const cid = pricedCountryId(countryId);
   if (cid === 'usa') return 1.0;
   const y = Number(year) || REFERENCE_YEAR;
+  const cacheKey = cid + '|' + y;
+  if (_usdRateCache.has(cacheKey)) return _usdRateCache.get(cacheKey);
+  const rate = usdRateUncached(cid, y);
+  if (_usdRateCache.size > 4096) _usdRateCache.clear();
+  _usdRateCache.set(cacheKey, rate);
+  return rate;
+}
+function usdRateUncached(cid, y) {
   const base = interpolateCurve(FX_PER_USD_ANCHORS[cid], Math.min(y, REFERENCE_YEAR));
   /* Pre-2005 Turkey: old lira per USD (1998 anchor 0.26 new lira = 260,724
      old lira per USD — matches the historic rate). */

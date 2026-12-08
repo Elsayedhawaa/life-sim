@@ -452,7 +452,7 @@ export function leverPhrase(S, biz, id, pctOverride = null) {
   if (!spec) return '';
   const pct = Number(pctOverride != null ? pctOverride : spec.pct) || 0;
   if (pct === 0) return 'nothing this month';
-  const ch = demandChain({ year: biz?.foundedYear || 2026 }, { premises: biz?.premises }, {});
+  const ch = demandChain({ year: S?.year || biz?.foundedYear || 2026, country: biz?.country || S?.country }, { premises: biz?.premises, country: biz?.country || S?.country, city: biz?.city }, {});
   if (spec.lever === 'footfall') {
     /* v594 - THE DOOR HAS A NUMBER. footfallBase is 0 by design (the model measures passing trade as the people the
        centre brings to the shop), so every footfall decision multiplied zero and printed "nobody more": the reviewer,

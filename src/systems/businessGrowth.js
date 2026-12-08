@@ -496,6 +496,8 @@ export function distressCause(S, biz, pl) {
    gone in a losing month, or the debts are bigger than everything
    ever put in. A profitable month clears the distress — and says so. */
 export function checkDistressAndDeath(S, biz, pl) {
+  /* NPC-owned companies close through the estate writer's three misses, not the player's household-cover rule. */
+  if (S && S.isNpcEstateShadow) return { died: false, stage: Number(biz && biz.distressStage) || 0, streak: biz ? losingStreak(biz) : 0 };
   if (!biz || biz.dead) return { died: false, alreadyDead: !!biz.dead };
   const net = Number(pl?.net) || 0;
   const streak = losingStreak(biz);
@@ -525,9 +527,12 @@ export function checkDistressAndDeath(S, biz, pl) {
   biz.distressBurn = Math.round(burn);
   biz.distressCoverMonths = Number.isFinite(coverMonths) ? Math.round(coverMonths * 10) / 10 : null;
   biz.distressCoverCost = Math.round(burn);
-  if (burn > 0 && coverMonths <= 0) {
+  const catchUpActive = Number(biz.fate && biz.fate.bankCatchUpUntil) >= (Number(S.year) || 0) * 12 + (Number(S.month) || 0);
+  if (burn > 0 && coverMonths <= 0 && !catchUpActive && (businessEquity(biz) <= 0 || (biz.distressStage || 0) >= 2)) {
     /* v889 - THE CAUSE SAYS WHAT HAPPENED UNDER THIS RULE. distressCause still spoke of capital being eaten, which is the old
-       rule's story; the shop closed because the household had nothing left to cover the month, and that is what it says. */
+       rule's story; the shop closed because the household had nothing left to cover the month, and that is what it says.
+       A shop with equity left gets its stage-2 warning first (below), and a bank catch-up window pauses closure:
+       the missed-bill loop owns those closures, with its own warning before the third miss. */
     const cause = `your money could not cover the ${businessOwnMoney(S, biz, burn)} a month it was losing`;
     const killed = killBusiness(S, biz, cause);
     return { died: true, cause, stage: 2, streak, ...killed };

@@ -547,7 +547,70 @@ export function launchCountryFor(S, bp, opts = null) {
   return opts?.country || bp?.country || S.country;
 }
 
+/* PRICING MEMO - ONE PRICE, ASKED MANY TIMES, ANSWERED ONCE.
+   A launch card asks the same pricing question over and over: evaluateBusinessLaunch alone was called
+   by the card, by every district quote (once per street, through launchUnitFor, plus once for the
+   card's own payroll), by every dry-run press and by createBusiness itself, and each call built three
+   preview shops and settled their months. Measured Egypt cafe 2026: one evaluate ~70-90 ms,
+   launchDistrictQuote ~230-300 ms, one launch card ~5 s, the 64-row Start list ~12 s.
+   The answer is a pure function of the state and the question: no clock, no Math.random and no
+   localStorage anywhere on this path (the dice are S.rngState, inside the fingerprint). So the memo
+   key is the whole state, serialised, plus every argument and every global flag that can change the
+   price (preview depth, the crew-derivation guard, which settlement functions are registered).
+   Anything that changes the price changes the key; a state that cannot be serialised exactly
+   (functions, non-finite numbers, cycles) is never memoised. Results are cloned in and out, so a
+   caller mutating its answer cannot poison the next reader. The cache is bounded by entries and by
+   key bytes, oldest first out. */
+export const launchCrewState = { busy: false };
+function pricingFingerprint(parts) {
+  let bad = false;
+  try {
+    const text = JSON.stringify(parts, (_k, v) => {
+      if (typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint') { bad = true; return undefined; }
+      if (typeof v === 'number' && !Number.isFinite(v)) { bad = true; return undefined; }
+      return v;
+    });
+    return bad || typeof text !== 'string' ? null : text;
+  } catch (_e) { return null; }
+}
+function clonePricingResult(value) {
+  if (value === null || typeof value !== 'object') return value;
+  try { return structuredClone(value); } catch (_e) { /* fall through */ }
+  try { return JSON.parse(JSON.stringify(value)); } catch (_e) { return undefined; }
+}
+export function memoisedPricing(cache, parts, compute) {
+  const key = pricingFingerprint([parts,
+    launchPreviewState.depth === 0, launchCrewState.busy,
+    typeof globalThis.__wlLaunchQuote === 'function',
+    typeof globalThis.__wlMonthRunner === 'function',
+    typeof globalThis.__wlBigClientQuote === 'function']);
+  if (key === null) return compute();
+  const hit = cache.get(key);
+  if (hit !== undefined) {
+    cache.delete(key); cache.set(key, hit);
+    const copy = clonePricingResult(hit);
+    return copy === undefined ? compute() : copy;
+  }
+  const result = compute();
+  const stored = clonePricingResult(result);
+  if (stored !== undefined) {
+    cache.set(key, stored);
+    cache._keyBytes = (cache._keyBytes || 0) + key.length;
+    while (cache.size > 192 || cache._keyBytes > 6000000) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      cache._keyBytes -= oldest.length;
+      cache.delete(oldest);
+    }
+  }
+  return result;
+}
+const _evaluateLaunchCache = new Map();
 export function evaluateBusinessLaunch(S, bp, mode = null) {
+  ensureExtendedState(S);
+  return memoisedPricing(_evaluateLaunchCache, [S, bp, mode], () => evaluateBusinessLaunchUncached(S, bp, mode));
+}
+function evaluateBusinessLaunchUncached(S, bp, mode = null) {
   ensureExtendedState(S);
   const launchCountry = launchCountryFor(S, bp);
   /* v766 - A PREVIEW DOES NOT MIGRATE: the Start screen calls this to price a launch, and it was normalising every business in the
@@ -2003,7 +2066,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v560 - A TRADE WITH NOWHERE TO TRADE IS REFUSED, NOT STARTED AT HOME. Home is not a premises: no shopfront, no rent.
      A launch that cannot be given a unit in this city says so and stops, instead of opening a business with no address. */
   if (!preview && !opts.unitId && !defaultUnit && bp.id !== 'tech_founder') {
-    return { ok: false, msg: `${bp.name} cannot trade without premises, and no unit in ${countryNameInSentence(S.country)} can hold it.` };
+    return { ok: false, msg: `${bp.label || bp.name || bp.id} cannot trade without premises, and no unit in ${countryNameInSentence(S.country)} can hold it.` };
   }
   /* v624 - a company launch hires nobody at the opening: the card prices it with no staff and the Team tab is where it
      hires. Before this, the launch-in-a-unit path hired openingRoster(bp.id) whatever the type, so an enterprise opened
@@ -2922,7 +2985,11 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      above the anchored door or its ceiling. ONE NAMED EXCEPTION: a signed big client (boost.contract, the standing-client multiplier)
      is paid-for demand, so it is a shock on top of the ceiling like the weather, bounded by what the shop can physically serve
      (its rota limit, serviceUnits). "No shop reads above its ceiling" holds for everything else. */
-  const demandMult = wave * variance.mult * (Number(opts.worldRevenueMult) || 1) * (partTimeOwnerRun ? BUSINESS_PART_TIME_REV_MULT : 1) * (boost ? (biz.demandAnchorV656 !== true ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : (Number(boost.contract) || 1)) : 1);
+  /* The ceiling caps a LIFT, not a cut: an anchored shop's role/decision multiplier above 1 does not ride over its
+   door (v656), but a multiplier below 1 is fewer people through that door and must land, or a bad month effect
+   costs a catalogue shop nothing. Measured before: cafe revenueMult 0.6, 1 and 2.5 all settled 63,569. */
+  const boostFactor = boost ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : 1;
+  const demandMult = wave * variance.mult * (Number(opts.worldRevenueMult) || 1) * (partTimeOwnerRun ? BUSINESS_PART_TIME_REV_MULT : 1) * (boost ? (biz.demandAnchorV656 !== true ? boostFactor : (Number(boost.contract) || 1) * Math.min(1, boostFactor)) : 1);
   let revenue = Math.max(0, Math.round(demandBase));
   /* v687 - the month is the smaller of the door and what the floor can serve. Launch-gated like every change tonight: a
      business opened before this keeps the takings it has booked. */
@@ -2990,7 +3057,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     const ids = catalogItemIds(biz.typeId);
     if (!ids.length) return null;
     for (const id of ids) probe.shelf[id] = 1000000;
-    const p = catalogMonth(probe, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) });
+    const p = catalogMonth(probe, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) }, { year: S.year, country: biz.country || S.country });
     if (!p || !Array.isArray(p.items)) return null;
     const out = {};
     for (const it of p.items) out[it.id] = Number(it.units) || 0;
@@ -3009,7 +3076,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      money the shop had when the month began, so every settle of the same month buys the same stock. */
   if (biz.stockCashMonthKey === shelfMonthKey && Number.isFinite(Number(biz.stockCashMonthStart))) { /* already taken this month */ }
   else { biz.stockCashMonthKey = shelfMonthKey; biz.stockCashMonthStart = shopOwnMoney(biz); }
-  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) });
+  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) }, { year: S.year, country: biz.country || S.country });
   /* v572 - THE SHELF MOVES WITH THE SHOP. A shop fitted out at a new address serves nobody that month, but it has not
      sold or spoiled what it paid for either: the settle had already eaten the stock before the item lines were zeroed,
      so the shelf came back empty and the month after the move traded from nothing. The move month now keeps the shelf it

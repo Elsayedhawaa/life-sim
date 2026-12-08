@@ -17253,7 +17253,8 @@ export const V1_BUSINESS_TYPES = [
     "id": "academy",
     "label": "Educational academy",
     "startupEGP": 1200000,
-    "monthlyOverheadEGP": 157189,
+    /* MODELLED total cost (v771: the row total wins, people inside it) at the tutoring margin midpoint: 12-22% cited in tests/v221-queue-margins, midpoint 17, so 83% of 280,000. The old 157,189 was calibrated as other-only before total-wins and read 43.9% manager-run. */
+    "monthlyOverheadEGP": 232400,
     "baseRevenueEGP": 280000,
     "maxLevel": 5,
     "staffRoles": [
@@ -22267,7 +22268,8 @@ export const EXTRA_BUSINESSES = [
     "label": "Estate agency",
     "capitalUsd2026": 19000,
     "monthlyRevUsd2026": 11200,
-    "monthlyCostUsd2026": 8562,
+    /* MODELLED total cost at the profitable-brokerage EBITDA figure cited in tests/v221-queue-margins (median 1.7%, profitable firms 3.4%): 96.6% of 11,200. Old 8,562 other-only read 23.6%. */
+    "monthlyCostUsd2026": 10819,
     "reqMajor": null,
     "from": 1960,
     "volatility": 0.40,
@@ -22278,7 +22280,8 @@ export const EXTRA_BUSINESSES = [
     "label": "Tutoring centre",
     "capitalUsd2026": 16000,
     "monthlyRevUsd2026": 8600,
-    "monthlyCostUsd2026": 5586,
+    /* MODELLED total cost at the tutoring margin midpoint 17% (12-22 cited in tests/v221-queue-margins): 83% of 8,600. Old 5,586 other-only read 35.1%. */
+    "monthlyCostUsd2026": 7138,
     "reqMajor": null,
     "from": 1960,
     "volatility": 0.20,
@@ -22300,7 +22303,8 @@ export const EXTRA_BUSINESSES = [
     "label": "Car rental",
     "capitalUsd2026": 75000,
     "monthlyRevUsd2026": 18500,
-    "monthlyCostUsd2026": 14260,
+    /* MODELLED total cost at the small car-rental margin midpoint 15% (12-18 cited in tests/v221-queue-margins): 85% of 18,500. Old 14,260 read 22.9%. */
+    "monthlyCostUsd2026": 15725,
     "reqMajor": null,
     "from": 1960,
     "volatility": 0.30,
@@ -22311,7 +22315,8 @@ export const EXTRA_BUSINESSES = [
     "label": "Coffee shop",
     "capitalUsd2026": 48000,
     "monthlyRevUsd2026": 14200,
-    "monthlyCostUsd2026": 11158,
+    /* MODELLED total cost at the roaster margin midpoint 14% (8-20 cited in tests/v221-queue-margins): 86% of 14,200. */
+    "monthlyCostUsd2026": 12212,
     "reqMajor": null,
     "from": 1960,
     "volatility": 0.30,
@@ -22355,7 +22360,8 @@ export const EXTRA_BUSINESSES = [
     "label": "Wedding and events planner",
     "capitalUsd2026": 29000,
     "monthlyRevUsd2026": 10900,
-    "monthlyCostUsd2026": 7756,
+    /* MODELLED total cost at the wedding-planning margin cited in tests/v221-queue-margins (about 14%): 86% of 10,900. Old 7,756 read 28.8%. */
+    "monthlyCostUsd2026": 9374,
     "reqMajor": null,
     "from": 1960,
     "volatility": 0.35,
@@ -22393,7 +22399,8 @@ export const EXTRA_BUSINESSES = [
     "label": "Nursery",
     "capitalUsd2026": 39000,
     "monthlyRevUsd2026": 12200,
-    "monthlyCostUsd2026": 9194,
+    /* MODELLED total cost at the childcare margin midpoint 10% (5-15 cited in tests/v221-queue-margins): 90% of 12,200. Old 9,194 read 24.6%. */
+    "monthlyCostUsd2026": 10980,
     "reqMajor": null,
     "from": 1960,
     "volatility": 0.20,

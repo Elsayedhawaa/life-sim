@@ -1477,7 +1477,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
   const hasSolar = upgrades.includes('solar');
 
   const variantSeed = opts.variantSeed || home?.id || home?.name || 0;
-  const country = opts.country || home?.country || missingCountry();
+  const country = opts.country || home?.country || ''; /* cosmetic plan: unknown country is unknown, not Egyptian */
 
   const specJson = escAttr(JSON.stringify({
     shape,

@@ -38,7 +38,7 @@ import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict, commercialFor, eraFactor, shopRentFor } from '../data/propertyMarket.js';
 import { RETAIL_RENT_ROWS } from '../data/egyptDevelopmentCosts.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
-import { BUSINESS_HOME_REV_MULT, createBusiness, evaluateBusinessLaunch, findVentureRow } from './businessEngine.js';
+import { BUSINESS_HOME_REV_MULT, createBusiness, evaluateBusinessLaunch, findVentureRow, launchCrewState, memoisedPricing } from './businessEngine.js';
 import { anchoredDoor, doorTakingsFor, districtDoorTable, demandChain, DISTRICTS_NOT_ON_CARD, OPENING_RAMP, SERVICE, DAYS_PER_MONTH, itemsPerPerson } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
@@ -1141,7 +1141,7 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
      its first unit was charged one anyway, so the month it opened its shopfront took nothing against 6,390 of rent, and the
      panel could only promise "about 0 of takings" because a home has no door to price. The fitted-out month stays for a move
      between units, where a street of customers is really left behind. */
-  const wasHomed = !biz.premises || String(biz.premises.kind || 'home') === 'home';
+  const wasHomed = !biz.premises || ['home','unhoused'].includes(String(biz.premises.kind || 'home'));
   const nextMoveIdx = wasHomed ? null : S.year * 12 + S.month + 1;
   /* v844 - HOW LONG THE SHOP IS SHUT. Ten days for a move on the same street, twenty for a different one (parent ruling, 7 Dec
      2026). A first opening in a unit has no fit-out at all. */
@@ -1861,8 +1861,11 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
        three hires against a full-time gym's two: the coverage figure says how many heads keep the counter open for part-time
        hours, and the cap says how many heads the floor's takings can pay for. The roster is the smaller of the two. A launch
        the cap says one head runs (the owner) hires nobody, exactly as the full-time path does. */
+    /* Integration: a large practice floor's coverage figure can exceed the whole roster,
+       so part-time hired the full roster. Part-time is the roster scaled by its hours too. */
     const byMode = microCap ? Math.min(MICRO_HEADS, roster.length)
-      : (SHOP_WAGE_TYPES.has(trade) ? coverage : Math.min(roster.length, coverage));
+      : (SHOP_WAGE_TYPES.has(trade) ? coverage
+        : Math.min(roster.length, coverage, Math.ceil(roster.length * OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS)));
     const keep = Math.max(0, Math.min(byMode, sourcedCrew ? sourcedCrew.hiresAllowed : Infinity));
     if (!keep) return { roles: [], heads: 0, rota: 0 };
     const basePt = crewFrom(roster, Math.min(keep, roster.length));
@@ -2031,8 +2034,13 @@ export function defaultLaunchStreet(S, typeId, cityOverride = null) {
     return rows[0] ? String(rows[0].district) : null;
   } catch (_e) { return null; }
 }
-let _crewBusyV880 = false;
+const _launchUnitCache = new Map();
 export function launchUnitFor(S, typeId, district = null, cityOverride = null, niche = undefined) {
+  ensureExtendedState(S);
+  return memoisedPricing(_launchUnitCache, [S, typeId, district, cityOverride, niche === undefined ? null : niche],
+    () => launchUnitForUncached(S, typeId, district, cityOverride, niche));
+}
+function launchUnitForUncached(S, typeId, district = null, cityOverride = null, niche = undefined) {
   const city = cityOverride || S.city;
   const country = S.country;
   /* a unit asked for with no street is the unit on the street the card names (v868) */
@@ -2042,7 +2050,13 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null, n
   const id = String(typeId || '');
   let pool;
   if (FOOTFALL_TRADES.has(id)) {
-    pool = units.filter(u => u.family === 'shop');
+    /* The stall exclusion above is about the pitch, not about every other format the data names for
+       the trade: retail is named in the household-goods family (v750/v826 gave it the 250/500/750
+       rungs), and a shop-only pool left Egypt's retail with one 45 m2 rung whose ceiling holds three
+       of the four heads its crew asks for, so the trade could not open at all while the card's own
+       unit list offered floors that hold it. Named families, stall and storage aside. */
+    const named = UNIT_FAMILIES.filter(f => f.id !== 'storage' && f.id !== 'stall' && Array.isArray(f.for) && f.for.includes(id)).map(f => f.id);
+    pool = named.length ? units.filter(u => named.includes(u.family)) : units.filter(u => u.family === 'shop');
   } else {
     const named = UNIT_FAMILIES.filter(f => f.id !== 'storage' && Array.isArray(f.for) && f.for.includes(id)).map(f => f.id);
     pool = named.length ? units.filter(u => named.includes(u.family)) : units.filter(u => u.family === 'shop');
@@ -2063,15 +2077,15 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null, n
      right default without anyone remembering a number for it. */
   let crewV880 = 0;
   let pricedV880 = null;
-  if (!_crewBusyV880) {
-    _crewBusyV880 = true;
+  if (!launchCrewState.busy) {
+    launchCrewState.busy = true;
     try {
       /* the crew is the one the card quotes: the launch's own priced figures, no floor named so nothing is trimmed */
       try { const row = findVentureRow(S, id); if (row) pricedV880 = evaluateBusinessLaunch(S, row, 'full_time'); } catch (_e) { pricedV880 = null; }
       const r = launchOpeningRosterAskedV880(S, id, { country, mode: 'full_time',
         monthlyRev: pricedV880 ? pricedV880.revLocal : null, capitalInvested: pricedV880 ? pricedV880.capitalLocal : null });
       crewV880 = Array.isArray(r && r.roles) ? r.roles.length : 0;
-    } catch (_e) { crewV880 = 0; } finally { _crewBusyV880 = false; }
+    } catch (_e) { crewV880 = 0; } finally { launchCrewState.busy = false; }
   }
   const holdsCrewV880 = u => {
     const area = Number(u.areaM2);
@@ -2092,7 +2106,13 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null, n
   if (practiceUnit) return practiceUnit;
   return fitting[0] || null;
 }
+const _launchDistrictQuoteCache = new Map();
 export function launchDistrictQuote(S, typeId, district = null, cityOverride = null, mode = null, unitId = null) {
+  ensureExtendedState(S);
+  return memoisedPricing(_launchDistrictQuoteCache, [S, typeId, district, cityOverride, mode, unitId],
+    () => launchDistrictQuoteUncached(S, typeId, district, cityOverride, mode, unitId));
+}
+function launchDistrictQuoteUncached(S, typeId, district = null, cityOverride = null, mode = null, unitId = null) {
   const city = cityOverride || S.city;
   const country = S.country;
   /* v882 - NO UNIT, NO MONTH. When no rung of the trade's own ladder holds the crew its counter brings, launchUnitFor answers

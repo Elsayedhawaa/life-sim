@@ -23,7 +23,7 @@ import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo, unmanagedCardLine } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
-import { expandBlocker, evaluateBusinessLaunch, createBusiness, findVentureRow, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, shopCeilingForAreaV783 } from '../systems/businessEngine.js';
+import { expandBlocker, evaluateBusinessLaunch, createBusiness, findVentureRow, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, shopCeilingForAreaV783, memoisedPricing } from '../systems/businessEngine.js';
 import { computeBusinessMonthFull, cloneForPreview, launchRowWords, forecastSteadyMonth } from '../systems/businessMonthly.js';
 import { hashSeed } from '../core/rng.js';
 import { worldEventEffects } from '../systems/worldEvents.js';
@@ -61,7 +61,7 @@ import { renderLots } from '../systems/companyLots.js';
 import { renderCompliance } from '../systems/companyCompliance.js';
 import { renderCompetition } from '../systems/companyCompetition.js';
 import { renderCustomers } from '../systems/companyCustomers.js';
-import { MONTH_NAMES, businessLineLabel, ledgerMarker, ledgerSince } from '../core/schema.js';
+import { MONTH_NAMES, businessLineLabel, ledgerMarker, ledgerSince, ensureExtendedState } from '../core/schema.js';
 import { businessBookCurrency, setBookCurrency, getBookCurrency, businessKindOf, BUSINESS_VOCABULARY } from '../core/businessRecord.js';
 
 /* ---------------------------------------------------------------- words and figures */
@@ -2155,7 +2155,23 @@ const isCompanyVenture = bp => String(bp && bp.id || '').startsWith('enterprise_
    build both the same way. The moment the launch's opening shelf changed, the card's month and the shop's first month were two
    different shops. There is one dry run now: the button's own call, with the button's own options, settled once. The bill, the
    first month and the stock all come off that one shop, so the number he is charged is the number he was shown. */
+const _launchDryRunCache = new Map();
 function launchDryRun(S, bp, extra = {}) {
+  /* The same dry run is asked by the Start row, the card headline, the district row for the street
+     already picked, waysFor and the way row - up to five identical presses for one shop on one screen.
+     Keyed on the whole state plus every option the press reads (see memoisedPricing), so a changed
+     month, district, unit, mode, manager or seed is a different question and prices again. */
+  ensureExtendedState(S);
+  const asked = {
+    mode: extra.mode || null, runBy: extra.runBy || null, district: extra.district || null,
+    unitId: extra.unitId || null, unitLabel: extra.unitLabel || null,
+    unitRent: extra.unitRent ?? null, unitCondition: extra.unitCondition ?? null,
+    manager: extra.manager || null, stockMonthUnits: extra.stockMonthUnits ?? null,
+    steady: extra.steady !== false
+  };
+  return memoisedPricing(_launchDryRunCache, [S, bp, asked], () => launchDryRunUncached(S, bp, extra));
+}
+function launchDryRunUncached(S, bp, extra = {}) {
   /* a quote is a price, not a wallet test: whether he can pay it is the launch lock, printed beside the figure */
   const freshCopy = () => {
     const c = cloneForPreview(S) || JSON.parse(JSON.stringify(S));
@@ -2390,7 +2406,11 @@ function launchDoorFor(S, bp, pickedDistrict, pickedUnitId = null) {
 
 export function startRowFacts(S, bp, ev, uiState = null) {
   const door = launchDoorFor(S, bp, uiState && uiState[`bizLaunchDistrict_${bp.id}`], uiState && uiState[`bizLaunchUnit_${bp.id}`]);
-  const way = launchWayFor(ev, null);
+  /* Integration playtest: when his week has room for neither self-run way, the card opens manager-run
+     with the first manager it would pick. The row must price that same way, not fall back to part-time. */
+  const mgrFirst = (!ev.selfRunFullTimeOk && !ev.selfRunPartTimeOk && !isCompanyVenture(bp))
+    ? ((uiState && uiState[`bizLaunchMgr_${bp.id}`]) || launchManagers(S, ev)[0] || null) : null;
+  const way = launchWayFor(ev, mgrFirst);
   const proj = openingProjection(S, bp, 0, door.usable
     ? { district: door.district, unitId: door.quote.unitId, unitLabel: door.quote.unit && door.quote.unit.label, unitRent: door.quote.rent, unitCondition: 90, ...way }
     : { ...way });

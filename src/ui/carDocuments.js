@@ -7,7 +7,7 @@ import { engineCcForCar, catalogueRowForCar } from '../data/carEngineCc.js';
 import { registrationRenewalFor, renewalLinesInEra, plateFeeFor, EGY_INSPECTION } from '../data/egyptCarFees.js';
 import { comprehensivePremiumFor, serviceCostPerYear, fuelPriceFor } from '../data/egyptCarCosts.js';
 import { eraLocalCost, priceFactor } from '../data/economy.js';
-import { plateFor, plateSecondLine, PLATE_SPECS } from '../core/carPlate.js';
+import { plateFor, plateSecondLine, PLATE_SPECS, hash32 } from '../core/carPlate.js';
 export { plateFor, plateSecondLine, PLATE_SPECS };
 
 /* v496: a published fee is an exact number, not a basket price, so it is scaled by the same index without the basket's

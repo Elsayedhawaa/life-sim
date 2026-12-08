@@ -1392,7 +1392,7 @@ function settleHouseholdMonthRows(S) {
         biz.monthsLosing = (biz.enterprise && biz.enterprise.stage && biz.enterprise.stage !== 'trading') ? 0 : (biz.monthsLosing || 0) + 1;
         const shortfall = Math.abs(pl.net);
         const avail = (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) + netDelta + (pl.fundingUsed||0);
-        if (avail >= shortfall) {
+        if (avail >= toHome(shortfall)) { /* avail is household money, shortfall is book money */
           /* Household covers the loss this month — the money really moves. */
           /* v652 - ONE HOME FIGURE FOR THE MONEY AND THE SENTENCE. The month is posted line by line, so the household's
              charge is the sum of those converted lines; the sentence prints that same figure instead of converting the

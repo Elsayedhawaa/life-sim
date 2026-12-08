@@ -103,7 +103,11 @@ const m2=JOB_M2[t.sector]?.[Number(value)];
 const sourcedVisit=(t.sector==='clinic'&&Number(value)===0)?GP_VISIT_PRICE_LOCAL[b.figuresCurrency||b.country||S.country]:null;t.price=m2?Math.max(1,Math.round(eraBuildCostPerM2(b.figuresCurrency||b.country||S.country,S.year)*m2)):(sourcedVisit?Math.max(1,Math.round(sourcedVisit)):Math.max(1,Math.round(base*n[1])));/* v723 - A UNIT PRICE THAT COMES FROM ITS OWN ROW. Where the country has a sourced price for what this trade sells, that is
    the starting price and the month carries its basis, source and date; where it does not, the formula's price stands and the
    card can say it is unsourced. */
-{const _up=unitPriceFor(t.sector,b.figuresCurrency||b.country||S.country);if(_up&&_up.wired!==false){t.price=_up.price;t.priceUnitPriceRow={unit:_up.unit,price:_up.price,basis:_up.basis,date:_up.date,source:_up.source,minutes:_up.minutes};}}
+/* The food row is a CAFE ORDER price (unitPrices.js), so it gates to the coffee-counter and lunch-kitchen briefs the way the retail
+   catalogue gates to everyday essentials and the GP visit price gates to general practice. Applied to every food
+   brief it priced a catering service at 8.47 an order against its own 170 formula ticket and a 660-order capacity:
+   revenue capped near 5,600 against a 65,595 wage bill, a -457 per cent margin no catering trade has. Catering keeps their formula tickets until a sourced price for those briefs exists. */
+{const _up=(t.sector!=='food'||Number(value)!==2)?unitPriceFor(t.sector,b.figuresCurrency||b.country||S.country):null;if(_up&&_up.wired!==false){t.price=_up.price;t.priceUnitPriceRow={unit:_up.unit,price:_up.price,basis:_up.basis,date:_up.date,source:_up.source,minutes:_up.minutes};}}
 t.priceBasis=m2?'m2':null;/* v728 - A UNIT COST KEEPS ITS PIASTRES. It was rounded to whole currency units, so a US cafe order priced at 8.47 with a 3.56
    ingredient cost was charged 4.00: an eight per cent price rise lifted the goods line thirty-three per cent. Egypt at 142 hides
    it (59.60 rounds to 60); a low-ticket country cannot. Two decimals, as the catalogue prices its items. */
@@ -280,7 +284,13 @@ if(_stack&&t.sector==='facility'&&!t.priceTouched){const _prod=new Set(p.product
 /* v747 - A ROW'S OWN FIGURE IS THE PRICE, TO THE PIASTRE. This used to clamp every row that carries its own price to a whole
    unit of currency, which nobody notices on a 45 pound item and which would have sold an 0.82 dollar one at a dollar. The guard
    that matters is against a price of nothing, so the floor is one piastre (one cent), not one unit. */
-const actualPrice=((t.sector==='facility'&&t.priceFromStack)||t.priceUnitPriceRow)?Math.max(0.01,t.price):(p.cycle&&units?(t.wipPrice||t.price):companyUnitPrice(S,b,t));const revenue=blockedRole?0:(p.cycle&&t.sector==='construction')?Math.round(Number(t._cycleRevenue)||0):units*(p.cycle?Math.round(actualPrice):actualPrice),wages=staff.reduce((sum,w)=>sum+(w.wageLocal||0),0)+benefitsCost(b),rent=b.premises?.monthlyRentLocal||0,manager=b.manager?.wage||0,fixedRest=(customerQuote(S,b)?.cost||0)+(complianceQuote(S,b)?.cost||0)+(competitionQuote(S,b)?.cost||0)+(op?.fixed||0)+(op?.incidentCost||0),/* v554 — CONSTRUCTION PAYS THE SAME BILLS AS EVERYTHING ELSE. Its month used to carry one lump of other costs. The named
+/* A row price is the BASE price; the operating variant/customer lever is the player's own choice of what to sell
+   and to whom, not a market quote, so it still moves the price charged (v723 bars the rivals' multiplier, not this).
+   Without it a retail shop's customer choice changed nothing at all: demand was stock-capped and price was frozen.
+   The lever is read relative to the default variant/customer pair, because the row price is the starting price at
+   those default choices; the raw lever (0.675 retail, 0.704 food) would discount every new shop by a third. */
+const _opDefault=(op?.d?.variants?.[0]?.[2]||1)*(op?.d?.customers?.[0]?.[3]||1);
+const actualPrice=(t.sector==='facility'&&t.priceFromStack)?Math.max(0.01,t.price):t.priceUnitPriceRow?Math.max(0.01,Math.round(t.price*((op?.price||1)/_opDefault)*100)/100):(p.cycle&&units?(t.wipPrice||t.price):companyUnitPrice(S,b,t));const revenue=blockedRole?0:(p.cycle&&t.sector==='construction')?Math.round(Number(t._cycleRevenue)||0):units*(p.cycle?Math.round(actualPrice):actualPrice),wages=staff.reduce((sum,w)=>sum+(w.wageLocal||0),0)+benefitsCost(b),rent=b.premises?.monthlyRentLocal||0,manager=b.manager?.wage||0,fixedRest=(customerQuote(S,b)?.cost||0)+(complianceQuote(S,b)?.cost||0)+(competitionQuote(S,b)?.cost||0)+(op?.fixed||0)+(op?.incidentCost||0),/* v554 — CONSTRUCTION PAYS THE SAME BILLS AS EVERYTHING ELSE. Its month used to carry one lump of other costs. The named
    bills are the same function the shops use, driven by the premises, the goods and the takings; the equipment is its own
    line; whatever is left is the quotes for customers, compliance and competition, and it prints under its own name. */
 ohLines=t.sector==='construction'?[...businessOverheads(S,b,{takings:revenue,goods:variableCost+inventoryCost}).lines,{id:'equipment',label:'Equipment',amount:Math.round(equipmentPlan(b).monthly||0),basis:'ASSUMPTION: what the machines and tools cost to keep running each month.'}]:(t.overheadsV735?businessOverheads(S,b,{takings:revenue,goods:variableCost+inventoryCost}).lines:null),

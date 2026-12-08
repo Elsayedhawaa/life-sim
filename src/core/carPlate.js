@@ -2,7 +2,7 @@
    core/schema no longer imports a UI file to register a car. Same seed,
    same plate. Leaf module: imports nothing. */
 
-function hash32(str) {
+export function hash32(str) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < String(str).length; i++) { h ^= String(str).charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
   return h >>> 0;

@@ -92,8 +92,8 @@ export function chainPopulation(S, b) {
     return { pop: row.pop * growth, district, sourced: true };
   }
   const shopfront = !!b?.premises && String(b.premises.kind || 'home') !== 'home';
-  const country = b?.country || S?.country || missingCountry();
   if (shopfront) {
+    const country = b?.country || S?.country || missingCountry();
     const median = cityMedianDistrictPop(b.city || b.premises?.city || null, country);
     if (median > 0) {
       const growth = populationFactor(S.year);
@@ -193,7 +193,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      A shop with no district is already read at the city median (chainPopulation), so it lands on exactly 1.0. */
   const anchorFootfallDay = Math.max(0, Number(anchorFootfallDayIn) || 0);
   /* the median is grown by the same population factor chainPopulation applies, so a shop with no district reads exactly 1.0 */
-  const medianPop = (cityMedianDistrictPop(b?.city || b?.premises?.city || null, b?.country || S?.country || missingCountry()) || 0) * populationFactor(S.year);
+  const medianPop = (b?.premises?.district ? (cityMedianDistrictPop(b?.city || b?.premises?.city || null, b?.country || S?.country || missingCountry()) || 0) : 0) * populationFactor(S.year);
   const districtModulation = medianPop > 0 && who.pop > 0 && who.sourced && who.district !== undefined && b?.premises?.district ? Math.max(0.6, Math.min(1.6, who.pop / medianPop)) : 1;
   const homeShare = frontage ? 1 : HOME_SHARE.value;
   /* Phase 1 business truth - ONE DOOR, ONE CEILING. The street figure the card prints and the cap the settled month
