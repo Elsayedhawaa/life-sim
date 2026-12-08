@@ -205,7 +205,9 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   const baseFootfallDay = Math.max(0, (anchorFootfallDay > 0 ? anchorFootfallDay * districtModulation * homeShare : catchBase) * frontageFactor);
   const doorConversion = CONVERSION.base * (0.85 + 0.15 * 0.95);
   const doorBaseUnits = baseFootfallDay * doorConversion * TICKET.unitsPerVisit * DAYS_PER_MONTH;
-  const doorCeilingUnits = doorBaseUnits * anchorCeilingRatio(b?.country || S?.country || 'usa');
+  /* No country named: the labelled 1.2 default ceiling ratio, not a USA
+     shop. Only gbr carries its own sourced ratio. */
+  const doorCeilingUnits = doorBaseUnits * anchorCeilingRatio(b?.country || S?.country || null);
   const footfallDay = Math.max(0, baseFootfallDay * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)));
   const visitsDay = footfallDay * conversion;
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));

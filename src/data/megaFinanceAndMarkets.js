@@ -710,6 +710,85 @@ export const V1_CERTIFICATES = {
       "payout": "at_maturity",
       "earlyPenalty": 0.015
     }
+  ],
+  /* Modelled rows (country-gaps-c): amounts are the deu rows scaled by the mid-salary ratio (che 85000/62000, swe 480000/62000, tur 720000/62000), rounded; rates are the 2025 POLICY_RATE_ANCHORS (che 0.5%, swe 2.5%, tur 40%) plus the deu spreads (certificate +0.5pp, personal +6pp, auto +3.5pp, mortgage +1pp, 10Y bond +0pp, 90D bill -0.5pp floored at 0, bond fund +0pp). No source is claimed. */
+  "che": [
+    {
+      "id": "ubs_1yr",
+      "bankId": "ubs",
+      "name": "UBS Festgeld 1 Year",
+      "term": 1,
+      "minAmount": 3500,
+      "rates": [
+        0.01
+      ],
+      "payout": "at_maturity",
+      "earlyPenalty": 0.005
+    },
+    {
+      "id": "zkb_1yr",
+      "bankId": "zkb",
+      "name": "ZKB Festgeld 1 Year",
+      "term": 1,
+      "minAmount": 14000,
+      "rates": [
+        0.009
+      ],
+      "payout": "at_maturity",
+      "earlyPenalty": 0.005
+    }
+  ],
+  "swe": [
+    {
+      "id": "seb_1yr",
+      "bankId": "seb",
+      "name": "SEB Fasträntekonto 1 Year",
+      "term": 1,
+      "minAmount": 20000,
+      "rates": [
+        0.03
+      ],
+      "payout": "at_maturity",
+      "earlyPenalty": 0.005
+    },
+    {
+      "id": "handelsbanken_1yr",
+      "bankId": "handelsbanken",
+      "name": "Handelsbanken Fasträntekonto 1 Year",
+      "term": 1,
+      "minAmount": 75000,
+      "rates": [
+        0.029
+      ],
+      "payout": "at_maturity",
+      "earlyPenalty": 0.005
+    }
+  ],
+  "tur": [
+    {
+      "id": "garanti_1yr",
+      "bankId": "garanti",
+      "name": "Garanti BBVA Vadeli Mevduat 1 Year",
+      "term": 1,
+      "minAmount": 30000,
+      "rates": [
+        0.405
+      ],
+      "payout": "at_maturity",
+      "earlyPenalty": 0.02
+    },
+    {
+      "id": "isbank_1yr",
+      "bankId": "isbank",
+      "name": "İşbank Vadeli Mevduat 1 Year",
+      "term": 1,
+      "minAmount": 115000,
+      "rates": [
+        0.4
+      ],
+      "payout": "at_maturity",
+      "earlyPenalty": 0.02
+    }
   ]
 };
 export const V1_CREDIT_CARDS = {
@@ -2546,6 +2625,139 @@ export const V1_LOAN_PRODUCTS = {
       "requiresProperty": true,
       "requiresCar": false
     }
+  ],
+  /* Modelled rows (country-gaps-c): amounts are the deu rows scaled by the mid-salary ratio (che 85000/62000, swe 480000/62000, tur 720000/62000), rounded; rates are the 2025 POLICY_RATE_ANCHORS (che 0.5%, swe 2.5%, tur 40%) plus the deu spreads (certificate +0.5pp, personal +6pp, auto +3.5pp, mortgage +1pp, 10Y bond +0pp, 90D bill -0.5pp floored at 0, bond fund +0pp). No source is claimed. */
+  "che": [
+    {
+      "id": "che_loan_personal",
+      "name": "Personal Loan",
+      "purpose": "general",
+      "minAmount": 3000,
+      "maxAmount": 50000,
+      "rate": 0.065,
+      "minTerm": 2,
+      "maxTerm": 6,
+      "reqScore": 640,
+      "reqIncome": 37000,
+      "requiresProperty": false,
+      "requiresCar": false
+    },
+    {
+      "id": "che_loan_auto",
+      "name": "Auto Loan",
+      "purpose": "auto",
+      "minAmount": 12000,
+      "maxAmount": 90000,
+      "rate": 0.04,
+      "minTerm": 3,
+      "maxTerm": 7,
+      "reqScore": 620,
+      "reqIncome": 43000,
+      "requiresProperty": false,
+      "requiresCar": true
+    },
+    {
+      "id": "che_loan_mortgage",
+      "name": "Home Mortgage",
+      "purpose": "mortgage",
+      "minAmount": 185000,
+      "maxAmount": 740000,
+      "rate": 0.015,
+      "minTerm": 10,
+      "maxTerm": 30,
+      "reqScore": 680,
+      "reqIncome": 74000,
+      "requiresProperty": true,
+      "requiresCar": false
+    }
+  ],
+  "swe": [
+    {
+      "id": "swe_loan_personal",
+      "name": "Personal Loan",
+      "purpose": "general",
+      "minAmount": 17500,
+      "maxAmount": 280000,
+      "rate": 0.085,
+      "minTerm": 2,
+      "maxTerm": 6,
+      "reqScore": 640,
+      "reqIncome": 210000,
+      "requiresProperty": false,
+      "requiresCar": false
+    },
+    {
+      "id": "swe_loan_auto",
+      "name": "Auto Loan",
+      "purpose": "auto",
+      "minAmount": 70000,
+      "maxAmount": 525000,
+      "rate": 0.06,
+      "minTerm": 3,
+      "maxTerm": 7,
+      "reqScore": 620,
+      "reqIncome": 245000,
+      "requiresProperty": false,
+      "requiresCar": true
+    },
+    {
+      "id": "swe_loan_mortgage",
+      "name": "Home Mortgage",
+      "purpose": "mortgage",
+      "minAmount": 1050000,
+      "maxAmount": 4200000,
+      "rate": 0.035,
+      "minTerm": 10,
+      "maxTerm": 30,
+      "reqScore": 680,
+      "reqIncome": 420000,
+      "requiresProperty": true,
+      "requiresCar": false
+    }
+  ],
+  "tur": [
+    {
+      "id": "tur_loan_personal",
+      "name": "Personal Loan",
+      "purpose": "general",
+      "minAmount": 26000,
+      "maxAmount": 420000,
+      "rate": 0.46,
+      "minTerm": 2,
+      "maxTerm": 6,
+      "reqScore": 640,
+      "reqIncome": 315000,
+      "requiresProperty": false,
+      "requiresCar": false
+    },
+    {
+      "id": "tur_loan_auto",
+      "name": "Auto Loan",
+      "purpose": "auto",
+      "minAmount": 105000,
+      "maxAmount": 785000,
+      "rate": 0.435,
+      "minTerm": 3,
+      "maxTerm": 7,
+      "reqScore": 620,
+      "reqIncome": 365000,
+      "requiresProperty": false,
+      "requiresCar": true
+    },
+    {
+      "id": "tur_loan_mortgage",
+      "name": "Home Mortgage",
+      "purpose": "mortgage",
+      "minAmount": 1600000,
+      "maxAmount": 6300000,
+      "rate": 0.41,
+      "minTerm": 10,
+      "maxTerm": 30,
+      "reqScore": 680,
+      "reqIncome": 630000,
+      "requiresProperty": true,
+      "requiresCar": false
+    }
   ]
 };
 export const V1_DIGITAL_WALLETS = {
@@ -2893,6 +3105,37 @@ export const V1_DIGITAL_WALLETS = {
       "transferFee": 0.01,
       "launchYear": 2015
     }
+  ],
+  /* Modelled rows (country-gaps-c): amounts are the deu rows scaled by the mid-salary ratio (che 85000/62000, swe 480000/62000, tur 720000/62000), rounded; rates are the 2025 POLICY_RATE_ANCHORS (che 0.5%, swe 2.5%, tur 40%) plus the deu spreads (certificate +0.5pp, personal +6pp, auto +3.5pp, mortgage +1pp, 10Y bond +0pp, 90D bill -0.5pp floored at 0, bond fund +0pp). No source is claimed. */
+  "che": [
+    {
+      "id": "che_twint",
+      "name": "TWINT",
+      "provider": "TWINT",
+      "fees": 0,
+      "transferFee": 0.01,
+      "launchYear": 2015
+    }
+  ],
+  "swe": [
+    {
+      "id": "swe_swish",
+      "name": "Swish",
+      "provider": "Swish",
+      "fees": 0,
+      "transferFee": 0.01,
+      "launchYear": 2012
+    }
+  ],
+  "tur": [
+    {
+      "id": "tur_papara",
+      "name": "Papara",
+      "provider": "Papara",
+      "fees": 0,
+      "transferFee": 0.01,
+      "launchYear": 2016
+    }
   ]
 };
 export const V1_GOV_BONDS = {
@@ -3234,6 +3477,61 @@ export const V1_GOV_BONDS = {
       "name": "INR Treasury Bill (90D)",
       "yield": 0.025,
       "minAmount": 30000,
+      "termDays": 90,
+      "risk": "sovereign"
+    }
+  ],
+  /* Modelled rows (country-gaps-c): amounts are the deu rows scaled by the mid-salary ratio (che 85000/62000, swe 480000/62000, tur 720000/62000), rounded; rates are the 2025 POLICY_RATE_ANCHORS (che 0.5%, swe 2.5%, tur 40%) plus the deu spreads (certificate +0.5pp, personal +6pp, auto +3.5pp, mortgage +1pp, 10Y bond +0pp, 90D bill -0.5pp floored at 0, bond fund +0pp). No source is claimed. */
+  "che": [
+    {
+      "id": "che_bond_10y",
+      "name": "Swiss Confederation Bond (10Y)",
+      "yield": 0.005,
+      "minAmount": 6200,
+      "termDays": 3650,
+      "risk": "sovereign"
+    },
+    {
+      "id": "che_bond_bill",
+      "name": "CHF Treasury Bill (90D)",
+      "yield": 0,
+      "minAmount": 3100,
+      "termDays": 90,
+      "risk": "sovereign"
+    }
+  ],
+  "swe": [
+    {
+      "id": "swe_bond_10y",
+      "name": "Swedish Government Bond (10Y)",
+      "yield": 0.025,
+      "minAmount": 35000,
+      "termDays": 3650,
+      "risk": "sovereign"
+    },
+    {
+      "id": "swe_bond_bill",
+      "name": "SEK Treasury Bill (90D)",
+      "yield": 0.02,
+      "minAmount": 17500,
+      "termDays": 90,
+      "risk": "sovereign"
+    }
+  ],
+  "tur": [
+    {
+      "id": "tur_bond_10y",
+      "name": "Turkish Government Bond (10Y)",
+      "yield": 0.4,
+      "minAmount": 52500,
+      "termDays": 3650,
+      "risk": "sovereign"
+    },
+    {
+      "id": "tur_bond_bill",
+      "name": "TRY Treasury Bill (90D)",
+      "yield": 0.395,
+      "minAmount": 26000,
       "termDays": 90,
       "risk": "sovereign"
     }
@@ -3751,6 +4049,94 @@ export const V1_INVESTMENT_PRODUCTS = {
       "minInvestment": 12000,
       "risk": "low"
     }
+  ],
+  /* Modelled rows (country-gaps-c): amounts are the deu rows scaled by the mid-salary ratio (che 85000/62000, swe 480000/62000, tur 720000/62000), rounded; rates are the 2025 POLICY_RATE_ANCHORS (che 0.5%, swe 2.5%, tur 40%) plus the deu spreads (certificate +0.5pp, personal +6pp, auto +3.5pp, mortgage +1pp, 10Y bond +0pp, 90D bill -0.5pp floored at 0, bond fund +0pp). No source is claimed. */
+  "che": [
+    {
+      "id": "che_inv_etf",
+      "name": "UBS SMI ETF",
+      "provider": "UBS",
+      "expectedReturn": 0.08,
+      "volatility": 0.16,
+      "minInvestment": 600,
+      "risk": "medium"
+    },
+    {
+      "id": "che_inv_global",
+      "name": "Vanguard FTSE All-World Accumulating",
+      "provider": "Vanguard",
+      "expectedReturn": 0.09,
+      "volatility": 0.18,
+      "minInvestment": 600,
+      "risk": "medium"
+    },
+    {
+      "id": "che_inv_bond_fund",
+      "name": "CHF Government Bond Fund",
+      "provider": "UBS",
+      "expectedReturn": 0.005,
+      "volatility": 0.05,
+      "minInvestment": 1250,
+      "risk": "low"
+    }
+  ],
+  "swe": [
+    {
+      "id": "swe_inv_etf",
+      "name": "XACT OMXS30",
+      "provider": "Handelsbanken",
+      "expectedReturn": 0.08,
+      "volatility": 0.16,
+      "minInvestment": 3500,
+      "risk": "medium"
+    },
+    {
+      "id": "swe_inv_global",
+      "name": "Vanguard FTSE All-World Accumulating",
+      "provider": "Vanguard",
+      "expectedReturn": 0.09,
+      "volatility": 0.18,
+      "minInvestment": 3500,
+      "risk": "medium"
+    },
+    {
+      "id": "swe_inv_bond_fund",
+      "name": "SEK Government Bond Fund",
+      "provider": "SEB",
+      "expectedReturn": 0.025,
+      "volatility": 0.05,
+      "minInvestment": 7000,
+      "risk": "low"
+    }
+  ],
+  "tur": [
+    {
+      "id": "tur_inv_etf",
+      "name": "BIST 30 Index Fund",
+      "provider": "İş Portföy",
+      "expectedReturn": 0.08,
+      "volatility": 0.16,
+      "minInvestment": 5250,
+      "risk": "medium"
+    },
+    {
+      "id": "tur_inv_global",
+      "name": "Vanguard FTSE All-World Accumulating",
+      "provider": "Vanguard",
+      "expectedReturn": 0.09,
+      "volatility": 0.18,
+      "minInvestment": 5250,
+      "risk": "medium"
+    },
+    {
+      "id": "tur_inv_bond_fund",
+      "name": "TRY Government Bond Fund",
+      "provider": "İş Portföy",
+      "expectedReturn": 0.4,
+      "volatility": 0.05,
+      "minInvestment": 10500,
+      "risk": "low"
+    }
   ]
 };
 export const V1_PENSION_PRODUCTS = {
@@ -4093,6 +4479,73 @@ export const V1_PENSION_PRODUCTS = {
       "provider": "PFRDA",
       "contributionRate": 0.05,
       "employerMatch": 0,
+      "retirementAge": 60,
+      "expectedReturn": 0.055,
+      "taxAdvantaged": true
+    }
+  ],
+  /* Modelled rows (country-gaps-c): amounts are the deu rows scaled by the mid-salary ratio (che 85000/62000, swe 480000/62000, tur 720000/62000), rounded; rates are the 2025 POLICY_RATE_ANCHORS (che 0.5%, swe 2.5%, tur 40%) plus the deu spreads (certificate +0.5pp, personal +6pp, auto +3.5pp, mortgage +1pp, 10Y bond +0pp, 90D bill -0.5pp floored at 0, bond fund +0pp). No source is claimed. */
+  "che": [
+    {
+      "id": "che_pen_1",
+      "name": "Säule 3a",
+      "provider": "UBS",
+      "contributionRate": 0.06,
+      "employerMatch": 0.04,
+      "retirementAge": 62,
+      "expectedReturn": 0.06,
+      "taxAdvantaged": true
+    },
+    {
+      "id": "che_pen_2",
+      "name": "Berufliche Vorsorge (BVG)",
+      "provider": "Employer",
+      "contributionRate": 0.05,
+      "employerMatch": 0.02,
+      "retirementAge": 60,
+      "expectedReturn": 0.055,
+      "taxAdvantaged": true
+    }
+  ],
+  "swe": [
+    {
+      "id": "swe_pen_1",
+      "name": "Premiepension (PPM)",
+      "provider": "Pensionsmyndigheten",
+      "contributionRate": 0.06,
+      "employerMatch": 0.04,
+      "retirementAge": 62,
+      "expectedReturn": 0.06,
+      "taxAdvantaged": true
+    },
+    {
+      "id": "swe_pen_2",
+      "name": "Tjänstepension",
+      "provider": "Alecta",
+      "contributionRate": 0.05,
+      "employerMatch": 0.02,
+      "retirementAge": 60,
+      "expectedReturn": 0.055,
+      "taxAdvantaged": true
+    }
+  ],
+  "tur": [
+    {
+      "id": "tur_pen_1",
+      "name": "Bireysel Emeklilik Sistemi (BES)",
+      "provider": "Anadolu Hayat Emeklilik",
+      "contributionRate": 0.06,
+      "employerMatch": 0.04,
+      "retirementAge": 62,
+      "expectedReturn": 0.06,
+      "taxAdvantaged": true
+    },
+    {
+      "id": "tur_pen_2",
+      "name": "Otomatik Katılım Sistemi (OKS)",
+      "provider": "Employer",
+      "contributionRate": 0.05,
+      "employerMatch": 0.02,
       "retirementAge": 60,
       "expectedReturn": 0.055,
       "taxAdvantaged": true

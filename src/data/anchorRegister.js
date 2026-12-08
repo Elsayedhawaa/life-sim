@@ -45,8 +45,9 @@ function buildRegister() {
         : 'UK filed figure converted at the 2026 rate and scaled by relative wage level; Egypt is a scaled estimate, no Egyptian turnover-per-head figure was reached',
       country === 'gbr' ? 'https://compdex.ai/sector/56102, read 4 December 2026' : null));
   }
-  out.push(entry('turnover-per-head:fallback', 'unsure', 'USA base for 13 countries with no row',
-    'only gbr/usa/egy/tur/jpn have rows; every other known country reads the USA figure through its own price index, not scaled by wage level. Unsure until each country is measured or estimated on purpose'));
+  /* Country gaps: all 18 countries now have a turnover row - gbr sourced,
+     the other 17 modelled by the same conversion + wage scaling. No known
+     country reads the USA base as local money any more. */
   out.push(entry('anchor-ceiling:gbr', 'sourced', ANCHOR_CEILING.gbr.ratio,
     'filed upper quartile over median turnover per employee', ANCHOR_CEILING.gbr.source));
   out.push(entry('anchor-ceiling:default', 'assumed', ANCHOR_CEILING_DEFAULT.ratio,
@@ -56,8 +57,9 @@ function buildRegister() {
       'judgment: no source gives heads per square metre for this trade'));
   }
   for (const [country, row] of Object.entries(SHOP_RENT_PER_M2_V782)) {
-    out.push(entry(`shop-rent-per-m2:${country}`, 'sourced', row.monthlyLocal,
-      `shop rent per square metre per month, ${row.currency} of ${row.year}`, row.source));
+    out.push(entry(`shop-rent-per-m2:${country}`,
+      row.kind === 'estimate' ? 'modelled' : 'sourced', row.monthlyLocal,
+      row.basis || `shop rent per square metre per month, ${row.currency} of ${row.year}`, row.source));
   }
   for (const [trade, row] of Object.entries(SERVES_PER_HEAD_MONTH_V822)) {
     out.push(entry(`serves-per-head:${trade}`, row.kind === 'sourced' ? 'sourced' : 'modelled',
@@ -168,18 +170,29 @@ function buildRegister() {
     'shelf prices are an estimate, no source in repo; unit costs keep retail catalogue cost ratio, goods share about 65%'));
   out.push(entry('food-coffee-counter-price', 'modelled', 'formula price',
     'sourced cafe-order row gates to lunch kitchen only; coffee counter keeps formula price, unsourced'));
-  /* Per-country gaps, measured 2026-12-08 across 13 tables x 18 countries
-     (102 of 234 cells missing). Named, not smoothed: a missing table is an
-     unsure entry, never a borrowed country dressed as data. */
+  /* Country gaps filled 2026-12-08 (existing 18 countries only). Live
+     recount at the margin-rules base found 105 missing/copied cells across
+     these tables (consultation 17, district 17, shop rent 15, property 14,
+     commercial 11, finance 18 sub-cells, yield copies 13); every one now
+     carries a modelled value derived from that country's own basket,
+     salary, coverage or policy rate, labelled modelled - never a borrowed
+     country dressed as data, and no source invented. Egypt rows unchanged. */
+  const modelledFills = [
+    ['consultation-estimate', 'sau uae gbr usa deu can aus nld fra jpn ita sgp bra ind che swe tur', 'private fee = own checkup2026, public = checkup2026 x (1-publicCoveragePct), era-shaped 1960-2026; per-anchor entries above'],
+    ['district-yield-estimate', 'sau uae gbr usa deu can aus nld fra jpn ita sgp bra ind che swe tur', 'district rows keyed by own cities, yield = own 2026 residential yield; national yield standing in for a city, not measured per district; district land price still a named gap'],
+    ['shop-rent-estimate', 'sau uae deu can aus nld fra jpn ita sgp bra ind che swe tur', 'commercial-market shop rent where the sheet has one (fra/deu/swe/jpn), else own rentStandard/50; egy/gbr/usa sourced rows unchanged'],
+    ['property-market-estimate', 'sau uae gbr deu can aus nld fra ita sgp bra che swe tur', 'estimate from own rentStandard basket + 2026 yield (90 m2 reference, sale=newBuild, construction 55% +-20%, HOA 5-15% of rent); no land price, land stays refused'],
+    ['commercial-market-estimate', 'sau uae can aus nld ita sgp bra ind che tur', 'estimated national rows: shop=rentStandard/50, office x1.1, industrial x0.4; sourced city sheets elsewhere unchanged'],
+    ['finance-products-estimate', 'che swe tur', 'certificates/loans/wallets/gov bonds/investment/pension rows estimate from own 2025 policy rate + stated spreads, amounts salary-scaled; wallet launch years TWINT 2015, Swish 2012, Papara 2016'],
+    ['residential-yield-estimate', 'deu nld fra ita che swe can sgp sau uae aus bra tur', 'copied/flat series replaced by pct=clamp(5.8+(policyRatePct-4.5)x0.5,2.8,8.0) from own policy anchors; egy/gbr/usa/jpn/ind rows unchanged, per-year entries above'],
+    ['shop-basket-estimate', 'sau uae can aus nld fra ita sgp bra che swe tur', 'basket = own monthlyBasket2026.foodAdult/14; six stated baskets (usa/deu/gbr/ind/jpn/egy) kept exact'],
+  ];
+  for (const [table, countries, basis] of modelledFills) {
+    out.push(entry(`country-fill:${table}`, 'modelled', countries, basis));
+  }
   const gaps = [
-    ['consultation-anchors', 'sau uae gbr usa deu can aus nld fra jpn ita sgp bra ind che swe tur', 'consultation anchors are Egypt-only; other countries fall back to their own checkup price x1.65 / public coverage formula'],
-    ['district-rows', 'sau uae gbr usa deu can aus nld fra jpn ita sgp bra ind che swe tur', 'district rows are Egypt-only (5 districts); elsewhere district lookup returns null'],
-    ['sourced-shop-rent', 'sau uae deu can aus nld fra jpn ita sgp bra ind che swe tur', 'sourced shop rent per m2 exists only for egy/gbr/usa; elsewhere the implied ceiling returns null'],
-    ['property-market', 'sau uae gbr deu can aus nld fra ita sgp bra che swe tur', 'property market rows only for egy/usa/jpn/ind; elsewhere getMarket returns null'],
-    ['commercial-market', 'sau uae can aus nld ita sgp bra ind che tur', 'no commercial shop rent row; a labelled USD baseline estimate is charged instead'],
-    ['finance-products', 'che swe tur', 'missing from certificates, loans, digital wallets, gov bonds, investment and pension tables (18 sub-cells); product lists are empty, no fallback country'],
-    ['wedding-venue-prices', 'all 18 countries', 'every venue price leaf is estimated, none sourced; sau and uae leaves are identical copies'],
-    ['residential-yield-copies', 'deu nld fra ita che swe can sgp sau uae aus bra tur', 'yield series copied from another country or flat 6% fallback; only gbr/usa/jpn/ind have any measured anchor'],
+    ['wedding-venue-prices', 'all 18 countries', 'every venue price leaf is estimated, none sourced; uae leaves scaled from sau by basket ratio 7800/4800=1.625, flat engine profiles already differ'],
+    ['district-land-price', 'sau uae gbr usa deu can aus nld fra jpn ita sgp bra ind che swe tur', 'no district land price estimated - a general derivation is not a land price, so land stays refused outside sourced rows'],
   ];
   for (const [table, countries, basis] of gaps) {
     out.push(entry(`country-gap:${table}`, 'unsure', countries, basis));

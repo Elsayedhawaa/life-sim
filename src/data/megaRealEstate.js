@@ -7125,7 +7125,8 @@ export function landNativeValueNow(S, land) {
   if (!land) return 0;
   const plot = LAND_PLOTS.find(l => l.id === land.catalogId);
   const area = Number(land.areaM2) || Number(plot && plot.minArea) || 0;
-  const country = (plot && plot.country) || land.country || (S && S.country) || 'usa';
+  /* Save-compat named gap: a deed with no country anywhere (old save) is a missing country, not a USA plot. */
+  const country = (plot && plot.country) || land.country || (S && S.country) || missingCountry();
   /* v902 - THE MARKET TABLE IS THE WRITER WHERE IT HAS THIS PLOT'S OWN ROW. A catalogue row that carries a district key
      reads the listing row for that district (dated asking prices, live 2 Dec 2026) instead of the derived share of the
      built rate. A row with no key, or a key whose district has no row of its own, keeps the derived figure and the card
@@ -7160,7 +7161,8 @@ export function landPriceIsEstimate(plot, year) {
 export function setLandValueLocal(S, land) {
   if (!land || typeof land !== 'object') return 0;
   const native = landNativeValueNow(S, land);
-  const from = land.country || (S && S.country) || 'usa';
+  /* Save-compat named gap: as above, a deed with no country is not converted from US dollars. */
+  const from = land.country || (S && S.country) || missingCountry();
   const to = (S && S.country) || from;
   const local = Math.round(convertCurrency(native, from, to, (S && S.year) || 2026));
   land.nativeValue = native;

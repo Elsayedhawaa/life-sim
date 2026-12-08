@@ -32,8 +32,22 @@ const PASSPORT_SPECS = {
   jpn: { cover: '#8A1C22', authority: 'MINISTRY OF FOREIGN AFFAIRS',  visaFree: 194, coat: 'chrysanthemum' },
   sgp: { cover: '#B02E24', authority: 'ICA · SINGAPORE',              visaFree: 195, coat: 'crest' },
   bra: { cover: '#1B3B61', authority: 'POLÍCIA FEDERAL · BRASÍLIA',   visaFree: 173, coat: 'crest' },
-  ind: { cover: '#1A2A3E', authority: 'REPUBLIC OF INDIA · MEA',      visaFree: 62,  coat: 'pillar' }
+  ind: { cover: '#1A2A3E', authority: 'REPUBLIC OF INDIA · MEA',      visaFree: 62,  coat: 'pillar' },
+  /* Modelled rows (country-gaps-c): cover colours are the real passport colours
+     (Swiss red, Swedish and Turkish burgundy); visaFree counts are modelled
+     round figures, no source is claimed. */
+  che: { cover: '#C8102E', authority: 'FEDPOL · BERN',                visaFree: 190, coat: 'cross' },
+  swe: { cover: '#681D2B', authority: 'POLISEN · STOCKHOLM',          visaFree: 190, coat: 'crown' },
+  tur: { cover: '#681D2B', authority: 'NÜFUS VE VATANDAŞLIK · ANKARA', visaFree: 115, coat: 'crescent' }
 };
+
+/* Named gap: a passport record whose country has no spec (a stale save code)
+   renders as a plain generic booklet, never as a USA passport. All 18 known
+   countries have their own row above. */
+const PASSPORT_SPEC_UNKNOWN = { cover: '#3A3A3A', authority: 'PASSPORT OFFICE', visaFree: 0, coat: 'crest' };
+function passportSpecFor(country) {
+  return PASSPORT_SPECS[country] || PASSPORT_SPEC_UNKNOWN;
+}
 
 const AIRPORT_CODES = {
   egy: 'CAI · CAIRO INTL',
@@ -50,7 +64,10 @@ const AIRPORT_CODES = {
   jpn: 'HND · TOKYO HANEDA',
   sgp: 'SIN · CHANGI',
   bra: 'GRU · SÃO PAULO',
-  ind: 'DEL · INDIRA GANDHI'
+  ind: 'DEL · INDIRA GANDHI',
+  che: 'ZRH · ZÜRICH',
+  swe: 'ARN · STOCKHOLM ARLANDA',
+  tur: 'IST · ISTANBUL'
 };
 
 function esc(s) {
@@ -77,6 +94,29 @@ function renderGoldCoatOfArmsSvg(coat = 'eagle') {
           const a = (i / 12) * Math.PI * 2;
           return `<line x1="24" y1="24" x2="${(24 + Math.cos(a) * 14).toFixed(1)}" y2="${(24 + Math.sin(a) * 14).toFixed(1)}" stroke="${gold}" stroke-width="1.3"/>`;
         }).join('')}
+      </svg>
+    `;
+  }
+  if (coat === 'cross') {
+    return `
+      <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true">
+        <path d="M20,8 L28,8 L28,20 L40,20 L40,28 L28,28 L28,40 L20,40 L20,28 L8,28 L8,20 L20,20 Z" fill="none" stroke="${gold}" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>
+    `;
+  }
+  if (coat === 'crescent') {
+    return `
+      <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true">
+        <path d="M32,8 A17,17 0 1,0 32,40 A13.5,13.5 0 1,1 32,8 Z" fill="none" stroke="${gold}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M36,19 L37.6,23 L42,23.2 L38.6,25.8 L39.7,30 L36,27.4 L32.3,30 L33.4,25.8 L30,23.2 L34.4,23 Z" fill="${gold}"/>
+      </svg>
+    `;
+  }
+  if (coat === 'crown') {
+    return `
+      <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true">
+        <path d="M8,34 L12,16 L20,26 L24,12 L28,26 L36,16 L40,34 Z" fill="none" stroke="${gold}" stroke-width="1.8" stroke-linejoin="round"/>
+        <line x1="9" y1="39" x2="39" y2="39" stroke="${gold}" stroke-width="2" stroke-linecap="round"/>
       </svg>
     `;
   }
@@ -152,7 +192,7 @@ export function renderPassportVisualHtml(S) {
     .map(c => getCountry(c).name).join(', ');
   const booklets = passports.map(pp => {
     const passCountry = getCountry(pp.country);
-    const spec = PASSPORT_SPECS[pp.country] || PASSPORT_SPECS.usa;
+    const spec = passportSpecFor(pp.country);
     const expired = Number(pp.expiresYear) > 0 && pp.expiresYear <= S.year;
     let coverColor = spec.cover;
     if (pp.country === 'gbr' && pp.issuedYear < 2020) coverColor = '#681D2B';
@@ -322,7 +362,7 @@ export function renderPassportDocumentHtml(S) {
 
   const spreads = passports.map((pp, pIdx) => {
     const passCountry = getCountry(pp.country);
-    const spec = PASSPORT_SPECS[pp.country] || PASSPORT_SPECS.usa;
+    const spec = passportSpecFor(pp.country);
     const expired = Number(pp.expiresYear) > 0 && pp.expiresYear <= S.year;
     let coverColor = spec.cover;
     if (pp.country === 'gbr' && pp.issuedYear < 2020) {

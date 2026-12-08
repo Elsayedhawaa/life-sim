@@ -6,6 +6,7 @@
    (Banque Misr, per the brief), Visa Infinite 2003, Mastercard World Elite 2006.
    Chase Freedom Unlimited 2016 (the plain Chase Freedom of 2009 is a different card, so it is not shown before 2016). Europe first-card year 1970 is tuning: Eurocard dates to 1964 and Sweden had a card system from 1962.
    TUNING ("safe later year"): every other year below is a deliberately late estimate, never earlier than the product plausibly existed. */
+import { unknownCountryStrict, warnUnknownCountryOnce } from './countries.js';
 export const CARD_COUNTRY_FIRST = { usa: 1958, gbr: 1966, can: 1968, fra: 1967, jpn: 1961, aus: 1974, deu: 1970, ita: 1970, nld: 1970, sgp: 1980, bra: 1990, ind: 1995, che: 1970, swe: 1970, tur: 1990, egy: 1992, sau: 1995, uae: 1995 };
 export const CARD_TIER_FIRST = { classic: 0, gold: 1985, platinum: 1990, infinite: 2003, islamic: 1995 };
 export const CARD_AVAILABLE_FROM = {
@@ -25,8 +26,21 @@ export const CARD_AVAILABLE_FROM = {
   ind_card_classic: 2012, ind_card_gold: 2019, ind_card_platinum: 2015,
   ubs_classic: 1990, zkb_gold: 1995, seb_classic: 1990, handelsbanken_gold: 1995, garanti_bonus: 1995, isbank_maximum_gold: 1998
 };
+/* Named gap: every one of the 18 countries has a CARD_COUNTRY_FIRST row and a
+   V1_CREDIT_CARDS list, so an unknown code is a bug or a stale save, never a
+   reason to offer USA cards. Strict outside the browser; in play no card is
+   offered for that country and the warning names the code once. */
+function cardCountryFirst(country) {
+  const first = CARD_COUNTRY_FIRST[country];
+  if (first != null) return first;
+  if (unknownCountryStrict()) throw new Error(`cardEra: no card-era row for country code "${country}".`);
+  warnUnknownCountryOnce(String(country || ''), `cardEra: no card-era row for country code "${country}": offering no cards there, but this is a bug.`);
+  return null;
+}
 export function cardFirstYear(spec, country) {
-  return Math.max(CARD_COUNTRY_FIRST[country] || CARD_COUNTRY_FIRST.usa, CARD_TIER_FIRST[spec.tier] || 0, CARD_AVAILABLE_FROM[spec.id] ?? 9999);
+  const first = cardCountryFirst(country);
+  if (first == null) return 9999;
+  return Math.max(first, CARD_TIER_FIRST[spec.tier] || 0, CARD_AVAILABLE_FROM[spec.id] ?? 9999);
 }
 /* generic era-true Classic / Gold rows stand in until a named product of that tier exists (design call: limits and APR copy the country's own classic or gold spec; no cashback, since rewards cards came later) */
 function generic(base, tier, country) {
@@ -36,8 +50,9 @@ function generic(base, tier, country) {
 export function cardsOnOffer(S, catalogs) {
   const country = S.country;
   const year = S.year;
-  const all = catalogs[country] || catalogs.usa || [];
-  const first = CARD_COUNTRY_FIRST[country] || CARD_COUNTRY_FIRST.usa;
+  const first = cardCountryFirst(country);
+  if (first == null) return [];
+  const all = catalogs[country] || [];
   if (year < first) return [];
   const named = all.filter(c => year >= cardFirstYear(c, country));
   const out = named.slice();

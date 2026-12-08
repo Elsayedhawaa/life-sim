@@ -30,8 +30,10 @@ const straight = (y) => Math.round(10 + (400 - 10) * (y - 1997) / (2024 - 1997))
 assert.notEqual(consultationFeeLocal('egy', 2005), straight(2005), 'the curve is shaped by prices, not drawn straight');
 assert.ok(/consumer price index/.test(consultationBasis('egy', 2005)), 'the card says what moved it');
 
-/* a country with no anchors has no fee here, and keeps the old path */
-assert.equal(consultationFeeLocal('gbr', 1997), null, 'no anchors outside Egypt');
+/* country gaps A: every country has modelled anchors from its own
+   healthcare row; Egypt's sourced anchors above are untouched */
+assert.equal(consultationFeeLocal('gbr', 2026), 180, 'gbr modelled private fee is its own checkup2026');
+assert.ok(consultationFeeLocal('gbr', 1997) > 0 && consultationFeeLocal('gbr', 1997) < 180, 'gbr 1997 fee is era-shaped, not 2026 nominal');
 
 /* what the player is charged */
 const at = (year, sector, country = 'egy') => {
@@ -50,10 +52,10 @@ assert.equal(publicConsultationFeeLocal('egy', 1997), 1, '1997 public ticket: 1 
 assert.equal(publicConsultationFeeLocal('egy', 2024), 15, '2024 public clinic fee for a GP: 15 EGP');
 assert.equal(publicConsultationFeeLocal('egy', 2026), 15, 'the 2024 GP figure is carried into 2026');
 assert.ok(publicConsultationFeeLocal('egy', 1997) < consultationFeeLocal('egy', 1997) / 5, 'the state ticket is far below a private fee in 1997');
-assert.equal(publicConsultationFeeLocal('gbr', 1997), null, 'no public anchors outside Egypt, so the old coverage formula stays there');
+assert.equal(publicConsultationFeeLocal('gbr', 2026), 14, 'gbr modelled public fee is checkup2026 x (1 - coverage), era-rounded');
 
 /* the check-up constant is still the check-up price, and a minor still pays nothing */
 const kid = createNewLifeState({ country: 'egy', seed: 9 }); ensureExtendedState(kid);
 kid.year = 1997; kid.month = 4; kid.player.age = 12; kid.money.cash = 1e6;
 const before = kid.money.cash; visitHospitalCheckup(kid, 'private'); assert.equal(before - kid.money.cash, 0, 'a minor pays nothing');
-console.log('v670 consultation fee: 10 in 1997, 400 in 2024, 500 in 2026, CPI-shaped between, old path kept outside Egypt');
+console.log('v670 consultation fee: 10 in 1997, 400 in 2024, 500 in 2026, CPI-shaped between, modelled anchors outside Egypt');

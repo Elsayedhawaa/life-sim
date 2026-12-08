@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { employerCandidates, getMergedCareerTracks, listAvailableJobs } from '../src/systems/careerEducationEngine.js';
 import { EMPLOYER_FOUNDED, employerFoundedYear, employerDisplayName } from '../src/data/employerFounded.js';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { employerSeedMap } from '../src/systems/npcCompanies.js';
 
 const COUNTRIES = ['usa', 'egy', 'gbr', 'deu', 'sau', 'uae', 'can', 'aus', 'nld', 'fra', 'jpn', 'ita', 'sgp', 'bra', 'ind', 'che', 'swe', 'tur'];
 function candidatesIn(year) {
@@ -12,6 +13,11 @@ function candidatesIn(year) {
   return all;
 }
 const modern = candidatesIn(2026);
+/* country-gaps-d: a founding row gates two pool sources, employerCandidates and employerSeedMap.
+   Some pool names (engineering-list firms the candidate name filter drops, V1 sectors no track maps
+   to) are seeded into the NPC roster but never offered as candidates, so reachability in 2026 is
+   checked against both sources. The before-year probes below are unchanged. */
+for (const c of COUNTRIES) for (const n of Object.keys(employerSeedMap(c, 2026))) modern.add(employerDisplayName(n, 2026));
 assert.equal(new Set(EMPLOYER_FOUNDED.map(r => r[0])).size, EMPLOYER_FOUNDED.length, 'no duplicate rows');
 const bad = [];
 for (const [name, year] of EMPLOYER_FOUNDED) {
@@ -92,8 +98,12 @@ const jobsIn = (c, y) => { const S = createNewLifeState({ seed: 3, country: c, b
    has no other pharmacy employer to hold that row: egy 55->54 (Ibnsina Pharma, founded 2001), sau 48->47 (Nahdi Medical, 1986),
    sgp 24->23 (MSD Singapore, 1993), uae 34->33 (Julphar, 1980). The same gate swaps the employer in sau 1995, uae 1995, aus 1978 and
    aus 1995 without changing those counts, and nothing at 2010 or 2026 moves. No other row left any board. */
+/* country-gaps-d lowered one floor by one: aus 1978 36->35. The one row that left is the finance row at
+   NAB: National Australia Bank was formed by merger in 1982, so it is gated out of the 1978 board, and
+   the finance row lands on a bank the banking row already lists, so the one-role-one-row rule hides the
+   twin. No other floor cell moved (all 72 recounted). */
 const floors = { usa: [53, 61, 64, 73], egy: [54, 60, 68, 76], gbr: [50, 57, 61, 69], deu: [42, 46, 52, 59], jpn: [24, 26, 31, 38], ind: [36, 41, 45, 52],
-  sau: [47, 56, 64, 72], can: [42, 48, 53, 60], aus: [36, 39, 44, 51], nld: [22, 25, 31, 38], fra: [24, 26, 30, 38], ita: [23, 27, 31, 39], sgp: [23, 26, 30, 37], bra: [23, 25, 30, 38], che: [12, 15, 16, 16],
+  sau: [47, 56, 64, 72], can: [42, 48, 53, 60], aus: [35, 39, 44, 51], nld: [22, 25, 31, 38], fra: [24, 26, 30, 38], ita: [23, 27, 31, 39], sgp: [23, 26, 30, 37], bra: [23, 25, 30, 38], che: [12, 15, 16, 16],
   swe: [10, 11, 19, 23], tur: [9, 10, 11, 12], uae: [33, 44, 53, 61] };
 for (const [c, f] of Object.entries(floors)) [1978, 1995, 2010, 2026].forEach((y, i) => assert.ok(jobsIn(c, y).length >= f[i], `${c} ${y} list shrank below ${f[i]}`));
 console.log('w429 ok');

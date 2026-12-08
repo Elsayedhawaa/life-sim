@@ -32,7 +32,7 @@ import{facilityBackOfficeRent}from '../data/facilityBackOfficeRents.js';
 
 import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/schema.js';
 import { ownerRotaMinutes } from './businessCapacity.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, COUNTRIES, unknownCountryStrict } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict, commercialFor, eraFactor, shopRentFor } from '../data/propertyMarket.js';
@@ -845,8 +845,10 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
        silent. Fourteen countries have no sourced rent for some use, and a player there is better served by a playable number
        that says what it is than by a locked door. So the row keeps the converted baseline and its basis names the country,
        the use, and what would replace it. Nothing here pretends to be a survey. */
-       rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate ? rate.source : `BASELINE ESTIMATE: ${countryNameInSentence(countryId)} has no sourced ${USE_WORD[fam.use] || fam.use} rent per square metre, so this figure is our own baseline converted at today's rate and it is not a survey. A published asking rent per square metre for ${USE_WORD[fam.use] || fam.use} in ${countryNameInSentence(countryId)} is what would replace it.`),
-       rentSourced: !!(backRow || rate),
+       rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate && rate.basis !== 'modelled' ? rate.source : `BASELINE ESTIMATE: ${countryNameInSentence(countryId)} has no sourced ${USE_WORD[fam.use] || fam.use} rent per square metre, so this figure is an estimate from its own standard home rent and it is not a survey. A published asking rent per square metre for ${USE_WORD[fam.use] || fam.use} in ${countryNameInSentence(countryId)} is what would replace it.`),
+       /* Country gaps: a modelled national commercial row is not sourced,
+          however playable; only a sourced row sets this flag. */
+       rentSourced: !!(backRow || (rate && rate.basis !== 'modelled')),
         rentDistrictFallback: fam.use === 'shop' ? !ownRentRow : undefined,
         rentDistrictRow: ownRentRow ? { place: ownRentRow.place, low: rate.low, high: rate.high, date: ownRentRow.date, source: ownRentRow.source } : undefined,
         monthlyRentLocal: Math.round(convertCurrency(rentLocal, countryId, figuresCurrency, S.year)),
@@ -1564,6 +1566,23 @@ export function isCounterTrade(typeId) {
 export const SHOP_TRADING_V780 = { hoursPerDay: 11, daysPerWeek: 7, contractedHoursPerWeek: 38 };
 export const SHOP_SERVICE_MINUTES_V780 = { retail_shop: 3, bookstore: 4, supermarket: 3 };
 export const SHOP_BASKET_V780 = { usa: 30, deu: 30, gbr: 25, ind: 800, jpn: 3000, egy: 400 };
+/* Country gaps A: the other 12 countries read the USA basket (30) as if it
+   were local money - 30 TRY or 30 SEK a visit. One simple modelled rule
+   fills them from the country's own monthly basket, labelled modelled:
+   basket = monthlyBasket2026.foodAdult / 14. Against the six stated rows
+   that rule reads usa 37/30, deu 28/30, gbr 24/25, ind 679/800, jpn
+   3,714/3,000, egy 250/400 - roughly the stated figures, Egypt the outlier -
+   and the six stated rows are kept exact, not regenerated. */
+export const SHOP_BASKET_BASIS_V780 = {};
+for (const countryId of Object.keys(SHOP_BASKET_V780)) {
+  SHOP_BASKET_BASIS_V780[countryId] = { kind: 'stated', basis: 'stated basket, not sourced (v780)' };
+}
+for (const [countryId, country] of Object.entries(COUNTRIES)) {
+  if (SHOP_BASKET_V780[countryId] != null) continue;
+  SHOP_BASKET_V780[countryId] = Math.round(country.monthlyBasket2026.foodAdult / 14);
+  SHOP_BASKET_BASIS_V780[countryId] = { kind: 'estimate',
+    basis: `estimate: own monthlyBasket2026.foodAdult (${country.monthlyBasket2026.foodAdult} ${country.currency}) / 14` };
+}
 export const SHOP_PAYROLL_TRADES_V780 = new Set(['retail_shop', 'bookstore', 'supermarket']);
 export function shopPayrollV780(typeId, country, monthlyRev) {
   const trade = String(typeId || '');
@@ -1571,7 +1590,16 @@ export function shopPayrollV780(typeId, country, monthlyRev) {
   const rev = Number(monthlyRev) || 0;
   if (!(rev > 0)) return null;
   const minutes = SHOP_SERVICE_MINUTES_V780[trade] ?? 12;
-  const basket = SHOP_BASKET_V780[String(country || '')] || SHOP_BASKET_V780.usa;
+  /* An unknown country is a named gap, not the USA basket: strict mode
+     throws, and in play the function answers null, which every caller
+     already handles (they all check the result before reading it). */
+  const basket = SHOP_BASKET_V780[String(country || '')];
+  if (!(basket > 0)) {
+    if (unknownCountryStrict()) {
+      throw new Error(`shopPayrollV780: no shop basket for unknown country code "${country}".`);
+    }
+    return null;
+  }
   const visitsPerDay = (rev / DAYS_PER_MONTH) / basket;
   const serverHoursPerDay = visitsPerDay * minutes / 60;
   const serving = Math.max(1, Math.ceil(serverHoursPerDay / SHOP_TRADING_V780.hoursPerDay));

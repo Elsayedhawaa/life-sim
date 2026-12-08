@@ -12,7 +12,7 @@ import {chargeFamilyEducation} from './educationFunding.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { buildSettleScene } from './commute.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, createPerson, getCoupleForSpouse, ensureExtendedState } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, unknownCountryStrict, warnUnknownCountryOnce } from '../data/countries.js';
 import { convertCurrency, eraSalary, eraLocalCost } from '../data/economy.js';
 import { getUniversitiesFor, CAREER_TRACKS } from '../data/institutions.js';
 import {
@@ -1283,13 +1283,20 @@ export function consularVisasForYear(year) {
 const STAY_DAYS = { schengen_c: 30, us_b1b2: 30, uk_visitor: 30, can_trv: 30, jpn_evisa: 30 };
 export const SPONSOR_ROUTES = new Set(['schengen_c', 'uk_visitor', 'us_b1b2', 'can_trv']);
 export function consularTripFunds(S, spec) {
-  const dest = (spec.covers && spec.covers[0]) || 'usa';
+  /* Named gap: every consular spec covers at least one country, so a spec
+     with no destination is a bug, not a trip to the USA. Strict outside the
+     browser; in play the generic daily figure below keeps the desk alive. */
+  const dest = (spec.covers && spec.covers[0]) || null;
+  if (!dest) {
+    if (unknownCountryStrict()) throw new Error(`consularTripFunds: visa spec "${spec && spec.id}" covers no country.`);
+    warnUnknownCountryOnce(String((spec && spec.id) || ''), `consularTripFunds: visa spec "${spec && spec.id}" covers no country: pricing a generic stay so play keeps running, but this is a bug.`);
+  }
   const days = STAY_DAYS[spec.id] || 30;
   const oneWay = Math.max(1, Math.round(convertCurrency(110, 'usa', S.country, S.year)));
-  const basket = (getCountry(dest) || {}).monthlyBasket2026 || {};
+  const basket = dest ? ((getCountry(dest) || {}).monthlyBasket2026 || {}) : {};
   const dailyDest = Math.max(1, Math.round(((Number(basket.foodAdult) || 3000) + (Number(basket.transport) || 1000)) / 30));
   let daily;
-  try { daily = Math.max(1, Math.round(convertCurrency(dailyDest, dest, S.country, S.year))); }
+  try { daily = dest ? Math.max(1, Math.round(convertCurrency(dailyDest, dest, S.country, S.year))) : Math.max(1, Math.round(convertCurrency(60, 'usa', S.country, S.year))); }
   catch (e) { daily = Math.max(1, Math.round(convertCurrency(60, 'usa', S.country, S.year))); }
   return { days, oneWay, daily, total: oneWay * 2 + daily * days };
 }

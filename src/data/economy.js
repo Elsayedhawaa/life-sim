@@ -406,8 +406,25 @@ function post2026Glide(valueAt2026, recentAnnualPct, year, longRunPct = 2.0) {
 
 /* Precompute cumulative CPI index tables (2026 = 1.000000) for O(1) lookups */
 const CPI_INDEX_CACHE = {};
+/* Named gap: the economy tables below (WDI CPI, real wage, tax, overtime,
+   vacation, notice/severance, contract, pension share) each carry all 18
+   countries, so a missing row is a wrong code, not a reason to read the USA
+   row silently. A missing code keeps the pricedCountryId rule (the game
+   reads it before a country is chosen); a wrong code is strict outside the
+   browser and warns once in play, where the USA row keeps the screen alive. */
+function economyRow(table, countryId, tableName) {
+  const row = table[countryId];
+  if (row != null) return row;
+  const key = countryId == null ? '' : String(countryId).toLowerCase();
+  if (!key) return table.usa;
+  if (unknownCountryStrict()) {
+    throw new Error(`${tableName}: no row for country code "${countryId}". Reading the USA row would price the wrong country and hide the mistake.`);
+  }
+  warnUnknownCountryOnce(key, `${tableName}: no row for country code "${countryId}": reading the USA row so play keeps running, but this is a bug.`);
+  return table.usa;
+}
 function getCpiTable(countryId) {
-  const cid = WDI_CPI_SERIES[countryId] ? countryId : 'usa';
+  const cid = WDI_CPI_SERIES[countryId] ? countryId : (economyRow(WDI_CPI_SERIES, countryId, 'WDI_CPI_SERIES'), 'usa');
   if (CPI_INDEX_CACHE[cid]) return CPI_INDEX_CACHE[cid];
   const s = WDI_CPI_SERIES[cid];
   const rawIndex = { [s.firstYear]: 1.0 };
@@ -601,7 +618,7 @@ export function convertCurrency(amount, fromCountryId, toCountryId, year = REFER
 export function wageFactor(countryId, year) {
   const y = Number(year) || REFERENCE_YEAR;
   const pFactor = priceFactor(countryId, y);
-  const rwPoints = REAL_WAGE_RATIO[countryId] || REAL_WAGE_RATIO.usa;
+  const rwPoints = economyRow(REAL_WAGE_RATIO, countryId, 'REAL_WAGE_RATIO');
   const rw = y <= REFERENCE_YEAR
     ? interpolateCurve(rwPoints, y)
     : 1.0 * Math.pow(1.006, Math.min(80, y - REFERENCE_YEAR));
@@ -1034,7 +1051,7 @@ export const OVERTIME_RULES = {
 };
 
 export function overtimeRuleFor(countryId) {
-  return OVERTIME_RULES[countryId] || OVERTIME_RULES.usa;
+  return economyRow(OVERTIME_RULES, countryId, 'OVERTIME_RULES');
 }
 
 /* Gross overtime pay for one month of overtime work: the extra hours are
@@ -1075,7 +1092,7 @@ export const VACATION_RULES = {
 };
 
 export function vacationRuleFor(countryId) {
-  return VACATION_RULES[countryId] || VACATION_RULES.usa;
+  return economyRow(VACATION_RULES, countryId, 'VACATION_RULES');
 }
 
 /* THE single source for the vacation balance: the contract display, the
@@ -1256,7 +1273,7 @@ export function unemploymentBenefitFor(countryId) {
 }
 
 export function noticeAndSeveranceFor(countryId, yearsService = 0) {
-  const rule = NOTICE_SEVERANCE_RULES[countryId] || NOTICE_SEVERANCE_RULES.usa;
+  const rule = economyRow(NOTICE_SEVERANCE_RULES, countryId, 'NOTICE_SEVERANCE_RULES');
   const severanceMonths = Math.min(rule.severanceCapMonths, Math.round(yearsService * rule.severanceMonthsPerYear * 10) / 10);
   return { noticeMonths: rule.noticeMonths, severanceMonths, source: rule.source, note: rule.note };
 }
@@ -1421,7 +1438,7 @@ export function computeMonthlyNetPay(monthlyGross, countryId, year = REFERENCE_Y
   if (countryId === 'egy' && egyptWageSchedule1994Applies(year) && !(options && options.profitTax)) return computeEgyptWageTax1994(gross, year, isCitizenOrPR, household || {});
   if (countryId === 'egy' && egyptWageSchedule91Applies(year) && !(options && options.profitTax)) return computeEgyptWageTax91(gross, year, isCitizenOrPR, household);
 
-  const prof = TAX_PROFILES[countryId] || TAX_PROFILES.usa;
+  const prof = economyRow(TAX_PROFILES, countryId, 'TAX_PROFILES');
   const annualGross = gross * 12;
   const scale = Math.max(0.0001, wageFactor(countryId, year));
   /* A business profit is not a wage: it gets the personal exemption before the bands, and no social insurance (v674i, on the ruling that
@@ -1499,7 +1516,7 @@ export function isNoPersonalIncomeTaxCountry(countryId) {
 /* Plain-words reason for a month with no income tax due. Never returns a
    "tax-free jurisdiction" claim for a country that taxes income. */
 export function incomeTaxNote(countryId) {
-  const prof = TAX_PROFILES[countryId] || TAX_PROFILES.usa;
+  const prof = economyRow(TAX_PROFILES, countryId, 'TAX_PROFILES');
   const cur = countryId === 'egy' ? 'EGP' : (countryId === 'gbr' ? '£' : countryId === 'usa' ? '$' : '');
   if (isNoPersonalIncomeTaxCountry(countryId)) {
     return `No personal income tax here, salaries are not taxed in ${countryId === 'uae' ? 'the UAE' : countryId === 'sau' ? 'Saudi Arabia' : 'this country'}.`;
@@ -1546,13 +1563,13 @@ export const CONTRACT_RULES = {
 };
 
 export function contractRuleFor(countryId) {
-  return CONTRACT_RULES[countryId] || CONTRACT_RULES.usa;
+  return economyRow(CONTRACT_RULES, countryId, 'CONTRACT_RULES');
 }
-/* era-c1 0045: THE STATUTORY WEEK IS NOT OPTIONAL. contractRuleFor falls back to the USA for a country it does not know, so a
+/* era-c1 0045: THE STATUTORY WEEK IS NOT OPTIONAL. contractRuleFor used to fall back to the USA for a country it does not know, so a
    country added without a row here would have printed a 40-hour week, which is exactly the office cap, and would have priced
    the stress maths off the USA's standard week, both silently. This accessor is the loud one: the week is read through it
-   wherever the hours on a listing or the month's stress depend on it. contractRuleFor keeps its fallback for the other
-   callers, so the payslip and the probation lines behave as before. */
+   wherever the hours on a listing or the month's stress depend on it. contractRuleFor now reads economyRow (strict outside
+   the browser, warned USA row in play), so the payslip and the probation lines behave as before for the 18 known countries. */
 export function statutoryWeekFor(countryId) {
   const rule = CONTRACT_RULES[countryId];
   if (!rule) throw new Error('statutoryWeekFor: no contract rules for country ' + countryId);
@@ -1588,7 +1605,7 @@ const PENSION_SHARE_OF_SOCIAL = {
 };
 
 export function pensionShareFor(countryId, isCitizenOrPR = true) {
-  const s = PENSION_SHARE_OF_SOCIAL[countryId] || PENSION_SHARE_OF_SOCIAL.usa;
+  const s = economyRow(PENSION_SHARE_OF_SOCIAL, countryId, 'PENSION_SHARE_OF_SOCIAL');
   return { share: isCitizenOrPR ? s.citizen : s.expat, modelled: s.modelled };
 }
 
