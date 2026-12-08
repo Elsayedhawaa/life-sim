@@ -38,6 +38,8 @@ const warned=id=>{const bp=findVentureRow(S,id);const ev=evaluateBusinessLaunch(
    manager), software_studio -18,284, salon -8,505, gym -12,418.
    Cafe (+9,946) and restaurant (+1,351) now settle profitable and stay quiet, so they leave the warns list;
    the warning agrees with the settled month on every row above. */
-for(const id of['dental_clinic','law_firm','mobile_shop','tutoring_center','car_wash','community_pharmacy','logistics'])assert.equal(warned(id),false,id+' settles profitable, so no loss-risk warning');
-for(const id of['software_studio','salon','gym','bookstore'])assert.equal(warned(id),true,id+' settles at a loss, so it warns');
+/* Margin rules re-cut: bookstore manager-run month now settles profitable (working-head manager on entry-tier wage,
+   one fewer duplicate hand), so it moves to the quiet list; warning follows the settled month. */
+for(const id of['dental_clinic','law_firm','mobile_shop','tutoring_center','car_wash','community_pharmacy','logistics','bookstore'])assert.equal(warned(id),false,id+' settles profitable, so no loss-risk warning');
+for(const id of['software_studio','salon','gym'])assert.equal(warned(id),true,id+' settles at a loss, so it warns');
 console.log('ok v221 viability calibration');

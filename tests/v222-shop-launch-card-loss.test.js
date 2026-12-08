@@ -15,8 +15,9 @@ const card = (cc, id, ui = {}) => {
 };
 /* v656: this test pins how a LOSS month prints, so its fixture has to be a shop that loses. A USA cafe was one at the old level (-21,337 on the card);
    at the sourced turnover per head it is +2,549, so the fixture is now the Egyptian salon (-56,351 on the card before and after, unaffected by the level change). The pinned layout is unchanged. */
-/* Phase 2 crew/wages: the Egypt salon now makes money (+15,851 first month), so the loss fixture is the retail shop. */
-for (const [cc, id] of [['egy', 'retail_shop']]) {
+/* Phase 2 crew/wages: the Egypt salon now makes money, so the loss fixture was the retail shop. Margin rules: Egypt
+   retail_shop now settles profitable on its own catalogue/door anchor, so the loss fixture is Egypt ecommerce. */
+for (const [cc, id] of [['egy', 'ecommerce']]) {
   const { html, text } = card(cc, id);
   /* the month section's bottom line is the "A month" row (v223: every shop card prints the settle's layout, the old "Profit" row belonged to the estimate fallback) */
   const aMonth = [...text.matchAll(/First month\s+([−-][\d,]+) /g)];

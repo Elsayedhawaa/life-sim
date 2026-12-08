@@ -23,6 +23,7 @@ import { ITEMS_PER_SQM_PER_DAY } from './shopVolume.js';
 import { CONSULTATION_ANCHORS, PUBLIC_CONSULTATION_ANCHORS } from './consultationFees.js';
 import { RESIDENTIAL_YIELD_ANCHORS } from './residentialYields.js';
 import { POLICY_RATE_ANCHORS } from './worldEvents.js';
+import { MARGIN_BANDS, LABOUR_SHARE, CONSTRUCTION_MARKUP } from './marginRules.js';
 
 const entry = (id, label, value, basis, source = null) => ({ id, label, value, basis, source });
 
@@ -155,6 +156,18 @@ function buildRegister() {
         'listed as having no item catalogue; its anchor basis is not established in the code'));
     }
   }
+  /* Margin rules (Elsayed, 8 Dec 2026): real rules, suitable for a game. */
+  for (const [kind, band] of Object.entries(MARGIN_BANDS)) {
+    out.push(entry(`margin-band:${kind}`, 'modelled', `${band.lo}-${band.hi}`, band.basis));
+  }
+  out.push(entry('labour-share-definition', 'modelled', LABOUR_SHARE,
+    'one payroll/takings pair: opening-roster wage bill over home takings; published ranges in marginRules.js, midpoints modelled'));
+  out.push(entry('construction-markup', 'modelled', CONSTRUCTION_MARKUP,
+    'contractor price = build cost x 1.15, materials stay on build cost; no source in repo'));
+  out.push(entry('retail-shop-catalogue-prices', 'modelled', 'shelf pack prices USD 3.50-18.00',
+    'shelf prices are an estimate, no source in repo; unit costs keep retail catalogue cost ratio, goods share about 65%'));
+  out.push(entry('food-coffee-counter-price', 'modelled', 'formula price',
+    'sourced cafe-order row gates to lunch kitchen only; coffee counter keeps formula price, unsourced'));
   /* Per-country gaps, measured 2026-12-08 across 13 tables x 18 countries
      (102 of 234 cells missing). Named, not smoothed: a missing table is an
      unsure entry, never a borrowed country dressed as data. */

@@ -22,7 +22,7 @@ import { walletMove, recordJournal } from '../core/schema.js';
    ventureCatalog.stockShareFor - a share of its takings - which is only right where the stock is loose and cannot be
    counted: the market stall's produce, sold by the kilo. Whether a trade is here used to follow the order someone
    catalogued it in; it now follows that rule. */
-export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'bookstore', 'roastery_chain'];
+export const WIRED_CATALOG_VENTURE_IDS = ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'retail_shop', 'bookstore', 'roastery_chain'];
 /* v557: a roastery is a cafe that roasts. It carries the cafe's product list (drinks and pastries) so the owner can
    build and price a product list at all; before this the Products tab of a roastery had no catalogue to render and
    printed an empty list with no way to add anything. */
@@ -532,9 +532,14 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const ownerRole = biz.ownerOneRoleV636 && ownerMinutes > 0 && rolePlan.length
     ? rolePlan.reduce((best, r) => (r.have0 / Math.max(.01, r.roleLoad) < best.have0 / Math.max(.01, best.roleLoad) ? r : best)).role
     : null;
+  /* Margin rules: a shop manager is a working head on the bottleneck role, not an extra head on top of coverage. */
+  const managerMinutes = biz.manager && ['cafe','restaurant','bakery','salon','gym','retail','retail_shop','bookstore','roastery_chain'].includes(String(biz.typeId || '')) ? STAFF_MINUTES_PER_MONTH : 0;
+  const managerRole = managerMinutes > 0 && rolePlan.length
+    ? rolePlan.reduce((best, r) => (r.have0 / Math.max(.01, r.roleLoad) < best.have0 / Math.max(.01, best.roleLoad) ? r : best)).role
+    : null;
   for (const rp of rolePlan) {
     const { role, roleLoad } = rp;
-    const have = rp.have0 + (biz.ownerOneRoleV636 ? (role === ownerRole ? ownerMinutes : 0) : ownerMinutes);
+    const have = rp.have0 + (biz.ownerOneRoleV636 ? (role === ownerRole ? ownerMinutes : 0) : ownerMinutes) + (role === managerRole ? managerMinutes : 0);
     const can = have / Math.max(.01, roleLoad);
     if (can < 1) shortages.push({ role, neededHours: Math.round(roleLoad), availableHours: Math.round(have / 60),
       line: `Nothing is served without a ${roleLabel(role)}: the staff have no hours for it. Hire one on the Team tab.` });

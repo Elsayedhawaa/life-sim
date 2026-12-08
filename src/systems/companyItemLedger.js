@@ -16,7 +16,7 @@ import{catalogFor}from'./companyCatalogData.js';
 export const FOOD_PRICE_UNIT_USD = 2.4 / 0.65;
 export const FOOD_COST_UNIT_USD = 3.72;
 export function createItemLedger(b,basePrice,localOf){
-  const food=(b?.enterprise?.sector==='food')&&typeof localOf==='function';
+  const food=(b?.enterprise?.sector==='food'&&Number(b?.enterprise?.niche||0)===0)&&typeof localOf==='function'; /* USD menu scale is coffee-counter anchor; lunch/catering price off enterprise ticket, same anchor as inputs */
   return{version:1,lastMonth:null,lastResult:null,usdScale:food||undefined,items:catalogFor(b).map((r,i)=>{
     const price=food?Math.max(1,Math.round(localOf(r[1]*FOOD_PRICE_UNIT_USD))):Math.max(1,Math.round(basePrice*r[1]));
     const input=food?Math.max(1,Math.round(localOf(r[2]*FOOD_COST_UNIT_USD))):Math.max(1,Math.round(basePrice*r[1]*r[2]));
@@ -27,7 +27,7 @@ export function createItemLedger(b,basePrice,localOf){
 export function repriceFoodCatalog(S,b,localOf){
   const c=b?.catalog;
   if(!c||!Array.isArray(c.items)||c.usdScale)return false;
-  if((b.enterprise||b.tech||{}).sector!=='food'||typeof localOf!=='function')return false;
+  if((b.enterprise||b.tech||{}).sector!=='food'||Number((b.enterprise||{}).niche||0)!==0||typeof localOf!=='function')return false;
   const rows=catalogFor(b);
   c.items.forEach((item,i)=>{
     const r=rows[i]; if(!r)return;

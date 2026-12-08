@@ -981,7 +981,7 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
     let mgr = opts.manager || null;
     if (opts.runBy === 'manager' && !mgr) {
       const ev = evaluateBusinessLaunch(temp, bp);
-      mgr = managerShortlist(temp, { country: temp.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'part_time', manager: null })[0] || null;
+      mgr = managerShortlist(temp, { country: temp.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'part_time', manager: null, typeId: bp.id })[0] || null;
       if (!mgr) return null;
     }
     /* A QUOTE IS A PRICE, NOT A WALLET TEST. A trade locked only by its startup capital (logistics, the roastery and the

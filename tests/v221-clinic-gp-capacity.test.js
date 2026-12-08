@@ -34,7 +34,7 @@ import{hireBusinessEmployee}from'../src/systems/businessStaff.js';
    is identical to the pound - takings 71,142, wages 20,000, rent 36,000, other 16,539, card fees 1,423, repairs 3,600,
    insurance 2,200, consultations 313. The loss is still the sourced truth the comment above describes; its size moved with
    a sourced power row, not with a nudge. */
-const PINNED={egy:{net:-13389,units:313,needs:343,brings:334}};
+const PINNED={egy:{net:-13543,units:313,needs:344,brings:334}}; /* margin rules: charged price is exactly 212.50 (piastre rounding), break-even 343.6 -> 344 */
 for(const c of['gbr','usa','deu']){
 const s=createNewLifeState({country:c,seed:5});ensureExtendedState(s);s.player.age=40;s.year=2026;s.month=1;s.money.cash=1e9;s.education.degrees=['medicine'];
 const b=createBusiness(s,'enterprise_clinic','C',{mode:'full_time'}).biz;companyAction(s,b,'niche',0);b.enterprise.progress=100;b.enterprise.stage='ready';b.enterprise.office=1;

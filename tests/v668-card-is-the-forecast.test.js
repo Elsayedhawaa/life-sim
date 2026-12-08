@@ -9,7 +9,7 @@ for (const country of ['egy', 'usa']) {
   const S = sc.createNewLifeState({ country, seed: 5, familyTier: 'wealthy', birthYear: 1995 }); sc.ensureExtendedState(S);
   S.year = 2025; S.month = 3; S.player.age = 30; S.money.cash = 1e12;
   const bp = B.listAllBusinessVentures(S).find(b => b.id === 'cafe'); const ev = B.evaluateBusinessLaunch(S, bp);
-  const sl = M.managerShortlist(S, { country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staffRoles: [] });
+  const sl = M.managerShortlist(S, { country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staffRoles: [], typeId: bp.id }) /* hire the manager the card quoted: counter-shop manager wage is entry-tier (margin rules) */;
   B.createBusiness(S, 'cafe', 'T', { runBy: 'manager', manager: sl[0], mode: 'full_time' });
   const f = bm.forecastSteadyMonth(S, S.career.businesses.at(-1));
   /* THE CARD CARRIES TWO MONTHS NOW, SO THE TEST PINS BOTH, EACH AGAINST ITS OWN. The card's headline is the FIRST month the

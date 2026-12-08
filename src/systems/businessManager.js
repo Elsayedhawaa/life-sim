@@ -54,7 +54,7 @@ import { nextId, recordJournal, walletMove, queueScene, ensureExtendedState } fr
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { noticeAndSeveranceFor } from '../data/economy.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
-import { monthlyMidSalary } from './businessStaff.js';
+import { monthlyMidSalary, monthlyEntrySalary, SHOP_WAGE_TYPES } from './businessStaff.js';
 /* v2.14 merge: takeOverBusiness checks free hours against the capacity
    rule (businessCapacity.js owns the 70h week). Importing it here is
    cycle-free: businessCapacity imports only core/data, never this file. */
@@ -256,7 +256,9 @@ export function managerWageCurve(mid, tier, skill) {
 
 /* The going rate for a manager of this skill at THIS business. */
 export function managerWageForBusiness(S, biz, skill) {
-  const mid=Math.max(1,Math.round(convertCurrency(monthlyMidSalary(S,biz.country||S.country),biz.country||S.country,biz.figuresCurrency||biz.country||S.country,S.year)));
+  /* Margin rules: a shop manager is paid on the shop entry-tier base like shop staff; a professional practice manager keeps the mid-tier base. One curve, two stated bases. */
+  const baseFn = ['cafe','restaurant','bakery','roastery_chain','salon','barber','gym','retail','retail_shop','bookstore','supermarket','fruit_stall','mobile_shop','pharmacy','shop'].includes(String(biz?.typeId || '')) ? monthlyEntrySalary : monthlyMidSalary;
+  const mid=Math.max(1,Math.round(convertCurrency(baseFn(S,biz.country||S.country),biz.country||S.country,biz.figuresCurrency||biz.country||S.country,S.year)));
   return managerWageCurve(mid, businessSizeTier(S, biz), skill);
 }
 
@@ -282,11 +284,12 @@ export function managerWageRangeForBusiness(S, biz) {
 
 /* Same range for a venture not launched yet (launch screen): the
    pseudo-business carries the venture's own takings and capital. */
-export function managerWageRangeForVenture(S, revLocal, capitalLocal, country) {
+export function managerWageRangeForVenture(S, revLocal, capitalLocal, country, typeId = null) {
   return managerWageRangeForBusiness(S, {
     monthlyRev: Number(revLocal) || 0,
     capitalInvested: Number(capitalLocal) || 0,
-    country: country || S.country
+    country: country || S.country,
+    typeId
   });
 }
 

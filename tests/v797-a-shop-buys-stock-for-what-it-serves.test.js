@@ -18,28 +18,21 @@ const mk = (country) => { const S = createNewLifeState({ country, seed: 11 }); e
 
 /* 1. THE GOODS ARE BOUGHT FOR WHAT WAS SERVED. A month whose floor cap bites: the stock is the trade's own share of the
    takings the shop actually served, and served plus turned away is the takings the month held before the cap. */
+/* Margin rules re-cut: retail_shop settles from its own catalogue, so there is no floor-cap money record;
+   the invariant that survives is goods = stock share of the SERVED takings, with the chain naming what bound. */
 for (const country of ['usa', 'egy', 'gbr']) {
   const S = mk(country);
   const biz = createBusiness(S, 'retail_shop', 'R', { runBy: 'self', mode: 'full_time' }).biz;
   biz.floorCapacityV687 = true;
-  /* v887 - THE MONTH THIS FIXTURE ASKS ABOUT IS A SETTLED ONE, NOT THE LAUNCH MONTH. The premise is a month that turns custom
-     away, and on the launch month after v879 the door is the opening month's own small trade, so nothing is turned away: USA
-     250 m2 opens on 4,572 of takings with 0 turned away, and only in the month after does the door outrun what the floor can
-     serve (door 43,739, served 24,557, turned away 19,182). The fixture therefore settles the launch month and reads the
-     month after it, which is the month this test is about. No assertion is changed, and the trade, the country, the size and
-     the mode are the ones it always had. */
   computeBusinessMonthFull(S, biz);
   S.month += 1;
   const pl = computeBusinessMonthFull(S, biz);
-  assert.ok(pl && pl.floorCapacity !== null, `${country}: the fixture must reach the floor cap`);
-  assert.ok(pl.turnedAway > 0, `${country}: the fixture must turn custom away (${pl.turnedAway})`);
-  const door = pl.revenue + pl.turnedAway;
+  assert.equal(pl.floorCapacity, null, `${country}: no parallel floor-cap record for a catalogue trade`);
   const share = Number(pl.stockShare) || 0;
   assert.ok(share > 0, `${country}: a shop that resells a shelf has a stock share (${share})`);
   assert.equal(Math.round(pl.goods), Math.round(pl.revenue * share),
-    `${country}: goods is the stock share of the SERVED takings, not of the door (served ${pl.revenue}, door ${door}, goods ${pl.goods})`);
-  assert.ok(Math.round(pl.goods) < Math.round(door * share),
-    `${country}: and that is strictly less than the door's stock, so the cap is doing something (${Math.round(door * share)})`);
+    `${country}: goods is the stock share of the SERVED takings (served ${pl.revenue}, goods ${pl.goods})`);
+  assert.ok(['people', 'service', 'stock'].includes(pl.chain.limit), `${country}: chain names the binding side (${pl.chain.limit})`);
 }
 
 /* 2. NO COST LINE IS NEGATIVE, AND THE SHORTFALL IS NAMED ON THE MONTH. A US law firm's row is a total smaller than the payroll

@@ -1,3 +1,4 @@
+import { LABOUR_SHARE } from '../data/marginRules.js';
 import { monthIndex, stateMonthIndex } from '../core/monthIndex.js';
 export const businessMonthIndex = stateMonthIndex;
 import{exitWaterfall}from'./companyLiability.js';
@@ -388,7 +389,7 @@ export function ventureWageScale(countryId, year = 2026) {
    service types lands it at ~$150k/yr billed per consultant for a
    small US team — inside the real indie range ($150-250k/yr per
    head). */
-export const VENTURE_LABOUR_SHARE = { cafe: 0.32, restaurant: 0.32, salon: 0.45, gym: 0.384, software_studio: 0.55 };
+export const VENTURE_LABOUR_SHARE = LABOUR_SHARE; /* one definition: src/data/marginRules.js */
 /* KNOWN GAP (2026-11 review, disclosed not fixed): these are US labour
    shares, and the derivation below INVERTS them into takings
    (homeTakings = wageBill / share). In Egypt real cafes run labour at
@@ -415,7 +416,7 @@ export const VENTURE_MARGIN_BEFORE_OWNER = 0.10;
    and every manager-run seed bled. Net effect: owner-run nets well
    for a 3-person team; manager-run is thin until the team grows past
    the manager's cost — the shape of a real small consultancy. */
-export const VENTURE_MARGIN_OVERRIDE = { cafe: 0.02, restaurant: 0.02, software_studio: 0.25 };
+export const VENTURE_MARGIN_OVERRIDE = { cafe: 0.02, restaurant: 0.02 };
 export function labourShareRepricing(bp, pricing, wageBillLocal) {
   const share = VENTURE_LABOUR_SHARE[bp && bp.id];
   if (!share || !(wageBillLocal > 0)) return pricing;
@@ -429,7 +430,7 @@ export function labourShareRepricing(bp, pricing, wageBillLocal) {
      no fit-out, working from home). A 12% floor still guards a row
      whose share+margin add up to nonsense. Only binds for types whose
      formula asks for less than the old floor (today: software_studio). */
-  return { ...pricing, revLocal, capitalLocal: Math.round(pricing.capitalLocal * k), costLocal: Math.max(Math.round(homeTakings * 0.12), Math.round(homeTakings * (1 - share - (VENTURE_MARGIN_OVERRIDE[bp.id] ?? VENTURE_MARGIN_BEFORE_OWNER)))) };
+  return { ...pricing, revLocal, wageBillLocal: Math.round(wageBillLocal), capitalLocal: Math.round(pricing.capitalLocal * k), costLocal: Math.max(Math.round(homeTakings * 0.12), Math.round(homeTakings * (1 - share - (VENTURE_MARGIN_OVERRIDE[bp.id] ?? VENTURE_MARGIN_BEFORE_OWNER)))) };
 }
 /* v2.21 GAME DESIGN (mine): the venture rows are USD 2026 figures. Converted at a year's exchange rate they track the currency, but the wage bill tracks local pay, and Egypt's pay in USD moved a lot (devaluations), so a venture's margin swung with the start year (measured manager-run year-1 pre-tax, Egypt: bakery 27% in 1995, -10% in 2010, 1% in 2033). Takings, capital and other costs are now also multiplied by Egypt's mid salary in USD that year over the same in 2026, so they follow pay (an anchor of 2026, so 2026 is exactly 1). Applies to ventures priced from now on; a business already running keeps its stored figures. */
 export function ventureEraFactor(year = 2026) {
@@ -527,9 +528,17 @@ export function ventureLocalPricing(S, bp) {
 
 /* ventureLocalPricing, then the labour-share repricing for the types that have a published labour share. Launch and purchase both call this so a venture costs the same founded or bought. */
 export function ventureRepriced(S, bp) {
-  const roles = bp && bp.id ? staffRolesForType(bp.id) : [];
   const launchCountry = launchCountryFor(S, bp);
-  const wageBill = roles.length > 0 ? roles.slice(0, 3).reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0) : 0;
+  /* Margin rules (Elsayed, 8 Dec 2026): one payroll/takings pair. Labour share is the wage bill of the roster the launch actually hires, divided by home takings (revLocal x BUSINESS_HOME_REV_MULT). Pricing from a different first-three-roles bill made the quoted share a different shop's share. */
+  let wageBill = 0;
+  if (bp && VENTURE_LABOUR_SHARE[bp.id]) {
+    try {
+      const pricing0 = ventureLocalPricing(S, bp);
+      const plan = launchOpeningRoster(S, bp.id, { areaM2: 45, mode: 'full_time', runBy: 'self', floorTrim: true, country: launchCountry, monthlyRev: pricing0.revLocal, capitalInvested: pricing0.capitalLocal });
+      const roles = Array.isArray(plan?.roles) ? plan.roles : [];
+      wageBill = roles.reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0);
+    } catch (_) { wageBill = 0; }
+  }
   return labourShareRepricing(bp, ventureLocalPricing(S, bp), wageBill);
 }
 
@@ -650,8 +659,8 @@ function evaluateBusinessLaunchUncached(S, bp, mode = null) {
      no candidate ever asks (the old 1.00 × mid estimate could never
      equal any ask, by construction). Measured Egypt 2022 fruit stall:
      estimate 6,394/mo, range 5,981–6,806/mo (was a flat 8,250). */
-  const managerWageRangeLocal = managerWageRangeForVenture(S, revLocal, capitalLocal, S.country);
-  const managerWageEstimateLocal = managerWageForBusiness(S, { monthlyRev: revLocal, capitalInvested: capitalLocal, country: S.country }, 45);
+  const managerWageRangeLocal = managerWageRangeForVenture(S, revLocal, capitalLocal, S.country, bp.id);
+  const managerWageEstimateLocal = managerWageForBusiness(S, { monthlyRev: revLocal, capitalInvested: capitalLocal, country: S.country, typeId: bp.id }, 45);
   const selfRunFullTimeOk = ownerHoursFree >= BUSINESS_FULL_TIME_HOURS;
   const selfRunPartTimeOk = ownerHoursFree >= BUSINESS_PART_TIME_HOURS;
   const needsManager = !selfRunPartTimeOk;
@@ -689,7 +698,7 @@ function evaluateBusinessLaunchUncached(S, bp, mode = null) {
      the neutral 45 m2 unit the quote is priced on, cycled through the trade's roles the same way the launch cycles them. */
   const launchHeadsEst = isCompanyLaunch(bp.id) ? 0 : referenceRotaFor(bp.id);
   const estRoles = Array.from({ length: launchHeadsEst }, (_, i) => starterRoles[i % Math.max(1, starterRoles.length)]);
-  const wageEstimateLocal = isCompanyLaunch(bp.id) ? 0 : starterRoles.length > 0
+  const wageEstimateLocal = Number(pricing.wageBillLocal) > 0 ? Number(pricing.wageBillLocal) : isCompanyLaunch(bp.id) ? 0 : starterRoles.length > 0
     ? estRoles.reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0)
     : Math.round(midMonthly * 0.6) * launchHeadsEst;
   /* v638 - a tech founder's rent is the premises it launches into (techStartup.js techOfficePremises), not a share of a household rent; every other venture keeps this estimate until its own quote replaces it below. */
@@ -791,7 +800,7 @@ function evaluateBusinessLaunchUncached(S, bp, mode = null) {
       result.monthlyCostFullTimeHomeSelf = qSelf.costs;
       /* v624 - a company launch keeps the zero the card was priced with; the quote hires the shopfront's opening roster
          and would otherwise put a wage bill on a card that shows none. */
-      if (!isCompanyLaunch(bp.id)) result.wageEstimateLocal = qSelf.wages;
+      if (!isCompanyLaunch(bp.id) && !(Number(pricing.wageBillLocal) > 0)) result.wageEstimateLocal = qSelf.wages; /* labour-share trades keep the one payroll/takings pair */
       /* v555 — THE STORED COST STAYS THE BASE COST. This line puts the settled month's other costs into result.costLocal for
          the card, and createBusiness also stores costLocal as biz.monthlyCost. For a non-catalogue business the settlement
          then applies the part-time factor (x0.75) to that stored figure a second time, so the card quoted 383,654 a month
@@ -1790,7 +1799,7 @@ function openingRoster(typeId){
    reference crew or a per-head figure for such a trade reads THIS function. Other trades keep floorReferenceAreaFor; the
    legacy crew call below is not changed for them, because it would move booked months. */
 export function floorModelledAreaFor(S, bp) {
-  if (!bp || bp.demandFromFloor !== true || FOOTFALL_TRADES.has(String(bp.id))) return floorReferenceAreaFor(S, bp);
+  if (!bp || bp.demandFromFloor !== true) return floorReferenceAreaFor(S, bp); /* margin rules: retail_shop is footfall and demand-from-floor; its reference is 45 m2, not the 6 m2 stall */
   /* v786 - THE ROW IS THE MONTH OF THE UNIT THE TRADE OPENS IN, CAPPED AT THE ROTA'S 45 m2 REFERENCE. v768 anchored the
      takings rows at REFERENCE_ROTA_AREA because a shop's row (120,000 EGP) is a shop's month and not a 6 m2 stall's, and
      that is right for a trade that opens in a shop. It is wrong for a trade whose own opening unit is the pitch it is named
@@ -1883,7 +1892,7 @@ export function floorServeCapacityLocal(S, biz, opts = null) {
     modelledHeads = 1;
   } else try {
     const plan = launchOpeningRoster(S, biz.typeId, { areaM2: refArea, mode: biz.mode || 'full_time', monthlyRev: pricing.revLocal, capitalInvested: pricing.capitalLocal, runBy: biz.manager ? 'manager' : 'self' });
-    modelledHeads = Math.max(1, (Number(plan && plan.heads) || 0) + 1);
+    modelledHeads = Math.max(1, (Number(plan && plan.heads) || 0) + (biz.manager ? 0 : 1)); /* one headcount definition: owner is a serving head only when he runs it */
   } catch (_) { modelledHeads = 1; }
   const headsNow = Math.max(0, (Array.isArray(biz.staff) ? biz.staff.length : 0) + (biz.manager ? 0 : 1));
   /* v798 - THE HEAD SERVES WHAT THE SOURCE SAYS IT SERVES. v783 derived this as the ceiling over a judged reference crew; where a
@@ -3244,6 +3253,9 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        2026, its trade cost read 9.56 per cent of what it actually sold against a 3.85 rate. The share is the trade's own, from
        the same accessor the rented branch and the shelf use. */
     stockShare = Math.max(0, Number(stockShareFor(biz.typeId)) || 0);
+    /* Margin rules: a catalogue trade with a recorded row total and no stock shelf (software studio) follows the same professional rule as non-catalogue trades: row total wins, scaled to settled takings, named payroll/rent inside it. */
+    recordedTotalWins = biz.tradeCostRecordedV769 === true && String(biz.typeId || '') === 'software_studio';
+    if (recordedTotalWins) { recordedCostTotal = Math.round((Number(otherBase) || 0) * costMult); recordedCostRevenue = Math.max(1, Number(biz.monthlyRev) || 1); namedInsideCost = staffWages + benefits + managerWage + rent; }
     overheadLines = oh.lines;
     other = Math.max(0, Math.round(cat.cogs + oh.total));
   } else if ((biz.stockLineV680 === true && stockShareFor(biz.typeId) > 0) || (String((biz.premises && biz.premises.kind) || '') === 'rented' && findVentureRow(S, biz.typeId))) {

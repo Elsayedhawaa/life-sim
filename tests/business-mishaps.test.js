@@ -21,7 +21,7 @@ function setup(staff, managed = false) {
   /* the shop is busy enough that the counter is what stops the month, which is the case a sick rota has to hurt */
   biz.monthlyRev = 4e6;
   /* v656: the door of a shop launched now is the anchor for its heads, which one barista cannot be stopped by. A signed contract is the one lift allowed above that ceiling, bounded by the rota limit (parent ruling 4 Dec 2026), so the fixture signs one large enough that the counter binds; the test below still asserts chain.limit is 'service' */
-  if (managed) { biz.standingClient = { mult: 40, fromIdx: 0, untilIdx: 1e9 }; biz.manager = { name: 'Test manager', skill: 70, wage: 5000, loyalty: 60, policy: 'safe' }; biz.ownerManaged = false; biz.ownerHoursPerWeek = 0; }
+  if (managed) { biz.standingClient = { mult: 40, fromIdx: 0, untilIdx: 1e9 }; biz.ownerManaged = false; biz.ownerHoursPerWeek = 0; }
   for (const id of catalogItemIds(biz.typeId)) shelfOrder(s, biz, id, 45);
   return { s, biz };
 }
@@ -85,9 +85,9 @@ const round = x => Math.round(Number(x) || 0);
   assert.ok((off.variance.causes || []).some(c => c.id === 'illness'), 'the month still records who was off');
 
   /* the shop whose rota is the limit: one person on the counter, so a week off is a fifth of everything it sells */
-  /* manager-run: the part-time cut is the owner's 18 hours, and it shrinks this shop's door under its one-man rota,
-     so a self-run thin shop is stopped by the street, not the counter. With a manager the door is whole and the rota
-     is the limit, which is the case this assertion is about. */
+  /* No manager in this fixture on purpose: a counter-shop manager is a working head now (margin rules, 8 Dec 2026),
+     so one barista plus a manager is two counter heads and the door, not the rota, is the limit. Owner hours are
+     zero and the signed contract lifts the door, so the one barista's rota is the limit this assertion is about. */
   const thin = setup({ barista: 1 }, true);
   const thinBase = withRates(() => month(thin.s, thin.biz), 0, 1, 0);
   /* v635: with each item drawing its own prepMinutes the minutes on the counter bind before the peak-hour cap, so the

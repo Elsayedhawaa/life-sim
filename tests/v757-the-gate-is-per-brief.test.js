@@ -47,7 +47,7 @@ for (const niche of [1, 2]) {
       const { atBrief, pl } = shop(c, niche);
       assert.equal(atBrief.converged, false, c + ': the gate is closed for this brief');
       assert.equal(atBrief.pending, true, c + ': and the shop says its catalogue is pending');
-      assert.equal(atBrief.area, 180, c + ': on the default floor (180 m2 since Phase 2 sizing)');
+      assert.equal(atBrief.area, 45, c + ': on the default floor (45 m2 small shop since margin rules sized the brief by its own crew)');
       assert.ok(pl.units > 0 && pl.units <= 1196, c + ': and no more volume than it had: ' + pl.units);
     }
   });

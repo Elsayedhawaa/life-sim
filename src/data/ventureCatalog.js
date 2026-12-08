@@ -60,8 +60,8 @@ export function anchorCeilingRatio(country) { return (ANCHOR_CEILING[country] ||
    to them hired a law firm eight heads instead of nine and a gym four instead of nine, and moved both margins. RULING (parent,
    4 Dec 2026): one rule for every trade, market side against service side, with each trade's own basis. So the anchor and the
    reference rota apply to the trades whose demand is people walking past, and no other. */
-export const FOOTFALL_TRADES = new Set(['cafe', 'roastery_chain', 'bakery', 'restaurant', 'salon', 'retail']);
-export const REFERENCE_ROTA = { cafe: 8, roastery_chain: 8, bakery: 6, restaurant: 12, salon: 5, gym: 4, retail: 4, software_studio: 6 };
+export const FOOTFALL_TRADES = new Set(['cafe', 'roastery_chain', 'bakery', 'restaurant', 'salon', 'retail', 'retail_shop']); /* retail_shop is a shop with a door; its anchor is the floor/rota basis, not a catchment fallback */
+export const REFERENCE_ROTA = { cafe: 8, roastery_chain: 8, bakery: 6, restaurant: 12, salon: 5, gym: 4, retail: 4, retail_shop: 4, software_studio: 6 };
 export const REFERENCE_ROTA_AREA = 45;
 /* v663 - THE ROTA SCALES WITH THE FLOOR. The reference rota is the trade's normal headcount at 45 m2, the neutral unit of
    the frontage factor, so a unit of another size reads that headcount in proportion to its area: a 22 m2 cafe is a
@@ -250,7 +250,8 @@ export const SHOP_SALES_PER_M2_YEAR_V783 = {
    https://truhausegypt.com/en/journal/office-clinic-shop-prices-cairo-giza-alexandria-2026
    https://www.zawya.com/en/business/an-interview-with-mohanad-adly-ceo-of-spinneys-egypt-gj3jtbrq */
 export const SHOP_SALES_PER_M2_MONTH_V840 = {
-  egy: { retail: { perM2Month: 7625, year: 2026, currency: 'EGP', kind: 'derived',
+  usa: { retail_shop: { perM2Month: 531, year: 2026, currency: 'USD', kind: 'sourced', basis: '6,372 USD per sq m a year / 12, the V783 tenant-sales midpoint', source: 'Tanger and Simon Property Group tenant sales per square foot, published by Shopify 2026 (SHOP_SALES_PER_M2_YEAR_V783.usa)' } },
+  egy: { retail_shop: { perM2Month: 7625, year: 2026, currency: 'EGP', kind: 'derived', basis: 'DERIVED: same basis as egy retail row below', source: 'rent over 8 per cent occupancy band; see egy retail row' }, retail: { perM2Month: 7625, year: 2026, currency: 'EGP', kind: 'derived',
     basis: 'DERIVED, not read: the 610 EGP a sq m a month already charged here a Nasr City shop unit, over the 8 per cent floor of the occupancy band (610 / 0.08 = 7,625); cross-checked against Spinneys Egypt at 4,400 to 7,400 a sq m a month on an assumed 1,500 to 2,500 sq m average selling space',
     source: "rent: the charged rent, Truhaus and Property Finder Egypt Cairo retail adverts, 19 Nov 2026 (Nasr City row 483 before the street index, 610 as charged); cross-check: Spinneys Egypt about 30 stores on about EGP 4bn a year, Rekomndplus and the Zawya interview with its CEO; band: SHOP_OCCUPANCY_BAND_V782.low" } },
 };
@@ -347,6 +348,22 @@ export const VENTURE_CATALOG = [
       { id: 'binbag',     label: 'Bin-bag roll',        priceUsd2026: 0.50, unitCostUsd2026: 0.31, baselineUnitsPerMonth: 1130,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
       { id: 'storage',    label: 'Storage container set', priceUsd2026: 1.70, unitCostUsd2026: 1.09, baselineUnitsPerMonth: 740, prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' },
       { id: 'cloth',      label: 'Cleaning cloth pack', priceUsd2026: 0.60, unitCostUsd2026: 0.32, baselineUnitsPerMonth: 985,  prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' }
+    ],
+  },
+  {
+    /* Margin rules: a neighbourhood household-goods shop sells packs at shelf prices, not single-use sachets.
+       Prices below are MODELLED shelf prices (no source in repo); each unit cost keeps the retail catalogue's
+       own cost ratio, so goods share is unchanged at about 65 per cent. Same item ids as retail. */
+    ventureId: 'retail_shop',
+    items: [
+      { id: 'laundry',    label: 'Laundry liquid',      priceUsd2026: 12.00, unitCostUsd2026: 7.96, baselineUnitsPerMonth: 1610, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'dish',       label: 'Dishwashing liquid',  priceUsd2026: 4.50, unitCostUsd2026: 2.70, baselineUnitsPerMonth: 1490, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'paper',      label: 'Paper towel pack',    priceUsd2026: 9.00, unitCostUsd2026: 6.30, baselineUnitsPerMonth: 1360,  prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'tissue',     label: 'Toilet tissue pack',  priceUsd2026: 7.00, unitCostUsd2026: 5.04, baselineUnitsPerMonth: 1750, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'soap',       label: 'Hand soap',           priceUsd2026: 3.50, unitCostUsd2026: 1.94, baselineUnitsPerMonth: 1240, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'binbag',     label: 'Bin-bag roll',        priceUsd2026: 8.00, unitCostUsd2026: 4.96, baselineUnitsPerMonth: 1130, prepMinutes: 1, elasticity: -1.1, prepRole: 'cashier' },
+      { id: 'storage',    label: 'Storage container set', priceUsd2026: 18.00, unitCostUsd2026: 11.54, baselineUnitsPerMonth: 740,  prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' },
+      { id: 'cloth',      label: 'Cleaning cloth pack', priceUsd2026: 6.00, unitCostUsd2026: 3.20, baselineUnitsPerMonth: 985,  prepMinutes: 1, elasticity: -1.0, prepRole: 'sales' }
     ],
   },
   {
@@ -462,7 +479,7 @@ export const NO_CATALOG_VENTURE_IDS = [
   'clinic', 'contracting', 'saas_ai_agency', 'diagnostic_lab', 'community_pharmacy', 'solar_epc',
   'prop_brokerage', 'exam_academy', 'law_chambers', 'car_rental_fleet', 'roastery_chain', 'agro_export',
   'dental_center', 'ev_service_hub', 'wedding_planner', 'audit_tax_firm', 'interior_arch',
-  'nursery_preschool', 'cold_logistics', 'fashion_atelier', 'retail_shop', 'ecommerce',
+  'nursery_preschool', 'cold_logistics', 'fashion_atelier', 'ecommerce', /* retail_shop has its own shelf-pack catalogue since margin rules */
   'tutoring_center', 'pharmacy', 'dental_clinic', 'vet_clinic', 'physio_clinic', 'law_firm',
   'accounting_firm', 'architecture_studio', 'logistics', 'software_startup', 'realestate', 'consulting',
   'car_wash', 'pet_grooming', 'academy', 'gym_franchise', 'fruit_stall',
@@ -500,7 +517,7 @@ export function hasNoCatalog(ventureId) { return NO_CATALOG_VENTURE_IDS.includes
      cover and 57.5 is its middle.
    A shop opened before this line keeps the lump it was launched on: the goods line is charged only to a shop that carries
    stockLineV680, which createBusiness writes at launch. */
-export const STOCK_CATALOG_ALIAS = { retail_shop: 'retail' };
+export const STOCK_CATALOG_ALIAS = { roastery_chain: 'cafe' }; /* one catalogue identity for goods, trade cost and items */
 export function stockCatalogIdFor(ventureId) { const id = String(ventureId || ''); return STOCK_CATALOG_ALIAS[id] || id; }
 /* v906 - THE BAND IS A COST SHARE, NOT A MARGIN. bookstore was written 0.575 and read as though it were a gross margin; it is
    the share of the cover price the shop pays, so at the standard 40 per cent trade discount it is 0.60, the band's thin end
@@ -534,7 +551,8 @@ export const TRADE_COST_SHARE_OF_TAKINGS = 1522 / 39530;
 
 export function stockShareFor(ventureId) {
   const id = stockCatalogIdFor(ventureId);
-  const sourced = STOCK_SHARE_SOURCED_V840[String(id || ventureId || '')];
+  /* BIM's discounter share belongs to the exact retail/discounter trade, not every shop aliased to its catalogue. */
+  const sourced = STOCK_SHARE_SOURCED_V840[String(ventureId || '')];
   if (sourced && sourced.share > 0) return sourced.share;
   const c = VENTURE_CATALOG.find(x => x.ventureId === id);
   if (c && Array.isArray(c.items) && c.items.length) {

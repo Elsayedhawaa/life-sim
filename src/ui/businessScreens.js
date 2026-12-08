@@ -2314,7 +2314,7 @@ function openingProjection(S, bp, unitsPerMonth = 0, extra = {}) {
       const ev = evaluateBusinessLaunch(S, bp);
       const clone = cloneForPreview(S);
       if (!clone) continue;
-      const list = managerShortlist(clone, { country: S.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null });
+      const list = managerShortlist(clone, { country: S.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null, typeId: bp.id });
       const pick = list && list[0];
       if (!pick) continue;
       ex.manager = { name: pick.name, skill: pick.skill, wage: pick.wage, loyalty: pick.loyalty, personId: pick.personId || null };
@@ -2409,7 +2409,7 @@ export function startRowFacts(S, bp, ev, uiState = null) {
   /* Integration playtest: when his week has room for neither self-run way, the card opens manager-run
      with the first manager it would pick. The row must price that same way, not fall back to part-time. */
   const mgrFirst = (!ev.selfRunFullTimeOk && !ev.selfRunPartTimeOk && !isCompanyVenture(bp))
-    ? ((uiState && uiState[`bizLaunchMgr_${bp.id}`]) || launchManagers(S, ev)[0] || null) : null;
+    ? ((uiState && uiState[`bizLaunchMgr_${bp.id}`]) || launchManagers(S, ev, bp)[0] || null) : null;
   const way = launchWayFor(ev, mgrFirst);
   const proj = openingProjection(S, bp, 0, door.usable
     ? { district: door.district, unitId: door.quote.unitId, unitLabel: door.quote.unit && door.quote.unit.label, unitRent: door.quote.rent, unitCondition: 90, ...way }
@@ -2501,11 +2501,11 @@ export function launchBlockerSentence({ hoursFree = 0, selfFullTimeOk = true, se
   if (shortText) why.push(`${shortText} more than he has`);
   return why.length ? `No way to open this today: ${why.join(', ')}.` : 'No way to open this today.';
 }
-function launchManagers(S, ev) {
+function launchManagers(S, ev, bp) {
   try {
     const clone = cloneForPreview(S);
     if (!clone) return [];
-    return (managerShortlist(clone, { country: clone.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null }) || []).slice(0, 3);
+    return (managerShortlist(clone, { country: clone.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null, typeId: bp?.id }) || []).slice(0, 3);
   } catch (_) { return []; }
 }
 
@@ -2536,7 +2536,7 @@ export function renderLaunchScreen(S, bp, uiState) {
      button next to it: with 16 free hours the self-run ways are not open to him, so the top of the card is the manager way
      and the rows below say why the others are not available instead of quoting a month he cannot have. */
   const mgrPicked = (uiState && uiState[`bizLaunchMgr_${bp.id}`]) || null;
-  const mgrFirst = !company ? (mgrPicked || (launchManagers(S, ev)[0] || null)) : null;
+  const mgrFirst = !company ? (mgrPicked || (launchManagers(S, ev, bp)[0] || null)) : null;
   const headlineWay = launchWayFor(ev, mgrFirst);
   /* v866 - THE MONTH SAYS WHICH WAY IT IS PRICED. The table is priced for whichever way prices first - full-time with him
      running it whenever his week has room, part-time when it does not, a manager's month when neither - and the way was
@@ -2679,7 +2679,7 @@ export function renderLaunchScreen(S, bp, uiState) {
      how the payroll mess started. Each way of running it is settled on its own throwaway copy, exactly as the month above. */
   const wayPreview = (mode, runBy) => {
     if (!quoteUsable || (districtQuote.ok && !launchDistrict)) return null;
-    const mgr = runBy === 'manager' ? (mgrPick || (launchManagers(S, ev)[0] || null)) : null;
+    const mgr = runBy === 'manager' ? (mgrPick || (launchManagers(S, ev, bp)[0] || null)) : null;
     if (runBy === 'manager' && !mgr) return null;
     const r = launchPreviewMonth(S, bp.id, launchDistrict, {
       mode, runBy,
@@ -2956,7 +2956,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       </div>`;
     }).join('')}
     ${showMgr ? (() => {
-      const list = launchManagers(S, ev);
+      const list = launchManagers(S, ev, bp);
       if (!list.length) return '<div class="bd-empty">No manager available for it</div>';
       return sectionHead('A manager for it') + list.map(p => `<button class="bd-biz" data-action="biz-launch-pick-manager" data-type="${esc(bp.id)}" data-name="${esc(p.name)}" data-skill="${Number(p.skill) || 50}" data-wage="${Number(p.wage) || 0}" data-loyalty="${Number(p.loyalty) || 60}" data-person="${esc(p.personId || '')}">
         <span class="bd-biz-name">${esc(p.name)}<small>${esc(`skill ${num(p.skill)}`)}</small></span>

@@ -13,7 +13,7 @@ function year1(id) {
   const S = createNewLifeState({ country: 'usa', seed: 5, familyTier: 'wealthy', birthYear: 1995 }); ensureExtendedState(S);
   S.year = 2025; S.month = 3; S.player.age = 30; S.money.cash = 1e12;
   const bp = B.listAllBusinessVentures(S).find(b => b.id === id); const ev = B.evaluateBusinessLaunch(S, bp);
-  const mgr = M.managerShortlist(S, { country: 'usa', monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staffRoles: [] })[2];
+  const mgr = M.managerShortlist(S, { country: 'usa', monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staffRoles: [], typeId: id })[2];
   B.createBusiness(S, id, 'T', { runBy: 'manager', manager: mgr, mode: 'full_time' }); const biz = S.career.businesses.at(-1);
   let rev = 0, net = 0;
   for (let m = 0; m < 12; m++) {
@@ -32,7 +32,7 @@ console.log('ok v221 small shop margins');
 {
   const S = createNewLifeState({ country: 'usa', seed: 5 }); ensureExtendedState(S); S.year = 2026;
   const html = (id) => B.ventureViabilityWarningHtml(S, B.listAllBusinessVentures(S).find(b => b.id === id));
-  assert.ok(/Thin margin with a manager/.test(html('bookstore')), 'bookstore warns');
+  assert.ok(!/Thin margin with a manager/.test(html('bookstore')), 'bookstore no longer warns: shop-manager wage is entry-tier based and under a fifth of expected sales');
   assert.ok(!/Thin margin with a manager/.test(html('bakery')), 'bakery does not (its manager wage share is under 20%; it gets the separate manager-run note instead)');
   console.log('ok v221 bookstore warning');
 }
