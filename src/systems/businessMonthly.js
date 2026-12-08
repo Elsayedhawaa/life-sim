@@ -7,7 +7,7 @@ import{settleCompetitionMonth}from'./companyCompetition.js';
 import{applyReceivables}from'./companyReceivables.js';
 import{computeCompanyMonth}from './companyLifecycle.js';
 import{computeTechMonth}from './techStartup.js';
-import{createBusiness,launchPreviewState,registerLaunchQuote,registerMonthRunner,evaluateBusinessLaunch,licensedHandsCap,migrateBusinesses}from './businessEngine.js';
+import{createBusiness,launchPreviewState,registerLaunchQuote,registerMonthRunner,evaluateBusinessLaunch,licensedHandsCap,migrateBusinesses,memoisedPricing}from './businessEngine.js';
 import{tickBusinessSafety,robberyRisk}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{tradeGrossMarginV840}from'../data/ventureCatalog.js';
@@ -960,7 +960,14 @@ export function cloneForPreview(S) {
   }
 }
 
+const _launchMonthPreviewCache = new Map();
 export function launchMonthPreview(S, bp, opts = {}) {
+  /* evaluateBusinessLaunch asks this twice with identical options for a manager-run shop (the card's
+     manager month and the press month the warning reads), and asks it again for every mode the same
+     venture is evaluated in. One question, one answer, keyed on the whole state (see memoisedPricing). */
+  return memoisedPricing(_launchMonthPreviewCache, [S, bp, opts], () => launchMonthPreviewUncached(S, bp, opts));
+}
+function launchMonthPreviewUncached(S, bp, opts = {}) {
   if (!S || !bp) return null;
   if (launchPreviewState.depth > 0) return null;
   /* v555 — A PREVIEW MUST NOT CRASH ON AN OPEN DECISION. structuredClone throws "could not be cloned" the moment the
@@ -974,7 +981,7 @@ export function launchMonthPreview(S, bp, opts = {}) {
     let mgr = opts.manager || null;
     if (opts.runBy === 'manager' && !mgr) {
       const ev = evaluateBusinessLaunch(temp, bp);
-      mgr = managerShortlist(temp, { country: temp.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'part_time', manager: null })[0] || null;
+      mgr = managerShortlist(temp, { country: temp.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'part_time', manager: null, typeId: bp.id })[0] || null;
       if (!mgr) return null;
     }
     /* A QUOTE IS A PRICE, NOT A WALLET TEST. A trade locked only by its startup capital (logistics, the roastery and the

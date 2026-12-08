@@ -36,7 +36,7 @@ test('the card names its parts on a ledger that has hit the cap, and they add up
   const flat = html.replace(/<[^>]+>/g, ' ').replace(/[\s\u00a0]+/g, ' ');
   const at = flat.indexOf('What the press takes');
   assert.ok(at >= 0, 'the card names the parts on a full ledger: ' + flat.slice(0, 200));
-  const note = flat.slice(at, at + 400).split(/Where it trades|How you run it/)[0];
+  const note = flat.slice(at, at + 400).split(/No street picked|Where it trades|How you run it/)[0];
   const parts = [...note.matchAll(/([\d,]+) EGP/g)].map(m => Number(m[1].replace(/,/g, '')));
   const headline = Number((flat.match(/To open ([\d,]+) EGP/) || [])[1].replace(/,/g, ''));
   assert.equal(parts.length, 4, 'stock, hiring, rent and the capital it holds: ' + note.slice(0, 200));

@@ -11,7 +11,7 @@
    Every rate is an ASSUMPTION with nothing measured behind it, stated here and in the line's own basis, and never
    printed as a rate on a player screen. */
 import { eraSalary, convertCurrency } from '../data/economy.js';
-import { getCountry } from '../data/countries.js';
+import { getCountry, missingCountry } from '../data/countries.js';
 import { eraFactor } from '../data/propertyMarket.js';
 import { stockShareFor, TRADE_COST_SHARE_OF_TAKINGS } from '../data/ventureCatalog.js';
 
@@ -95,8 +95,8 @@ export function energyRateSourced(country) { return ['egy', 'gbr', 'usa'].includ
 
 /* The country's own rate a kWh, in its own money, in the game's year. No cross-country conversion. */
 export function energyRateLocal(country, year) {
-  const id = String(country || 'egy');
-  const row = ENERGY_RATES[id] || ENERGY_RATES.egy;
+  const id = String(country || missingCountry());
+  const row = ENERGY_RATES[id] || ENERGY_RATES[missingCountry()];
   const [rate, measuredYear, basis, commercial] = row;
   const lift = (y) => { try { const f = Number(eraFactor(id, y)); return f > 0 ? Math.max(0.01, Math.min(6, f)) : 1; } catch (e) { return 1; } };
   const at = lift(measuredYear);

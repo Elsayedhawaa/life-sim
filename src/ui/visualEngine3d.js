@@ -1,3 +1,4 @@
+import { missingCountry } from '../data/countries.js';
 import {propertyAreas,outdoorAreaSummary} from '../data/propertyAreas.js';
 import {STYLE_FLOOR_PLANS} from '../data/styleFloorPlans.js';
 import {propertyStyle} from '../data/localPropertyStyles.js';
@@ -324,7 +325,7 @@ const A101_SCHEMATICS = {
         { no: '104', key: 'bathroom', name: 'MARBLE HAMMAM & SPA BATH',   x: 320, y: 92,  w: 120, h: 134, m2: 18, flr: 'tile', door: [320, 160, 'right'] },
         { no: '105', key: 'kids',     name: 'VIP GUEST SUITE 02',         x: 440, y: 92,  w: 154, h: 154, m2: 24, flr: 'wood', door: [500, 246, 'up'] }
       ],
-      core: { x: 594, y: 92, w: 90, h: 154, label: 'PRIV. LIFT ☒' }
+      core: { x: 594, y: 92, w: 90, h: 154, label: 'Lift ☒' }
     }
   ],
   townhouse: [
@@ -529,11 +530,11 @@ const A101_SCHEMATICS = {
       shell: { x: 90, y: 92, w: 594, h: 330 },
       terrace: { x: 90, y: 422, w: 594, h: 46, label: 'DOUBLE-GLAZED ARCADE STOREFRONT & SIDEWALK' },
       rooms: [
-        { no: '101', key: 'living',   name: 'PUBLIC SHOWROOM & RECEPTION', x: 90,  y: 236, w: 400, h: 186, m2: 88, flr: 'marble', door: [280, 422, 'up', 'double'] },
-        { no: '102', key: 'office',   name: 'EXECUTIVE DIRECTOR SUITE',    x: 490, y: 236, w: 194, h: 186, m2: 34, flr: 'wood',   door: [490, 320, 'right'] },
-        { no: '103', key: 'kids',     name: 'BOARDROOM / CONSULTING ROOM', x: 90,  y: 92,  w: 240, h: 144, m2: 32, flr: 'wood',   door: [210, 236, 'up'] },
-        { no: '104', key: 'kitchen',  name: 'STAFF PANTRY & SERVER RACK',  x: 330, y: 92,  w: 170, h: 144, m2: 20, flr: 'tile',   door: [410, 236, 'up'] },
-        { no: '105', key: 'bathroom', name: 'ADA RESTROOMS (M / F)',       x: 500, y: 92,  w: 184, h: 144, m2: 18, flr: 'tile',   door: [580, 236, 'up'] }
+        { no: '101', key: 'living',   name: 'Showroom and reception', x: 90,  y: 236, w: 400, h: 186, m2: 88, flr: 'marble', door: [280, 422, 'up', 'double'] },
+        { no: '102', key: 'office',   name: 'Manager office',    x: 490, y: 236, w: 194, h: 186, m2: 34, flr: 'wood',   door: [490, 320, 'right'] },
+        { no: '103', key: 'kids',     name: 'Meeting room', x: 90,  y: 92,  w: 240, h: 144, m2: 32, flr: 'wood',   door: [210, 236, 'up'] },
+        { no: '104', key: 'kitchen',  name: 'Staff kitchen',  x: 330, y: 92,  w: 170, h: 144, m2: 20, flr: 'tile',   door: [410, 236, 'up'] },
+        { no: '105', key: 'bathroom', name: 'Toilets',       x: 500, y: 92,  w: 184, h: 144, m2: 18, flr: 'tile',   door: [580, 236, 'up'] }
       ],
       core: null
     }
@@ -1476,7 +1477,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
   const hasSolar = upgrades.includes('solar');
 
   const variantSeed = opts.variantSeed || home?.id || home?.name || 0;
-  const country = opts.country || home?.country || 'egy';
+  const country = opts.country || home?.country || ''; /* cosmetic plan: unknown country is unknown, not Egyptian */
 
   const specJson = escAttr(JSON.stringify({
     shape,

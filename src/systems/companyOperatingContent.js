@@ -64,7 +64,7 @@ export function companyUnitPrice(S,b,t=b?.enterprise||b?.tech,lever){
   const base=Number(t.price)||0;
   const lv=lever==null?(Number(operatingQuote(S,b)?.price)||1):(Number(lever)||1);
   const rivals=Number(competitionQuote(S,b)?.price)||1;
-  return Math.max(1,Math.round(base*lv*rivals));
+  return Math.max(.01,Math.round(base*lv*rivals*100)/100); /* piastre rounding: whole-unit rounding taxed low tickets */
 }
 /* v730 - ONE UNIT COST, READ BY THE MONTH, THE ORDER AND THE CARD. The cost of one unit was written in four places: the
    month charged a whole currency unit, the P&L printed two decimals, the stock order priced its own invoice off the lever

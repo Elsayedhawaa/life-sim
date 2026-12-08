@@ -34,5 +34,5 @@ let movedOn=false;for(let seed=1;seed<=60&&!movedOn;seed++){let [a,b]=life();a.s
 // Work is a real tradeoff, not a label, and cannot be farmed in one month.
 [s,p]=life();s.career.employed=true;s.career.job={performance:40};const stress=s.player.vitals.stress;assert(courtshipAction(s,p.id,'later').ok);assert.equal(s.career.job.performance,42);assert.equal(s.player.vitals.stress,stress+3);courtshipAction(s,p.id,'later');assert.equal(s.career.job.performance,42);
 // Named preview fixture, not represented as a natural full-life playthrough.
-[s,p]=life();move(s,6);tickCourtship(s);fs.writeFileSync('/downloads/courtship-warning-fixture.json',JSON.stringify(s));
+[s,p]=life();move(s,6);tickCourtship(s);fs.writeFileSync((process.env.TMPDIR||'/tmp')+'/courtship-warning-fixture.json',JSON.stringify(s));
 console.log('Courtship: gender/country, choice/history, warning, follow-through, rejection, second chance, married boundary, reload and no forged past pass');

@@ -1273,7 +1273,8 @@ export const BUSINESS_TYPES = [
     "label": "Private Specialist Clinic",
     "capitalUsd2026": 45000,
     "monthlyRevUsd2026": 14500,
-    "monthlyCostUsd2026": 10694,
+    /* MODELLED total cost at the busy private-clinic margin midpoint 15% (10-20 cited in tests/v221-queue-margins; AAFP three-clinic case about 5): 85% of 14,500. Old 10,694 read 17.5% named-driven. */
+    "monthlyCostUsd2026": 12325,
     "volatility": 0.18,
     "reqMajor": "medicine",
     "from": 1960,
@@ -11025,8 +11026,7 @@ export function getSchoolsFor(countryId, year) {
   // v2.1: no silent wrong-country fallback — an unknown country returns [] (all 18
   // birth countries have real rows; Egypt's schools must never stand in for another country).
   const list = SCHOOLS[countryId] || [];
-  const avail = list.filter(s => (s.founded || 1900) <= year);
-  return avail.length ? avail : list.slice(0, 2);
+  return list.filter(s => (s.founded || 1900) <= year); /* Phase 6: no future-founded fallback */
 }
 
 export function getUniversitiesFor(countryId, year) {
@@ -11038,22 +11038,19 @@ export function getUniversitiesFor(countryId, year) {
 export function getBanksFor(countryId, year) {
   // v2.1: no silent wrong-country fallback (see getSchoolsFor).
   const list = BANKS[countryId] || [];
-  const avail = list.filter(b => (b.founded || 1900) <= year);
-  return avail.length ? avail : list.slice(0, 2);
+  return list.filter(b => (b.founded || 1900) <= year); /* Phase 6: no future-founded fallback */
 }
 
 export function getHousingFor(countryId, year) {
   // v2.1: no silent wrong-country fallback (see getSchoolsFor).
   const list = HOUSING_CATALOG[countryId] || [];
-  const avail = list.filter(h => (h.launchYear || 1900) <= year);
-  return avail.length ? avail : list.slice(0, 3);
+  return list.filter(h => (h.launchYear || 1900) <= year); /* Phase 6: no future-launch fallback */
 }
 
 export function getHospitalsFor(countryId, year) {
   // v2.1: no silent wrong-country fallback (see getSchoolsFor).
   const list = HOSPITALS[countryId] || [];
-  const avail = list.filter(h => (h.founded || 1900) <= year);
-  return avail.length ? avail : list;
+  return list.filter(h => (h.founded || 1900) <= year); /* Phase 6: no future-founded fallback */
 }
 
 export function getCarsForYear(year) {

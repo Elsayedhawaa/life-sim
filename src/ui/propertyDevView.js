@@ -1,7 +1,7 @@
 /* v492 Phase A slice: the Real Estate tab's Develop section.
    Buy a plot, start one apartment block, watch the months and the instalments, and rent or sell the finished units.
    Read-only render: no button here moves money until it is pressed. */
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, missingCountry } from '../data/countries.js';
 import { MONTH_NAMES } from '../core/schema.js';
 
 /* v523 - a month number (year*12+month) in player words, for the month a replacement lands. */
@@ -44,15 +44,15 @@ export function devQuoteText(S, market, sizeSqm, floors, district = null) {
     const q = developDistrictQuote(S, district, sizeSqm, floors);
     if (!q || q.blocker) return '';
     price = q.price;
-    build = buildCostTotal(market, sizeSqm, floors, district, S.country || 'egy', S.year);
+    build = buildCostTotal(market, sizeSqm, floors, district, S.country || missingCountry(), S.year);
   } else {
     price = market ? plotPrice(market, sizeSqm) : null;
-    build = market ? buildCostTotal(market, sizeSqm, floors, null, S.country || 'egy', S.year) : null;
+    build = market ? buildCostTotal(market, sizeSqm, floors, null, S.country || missingCountry(), S.year) : null;
   }
   const floorsText = floors + (floors === 1 ? ' floor' : ' floors');
   /* v904 - the quote names the finish band it prices, so a figure here and a figure on the custom-build screen read as a
      ladder between finishes rather than as two answers to one question. */
-  const bandName = String((buildKindCost(null, 'apartments', S.country || 'egy', S.year) || {}).grade || 'mid');
+  const bandName = String((buildKindCost(null, 'apartments', S.country || missingCountry(), S.year) || {}).grade || 'mid');
   return 'A ' + sizeSqm + ' m² plot with ' + floorsText + ': ' + money(S, price) + ' for the plot' + (build != null ? ', ' + money(S, build) + ' to build on the ' + bandName + '-finish band' : '') + '.';
 }
 
@@ -392,10 +392,10 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
   const floors = Number(form.floors) > 0 ? Number(form.floors) : 5;
   const land = market ? plotPrice(market, size) : null;
   /* one year for the whole card: the build is priced in the year being played, the same year the grade row below quotes */
-  const build = market ? buildCostTotal(market, size, floors, null, S.country || 'egy', S.year) : null;
+  const build = market ? buildCostTotal(market, size, floors, null, S.country || missingCountry(), S.year) : null;
   /* v498 — the build is priced on the grade band, the same row the plot purchase and the project record charge, so this
      card can no longer quote 15,000 a m² while the project is charged 9,850. */
-  const grade = market ? buildKindCost(null, 'apartments', S.country || 'egy', S.year) : null;
+  const grade = market ? buildKindCost(null, 'apartments', S.country || missingCountry(), S.year) : null;
   const construction = market ? (grade || constructionFor(market)) : null;
 
   /* Three ways this card can read: a price, a market that refuses in words, or no land figure at all. */
@@ -409,8 +409,8 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
     /* No city-wide land figure for this year, but the district sheet prices plots in the money of the year being played:
        the 2026 asking anchor scaled by the same general price index as every other cost. So the card points at the
        district list instead of refusing. */
-    const cheap = plotChoices().filter(c => { const cf = cityForDistrict(c.district || String(c.place).split(',')[0].trim(), S.country || 'egy', S.year); return cf && cityId(cf) === cityId(city); }).slice(0, 4).map(c => {
-      const l = landFor(c.district || String(c.place).split(',')[0].trim(), S.country || 'egy', S.year);
+    const cheap = plotChoices().filter(c => { const cf = cityForDistrict(c.district || String(c.place).split(',')[0].trim(), S.country || missingCountry(), S.year); return cf && cityId(cf) === cityId(city); }).slice(0, 4).map(c => {
+      const l = landFor(c.district || String(c.place).split(',')[0].trim(), S.country || missingCountry(), S.year);
       return l ? `<li>${esc(c.district || c.place)}: <strong>${esc(money(S, l.perPlotSqm * 600))}</strong> for a 600 m² plot (${esc(money(S, l.perPlotSqm))} a plot m², ${esc(l.basis)}, ${esc(l.source)})</li>` : '';
     }).join('');
     /* v525e — THE INTRO NEVER PROMISES A FIGURE THE CARD THEN REFUSES. A city with no priced plot of its own gets the

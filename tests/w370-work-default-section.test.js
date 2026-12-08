@@ -18,7 +18,7 @@ const mk = (age) => {
 
 {
   const html = renderWorkTabHtml(mk(17), {});
-  assert.match(html, /Part-Time Shifts & Student Gigs/, 'a minor lands on the gigs section');
+  assert.match(html, /Part-time work/, 'a minor lands on the gigs section');
   assert.ok(!html.includes('Full-time careers open at age 18'), 'the minor does not land on the gate sentence');
   assert.match(html, /class="subtab-pill active"[^>]*data-sub="gigs"/, 'the gigs tab is the marked one');
 }

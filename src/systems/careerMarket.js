@@ -36,7 +36,7 @@ import { payRatio } from './payShape.js';
 import { payFreezeSentence } from './moneyTruth.js';
 import { randInt, clamp, hashSeed } from '../core/rng.js';
 import { recordJournal, walletMove, moveBalance, ensureExtendedState, createPerson } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, formatMoney, unknownCountryStrict, warnUnknownCountryOnce } from '../data/countries.js';
 import { computeMonthlyNetPay, pensionShareFor, EMPLOYER_PENSION_PCT } from '../data/economy.js';
 import { getEmployersFor } from '../data/institutions.js';
 import {
@@ -60,6 +60,7 @@ import {
   getJobContract,
   resignCurrentJob,
   canLegallyWorkInCurrentCountry,
+  employerCandidates,
   hireIntoJob
 } from './careerEducationEngine.js';
 import { colleaguesOf, bossOf, ensureJobActionState } from './careerActions.js';
@@ -219,6 +220,17 @@ export function pensionSlipFor(gross, countryId, year, isCit, household = null) 
   };
 }
 
+/* Named gap: PENSION_SCHEMES carries all 18 countries, so an unknown code
+   (stale save) is never read as the US 401(k). Strict outside the browser;
+   in play a plain generic scheme with no opt-out keeps the screen alive. */
+function pensionSchemeFor(countryId) {
+  const scheme = PENSION_SCHEMES[countryId];
+  if (scheme) return scheme;
+  if (unknownCountryStrict()) throw new Error(`PENSION_SCHEMES: no row for country code "${countryId}".`);
+  warnUnknownCountryOnce(String(countryId || ''), `PENSION_SCHEMES: no row for country code "${countryId}": showing a generic scheme so play keeps running, but this is a bug.`);
+  return { scheme: 'Pension scheme', note: 'Part of your social insurance. No opt-out.', canOptOut: false };
+}
+
 /* What this month's pension looks like on the standard (unadjusted)
    payslip — what the Career tab shows. In a quiet month it is exactly
    what the settlement accrues; in a month a world event moves pay, the
@@ -226,7 +238,7 @@ export function pensionSlipFor(gross, countryId, year, isCit, household = null) 
 export function pensionMonthPreview(S) {
   const job = S?.career?.job;
   const pen = ensurePension(S);
-  const scheme = PENSION_SCHEMES[S.country] || PENSION_SCHEMES.usa;
+  const scheme = pensionSchemeFor(S.country);
   if (!job) return { scheme, pen, employee: 0, employer: 0, cashOut: 0, monthlyTopUp: Math.round(pen.pot / PENSION_PAYOUT_MONTHS) };
   const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
   const amounts = pensionSlipFor(job.monthlyGross, S.country, S.year, isCit, egyptHouseholdFor(S));
@@ -297,7 +309,7 @@ export function applyPensionGrowth(S) {
 export function optOutPension(S) {
   const job = S?.career?.job;
   if (!job) return { ok: false, msg: 'You are not employed. There is no pension to opt out of.' };
-  const scheme = PENSION_SCHEMES[S.country] || PENSION_SCHEMES.usa;
+  const scheme = pensionSchemeFor(S.country);
   if (!scheme.canOptOut) {
     return { ok: false, msg: `${scheme.scheme} is part of your social insurance. The law does not let you opt out.` };
   }
@@ -532,7 +544,7 @@ function buildHeadhunterOffer(S) {
   const mk = ensureCareerMarket(S);
   /* A firm that has just filled the role does not ring again the next year. An employer that approached you in the last 3 years is skipped; when every other employer in the track has, nobody calls this time. GAME DESIGN (not a real-world figure): 3 years. */
   const recent = (mk.recentOfferEmployers || []).filter(r => S.year - r.year < 3).map(r => r.employer);
-  const pool = liveEmployerNames(S, S.country, getEmployersFor(S.country, job.track)).filter(n => n && n !== job.employer && !recent.includes(n)); /* v2.47 — folded firms make no offers */
+  const pool = liveEmployerNames(S, S.country, employerCandidates(S.country, S.year, job.track, getMergedCareerTracks(S.year)[job.track]?.industry)).filter(n => n && n !== job.employer && !recent.includes(n)); /* v2.47 folded firms make no offers; Phase 6 era-gated pool */
   let employer = pool.length ? cmPick(S, pool) : null;
   if (!employer && sameTrack && sameTrack.employer !== job.employer && !recent.includes(sameTrack.employer) && !getEmployersFor(S.country, job.track).length) employer = sameTrack.employer;
   if (!employer) return null;

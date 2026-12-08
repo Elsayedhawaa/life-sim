@@ -37,7 +37,8 @@ export function labourMinutesFor(sector, unitRow) {
 export function capacityBoundFor(S, b) {
   const t = b && b.enterprise;
   if (!t || !t.sector) return null;
-  const minutes = labourMinutesFor(t.sector, t.priceUnitPriceRow);
+  const _mins = labourMinutesFor(t.sector, t.priceUnitPriceRow);
+  const minutes = _mins ? { ..._mins, minutes: _mins.minutes / Math.max(0.01, Number(t.volumeMult) || 1) } : null; /* brief volume multiplier is labour minutes per unit, inverted */
   if (!minutes) return null;
   const country = b.figuresCurrency || b.country || S.country;
   const hours = paidHoursFor(country);

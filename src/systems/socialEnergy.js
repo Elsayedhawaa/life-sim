@@ -31,6 +31,7 @@
 
 import { clamp } from '../core/rng.js';
 import { recordJournal, queueScene, nextId } from '../core/schema.js';
+import { pruneMemories } from './npcMemory.js';
 
 /* A month of social life: enough for a couple of visits and a few calls,
    not enough to work every relationship every month. A big favour (4) is
@@ -241,7 +242,7 @@ export function driftStatusFor(S, p) {
 
 /* A memory written by this file's own hand (soulEngine's rememberDeed is
    not imported here — this file must not import soulEngine, which imports
-   this file). Same shape, same cap, same clamping. */
+   this file). Same shape, same cap (pruneMemories), same clamping. */
 function rememberSocialDeed(S, person, kind, summary, impact = {}) {
   if (!person || !person.rel) return;
   if (!Array.isArray(person.rel.memories)) person.rel.memories = [];
@@ -254,7 +255,10 @@ function rememberSocialDeed(S, person, kind, summary, impact = {}) {
     summary,
     weight: impact.weight || 1
   });
-  if (person.rel.memories.length > 24) person.rel.memories.length = 24;
+  /* Phase 4: one memory cap. This writer used to truncate the same array
+     at 24 while npcMemory capped it at 5, so what survived depended on
+     which writer ran last. Both now go through pruneMemories. */
+  pruneMemories(person);
   if (impact.affection) person.rel.affection = clamp(person.rel.affection + impact.affection);
   if (impact.respect) person.rel.respect = clamp(person.rel.respect + impact.respect);
   if (impact.trust) person.rel.trust = clamp(person.rel.trust + impact.trust);

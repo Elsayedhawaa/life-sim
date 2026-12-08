@@ -1,3 +1,4 @@
+import { monthIndex } from '../core/monthIndex.js';
 /* ============================================================================
    World Life 2.0 — v2.15 Worker 4: Era World Events (system)
    The world economy is no longer static. Era-locked world events (the
@@ -35,7 +36,7 @@
    ========================================================================== */
 
 import { eraLocalCost, eraLocalHouseCost } from '../data/economy.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, formatMoney, unknownCountryStrict, warnUnknownCountryOnce } from '../data/countries.js';
 import { queueScene, recordJournal, ensureExtendedState } from '../core/schema.js';
 import { playerSavingsRate } from './economyEngine.js';
 import { WORLD_EVENTS, POLICY_RATE_ANCHORS, eventHeadline, eventMeaning } from '../data/worldEvents.js';
@@ -50,7 +51,16 @@ export { WORLD_EVENTS };
    -------------------------------------------------------------------------- */
 
 export function eraPolicyRate(countryId, year) {
-  const anchors = POLICY_RATE_ANCHORS[countryId] || POLICY_RATE_ANCHORS.usa;
+  /* Named gap: POLICY_RATE_ANCHORS carries all 18 countries. A missing code
+     keeps the pre-choice USA read; a wrong code is strict outside the
+     browser and warns once in play instead of silently pricing US rates. */
+  let anchors = POLICY_RATE_ANCHORS[countryId];
+  if (!anchors) {
+    const key = countryId == null ? '' : String(countryId).toLowerCase();
+    if (key && unknownCountryStrict()) throw new Error(`POLICY_RATE_ANCHORS: no row for country code "${countryId}".`);
+    if (key) warnUnknownCountryOnce(key, `POLICY_RATE_ANCHORS: no row for country code "${countryId}": reading the USA anchors so play keeps running, but this is a bug.`);
+    anchors = POLICY_RATE_ANCHORS.usa;
+  }
   const y = Math.floor(Number(year) || 2026);
   if (y <= anchors[0][0]) return anchors[0][1];
   const last = anchors[anchors.length - 1];
@@ -140,9 +150,7 @@ export function crisisExposureNote(baseMult, track) {
   return f > 1 ? ', your line of work feels it harder than most' : ', your line of work is sheltered from the worst of it';
 }
 
-function monthIndex(year, month) {
-  return Math.floor(Number(year) || 0) * 12 + Math.floor(Number(month) || 1);
-}
+/* monthIndex: one helper, core/monthIndex.js (Phase 5) */
 
 export function eventIsActive(ev, year, month) {
   const now = monthIndex(year, month);

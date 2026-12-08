@@ -1,3 +1,4 @@
+import { businessBookCurrency, setBookCurrency, getBookCurrency } from '../core/businessRecord.js';
 import{growthStage,internationalQuote,internationalReadiness}from './businessInternational.js';
 import { supplierOptions, chosenSupplier } from './businessSuppliers.js';
 import{productLaunchOptions,productLaunchCost}from './businessProducts.js';
@@ -177,7 +178,7 @@ export const OPS_SUPPLIERS = {
 
 export const OPS_MARKETING_CHANNELS = [
   { id: 'flyers', label: 'Flyers & local posters', costFrac: 0.02, revFrac: 0.05, blurb: 'Cheap and local, a poster in the window, flyers on the street.' },
-  { id: 'social', label: 'Social media ads', costFrac: 0.04, revFrac: 0.10, blurb: 'Reaches people nearby who have never heard of you.' },
+  { id: 'social', availableFrom: 2008, label: 'Social media ads', costFrac: 0.04, revFrac: 0.10, blurb: 'Reaches people nearby who have never heard of you.' },
   { id: 'radio', label: 'Radio & local paper', costFrac: 0.08, revFrac: 0.16, blurb: 'The expensive one, the whole neighbourhood hears about you.' }
 ];
 
@@ -321,16 +322,10 @@ export function ensureOpsState(S, biz) {
 function escHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-/* v560 - A SCREEN PRINTS IN THE BOOK ITS BUSINESS KEEPS. Every figure on these screens was formatted with the player's own
-   currency, so a Manchester branch's wages, rent and profit printed as Egyptian pounds. The book is set once per screen from
-   the business being shown, and fmt reads it: one place to be right, instead of two hundred call sites to change. */
-let BOOK = null;
-function setBook(S, biz) {
-  BOOK = (biz && (biz.figuresCurrency || biz.country)) || (S && S.country) || null;
-  return BOOK;
-}
-function fmt(S, n) { return formatMoney(Number(n) || 0, BOOK || (S && S.country)); }
-function nowIdx(S) { return businessMonthIndex(S); }
+/* v560 book rule, one owner in core/businessRecord.js (Phase 5): setBook sets the one BOOK, fmt reads it. */
+const setBook = setBookCurrency;
+function fmt(S, n) { return formatMoney(Number(n) || 0, getBookCurrency() || (S && S.country)); }
+function nowIdx(S) { return businessMonthIndex(S); } /* one helper, core/monthIndex.js (Phase 5) */
 function logOps(S, biz, text) {
   biz.opsLog.unshift({ year: S.year, month: S.month, text });
   if (biz.opsLog.length > 20) biz.opsLog = biz.opsLog.slice(0, 20);
@@ -583,7 +578,7 @@ export function spendMarketing(S, biz, channelId) {
   resetMonthlyTrackers(S, biz);
   if (!biz) return { ok: false, msg: 'No business selected.' };
   const ch = OPS_MARKETING_CHANNELS.find(c => c.id === channelId);
-  if (!ch) return { ok: false, msg: `Channels: ${OPS_MARKETING_CHANNELS.map(c => c.label).join(', ')}.` };
+  if (!ch || (ch.availableFrom && S.year < ch.availableFrom)) return { ok: false, msg: `Channels: ${OPS_MARKETING_CHANNELS.filter(c => !c.availableFrom || S.year >= c.availableFrom).map(c => c.label).join(', ')}.` }; /* Phase 6 era gate */
   const cost = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.costFrac));
   if ((Number(S.money?.cash) || 0) < cost) {
     return { ok: false, msg: `${ch.label} costs ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)} in cash.` };
@@ -852,7 +847,7 @@ export function foldMonthEffectsIntoPL(S, biz, pl, eff) {
   pl.profit = pl.revenue - pl.costs;
   /* v577 - TAX FOLLOWS THE COUNTRY THE SHOP TRADES IN, not the player's. This call site passed neither the country nor the
      book, so a Manchester shop paid Egypt's brackets and its own month said so on the card. */
-  const ti = computeBusinessTax(S, pl.profit, biz.country || S.country, biz.figuresCurrency || biz.country || S.country);
+  const ti = computeBusinessTax(S, pl.profit, biz.country || S.country, businessBookCurrency(S, biz));
   pl.tax = ti.tax;
   pl.taxLabel = ti.label;
   pl.net = pl.profit - pl.tax;
@@ -1087,7 +1082,7 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
      more queue, not more sales, so the spend buys nothing and the screen says why. */
   const teamBound = chainLimit === 'service' || chainLimit === 'staff';
   const chainUnknown = !!chain && chain.known === false;
-  const rows = OPS_MARKETING_CHANNELS.map(ch => {
+  const rows = OPS_MARKETING_CHANNELS.filter(ch => !ch.availableFrom || S.year >= ch.availableFrom).map(ch => { /* Phase 6 era gate */
     const cost = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.costFrac));
     const n = Number(biz.opsMarketing.counts[ch.id] || 0);
     const factor = OPS_MARKETING_DIMINISH[Math.min(n, OPS_MARKETING_DIMINISH.length - 1)];

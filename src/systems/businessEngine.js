@@ -1,3 +1,6 @@
+import { LABOUR_SHARE } from '../data/marginRules.js';
+import { monthIndex, stateMonthIndex } from '../core/monthIndex.js';
+export const businessMonthIndex = stateMonthIndex;
 import{exitWaterfall}from'./companyLiability.js';
 import{equipmentLeaseClose}from'./companyEquipment.js';
 import{companyVentures,initCompany,COMPANY_SECTORS,isCompanyLaunch}from './companyLifecycle.js';
@@ -114,10 +117,7 @@ export const BUSINESS_SETTLED_REV_CALIBRATION = 1.3;
    side business that can never pay is not a real choice, it is a trap. */
 export const BUSINESS_PART_TIME_COST_MULT = 0.75;
 
-/* Absolute month index, so cooldowns/buffs survive year boundaries. */
-export function businessMonthIndex(S) {
-  return (Number(S.year) || 2026) * 12 + (Number(S.month) || 1);
-}
+/* Absolute month index: one helper in core/monthIndex.js (Phase 5). */
 
 function monthYearLabel(S, idx) {
   const y = Math.floor(idx / 12);
@@ -389,7 +389,7 @@ export function ventureWageScale(countryId, year = 2026) {
    service types lands it at ~$150k/yr billed per consultant for a
    small US team — inside the real indie range ($150-250k/yr per
    head). */
-export const VENTURE_LABOUR_SHARE = { cafe: 0.32, restaurant: 0.32, salon: 0.45, gym: 0.384, software_studio: 0.55 };
+export const VENTURE_LABOUR_SHARE = LABOUR_SHARE; /* one definition: src/data/marginRules.js */
 /* KNOWN GAP (2026-11 review, disclosed not fixed): these are US labour
    shares, and the derivation below INVERTS them into takings
    (homeTakings = wageBill / share). In Egypt real cafes run labour at
@@ -416,7 +416,7 @@ export const VENTURE_MARGIN_BEFORE_OWNER = 0.10;
    and every manager-run seed bled. Net effect: owner-run nets well
    for a 3-person team; manager-run is thin until the team grows past
    the manager's cost — the shape of a real small consultancy. */
-export const VENTURE_MARGIN_OVERRIDE = { cafe: 0.02, restaurant: 0.02, software_studio: 0.25 };
+export const VENTURE_MARGIN_OVERRIDE = { cafe: 0.02, restaurant: 0.02 };
 export function labourShareRepricing(bp, pricing, wageBillLocal) {
   const share = VENTURE_LABOUR_SHARE[bp && bp.id];
   if (!share || !(wageBillLocal > 0)) return pricing;
@@ -430,7 +430,7 @@ export function labourShareRepricing(bp, pricing, wageBillLocal) {
      no fit-out, working from home). A 12% floor still guards a row
      whose share+margin add up to nonsense. Only binds for types whose
      formula asks for less than the old floor (today: software_studio). */
-  return { ...pricing, revLocal, capitalLocal: Math.round(pricing.capitalLocal * k), costLocal: Math.max(Math.round(homeTakings * 0.12), Math.round(homeTakings * (1 - share - (VENTURE_MARGIN_OVERRIDE[bp.id] ?? VENTURE_MARGIN_BEFORE_OWNER)))) };
+  return { ...pricing, revLocal, wageBillLocal: Math.round(wageBillLocal), capitalLocal: Math.round(pricing.capitalLocal * k), costLocal: Math.max(Math.round(homeTakings * 0.12), Math.round(homeTakings * (1 - share - (VENTURE_MARGIN_OVERRIDE[bp.id] ?? VENTURE_MARGIN_BEFORE_OWNER)))) };
 }
 /* v2.21 GAME DESIGN (mine): the venture rows are USD 2026 figures. Converted at a year's exchange rate they track the currency, but the wage bill tracks local pay, and Egypt's pay in USD moved a lot (devaluations), so a venture's margin swung with the start year (measured manager-run year-1 pre-tax, Egypt: bakery 27% in 1995, -10% in 2010, 1% in 2033). Takings, capital and other costs are now also multiplied by Egypt's mid salary in USD that year over the same in 2026, so they follow pay (an anchor of 2026, so 2026 is exactly 1). Applies to ventures priced from now on; a business already running keeps its stored figures. */
 export function ventureEraFactor(year = 2026) {
@@ -528,9 +528,17 @@ export function ventureLocalPricing(S, bp) {
 
 /* ventureLocalPricing, then the labour-share repricing for the types that have a published labour share. Launch and purchase both call this so a venture costs the same founded or bought. */
 export function ventureRepriced(S, bp) {
-  const roles = bp && bp.id ? staffRolesForType(bp.id) : [];
   const launchCountry = launchCountryFor(S, bp);
-  const wageBill = roles.length > 0 ? roles.slice(0, 3).reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0) : 0;
+  /* Margin rules (Elsayed, 8 Dec 2026): one payroll/takings pair. Labour share is the wage bill of the roster the launch actually hires, divided by home takings (revLocal x BUSINESS_HOME_REV_MULT). Pricing from a different first-three-roles bill made the quoted share a different shop's share. */
+  let wageBill = 0;
+  if (bp && VENTURE_LABOUR_SHARE[bp.id]) {
+    try {
+      const pricing0 = ventureLocalPricing(S, bp);
+      const plan = launchOpeningRoster(S, bp.id, { areaM2: 45, mode: 'full_time', runBy: 'self', floorTrim: true, country: launchCountry, monthlyRev: pricing0.revLocal, capitalInvested: pricing0.capitalLocal });
+      const roles = Array.isArray(plan?.roles) ? plan.roles : [];
+      wageBill = roles.reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0);
+    } catch (_) { wageBill = 0; }
+  }
   return labourShareRepricing(bp, ventureLocalPricing(S, bp), wageBill);
 }
 
@@ -548,7 +556,70 @@ export function launchCountryFor(S, bp, opts = null) {
   return opts?.country || bp?.country || S.country;
 }
 
+/* PRICING MEMO - ONE PRICE, ASKED MANY TIMES, ANSWERED ONCE.
+   A launch card asks the same pricing question over and over: evaluateBusinessLaunch alone was called
+   by the card, by every district quote (once per street, through launchUnitFor, plus once for the
+   card's own payroll), by every dry-run press and by createBusiness itself, and each call built three
+   preview shops and settled their months. Measured Egypt cafe 2026: one evaluate ~70-90 ms,
+   launchDistrictQuote ~230-300 ms, one launch card ~5 s, the 64-row Start list ~12 s.
+   The answer is a pure function of the state and the question: no clock, no Math.random and no
+   localStorage anywhere on this path (the dice are S.rngState, inside the fingerprint). So the memo
+   key is the whole state, serialised, plus every argument and every global flag that can change the
+   price (preview depth, the crew-derivation guard, which settlement functions are registered).
+   Anything that changes the price changes the key; a state that cannot be serialised exactly
+   (functions, non-finite numbers, cycles) is never memoised. Results are cloned in and out, so a
+   caller mutating its answer cannot poison the next reader. The cache is bounded by entries and by
+   key bytes, oldest first out. */
+export const launchCrewState = { busy: false };
+function pricingFingerprint(parts) {
+  let bad = false;
+  try {
+    const text = JSON.stringify(parts, (_k, v) => {
+      if (typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint') { bad = true; return undefined; }
+      if (typeof v === 'number' && !Number.isFinite(v)) { bad = true; return undefined; }
+      return v;
+    });
+    return bad || typeof text !== 'string' ? null : text;
+  } catch (_e) { return null; }
+}
+function clonePricingResult(value) {
+  if (value === null || typeof value !== 'object') return value;
+  try { return structuredClone(value); } catch (_e) { /* fall through */ }
+  try { return JSON.parse(JSON.stringify(value)); } catch (_e) { return undefined; }
+}
+export function memoisedPricing(cache, parts, compute) {
+  const key = pricingFingerprint([parts,
+    launchPreviewState.depth === 0, launchCrewState.busy,
+    typeof globalThis.__wlLaunchQuote === 'function',
+    typeof globalThis.__wlMonthRunner === 'function',
+    typeof globalThis.__wlBigClientQuote === 'function']);
+  if (key === null) return compute();
+  const hit = cache.get(key);
+  if (hit !== undefined) {
+    cache.delete(key); cache.set(key, hit);
+    const copy = clonePricingResult(hit);
+    return copy === undefined ? compute() : copy;
+  }
+  const result = compute();
+  const stored = clonePricingResult(result);
+  if (stored !== undefined) {
+    cache.set(key, stored);
+    cache._keyBytes = (cache._keyBytes || 0) + key.length;
+    while (cache.size > 192 || cache._keyBytes > 6000000) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      cache._keyBytes -= oldest.length;
+      cache.delete(oldest);
+    }
+  }
+  return result;
+}
+const _evaluateLaunchCache = new Map();
 export function evaluateBusinessLaunch(S, bp, mode = null) {
+  ensureExtendedState(S);
+  return memoisedPricing(_evaluateLaunchCache, [S, bp, mode], () => evaluateBusinessLaunchUncached(S, bp, mode));
+}
+function evaluateBusinessLaunchUncached(S, bp, mode = null) {
   ensureExtendedState(S);
   const launchCountry = launchCountryFor(S, bp);
   /* v766 - A PREVIEW DOES NOT MIGRATE: the Start screen calls this to price a launch, and it was normalising every business in the
@@ -588,8 +659,8 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
      no candidate ever asks (the old 1.00 × mid estimate could never
      equal any ask, by construction). Measured Egypt 2022 fruit stall:
      estimate 6,394/mo, range 5,981–6,806/mo (was a flat 8,250). */
-  const managerWageRangeLocal = managerWageRangeForVenture(S, revLocal, capitalLocal, S.country);
-  const managerWageEstimateLocal = managerWageForBusiness(S, { monthlyRev: revLocal, capitalInvested: capitalLocal, country: S.country }, 45);
+  const managerWageRangeLocal = managerWageRangeForVenture(S, revLocal, capitalLocal, S.country, bp.id);
+  const managerWageEstimateLocal = managerWageForBusiness(S, { monthlyRev: revLocal, capitalInvested: capitalLocal, country: S.country, typeId: bp.id }, 45);
   const selfRunFullTimeOk = ownerHoursFree >= BUSINESS_FULL_TIME_HOURS;
   const selfRunPartTimeOk = ownerHoursFree >= BUSINESS_PART_TIME_HOURS;
   const needsManager = !selfRunPartTimeOk;
@@ -627,7 +698,7 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
      the neutral 45 m2 unit the quote is priced on, cycled through the trade's roles the same way the launch cycles them. */
   const launchHeadsEst = isCompanyLaunch(bp.id) ? 0 : referenceRotaFor(bp.id);
   const estRoles = Array.from({ length: launchHeadsEst }, (_, i) => starterRoles[i % Math.max(1, starterRoles.length)]);
-  const wageEstimateLocal = isCompanyLaunch(bp.id) ? 0 : starterRoles.length > 0
+  const wageEstimateLocal = Number(pricing.wageBillLocal) > 0 ? Number(pricing.wageBillLocal) : isCompanyLaunch(bp.id) ? 0 : starterRoles.length > 0
     ? estRoles.reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0)
     : Math.round(midMonthly * 0.6) * launchHeadsEst;
   /* v638 - a tech founder's rent is the premises it launches into (techStartup.js techOfficePremises), not a share of a household rent; every other venture keeps this estimate until its own quote replaces it below. */
@@ -729,7 +800,7 @@ export function evaluateBusinessLaunch(S, bp, mode = null) {
       result.monthlyCostFullTimeHomeSelf = qSelf.costs;
       /* v624 - a company launch keeps the zero the card was priced with; the quote hires the shopfront's opening roster
          and would otherwise put a wage bill on a card that shows none. */
-      if (!isCompanyLaunch(bp.id)) result.wageEstimateLocal = qSelf.wages;
+      if (!isCompanyLaunch(bp.id) && !(Number(pricing.wageBillLocal) > 0)) result.wageEstimateLocal = qSelf.wages; /* labour-share trades keep the one payroll/takings pair */
       /* v555 — THE STORED COST STAYS THE BASE COST. This line puts the settled month's other costs into result.costLocal for
          the card, and createBusiness also stores costLocal as biz.monthlyCost. For a non-catalogue business the settlement
          then applies the part-time factor (x0.75) to that stored figure a second time, so the card quoted 383,654 a month
@@ -1028,7 +1099,7 @@ export function normalizeBusiness(S, biz) {
   /* v557 - A REQUEST LAPSES AFTER TWO MONTHS. His managers still carry asks from August 1995, August 1996 and February
      1996. A request is about the month it was made in; after two months it lapses with nothing paid and no loyalty lost. */
   if (Array.isArray(biz.managerAsks) && biz.managerAsks.length && Number.isFinite(Number(S.year))) {
-    const nowIdx = Number(S.year) * 12 + (Number(S.month) || 1);
+    const nowIdx = monthIndex(S.year, S.month);
     const keep = [];
     let lapsed = 0;
     for (const a of biz.managerAsks) {
@@ -1306,7 +1377,7 @@ function moveText(biz, oldPlace, oldRent, unit, rent, book) {
    shop stays where the month it is showing traded from, and it takes the unit at the start of the next month, where the
    fold charges the rent. From then on the rent on the screen and the rent in the month are the same number. */
 const MOVE_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-function monthIndexOf(S) { return (Number(S.year) || 0) * 12 + (Number(S.month) || 0); }
+function monthIndexOf(S) { return monthIndex(S.year, S.month, { defaultYear: 0, defaultMonth: 0 }); }
 function monthLabelOf(idx) {
   const y = Math.floor((idx - 1) / 12);
   const m = ((idx - 1) % 12) + 1;
@@ -1728,7 +1799,7 @@ function openingRoster(typeId){
    reference crew or a per-head figure for such a trade reads THIS function. Other trades keep floorReferenceAreaFor; the
    legacy crew call below is not changed for them, because it would move booked months. */
 export function floorModelledAreaFor(S, bp) {
-  if (!bp || bp.demandFromFloor !== true || FOOTFALL_TRADES.has(String(bp.id))) return floorReferenceAreaFor(S, bp);
+  if (!bp || bp.demandFromFloor !== true) return floorReferenceAreaFor(S, bp); /* margin rules: retail_shop is footfall and demand-from-floor; its reference is 45 m2, not the 6 m2 stall */
   /* v786 - THE ROW IS THE MONTH OF THE UNIT THE TRADE OPENS IN, CAPPED AT THE ROTA'S 45 m2 REFERENCE. v768 anchored the
      takings rows at REFERENCE_ROTA_AREA because a shop's row (120,000 EGP) is a shop's month and not a 6 m2 stall's, and
      that is right for a trade that opens in a shop. It is wrong for a trade whose own opening unit is the pitch it is named
@@ -1821,7 +1892,7 @@ export function floorServeCapacityLocal(S, biz, opts = null) {
     modelledHeads = 1;
   } else try {
     const plan = launchOpeningRoster(S, biz.typeId, { areaM2: refArea, mode: biz.mode || 'full_time', monthlyRev: pricing.revLocal, capitalInvested: pricing.capitalLocal, runBy: biz.manager ? 'manager' : 'self' });
-    modelledHeads = Math.max(1, (Number(plan && plan.heads) || 0) + 1);
+    modelledHeads = Math.max(1, (Number(plan && plan.heads) || 0) + (biz.manager ? 0 : 1)); /* one headcount definition: owner is a serving head only when he runs it */
   } catch (_) { modelledHeads = 1; }
   const headsNow = Math.max(0, (Array.isArray(biz.staff) ? biz.staff.length : 0) + (biz.manager ? 0 : 1));
   /* v798 - THE HEAD SERVES WHAT THE SOURCE SAYS IT SERVES. v783 derived this as the ceiling over a judged reference crew; where a
@@ -2004,7 +2075,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v560 - A TRADE WITH NOWHERE TO TRADE IS REFUSED, NOT STARTED AT HOME. Home is not a premises: no shopfront, no rent.
      A launch that cannot be given a unit in this city says so and stops, instead of opening a business with no address. */
   if (!preview && !opts.unitId && !defaultUnit && bp.id !== 'tech_founder') {
-    return { ok: false, msg: `${bp.name} cannot trade without premises, and no unit in ${countryNameInSentence(S.country)} can hold it.` };
+    return { ok: false, msg: `${bp.label || bp.name || bp.id} cannot trade without premises, and no unit in ${countryNameInSentence(S.country)} can hold it.` };
   }
   /* v624 - a company launch hires nobody at the opening: the card prices it with no staff and the Team tab is where it
      hires. Before this, the launch-in-a-unit path hired openingRoster(bp.id) whatever the type, so an enterprise opened
@@ -2371,7 +2442,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
 export function monthsInBusiness(S, biz) {
   if (!biz) return 0;
   const start = (Number(biz.foundedYear) || S.year) * 12 + (Number(biz.foundedMonth) || S.month);
-  const now = S.year * 12 + S.month;
+  const now = monthIndex(S.year, S.month, { defaultMonth: 0 });
   return Math.max(0, now - start);
 }
 export function consecutiveProfitableMonths(biz) {
@@ -2530,10 +2601,10 @@ export function closeBusiness(S, biz, reason, opts = {}) {
      with a plain-words cause (this is the miss-3 settlement path too
      — the record is removed from the portfolio below, but the flags
      and the journal line stay on the object, so fate can read them). */
-  if(!opts.viaSettlement&&(target.growth?.locations||[]).some(l=>l.site))return{ok:false,msg:'Merge separate site records before voluntary closure.',salvage:0};if(opts.viaSettlement){for(const l of target.growth?.locations||[]){if(!l.site)continue;equipmentLeaseClose(l.site,S.year*12+S.month);target.debtLocal=(target.debtLocal||0)+(l.site.debtLocal||0);l.site.debtLocal=0;target.staff.push(...l.site.staff);if(l.site.manager)target.staff.push({...l.site.manager.employee,wageLocal:l.site.manager.wage});target.retainedCash=(target.retainedCash||0)+((l.site.enterprise||l.site.tech).reserve||0);l.site.dead=true;}target.siteClosureArchive=structuredClone(target.growth?.locations?.filter(l=>l.site)||[]);}if(!opts.viaSettlement&&(target.familyCoOwners||[]).length)return{ok:false,msg:'Resolve family stakes before voluntary closure. Buy back shares in Money.',salvage:0};
+  if(!opts.viaSettlement&&(target.growth?.locations||[]).some(l=>l.site))return{ok:false,msg:'Merge separate site records before voluntary closure.',salvage:0};if(opts.viaSettlement){for(const l of target.growth?.locations||[]){if(!l.site)continue;equipmentLeaseClose(l.site,monthIndex(S.year, S.month, { defaultMonth: 0 }));target.debtLocal=(target.debtLocal||0)+(l.site.debtLocal||0);l.site.debtLocal=0;target.staff.push(...l.site.staff);if(l.site.manager)target.staff.push({...l.site.manager.employee,wageLocal:l.site.manager.wage});target.retainedCash=(target.retainedCash||0)+((l.site.enterprise||l.site.tech).reserve||0);l.site.dead=true;}target.siteClosureArchive=structuredClone(target.growth?.locations?.filter(l=>l.site)||[]);}if(!opts.viaSettlement&&(target.familyCoOwners||[]).length)return{ok:false,msg:'Resolve family stakes before voluntary closure. Buy back shares in Money.',salvage:0};
   if(!opts.viaSettlement&&(target.contracts?.orders||[]).some(o=>['backlog','working','late'].includes(o.status)))return{ok:false,msg:'Deliver or cancel customer contracts before closing.',salvage:0};
   for(const order of target.contracts?.orders||[]){if(!['backlog','working','late'].includes(order.status))continue;order.refunded=order.escrow;order.escrow=0;order.status='canceled_closure';target.debtLocal=(target.debtLocal||0)+order.penalty;}
-  equipmentLeaseClose(target,S.year*12+S.month);
+  equipmentLeaseClose(target,monthIndex(S.year, S.month, { defaultMonth: 0 }));
   target.dead = true;
   target.deathCause = reason;
   target.deadYear = S.year;
@@ -2923,7 +2994,11 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      above the anchored door or its ceiling. ONE NAMED EXCEPTION: a signed big client (boost.contract, the standing-client multiplier)
      is paid-for demand, so it is a shock on top of the ceiling like the weather, bounded by what the shop can physically serve
      (its rota limit, serviceUnits). "No shop reads above its ceiling" holds for everything else. */
-  const demandMult = wave * variance.mult * (Number(opts.worldRevenueMult) || 1) * (partTimeOwnerRun ? BUSINESS_PART_TIME_REV_MULT : 1) * (boost ? (biz.demandAnchorV656 !== true ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : (Number(boost.contract) || 1)) : 1);
+  /* The ceiling caps a LIFT, not a cut: an anchored shop's role/decision multiplier above 1 does not ride over its
+   door (v656), but a multiplier below 1 is fewer people through that door and must land, or a bad month effect
+   costs a catalogue shop nothing. Measured before: cafe revenueMult 0.6, 1 and 2.5 all settled 63,569. */
+  const boostFactor = boost ? (Number(boost.mult) || 1) * (1 + (Number(boost.add) || 0) / Math.max(1, Number(biz.monthlyRev) || 1)) : 1;
+  const demandMult = wave * variance.mult * (Number(opts.worldRevenueMult) || 1) * (partTimeOwnerRun ? BUSINESS_PART_TIME_REV_MULT : 1) * (boost ? (biz.demandAnchorV656 !== true ? boostFactor : (Number(boost.contract) || 1) * Math.min(1, boostFactor)) : 1);
   let revenue = Math.max(0, Math.round(demandBase));
   /* v687 - the month is the smaller of the door and what the floor can serve. Launch-gated like every change tonight: a
      business opened before this keeps the takings it has booked. */
@@ -2991,7 +3066,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     const ids = catalogItemIds(biz.typeId);
     if (!ids.length) return null;
     for (const id of ids) probe.shelf[id] = 1000000;
-    const p = catalogMonth(probe, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) });
+    const p = catalogMonth(probe, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) }, { year: S.year, country: biz.country || S.country });
     if (!p || !Array.isArray(p.items)) return null;
     const out = {};
     for (const it of p.items) out[it.id] = Number(it.units) || 0;
@@ -3010,7 +3085,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      money the shop had when the month began, so every settle of the same month buys the same stock. */
   if (biz.stockCashMonthKey === shelfMonthKey && Number.isFinite(Number(biz.stockCashMonthStart))) { /* already taken this month */ }
   else { biz.stockCashMonthKey = shelfMonthKey; biz.stockCashMonthStart = shopOwnMoney(biz); }
-  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) });
+  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) }, { year: S.year, country: biz.country || S.country });
   /* v572 - THE SHELF MOVES WITH THE SHOP. A shop fitted out at a new address serves nobody that month, but it has not
      sold or spoiled what it paid for either: the settle had already eaten the stock before the item lines were zeroed,
      so the shelf came back empty and the month after the move traded from nothing. The move month now keeps the shelf it
@@ -3178,6 +3253,9 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        2026, its trade cost read 9.56 per cent of what it actually sold against a 3.85 rate. The share is the trade's own, from
        the same accessor the rented branch and the shelf use. */
     stockShare = Math.max(0, Number(stockShareFor(biz.typeId)) || 0);
+    /* Margin rules: a catalogue trade with a recorded row total and no stock shelf (software studio) follows the same professional rule as non-catalogue trades: row total wins, scaled to settled takings, named payroll/rent inside it. */
+    recordedTotalWins = biz.tradeCostRecordedV769 === true && String(biz.typeId || '') === 'software_studio';
+    if (recordedTotalWins) { recordedCostTotal = Math.round((Number(otherBase) || 0) * costMult); recordedCostRevenue = Math.max(1, Number(biz.monthlyRev) || 1); namedInsideCost = staffWages + benefits + managerWage + rent; }
     overheadLines = oh.lines;
     other = Math.max(0, Math.round(cat.cogs + oh.total));
   } else if ((biz.stockLineV680 === true && stockShareFor(biz.typeId) > 0) || (String((biz.premises && biz.premises.kind) || '') === 'rented' && findVentureRow(S, biz.typeId))) {

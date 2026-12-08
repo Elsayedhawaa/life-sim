@@ -45,7 +45,7 @@ test('the parts under the headline add up to the headline', () => {
   const html = card(fresh());
   const flat = plain(html); const at = flat.indexOf('What the press takes');
   assert.ok(at >= 0, 'the card names the parts of the bill');
-  const note = flat.slice(at, at + 400).split(/Where it trades|How you run it/)[0];
+  const note = flat.slice(at, at + 400).split(/No street picked|Where it trades|How you run it/)[0];
   const parts = [...note.matchAll(/([\d,]+) EGP/g)].map(m => Number(m[1].replace(/,/g, '')));
   assert.equal(parts.length, 4, 'stock, hiring, rent and the capital it holds: ' + note.slice(0, 200));
   assert.equal(parts.reduce((a, b) => a + b, 0), headlineOf(html), 'the four parts are the headline');

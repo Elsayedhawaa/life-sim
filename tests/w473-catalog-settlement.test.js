@@ -11,7 +11,7 @@ import { catalogBaseline, getVentureCatalog, NO_CATALOG_VENTURE_IDS } from '../s
    and no bare object without monthlyRev is the thing this rests on. */
 for (const k of [1, 50, 0.0067, 17.3]) for (const typeId of ['cafe', 'software_studio']) {
   const L = u => u * k;
-  const biz = { typeId, staff: Array.from({ length: 12 }, () => ({ role: typeId === 'cafe' ? 'barista' : 'developer' })), monthlyRev: 5045 * k }; /* owner works 40 h a week: with nobody to serve, nothing sells, which is its own rule */
+  const biz = { typeId, country: 'egy', staff: Array.from({ length: 12 }, () => ({ role: typeId === 'cafe' ? 'barista' : 'developer' })), monthlyRev: 5045 * k }; /* owner works 40 h a week: with nobody to serve, nothing sells, which is its own rule */
   const at = catalogMonth(biz, biz.monthlyRev, L, 40);
   assert.equal(at.demandIndex, 1, `${typeId} k=${k}: a month at its own baseline reads index 1.0`);
   const lo = catalogMonth(biz, biz.monthlyRev * 0.5, L, 40), hi = catalogMonth(biz, biz.monthlyRev * 1.5, L, 40);
@@ -23,7 +23,7 @@ for (const k of [1, 50, 0.0067, 17.3]) for (const typeId of ['cafe', 'software_s
 }
 const U = u => u;
 const R = catalogBaseline('cafe').revenue;
-const staffed = () => ({ typeId: 'cafe', monthlyRev: R, staff: Array.from({ length: 12 }, () => ({ role: 'barista' })) });
+const staffed = () => ({ typeId: 'cafe', country: 'egy', monthlyRev: R, staff: Array.from({ length: 12 }, () => ({ role: 'barista' })) });
 const cat = getVentureCatalog('cafe');
 /* 2. Baseline demand sells the catalogue's mix: index 1, each item near its catalogue baseline units (a mix ratio, so within 3 percent),
    the best seller is the catalogue's heaviest item, and the total is the sum of the item lines. Nothing here is a figure the engine derives. */
@@ -46,12 +46,12 @@ assert.equal(setItemPriceMult(biz, 'espresso', 0.01).mult, 0.5, 'clamped to 0.5x
 setItemPriceMult(biz, 'espresso', 1); assert.equal(biz.catalogPriceMult.espresso, undefined); assert.equal(itemPriceMult(biz, 'espresso'), 1);
 assert.equal(setItemPriceMult(biz, 'nope', 1).ok, false);
 /* 4. Capacity: short of barista hours is reported by role; staffed or owner-run is quiet */
-const own = () => ({ typeId: 'cafe', monthlyRev: R, staff: [] });
+const own = () => ({ typeId: 'cafe', country: 'egy', monthlyRev: R, staff: [] });
 const busy = catalogMonth(own(), R * 4, U, 0);
 assert.equal(busy.capacity.length, 1); assert.equal(busy.capacity[0].role, 'barista'); assert.ok(/barista/.test(busy.capacity[0].line));
 assert.equal(catalogMonth({ ...own(), staff: Array.from({ length: 12 }, () => ({ role: 'barista' })) }, R * 2, U, 0).capacity.length, 0);
 assert.equal(catalogMonth(own(), R, U, 40).capacity.length, 0);
-const swBusy = catalogMonth({ typeId: 'software_studio', monthlyRev: catalogBaseline('software_studio').revenue, staff: [] }, catalogBaseline('software_studio').revenue, U, 0);
+const swBusy = catalogMonth({ typeId: 'software_studio', country: 'egy', monthlyRev: catalogBaseline('software_studio').revenue, staff: [] }, catalogBaseline('software_studio').revenue, U, 0);
 assert.equal(swBusy.capacity[0].role, 'developer');
 /* 5. A venture that has no catalogue keeps the old path (the id is read from the data, not named here) */
 const none = NO_CATALOG_VENTURE_IDS.find(id => !hasCatalog(id));

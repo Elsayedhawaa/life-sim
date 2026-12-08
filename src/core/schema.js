@@ -1,4 +1,4 @@
-import {playerDepositValue} from '../systems/playerTenancy.js';
+import {playerDepositValue} from './playerDeposit.js';
 import { goalIsComplete } from '../systems/goalFacts.js';
 import { setPropertyValueLocal } from '../systems/propertyValue.js';
 import { setLandValueLocal } from '../data/megaRealEstate.js';
@@ -12,14 +12,14 @@ import { businessValuation, companyBookValue } from '../data/businessValuation.j
    ========================================================================== */
 
 import { hashSeed, rand, randInt, pick, clamp } from './rng.js';
-import { getCountry, formatMoney, COUNTRIES } from '../data/countries.js';
+import { getCountry, formatMoney, COUNTRIES, missingCountry } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry } from '../data/economy.js';
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
 import { shapeForKind } from '../data/propertyShape.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { landValueNow } from '../data/megaRealEstate.js';
-import { plateFor } from '../ui/carDocuments.js';
+import { plateFor } from './carPlate.js';
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -52,7 +52,7 @@ export function deriveTraitTags(traits) {
 }
 
 export function createPerson(S, opts = {}) {
-  const countryId = opts.nationality || S.country || 'egy';
+  const countryId = opts.nationality || S.country || missingCountry();
   const cObj = getCountry(countryId);
   const gender = opts.gender || (rand(S) < 0.5 ? 'm' : 'f');
   const firstName = opts.firstName || pickFirstName(countryId, gender, () => rand(S), opts.excludeNames || Object.values(S.people || {}).filter(x => x && x.alive !== false).map(x => x.firstName)); /* a new person does not share a first name with someone alive in this life */

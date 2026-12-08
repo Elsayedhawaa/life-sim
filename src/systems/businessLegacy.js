@@ -1,3 +1,5 @@
+import { getBusinesses, findBusiness } from '../core/businessRecord.js';
+export { getBusinesses, findBusiness };
 import{activateCompanyTrust,renderTrustPlan}from'./companyTrust.js';
 import { businessSalvage } from '../data/businessValuation.js';
 import { estateSettlement } from './estateShares.js';
@@ -83,21 +85,7 @@ function esc(str) {
     .replace(/"/g, '&quot;');
 }
 
-/* The business list, accepting both the v2.10 single-business shape and
-   the v2.11 businesses[] shape. Always returns live objects, never copies. */
-export function getBusinesses(S) {
-  if (!S || !S.career) return [];
-  if (Array.isArray(S.career.businesses) && S.career.businesses.length > 0) {
-    return S.career.businesses.filter(b => b);
-  }
-  if (S.career.business) return [S.career.business];
-  return [];
-}
-
-export function findBusiness(S, bizId) {
-  if (!bizId) return null;
-  return getBusinesses(S).find(b => b && b.id === bizId) || null;
-}
+/* getBusinesses/findBusiness: one owner in core/businessRecord.js (Phase 5). */
 
 /* Keep the v2.10 mirror (S.career.business) pointing at businesses[0].
    W1 owns the canonical sync; this is the same rule, used after any

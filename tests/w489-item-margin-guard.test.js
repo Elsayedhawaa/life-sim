@@ -19,6 +19,10 @@ const EXEMPT = {
   retail: {
     floor: 0.45, ceiling: 0.80, marginFloor: 20, marginCeiling: 55,
     reason: "the shelf's costs are the menu's own multipliers and must reproduce the venture's monthly cost (v554)"
+  },
+  retail_shop: {
+    floor: 0.45, ceiling: 0.80, marginFloor: 20, marginCeiling: 55,
+    reason: "modelled shelf-pack prices keep the retail catalogue's own cost ratios (margin rules)"
   }
 };
 let items = 0;

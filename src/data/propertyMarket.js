@@ -8,8 +8,9 @@
    replace the flat per-era value without touching callers. */
 
 import { priceRatioFor } from './priceIndex.js';
-import { COUNTRIES } from './countries.js';
+import { COUNTRIES, missingCountry } from './countries.js';
 import { eraLocalCost } from './economy.js';
+import { residentialYieldFor, RESIDENTIAL_YIELD_ANCHORS } from './residentialYields.js';
 
 /* Unit kinds a plot can carry. sizeSqm is the global default gross internal area for one unit of that kind. */
 import { LAND_ROWS, SALE_PRICES, RETAIL_RENT_ROWS, MALL_RENT, MALL_DIRECTION, MALL_SALE, BUILD_GRADES, bestLandRow, landPriceOf, premiumLandRows, landChoices, ordinarySaleFor, pairableLandRow, apartmentsAllowed, buildCostForGrade } from './egyptDevelopmentCosts.js';
@@ -189,6 +190,38 @@ export const PROPERTY_MARKET = {
     }
   }
 };
+/* Modelled property rows for the 14 countries with no market row (only egy/usa/jpn/ind
+   above are measured-sheet rows and stay untouched). One simple rule from the country's
+   own basket and yield, derived in code and labelled modelled, no empirical source:
+   the reference unit is a 90 m2 home renting at monthlyBasket2026.rentStandard, the
+   gross yield is the country's 2026 residential yield, so
+     sale = newBuild = round(rentStandard * 12 / (grossYieldPct / 100) / 90) per m2,
+     construction = round(sale * 0.55), range +-20%,
+     HOA = 5%-15% of rentStandard a month (the table invariant every country carries).
+   verifiedRent is false. There is deliberately NO landPricePerSqm: a general index is
+   not a land index, so land stays refused in these countries exactly as before. */
+export const MODELLED_PROPERTY_COUNTRIES = ['sau', 'uae', 'gbr', 'deu', 'can', 'aus', 'nld', 'fra', 'ita', 'sgp', 'bra', 'che', 'swe', 'tur'];
+for (const country of MODELLED_PROPERTY_COUNTRIES) {
+  if (PROPERTY_MARKET[country + '_2026']) continue;
+  const c = COUNTRIES[country];
+  const rentStandard = c.monthlyBasket2026.rentStandard;
+  const grossYieldPct = residentialYieldFor(country, 2026).pct;
+  const salePricePerSqm = Math.round(rentStandard * 12 / (grossYieldPct / 100) / 90);
+  const constructionCostPerSqm = Math.round(salePricePerSqm * 0.55);
+  PROPERTY_MARKET[country + '_2026'] = {
+    currency: c.currency, era: 2026, cities: {},
+    country: {
+      constructionCostPerSqm,
+      constructionRange: { low: Math.round(constructionCostPerSqm * 0.8), high: Math.round(constructionCostPerSqm * 1.2) },
+      countryUnitSizeSqm: 90,
+      salePricePerSqm, newBuildPricePerSqm: salePricePerSqm, grossYieldPct,
+      referenceUnit: { sizeSqm: 90, rentPerMonth: rentStandard }, verifiedRent: false,
+      hoaPerUnitMonth: { low: Math.round(rentStandard * 0.05), high: Math.round(rentStandard * 0.15) },
+      basis: 'modelled',
+      source: `Estimate, no published source: 90 m2 reference unit at rentStandard ${rentStandard} ${c.currency}/month and 2026 gross yield ${grossYieldPct}% give sale/new-build round(${rentStandard} * 12 / (${grossYieldPct} / 100) / 90) = ${salePricePerSqm} per m2; construction round(sale * 0.55) = ${constructionCostPerSqm}, range +-20%; HOA 5%-15% of rentStandard. No land price: land stays refused.`
+    }
+  };
+}
 
 /* One price in the two currencies a market can be read in. Currency lives on the market record, not on the country,
    so Egypt can carry a pound price and a dollar price for the same year once the exchange-rate series is wired. A
@@ -377,12 +410,63 @@ export const COMMERCIAL_MARKET = {
     }
   }
 };
+/* Modelled commercial rows for the 11 countries with no commercial sheet at all
+   (egy/usa/jpn/fra/swe/deu/gbr above keep their sourced city/national rows untouched;
+   no national row is added under a sourced city sheet). One simple rule from the
+   country's own basket, derived in code and labelled modelled, no empirical source:
+     shop rentPerSqm = rentStandard / 50, office = shop * 1.1, industrial = shop * 0.4
+   per m2 a month, as a _national row so commercialFor answers city row first, then
+   this national row, and the card can say it is a national modelled figure. */
+export const MODELLED_COMMERCIAL_COUNTRIES = ['sau', 'uae', 'can', 'aus', 'nld', 'ita', 'sgp', 'bra', 'ind', 'che', 'tur'];
+for (const country of MODELLED_COMMERCIAL_COUNTRIES) {
+  if (COMMERCIAL_MARKET[country + '_2026']) continue;
+  const c = COUNTRIES[country];
+  const rentStandard = c.monthlyBasket2026.rentStandard;
+  const round2 = v => Math.round(v * 100) / 100;
+  const shop = round2(rentStandard / 50);
+  const derivation = `Estimate, no published source: shop = rentStandard ${rentStandard} ${c.currency}/month / 50 = ${shop} per m2 a month; office = shop * 1.1; industrial = shop * 0.4. National estimate row, not a city survey.`;
+  COMMERCIAL_MARKET[country + '_2026'] = {
+    _national: {
+      shop: { rentPerSqm: shop, basis: 'modelled', source: derivation },
+      office: { rentPerSqm: round2(shop * 1.1), basis: 'modelled', source: derivation },
+      industrial: { rentPerSqm: round2(shop * 0.4), basis: 'modelled', source: derivation }
+    }
+  };
+}
 
 /* v498 DISTRICTS. The market is keyed by city, but a land price, a rent and a yield belong to a district, so each
    city carries its districts here and every row states three things: what the number measures (per plot sqm for land,
    per sqm for a finished unit, a percentage for a yield), where it came from, and its date. Nothing is a transaction
    price: Egypt does not publish those free, so a row is an asking price, a classification or a stand-in, and it says
    which on the card. A district that is not listed returns null rather than borrowing a neighbour's figure. */
+/* Country gaps A: district rows were Egypt-only, so districtFor/yieldFor
+   answered null in the other 17 countries. One simple modelled rule fills
+   them: a row for each of the country's own COUNTRIES.cities (keyed by the
+   same cityId slug districtFor looks up), whose yield pct is that country's
+   2026 residential yield read at runtime from RESIDENTIAL_YIELD_ANCHORS, so
+   the row follows that table if its yields are ever re-measured. Kind and
+   basis are 'modelled': a national residential yield standing in for a city
+   district is a model, not a measured district yield, and the source says
+   so. No land price is modelled here: the land field names that gap instead
+   of inventing a plot price. Egypt's rows below are untouched. */
+const modelledDistricts = {};
+for (const [countryId, country] of Object.entries(COUNTRIES)) {
+  if (countryId === 'egy') continue;
+  const anchors = RESIDENTIAL_YIELD_ANCHORS[countryId] || [];
+  const anchor2026 = anchors.find(r => r.year === 2026) || anchors[anchors.length - 1];
+  if (!anchor2026) continue;
+  const sheet = {};
+  for (const city of country.cities) {
+    const slug = cityId(city);
+    sheet[slug] = {
+      city: slug,
+      land: 'no district land row for this country; estimated yield row only',
+      yield: { kind: 'estimate', pct: anchor2026.pct, low: null, high: null, basis: 'modelled',
+        source: `estimate: ${city} takes the country's 2026 residential yield (${anchor2026.pct}%, RESIDENTIAL_YIELD_ANCHORS.${countryId} 2026, kind ${anchor2026.kind}); no measured district yield for this city` },
+    };
+  }
+  modelledDistricts[countryId + '_2026'] = sheet;
+}
 export const DISTRICTS = {
   egy_2026: {
     new_cairo: {
@@ -410,7 +494,8 @@ export const DISTRICTS = {
       land: 'see landFor(district): the sourced sheet is the only land price',
       yield: { kind: null, pct: 6.1, low: null, high: null, basis: 'measured', source: 'reviewer: Alexandria shops measured at 6.1%' }
     }
-  }
+  },
+  ...modelledDistricts
 };
 
 /* One district's sheet, or null when the district is not assigned. Downtown Cairo and the other Alexandria districts
@@ -432,12 +517,29 @@ export function yieldFor(country, era, city) {
    area is plot sqm times floors, so a plot price is plot sqm times this figure and must never be multiplied by the
    floors again: 600 sqm of plot at 25,000 is 15,000,000 whatever is built on it. A district with no sourced row returns
    null rather than pricing a plot off a city-wide average nobody measured. */
-const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/* The district sheet is static data, and norm/cityForDistrict were re-derived on every pricing call:
+   cityForDistrict scanned LAND_ROWS re-normalising every row's district and place with a regex each time,
+   and the demand chain asks it for every census district on every month it settles. Both are pure
+   functions of static tables (and the country/era named in the key), so they are memoised exactly. */
+const _normCache = new Map();
+const norm = (x) => {
+  const key = String(x || '');
+  let v = _normCache.get(key);
+  if (v === undefined) {
+    v = key.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (_normCache.size > 4096) _normCache.clear();
+    _normCache.set(key, v);
+  }
+  return v;
+};
+let _landRowsNorm = null;
+const landRowsNorm = () => _landRowsNorm || (_landRowsNorm = LAND_ROWS.map(r => ({ row: r, district: norm(r.district), place: norm(r.place) })));
+const _cityForDistrictCache = new Map();
 
 /* Every sourced figure in the district sheet is a 2026 asking price. A life in 1986 prices off that anchor through the
    same general price index the rest of the game uses for a licence, a tyre or a service, so a plot is priced in the
    money of the year being played rather than refused. The anchor stays on the answer, so a card can print both. */
-export function eraFactor(country = 'egy', era = 2026) {
+export function eraFactor(country = missingCountry(), era = 2026) {
   const f = eraLocalCost(1000, country, era) / 1000;
   return f > 0 ? f : 1;
 }
@@ -447,9 +549,18 @@ export function eraFactor(country = 'egy', era = 2026) {
    city market at all, so offices and shops had no sale price in ten districts that do have one in their city. This maps
    a district to the first place segment that names a real market city. */
 export function cityForDistrict(districtName, country = 'egy', era = 2026) {
+  const cacheKey = country + '|' + era + '|' + String(districtName || '');
+  if (_cityForDistrictCache.has(cacheKey)) return _cityForDistrictCache.get(cacheKey);
+  const answer = cityForDistrictUncached(districtName, country, era);
+  if (_cityForDistrictCache.size > 4096) _cityForDistrictCache.clear();
+  _cityForDistrictCache.set(cacheKey, answer);
+  return answer;
+}
+function cityForDistrictUncached(districtName, country = 'egy', era = 2026) {
   const want = norm(districtName);
   if (!want) return null;
-  const row = LAND_ROWS.find(r => norm(r.district) === want || norm(r.place).includes(want));
+  const found = landRowsNorm().find(r => r.district === want || r.place.includes(want));
+  const row = found ? found.row : undefined;
   const text = norm(String(row?.place || '') + ' ' + String(districtName || ''));
   /* only a real market city counts: the city list is the game's own, so a district named after itself is not treated as
      a city with no commercial figures when its place names the city it belongs to */
@@ -469,7 +580,7 @@ export function cityForDistrict(districtName, country = 'egy', era = 2026) {
 export function landRowsFor(districtName) {
   const want = norm(districtName);
   if (!want) return [];
-  return LAND_ROWS.filter(r => norm(r.district).includes(want) || norm(r.place).includes(want));
+  return landRowsNorm().filter(r => r.district.includes(want) || r.place.includes(want)).map(r => r.row);
 }
 
 /* v525 — A CITY-WIDE FALLBACK, LABELLED AS EXACTLY WHAT IT IS. Where a district has no land price of its own (one
@@ -655,7 +766,7 @@ export function shopRentFor(districtName) {
   const key = cityPairFor(districtName) || norm(districtName);
   const city = CITY_SHOP[key];
   if (!city) return null;
-  return { country: city.country || 'egy', perSqmMonth: city.rentPerSqmMonth, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
+  return { country: city.country || missingCountry(), perSqmMonth: city.rentPerSqmMonth, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
     note: 'no retail row for this district, so the city pair is used and the card says so' };
 }
 

@@ -107,7 +107,7 @@ export const PLAN_ROOMS = {
     { no: '104', key: 'wc', name: 'VIP Cloakroom & Ablution' },
     { no: '105', key: 'kitchen', name: 'Commercial Catering & Cold' },
     { no: '106', key: 'bathroom', name: 'Staff Quarters (4 Rooms)' },
-    { no: '201', key: 'bedroom', name: 'Sovereign Master Wing + Vault' },
+    { no: '201', key: 'bedroom', name: 'Main bedroom' },
     { no: '202', key: 'bathroom', name: 'Turkish Hammam & Indoor Spa' },
     { no: '203', key: 'kids', name: '4 Royal Family Suites (West)' },
     { no: '204', key: 'office', name: 'Private 12-SEAT Cinema & Gym' },
@@ -116,11 +116,11 @@ export const PLAN_ROOMS = {
     { no: '302', key: 'bathroom', name: 'Roof Catering Pantry & WC' }
   ],
   commercial: [
-    { no: '101', key: 'living', name: 'Public Showroom & Reception' },
-    { no: '102', key: 'office', name: 'Executive Director Suite' },
-    { no: '103', key: 'kids', name: 'Boardroom / Consulting Room' },
-    { no: '104', key: 'kitchen', name: 'Staff Pantry & Server Rack' },
-    { no: '105', key: 'bathroom', name: 'ADA Restrooms (M / F)' }
+    { no: '101', key: 'living', name: 'Showroom and reception' },
+    { no: '102', key: 'office', name: 'Manager office' },
+    { no: '103', key: 'kids', name: 'Meeting room' },
+    { no: '104', key: 'kitchen', name: 'Staff kitchen' },
+    { no: '105', key: 'bathroom', name: 'Toilets' }
   ],
   land: []
 };
@@ -232,7 +232,7 @@ export function resolveFurnishTarget(properties, pid, picturedShape, roomNo) {
   }
   const migrated = migrateFurnishedRoomsToNumbers(prop.furnishedRooms || {}, prop.shape);
   if (migrated[room.no]) {
-    return { ok: false, msg: `Room ${room.no} (${room.name}) in ${prop.name} is already furnished.` };
+    return { ok: false, msg: `Room ${room.no} (${regionalRoomName(room, prop.country || '', prop.shape)}) in ${prop.name} is already furnished.` };
   }
   return { ok: true, prop, room };
 }

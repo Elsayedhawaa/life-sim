@@ -14,7 +14,7 @@
    - supplier terms (price index, delivery reliability) are a GAME MODEL, not market quotes. They move the
      materials price around the sourced cost; they never replace it. */
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, missingCountry } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { getMarket, constructionFor } from '../data/propertyMarket.js';
 import { roleWageLocal, makeEmployee, severanceFor } from './businessStaff.js';
@@ -1536,7 +1536,7 @@ export function companyOfferNow(S, b, offer) {
   const from = Number(offer && offer.year) || 0;
   const to = Number(S && S.year) || 0;
   if (!from || !to || to <= from) return price;
-  const c = (b && b.country) || (S && S.country) || 'egy';
+  const c = (b && b.country) || (S && S.country) || missingCountry();
   const f = wageFactor(c, to) / (wageFactor(c, from) || 1);
   return Number.isFinite(f) && f > 0 ? Math.round(price * f) : price;
 }

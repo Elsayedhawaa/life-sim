@@ -1,3 +1,5 @@
+import { getBusinesses, findBusiness } from '../core/businessRecord.js';
+export { getBusinesses, findBusiness };
 import{floorMonthlyWage,wageFloorFor}from '../data/wageFloors.js';
 import{tickFamilyApprentices}from './companyRota.js';
 import{STAFF_TIERS,SECTOR_STAFF}from './companyWorkforce.js';
@@ -217,27 +219,29 @@ export function staffRolesForType(typeId) {
   return roles;
 }
 
-/* ------------------------------------------------------------------ */
-/* Business list access — works pre- and post-W1.                      */
-/* ------------------------------------------------------------------ */
-export function getBusinesses(S) {
-  if (Array.isArray(S?.career?.businesses) && S.career.businesses.length > 0) {
-    return S.career.businesses;
-  }
-  if (S?.career?.business) return [S.career.business];
-  return [];
-}
-
-export function findBusiness(S, bizId) {
-  if (!bizId) return getBusinesses(S)[0] || null;
-  return getBusinesses(S).find(b => b.id === bizId) || null;
-}
+/* Business list access: one owner in core/businessRecord.js (Phase 5). A missing id returns null everywhere. */
 
 /* The country's monthly MID salary in local currency, era-adjusted.
    This is the wage base — no invented wage scale. */
 export function monthlyMidSalary(S, countryId) {
   const c = getCountry(countryId || S.country);
   return eraSalary((c.annualSalaryTiers2026.mid || 60000) / 12, countryId || S.country, S.year);
+}
+
+/* Phase 2 crew/size/wages - a shop pays shop wages. The fallback wage was role factor x
+   the country's MID salary for every trade, so an Egyptian baker/stylist/trainer (factor
+   0.85 x 20,000) cost 17,000 a month while the sourced Ministry of Labour postings beside
+   them pay a chef 9,000 and a barista 9,500: payroll alone was 61% of a bakery's takings
+   and the trade could never work at opening size. Shopfront trades now price the fallback
+   off the country's ENTRY tier (existing country data, source unmarked in countries.js)
+   times the same role factor (modelled, calibrated in the header above); sourced postings
+   still override, the statutory floor still binds, and practices/companies keep the mid
+   tier. Egypt 2026: entry 10,500, so baker/stylist/trainer 8,925 and receptionist
+   6,825 floored to the 7,000 minimum. Manager keeps the mid tier: he is not counter staff. */
+export const SHOP_WAGE_TYPES = new Set(['cafe', 'restaurant', 'bakery', 'roastery_chain', 'salon', 'barber', 'gym', 'retail', 'retail_shop', 'bookstore', 'fruit_stall', 'supermarket', 'mobile_shop', 'pharmacy', 'car_wash', 'pet_grooming', 'photo_studio', 'print_shop', 'cyber_cafe', 'video_rental', 'radio_repair', 'ecommerce', 'shop']);
+export function monthlyEntrySalary(S, countryId) {
+  const c = getCountry(countryId || S.country);
+  return eraSalary((c.annualSalaryTiers2026.entry || c.annualSalaryTiers2026.mid || 60000) / 12, countryId || S.country, S.year);
 }
 
 /* v715 - A WAGE RESPECTS THE STATUTORY FLOOR.
@@ -291,7 +295,12 @@ export function roleWageLocal(S, role, countryId, biz = null) {
   /* v780 - a shop launched on the FTE rota pays its counter a sourced retail wage (table above) */
   const shopWage = biz && biz.shopPayrollV780 ? sourcedShopCounterWage(countryId || S.country, S.year, role) : null;
   if (shopWage) return withWageFloor(shopWage, countryId || S.country, S.year);
-  const base = monthlyMidSalary(S, countryId);
+  /* counter roles keep the mid base: the sourced sales-per-head crew rule reads the
+     counter wage as retail pay, and the entry-tier floor wage is a minimum, not that pay */
+  const shopWageBase = biz && SHOP_WAGE_TYPES.has(String(biz.typeId || ''))
+    && String(role || '').toLowerCase() !== 'manager'
+    && !SHOP_COUNTER_ROLES_V780.has(String(role || '').toLowerCase());
+  const base = shopWageBase ? monthlyEntrySalary(S, countryId) : monthlyMidSalary(S, countryId);
   return withWageFloor(Math.max(1, Math.round(base * roleWageFactor(role))), countryId || S.country, S.year);
 }
 

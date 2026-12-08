@@ -24,7 +24,8 @@
    Before 1997 the 1997 figure is carried, the same way the minimum-wage ladder carries its oldest sourced floor, and the
    card says so. After 2026 the last anchor is carried. Nothing here is a guess dressed as a source.
    ========================================================================== */
-import { priceFactor } from './economy.js';
+import { priceFactor, eraLocalCost } from './economy.js';
+import { COUNTRIES } from './countries.js';
 
 /* The state's own fee is its own series, not a percentage of a private one. A state hospital in Egypt charged a
    nominal ticket: 1 EGP for an outpatient visit under the tariff in force from 1997 and still in force twenty-one
@@ -34,12 +35,44 @@ import { priceFactor } from './economy.js';
    (Al-Masry Al-Youm, 5 October 2009, decision 769 of 2009). The Ministry of Health's 2024 regulation set the public
    clinic fee at 15 EGP for a GP, 20 for an assistant specialist, 25 for a specialist, 45 for a consultant (youm7,
    16 March 2024; masrawy, 11 March 2024). 15 is the GP figure, carried into 2026 because no newer tariff was found. */
+/* Country gaps A: the other 17 countries had no anchor at all, so a private
+   visit was charged at 1.65x the check-up price and a public one at the
+   coverage share of that same check-up price. One simple modelled rule now
+   fills every country from its own healthcare row, labelled modelled, never
+   sourced: private 2026 = healthcare.checkup2026, public 2026 =
+   checkup2026 x (1 - publicCoveragePct). The 1960 anchor is that 2026 fee
+   carried back through eraLocalCost (the country's price index, and the
+   lira redenomination for Turkey), so a 1960 fee is not 2026 nominal money.
+   Egypt's sourced anchors below are untouched. A sourced fee for any of
+   these countries replaces its modelled rows in its own commit. */
+const round2 = (x) => Math.round(x * 100) / 100;
+function modelledAnchors(countryId, fee2026, derivation) {
+  return [
+    { year: 1960, fee: eraLocalCost(fee2026, countryId, 1960), kind: 'estimate',
+      source: `estimate: the 2026 fee carried back to 1960 by eraLocalCost (own price index${countryId === 'tur' ? ', old lira before the 2005 redenomination' : ''}); ${derivation}; no sourced consultation fee for this country` },
+    { year: 2026, fee: fee2026, kind: 'estimate',
+      source: `estimate: carried from ${derivation}; no sourced consultation fee for this country` },
+  ];
+}
+const modelledConsultation = {};
+const modelledPublicConsultation = {};
+for (const [countryId, country] of Object.entries(COUNTRIES)) {
+  if (countryId === 'egy') continue;
+  const checkup = country.healthcare.checkup2026;
+  const coverage = country.healthcare.publicCoveragePct;
+  modelledConsultation[countryId] = modelledAnchors(countryId, checkup,
+    `own healthcare.checkup2026 (${checkup} ${country.currency} in 2026)`);
+  modelledPublicConsultation[countryId] = modelledAnchors(countryId, round2(checkup * (1 - coverage)),
+    `own healthcare.checkup2026 x (1 - publicCoveragePct) = ${checkup} x (1 - ${coverage}) ${country.currency} in 2026`);
+}
+
 export const PUBLIC_CONSULTATION_ANCHORS = {
   egy: [
     { year: 1997, fee: 1, source: 'outpatient ticket under the tariff in force from 1997, still in force in 2018 (vetogate, 7 July 2018; fath-news, 25 June 2018)' },
     { year: 2024, fee: 15, source: 'Ministry of Health regulation, March 2024: public clinic fee 15 EGP for a GP (youm7, 16 March 2024; masrawy, 11 March 2024)' },
     { year: 2026, fee: 15, source: 'no newer published public tariff was found, so the 2024 GP figure is carried' },
   ],
+  ...modelledPublicConsultation,
 };
 
 export const CONSULTATION_ANCHORS = {
@@ -48,6 +81,7 @@ export const CONSULTATION_ANCHORS = {
     { year: 2024, fee: 400, source: 'egwin, 27 May 2024: private consultations 200-1,000, average 400-500' },
     { year: 2026, fee: 500, source: 'egypttelegraph, 26 May 2026: a specialist\'s consultation not below 500, a consultant from 1,000' },
   ],
+  ...modelledConsultation,
 };
 
 /* The fee in the year's own money. Between two anchors the CPI series shapes the line and the line is scaled to land on
@@ -71,20 +105,36 @@ function shapeAnchors(anchors, countryId, year) {
   return last.fee;
 }
 
-export function consultationFeeLocal(countryId, year) {
-  return shapeAnchors(CONSULTATION_ANCHORS[countryId], countryId, year);
+/* A modelled row is derived in the function, not interpolated between its
+   1960 and 2026 anchors: eraLocalCost carries the 2026 fee to the year being
+   played on the country's own price index, and for Turkey it quotes old lira
+   before 2005, which a straight line between a 1960 old-lira anchor and a
+   2026 new-lira anchor cannot do. Sourced rows (Egypt) keep shapeAnchors. */
+function feeFromAnchors(anchors, countryId, year) {
+  if (!anchors || !anchors.length) return null;
+  if (anchors[anchors.length - 1].kind === 'estimate') {
+    return eraLocalCost(anchors[anchors.length - 1].fee, countryId, year);
+  }
+  return shapeAnchors(anchors, countryId, year);
 }
 
-/* The state hospital's ticket, from its own anchors. Null where nothing is sourced, so no caller can derive one from
-   the private fee. */
+export function consultationFeeLocal(countryId, year) {
+  return feeFromAnchors(CONSULTATION_ANCHORS[countryId], countryId, year);
+}
+
+/* The state hospital's ticket, from its own anchors. Null only where a
+   country has no row at all, so no caller derives one from the private fee. */
 export function publicConsultationFeeLocal(countryId, year) {
-  return shapeAnchors(PUBLIC_CONSULTATION_ANCHORS[countryId], countryId, year);
+  return feeFromAnchors(PUBLIC_CONSULTATION_ANCHORS[countryId], countryId, year);
 }
 
 /* What the card says about where the figure comes from. */
 export function consultationBasis(countryId, year) {
   const anchors = CONSULTATION_ANCHORS[countryId];
   if (!anchors) return null;
+  if (anchors[anchors.length - 1].kind === 'estimate') {
+    return 'estimated consultation fee: own 2026 checkup price carried to the year by the price index; no sourced fee for this country';
+  }
   const y = Math.floor(Number(year) || 0);
   const first = anchors[0], last = anchors[anchors.length - 1];
   if (y <= first.year) return `consultation fee held at its ${first.year} figure; nothing earlier is sourced`;

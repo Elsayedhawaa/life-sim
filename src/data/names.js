@@ -1,3 +1,4 @@
+import { missingCountry } from './countries.js';
 /* ============================================================================
    World Life 2.0 — Culturally Authentic Name & Identity Pools (18 Countries)
    Includes Arabic patronymic / family surname inheritance for Egypt, Saudi, UAE.
@@ -127,7 +128,7 @@ export const NAME_POOLS = {
 };
 
 export function pickFirstName(countryId, gender, rngFn, exclude = []) {
-  const poolObj = NAME_POOLS[countryId] || NAME_POOLS.egy;
+  const poolObj = NAME_POOLS[countryId] || NAME_POOLS[missingCountry()];
   const list = gender === 'f' ? poolObj.female : poolObj.male;
   const filtered = list.filter(n => !exclude.includes(n));
   const src = filtered.length ? filtered : list;
@@ -135,7 +136,7 @@ export function pickFirstName(countryId, gender, rngFn, exclude = []) {
 }
 
 export function pickFamilyName(countryId, rngFn) {
-  const poolObj = NAME_POOLS[countryId] || NAME_POOLS.egy;
+  const poolObj = NAME_POOLS[countryId] || NAME_POOLS[missingCountry()];
   return poolObj.family[Math.floor(rngFn() * poolObj.family.length)];
 }
 

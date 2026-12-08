@@ -1,3 +1,4 @@
+import { businessBookCurrency, setBookCurrency, getBookCurrency } from '../core/businessRecord.js';
 /* ============================================================================
    World Life 2.0 — Business Decisions (v2.14 W3: per-industry actions, §3)
    ONE new file. Per-industry decisions for the 55 venture types, each
@@ -267,14 +268,10 @@ function ensureDecisionState(S, biz) {
 function escHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-/* v560 - A SCREEN PRINTS IN THE BOOK ITS BUSINESS KEEPS, set once per screen (see businessOperations for the same rule). */
-let BOOK = null;
-function setBook(S, biz) {
-  BOOK = (biz && (biz.figuresCurrency || biz.country)) || (S && S.country) || null;
-  return BOOK;
-}
-function fmt(S, n) { return formatMoney(Math.round(n || 0), BOOK || (S && S.country)); }
-function nowIdx(S) { return businessMonthIndex(S); }
+/* v560 book rule, one owner in core/businessRecord.js (Phase 5): setBook sets the one BOOK, fmt reads it. */
+const setBook = setBookCurrency;
+function fmt(S, n) { return formatMoney(Math.round(n || 0), getBookCurrency() || (S && S.country)); }
+function nowIdx(S) { return businessMonthIndex(S); } /* one helper, core/monthIndex.js (Phase 5) */
 function rev(S, biz) { return Math.max(0, Number(biz.monthlyRev) || 0); }
 function costBase(S, biz) {
   /* v2.20 I2 — the old costBase was just biz.monthlyCost, which
@@ -455,7 +452,7 @@ export function leverPhrase(S, biz, id, pctOverride = null) {
   if (!spec) return '';
   const pct = Number(pctOverride != null ? pctOverride : spec.pct) || 0;
   if (pct === 0) return 'nothing this month';
-  const ch = demandChain({ year: biz?.foundedYear || 2026 }, { premises: biz?.premises }, {});
+  const ch = demandChain({ year: S?.year || biz?.foundedYear || 2026, country: biz?.country || S?.country }, { premises: biz?.premises, country: biz?.country || S?.country, city: biz?.city }, {});
   if (spec.lever === 'footfall') {
     /* v594 - THE DOOR HAS A NUMBER. footfallBase is 0 by design (the model measures passing trade as the people the
        centre brings to the shop), so every footfall decision multiplied zero and printed "nobody more": the reviewer,
@@ -1986,7 +1983,7 @@ export function applyDecisionEffects(S, biz) {
   }
   /* v559 - ONE ROW A LEVER. Twelve slices that all move the door are one figure on the card, the same figure the chain
      used, so a player never reads two footfall numbers that disagree. */
-  const chFig = demandChain({ year: biz?.foundedYear || 2026 }, { premises: biz?.premises }, {});
+  const chFig = demandChain({ year: biz?.foundedYear || 2026, country: biz?.country || S?.country }, { premises: biz?.premises, country: biz?.country || S?.country }, {});
   if (levers.footfallShare) { const n = Math.round(levers.footfallShare * chFig.footfallBase); if (n !== 0) figures.push({ lever: 'Footfall', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} a day` }); }
   if (levers.ticketShare) { const extra = levers.ticketShare * chFig.ticketBase; if (Math.abs(extra) > 0) { const every = Math.max(2, Math.round(1 / Math.abs(extra))); figures.push({ lever: 'Ticket', value: `${extra > 0 ? '+' : '-'}1 item in ${every} visits` }); } }
   if (levers.conversionShare) { const n = Math.round(levers.conversionShare * CONVERSION.base * 100); if (n !== 0) figures.push({ lever: 'Conversion', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} in 100` }); }

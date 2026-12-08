@@ -23,7 +23,7 @@ import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo, unmanagedCardLine } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
-import { expandBlocker, evaluateBusinessLaunch, createBusiness, findVentureRow, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, shopCeilingForAreaV783 } from '../systems/businessEngine.js';
+import { expandBlocker, evaluateBusinessLaunch, createBusiness, findVentureRow, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, shopCeilingForAreaV783, memoisedPricing } from '../systems/businessEngine.js';
 import { computeBusinessMonthFull, cloneForPreview, launchRowWords, forecastSteadyMonth } from '../systems/businessMonthly.js';
 import { hashSeed } from '../core/rng.js';
 import { worldEventEffects } from '../systems/worldEvents.js';
@@ -61,7 +61,8 @@ import { renderLots } from '../systems/companyLots.js';
 import { renderCompliance } from '../systems/companyCompliance.js';
 import { renderCompetition } from '../systems/companyCompetition.js';
 import { renderCustomers } from '../systems/companyCustomers.js';
-import { MONTH_NAMES, businessLineLabel, ledgerMarker, ledgerSince } from '../core/schema.js';
+import { MONTH_NAMES, businessLineLabel, ledgerMarker, ledgerSince, ensureExtendedState } from '../core/schema.js';
+import { businessBookCurrency, setBookCurrency, getBookCurrency, businessKindOf, BUSINESS_VOCABULARY } from '../core/businessRecord.js';
 
 /* ---------------------------------------------------------------- words and figures */
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -70,8 +71,8 @@ const code = country => { try { return getCountry(country).currency; } catch (_)
 /* v577 - A SHOP ABROAD PRINTS ITS OWN MONEY. A business keeps its books in its own country's currency, so its screens print
    that currency; BOOK is set for the length of one business's render and every money() inside it follows, without a currency
    argument on each call. The portfolio total is the exception: it is the household's money, so it converts. */
-let BOOK = null;
-const money = (S, v, cur) => { const n = Math.round(Number(v) || 0); return `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US')} ${code(cur || BOOK || S.country)}`; };
+/* BOOK: one owner in core/businessRecord.js (Phase 5). */
+const money = (S, v, cur) => { const n = Math.round(Number(v) || 0); return `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US')} ${code(cur || getBookCurrency() || S.country)}`; };
 const num = v => Math.round(Number(v) || 0).toLocaleString('en-US');
 /* ONE CONVENTION FOR COSTS, ON EVERY SCREEN. A cost is a positive figure and the profit is the subtraction; a saving is
    the only thing that carries a plus, and zero prints 0. The portfolio tiles used to print −13,443 while a business's own
@@ -241,7 +242,7 @@ export function renderBusinessesScreen(S, listed, totals) {
   const settled = figures.filter(f => f.m.hasPL);
   /* The portfolio is the household's money: every row's figure is converted from that business's own book at the year's
      rate before it is summed, and the rate is printed under the total so the conversion is not invisible. */
-  const bookOf = b => b.figuresCurrency || b.country || S.country;
+  const bookOf = b => businessBookCurrency(S, b);
   /* THE FIGURE PRINTS IN THE MONEY OF THE COUNTRY THE BUSINESS IS IN. A branch books its money in the group's currency, so
      the Alexandria branch printed its month labelled with the book and the row read -438 GBP for an Egyptian shop. The row
      now converts the book figure into the business's own country's money and labels it with that; the home figure under it
@@ -337,14 +338,14 @@ export function renderBusinessesScreen(S, listed, totals) {
 /* ---------------------------------------------------------------- 2. one business */
 export function renderBusinessWorkspace(S, biz, area = 'overview') {
   if (!biz) return '';
-  BOOK = biz.figuresCurrency || biz.country || null;
+  setBookCurrency(S, biz);
   const { net, pl, hasPL } = monthOf(S, biz);
   const rw = businessRunway(S, biz);
   const managed = businessIsManaged(S, biz);
   const cap = businessLevelCap(biz);
   const country = biz.country || S.country;
   const place = biz.premises?.unitId ? (biz.premises.district || biz.premises.label || '') : (biz.premises?.district || '');
-  const meta = [getCountry(country).name, biz.city || '', place, biz.isBranch ? 'Branch' : `Level ${biz.level}${Number.isFinite(cap) ? `/${cap}` : ''}`].filter(Boolean).join(' · ');
+  const meta = [getCountry(country).name, biz.city || '', place, biz.isBranch ? 'Branch' : `Size ${biz.level}${Number.isFinite(cap) ? ` of ${cap}` : ''}`].filter(Boolean).join(' · ');
   /* v889 - A SHOP THAT IS DYING SAYS SO, IN WORDS, BEFORE IT DIES (parent ruling, 7 Dec 2026). The stage warnings existed only
      as journal lines and a shop that fell through zero in one month got none of them; nothing on any card read the stage at
      all. The three figures are the ones the rule is built on, the same three for every business in every country: the stage,
@@ -790,7 +791,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
          said the startup had bills it could not pay, so funding 36,336 left the 12,112 of unpaid bills exactly where it was.
          The ask now covers the unpaid bills and then three months at last month's loss, and the button says so. */
       const ask = Math.max(1, owed + burn * 3);
-      fundHtml = `<div class="bd-fund" style="margin:10px 0 84px;padding:10px;border:1px solid var(--line);border-radius:10px">
+      fundHtml = `<div class="bd-fund ui-panel">
         <strong>${(biz.fundingStage || 0) > 0 ? 'No runway left' : 'The reserve does not cover a month'}</strong>
         <p>This startup loses ${money(S, burn)} a month. Its reserve holds ${money(S, reserve)}.${owed > 0 ? ` ${money(S, owed)} of its bills are unpaid so far.` : ''} Put your own money in, or shut it down: if nothing is put in, it closes on its own.</p>
         <button class="btn btn-primary" data-action="tech-action" data-biz="${esc(biz.id)}" data-kind="fund-runway" data-value="${ask}">Fund it: ${money(S, ask)} (${owed > 0 ? `${money(S, owed)} of unpaid bills, then ` : ''}three months at ${money(S, burn)} a month)</button>
@@ -799,7 +800,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     } else if (Math.max(0, Math.round(Number(t.arrears) || 0)) > 0) {
       /* THE DEBT IS DRAWN WHENEVER IT EXISTS. The sentence lived only inside the warning above, so one good month (burn 0)
          or a reserve that covers a month took it off the screen while the arrears were still owed. */
-      fundHtml = `<p class="muted" style="margin:10px 0">${money(S, Math.round(Number(t.arrears)))} of its bills are unpaid so far.</p>`;
+      fundHtml = `<p class="muted ui-my-2">${money(S, Math.round(Number(t.arrears)))} of its bills are unpaid so far.</p>`;
     }
   }
   if (!hasPL) return `${fundHtml}<div class="bd-empty">No month settled yet</div>
@@ -1452,14 +1453,14 @@ function leaseCardHtml(S, biz, pl) {
       : shelfNote
         ? `<div class="bd-note">Every street pays the same this month because the shop sells only what it has on the shelf. The street is not the limit yet: stock is. ${esc(shelfNote)}</div>`
         : levelBinds
-          ? `<div class="bd-note">Every street pays the same this month because the ${esc(String(unit.label || 'unit').toLowerCase())} is at its level ${num(levelCap)} ceiling: what the unit can hold caps the trade, not the address. A bigger unit lifts the ceiling.</div>`
+          ? `<div class="bd-note">Every street pays the same this month because the ${esc(String(unit.label || 'unit').toLowerCase())} is full: what the unit can hold caps the trade, not the address. A bigger unit lifts the ceiling.</div>`
           : '';
   /* v578 - THE SIZE LADDER IS A CHOICE, NOT A FOOTNOTE. The units table has three sizes for his trade and the card only ever
      offered the smallest, so 90 and 180 were real numbers with no control. One row per size: area, the level it lifts the
      business to, its rent, and a button that signs it. */
   const sizes = units.filter(u => u.family === unit.family);
   const sizeRows = sizes.length > 1 ? `${sectionHead('Pick a size')}
-    <div class="bd-note">The bigger the unit, the more trade it can hold and the higher the level it lets the business reach. Rent is monthly: the unit you hold reads the rent you pay, and the other sizes are priced on ${esc(biz.premises?.district ? `${biz.premises.district}'s street` : `an average ${biz.city || S.city} street`)}.</div>
+    <div class="bd-note">The bigger the unit, the more trade it can hold. Rent is monthly: the unit you hold reads the rent you pay, and the other sizes are priced on ${esc(biz.premises?.district ? `${biz.premises.district}'s street` : `an average ${biz.city || S.city} street`)}.</div>
     ${sizes.map(u => {
       /* THE CONFIRM SITS ON THE ROW HE TAPPED. The engine answers "Sign this one" with a priced preview and stores it;
          the panel that confirms it was drawn at the top of this section, so the row under his finger did not change
@@ -1478,7 +1479,7 @@ function leaseCardHtml(S, biz, pl) {
          printed on the move branch only, because a first rent has no trade to lose. */
       const signNote = (() => {
         if (pv) return '';
-        const cur = biz.figuresCurrency || biz.country || S.country;
+        const cur = businessBookCurrency(S, biz);
         const rent = money(S, Math.round(Number(u.monthlyRentLocal) || 0), cur);
         const settled = !!biz.lastPL && Number(biz.lastPL.year) === S.year && Number(biz.lastPL.month) === S.month;
         const tradedNow = (biz.history || []).length > 0;
@@ -1489,7 +1490,7 @@ function leaseCardHtml(S, biz, pl) {
       })();
       const confirm = pv
         ? `<div class="bd-confirm">${confirmRows}<button class="bd-cta" data-action="biz-move-confirm" data-biz="${esc(biz.id)}">Sign it</button><button class="bd-cta is-ghost" data-action="biz-move-cancel">Keep it where it is</button></div>`
-        : `${signNote ? `<div class="bd-note">${signNote}</div>` : ''}<button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one · ${money(S, Math.round(Number(u.monthlyRentLocal) || 0), biz.figuresCurrency || biz.country || S.country)}</button>`;
+        : `${signNote ? `<div class="bd-note">${signNote}</div>` : ''}<button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one · ${money(S, Math.round(Number(u.monthlyRentLocal) || 0), businessBookCurrency(S, biz))}</button>`;
       /* v809 - THE STREET RATE BESIDE THE LEASE, ON THE ONE ROW THAT HIDES IT. The ladder prices every size at today's market
          except the unit he holds, which reads the rent his lease charges: so the one size he is actually paying for is the one
          size whose going rate he cannot see, and he cannot tell whether his lease is above the street or under it. Where the
@@ -1499,7 +1500,7 @@ function leaseCardHtml(S, biz, pl) {
       const rentLine = isHeld && streetRent > 0 && streetRent !== rentOf(u)
         ? `rent ${money(S, rentOf(u), country)} a month, the rent you pay · an average ${esc(String(city || ''))} street asks ${money(S, streetRent, country)}`
         : `rent ${money(S, rentOf(u), country)} a month`;
-      return `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m² · up to level ${u.levelCap} · ${rentLine}</small></span>${confirm}</div>`;
+      return `<div class="bd-person"><span><strong>${esc(u.label)}</strong><small>${num(u.areaM2)} m² · holds up to size ${u.levelCap} · ${rentLine}</small></span>${confirm}</div>`;
     }).join('')}` : '';
   return `${sizeRows}${sectionHead('What each district would take')}
     <div class="bd-note">An estimate: the district's own passing trade at ${perVisit > 0 ? `${perVisit.toFixed(2)} ${esc(code(country))} a visit, what your shop takes now` : `your ${money(S, ticket, country)} ticket`}. Rent moves with the street: a district's share of the city's passing trade is its share of the going rate, and each row prints the rate that street asks a month. Your own lease is the rent you signed, which is the rent the month charges.</div>
@@ -1558,7 +1559,7 @@ function placesHtml(S, biz, pl) {
   const firstPlacement = !storedDistrict;
   const streetRent = d => {
     if (!(biz.premises && biz.premises.kind === 'rented' && biz.premises.unitId)) return null;
-    const u = listCommercialPremises(S, biz.city, biz.country || S.country, biz.figuresCurrency || biz.country || S.country, biz, districtName(d)).find(x => x.unitId === biz.premises.unitId);
+    const u = listCommercialPremises(S, biz.city, biz.country || S.country, businessBookCurrency(S, biz), biz, districtName(d)).find(x => x.unitId === biz.premises.unitId);
     const v = u ? Math.round(Number(u.monthlyRentLocal) || 0) : 0;
     return v > 0 ? v : null;
   };
@@ -1586,7 +1587,7 @@ function placesHtml(S, biz, pl) {
         ? `${money(S, pf.rentHeld, country)} from next month`
         : (Number(biz.premises?.monthlyRentLocal) > 0
           ? money(S, biz.premises.monthlyRentLocal, country)
-          : (Number(pl?.rent) > 0 ? money(S, pl.rent, BOOK || country) : money(S, 0, country))))}
+          : (Number(pl?.rent) > 0 ? money(S, pl.rent, getBookCurrency() || country) : money(S, 0, country))))}
       ${tile('City', esc(biz.city || S.city || '—'))}
       ${isConstructionCompany(biz) && !branches.length ? '' : tile('Branches', num(branches.length))}
     </div>
@@ -1621,7 +1622,7 @@ function placesHtml(S, biz, pl) {
          currency and the unit's label, so a UK branch read "Manchester · Small Shop -304 EGP" while its own card and the
          Premises desk read -340 GBP and called it a second shop. The figure is the branch's own book with the home figure
          under it, exactly as the portfolio row prints it, and the second line is the kind of branch it is. */
-      const book = br.figuresCurrency || br.country || S.country;
+      const book = businessBookCurrency(S, br);
       const own = br.country || br.figuresCurrency || S.country;
       const inOwn = v => book === own ? (Number(v) || 0) : convertCurrency(Number(v) || 0, book, own, S.year);
       const inHome = v => own === S.country ? (Number(v) || 0) : convertCurrency(Number(v) || 0, own, S.country, S.year);
@@ -1658,12 +1659,12 @@ function branchGrowthHtml(S, branch) {
   const atCap = Number.isFinite(cap) && branch.level >= cap;
   return `
     <div class="bd-tiles">
-      ${tile('Level', Number.isFinite(cap) ? `${branch.level}/${cap}` : String(branch.level))}
+      ${tile('Size', Number.isFinite(cap) ? `${branch.level}/${cap}` : String(branch.level))}
       ${tile('Repeat customers', `${Math.round((Number(branch.repeatRate) || 0) * 100)}%`)}
       ${tile(settledTense(S, pl, hasPL).word, hasPL ? signed(S, net.net, country) : '—', hasPL ? (net.net < 0 ? 'neg' : 'pos') : '')}
       ${tile('Capital in', money(S, capitalIn(S, branch), country))}
     </div>
-    ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling for this unit. A bigger one lifts it.</div>` : ''}
+    ${atCap ? `<div class="bd-note">This unit is full. A bigger one holds more trade.</div>` : ''}
     ${sectionHead('Grow it')}
     <button class="bd-link" data-action="biz-tab" data-area="places">Sign a bigger unit</button>
     <button class="bd-link" data-action="biz-tab" data-area="more-brand">Brand and marketing</button>
@@ -1676,12 +1677,12 @@ function growthHtml(S, biz, net, cap) {
   const atCap = Number.isFinite(cap) && biz.level >= cap;
   return `
     <div class="bd-tiles">
-      ${tile('Level', Number.isFinite(cap) ? `${biz.level}/${cap}` : String(biz.level))}
+      ${tile('Size', Number.isFinite(cap) ? `${biz.level}/${cap}` : String(biz.level))}
       ${tile('Repeat customers', `${Math.round((Number(biz.repeatRate) || 0) * 100)}%`)}
       ${tile('Branches', num(branches.length))}
       ${tile('Capital in', money(S, capitalIn(S, biz), country))}
     </div>
-    ${atCap ? `<div class="bd-note">Level ${cap} is the ceiling for this unit. A bigger one lifts it.</div>` : ''}
+    ${atCap ? `<div class="bd-note">This unit is full. A bigger one holds more trade.</div>` : ''}
     ${sectionHead('Grow it')}
     <button class="bd-link" data-action="biz-tab" data-area="more-premises">Add a branch: rent another unit</button>
     <button class="bd-link" data-action="biz-tab" data-area="more-brand">Brand and marketing</button>
@@ -2060,7 +2061,7 @@ function branchStaffRowHtml(S, branch, emp, country) {
   /* v794 - THE SHOP PAYS FOR ITS OWN TRAINING, IN ITS OWN MONEY. The course is priced in the shop's currency and taken from the
      shop's own money, so the button quotes the shop's currency on a card that is in the shop's currency, and a shop that cannot
      afford it says so on the button instead of reaching into the player's wallet. */
-  const bookCur = branch.figuresCurrency || branch.country || S.country;
+  const bookCur = businessBookCurrency(S, branch);
   const trainCost = Math.max(0, Math.round(trainingCostFor(emp)));
   const trainAfford = shopOwnMoney(branch) >= trainCost;
   const skillNow = Math.round(Number(emp && emp.skill) || 0);
@@ -2154,7 +2155,23 @@ const isCompanyVenture = bp => String(bp && bp.id || '').startsWith('enterprise_
    build both the same way. The moment the launch's opening shelf changed, the card's month and the shop's first month were two
    different shops. There is one dry run now: the button's own call, with the button's own options, settled once. The bill, the
    first month and the stock all come off that one shop, so the number he is charged is the number he was shown. */
+const _launchDryRunCache = new Map();
 function launchDryRun(S, bp, extra = {}) {
+  /* The same dry run is asked by the Start row, the card headline, the district row for the street
+     already picked, waysFor and the way row - up to five identical presses for one shop on one screen.
+     Keyed on the whole state plus every option the press reads (see memoisedPricing), so a changed
+     month, district, unit, mode, manager or seed is a different question and prices again. */
+  ensureExtendedState(S);
+  const asked = {
+    mode: extra.mode || null, runBy: extra.runBy || null, district: extra.district || null,
+    unitId: extra.unitId || null, unitLabel: extra.unitLabel || null,
+    unitRent: extra.unitRent ?? null, unitCondition: extra.unitCondition ?? null,
+    manager: extra.manager || null, stockMonthUnits: extra.stockMonthUnits ?? null,
+    steady: extra.steady !== false
+  };
+  return memoisedPricing(_launchDryRunCache, [S, bp, asked], () => launchDryRunUncached(S, bp, extra));
+}
+function launchDryRunUncached(S, bp, extra = {}) {
   /* a quote is a price, not a wallet test: whether he can pay it is the launch lock, printed beside the figure */
   const freshCopy = () => {
     const c = cloneForPreview(S) || JSON.parse(JSON.stringify(S));
@@ -2297,7 +2314,7 @@ function openingProjection(S, bp, unitsPerMonth = 0, extra = {}) {
       const ev = evaluateBusinessLaunch(S, bp);
       const clone = cloneForPreview(S);
       if (!clone) continue;
-      const list = managerShortlist(clone, { country: S.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null });
+      const list = managerShortlist(clone, { country: S.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null, typeId: bp.id });
       const pick = list && list[0];
       if (!pick) continue;
       ex.manager = { name: pick.name, skill: pick.skill, wage: pick.wage, loyalty: pick.loyalty, personId: pick.personId || null };
@@ -2389,7 +2406,11 @@ function launchDoorFor(S, bp, pickedDistrict, pickedUnitId = null) {
 
 export function startRowFacts(S, bp, ev, uiState = null) {
   const door = launchDoorFor(S, bp, uiState && uiState[`bizLaunchDistrict_${bp.id}`], uiState && uiState[`bizLaunchUnit_${bp.id}`]);
-  const way = launchWayFor(ev, null);
+  /* Integration playtest: when his week has room for neither self-run way, the card opens manager-run
+     with the first manager it would pick. The row must price that same way, not fall back to part-time. */
+  const mgrFirst = (!ev.selfRunFullTimeOk && !ev.selfRunPartTimeOk && !isCompanyVenture(bp))
+    ? ((uiState && uiState[`bizLaunchMgr_${bp.id}`]) || launchManagers(S, ev, bp)[0] || null) : null;
+  const way = launchWayFor(ev, mgrFirst);
   const proj = openingProjection(S, bp, 0, door.usable
     ? { district: door.district, unitId: door.quote.unitId, unitLabel: door.quote.unit && door.quote.unit.label, unitRent: door.quote.rent, unitCondition: 90, ...way }
     : { ...way });
@@ -2450,9 +2471,8 @@ function sectorLabel(bp) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Business';
 }
 function businessKindLabel(bp) {
-  const id = String(bp?.id || '');
-  if (id.startsWith('enterprise_')) return 'Company';
-  if (id === 'tech_founder') return 'Software studio';
+  if (String(bp?.id || '') === 'tech_founder') return 'Software studio';
+  if (businessKindOf(bp) === BUSINESS_VOCABULARY.company) return 'Company';
   return 'Small business';
 }
 
@@ -2481,11 +2501,11 @@ export function launchBlockerSentence({ hoursFree = 0, selfFullTimeOk = true, se
   if (shortText) why.push(`${shortText} more than he has`);
   return why.length ? `No way to open this today: ${why.join(', ')}.` : 'No way to open this today.';
 }
-function launchManagers(S, ev) {
+function launchManagers(S, ev, bp) {
   try {
     const clone = cloneForPreview(S);
     if (!clone) return [];
-    return (managerShortlist(clone, { country: clone.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null }) || []).slice(0, 3);
+    return (managerShortlist(clone, { country: clone.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null, typeId: bp?.id }) || []).slice(0, 3);
   } catch (_) { return []; }
 }
 
@@ -2516,7 +2536,7 @@ export function renderLaunchScreen(S, bp, uiState) {
      button next to it: with 16 free hours the self-run ways are not open to him, so the top of the card is the manager way
      and the rows below say why the others are not available instead of quoting a month he cannot have. */
   const mgrPicked = (uiState && uiState[`bizLaunchMgr_${bp.id}`]) || null;
-  const mgrFirst = !company ? (mgrPicked || (launchManagers(S, ev)[0] || null)) : null;
+  const mgrFirst = !company ? (mgrPicked || (launchManagers(S, ev, bp)[0] || null)) : null;
   const headlineWay = launchWayFor(ev, mgrFirst);
   /* v866 - THE MONTH SAYS WHICH WAY IT IS PRICED. The table is priced for whichever way prices first - full-time with him
      running it whenever his week has room, part-time when it does not, a manager's month when neither - and the way was
@@ -2659,7 +2679,7 @@ export function renderLaunchScreen(S, bp, uiState) {
      how the payroll mess started. Each way of running it is settled on its own throwaway copy, exactly as the month above. */
   const wayPreview = (mode, runBy) => {
     if (!quoteUsable || (districtQuote.ok && !launchDistrict)) return null;
-    const mgr = runBy === 'manager' ? (mgrPick || (launchManagers(S, ev)[0] || null)) : null;
+    const mgr = runBy === 'manager' ? (mgrPick || (launchManagers(S, ev, bp)[0] || null)) : null;
     if (runBy === 'manager' && !mgr) return null;
     const r = launchPreviewMonth(S, bp.id, launchDistrict, {
       mode, runBy,
@@ -2936,7 +2956,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       </div>`;
     }).join('')}
     ${showMgr ? (() => {
-      const list = launchManagers(S, ev);
+      const list = launchManagers(S, ev, bp);
       if (!list.length) return '<div class="bd-empty">No manager available for it</div>';
       return sectionHead('A manager for it') + list.map(p => `<button class="bd-biz" data-action="biz-launch-pick-manager" data-type="${esc(bp.id)}" data-name="${esc(p.name)}" data-skill="${Number(p.skill) || 50}" data-wage="${Number(p.wage) || 0}" data-loyalty="${Number(p.loyalty) || 60}" data-person="${esc(p.personId || '')}">
         <span class="bd-biz-name">${esc(p.name)}<small>${esc(`skill ${num(p.skill)}`)}</small></span>

@@ -1738,7 +1738,7 @@ if (typeof document !== 'undefined') {
         resetLifeScopedUi(uiState);
         uiState.activeTab = 'life';
         saveGameToStorage(S);
-        showToast(`Continuing dynasty as ${S.player.fullName}!`);
+        showToast(`Continuing as ${S.player.fullName}`);
         renderApp();
       }
       return;
@@ -2665,8 +2665,10 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'switch-bank') {
-      S.money.bankName = btn.dataset.name;
-      { const bRow = getBanksFor(S.country, S.year).find(b => b.name === S.money.bankName); if (bRow) S.money.bankId = bRow.id; }
+      const bRow = getBanksFor(S.country, S.year).find(b => b.name === btn.dataset.name);
+      if (!bRow) { showToast('That bank does not exist here in ' + S.year + '.'); return; }
+      S.money.bankName = bRow.name;
+      S.money.bankId = bRow.id;
       showToast(`Switched primary banking to ${S.money.bankName}.`);
       saveGameToStorage(S);
       renderApp();

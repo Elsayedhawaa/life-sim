@@ -256,7 +256,7 @@ console.log('--- (E) the card is a menu, not a wall ---');
   check('E5 ONE hire path for a manager (no staff-role "Hire Manager")', countOcc(ventAll, 'Hire Manager') === 0 && countRe(ventAll, /data-action="biz-hire-manager"/g) > 0, '');
   check('E6 no branch offered in Alexandria (one branch per city)', countRe(vent, /data-action="biz-branch-open"[^>]*data-city="Alexandria"/g) === 0, '');
   check('E7 no wrong-city rent header (Cairo for the Cairo stall, nothing for Alexandria)', countOcc(ventAll, 'Rent a unit in Cairo:') === 1 && countOcc(ventAll, 'Rent a unit in Alexandria:') === 0, '');
-  check('E8 "Infinity" and "Level cap" never print; the pill states the cap once', countOcc(vent, 'Infinity') === 0 && countOcc(vent, 'Level cap') === 0 && countOcc(vent, 'Level 1/2') === 1, '');
+  check('E8 "Infinity" and "Level cap" never print; the pill states the cap once', countOcc(vent, 'Infinity') === 0 && countOcc(vent, 'Level cap') === 0 && countOcc(vent, 'Size 1 of 2') === 1, '');
 }
 
 /* ================= (F) purge on the same grafted state ================= */

@@ -81,8 +81,10 @@ const cafe = catalogBaseline('cafe'), sw = catalogBaseline('software_studio');
 assert.equal(Math.round(cafe.revenue), 6381); assert.equal(Math.round(cafe.cogs), 2439); assert.ok(Math.abs(cafe.goodsShare - 0.382) <= 0.01);
 assert.equal(Math.round(sw.revenue), 9500); assert.equal(Math.round(sw.cogs), 3372);
 /* the two resale trades' goods share is the sourced wholesale share, not a number chosen to pass: 65.1 per cent for the
-   retail list (its own items) and 42.5 per cent for books, which is cover minus the 55 to 60 per cent wholesale discount */
-for (const [id, share] of [['retail', 0.651], ['bookstore', 0.425]]) {
+   retail list (its own items) and 60.0 per cent for books. v906 corrected the book figure: the standard trade discount
+   is 40 per cent off cover, so the shop pays 60 per cent of cover; the old 42.5 read the 55-60 cost-share band as a
+   discount. The catalogue comment and STOCK_SHARE_BY_TRADE.bookstore carry the same 0.60. */
+for (const [id, share] of [['retail', 0.651], ['bookstore', 0.600]]) {
   const b = catalogBaseline(id);
   assert.ok(Math.abs(b.goodsShare - share) <= 0.01, id + ' sourced goods share ' + b.goodsShare.toFixed(3));
 }
@@ -90,14 +92,15 @@ console.log('w472 ok - cafe', Math.round(cafe.revenue), 'goods', Math.round(cafe
 /* every catalogued venture is wired now; a venture with no catalogue keeps the old revenue chain and no card */
 {
   const { hasCatalog, WIRED_CATALOG_VENTURE_IDS } = await import('../src/systems/businessCatalog.js');
-  assert.deepEqual(WIRED_CATALOG_VENTURE_IDS, ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'bookstore', 'roastery_chain']);
+  assert.deepEqual(WIRED_CATALOG_VENTURE_IDS, ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'retail_shop', 'bookstore', 'roastery_chain']);
   /* v686 - every catalogue is wired, and the one wired id with no entry of its own is the roastery, which sells the cafe's
      list through CATALOG_ALIAS (a cafe that roasts). The old length equality could not survive a second catalogue. */
   for (const c of VENTURE_CATALOG) assert.ok(WIRED_CATALOG_VENTURE_IDS.includes(c.ventureId), c.ventureId + ' is wired');
   for (const id of WIRED_CATALOG_VENTURE_IDS) assert.ok(getVentureCatalog(id) || id === 'roastery_chain', id + ' is wired and has a list');
-  for (const id of ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'bookstore']) assert.equal(hasCatalog(id), true, id + ' wired');
+  for (const id of ['cafe', 'software_studio', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'retail_shop', 'bookstore']) assert.equal(hasCatalog(id), true, id + ' wired');
   const { createBusiness, computeBusinessMonth } = await import('../src/systems/businessEngine.js');
   const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S);
   S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
-  createBusiness(S, 'retail_shop', 'R'); const pl = computeBusinessMonth(S, S.career.businesses[0]); assert.equal(pl.items, undefined, 'an uncatalogued venture settles on the old chain');
+  assert.equal(hasCatalog('retail_shop'), true, 'retail_shop has its own shelf-pack catalogue (margin rules)');
+  createBusiness(S, 'car_wash', 'R'); const pl = computeBusinessMonth(S, S.career.businesses[0]); assert.equal(pl.items, undefined, 'an uncatalogued venture settles on the old chain');
 }

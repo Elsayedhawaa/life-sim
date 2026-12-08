@@ -25,7 +25,7 @@ const labels = (html) => [...html.matchAll(/class="subtab-pill[^"]*"[^>]*>\s*([^
   const l = labels(html);
   /* test updated for the section's current label, not a fault fixed: the People row's first section is now 'Family & friends' */
   assert.ok(l.includes('Family & friends'), 'People keeps its first section label');
-  assert.ok(l.some(x => x.startsWith('Children & Nurseries (')), 'the children section keeps its real count');
+  assert.ok(l.some(x => x.startsWith('Children (')), 'the children section keeps its real count');
   assert.match(html, /subtab-pill active/, 'the current section is still marked');
 }
 

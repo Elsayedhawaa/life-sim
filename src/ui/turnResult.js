@@ -157,7 +157,7 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
   pushVital('Looks', after.looks - before.looks);
   pushVital('Peace of Mind', after.calm - before.calm);
 
-  const skillLabels = { charisma: 'Charisma', financialIq: 'Financial skill', fitness: 'Fitness', creativity: 'Creativity', wasta: 'Network' };
+  const skillLabels = { charisma: 'People skills', financialIq: 'Money skills', fitness: 'Fitness', creativity: 'Creativity', wasta: 'People you know' };
   const skillDeltas = Object.entries(after.skills).filter(([key]) => before.skills?.[key] !== undefined)
     .map(([key, value]) => ({ label: skillLabels[key] || key, delta: Math.round(value - before.skills[key]) })).filter(item => item.delta !== 0);
   const relationshipDeltas = [];

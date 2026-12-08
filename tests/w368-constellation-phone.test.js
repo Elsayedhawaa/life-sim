@@ -28,7 +28,7 @@ const mk = () => {
   assert.match(svg, /font-size="9\.2"/, 'name tags are set at a readable size');
   assert.ok(svg.includes('YOUR HOUSEHOLD') && svg.includes('YOUR FAMILY') && svg.includes('FRIENDS \&amp; WORK'), 'all three ring names survive');
   assert.match(svg, /letter-spacing="0\.5"/, 'the ring names sit in the top legend line');
-  assert.ok(svg.includes('Deep Bond (70%+)') && svg.includes('Open Promise'), 'the bond legend keeps both lines');
+  assert.ok(svg.includes('Close (70%+)') && svg.includes('Open promise'), 'the bond legend keeps both lines');
   /* v455: the tag rect is drawn in the portrait's own group, so its x and y are group-local and the tag
      sits just under its portrait instead of at a fixed y="20". */
   const tags = [...svg.matchAll(/<g transform="translate\((-?[\d.]+), (-?[\d.]+)\)">\s*<circle cx="0" cy="0" r="17\.5"[\s\S]*?<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="(\d+)" height="14"/g)]

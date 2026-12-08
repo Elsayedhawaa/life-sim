@@ -1,3 +1,4 @@
+import { missingCountry } from '../data/countries.js';
 /* v498 THE SUPERMARKET AS A BUSINESS — the floor the player built, staffed from real staff records and run for himself.
    ----------------------------------------------------------------------------
    The unit carries `businessId`, and the business record sits on the unit (`unit.business`) so it travels with the floor
@@ -12,6 +13,7 @@
    supermarketStaff.js), so wages are shown beside the staffing line as information and are never subtracted twice. */
 
 import { refusedWage } from '../data/supermarketWages.js';
+import { businessKindOf, BUSINESS_VOCABULARY } from '../core/businessRecord.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary, roleWageLocal, severanceFor } from './businessStaff.js';
 import { gearQuote, seedSupermarketGear, tickSupermarketGear, gearWorking, gearNeeded } from './supermarketGear.js';
@@ -40,7 +42,7 @@ export function supermarketRoles(unit) {
 
 export function openSupermarketBusiness(S, unit) {
   if (!unit) return { ok: false, msg: 'That floor is not on your books.' };
-  if (unit.kind !== 'supermarket') return { ok: false, msg: 'Only a supermarket floor can be run this way.' };
+  if (businessKindOf({ typeId: unit.kind }) !== BUSINESS_VOCABULARY.supermarket) return { ok: false, msg: 'Only a supermarket floor can be run this way.' };
   if (unit.sold) return { ok: false, msg: 'That floor is sold.' };
   if (unit.businessId) return { ok: false, msg: 'You already run this floor.' };
   if (unitHeldBy(S, unit)) return { ok: false, msg: 'A business of yours trades from this unit, so it is not run as a supermarket.' };
@@ -168,7 +170,7 @@ export function settleSupermarketMonth(S, unit, biz) {
 /* v501 THE ONLINE CHANNEL. The costs in the sourced file are 2026 money; a later year scales them by the game's own wage
    index, the same series the staff wages on this floor use. */
 export function onlineMoneyFactor(S, unit) {
-  const country = unit?.country || S.country || 'egy';
+  const country = unit?.country || S.country || missingCountry();
   const a = wageFactor(country, 2026), b = wageFactor(country, S.year);
   return a > 0 && b > 0 ? b / a : 1;
 }
@@ -277,14 +279,14 @@ export function setAdsLevel(S, unit, levelId) {
    is a modelled conversion, the loss is the sourced per-transaction loss, and the wage saving shows only where the rota's
    wages exceed the sourced margin, because that margin already pays the operator's wages. */
 export function scoLanePrice(S, unit) {
-  const country = unit?.country || S.country || 'egy';
+  const country = unit?.country || S.country || missingCountry();
   return Math.round(SCO_LANE.usd * usdRate(country, 2026) * onlineMoneyFactor(S, unit));
 }
 export function scoProjection(S, unit, biz, lanes) {
   const cov = supermarketCoverage(biz);
   const run = supermarketRunMonthly({ rentMonthly: unitRentNow(S, unit), floorSqm: unit.sizeSqm, district: unitDistrict(S, unit), year: S.year, country: unit.country || S.country, wageBillMonthly: 0, tradingShare: cov.tradingShare });
   const f = onlineMoneyFactor(S, unit);
-  const country = unit?.country || S.country || 'egy';
+  const country = unit?.country || S.country || missingCountry();
   return scoMonth({ turnoverMonthly: run.econ.turnoverMonthly * cov.tradingShare, tillsTotal: cov.tillsTotal, lanes: lanes == null ? (biz.sco?.lanes || 0) : lanes, basket: ONLINE_BASKET.value * f, egpPerEur: usdRate(country, 2026) / usdRate('deu', 2026) * f });
 }
 export function addScoLane(S, unit) {

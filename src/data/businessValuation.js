@@ -1,3 +1,4 @@
+import { missingCountry } from './countries.js';
 import{receivableValue}from'../systems/companyReceivables.js';
 import{wageFactor}from'./economy.js';
 import{equipmentAssetValue,gearBookNow}from'../systems/companyEquipment.js';
@@ -19,7 +20,7 @@ export function keepCapitalCurrent(S, biz) {
   const from = Number(biz.capitalYear);
   if (!from) { biz.capitalYear = y; return null; }
   if (!y || from === y) return null;
-  const c = biz.country || (S && S.country) || 'egy';
+  const c = biz.country || (S && S.country) || missingCountry();
   const f = wageFactor(c, y) / (wageFactor(c, from) || 1);
   let restated = null;
   if (Number.isFinite(f) && f > 0) {

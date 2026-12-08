@@ -15,7 +15,12 @@ import { TURNOVER_PER_FTE_HEAD_2026, turnoverPerHeadYear, anchoredMonthlyDemand,
    filed median, which is why it could not pay a wage bill. */
 
 /* the figures the level reads */
-assert.deepEqual(TURNOVER_PER_FTE_HEAD_2026, { gbr: 51211, usa: 91325, egy: 267421, tur: 802265, jpn: 6462646 });
+/* country gaps A generated the other 13 by the same converted-and-scaled
+   rule; the original five rows stay exact */
+assert.deepEqual(
+  Object.fromEntries(['gbr', 'usa', 'egy', 'tur', 'jpn'].map(id => [id, TURNOVER_PER_FTE_HEAD_2026[id]])),
+  { gbr: 51211, usa: 91325, egy: 267421, tur: 802265, jpn: 6462646 });
+assert.equal(Object.keys(TURNOVER_PER_FTE_HEAD_2026).length, 18, 'every country has its own turnover row');
 assert.equal(anchoredMonthlyDemand('gbr', 2026, 2), Math.round(2 * turnoverPerHeadYear('gbr', 2026) / 12));
 /* cross-check only, never the anchor: the wage over the ONS 33.7% share reads above the filed upper quartile (44,823 x 1.372) */
 assert.ok(24564 / 0.337 > 44823 * (51211 / 37333), 'wage over staff share is not a turnover measurement');

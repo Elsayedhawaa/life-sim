@@ -17,7 +17,7 @@ import { catalogBaseline } from '../src/data/ventureCatalog.js';
 const cafeYear = (country, year) => {
   const S = createNewLifeState({ country, seed: 7 }); ensureExtendedState(S);
   S.year = year; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
-  createBusiness(S, 'cafe', 'T'); const biz = S.career.businesses[0];
+  createBusiness(S, 'cafe', 'T', { mode: 'full_time' }); const biz = S.career.businesses[0]; /* margin rules: part-time roster crosses a hire threshold at lower prices; full-time isolates price scaling */
   const r = []; for (let m = 0; m < 14; m++) { S.month = (S.month % 12) + 1; if (S.month === 1) S.year++; const pl = computeBusinessMonth(S, biz); r.push([pl.revenue, pl.costs, pl.profit, pl.doorLimit && pl.doorLimit.limit]); }
   return r;
 };

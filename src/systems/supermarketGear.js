@@ -17,7 +17,7 @@
 import { equipmentQuote, tickEquipment, ASSET_TIERS } from './companyEquipment.js';
 import { sourcedGearPrice, UNSOURCED_GEAR } from '../data/supermarketGearPrices.js';
 import { wageFactor } from '../data/economy.js';
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, missingCountry } from '../data/countries.js';
 import { departmentsForLevel, tillsForLevel, levelForArea } from '../data/supermarket.js';
 
 export const GEAR_KINDS = {
@@ -45,7 +45,7 @@ export function gearNeeded(level, floorSqm) {
    tier steps (refurbished, standard, durable) are the game's. Where it has none, the game's own estimate stays, priced
    off the stored base, and the quote says so. The card, the order and the service bill all call this. */
 export function gearQuote(S, biz, type, tierId, quantity) {
-  const country = biz?.country || S?.country || 'egy';
+  const country = biz?.country || S?.country || missingCountry();
   const base = Number(biz?.gearBase) || 0;
   const q = equipmentQuote(base, type, tierId, quantity);
   if (!q) return null;

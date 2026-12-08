@@ -10,5 +10,5 @@ for(const cash of [500,100000])for(const health of [30,95]){const[s,p]=setup();s
 let[s,p]=setup();assert(interactWithPerson(s,p.id,'ask_for_help').ok);assert(s.money.cash>500);assert(p.career.savingsLocal<10000);
 [s,p]=setup();p.career.savingsLocal=0;assert.equal(interactWithPerson(s,p.id,'ask_for_help').ok,false);assert.equal(s.money.cash,500);
 [s,p]=setup();p.rel.affection=5;p.rel.trust=5;p.rel.resentment=90;assert.equal(interactWithPerson(s,p.id,'ask_for_help').ok,false);assert.equal(s.money.cash,500);
-[s,p]=setup();s.activeScene={familyBufferId:p.id,title:'Old scripted scene',choices:[{label:'Ask'}]};fs.writeFileSync('/downloads/family-buffer-withdrawn-fixture.json',JSON.stringify(s));
+[s,p]=setup();s.activeScene={familyBufferId:p.id,title:'Old scripted scene',choices:[{label:'Ask'}]};fs.writeFileSync((process.env.TMPDIR||'/tmp')+'/family-buffer-withdrawn-fixture.json',JSON.stringify(s));
 console.log('Withdrawn scripted parent need: healthy/ill, poor/rich pending scenes retire with no assumed action; actual optional child support/refusal remains');

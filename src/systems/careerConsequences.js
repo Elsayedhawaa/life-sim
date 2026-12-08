@@ -1,3 +1,4 @@
+import { monthIndex as monthIndexOfYearMonth, stateMonthIndexOrZero } from '../core/monthIndex.js';
 import { egyptHouseholdFor } from '../data/economy.js';
 /* ============================================================================
    World Life 2.0 — v2.18 Worker 2: Career consequences (spec §3).
@@ -72,9 +73,7 @@ function ccRand(S) {
 }
 function ccChance(S, p) { return ccRand(S) < p; }
 
-function monthIndex(S) {
-  return (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
-}
+const monthIndex = stateMonthIndexOrZero; /* one helper, core/monthIndex.js (Phase 5) */
 
 function shiftAffection(p, delta) {
   if (!p) return;
@@ -265,7 +264,7 @@ export function redundancyChance(S, info) {
      warning, and never without a warning at all. */
   const warnedEarlier = info.events.every((e) => {
     const w = c.crisisWarnings[e.id];
-    return w && (w.year * 12 + w.month) < monthIndex(S);
+    return w && monthIndexOfYearMonth(w.year, w.month, { defaultMonth: 0 }) < monthIndex(S);
   });
   if (!warnedEarlier) return 0;
   const perf = Number(S.career.job.performance) || 65;

@@ -15,8 +15,8 @@ const html = renderStartScreen(S, ventures, {});
 const cards = html.split('<button class="bd-start').slice(1).map(seg => ({
   name: (seg.match(/bd-start-name">([^<]*)/) || [])[1],
   note: /Loses money as it opens/.test(seg),
-  negative: /<small>−[^<]*a month<\/small>/.test(seg),
-  month: (seg.match(/<small>(−[^<]*) a month<\/small>/) || [])[1] || null,
+  negative: /<small>−[^<]*first month<\/small>/.test(seg),
+  month: (seg.match(/<small>(−[^<]*) first month<\/small>/) || [])[1] || null,
 }));
 assert.ok(cards.length > 10, 'every card renders');
 /* one sentence for every card whose month is negative, and for no other */

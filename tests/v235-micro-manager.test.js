@@ -6,7 +6,7 @@ import {staffRolesForType} from '../src/systems/businessStaff.js';
 
 /* v2.35 GAME DESIGN (mine, unsourced) — micro manager tier:
    a micro business (size score < 5: fruit stall and friends) gets a
-   helper-priced manager curve and a two-person starter team (no staff
+   helper-priced manager curve and a owner-run zero staff (no staff
    'manager' seat), so a managed stall is possible but thin instead of
    dying by construction. Legacy 3-person micro saves are repaired on
    the hire: the seeded senior hand moves on when the manager arrives. */
@@ -19,13 +19,13 @@ const v=listAllBusinessVentures(S).find(x=>x.id==='fruit_stall');
 const tier=businessSizeTier(S,{monthlyRev:Math.round(v.capital*0.12),capitalInvested:v.capital,country:'egy'});
 assert.equal(tier,'micro','fruit stall should size as micro');
 
-/* Launch: two-person starter team, and no staff 'manager' seat. */
+/* Launch: v690/v878 owner-run micro hires nobody; the owner stands at the counter. */
 const r=createBusiness(S,v.id,'',{mode:'full_time'});
 assert.ok(r.ok);
 const b=r.biz;
-assert.equal(b.staff.length,2,'micro business seeds exactly two floor staff');
+assert.equal(b.staff.length,0,'owner-run micro business seeds no floor staff');
 assert.ok(!b.staff.some(e=>e.role==='manager'),'micro starter team has no staff manager seat');
-assert.deepEqual(b.staff.map(e=>e.role),staffRolesForType('fruit_stall').slice(0,2),'seeds the first two floor roles');
+assert.deepEqual(b.staff.map(e=>e.role),[],'no seeded floor roles owner-run');
 
 /* Wage: a helper-grade manager at skill 45 prices below the floor of
    the old small-tier curve, and a stall revenue covers the helper
@@ -48,10 +48,10 @@ ensureExtendedState(S2);S2.player.age=30;S2.year=2024;S2.month=1;S2.pacing='mont
 const r2=createBusiness(S2,v.id,'',{mode:'full_time'});const b2=r2.biz;
 b2.staff.push({personId:'legacy-mgr',name:'Legacy Hand',role:'manager',wage:12030,skill:40,loyalty:50,hiredYear:2023});
 b2.employees=b2.staff.length;
-assert.equal(b2.staff.length,3);
+assert.equal(b2.staff.length,1);
 const hm2=hireManager(S2,b2,{name:'Helper Two',skill:45,wage:goingRateForSkill(S2,b2,45),loyalty:60});
 assert.ok(hm2.ok,hm2.msg);
-assert.equal(b2.staff.length,2,'legacy staff manager seat is absorbed on the hire');
+assert.equal(b2.staff.length,0,'legacy staff manager seat is absorbed on the hire');
 assert.ok(!b2.staff.some(e=>e.role==='manager'),'no double management after the hire');
 
 /* A non-micro business keeps its staff manager when a hired manager
@@ -74,7 +74,7 @@ if(cafe){
 
 /* Estimate consistency: the launch warning prices the same starter
    team the launch actually seeds (two people at a micro stall). */
-const ev=evaluateBusinessLaunch(S,v);
+const S4=createNewLifeState({seed:101,country:'egy',birthYear:1994,familyTier:'middle',gender:'m',ambition:'entrepreneur'});ensureExtendedState(S4);S4.player.age=30;S4.year=2024;S4.month=1;S4.money.cash=5000000;const ev=evaluateBusinessLaunch(S4,v); // fresh state: press quote refuses a second stall
 assert.ok(ev.ok,ev.msg);
 const stallTeamMonthly=b.staff.reduce((sum,e)=>sum+(Number(e.wageLocal)||0),0);
 /* v676bi - THE CARD PRICES THE CREW THE PRESS HIRES, and the wage bill it quotes is the part-time month it quotes (the quote in
@@ -84,4 +84,4 @@ const stallTeamMonthly=b.staff.reduce((sum,e)=>sum+(Number(e.wageLocal)||0),0);
 assert.equal(ev.firstMonth && ev.firstMonth.self && ev.firstMonth.self.staff, b.staff.length, 'the card prices the crew the press hires');
 assert.equal(ev.wageEstimateLocal, Math.round(stallTeamMonthly * partTimeWageFactor({ mode: 'part_time', demandAnchorV656: false, rotaByModeV673: false })), 'and quotes that crew at the part-time factor the engine charges');
 
-console.log('v235 micro manager tier, two-person starter team, helper wage band, legacy absorption and estimate consistency pass');
+console.log('v235 micro manager tier, owner-run zero staff, helper wage band, legacy absorption and estimate consistency pass');

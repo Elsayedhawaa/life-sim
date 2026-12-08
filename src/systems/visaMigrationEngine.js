@@ -12,9 +12,9 @@ import {chargeFamilyEducation} from './educationFunding.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { buildSettleScene } from './commute.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, createPerson, getCoupleForSpouse, ensureExtendedState } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, unknownCountryStrict, warnUnknownCountryOnce } from '../data/countries.js';
 import { convertCurrency, eraSalary, eraLocalCost } from '../data/economy.js';
-import { getUniversitiesFor, getEmployersFor, CAREER_TRACKS } from '../data/institutions.js';
+import { getUniversitiesFor, CAREER_TRACKS } from '../data/institutions.js';
 import {
   GULF_SPONSOR_ARCHETYPES,
   GULF_ENTRY_CHANNELS,
@@ -23,7 +23,7 @@ import {
 } from '../data/visasAndMarriage.js';
 import { convertFinancesOnCountryMove } from './economyEngine.js';
 import { payShape } from './payShape.js';
-import { enrollInUniversity, findRealJobForPerson } from './careerEducationEngine.js';
+import { enrollInUniversity, findRealJobForPerson, employerCandidates } from './careerEducationEngine.js';
 import { getBusinesses, buildRelocationBusinessChoices, applyRelocationBusinessDecision, restoreBusinessLocal, convertBusinessFiguresInPlace } from './businessLegacy.js';
 import { emitFact, spawnWorkplaceCast, rememberDeed } from './soulEngine.js';
 
@@ -717,8 +717,8 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
   const deg = S.education.degrees[0];
   const trackId = deg === 'medicine' ? 'medicine' : deg === 'engineering' ? 'engineering' : deg === 'cs' ? 'software' : deg === 'business' ? 'finance' : deg === 'pharmacy' ? 'pharma' : 'trades';
   const track = CAREER_TRACKS[trackId];
-  const employers = getEmployersFor(destCountry, trackId);
-  const sponsorEmployer = sponsorArchId === 'ghost' ? 'Al-Noor Paper Trading Est.' : pick(S, employers);
+  const employers = employerCandidates(destCountry, S.year, trackId, track.industry); /* Phase 6 era-gated sponsor */
+  const sponsorEmployer = sponsorArchId === 'ghost' ? 'Al-Noor Paper Trading Est.' : (pick(S, employers) || 'Local sponsor employer');
 
   /* Decide whether married household moves immediately or stays until settled */
   const hasSpouse = S.relations.spouseIds.length > 0;
@@ -849,8 +849,8 @@ export function applyDirectSkilledVisa(S, destCountry) {
   walletMove(S, -(feePlayer + Math.round(relocationReserve * 0.45)), `Visa & international relocation to ${countryNameInSentence(destCountry)}`, 'visa');
   const destObj = getCountry(destCountry);
   const rules = SKILLED_MIGRATION_RULES[destCountry] || SKILLED_MIGRATION_RULES.gbr;
-  const employers = getEmployersFor(destCountry, trackId);
-  const sponsorEmployer = pick(S, employers);
+  const employers = employerCandidates(destCountry, S.year, trackId, track.industry); /* Phase 6 era-gated sponsor */
+  const sponsorEmployer = pick(S, employers) || 'Local sponsor employer';
 
   /* v2.11 W4: pay is computed BEFORE the move so the 'skilled'
      continuation can set up the same job after a deferred move. */
@@ -1283,13 +1283,20 @@ export function consularVisasForYear(year) {
 const STAY_DAYS = { schengen_c: 30, us_b1b2: 30, uk_visitor: 30, can_trv: 30, jpn_evisa: 30 };
 export const SPONSOR_ROUTES = new Set(['schengen_c', 'uk_visitor', 'us_b1b2', 'can_trv']);
 export function consularTripFunds(S, spec) {
-  const dest = (spec.covers && spec.covers[0]) || 'usa';
+  /* Named gap: every consular spec covers at least one country, so a spec
+     with no destination is a bug, not a trip to the USA. Strict outside the
+     browser; in play the generic daily figure below keeps the desk alive. */
+  const dest = (spec.covers && spec.covers[0]) || null;
+  if (!dest) {
+    if (unknownCountryStrict()) throw new Error(`consularTripFunds: visa spec "${spec && spec.id}" covers no country.`);
+    warnUnknownCountryOnce(String((spec && spec.id) || ''), `consularTripFunds: visa spec "${spec && spec.id}" covers no country: pricing a generic stay so play keeps running, but this is a bug.`);
+  }
   const days = STAY_DAYS[spec.id] || 30;
   const oneWay = Math.max(1, Math.round(convertCurrency(110, 'usa', S.country, S.year)));
-  const basket = (getCountry(dest) || {}).monthlyBasket2026 || {};
+  const basket = dest ? ((getCountry(dest) || {}).monthlyBasket2026 || {}) : {};
   const dailyDest = Math.max(1, Math.round(((Number(basket.foodAdult) || 3000) + (Number(basket.transport) || 1000)) / 30));
   let daily;
-  try { daily = Math.max(1, Math.round(convertCurrency(dailyDest, dest, S.country, S.year))); }
+  try { daily = dest ? Math.max(1, Math.round(convertCurrency(dailyDest, dest, S.country, S.year))) : Math.max(1, Math.round(convertCurrency(60, 'usa', S.country, S.year))); }
   catch (e) { daily = Math.max(1, Math.round(convertCurrency(60, 'usa', S.country, S.year))); }
   return { days, oneWay, daily, total: oneWay * 2 + daily * days };
 }

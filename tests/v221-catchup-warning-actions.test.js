@@ -10,8 +10,8 @@ S.player.age = 34; S.year = 2024; S.month = 6; S.pacing = 'monthly'; S.money.cas
 const biz = createBusiness(S, 'cafe', '', { mode: 'part_time' }).biz; biz.monthlyRev = 1; biz.monthlyCost = 90000; S.money.cash = 0; S.money.savings = 0;
 let warning = null;
 for (let m = 0; m < 14 && !warning; m++) {
-  for (let g = 0; g < 6 && S.activeScene; g++) { if (/Second Missed/.test(S.activeScene.title)) { warning = S.activeScene; break; } const i = S.activeScene.choices.findIndex((c) => !c.available || c.available(S)); if (i < 0) break; resolveActiveSceneChoice(S, i); }
-  if (!warning) advanceSingleTurn(S); if (!warning && /Second Missed/.test(S.activeScene?.title || '')) warning = S.activeScene;
+  for (let g = 0; g < 6 && S.activeScene; g++) { if (/Second Missed Business Payment/.test(S.activeScene.title)) { warning = S.activeScene; break; } const i = S.activeScene.choices.findIndex((c) => !c.available || c.available(S)); if (i < 0) break; resolveActiveSceneChoice(S, i); }
+  if (!warning) advanceSingleTurn(S); if (!warning && /Second Missed Business Payment/.test(S.activeScene?.title || '')) warning = S.activeScene;
 }
 assert.ok(warning, 'warning appears');
 assert.doesNotMatch(warning.text, /cut costs|sell it/i, 'no unsupported actions are promised');

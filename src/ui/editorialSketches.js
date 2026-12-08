@@ -1,7 +1,7 @@
 /* ============================================================================
    World Life — Anthropic-Style Fine-Line Pen-and-Ink Editorial Sketch Engine
    Multi-variant seed-randomized vector stipple, cross-hatch & warm watercolor
-   vignettes for story scenes, plus Portrait-Embedded 4D Kinship Constellation.
+   vignettes for story scenes, plus family and friends diagram.
    ========================================================================== */
 
 import { resolveInkPortraitFile } from './portraits.js';
@@ -476,7 +476,7 @@ export function renderSocialConstellationSvg(S, opts = {}) {
   const placed = layout.nodes;
 
   return `
-    <svg viewBox="0 0 360 ${layout.height}" role="img" aria-label="4D Kinship &amp; Wasta Social Constellation" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto 12px;background:${paper};border:1px solid ${frameBorder};border-radius:12px">
+    <svg viewBox="0 0 360 ${layout.height}" role="img" aria-label="Family and friends diagram" style="width:100%;max-width:520px;height:auto;display:block;margin:0 auto 12px;background:${paper};border:1px solid ${frameBorder};border-radius:12px">
       <defs>
         <radialGradient id="constCoreGlow" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stop-color="rgba(200,75,49,0.18)"/>
@@ -540,8 +540,8 @@ export function renderSocialConstellationSvg(S, opts = {}) {
 
       <!-- Legend -->
       <g transform="translate(14, 32)" font-family="JetBrains Mono, monospace" font-size="8" fill="${inkSoft}">
-        <text x="0" y="0"><tspan fill="${tone.bond}">●</tspan> <tspan fill="${ink}" font-weight="700">Deep Bond (70%+)</tspan>    <tspan fill="${tone.wasta}">●</tspan> <tspan fill="${ink}" font-weight="700">Wasta Vouch Ready</tspan></text>
-        <text x="0" y="13"><tspan fill="${tone.resent}">●</tspan> <tspan fill="${ink}" font-weight="700">High Resentment</tspan>    <tspan fill="${inkSoft}">╌╌ Open Promise</tspan></text>
+        <text x="0" y="0"><tspan fill="${tone.bond}">●</tspan> <tspan fill="${ink}" font-weight="700">Close (70%+)</tspan>    <tspan fill="${tone.wasta}">●</tspan> <tspan fill="${ink}" font-weight="700">Can vouch for you</tspan></text>
+        <text x="0" y="13"><tspan fill="${tone.resent}">●</tspan> <tspan fill="${ink}" font-weight="700">Resentment</tspan>    <tspan fill="${inkSoft}">╌╌ Open promise</tspan></text>
       </g>
     </svg>
   `;

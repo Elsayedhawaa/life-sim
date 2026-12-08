@@ -1,3 +1,4 @@
+import { monthIndex as monthIndexOfYearMonth, stateMonthIndexOrZero } from '../core/monthIndex.js';
 import{creditScore}from'./familyName.js';
 import{convertCurrency}from'../data/economy.js';
 /* ============================================================================
@@ -168,9 +169,7 @@ function shiftVitals(S, { stress = 0, happiness = 0 } = {}) {
   if (happiness) S.player.vitals.happiness = clamp(Math.round((Number(S.player.vitals.happiness) || 0) + happiness));
 }
 
-function monthIndex(S) {
-  return (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
-}
+const monthIndex = stateMonthIndexOrZero; /* one helper, core/monthIndex.js (Phase 5) */
 
 /* ============================================================================
    FAILING — F1: the bank calls about the loan (or the unpaid debt).

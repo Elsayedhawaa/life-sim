@@ -4,7 +4,7 @@ import { engineCcForCar } from '../data/carEngineCc.js';
 import { comprehensivePremiumFor, serviceCostPerYear } from '../data/egyptCarCosts.js';
 import { repairQuoteFor, repairQuoteForYear, repairBandFor } from '../data/egyptRepairCosts.js';
 import { registrationRenewalFor, renewalLinesInEra } from '../data/egyptCarFees.js';
-import { plateFor } from '../ui/carDocuments.js';
+import { plateFor } from '../core/carPlate.js';
 import { creditScore } from './familyName.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
 import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep } from './familyFortune.js';
@@ -1392,7 +1392,7 @@ function settleHouseholdMonthRows(S) {
         biz.monthsLosing = (biz.enterprise && biz.enterprise.stage && biz.enterprise.stage !== 'trading') ? 0 : (biz.monthsLosing || 0) + 1;
         const shortfall = Math.abs(pl.net);
         const avail = (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) + netDelta + (pl.fundingUsed||0);
-        if (avail >= shortfall) {
+        if (avail >= toHome(shortfall)) { /* avail is household money, shortfall is book money */
           /* Household covers the loss this month — the money really moves. */
           /* v652 - ONE HOME FIGURE FOR THE MONEY AND THE SENTENCE. The month is posted line by line, so the household's
              charge is the sum of those converted lines; the sentence prints that same figure instead of converting the

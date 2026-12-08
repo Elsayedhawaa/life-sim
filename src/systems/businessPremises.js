@@ -32,13 +32,13 @@ import{facilityBackOfficeRent}from '../data/facilityBackOfficeRents.js';
 
 import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/schema.js';
 import { ownerRotaMinutes } from './businessCapacity.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, COUNTRIES, unknownCountryStrict } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict, commercialFor, eraFactor, shopRentFor } from '../data/propertyMarket.js';
 import { RETAIL_RENT_ROWS } from '../data/egyptDevelopmentCosts.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
-import { BUSINESS_HOME_REV_MULT, createBusiness, evaluateBusinessLaunch, findVentureRow } from './businessEngine.js';
+import { BUSINESS_HOME_REV_MULT, createBusiness, evaluateBusinessLaunch, findVentureRow, launchCrewState, memoisedPricing } from './businessEngine.js';
 import { anchoredDoor, doorTakingsFor, districtDoorTable, demandChain, DISTRICTS_NOT_ON_CARD, OPENING_RAMP, SERVICE, DAYS_PER_MONTH, itemsPerPerson } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
@@ -51,7 +51,7 @@ import { getVentureCatalog, anchoredMonthlyDemand, anchoredShopMonthlyDemand, re
 import { catalogLocalPrice } from './catalogPrice.js';
 import { itemRoleFor, itemLoadMinutes, settlesFromCatalog, catalogVentureId, openingStockPlan, shelfValueLocal, SHOP_STANDING_ORDER_DAYS } from './businessCatalog.js';
 import { shopTicketLocal } from './businessCatalog.js';
-import { staffRolesForType, roleWageLocal, SHOP_COUNTER_ROLES_V780, staffCeilingV829 } from './businessStaff.js';
+import { staffRolesForType, roleWageLocal, SHOP_COUNTER_ROLES_V780, staffCeilingV829, SHOP_WAGE_TYPES } from './businessStaff.js';
 import { payrollBases } from './businessCostLines.js';
 
 /* --------------------------------------------------------------------------
@@ -845,8 +845,10 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
        silent. Fourteen countries have no sourced rent for some use, and a player there is better served by a playable number
        that says what it is than by a locked door. So the row keeps the converted baseline and its basis names the country,
        the use, and what would replace it. Nothing here pretends to be a survey. */
-       rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate ? rate.source : `BASELINE ESTIMATE: ${countryNameInSentence(countryId)} has no sourced ${USE_WORD[fam.use] || fam.use} rent per square metre, so this figure is our own baseline converted at today's rate and it is not a survey. A published asking rent per square metre for ${USE_WORD[fam.use] || fam.use} in ${countryNameInSentence(countryId)} is what would replace it.`),
-       rentSourced: !!(backRow || rate),
+       rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate && rate.basis !== 'modelled' ? rate.source : `BASELINE ESTIMATE: ${countryNameInSentence(countryId)} has no sourced ${USE_WORD[fam.use] || fam.use} rent per square metre, so this figure is an estimate from its own standard home rent and it is not a survey. A published asking rent per square metre for ${USE_WORD[fam.use] || fam.use} in ${countryNameInSentence(countryId)} is what would replace it.`),
+       /* Country gaps: a modelled national commercial row is not sourced,
+          however playable; only a sourced row sets this flag. */
+       rentSourced: !!(backRow || (rate && rate.basis !== 'modelled')),
         rentDistrictFallback: fam.use === 'shop' ? !ownRentRow : undefined,
         rentDistrictRow: ownRentRow ? { place: ownRentRow.place, low: rate.low, high: rate.high, date: ownRentRow.date, source: ownRentRow.source } : undefined,
         monthlyRentLocal: Math.round(convertCurrency(rentLocal, countryId, figuresCurrency, S.year)),
@@ -1141,7 +1143,7 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
      its first unit was charged one anyway, so the month it opened its shopfront took nothing against 6,390 of rent, and the
      panel could only promise "about 0 of takings" because a home has no door to price. The fitted-out month stays for a move
      between units, where a street of customers is really left behind. */
-  const wasHomed = !biz.premises || String(biz.premises.kind || 'home') === 'home';
+  const wasHomed = !biz.premises || ['home','unhoused'].includes(String(biz.premises.kind || 'home'));
   const nextMoveIdx = wasHomed ? null : S.year * 12 + S.month + 1;
   /* v844 - HOW LONG THE SHOP IS SHUT. Ten days for a move on the same street, twenty for a different one (parent ruling, 7 Dec
      2026). A first opening in a unit has no fit-out at all. */
@@ -1564,6 +1566,23 @@ export function isCounterTrade(typeId) {
 export const SHOP_TRADING_V780 = { hoursPerDay: 11, daysPerWeek: 7, contractedHoursPerWeek: 38 };
 export const SHOP_SERVICE_MINUTES_V780 = { retail_shop: 3, bookstore: 4, supermarket: 3 };
 export const SHOP_BASKET_V780 = { usa: 30, deu: 30, gbr: 25, ind: 800, jpn: 3000, egy: 400 };
+/* Country gaps A: the other 12 countries read the USA basket (30) as if it
+   were local money - 30 TRY or 30 SEK a visit. One simple modelled rule
+   fills them from the country's own monthly basket, labelled modelled:
+   basket = monthlyBasket2026.foodAdult / 14. Against the six stated rows
+   that rule reads usa 37/30, deu 28/30, gbr 24/25, ind 679/800, jpn
+   3,714/3,000, egy 250/400 - roughly the stated figures, Egypt the outlier -
+   and the six stated rows are kept exact, not regenerated. */
+export const SHOP_BASKET_BASIS_V780 = {};
+for (const countryId of Object.keys(SHOP_BASKET_V780)) {
+  SHOP_BASKET_BASIS_V780[countryId] = { kind: 'stated', basis: 'stated basket, not sourced (v780)' };
+}
+for (const [countryId, country] of Object.entries(COUNTRIES)) {
+  if (SHOP_BASKET_V780[countryId] != null) continue;
+  SHOP_BASKET_V780[countryId] = Math.round(country.monthlyBasket2026.foodAdult / 14);
+  SHOP_BASKET_BASIS_V780[countryId] = { kind: 'estimate',
+    basis: `estimate: own monthlyBasket2026.foodAdult (${country.monthlyBasket2026.foodAdult} ${country.currency}) / 14` };
+}
 export const SHOP_PAYROLL_TRADES_V780 = new Set(['retail_shop', 'bookstore', 'supermarket']);
 export function shopPayrollV780(typeId, country, monthlyRev) {
   const trade = String(typeId || '');
@@ -1571,7 +1590,16 @@ export function shopPayrollV780(typeId, country, monthlyRev) {
   const rev = Number(monthlyRev) || 0;
   if (!(rev > 0)) return null;
   const minutes = SHOP_SERVICE_MINUTES_V780[trade] ?? 12;
-  const basket = SHOP_BASKET_V780[String(country || '')] || SHOP_BASKET_V780.usa;
+  /* An unknown country is a named gap, not the USA basket: strict mode
+     throws, and in play the function answers null, which every caller
+     already handles (they all check the result before reading it). */
+  const basket = SHOP_BASKET_V780[String(country || '')];
+  if (!(basket > 0)) {
+    if (unknownCountryStrict()) {
+      throw new Error(`shopPayrollV780: no shop basket for unknown country code "${country}".`);
+    }
+    return null;
+  }
   const visitsPerDay = (rev / DAYS_PER_MONTH) / basket;
   const serverHoursPerDay = visitsPerDay * minutes / 60;
   const serving = Math.max(1, Math.ceil(serverHoursPerDay / SHOP_TRADING_V780.hoursPerDay));
@@ -1587,7 +1615,19 @@ export function shopPayrollV780(typeId, country, monthlyRev) {
    that cannot hold the crew the counter needs is then staff-limited in the month, which is a fact about the floor and shows up
    as one, rather than a wage line the shop never pays. */
 export function launchOpeningRoster(S, typeId, opts = {}) {
-  const out = launchOpeningRosterBody(S, typeId, opts);
+  let out = launchOpeningRosterBody(S, typeId, opts);
+  /* Margin rules: total labour heads including the manager equal the coverage heads. A manager-run shop hires one fewer duplicate hand; every catalogue role stays covered. */
+  if (out && Array.isArray(out.roles) && out.roles.length > 1 && String(opts.runBy || '') === 'manager' && ['cafe','restaurant','bakery','roastery_chain','salon','barber','gym','retail','retail_shop','bookstore','supermarket','fruit_stall'].includes(String(typeId || ''))) {
+    const vc = getVentureCatalog(catalogVentureId(typeId));
+    const itemRoles = vc && Array.isArray(vc.items) ? [...new Set(vc.items.map(i => itemRoleFor(typeId, i.prepRole || 'staff')))] : [];
+    const counts = {}; for (const r of out.roles) counts[r] = (counts[r] || 0) + 1;
+    let drop = -1;
+    for (let i = out.roles.length - 1; i >= 0; i--) { if (counts[out.roles[i]] > 1 || !itemRoles.includes(out.roles[i])) { drop = i; break; } }
+    if (drop >= 0) { const roles = out.roles.filter((_, i) => i !== drop); out = { ...out, roles, heads: roles.length }; }
+  }
+  /* Margin rules: retail_shop is a footfall trade now, so its roster body returns before the shop-payroll branch;
+     attach the record here so card and press pay the same shop wage (India's micro roster hires nobody). */
+  if (out) { const shop = shopPayrollV780(typeId, opts.country || S.country, opts.monthlyRev); if (shop && !out.shop) out = { ...out, shop }; }
   if (!out || !Array.isArray(out.roles) || !out.roles.length) return out;
   /* NO FLOOR, NO CEILING: staffCeilingV829 falls back to the absolute cap when it is handed no area, and trimming a launch to
      that number would cut a firm's roster for a floor nobody has chosen yet. The ceiling is a fact about a floor, so it only
@@ -1646,6 +1686,18 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
      whose whole roster is counter work, and whatever the cap says the roster keeps a head for every role the trade's own
      catalogue items are made by. */
   const microCap = micro && isCounterTrade(trade);
+  /* Phase 2 crew/size/wages - MODELLED: the coverage rota scales with frontage. Two
+     positions at the 45 m2 reference floor, positions in proportion to sqrt(area/45)
+     (the frontage shape demandChain already uses), FTE from open hours over paid hours,
+     plus the peak head. 45/90/180 m2 full-time = 5/7/9 heads; before this the coverage
+     figure was a flat 5 at every size, so a bigger floor hired nobody extra. */
+  const coverageHeadsPhase2 = (() => {
+    const area = Number(areaM2) > 0 ? Number(areaM2) : REFERENCE_ROTA_AREA;
+    const modeShare = String(mode || '') === 'part_time' ? OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS : 1;
+    const positions = 2 * Math.sqrt(area / REFERENCE_ROTA_AREA);
+    const counterWorking = ['cafe','restaurant','bakery','roastery_chain','salon','barber','gym','retail','retail_shop','bookstore','supermarket','fruit_stall'].includes(trade);
+    return Math.ceil(positions * (12 * 6 * 4.345 * modeShare) / (SERVICE.minutesPerMonth / 60)) + (counterWorking ? 0 : 1); /* counter trades: ceil is the absence/peak margin and owner/manager is a working head; skilled-service trades keep the peak hand */
+  })();
   /* v798 - NOBODY IS HIRED THAT THE FLOOR DOES NOT NEED. The opening crew used to come from the trade's reference rota, which is
      the headcount its 45 m2 reference month was priced from; with the served figure sourced (SHOP_SALES_PER_EMPLOYEE_V798) the
      crew a unit needs is its own ceiling divided by what one head serves, rounded up, and the owner stands in one of those
@@ -1764,7 +1816,7 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
      owner's own hours vanished from the roster and businessCatalog was left computing them a second time. The shop still hires
      nobody; what changes is that the roster now states the hours the owner actually works, from the one writer. Parent ruling,
      7 Dec 2026 13:35. */
-  if (runBy !== 'manager' && microCap) return { roles: [], heads: 0, rota: ownerRotaMinutes({ mode: mode || 'part_time', runBy }), owner: ownerRotaMinutes({ mode: mode || 'part_time', runBy }) };
+  if (runBy !== 'manager' && microCap && !(sourcedCrew && trade === 'retail_shop' && sourcedCrew.hiresAllowed > 0)) return { roles: [], heads: 0, /* margin rules: retail crew is sized by the sourced per-head figure, not the micro cap (footfall identity made it a counter trade) */ rota: ownerRotaMinutes({ mode: mode || 'part_time', runBy }), owner: ownerRotaMinutes({ mode: mode || 'part_time', runBy }) };
   const itemRoles = (() => {
     /* v804 - THE SAME ALIAS, A SECOND CONSUMER IN THIS FILE. The roles a trade's items are made by decide the order the crew
        is drawn in, and this read the DATA module's catalogue, which carries no alias: for a roastery it returned nothing, so
@@ -1820,7 +1872,10 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
        A micro trade keeps the two-head cap, and a part-time shop keeps the part-time coverage below. */
     const shop = shopPayrollV780(trade, country || S.country, monthlyRev);
     if (shop && String(mode || '') !== 'part_time' && roster.length >= 2) {
-      const want = Math.min(microCap ? Math.min(MICRO_HEADS, roster.length) : Math.min(roster.length, shop.fte),
+      /* Phase 2: the counter FTE was sized off reference takings and never moved with the
+         floor; the coverage rota for this floor is the floor under it. The sourced-crew
+         cap (retail_shop) still binds where it exists. */
+      const want = Math.min(microCap ? Math.min(MICRO_HEADS, roster.length) : Math.max(shop.fte, coverageHeadsPhase2),
         sourcedCrew ? sourcedCrew.hiresAllowed : Infinity);
       /* THE FOUR HANDS ARE COUNTER HANDS. The trade's role list opens with a manager and a cleaner, and paying those two
          out of a 45 m2 shop's door is how ten heads became a shop with a bookkeeper: the positions shopPayrollV780 counts
@@ -1832,21 +1887,30 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
       return { roles: rolesOut, heads: rolesOut.length, rota: 0, shop };
     }
     if (String(mode || '') !== 'part_time' || roster.length < 2) {
-      const want = Math.min(microCap ? Math.min(MICRO_HEADS, roster.length) : roster.length,
+      /* Phase 2: a shopfront trade (gym, bookstore kin) opens on its floor's coverage
+         rota, not on the length of its role list at every size. Other trades keep
+         their roster. Roles cycle when the floor needs more heads than roles named. */
+      const shopWant = SHOP_WAGE_TYPES.has(trade) && !microCap ? coverageHeadsPhase2 : roster.length;
+      const want = Math.min(microCap ? Math.min(MICRO_HEADS, roster.length) : shopWant,
         sourcedCrew ? sourcedCrew.hiresAllowed : Infinity);
-      const rolesOut = crewFrom(roster, want);
+      const base = crewFrom(roster, Math.min(want, roster.length));
+      const rolesOut = base.length ? Array.from({ length: want }, (_, i) => base[i % base.length]) : [];
       return { roles: rolesOut, heads: rolesOut.length, rota: 0 };
     }
-    const openHours = 12 * 6 * 4.345 * (OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS);
-    const coverage = Math.ceil(2 * openHours / (SERVICE.minutesPerMonth / 60)) + 1;
+    const coverage = coverageHeadsPhase2;
     /* v822 - THE COVERAGE ROTA READS THE CREW CAP TOO. This branch had no cap at all, which is how a part-time gym opened with
        three hires against a full-time gym's two: the coverage figure says how many heads keep the counter open for part-time
        hours, and the cap says how many heads the floor's takings can pay for. The roster is the smaller of the two. A launch
        the cap says one head runs (the owner) hires nobody, exactly as the full-time path does. */
-    const byMode = Math.min(roster.length, microCap ? Math.min(MICRO_HEADS, roster.length) : coverage);
+    /* Integration: a large practice floor's coverage figure can exceed the whole roster,
+       so part-time hired the full roster. Part-time is the roster scaled by its hours too. */
+    const byMode = microCap ? Math.min(MICRO_HEADS, roster.length)
+      : (SHOP_WAGE_TYPES.has(trade) ? coverage
+        : Math.min(roster.length, coverage, Math.ceil(roster.length * OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS)));
     const keep = Math.max(0, Math.min(byMode, sourcedCrew ? sourcedCrew.hiresAllowed : Infinity));
     if (!keep) return { roles: [], heads: 0, rota: 0 };
-    const rolesOut = crewFrom(roster, keep);
+    const basePt = crewFrom(roster, Math.min(keep, roster.length));
+    const rolesOut = basePt.length ? Array.from({ length: keep }, (_, i) => basePt[i % basePt.length]) : [];
     return { roles: rolesOut, heads: rolesOut.length, rota: 0 };
   }
   const rota = referenceRotaFor(trade, Number(areaM2) || REFERENCE_ROTA_AREA);
@@ -1897,9 +1961,6 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
      ship. The owner's part-time week is 18 hours against a 40-hour full week (businessCapacity.js), so a part-time counter is
      open for 18/40 of the hours and its coverage need is 18/40 of the full-time figure. The workload side already knows the
      smaller door, so the rota is the larger of the two as before. */
-  const modeFactor = String(mode || '') === 'part_time' ? OWNER_PART_TIME_HOURS / OWNER_FULL_TIME_HOURS : 1;
-  const ROTA_OPEN_HOURS_MONTH = 12 * 6 * 4.345 * modeFactor;
-  const ROTA_PAID_HOURS = SERVICE.minutesPerMonth / 60;
   const anchor = anchoredShopMonthlyDemand(country || S.country, S.year, trade, Number(areaM2) || REFERENCE_ROTA_AREA);
   const cap = launchRotaCapacity(S, trade, full);
   if (!cap || !(cap.price > 0) || !(anchor > 0)) {
@@ -1910,7 +1971,7 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
     return { roles: rolesOut, heads: rolesOut.length, rota };
   }
   const workloadHeads = Math.ceil((anchor / cap.price) / itemsPerPerson());
-  const coverageHeads = Math.ceil(2 * ROTA_OPEN_HOURS_MONTH / ROTA_PAID_HOURS) + 1;
+  const coverageHeads = coverageHeadsPhase2;
   /* v827 - THE SOURCED FIGURE IS THE CREW, NOT A CEILING OVER IT. v798 took the smaller of the reference rota and the
      sourced crew, so at 250 m2 the coverage rota's four heads beat the sourced five and the shop opened one head short of
      what its own takings pay for. The rota was never a sourced figure; it was a stand-in. A shop opening bigger than its
@@ -1983,19 +2044,44 @@ export function catalogReferenceUnit(S, typeId, cityOverride = null) {
    1,575 while launchDistrictQuote(S,'cafe',null) returned rent 2,655 and the start row quoted 45,765 for the same "no street
    picked". One resolver now, read by the quote, the unit and the card, so "no street picked" means the first street the card
    lists - the same row the street list prints first. A trade with no rows keeps null and falls back as before. */
+/* Phase 1 business truth: the launch door is priced through the same anchor the settled month reads (through the
+   catalogue alias, so retail_shop reads the retail anchor), never the catchment alone. A trade with no anchor
+   keeps its catchment door, capped by the same street ceiling in demandChain. */
+const _launchDoorAnchorCache = new Map();
+function launchDoorAnchor(S, typeId, doorType, country, ticket, areaM2 = null) {
+  const area = Number(areaM2) > 0 ? Number(areaM2) : REFERENCE_ROTA_AREA;
+  const key = [country, S.year, typeId, doorType, area, Math.round(Number(ticket) || 0)].join('|');
+  if (_launchDoorAnchorCache.has(key)) return _launchDoorAnchorCache.get(key);
+  const anchorRev = Math.max(0, Number(anchoredShopMonthlyDemand(country, S.year, doorType, area)) || 0);
+  let out = null;
+  if (anchorRev > 0) {
+    const roles = [...new Set(staffRolesForType(typeId) || [])].filter(r => r && r !== 'manager');
+    const rota = launchRotaCapacity(S, typeId, roles);
+    const avgPrice = rota && Number(rota.price) > 0 ? Number(rota.price) : Number(ticket) || 0;
+    if (avgPrice > 0) out = anchoredDoor({ anchorMonthlyRevenue: anchorRev, avgItemPrice: avgPrice, country });
+  }
+  if (_launchDoorAnchorCache.size > 200) _launchDoorAnchorCache.clear();
+  _launchDoorAnchorCache.set(key, out);
+  return out;
+}
 export function defaultLaunchStreet(S, typeId, cityOverride = null) {
   try {
     const city = cityOverride || S.city;
     const country = S.country;
     const doorType = stockCatalogIdFor(typeId) || catalogVentureId(typeId);
     const ticket = shopTicketLocal(S, { typeId: doorType, city, country, figuresCurrency: country });
-    let rows = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket }) || [];
+    let rows = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket, anchor: launchDoorAnchor(S, typeId, doorType, country, ticket) }) || [];
     rows = rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
     return rows[0] ? String(rows[0].district) : null;
   } catch (_e) { return null; }
 }
-let _crewBusyV880 = false;
+const _launchUnitCache = new Map();
 export function launchUnitFor(S, typeId, district = null, cityOverride = null, niche = undefined) {
+  ensureExtendedState(S);
+  return memoisedPricing(_launchUnitCache, [S, typeId, district, cityOverride, niche === undefined ? null : niche],
+    () => launchUnitForUncached(S, typeId, district, cityOverride, niche));
+}
+function launchUnitForUncached(S, typeId, district = null, cityOverride = null, niche = undefined) {
   const city = cityOverride || S.city;
   const country = S.country;
   /* a unit asked for with no street is the unit on the street the card names (v868) */
@@ -2005,7 +2091,13 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null, n
   const id = String(typeId || '');
   let pool;
   if (FOOTFALL_TRADES.has(id)) {
-    pool = units.filter(u => u.family === 'shop');
+    /* The stall exclusion above is about the pitch, not about every other format the data names for
+       the trade: retail is named in the household-goods family (v750/v826 gave it the 250/500/750
+       rungs), and a shop-only pool left Egypt's retail with one 45 m2 rung whose ceiling holds three
+       of the four heads its crew asks for, so the trade could not open at all while the card's own
+       unit list offered floors that hold it. Named families, stall and storage aside. */
+    const named = UNIT_FAMILIES.filter(f => f.id !== 'storage' && f.id !== 'stall' && Array.isArray(f.for) && f.for.includes(id)).map(f => f.id);
+    pool = named.length ? units.filter(u => named.includes(u.family)) : units.filter(u => u.family === 'shop');
   } else {
     const named = UNIT_FAMILIES.filter(f => f.id !== 'storage' && Array.isArray(f.for) && f.for.includes(id)).map(f => f.id);
     pool = named.length ? units.filter(u => named.includes(u.family)) : units.filter(u => u.family === 'shop');
@@ -2024,17 +2116,24 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null, n
      THE CREW IS DERIVED, NOT TYPED: it is the roster launchOpeningRoster returns for the trade with no floor named (so nothing
      is trimmed), and the ceiling is the one the hire itself enforces (businessStaff.staffCeilingV829), so a new trade gets the
      right default without anyone remembering a number for it. */
+  /* Stability: a non-converged retail brief is a small shop. Where the country has no sourced/estimated
+     shop-volume rate, takings are the flat niche figure and do not grow with the floor, so sizing the
+     default unit for the six-head household roster forced a 180 m2 lease (India: 115,200 INR/month rent
+     on flat takings, margin -9.5%) for a three-head production crew. Same rule as the non-household
+     briefs: asked crew is the production crew, so the shop opens on the 45 m2 rung it can pay for.
+     Converged countries (egy/gbr/usa/deu) keep the household roster and floor. */
+  const smallRetailCrew = id === 'enterprise_retail' && (Number(niche) > 0 || itemsPerSqmPerDayFor(country).kind === 'unsourced');
   let crewV880 = 0;
   let pricedV880 = null;
-  if (!_crewBusyV880) {
-    _crewBusyV880 = true;
+  if (!launchCrewState.busy) {
+    launchCrewState.busy = true;
     try {
       /* the crew is the one the card quotes: the launch's own priced figures, no floor named so nothing is trimmed */
       try { const row = findVentureRow(S, id); if (row) pricedV880 = evaluateBusinessLaunch(S, row, 'full_time'); } catch (_e) { pricedV880 = null; }
       const r = launchOpeningRosterAskedV880(S, id, { country, mode: 'full_time',
         monthlyRev: pricedV880 ? pricedV880.revLocal : null, capitalInvested: pricedV880 ? pricedV880.capitalLocal : null });
-      crewV880 = Array.isArray(r && r.roles) ? r.roles.length : 0;
-    } catch (_e) { crewV880 = 0; } finally { _crewBusyV880 = false; }
+      crewV880 = smallRetailCrew ? 3 : (Array.isArray(r && r.roles) ? r.roles.length : 0);
+    } catch (_e) { crewV880 = 0; } finally { launchCrewState.busy = false; }
   }
   const holdsCrewV880 = u => {
     const area = Number(u.areaM2);
@@ -2043,11 +2142,15 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null, n
     try {
       const r = launchOpeningRosterAskedV880(S, id, { areaM2: area, country, mode: 'full_time',
         monthlyRev: pricedV880 ? pricedV880.revLocal : null, capitalInvested: pricedV880 ? pricedV880.capitalLocal : null });
-      asked = Array.isArray(r && r.roles) ? r.roles.length : 0;
+      asked = smallRetailCrew ? 3 : (Array.isArray(r && r.roles) ? r.roles.length : 0);
     } catch (_e) { asked = 0; }
     if (!(asked > 0)) return false;
     return staffCeilingV829({ typeId: id, premises: { kind: 'rented', areaM2: area } }) >= asked;
   };
+  /* Margin rules: a retail shop opens in the neighbourhood format (250 m2), not the chain floor. Its crew is sized
+     from the floor's own sales anchor, so asking which floor holds that crew is circular and always picked 750 m2
+     in Egypt (32 heads, 5.7m EGP anchor). Bigger floors stay a player choice; the roster trims to the floor ceiling. */
+  if (id === 'retail_shop') return list.slice().sort((a, b) => (Number(a.areaM2) || 0) - (Number(b.areaM2) || 0))[0] || null;
   const fitting = crewV880 > 0 ? byRent(list).filter(holdsCrewV880) : byRent(list);
   if (!fitting.length) return null;
   /* v699's practice floor is kept where it can hold the crew: a practice opens in a practice, not in a consulting room */
@@ -2055,7 +2158,13 @@ export function launchUnitFor(S, typeId, district = null, cityOverride = null, n
   if (practiceUnit) return practiceUnit;
   return fitting[0] || null;
 }
+const _launchDistrictQuoteCache = new Map();
 export function launchDistrictQuote(S, typeId, district = null, cityOverride = null, mode = null, unitId = null) {
+  ensureExtendedState(S);
+  return memoisedPricing(_launchDistrictQuoteCache, [S, typeId, district, cityOverride, mode, unitId],
+    () => launchDistrictQuoteUncached(S, typeId, district, cityOverride, mode, unitId));
+}
+function launchDistrictQuoteUncached(S, typeId, district = null, cityOverride = null, mode = null, unitId = null) {
   const city = cityOverride || S.city;
   const country = S.country;
   /* v882 - NO UNIT, NO MONTH. When no rung of the trade's own ladder holds the crew its counter brings, launchUnitFor answers
@@ -2077,7 +2186,7 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
      read retail_shop through the catalogue alias (STOCK_CATALOG_ALIAS); the door reads it the same way now. */
   const doorType = stockCatalogIdFor(typeId) || catalogVentureId(typeId);
   let rows = [];
-  try { rows = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket }) || []; } catch (e) { rows = []; }
+  try { rows = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket, anchor: launchDoorAnchor(S, typeId, doorType, country, ticket) }) || []; } catch (e) { rows = []; }
   rows = rows.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
   /* v868 - A QUOTE WITH NO STREET PICKED IS THE QUOTE FOR THE STREET THE CARD NAMES. It priced the catalogue's default unit
      (45,765 on his save) while the card named Nasr City at 27,450, so the note and the quote disagreed about the same words.
@@ -2104,9 +2213,19 @@ export function launchDistrictQuote(S, typeId, district = null, cityOverride = n
      nowhere and openable only by moving a shop that already trades. A unit id asked for here is resolved on the same street's
      list and priced instead; anything else - no id, an id that street does not rent - falls back to launchUnitFor exactly as
      before, so a player who does not care gets the shop he always got. */
-  const chosenUnit = unitId ? (units.find(u => String(u.unitId) === String(unitId)) || null) : null;
+  let chosenUnit = unitId ? (units.find(u => String(u.unitId) === String(unitId)) || null) : null;
+  if (unitId && !chosenUnit) { try { chosenUnit = listCommercialPremises(S, city, country, country, { city, country, figuresCurrency: country }, street || null).find(u => String(u.unitId) === String(unitId)) || null; } catch (_e) { chosenUnit = null; } } /* a picked legacy unit resolves even if it is not this trade's default format */
   const unit = chosenUnit || unitOnStreet(street) || units[0] || null;
   const rent = Math.round(Number(unit && unit.monthlyRentLocal) || 0);
+  /* the door rows are re-priced on the picked unit's own floor, the floor the settled month reads its anchor on;
+     at the reference floor the first rows already are that price */
+  if (unit && Number(unit.areaM2) > 0 && Number(unit.areaM2) !== REFERENCE_ROTA_AREA) {
+    try {
+      const anchored = districtDoorTable(S, { typeId: doorType, city, country, ticketLocal: ticket, areaM2: unit.areaM2, anchor: launchDoorAnchor(S, typeId, doorType, country, ticket, unit.areaM2) }) || [];
+      const kept = anchored.filter(r => r && r.district && !DISTRICTS_NOT_ON_CARD.includes(r.district) && (Number(r.paidMonth) || 0) > 0);
+      if (kept.length) rows = kept;
+    } catch (e) { /* keep the reference-area rows */ }
+  }
   /* The manager is not on this payroll: he runs it himself, or he hires one and pays that man's own wage. */
   /* v664 - THE PAYROLL IS THE LAUNCH'S OWN ROSTER, from the one function that decides it (launchOpeningRoster), so the card's
      "to open" is the wage bill the press actually charges. It used to sum every role the trade hires. */

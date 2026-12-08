@@ -32,6 +32,7 @@ S.people.p_901 = bare('p_901', 'Hoda', 'Fahmy', 30, 'spouse', 'Wife');
 S.relations.childIds = [...new Set([...(S.relations.childIds || []), 'p_900'])];
 S.relations.spouseIds = [...new Set([...(S.relations.spouseIds || []), 'p_901'])];
 if (!S.marriage) S.marriage = { status: 'married', couples: [] };
+S.money.cash = 200000; /* solvent: business carried, spouse choices pressable */
 S.career.businesses = [{
   id: 'b_1', name: 'Hawaa Tech', country: 'egy', figuresCurrency: 'egy',
   monthlyRev: 1000, monthlyCost: 2000, debtLocal: 0, monthsLosing: 3, capitalInvested: 5000, misses: 0, dead: false,
@@ -52,7 +53,7 @@ assert.equal(S.people.p_900.career.title, 'Primary School Pupil', 'a child of 8 
 assert.equal(S.people.p_901.career.title, 'Seeking Work', 'an adult with no job seeks work');
 assert.equal(S.people.p_900.career.monthlyIncomeNative, 0);
 assert.equal(S.people.p_901.career.savingsLocal, 0);
-assert.equal(S.people.p_901.rel.affection, 65);
+assert.ok(S.people.p_901.rel.affection >= 65, 'loader default 65, drifted up over solvent months: ' + S.people.p_901.rel.affection);
 assert.ok(Array.isArray(S.people.p_901.rel.promises), 'the promise loop has an array to walk');
 assert.ok(Array.isArray(S.people.p_900.rel.memories));
 assert.equal(S.people.p_901.relationshipProgress.stage, 'together');

@@ -957,6 +957,9 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
      IKEA opened in Egypt in 2013, so a 1997 Cairo shop cannot sell a MALM bed. The guard is here as well as in the list, so a
      stale button or a direct call cannot buy what the shop does not stock. */
   if (!brandStockedIn(item.brand, S.country, S.year)) return { ok: false, msg: 'No shop here stocks ' + item.brand + ' in ' + S.year + '.' };
+  /* Phase 6: year guard at the till, not only the shelf. Blocks pre-existence and noDate rows;
+     a discontinued row (yearTo past) stays buyable as old stock, as before. */
+  if (!item.timeless && (item.noDate === true || typeof item.yearFrom !== 'number' || item.yearFrom > S.year)) return { ok: false, msg: item.brand + ' ' + item.name + ' is not sold in ' + S.year + '.' };
   if(!['cash','card','bnpl'].includes(payMethod))return {ok:false,msg:'Choose cash, card or BNPL.'};
   if(payMethod!=='cash'&&S.player.age<18)return {ok:false,msg:'Credit purchases require an adult.'};
 
@@ -1312,6 +1315,7 @@ export function remittanceChannelsFor(S) {
   const rec = remittanceRecipient(S);
   if (!rec || rec.country === S.country) return { show: false, recipient: rec, channels: [] };
   const channels = REMITTANCE_CHANNELS.filter(ch => {
+    if (ch.availableFrom && S.year < ch.availableFrom) return false; /* Phase 6: do not list a channel before it exists */
     if (ch.id === 'instapay_official') return rec.country === 'egy';
     if (ch.id === 'informal_hawala') return rec.country === 'egy';
     return true;

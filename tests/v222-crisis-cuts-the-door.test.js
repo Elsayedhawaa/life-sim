@@ -28,7 +28,7 @@ const build = (type, heads) => {
   S.player.age = 38; S.year = 2008; S.month = 9; S.money.cash = 5e7;
   const b = be.createBusiness(S, type, 'Twin', { mode: 'full_time' }).biz;
   /* the roster the door needs, hired with the draws pinned so the shop is the same shop on any tree */
-  while (b.staff.length < heads) { S.rngState = 424242; bs.hireBusinessEmployee(S, b, 'waiter', null); }
+  while (b.staff.length < heads) { S.rngState = 424242; bs.hireBusinessEmployee(S, b, type === 'restaurant' ? 'chef' : 'barista', null) /* margin rules: launch crew is 4 chefs now; top up with the trade's own role, a waiter makes the shelf bind before the staff */; }
   return { S, b };
 };
 const month = (type, m, heads = 5) => { const { S, b } = build(type, heads); const pl = bm.computeBusinessMonthFull(S, b, { worldRevenueMult: m }); return { S, b, pl }; };

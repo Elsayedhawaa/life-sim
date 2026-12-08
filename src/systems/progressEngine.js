@@ -1,3 +1,4 @@
+import { monthIndex } from '../core/monthIndex.js';
 /* ============================================================================
    v2.13 Worker 1 — Progress system: levels, milestones, achievements.
    Revives the orphaned V1_ACHIEVEMENTS table (src/data/megaCareerEduMedical.js)
@@ -222,9 +223,7 @@ function isTopOfTrack(S) {
   }
 }
 
-function monthIdx(year, month) {
-  return Math.floor(Number(year) || 0) * 12 + Math.floor(Number(month) || 1);
-}
+const monthIdx = monthIndex; /* one helper, core/monthIndex.js (Phase 5) */
 
 function isEmployed(S) {
   return !!S?.career?.job;
@@ -440,7 +439,7 @@ function familyEventDate(S, id) {
       return e && e.year != null ? { year: Number(e.year), month: Number(e.month || 1) } : null;
     }).filter(Boolean);
     if (!dates.length) return null;
-    return dates.reduce((a, b) => (a.year * 12 + a.month) <= (b.year * 12 + b.month) ? a : b);
+    return dates.reduce((a, b) => monthIndex(a.year, a.month, { defaultMonth: 0 }) <= monthIndex(b.year, b.month, { defaultMonth: 0 }) ? a : b);
   }
   return undefined; /* not a family milestone: dated when noticed, as before */
 }

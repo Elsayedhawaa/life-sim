@@ -28,7 +28,7 @@ recordJournal(s, 'Victoria Bennett, your wife, has died at 97.', 'milestone');
 recordJournal(s, 'Paige Collins, your mother, has died at 80.', 'milestone');
 
 const html = renderPeopleTabHtml(s, {});
-assert.ok(html.includes('The Memorial Garden'), 'garden renders');
+assert.ok(html.includes('People who have died'), 'garden renders');
 assert.ok(html.includes('2 remembered'), 'both departed counted');
 assert.ok(html.includes('Victoria Bennett'), 'late spouse in the garden');
 assert.ok(html.includes('Victoria Bennett, your wife, has died at 97.'), 'her verbatim death line');

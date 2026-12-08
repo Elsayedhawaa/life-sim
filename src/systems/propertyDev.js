@@ -6,7 +6,7 @@
 import { getMarket, cityForDistrict, typicalLandForCity, inGreaterCairo, UNIT_TYPES, unitSizeFor, landIndexFor, constructionFor, cityId, landFor, plotPriceFor, plotChoices, apartmentsAllowedIn, saleForDistrict, BUILD_COST_BY_TYPE, shopRentFor, shopSaleFor, eraFactor } from '../data/propertyMarket.js';
 import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict, landPriceRefusal, pairableLandRow } from '../data/egyptDevelopmentCosts.js';
 import { wageFactor, priceFactor, convertCurrency } from '../data/economy.js';
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, missingCountry } from '../data/countries.js';
 import { nextId, walletMove, recordJournal, recordJournalCapped, moneyEvent } from '../core/schema.js';
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract, accountBalance, companyBookCurrency } from './companyConstruction.js';
@@ -57,10 +57,11 @@ export function buildMonths(floors) { return 6 + Math.max(1, floors); }
 
 /* Construction comes from the city's own figure where it has one, the country's only as a fallback, and a market
    with neither has no build cost at all. */
-export function buildCostTotal(market, sizeSqm, floors, district = null, country = 'egy', era = 2026) {
+export function buildCostTotal(market, sizeSqm, floors, district = null, country = null, era = 2026) {
+  country = country || market?.country || (district ? missingCountry() : null);
   /* The grade band is the build price everywhere: the city's carried construction figure (15,000) was a second base for
      the same square metre and is no longer charged. */
-  const row = buildKindCost(district, 'apartments', country, era || (market && market.era) || 2026, market);
+  const row = country ? buildKindCost(district, 'apartments', country, era || (market && market.era) || 2026, market) : null;
   if (row && row.perSqm != null) return Math.round(row.perSqm * sizeSqm * floors);
   const c = constructionFor(market);
   if (!c) return null;
@@ -780,7 +781,7 @@ export function mixSeedFor(S, plotId, projectCount) {
   return hash32(String(S.seed) + '|' + String(plotId) + '|' + String(projectCount));
 }
 
-export function supermarketValuation({ district = null, city = null, sizeSqm = 600, floors = 5, country = 'egy', era = 2026, year = null, landPerPlotSqm = null, landCost = null, mixSeed = 1 }) {
+export function supermarketValuation({ district = null, city = null, sizeSqm = 600, floors = 5, country = missingCountry(), era = 2026, year = null, landPerPlotSqm = null, landCost = null, mixSeed = 1 }) {
   const cityName = city || cityForDistrict(district, country, era) || null;
   const market = getMarket(country, era, cityName);
   if (!market) return null;
@@ -814,7 +815,7 @@ export function supermarketValuation({ district = null, city = null, sizeSqm = 6
    building sold its shops at the city shop sale, so the card said 23% and the building sold at 3.6 times its cost. This
    runs the real plan (same units, same kinds, same sale prices startProject hands over) and takes the margin on what the
    whole building sells for, so the card, the building and the refusal read one number. */
-export function buildingValuation({ district = null, city = null, sizeSqm = STANDARD_PLOT.sizeSqm, floors = 5, country = 'egy', era = 2026, landPerPlotSqm = null, landCost = null, buildKind = 'mixed' }) {
+export function buildingValuation({ district = null, city = null, sizeSqm = STANDARD_PLOT.sizeSqm, floors = 5, country = missingCountry(), era = 2026, landPerPlotSqm = null, landCost = null, buildKind = 'mixed' }) {
   const cityName = city || cityForDistrict(district, country, era) || null;
   const market = getMarket(country, era, cityName);
   if (!market) return null;
@@ -990,7 +991,7 @@ export function projectIndex(S, p) {
    year's index. */
 export function nominalProjection(S, x, startYear = null, startMonth = null) {
   if (!x || !(x.revenue > 0)) return null;
-  const country = S.country || 'egy';
+  const country = S.country || missingCountry();
   const sy = Number(startYear) || Number(S.year) || 2026;
   const sm = Number(startMonth) || Number(S.month) || 1;
   const months = buildMonths(x.floors);

@@ -31,7 +31,7 @@ recordJournal(s, 'You planted a tree in the yard.', 'life');
 const html = renderPeopleTabHtml(s, {});
 
 assert.ok(html.includes('mg-garden'), 'garden renders');
-assert.ok(html.includes('The Memorial Garden'), 'garden heading');
+assert.ok(html.includes('People who have died'), 'garden heading');
 assert.ok(html.includes('2 remembered'), 'count of the departed');
 assert.ok(!html.includes('In Memoriam ('), 'old flat list gone');
 assert.ok(html.includes('Martha Brooks'), 'departed mother named');

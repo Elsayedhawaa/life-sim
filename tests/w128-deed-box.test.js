@@ -27,10 +27,10 @@ recordJournal(s, 'Your family put Lake Cabin (90,000 USD) in your name. You move
 
 const html = renderRealEstateTabHtml(s, {});
 assert.ok(html.includes('db-box'), 'deed box renders');
-assert.ok(html.includes('The Deed Box'), 'heading');
+assert.ok(html.includes('Your property papers'), 'heading');
 /* v223: the property count is printed once, on the portfolio heading, not on the Deed Box line */
 assert.ok(!html.includes('2 properties held'), 'no prose count on the Deed Box');
-assert.ok(html.includes('Owned Real Estate Portfolio (2)'), 'count on the portfolio heading');
+assert.ok(html.includes('Homes and property you own (2)'), 'count on the portfolio heading');
 assert.ok(html.includes('Katy Family Home'), 'first property named');
 assert.ok(html.includes('Houston, United States'), 'recorded place');
 assert.ok(html.includes('4 rooms · 180 m²'), 'recorded specs');

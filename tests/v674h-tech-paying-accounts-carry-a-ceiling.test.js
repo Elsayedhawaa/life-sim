@@ -44,7 +44,7 @@ assert.ok(copy.tech.payCeiling,'a live SaaS month records the ceiling it applied
 assert.equal(copy.tech.users,copy.tech.payCeiling.audienceCeiling,'the audience stops where the paying capacity stops');
 assert.equal(copy.tech.users,Math.floor(copy.tech.payCeiling.accounts/TECH_NICHES.saas.payRate));
 assert.equal(out.payers,copy.tech.payCeiling.accounts);
-assert.equal(out.revenue,out.payers*out.price);
+assert.equal(out.revenue,Math.round(out.payers*out.price));/* margin rules: month revenue whole units, unit price keeps piastres */
 assert.ok(out.payers*out.price*12/copy.tech.payCeiling.heads<=copy.tech.payCeiling.perEmployee,'revenue per head is inside the band');
 /* A one-off sale and an advertising audience are not accounts that recur, so the ceiling does not touch them. */
 for(const niche of ['social','games']){const c2=JSON.parse(JSON.stringify(b));c2.tech.niche=niche;c2.tech.stage='live';c2.tech.lastMonth=null;c2.tech.price=100;c2.tech.users=5000;c2.tech.payers=0;c2.tech.billable=0;c2.tech.payCeiling=undefined;const o2=computeTechMonth(S,c2,()=>({tax:0,label:'test'}));assert.equal(c2.tech.payCeiling,undefined,niche+' has no paying accounts to cap');assert.ok(Number.isFinite(o2.revenue));}

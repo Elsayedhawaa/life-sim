@@ -1,7 +1,8 @@
+import { missingCountry } from '../data/countries.js';
 /* v518 - a lot's book value is money from the month it was bought, and nothing moved it, so gear bought in 2026 still
    sold for 2026 money in 2035. This reads it in the played year's money, at the same wage index every other stored price
    uses. A lot with no recorded purchase month keeps its stored figure rather than a year being invented for it. */
-export function gearBookNow(lot,S){const base=Number(lot?.bookValue)||Number(lot?.cost)||0;if(!(base>0)||!S)return base;const bought=Number(lot?.bought);const from=bought>0?Math.floor(bought/12):0;const to=Number(S.year)||0;if(!from||!to||to<=from)return base;const c=lot.country||S.country||'egy';const f=wageFactor(c,to)/(wageFactor(c,from)||1);return Number.isFinite(f)&&f>0?Math.round(base*f):base;}
+export function gearBookNow(lot,S){const base=Number(lot?.bookValue)||Number(lot?.cost)||0;if(!(base>0)||!S)return base;const bought=Number(lot?.bought);const from=bought>0?Math.floor(bought/12):0;const to=Number(S.year)||0;if(!from||!to||to<=from)return base;const c=lot.country||S.country||missingCountry();const f=wageFactor(c,to)/(wageFactor(c,from)||1);return Number.isFinite(f)&&f>0?Math.round(base*f):base;}
 import{specialtyProfile}from'./companySpecialtyProfiles.js';
 /* Equipment is a game asset model, not market quotes or tax depreciation. */
 import{walletMove,moneyEvent}from'../core/schema.js';

@@ -713,6 +713,7 @@ export function scholarshipLockReason(S, sch) {
 
 /* Why this internship cannot be applied for yet — null when it can. */
 export function internshipLockReason(S, intn) {
+  if (intn.availableFrom && S.year < intn.availableFrom) return 'Not available until ' + intn.availableFrom; /* Phase 6 era gate */
   const edu = S.education;
   if (!edu.university) return 'Enrol at university first';
   if(intn.country!==S.country)return 'Available in '+getCountry(intn.country).name+' only';

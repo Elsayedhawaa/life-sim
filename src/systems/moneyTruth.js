@@ -1,4 +1,6 @@
 import { egyptHouseholdFor } from '../data/economy.js';
+import { businessBookCurrency } from '../core/businessRecord.js';
+export { businessBookCurrency };
 /* ============================================================================
    World Life 2.0 — v2.18 Worker 2: ONE source of truth for the numbers
    the player sees (spec §2/§3).
@@ -52,9 +54,6 @@ import { canLegallyEarnSalary } from './economyEngine.js';
 /* THE MONEY A BUSINESS BOOKS IN. lastPL is in the business's book currency (a branch books in its group's money), which is not
    always the household's. A figure printed under the household's label without converting it is another currency's number
    with the wrong code on it (a GBP net of -775 read "-775 EGP", where the ledger books -4,113). */
-export function businessBookCurrency(S, biz) {
-  return biz?.figuresCurrency || biz?.country || S?.country || null;
-}
 export function bookToHousehold(S, amount, book) {
   return book && book !== S?.country ? Math.round(convertCurrency(Number(amount) || 0, book, S.country, S.year)) : Math.round(Number(amount) || 0);
 }

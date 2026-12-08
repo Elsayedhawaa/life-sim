@@ -46,7 +46,7 @@
 import { residentialGrossYield } from '../data/residentialYields.js';
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState, computeNetWorthLocal, noteRepair, MONTH_NAMES } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, missingCountry } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
@@ -90,7 +90,7 @@ export function normalizeLandlordState(S, prop) {
    ------------------------------------------------------------------ */
 function countryCycleOffset(countryId) {
   let h = 0;
-  for (const ch of String(countryId || 'egy')) h = (h * 31 + ch.charCodeAt(0)) % 997;
+  for (const ch of String(countryId || missingCountry())) h = (h * 31 + ch.charCodeAt(0)) % 997;
   return h;
 }
 

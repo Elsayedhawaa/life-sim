@@ -1,3 +1,4 @@
+import { missingCountry } from '../data/countries.js';
 /* ============================================================================
    World Life — Isometric Architectural Cutaway & Automotive Studio Engine
    - 1. Precision 30° Axonometric Architectural Diorama for all 11 Property
@@ -266,7 +267,7 @@ export function buildHome3DSceneFaces(spec = {}) {
   const timeOfDay = spec.timeOfDay || (spec.nightMode ? 'night' : 'noon');
   const buildPct = spec.buildPct ?? 100;
   const vHash = hash3DSeed(spec.variantSeed || 0);
-  const country = String(spec.country || 'egy').toLowerCase();
+  const country = String(spec.country || missingCountry()).toLowerCase();
   const isTemperate = ['gbr', 'deu', 'fra', 'nld', 'can', 'usa', 'jpn'].includes(country);
   const isGulfOrMena = ['egy', 'sau', 'uae', 'qat', 'kwt'].includes(country);
 
