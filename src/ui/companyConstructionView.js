@@ -6,7 +6,7 @@
    v494 — the card is a card, not a document. Every figure is ONE short line: the number, what it is, and the action
    beside it. Anything that explains, justifies, sources or warns lives behind a tap (the .cc-why details), so it is
    still there and still honest, and it is not standing between the player and the next move. */
-import { formatMoney, getCountry } from '../data/countries.js';
+import { formatMoney, getCountry, missingCountry } from '../data/countries.js';
 import { companyBase } from '../systems/companyLifecycle.js';
 import {
   ensureConstruction, siteBase, BASE_LABELS, BASE_CREWS, gearCoverage, accountBalance, companyBookCurrency, freeStaff,
@@ -597,7 +597,7 @@ function landCard(S, biz) {
   const dev = ensurePropertyDev(S);
   /* v527 — a plot bought here is paid from the company account, and the Buy button is dead when the account is short. */
   const plotShort = o => Math.round(convertCurrency(Number(o.price) || 0, S.country, companyBookCurrency(S, biz), S.year)) > accountBalance(biz);
-  const offers = districtLandOffers(S.country || 'egy', S.year);
+  const offers = districtLandOffers(S.country || missingCountry(), S.year);
   const myPlots = (dev.plots || []).filter(p => !(dev.projects || []).some(x => x.plotId === p.id && !x.done));
   const running = (dev.projects || []).filter(p => p.companyId === biz.id && !p.done && !p.abandoned);
   /* The row has to fit one line at 390 with the button beside it, so a figure of a million or more is compact there
@@ -629,7 +629,7 @@ function landCard(S, biz) {
     /* Every kind the sheet can cost, with what the build still takes: the build, the soft costs and the finance. A kind
        with no sourced construction figure is left out of the list rather than printed as a refusal. */
     const priced = BUILD_KINDS.map(k => {
-      const build = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || 'egy', S.year);
+      const build = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || missingCountry(), S.year);
       if (build == null) return null;
       /* the figure is the build itself: that is what the project records and charges, in instalments, and it is what the
          10% on start is taken from. The soft costs are charged at hand-over and the card names them then. */

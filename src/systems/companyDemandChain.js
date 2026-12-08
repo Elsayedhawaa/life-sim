@@ -1,3 +1,4 @@
+import { missingCountry } from '../data/countries.js';
 /* v553 THE CHAIN. Demand is a count of people, in five steps the player can read:
    footfall, conversion, ticket, what the staff can serve, and what is on the shelf.
    Nothing multiplies revenue unseen: each step is a number on the business screen.
@@ -91,7 +92,7 @@ export function chainPopulation(S, b) {
     return { pop: row.pop * growth, district, sourced: true };
   }
   const shopfront = !!b?.premises && String(b.premises.kind || 'home') !== 'home';
-  const country = b?.country || 'egy';
+  const country = b?.country || S?.country || missingCountry();
   if (shopfront) {
     const median = cityMedianDistrictPop(b.city || b.premises?.city || null, country);
     if (median > 0) {
@@ -192,7 +193,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      A shop with no district is already read at the city median (chainPopulation), so it lands on exactly 1.0. */
   const anchorFootfallDay = Math.max(0, Number(anchorFootfallDayIn) || 0);
   /* the median is grown by the same population factor chainPopulation applies, so a shop with no district reads exactly 1.0 */
-  const medianPop = (cityMedianDistrictPop(b?.city || b?.premises?.city || null, b?.country || 'egy') || 0) * populationFactor(S.year);
+  const medianPop = (cityMedianDistrictPop(b?.city || b?.premises?.city || null, b?.country || S?.country || missingCountry()) || 0) * populationFactor(S.year);
   const districtModulation = medianPop > 0 && who.pop > 0 && who.sourced && who.district !== undefined && b?.premises?.district ? Math.max(0.6, Math.min(1.6, who.pop / medianPop)) : 1;
   const homeShare = frontage ? 1 : HOME_SHARE.value;
   /* Phase 1 business truth - ONE DOOR, ONE CEILING. The street figure the card prints and the cap the settled month
@@ -272,7 +273,7 @@ export function doorTakingsFor(S, { typeId = null, city = null, country = null, 
      priced as a cafe: the whole demand chain, its ticket and its per-head capacity. Every caller in src names its trade, and a
      caller that does not now gets no door instead of a cafe's. */
   if (!typeId) return { visitsDay: 0, footfallDay: 0, itemsPerVisit: 0, takingsMonth: 0 };
-  const c = country || S?.country || 'egy';
+  const c = country || S?.country || missingCountry();
   const ch = demandChain(S, { typeId, country: c, city: city || null, premises: premises || { kind: 'shop', district: null, city: city || null } }, anchor ? { anchorFootfallDay: anchor.anchorFootfallDay, anchorUnitsCap: anchor.anchorUnitsCap } : {});
   const pv = Math.max(0, Number(perVisitLocal) || 0);
   const ipv = Math.max(0, Number(itemsPerVisit) || 0);
@@ -293,7 +294,7 @@ export function districtDoorTable(S, { typeId = null, city = null, country = nul
   /* v865 - A MISSING TRADE IS NOT A CAFE, here as in doorTakingsFor: the default priced every unnamed trade as a cafe's street. */
   if (!typeId) return [];
   const y = Number(S?.year) || 2026;
-  const c = country || S?.country || 'egy';
+  const c = country || S?.country || missingCountry();
   const rows = [];
   for (const d of Object.keys(DISTRICT_CENSUS)) {
     if (city && cityForDistrict(d, c) !== city) continue;

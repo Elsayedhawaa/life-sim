@@ -210,18 +210,18 @@ export const SCHOLARSHIPS = [
    this game's MAJORS ids. The last three are real, well-known programmes
    whose pay is a modelled estimate, labelled as such. */
 export const INTERNSHIPS = [
-  { id: 'cib_intern', label: 'CIB Summer Internship', company: 'Commercial International Bank (CIB)', country: 'egy', paid: true, monthlyPayUsd2026: 146, months: 3, requiresMajor: ['business'] },
-  { id: 'ms_intern', label: 'Microsoft Egypt Intern', company: 'Microsoft', country: 'egy', paid: true, monthlyPayUsd2026: 250, months: 3, requiresMajor: ['cs', 'engineering'] },
-  { id: 'pwc_intern', label: 'PwC Audit Intern', company: 'PwC', country: 'egy', paid: true, monthlyPayUsd2026: 167, months: 3, requiresMajor: ['business'] },
-  { id: 'vodafone_intern', label: 'Vodafone Marketing Intern', company: 'Vodafone', country: 'egy', paid: true, monthlyPayUsd2026: 125, months: 3, requiresMajor: ['business', 'media'] },
-  { id: 'eva_intern', label: 'Eva Pharma R&D Intern', company: 'Eva Pharma', country: 'egy', paid: true, monthlyPayUsd2026: 104, months: 3, requiresMajor: ['pharmacy', 'medicine', 'veterinary'] },
-  { id: 'oracle_intern', label: 'Oracle Software Intern', company: 'Oracle', country: 'egy', paid: true, monthlyPayUsd2026: 208, months: 3, requiresMajor: ['cs'] },
+  { id: 'cib_intern', availableFrom: 1975, label: 'CIB Summer Internship', company: 'Commercial International Bank (CIB)', country: 'egy', paid: true, monthlyPayUsd2026: 146, months: 3, requiresMajor: ['business'] },
+  { id: 'ms_intern', availableFrom: 2000, label: 'Microsoft Egypt Intern', company: 'Microsoft', country: 'egy', paid: true, monthlyPayUsd2026: 250, months: 3, requiresMajor: ['cs', 'engineering'] },
+  { id: 'pwc_intern', availableFrom: 1998, label: 'PwC Audit Intern', company: 'PwC', country: 'egy', paid: true, monthlyPayUsd2026: 167, months: 3, requiresMajor: ['business'] },
+  { id: 'vodafone_intern', availableFrom: 1998, label: 'Vodafone Marketing Intern', company: 'Vodafone', country: 'egy', paid: true, monthlyPayUsd2026: 125, months: 3, requiresMajor: ['business', 'media'] },
+  { id: 'eva_intern', availableFrom: 1997, label: 'Eva Pharma R&D Intern', company: 'Eva Pharma', country: 'egy', paid: true, monthlyPayUsd2026: 104, months: 3, requiresMajor: ['pharmacy', 'medicine', 'veterinary'] },
+  { id: 'oracle_intern', availableFrom: 2000, label: 'Oracle Software Intern', company: 'Oracle', country: 'egy', paid: true, monthlyPayUsd2026: 208, months: 3, requiresMajor: ['cs'] },
   { id: 'un_intern', label: 'UN Agencies Intern (Cairo)', company: 'United Nations', country: 'egy', paid: true, monthlyPayUsd2026: 313, months: 6, requiresMajor: ['business', 'law', 'education'] },
   { id: 'mcit_intern', label: 'MCIT NTI Training', company: 'Egypt Ministry of Communications (MCIT)', country: 'egy', paid: true, monthlyPayUsd2026: 63, months: 3, requiresMajor: ['cs', 'engineering'] },
   { id: 'unpaid_ngo', label: 'NGO Volunteer Internship', company: 'Various NGOs', country: 'egy', paid: false, monthlyPayUsd2026: 0, months: 2, requiresMajor: [] },
-  { id: 'law_firm', label: 'Matouk Bassiouny Law Clerk', company: 'Matouk Bassiouny & Hennawy', country: 'egy', paid: true, monthlyPayUsd2026: 104, months: 3, requiresMajor: ['law'] },
+  { id: 'law_firm', availableFrom: 2005, label: 'Matouk Bassiouny Law Clerk', company: 'Matouk Bassiouny & Hennawy', country: 'egy', paid: true, monthlyPayUsd2026: 104, months: 3, requiresMajor: ['law'] },
   { id: 'hospital_imtyaz', label: 'Imtyaz (Medical Internship)', company: 'Public Hospital', country: 'egy', paid: true, monthlyPayUsd2026: 73, months: 12, requiresMajor: ['medicine', 'dentistry', 'nursing', 'physiotherapy', 'pharmacy'] },
-  { id: 'google_intern', label: 'Google Software Engineering Intern', company: 'Google', country: 'usa', paid: true, monthlyPayUsd2026: 7000, months: 3, requiresMajor: ['cs', 'engineering'], modelled: true },
+  { id: 'google_intern', availableFrom: 1998, label: 'Google Software Engineering Intern', company: 'Google', country: 'usa', paid: true, monthlyPayUsd2026: 7000, months: 3, requiresMajor: ['cs', 'engineering'], modelled: true },
   { id: 'goldman_intern', label: 'Goldman Sachs Summer Analyst', company: 'Goldman Sachs', country: 'usa', paid: true, monthlyPayUsd2026: 5500, months: 3, requiresMajor: ['business'], modelled: true },
   { id: 'airbus_intern', label: 'Airbus Engineering Intern', company: 'Airbus', country: 'deu', paid: true, monthlyPayUsd2026: 1800, months: 6, requiresMajor: ['engineering', 'architecture'], modelled: true }
 ];

@@ -1,3 +1,4 @@
+import { missingCountry } from '../data/countries.js';
 /* v498 SUPERMARKET STAFFING — what the floor needs to trade, and what happens when it is short.
    Every figure it prints is either counted from the business's own staff records (biz.staff, the same records the hire
    and fire actions write) or comes from the supermarket data file with its basis written down:
@@ -115,7 +116,7 @@ export function supermarketTradingShare(biz) {
 /* One month of a floor the player runs, in one place so the card and the settlement can never disagree: the share of the
    floor that is staffed, the sourced margin on that share, the rent given up, and any wage bill that does not fit inside
    the margin. `afterWages` is what the player is actually credited. */
-export function supermarketRunMonthly({ rentMonthly = 0, floorSqm = 0, wageBillMonthly = 0, tradingShare = 0, district = null, year = 2026, country = 'egy' } = {}) {
+export function supermarketRunMonthly({ rentMonthly = 0, floorSqm = 0, wageBillMonthly = 0, tradingShare = 0, district = null, year = 2026, country = missingCountry() } = {}) {
   const econ = supermarketEconomics({ rentMonthly, floorSqm, wageBillMonthly, district, year, country });
   const share = Math.max(0, Math.min(1, Number(tradingShare) || 0));
   const margin = econ.preRentOperatingMonthly * share;
@@ -130,7 +131,7 @@ export function supermarketRunMonthly({ rentMonthly = 0, floorSqm = 0, wageBillM
    and the rent he gives up comes off it. The wage bill is NOT subtracted here: it is already inside the operating
    margin (the operator's own note 1 says adjusted EBITDA is after wages), so the card shows wages beside the staffing
    line as information, never as a second charge. */
-export function supermarketEconomics({ rentMonthly = 0, floorSqm = 0, wageBillMonthly = 0, buildCost = 0, district = null, year = 2026, country = 'egy' } = {}) {
+export function supermarketEconomics({ rentMonthly = 0, floorSqm = 0, wageBillMonthly = 0, buildCost = 0, district = null, year = 2026, country = missingCountry() } = {}) {
   const rent = Math.max(0, Number(rentMonthly) || 0);
   const rentYear = rent * 12;
   /* v514 turnover is what the district can buy and the floor can serve, not the rent the floor pays. A district with no

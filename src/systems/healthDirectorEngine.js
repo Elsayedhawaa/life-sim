@@ -44,7 +44,7 @@ export function visitHospitalCheckup(S, sector = 'public') {
   if(S.medical.lastCheckupPeriod===period)return {ok:false,msg:'You already had a checkup this month.'};
   const cObj = getCountry(S.country);
   const hospitals = getHospitalsFor(S.country, S.year);
-  const hosp = hospitals.find(h => h.sector === sector) || hospitals[0];
+  const hosp = hospitals.find(h => h.sector === sector) || hospitals[0] || { name: sector === 'private' ? 'Private hospital' : 'Public hospital', sector }; /* Phase 6: generic, never a future named hospital */
 
   const isMinor = S.player.age < 18;
   /* v670 - THE CONSULTATION IS PRICED AS A CONSULTATION. This used to charge the price of a full check-up with tests
@@ -1317,7 +1317,7 @@ export function restoreCriticalAdmissionScene(S,saved){return saved?.criticalAdm
 export function buildDiagnosisScene(S,snapshot){
  const q={...snapshot},entry=S.medical.conditions.find(c=>c.id===q.conditionId&&c.sinceYear===q.sinceYear),picked=MEDICAL_CONDITIONS.find(c=>c.id===q.conditionId);
  if(!entry||!picked||S.country!==q.country)return null;
- const hospitals=getHospitalsFor(S.country,S.year),pub=hospitals.find(h=>h.sector==='public')||hospitals[0],priv=hospitals.find(h=>h.sector==='private')||hospitals.at(-1),serious=isSeriousCondition(entry.id);
+ const hospitals=getHospitalsFor(S.country,S.year),pub=hospitals.find(h=>h.sector==='public')||hospitals[0]||{name:'Public hospital'},priv=hospitals.find(h=>h.sector==='private')||hospitals.at(-1)||{name:'Private hospital'},serious=isSeriousCondition(entry.id);
  q.costs??={private:treatmentCostLocal(S,entry,'private'),public:treatmentCostLocal(S,entry,'public')};q.hospitals??={private:priv.name,public:pub.name};
  const key='diagnosis_'+q.conditionId+'_'+q.sinceYear;
  const current=st=>st.country===q.country&&st.medical.conditions.find(c=>c.id===q.conditionId&&c.sinceYear===q.sinceYear);

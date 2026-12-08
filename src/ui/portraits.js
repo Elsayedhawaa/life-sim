@@ -1,3 +1,4 @@
+import { missingCountry } from '../data/countries.js';
 /* ============================================================================
    World Life — High-Realism Anatomical Portrait & Bespoke Wardrobe Engine
    - 6 Sculpted Facial Bone Contours (Oval, Chiseled, Heart, Aristocratic, Round, Square)
@@ -180,7 +181,7 @@ export function resolveInkPortraitFile(person, opts = {}) {
   const app = person.appearance || {};
   const age = person.age ?? 25;
   const gender = person.gender || 'm';
-  const nat = String(person.nationality || 'egy').toLowerCase();
+  const nat = String(person.nationality || missingCountry()).toLowerCase();
   const hwPref = app.headwearMode || 'auto';
   const h = hashPersonIdentity(person);
 

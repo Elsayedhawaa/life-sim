@@ -60,6 +60,7 @@ import {
   getJobContract,
   resignCurrentJob,
   canLegallyWorkInCurrentCountry,
+  employerCandidates,
   hireIntoJob
 } from './careerEducationEngine.js';
 import { colleaguesOf, bossOf, ensureJobActionState } from './careerActions.js';
@@ -532,7 +533,7 @@ function buildHeadhunterOffer(S) {
   const mk = ensureCareerMarket(S);
   /* A firm that has just filled the role does not ring again the next year. An employer that approached you in the last 3 years is skipped; when every other employer in the track has, nobody calls this time. GAME DESIGN (not a real-world figure): 3 years. */
   const recent = (mk.recentOfferEmployers || []).filter(r => S.year - r.year < 3).map(r => r.employer);
-  const pool = liveEmployerNames(S, S.country, getEmployersFor(S.country, job.track)).filter(n => n && n !== job.employer && !recent.includes(n)); /* v2.47 — folded firms make no offers */
+  const pool = liveEmployerNames(S, S.country, employerCandidates(S.country, S.year, job.track, getMergedCareerTracks(S.year)[job.track]?.industry)).filter(n => n && n !== job.employer && !recent.includes(n)); /* v2.47 folded firms make no offers; Phase 6 era-gated pool */
   let employer = pool.length ? cmPick(S, pool) : null;
   if (!employer && sameTrack && sameTrack.employer !== job.employer && !recent.includes(sameTrack.employer) && !getEmployersFor(S.country, job.track).length) employer = sameTrack.employer;
   if (!employer) return null;

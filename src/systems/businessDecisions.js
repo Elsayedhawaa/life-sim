@@ -1983,7 +1983,7 @@ export function applyDecisionEffects(S, biz) {
   }
   /* v559 - ONE ROW A LEVER. Twelve slices that all move the door are one figure on the card, the same figure the chain
      used, so a player never reads two footfall numbers that disagree. */
-  const chFig = demandChain({ year: biz?.foundedYear || 2026 }, { premises: biz?.premises }, {});
+  const chFig = demandChain({ year: biz?.foundedYear || 2026, country: biz?.country || S?.country }, { premises: biz?.premises, country: biz?.country || S?.country }, {});
   if (levers.footfallShare) { const n = Math.round(levers.footfallShare * chFig.footfallBase); if (n !== 0) figures.push({ lever: 'Footfall', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} a day` }); }
   if (levers.ticketShare) { const extra = levers.ticketShare * chFig.ticketBase; if (Math.abs(extra) > 0) { const every = Math.max(2, Math.round(1 / Math.abs(extra))); figures.push({ lever: 'Ticket', value: `${extra > 0 ? '+' : '-'}1 item in ${every} visits` }); } }
   if (levers.conversionShare) { const n = Math.round(levers.conversionShare * CONVERSION.base * 100); if (n !== 0) figures.push({ lever: 'Conversion', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} in 100` }); }

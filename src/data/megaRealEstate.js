@@ -1,3 +1,4 @@
+import { missingCountry } from './countries.js';
 import {LOCAL_PROPERTY_STYLES} from './localPropertyStyles.js';
 import { eraLocalHouseCost, convertCurrency } from './economy.js';
 import { landFor } from './propertyMarket.js';
@@ -7145,7 +7146,7 @@ export function landNativeValueNow(S, land) {
 export function landPriceIsEstimate(plot, year) {
   const d = plot && plot.district;
   if (!d) return true;
-  const row = landFor(d, (plot && plot.country) || 'egy', year || 2026);
+  const row = landFor(d, (plot && plot.country) || missingCountry(), year || 2026);
   return !(row && !row.cityFallback && row.perPlotSqm > 0);
 }
 /* v675 - ONE WRITER FOR A PLOT, AND A READER THAT DOES NOT WRITE. A deed stored its price on the day it was bought and no

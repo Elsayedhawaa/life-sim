@@ -7,7 +7,7 @@
    - Supports Dual / Multiple Passports side-by-side!
    ========================================================================== */
 
-import { getCountry, formatMoney, instalmentsWord, COUNTRIES } from '../data/countries.js';
+import { getCountry, formatMoney, instalmentsWord, COUNTRIES, missingCountry } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { businessesLastMonthNet, bookToHousehold } from '../systems/moneyTruth.js';
 import { childPocketMoneyMonthly } from '../systems/economyEngine.js';
@@ -91,7 +91,7 @@ function renderGoldCoatOfArmsSvg(coat = 'eagle') {
 }
 
 function buildMrzLines(passCountryCode, player, docNo, issuedYear, expiresYear, seed) {
-  const cc = String(passCountryCode || 'EGY').toUpperCase().padEnd(3, '<').slice(0, 3);
+  const cc = String(passCountryCode || missingCountry().toUpperCase()).toUpperCase().padEnd(3, '<').slice(0, 3);
   const fam = String(player.familyName || 'CITIZEN').toUpperCase().replace(/[^A-Z]/g, '');
   const giv = String(player.firstName || 'PLAYER').toUpperCase().replace(/[^A-Z]/g, '');
   const line1Body = `P<${cc}${fam}<<${giv}`;
@@ -328,7 +328,7 @@ export function renderPassportDocumentHtml(S) {
     if (pp.country === 'gbr' && pp.issuedYear < 2020) {
       coverColor = '#681D2B'; // Pre-Brexit burgundy UK passport!
     }
-    const icaoCode = pp.country === 'uae' ? 'ARE' : String(pp.country || 'egy').toUpperCase().slice(0, 3);
+    const icaoCode = pp.country === 'uae' ? 'ARE' : String(pp.country || missingCountry()).toUpperCase().slice(0, 3);
     const isBiometric = pp.issuedYear >= 2007;
     /* THE RECORD'S NUMBER OR NOTHING. This used to build a number out of the save's seed and print it as
        PASSPORT NO. while the comment above said no number is invented. A number the save does not hold is not

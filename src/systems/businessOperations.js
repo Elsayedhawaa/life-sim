@@ -178,7 +178,7 @@ export const OPS_SUPPLIERS = {
 
 export const OPS_MARKETING_CHANNELS = [
   { id: 'flyers', label: 'Flyers & local posters', costFrac: 0.02, revFrac: 0.05, blurb: 'Cheap and local, a poster in the window, flyers on the street.' },
-  { id: 'social', label: 'Social media ads', costFrac: 0.04, revFrac: 0.10, blurb: 'Reaches people nearby who have never heard of you.' },
+  { id: 'social', availableFrom: 2008, label: 'Social media ads', costFrac: 0.04, revFrac: 0.10, blurb: 'Reaches people nearby who have never heard of you.' },
   { id: 'radio', label: 'Radio & local paper', costFrac: 0.08, revFrac: 0.16, blurb: 'The expensive one, the whole neighbourhood hears about you.' }
 ];
 
@@ -578,7 +578,7 @@ export function spendMarketing(S, biz, channelId) {
   resetMonthlyTrackers(S, biz);
   if (!biz) return { ok: false, msg: 'No business selected.' };
   const ch = OPS_MARKETING_CHANNELS.find(c => c.id === channelId);
-  if (!ch) return { ok: false, msg: `Channels: ${OPS_MARKETING_CHANNELS.map(c => c.label).join(', ')}.` };
+  if (!ch || (ch.availableFrom && S.year < ch.availableFrom)) return { ok: false, msg: `Channels: ${OPS_MARKETING_CHANNELS.filter(c => !c.availableFrom || S.year >= c.availableFrom).map(c => c.label).join(', ')}.` }; /* Phase 6 era gate */
   const cost = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.costFrac));
   if ((Number(S.money?.cash) || 0) < cost) {
     return { ok: false, msg: `${ch.label} costs ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)} in cash.` };
@@ -1082,7 +1082,7 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
      more queue, not more sales, so the spend buys nothing and the screen says why. */
   const teamBound = chainLimit === 'service' || chainLimit === 'staff';
   const chainUnknown = !!chain && chain.known === false;
-  const rows = OPS_MARKETING_CHANNELS.map(ch => {
+  const rows = OPS_MARKETING_CHANNELS.filter(ch => !ch.availableFrom || S.year >= ch.availableFrom).map(ch => { /* Phase 6 era gate */
     const cost = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.costFrac));
     const n = Number(biz.opsMarketing.counts[ch.id] || 0);
     const factor = OPS_MARKETING_DIMINISH[Math.min(n, OPS_MARKETING_DIMINISH.length - 1)];

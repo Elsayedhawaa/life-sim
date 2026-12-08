@@ -30,6 +30,7 @@ import { recordJournal } from '../core/schema.js';
 import { getCountry, countryNameInSentence } from '../data/countries.js';
 import { CAREER_TRACKS, getEmployersFor, EMPLOYERS } from '../data/institutions.js';
 import { V1_COMPANIES_BY_COUNTRY, EXTRA_REAL_COMPANIES } from '../data/megaCareerEduMedical.js';
+import { employerFoundedYear } from '../data/employerFounded.js';
 import { worldEventEffects } from './worldEvents.js';
 import { makeRedundant } from './careerConsequences.js';
 
@@ -55,6 +56,8 @@ export function employerSeedMap(country, year) {
   const map = {};
   for (const trackId of Object.keys(CAREER_TRACKS)) {
     for (const n of getEmployersFor(country, trackId) || []) {
+      const founded = employerFoundedYear(n);
+      if (founded && founded > year) continue; /* Phase 6: seed map is era-gated as its comment claims */
       if (n && !map[n]) map[n] = trackId;
     }
   }
@@ -65,12 +68,16 @@ export function employerSeedMap(country, year) {
       if (!nm) continue;
       if (c.founded && c.founded > year) continue;
       if (c.availableFrom && c.availableFrom > year) continue;
+      const founded = employerFoundedYear(nm);
+      if (founded && founded > year) continue;
       if (!map[nm]) map[nm] = sector;
     }
   }
   for (const c of EXTRA_REAL_COMPANIES || []) {
     if (c.country !== country || !c.name) continue;
     if (c.founded && c.founded > year) continue;
+    const founded = employerFoundedYear(c.name);
+    if (founded && founded > year) continue;
     if (!map[c.name]) map[c.name] = c.industry || 'business';
   }
   return map;

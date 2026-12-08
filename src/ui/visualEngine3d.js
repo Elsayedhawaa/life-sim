@@ -1,3 +1,4 @@
+import { missingCountry } from '../data/countries.js';
 import {propertyAreas,outdoorAreaSummary} from '../data/propertyAreas.js';
 import {STYLE_FLOOR_PLANS} from '../data/styleFloorPlans.js';
 import {propertyStyle} from '../data/localPropertyStyles.js';
@@ -1476,7 +1477,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
   const hasSolar = upgrades.includes('solar');
 
   const variantSeed = opts.variantSeed || home?.id || home?.name || 0;
-  const country = opts.country || home?.country || 'egy';
+  const country = opts.country || home?.country || missingCountry();
 
   const specJson = escAttr(JSON.stringify({
     shape,

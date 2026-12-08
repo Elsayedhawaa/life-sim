@@ -8,7 +8,7 @@
    replace the flat per-era value without touching callers. */
 
 import { priceRatioFor } from './priceIndex.js';
-import { COUNTRIES } from './countries.js';
+import { COUNTRIES, missingCountry } from './countries.js';
 import { eraLocalCost } from './economy.js';
 
 /* Unit kinds a plot can carry. sizeSqm is the global default gross internal area for one unit of that kind. */
@@ -437,7 +437,7 @@ const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').tr
 /* Every sourced figure in the district sheet is a 2026 asking price. A life in 1986 prices off that anchor through the
    same general price index the rest of the game uses for a licence, a tyre or a service, so a plot is priced in the
    money of the year being played rather than refused. The anchor stays on the answer, so a card can print both. */
-export function eraFactor(country = 'egy', era = 2026) {
+export function eraFactor(country = missingCountry(), era = 2026) {
   const f = eraLocalCost(1000, country, era) / 1000;
   return f > 0 ? f : 1;
 }
@@ -655,7 +655,7 @@ export function shopRentFor(districtName) {
   const key = cityPairFor(districtName) || norm(districtName);
   const city = CITY_SHOP[key];
   if (!city) return null;
-  return { country: city.country || 'egy', perSqmMonth: city.rentPerSqmMonth, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
+  return { country: city.country || missingCountry(), perSqmMonth: city.rentPerSqmMonth, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
     note: 'no retail row for this district, so the city pair is used and the card says so' };
 }
 

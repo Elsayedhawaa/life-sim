@@ -1,4 +1,5 @@
 import { priceFactor } from './economy.js';
+import { COUNTRIES, unknownCountryStrict } from './countries.js';
 
 /* v656 - TURNOVER PER FULL-TIME HEAD IS A MEASURED FIGURE, NOT A SHARE FED BACK TO ITSELF.
    The shop's demand was sized off the venture's own monthlyRev, which no source supports: a two-person roastery in
@@ -27,6 +28,12 @@ import { priceFactor } from './economy.js';
 export const TURNOVER_PER_FTE_HEAD_2026 = { gbr: 51211, usa: 91325, egy: 267421, tur: 802265, jpn: 6462646 };
 /* The same figure in the year being played: the anchor is 2026 money, and the game's own price index carries it back. */
 export function turnoverPerHeadYear(country, year = 2026) {
+  /* Phase 6: an unknown code is not the USA. A known country with no row
+     keeps the modelled USA base (register: turnover-per-head:fallback) so
+     Phase 1-5 numbers do not move without evidence. */
+  if (!COUNTRIES[country] && unknownCountryStrict()) {
+    throw new Error(`turnoverPerHeadYear: unknown country code "${country}".`);
+  }
   const base = TURNOVER_PER_FTE_HEAD_2026[country] ?? TURNOVER_PER_FTE_HEAD_2026.usa;
   const idx = Number(priceFactor(country, Number(year) || 2026));
   const f = Number.isFinite(idx) && idx > 0 ? idx : 1;

@@ -14,7 +14,7 @@ import { buildSettleScene } from './commute.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, createPerson, getCoupleForSpouse, ensureExtendedState } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { convertCurrency, eraSalary, eraLocalCost } from '../data/economy.js';
-import { getUniversitiesFor, getEmployersFor, CAREER_TRACKS } from '../data/institutions.js';
+import { getUniversitiesFor, CAREER_TRACKS } from '../data/institutions.js';
 import {
   GULF_SPONSOR_ARCHETYPES,
   GULF_ENTRY_CHANNELS,
@@ -23,7 +23,7 @@ import {
 } from '../data/visasAndMarriage.js';
 import { convertFinancesOnCountryMove } from './economyEngine.js';
 import { payShape } from './payShape.js';
-import { enrollInUniversity, findRealJobForPerson } from './careerEducationEngine.js';
+import { enrollInUniversity, findRealJobForPerson, employerCandidates } from './careerEducationEngine.js';
 import { getBusinesses, buildRelocationBusinessChoices, applyRelocationBusinessDecision, restoreBusinessLocal, convertBusinessFiguresInPlace } from './businessLegacy.js';
 import { emitFact, spawnWorkplaceCast, rememberDeed } from './soulEngine.js';
 
@@ -717,8 +717,8 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
   const deg = S.education.degrees[0];
   const trackId = deg === 'medicine' ? 'medicine' : deg === 'engineering' ? 'engineering' : deg === 'cs' ? 'software' : deg === 'business' ? 'finance' : deg === 'pharmacy' ? 'pharma' : 'trades';
   const track = CAREER_TRACKS[trackId];
-  const employers = getEmployersFor(destCountry, trackId);
-  const sponsorEmployer = sponsorArchId === 'ghost' ? 'Al-Noor Paper Trading Est.' : pick(S, employers);
+  const employers = employerCandidates(destCountry, S.year, trackId, track.industry); /* Phase 6 era-gated sponsor */
+  const sponsorEmployer = sponsorArchId === 'ghost' ? 'Al-Noor Paper Trading Est.' : (pick(S, employers) || 'Local sponsor employer');
 
   /* Decide whether married household moves immediately or stays until settled */
   const hasSpouse = S.relations.spouseIds.length > 0;
@@ -849,8 +849,8 @@ export function applyDirectSkilledVisa(S, destCountry) {
   walletMove(S, -(feePlayer + Math.round(relocationReserve * 0.45)), `Visa & international relocation to ${countryNameInSentence(destCountry)}`, 'visa');
   const destObj = getCountry(destCountry);
   const rules = SKILLED_MIGRATION_RULES[destCountry] || SKILLED_MIGRATION_RULES.gbr;
-  const employers = getEmployersFor(destCountry, trackId);
-  const sponsorEmployer = pick(S, employers);
+  const employers = employerCandidates(destCountry, S.year, trackId, track.industry); /* Phase 6 era-gated sponsor */
+  const sponsorEmployer = pick(S, employers) || 'Local sponsor employer';
 
   /* v2.11 W4: pay is computed BEFORE the move so the 'skilled'
      continuation can set up the same job after a deferred move. */

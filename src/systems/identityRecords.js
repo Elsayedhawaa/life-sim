@@ -1,3 +1,4 @@
+import { missingCountry } from '../data/countries.js';
 /* v624 - A DOCUMENT PRINTS WHAT THE RECORD HOLDS, AND A RECORD HOLDS WHAT IT WAS GIVEN ONCE.
    The renderers were filling gaps in the player's identity: the licence number was derived in views.js from the holder's
    name, birth year and country, the passport number was derived in documents.js from the save seed, the birthplace printed
@@ -23,7 +24,7 @@ export function licenceNumberFor(S) {
 
 /* The passport number the data page and the MRZ strip were drawing: the issuing country's two letters and seven digits. */
 export function passportNumberFor(S, pIdx = 0, country = null) {
-  const icaoCode = country === 'uae' ? 'ARE' : String(country || 'egy').toUpperCase().slice(0, 3);
+  const icaoCode = country === 'uae' ? 'ARE' : String(country || missingCountry()).toUpperCase().slice(0, 3);
   const seed = Number(S && S.seed) || 0;
   return `${icaoCode.slice(0, 2)}${String(((seed + pIdx * 9137) % 8999999) + 1000000)}`;
 }

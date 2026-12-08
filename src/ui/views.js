@@ -76,7 +76,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
 import { computeLifeReflection } from '../systems/lifeReflection.js';
 import { JOURNAL_KEEP, MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, netWorthChangeBreakdown, netWorthLines, receivableCountedLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents, studentDefermentLapsed, isRepairEntry } from '../core/schema.js';
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
-import { COUNTRIES, COUNTRY_IDS, getCountry, countryNameInSentence, formatMoney, aboutMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel } from '../data/countries.js';
+import { COUNTRIES, COUNTRY_IDS, getCountry, countryNameInSentence, formatMoney, aboutMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel, missingCountry } from '../data/countries.js';
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
 import { renderSiteTabHtml, renderPropertyCompaniesHtml } from './companyConstructionView.js';
 import { isConstructionCompany, isPropertyCompany } from '../systems/companyConstruction.js';
@@ -101,7 +101,8 @@ import {
   getSchoolsFor,
   getUniversitiesFor,
   getHousingFor,
-  getHospitalsFor
+  getHospitalsFor,
+  getBanksFor
 } from '../data/institutions.js';
 import { SCHOLARSHIPS, INTERNSHIPS, CLUBS, clubsOpenIn, SCHOOL_TRACKS, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
 import {
@@ -139,7 +140,6 @@ import {
 } from '../data/megaCarsAndShop.js';
 import { shopItemCondition, conditionWord, effectiveResaleLocal, repairCostLocal, partsPayoutLocal, isConsumableItem, repairScarcityFactor } from '../systems/shopWearOut.js';
 import {
-  V1_BANKS,
   V1_CERTIFICATES,
   V1_CREDIT_CARDS,
   V1_LOAN_PRODUCTS,
@@ -443,7 +443,7 @@ export function countryLevelNarrative(text,S){
 }
 
 function pickDynamicBannerRaw(S, section = 'life', sub = '') {
-  const c = String(S?.country || 'egy').toLowerCase();
+  const c = String(S?.country || missingCountry()).toLowerCase();
   const month = Number(S?.month || 1);
   const age = Number(S?.player?.age ?? 22);
   const rot = (((Number(S?.turn || 0) * 2654435761) ^ (month * 374761393) ^ (Number(S?.year || 2000) * 668265263) ^ Math.trunc(Number(S?.seed || 17))) >>> 0) % 100003;
@@ -608,7 +608,7 @@ function pickDynamicBannerRaw(S, section = 'life', sub = '') {
 
 export function pickDynamicBanner(S, section = 'life', sub = '') {
   const raw = pickDynamicBannerRaw(S, section, sub);
-  const c = String(S?.country || 'egy').toLowerCase();
+  const c = String(S?.country || missingCountry()).toLowerCase();
   const sc = COUNTRY_SCENES[c];
   const own = sc && Number(S?.year || 2000) >= sc.since ? sc.scene : null;
   const muslim = ['muslim', 'islam'].includes(String(S?.player?.religion || '').toLowerCase());
@@ -634,7 +634,7 @@ const MODERN_BANNER_STANDIN = {
   'showroom_automotive.jpg': 'egypt_apartment_evening_ink.jpg'
 };
 function eraBanner(S, file) {
-  if (String(S?.country || 'egy').toLowerCase() === 'egy' && Number(S?.year || 2000) < 2000 && MODERN_BANNER_STANDIN[file]) return MODERN_BANNER_STANDIN[file];
+  if (String(S?.country || missingCountry()).toLowerCase() === 'egy' && Number(S?.year || 2000) < 2000 && MODERN_BANNER_STANDIN[file]) return MODERN_BANNER_STANDIN[file];
   return file;
 }
 
@@ -3057,7 +3057,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
     `;
   }).join('');
 
-  const internshipRows = INTERNSHIPS.map(intn => {
+  const internshipRows = INTERNSHIPS.filter(intn => !intn.availableFrom || S.year >= intn.availableFrom).map(intn => { /* Phase 6 era gate */
     const app = (edu.internships || []).filter(a => a.id === intn.id).at(-1);
     const lock = internshipLockReason(S, intn);
     const payLocal = Math.round(convertCurrency(intn.monthlyPayUsd2026, 'usa', S.country, S.year));
@@ -5878,7 +5878,7 @@ export function renderBankPassbookHeaderHtml(S) {
 
 function renderBanksSubtabHtml(S, cObj) {
   const rates = eraDepositRates(S.country, S.year);
-  const banksHere = V1_BANKS[S.country] || V1_BANKS.usa || [];
+  const banksHere = getBanksFor(S.country, S.year); /* Phase 6: era-gated, no USA fallback */
   const cdsHere = V1_CERTIFICATES[S.country] || [];
   const loansHere = V1_LOAN_PRODUCTS[S.country] || [];
   const staffTerms = staffLoanTerms(S);
@@ -6365,7 +6365,7 @@ export function renderGettingAroundHtml(S) {
      column and was cut off at the card edge. The code is named once in each column heading and the cells carry the
      number alone; the figures are the same ones, only the suffix moved. */
   const num = n => esc(Math.round(n).toLocaleString('en-US'));
-  const unit = esc(String(getCountry(S.country)?.currency || 'EGP'));
+  const unit = esc(String(getCountry(S.country).currency));
   const basket = Number(getCountry(S.country)?.monthlyBasket2026?.transport) || 0;
   const noCar = Math.round(eraLocalCost(basket, S.country, S.year));
   const cars = S.cars || [];

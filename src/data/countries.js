@@ -730,7 +730,8 @@ export function warnUnknownCountryOnce(key, message) {
 export function getCountry(countryId) {
   const key = countryId == null ? '' : String(countryId).toLowerCase();
   if (key && COUNTRIES[key]) return COUNTRIES[key];
-  if (!key) return COUNTRIES.egy;
+  /* Phase 6: a missing country is not Egypt. Strict outside the browser so
+     tests fail loudly; in play it warns once and labels the fallback. */
   const strict = unknownCountryPolicy.mode === 'throw'
     || (unknownCountryPolicy.mode === 'auto' && outsideBrowser());
   if (strict) {
@@ -745,6 +746,17 @@ export function getCountry(countryId) {
     }
   }
   return { ...COUNTRIES.egy, unknownCountry: key };
+}
+
+/* Phase 6: the one labelled fallback for a missing country. Strict outside
+   the browser so tests fail loudly; in play it warns once and returns 'egy'
+   so the screen keeps running. Replaces silent `|| 'egy'` chains. */
+export function missingCountry() {
+  if (unknownCountryStrict()) {
+    throw new Error('Missing country: a country code must name a real market; falling back to Egypt would price the wrong currency and hide the mistake.');
+  }
+  warnUnknownCountryOnce('', 'missing country: showing Egypt\'s numbers so play keeps running, but this is a bug.');
+  return 'egy';
 }
 
 /* v2.26 — Arabic-market shared terms. The game was built Egypt-first, and a few
@@ -803,12 +815,24 @@ export function currencyUnitWord(countryId) {
   return ({ EGP: 'pound', GBP: 'pound', EUR: 'euro', USD: 'dollar', CAD: 'dollar', AUD: 'dollar', SGD: 'dollar', JPY: 'yen', SAR: 'riyal', AED: 'dirham', CHF: 'franc', SEK: 'krona', BRL: 'real', INR: 'rupee', TRY: 'lira' })[code] || 'unit';
 }
 
-export function formatMoney(amount, countryIdOrCurrency = 'egy', compact = false) {
+/* Phase 6: money with no country is not Egyptian money. Strict outside the
+   browser; in play it warns once and prints EGP so the screen keeps running. */
+function moneyCode(countryIdOrCurrency) {
+  const cObj = COUNTRIES[countryIdOrCurrency];
+  if (cObj) return cObj.currency;
+  if (countryIdOrCurrency) return String(countryIdOrCurrency).toUpperCase();
+  if (unknownCountryStrict()) {
+    throw new Error('formatMoney called with no country. A missing country must not silently print EGP.');
+  }
+  warnUnknownCountryOnce('', 'money printed with no country: showing EGP so play keeps running, but this is a bug.');
+  return 'EGP';
+}
+
+export function formatMoney(amount, countryIdOrCurrency, compact = false) {
   const n = Number(amount) || 0;
   const sign = n < 0 ? '−' : '';
   const abs = Math.abs(n);
-  const cObj = COUNTRIES[countryIdOrCurrency];
-  const code = cObj ? cObj.currency : String(countryIdOrCurrency || 'USD').toUpperCase();
+  const code = moneyCode(countryIdOrCurrency);
 
   if (compact && abs >= 1_000_000) {
     return `${sign}${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 1 : 2)}M ${code}`;
@@ -826,12 +850,11 @@ export function formatMoney(amount, countryIdOrCurrency = 'egy', compact = false
 /* v730 - A UNIT PRICE KEEPS ITS PIASTRES WHATEVER ITS SIZE. formatMoney rounds anything at or over 100 to whole
    units, which is right for a total and wrong for a price a player multiplies: a rent of 1,488.50 a unit printed
    1,489 and the sum under it did not add up. A per-unit figure prints two decimals whenever it has them. */
-export function formatUnitMoney(amount, countryIdOrCurrency = 'egy') {
+export function formatUnitMoney(amount, countryIdOrCurrency) {
   const n = Number(amount) || 0;
   const sign = n < 0 ? '−' : '';
   const abs = Math.abs(n);
-  const cObj = COUNTRIES[countryIdOrCurrency];
-  const code = cObj ? cObj.currency : String(countryIdOrCurrency || 'USD').toUpperCase();
+  const code = moneyCode(countryIdOrCurrency);
   const exact = Math.round(abs * 100) / 100;
   const shown = Number.isInteger(exact)
     ? exact.toLocaleString('en-US')
@@ -846,12 +869,11 @@ export function formatUnitMoney(amount, countryIdOrCurrency = 'egy') {
    sentence goes through here: three significant figures, so 367,250 reads
    367,000 and 3,418,577 reads 3.42M. Figures of a million and up keep the M
    form because the digits after it are the significant ones. */
-export function aboutMoney(amount, countryIdOrCurrency = 'egy') {
+export function aboutMoney(amount, countryIdOrCurrency) {
   const n = Number(amount) || 0;
   const abs = Math.abs(n);
   const sign = n < 0 ? '\u2212' : '';
-  const cObj = COUNTRIES[countryIdOrCurrency];
-  const code = cObj ? cObj.currency : String(countryIdOrCurrency || 'USD').toUpperCase();
+  const code = moneyCode(countryIdOrCurrency);
   if (!abs) return `0 ${code}`;
   const scale = Math.pow(10, Math.floor(Math.log10(abs)) - 2);
   const rounded = Math.round(abs / scale) * scale;
