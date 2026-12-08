@@ -51,7 +51,7 @@ function stallFixture({ inherited = false, cushion = 0 } = {}) {
   assert.equal(biz.dead, true);
   /* THE RELATIONSHIP: the sentence on the company is the cause the writer reported for the month it closed on. */
   assert.equal(biz.deathCause, res.cause, 'the death cause is the cause the distress writer reported');
-  assert.match(biz.deathCause, /ate all its capital/, 'a company that ate its own capital says so');
+  assert.match(biz.deathCause, /your money could not cover/, 'v889: the household-cover rule writes its own cause');
   assert.doesNotMatch(biz.deathCause, /Inherited/, 'a company its owner founded is never called inherited');
 }
 

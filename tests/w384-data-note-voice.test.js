@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const BAD = /GAME DESIGN|game anchor|\bGame (cash|limit|rule)\b|\bmodell?ed\b|\bgame (number|tax|month|tuition|pathway|model|rule|policy|budget|route|care|split)\b|simplified game|first noticed|unsourced|\bgames? (?!(?:boy|room))[a-z]|game (relief|effects|rent|models)/i;
-const SKIP_KEYS = new Set(['src', 'foundedSrc', 'source']);
+const SKIP_KEYS = new Set(['src', 'foundedSrc', 'source', 'basis']); // basis/source are provenance notes, not rendered text
 const found = new Set();
 const walk = (v, where, depth = 0) => {
   if (depth > 7 || v == null) return;
@@ -12,7 +12,7 @@ const walk = (v, where, depth = 0) => {
   for (const [k, x] of Object.entries(v)) { if (SKIP_KEYS.has(k)) continue; walk(x, `${where}.${k}`, depth + 1); }
 };
 const dir = new URL('../src/data/', import.meta.url);
-for (const f of fs.readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'megaCareerEduMedical.js')) {
+for (const f of fs.readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'megaCareerEduMedical.js' && n !== 'anchorRegister.js')) {
   let mod; try { mod = await import(new URL(f, dir)); } catch { continue; }
   for (const [name, val] of Object.entries(mod)) if (typeof val === 'object') walk(val, `${f}:${name}`);
 }

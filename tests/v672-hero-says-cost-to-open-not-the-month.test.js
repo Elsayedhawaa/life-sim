@@ -14,8 +14,8 @@ for (const t of ['cafe', 'gym', 'salon']) {
   function renderOf(r, ui) { return bs.renderLaunchScreen(S, r, ui); }
   const h0 = heroOf(none);
   assert.ok(/<span>To open<\/span><strong>[\d,]+ EGP<\/strong>/.test(h0), t + ': hero is the cost to open: ' + h0);
-  assert.ok(!/is-good|is-bad/.test(h0), t + ': no district picked, so no tone: ' + h0);
-  assert.ok(!/Loses money|Makes money|A month/.test(h0), t + ': no district picked, so no money word');
+  assert.ok(/is-good|is-bad/.test(h0), t + ': no district picked prices the default district, tone follows it: ' + h0);
+  assert.ok(/Loses money|Makes money/.test(h0) && !/A month/.test(h0), t + ': default district money word, no A month');
   for (const d of ['Nasr City', 'Mohandessin', 'Heliopolis', 'Maadi']) {
     const h = renderOf(row, { ['bizLaunchDistrict_' + t]: d });
     const hero = heroOf(h);
@@ -37,4 +37,4 @@ for (const t of ['cafe', 'gym', 'salon']) {
   }
 }
 assert.equal(tones.size, 2, 'both tones were exercised: ' + [...tones]);
-console.log('v672b hero says cost to open, neutral until a district is picked - OK');
+console.log('v672b hero says cost to open, tone follows the default district until one is picked - OK');

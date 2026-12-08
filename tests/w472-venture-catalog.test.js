@@ -81,8 +81,10 @@ const cafe = catalogBaseline('cafe'), sw = catalogBaseline('software_studio');
 assert.equal(Math.round(cafe.revenue), 6381); assert.equal(Math.round(cafe.cogs), 2439); assert.ok(Math.abs(cafe.goodsShare - 0.382) <= 0.01);
 assert.equal(Math.round(sw.revenue), 9500); assert.equal(Math.round(sw.cogs), 3372);
 /* the two resale trades' goods share is the sourced wholesale share, not a number chosen to pass: 65.1 per cent for the
-   retail list (its own items) and 42.5 per cent for books, which is cover minus the 55 to 60 per cent wholesale discount */
-for (const [id, share] of [['retail', 0.651], ['bookstore', 0.425]]) {
+   retail list (its own items) and 60.0 per cent for books. v906 corrected the book figure: the standard trade discount
+   is 40 per cent off cover, so the shop pays 60 per cent of cover; the old 42.5 read the 55-60 cost-share band as a
+   discount. The catalogue comment and STOCK_SHARE_BY_TRADE.bookstore carry the same 0.60. */
+for (const [id, share] of [['retail', 0.651], ['bookstore', 0.600]]) {
   const b = catalogBaseline(id);
   assert.ok(Math.abs(b.goodsShare - share) <= 0.01, id + ' sourced goods share ' + b.goodsShare.toFixed(3));
 }
@@ -99,5 +101,6 @@ console.log('w472 ok - cafe', Math.round(cafe.revenue), 'goods', Math.round(cafe
   const { createBusiness, computeBusinessMonth } = await import('../src/systems/businessEngine.js');
   const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S);
   S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
-  createBusiness(S, 'retail_shop', 'R'); const pl = computeBusinessMonth(S, S.career.businesses[0]); assert.equal(pl.items, undefined, 'an uncatalogued venture settles on the old chain');
+  assert.equal(hasCatalog('retail_shop'), true, 'retail_shop reaches the retail catalogue through the stock alias (v879)');
+  createBusiness(S, 'car_wash', 'R'); const pl = computeBusinessMonth(S, S.career.businesses[0]); assert.equal(pl.items, undefined, 'an uncatalogued venture settles on the old chain');
 }

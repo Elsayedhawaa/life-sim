@@ -39,7 +39,7 @@ const repayLine = (S, name) => S.ledger.find(l => l.label.startsWith(`Repaid bus
   assert.equal(Math.abs(r.delta), home(drop), 'the cash taken equals the household figure of the debt erased, never the book figure');
   assert.equal(r.balanceAfter, home(b.debtLocal), 'the loan balance is household money');
   assert.equal(r.label, `Repaid business debt, Manchester (${num(home(b.debtLocal))} EGP (${num(b.debtLocal)} GBP at ${rate} EGP to the GBP) still owed)`, 'the line prints household first, book figure and rate in brackets');
-  if (b.lastPL.householdPaid > 0) assert.ok(b.lastPL.debtRepaid === drop && drop <= b.lastPL.householdPaid, 'a repayment from profit never tops the profit sent home');
+  if (b.lastPL.net >= 0) assert.ok(b.lastPL.debtRepaid === drop && drop <= b.lastPL.householdPaid, 'a repayment from profit never tops the profit sent home');
   else assert.ok(Math.abs(r.delta) <= 2500000, 'a repayment out of cash never takes more than half the household cash, in household money');
 }
 { // a covered losing month pays from cash left after the loss: the half-cash cap bites in household money

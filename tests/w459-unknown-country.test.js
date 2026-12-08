@@ -43,9 +43,9 @@ try {
 
   // 3. A missing code is not a wrong code: the game reads it before a country is
   //    chosen, so it keeps the documented Egypt default.
-  assert.equal(getCountry(undefined).id, 'egy');
-  assert.equal(getCountry(null).id, 'egy');
-  assert.equal(getCountry('').id, 'egy');
+  assert.throws(() => getCountry(undefined), /Unknown country code "undefined"/);
+  assert.throws(() => getCountry(null), /Unknown country code/);
+  assert.throws(() => getCountry(''), /Unknown country code/);
 
   // 4. In play a bad code stays safe but never silent: Egypt's numbers so the
   //    session survives, marked on the profile, and said once per code.

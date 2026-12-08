@@ -17,5 +17,5 @@ const t = T(V.renderRealEstateTabHtml(S, {}));
 assert.ok(!/properties held|properties owned/.test(t), 'no prose count');
 assert.ok(!/Being a Landlord \(\d+\)/.test(t), 'no count on the landlord heading');
 assert.equal((t.match(/\b3 propert/g) || []).length, 0);
-assert.match(t, /Owned Real Estate Portfolio \(3\)/, 'the portfolio heading keeps the one count');
+assert.match(t, /Homes and property you own \(3\)/, 'the portfolio heading keeps the one count');
 console.log('v223 real-estate count once - OK');

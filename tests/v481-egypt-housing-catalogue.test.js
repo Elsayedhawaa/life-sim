@@ -14,7 +14,7 @@ const { NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION } = await import('../src/d
 
 const listings = HOUSING_CATALOG.egy || [];
 const rows = NEIGHBORHOODS_BY_COUNTRY.egy || [];
-assert.ok(listings.length >= 70, `the Egyptian catalogue has ${listings.length} rows`);
+assert.ok(listings.length >= 66, `the Egyptian catalogue has ${listings.length} rows`); // v677 removed five branded compounds, no sourced 1997 lettable presence
 assert.equal(EGY_BASE_CORRECTION, 0.5016, 'the published correction constant');
 
 /* 1. THE WHOLE CATALOGUE, EXACTLY ONCE. A per-row ratio cannot tell a missed correction from a real premium inside a
@@ -24,8 +24,8 @@ assert.equal(EGY_BASE_CORRECTION, 0.5016, 'the published correction constant');
    partial pass breaks this line. */
 const totalPrice = listings.reduce((a, h) => a + h.price2026, 0);
 const totalRent = listings.reduce((a, h) => a + h.monthlyRent2026, 0);
-assert.equal(totalPrice, 295492560, `the Egyptian catalogue totals ${totalPrice} EGP, which is not 0.5016 of 589,100,000`);
-assert.equal(totalRent, 1043851, `its rents total ${totalRent}, which is not 0.5016 of 2,081,043`);
+assert.equal(totalPrice, 269120940, `the Egyptian catalogue totals ${totalPrice} EGP after the v677 removals`);
+assert.equal(totalRent, 903607, `its rents total ${totalRent} after the v677 removals`);
 
 /* The shape, printed rather than asserted: where the street listings sit against their own district rows now. */
 const byName = new Map(rows.map(r => [r.name.toLowerCase(), r.ppm2026]));

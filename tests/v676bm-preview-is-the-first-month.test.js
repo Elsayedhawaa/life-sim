@@ -82,8 +82,8 @@ for (const [country, year] of [['egy', 2024], ['gbr', 1998], ['egy', 1998]]) {
   assert.ok(ohTotal < Number(pl.revenue) * 0.15, tag + 'the overheads are the 6 m2 pitch\'s, not a 45 m2 shop\'s (' + Math.round(ohTotal) + ' against ' + Math.round(Number(pl.revenue) * 0.15) + ')');
   /* the rest of the catalogue cost survived, and the total is exactly the sum of the three */
   assert.ok(rest > 0, tag + 'the rest of the catalogue cost is still charged');
-  assert.ok(Math.abs(other - (goods + rest + ohTotal)) <= 2, tag + 'the month is the sum of its named parts: ' + other + ' = ' + goods + ' + ' + rest + ' + ' + Math.round(ohTotal));
-  assert.ok(other <= goods + rest + ohTotal + 2, tag + 'the composed month does not charge more than the sum of the parts');
+  assert.ok(Math.abs(other - (goods + ohTotal)) <= 2, tag + 'the month is goods plus overheads (trade cost inside overheads, v876): ' + other + ' = ' + goods + ' + ' + Math.round(ohTotal));
+  assert.ok(other <= goods + ohTotal + 2, tag + 'the composed month does not charge more than the sum of the parts');
   /* neither line is the other one renamed: stock is the big one, the catalogue remainder is small change beside it */
   assert.ok(goods > rest * 2, tag + 'the goods line is stock, not the catalogue remainder under another name');
 }

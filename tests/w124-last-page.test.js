@@ -29,7 +29,7 @@ assert.ok(html.includes('Final Estate:') && html.includes('Legacy Score:'), 'col
    place: the shares, not a note about what the model leaves out. This asserted a string the page no longer prints. */
 assert.ok(html.includes('The shares are Sharia Al-Fara'), 'the page states the rule it divided by');
 assert.ok(!html.includes('not real-world legal or tax guidance'), 'the developer disclaimer stays off the last page');
-assert.ok(html.includes('The shelf continues — choose who carries the story:') || html.includes('No surviving children to carry on this dynasty directly.'), 'heir section');
+assert.ok(html.includes('The shelf continues, choose who carries the story:') || html.includes('No surviving children to carry on after you.'), 'heir section');
 assert.ok(html.includes('data-action="open-new-life"'), 'new-life action unchanged');
 assert.ok(!html.includes('shelf-card'), 'no shelf on the last page');
 

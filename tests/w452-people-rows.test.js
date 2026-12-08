@@ -54,8 +54,8 @@ for (const [country, age, name] of CASES) {
   }
   peopleChecked += cards.length;
   /* the heading counts exactly the people the tab drew a card for */
-  const heading = html.match(/People in Your Life \((\d+)\)/);
-  assert.ok(heading, `${country}: no People in Your Life heading`);
+  const heading = html.match(/Family and friends \((\d+)\)/);
+  assert.ok(heading, `${country}: no Family and friends heading`);
   assert.equal(Number(heading[1]), cards.length, `${country}: heading says ${heading[1]} people, ${cards.length} cards drawn`);
   assert.ok(cards.length >= 2, `${country}: only ${cards.length} person cards`);
   /* the dropped empty placeholder span stays dropped */

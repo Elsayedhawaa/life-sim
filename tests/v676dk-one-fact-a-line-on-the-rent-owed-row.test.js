@@ -15,11 +15,11 @@ P.endTenancy(S, prop, P.leaseOverReason(S, prop, prop.landlord.tenant));
 const html = String(V.renderFinanceTabHtml(S, {}));
 const card = html.slice(html.indexOf('Rent Owed to You'));
 const row = card.slice(card.indexOf('Sophie'), card.indexOf('Money History') > 0 ? card.indexOf('Money History') : card.length);
-const lines = (row.match(/<span style="display:block">/g) || []).length;
+const lines = (row.match(/<span class="ui-block">/g) || []).length;
 assert.ok(lines >= 3, 'the row prints its facts on separate lines, found ' + lines + ': ' + row.slice(0, 400));
-assert.ok(row.includes('<span style="display:block">Owed 532,394 EGP in rent</span>'), 'what she owes has its own line: ' + row);
-assert.ok(/<span style="display:block">The 4,308 EGP deposit you held \(one month, taken against a rent that was never recorded\) came off it, from 536,702 EGP\.<\/span>/.test(row), 'where the deposit went has its own line: ' + row);
-assert.ok(row.includes('<span style="display:block">Counted in your net worth: 532,394 EGP</span>'), 'what net worth counts has its own line: ' + row);
+assert.ok(row.includes('<span class="ui-block">Owed 532,394 EGP in rent</span>'), 'what she owes has its own line: ' + row);
+assert.ok(/<span class="ui-block">The 4,308 EGP deposit you held \(one month, taken against a rent that was never recorded\) came off it, from 536,702 EGP\.<\/span>/.test(row), 'where the deposit went has its own line: ' + row);
+assert.ok(row.includes('<span class="ui-block">Counted in your net worth: 532,394 EGP</span>'), 'what net worth counts has its own line: ' + row);
 assert.ok(!/in rent · /.test(row), 'and no middle-dot chain carries the facts any more: ' + row);
 /* the controls sit in their own cell, one per action, each naming its own debt */
 assert.ok(/<button class="btn btn-sm" data-action="collect-personal-loan" data-id="receivable_prop_84">Request repayment<\/button>/.test(row), 'Request repayment names her record: ' + row);

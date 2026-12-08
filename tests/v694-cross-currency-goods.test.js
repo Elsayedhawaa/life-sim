@@ -12,7 +12,7 @@ import { shelfCosts } from '../src/systems/businessCatalog.js';
    whose money is not the household's those are different money, and the goods line came out in the wrong one:
      a British cafe kept by an Egyptian player, months 4 to 7: goods share of takings 0.235, 1.082, 3.424, 3.520
      an Egyptian cafe kept by a British player, the same months:        0.237, 0.080, 0.028, 0.017
-   against a reference 0.235 for the same cafe in a household of its own country. The first overstates goods 15 times over
+   against the cafe catalogue's own goods share 0.382 (w472 pins the same figure: cogs 2,439 on revenue 6,381) for the same cafe in a household of its own country. The 0.235 reference predated that catalogue share reaching the settled month. The first overstates goods 15 times over
    and the second charges almost nothing for them, and both read a plausible-looking month on the screen.
    THE ASSERTION IS THE ONE THAT MATTERS TO A PLAYER: a shop's stock costs it the same and its goods take the same share of
    its takings whichever country its owner happens to live in. The month after the shop's own standing order lands is the one
@@ -39,8 +39,8 @@ const egAbroad = shop('egy', 'gbr');
 const pct = v => (v * 100).toFixed(1) + '%';
 
 /* the reference: a cafe in a household of its own country */
-for (const r of ukHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.235) < 0.02, 'gbr cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
-for (const r of egHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.237) < 0.02, 'egy cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
+for (const r of ukHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.382) < 0.02, 'gbr cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
+for (const r of egHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.382) < 0.02, 'egy cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
 
 /* the same cafe, kept from the other country: the goods share must not move */
 for (const r of ukAbroad.rows) {

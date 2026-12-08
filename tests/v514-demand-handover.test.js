@@ -32,6 +32,6 @@ assert.ok(run.econ.demand.ok && run.econ.demand.census === 68630);
 const last = settleSupermarketMonth(S, unit, unit.business);
 assert.ok(last.turnover > 0);
 /* the same floor with the district removed everywhere would fall back; prove the fallback is the only difference */
-const fallback = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, district: null, year: S.year, tradingShare: 1 });
+const fallback = supermarketRunMonthly({ rentMonthly: unit.monthlyRent, floorSqm: unit.sizeSqm, district: null, year: S.year, country: 'egy', tradingShare: 1 });
 assert.equal(fallback.econ.basis, 'rent');
 console.log('ok v514 demand reaches a floor built through the handover path');

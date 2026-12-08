@@ -7,7 +7,7 @@ import { renderDevelopSubtabHtml } from '../src/ui/propertyDevView.js';
 import { formatMoney } from '../src/data/countries.js';
 
 const esc = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const bare = (v) => formatMoney(v).replace(/\s+[A-Z]{3}$/, '');
+const bare = (v) => formatMoney(v, 'egy').replace(/\s+[A-Z]{3}$/, '');
 
 /* A mixed building he built himself, with a cafe of his standing in one of its ground-floor shops.
    The same setup for each case, so every case reads the real path a player takes. */

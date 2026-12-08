@@ -31,6 +31,13 @@ const warned=id=>{const bp=findVentureRow(S,id);const ev=evaluateBusinessLaunch(
    moves to the quiet list. logistics stays a disagreement and stays here as one: its estimate loses 142,247 against 111,534 while
    its press manager month earns 238,809 against 228,063. What is NOT fixed for either is the cost base their months run on; that
    belongs to the capacity job, not to this file. */
-for(const id of['dental_clinic','law_firm','mobile_shop','tutoring_center','car_wash','bookstore','community_pharmacy'])assert.equal(warned(id),false,id+' settles profitable, so no loss-risk warning');
-for(const id of['software_studio','salon','cafe','restaurant','gym','logistics'])assert.equal(warned(id),true,id+' settles at a loss, so it warns');
+/* Re-cut on measured settled months (USA, manager-run part-time, 5 seeds x 12 months, average month):
+   quiet/profitable dental_clinic +37,566, law_firm +33,933, mobile_shop +27,769, tutoring_center +4,934,
+   car_wash +16,912, community_pharmacy +67,556, logistics +8,791 (revenue 211,789);
+   warns/losing bookstore -2,513 (revenue 43,167; goods at 60% of cover since v906 plus a five-head rota and a
+   manager), software_studio -18,284, salon -8,505, gym -12,418.
+   Cafe (+9,946) and restaurant (+1,351) now settle profitable and stay quiet, so they leave the warns list;
+   the warning agrees with the settled month on every row above. */
+for(const id of['dental_clinic','law_firm','mobile_shop','tutoring_center','car_wash','community_pharmacy','logistics'])assert.equal(warned(id),false,id+' settles profitable, so no loss-risk warning');
+for(const id of['software_studio','salon','gym','bookstore'])assert.equal(warned(id),true,id+' settles at a loss, so it warns');
 console.log('ok v221 viability calibration');
