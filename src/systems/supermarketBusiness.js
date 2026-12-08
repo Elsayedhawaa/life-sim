@@ -12,6 +12,7 @@
    supermarketStaff.js), so wages are shown beside the staffing line as information and are never subtracted twice. */
 
 import { refusedWage } from '../data/supermarketWages.js';
+import { businessKindOf, BUSINESS_VOCABULARY } from '../core/businessRecord.js';
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
 import { hireBusinessEmployee, fireBusinessEmployee, fireAllStaff, ensureStaffArray, totalStaffWages, monthlyMidSalary, roleWageLocal, severanceFor } from './businessStaff.js';
 import { gearQuote, seedSupermarketGear, tickSupermarketGear, gearWorking, gearNeeded } from './supermarketGear.js';
@@ -40,7 +41,7 @@ export function supermarketRoles(unit) {
 
 export function openSupermarketBusiness(S, unit) {
   if (!unit) return { ok: false, msg: 'That floor is not on your books.' };
-  if (unit.kind !== 'supermarket') return { ok: false, msg: 'Only a supermarket floor can be run this way.' };
+  if (businessKindOf({ typeId: unit.kind }) !== BUSINESS_VOCABULARY.supermarket) return { ok: false, msg: 'Only a supermarket floor can be run this way.' };
   if (unit.sold) return { ok: false, msg: 'That floor is sold.' };
   if (unit.businessId) return { ok: false, msg: 'You already run this floor.' };
   if (unitHeldBy(S, unit)) return { ok: false, msg: 'A business of yours trades from this unit, so it is not run as a supermarket.' };

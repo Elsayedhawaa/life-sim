@@ -1,3 +1,5 @@
+import{playerDepositValue}from'../core/playerDeposit.js';
+export{playerDepositValue};
 import{walletMove,recordJournal,moneyEvent}from'../core/schema.js';
 import{chance}from'../core/rng.js';
 import{convertCurrency}from'../data/economy.js';
@@ -23,7 +25,6 @@ export function closePlayerLease(S,{disputed=false}={}){
  S.housing.leaseHistory??=[];S.housing.leaseHistory.push({...lease});S.housing.playerLease=null;return{ok:true,msg:disputed?'The deposit is now under dispute.':'Rental deposit returned.'};
 }
 export function reconcilePlayerLease(S){const l=S.housing?.playerLease;if(l?.status==='active'&&(S.housing.mode!=='rent'||S.housing.currentHomeId!==l.homeId||S.country!==l.country))closePlayerLease(S);}
-export function playerDepositValue(S){const l=S.housing?.playerLease;return l?.status==='active'?Math.max(0,convertCurrency(l.deposit,l.country,S.country,S.year)):0;}
 
 export function recordPlayerRentDue(S,amount,available){const l=S.housing?.playerLease;if(!l||l.status!=='active')return{unpaid:0};const due=Math.max(0,Math.round(amount));const unpaid=Math.min(due,Math.max(0,due-Math.max(0,Number(available)||0)));l.rentArrears=(Number(l.rentArrears)||0)+unpaid;l.rentHistory??=[];l.rentHistory.push({year:S.year,month:S.month,due,paid:due-unpaid,unpaid,country:S.country});if(l.rentHistory.length>36)l.rentHistory.shift();return{unpaid};}
 

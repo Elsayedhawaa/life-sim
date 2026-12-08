@@ -4,7 +4,7 @@ import { engineCcForCar } from '../data/carEngineCc.js';
 import { comprehensivePremiumFor, serviceCostPerYear } from '../data/egyptCarCosts.js';
 import { repairQuoteFor, repairQuoteForYear, repairBandFor } from '../data/egyptRepairCosts.js';
 import { registrationRenewalFor, renewalLinesInEra } from '../data/egyptCarFees.js';
-import { plateFor } from '../ui/carDocuments.js';
+import { plateFor } from '../core/carPlate.js';
 import { creditScore } from './familyName.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
 import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep } from './familyFortune.js';

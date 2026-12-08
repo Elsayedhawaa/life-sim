@@ -1,3 +1,4 @@
+import { monthIndex } from '../core/monthIndex.js';
 /* ============================================================================
    World Life 2.0 — v2.15 Worker 4: Era World Events (system)
    The world economy is no longer static. Era-locked world events (the
@@ -140,9 +141,7 @@ export function crisisExposureNote(baseMult, track) {
   return f > 1 ? ', your line of work feels it harder than most' : ', your line of work is sheltered from the worst of it';
 }
 
-function monthIndex(year, month) {
-  return Math.floor(Number(year) || 0) * 12 + Math.floor(Number(month) || 1);
-}
+/* monthIndex: one helper, core/monthIndex.js (Phase 5) */
 
 export function eventIsActive(ev, year, month) {
   const now = monthIndex(year, month);

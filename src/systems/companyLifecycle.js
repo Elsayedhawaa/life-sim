@@ -1,3 +1,4 @@
+import{isCompanyBusiness}from '../core/businessRecord.js';
 import{unitPriceFor}from '../data/unitPrices.js';
 import{capacityBoundFor}from '../data/capacityBound.js';
 import{shopItemPriceLocal}from '../data/shopPricing.js';
@@ -60,7 +61,7 @@ export function companyVentures(S){return Object.entries(COMPANY_SECTORS).map(([
    owner and nobody else: the launch card prices it with no wage bill, and the Team tab is where it hires. Before this,
    the card said zero wages while the launch path hired the shopfront's opening roster anyway, so an enterprise opened
    with six people on a payroll the player never agreed to. Every reader of the fact asks this function. */
-export function isCompanyLaunch(typeId){const t=String(typeId||'');return t==='tech_founder'||t.startsWith('enterprise_');}
+export function isCompanyLaunch(typeId){return isCompanyBusiness({typeId});} /* vocabulary registry, core/businessRecord.js (Phase 5) */
 export function initCompany(S,b,sector){const p=COMPANY_SECTORS[sector];if(!p)return null;const base=companyBase(S,b);b.enterprise={version:1,sector,niche:null,stage:'planning',progress:0,price:0,unitCost:0,office:0,capacity:p.capacity,fixed:Math.round(base*p.fixed),quality:50,stock:0,pendingStock:0,reserve:0,investorShare:0,rounds:0,sold:0,cycleMonth:0,lastMonth:null,focus:'balanced',reach:.6};b.staff=[];b.employees=0;b.monthlyRev=0;b.monthlyCost=b.enterprise.fixed;/* v562 - A COMPANY OPENS IN A UNIT WITH A RENT. The first rung was a home and it cost nothing, so a company traded from a
    kitchen or a spare room with no rent line at all. Every sector's first rung is a small unit now and it carries a rent. */
 b.premises={kind:'rented',label:p.premises[0],monthlyRentLocal:Math.round(base*Number(p.rent[0]||0)),conditionPct:95,rentedYear:S.year,rentedMonth:S.month,leaseMonthsLeft:12};return b.enterprise;}

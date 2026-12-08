@@ -62,6 +62,7 @@ import { renderCompliance } from '../systems/companyCompliance.js';
 import { renderCompetition } from '../systems/companyCompetition.js';
 import { renderCustomers } from '../systems/companyCustomers.js';
 import { MONTH_NAMES, businessLineLabel, ledgerMarker, ledgerSince } from '../core/schema.js';
+import { businessBookCurrency, setBookCurrency, getBookCurrency, businessKindOf, BUSINESS_VOCABULARY } from '../core/businessRecord.js';
 
 /* ---------------------------------------------------------------- words and figures */
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -70,8 +71,8 @@ const code = country => { try { return getCountry(country).currency; } catch (_)
 /* v577 - A SHOP ABROAD PRINTS ITS OWN MONEY. A business keeps its books in its own country's currency, so its screens print
    that currency; BOOK is set for the length of one business's render and every money() inside it follows, without a currency
    argument on each call. The portfolio total is the exception: it is the household's money, so it converts. */
-let BOOK = null;
-const money = (S, v, cur) => { const n = Math.round(Number(v) || 0); return `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US')} ${code(cur || BOOK || S.country)}`; };
+/* BOOK: one owner in core/businessRecord.js (Phase 5). */
+const money = (S, v, cur) => { const n = Math.round(Number(v) || 0); return `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US')} ${code(cur || getBookCurrency() || S.country)}`; };
 const num = v => Math.round(Number(v) || 0).toLocaleString('en-US');
 /* ONE CONVENTION FOR COSTS, ON EVERY SCREEN. A cost is a positive figure and the profit is the subtraction; a saving is
    the only thing that carries a plus, and zero prints 0. The portfolio tiles used to print −13,443 while a business's own
@@ -241,7 +242,7 @@ export function renderBusinessesScreen(S, listed, totals) {
   const settled = figures.filter(f => f.m.hasPL);
   /* The portfolio is the household's money: every row's figure is converted from that business's own book at the year's
      rate before it is summed, and the rate is printed under the total so the conversion is not invisible. */
-  const bookOf = b => b.figuresCurrency || b.country || S.country;
+  const bookOf = b => businessBookCurrency(S, b);
   /* THE FIGURE PRINTS IN THE MONEY OF THE COUNTRY THE BUSINESS IS IN. A branch books its money in the group's currency, so
      the Alexandria branch printed its month labelled with the book and the row read -438 GBP for an Egyptian shop. The row
      now converts the book figure into the business's own country's money and labels it with that; the home figure under it
@@ -337,7 +338,7 @@ export function renderBusinessesScreen(S, listed, totals) {
 /* ---------------------------------------------------------------- 2. one business */
 export function renderBusinessWorkspace(S, biz, area = 'overview') {
   if (!biz) return '';
-  BOOK = biz.figuresCurrency || biz.country || null;
+  setBookCurrency(S, biz);
   const { net, pl, hasPL } = monthOf(S, biz);
   const rw = businessRunway(S, biz);
   const managed = businessIsManaged(S, biz);
@@ -1478,7 +1479,7 @@ function leaseCardHtml(S, biz, pl) {
          printed on the move branch only, because a first rent has no trade to lose. */
       const signNote = (() => {
         if (pv) return '';
-        const cur = biz.figuresCurrency || biz.country || S.country;
+        const cur = businessBookCurrency(S, biz);
         const rent = money(S, Math.round(Number(u.monthlyRentLocal) || 0), cur);
         const settled = !!biz.lastPL && Number(biz.lastPL.year) === S.year && Number(biz.lastPL.month) === S.month;
         const tradedNow = (biz.history || []).length > 0;
@@ -1489,7 +1490,7 @@ function leaseCardHtml(S, biz, pl) {
       })();
       const confirm = pv
         ? `<div class="bd-confirm">${confirmRows}<button class="bd-cta" data-action="biz-move-confirm" data-biz="${esc(biz.id)}">Sign it</button><button class="bd-cta is-ghost" data-action="biz-move-cancel">Keep it where it is</button></div>`
-        : `${signNote ? `<div class="bd-note">${signNote}</div>` : ''}<button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one · ${money(S, Math.round(Number(u.monthlyRentLocal) || 0), biz.figuresCurrency || biz.country || S.country)}</button>`;
+        : `${signNote ? `<div class="bd-note">${signNote}</div>` : ''}<button class="bd-mini" data-action="biz-premises-rent" data-biz="${esc(biz.id)}" data-unit="${esc(u.unitId)}">Sign this one · ${money(S, Math.round(Number(u.monthlyRentLocal) || 0), businessBookCurrency(S, biz))}</button>`;
       /* v809 - THE STREET RATE BESIDE THE LEASE, ON THE ONE ROW THAT HIDES IT. The ladder prices every size at today's market
          except the unit he holds, which reads the rent his lease charges: so the one size he is actually paying for is the one
          size whose going rate he cannot see, and he cannot tell whether his lease is above the street or under it. Where the
@@ -1558,7 +1559,7 @@ function placesHtml(S, biz, pl) {
   const firstPlacement = !storedDistrict;
   const streetRent = d => {
     if (!(biz.premises && biz.premises.kind === 'rented' && biz.premises.unitId)) return null;
-    const u = listCommercialPremises(S, biz.city, biz.country || S.country, biz.figuresCurrency || biz.country || S.country, biz, districtName(d)).find(x => x.unitId === biz.premises.unitId);
+    const u = listCommercialPremises(S, biz.city, biz.country || S.country, businessBookCurrency(S, biz), biz, districtName(d)).find(x => x.unitId === biz.premises.unitId);
     const v = u ? Math.round(Number(u.monthlyRentLocal) || 0) : 0;
     return v > 0 ? v : null;
   };
@@ -1586,7 +1587,7 @@ function placesHtml(S, biz, pl) {
         ? `${money(S, pf.rentHeld, country)} from next month`
         : (Number(biz.premises?.monthlyRentLocal) > 0
           ? money(S, biz.premises.monthlyRentLocal, country)
-          : (Number(pl?.rent) > 0 ? money(S, pl.rent, BOOK || country) : money(S, 0, country))))}
+          : (Number(pl?.rent) > 0 ? money(S, pl.rent, getBookCurrency() || country) : money(S, 0, country))))}
       ${tile('City', esc(biz.city || S.city || '—'))}
       ${isConstructionCompany(biz) && !branches.length ? '' : tile('Branches', num(branches.length))}
     </div>
@@ -1621,7 +1622,7 @@ function placesHtml(S, biz, pl) {
          currency and the unit's label, so a UK branch read "Manchester · Small Shop -304 EGP" while its own card and the
          Premises desk read -340 GBP and called it a second shop. The figure is the branch's own book with the home figure
          under it, exactly as the portfolio row prints it, and the second line is the kind of branch it is. */
-      const book = br.figuresCurrency || br.country || S.country;
+      const book = businessBookCurrency(S, br);
       const own = br.country || br.figuresCurrency || S.country;
       const inOwn = v => book === own ? (Number(v) || 0) : convertCurrency(Number(v) || 0, book, own, S.year);
       const inHome = v => own === S.country ? (Number(v) || 0) : convertCurrency(Number(v) || 0, own, S.country, S.year);
@@ -2060,7 +2061,7 @@ function branchStaffRowHtml(S, branch, emp, country) {
   /* v794 - THE SHOP PAYS FOR ITS OWN TRAINING, IN ITS OWN MONEY. The course is priced in the shop's currency and taken from the
      shop's own money, so the button quotes the shop's currency on a card that is in the shop's currency, and a shop that cannot
      afford it says so on the button instead of reaching into the player's wallet. */
-  const bookCur = branch.figuresCurrency || branch.country || S.country;
+  const bookCur = businessBookCurrency(S, branch);
   const trainCost = Math.max(0, Math.round(trainingCostFor(emp)));
   const trainAfford = shopOwnMoney(branch) >= trainCost;
   const skillNow = Math.round(Number(emp && emp.skill) || 0);
@@ -2450,9 +2451,8 @@ function sectorLabel(bp) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Business';
 }
 function businessKindLabel(bp) {
-  const id = String(bp?.id || '');
-  if (id.startsWith('enterprise_')) return 'Company';
-  if (id === 'tech_founder') return 'Software studio';
+  if (String(bp?.id || '') === 'tech_founder') return 'Software studio';
+  if (businessKindOf(bp) === BUSINESS_VOCABULARY.company) return 'Company';
   return 'Small business';
 }
 

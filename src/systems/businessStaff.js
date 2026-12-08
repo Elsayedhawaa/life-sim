@@ -1,3 +1,5 @@
+import { getBusinesses, findBusiness } from '../core/businessRecord.js';
+export { getBusinesses, findBusiness };
 import{floorMonthlyWage,wageFloorFor}from '../data/wageFloors.js';
 import{tickFamilyApprentices}from './companyRota.js';
 import{STAFF_TIERS,SECTOR_STAFF}from './companyWorkforce.js';
@@ -217,21 +219,7 @@ export function staffRolesForType(typeId) {
   return roles;
 }
 
-/* ------------------------------------------------------------------ */
-/* Business list access — works pre- and post-W1.                      */
-/* ------------------------------------------------------------------ */
-export function getBusinesses(S) {
-  if (Array.isArray(S?.career?.businesses) && S.career.businesses.length > 0) {
-    return S.career.businesses;
-  }
-  if (S?.career?.business) return [S.career.business];
-  return [];
-}
-
-export function findBusiness(S, bizId) {
-  if (!bizId) return getBusinesses(S)[0] || null;
-  return getBusinesses(S).find(b => b.id === bizId) || null;
-}
+/* Business list access: one owner in core/businessRecord.js (Phase 5). A missing id returns null everywhere. */
 
 /* The country's monthly MID salary in local currency, era-adjusted.
    This is the wage base — no invented wage scale. */

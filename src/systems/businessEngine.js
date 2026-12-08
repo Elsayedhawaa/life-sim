@@ -1,3 +1,5 @@
+import { monthIndex, stateMonthIndex } from '../core/monthIndex.js';
+export const businessMonthIndex = stateMonthIndex;
 import{exitWaterfall}from'./companyLiability.js';
 import{equipmentLeaseClose}from'./companyEquipment.js';
 import{companyVentures,initCompany,COMPANY_SECTORS,isCompanyLaunch}from './companyLifecycle.js';
@@ -114,10 +116,7 @@ export const BUSINESS_SETTLED_REV_CALIBRATION = 1.3;
    side business that can never pay is not a real choice, it is a trap. */
 export const BUSINESS_PART_TIME_COST_MULT = 0.75;
 
-/* Absolute month index, so cooldowns/buffs survive year boundaries. */
-export function businessMonthIndex(S) {
-  return (Number(S.year) || 2026) * 12 + (Number(S.month) || 1);
-}
+/* Absolute month index: one helper in core/monthIndex.js (Phase 5). */
 
 function monthYearLabel(S, idx) {
   const y = Math.floor(idx / 12);
@@ -1028,7 +1027,7 @@ export function normalizeBusiness(S, biz) {
   /* v557 - A REQUEST LAPSES AFTER TWO MONTHS. His managers still carry asks from August 1995, August 1996 and February
      1996. A request is about the month it was made in; after two months it lapses with nothing paid and no loyalty lost. */
   if (Array.isArray(biz.managerAsks) && biz.managerAsks.length && Number.isFinite(Number(S.year))) {
-    const nowIdx = Number(S.year) * 12 + (Number(S.month) || 1);
+    const nowIdx = monthIndex(S.year, S.month);
     const keep = [];
     let lapsed = 0;
     for (const a of biz.managerAsks) {
@@ -1306,7 +1305,7 @@ function moveText(biz, oldPlace, oldRent, unit, rent, book) {
    shop stays where the month it is showing traded from, and it takes the unit at the start of the next month, where the
    fold charges the rent. From then on the rent on the screen and the rent in the month are the same number. */
 const MOVE_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-function monthIndexOf(S) { return (Number(S.year) || 0) * 12 + (Number(S.month) || 0); }
+function monthIndexOf(S) { return monthIndex(S.year, S.month, { defaultYear: 0, defaultMonth: 0 }); }
 function monthLabelOf(idx) {
   const y = Math.floor((idx - 1) / 12);
   const m = ((idx - 1) % 12) + 1;
@@ -2371,7 +2370,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
 export function monthsInBusiness(S, biz) {
   if (!biz) return 0;
   const start = (Number(biz.foundedYear) || S.year) * 12 + (Number(biz.foundedMonth) || S.month);
-  const now = S.year * 12 + S.month;
+  const now = monthIndex(S.year, S.month, { defaultMonth: 0 });
   return Math.max(0, now - start);
 }
 export function consecutiveProfitableMonths(biz) {
@@ -2530,10 +2529,10 @@ export function closeBusiness(S, biz, reason, opts = {}) {
      with a plain-words cause (this is the miss-3 settlement path too
      — the record is removed from the portfolio below, but the flags
      and the journal line stay on the object, so fate can read them). */
-  if(!opts.viaSettlement&&(target.growth?.locations||[]).some(l=>l.site))return{ok:false,msg:'Merge separate site records before voluntary closure.',salvage:0};if(opts.viaSettlement){for(const l of target.growth?.locations||[]){if(!l.site)continue;equipmentLeaseClose(l.site,S.year*12+S.month);target.debtLocal=(target.debtLocal||0)+(l.site.debtLocal||0);l.site.debtLocal=0;target.staff.push(...l.site.staff);if(l.site.manager)target.staff.push({...l.site.manager.employee,wageLocal:l.site.manager.wage});target.retainedCash=(target.retainedCash||0)+((l.site.enterprise||l.site.tech).reserve||0);l.site.dead=true;}target.siteClosureArchive=structuredClone(target.growth?.locations?.filter(l=>l.site)||[]);}if(!opts.viaSettlement&&(target.familyCoOwners||[]).length)return{ok:false,msg:'Resolve family stakes before voluntary closure. Buy back shares in Money.',salvage:0};
+  if(!opts.viaSettlement&&(target.growth?.locations||[]).some(l=>l.site))return{ok:false,msg:'Merge separate site records before voluntary closure.',salvage:0};if(opts.viaSettlement){for(const l of target.growth?.locations||[]){if(!l.site)continue;equipmentLeaseClose(l.site,monthIndex(S.year, S.month, { defaultMonth: 0 }));target.debtLocal=(target.debtLocal||0)+(l.site.debtLocal||0);l.site.debtLocal=0;target.staff.push(...l.site.staff);if(l.site.manager)target.staff.push({...l.site.manager.employee,wageLocal:l.site.manager.wage});target.retainedCash=(target.retainedCash||0)+((l.site.enterprise||l.site.tech).reserve||0);l.site.dead=true;}target.siteClosureArchive=structuredClone(target.growth?.locations?.filter(l=>l.site)||[]);}if(!opts.viaSettlement&&(target.familyCoOwners||[]).length)return{ok:false,msg:'Resolve family stakes before voluntary closure. Buy back shares in Money.',salvage:0};
   if(!opts.viaSettlement&&(target.contracts?.orders||[]).some(o=>['backlog','working','late'].includes(o.status)))return{ok:false,msg:'Deliver or cancel customer contracts before closing.',salvage:0};
   for(const order of target.contracts?.orders||[]){if(!['backlog','working','late'].includes(order.status))continue;order.refunded=order.escrow;order.escrow=0;order.status='canceled_closure';target.debtLocal=(target.debtLocal||0)+order.penalty;}
-  equipmentLeaseClose(target,S.year*12+S.month);
+  equipmentLeaseClose(target,monthIndex(S.year, S.month, { defaultMonth: 0 }));
   target.dead = true;
   target.deathCause = reason;
   target.deadYear = S.year;

@@ -1,3 +1,4 @@
+import { monthIndex as monthIndexOfYearMonth, stateMonthIndex } from '../core/monthIndex.js';
 import{employeePerson}from './businessPeople.js';
 import{convertCurrency}from '../data/economy.js';
 /* ============================================================================
@@ -77,9 +78,7 @@ export const EMBEZZLEMENT_RECOVERY_FRACTION = 0.5;
 /* A manager quits on their own once loyalty falls this low. */
 export const MANAGER_QUIT_LOYALTY = 8;
 
-function monthIndex(S) {
-  return (Number(S.year) || 2026) * 12 + (Number(S.month) || 1);
-}
+const monthIndex = stateMonthIndex; /* one helper, core/monthIndex.js (Phase 5) */
 
 function esc(str) {
   return String(str ?? '')
@@ -124,7 +123,7 @@ export function normalizeManagerState(S, biz) {
      After two months it lapses and the queue is clean; the manager is not punished for a question that went unanswered
      while the player was elsewhere. */
   if (biz.managerAsks.length && S && Number.isFinite(Number(S.year))) {
-    const nowIdx = Number(S.year) * 12 + (Number(S.month) || 1);
+    const nowIdx = monthIndexOfYearMonth(S.year, S.month);
     const keep = [];
     const lapsed = [];
     for (const a of biz.managerAsks) {
@@ -795,7 +794,7 @@ export function managerSeveranceFor(S, biz) {
   const mgr = biz?.manager;
   if (!mgr) return { months: 0, amount: 0, source: '', note: '' };
   const start = (mgr.hiredYear ?? S.year) * 12 + (mgr.hiredMonth ?? S.month);
-  const now = S.year * 12 + S.month;
+  const now = monthIndexOfYearMonth(S.year, S.month, { defaultMonth: 0 });
   const years = Math.max(0, (now - start) / 12);
   const { severanceMonths, source, note } = noticeAndSeveranceFor(biz.country || S.country, years);
   const months = Math.max(1, severanceMonths);

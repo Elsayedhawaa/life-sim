@@ -1,4 +1,4 @@
-import {playerDepositValue} from '../systems/playerTenancy.js';
+import {playerDepositValue} from './playerDeposit.js';
 import { goalIsComplete } from '../systems/goalFacts.js';
 import { setPropertyValueLocal } from '../systems/propertyValue.js';
 import { setLandValueLocal } from '../data/megaRealEstate.js';
@@ -19,7 +19,7 @@ import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institution
 import { shapeForKind } from '../data/propertyShape.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { landValueNow } from '../data/megaRealEstate.js';
-import { plateFor } from '../ui/carDocuments.js';
+import { plateFor } from './carPlate.js';
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',

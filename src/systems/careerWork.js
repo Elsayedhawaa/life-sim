@@ -1,3 +1,4 @@
+import { stateMonthIndex } from '../core/monthIndex.js';
 /* ============================================================================
    World Life 2.0 — v2.18 W1 (§1): Career, Real — the player does the job.
    A pilot flies a real route; a doctor treats a real patient; a teacher
@@ -69,7 +70,7 @@ export function ensureCareerWork(S) {
   return S.career;
 }
 
-function monthIdx(S) { return (S.year || 2026) * 12 + (S.month || 1); }
+const monthIdx = stateMonthIndex; /* one helper, core/monthIndex.js (Phase 5) */
 
 /* Skill level for a track skill. A new skill starts at 45, plus 2 per
    year already spent in the track (cap 75) — experience counts, but the

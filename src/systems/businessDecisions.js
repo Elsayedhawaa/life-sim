@@ -1,3 +1,4 @@
+import { businessBookCurrency, setBookCurrency, getBookCurrency } from '../core/businessRecord.js';
 /* ============================================================================
    World Life 2.0 — Business Decisions (v2.14 W3: per-industry actions, §3)
    ONE new file. Per-industry decisions for the 55 venture types, each
@@ -267,14 +268,10 @@ function ensureDecisionState(S, biz) {
 function escHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-/* v560 - A SCREEN PRINTS IN THE BOOK ITS BUSINESS KEEPS, set once per screen (see businessOperations for the same rule). */
-let BOOK = null;
-function setBook(S, biz) {
-  BOOK = (biz && (biz.figuresCurrency || biz.country)) || (S && S.country) || null;
-  return BOOK;
-}
-function fmt(S, n) { return formatMoney(Math.round(n || 0), BOOK || (S && S.country)); }
-function nowIdx(S) { return businessMonthIndex(S); }
+/* v560 book rule, one owner in core/businessRecord.js (Phase 5): setBook sets the one BOOK, fmt reads it. */
+const setBook = setBookCurrency;
+function fmt(S, n) { return formatMoney(Math.round(n || 0), getBookCurrency() || (S && S.country)); }
+function nowIdx(S) { return businessMonthIndex(S); } /* one helper, core/monthIndex.js (Phase 5) */
 function rev(S, biz) { return Math.max(0, Number(biz.monthlyRev) || 0); }
 function costBase(S, biz) {
   /* v2.20 I2 — the old costBase was just biz.monthlyCost, which
