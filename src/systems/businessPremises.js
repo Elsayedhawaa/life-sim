@@ -2116,6 +2116,13 @@ function launchUnitForUncached(S, typeId, district = null, cityOverride = null, 
      THE CREW IS DERIVED, NOT TYPED: it is the roster launchOpeningRoster returns for the trade with no floor named (so nothing
      is trimmed), and the ceiling is the one the hire itself enforces (businessStaff.staffCeilingV829), so a new trade gets the
      right default without anyone remembering a number for it. */
+  /* Stability: a non-converged retail brief is a small shop. Where the country has no sourced/estimated
+     shop-volume rate, takings are the flat niche figure and do not grow with the floor, so sizing the
+     default unit for the six-head household roster forced a 180 m2 lease (India: 115,200 INR/month rent
+     on flat takings, margin -9.5%) for a three-head production crew. Same rule as the non-household
+     briefs: asked crew is the production crew, so the shop opens on the 45 m2 rung it can pay for.
+     Converged countries (egy/gbr/usa/deu) keep the household roster and floor. */
+  const smallRetailCrew = id === 'enterprise_retail' && (Number(niche) > 0 || itemsPerSqmPerDayFor(country).kind === 'unsourced');
   let crewV880 = 0;
   let pricedV880 = null;
   if (!launchCrewState.busy) {
@@ -2125,7 +2132,7 @@ function launchUnitForUncached(S, typeId, district = null, cityOverride = null, 
       try { const row = findVentureRow(S, id); if (row) pricedV880 = evaluateBusinessLaunch(S, row, 'full_time'); } catch (_e) { pricedV880 = null; }
       const r = launchOpeningRosterAskedV880(S, id, { country, mode: 'full_time',
         monthlyRev: pricedV880 ? pricedV880.revLocal : null, capitalInvested: pricedV880 ? pricedV880.capitalLocal : null });
-      crewV880 = (id === 'enterprise_retail' && Number(niche) > 0) ? 3 : (Array.isArray(r && r.roles) ? r.roles.length : 0); /* non-household retail brief crew is its production crew, not household roster */
+      crewV880 = smallRetailCrew ? 3 : (Array.isArray(r && r.roles) ? r.roles.length : 0);
     } catch (_e) { crewV880 = 0; } finally { launchCrewState.busy = false; }
   }
   const holdsCrewV880 = u => {
@@ -2135,7 +2142,7 @@ function launchUnitForUncached(S, typeId, district = null, cityOverride = null, 
     try {
       const r = launchOpeningRosterAskedV880(S, id, { areaM2: area, country, mode: 'full_time',
         monthlyRev: pricedV880 ? pricedV880.revLocal : null, capitalInvested: pricedV880 ? pricedV880.capitalLocal : null });
-      asked = (id === 'enterprise_retail' && Number(niche) > 0) ? 3 : (Array.isArray(r && r.roles) ? r.roles.length : 0);
+      asked = smallRetailCrew ? 3 : (Array.isArray(r && r.roles) ? r.roles.length : 0);
     } catch (_e) { asked = 0; }
     if (!(asked > 0)) return false;
     return staffCeilingV829({ typeId: id, premises: { kind: 'rented', areaM2: area } }) >= asked;

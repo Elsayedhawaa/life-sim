@@ -5,6 +5,7 @@
    modelled from their own policy rate by the formula below, labelled estimate, no empirical source.
    Estimates and proxy choices are explicit game design. No provenance is printed to the player. */
 import { POLICY_RATE_ANCHORS } from './worldEvents.js';
+import { unknownCountryStrict, warnUnknownCountryOnce } from './countries.js';
 
 export const RESIDENTIAL_YIELD_ANCHORS = {
   "gbr": [
@@ -312,7 +313,13 @@ for (const country of MODELLED_YIELD_COUNTRIES) {
 
 export function residentialYieldFor(country, year) {
   const rows = RESIDENTIAL_YIELD_ANCHORS[country];
-  if (!rows) return { pct: 6, kind: 'estimate', reason: 'Unknown country fallback', source: null };
+  if (!rows) {
+    /* Stability: an unknown country is not a flat 6% yield. Strict outside
+       the browser like every sibling lookup; in play warn once and label it. */
+    if (unknownCountryStrict()) throw new Error(`residentialYieldFor: no yield row for country code "${country}". A flat 6% would price the wrong market and hide the mistake.`);
+    warnUnknownCountryOnce(String(country || ''), `residentialYieldFor: no yield row for country code "${country}": showing a flat 6% estimate so play keeps running, but this is a bug.`);
+    return { pct: 6, kind: 'estimate', reason: 'Unknown country fallback (warned)', source: null };
+  }
   const y = Number(year) || rows[0].year;
   if (y <= rows[0].year) return { ...rows[0], extrapolated: y < rows[0].year };
   if (y >= rows.at(-1).year) return { ...rows.at(-1), extrapolated: y > rows.at(-1).year };
