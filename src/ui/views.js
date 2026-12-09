@@ -1,4 +1,4 @@
-import { swissWageFeeLocal } from '../data/consultationFees.js';
+import { swissProcedureFeeLocal } from '../data/consultationFees.js';
 import { cardsOnOffer, cardTierHeader } from '../data/cardEra.js';
 import { creditScore, familyNameCreditPoints, familyNameInterviewPoints } from '../systems/familyName.js';
 import { holdsDegree } from '../systems/qualifications.js';
@@ -7416,10 +7416,10 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
         const offered = ALL_SURGERIES.filter((sg,i,all)=>sg.id!=='ivf_icsi_cycle'&&all.findIndex(x=>x.id===sg.id)===i&&surgeryOnOffer(S, sg));
         const notYet = offered.filter(sg => surgeryEligibility(S,sg).reason === 'No matching active condition for this procedure.');
         const shown = offered.filter(sg => !notYet.includes(sg));
-        const feeOf = sg => (S.country === 'che' && sg.id === 'rhinoplasty' ? swissWageFeeLocal(S.year, 'rhinoplasty') : eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year));
+        const feeOf = sg => (S.country === 'che' ? swissProcedureFeeLocal(sg, S.year) : eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year));
         return (notYet.length ? `<details style="margin:8px 0"><summary>Operations a doctor books once the cause is found (${notYet.length})</summary>${notYet.map(sg => `<div class="muted" style="padding:3px 0">${esc(surgeryLabel(sg))} · about ${esc(aboutMoney(feeOf(sg), S.country))} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}</div>`).join('')}</details>` : '') + shown.map(sg => {
         const eligibility=surgeryEligibility(S,sg);
-        const cost = (S.country === 'che' && sg.id === 'rhinoplasty' ? swissWageFeeLocal(S.year, 'rhinoplasty') : eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year));
+        const cost = (S.country === 'che' ? swissProcedureFeeLocal(sg, S.year) : eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year));
         return `
           <div class="item-row" style="flex-wrap:wrap">
             <div class="item-row-main" style="min-width:180px;flex:1">
