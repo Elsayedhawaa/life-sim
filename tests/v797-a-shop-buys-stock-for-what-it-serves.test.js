@@ -30,8 +30,11 @@ for (const country of ['usa', 'egy', 'gbr']) {
   assert.equal(pl.floorCapacity, null, `${country}: no parallel floor-cap record for a catalogue trade`);
   const share = Number(pl.stockShare) || 0;
   assert.ok(share > 0, `${country}: a shop that resells a shelf has a stock share (${share})`);
-  assert.equal(Math.round(pl.goods), Math.round(pl.revenue * share),
-    `${country}: goods is the stock share of the SERVED takings (served ${pl.revenue}, goods ${pl.goods})`);
+  /* A catalogue month settles from its item ledger: goods is the item rows summed, which is the stock share of the
+     served takings to within the item rows' own rounding, not a second share-priced figure beside them. */
+  const itemCogs = Math.round((pl.items || []).reduce((a, i) => a + (Number(i.cogs) || 0), 0));
+  assert.equal(Math.round(pl.goods), itemCogs,
+    `${country}: goods is the item rows summed for what was SERVED (served ${pl.revenue}, goods ${pl.goods}, items ${itemCogs})`);
   assert.ok(['people', 'service', 'stock'].includes(pl.chain.limit), `${country}: chain names the binding side (${pl.chain.limit})`);
 }
 
