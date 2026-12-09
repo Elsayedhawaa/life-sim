@@ -683,7 +683,7 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
         <!-- LEFT PANEL: GOLD-FOIL EMBOSSED NATIONAL E-PASSPORT COVER -->
         <div style="background:${x};color:#E8C872;padding:14px 12px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;border-right:2px solid rgba(0,0,0,0.28)">
           <div>
-            <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;opacity:0.9">PASSPORT \xB7 \u062C\u0648\u0627\u0632 \u0633\u0641\u0631</div>
+            <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;opacity:0.9">${$.arabicTitle?"PASSPORT \xB7 \u062C\u0648\u0627\u0632 \u0633\u0641\u0631":"PASSPORT"}</div>
             ${$.arabicTitle?`<div style="font-size:0.74rem;font-weight:700;margin-top:2px">${Ta($.arabicTitle)}</div>`:""}
             <div style="font-size:0.76rem;font-weight:800;letter-spacing:0.06em;margin-top:2px;color:#F8E6B0">${Ta(M.name.toUpperCase())}</div>
           </div>
@@ -723,8 +723,8 @@ ${c.name} is the cheaper trip${i.days!==l.days?`, and ${i.days<l.days?i.name:l.n
               </div>
 
               <div class="ps-datagrid" style="display:grid;grid-template-columns:repeat(3, minmax(110px, 1fr));gap:6px 12px;flex:1">
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">SURNAME / \u0627\u0644\u0644\u0642\u0628</span><strong style="font-size:0.82rem">${Ta((e.player.familyName||"").toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">GIVEN NAMES / \u0627\u0644\u0627\u0633\u0645</span><strong style="font-size:0.82rem">${Ta((e.player.firstName||"").toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">${$.arabicTitle?"SURNAME / \u0627\u0644\u0644\u0642\u0628":"SURNAME"}</span><strong style="font-size:0.82rem">${Ta((e.player.familyName||"").toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">${$.arabicTitle?"GIVEN NAMES / \u0627\u0644\u0627\u0633\u0645":"GIVEN NAMES"}</span><strong style="font-size:0.82rem">${Ta((e.player.firstName||"").toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong style="font-size:0.82rem">${Ta(M.adjective.toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE &amp; PLACE OF BIRTH</span><strong class="figs" style="font-size:0.78rem">${Ta(Kk(e))} \xB7 ${Ta(e.homeCity.toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE OF ISSUE / EXPIRY</span><strong class="figs" style="font-size:0.78rem${N?";color:#B42318":""}">${b.issuedYear||"n/a"} \u2192 ${b.expiresYear||"n/a"}</strong></div>
