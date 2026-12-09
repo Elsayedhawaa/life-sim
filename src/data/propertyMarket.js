@@ -738,7 +738,7 @@ const CITY_SHOP = {
      districts: Heliopolis 600, Nasr City 483, Mohandessin 648, Sheikh Zayed 1,200, Fifth Settlement 2,000.
      ASKING PRICES, NOT COMPLETED DEALS, and the figure is monthly. https://truhausegypt.com/en/journal/office-clinic-shop-prices-cairo-giza-alexandria-2026 */
   'new cairo': { country: 'egy', salePerSqm: 229900, rentPerSqmMonth: 1286, source: 'Truhaus, 235 New Cairo shop rent adverts, Property Finder Egypt, 19 Nov 2026, median asking rent 1,286 EGP a sq m a month', date: '2026-11-19' },
-  cairo: { country: 'egy', salePerSqm: 140000, rentPerSqmMonth: 1017, source: 'ejarat.com price index, Cairo governorate median asking rent 1,017 EGP a sq m a month, median of 495 live ads', date: '2026-11-21' },
+  cairo: { country: 'egy', salePerSqm: 229900, rentPerSqmMonth: 1017, source: 'ejarat.com price index, Cairo governorate median asking rent 1,017 EGP a sq m a month, median of 495 live ads', date: '2026-11-21' },
   alexandria: { country: 'egy', salePerSqm: 90000, rentPerSqmMonth: 459, source: 'Truhaus, 124 Alexandria shop rent adverts, Property Finder Egypt, 19 Nov 2026, median asking rent 459 EGP a sq m a month', date: '2026-11-19' },
   /* THE UK ROW IS A LISTING MEDIAN, NOT A PRIME PITCH. Boxpod Rent Index, December 2026: the median asking rent on whole
      units that carry both a rent and a size, from 1,554 UK shop listings. Manchester GBP 20.15 a sq ft a year from 153
