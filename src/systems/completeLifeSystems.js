@@ -1,5 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
-import { swissWageFeeLocal } from '../data/consultationFees.js';
+import { swissProcedureFeeLocal } from '../data/consultationFees.js';
 import { specQuote, repriceInProgress, CONTRACTORS } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
@@ -1538,7 +1538,7 @@ export function undergoSurgeryOrFertility(S, kind, id) {
     const surg = ALL_SURGERIES.find(s => s.id === id);
     if (!surg) return { ok: false, msg: 'Procedure not found.' };
     const eligible=surgeryEligibility(S,surg);if(!eligible.ok)return {ok:false,msg:eligible.reason};
-    const cost = (S.country === 'che' && surg.id === 'rhinoplasty' ? swissWageFeeLocal(S.year, 'rhinoplasty') : eraLocalCost(Math.round(convertCurrency((surg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year));
+    const cost = (S.country === 'che' ? swissProcedureFeeLocal(surg, S.year) : eraLocalCost(Math.round(convertCurrency((surg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year));
     if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${surg.label}.` };
 
     walletMove(S, -cost, `Surgical procedure: ${surg.label}`, 'medical');

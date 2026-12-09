@@ -132,6 +132,7 @@ export function publicConsultationFeeLocal(countryId, year) {
 
 /* What the card says about where the figure comes from. */
 export function consultationBasis(countryId, year) {
+  if (countryId === 'che') return 'estimated consultation fee: Swiss mid wage for the year x documented multiplier (public 0.02, private 0.035 of a month\'s mid wage); no sourced fee for this country';
   const anchors = CONSULTATION_ANCHORS[countryId];
   if (!anchors) return null;
   if (anchors[anchors.length - 1].kind === 'estimate') {
@@ -157,4 +158,14 @@ export const SWISS_FEE_MULTIPLIERS = { publicConsultation: 0.02, privateConsulta
 export function swissWageFeeLocal(year, kind) {
   const monthlyMidWage = (COUNTRIES.che.annualSalaryTiers2026.mid / 12) * wageFactor('che', year);
   return Math.round(monthlyMidWage * SWISS_FEE_MULTIPLIERS[kind]);
+}
+
+/* Whole Swiss procedure list on the same wage scale: each procedure's
+   multiplier is rhinoplasty's 1.2 months of mid wage scaled by its catalogue
+   base cost relative to rhinoplasty's, so ordering across the list is the
+   catalogue's own ordering and every figure falls out of the wage model. */
+export function swissProcedureFeeLocal(surg, year) {
+  const monthlyMidWage = (COUNTRIES.che.annualSalaryTiers2026.mid / 12) * wageFactor('che', year);
+  const multiplier = SWISS_FEE_MULTIPLIERS.rhinoplasty * ((Number(surg && surg.baseCostEGP) || 35000) / 55000);
+  return Math.round(monthlyMidWage * multiplier);
 }
