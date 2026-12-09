@@ -2271,7 +2271,12 @@ function launchDryRunUncached(S, bp, extra = {}) {
        steps, the standing-order shelf, then forecastSteadyMonth. The district rows and the forecast quote built their own on the
        shop as created and landed on a different number for the same shop (42,508 against 52,214 in Egypt on the v668 fixture).
        The recipe is steadyMonthForLaunch now, and both readers call it, so there is nothing left to disagree. */
-    steady = steadyMonthForLaunch(copy, biz);
+    /* Two builds by ruling, written here so it is not rediscovered as a fault: the first month above is
+       measured with the real shelf, this steady month leaves the shelf out and is built on a press copy
+       with no measured shelf, so it stays the forecast v668 pins. */
+    const pressCopy = freshCopy();
+    const pressBiz = press(pressCopy, 0);
+    steady = pressBiz ? steadyMonthForLaunch(pressCopy, pressBiz) : steadyMonthForLaunch(copy, biz);
   }
   /* THE FIRST MONTH, settled the way the game settles it: the next month, on the shop the press just built, with the world's
      own revenue multiplier. This is the figure the card prints as the first month and the figure the press charges for. */
