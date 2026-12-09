@@ -167,7 +167,7 @@ import {
 import { countryInSentence, generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal, relationLabelText } from '../systems/soulEngine.js';
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
-import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
+import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, syncEmployerBenefits, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { permitRenewalQuote, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor } from '../systems/visaMigrationEngine.js';
@@ -7360,6 +7360,12 @@ export function renderMedicineCabinetHtml(S) {
 }
 
 export function renderMedicalAndSurgeriesSubtabHtml(S) {
+  /* One cover truth on this screen: re-derive the ONE flag
+     (S.medical.healthInsurance, private policy or confirmed job cover)
+     from the current job and country before anything reads it, so the
+     header label, the sentence under it and the treatment charge can
+     never disagree on a stale save or after a move. */
+  syncEmployerBenefits(S);
   /* The engine refuses a fertility cycle for anyone without a living spouse of the opposite sex who lives in the country, so
      the clinic buttons are disabled and say why instead of taking the press and refusing it. Same test as undergoSurgeryOrFertility. */
   const ivfPartner = (S.relations.spouseIds || []).map(pid => S.people[pid]).find(p => p?.alive && p.residenceCountry === S.country && p.gender !== S.player.gender);
@@ -7372,7 +7378,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
       </div>
       ${renderMedicineCabinetHtml(S) /* W358: the cabinet is the one place a condition is named on this card. */}
       <div class="muted ui-note-xs ui-mb-2">Fitness: <strong>${Math.round(S.skills?.fitness || 50)}/100</strong>, staying fit slows how fast your health falls after 50. Last full checkup: <strong>${S.medical.lastCheckupYear ? esc(String(S.medical.lastCheckupYear)) : 'never'}</strong>, regular checkups catch serious illness earlier, when it is easier to treat.</div>
-      ${(() => { const cov = (S.career?.employed && S.career?.job) ? employerHealthCover(S) : null; const has = !!(S.medical.healthInsurance || S.insurance?.employerHealth); const staff = staffTreatmentEligible(S); return `<div class="muted ui-note-xs ui-mb-2">Health cover: <strong>${S.insurance?.health ? 'Private policy (you pay for it)' : cov?.covered ? esc(cov.label) : cov ? 'No cover from this job' : 'None'}</strong>, ${has ? 'your cover cuts treatment bills (a private policy cuts private treatment to about a quarter; an employer plan cuts it by about 45%).' : 'no cover, a serious illness is charged in full and can wipe out your savings.'}${staff ? ' Staff treatment at your own hospital cuts your own private treatment to about a quarter. The prices above already include that.' : ''}</div>`; })()}
+      ${(() => { const cov = (S.career?.employed && S.career?.job) ? employerHealthCover(S) : null; const has = !!S.medical.healthInsurance; const staff = staffTreatmentEligible(S); const minor = S.player.age < 18; return `<div class="muted ui-note-xs ui-mb-2">Health cover: <strong>${S.insurance?.health ? 'Private policy (you pay for it)' : cov?.covered ? esc(cov.label) : cov ? 'No cover from this job' : 'None'}</strong>, ${has ? 'your cover cuts treatment bills (a private policy cuts private treatment to about a quarter; an employer plan cuts it by about 45%).' : minor ? 'checkups, lab tests and prescriptions are free while you are under 18, but with no cover a serious illness is charged in full and can wipe out your savings.' : 'no cover, a serious illness is charged in full and can wipe out your savings.'}${staff ? ' Staff treatment at your own hospital cuts your own private treatment to about a quarter. The prices above already include that.' : ''}</div>`; })()}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px">
         ${['gym', 'jog'].map(id => { const av = activityAvailability(S, id); return `<button class="btn btn-sm habit-btn" data-action="do-activity" data-id="${id}" ${av.ok ? '' : 'disabled'}>${id === 'gym' ? 'Hit the Gym (+fitness)' : 'Go for a Run (+fitness)'}${av.ok ? '' : lockReason(av.reason, '')}</button>`; }).join('')}
       </div>
@@ -7387,7 +7393,10 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
           const fee=S.player.age<18?0:Math.max(x.kind==='test'?8:5,Math.round(convertCurrency(((x.kind==='test'?x.costEGP:x.monthlyEGP)||450)/50,'usa',S.country,S.year)));
           const used=S.medical.servicePeriods?.[`${x.kind}_${x.id}`]===S.year*12+S.month;
           const reason=used?'Completed this month':S.money.cash<fee?'Not enough cash':'';
-          return `<div><button class="btn btn-sm" data-action="med-diag" data-kind="${x.kind}" data-id="${x.id}" ${reason?'disabled':''}>${x.kind==='med'?'Rx: ':''}${esc(x.label)} · ${fee?esc(formatMoney(fee,S.country)):'Covered'}</button>${reason?lockReason(reason):''}</div>`;
+          /* A zero fee here is the under-18 rule (the engine charges a
+             minor nothing for a test or a prescription), not insurance
+             cover, so the button says which one it is. */
+          return `<div><button class="btn btn-sm" data-action="med-diag" data-kind="${x.kind}" data-id="${x.id}" ${reason?'disabled':''}>${x.kind==='med'?'Rx: ':''}${esc(x.label)} · ${S.player.age<18?'Free under 18':esc(formatMoney(fee,S.country))}</button>${reason?lockReason(reason):''}</div>`;
         }).join('')}
       </div></details>
     </div>
