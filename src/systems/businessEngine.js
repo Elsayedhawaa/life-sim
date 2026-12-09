@@ -2228,6 +2228,9 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
        already a real computed figure: the seeding floor (25% of
        takings, meant for degenerate v1 rows) must not override it. */
     labourPriced: !!VENTURE_LABOUR_SHARE[bp.id],
+    /* Route (b), decided 9 Dec 2026: a NEW shop buys and carries its shelf at current catalogue costs.
+       Businesses opened before this carry no flag and keep legacy costs, so existing saves do not move. */
+    goodsV653: true,
     capitalInvested: ev.capitalLocal,
     totalCapitalIn: ev.capitalLocal, /* v2.17 W2: everything ever put in (grows on expand) */
     repeatRate: 0.5,

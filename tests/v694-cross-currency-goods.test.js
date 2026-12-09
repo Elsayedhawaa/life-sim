@@ -10,12 +10,12 @@ import { shelfCosts } from '../src/systems/businessCatalog.js';
    price what the shop BUYS - the opening order, a hand order, the shop's standing order and the shelf's fallback unit cost -
    read localPrice0 with the trade's typeId and no business, so the conversion stopped at the HOUSEHOLD's country. For a shop
    whose money is not the household's those are different money, and the goods line came out in the wrong one:
-     a British cafe kept by an Egyptian player, months 4 to 7: goods share of takings 0.235, 1.082, 3.424, 3.520
+     a British cafe kept by an Egyptian player, months 4 to 7: goods share of takings 0.382, 1.082, 3.424, 3.520
      an Egyptian cafe kept by a British player, the same months:        0.237, 0.080, 0.028, 0.017
-   against a reference 0.235 for the same cafe in a household of its own country: the item rows summed, at the legacy
-   unit costs the shelf is bought and carried at. The catalogue's current-cost share is 0.382 (w472 pins it: cogs 2,439
-   on revenue 6,381), but that is not what this shop pays for its stock, so booking it made the month contradict its own
-   item rows (items 8,332, goods line 13,523). The first overstates goods 15 times over
+   against a reference 0.382 for the same cafe in a household of its own country: the item rows summed, at the current
+   catalogue unit costs a new shop buys and carries its shelf at (route (b), decided 9 Dec 2026; existing saves keep
+   legacy costs). The catalogue's current-cost share is 0.382 (w472 pins it: cogs 2,439 on revenue 6,381), and the
+   goods line is the item rows summed, so the month no longer contradicts its own ledger. The first overstates goods 15 times over
    and the second charges almost nothing for them, and both read a plausible-looking month on the screen.
    THE ASSERTION IS THE ONE THAT MATTERS TO A PLAYER: a shop's stock costs it the same and its goods take the same share of
    its takings whichever country its owner happens to live in. The month after the shop's own standing order lands is the one
@@ -42,8 +42,8 @@ const egAbroad = shop('egy', 'gbr');
 const pct = v => (v * 100).toFixed(1) + '%';
 
 /* the reference: a cafe in a household of its own country, and its goods line is its item rows summed */
-for (const r of ukHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.235) < 0.02, 'gbr cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
-for (const r of egHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.235) < 0.02, 'egy cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
+for (const r of ukHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.382) < 0.02, 'gbr cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
+for (const r of egHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.382) < 0.02, 'egy cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
 for (const rows of [ukHome.rows, ukAbroad.rows, egHome.rows, egAbroad.rows]) {
   for (const r of rows) assert.equal(r.goods, r.itemCogs, 'month ' + r.m + ': goods line ' + r.goods + ' is the item rows summed ' + r.itemCogs);
 }
