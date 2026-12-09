@@ -9,5 +9,7 @@ const u = listCommercialPremises(S, 'Cairo', 'egy', 'egy', null, 'Nasr City').fi
 assert.ok(u, 'Nasr City 45m2 shop exists');
 assert.equal(u.rentPerSqm, 38, `610 era-scaled: ${u.rentPerSqm}`);
 assert.equal(u.monthlyRentLocal, u.rentPerSqm * 45, `quoted rent ${u.monthlyRentLocal}`);
-assert.match(u.rentBasis, /2026 asking rent, scaled to this year/, u.rentBasis);
+assert.match(u.rentBasis, /\. The source figure is a 2026 asking rent, scaled to this year by the general price index$/, u.rentBasis);
+const st = listCommercialPremises({ ...S, country:'deu', city:'Stuttgart' }, 'Stuttgart', 'deu', 'deu', null, null).find(x => x.typeKind==='shop' && x.areaM2===45);
+assert.ok(st && /^BASELINE ESTIMATE/.test(st.rentBasis) && !/2026 asking rent/.test(st.rentBasis), 'baseline row carries no source-figure note: ' + (st && st.rentBasis));
 console.log('PASS shop-rent-era-label', u.monthlyRentLocal, u.rentBasis);
