@@ -417,7 +417,7 @@ export const FINISHING_TIERS = [
   },
   {
     "id": "ultra_super_lux",
-    "label": "Super Lux (Herringbone Parquet, Marble & Central AC)",
+    "label": "Ultra Super Lux (Herringbone Parquet, Marble & Central AC)",
     "labelIntl": "Luxury Finish (Parquet, Marble & Central AC)",
     "costMult": 1.38,
     "hap": 9,
@@ -1356,7 +1356,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "schools",
         "hospital"
       ],
-      "tag": "El Gouna's town living brought to West Cairo."
+      "tag": "This brings El Gouna's town living to West Cairo."
     },
     {
       "id": "egy_makadi",
@@ -8248,7 +8248,7 @@ export const ROOM_FURNITURE_CATALOG = {
           "usa": 4500,
           "sau": 10000
         },
-        "desc": "Commissioned pieces by world-renowned designers. ."
+        "desc": "Commissioned pieces by world-renowned designers."
       }
     ]
   },

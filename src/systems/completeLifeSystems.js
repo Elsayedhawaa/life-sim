@@ -3081,7 +3081,7 @@ export function customizePlayerAppearance(S, field, rawVal) {
       app.tailored = true;
       S.player.vitals.looks = clamp((S.player.vitals.looks || 65) + 4);
       S.skills.charisma = clamp((S.skills.charisma || 45) + 3);
-      return { ok: true, msg: 'Tailored clothes made to measure.' };
+      return { ok: true, msg: 'Tailored clothes made to measure (+4 Looks, +3 Charisma).' };
     }
   }
   app[field] = numVal;
