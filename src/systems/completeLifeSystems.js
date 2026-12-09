@@ -1,4 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
+import { SCHOLARSHIPS } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
 import { specQuote, repriceInProgress, CONTRACTORS } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
@@ -2557,6 +2558,16 @@ export function postgradParentsCanPay(S, tier) {
   if (!S?.player || S.player.age > 30) return false;
   return familyCoversTuition(S, postgradFee(S, tier), S.country);
 }
+/* A won postgraduate (or any-stage) award pays the postgrad fee in full.
+   One award, one programme: it is spent on enrolment. */
+export function postgradScholarshipAward(S) {
+  const held = S?.education?.awardedScholarship;
+  if (!held || !['full','partial'].includes(held.coverage)) return null;
+  const sch = SCHOLARSHIPS.find(x => x.id === held.schId);
+  if (!sch || sch.level === 'undergrad') return null;
+  if (sch.country !== 'eu' && sch.country !== S.country) return null;
+  return sch;
+}
 export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'cash') {
   ensureExtendedState(S);
   if(S.pendingRelocation)return {ok:false,msg:'Finish your pending move first.'};
@@ -2575,7 +2586,17 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   const usdFee = isDoc ? 8500 : 6200;
   const feeLocal = Math.round(convertCurrency(usdFee, 'usa', S.country, S.year));
   let paidBy = 'you';
-  if (funding === 'family') {
+  if (funding === 'scholarship') {
+    const award = postgradScholarshipAward(S);
+    if (!award) return { ok: false, msg: 'No postgraduate scholarship award held. Apply under Scholarships first.' };
+    if (award.coverage === 'partial') {
+      const rest = Math.round(feeLocal / 2);
+      if (S.money.cash < rest) return { ok: false, msg: `Your ${award.name} pays half. You still need ${formatMoney(rest, S.country)}.` };
+      walletMove(S, -rest, `Postgraduate enrollment: ${label}`, 'career');
+      paidBy = award.name + ' and you';
+    } else paidBy = award.name;
+    S.education.awardedScholarship = null;
+  } else if (funding === 'family') {
     if (!postgradParentsCanPay(S, tier)) return { ok: false, msg: S.player.age > 30 ? 'Your parents no longer pay for study after age 30.' : 'Your parents cannot cover this tuition from their funds.' };
     if (!chargeLivingParents(S, feeLocal)) return { ok: false, msg: 'Your parents cannot cover this tuition from their funds.' };
     paidBy = 'your parents';

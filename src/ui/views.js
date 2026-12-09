@@ -234,6 +234,7 @@ import {
   furnishingOptions,
   postgradFee,
   postgradParentsCanPay,
+  postgradScholarshipAward,
   remittanceChannelsFor,
   vacationFor,
   shopItemPriceLocal,
@@ -504,11 +505,11 @@ function pickDynamicBannerRaw(S, section = 'life', sub = '') {
       return gulfPool[rot % gulfPool.length];
     }
     if (c === 'che') {
-      const chPool = ['switzerland_alps_lake_ink.jpg', 'switzerland_alps_lake_ink.jpg', 'autumn_park_boulevard_ink.jpg', 'uni_campus_courtyard_ink.jpg'];
+      const chPool = ['switzerland_alps_lake_ink.jpg', 'switzerland_alps_lake_ink.jpg', 'winter_city_ink.jpg', 'era_vintage_street_ink.jpg'];
       return chPool[rot % chPool.length];
     }
     if (c === 'swe') {
-      const sePool = ['sweden_stockholm_archipelago_ink.jpg', 'sweden_stockholm_archipelago_ink.jpg', 'autumn_park_boulevard_ink.jpg', 'uni_campus_courtyard_ink.jpg'];
+      const sePool = ['sweden_stockholm_archipelago_ink.jpg', 'sweden_stockholm_archipelago_ink.jpg', 'winter_city_ink.jpg', 'era_vintage_street_ink.jpg'];
       return sePool[rot % sePool.length];
     }
     if (c === 'tur') {
@@ -3042,7 +3043,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
      above the list instead of on every unaffordable row. */
   const affordPaths = (unis.map(u => universityAffordability(S, u)).find(a => a.paths.length) || { paths: [] }).paths;
 
-  const scholarshipRows = SCHOLARSHIPS.filter(sch=>sch.level!=='postgrad'&&(sch.country===S.country||sch.country==='eu')).map(sch => {
+  const scholarshipRows = SCHOLARSHIPS.filter(sch=>(edu.degrees.length?sch.level!=='undergrad':sch.level!=='postgrad')&&(sch.country===S.country||sch.country==='eu')).map(sch => {
     const app = (edu.scholarships || []).find(a => a.id === sch.id&&(a.status==='awarded'||a.year===S.year));
     const lock = scholarshipLockReason(S, sch);
     const bars = [`GPA ${sch.requiresGPA} (about ${sch.minScore}%)`, sch.requiresIELTS ? `IELTS ${sch.requiresIELTS}` : null, sch.requiresGerman ? 'German B1+' : null, sch.requiresFrench ? 'French B1+' : null, sch.requiresWork ? `${sch.requiresWork} yrs work` : null, sch.requiresLeadership ? 'Leadership' : null, sch.level === 'postgrad' ? 'Needs a degree' : sch.level === 'undergrad' ? 'Before first degree' : 'Any stage'].filter(Boolean).join(' · ');
@@ -3143,9 +3144,9 @@ export function renderEducationTabHtml(S, uiState = {}) {
 
 
 
-    ${!edu.degrees.length?`    <details class="card edu-section" ><summary>Scholarships</summary>
-      <p class="muted">Tuition awards <span title="Eligibility and outcomes are estimates." aria-label="Information">ⓘ</span></p>
-      ${scholarshipRows||'<p class="muted">No undergraduate scholarship route is covered in this country yet. Postgraduate awards are not offered here yet.</p>'}
+    ${age>=17?`    <details class="card edu-section" ><summary>Scholarships</summary>
+      <p class="muted">${edu.degrees.length?'Postgraduate awards pay the master’s or doctorate fee in full.':'Tuition awards pay university tuition in full.'}</p>
+      ${scholarshipRows||'<p class="muted">No scholarship route is covered in this country yet.</p>'}
     </details>`:''}
 
     ${edu.university?`    <details class="card edu-section" ><summary>Internships</summary>
@@ -3153,7 +3154,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       ${internshipRows}
     </details>`:''}
 
-    <details class="card edu-section"><summary>Languages &amp; professional licences</summary>${renderEduAndLicensingHtml(S)}</details>
+    <details class="card edu-section" ${edu.degrees.length?'open':''}><summary>${edu.degrees.length?'Postgraduate study, languages &amp; licences':'Languages &amp; professional licences'}</summary>${renderEduAndLicensingHtml(S)}</details>
     </div>
   `;
 }
@@ -3831,6 +3832,7 @@ function renderEduAndLicensingHtml(S) {
           ${(!S.postgrad?.active&&!S.education.university)?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))&&postgradParentsCanPay(S,tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="family">Parents pay: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))}</button>`).join(''):''}
           ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))} at 6%, 60 payments after you finish</button>`).join(''):''}
           `}
+          ${(!S.postgrad?.active&&!S.education.university&&postgradScholarshipAward(S))?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))).map(tr=>`<button class="btn btn-sm btn-primary" data-action="enroll-postgrad" data-tier="${tr}" data-funding="scholarship">${esc(postgradScholarshipAward(S).name)} pays: ${tr==='masters_mba'?'master’s':'doctorate'}</button>`).join(''):''}
           <p class="muted">Tuition is paid once, by you or your parents. Completing gives a pay bonus.</p>
         </div>
       ` : ''}

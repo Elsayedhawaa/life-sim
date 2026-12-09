@@ -688,14 +688,14 @@ export function hasCertifiedEnglish(S) {
 export function scholarshipLockReason(S, sch) {
   const edu = S.education;
   if (S.player.age < 17) return 'Apply from age 17';
-  if(sch.level==='postgrad')return 'Postgraduate award funding is not covered yet';
+  if (sch.availableFrom && S.year < sch.availableFrom) return 'Not available until ' + sch.availableFrom;
   if(sch.country!=='eu'&&sch.country!==S.country)return 'Study-country scholarship, not available in your current country';
   if (sch.level === 'postgrad' && edu.degrees.length === 0) return 'Needs a degree';
   if (sch.level === 'undergrad' && edu.degrees.length > 0) return 'For students before their first degree';
   if (sch.level === 'undergrad' && !['graduated_high', 'completed', 'university'].includes(edu.stage)) {
     return 'Needs your secondary exam results first';
   }
-  const bestScore = sch.level === 'postgrad'
+  const bestScore = (sch.level === 'postgrad' || edu.degrees.length > 0)
     ? Math.round(edu.academicSkill || 0)
     : (edu.highSchoolScore ?? Math.round(edu.academicSkill || 0));
   if (bestScore < sch.minScore) return `Needs ${sch.minScore}% (about GPA ${sch.requiresGPA}), yours is about ${bestScore}%`;
@@ -742,9 +742,10 @@ function cheapestPublicUniversity(S) {
   return pubs.slice().sort((a, b) => (a.annualTuition2026 || 0) - (b.annualTuition2026 || 0))[0];
 }
 
+export function scholarshipPctOf(sch){return sch?.coverage==='full'?1:sch?.coverage==='partial'?0.5:0;}
 function playerHasFullScholarship(S, uni) {
   const edu = S.education;
-  if (!edu.awardedScholarship || edu.awardedScholarship.coverage !== 'full') return null;
+  if (!edu.awardedScholarship || !scholarshipPctOf(edu.awardedScholarship)) return null;
   const award=SCHOLARSHIPS.find(x=>x.id===edu.awardedScholarship.schId);if(award?.level==='postgrad')return null;
   if(award&&award.country!=='eu'&&award.country!==uni.country)return null;
   const req = edu.awardedScholarship.reqUni;
@@ -758,13 +759,15 @@ function playerHasFullScholarship(S, uni) {
    or scholarship pays), 'you-can-start' (you can pay the first year
    yourself, but nobody covers the years after), 'cannot'. */
 export function universityAffordability(S, uni,majorId=null) {
+  const edu=S.education;
   const annualTuition = annualUniversityBudget(S,uni,majorId);
   const cash = S.money.cash || 0;
   const sch = playerHasFullScholarship(S, uni);
   if (sch) {
+    const pct=scholarshipPctOf(edu.awardedScholarship);
     return {
-      annualTuition, status: 'covered', short: 'scholarship pays it in full',
-      line: `Your ${sch.name} pays the tuition in full. You can afford this.`,
+      annualTuition, status: pct>=1?'covered':'you-can-start', short: pct>=1?'scholarship pays it in full':'scholarship pays half',
+      line: pct>=1?`Your ${sch.name} pays the tuition in full. You can afford this.`:`Your ${sch.name} pays half the tuition. You still need ${formatMoney(Math.round(annualTuition/2), S.country)} a year.`,
       paths: []
     };
   }
@@ -1043,10 +1046,10 @@ export function applyScholarship(S, schId) {
   edu.scholarships.push({ id: schId, status: won ? 'awarded' : 'rejected', year: S.year });
   if (won) {
     edu.awardedScholarship = { schId, coverage: sch.coverage, reqUni: sch.reqUni || null };
-    if(edu.university&&sch.level!=='postgrad'&&playerHasFullScholarship(S,edu.university)){edu.university.fundingSource='scholarship';edu.university.scholarshipPct=1;edu.awardedScholarship=null;}
+    if(edu.university&&sch.level!=='postgrad'&&playerHasFullScholarship(S,edu.university)){edu.university.fundingSource='scholarship';edu.university.scholarshipPct=scholarshipPctOf(sch);edu.awardedScholarship=null;}
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
-    recordJournal(S, `You WON the ${sch.name}, full funding!`, 'milestone');
-    return { ok: true, msg: `You won the ${sch.name}! Full funding secured.` };
+    recordJournal(S, `You WON the ${sch.name}.`, 'milestone');
+    return { ok: true, msg: `You won the ${sch.name}! ${sch.coverage==='partial'?'Half your tuition is covered.':'Full funding secured.'}` };
   }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness - 2);
   recordJournal(S, `Your ${sch.name} application was turned down.`, 'career');
@@ -1096,13 +1099,13 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   }
   const annualTuition = annualUniversityBudget(S,uni,majorId);
   const aff = universityAffordability(S, uni,majorId);
-  const hasFullScholarship = !!playerHasFullScholarship(S, uni);
+  const heldScholarship = playerHasFullScholarship(S, uni); const hasFullScholarship = !!heldScholarship; const heldPct = heldScholarship ? scholarshipPctOf(edu.awardedScholarship) : 0;
   /* Use the same family rule as the admission screen and monthly billing. */
   const familyPaysTuition = !['self','scholarship'].includes(funding)&&familyCoversUniversity(S, annualTuition, uni.country || S.country);
   if(funding==='family'&&!familyPaysTuition)return {ok:false,msg:'Your parents do not have enough savings for the first year.'};
   if(funding==='scholarship'&&!hasFullScholarship)return {ok:false,msg:'Win an eligible undergraduate scholarship first.'};
   const familyCovers = familyPaysTuition;
-  if (!familyCovers && !hasFullScholarship && annualTuition > 0 && S.money.cash < annualTuition) {
+  if (!familyCovers && annualTuition > 0 && S.money.cash < annualTuition*(1-heldPct)) {
     /* v2.7 — the refusal names the total and the parts, and offers the real
        paths, like the wedding refusal: never a dead "you need money". */
     const total = annualTuition * major.years;
@@ -1112,8 +1115,8 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
     };
   }
   const scholarshipPays=hasFullScholarship&&!['self','family'].includes(funding);
-  if(funding==='self'&&S.money.cash<annualTuition)return {ok:false,msg:'You need a first-year cash buffer to self-fund.'};
-  const pct = scholarshipPays ? 1.0 : 0;
+  if(funding==='self'&&S.money.cash<annualTuition*(1-heldPct))return {ok:false,msg:'You need a first-year cash buffer to self-fund.'};
+  const pct = scholarshipPays ? heldPct : 0;
   if(familyPaysTuition&&!chargeFamilyEducation(S,annualTuition))return {ok:false,msg:'Parent savings changed. Choose another funding route.'};
   if (scholarshipPays) edu.awardedScholarship = null;
   enrollInUniversity(S, uni, majorId, pct);

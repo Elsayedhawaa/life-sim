@@ -190,6 +190,8 @@ function buildRegister() {
   for (const [table, countries, basis] of modelledFills) {
     out.push(entry(`country-fill:${table}`, 'modelled', countries, basis));
   }
+  out.push(entry('scholarship-bars', 'modelled', '33 named routes, 18 countries',
+    'scheme names and era years are real; grade bars and acceptance rates are estimates on a 0-100 scale, partial awards pay half tuition')); 
   const gaps = [
     ['wedding-venue-prices', 'all 18 countries', 'every venue price leaf is estimated, none sourced; uae leaves scaled from sau by basket ratio 7800/4800=1.625, flat engine profiles already differ'],
     ['district-land-price', 'sau uae gbr usa deu can aus nld fra jpn ita sgp bra ind che swe tur', 'no district land price estimated - a general derivation is not a land price, so land stays refused outside sourced rows'],

@@ -30,5 +30,6 @@ export function lockReason(reason, whatWouldUnlock) {
   const r = String(reason ?? '').trim();
   const u = String(whatWouldUnlock ?? '').trim();
   if (!r && !u) return '';
-  return `<span class="lock-reason">${escLock(r)}${u ? `${/^[A-Z][a-z]/.test(u) && !/^(Egypt|UK|USA|EGP|SAR|AED|GBP|USD)\b/.test(u) ? '. ' : ', '}${escLock(u)}` : ''}</span>`;
+  const joiner = /[.!?]$/.test(r) ? ' ' : (/^[A-Z][a-z]/.test(u) && !/^(Egypt|UK|USA|EGP|SAR|AED|GBP|USD)\b/.test(u) ? '. ' : ', ');
+  return `<span class="lock-reason">${escLock(r)}${u ? `${joiner}${escLock(u)}` : ''}</span>`;
 }
