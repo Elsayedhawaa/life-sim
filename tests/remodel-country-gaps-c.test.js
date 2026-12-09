@@ -94,12 +94,14 @@ for (const c of NEW) {
   assert.ok(html.includes(`GLOBAL MOBILITY: <strong>${EXPECTED_DOC[c].visaFree}</strong>`), `${c} visaFree`);
   assert.ok(html.includes(EXPECTED_DOC[c].cover), `${c} cover colour`);
   assert.ok(!html.includes('U.S. DEPT OF STATE'), `${c} passport is not the USA spec`);
+  assert.ok(!html.includes('جواز سفر') && !html.includes('اللقب') && !html.includes('الاسم'), `${c} passport carries no Arabic field labels`);
 }
 {
   const S = createNewLifeState({ country: 'egy', seed: 5 });
   ensureExtendedState(S); S.year = 2026;
   S.tripPlans = NEW.map(c => ({ status: 'taken', country: c, name: `${c} trip`, days: 5, takenYear: 2024 }));
   const html = renderPassportDocumentHtml(S);
+  assert.ok(html.includes('جواز سفر') && html.includes('اللقب') && html.includes('الاسم'), 'Egypt keeps its Arabic field labels');
   for (const c of NEW) assert.ok(html.includes(EXPECTED_DOC[c].airport), `${c} airport stamp`);
 }
 

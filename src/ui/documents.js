@@ -392,7 +392,7 @@ export function renderPassportDocumentHtml(S) {
         <!-- LEFT PANEL: GOLD-FOIL EMBOSSED NATIONAL E-PASSPORT COVER -->
         <div style="background:${coverColor};color:#E8C872;padding:14px 12px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;border-right:2px solid rgba(0,0,0,0.28)">
           <div>
-            <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;opacity:0.9">PASSPORT · جواز سفر</div>
+            <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;opacity:0.9">${spec.arabicTitle ? 'PASSPORT · جواز سفر' : 'PASSPORT'}</div>
             ${spec.arabicTitle ? `<div style="font-size:0.74rem;font-weight:700;margin-top:2px">${esc(spec.arabicTitle)}</div>` : ''}
             <div style="font-size:0.76rem;font-weight:800;letter-spacing:0.06em;margin-top:2px;color:#F8E6B0">${esc(passCountry.name.toUpperCase())}</div>
           </div>
@@ -434,8 +434,8 @@ export function renderPassportDocumentHtml(S) {
               </div>
 
               <div class="ps-datagrid" style="display:grid;grid-template-columns:repeat(3, minmax(110px, 1fr));gap:6px 12px;flex:1">
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">SURNAME / اللقب</span><strong style="font-size:0.82rem">${esc((S.player.familyName || '').toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">GIVEN NAMES / الاسم</span><strong style="font-size:0.82rem">${esc((S.player.firstName || '').toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">${spec.arabicTitle ? 'SURNAME / اللقب' : 'SURNAME'}</span><strong style="font-size:0.82rem">${esc((S.player.familyName || '').toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">${spec.arabicTitle ? 'GIVEN NAMES / الاسم' : 'GIVEN NAMES'}</span><strong style="font-size:0.82rem">${esc((S.player.firstName || '').toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong style="font-size:0.82rem">${esc(passCountry.adjective.toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE &amp; PLACE OF BIRTH</span><strong class="figs" style="font-size:0.78rem">${esc(birthDateText(S))} · ${esc(S.homeCity.toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE OF ISSUE / EXPIRY</span><strong class="figs" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
