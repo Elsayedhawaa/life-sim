@@ -24,7 +24,7 @@
    Before 1997 the 1997 figure is carried, the same way the minimum-wage ladder carries its oldest sourced floor, and the
    card says so. After 2026 the last anchor is carried. Nothing here is a guess dressed as a source.
    ========================================================================== */
-import { priceFactor, eraLocalCost } from './economy.js';
+import { priceFactor, eraLocalCost, wageFactor } from './economy.js';
 import { COUNTRIES } from './countries.js';
 
 /* The state's own fee is its own series, not a percentage of a private one. A state hospital in Egypt charged a
@@ -119,12 +119,14 @@ function feeFromAnchors(anchors, countryId, year) {
 }
 
 export function consultationFeeLocal(countryId, year) {
+  if (countryId === 'che') return swissWageFeeLocal(year, 'privateConsultation');
   return feeFromAnchors(CONSULTATION_ANCHORS[countryId], countryId, year);
 }
 
 /* The state hospital's ticket, from its own anchors. Null only where a
    country has no row at all, so no caller derives one from the private fee. */
 export function publicConsultationFeeLocal(countryId, year) {
+  if (countryId === 'che') return swissWageFeeLocal(year, 'publicConsultation');
   return feeFromAnchors(PUBLIC_CONSULTATION_ANCHORS[countryId], countryId, year);
 }
 
@@ -144,4 +146,15 @@ export function consultationBasis(countryId, year) {
     if (y >= a.year && y <= b.year) return `consultation fee between the ${a.year} and ${b.year} anchors, moved by the consumer price index`;
   }
   return null;
+}
+
+/* Swiss fees (decision 2026-12-09): scale off the Swiss wage level the game
+   already models, era by era, documented multiplier per fee type, no invented
+   CHF anchor. Base = mid annual salary tier / 12 x wageFactor(che, year).
+   Multipliers of one month's mid wage: public consultation 0.02,
+   private/fertility consultation 0.035, rhinoplasty 1.2. */
+export const SWISS_FEE_MULTIPLIERS = { publicConsultation: 0.02, privateConsultation: 0.035, rhinoplasty: 1.2 };
+export function swissWageFeeLocal(year, kind) {
+  const monthlyMidWage = (COUNTRIES.che.annualSalaryTiers2026.mid / 12) * wageFactor('che', year);
+  return Math.round(monthlyMidWage * SWISS_FEE_MULTIPLIERS[kind]);
 }

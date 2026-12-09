@@ -195,3 +195,4 @@ tests/one-pricer-per-business.test.js
 tests/launch-quote-matches-settled.test.js
 tests/shop-rent-era-label.test.js
 doctors-cover-consistency.test.js
+tests/swiss-doctors-fees-wage-scale.test.js
