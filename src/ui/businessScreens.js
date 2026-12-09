@@ -415,7 +415,7 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
   return `<div class="bd">
     ${distressNote}
     <div class="bd-head">
-      <button class="bd-back" data-action="biz-back" aria-label="All businesses">‹ Portfolio</button>
+      <button class="bd-back" data-action="biz-back" aria-label="All businesses">‹ Businesses</button>
       <h2>${esc(businessLineLabel(biz))}</h2>
       <p class="bd-meta">${esc(meta)}</p>
     </div>
@@ -2119,7 +2119,7 @@ export function renderBranchScreen(S, parent, branch, area = 'overview') {
      portfolio instead of naming a business that is not there. */
   const backTo = parent && parent.id
     ? `<button class="bd-back" data-action="biz-open" data-biz="${esc(parent.id)}">‹ ${esc(parent.name)}</button>`
-    : `<button class="bd-back" data-action="biz-desk" data-desk="owned">‹ Portfolio</button>`;
+    : `<button class="bd-back" data-action="biz-desk" data-desk="owned">‹ Businesses</button>`;
   return `<div class="bd">
     <div class="bd-head">
       ${backTo}

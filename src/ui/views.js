@@ -864,7 +864,7 @@ export function renderStorybookHeroHtml(S) {
    of them (life, milestone, lifestyle, friends, housing, …) are NOT forced
    into a wrong type — they fall under "Other", labelled as such. */
 export const JOURNAL_FILTER_TYPES = [
-  { id: 'all', label: 'All moments' },
+  { id: 'all', label: 'All entries' },
   { id: 'family', label: 'Family' },
   { id: 'money', label: 'Money' },
   { id: 'health', label: 'Health' },
@@ -1338,12 +1338,12 @@ export function renderLifeTabHtml(S, uiState = {}) {
       : (bizNet.perBusiness.length ? '<span>Businesses: no month settled yet.</span>' : '');
     return `
     <div class="card">
-      <div class="section-head"><h3>Last Month at a Glance</h3><span class="muted"></span></div>
+      <div class="section-head"><h3>Last month</h3><span class="muted"></span></div>
       <div class="muted" style="display:flex;flex-wrap:wrap;gap:14px">${salLine}${bizLine}</div>
     </div>`;
   })() : '';
   if (S.activeScene) {
-    return `<div class="decision-focus">${topHtml}<details class="decision-background"><summary>Your life at a glance</summary>${chapterHtml}${glanceHtml}</details></div>`;
+    return `<div class="decision-focus">${topHtml}<details class="decision-background"><summary>Your life in short</summary>${chapterHtml}${glanceHtml}</details></div>`;
   }
   /* v3 S2 — "This month in your life": the story before the dashboard.
      Lines are honest derivations (journal entries + live world state);
@@ -2157,7 +2157,7 @@ export function renderFamilyLedgerCardHtml(S) {
   const schedule = [[18, 'at18', 0.25], [21, 'at21', 0.25], [25, 'at25', 0.5]].map(([a, k, sh]) => `${a}: ${rel[k] ? 'paid' : 'due'}`).join(' · ');
   const recent = (f.grants || []).slice(-5).reverse().map(g => `<div class="muted" style="font-size:0.82rem;display:flex;gap:6px;align-items:baseline"><span class="ui-nowrap">${g.year} · ${esc(g.kind)} · ${m(g.amountLocal)}</span>${g.note ? `<span class="ui-shrink">${esc(g.note)}</span>` : ''}</div>`).join('');
   return `<div class="card" id="family-ledger">
-    <div class="section-head"><h3>Family fortune</h3><span class="muted mono">${esc(FAMILY_TIERS[f.tier]?.label || '')}</span></div>
+    <div class="section-head"><h3>Parents' money</h3><span class="muted mono">${esc(FAMILY_TIERS[f.tier]?.label || '')}</span></div>
     ${f.company?.sold ? `<div class="muted" style="font-size:0.88rem">The family company, ${esc(f.company.name)}, was sold${f.company.soldYear ? ' in ' + f.company.soldYear : ''}. No shares, dividends or company income remain.</div>` : f.company ? `<div class="muted" style="font-size:0.88rem">The family company: ${esc(f.company.name)}, ${esc(f.company.sector)}${f.company.sites.length > 1 ? `, ${f.company.sites.length} sites in ${[...new Set(f.company.sites.map(s => getCountry(s.country).name))].join(', ')}` : ''}.</div>` : ''}
     <table style="width:100%;margin:8px 0;font-size:0.9rem"><tbody>
       ${row('Your net worth (as in the header)', computeNetWorthLocal(S))}${row('Family net worth (the company, the cash fund and the rest of the estate)', (Number(f.netWorthLocal) || 0) + Math.max(0, parentsHoldLocal(S) - (Number(f.fundLocal) || 0)))}${row('Your parents hold (the family cash fund, split between them)', parentsHoldLocal(S))}${f.company?.sold ? '' : row('Yearly inflow', f.yearlyInflowLocal)}${row('Gifts to you this year (cash help, car)', Math.max(0, f.yearGifts - (f.yearEducation || 0)))}${(() => { const h = (f.grants || []).filter(g => g.kind === 'home' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return h > 0 ? row('Home put in your name (from the estate)', h) : ''; })()}${(() => { const t = (f.grants || []).filter(g => g.kind === 'trust' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return t > 0 ? row('Trust released to you this year', t) : ''; })()}${(f.yearEducation || 0) > 0 ? row('Fees the family paid this year', f.yearEducation) : ''}${f.shares && !f.company?.sold ? `<tr><td>Your stake in ${esc(f.company.name)}</td><td class="figs" colspan="1">${Math.round((Number(f.own?.player) || Number(f.shares.pct) || 0) * 100) / 100} percent${stakeLine ? ', ' + esc(formatMoney(stakeLine.value, S.country)) : ''}${(f.yearDividend || 0) > 0 ? ' · dividend this year ' + m(f.yearDividend) : ''}</td></tr>` : ''}${(f.yearUpkeep || 0) > 0 ? row('Car running costs the family paid', f.yearUpkeep) : ''}
@@ -2649,7 +2649,7 @@ function renderNpcCardHtml(S, p) {
         ${vitalBarHtml('Trust', p.rel.trust, '#1B734E')}
         ${vitalBarHtml('Resentment', p.rel.resentment, '#B42318')}
       </div>
-      ${/* v3 S5a, the bond answers what caused it: contact, drift, memories. */ `<details class="cause-block"><summary>Why the bond is where it is</summary>${relationshipCauseRows(S, p).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Bond numbers are estimates; they move with what you do together and with time apart.</p></details>`}
+      ${/* v3 S5a, the bond answers what caused it: contact, drift, memories. */ `<details class="cause-block"><summary>Why the relationship is where it is</summary>${relationshipCauseRows(S, p).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Relationship numbers are estimates; they move with what you do together and with time apart.</p></details>`}
       ${/* v2.15 W3, a drifting relationship warns here, before it breaks, and names what stops the drift. */ renderDriftWarningHtml(S, p)}
 
       <div class="npc-actions">
@@ -3031,7 +3031,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
           <span>${tuit > 0 ? `${esc(formatMoney(range.min, S.country))}${range.min!==range.max?` to ${esc(formatMoney(range.max,S.country))}`:''}/yr budget${S.country==='gbr'?' · eligible-local cap model':''}` : 'No tuition on this pathway'}</span>
 
         </div>
-        <details class="university-programmes"><summary>Explore programmes <span>${(() => { const n = programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).length; return `${n} programme${n === 1 ? "" : "s"}`; })()}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${majorsHtml}</div><details class="edu-fee-note"><summary>Budget details</summary><p>${esc(u.feeBasis || "Budget, not a fee quote.")}</p></details></details>
+        <details class="university-programmes"><summary>Programmes <span>${(() => { const n = programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).length; return `${n} programme${n === 1 ? "" : "s"}`; })()}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${majorsHtml}</div><details class="edu-fee-note"><summary>Budget details</summary><p>${esc(u.feeBasis || "Budget, not a fee quote.")}</p></details></details>
       </article>
     `;
   }).join('');
@@ -3105,7 +3105,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
         <span class="muted">Score ${score}/100</span>
       </div>
       <p class="muted">${canApplyNote(age, edu)}</p>
-<details class="edu-model-note"><summary>About these pathways</summary><p>${esc(tansikFootnote)} Fees are budgets, not quotes. Clinical coverage is limited to checked examples; other clinical courses are not yet covered.</p></details>
+<details class="edu-model-note"><summary>About these courses</summary><p>${esc(tansikFootnote)} Fees are budgets, not quotes. Clinical coverage is limited to checked examples; other clinical courses are not yet covered.</p></details>
       ${affordPaths.length ? `<details class="edu-model-note"><summary>Need funding?</summary><p>${esc(affordPaths.join(' '))}</p><button class="btn btn-sm" data-action="switch-tab" data-tab="finance">View bank loan options</button></details>` : ''}
       ${edu.university ? `<p class="muted">You are currently enrolled at ${esc(edu.university.name)}, ${esc(edu.university.majorLabel)}.</p>` : ''}
       ${uniRows}
@@ -3539,7 +3539,7 @@ function renderJobBenefitsHtml(S, job, slip, cObj) {
     : job.track === 'teaching'
     ? { head: 'School holidays', body: 'Your leave follows the school calendar. Your leave balance above is the real number.' }
     : (industry === 'finance' || industry === 'banking' || job.track === 'finance')
-    ? { head: 'Staff rates on loans', body: `As bank staff you borrow at ${(staffTerms.staffRate * 100).toFixed(1)}% instead of the usual ${(staffTerms.standardRate * 100).toFixed(1)}%. Take a Staff Loan under Finance → Banks, CDs & Loans, and the loan record carries that rate.` }
+    ? { head: 'Staff rates on loans', body: `As bank staff you borrow at ${(staffTerms.staffRate * 100).toFixed(1)}% instead of the usual ${(staffTerms.standardRate * 100).toFixed(1)}%. Take a Staff Loan under Finance → Banks, deposits and loans, and the loan record carries that rate.` }
     : (industry === 'medicine' || industry === 'nursing' || job.track === 'medicine' || job.track === 'nursing')
     ? { head: 'Staff treatment', body: 'At your own hospital, private specialist treatment costs you about a quarter of the full bill. The Medical tab prices already include that.' }
     : null;
@@ -3840,7 +3840,7 @@ function renderEduAndLicensingHtml(S) {
       <div class="card">
         <div class="section-head">
           <h3>Language Certifications (IELTS / Goethe / FSP Medical C1 / TEF)</h3>
-          <span class="muted">Unlocks consular visa standing &amp; medical boards</span>
+          <span class="muted">Opens consular visa standing &amp; medical boards</span>
         </div>
         ${LANGUAGE_EXAMS.map(ex => {
           const fee = Math.round(convertCurrency(ex.feeUsd, 'usa', S.country, S.year));
@@ -3992,7 +3992,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
   const filtered = startVentures.filter(b => (!uiState.bizSector || uiState.bizSector === 'all' || businessSector(b) === uiState.bizSector) && (!q || String(b.label).toLowerCase().includes(q) || String(b.desc || '').toLowerCase().includes(q)));
   const sector = uiState.bizSector || 'all';
 
-  const deskBar = `<div class="bd-deskbar">${[['owned','Portfolio'],['start','Start'],['buy','Buy']].map(([id,label]) =>
+  const deskBar = `<div class="bd-deskbar">${[['owned','Businesses'],['start','Start'],['buy','Buy']].map(([id,label]) =>
     `<button class="${desk === id ? 'active' : ''}" aria-pressed="${desk === id}" data-action="biz-desk" data-desk="${id}">${label}</button>`).join('')}</div>`;
 
   let body;
@@ -4129,10 +4129,10 @@ function renderSideGigsSubtabHtml(S) {
         </div>
         <p class="muted ui-mb-2">Publish monthly educational or lifestyle posts, and sponsorship money comes in as the audience grows.</p>
         <div class="ui-cluster">
-          <button class="btn btn-sm btn-primary" data-action="grow-creator" data-niche="tech_finance">Tech &amp; Finance Breakdowns</button>
-          <button class="btn btn-sm" data-action="grow-creator" data-niche="medical_edu">Medical &amp; Health Insights</button>
-          <button class="btn btn-sm" data-action="grow-creator" data-niche="architecture_re">Real Estate &amp; Interiors</button>
-          <button class="btn btn-sm" data-action="grow-creator" data-niche="lifestyle_food">Culinary &amp; Travel Vlog</button>
+          <button class="btn btn-sm btn-primary" data-action="grow-creator" data-niche="tech_finance">Tech and money videos</button>
+          <button class="btn btn-sm" data-action="grow-creator" data-niche="medical_edu">Medical videos</button>
+          <button class="btn btn-sm" data-action="grow-creator" data-niche="architecture_re">Houses and interiors</button>
+          <button class="btn btn-sm" data-action="grow-creator" data-niche="lifestyle_food">Food and travel videos</button>
         </div>
       </div>
     ` : ''}
@@ -4301,7 +4301,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
   /* OWNERSHIP GATE (v2.7 item 5): the home on this tab is the home the
      player LIVES IN only when they own it. Living with parents, renting,
      or in employer housing is NOT ownership — even if the player owns
-     other properties elsewhere (those live in the Portfolio below, with
+     other properties elsewhere (those live in Businesses below, with
      their own owner actions). The `|| properties[0]` fallback below still exists and applies only when the mode is 'owned'
      and resolveCurrentHome finds nothing; in every other mode curProp is null, so a rented-out flat is never shown as
      "My Home" for a player living with parents. */
@@ -4539,7 +4539,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
       <div class="card">
         <div class="section-head">
           <h3>Homes and property you own (${S.housing.properties.length})</h3>
-          <span class="muted">Move in, rent out to tenants, or pay installments</span>
+          <span class="muted">Move in, rent out to tenants, or pay instalments</span>
         </div>
         ${S.housing.properties.map(pr => `
           <div class="item-row">
@@ -5061,7 +5061,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
 }
 
 /* ============================================================================
-   TAB 5: FINANCE (Cashflow & Zakat | Banks, CDs & Loans | Credit Cards & BNPL | Gold, stocks & hawala)
+   TAB 5: FINANCE (Cashflow & Zakat | Banks, deposits and loans | Credit cards and instalments | Gold, stocks & hawala)
    ========================================================================== */
 /* v2.9 (B1) — the Finance tab said "Monthly Ledger" but only ever showed
    lastMonthSummary. Every line below comes from S.ledger itself (the
@@ -5579,8 +5579,8 @@ export function renderFinanceTabHtml(S, uiState = {}) {
   const sub = uiState.finSub || 'cashflow';
   const nav = renderSubtabs('finance', [
     { id: 'cashflow', label: ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Cashflow & Zakat' : 'Cashflow' },
-    { id: 'banks', label: 'Banks, CDs & Loans' },
-    { id: 'cards', label: `${bnplExists(S) ? 'Credit Cards & BNPL' : 'Credit Cards'} (${S.creditCards.length})` },
+    { id: 'banks', label: 'Banks, deposits and loans' },
+    { id: 'cards', label: `${bnplExists(S) ? 'Credit cards and instalments' : 'Credit Cards'} (${S.creditCards.length})` },
     /* v2.28 GAME DESIGN (mine, unsourced): Hawala wording only in Arab markets */
     { id: 'markets', label: isArabMarket(S.country) ? 'Gold, stocks & hawala' : 'Gold, stocks & remittances' }
   ], sub);
@@ -5948,7 +5948,7 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
     ${S.player.age >= 18 ? `
       <div class="card">
         <div class="section-head">
-          <h3>Personal Loan Facilities (3 sizes)</h3>
+          <h3>Personal loans (3 sizes)</h3>
           <span class="muted">${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}</span>
         </div>
         ${repairExitDebtLabels(S) && S.money.loans.map(l => `
@@ -6149,7 +6149,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
       </div>
       ${S.investments.length > 0 ? `
         <div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
-          <strong style="font-size:0.82rem;color:var(--brand-emerald)">Active Portfolio (${S.investments.length}):</strong>
+          <strong style="font-size:0.82rem;color:var(--brand-emerald)">Your investments (${S.investments.length}):</strong>
           ${S.investments.map(pos => `
             <div class="item-row">
               <div class="item-row-main">
@@ -6178,7 +6178,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
     ${(() => { const remit = S.player.age >= 18 ? remittanceChannelsFor(S) : { show: false }; return remit.show ? `
       <div class="card">
         <div class="section-head">
-          <h3>${isArabMarket(S.country) ? 'International Remittance & Hawala Channels' : 'International Remittance Channels'}</h3>
+          <h3>${isArabMarket(S.country) ? 'Send money abroad' : 'International Remittance Channels'}</h3>
           <span class="muted">Wire ${esc(formatMoney(remitTicket, S.country))} to ${esc(remit.recipient.parent.firstName || 'your parent')} in ${esc(countryNameInSentence(remit.recipient.country) || remit.recipient.country)}</span>
         </div>
         ${remit.channels.map(ch => `
@@ -7637,7 +7637,7 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
 
 function renderGulfMigrationSubtabHtml(S, uiState) {
   const passOk = hasValidPassport(S); /* v411: same expired-passport chip rule as the World tab header */
-  if (S.player.age < 18) return `<div class="card"><p class="muted">Gulf work & residency channels unlock at age 18.</p></div>`;
+  if (S.player.age < 18) return `<div class="card"><p class="muted">Gulf work & residency channels open at age 18.</p></div>`;
   const gulfTarget = uiState.gulfTarget || 'uae';
 
   return `

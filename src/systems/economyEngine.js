@@ -2703,7 +2703,7 @@ export function togglePropertyRental(S, propId) {
   if (prop.id === S.housing.currentHomeId && S.housing.mode === 'owned') {
     return { ok: false, msg: 'Move out first before renting out the home you live in.' };
   }
-  if(prop.ruralCabin)return{ok:false,msg:'This rural getaway is personal-use only in the simplified model.'};
+  if(prop.ruralCabin)return{ok:false,msg:'This rural cabin is for your own use; it cannot be let.'};
   prop.rentedOut = !prop.rentedOut;
   /* v2.15 W1 — listing it finds a named tenant at once (deposit
      posted now, at the player's own action); taking it off the
@@ -2729,7 +2729,7 @@ export function moveOutAndLeaseProperty(S, propId) {
   if (!(prop.id === S.housing.currentHomeId && S.housing.mode === 'owned')) {
     return { ok: false, msg: 'You do not live in this home.' };
   }
-  if (prop.ruralCabin) return { ok: false, msg: 'This rural getaway is personal-use only in the simplified model.' };
+  if (prop.ruralCabin) return { ok: false, msg: 'This rural cabin is for your own use; it cannot be let.' };
   const alt = S.housing.properties.find(p => p.id !== prop.id && p.country === S.country && !p.ruralCabin && !p.landlord?.tenant);
   if (!alt) {
     return { ok: false, msg: 'You need somewhere else to live first. Buy or sign a lease on another home, then you can lease this one out.' };

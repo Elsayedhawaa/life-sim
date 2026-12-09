@@ -472,8 +472,8 @@ export const UNIT_FAMILIES = [
 /* v560 - HOW WIDE THE SHOP IS. Passing trade arrives along the pavement, so what a shop catches is its frontage, not
    its floor. A unit is assumed to be one and a half times as deep as it is wide, which turns an area into a width.
    Both numbers are assumptions and live here, never on a player screen. */
-export const PREMISES_SHAPE = { depthRatio: 1.5, basis: 'ASSUMPTION: a shop unit is 1.5 times as deep as it is wide.' };
-export const HOME_AREA = { m2: 40, basis: 'ASSUMPTION: a home kitchen trades from 40 m2 of the house.' };
+export const PREMISES_SHAPE = { depthRatio: 1.5, basis: 'Estimate: a shop unit is 1.5 times as deep as it is wide.' };
+export const HOME_AREA = { m2: 40, basis: 'Estimate: a home kitchen trades from 40 m2 of the house.' };
 export function frontageFromArea(areaM2) {
   const a = Number(areaM2);
   if (!(a > 0)) return null;

@@ -440,7 +440,7 @@ export const FURNISHING_STYLES = {
   },
   luxury: {
     name: 'Luxury', anchorTier: 2, mult: 1.0, moodDelta: 0,
-    description: 'Italian designer pieces, rare stone and the best fabrics: a home that feels like a five-star hotel the moment you walk in.',
+    description: 'Italian designer pieces, rare stone and the best fabrics: a large, well-finished home.',
     materials: ['Italian leather and bouclé', 'Marble and rare stone', 'Silk and Egyptian cotton'],
     colours: ['Ivory', 'Champagne gold', 'Deep emerald'],
     brands: ['Minotti', 'B&B Italia', 'Poltrona Frau'],
@@ -491,14 +491,14 @@ export const FURNISHING_STYLES = {
     description: 'Commissioned, one-of-a-kind pieces by world-renowned designers: museum-grade furniture made for this home and no other.',
     materials: ['Commissioned rare woods and stone', 'Bronze and hand-blown glass', 'Hand-knotted silk'],
     colours: ['Black and gold', 'Ivory', 'Midnight blue'],
-    brands: ['Bespoke', 'Fendi Casa', 'Versace Home'],
+    brands: ['Made to order', 'Fendi Casa', 'Versace Home'],
     eraNote: 'Suits any era if the money is there. Commissioned pieces are timeless by design.',
     pieces: {
-      living: ['Commissioned designer sofa set, one of a kind', 'Museum-grade media wall with 85-inch 8K display', 'Bespoke marble and bronze tables, hand-knotted silk rug'],
-      kitchen: ['Commissioned kitchen by a named designer', 'Professional chef suite with teppanyaki and wine wall', 'Rare stone worktops, custom brass, smart everything'],
-      bedroom: ['Bespoke bed with Savoir mattress and Frette linen', 'Dressing suite with safe and jewellery drawers', 'Silk drapes, commissioned art, private balcony seating'],
+      living: ['Commissioned designer sofa set, one of a kind', 'Museum-grade media wall with 85-inch 8K display', 'Made-to-order marble and bronze tables, hand-knotted silk rug'],
+      kitchen: ['Made-to-order kitchen', 'Professional chef suite with teppanyaki and wine wall', 'Rare stone worktops, custom brass, smart everything'],
+      bedroom: ['Made-to-order bed with Savoir mattress and Frette linen', 'Dressing suite with safe and jewellery drawers', 'Silk drapes, commissioned art, private balcony seating'],
       bathroom: ['Marble spa suite with hammam shower', 'Double vanity in rare stone with Dornbracht fittings', 'Heated floors, chromotherapy lighting, fresh flowers'],
-      kids: ['Bespoke themed suite with study and play zones', 'Custom wardrobes and reading loft', 'Hand-knotted rug, blackout drapes, art wall'],
+      kids: ['Children\'s suite with study and play zones', 'Custom wardrobes and reading loft', 'Hand-knotted rug, blackout drapes, art wall'],
       office: ['Commissioned desk in rare wood and stone', 'Designer chair and full library wall', 'Art collection, bar cabinet, acoustic treatment']
     }
   },
@@ -568,7 +568,7 @@ export const FURNISHING_STYLES = {
   },
   bohemian: {
     name: 'Bohemian', anchorTier: 0, mult: 1.1, moodDelta: 1,
-    description: 'Layered rugs, rattan, plants and colour everywhere: a relaxed, travelled home where every cushion and hanging has a story.',
+    description: 'Layered rugs, rattan, plants and colour everywhere: a relaxed, travelled home where soft furnishings throughout.',
     materials: ['Rattan and wicker', 'Kilim wool and cotton', 'Macramé and ceramic'],
     colours: ['Terracotta', 'Turquoise', 'Mustard'],
     brands: ['Anthropologie', 'World Market', 'Local artisans'],
@@ -2941,10 +2941,10 @@ export function togglePropertyTenantMode(S, propId) {
 
 export const WEEKLY_FOCUS_MODES = [
   { id: 'balanced', label: 'Balanced Rhythm (42h Work · 14h Wellness · 20h Family)', desc: 'Steady career, health & home harmony' },
-  { id: 'career_surge', label: 'Executive Grind (62h Work · Networking)', desc: '+Performance, +Wasta, +Stress' },
+  { id: 'career_surge', label: 'Long hours (62h Work · Networking)', desc: '+Performance, +Wasta, +Stress' },
   { id: 'wellness_longevity', label: 'Longevity & Athletics (Gym · 8h Sleep · Whole Foods)', desc: '+Health, +Fitness, −Stress' },
   { id: 'family_harmony', label: 'Present Parent & Spouse (Deep Family Hours)', desc: '+Family Bonds, +Child Smarts, +Peace' },
-  { id: 'mastery_iq', label: 'Deep Study & Financial Mastery (15h Reading/Code)', desc: '+Smarts, +Financial IQ, +Creativity' }
+  { id: 'mastery_iq', label: 'Study and money (15h Reading/Code)', desc: '+Smarts, +Financial IQ, +Creativity' }
 ];
 
 export function setWeeklyTimeFocus(S, focusId) {
@@ -3078,11 +3078,11 @@ export function customizePlayerAppearance(S, field, rawVal) {
   if (field === 'wardrobeIdx' && S.player.age >= 18) {
     const fee = Math.round(convertCurrency(180, 'usa', S.country, S.year));
     if (!app.tailored && S.money.cash >= fee) {
-      walletMove(S, -fee, 'Bespoke tailor wardrobe fitting', 'lifestyle');
+      walletMove(S, -fee, 'Tailor wardrobe fitting', 'lifestyle');
       app.tailored = true;
       S.player.vitals.looks = clamp((S.player.vitals.looks || 65) + 4);
       S.skills.charisma = clamp((S.skills.charisma || 45) + 3);
-      return { ok: true, msg: 'Commissioned bespoke tailoring (+4 Looks, +3 Charisma, +Interview Edge)!' };
+      return { ok: true, msg: 'Tailored clothes made to measure.' };
     }
   }
   app[field] = numVal;

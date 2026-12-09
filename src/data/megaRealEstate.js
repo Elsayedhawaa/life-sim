@@ -156,7 +156,7 @@ export const PROPERTY_UNITS = [
   },
   {
     "id": "penthouse",
-    "name": "Sky Penthouse w/ Pool",
+    "name": "Penthouse with pool",
     "area": 280,
     "rooms": 4,
     "priceMult": 1.35,
@@ -219,7 +219,7 @@ export const PROPERTY_UNITS = [
   },
   {
     "id": "standalone_l",
-    "name": "Grand Luxury Villa",
+    "name": "Large villa",
     "area": 550,
     "rooms": 7,
     "priceMult": 1.5,
@@ -228,7 +228,7 @@ export const PROPERTY_UNITS = [
   },
   {
     "id": "mansion",
-    "name": "Royal Waterfront Mansion",
+    "name": "Waterfront house",
     "area": 950,
     "rooms": 7,
     "priceMult": 1.85,
@@ -237,7 +237,7 @@ export const PROPERTY_UNITS = [
   },
   {
     "id": "palace",
-    "name": "Palatial Estate",
+    "name": "Large house with grounds",
     "area": 1500,
     "rooms": 7,
     "priceMult": 2.2,
@@ -246,7 +246,7 @@ export const PROPERTY_UNITS = [
   },
   {
     "id": "penthouse_duplex",
-    "name": "Sky Duplex Penthouse",
+    "name": "Duplex penthouse",
     "area": 340,
     "rooms": 4,
     "priceMult": 1.55,
@@ -300,7 +300,7 @@ export const PROPERTY_UNITS = [
   },
   {
     "id": "lagoon_chalet",
-    "name": "Crystal Lagoon Chalet",
+    "name": "Lagoon chalet",
     "area": 125,
     "rooms": 3,
     "priceMult": 1.32,
@@ -318,7 +318,7 @@ export const PROPERTY_UNITS = [
   },
   {
     "id": "golf_mansion",
-    "name": "Golf Course Signature Mansion",
+    "name": "House on the golf course",
     "area": 780,
     "rooms": 7,
     "priceMult": 2.1,
@@ -327,7 +327,7 @@ export const PROPERTY_UNITS = [
   },
   {
     "id": "royal_estate",
-    "name": "Gated Royal Compound Palace",
+    "name": "Villa in a gated compound",
     "area": 1250,
     "rooms": 9,
     "priceMult": 2.6,
@@ -417,7 +417,7 @@ export const FINISHING_TIERS = [
   },
   {
     "id": "ultra_super_lux",
-    "label": "Ultra Super Lux (Herringbone Parquet, Marble & Central AC)",
+    "label": "Super Lux (Herringbone Parquet, Marble & Central AC)",
     "labelIntl": "Luxury Finish (Parquet, Marble & Central AC)",
     "costMult": 1.38,
     "hap": 9,
@@ -428,7 +428,7 @@ export const FINISHING_TIERS = [
   },
   {
     "id": "royal_smart",
-    "label": "Bespoke Smart-Home & Italian Marble",
+    "label": "Smart-home finish with Italian marble",
     "costMult": 1.65,
     "hap": 13,
     "rentMult": 1.75,
@@ -949,7 +949,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "marina",
         "spa"
       ],
-      "tag": "SODIC's flagship North Coast community."
+      "tag": "SODIC's North Coast community."
     },
     {
       "id": "egy_vye",
@@ -1356,7 +1356,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "schools",
         "hospital"
       ],
-      "tag": "El Gouna's flagship town living brought to West Cairo."
+      "tag": "El Gouna's town living brought to West Cairo."
     },
     {
       "id": "egy_makadi",
@@ -1436,7 +1436,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "security",
         "mosque"
       ],
-      "tag": "City Edge's flagship New Capital residential district."
+      "tag": "City Edge's New Capital residential district."
     },
     {
       "id": "egy_mazarine",
@@ -1621,7 +1621,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "security",
         "marina"
       ],
-      "tag": "La Vista's flagship Red Sea resort community."
+      "tag": "La Vista's Red Sea resort community."
     },
     {
       "id": "egy_la_vista_topaz",
@@ -1685,7 +1685,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "security",
         "club"
       ],
-      "tag": "Al Futtaim's flagship integrated city with Mall of Egypt nearby."
+      "tag": "Al Futtaim's integrated city with Mall of Egypt nearby."
     },
     {
       "id": "egy_iconic_tower",
@@ -1727,7 +1727,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "pool",
         "security"
       ],
-      "tag": "MNHD's flagship New Cairo mega-development."
+      "tag": "MNHD's New Cairo mega-development."
     },
     {
       "id": "egy_taj_city",
@@ -1768,7 +1768,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "spa",
         "club"
       ],
-      "tag": "Inertia's flagship North Coast lifestyle community."
+      "tag": "Inertia's North Coast lifestyle community."
     },
     {
       "id": "egy_rokn",
@@ -2266,7 +2266,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "mosque",
         "security"
       ],
-      "tag": "Emaar's flagship KSA community."
+      "tag": "Emaar's KSA community."
     },
     {
       "id": "sau_nhc_riyadh_residential",
@@ -2648,7 +2648,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "gym",
         "schools"
       ],
-      "tag": "DAMAC's flagship Trump World Golf Club community."
+      "tag": "DAMAC's Trump World Golf Club community."
     },
     {
       "id": "uae_saadiyat_island",
@@ -2711,7 +2711,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "gym",
         "mall"
       ],
-      "tag": "Sobha's flagship master community."
+      "tag": "Sobha's master community."
     },
     {
       "id": "uae_sobha_hartland_ii",
@@ -8230,9 +8230,9 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_liv_4",
-        "name": "Ultra (Bespoke / Commissioned)",
+        "name": "Made to order",
         "brands": [
-          "Bespoke",
+          "Made to order",
           "Fendi Casa",
           "Versace Home"
         ],
@@ -8248,7 +8248,7 @@ export const ROOM_FURNITURE_CATALOG = {
           "usa": 4500,
           "sau": 10000
         },
-        "desc": "Commissioned pieces by world-renowned designers. Museum-grade."
+        "desc": "Commissioned pieces by world-renowned designers. ."
       }
     ]
   },
@@ -8307,9 +8307,9 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_din_4",
-        "name": "Ultra (Bespoke Dining Suite)",
+        "name": "Made-to-order dining suite",
         "brands": [
-          "Bespoke",
+          "Made to order",
           "Fendi Casa"
         ],
         "cost": {
@@ -8378,9 +8378,9 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_bed_4",
-        "name": "Presidential Suite",
+        "name": "Largest suite",
         "brands": [
-          "Bespoke",
+          "Made to order",
           "Frette",
           "Savoir Beds"
         ],
@@ -8436,7 +8436,7 @@ export const ROOM_FURNITURE_CATALOG = {
         "id": "f_kid_3",
         "name": "Luxury Theme",
         "brands": [
-          "Bespoke",
+          "Made to order",
           "Pottery Barn Kids"
         ],
         "cost": {
@@ -8450,7 +8450,7 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_kid_4",
-        "name": "Ultra Kids Suite",
+        "name": "Children's suite",
         "brands": [
           "Bespoke"
         ],
@@ -8501,7 +8501,7 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_gst_3",
-        "name": "Luxury Hotel Suite",
+        "name": "Hotel-style suite",
         "brands": [
           "Frette",
           "Bespoke"
@@ -8662,7 +8662,7 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_bth_3",
-        "name": "Spa-Grade Bathroom",
+        "name": "Bathroom",
         "brands": [
           "Kohler",
           "Duravit",
@@ -8687,7 +8687,7 @@ export const ROOM_FURNITURE_CATALOG = {
         "id": "f_bth_4",
         "name": "Marble Spa Suite",
         "brands": [
-          "Bespoke",
+          "Made to order",
           "Dornbracht",
           "Gessi"
         ],
@@ -8747,7 +8747,7 @@ export const ROOM_FURNITURE_CATALOG = {
         "id": "f_off_3",
         "name": "Executive Office",
         "brands": [
-          "Bespoke",
+          "Made to order",
           "Herman Miller",
           "Knoll"
         ],
@@ -8762,9 +8762,9 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_off_4",
-        "name": "CEO Suite",
+        "name": "Home office",
         "brands": [
-          "Bespoke",
+          "Made to order",
           "Poltrona Frau",
           "Rimadesio"
         ],
@@ -8820,7 +8820,7 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_art_3",
-        "name": "Museum Masterpieces",
+        "name": "Artwork",
         "brands": [
           "Christie's",
           "Sotheby's"
@@ -8932,7 +8932,7 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_wll_2",
-        "name": "Designer Paint",
+        "name": "Paint",
         "brands": [
           "Farrow & Ball",
           "Benjamin Moore",
@@ -8966,9 +8966,9 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_wll_4",
-        "name": "Bespoke Plaster & Murals",
+        "name": "Plaster and murals",
         "brands": [
-          "Bespoke",
+          "Made to order",
           "De Gournay"
         ],
         "cost": {
@@ -9037,9 +9037,9 @@ export const ROOM_FURNITURE_CATALOG = {
       },
       {
         "id": "f_lgt_4",
-        "name": "Museum-Grade Lighting",
+        "name": "Lighting",
         "brands": [
-          "Bespoke",
+          "Made to order",
           "Viabizzuno",
           "L&L Luce"
         ],
@@ -9220,7 +9220,7 @@ export const ROOM_FURNITURE_CATALOG = {
         "id": "f_out_4",
         "name": "Resort-Style Garden",
         "brands": [
-          "Bespoke",
+          "Made to order",
           "Custom landscape design"
         ],
         "cost": {
@@ -9310,7 +9310,7 @@ export const HOUSEHOLD_STAFF_CATALOG = {
       },
       {
         "id": "nan_elite",
-        "name": "Certified Elite Governess",
+        "name": "Experienced governess",
         "brands": [
           "Norland College",
           "Agency: Elite Nannies"
@@ -9366,7 +9366,7 @@ export const HOUSEHOLD_STAFF_CATALOG = {
       },
       {
         "id": "chef_elite",
-        "name": "Private Michelin-trained Chef",
+        "name": "Private chef",
         "brands": [
           "Le Cordon Bleu",
           "Institut Paul Bocuse"

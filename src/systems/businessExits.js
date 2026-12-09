@@ -335,7 +335,7 @@ export function managementBuyout(S, bizRef, opts = {}) {
   return {
     ok: true, price, proceeds: exit.proceeds, debtPaid: exit.debtPaid, shortfall: exit.shortfall, valuation, method, loan, savingsUsed: Math.min(aff.savings, price),
     manager: mgr.name, personId: mgr.personId || null, staffTransferred: staffCount,
-    msg: `${mgr.name} bought ${biz.name} for ${money(S, price)}; you receive ${money(S, exit.proceeds)} after bills, ${money(S, exit.shortfall)} still owed. ${termsText}. ${mgr.name} stays in the game as the new owner.`
+    msg: `${mgr.name} bought ${biz.name} for ${money(S, price)}; you receive ${money(S, exit.proceeds)} after bills, ${money(S, exit.shortfall)} still owed. ${termsText}. ${mgr.name} now owns it.`
   };
 }
 
@@ -653,7 +653,7 @@ export function renderExitsHtml(S, biz) {
     <h4>Exits, sell the business, list it, or franchise it</h4>
     <div class="muted" style="margin-bottom:6px;">Valuation: <strong>${money(S, valuation)}</strong> (your ownership share of 0.7× capital + 2.8× annual net profit + retained cash; unpaid bills settle on exit).</div>
     <div style="margin-bottom:8px;">
-      <strong>Trade sale.</strong> ${offer ? esc(offer.reason) + (offer.negotiated ? ` Counter: <strong>${money(S, offer.counter)}</strong>.` : '') : 'A named buyer will offer above or below the valuation, depending on the business\'s health and the market.'}
+      <strong>Trade sale.</strong> ${offer ? esc(offer.reason) + (offer.negotiated ? ` Counter: <strong>${money(S, offer.counter)}</strong>.` : '') : 'A buyer will offer above or below the valuation, depending on the business\'s health and the market.'}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
         <button class="btn btn-sm" data-action="biz-trade-offer" data-biz="${esc(b.id)}">Get a trade-sale offer</button>
         ${offer && !offer.negotiated ? `<button class="btn btn-sm" data-action="biz-trade-negotiate" data-biz="${esc(b.id)}">Negotiate (one round)</button>` : ''}

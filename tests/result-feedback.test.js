@@ -17,5 +17,5 @@ const view=renderLifeTabHtml(s);
 assert.ok(view.includes('decision-focus'));
 assert.ok(!view.includes('Daily Routines'));
 assert.ok(!view.includes('journalQuery'));
-assert.ok(view.includes('Your life at a glance'));
+assert.ok(view.includes('Your life in short'));
 console.log('Passed result feedback and decision-focus rendering tests.');

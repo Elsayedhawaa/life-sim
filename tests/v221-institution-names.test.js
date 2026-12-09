@@ -17,6 +17,6 @@ const cases = [
 ];
 for (const [i, e] of cases) assert.equal(countryLevelNarrative(i, S), e, i);
 for (const [k, t] of Object.entries(FAMILY_TIERS)) assert.match(t.birth || '', /^(a|an) [a-z-]+( [a-z-]+)* (household|family)$/, k);
-assert.equal(FAMILY_TIERS.very_wealthy.birth, 'a dynasty-wealth family');
+assert.equal(FAMILY_TIERS.very_wealthy.birth, 'a very wealthy family');
 assert.equal(FAMILY_TIERS.upper_middle.birth, 'an affluent professional family');
 console.log('institution names OK');
