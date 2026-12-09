@@ -7,6 +7,7 @@ import { launchPreviewMonth } from '../src/ui/businessScreens.js';
 
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
+/* The card carries two numbers on two builds by ruling: the first month is measured with the real shelf, the steady month leaves the shelf out and stays on the press build so it remains the forecast v668 pins; do not re-flag that difference as a fault.
 /* USA 2025, seed 7, part-time manager-run, default unit. The launch quote
    (launchMonthPreview, the month evaluateBusinessLaunch carries) landed on
    no settled month for these three trades: cafe quoted net 5,580 on

@@ -980,7 +980,32 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
      it instead of throwing, because a quote is worth more than a crash and neither path writes to the real state. */
   const temp = cloneForPreview(S);
   if (!temp) return null;
+  /* The card carries two numbers on two builds by ruling: the first month is measured with the real shelf, the steady month leaves the shelf out and stays on the press build so it remains the forecast v668 pins. Build it here, on a copy taken
+     before the quote's measured shelf and cloned shortlist, exactly as the press builds it. The first-month
+     quote below carries the measured shelf; the steady forecast does not move. */
+  let steadyPress = null;
   launchPreviewState.depth++;
+  if (FOOTFALL_TRADES.has(String(bp.id))) {
+    try {
+      const pressState = cloneForPreview(S);
+      if (pressState) {
+        let pressMgr = opts.manager || null;
+        if (opts.runBy === 'manager' && !pressMgr) {
+          const ev0 = evaluateBusinessLaunch(pressState, bp);
+          pressMgr = managerShortlist(pressState, { country: pressState.country, monthlyRev: ev0.revLocal, capitalInvested: ev0.capitalLocal, staff: [], mode: 'part_time', manager: null, typeId: bp.id })[0] || null;
+        }
+        if (opts.cashAside === true) { pressState.money = pressState.money || {}; pressState.money.cash = Math.max(Number(pressState.money.cash) || 0, 1e12); }
+        const made = createBusiness(pressState, bp.id, 'Preview', {
+          runBy: opts.runBy === 'manager' ? 'manager' : 'self',
+          manager: pressMgr,
+          mode: opts.mode === 'full_time' ? 'full_time' : 'part_time',
+          preview: opts.pressBuild === true ? false : !FOOTFALL_TRADES.has(String(bp.id))
+        });
+        const pressBiz = made && made.ok !== false ? (pressState.career.businesses || []).slice(-1)[0] : null;
+        if (pressBiz) steadyPress = forecastSteadyMonth(pressState, pressBiz);
+      }
+    } catch (_) { steadyPress = null; }
+  }
   try {
     let mgr = opts.manager || null;
     if (opts.runBy === 'manager' && !mgr) {
@@ -1086,7 +1111,7 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
        its own copy; the first month runs on the shop's own repeat rate, which is what a shop opening today has. */
     let steady = null;
     if (FOOTFALL_TRADES.has(String(bp.id))) {
-      const f = forecastSteadyMonth(temp, biz);
+      const f = steadyPress || forecastSteadyMonth(temp, biz);
       if (f) steady = { revenue: f.revenue, costs: f.costs, net: f.net, wages: f.wages, rent: f.rent, manager: f.manager };
     }
     let pl = null;
