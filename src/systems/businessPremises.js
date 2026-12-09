@@ -623,7 +623,9 @@ const USE_WORD = { shop: 'shop', office: 'office', industrial: 'industrial space
 export function commercialRentPerSqm(S, city, countryId, use) {
   /* The market sheet keys Cairo's commercial stock by its district name, so a business trading in "Cairo" reads the
      Cairo sheet rather than falling through to the USD baseline. */
-  const CITY_SHEET_ALIAS = { cairo: 'new_cairo' };
+  /* A Cairo shop reads Cairo's own row, never New Cairo's median. The alias remains only for uses Cairo's
+     sheet does not carry, where the card's basis string names the New Cairo source it came from. */
+  const CITY_SHEET_ALIAS = use === 'shop' ? {} : { cairo: 'new_cairo' };
   /* A DISTRICT IS PRICED AS ITS CITY. The launch card prices "Cairo" and finds the Cairo sheet; the move panel prices the
      district the shop moves to, and "Nasr City" is not a sheet key, so the same 45 m2 shop came out at 24,000 there (a USD
      baseline) and 57,870 here (the Cairo sheet). One table, both screens: a district with no row of its own is read as the

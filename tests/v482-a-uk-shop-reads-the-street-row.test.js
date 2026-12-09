@@ -78,4 +78,12 @@ assert.equal(shopRentFor('Manchester').country, 'gbr');
 assert.equal(shopRentFor('Cairo').country, 'egy');
 assert.equal(shopRentFor('Nowhere'), null, 'a city with no row returns null, not a neighbour figure');
 
+/* 5. A Cairo shop rents from Cairo listings, not New Cairo's median. Cairo reads its governorate row, New Cairo
+   reads its own, and a Cairo district with no row of its own falls back to Cairo, labelled as a fallback. */
+assert.equal(shopRentFor('Cairo').perSqmMonth, 1017, 'Cairo shop rent is the Cairo governorate median');
+assert.equal(shopRentFor('New Cairo').perSqmMonth, 1379, 'New Cairo shop rent is its own row');
+const zamalek = shopRentFor('Zamalek');
+assert.equal(zamalek.perSqmMonth, 1017, 'Zamalek falls back to Cairo, not New Cairo');
+assert.equal(zamalek.fallback, true, 'and the fallback says so');
+
 console.log(`v482 desk: Manchester ${man.monthlyRentLocal}, Edinburgh ${edi.monthlyRentLocal}, Cairo ${cai0().monthlyRentLocal}, no-city UK ${homeless.monthlyRentLocal}`);
