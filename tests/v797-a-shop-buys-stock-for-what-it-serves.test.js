@@ -35,6 +35,10 @@ for (const country of ['usa', 'egy', 'gbr']) {
   const itemCogs = Math.round((pl.items || []).reduce((a, i) => a + (Number(i.cogs) || 0), 0));
   assert.equal(Math.round(pl.goods), itemCogs,
     `${country}: goods is the item rows summed for what was SERVED (served ${pl.revenue}, goods ${pl.goods}, items ${itemCogs})`);
+  /* The share guard stays beside the ledger check, to the item rows' own rounding: a goods line priced twice,
+     or priced off the wrong share, still fails here even if it happens to match a wrong ledger. */
+  assert.ok(Math.abs(pl.goods - pl.revenue * share) <= Math.max(2, pl.revenue * 0.01),
+    `${country}: goods is the stock share of served takings (served ${pl.revenue}, share ${share}, goods ${pl.goods})`);
   assert.ok(['people', 'service', 'stock'].includes(pl.chain.limit), `${country}: chain names the binding side (${pl.chain.limit})`);
 }
 

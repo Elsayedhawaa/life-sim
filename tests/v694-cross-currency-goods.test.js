@@ -10,7 +10,7 @@ import { shelfCosts } from '../src/systems/businessCatalog.js';
    price what the shop BUYS - the opening order, a hand order, the shop's standing order and the shelf's fallback unit cost -
    read localPrice0 with the trade's typeId and no business, so the conversion stopped at the HOUSEHOLD's country. For a shop
    whose money is not the household's those are different money, and the goods line came out in the wrong one:
-     a British cafe kept by an Egyptian player, months 4 to 7: goods share of takings 0.382, 1.082, 3.424, 3.520
+     a British cafe kept by an Egyptian player, months 4 to 7: goods share of takings 0.235, 1.082, 3.424, 3.520
      an Egyptian cafe kept by a British player, the same months:        0.237, 0.080, 0.028, 0.017
    against a reference 0.382 for the same cafe in a household of its own country: the item rows summed, at the current
    catalogue unit costs a new shop buys and carries its shelf at (route (b), decided 9 Dec 2026; existing saves keep
