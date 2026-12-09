@@ -984,8 +984,14 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
   try {
     let mgr = opts.manager || null;
     if (opts.runBy === 'manager' && !mgr) {
-      const ev = evaluateBusinessLaunch(temp, bp);
-      mgr = managerShortlist(temp, { country: temp.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'part_time', manager: null, typeId: bp.id })[0] || null;
+      /* THE SHORTLIST IS DRAWN ON A COPY, NOT ON THE SHOP'S OWN DICE. managerShortlist takes rng draws from the
+         state it is handed; drawing them from temp shifted every hire the quote then made, so the quoted roster
+         (bakery skills 80/41, staff savings 560) was not the roster the press hires (73/64, savings 695) and the
+         quote landed on no settled month. The card's own shortlist is already drawn on a clone for this reason
+         (businessScreens openingProjection); the quote does the same. */
+      const shortlistState = cloneForPreview(temp) || temp;
+      const ev = evaluateBusinessLaunch(shortlistState, bp);
+      mgr = managerShortlist(shortlistState, { country: shortlistState.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'part_time', manager: null, typeId: bp.id })[0] || null;
       if (!mgr) return null;
     }
     /* A QUOTE IS A PRICE, NOT A WALLET TEST. A trade locked only by its startup capital (logistics, the roastery and the
@@ -1005,10 +1011,56 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
         temp.money.cash = Math.max(Number(temp.money.cash) || 0, 1e12);
       } catch (_) { /* a copy that cannot be priced is refused by the press below, which is the same answer as before */ }
     }
+    /* THE QUOTE OPENS WITH THE SHELF THE BUTTON BUYS. The press carries stockMonthUnits measured by the card's
+       dry run (the month the shop can serve with the shelf taken out of the question, businessScreens
+       launchDryRun) and the button passes it on; this quote passed nothing, so createBusiness sized the shelf
+       from its anchored-door fallback and a manager-run cafe opened stock-bound: quoted takings 47,681 against
+       a settled 63,162, goods riding on the short door. Measure the same serve month here, on a copy, and hand
+       the final build the same figure the button carries. */
+    const previewBuild = opts.pressBuild === true ? false : !FOOTFALL_TRADES.has(String(bp.id));
+    let stockMonthUnits = Number(opts.stockMonthUnits) > 0 ? Math.round(Number(opts.stockMonthUnits)) : 0;
+    if (!previewBuild && !(stockMonthUnits > 0)) {
+      try {
+        const probeState = cloneForPreview(temp);
+        if (probeState) {
+          probeState.career = probeState.career || {};
+          probeState.career.businesses = [];
+          probeState.career.business = null;
+          probeState.career.employed = false;
+          probeState.career.job = null;
+          probeState.money = probeState.money || {};
+          probeState.money.cash = 1e12;
+          probeState.quoteMode = true;
+          const made = createBusiness(probeState, bp.id, 'Preview', {
+            runBy: opts.runBy === 'manager' ? 'manager' : 'self',
+            manager: mgr,
+            mode: opts.mode === 'full_time' ? 'full_time' : 'part_time',
+            ...(opts.district ? { district: opts.district } : {}),
+            ...(opts.unitId ? { unitId: opts.unitId } : {}),
+            preview: false
+          });
+          const pb = made && made.ok !== false ? (probeState.career.businesses || []).slice(-1)[0] : null;
+          if (pb) {
+            pb.rngLock = 1;
+            const probe = JSON.parse(JSON.stringify(pb));
+            probe.shelf = {}; for (const id of Object.keys(pb.shelf || {})) probe.shelf[id] = 1000000;
+            probe.shelfSeeded = true; probe.rngLock = 1;
+            const sampleState = JSON.parse(JSON.stringify(probeState));
+            sampleState.career.businesses = [pb];
+            if (sampleState.month === 12) { sampleState.month = 1; sampleState.year = (sampleState.year || 2000) + 1; } else sampleState.month = (sampleState.month || 1) + 1;
+            const open = computeBusinessMonthFull(sampleState, probe);
+            stockMonthUnits = (open && Array.isArray(open.items) ? open.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
+          }
+        }
+      } catch (_) { stockMonthUnits = 0; /* no measured shelf: the build sizes its own, as before */ }
+    }
     const res = createBusiness(temp, bp.id, 'Preview', {
       runBy: opts.runBy === 'manager' ? 'manager' : 'self',
       manager: mgr,
       mode: opts.mode === 'full_time' ? 'full_time' : 'part_time',
+      ...(opts.district ? { district: opts.district } : {}),
+      ...(opts.unitId ? { unitId: opts.unitId } : {}),
+      ...(stockMonthUnits > 0 ? { stockMonthUnits } : {}),
       /* v668 - A FOOTFALL SHOP'S CARD IS PRICED ON THE SHOP THE PRESS BUILDS, ON ITS STEADY MONTH. A preview launch hired no rota,
          so the card's wages (egy 10,939, usa 4,915 for a manager-run cafe) were not what the five heads cost and the card showed
          no loss for a shop that settles near -46,000 a month in Egypt. Footfall trades are built the way the press builds them
@@ -1016,7 +1068,7 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
          and settle the steady month (repeat rate 0.83, the same figure forecastSteadyMonth quotes) with no weather draw. */
       /* v790 - a caller may ask for the month the press builds (pressBuild), which is what the loss-risk warning needs; the
          card's estimate keeps the preview build it has always used. */
-      preview: opts.pressBuild === true ? false : !FOOTFALL_TRADES.has(String(bp.id))
+      preview: previewBuild
     });
     if (!res || !res.ok) return null;
     const biz = temp.career.businesses[temp.career.businesses.length - 1];
@@ -1047,6 +1099,7 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
     return {
       revenue: Math.round(pl.revenue || 0), costs: Math.round(pl.costs || 0), net: Math.round(pl.net || 0),
       wages: Math.round(pl.wages || 0), rent: Math.round(pl.rent || 0), manager: Math.round(pl.manager || 0),
+      goods: Math.round(pl.goods || 0), staffSavings: Math.round(pl.staffSavings || 0),
       staff: (biz.staff || []).length, steady
     };
   } catch (e) { return null; }
