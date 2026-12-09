@@ -606,8 +606,12 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   /* v679 - THE STOCK LINE IS A SHARE OF THE TAKINGS THE MONTH ACTUALLY BOOKED. The settle prices it before the month's
      takings multipliers land (the safety line, the district ceiling, the manager), so the shop would pay 52.5% of its
      takings for stock while its own terms say 65.1%. It is set here, on the final takings, and other moves with it so the
-     cost rows still add to the costs total. */
-  if (Number(pl.stockShare) > 0) {
+     cost rows still add to the costs total.
+     A catalogue month is exempt: it settles from its item ledger, so its goods line is the item rows summed, at the
+     unit costs the shelf was bought and is carried at. Re-pricing it from stockShare booked a second, different cost
+     for the same stock (cafe: items 8,332, goods line 13,523 on the same month), because stockShare reads the
+     catalogue's current unit costs while the shelf carries the legacy ones. One month, one cost for its stock. */
+  if (!catalogueBiz && Number(pl.stockShare) > 0) {
     const want = Math.max(0, Math.round((Number(pl.revenue) || 0) * Number(pl.stockShare)));
     const had = Math.max(0, Math.round(Number(pl.goods) || 0));
     if (want !== had) { pl.other = Math.max(0, (Number(pl.other) || 0) + (want - had)); pl.goods = want; }

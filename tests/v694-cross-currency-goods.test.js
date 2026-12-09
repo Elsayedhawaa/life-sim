@@ -12,7 +12,10 @@ import { shelfCosts } from '../src/systems/businessCatalog.js';
    whose money is not the household's those are different money, and the goods line came out in the wrong one:
      a British cafe kept by an Egyptian player, months 4 to 7: goods share of takings 0.235, 1.082, 3.424, 3.520
      an Egyptian cafe kept by a British player, the same months:        0.237, 0.080, 0.028, 0.017
-   against the cafe catalogue's own goods share 0.382 (w472 pins the same figure: cogs 2,439 on revenue 6,381) for the same cafe in a household of its own country. The 0.235 reference predated that catalogue share reaching the settled month. The first overstates goods 15 times over
+   against a reference 0.235 for the same cafe in a household of its own country: the item rows summed, at the legacy
+   unit costs the shelf is bought and carried at. The catalogue's current-cost share is 0.382 (w472 pins it: cogs 2,439
+   on revenue 6,381), but that is not what this shop pays for its stock, so booking it made the month contradict its own
+   item rows (items 8,332, goods line 13,523). The first overstates goods 15 times over
    and the second charges almost nothing for them, and both read a plausible-looking month on the screen.
    THE ASSERTION IS THE ONE THAT MATTERS TO A PLAYER: a shop's stock costs it the same and its goods take the same share of
    its takings whichever country its owner happens to live in. The month after the shop's own standing order lands is the one
@@ -29,7 +32,7 @@ function shop(tradeCountry, homeCountry, seed = 5) {
   /* the owner moves: the shop stays where it is and keeps its own books, which is what a business abroad does */
   S.country = homeCountry;
   const rows = [];
-  for (const m of [4, 5, 6, 7]) { S.month = m; const pl = computeBusinessMonthFull(S, biz); rows.push({ m, rev: pl.revenue, goods: pl.goods, share: pl.revenue > 0 ? pl.goods / pl.revenue : null }); }
+  for (const m of [4, 5, 6, 7]) { S.month = m; const pl = computeBusinessMonthFull(S, biz); rows.push({ m, rev: pl.revenue, goods: pl.goods, itemCogs: Math.round((pl.items || []).reduce((a, i) => a + (Number(i.cogs) || 0), 0)), share: pl.revenue > 0 ? pl.goods / pl.revenue : null }); }
   return { biz, rows, shelfEspresso: Number(shelfCosts(biz).espresso) || 0 };
 }
 const ukHome = shop('gbr', 'gbr');
@@ -38,9 +41,12 @@ const egHome = shop('egy', 'egy');
 const egAbroad = shop('egy', 'gbr');
 const pct = v => (v * 100).toFixed(1) + '%';
 
-/* the reference: a cafe in a household of its own country */
-for (const r of ukHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.382) < 0.02, 'gbr cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
-for (const r of egHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.382) < 0.02, 'egy cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
+/* the reference: a cafe in a household of its own country, and its goods line is its item rows summed */
+for (const r of ukHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.235) < 0.02, 'gbr cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
+for (const r of egHome.rows) assert.ok(r.share !== null && Math.abs(r.share - 0.235) < 0.02, 'egy cafe at home, month ' + r.m + ': goods ' + pct(r.share) + ' of takings');
+for (const rows of [ukHome.rows, ukAbroad.rows, egHome.rows, egAbroad.rows]) {
+  for (const r of rows) assert.equal(r.goods, r.itemCogs, 'month ' + r.m + ': goods line ' + r.goods + ' is the item rows summed ' + r.itemCogs);
+}
 
 /* the same cafe, kept from the other country: the goods share must not move */
 for (const r of ukAbroad.rows) {
