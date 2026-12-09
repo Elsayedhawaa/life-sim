@@ -908,7 +908,7 @@ const DEFS = [
   {
     id: 'tech_add_cofounder', group: 'tech', label: () => 'Bring in a co-founder',
     cost: (S, biz) => Math.max(300, pct(rev(S, biz), 0.02)),
-    effectText(S, biz) { return `A named co-founder joins with 20% of the company. Your share falls from ${Math.round(biz.equityOwned ?? 100)}% to ${Math.max(0, Math.round(biz.equityOwned ?? 100) - 20)}%. They work beside you, and they can disagree with you later (a real decision either way). Legal agreement ${fmt(S, this.cost(S, biz))}.`; },
+    effectText(S, biz) { return `A co-founder joins with 20% of the company. Your share falls from ${Math.round(biz.equityOwned ?? 100)}% to ${Math.max(0, Math.round(biz.equityOwned ?? 100) - 20)}%. They work beside you, and they can disagree with you later (a real decision either way). Legal agreement ${fmt(S, this.cost(S, biz))}.`; },
     available: (S, biz) => {
       if (biz.cofounder) return { ok: false, reason: `You already have a co-founder (${biz.cofounder.name}).` };
       if ((biz.equityOwned ?? 100) <= 20) return { ok: false, reason: 'You do not own enough of the company left to give a co-founder 20%.' };
@@ -1017,7 +1017,7 @@ const DEFS = [
   {
     id: 'consult_hire_senior', group: 'tech', label: () => 'Hire a senior developer',
     cost: (S, biz) => Math.round(monthlyMidSalary(S, biz.country || S.country) * 1.2),
-    effectText(S, biz) { return `A named senior developer everyone in the trade knows joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, onboarding costs one month's wage, like any hire). They ship real work: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months, repeat customers +4%.`; },
+    effectText(S, biz) { return `A senior developer joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, onboarding costs one month's wage, like any hire). They ship real work: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months, repeat customers +4%.`; },
     available: (S, biz) => {
       if ((biz.staff || []).length >= 12) return { ok: false, reason: 'The team is already at the maximum of 12.' };
       const cd = cooldownLeft(S, biz, 'consult_hire_senior', 6);
@@ -1259,7 +1259,7 @@ const DEFS = [
   {
     id: 'svc_hire_star', group: 'services', label: () => 'Hire a star specialist',
     cost: (S, biz) => Math.round(monthlyMidSalary(S, biz.country || S.country) * 1.2),
-    effectText(S, biz) { return `A named specialist everyone in the trade knows joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, onboarding costs one month's wage, like any hire). They bring clients: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months, repeat customers +4%.`; },
+    effectText(S, biz) { return `A specialist joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, onboarding costs one month's wage, like any hire). They bring clients: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months, repeat customers +4%.`; },
     available: (S, biz) => {
       if ((biz.staff || []).length >= 12) return { ok: false, reason: 'The team is already at the maximum of 12.' };
       const cd = cooldownLeft(S, biz, 'svc_hire_star', 6);
@@ -1426,7 +1426,7 @@ const DEFS = [
   {
     id: 'prop_take_contract', group: 'property', label: () => 'Take a logistics contract',
     cost: (S, biz) => Math.max(1000, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `A named client signs a 12-month contract: +${fmt(S, pct(rev(S, biz), 0.25))} revenue a month for 12 months. But if you fail to deliver in a month, the penalty is charged for real, ${fmt(S, pct(rev(S, biz), 0.30))} that month, repeat customers −6%, and the contract ends. Failing is likely when you are short-staffed (under 2 staff) or the team is unhappy (average morale under 40); otherwise it is rare.`,
+    effectText: (S, biz) => `A client signs a 12-month contract: +${fmt(S, pct(rev(S, biz), 0.25))} revenue a month for 12 months. But if you fail to deliver in a month, the penalty is charged for real, ${fmt(S, pct(rev(S, biz), 0.30))} that month, repeat customers −6%, and the contract ends. Failing is likely when you are short-staffed (under 2 staff) or the team is unhappy (average morale under 40); otherwise it is rare.`,
     available: (S, biz) => {
       if (biz.activeContract) return { ok: false, reason: `You already hold a contract (${biz.activeContract.org}). One at a time.` };
       return { ok: true };

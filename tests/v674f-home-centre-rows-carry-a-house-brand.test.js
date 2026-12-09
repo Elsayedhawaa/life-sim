@@ -30,10 +30,10 @@ const RENAMED = {
   sh_461: 'Large Wall Mirror',
   sh_464: 'Blackout Curtains',
   /* the four Deluxe twins carry the same goods at a markup and had the same brand */
-  sh_409_sig: 'L-Shaped Sofa Deluxe Edition',
-  sh_410_sig: 'Leather Sofa Deluxe Edition',
-  sh_418_sig: 'Marble Dining Table Deluxe Edition',
-  sh_424_sig: 'King Bed with Headboard Deluxe Edition',
+  sh_409_sig: 'L-Shaped Sofa',
+  sh_410_sig: 'Leather Sofa',
+  sh_418_sig: 'Marble Dining Table',
+  sh_424_sig: 'King Bed with Headboard',
 };
 
 const byId = id => SHOP_MEGA_CATALOG.find(r => r.id === id);

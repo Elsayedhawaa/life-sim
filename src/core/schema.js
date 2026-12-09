@@ -174,7 +174,7 @@ export const FAMILY_TIERS = {
   middle:       { label: 'Middle-Class Family',   birth: 'a middle-class family', salaryMult: 1.35, savingsMonths: 10,  schoolPref: 'private', homeMode: 'family_owned' },
   upper_middle: { label: 'Affluent Professional', birth: 'an affluent professional family', salaryMult: 2.50, savingsMonths: 24,  schoolPref: 'private', homeMode: 'family_owned_upscale' },
   wealthy:      { label: 'Established Wealthy', birth: 'an established wealthy family',    salaryMult: 5.20, savingsMonths: 60,  schoolPref: 'international', homeMode: 'family_villa' },
-  very_wealthy: { label: 'Dynasty Wealth', birth: 'a dynasty-wealth family',         salaryMult: 40,   savingsMonths: 240, schoolPref: 'international', homeMode: 'family_palace' }
+  very_wealthy: { label: 'Very wealthy', birth: 'a very wealthy family',         salaryMult: 40,   savingsMonths: 240, schoolPref: 'international', homeMode: 'family_palace' }
 };
 
 export const LIFE_AMBITIONS = {
@@ -182,7 +182,7 @@ export const LIFE_AMBITIONS = {
   global_passport: { id: 'global_passport', label: 'Cross Borders & Rise Abroad', desc: 'Master exams, navigate visas or Gulf offers, and build an international life.' },
   career_wealth:   { id: 'career_wealth',   label: 'Reach the Top of Your Field', desc: 'Climb to executive or specialist ranks and build serious real-estate & gold wealth.' },
   entrepreneur:    { id: 'entrepreneur',    label: 'Build Your Own Enterprise',   desc: 'Save capital, take calculated risks, and grow a thriving independent company.' },
-  family_dynasty:  { id: 'family_dynasty',  label: 'Anchor a Multi-Gen Dynasty',  desc: 'Honour parents, build a lasting marriage, and pass real assets to your children.' }
+  family_dynasty:  { id: 'family_dynasty',  label: 'Build a family that lasts',  desc: 'Honour parents, build a lasting marriage, and pass real assets to your children.' }
 };
 
 export function createNewLifeState(opts = {}) {

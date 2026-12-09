@@ -42,7 +42,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `Outside ${S.education.schoolName || 'primary school'}, dozens of children crowd the courtyard noisy and unfamiliar. Your hand slips out of your parent’s grip as the bell rings.`,
       choices: [
         {
-          label: 'Walk straight up to the nearest group and introduce yourself (+Charisma)',
+          label: 'Walk straight up to the nearest group and introduce yourself',
           effect: (st) => {
             st.skills.charisma = clamp(st.skills.charisma + 8);
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
@@ -50,7 +50,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
           }
         },
         {
-          label: 'Take a front-row desk, observe quietly, and master every lesson (+Smarts, +Creativity)',
+          label: 'Take a front-row desk, observe quietly, and master every lesson',
           effect: (st) => {
             st.player.vitals.smarts = clamp(st.player.vitals.smarts + 4);
             st.skills.creativity = clamp(st.skills.creativity + 7);
@@ -67,7 +67,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `Long after homework finishes, one pastime completely absorbs your afternoons until someone has to call you twice for dinner.`,
       choices: [
         {
-          label: 'Taking apart electronics, logic puzzles & numbers (+Smarts, +Financial IQ)',
+          label: 'Taking apart electronics, logic puzzles & numbers',
           effect: (st) => {
             st.player.vitals.smarts = clamp(st.player.vitals.smarts + 5);
             st.skills.financialIq = clamp(st.skills.financialIq + 8);
@@ -75,7 +75,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
           }
         },
         {
-          label: 'Street & club football matches until your legs ache (+Fitness, +Health)',
+          label: 'Street & club football matches until your legs ache',
           effect: (st) => {
             st.skills.fitness = clamp(st.skills.fitness + 10);
             st.player.vitals.health = clamp(st.player.vitals.health + 5);
@@ -83,7 +83,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
           }
         },
         {
-          label: 'Sketchbooks, music & storytelling (+Creativity, +Happiness)',
+          label: 'Sketchbooks, music & storytelling',
           effect: (st) => {
             st.skills.creativity = clamp(st.skills.creativity + 11);
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
@@ -102,7 +102,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
         text: `Sent to buy fresh bread, you spot a worn leather wallet stuffed with banknotes (${formatMoney(cashFound, S.country)}) and an ID card belonging to an elderly retired neighbour.`,
         choices: [
           {
-            label: 'Walk straight to the neighbour’s building and return every note (+Integrity, +Reputation)',
+            label: 'Walk straight to the neighbour’s building and return every note',
             effect: (st) => {
               st.values.integrity = clamp(st.values.integrity + 14);
               st.reputation = clamp(st.reputation + 8);
@@ -164,7 +164,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `After afternoon practice, the loudest clique in your grade lights cigarettes behind the wall and laughs: "Don't tell us you're too scared to cut sixth period with us."`,
       choices: [
         {
-          label: 'Laugh it off without preaching and head back to training (+Fitness, +Integrity)',
+          label: 'Laugh it off without preaching and head back to training',
           effect: (st) => {
             st.skills.fitness = clamp(st.skills.fitness + 6);
             st.values.integrity = clamp(st.values.integrity + 6);
@@ -173,7 +173,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
           }
         },
         {
-          label: 'Cut class with them for the afternoon thrill (+Charisma, −Health)',
+          label: 'Cut class with them for the afternoon thrill',
           effect: (st) => {
             st.skills.charisma = clamp(st.skills.charisma + 5);
             st.player.vitals.health = clamp(st.player.vitals.health - 4);
@@ -202,7 +202,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
             }
           },
           {
-            label: 'Spend the summer reading, resting & hanging out with friends (+Happiness, −Stress)',
+            label: 'Spend the summer reading, resting & hanging out with friends',
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 10);
@@ -220,7 +220,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `At 10 p.m. on a stifling evening right before final exams, the neighbourhood transformer trips. Plunging the entire block into pitch darkness and heat.`,
       choices: [
         {
-          label: 'Prop a flashlight on the balcony rail and drill past-papers until 2 a.m. (+Academic Skill)',
+          label: 'Prop a flashlight on the balcony rail and drill past-papers until 2 a.m.',
           effect: (st) => {
             st.education.academicSkill = clamp(st.education.academicSkill + 5);
             st.player.vitals.smarts = clamp(st.player.vitals.smarts + 3);
@@ -251,7 +251,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `A notoriously demanding senior professor at ${S.education.university.name} writes "See me in office hours" across your coursework, then invites you to co-assist on an industry research brief.`,
       choices: [
         {
-          label: 'Accept the extra hours & build a strong faculty mentorship (+Smarts, +Wasta, +Reputation)',
+          label: 'Accept the extra hours & build a strong faculty mentorship',
           effect: (st) => {
             st.player.vitals.smarts = clamp(st.player.vitals.smarts + 4);
             st.skills.wasta = clamp(st.skills.wasta + 10);
@@ -279,7 +279,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `Halfway through national military service, you share thermos tea on a freezing 2 a.m. guard shift with engineers, doctors, and tradesmen from across the country. Trading stories of what everyone plans to build after discharge.`,
       choices: [
         {
-          label: 'Swap numbers and vow to back each other in civilian life (+Wasta, +Fitness, +Happiness)',
+          label: 'Swap numbers and vow to back each other in civilian life',
           effect: (st) => {
             st.skills.wasta = clamp(st.skills.wasta + 12);
             st.skills.fitness = clamp(st.skills.fitness + 6);
@@ -321,7 +321,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
             }
           },
           {
-            label: 'Move half straight into savings & build an emergency runway (+Financial IQ)',
+            label: 'Move half straight into savings & build an emergency runway',
             effect: (st) => {
               const sv = Math.floor(st.money.cash * 0.4);
               if (sv > 0) {
@@ -350,7 +350,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `A board member’s 23-year-old nephew joins ${S.career.job.employer} on a senior band despite barely knowing the workflow. And management quietly expects you to carry his onboarding.`,
       choices: [
         {
-          label: 'Mentor him tactfully & turn his family connection into your own political capital (+Wasta, +Raise)',
+          label: 'Mentor him tactfully & turn his family connection into your own political capital',
           effect: (st) => {
             st.skills.wasta = clamp(st.skills.wasta + 15);
             st.skills.charisma = clamp(st.skills.charisma + 6);
@@ -377,7 +377,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `Consultants appear on your floor at ${S.career.job.employer} with spreadsheets, and rumors swirl that 15% of roles are on the chopping block next quarter.`,
       choices: [
         {
-          label: 'Pitch a revenue-saving client retention plan directly to leadership (+Performance, +Reputation)',
+          label: 'Pitch a revenue-saving client retention plan directly to leadership',
           effect: (st) => {
             const win = (st.player.vitals.smarts + st.skills.charisma) >= 105 || chance(st, 0.72);
             if (win && st.career.job) {
@@ -392,7 +392,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
           }
         },
         {
-          label: 'Protect a vulnerable junior teammate on the cut list at your own political expense (+Integrity)',
+          label: 'Protect a vulnerable junior teammate on the cut list at your own political expense',
           effect: (st) => {
             st.values.integrity = clamp(st.values.integrity + 12);
             st.reputation = clamp(st.reputation + 10);
@@ -411,7 +411,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
         text: `${S.career.job.employer} nominates you to present at a three-day regional industry summit, putting you in the same room as overseas directors and recruiters.`,
         choices: [
           {
-            label: 'Deliver a standout keynote & work the room afterwards (+Reputation, +Wasta, +Pay)',
+            label: 'Deliver a standout keynote & work the room afterwards',
             effect: (st) => {
               st.reputation = clamp(st.reputation + 11);
               st.skills.wasta = clamp(st.skills.wasta + 10);
@@ -482,7 +482,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
         text: `Ministry labour localization quotas tighten across ${countryNameInSentence(S.country)}. HR reviews every expat role to verify specialized skills that justify visa renewal.`,
         choices: [
           {
-            label: 'Lead internal training for young national hires & position yourself as indispensable (+Performance, +Wasta)',
+            label: 'Lead internal training for young national hires & position yourself as indispensable',
             effect: (st) => {
               if (st.career.job) {
                 st.career.job.performance = clamp(st.career.job.performance + 12);
@@ -493,7 +493,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
             }
           },
           {
-            label: 'Accelerate personal savings & hedge property back home just in case (+Financial IQ)',
+            label: 'Accelerate personal savings & hedge property back home just in case',
             effect: (st) => {
               st.skills.financialIq = clamp(st.skills.financialIq + 8);
               recordJournal(st, `Tightening Gulf quotas reminded you never to treat employer-sponsored residency as permanent. You boosted your savings discipline.`, 'visa');
@@ -739,7 +739,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
         text: `${adultChild.firstName} places your newborn grandchild gently into your arms at the hospital. Tiny fingers curling around your thumb as three generations share one room.`,
         choices: [
           {
-            label: 'Whisper a blessing & open a gold/savings nest egg for the baby (+Happiness)',
+            label: 'Whisper a blessing & open a gold/savings nest egg for the baby',
             effect: (st) => {
               const gift = Math.min(Math.max(0, Math.floor(st.money.cash * 0.05)), eraLocalCost(cObj.monthlyBasket2026.rentStandard, st.country, st.year));
               if (gift > 0) walletMove(st, -gift, `Newborn grandchild gift (${adultChild.firstName}'s baby)`, 'family');
@@ -762,7 +762,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `Over coffee with ${friend.fullName} (age ${friend.age}), the two of you laugh until your eyes water remembering who you were at twenty and marveling at every twist since.`,
       choices: [
         {
-          label: 'Pick up the check and promise never to let years slip by unvisited again (+Happiness, −Stress)',
+          label: 'Pick up the check and promise never to let years slip by unvisited again',
           effect: (st) => {
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 11);
             st.player.vitals.stress = clamp(st.player.vitals.stress - 12);

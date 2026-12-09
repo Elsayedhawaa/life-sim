@@ -1946,7 +1946,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Telegraph Operator",
         "baseSalaryEGP": 36000,
         "requirements": {},
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 1,
@@ -1955,7 +1955,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 2,
@@ -1964,7 +1964,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 3,
@@ -1973,7 +1973,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 4,
@@ -1982,7 +1982,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       }
     ]
   },
@@ -2000,7 +2000,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Switchboard Operator",
         "baseSalaryEGP": 30000,
         "requirements": {},
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 1,
@@ -2009,7 +2009,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 2,
@@ -2018,7 +2018,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 3,
@@ -2027,7 +2027,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 4,
@@ -2036,7 +2036,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       }
     ]
   },
@@ -2054,7 +2054,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Typist / Stenographer",
         "baseSalaryEGP": 33000,
         "requirements": {},
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 1,
@@ -2063,7 +2063,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 2,
@@ -2072,7 +2072,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 3,
@@ -2081,7 +2081,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 4,
@@ -2090,7 +2090,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       }
     ]
   },
@@ -2108,7 +2108,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Linotype Operator",
         "baseSalaryEGP": 38000,
         "requirements": {},
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 1,
@@ -2117,7 +2117,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 2,
@@ -2126,7 +2126,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 3,
@@ -2135,7 +2135,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 4,
@@ -2144,7 +2144,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       }
     ]
   },
@@ -2162,7 +2162,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Keypunch Operator",
         "baseSalaryEGP": 35000,
         "requirements": {},
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 1,
@@ -2171,7 +2171,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 2,
@@ -2180,7 +2180,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 3,
@@ -2189,7 +2189,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 4,
@@ -2198,7 +2198,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       }
     ]
   },
@@ -2216,7 +2216,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Computer Operator",
         "baseSalaryEGP": 48000,
         "requirements": {},
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 1,
@@ -2225,7 +2225,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 2,
@@ -2234,7 +2234,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 3,
@@ -2243,7 +2243,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 4,
@@ -2252,7 +2252,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       }
     ]
   },
@@ -2270,7 +2270,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Video Rental Clerk",
         "baseSalaryEGP": 30000,
         "requirements": {},
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 1,
@@ -2279,7 +2279,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 2,
@@ -2288,7 +2288,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 3,
@@ -2297,7 +2297,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 4,
@@ -2306,7 +2306,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       }
     ]
   },
@@ -2324,7 +2324,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Photo Lab Technician",
         "baseSalaryEGP": 33000,
         "requirements": {},
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 1,
@@ -2333,7 +2333,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 2,
@@ -2342,7 +2342,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 3,
@@ -2351,7 +2351,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 4,
@@ -2360,7 +2360,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       }
     ]
   },
@@ -2378,7 +2378,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Travel Booking Clerk",
         "baseSalaryEGP": 36000,
         "requirements": {},
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 1,
@@ -2387,7 +2387,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 2,
@@ -2396,7 +2396,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 3,
@@ -2405,7 +2405,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 4,
@@ -2414,7 +2414,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       }
     ]
   },
@@ -2432,7 +2432,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Radio / TV Repair Technician",
         "baseSalaryEGP": 42000,
         "requirements": {},
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 1,
@@ -2441,7 +2441,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 2,
@@ -2450,7 +2450,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 3,
@@ -2459,7 +2459,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       },
       {
         "level": 4,
@@ -2468,7 +2468,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Historical occupation; the job board shows it only in the years when this work was reasonably common."
+        "desc": "Shown only in the years this work was common."
       }
     ]
   },
@@ -2486,7 +2486,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Computer Repair Technician",
         "baseSalaryEGP": 180000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -2495,7 +2495,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -2504,7 +2504,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -2513,7 +2513,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -2522,7 +2522,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -2540,7 +2540,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Web Developer",
         "baseSalaryEGP": 240000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -2549,7 +2549,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -2558,7 +2558,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -2567,7 +2567,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -2576,7 +2576,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -2594,7 +2594,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Mobile Application Developer",
         "baseSalaryEGP": 300000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -2603,7 +2603,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -2612,7 +2612,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -2621,7 +2621,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -2630,7 +2630,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -2648,7 +2648,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Solar Installation Technician",
         "baseSalaryEGP": 180000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -2657,7 +2657,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -2666,7 +2666,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -2675,7 +2675,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -2684,7 +2684,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -2702,7 +2702,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Online Retail Operations Associate",
         "baseSalaryEGP": 180000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -2711,7 +2711,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -2720,7 +2720,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -2729,7 +2729,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -2738,7 +2738,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -2756,7 +2756,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Community Coordinator",
         "baseSalaryEGP": 150000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -2765,7 +2765,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -2774,7 +2774,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -2783,7 +2783,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -2792,7 +2792,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -2810,7 +2810,7 @@ export const V1_CAREER_TRACKS = [
         "title": "AI Automation Analyst",
         "baseSalaryEGP": 360000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -2819,7 +2819,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -2828,7 +2828,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -2837,7 +2837,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -2846,7 +2846,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -2864,7 +2864,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Junior Data Analyst",
         "baseSalaryEGP": 210000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -2873,7 +2873,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -2882,7 +2882,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -2891,7 +2891,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -2900,7 +2900,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -2918,7 +2918,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Security Operations Analyst",
         "baseSalaryEGP": 240000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -2927,7 +2927,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -2936,7 +2936,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -2945,7 +2945,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -2954,7 +2954,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -2972,7 +2972,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Cloud Support Engineer",
         "baseSalaryEGP": 270000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -2981,7 +2981,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -2990,7 +2990,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -2999,7 +2999,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -3008,7 +3008,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -3026,7 +3026,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Video Editor / Content Producer",
         "baseSalaryEGP": 120000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -3035,7 +3035,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -3044,7 +3044,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -3053,7 +3053,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -3062,7 +3062,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -3080,7 +3080,7 @@ export const V1_CAREER_TRACKS = [
         "title": "Dispatch / Delivery Operations Associate",
         "baseSalaryEGP": 120000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -3089,7 +3089,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -3098,7 +3098,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -3107,7 +3107,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -3116,7 +3116,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   },
@@ -3134,7 +3134,7 @@ export const V1_CAREER_TRACKS = [
         "title": "EV Service Technician",
         "baseSalaryEGP": 180000,
         "requirements": {},
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 1,
@@ -3143,7 +3143,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 3
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 2,
@@ -3152,7 +3152,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 6
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 3,
@@ -3161,7 +3161,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 9
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       },
       {
         "level": 4,
@@ -3170,7 +3170,7 @@ export const V1_CAREER_TRACKS = [
         "requirements": {
           "years": 12
         },
-        "desc": "Career option appears as the underlying technology or industry becomes commercially established; dates are estimated availability boundaries."
+        "desc": "Available from the years this work existed."
       }
     ]
   }
@@ -18916,7 +18916,7 @@ export const V1_HEALTH_INSURANCE = [
   }
 ];
 
-export const ALL_VACATIONS = [{"id": "north_coast", "name": "North Coast (Sahel)", "country": "egy", "region": "mena", "baseFlightUSD": 120, "tier": "premium", "days_typical": 7, "best": ["summer"], "safety": 8, "language": "ar", "tag": "Egypt's Riviera. Elite summer spot."}, {"id": "sharm", "name": "Sharm El Sheikh", "country": "egy", "region": "mena", "baseFlightUSD": 180, "tier": "mid", "days_typical": 5, "best": ["winter", "spring"], "safety": 8, "language": "ar", "tag": "Red Sea diving paradise."}, {"id": "dahab", "name": "Dahab", "country": "egy", "region": "mena", "baseFlightUSD": 160, "tier": "budget", "days_typical": 5, "best": ["spring", "autumn"], "safety": 8, "language": "ar", "tag": "Backpacker bliss on the Red Sea."}, {"id": "gouna", "name": "El Gouna", "country": "egy", "region": "mena", "baseFlightUSD": 200, "tier": "luxury", "days_typical": 6, "best": ["spring", "autumn"], "safety": 9, "language": "ar", "tag": "European-style resort town."}, {"id": "hurghada", "name": "Hurghada", "country": "egy", "region": "mena", "baseFlightUSD": 170, "tier": "mid", "days_typical": 5, "best": ["winter", "spring"], "safety": 8, "language": "ar", "tag": "Beaches, diving, nightlife."}, {"id": "alexandria", "name": "Alexandria Weekend", "country": "egy", "region": "mena", "baseFlightUSD": 60, "tier": "budget", "days_typical": 3, "best": ["spring", "autumn"], "safety": 7, "language": "ar", "tag": "Mediterranean charm, Bibliotheca, seafood."}, {"id": "luxor_aswan", "name": "Luxor & Aswan Cruise", "country": "egy", "region": "mena", "baseFlightUSD": 200, "tier": "premium", "days_typical": 5, "best": ["winter"], "safety": 8, "language": "ar", "tag": "Ancient temples, Nile cruise."}, {"id": "home", "name": "Visit Family (Home)", "country": "egy", "region": "mena", "baseFlightUSD": 180, "tier": "budget", "days_typical": 10, "best": ["any"], "safety": 7, "language": "ar", "tag": "Stay with family, visit old friends, home cooking."}, {"id": "siwa", "name": "Siwa Oasis", "country": "egy", "region": "mena", "baseFlightUSD": 100, "tier": "mid", "days_typical": 4, "best": ["winter", "spring"], "safety": 9, "language": "ar", "tag": "Salt lakes, desert springs, ecolodges."}, {"id": "marsa_alam", "name": "Marsa Alam", "country": "egy", "region": "mena", "baseFlightUSD": 220, "tier": "premium", "days_typical": 6, "best": ["winter", "spring"], "safety": 8, "language": "ar", "tag": "Pristine reefs, dugongs, quiet luxury."}, {"id": "turkey", "name": "Istanbul & Cappadocia", "country": "tur", "region": "mena", "baseFlightUSD": 350, "tier": "mid", "days_typical": 7, "best": ["spring", "autumn"], "safety": 8, "language": "tr", "tag": "Bosphorus, bazaars, hot-air balloons."}, {"id": "antalya", "name": "Antalya Coast", "country": "tur", "region": "mena", "baseFlightUSD": 380, "tier": "mid", "days_typical": 7, "best": ["summer"], "safety": 8, "language": "tr", "tag": "Turkish Riviera, resorts, ruins."}, {"id": "dubai", "name": "Dubai", "country": "uae", "region": "mena", "baseFlightUSD": 300, "tier": "luxury", "days_typical": 4, "best": ["winter"], "safety": 10, "language": "ar", "tag": "Ultra-modern, shopping, skyline."}, {"id": "abudhabi", "name": "Abu Dhabi", "country": "uae", "region": "mena", "baseFlightUSD": 320, "tier": "premium", "days_typical": 3, "best": ["winter"], "safety": 10, "language": "ar", "tag": "Culture, F1, Louvre."}, {"id": "riyadh", "name": "Riyadh", "country": "sau", "region": "mena", "baseFlightUSD": 350, "tier": "premium", "days_typical": 4, "best": ["winter"], "safety": 9, "language": "ar", "tag": "Diriyah, Boulevard, heritage."}, {"id": "jeddah", "name": "Jeddah", "country": "sau", "region": "mena", "baseFlightUSD": 340, "tier": "premium", "days_typical": 3, "best": ["winter"], "safety": 8, "language": "ar", "tag": "Red Sea coast, Al Balad old town."}, {"id": "alula", "name": "AlUla", "country": "sau", "region": "mena", "baseFlightUSD": 450, "tier": "luxury", "days_typical": 4, "best": ["winter"], "safety": 9, "language": "ar", "tag": "Ancient desert tombs, luxury retreats."}, {"id": "beirut", "name": "Beirut", "country": "lbn", "region": "mena", "baseFlightUSD": 280, "tier": "mid", "days_typical": 5, "best": ["spring", "summer"], "safety": 5, "language": "ar", "tag": "Food, nightlife, mountains."}, {"id": "doha", "name": "Doha", "country": "qat", "region": "mena", "baseFlightUSD": 300, "tier": "premium", "days_typical": 3, "best": ["winter"], "safety": 10, "language": "ar", "tag": "Museums, Souq Waqif, modern art."}, {"id": "muscat", "name": "Muscat & Salalah", "country": "omn", "region": "mena", "baseFlightUSD": 380, "tier": "premium", "days_typical": 6, "best": ["winter"], "safety": 10, "language": "ar", "tag": "Mountains, wadis, frankincense."}, {"id": "marrakech", "name": "Marrakech", "country": "mar", "region": "mena", "baseFlightUSD": 500, "tier": "mid", "days_typical": 6, "best": ["spring", "autumn"], "safety": 7, "language": "ar", "tag": "Medina, souks, riads, Atlas mountains."}, {"id": "italy", "name": "Italy (Rome & Florence)", "country": "ita", "region": "europe", "baseFlightUSD": 700, "tier": "premium", "days_typical": 10, "best": ["spring", "autumn"], "safety": 9, "language": "it", "tag": "History, art, food. Eternal."}, {"id": "amalfi", "name": "Amalfi Coast & Capri", "country": "ita", "region": "europe", "baseFlightUSD": 850, "tier": "luxury", "days_typical": 7, "best": ["summer"], "safety": 9, "language": "it", "tag": "Clifftop views, limoncello, yachts."}, {"id": "france", "name": "France (Paris)", "country": "fra", "region": "europe", "baseFlightUSD": 750, "tier": "premium", "days_typical": 7, "best": ["spring", "autumn"], "safety": 8, "language": "fr", "tag": "Romance, cuisine, fashion."}, {"id": "riviera", "name": "French Riviera (Nice, Cannes)", "country": "fra", "region": "europe", "baseFlightUSD": 800, "tier": "luxury", "days_typical": 8, "best": ["summer"], "safety": 8, "language": "fr", "tag": "Glamour, beaches, casinos."}, {"id": "spain", "name": "Spain (Barcelona & Madrid)", "country": "esp", "region": "europe", "baseFlightUSD": 720, "tier": "premium", "days_typical": 8, "best": ["spring", "autumn"], "safety": 9, "language": "es", "tag": "Tapas, Gaud\u00ed, flamenco."}, {"id": "ibiza", "name": "Ibiza", "country": "esp", "region": "europe", "baseFlightUSD": 800, "tier": "luxury", "days_typical": 5, "best": ["summer"], "safety": 8, "language": "es", "tag": "World-class clubs, sunsets, beaches."}, {"id": "greece", "name": "Greece (Athens & Islands)", "country": "grc", "region": "europe", "baseFlightUSD": 680, "tier": "premium", "days_typical": 8, "best": ["summer"], "safety": 9, "language": "el", "tag": "Santorini, Mykonos, ancient ruins."}, {"id": "gbr", "name": "United Kingdom (London)", "country": "gbr", "region": "europe", "baseFlightUSD": 800, "tier": "premium", "days_typical": 7, "best": ["summer"], "safety": 9, "language": "en", "tag": "Royal, pubs, West End, museums."}, {"id": "scotland", "name": "Scottish Highlands", "country": "gbr", "region": "europe", "baseFlightUSD": 850, "tier": "mid", "days_typical": 7, "best": ["summer"], "safety": 10, "language": "en", "tag": "Castles, lochs, whisky."}, {"id": "germany", "name": "Germany (Berlin & Munich)", "country": "deu", "region": "europe", "baseFlightUSD": 780, "tier": "premium", "days_typical": 7, "best": ["summer"], "safety": 9, "language": "de", "tag": "Beer, history, castles, festivals."}, {"id": "switzerland", "name": "Switzerland (Alps)", "country": "che", "region": "europe", "baseFlightUSD": 900, "tier": "luxury", "days_typical": 6, "best": ["summer", "winter"], "safety": 10, "language": "de", "tag": "Alpine luxury, skiing, chocolate."}, {"id": "amsterdam", "name": "Amsterdam", "country": "nld", "region": "europe", "baseFlightUSD": 800, "tier": "premium", "days_typical": 5, "best": ["spring", "summer"], "safety": 9, "language": "nl", "tag": "Canals, bicycles, Van Gogh."}, {"id": "lisbon", "name": "Lisbon & Porto", "country": "prt", "region": "europe", "baseFlightUSD": 750, "tier": "mid", "days_typical": 7, "best": ["spring", "autumn"], "safety": 9, "language": "pt", "tag": "Past\u00e9is, tiles, hills, wine."}, {"id": "vienna", "name": "Vienna & Salzburg", "country": "aut", "region": "europe", "baseFlightUSD": 800, "tier": "premium", "days_typical": 6, "best": ["winter", "spring"], "safety": 10, "language": "de", "tag": "Classical music, palaces, cafes."}, {"id": "prague", "name": "Prague", "country": "cze", "region": "europe", "baseFlightUSD": 700, "tier": "mid", "days_typical": 4, "best": ["spring", "autumn"], "safety": 9, "language": "cs", "tag": "Fairy-tale architecture, cheap beer."}, {"id": "iceland", "name": "Iceland", "country": "isl", "region": "europe", "baseFlightUSD": 1100, "tier": "premium", "days_typical": 8, "best": ["summer", "winter"], "safety": 10, "language": "is", "tag": "Northern lights, geysers, waterfalls."}, {"id": "japan", "name": "Japan (Tokyo & Kyoto)", "country": "jpn", "region": "asia", "baseFlightUSD": 1100, "tier": "premium", "days_typical": 10, "best": ["spring", "autumn"], "safety": 10, "language": "ja", "tag": "Cherry blossoms, sushi, bullet trains."}, {"id": "hokkaido", "name": "Hokkaido", "country": "jpn", "region": "asia", "baseFlightUSD": 1200, "tier": "premium", "days_typical": 7, "best": ["winter"], "safety": 10, "language": "ja", "tag": "World-class powder snow, hot springs."}, {"id": "korea", "name": "South Korea (Seoul)", "country": "kor", "region": "asia", "baseFlightUSD": 1050, "tier": "premium", "days_typical": 7, "best": ["spring", "autumn"], "safety": 10, "language": "ko", "tag": "K-pop, BBQ, palaces, skincare."}, {"id": "thailand", "name": "Thailand (Bangkok & Phuket)", "country": "tha", "region": "asia", "baseFlightUSD": 950, "tier": "mid", "days_typical": 8, "best": ["winter"], "safety": 8, "language": "th", "tag": "Temples, beaches, street food."}, {"id": "chiangmai", "name": "Chiang Mai", "country": "tha", "region": "asia", "baseFlightUSD": 1000, "tier": "budget", "days_typical": 6, "best": ["winter"], "safety": 8, "language": "th", "tag": "Digital nomads, temples, elephants."}, {"id": "maldives", "name": "Maldives (Overwater Villas)", "country": "mdv", "region": "asia", "baseFlightUSD": 1050, "tier": "luxury", "days_typical": 5, "best": ["winter"], "safety": 10, "language": "dv", "tag": "Honeymoon paradise."}, {"id": "bali", "name": "Bali, Indonesia", "country": "idn", "region": "asia", "baseFlightUSD": 1000, "tier": "mid", "days_typical": 8, "best": ["spring", "autumn"], "safety": 8, "language": "id", "tag": "Rice terraces, yoga, surf."}, {"id": "singapore", "name": "Singapore", "country": "sgp", "region": "asia", "baseFlightUSD": 1080, "tier": "premium", "days_typical": 4, "best": ["winter", "spring"], "safety": 10, "language": "en", "tag": "Futuristic, hawker food, clean."}, {"id": "india", "name": "India (Delhi & Agra)", "country": "ind", "region": "asia", "baseFlightUSD": 780, "tier": "budget", "days_typical": 7, "best": ["winter"], "safety": 6, "language": "hi", "tag": "Taj Mahal, colours, spices."}, {"id": "goa", "name": "Goa", "country": "ind", "region": "asia", "baseFlightUSD": 850, "tier": "budget", "days_typical": 6, "best": ["winter"], "safety": 6, "language": "hi", "tag": "Beaches, parties, Portuguese heritage."}, {"id": "vietnam", "name": "Vietnam (Hanoi & Halong)", "country": "vnm", "region": "asia", "baseFlightUSD": 950, "tier": "budget", "days_typical": 10, "best": ["spring", "autumn"], "safety": 8, "language": "vi", "tag": "Pho, karst bays, motorbikes."}, {"id": "philippines", "name": "Philippines (Palawan)", "country": "phl", "region": "asia", "baseFlightUSD": 1100, "tier": "mid", "days_typical": 10, "best": ["winter", "spring"], "safety": 7, "language": "en", "tag": "Pristine beaches, island hopping."}, {"id": "usa_nyc", "name": "New York City", "country": "usa", "region": "north_america", "baseFlightUSD": 1300, "tier": "premium", "days_typical": 5, "best": ["spring", "autumn"], "safety": 8, "language": "en", "tag": "Broadway, Central Park, SoHo."}, {"id": "usa_la", "name": "Los Angeles & San Diego", "country": "usa", "region": "north_america", "baseFlightUSD": 1250, "tier": "premium", "days_typical": 6, "best": ["summer"], "safety": 8, "language": "en", "tag": "Beaches, Hollywood, Disneyland."}, {"id": "usa_vegas", "name": "Las Vegas & Grand Canyon", "country": "usa", "region": "north_america", "baseFlightUSD": 1200, "tier": "premium", "days_typical": 4, "best": ["spring", "autumn"], "safety": 8, "language": "en", "tag": "Strip, shows, desert."}, {"id": "usa_miami", "name": "Miami", "country": "usa", "region": "north_america", "baseFlightUSD": 1100, "tier": "premium", "days_typical": 5, "best": ["winter", "spring"], "safety": 7, "language": "en", "tag": "South Beach, Art Deco, nightlife."}, {"id": "usa_hawaii", "name": "Hawaii (Maui & Oahu)", "country": "usa", "region": "north_america", "baseFlightUSD": 1600, "tier": "luxury", "days_typical": 8, "best": ["summer", "winter"], "safety": 9, "language": "en", "tag": "Volcanoes, surf, luaus."}, {"id": "canada", "name": "Canada (Toronto & Vancouver)", "country": "can", "region": "north_america", "baseFlightUSD": 1250, "tier": "premium", "days_typical": 7, "best": ["summer"], "safety": 10, "language": "en", "tag": "Nature, cities, maple."}, {"id": "mexico", "name": "Mexico (Cancun & Tulum)", "country": "mex", "region": "north_america", "baseFlightUSD": 1100, "tier": "mid", "days_typical": 7, "best": ["winter", "spring"], "safety": 6, "language": "es", "tag": "Cenotes, ruins, all-inclusives."}, {"id": "brazil", "name": "Brazil (Rio de Janeiro)", "country": "bra", "region": "south_america", "baseFlightUSD": 1400, "tier": "mid", "days_typical": 7, "best": ["winter"], "safety": 5, "language": "pt", "tag": "Carnival, Copacabana, Christ the Redeemer."}, {"id": "peru", "name": "Peru (Machu Picchu)", "country": "per", "region": "south_america", "baseFlightUSD": 1500, "tier": "mid", "days_typical": 8, "best": ["summer"], "safety": 6, "language": "es", "tag": "Inca trail, Andes, ceviche."}, {"id": "australia", "name": "Australia (Sydney)", "country": "aus", "region": "oceania", "baseFlightUSD": 1700, "tier": "premium", "days_typical": 8, "best": ["winter"], "safety": 10, "language": "en", "tag": "Opera House, beaches, wildlife."}, {"id": "new_zealand", "name": "New Zealand", "country": "nzl", "region": "oceania", "baseFlightUSD": 1800, "tier": "premium", "days_typical": 12, "best": ["winter"], "safety": 10, "language": "en", "tag": "Fjords, Lord of the Rings, extreme sports."}, {"id": "fiji", "name": "Fiji", "country": "fji", "region": "oceania", "baseFlightUSD": 1900, "tier": "luxury", "days_typical": 7, "best": ["summer"], "safety": 9, "language": "en", "tag": "South Pacific tropical paradise."}, {"id": "south_africa", "name": "South Africa (Cape Town)", "country": "zaf", "region": "africa", "baseFlightUSD": 1150, "tier": "mid", "days_typical": 7, "best": ["winter"], "safety": 6, "language": "en", "tag": "Table Mountain, safari, wine."}, {"id": "kenya", "name": "Kenya Safari", "country": "ken", "region": "africa", "baseFlightUSD": 900, "tier": "premium", "days_typical": 6, "best": ["summer"], "safety": 6, "language": "sw", "tag": "Maasai Mara, migration, wildlife."}, {"id": "tanzania", "name": "Tanzania (Serengeti & Zanzibar)", "country": "tza", "region": "africa", "baseFlightUSD": 950, "tier": "premium", "days_typical": 8, "best": ["summer"], "safety": 6, "language": "sw", "tag": "Safari and spice island beaches."}, {"id": "mauritius", "name": "Mauritius", "country": "mus", "region": "africa", "baseFlightUSD": 1000, "tier": "luxury", "days_typical": 7, "best": ["spring", "autumn"], "safety": 9, "language": "en", "tag": "Indian Ocean resorts, waterfalls."}, {"id": "maldives_honeymoon", "name": "Maldives Honeymoon Package", "country": "mdv", "region": "asia", "baseFlightUSD": 1050, "tier": "luxury", "days_typical": 7, "best": ["winter"], "safety": 10, "language": "dv", "tag": "Curated honeymoon escape."}, {"id": "umrah_makkah", "name": "Umrah Pilgrimage, Makkah & Madinah (Nusuk)", "country": "sau", "region": "mena", "baseFlightUSD": 420, "packageUsd": 1250, "tier": "spiritual", "days_typical": 8, "safety": 10, "pilgrimage": "umrah", "tag": "Sacred minor pilgrimage to Al-Masjid Al-Haram & Al-Masjid An-Nabawi via Nusuk."}, {"id": "hajj_nusuk_std", "name": "Official Nusuk Hajj Package, Makkah, Mina & Arafat", "country": "sau", "region": "mena", "baseFlightUSD": 750, "packageUsd": 8900, "domesticSar": 9500, "tier": "spiritual", "days_typical": 14, "safety": 10, "pilgrimage": "hajj", "tag": "Once-in-a-lifetime Fifth Pillar pilgrimage (domestic SAR rate if residing in Saudi Arabia!)."}, {"id": "alula_hegira", "name": "AlUla & Hegra Desert Resort", "country": "sau", "region": "mena", "baseFlightUSD": 290, "tier": "luxury", "days_typical": 4, "safety": 10, "tag": "Sandstone Nabataean tombs & mirrored desert canyon resorts."}, {"id": "abha_asir", "name": "Abha & Soudah Misty Mountains", "country": "sau", "region": "mena", "baseFlightUSD": 220, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Cool summer highland clouds above the Red Sea escarpment."}, {"id": "red_sea_ummahat", "name": "Red Sea St. Regis / Nujuma Overwater Villas", "country": "sau", "region": "mena", "baseFlightUSD": 380, "tier": "ultra", "days_typical": 5, "safety": 10, "tag": "Ultra-luxury coral archipelago on Saudi Arabia's Red Sea."}, {"id": "siwa_oasis", "name": "Siwa Oasis Salt Lakes & Eco-Lodge", "country": "egy", "region": "mena", "baseFlightUSD": 95, "tier": "budget", "days_typical": 5, "safety": 8, "tag": "Candlelit mud-brick lodges, turquoise salt pools & desert stars."}, {"id": "ras_el_hekma_summer", "name": "Ras El Hekma Turquoise Bay", "country": "egy", "region": "mena", "baseFlightUSD": 110, "tier": "luxury", "days_typical": 7, "safety": 9, "tag": "Crystal-white North Coast Mediterranean waters."}, {"id": "el_gouna_kitesurf", "name": "El Gouna Lagoons & Kitesurfing", "country": "egy", "region": "mena", "baseFlightUSD": 140, "tier": "premium", "days_typical": 6, "safety": 9, "tag": "Red Sea lagoon marinas and year-round sun."}, {"id": "hatta_mountains", "name": "Hatta Dam Mountain Kayaking & Glamping", "country": "uae", "region": "mena", "baseFlightUSD": 160, "tier": "mid", "days_typical": 3, "safety": 10, "tag": "Hajar Mountain emerald wadis outside Dubai."}, {"id": "salalah_khareef", "name": "Salalah Khareef Monsoon Waterfalls", "country": "omn", "region": "mena", "baseFlightUSD": 260, "tier": "mid", "days_typical": 5, "safety": 10, "tag": "Lush green summer monsoon cliffs in Dhofar."}, {"id": "kyoto_ryokan", "name": "Kyoto Bamboo Grove & Onsen Ryokan", "country": "jpn", "region": "asia", "baseFlightUSD": 1150, "tier": "premium", "days_typical": 8, "safety": 10, "tag": "Ancient wooden temples, matcha ceremonies & hot springs."}, {"id": "amalfi_positano", "name": "Amalfi Coast & Capri Cliffside", "country": "ita", "region": "europe", "baseFlightUSD": 680, "tier": "luxury", "days_typical": 6, "safety": 9, "tag": "Lemon groves and dramatic Mediterranean coastal roads."}, {"id": "scottish_highlands", "name": "Isle of Skye & Scottish Highlands", "country": "gbr", "region": "europe", "baseFlightUSD": 480, "tier": "mid", "days_typical": 6, "safety": 9, "tag": "Dramatic glens, lochs, and stone castles."}, {"id": "banff_rockies", "name": "Banff & Lake Louise Rockies", "country": "can", "region": "americas", "baseFlightUSD": 780, "tier": "premium", "days_typical": 7, "safety": 10, "tag": "Glacial turquoise lakes beneath snow-capped Canadian peaks."}, {"id": "zermatt_alps", "name": "Swiss Alps Matterhorn Train Retreat", "country": "che", "region": "europe", "baseFlightUSD": 640, "tier": "luxury", "days_typical": 6, "safety": 10, "tag": "Car-free alpine village beneath the Matterhorn."}, {"id": "zanzibar_spice", "name": "Zanzibar Stone Town & Coral Reefs", "country": "tza", "region": "africa", "baseFlightUSD": 540, "tier": "mid", "days_typical": 6, "safety": 8, "tag": "Indian Ocean dhow sails and spice plantations."}, {"id": "vac_exp_0", "name": "Fayoum Tunis Village Pottery Retreat", "country": "egy", "region": "mena", "baseFlightUSD": 60, "tier": "budget", "days_typical": 5, "safety": 9, "tag": "Curated Fayoum Tunis Village Pottery Retreat escape."}, {"id": "vac_exp_1", "name": "Saint Catherine Sinai Sunrise", "country": "egy", "region": "mena", "baseFlightUSD": 110, "tier": "budget", "days_typical": 5, "safety": 9, "tag": "Curated Saint Catherine Sinai Sunrise escape."}, {"id": "vac_exp_2", "name": "Marsa Alam Wadi El Gemal Diving", "country": "egy", "region": "mena", "baseFlightUSD": 160, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Curated Marsa Alam Wadi El Gemal Diving escape."}, {"id": "vac_exp_3", "name": "Jeddah Al-Balad Historic Coral Houses", "country": "sau", "region": "mena", "baseFlightUSD": 240, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Curated Jeddah Al-Balad Historic Coral Houses escape."}, {"id": "vac_exp_4", "name": "Taif Rose Harvest Highlands", "country": "sau", "region": "mena", "baseFlightUSD": 230, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Curated Taif Rose Harvest Highlands escape."}, {"id": "vac_exp_5", "name": "Sir Bani Yas Wildlife Island", "country": "uae", "region": "mena", "baseFlightUSD": 320, "tier": "luxury", "days_typical": 5, "safety": 9, "tag": "Curated Sir Bani Yas Wildlife Island escape."}, {"id": "vac_exp_6", "name": "Fujairah Snoopy Island Snorkeling", "country": "uae", "region": "mena", "baseFlightUSD": 190, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Curated Fujairah Snoopy Island Snorkeling escape."}, {"id": "vac_exp_7", "name": "Cornwall St Ives Coastal Path", "country": "gbr", "region": "europe", "baseFlightUSD": 420, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Curated Cornwall St Ives Coastal Path escape."}, {"id": "vac_exp_8", "name": "Lake District Windermere", "country": "gbr", "region": "europe", "baseFlightUSD": 430, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Curated Lake District Windermere escape."}, {"id": "vac_exp_9", "name": "Bavarian Neuschwanstein & Garmisch", "country": "deu", "region": "europe", "baseFlightUSD": 520, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Curated Bavarian Neuschwanstein & Garmisch escape."}, {"id": "vac_exp_10", "name": "Black Forest Thermal Spas", "country": "deu", "region": "europe", "baseFlightUSD": 510, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Curated Black Forest Thermal Spas escape."}, {"id": "vac_exp_11", "name": "Grand Canyon & Sedona Red Rocks", "country": "usa", "region": "americas", "baseFlightUSD": 890, "tier": "premium", "days_typical": 5, "safety": 9, "tag": "Curated Grand Canyon & Sedona Red Rocks escape."}, {"id": "vac_exp_12", "name": "Yellowstone Geothermal Geysers", "country": "usa", "region": "americas", "baseFlightUSD": 920, "tier": "premium", "days_typical": 5, "safety": 9, "tag": "Curated Yellowstone Geothermal Geysers escape."}, {"id": "vac_exp_13", "name": "Quebec City Old Ramparts", "country": "can", "region": "americas", "baseFlightUSD": 740, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Curated Quebec City Old Ramparts escape."}, {"id": "vac_exp_14", "name": "Great Barrier Reef Whitsundays", "country": "aus", "region": "oceania", "baseFlightUSD": 1280, "tier": "luxury", "days_typical": 5, "safety": 9, "tag": "Curated Great Barrier Reef Whitsundays escape."}, {"id": "vac_exp_15", "name": "Kerala Backwaters Houseboat", "country": "ind", "region": "asia", "baseFlightUSD": 580, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Curated Kerala Backwaters Houseboat escape."}, {"id": "vac_exp_16", "name": "Udaipur Lake Pichola Palaces", "country": "ind", "region": "asia", "baseFlightUSD": 610, "tier": "premium", "days_typical": 5, "safety": 9, "tag": "Curated Udaipur Lake Pichola Palaces escape."}, {"id": "vac_exp_17", "name": "Iguazu Falls Rainforest", "country": "bra", "region": "americas", "baseFlightUSD": 980, "tier": "premium", "days_typical": 5, "safety": 9, "tag": "Curated Iguazu Falls Rainforest escape."}, {"id": "vac_exp_18", "name": "Granada Alhambra & Andalusia", "country": "esp", "region": "europe", "baseFlightUSD": 590, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Curated Granada Alhambra & Andalusia escape."}, {"id": "vac_exp_19", "name": "Hokkaido Powder Snow & Sapporo", "country": "jpn", "region": "asia", "baseFlightUSD": 1220, "tier": "premium", "days_typical": 5, "safety": 9, "tag": "Curated Hokkaido Powder Snow & Sapporo escape."}, {"id": "vac_dom_swe_westcoast", "name": "Gothenburg & Bohuslän West Coast", "country": "swe", "region": "europe", "baseFlightUSD": 430, "tier": "mid", "days_typical": 5, "best": ["summer"], "safety": 10, "language": "sv", "tag": "Island-hopping, seafood shacks and smooth granite shores."}, {"id": "vac_dom_swe_lapland", "name": "Abisko & Kiruna Northern Lights", "country": "swe", "region": "europe", "baseFlightUSD": 620, "tier": "premium", "days_typical": 5, "best": ["winter"], "safety": 10, "language": "sv", "tag": "Aurora skies, ice hotel and husky sleds above the Arctic Circle."}, {"id": "vac_dom_swe_gotland", "name": "Gotland & Visby Medieval Island", "country": "swe", "region": "europe", "baseFlightUSD": 450, "tier": "mid", "days_typical": 4, "best": ["summer"], "safety": 10, "language": "sv", "tag": "Walled Hanseatic town, limestone cliffs and summer meadows."}, {"id": "vac_dom_nld_texel", "name": "Texel & the Wadden Islands", "country": "nld", "region": "europe", "baseFlightUSD": 380, "tier": "mid", "days_typical": 4, "best": ["summer"], "safety": 10, "language": "nl", "tag": "Dunes, seals and bike paths across the mudflats."}, {"id": "vac_dom_nld_giethoorn", "name": "Giethoorn & Weerribben Canals", "country": "nld", "region": "europe", "baseFlightUSD": 360, "tier": "mid", "days_typical": 3, "best": ["spring", "summer"], "safety": 10, "language": "nl", "tag": "Thatched farmhouses and whisper boats in the Venice of the North."}, {"id": "vac_dom_sgp_sentosa", "name": "Sentosa Island Staycation", "country": "sgp", "region": "asia", "baseFlightUSD": 420, "tier": "premium", "days_typical": 3, "best": ["any"], "safety": 10, "language": "en", "tag": "Beach clubs, cable cars and resort pools off the city coast."}, {"id": "vac_dom_sgp_ubin", "name": "Pulau Ubin & Changi Rustic Weekend", "country": "sgp", "region": "asia", "baseFlightUSD": 180, "tier": "budget", "days_typical": 2, "best": ["any"], "safety": 10, "language": "en", "tag": "Kampong trails, mangrove kayaks and 1960s Singapore."}, {"id": "vac_dom_che_interlaken", "name": "Interlaken & Jungfraujoch", "country": "che", "region": "europe", "baseFlightUSD": 680, "tier": "luxury", "days_typical": 5, "best": ["summer", "winter"], "safety": 10, "language": "de", "tag": "Turquoise lakes and the Top of Europe railway."}, {"id": "vac_dom_tur_pamukkale", "name": "Pamukkale & Ephesus Aegean", "country": "tur", "region": "mena", "baseFlightUSD": 340, "tier": "mid", "days_typical": 5, "best": ["spring", "autumn"], "safety": 8, "language": "tr", "tag": "White travertine terraces and Roman marble streets."}, {"id": "vac_dom_aus_oceanrd", "name": "Great Ocean Road & Twelve Apostles", "country": "aus", "region": "oceania", "baseFlightUSD": 720, "tier": "mid", "days_typical": 5, "best": ["summer"], "safety": 10, "language": "en", "tag": "Cliff-top drives, koalas and shipwreck-coast lookouts."}, {"id": "vac_dom_bra_floripa", "name": "Florianópolis Beaches & Surf", "country": "bra", "region": "south_america", "baseFlightUSD": 620, "tier": "mid", "days_typical": 6, "best": ["summer"], "safety": 7, "language": "pt", "tag": "Dunes, surf and shrimp pastéis on the magic island."}, {"id": "vac_dom_fra_loire", "name": "Loire Valley Châteaux", "country": "fra", "region": "europe", "baseFlightUSD": 520, "tier": "mid", "days_typical": 4, "best": ["spring", "autumn"], "safety": 9, "language": "fr", "tag": "Renaissance castles, river cycling and vineyard towns."}];
+export const ALL_VACATIONS = [{"id": "north_coast", "name": "North Coast (Sahel)", "country": "egy", "region": "mena", "baseFlightUSD": 120, "tier": "premium", "days_typical": 7, "best": ["summer"], "safety": 8, "language": "ar", "tag": "Egypt's Riviera. Elite summer spot."}, {"id": "sharm", "name": "Sharm El Sheikh", "country": "egy", "region": "mena", "baseFlightUSD": 180, "tier": "mid", "days_typical": 5, "best": ["winter", "spring"], "safety": 8, "language": "ar", "tag": "Red Sea diving paradise."}, {"id": "dahab", "name": "Dahab", "country": "egy", "region": "mena", "baseFlightUSD": 160, "tier": "budget", "days_typical": 5, "best": ["spring", "autumn"], "safety": 8, "language": "ar", "tag": "Backpacker bliss on the Red Sea."}, {"id": "gouna", "name": "El Gouna", "country": "egy", "region": "mena", "baseFlightUSD": 200, "tier": "luxury", "days_typical": 6, "best": ["spring", "autumn"], "safety": 9, "language": "ar", "tag": "European-style resort town."}, {"id": "hurghada", "name": "Hurghada", "country": "egy", "region": "mena", "baseFlightUSD": 170, "tier": "mid", "days_typical": 5, "best": ["winter", "spring"], "safety": 8, "language": "ar", "tag": "Beaches, diving, nightlife."}, {"id": "alexandria", "name": "Alexandria Weekend", "country": "egy", "region": "mena", "baseFlightUSD": 60, "tier": "budget", "days_typical": 3, "best": ["spring", "autumn"], "safety": 7, "language": "ar", "tag": "Mediterranean charm, Bibliotheca, seafood."}, {"id": "luxor_aswan", "name": "Luxor & Aswan Cruise", "country": "egy", "region": "mena", "baseFlightUSD": 200, "tier": "premium", "days_typical": 5, "best": ["winter"], "safety": 8, "language": "ar", "tag": "Ancient temples, Nile cruise."}, {"id": "home", "name": "Visit Family (Home)", "country": "egy", "region": "mena", "baseFlightUSD": 180, "tier": "budget", "days_typical": 10, "best": ["any"], "safety": 7, "language": "ar", "tag": "Stay with family, visit old friends, home cooking."}, {"id": "siwa", "name": "Siwa Oasis", "country": "egy", "region": "mena", "baseFlightUSD": 100, "tier": "mid", "days_typical": 4, "best": ["winter", "spring"], "safety": 9, "language": "ar", "tag": "Salt lakes, desert springs, ecolodges."}, {"id": "marsa_alam", "name": "Marsa Alam", "country": "egy", "region": "mena", "baseFlightUSD": 220, "tier": "premium", "days_typical": 6, "best": ["winter", "spring"], "safety": 8, "language": "ar", "tag": "Pristine reefs, dugongs, quiet luxury."}, {"id": "turkey", "name": "Istanbul & Cappadocia", "country": "tur", "region": "mena", "baseFlightUSD": 350, "tier": "mid", "days_typical": 7, "best": ["spring", "autumn"], "safety": 8, "language": "tr", "tag": "Bosphorus, bazaars, hot-air balloons."}, {"id": "antalya", "name": "Antalya Coast", "country": "tur", "region": "mena", "baseFlightUSD": 380, "tier": "mid", "days_typical": 7, "best": ["summer"], "safety": 8, "language": "tr", "tag": "Turkish Riviera, resorts, ruins."}, {"id": "dubai", "name": "Dubai", "country": "uae", "region": "mena", "baseFlightUSD": 300, "tier": "luxury", "days_typical": 4, "best": ["winter"], "safety": 10, "language": "ar", "tag": "Ultra-modern, shopping, skyline."}, {"id": "abudhabi", "name": "Abu Dhabi", "country": "uae", "region": "mena", "baseFlightUSD": 320, "tier": "premium", "days_typical": 3, "best": ["winter"], "safety": 10, "language": "ar", "tag": "Culture, F1, Louvre."}, {"id": "riyadh", "name": "Riyadh", "country": "sau", "region": "mena", "baseFlightUSD": 350, "tier": "premium", "days_typical": 4, "best": ["winter"], "safety": 9, "language": "ar", "tag": "Diriyah, Boulevard, heritage."}, {"id": "jeddah", "name": "Jeddah", "country": "sau", "region": "mena", "baseFlightUSD": 340, "tier": "premium", "days_typical": 3, "best": ["winter"], "safety": 8, "language": "ar", "tag": "Red Sea coast, Al Balad old town."}, {"id": "alula", "name": "AlUla", "country": "sau", "region": "mena", "baseFlightUSD": 450, "tier": "luxury", "days_typical": 4, "best": ["winter"], "safety": 9, "language": "ar", "tag": "Ancient desert tombs, luxury retreats."}, {"id": "beirut", "name": "Beirut", "country": "lbn", "region": "mena", "baseFlightUSD": 280, "tier": "mid", "days_typical": 5, "best": ["spring", "summer"], "safety": 5, "language": "ar", "tag": "Food, nightlife, mountains."}, {"id": "doha", "name": "Doha", "country": "qat", "region": "mena", "baseFlightUSD": 300, "tier": "premium", "days_typical": 3, "best": ["winter"], "safety": 10, "language": "ar", "tag": "Museums, Souq Waqif, modern art."}, {"id": "muscat", "name": "Muscat & Salalah", "country": "omn", "region": "mena", "baseFlightUSD": 380, "tier": "premium", "days_typical": 6, "best": ["winter"], "safety": 10, "language": "ar", "tag": "Mountains, wadis, frankincense."}, {"id": "marrakech", "name": "Marrakech", "country": "mar", "region": "mena", "baseFlightUSD": 500, "tier": "mid", "days_typical": 6, "best": ["spring", "autumn"], "safety": 7, "language": "ar", "tag": "Medina, souks, riads, Atlas mountains."}, {"id": "italy", "name": "Italy (Rome & Florence)", "country": "ita", "region": "europe", "baseFlightUSD": 700, "tier": "premium", "days_typical": 10, "best": ["spring", "autumn"], "safety": 9, "language": "it", "tag": "History, art, food. Eternal."}, {"id": "amalfi", "name": "Amalfi Coast & Capri", "country": "ita", "region": "europe", "baseFlightUSD": 850, "tier": "luxury", "days_typical": 7, "best": ["summer"], "safety": 9, "language": "it", "tag": "Clifftop views, limoncello, yachts."}, {"id": "france", "name": "France (Paris)", "country": "fra", "region": "europe", "baseFlightUSD": 750, "tier": "premium", "days_typical": 7, "best": ["spring", "autumn"], "safety": 8, "language": "fr", "tag": "Romance, cuisine, fashion."}, {"id": "riviera", "name": "French Riviera (Nice, Cannes)", "country": "fra", "region": "europe", "baseFlightUSD": 800, "tier": "luxury", "days_typical": 8, "best": ["summer"], "safety": 8, "language": "fr", "tag": "Glamour, beaches, casinos."}, {"id": "spain", "name": "Spain (Barcelona & Madrid)", "country": "esp", "region": "europe", "baseFlightUSD": 720, "tier": "premium", "days_typical": 8, "best": ["spring", "autumn"], "safety": 9, "language": "es", "tag": "Tapas, Gaud\u00ed, flamenco."}, {"id": "ibiza", "name": "Ibiza", "country": "esp", "region": "europe", "baseFlightUSD": 800, "tier": "luxury", "days_typical": 5, "best": ["summer"], "safety": 8, "language": "es", "tag": "World-class clubs, sunsets, beaches."}, {"id": "greece", "name": "Greece (Athens & Islands)", "country": "grc", "region": "europe", "baseFlightUSD": 680, "tier": "premium", "days_typical": 8, "best": ["summer"], "safety": 9, "language": "el", "tag": "Santorini, Mykonos, ancient ruins."}, {"id": "gbr", "name": "United Kingdom (London)", "country": "gbr", "region": "europe", "baseFlightUSD": 800, "tier": "premium", "days_typical": 7, "best": ["summer"], "safety": 9, "language": "en", "tag": "Royal, pubs, West End, museums."}, {"id": "scotland", "name": "Scottish Highlands", "country": "gbr", "region": "europe", "baseFlightUSD": 850, "tier": "mid", "days_typical": 7, "best": ["summer"], "safety": 10, "language": "en", "tag": "Castles, lochs, whisky."}, {"id": "germany", "name": "Germany (Berlin & Munich)", "country": "deu", "region": "europe", "baseFlightUSD": 780, "tier": "premium", "days_typical": 7, "best": ["summer"], "safety": 9, "language": "de", "tag": "Beer, history, castles, festivals."}, {"id": "switzerland", "name": "Switzerland (Alps)", "country": "che", "region": "europe", "baseFlightUSD": 900, "tier": "luxury", "days_typical": 6, "best": ["summer", "winter"], "safety": 10, "language": "de", "tag": "Alpine luxury, skiing, chocolate."}, {"id": "amsterdam", "name": "Amsterdam", "country": "nld", "region": "europe", "baseFlightUSD": 800, "tier": "premium", "days_typical": 5, "best": ["spring", "summer"], "safety": 9, "language": "nl", "tag": "Canals, bicycles, Van Gogh."}, {"id": "lisbon", "name": "Lisbon & Porto", "country": "prt", "region": "europe", "baseFlightUSD": 750, "tier": "mid", "days_typical": 7, "best": ["spring", "autumn"], "safety": 9, "language": "pt", "tag": "Past\u00e9is, tiles, hills, wine."}, {"id": "vienna", "name": "Vienna & Salzburg", "country": "aut", "region": "europe", "baseFlightUSD": 800, "tier": "premium", "days_typical": 6, "best": ["winter", "spring"], "safety": 10, "language": "de", "tag": "Classical music, palaces, cafes."}, {"id": "prague", "name": "Prague", "country": "cze", "region": "europe", "baseFlightUSD": 700, "tier": "mid", "days_typical": 4, "best": ["spring", "autumn"], "safety": 9, "language": "cs", "tag": "Fairy-tale architecture, cheap beer."}, {"id": "iceland", "name": "Iceland", "country": "isl", "region": "europe", "baseFlightUSD": 1100, "tier": "premium", "days_typical": 8, "best": ["summer", "winter"], "safety": 10, "language": "is", "tag": "Northern lights, geysers, waterfalls."}, {"id": "japan", "name": "Japan (Tokyo & Kyoto)", "country": "jpn", "region": "asia", "baseFlightUSD": 1100, "tier": "premium", "days_typical": 10, "best": ["spring", "autumn"], "safety": 10, "language": "ja", "tag": "Cherry blossoms, sushi, bullet trains."}, {"id": "hokkaido", "name": "Hokkaido", "country": "jpn", "region": "asia", "baseFlightUSD": 1200, "tier": "premium", "days_typical": 7, "best": ["winter"], "safety": 10, "language": "ja", "tag": "World-class powder snow, hot springs."}, {"id": "korea", "name": "South Korea (Seoul)", "country": "kor", "region": "asia", "baseFlightUSD": 1050, "tier": "premium", "days_typical": 7, "best": ["spring", "autumn"], "safety": 10, "language": "ko", "tag": "K-pop, BBQ, palaces, skincare."}, {"id": "thailand", "name": "Thailand (Bangkok & Phuket)", "country": "tha", "region": "asia", "baseFlightUSD": 950, "tier": "mid", "days_typical": 8, "best": ["winter"], "safety": 8, "language": "th", "tag": "Temples, beaches, street food."}, {"id": "chiangmai", "name": "Chiang Mai", "country": "tha", "region": "asia", "baseFlightUSD": 1000, "tier": "budget", "days_typical": 6, "best": ["winter"], "safety": 8, "language": "th", "tag": "Digital nomads, temples, elephants."}, {"id": "maldives", "name": "Maldives (Overwater Villas)", "country": "mdv", "region": "asia", "baseFlightUSD": 1050, "tier": "luxury", "days_typical": 5, "best": ["winter"], "safety": 10, "language": "dv", "tag": "Honeymoon paradise."}, {"id": "bali", "name": "Bali, Indonesia", "country": "idn", "region": "asia", "baseFlightUSD": 1000, "tier": "mid", "days_typical": 8, "best": ["spring", "autumn"], "safety": 8, "language": "id", "tag": "Rice terraces, yoga, surf."}, {"id": "singapore", "name": "Singapore", "country": "sgp", "region": "asia", "baseFlightUSD": 1080, "tier": "premium", "days_typical": 4, "best": ["winter", "spring"], "safety": 10, "language": "en", "tag": "Futuristic, hawker food, clean."}, {"id": "india", "name": "India (Delhi & Agra)", "country": "ind", "region": "asia", "baseFlightUSD": 780, "tier": "budget", "days_typical": 7, "best": ["winter"], "safety": 6, "language": "hi", "tag": "Taj Mahal, colours, spices."}, {"id": "goa", "name": "Goa", "country": "ind", "region": "asia", "baseFlightUSD": 850, "tier": "budget", "days_typical": 6, "best": ["winter"], "safety": 6, "language": "hi", "tag": "Beaches, parties, Portuguese heritage."}, {"id": "vietnam", "name": "Vietnam (Hanoi & Halong)", "country": "vnm", "region": "asia", "baseFlightUSD": 950, "tier": "budget", "days_typical": 10, "best": ["spring", "autumn"], "safety": 8, "language": "vi", "tag": "Pho, karst bays, motorbikes."}, {"id": "philippines", "name": "Philippines (Palawan)", "country": "phl", "region": "asia", "baseFlightUSD": 1100, "tier": "mid", "days_typical": 10, "best": ["winter", "spring"], "safety": 7, "language": "en", "tag": "Pristine beaches, island hopping."}, {"id": "usa_nyc", "name": "New York City", "country": "usa", "region": "north_america", "baseFlightUSD": 1300, "tier": "premium", "days_typical": 5, "best": ["spring", "autumn"], "safety": 8, "language": "en", "tag": "Broadway, Central Park, SoHo."}, {"id": "usa_la", "name": "Los Angeles & San Diego", "country": "usa", "region": "north_america", "baseFlightUSD": 1250, "tier": "premium", "days_typical": 6, "best": ["summer"], "safety": 8, "language": "en", "tag": "Beaches, Hollywood, Disneyland."}, {"id": "usa_vegas", "name": "Las Vegas & Grand Canyon", "country": "usa", "region": "north_america", "baseFlightUSD": 1200, "tier": "premium", "days_typical": 4, "best": ["spring", "autumn"], "safety": 8, "language": "en", "tag": "Strip, shows, desert."}, {"id": "usa_miami", "name": "Miami", "country": "usa", "region": "north_america", "baseFlightUSD": 1100, "tier": "premium", "days_typical": 5, "best": ["winter", "spring"], "safety": 7, "language": "en", "tag": "South Beach, Art Deco, nightlife."}, {"id": "usa_hawaii", "name": "Hawaii (Maui & Oahu)", "country": "usa", "region": "north_america", "baseFlightUSD": 1600, "tier": "luxury", "days_typical": 8, "best": ["summer", "winter"], "safety": 9, "language": "en", "tag": "Volcanoes, surf, luaus."}, {"id": "canada", "name": "Canada (Toronto & Vancouver)", "country": "can", "region": "north_america", "baseFlightUSD": 1250, "tier": "premium", "days_typical": 7, "best": ["summer"], "safety": 10, "language": "en", "tag": "Nature, cities, maple."}, {"id": "mexico", "name": "Mexico (Cancun & Tulum)", "country": "mex", "region": "north_america", "baseFlightUSD": 1100, "tier": "mid", "days_typical": 7, "best": ["winter", "spring"], "safety": 6, "language": "es", "tag": "Cenotes, ruins, all-inclusives."}, {"id": "brazil", "name": "Brazil (Rio de Janeiro)", "country": "bra", "region": "south_america", "baseFlightUSD": 1400, "tier": "mid", "days_typical": 7, "best": ["winter"], "safety": 5, "language": "pt", "tag": "Carnival, Copacabana, Christ the Redeemer."}, {"id": "peru", "name": "Peru (Machu Picchu)", "country": "per", "region": "south_america", "baseFlightUSD": 1500, "tier": "mid", "days_typical": 8, "best": ["summer"], "safety": 6, "language": "es", "tag": "Inca trail, Andes, ceviche."}, {"id": "australia", "name": "Australia (Sydney)", "country": "aus", "region": "oceania", "baseFlightUSD": 1700, "tier": "premium", "days_typical": 8, "best": ["winter"], "safety": 10, "language": "en", "tag": "Opera House, beaches, wildlife."}, {"id": "new_zealand", "name": "New Zealand", "country": "nzl", "region": "oceania", "baseFlightUSD": 1800, "tier": "premium", "days_typical": 12, "best": ["winter"], "safety": 10, "language": "en", "tag": "Fjords, Lord of the Rings, extreme sports."}, {"id": "fiji", "name": "Fiji", "country": "fji", "region": "oceania", "baseFlightUSD": 1900, "tier": "luxury", "days_typical": 7, "best": ["summer"], "safety": 9, "language": "en", "tag": "South Pacific tropical paradise."}, {"id": "south_africa", "name": "South Africa (Cape Town)", "country": "zaf", "region": "africa", "baseFlightUSD": 1150, "tier": "mid", "days_typical": 7, "best": ["winter"], "safety": 6, "language": "en", "tag": "Table Mountain, safari, wine."}, {"id": "kenya", "name": "Kenya Safari", "country": "ken", "region": "africa", "baseFlightUSD": 900, "tier": "premium", "days_typical": 6, "best": ["summer"], "safety": 6, "language": "sw", "tag": "Maasai Mara, migration, wildlife."}, {"id": "tanzania", "name": "Tanzania (Serengeti & Zanzibar)", "country": "tza", "region": "africa", "baseFlightUSD": 950, "tier": "premium", "days_typical": 8, "best": ["summer"], "safety": 6, "language": "sw", "tag": "Safari and spice island beaches."}, {"id": "mauritius", "name": "Mauritius", "country": "mus", "region": "africa", "baseFlightUSD": 1000, "tier": "luxury", "days_typical": 7, "best": ["spring", "autumn"], "safety": 9, "language": "en", "tag": "Indian Ocean resorts, waterfalls."}, {"id": "maldives_honeymoon", "name": "Maldives Honeymoon Package", "country": "mdv", "region": "asia", "baseFlightUSD": 1050, "tier": "luxury", "days_typical": 7, "best": ["winter"], "safety": 10, "language": "dv", "tag": ""}, {"id": "umrah_makkah", "name": "Umrah Pilgrimage, Makkah & Madinah (Nusuk)", "country": "sau", "region": "mena", "baseFlightUSD": 420, "packageUsd": 1250, "tier": "spiritual", "days_typical": 8, "safety": 10, "pilgrimage": "umrah", "tag": "Sacred minor pilgrimage to Al-Masjid Al-Haram & Al-Masjid An-Nabawi via Nusuk."}, {"id": "hajj_nusuk_std", "name": "Official Nusuk Hajj Package, Makkah, Mina & Arafat", "country": "sau", "region": "mena", "baseFlightUSD": 750, "packageUsd": 8900, "domesticSar": 9500, "tier": "spiritual", "days_typical": 14, "safety": 10, "pilgrimage": "hajj", "tag": "Once-in-a-lifetime Fifth Pillar pilgrimage (domestic SAR rate if residing in Saudi Arabia!)."}, {"id": "alula_hegira", "name": "AlUla & Hegra Desert Resort", "country": "sau", "region": "mena", "baseFlightUSD": 290, "tier": "luxury", "days_typical": 4, "safety": 10, "tag": "Sandstone Nabataean tombs & mirrored desert canyon resorts."}, {"id": "abha_asir", "name": "Abha & Soudah Misty Mountains", "country": "sau", "region": "mena", "baseFlightUSD": 220, "tier": "mid", "days_typical": 5, "safety": 9, "tag": "Cool summer highland clouds above the Red Sea escarpment."}, {"id": "red_sea_ummahat", "name": "Red Sea St. Regis / Nujuma Overwater Villas", "country": "sau", "region": "mena", "baseFlightUSD": 380, "tier": "ultra", "days_typical": 5, "safety": 10, "tag": "Ultra-luxury coral archipelago on Saudi Arabia's Red Sea."}, {"id": "siwa_oasis", "name": "Siwa Oasis Salt Lakes & Eco-Lodge", "country": "egy", "region": "mena", "baseFlightUSD": 95, "tier": "budget", "days_typical": 5, "safety": 8, "tag": "Candlelit mud-brick lodges, turquoise salt pools & desert stars."}, {"id": "ras_el_hekma_summer", "name": "Ras El Hekma Turquoise Bay", "country": "egy", "region": "mena", "baseFlightUSD": 110, "tier": "luxury", "days_typical": 7, "safety": 9, "tag": "Crystal-white North Coast Mediterranean waters."}, {"id": "el_gouna_kitesurf", "name": "El Gouna Lagoons & Kitesurfing", "country": "egy", "region": "mena", "baseFlightUSD": 140, "tier": "premium", "days_typical": 6, "safety": 9, "tag": "Red Sea lagoon marinas and year-round sun."}, {"id": "hatta_mountains", "name": "Hatta Dam Mountain Kayaking & Glamping", "country": "uae", "region": "mena", "baseFlightUSD": 160, "tier": "mid", "days_typical": 3, "safety": 10, "tag": "Hajar Mountain emerald wadis outside Dubai."}, {"id": "salalah_khareef", "name": "Salalah Khareef Monsoon Waterfalls", "country": "omn", "region": "mena", "baseFlightUSD": 260, "tier": "mid", "days_typical": 5, "safety": 10, "tag": "Lush green summer monsoon cliffs in Dhofar."}, {"id": "kyoto_ryokan", "name": "Kyoto Bamboo Grove & Onsen Ryokan", "country": "jpn", "region": "asia", "baseFlightUSD": 1150, "tier": "premium", "days_typical": 8, "safety": 10, "tag": "Ancient wooden temples, matcha ceremonies & hot springs."}, {"id": "amalfi_positano", "name": "Amalfi Coast & Capri Cliffside", "country": "ita", "region": "europe", "baseFlightUSD": 680, "tier": "luxury", "days_typical": 6, "safety": 9, "tag": "Lemon groves and dramatic Mediterranean coastal roads."}, {"id": "scottish_highlands", "name": "Isle of Skye & Scottish Highlands", "country": "gbr", "region": "europe", "baseFlightUSD": 480, "tier": "mid", "days_typical": 6, "safety": 9, "tag": "Dramatic glens, lochs, and stone castles."}, {"id": "banff_rockies", "name": "Banff & Lake Louise Rockies", "country": "can", "region": "americas", "baseFlightUSD": 780, "tier": "premium", "days_typical": 7, "safety": 10, "tag": "Glacial turquoise lakes beneath snow-capped Canadian peaks."}, {"id": "zermatt_alps", "name": "Swiss Alps Matterhorn Train Retreat", "country": "che", "region": "europe", "baseFlightUSD": 640, "tier": "luxury", "days_typical": 6, "safety": 10, "tag": "Car-free alpine village beneath the Matterhorn."}, {"id": "zanzibar_spice", "name": "Zanzibar Stone Town & Coral Reefs", "country": "tza", "region": "africa", "baseFlightUSD": 540, "tier": "mid", "days_typical": 6, "safety": 8, "tag": "Indian Ocean dhow sails and spice plantations."}, {"id": "vac_exp_0", "name": "Fayoum Tunis Village Pottery Retreat", "country": "egy", "region": "mena", "baseFlightUSD": 60, "tier": "budget", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_1", "name": "Saint Catherine Sinai Sunrise", "country": "egy", "region": "mena", "baseFlightUSD": 110, "tier": "budget", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_2", "name": "Marsa Alam Wadi El Gemal Diving", "country": "egy", "region": "mena", "baseFlightUSD": 160, "tier": "mid", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_3", "name": "Jeddah Al-Balad Historic Coral Houses", "country": "sau", "region": "mena", "baseFlightUSD": 240, "tier": "mid", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_4", "name": "Taif Rose Harvest Highlands", "country": "sau", "region": "mena", "baseFlightUSD": 230, "tier": "mid", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_5", "name": "Sir Bani Yas Wildlife Island", "country": "uae", "region": "mena", "baseFlightUSD": 320, "tier": "luxury", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_6", "name": "Fujairah Snoopy Island Snorkeling", "country": "uae", "region": "mena", "baseFlightUSD": 190, "tier": "mid", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_7", "name": "Cornwall St Ives Coastal Path", "country": "gbr", "region": "europe", "baseFlightUSD": 420, "tier": "mid", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_8", "name": "Lake District Windermere", "country": "gbr", "region": "europe", "baseFlightUSD": 430, "tier": "mid", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_9", "name": "Bavarian Neuschwanstein & Garmisch", "country": "deu", "region": "europe", "baseFlightUSD": 520, "tier": "mid", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_10", "name": "Black Forest Thermal Spas", "country": "deu", "region": "europe", "baseFlightUSD": 510, "tier": "mid", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_11", "name": "Grand Canyon & Sedona Red Rocks", "country": "usa", "region": "americas", "baseFlightUSD": 890, "tier": "premium", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_12", "name": "Yellowstone Geothermal Geysers", "country": "usa", "region": "americas", "baseFlightUSD": 920, "tier": "premium", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_13", "name": "Quebec City Old Ramparts", "country": "can", "region": "americas", "baseFlightUSD": 740, "tier": "mid", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_14", "name": "Great Barrier Reef Whitsundays", "country": "aus", "region": "oceania", "baseFlightUSD": 1280, "tier": "luxury", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_15", "name": "Kerala Backwaters Houseboat", "country": "ind", "region": "asia", "baseFlightUSD": 580, "tier": "mid", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_16", "name": "Udaipur Lake Pichola Palaces", "country": "ind", "region": "asia", "baseFlightUSD": 610, "tier": "premium", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_17", "name": "Iguazu Falls Rainforest", "country": "bra", "region": "americas", "baseFlightUSD": 980, "tier": "premium", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_18", "name": "Granada Alhambra & Andalusia", "country": "esp", "region": "europe", "baseFlightUSD": 590, "tier": "mid", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_exp_19", "name": "Hokkaido Powder Snow & Sapporo", "country": "jpn", "region": "asia", "baseFlightUSD": 1220, "tier": "premium", "days_typical": 5, "safety": 9, "tag": ""}, {"id": "vac_dom_swe_westcoast", "name": "Gothenburg & Bohuslän West Coast", "country": "swe", "region": "europe", "baseFlightUSD": 430, "tier": "mid", "days_typical": 5, "best": ["summer"], "safety": 10, "language": "sv", "tag": "Island-hopping, seafood shacks and smooth granite shores."}, {"id": "vac_dom_swe_lapland", "name": "Abisko & Kiruna Northern Lights", "country": "swe", "region": "europe", "baseFlightUSD": 620, "tier": "premium", "days_typical": 5, "best": ["winter"], "safety": 10, "language": "sv", "tag": "Aurora skies, ice hotel and husky sleds above the Arctic Circle."}, {"id": "vac_dom_swe_gotland", "name": "Gotland & Visby Medieval Island", "country": "swe", "region": "europe", "baseFlightUSD": 450, "tier": "mid", "days_typical": 4, "best": ["summer"], "safety": 10, "language": "sv", "tag": "Walled Hanseatic town, limestone cliffs and summer meadows."}, {"id": "vac_dom_nld_texel", "name": "Texel & the Wadden Islands", "country": "nld", "region": "europe", "baseFlightUSD": 380, "tier": "mid", "days_typical": 4, "best": ["summer"], "safety": 10, "language": "nl", "tag": "Dunes, seals and bike paths across the mudflats."}, {"id": "vac_dom_nld_giethoorn", "name": "Giethoorn & Weerribben Canals", "country": "nld", "region": "europe", "baseFlightUSD": 360, "tier": "mid", "days_typical": 3, "best": ["spring", "summer"], "safety": 10, "language": "nl", "tag": "Thatched farmhouses and whisper boats in the Venice of the North."}, {"id": "vac_dom_sgp_sentosa", "name": "Sentosa Island Staycation", "country": "sgp", "region": "asia", "baseFlightUSD": 420, "tier": "premium", "days_typical": 3, "best": ["any"], "safety": 10, "language": "en", "tag": "Beach clubs, cable cars and resort pools off the city coast."}, {"id": "vac_dom_sgp_ubin", "name": "Pulau Ubin & Changi Rustic Weekend", "country": "sgp", "region": "asia", "baseFlightUSD": 180, "tier": "budget", "days_typical": 2, "best": ["any"], "safety": 10, "language": "en", "tag": "Kampong trails, mangrove kayaks and 1960s Singapore."}, {"id": "vac_dom_che_interlaken", "name": "Interlaken & Jungfraujoch", "country": "che", "region": "europe", "baseFlightUSD": 680, "tier": "luxury", "days_typical": 5, "best": ["summer", "winter"], "safety": 10, "language": "de", "tag": "Turquoise lakes and the Top of Europe railway."}, {"id": "vac_dom_tur_pamukkale", "name": "Pamukkale & Ephesus Aegean", "country": "tur", "region": "mena", "baseFlightUSD": 340, "tier": "mid", "days_typical": 5, "best": ["spring", "autumn"], "safety": 8, "language": "tr", "tag": "White travertine terraces and Roman marble streets."}, {"id": "vac_dom_aus_oceanrd", "name": "Great Ocean Road & Twelve Apostles", "country": "aus", "region": "oceania", "baseFlightUSD": 720, "tier": "mid", "days_typical": 5, "best": ["summer"], "safety": 10, "language": "en", "tag": "Cliff-top drives, koalas and shipwreck-coast lookouts."}, {"id": "vac_dom_bra_floripa", "name": "Florianópolis Beaches & Surf", "country": "bra", "region": "south_america", "baseFlightUSD": 620, "tier": "mid", "days_typical": 6, "best": ["summer"], "safety": 7, "language": "pt", "tag": "Dunes, surf and shrimp pastéis on the magic island."}, {"id": "vac_dom_fra_loire", "name": "Loire Valley Châteaux", "country": "fra", "region": "europe", "baseFlightUSD": 520, "tier": "mid", "days_typical": 4, "best": ["spring", "autumn"], "safety": 9, "language": "fr", "tag": "Renaissance castles, river cycling and vineyard towns."}];
 export const VAC_AIRFARE_CLASSES = [
   {
     "id": "economy",
@@ -21070,7 +21070,7 @@ export const V1_LIFE_GOALS = [
     "id": "second_passport",
     "label": "Obtain a second passport",
     "desc": "The Egyptian dream, a passport that opens doors.",
-    "reward": "Ultimate freedom"
+    "reward": "Freedom"
   },
   {
     "id": "buy_apartment_cairo",

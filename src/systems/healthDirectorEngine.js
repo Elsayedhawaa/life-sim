@@ -746,7 +746,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               }
             },
             {
-              label: 'Spend it all with friends on games & street treats (+happiness)',
+              label: 'Spend it all with friends on games & street treats',
               effect: (st) => {
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 9);
                 if (friend) friend.rel.affection = clamp(friend.rel.affection + 6);
@@ -830,7 +830,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
         text: `Two teammates on your final-year ${u.majorLabel} graduation project at ${u.name} vanish the week before defence, leaving half the deliverables unfinished.`,
         choices: [
           {
-            label: 'Pull three all-nighters, finish their modules & ace the jury defence (+smarts, +stress)',
+            label: 'Pull three all-nighters, finish their modules & ace the jury defence',
             effect: (st) => {
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 12);
@@ -856,7 +856,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
         text: `During an exhausting night rotation at ${u.name}’s teaching hospital, a patient’s vitals drop subtly before the senior resident notices.`,
         choices: [
           {
-            label: 'Flag the chart findings immediately and assist the senior resident calmly (+smarts)',
+            label: 'Flag the chart findings immediately and assist the senior resident calmly',
             effect: (st) => {
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 6);

@@ -10,20 +10,20 @@ import { anchorCeilingRatio, servesPerHeadMonthV822 } from '../data/ventureCatal
 import { cityForDistrict } from '../data/propertyMarket.js';
 import { shopDemand } from './shopDemand.js';
 
-export const FOOTFALL = { sharePerDay: 0.01, basis: 'ASSUMPTION: 1 in 100 district residents pass a given shop front each day. No pedestrian count per frontage is published for Egypt.' };
+export const FOOTFALL = { sharePerDay: 0.01, basis: 'Estimate: 1 in 100 district residents pass a given shop front each day. No pedestrian count per frontage is published for Egypt.' };
 /* v557 - WHAT A DOOR DOES. The old base was 2 in 100, which put a shop on a street with 180 passers-by a day at four
    and a half customers: a rumour, not a shop. A street-facing cafe converts 15 to 30 in 100 of the people who pass its
    door; this takes the bottom of that range, 15 in 100, before price and quality move it. The earlier 10 in 100 was
    abandoned because it left wages at 8 percent of takings, and that was true of the prices of the time, not of the
    conversion: with the menu priced in the played year's money the ratio is nothing like it was. */
-export const CONVERSION = { base: 0.05, pricePower: 2, max: 0.15, basis: 'ASSUMPTION: five in 100 of the people who walk past a street-facing shop come in, and the best-run shop on the street takes fifteen in 100. A frontage that converts more than about one walker in seven is a queue on the pavement, not a shop, so the ceiling sits at fifteen. Before v611 this read 15 in 100 with a ceiling of 30 in 100, which credited a 45 square metre counter with a third of everyone who walked past it.' };
-export const TICKET = { unitsPerVisit: 1.4, basis: 'ASSUMPTION: the average visit buys 1.4 items.' };
-export const HOME_POP = { pop: 60000, basis: 'ASSUMPTION: a home kitchen with no district trades as if 60,000 people lived around it.' };
+export const CONVERSION = { base: 0.05, pricePower: 2, max: 0.15, basis: 'Estimate: five in 100 of the people who walk past a street-facing shop come in, and the best-run shop on the street takes fifteen in 100. A frontage that converts more than about one walker in seven is a queue on the pavement, not a shop, so the ceiling sits at fifteen. Before v611 this read 15 in 100 with a ceiling of 30 in 100, which credited a 45 square metre counter with a third of everyone who walked past it.' };
+export const TICKET = { unitsPerVisit: 1.4, basis: 'Estimate: the average visit buys 1.4 items.' };
+export const HOME_POP = { pop: 60000, basis: 'Estimate: a home kitchen with no district trades as if 60,000 people lived around it.' };
 /* v554 — NO SHOPFRONT, LESS TRAFFIC. A business trading from home sees three in ten of the people a shop on the
    same street would. v560 - HOME IS NOT A PREMISES. There is no third-of-a-street door and no zero-rent address any
    more: every business trades from a unit of its own kind and pays that unit's rent from its first month, so the only
    door this function prices is a real one. */
-export const CITY_FALLBACK = { pop: 60000, basis: 'ASSUMPTION: the district census covers Egypt only, so a shopfront in another country trades as if 60,000 people lived around it.' };
+export const CITY_FALLBACK = { pop: 60000, basis: 'Estimate: the district census covers Egypt only, so a shopfront in another country trades as if 60,000 people lived around it.' };
 export const DAYS_PER_MONTH = 30.4;
 /* v557 - WHAT AN ITEM COSTS IN LABOUR. At 4.6 minutes a person served 328 items a day, so four staff ran a 600,000 EGP
    month and wages came to 4 percent of takings, which no cafe does. Serving one item is the order, the make, the carry
@@ -33,7 +33,7 @@ export const DAYS_PER_MONTH = 30.4;
    that three could serve, and the wage bill came to 55% of takings against the 27% a real sandwich bar runs. Three
    minutes an item is about twenty items an hour at a counter - take the order, make it, hand it over - and it is an
    assumption with nothing measured behind it. */
-export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 3, itemsPerHourOne: 20, basis: 'ASSUMPTION: a full-time member works 173 hours a month, and one item sold costs 3 minutes of staff time (about twenty items an hour at a counter: take the order, make it, hand it over).' };
+export const SERVICE = { minutesPerMonth: 173 * 60, minutesPerPoint: 3, itemsPerHourOne: 20, basis: 'Estimate: a full-time member works 173 hours a month, and one item sold costs 3 minutes of staff time (about twenty items an hour at a counter: take the order, make it, hand it over).' };
 /* v594 - ONE PER-PERSON NUMBER, ONE PLACE. What one person on the floor hands over in a month is the shop's paid minutes
    in a month over the minutes one item takes, and that is the whole of it: 10,380 minutes a month over 3 minutes an item
    is 3,460 items. The catalogue month's service cap, the rota the door asks for and the hire row all read this function,
@@ -66,9 +66,9 @@ export const UK_CITY_WARD = {
 /* v656 - A HOME BUSINESS SEES A FRACTION OF A SHOPFRONT'S PASSING TRADE. ASSUMPTION, 0.3: no source gives it, the existing
    comment on the shopfront branch already says home sees three in ten of the street, and nothing implemented that until the
    level came from the anchor. A kitchen table has no frontage, so it reads 0.3 of the 45 m2 median-district unit. */
-export const FRONTAGE_MAX = { value: Math.SQRT2, basis: 'ASSUMPTION: the frontage factor stops at the 90 m2 value, 1.41, so a bigger unit does not double its trade per head.' };
-export const HOME_SHARE = { value: 0.3, basis: 'ASSUMPTION: a home business sees about three in ten of the passing trade a shopfront on a median street does.' };
-export const DISTRICT_PULL = { times: 3, basis: 'ASSUMPTION: a district centre draws about three wards of people around it, so a ward population is multiplied by 3 to stand for the district.' };
+export const FRONTAGE_MAX = { value: Math.SQRT2, basis: 'Estimate: the frontage factor stops at the 90 m2 value, 1.41, so a bigger unit does not double its trade per head.' };
+export const HOME_SHARE = { value: 0.3, basis: 'Estimate: a home business sees about three in ten of the passing trade a shopfront on a median street does.' };
+export const DISTRICT_PULL = { times: 3, basis: 'Estimate: a district centre draws about three wards of people around it, so a ward population is multiplied by 3 to stand for the district.' };
 
 export function cityMedianDistrictPop(city, country = 'egy') {
   /* v560 - A CITY WITH NO NAME IS STILL A CITY IN SOME COUNTRY. Without the country filter this returned the median of
@@ -136,10 +136,10 @@ export function openingRampShare(S, biz) {
      / the units of this trade in that centre x a main-street lift.
    Each factor is picked once, here, with its reason, and every one is an assumption with no source behind it. */
 export const CATCHMENT = {
-  shareUseCentre: { value: 0.14, basis: 'ASSUMPTION: about one in seven residents of a district centre\'s catchment uses that centre for this kind of purchase.' },
-  tripsPerPersonDay: { value: 0.55, basis: 'ASSUMPTION: a person makes about half a purchase of this kind a day across the whole centre, counting everyone who lives there.' },
-  unitsPerCentre: { value: 118, basis: 'ASSUMPTION: a district centre holds about one hundred and eighteen units of the same trade, so one shop takes a hundred-and-eighteenth of what the centre sells. At twenty-two, a 45 square metre shop was credited with 2,236 visits a day and turned 1,100 of them away, on a pavement it could not have seen.' },
-  mainStreetLift: { value: 1.35, basis: 'ASSUMPTION: a main-street pitch takes about a third more of its centre than a side street does.' }
+  shareUseCentre: { value: 0.14, basis: 'Estimate: about one in seven residents of a district centre\'s catchment uses that centre for this kind of purchase.' },
+  tripsPerPersonDay: { value: 0.55, basis: 'Estimate: a person makes about half a purchase of this kind a day across the whole centre, counting everyone who lives there.' },
+  unitsPerCentre: { value: 118, basis: 'Estimate: a district centre holds about one hundred and eighteen units of the same trade, so one shop takes a hundred-and-eighteenth of what the centre sells. At twenty-two, a 45 square metre shop was credited with 2,236 visits a day and turned 1,100 of them away, on a pavement it could not have seen.' },
+  mainStreetLift: { value: 1.35, basis: 'Estimate: a main-street pitch takes about a third more of its centre than a side street does.' }
 };
 export function catchmentVisitsDay(pop, { mainStreet = true } = {}) {
   const people = Math.max(0, Number(pop) || 0);
@@ -161,7 +161,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   const areaM2 = Number(b?.premises?.areaM2) || null;
   /* v656 - THE FRONTAGE FACTOR STOPS AT 1.41, THE 90 m2 VALUE. It was clamped at 2 (a 200 m2 unit), which with the same
      eight heads booked twice a 45 m2 unit's trade per head in the countries where the staff rush cap does not bind (Egypt,
-     Turkey, Japan). Still an ASSUMPTION: no source says how much more passing trade a wider frontage catches. */
+     Turkey, Japan). Still an Estimate: no source says how much more passing trade a wider frontage catches. */
   const frontageFactor = frontage && areaM2 > 0 ? Math.max(0.5, Math.min(FRONTAGE_MAX.value, Math.sqrt(areaM2 / 45))) : 1;
   /* the door a shop needs in order to serve the catchment its centre gives it, at the share of passers-by it converts */
   const footfallBase = 0;
@@ -189,7 +189,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   /* v656 - THE LEVEL IS THE ANCHOR, THE DISTRICT MOVES IT. anchorFootfallDay is the passing trade a shop of these heads
      needs in a MEDIAN district at 45 m2 to book its measured turnover per head (businessCatalog works it from the
      catalogue's own prices). The district's own population against the city's median district population scales it, and
-     the clamp 0.6 to 1.6 is an ASSUMPTION: passing trade moves with population, but nothing says it moves that tightly.
+     the clamp 0.6 to 1.6 is an Estimate: passing trade moves with population, but nothing says it moves that tightly.
      A shop with no district is already read at the city median (chainPopulation), so it lands on exactly 1.0. */
   const anchorFootfallDay = Math.max(0, Number(anchorFootfallDayIn) || 0);
   /* the median is grown by the same population factor chainPopulation applies, so a shop with no district reads exactly 1.0 */

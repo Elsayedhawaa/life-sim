@@ -567,7 +567,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      from the trade's filed accounts - and the district modulates around it. A MEDIAN DISTRICT (the one whose population
      equals the city's median district population, the same figure chainPopulation already uses when a shop has no
      district) sits at exactly 1.0, so the anchor means what it says there. The modulation is clamped 0.6 to 1.6, which
-     is an ASSUMPTION: no source says a district's passing trade tracks its population that tightly, only that it moves
+     is an Estimate: no source says a district's passing trade tracks its population that tightly, only that it moves
      with it. 45 m2 is the neutral unit for the frontage factor, so the anchor is a 45 m2 unit in a median district. */
   const anchorRevenue = Number(levers.anchorMonthlyRevenue) || 0;
   const weightAll = items.reduce((a, x) => a + Math.max(0.01, x.weight || 1), 0);
@@ -1111,7 +1111,7 @@ function supportRoleLine(biz, pl, role, n) {
    so the fee would be about 2,034 against his 470. A driver on the payroll removes the fee and the wage takes its place. */
 export const COURIER = {
   share: 0.40,
-  basis: 'ASSUMPTION: a third-party courier keeps about 40% of what a delivery brings in. Delivery platforms in Egypt charge restaurants a commission in the high teens to low thirties per cent, and a per-drop courier costs more than a platform commission, so the fee sits at the top of that range. No single published rate exists for a per-drop courier.'
+  basis: 'Estimate: a third-party courier keeps about 40% of what a delivery brings in. Delivery platforms in Egypt charge restaurants a commission in the high teens to low thirties per cent, and a per-drop courier costs more than a platform commission, so the fee sits at the top of that range. No single published rate exists for a per-drop courier.'
 };
 export function courierFeeFor(biz) {
   if (!biz) return 0;

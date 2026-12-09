@@ -237,7 +237,7 @@ const A101_SCHEMATICS = {
       baysX: [['A', 150], ['B', 350], ['C', 570]],
       baysY: [['1', 110], ['2', 265], ['3', 420]],
       shell: { x: 150, y: 110, w: 420, h: 310 },
-      terrace: { x: 150, y: 420, w: 280, h: 46, label: 'COVERED LOGGIA BALCONY · FFL -0.02' },
+      terrace: { x: 150, y: 420, w: 280, h: 46, label: 'COVERED BALCONY · FFL -0.02' },
       rooms: [
         { no: '101', key: 'foyer',    name: 'ENTRY VESTIBULE', x: 430, y: 330, w: 140, h: 90, m2: 7,  flr: 'tile', door: [495, 420, 'up', 'double'] },
         { no: '102', key: 'bathroom', name: 'FULL BATH & LAUNDRY', x: 430, y: 110, w: 140, h: 115, m2: 9, flr: 'tile', door: [430, 185, 'right'] },
@@ -263,7 +263,7 @@ const A101_SCHEMATICS = {
         { no: '103', key: 'corridor', name: 'PRIVATE GALLERY CORRIDOR', x: 84, y: 238, w: 470, h: 54, m2: 14, flr: 'marble', door: [468, 292, 'up'] },
         { no: '104', key: 'living',   name: 'FORMAL RECEPTION & DINING', x: 84, y: 292, w: 332, h: 136, m2: 46, flr: 'marble', door: [210, 428, 'sliding'] },
         { no: '105', key: 'kitchen',  name: 'CHEF KITCHEN & PANTRY', x: 554, y: 238, w: 130, h: 118, m2: 20, flr: 'tile', door: [554, 315, 'right'] },
-        { no: '106', key: 'bedroom',  name: 'MASTER SUITE + W.I.C.', x: 84, y: 92, w: 196, h: 146, m2: 28, flr: 'wood', door: [215, 238, 'up'] },
+        { no: '106', key: 'bedroom',  name: 'MASTER SUITE + walk-in wardrobe', x: 84, y: 92, w: 196, h: 146, m2: 28, flr: 'wood', door: [215, 238, 'up'] },
         { no: '107', key: 'bathroom', name: 'MASTER ENSUITE',      x: 280, y: 92,  w: 96,  h: 146, m2: 10, flr: 'tile',   door: [280, 165, 'right'] },
         { no: '108', key: 'kids',     name: 'BEDROOM 02 (KIDS)',   x: 376, y: 92,  w: 138, h: 146, m2: 18, flr: 'wood',   door: [435, 238, 'up'] },
         { no: '109', key: 'office',   name: 'STUDY / BEDROOM 03',  x: 514, y: 92,  w: 170, h: 146, m2: 19, flr: 'wood',   door: [534, 238, 'up'] }
@@ -281,8 +281,8 @@ const A101_SCHEMATICS = {
       shell: { x: 84, y: 92, w: 600, h: 336 },
       terrace: { x: 84, y: 428, w: 380, h: 44, label: 'PRIVATE GARDEN VERANDA · FFL -0.05' },
       rooms: [
-        { no: '101', key: 'foyer',    name: 'GRAND ENTRY HALL',    x: 294, y: 296, w: 170, h: 132, m2: 18, flr: 'marble', door: [375, 428, 'up', 'double'] },
-        { no: '102', key: 'living',   name: '2-STORY DOUBLE-HEIGHT SALON', x: 84, y: 92, w: 210, h: 336, m2: 62, flr: 'marble', door: [180, 428, 'sliding'] },
+        { no: '101', key: 'foyer',    name: 'ENTRY HALL',    x: 294, y: 296, w: 170, h: 132, m2: 18, flr: 'marble', door: [375, 428, 'up', 'double'] },
+        { no: '102', key: 'living',   name: '2-storey DOUBLE-HEIGHT SALON', x: 84, y: 92, w: 210, h: 336, m2: 62, flr: 'marble', door: [180, 428, 'sliding'] },
         { no: '103', key: 'office',   name: 'GUEST MAJLIS / STUDY', x: 464, y: 268, w: 220, h: 160, m2: 28, flr: 'wood', door: [464, 345, 'right'] },
         { no: '104', key: 'kitchen',  name: 'ISLAND CHEF KITCHEN', x: 464, y: 92,  w: 220, h: 176, m2: 30, flr: 'tile',   door: [464, 195, 'right'] },
         { no: '105', key: 'bathroom', name: 'POWDER WC & UTILITY', x: 294, y: 92,  w: 96,  h: 120, m2: 10, flr: 'tile',   door: [340, 212, 'up'] },
@@ -300,7 +300,7 @@ const A101_SCHEMATICS = {
       terrace: { x: 294, y: 428, w: 390, h: 40, label: 'UPPER BEDROOM BALCONY' },
       rooms: [
         { no: '201', key: 'void',     name: 'OPEN VOID OVER SALON (BELOW)', x: 84, y: 238, w: 210, h: 190, m2: 0, flr: 'void' },
-        { no: '202', key: 'bedroom',  name: 'MASTER ROYAL SUITE + W.I.C.', x: 464, y: 212, w: 220, h: 216, m2: 42, flr: 'wood', door: [464, 280, 'right'] },
+        { no: '202', key: 'bedroom',  name: 'MASTER SUITE + walk-in wardrobe', x: 464, y: 212, w: 220, h: 216, m2: 42, flr: 'wood', door: [464, 280, 'right'] },
         { no: '203', key: 'bathroom', name: 'MASTER SPA ENSUITE', x: 464, y: 92,  w: 220, h: 120, m2: 18, flr: 'tile', door: [540, 212, 'up'] },
         { no: '204', key: 'kids',     name: 'KIDS BEDROOM SUITES (×2)', x: 84, y: 92, w: 210, h: 146, m2: 32, flr: 'wood', door: [294, 165, 'left'] },
         { no: '205', key: 'corridor', name: 'MEZZANINE GALLERY BRIDGE', x: 294, y: 212, w: 170, h: 216, m2: 22, flr: 'wood', door: [375, 428, 'sliding'] },
@@ -321,9 +321,9 @@ const A101_SCHEMATICS = {
       rooms: [
         { no: '101', key: 'living',   name: 'PANORAMIC GREAT SALON & BAR', x: 84, y: 226, w: 356, h: 166, m2: 68, flr: 'marble', door: [250, 392, 'sliding'] },
         { no: '102', key: 'kitchen',  name: 'SHOW KITCHEN & WINE CELLAR',  x: 440, y: 246, w: 244, h: 146, m2: 32, flr: 'marble', door: [440, 315, 'right'] },
-        { no: '103', key: 'bedroom',  name: 'MASTER PENTHOUSE WING + W.I.C.', x: 84, y: 92, w: 236, h: 134, m2: 44, flr: 'wood', door: [210, 226, 'up'] },
+        { no: '103', key: 'bedroom',  name: 'MASTER PENTHOUSE WING + walk-in wardrobe', x: 84, y: 92, w: 236, h: 134, m2: 44, flr: 'wood', door: [210, 226, 'up'] },
         { no: '104', key: 'bathroom', name: 'MARBLE HAMMAM & SPA BATH',   x: 320, y: 92,  w: 120, h: 134, m2: 18, flr: 'tile', door: [320, 160, 'right'] },
-        { no: '105', key: 'kids',     name: 'VIP GUEST SUITE 02',         x: 440, y: 92,  w: 154, h: 154, m2: 24, flr: 'wood', door: [500, 246, 'up'] }
+        { no: '105', key: 'kids',     name: 'GUEST SUITE 02',         x: 440, y: 92,  w: 154, h: 154, m2: 24, flr: 'wood', door: [500, 246, 'up'] }
       ],
       core: { x: 594, y: 92, w: 90, h: 154, label: 'Lift ☒' }
     }
@@ -389,7 +389,7 @@ const A101_SCHEMATICS = {
       shell: { x: 94, y: 92, w: 590, h: 332 },
       terrace: { x: 94, y: 424, w: 390, h: 42, label: 'GARDEN VIEW SUN TERRACE' },
       rooms: [
-        { no: '201', key: 'bedroom',  name: 'MASTER SUITE + W.I.C.',   x: 94,  y: 252, w: 290, h: 172, m2: 40, flr: 'wood', door: [220, 424, 'sliding'] },
+        { no: '201', key: 'bedroom',  name: 'MASTER SUITE + walk-in wardrobe',   x: 94,  y: 252, w: 290, h: 172, m2: 40, flr: 'wood', door: [220, 424, 'sliding'] },
         { no: '202', key: 'bathroom', name: 'MASTER JACUZZI ENSUITE',  x: 384, y: 252, w: 120, h: 172, m2: 15, flr: 'tile', door: [384, 330, 'left'] },
         { no: '203', key: 'kids',     name: 'SUITES 02 & 03 + LIVING', x: 94,  y: 92,  w: 410, h: 160, m2: 48, flr: 'wood', door: [320, 252, 'up'] },
         { no: '204', key: 'corridor', name: 'UPPER FAMILY HALL',       x: 504, y: 172, w: 180, h: 252, m2: 24, flr: 'wood', door: [504, 290, 'left'] }
@@ -411,11 +411,11 @@ const A101_SCHEMATICS = {
         { no: '102', key: 'office',   name: 'EXTERNAL GUEST MAJLIS',     x: 76,  y: 236, w: 170, h: 182, m2: 38, flr: 'marble', door: [155, 418, 'up'] },
         { no: '103', key: 'wc',       name: 'GUEST WASH & WC',           x: 76,  y: 88,  w: 110, h: 148, m2: 12, flr: 'tile',   door: [130, 236, 'up'] },
         { no: '104', key: 'corridor', name: 'CENTRAL GALLERY AXIS',      x: 246, y: 236, w: 330, h: 54,  m2: 22, flr: 'marble', door: [246, 263, 'left'] },
-        { no: '105', key: 'living',   name: 'GRAND RECEPTION & 10P DINING', x: 356, y: 290, w: 336, h: 128, m2: 74, flr: 'marble', door: [520, 418, 'sliding'] },
+        { no: '105', key: 'living',   name: 'RECEPTION & 10P DINING', x: 356, y: 290, w: 336, h: 128, m2: 74, flr: 'marble', door: [520, 418, 'sliding'] },
         { no: '106', key: 'kitchen',  name: 'CHEF ISLAND & GREASE KITCHEN', x: 356, y: 88,  w: 220, h: 148, m2: 36, flr: 'tile',   door: [450, 236, 'up'] },
         { no: '107', key: 'bathroom', name: 'MAID + LAUNDRY + DRIVER',   x: 576, y: 88,  w: 116, h: 202, m2: 24, flr: 'tile',   door: [576, 190, 'right'] }
       ],
-      core: { x: 186, y: 88, w: 170, h: 148, label: 'GRAND STAIR + LIFT' }
+      core: { x: 186, y: 88, w: 170, h: 148, label: 'STAIR + LIFT' }
     },
     {
       code: 'A-102',
@@ -426,7 +426,7 @@ const A101_SCHEMATICS = {
       shell: { x: 76, y: 88, w: 616, h: 330 },
       terrace: { x: 356, y: 418, w: 336, h: 44, label: 'MASTER POOL-VIEW PANORAMIC TERRACE' },
       rooms: [
-        { no: '201', key: 'bedroom',  name: 'ROYAL MASTER WING + W.I.C.', x: 356, y: 290, w: 336, h: 128, m2: 64, flr: 'wood', door: [510, 418, 'sliding'] },
+        { no: '201', key: 'bedroom',  name: 'MASTER WING + walk-in wardrobe', x: 356, y: 290, w: 336, h: 128, m2: 64, flr: 'wood', door: [510, 418, 'sliding'] },
         { no: '202', key: 'bathroom', name: 'HIS/HERS SPA BATH + SAUNA',  x: 456, y: 88,  w: 236, h: 148, m2: 28, flr: 'tile', door: [560, 236, 'up'] },
         { no: '203', key: 'corridor', name: 'FAMILY PYJAMA LOUNGE',       x: 246, y: 236, w: 446, h: 54,  m2: 30, flr: 'wood', door: [410, 290, 'down'] },
         { no: '204', key: 'kids',     name: 'BEDROOM SUITES 02 & 03',     x: 76,  y: 236, w: 170, h: 182, m2: 46, flr: 'wood', door: [246, 320, 'left'] },
@@ -472,17 +472,17 @@ const A101_SCHEMATICS = {
   mansion: [
     {
       code: 'A-101',
-      title: 'PALATIAL AMBASSADORIAL ESTATE: SYMMETRICAL COURTYARD GROUND PLAN',
+      title: 'AMBASSADORIAL ESTATE: SYMMETRICAL COURTYARD GROUND PLAN',
       dimsMm: ['28,500', '19,200'],
       baysX: [['A', 68], ['B', 218], ['C', 384], ['D', 550], ['E', 700]],
       baysY: [['1', 86], ['2', 230], ['3', 284], ['4', 414]],
       shell: { x: 68, y: 86, w: 632, h: 328 },
-      terrace: { x: 68, y: 414, w: 632, h: 60, label: 'OLYMPIAN INFINITY POOL · SUNKEN FIREPIT & COLONNADE', hasPool: true },
+      terrace: { x: 68, y: 414, w: 632, h: 60, label: 'POOL · SUNKEN FIREPIT & COLONNADE', hasPool: true },
       rooms: [
-        { no: '101', key: 'foyer',    name: 'IMPERIAL ROTUNDA DOME HALL', x: 298, y: 230, w: 172, h: 184, m2: 65, flr: 'marble', door: [384, 414, 'up', 'double'] },
+        { no: '101', key: 'foyer',    name: 'ROTUNDA DOME HALL', x: 298, y: 230, w: 172, h: 184, m2: 65, flr: 'marble', door: [384, 414, 'up', 'double'] },
         { no: '102', key: 'office',   name: 'WEST WING DIWAN & LIBRARY',  x: 68,  y: 230, w: 230, h: 184, m2: 78, flr: 'wood',   door: [180, 414, 'sliding'] },
         { no: '103', key: 'living',   name: 'EAST BANQUET & BALLROOM',    x: 470, y: 230, w: 230, h: 184, m2: 96, flr: 'marble', door: [580, 414, 'sliding'] },
-        { no: '104', key: 'wc',       name: 'VIP CLOAKROOM & ABLUTION',   x: 68,  y: 86,  w: 150, h: 144, m2: 24, flr: 'tile',   door: [140, 230, 'up'] },
+        { no: '104', key: 'wc',       name: 'CLOAKROOM & ABLUTION',   x: 68,  y: 86,  w: 150, h: 144, m2: 24, flr: 'tile',   door: [140, 230, 'up'] },
         { no: '105', key: 'kitchen',  name: 'COMMERCIAL CATERING & COLD', x: 490, y: 86,  w: 210, h: 144, m2: 58, flr: 'tile',   door: [580, 230, 'up'] },
         { no: '106', key: 'bathroom', name: 'STAFF QUARTERS (4 ROOMS)',   x: 218, y: 86,  w: 120, h: 144, m2: 38, flr: 'tile',   door: [275, 230, 'up'] }
       ],
@@ -490,7 +490,7 @@ const A101_SCHEMATICS = {
     },
     {
       code: 'A-102',
-      title: 'PALATIAL AMBASSADORIAL ESTATE: UPPER ROYAL SUITES & CINEMA WING',
+      title: 'UPPER BEDROOMS AND CINEMA ROOM',
       dimsMm: ['28,500', '19,200'],
       baysX: [['A', 68], ['B', 218], ['C', 384], ['D', 550], ['E', 700]],
       baysY: [['1', 86], ['2', 230], ['3', 284], ['4', 414]],
@@ -499,7 +499,7 @@ const A101_SCHEMATICS = {
       rooms: [
         { no: '201', key: 'bedroom',  name: 'SOVEREIGN MASTER WING + VAULT', x: 430, y: 230, w: 270, h: 184, m2: 110, flr: 'wood', door: [560, 414, 'sliding'] },
         { no: '202', key: 'bathroom', name: 'TURKISH HAMMAM & INDOOR SPA',   x: 490, y: 86,  w: 210, h: 144, m2: 52,  flr: 'tile', door: [580, 230, 'up'] },
-        { no: '203', key: 'kids',     name: '4 ROYAL FAMILY SUITES (WEST)',  x: 68,  y: 230, w: 250, h: 184, m2: 120, flr: 'wood', door: [180, 414, 'sliding'] },
+        { no: '203', key: 'kids',     name: '4 FAMILY SUITES (WEST)',  x: 68,  y: 230, w: 250, h: 184, m2: 120, flr: 'wood', door: [180, 414, 'sliding'] },
         { no: '204', key: 'office',   name: 'PRIVATE 12-SEAT CINEMA & GYM',  x: 68,  y: 86,  w: 270, h: 144, m2: 64,  flr: 'wood', door: [210, 230, 'up'] },
         { no: '205', key: 'corridor', name: 'ROTUNDA GALLERY MEZZANINE',     x: 318, y: 230, w: 112, h: 184, m2: 40,  flr: 'marble', door: [374, 414, 'sliding'] }
       ],
@@ -507,7 +507,7 @@ const A101_SCHEMATICS = {
     },
     {
       code: 'A-103',
-      title: 'PALATIAL AMBASSADORIAL ESTATE: ROOF BELVEDERE, HELIPAD & SOLAR DECK',
+      title: 'AMBASSADORIAL ESTATE: ROOF BELVEDERE, HELIPAD & SOLAR DECK',
       dimsMm: ['28,500', '19,200'],
       baysX: [['A', 68], ['B', 218], ['C', 384], ['D', 550], ['E', 700]],
       baysY: [['1', 86], ['2', 230], ['3', 414]],
@@ -902,7 +902,7 @@ function drawScaleCadFixtures(rm, isFurnished, cyanMode) {
   if (key === 'bedroom') {
     const bx = x + 18, by = y + h - 66;
     return `
-      <!-- King Bed + Headboard + 4 Pillows + Folded Duvet + Twin Nightstands + W.I.C. Closet -->
+      <!-- King Bed + Headboard + 4 Pillows + Folded Duvet + Twin Nightstands + walk-in wardrobe Closet -->
       <g transform="translate(${bx}, ${by})">
         <rect x="0" y="2" width="10" height="10" fill="${subBg}" stroke="${st}" stroke-width="1"/>
         <rect x="64" y="2" width="10" height="10" fill="${subBg}" stroke="${st}" stroke-width="1"/>
@@ -915,7 +915,7 @@ function drawScaleCadFixtures(rm, isFurnished, cyanMode) {
           <!-- Walk-in Wardrobe Closet Hatch -->
           <rect x="84" y="6" width="56" height="16" fill="${subBg}" stroke="${st}" stroke-width="1.1"/>
           <line x1="84" y1="14" x2="140" y2="14" stroke="${st}" stroke-width="0.8" stroke-dasharray="2 2"/>
-          <text x="112" y="31" text-anchor="middle" font-size="6.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="${st}">W.I.C.</text>
+          <text x="112" y="31" text-anchor="middle" font-size="6.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="${st}">walk-in wardrobe</text>
         ` : ''}
       </g>
     `;
