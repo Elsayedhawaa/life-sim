@@ -29,7 +29,8 @@ assert.equal(SHOP_RENT_PER_M2_V782.egy.monthlyLocal, 1600);
 assert.equal(TURNOVER_PER_FTE_HEAD_2026.egy, 267421);
 assert.equal(SHOP_BASKET_V780.egy, 400);
 /* Switzerland (worst gap) reads its own values, not Egypt/USA defaults. */
-assert.equal(consultationFeeLocal('che', 2026), 250);
+/* Swiss private consultation on the wage method: 85,000 / 12 x 1.0 x 0.035 = 248. */
+assert.equal(consultationFeeLocal('che', 2026), 248);
 assert.ok(getMarket('che', 2026, 'Zurich'));
 assert.equal(commercialFor('che', 'Zurich', 'shop').rentPerSqm, 44);
 assert.equal(commercialFor('che', 'Zurich', 'shop').basis, 'modelled');

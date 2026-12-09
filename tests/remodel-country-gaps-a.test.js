@@ -7,8 +7,8 @@ const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 
 const { COUNTRIES } = await import('../src/data/countries.js');
-const { eraLocalCost, convertCurrency, usdRate } = await import('../src/data/economy.js');
-const { CONSULTATION_ANCHORS, PUBLIC_CONSULTATION_ANCHORS, consultationFeeLocal, publicConsultationFeeLocal, consultationBasis } = await import('../src/data/consultationFees.js');
+const { eraLocalCost, convertCurrency, usdRate, wageFactor } = await import('../src/data/economy.js');
+const { CONSULTATION_ANCHORS, PUBLIC_CONSULTATION_ANCHORS, consultationFeeLocal, publicConsultationFeeLocal, consultationBasis, SWISS_FEE_MULTIPLIERS } = await import('../src/data/consultationFees.js');
 const { DISTRICTS, COMMERCIAL_MARKET, districtFor, yieldFor, cityId } = await import('../src/data/propertyMarket.js');
 const { RESIDENTIAL_YIELD_ANCHORS } = await import('../src/data/residentialYields.js');
 const { SHOP_RENT_PER_M2_V782, shopCeilingPerM2MonthV782, TURNOVER_PER_FTE_HEAD_2026, TURNOVER_PER_FTE_HEAD_BASIS_2026, turnoverPerHeadYear } = await import('../src/data/ventureCatalog.js');
@@ -38,15 +38,26 @@ for (const id of IDS.filter(x => x !== 'egy')) {
     assert.match(row.source, /^estimate:/, `${id} ${row.year} source states the derivation`);
   }
   assert.equal(priv[0].fee, eraLocalCost(h.checkup2026, id, 1960), `${id} 1960 anchor era-shaped`);
-  assert.equal(consultationFeeLocal(id, 2026), eraLocalCost(h.checkup2026, id, 2026), `${id} 2026 fee`);
+  /* Switzerland is on its own method from 9 Dec 2026: the modelled mid wage
+     for the year times the documented multiplier, not the checkup price carried
+     by the era factor. Every other country keeps the checkup equality below. */
+  if (id === 'che') {
+    const monthlyMidWage = (COUNTRIES.che.annualSalaryTiers2026.mid / 12) * wageFactor('che', 2026);
+    assert.equal(consultationFeeLocal('che', 2026), Math.round(monthlyMidWage * SWISS_FEE_MULTIPLIERS.privateConsultation), 'che 2026 private fee is the mid wage times its multiplier');
+    assert.equal(publicConsultationFeeLocal('che', 2026), Math.round(monthlyMidWage * SWISS_FEE_MULTIPLIERS.publicConsultation), 'che 2026 public fee is the mid wage times its multiplier');
+  } else {
+    assert.equal(consultationFeeLocal(id, 2026), eraLocalCost(h.checkup2026, id, 2026), `${id} 2026 fee`);
+  }
   assert.ok(consultationFeeLocal(id, 1960) < consultationFeeLocal(id, 2026) || id === 'tur', `${id} 1960 fee is not 2026 nominal`);
   assert.match(consultationBasis(id, 2026), /estimated/, `${id} basis says modelled`);
 }
 /* before/after, private 2026: was 1.65x checkup, now the checkup price */
-assert.equal(consultationFeeLocal('che', 2026), 250, 'che after (was charged 413)');
+/* Swiss private consultation: 85,000 a year mid wage / 12 x 1.0 x 0.035 = 248 (was 250, the checkup price carried by the era factor). */
+assert.equal(consultationFeeLocal('che', 2026), 248, 'che private fee is the mid wage times 0.035');
 assert.equal(consultationFeeLocal('usa', 2026), 320, 'usa after (was charged 528)');
 assert.equal(consultationFeeLocal('sau', 2026), 450, 'sau after (was charged 743)');
-assert.equal(publicConsultationFeeLocal('che', 2026), 2.5, 'che public = 250 x 0.01');
+/* Swiss public consultation: 85,000 / 12 x 1.0 x 0.02 = 142 (was 2.5, the old 1 per cent of the checkup price). */
+assert.equal(publicConsultationFeeLocal('che', 2026), 142, 'che public fee is the mid wage times 0.02');
 assert.equal(publicConsultationFeeLocal('usa', 2026), 240, 'usa public = 320 x 0.75');
 assert.equal(publicConsultationFeeLocal('sau', 2026), 68, 'sau public = 450 x 0.15, era-rounded');
 /* Turkey era shape crosses the lira redenomination in old lira */
@@ -59,7 +70,8 @@ const charged = (country, sector) => {
   S.year = 2026; S.month = 4; S.player.age = 30; S.money.cash = 1e6;
   const before = S.money.cash; visitHospitalCheckup(S, sector); return before - S.money.cash;
 };
-assert.equal(charged('che', 'private'), 250, 'che private charged the modelled fee, not 413');
+/* the charge follows the wage-method fee: 248, not the old 250 and not the 413 it charged before the fix */
+assert.equal(charged('che', 'private'), 248, 'che private charged the modelled wage-method fee, not 413');
 assert.equal(charged('usa', 'private'), 320, 'usa private charged the modelled fee, not 528');
 assert.equal(charged('sau', 'private'), 450, 'sau private charged the modelled fee, not 743');
 assert.equal(charged('egy', 'private'), 500, 'Egypt charge unchanged');
