@@ -503,15 +503,15 @@ function pickDynamicBannerRaw(S, section = 'life', sub = '') {
       return gulfPool[rot % gulfPool.length];
     }
     if (c === 'che') {
-      const chPool = ['switzerland_alps_lake_ink.jpg', 'switzerland_alps_lake_ink.jpg', 'autumn_park_boulevard_ink.jpg', 'uni_campus_courtyard_ink.jpg'];
+      const chPool = ['switzerland_alps_lake_ink.jpg', 'switzerland_alps_lake_ink.jpg', 'winter_city_ink.jpg', 'era_vintage_street_ink.jpg'];
       return chPool[rot % chPool.length];
     }
     if (c === 'swe') {
-      const sePool = ['sweden_stockholm_archipelago_ink.jpg', 'sweden_stockholm_archipelago_ink.jpg', 'autumn_park_boulevard_ink.jpg', 'uni_campus_courtyard_ink.jpg'];
+      const sePool = ['sweden_stockholm_archipelago_ink.jpg', 'sweden_stockholm_archipelago_ink.jpg', 'winter_city_ink.jpg', 'era_vintage_street_ink.jpg'];
       return sePool[rot % sePool.length];
     }
     if (c === 'tur') {
-      const trPool = ['turkey_istanbul_bosphorus_ink.jpg', 'turkey_istanbul_bosphorus_ink.jpg', 'ramadan_lantern_courtyard_ink.jpg', 'coastal_summer_chalet_ink.jpg'];
+      const trPool = ['turkey_istanbul_bosphorus_ink.jpg', 'turkey_istanbul_bosphorus_ink.jpg', 'ramadan_lantern_courtyard_ink.jpg', 'mediterranean_coast_ink.jpg'];
       return trPool[rot % trPool.length];
     }
     if (isEastAsia) {

@@ -20,7 +20,7 @@ const IDS = Object.keys(COUNTRIES);
 assert.equal(IDS.length, 18, 'the existing 18 countries, none added');
 
 /* 1. Consultation: private 2026 = own checkup2026, public 2026 =
-   checkup2026 x (1 - publicCoveragePct), era-shaped, modelled. Egypt exact. */
+   checkup2026 x max(1 - publicCoveragePct, 0.20) patient share, era-shaped, modelled. Egypt exact. */
 assert.deepEqual(Object.keys(CONSULTATION_ANCHORS).sort(), [...IDS].sort(), 'private anchors for all 18');
 assert.deepEqual(Object.keys(PUBLIC_CONSULTATION_ANCHORS).sort(), [...IDS].sort(), 'public anchors for all 18');
 assert.deepEqual(CONSULTATION_ANCHORS.egy.map(r => [r.year, r.fee]), [[1997, 10], [2024, 400], [2026, 500]], 'Egypt private anchors untouched');
@@ -32,7 +32,7 @@ for (const id of IDS.filter(x => x !== 'egy')) {
   assert.deepEqual(priv.map(r => r.year), [1960, 2026], `${id} private anchor years`);
   assert.deepEqual(pub.map(r => r.year), [1960, 2026], `${id} public anchor years`);
   assert.equal(priv[1].fee, h.checkup2026, `${id} private 2026 is its own checkup price`);
-  assert.equal(pub[1].fee, Math.round(h.checkup2026 * (1 - h.publicCoveragePct) * 100) / 100, `${id} public 2026 derivation`);
+  assert.equal(pub[1].fee, Math.round(h.checkup2026 * Math.max(1 - h.publicCoveragePct, 0.20) * 100) / 100, `${id} public 2026 derivation`);
   for (const row of [...priv, ...pub]) {
     assert.equal(row.kind, 'estimate', `${id} ${row.year} labelled modelled`);
     assert.match(row.source, /^estimate:/, `${id} ${row.year} source states the derivation`);
@@ -46,9 +46,9 @@ for (const id of IDS.filter(x => x !== 'egy')) {
 assert.equal(consultationFeeLocal('che', 2026), 250, 'che after (was charged 413)');
 assert.equal(consultationFeeLocal('usa', 2026), 320, 'usa after (was charged 528)');
 assert.equal(consultationFeeLocal('sau', 2026), 450, 'sau after (was charged 743)');
-assert.equal(publicConsultationFeeLocal('che', 2026), 2.5, 'che public = 250 x 0.01');
+assert.equal(publicConsultationFeeLocal('che', 2026), 50, 'che public = 250 x 0.20 patient-share floor');
 assert.equal(publicConsultationFeeLocal('usa', 2026), 240, 'usa public = 320 x 0.75');
-assert.equal(publicConsultationFeeLocal('sau', 2026), 68, 'sau public = 450 x 0.15, era-rounded');
+assert.equal(publicConsultationFeeLocal('sau', 2026), 90, 'sau public = 450 x 0.20 patient-share floor');
 /* Turkey era shape crosses the lira redenomination in old lira */
 assert.equal(consultationFeeLocal('tur', 1960), 43, 'tur 1960 in old lira');
 assert.equal(consultationFeeLocal('tur', 2000), 11175775, 'tur 2000 in old lira, not a line to 2026 new lira');

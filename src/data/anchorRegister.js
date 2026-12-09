@@ -178,7 +178,7 @@ function buildRegister() {
      salary, coverage or policy rate, labelled modelled - never a borrowed
      country dressed as data, and no source invented. Egypt rows unchanged. */
   const modelledFills = [
-    ['consultation-estimate', 'sau uae gbr usa deu can aus nld fra jpn ita sgp bra ind che swe tur', 'private fee = own checkup2026, public = checkup2026 x (1-publicCoveragePct), era-shaped 1960-2026; per-anchor entries above'],
+    ['consultation-estimate', 'sau uae gbr usa deu can aus nld fra jpn ita sgp bra ind che swe tur', 'private fee = own checkup2026, public = checkup2026 x max(1-publicCoveragePct, 0.20) patient share floor (estimate), era-shaped 1960-2026; per-anchor entries above'],
     ['district-yield-estimate', 'sau uae gbr usa deu can aus nld fra jpn ita sgp bra ind che swe tur', 'district rows keyed by own cities, yield = own 2026 residential yield; national yield standing in for a city, not measured per district; district land price still a named gap'],
     ['shop-rent-estimate', 'sau uae deu can aus nld fra jpn ita sgp bra ind che swe tur', 'commercial-market shop rent where the sheet has one (fra/deu/swe/jpn), else own rentStandard/50; egy/gbr/usa sourced rows unchanged'],
     ['property-market-estimate', 'sau uae gbr deu can aus nld fra ita sgp bra che swe tur', 'estimate from own rentStandard basket + 2026 yield (90 m2 reference, sale=newBuild, construction 55% +-20%, HOA 5-15% of rent); no land price, land stays refused'],

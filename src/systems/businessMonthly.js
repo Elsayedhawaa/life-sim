@@ -607,7 +607,10 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      takings multipliers land (the safety line, the district ceiling, the manager), so the shop would pay 52.5% of its
      takings for stock while its own terms say 65.1%. It is set here, on the final takings, and other moves with it so the
      cost rows still add to the costs total. */
-  if (Number(pl.stockShare) > 0) {
+  /* Goods route (a): where item rows settled, goods is the item rows. The stock
+     share is only for trades with no item record; it must not replace the
+     goods the shop's own lines consumed. */
+  if (Number(pl.stockShare) > 0 && !(catalogueBiz && Array.isArray(pl.items) && pl.items.length)) {
     const want = Math.max(0, Math.round((Number(pl.revenue) || 0) * Number(pl.stockShare)));
     const had = Math.max(0, Math.round(Number(pl.goods) || 0));
     if (want !== had) { pl.other = Math.max(0, (Number(pl.other) || 0) + (want - had)); pl.goods = want; }

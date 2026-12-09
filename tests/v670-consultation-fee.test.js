@@ -52,7 +52,7 @@ assert.equal(publicConsultationFeeLocal('egy', 1997), 1, '1997 public ticket: 1 
 assert.equal(publicConsultationFeeLocal('egy', 2024), 15, '2024 public clinic fee for a GP: 15 EGP');
 assert.equal(publicConsultationFeeLocal('egy', 2026), 15, 'the 2024 GP figure is carried into 2026');
 assert.ok(publicConsultationFeeLocal('egy', 1997) < consultationFeeLocal('egy', 1997) / 5, 'the state ticket is far below a private fee in 1997');
-assert.equal(publicConsultationFeeLocal('gbr', 2026), 14, 'gbr modelled public fee is checkup2026 x (1 - coverage), era-rounded');
+assert.equal(publicConsultationFeeLocal('gbr', 2026), 36, 'gbr modelled public fee is checkup2026 x 0.20 patient-share floor, era-rounded');
 
 /* the check-up constant is still the check-up price, and a minor still pays nothing */
 const kid = createNewLifeState({ country: 'egy', seed: 9 }); ensureExtendedState(kid);

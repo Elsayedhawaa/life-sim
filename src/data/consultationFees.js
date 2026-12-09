@@ -62,8 +62,12 @@ for (const [countryId, country] of Object.entries(COUNTRIES)) {
   const coverage = country.healthcare.publicCoveragePct;
   modelledConsultation[countryId] = modelledAnchors(countryId, checkup,
     `own healthcare.checkup2026 (${checkup} ${country.currency} in 2026)`);
-  modelledPublicConsultation[countryId] = modelledAnchors(countryId, round2(checkup * (1 - coverage)),
-    `own healthcare.checkup2026 x (1 - publicCoveragePct) = ${checkup} x (1 - ${coverage}) ${country.currency} in 2026`);
+  /* Coverage is population coverage, not patient cost share: a 0.99 row
+     (Switzerland, Sweden) must not price a visit at 2.50 CHF / 3 SEK.
+     Patient share floor 0.20, modelled. */
+  const patientShare = Math.max(1 - coverage, 0.20);
+  modelledPublicConsultation[countryId] = modelledAnchors(countryId, round2(checkup * patientShare),
+    `own healthcare.checkup2026 x patient share max(1 - publicCoveragePct, 0.20) = ${checkup} x ${patientShare} ${country.currency} in 2026`);
 }
 
 export const PUBLIC_CONSULTATION_ANCHORS = {
