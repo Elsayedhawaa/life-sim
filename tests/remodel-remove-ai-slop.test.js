@@ -41,4 +41,9 @@ for (const r of SHOP_MEGA_CATALOG) {
   if (seen.has(k)) collisions++; else seen.set(k, r.id);
 }
 assert.equal(collisions, 0, 'shop catalogue name+brand+desc collisions');
+// The tailor result keeps its mechanical hints: looks, charisma and the
+// interview edge the engine applies through attireBonus.
+const tailorSrc = read('src/systems/completeLifeSystems.js');
+assert.ok(/Tailored clothes made to measure \(\+4 Looks, \+3 Charisma, \+Interview Edge\)/.test(tailorSrc), 'tailor result keeps its stat hints');
+assert.ok(!/where soft furnishings throughout/.test(tailorSrc), 'no verbless property sentence');
 console.log('PASS remodel-remove-ai-slop');

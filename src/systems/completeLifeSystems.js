@@ -568,7 +568,7 @@ export const FURNISHING_STYLES = {
   },
   bohemian: {
     name: 'Bohemian', anchorTier: 0, mult: 1.1, moodDelta: 1,
-    description: 'Layered rugs, rattan, plants and colour everywhere: a relaxed, travelled home where soft furnishings throughout.',
+    description: 'Layered rugs, rattan, plants and colour everywhere: a relaxed, travelled home, with soft furnishings throughout.',
     materials: ['Rattan and wicker', 'Kilim wool and cotton', 'Macramé and ceramic'],
     colours: ['Terracotta', 'Turquoise', 'Mustard'],
     brands: ['Anthropologie', 'World Market', 'Local artisans'],
@@ -3082,7 +3082,7 @@ export function customizePlayerAppearance(S, field, rawVal) {
       app.tailored = true;
       S.player.vitals.looks = clamp((S.player.vitals.looks || 65) + 4);
       S.skills.charisma = clamp((S.skills.charisma || 45) + 3);
-      return { ok: true, msg: 'Tailored clothes made to measure (+4 Looks, +3 Charisma).' };
+      return { ok: true, msg: 'Tailored clothes made to measure (+4 Looks, +3 Charisma, +Interview Edge).' };
     }
   }
   app[field] = numVal;
