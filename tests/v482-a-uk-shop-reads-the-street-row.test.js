@@ -45,7 +45,8 @@ for (const [country, city] of rowCities) {
   const f = eraFactor(country, 1998);
   assert.equal(u.rentPerSqm, Math.round(row.perSqmMonth * f * 100) / 100, `${city} shop pays its sourced row (${row.perSqmMonth} a m2) through the era factor: ${u.rentPerSqm}`);
   assert.equal(u.monthlyRentLocal, Math.round(u.rentPerSqm * 45), `${city} 45 m2: ${u.monthlyRentLocal}`);
-  assert.equal(u.rentBasis, row.source, `${city} names the source it read`);
+  assert.ok(u.rentBasis.startsWith(row.source), `${city} names the source it read`);
+  assert.match(u.rentBasis, /2026 asking rent, scaled to this year/, `${city} basis says the 2026 figure was era-scaled`);
 }
 assert.deepEqual(noRow, [], 'every city asserted above has a sourced row; a city that loses its row belongs in the no-row group, which is read from the data, not listed by hand');
 /* 2b. A pitch is not a shop: a stall trade's 6 m2 pitch keeps the commercial sheet's rate and is priced off it, not off the city's shop row.

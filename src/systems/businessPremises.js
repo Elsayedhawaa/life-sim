@@ -847,7 +847,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
        silent. Fourteen countries have no sourced rent for some use, and a player there is better served by a playable number
        that says what it is than by a locked door. So the row keeps the converted baseline and its basis names the country,
        the use, and what would replace it. Nothing here pretends to be a survey. */
-       rentBasis: backRow ? `${backRow.source} — ${backRow.basis}` : (rate && rate.basis !== 'modelled' ? rate.source : `BASELINE ESTIMATE: ${countryNameInSentence(countryId)} has no sourced ${USE_WORD[fam.use] || fam.use} rent per square metre, so this figure is an estimate from its own standard home rent and it is not a survey. A published asking rent per square metre for ${USE_WORD[fam.use] || fam.use} in ${countryNameInSentence(countryId)} is what would replace it.`),
+       rentBasis: (backRow ? `${backRow.source} — ${backRow.basis}` : (rate && rate.basis !== 'modelled' ? rate.source : `BASELINE ESTIMATE: ${countryNameInSentence(countryId)} has no sourced ${USE_WORD[fam.use] || fam.use} rent per square metre, so this figure is an estimate from its own standard home rent and it is not a survey. A published asking rent per square metre for ${USE_WORD[fam.use] || fam.use} in ${countryNameInSentence(countryId)} is what would replace it.`) + (eraFactor(countryId, S.year) === 1 ? '' : '; the source figure is a 2026 asking rent, scaled to this year by the general price index')),
        /* Country gaps: a modelled national commercial row is not sourced,
           however playable; only a sourced row sets this flag. */
        rentSourced: !!(backRow || (rate && rate.basis !== 'modelled')),

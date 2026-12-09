@@ -193,3 +193,4 @@ v675-a-rent-moves-only-at-a-lease-event.test.js
 tests/lease-renewal-no-pay-dead-end.test.js
 tests/one-pricer-per-business.test.js
 tests/launch-quote-matches-settled.test.js
+tests/shop-rent-era-label.test.js
