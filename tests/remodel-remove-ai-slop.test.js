@@ -31,8 +31,14 @@ for (const f of ['src/systems/businessExits.js', 'src/systems/businessDecisions.
   const s = read(f);
   assert.ok(!/stays in the game as the new owner|A named (client|co-founder|buyer|senior|specialist)|Unknown NPC|simplified model/.test(s), f);
 }
-// Stat spoilers stay out of curated choice labels.
-for (const f of ['src/systems/storyLibrary.js', 'src/systems/healthDirectorEngine.js']) {
-  assert.ok(!/label:\s*'[^']*\(\+/.test(read(f)), f);
+// Stat hints are mechanical feedback, not slop: they stay.
+assert.ok(/label:\s*'[^']*\(\+/.test(read('src/systems/storyLibrary.js')), 'stat hints stay');
+// No shop row may share name+brand+description with a twin at another price.
+const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
+const seen = new Map(); let collisions = 0;
+for (const r of SHOP_MEGA_CATALOG) {
+  const k = [r.name, r.brand, r.desc].join('|');
+  if (seen.has(k)) collisions++; else seen.set(k, r.id);
 }
+assert.equal(collisions, 0, 'shop catalogue name+brand+desc collisions');
 console.log('PASS remodel-remove-ai-slop');

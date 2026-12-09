@@ -10,7 +10,7 @@ test('Egypt keeps authentic Egyptian finish labels', () => {
   const ultra = FINISHING_TIERS.find(f => f.id === 'ultra_super_lux');
   assert.match(finishTierLabel(semi, 'egy'), /Mahara/);
   assert.match(finishTierLabel(sup, 'egy'), /Super Lux/);
-  assert.match(finishTierLabel(ultra, 'egy'), /Super Lux/);
+  assert.match(finishTierLabel(ultra, 'egy'), /Ultra Super Lux/);
 });
 
 test('Brazil and other countries get neutral international labels', () => {
