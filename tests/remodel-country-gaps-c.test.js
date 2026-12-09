@@ -101,6 +101,7 @@ for (const c of NEW) {
   ensureExtendedState(S); S.year = 2026;
   S.tripPlans = NEW.map(c => ({ status: 'taken', country: c, name: `${c} trip`, days: 5, takenYear: 2024 }));
   const html = renderPassportDocumentHtml(S);
+  assert.ok(html.includes('جواز سفر') && html.includes('اللقب') && html.includes('الاسم'), 'Egypt keeps its Arabic field labels');
   for (const c of NEW) assert.ok(html.includes(EXPECTED_DOC[c].airport), `${c} airport stamp`);
 }
 
