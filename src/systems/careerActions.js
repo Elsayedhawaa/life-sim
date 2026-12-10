@@ -1,5 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
-import{careerHours,partTimeJob}from'./careerSchedule.js';
+import{careerHours,partTimeJob,firmYearsService}from'./careerSchedule.js';
 /* ============================================================================
    World Life 2.0 — Career actions (v2.8 §3)
    Everything the player DOES inside a job: pace, stepping up, training,
@@ -82,13 +82,14 @@ export function ensureJobActionState(S) {
 export function yearsService(S) {
   const job = S?.career?.job;
   if (!job) return 0;
-  return Math.floor((job.monthsInRole || 0) / 12);
+  return firmYearsService(job);
 }
 
 export function bossOf(S) {
   const job = S?.career?.job;
   if (!job || !job.bossId) return null;
-  return S.people[job.bossId] || null;
+  const boss = S.people[job.bossId];
+  return boss?.alive ? boss : null; /* a dead manager rates nobody */
 }
 
 export function colleaguesOf(S) {
@@ -218,6 +219,12 @@ export function takeOnWork(S, kind) {
   if (!def) return { ok: false, msg: 'Unknown assignment.' };
   const job = S.career.job;
   const st = ensureJobActionState(S);
+  /* Mentoring or covering needs a person on the record: no colleague, no
+     reward for helping nobody. Checked before the cooldown is spent. */
+  const junior = kind === 'mentor' ? colleaguesOf(S).filter(c => c.age < S.player.age).sort((a, b) => a.age - b.age)[0] : null;
+  if (kind === 'mentor' && !junior) return { ok: false, msg: 'No junior colleague is on record at this employer to mentor.' };
+  const coverFor = kind === 'cover_shift' ? colleaguesOf(S)[0] : null;
+  if (kind === 'cover_shift' && !coverFor) return { ok: false, msg: 'No colleague is on record at this employer whose shift you could cover.' };
   const cdKey = `takeon_${kind}`;
   if (S.cooldowns[cdKey] && S.turn < S.cooldowns[cdKey]) {
     return { ok: false, msg: 'You only just did that, give it a few months before volunteering again.' };
@@ -261,7 +268,6 @@ export function takeOnWork(S, kind) {
     /* v2.15 W2 — mentoring a junior is the fastest way the team warms to you. */
     if (job.performanceParts) job.performanceParts.teamwork = clamp(job.performanceParts.teamwork + 2, 0, 100);
     st.steppedUp.push({ kind, label: def.label, year: S.year, month: S.month });
-    const junior = colleaguesOf(S)[0];
     if (junior) rememberDeed(S, junior, 'mentored', 'You mentored them when they were struggling.', { affection: 6, respect: 4, trust: 4 });
     if (boss) rememberDeed(S, boss, 'stepped_up', 'You mentored a junior colleague.', { respect: 3 });
     recordJournal(S, `Started mentoring a junior colleague at ${job.employer}.`, 'career');
@@ -274,7 +280,7 @@ export function takeOnWork(S, kind) {
   /* v2.15 W2 — covering a shift is the fastest way the team warms to you. */
   if (job.performanceParts) job.performanceParts.teamwork = clamp(job.performanceParts.teamwork + 2, 0, 100);
   st.steppedUp.push({ kind, label: def.label, year: S.year, month: S.month });
-  const colleague = colleaguesOf(S)[0];
+  const colleague = coverFor;
   if (colleague) rememberDeed(S, colleague, 'covered_shift', 'You covered their shift when they needed it.', { affection: 5, trust: 8 });
   recordJournal(S, `Covered a colleague’s shift at ${job.employer}.`, 'career');
   return { ok: true, msg: 'Shift covered, performance +2, colleague trust +8, stress +3.' };
@@ -895,6 +901,9 @@ export function peopleAtWork(S, action, personId) {
   const st = ensureJobActionState(S);
 
   if (action === 'praise') {
+    const cdKey = `praise_${person.id}`;
+    if (S.cooldowns[cdKey] && S.turn < S.cooldowns[cdKey]) return { ok: false, msg: `You praised ${person.firstName} only recently. Praise every week reads as flattery, not regard.` };
+    S.cooldowns[cdKey] = S.turn + 3;
     rememberDeed(S, person, 'praised', `You praised ${person.firstName} in front of the team.`, { affection: 5, respect: 3 });
     if (isBoss) recordJournal(S, `You told ${person.firstName}, your manager, that their leadership this quarter was genuinely good. They remembered it.`, 'career');
     else recordJournal(S, `You praised ${person.firstName} in front of the team.`, 'career');

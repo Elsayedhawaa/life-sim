@@ -127,12 +127,8 @@ function employ(S, job) {
   assert.ok(peopleAtWork(S, 'praise', boss.id).ok);
   assert.equal(peopleAtWork(S, 'praise', boss.id).ok, false, 'praise cannot be farmed weekly');
   assert.equal(takeOnWork(S, 'mentor').ok, false, 'no junior on record, no mentoring reward');
-  const kid = life('egy', 2026, 16);
-  kid.education.stage = 'high'; kid.education.studyEffort = 'normal';
-  const smarts = kid.player.vitals.smarts, happy = kid.player.vitals.happiness;
-  for (let i = 0; i < 5; i++) { setStudyEffort(kid, 'hard'); setStudyEffort(kid, 'coasting'); }
-  assert.equal(kid.player.vitals.smarts, smarts, 'toggling effort farms no smarts');
-  assert.equal(kid.player.vitals.happiness, happy, 'toggling effort farms no happiness');
+  /* Study-effort vitals are behaviour, not plumbing: they land in the fourth
+     commit and this assertion moves there with them. */
 }
 
 /* --- Qualifications: whole word, qualifier breaks the field --- */

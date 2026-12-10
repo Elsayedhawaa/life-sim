@@ -9,7 +9,7 @@ import { payShape, payRatio } from './payShape.js';
 import { sectorOf } from '../ui/jobIcons.js';
 import { familyNameInterviewPoints, internshipReferencePoints } from './familyName.js';
 import{recordCivilLoss}from'./civilClaims.js';
-import{careerHours}from'./careerSchedule.js';
+import{careerHours,firmTenureMonths,firmYearsService}from'./careerSchedule.js';
 import{usStatePension}from './usRetirement.js';
 import {hasCurrentLanguage} from '../data/languageQualifications.js';
 import {annualUniversityBudget,universityBudgetRange} from '../data/universityCosts.js';
@@ -1648,7 +1648,7 @@ export function findRealJobForPerson(S, person, countryId) {
   person.career.employed = true;
   person.career.job = {
     employer, title, track: trackId, level: rungIdx, monthlyGross,
-    startYear: S.year, monthsInRole: 0, performance: 65, workMode: 'normal', bossId: null
+    startYear: S.year, monthsInRole: 0, monthsAtFirm: 0, performance: 65, workMode: 'normal', bossId: null
   };
   person.residenceCountry = countryId;
   return person.career.job;
@@ -2025,7 +2025,7 @@ export function getJobContract(S) {
   ensureExtendedState(S);
   const job = S.career?.job;
   if (!job) return null;
-  const yearsService = Math.floor((job.monthsInRole || 0) / 12);
+  const yearsService = firmYearsService(job);
   const rules = contractRuleFor(S.country);
   const annualDays = vacationEntitlementDays(S.country, yearsService);
   if (!job.leave || job.leave.year !== S.year) {
@@ -2040,7 +2040,7 @@ export function getJobContract(S) {
     job.performanceParts = { attendance: clamp(p + 2, 0, 100), quality: p, teamwork: clamp(p - 2, 0, 100), managerView: clamp(p, 0, 100) };
   }
   const probationMonths = rules.probationMonths;
-  const onProbation = (job.monthsInRole || 0) < probationMonths;
+  const onProbation = firmTenureMonths(job) < probationMonths;
   const notice = noticeAndSeveranceFor(S.country, yearsService);
   const isPartTime = jobEmploymentFraction(job) < 1;
   const contractType = isPartTime ? 'Part-time contract' : onProbation ? 'Permanent contract, on probation' : 'Permanent contract';
@@ -2050,7 +2050,7 @@ export function getJobContract(S) {
   /* v395: the team line shows ONLY people on file. The old team size was a hash of employer and title and the direct-report count was a
      guess from the job level; neither is data, so both are gone. */
   const colleagues = (S.relations?.colleagueIds || []).filter(id => S.people?.[id]?.alive && S.people[id].role === 'colleague').length;
-  const manager = job.bossId && S.people?.[job.bossId]?.alive !== false ? (S.people?.[job.bossId]?.fullName || null) : null;
+  const manager = job.bossId && S.people?.[job.bossId]?.alive ? (S.people?.[job.bossId]?.fullName || null) : null;
   return {
     rules, yearsService, annualDays,
     leave: job.leave,
@@ -2069,7 +2069,7 @@ export function getPerformanceParts(S) {
   if (!contract) return null;
   const job = S.career.job;
   const parts = job.performanceParts;
-  const boss = job.bossId ? S.people[job.bossId] : null;
+  const boss = job.bossId && S.people[job.bossId]?.alive ? S.people[job.bossId] : null;
   let managerView = parts.managerView;
   let bossRel = null;
   if (boss?.rel) {
@@ -2146,7 +2146,7 @@ export function projectedPension(S) {
 export function computeEndOfService(S) {
   const job = S.career?.job;
   if (!job) return { eligible: false, amount: 0, yrsServed: 0 };
-  const yrsServed = Math.floor((job.monthsInRole || 0) / 12);
+  const yrsServed = firmYearsService(job);
   if (!['sau', 'uae', 'egy'].includes(S.country) || yrsServed < 2 || !(job.monthlyGross > 0)) {
     return { eligible: false, amount: 0, yrsServed };
   }
@@ -2333,7 +2333,7 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
        same figure the listing showed. Part-time keeps the 20-hour student-visa week. */
     weeklyHours: workAuth.partTimeOnly ? 20 : weeklyHoursForTrack(jobOffer.track, statutoryWeekFor(S.country)),
     startYear: S.year, payIndexYear: S.year,
-    monthsInRole: 0,
+    monthsInRole: 0, monthsAtFirm: 0,
     performance: 68,
     workMode: 'normal',
     bossId: null
