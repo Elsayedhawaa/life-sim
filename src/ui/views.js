@@ -2173,6 +2173,18 @@ export function renderFamilyLedgerCardHtml(S) {
 function renderMarriageSubtabHtml(S) {
   /* THE WEDDING NEEDS A HOME OF HIS OWN where the engine says so (marriageFamilyEngine celebrateWedding); the panel names it and the venue buttons are off until he has one. */
   const weddingNeedsHome = ['egy', 'sau', 'uae'].includes(S.country) && S.housing && S.housing.mode === 'parents';
+  /* A requirement with no price on it is a wall. When the wedding waits on an
+     independent home, the panel names the cheapest home on the market with its
+     rent and the cash due at signing, and gives one tap to the Real Estate tab
+     where the lease is signed. Same quote the Real Estate card and
+     rentHousingUnit read, so the numbers cannot drift apart. */
+  const cheapestHome = (() => {
+    if (!weddingNeedsHome) return null;
+    const rows = getHousingFor(S.country, S.year).map(h => ({ h, q: rentalMoveInQuote(S, h) }));
+    if (!rows.length) return null;
+    rows.sort((a, b) => a.q.monthlyRent - b.q.monthlyRent || String(a.h.name).localeCompare(String(b.h.name)));
+    return rows[0];
+  })();
   if (S.player.age < 18) {
     return `<div class="card"><p class="muted">Relationships open at age 18.</p></div>`;
   }
@@ -2281,7 +2293,9 @@ function renderMarriageSubtabHtml(S) {
           <strong>Engaged to ${esc(S.people[S.marriage.engagement.partnerId]?.fullName || '')}</strong>
           <div class="muted" style="margin:4px 0 10px">
             ${weddingNeedsHome
-              ? 'Rent or buy an independent home on the Real Estate tab before the wedding.'
+              ? (cheapestHome
+                  ? `An independent home comes first. The cheapest on the market is <strong>${esc(cheapestHome.h.name)}</strong> at <strong class="figs">${esc(formatMoney(cheapestHome.q.monthlyRent, S.country))}/mo</strong>, with <strong class="figs">${esc(formatMoney(cheapestHome.q.cashRequired, S.country))}</strong> in cash to sign (${esc(formatMoney(cheapestHome.q.moveInFee, S.country))} setup, ${esc(formatMoney(cheapestHome.q.deposit, S.country))} refundable deposit, ${esc(formatMoney(cheapestHome.q.reserve, S.country))} rent reserve). You have <strong class="figs">${esc(formatMoney(S.money?.cash || 0, S.country))}</strong> in cash. <button type="button" class="btn btn-sm" data-action="switch-tab" data-tab="realestate">Find a home</button>`
+                  : 'Rent or buy an independent home on the Real Estate tab before the wedding.')
               : `Choose your wedding ceremony venue (guests will also gift ${S.country === 'egy' ? 'Noqta / wedding cash envelopes' : 'wedding cash gifts'}!):`}
           </div>
           ${/* v376: THE VENUE IS A DRAWN CHOICE WITH ITS REAL TOTAL ON IT (GAME
@@ -4335,7 +4349,19 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
   /* v450 (design call, mine): the quick rental list used the first four catalogue entries of the whole country, so a New York save was offered
      an Austin flat and a Los Angeles tower before anything in New York. Units in the player's own city now come first; the order inside each group
      is unchanged (a stable sort), and the list is still four. */
-  const rentalUnits = getHousingFor(S.country, S.year).map((h, i) => ({ h, i, near: String(h.city || '') === String(S.city || '') ? 0 : 1 })).sort((a, b) => a.near - b.near || a.i - b.i).map(x => x.h).slice(0, 4);
+  /* v451: the strip was the four nearest units only, so a player in an
+     expensive city saw four rents he could not take and never saw the cheap
+     end of his own market, even when it existed. The list is still four: the
+     three nearest, plus the cheapest unit in the country that the four would
+     otherwise hide. Same catalogue and same quote as the lease button. */
+  const rentalUnits = (() => {
+    const all = getHousingFor(S.country, S.year).map((h, i) => ({ h, i, near: String(h.city || '') === String(S.city || '') ? 0 : 1 }));
+    const ordered = [...all].sort((a, b) => a.near - b.near || a.i - b.i).map(x => x.h);
+    const shown = ordered.slice(0, 3);
+    const cheapest = [...all].sort((a, b) => rentalMoveInQuote(S, a.h).monthlyRent - rentalMoveInQuote(S, b.h).monthlyRent || a.i - b.i)[0];
+    if (cheapest && !shown.some(h => h.id === cheapest.h.id)) shown.push(cheapest.h);
+    return shown;
+  })();
 
   const activeShape = homeModel.shape || 'apartment';
   const stageModel = { ...homeModel, country: curProp?.country || S.country, shape: activeShape };
