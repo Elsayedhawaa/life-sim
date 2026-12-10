@@ -610,8 +610,11 @@ function recordSchoolFeeCharge(S, school, fee, payer) {
   const amount = Math.round(Number(fee) || 0);
   const month = Math.max(1, Math.min(12, Number(S.month) || 1));
   if (!Array.isArray(edu.feeCharges)) edu.feeCharges = [];
+  const prev = edu.feeCharges[edu.feeCharges.length - 1];
   edu.feeCharges.push({ year: S.year, month, amount, payer, school: school?.name || edu.schoolName || 'your school', schoolYear: S.year, country: S.country });
   edu.feeCharges = edu.feeCharges.slice(-12);
+  /* Ledger records every year; journal only when something changed. */
+  if (prev && prev.amount === amount && prev.payer === payer && prev.school === (school?.name || edu.schoolName)) return;
   const money = formatMoney(amount, S.country);
   const text = payer === 'family'
     ? `School fees: ${money} for ${edu.schoolName} (school year ${S.year}), paid from your family's savings.`

@@ -32,6 +32,7 @@
 import { clamp } from '../core/rng.js';
 import { recordJournal, queueScene, nextId } from '../core/schema.js';
 import { pruneMemories } from './npcMemory.js';
+import { friendAsk, driftCause } from './recordDraw.js';
 
 /* A month of social life: enough for a couple of visits and a few calls,
    not enough to work every relationship every month. A big favour (4) is
@@ -288,14 +289,15 @@ export function restoreDriftNoticeScene(S, saved) {
 function buildDriftNoticeScene(S, p) {
   const shownSpan = quietSpan(driftGapMonths(S, p)); /* the card and its answer must name the same silence even if the card waits in the queue */
   const close = (p.rel.affection || 0) >= BEST_FRIEND_AFFECTION;
+  const ask = friendAsk(S, p, shownSpan);
   return {
     key: `drift_${p.id}_${S.year}`,
     baseId: `drift_notice_${p.id}`,
     maxPerLife: 99,
     category: 'relationship',
     speakerId: p.id,
-    title: `It has been a while: ${p.firstName}`,
-    text: `You have not caught up with ${p.fullName} in ${shownSpan}.${close ? ` ${p.firstName} is one of your closest friends.` : ''} Call now, leave it, or end the friendship.`,
+    title: ask.title,
+    text: `${ask.text}${close ? ` ${p.firstName} is one of your closest friends.` : ''}`,
     choices: [
       {
         label: `Reach out now, call ${p.firstName}`,
@@ -461,18 +463,17 @@ export function driftWarnText(S, p, months) {
      opening: these are yearly records and the repeat test exempts them by
      their first words. */
   const running = run > 1 ? ` That is ${run} years running now.` : '';
+  const cause = driftCause(S, p);
   return [
-    `You and ${p.fullName} are drifting apart. You have not spoken in ${span}. A call or a visit would stop the drift.`,
-    `You and ${p.fullName} are drifting apart. It has been ${span} since you last talked, and a short call would change that.`,
-    `${p.firstName} has gone quiet, and you are drifting apart: ${span} without a word. A message now would still feel natural.`
+    `You and ${p.fullName} are drifting apart, ${cause}. You have not spoken in ${span}. A call or a visit would stop the drift.`,
+    `You and ${p.fullName} are drifting apart, ${cause}. It has been ${span} since you last talked, and a short call would change that.`,
+    `${p.firstName} has gone quiet, and you are drifting apart, ${cause}: ${span} without a word. A message now would still feel natural.`
   ][variantIndex(S, p, 3)] + running;
 }
 export function driftNoticeText(S, p, months) {
   const span = quietSpan(months);
-  return [
-    `You have not spoken to ${p.fullName} in ${span}. You can reconnect, leave the door open, or let the friendship go.`,
-    `It has been ${span} since you and ${p.fullName} last spoke. You can reconnect, leave the door open, or let the friendship go.`
-  ][variantIndex(S, p, 2)];
+  const ask = friendAsk(S, p, span);
+  return variantIndex(S, p, 2) ? `${ask.text} You can reconnect, leave the door open, or let the friendship go.` : `It has been ${span} since you and ${p.fullName} last spoke. ${ask.text} You can reconnect, leave the door open, or let the friendship go.`;
 }
 export function reconnectText(S, p, span) {
   return [

@@ -114,7 +114,7 @@ export function settleFamilyUniversityMonth(S){
  if(!(u.familyMonthsRemaining>0)){
   // No retroactive free family funding in legacy saves; renew against real funds.
   const renewal=Math.round(convertCurrency(u.annualTuition,universityCountry(S,u)||S.country,S.country,S.year));
-  if(chargeFamilyEducation(S,renewal)){u.familyMonthsRemaining=12;u.familyPaidTotal=(u.familyPaidTotal||0)+renewal; /* converted amount actually charged, same record the scene writes */recordJournal(S,`Your parents paid another year of tuition at ${u.name}: ${formatMoney(renewal,S.country)}.`,'money');}
+  if(chargeFamilyEducation(S,renewal)){u.familyMonthsRemaining=12;u.familyPaidTotal=(u.familyPaidTotal||0)+renewal; /* converted amount actually charged, same record the scene writes */if(u.familyTuitionJournalAmount!==renewal){u.familyTuitionJournalAmount=renewal;recordJournal(S,`Your parents paid another year of tuition at ${u.name}: ${formatMoney(renewal,S.country)}.`,'money');}}
   else{u.fundingSource='self';u.scholarshipPct=0;recordJournal(S,`Your parents cannot renew tuition at ${u.name}. You now pay monthly tuition yourself.`,'money');return;}
  }
  u.familyMonthsRemaining--;

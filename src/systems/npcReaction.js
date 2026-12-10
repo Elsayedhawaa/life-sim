@@ -17,6 +17,7 @@ import { getCountry, countryNameInSentence, formatMoney } from '../data/countrie
 import { convertCurrency, eraSalary } from '../data/economy.js';
 import { getMemories } from './npcMemory.js';
 import { personMind } from './personMind.js';
+import { memoryQuote } from './recordDraw.js';
 
 const num = (v, fallback = 0) => {
   const n = Number(v);
@@ -110,6 +111,8 @@ const MEMORY_PHRASES = {
 
 function memoryClause(ctx, memory) {
   if (!memory) return '';
+  const recorded = memoryQuote(memory);
+  if (recorded) return `I still remember: ${recorded.replace(/\.*$/, '')}.`;
   const phrase = MEMORY_PHRASES[memory.kind];
   if (!phrase) return '';
   const years = Math.max(0, ctx.S.year - num(memory.year, ctx.S.year));
