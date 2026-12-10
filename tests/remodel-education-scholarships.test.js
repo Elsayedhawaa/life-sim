@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { SCHOLARSHIPS } from '../src/data/educationExtras.js';
+import { SCHOLARSHIPS, scholarshipName } from '../src/data/educationExtras.js';
 import { COUNTRY_IDS } from '../src/data/countries.js';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { scholarshipLockReason, applyScholarship } from '../src/systems/careerEducationEngine.js';
@@ -54,4 +54,23 @@ assert.ok(enrollPostgraduateProgram(nld, 'masters_mba', 'scholarship').ok);
 
 /* Trips double period: reason already ends with a full stop. */
 assert.ok(!lockReason('Need cash including unpaid leave.', 'Advance the month').includes('..'));
+/* Every route era-gated or explicitly deliberately undated. */
+for (const s of SCHOLARSHIPS) assert.ok(s.availableFrom || s.undated, s.id + ' needs availableFrom or undated note');
+for (const [id, yr] of [['pec_pg',1981],['eth_esop',2007],['si_global',2015]]) {
+  const s = SCHOLARSHIPS.find(x => x.id === id);
+  assert.equal(s.availableFrom, yr, id);
+  assert.match(scholarshipLockReason(grad(s.country, yr - 1), s), new RegExp('Not available until ' + yr));
+}
+/* NL name fits era. */
+const nl = SCHOLARSHIPS.find(s => s.id === 'nl_scholarship');
+assert.equal(scholarshipName(nl, 2015), 'Holland Scholarship');
+assert.equal(scholarshipName(nl, 2022), 'Holland Scholarship');
+assert.equal(scholarshipName(nl, 2023), 'NL Scholarship');
+/* Partial postgrad enrolment success says half, not fully funded. */
+const nld2 = grad('nld'); nld2.money.cash = 10_000_000;
+nld2.education.awardedScholarship = { schId: 'nl_scholarship', coverage: 'partial' };
+const pe = enrollPostgraduateProgram(nld2, 'masters_mba', 'scholarship');
+assert.ok(pe.ok, pe.msg);
+assert.match(pe.msg, /partial award: half/);
+assert.ok(!/fully funded/.test(pe.msg));
 console.log('remodel-education-scholarships ok');

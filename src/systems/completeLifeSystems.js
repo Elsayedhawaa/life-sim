@@ -1,5 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
-import { SCHOLARSHIPS } from '../data/educationExtras.js';
+import { SCHOLARSHIPS, scholarshipName } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
 import { specQuote, repriceInProgress, CONTRACTORS } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
@@ -2591,10 +2591,10 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     if (!award) return { ok: false, msg: 'No postgraduate scholarship award held. Apply under Scholarships first.' };
     if (award.coverage === 'partial') {
       const rest = Math.round(feeLocal / 2);
-      if (S.money.cash < rest) return { ok: false, msg: `Your ${award.name} pays half. You still need ${formatMoney(rest, S.country)}.` };
+      if (S.money.cash < rest) return { ok: false, msg: `Your ${scholarshipName(award, S.year)} pays half. You still need ${formatMoney(rest, S.country)}.` };
       walletMove(S, -rest, `Postgraduate enrollment: ${label}`, 'career');
-      paidBy = award.name + ' and you';
-    } else paidBy = award.name;
+      paidBy = scholarshipName(award, S.year) + ' and you';
+    } else paidBy = scholarshipName(award, S.year);
     S.education.awardedScholarship = null;
   } else if (funding === 'family') {
     if (!postgradParentsCanPay(S, tier)) return { ok: false, msg: S.player.age > 30 ? 'Your parents no longer pay for study after age 30.' : 'Your parents cannot cover this tuition from their funds.' };
@@ -2614,7 +2614,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   }
   S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, country:S.country, paidBy };
   recordJournal(S, `Enrolled in ${label} (${totalMonths / 12}-year evening/research track). Tuition ${formatMoney(feeLocal, S.country)} paid by ${paidBy}.`, 'career');
-  return { ok: true, msg: `Enrolled in ${label}!` };
+  return { ok: true, msg: `Enrolled in ${label}${funding === 'scholarship' && paidBy.includes(' and you') ? ' (partial award: half the fee is covered, you pay the rest)' : ''}!` };
 }
 
 /* Creator / Expert Thought-Leadership Channel (Passive Sponsor & Consulting Income) */
