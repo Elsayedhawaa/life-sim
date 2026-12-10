@@ -531,7 +531,9 @@ export const VENTURE_CATALOG = [
 
 /* Ventures that have no catalogue yet. Listed explicitly: adding a venture means either a catalogue above or a line here. */
 export const NO_CATALOG_VENTURE_IDS = [
-  'clinic', 'contracting', 'saas_ai_agency', 'diagnostic_lab', 'community_pharmacy', 'solar_epc',
+  /* A repair counter's month is labour and parts fitted at a bench, not a shelf of itemised
+     goods, so it is deliberately not a catalogue venture. */
+  'repair_counter', 'clinic', 'contracting', 'saas_ai_agency', 'diagnostic_lab', 'community_pharmacy', 'solar_epc',
   'prop_brokerage', 'exam_academy', 'law_chambers', 'car_rental_fleet', 'roastery_chain', 'agro_export',
   'dental_center', 'ev_service_hub', 'wedding_planner', 'audit_tax_firm', 'interior_arch',
   'nursery_preschool', 'cold_logistics', 'fashion_atelier', 'ecommerce', /* retail_shop has its own shelf-pack catalogue since margin rules */

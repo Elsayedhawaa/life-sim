@@ -16,7 +16,7 @@ for (const id of staticIds) assert.ok(listed.has(id), 'static venture is listed:
 const ids = [...listed];
 const S26 = createNewLifeState({ country: 'usa', seed: 1 }); ensureExtendedState(S26); S26.year = 2026; S26.player.age = 40;
 const listedRows = listAllBusinessVentures(S26);
-assert.equal(ids.length, 67, 'venture count changed: decide a catalogue or noCatalog line for the new ones, then update this count');
+assert.equal(ids.length, 68, 'venture count changed: decide a catalogue or noCatalog line for the new ones, then update this count'); /* 68 with the repair counter, which is noCatalog: a bench of repairs and fitted parts, not a shelf of itemised goods. */
 for (const id of ['tech_founder', 'enterprise_food', 'enterprise_education']) assert.ok(listed.has(id), id + ' is covered by the guard');
 /* every venture has a catalogue or an explicit noCatalog entry, never both; cafe and software are catalogued */
 for (const id of ids) assert.ok(!!getVentureCatalog(id) !== hasNoCatalog(id), id + ' needs exactly one of catalogue / noCatalog');
