@@ -30,7 +30,7 @@ import {
   treatmentSuccessProb, oddsInWords, runDiseaseTreatment,
   maybeProgressHypertension, progressUntreatedDiseases,
   dementiaOnsetProb, maybeQueueAgingSign, mortChance, mortPickWeighted,
-  onsetWeight
+  onsetWeight, publicCareEligible
 } from './mortalityModel.js';
 import { adjustCreditScore } from './creditScoreScale.js';
 
@@ -58,9 +58,16 @@ export function visitHospitalCheckup(S, sector = 'public') {
   /* v670 - A PUBLIC FEE IS NOT A PERCENTAGE OF A PRIVATE ONE. The state's ticket has its own sourced anchors (1 EGP
      in 1997, 15 in 2024); applying the coverage percentage to a private fee produced 275 where a state hospital
      charged 15. Where no public anchor exists the old coverage formula stays, untouched. */
+  /* A public door is only cheap for someone the public system covers here
+     (mortalityModel.publicCareEligible): an uninsured visitor in the USA or
+     a Gulf expat without a policy is billed the private consultation rate
+     at either door, not the citizen ticket. */
+  const publicSubsidised = sector === 'public' && S.country !== 'usa'
+    && !(['sau', 'uae'].includes(S.country) && !(S.legal?.citizenships || []).includes(S.country))
+    && publicCareEligible(S);
   const cost = isMinor
     ? 0
-    : (sector === 'public'
+    : (publicSubsidised
       ? (publicFee != null ? Math.round(publicFee) : Math.round(baseFee * (1 - cObj.healthcare.publicCoveragePct)))
       : (consultFee != null ? Math.round(baseFee) : Math.round(baseFee * 1.65)));
 
