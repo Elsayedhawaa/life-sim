@@ -1122,7 +1122,7 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   enrollInUniversity(S, uni, majorId, pct);
   edu.university.fundingSource = scholarshipPays ? 'scholarship' : familyPaysTuition ? 'family' : 'self';
   if(familyPaysTuition){edu.university.familyMonthsRemaining=12;edu.university.familyPaidTotal=annualTuition;}
-  return { ok: true, msg: `Enrolled at ${uni.name}, ${major.label}${pct === 1.0 ? ' (fully funded)' : pct > 0 ? ' (partial award: half your tuition is covered, you pay the rest)' : ''}!` };
+  return { ok: true, msg: `Enrolled at ${uni.name}, ${major.label}${pct === 1.0 ? ' (fully funded)' : pct > 0 ? ` (partial award: half your tuition is covered, you pay ${formatMoney(Math.round(annualTuition / 2), S.country)} a year)` : ''}!` };
 }
 
 /* Progress University & Conscription Monthly when age 18+ */

@@ -74,3 +74,12 @@ assert.ok(pe.ok, pe.msg);
 assert.match(pe.msg, /partial award: half/);
 assert.ok(!/fully funded/.test(pe.msg));
 console.log('remodel-education-scholarships ok');
+/* The refusal and the success line name the same half figure. */
+const poor = grad('nld'); poor.education.awardedScholarship = { schId: 'nl_scholarship', coverage: 'partial' };
+const refused = enrollPostgraduateProgram(poor, 'masters_mba', 'scholarship');
+assert.equal(refused.ok, false);
+const owed = refused.msg.match(/need (.+)\.$/)[1];
+const rich = grad('nld'); rich.money.cash = 10_000_000; rich.education.awardedScholarship = { schId: 'nl_scholarship', coverage: 'partial' };
+const enrolled = enrollPostgraduateProgram(rich, 'masters_mba', 'scholarship');
+assert.ok(enrolled.ok, enrolled.msg);
+assert.ok(enrolled.msg.includes(owed), enrolled.msg + ' should name ' + owed);
