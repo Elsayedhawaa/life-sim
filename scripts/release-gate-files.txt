@@ -200,3 +200,4 @@ remodel-remove-ai-slop.test.js
 remodel-education-scholarships.test.js
 logic-a-explicit-country-one-record.test.js
 remodel-logic-plumbing.test.js
+life-tab-duplicates-people-order.test.js

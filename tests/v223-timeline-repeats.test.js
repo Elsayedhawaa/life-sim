@@ -16,7 +16,7 @@ assert.equal((t.match(/is an estimate; the drivers/g) || []).length, 0, 'not onc
 assert.equal((t.match(/estimates, built from the drivers/g) || []).length, 1, 'said once');
 assert.ok(!/Dates are when each milestone/.test(t), 'no dating note');
 const label = 'Establish Legal Residency or Second Passport Abroad';
-const goals = t.split('Life Goals (')[1].split('Why your Legacy Score')[0];
+const goals = t.split('Life Goals (')[1].split('Why your score is')[0];
 assert.equal((goals.match(new RegExp(label, 'g')) || []).length, 1, 'the goal is named once in Life Goals');
 assert.ok(!/Your ambition:/.test(t), 'no ambition card duplicating the goal');
 console.log('v223 timeline repeats cut - OK');
