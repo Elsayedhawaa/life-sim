@@ -2,7 +2,10 @@
    Bounds: parents, siblings, spouse, children only. No friends, coworkers,
    neighbours or competitors; no new tab or screen; asks surface through the
    existing scene queue. Drawn only from records that already exist: person
-   memories, resentment, last-contact turn, age and health on the record.
+   memories, resentment and last-contact turn on the record. Age alone
+   never triggers an ask: a fallback must cite a fact about the person's
+   relation to the player (months since you last spoke, money owed, a
+   promise broken, a visit skipped), not how old they are.
    At most one ask per month. No new numbers are invented: an ask names a
    person, a reason, and a specific past action or state fact. */
 import { queueScene, recordJournal } from '../core/schema.js';
@@ -30,8 +33,7 @@ export function familyPeople(S) {
 const roleWord = p => ({ father: 'your father', mother: 'your mother', brother: 'your brother', sister: 'your sister', sibling: 'your sibling', spouse: 'your spouse', wife: 'your wife', husband: 'your husband', son: 'your son', daughter: 'your daughter', child: 'your child' }[p.role] || 'your family');
 
 /* Every ask carries a want drawn from the record: an apology for a
-   remembered let-down, a visit or call after a favour or silence, help
-   with papers from an ageing parent, help with a clinic trip or bills
+   remembered let-down, a visit or call after a favour or silence, help with a clinic trip or bills
    where health or savings on the record say so. A line with no want and
    no reason from the record is filler and must not ship. */
 const BETRAYAL_WANT = {
@@ -42,13 +44,19 @@ const BETRAYAL_WANT = {
 };
 export function askHasReason(ask) {
   return !!(ask && ask.want && ask.reason && ask.basis && ask.text
-    && ask.text.includes(ask.want) && !/aged \d|is \d+ now/.test(ask.text));
+    && ask.text.includes(ask.want) && ask.basis !== 'parent-papers'
+    && !/aged \d|is \d+ now|ageing parent/.test(ask.text + ' ' + ask.reason));
 }
 function candidatesFor(S, p) {
   const mems = getMemories(p).filter(m => !m.familyInitiativeAnswered);
   const betrayal = mems.find(m => BETRAYAL_MEMORY_KINDS.includes(m.kind));
   const favour = mems.find(m => FAVOUR_MEMORY_KINDS.includes(m.kind));
-  const quiet = Math.max(0, (S.turn || 0) - Number(p.rel?.lastContactTurn ?? S.turn ?? 0));
+  /* No prior contact record (missing, or the turn-0 creation stamp) is not
+     silence: never claim a gap counted from turn zero. Only a recorded
+     contact turn after the start of the playable life can ground a
+     months-since-contact claim. */
+  const lastContact = Number(p.rel?.lastContactTurn);
+  const quiet = lastContact > 0 ? Math.max(0, (S.turn || 0) - lastContact) : 0;
   const resentment = Number(p.rel?.resentment || 0);
   const name = p.firstName || 'Someone in your family';
   const who = roleWord(p);
@@ -74,15 +82,9 @@ function candidatesFor(S, p) {
     out.push({ score: 200 + quiet, basis: 'quiet:' + quiet, want, reason: quiet + ' months since you last spoke',
       text: `${name}, ${who}, points out that it has been ${quiet} months since you last spoke. ${name} wants ${want}, and asks whether you are avoiding the family or simply too busy.` });
   }
-  if ((p.role === 'father' || p.role === 'mother') && Number(p.age) >= 65) {
-    const want = 'your help writing down who to call and where the important papers are, in case of illness';
-    out.push({ score: 150, basis: 'parent-papers', want, reason: 'ageing parent sorting papers before illness forces it',
-      text: `${name}, ${who}, asks for ${want}. ${name} wants it done while it is still a calm conversation, not in a hospital corridor.` });
-  }
-  /* State-fact fallback (Elsayed ruling pending, unchanged in existence):
-     the want is still concrete and drawn from health, savings or city
-     on the record, never age in prose, never a visit asked of someone
-     sharing the player's city and home life. */
+  /* State-fact fallback: concrete want drawn from health, savings or
+     city on the record, never age in prose and never triggered by age
+     alone, never a visit asked of someone sharing the player's city. */
   const health = Number(p.vitals?.health ?? 100);
   const savings = Number(p.career?.savingsLocal ?? Infinity);
   const income = Number(p.career?.monthlyIncomeNative ?? 0);
@@ -105,17 +107,42 @@ function candidatesFor(S, p) {
     text = `${name}, ${who}, asks for ${want} — the heavy things that keep getting put off — and asks you to name a day.`;
   }
   out.push({ score: quiet + resentment, basis: 'state:' + p.role, want, reason, text });
-  return out.map(c => ({ personId: p.id, name, role: p.role, ...c }));
+  const putOffs = S.familyInitiativePutOffs || {};
+  const suppressed = new Set(S.familyInitiativeSuppressed || []);
+  return out.map(c => ({ personId: p.id, name, role: p.role, ...c }))
+    .filter(c => !suppressed.has(c.personId + '|' + c.basis))
+    .map(c => {
+      /* Put off once: the person tries once more, saying so. Put off twice:
+         suppressed above, so this retry can only happen once. */
+      if (putOffs[c.personId + '|' + c.basis] === 1) {
+        return { ...c, retry: true, score: c.score + 50,
+          text: `${name} asked before and was put off. ` + c.text };
+      }
+      return c;
+    });
 }
 
+export const FAMILY_ASK_REPEAT_WINDOW_MONTHS = 6;
 export function buildFamilyAsk(S) {
   const family = familyPeople(S);
   if (!family.length) return null;
-  const last = S.familyInitiativeLastAsk;
+  const period = (S.year || 0) * 12 + (S.month || 0);
+  const history = S.familyInitiativeAskHistory || (S.familyInitiativeLastAsk ? [S.familyInitiativeLastAsk] : []);
+  /* Same person + same basis or same want must not repeat inside a
+     6-month window (not merely consecutively: every-other-month repeats
+     are repeats). The one exception is the single retry after a first
+     put-off, which says it was put off. If every candidate would repeat,
+     return null rather than repeat. */
+  const recent = history.filter(h => !h.period || period - h.period < FAMILY_ASK_REPEAT_WINDOW_MONTHS);
   const all = family.flatMap(p => candidatesFor(S, p))
     .sort((a, b) => b.score - a.score);
-  /* Never the same person on the same basis twice in a row. */
-  const pick = all.find(c => !(last && last.personId === c.personId && last.basis === c.basis)) || all[0];
+  const pick = all.find(c => {
+    const clash = recent.some(h => h.personId === c.personId
+      && (h.basis === c.basis || (h.want && h.want === c.want)));
+    if (!clash) return true;
+    return c.retry && !recent.some(h => h.personId === c.personId && h.basis === c.basis && h.retry);
+  });
+  if (!pick) return null;
   const { score, ...ask } = pick;
   return ask;
 }
@@ -128,6 +155,7 @@ export function tickFamilyInitiativeMonthly(S) {
   if (!ask) return null;
   S.familyInitiativeLastPeriod = period;
   S.familyInitiativeLastAsk = { period, ...ask };
+  S.familyInitiativeAskHistory = [...(S.familyInitiativeAskHistory || []), { period, personId: ask.personId, basis: ask.basis, want: ask.want, retry: !!ask.retry }].slice(-12);
   const asker = S.people?.[ask.personId]; if (asker?.rel) asker.rel.currentWant = ask.want;
   queueScene(S, {
     id: 'family_initiative_' + period,
@@ -145,8 +173,22 @@ export function tickFamilyInitiativeMonthly(S) {
         } },
       { label: 'Put it off', effect: (st) => {
           const p = st.people?.[ask.personId];
-          if (p?.rel) p.rel.resentment = Math.min(100, (p.rel.resentment || 0) + 4);
-          recordJournal(st, `You put off answering ${ask.name}. It was noticed.`, 'family');
+          const key = ask.personId + '|' + ask.basis;
+          st.familyInitiativePutOffs = st.familyInitiativePutOffs || {};
+          const count = (st.familyInitiativePutOffs[key] || 0) + 1;
+          st.familyInitiativePutOffs[key] = count;
+          if (count === 1) {
+            /* Small cost, and the person tries once more. */
+            if (p?.rel) { p.rel.resentment = Math.min(100, (p.rel.resentment || 0) + 4); p.rel.affection = Math.max(0, (p.rel.affection || 0) - 2); }
+            recordJournal(st, `You put off answering ${ask.name}. It was noticed, and ${ask.name} will ask once more.`, 'family');
+          } else {
+            /* Second put-off: turns into resentment and stops asking.
+               The memory is consumed so it cannot nag forever. */
+            if (p?.rel) { p.rel.resentment = Math.min(100, (p.rel.resentment || 0) + 12); p.rel.affection = Math.max(0, (p.rel.affection || 0) - 5); p.rel.currentWant = null; }
+            if (p?.rel && ask.memoryId) { const m = getMemories(p).find(x => x.id === ask.memoryId); if (m) m.familyInitiativeAnswered = true; }
+            st.familyInitiativeSuppressed = [...new Set([...(st.familyInitiativeSuppressed || []), key])];
+            recordJournal(st, `You put off answering ${ask.name} again. ${ask.name} has stopped asking, and it has turned into resentment.`, 'family');
+          }
         } },
     ],
   });
