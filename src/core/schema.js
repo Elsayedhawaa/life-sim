@@ -2256,6 +2256,15 @@ export function ensureExtendedState(S, opts) {
 }
 function ensureExtendedStateInner(S, opts) {
   if (!S) return S;
+  /* A job a life begins with: stamp its start from the life's own year and
+     open its jobHistory entry, wherever the job object was created. */
+  if (S.career?.job?.employer) {
+    if (S.career.job.startYear == null) { S.career.job.startYear = S.year; S.career.job.startMonth = S.month; }
+    S.career.jobHistory ??= [];
+    if (!S.career.jobHistory.some(e => e.endYear == null && e.employer === S.career.job.employer)) {
+      S.career.jobHistory.push({ employer: S.career.job.employer, title: S.career.job.title || null, track: S.career.job.track || null, startYear: S.career.job.startYear, startMonth: S.career.job.startMonth ?? null, endYear: null, endMonth: null, endReason: null });
+    }
+  }
   try { repairHouseholdStatements(S); } catch (_) {}
   /* ONE OWNER FOR A HOME'S VALUE, applied on load: the field is written by propertyValue.js only, so a
      save written by six different formulas opens with the one number. */

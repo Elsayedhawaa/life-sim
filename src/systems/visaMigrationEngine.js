@@ -1,4 +1,5 @@
 import {closePlayerLease} from './playerTenancy.js';
+import {recordJobStart} from './deedRecords.js';
 import {endTenancy} from './propertyLandlord.js';
 import{recordCivilLoss}from './civilClaims.js';
 import {studyAbroadQuote,studyAwardKey,abroadLanguageReady} from './studyAbroadPlanning.js';
@@ -529,6 +530,7 @@ export function runRelocationContinuation(S, after) {
         workMode: 'normal',
         bossId: null
       };
+      recordJobStart(S, S.career.job);
       const { boss } = spawnWorkplaceCast(S, after.sponsorEmployer, after.trackId, after.monthlyGross);
       S.career.job.bossId = boss.id;
       emitFact(S, 'INCOME_SURGE', { employer: after.sponsorEmployer, monthlyGross: after.monthlyGross });
@@ -770,7 +772,9 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
       workMode: 'normal',
       bossId: null
     };
-    const { boss } = spawnWorkplaceCast(S, sponsorEmployer, trackId, monthlyGross);
+    recordJobStart(S, S.career.job);
+    recordJobStart(S, S.career.job);
+  const { boss } = spawnWorkplaceCast(S, sponsorEmployer, trackId, monthlyGross);
     S.career.job.bossId = boss.id;
     emitFact(S, 'INCOME_SURGE', { employer: sponsorEmployer, monthlyGross });
     recordJournal(
@@ -899,6 +903,7 @@ export function applyDirectSkilledVisa(S, destCountry) {
     workMode: 'normal',
     bossId: null
   };
+  recordJobStart(S, S.career.job);
   const { boss } = spawnWorkplaceCast(S, sponsorEmployer, trackId, monthlyGross);
   S.career.job.bossId = boss.id;
 
