@@ -65,12 +65,12 @@ function candidatesFor(S, p) {
   for (const betrayal of betrayals) {
     const want = BETRAYAL_WANT[betrayal.kind] || 'an apology';
     out.push({ score: 1000 + resentment, basis: 'memory:' + betrayal.kind + ':' + betrayal.id, memoryId: betrayal.id, want, reason: betrayal.summary,
-      text: `${name}, ${who}, has not forgotten it: ${betrayal.summary} What ${name} wants is ${want}, and asks whether that is coming or whether that is simply how things stand between you now.` });
+      text: `${name}, ${who}, has not forgotten it: ${betrayal.summary} What ${name} wants is ${want}.` });
   }
   for (const favour of favours) {
     const want = sameCity ? 'a visit this month' : 'a proper call this month';
     out.push({ score: 500, basis: 'memory:' + favour.kind + ':' + favour.id, memoryId: favour.id, want, reason: favour.summary,
-      text: `${name}, ${who}, still talks about it: ${favour.summary} ${name} wants ${want}, and asks you to name a day rather than leave it vague.` });
+      text: `${name}, ${who}, still talks about it: ${favour.summary} ${name} wants ${want}.` });
   }
   /* Money owed: a loan on the record where this person borrowed from the
      player and it is not settled (familyLoans shape), or a debt field. */
@@ -80,17 +80,17 @@ function candidatesFor(S, p) {
     const amount = Math.round(-o.cashDelta);
     const want = 'a repayment plan for the money still owed';
     out.push({ score: 700, basis: 'money-owed:' + eventId, want, reason: amount + ' still owed from ' + o.year + '/' + o.month,
-      text: `${name}, ${who}, still owes you ${amount} from ${o.year}/${o.month} and asks to agree ${want} instead of letting it sit unmentioned.` });
+      text: `${name}, ${who}, still owes you ${amount} from ${o.year}/${o.month} and asks to agree ${want}.` });
   }
   if (resentment >= 40) {
     const want = 'an apology, and a proper sit-down talk';
     out.push({ score: 300 + resentment, basis: 'resentment', want, reason: 'resentment carried toward you',
-      text: `${name}, ${who}, has been carrying resentment toward you for a long time. What ${name} wants is ${want}, and asks you to pick an evening this week.` });
+      text: `${name}, ${who}, has been carrying resentment toward you for a long time. What ${name} wants is ${want}.` });
   }
   if (quiet >= 3) {
     const want = 'a call this week';
     out.push({ score: 200 + quiet, basis: 'quiet:' + quiet, want, reason: quiet + ' months since you last spoke',
-      text: `${name}, ${who}, points out that it has been ${quiet} months since you last spoke. ${name} wants ${want}, and asks whether you are avoiding the family or simply too busy.` });
+      text: `${name}, ${who}, points out that it has been ${quiet} months since you last spoke. ${name} wants ${want}.` });
   }
   /* Want sources from the record/state, enough distinct wants per person
      to fill a year without repeating inside the window. Each cites a
@@ -108,80 +108,80 @@ function candidatesFor(S, p) {
     const c = conditions[0];
     add('health-condition', 'your help getting to the clinic for ' + (c.label || c.id),
       'condition on the record: ' + (c.label || c.id),
-      `${name}, ${who}, is dealing with ${c.label || c.id} and asks for your help getting to the clinic for ${c.label || c.id} this month, and to hear what the doctor says.`, 260);
+      `${name}, ${who}, is dealing with ${c.label || c.id} and asks for your help getting to the clinic for ${c.label || c.id} this month.`, 260);
   } else if (health < 75) {
     add('health-clinic', 'your help getting to a clinic appointment',
       'health on the record is ' + health,
-      `${name}, ${who}, has not been well and asks for your help getting to a clinic appointment this month, and for you to be there when the doctor explains what comes next.`, 240);
+      `${name}, ${who}, has not been well and asks for your help getting to a clinic appointment this month.`, 240);
   }
   if (income > 0 && savings < income * 3) {
     add('bills', 'help covering the household bills this month',
       'savings on the record cover under three months of income',
-      `${name}, ${who}, is short this month and asks for help covering the household bills this month, plainly, before the bills start arriving.`, 220);
+      `${name}, ${who}, is short this month and asks for help covering the household bills this month.`, 220);
   }
   if (stress >= 35) {
     add('stress-errand', 'you to take one errand off the list this week',
       'stress on the record is ' + stress,
-      `${name}, ${who}, has a lot on at the moment and asks you to take one errand off the list this week instead of leaving it all to them.`, 180);
+      `${name}, ${who}, has a lot on at the moment and asks you to take one errand off the list this week.`, 180);
   }
   if (happiness < 75) {
     add('family-meal', 'a family meal together this month, at home',
       'happiness on the record is ' + happiness,
-      `${name}, ${who}, asks for a family meal together this month, at home, with you actually there rather than passing through.`, 120);
+      `${name}, ${who}, asks for a family meal together this month, at home.`, 120);
   }
   if (title && !/retired|unemployed|student/i.test(title)) {
     add('work-help', 'your help with a work problem they cannot shift alone',
       'works as ' + title,
-      `${name}, ${who}, works as ${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title.toLowerCase()} and asks for your help with a work problem they cannot shift alone, this week.`, 110);
+      `${name}, ${who}, works as ${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title.toLowerCase()} and asks for your help with a work problem they cannot shift alone this week.`, 110);
   }
   if (p.birthMonth && Number(p.birthMonth) === Number(S.month)) {
     add('birthday', 'you there for their birthday this month',
       'birthday falls this month',
-      `${name}, ${who}, has a birthday this month and asks for you there for their birthday this month, not a message afterwards.`, 150);
+      `${name}, ${who}, has a birthday this month and asks for you there for their birthday this month.`, 150);
   }
   if (['brother', 'sister', 'sibling'].includes(p.role)) {
     add('sibling-need', income > 0 ? 'your help finding a better-paid opening' : 'your help finding work',
       'sibling asking directly, career on the record: ' + (title || 'none'),
-      `${name}, ${who}, asks for ${income > 0 ? 'your help finding a better-paid opening' : 'your help finding work'} and wants you to look at what is actually available with them.`, 160);
+      `${name}, ${who}, asks for ${income > 0 ? 'your help finding a better-paid opening' : 'your help finding work'}.`, 160);
   }
   if (['son', 'daughter', 'child'].includes(p.role) && p.age >= 5 && p.age <= 19) {
     const school = p.education?.schoolName;
     add('child-school', school ? 'your help with a problem at ' + school : 'your help with schoolwork this week',
       school ? 'at school at ' + school : 'school-age child in the family',
       school
-        ? `${name}, ${who}, asks for your help with a problem at ${school} and wants you to come and hear it from the school directly.`
-        : `${name}, ${who}, asks for your help with schoolwork this week, sitting down properly rather than checking from the door.`, 200);
+        ? `${name}, ${who}, asks for your help with a problem at ${school}.`
+        : `${name}, ${who}, asks for your help with schoolwork this week.`, 200);
   }
   if (['spouse', 'wife', 'husband'].includes(p.role)) {
     add('spouse-plan', 'a decision together on the household plan for this month',
       'spouse sharing the household in ' + (S.city || 'the same home'),
-      `${name}, ${who}, asks for a decision together on the household plan for this month, made together rather than announced.`, 190);
+      `${name}, ${who}, asks for a decision together on the household plan for this month.`, 190);
   }
   if (!sameCity) {
     add('away-call', 'a proper call this month, not messages',
       'living in ' + p.city + ', away from you',
-      `${name}, ${who}, living in ${p.city}, asks for a proper call this month, not messages, and wants to hear how your life is actually going.`, 130);
+      `${name}, ${who}, living in ${p.city}, asks for a proper call this month, not messages.`, 130);
     add('away-visit-plan', 'a date fixed for your next visit',
       'living in ' + p.city + ', away from you',
-      `${name}, ${who}, living in ${p.city}, asks for a date fixed for your next visit instead of another promise to come soon.`, 125);
+      `${name}, ${who}, living in ${p.city}, asks for a date fixed for your next visit.`, 125);
   } else {
     add('house-jobs', 'your help with jobs around the house this month',
       'same city, family nearby, help asked directly',
-      `${name}, ${who}, asks for your help with jobs around the house this month — the heavy things that keep getting put off — and asks you to name a day.`, 100);
+      `${name}, ${who}, asks for your help with jobs around the house this month.`, 100);
     add('market-run', 'your help with the market run this week',
       'same city (' + (p.city || S.city) + '), family nearby',
-      `${name}, ${who}, asks for your help with the market run this week, carrying the heavy bags back from the market in ${p.city || S.city}.`, 90);
+      `${name}, ${who}, asks for your help with the market run this week.`, 90);
     add('papers-admin', 'your help sorting official papers this month',
       'same city, family nearby, paperwork asked directly',
-      `${name}, ${who}, asks for your help sorting official papers this month, sitting with them until the pile is finished.`, 85);
-    add('visit-home', 'a visit home this month, staying for tea',
+      `${name}, ${who}, asks for your help sorting official papers this month.`, 85);
+    add('visit-home', 'a visit home this month',
       'same city (' + (p.city || S.city) + '), family nearby',
-      `${name}, ${who}, asks for a visit home this month, staying for tea, rather than a quick call from the street.`, 95);
+      `${name}, ${who}, asks for a visit home this month.`, 95);
   }
   if (quiet >= 2 && sameCity) {
-    add('skipped-visit', 'the visit that keeps being skipped, this week',
+    add('skipped-visit', 'the visit that keeps being skipped this week',
       quiet + ' months since you last spoke',
-      `${name}, ${who}, notes it has been ${quiet} months since you last spoke and asks for the visit that keeps being skipped, this week, on a named day.`, 130);
+      `${name}, ${who}, notes it has been ${quiet} months since you last spoke and asks for the visit that keeps being skipped this week.`, 130);
   }
   const putOffs = S.familyInitiativePutOffs || {};
   const period = (S.year || 0) * 12 + (S.month || 0);
@@ -264,7 +264,7 @@ export function tickFamilyInitiativeMonthly(S) {
           const p = st.people?.[ask.personId];
           if (p?.rel && ask.memoryId) { const m = getMemories(p).find(x => x.id === ask.memoryId); if (m) m.familyInitiativeAnswered = true; }
           if (p?.rel) { p.rel.currentWant = null; p.rel.lastContactTurn = st.turn; p.rel.affection = Math.min(100, (p.rel.affection || 0) + 3); p.rel.resentment = Math.max(0, (p.rel.resentment || 0) - 5); }
-          recordJournal(st, `You answered ${ask.name} properly instead of letting it sit.`, 'family');
+          recordJournal(st, `You answered ${ask.name} properly.`, 'family');
         } },
       { label: 'Put it off', effect: (st) => {
           const p = st.people?.[ask.personId];
