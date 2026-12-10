@@ -1,4 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
+import { recordJobStart, recordJobEnd, recordPromotion, recordGraduation } from './deedRecords.js';
 import { findOrCreateCompany, liveEmployerNames } from './npcCompanies.js';
 import{employerFoundedYear,employerDisplayName}from'../data/employerFounded.js';
 import { islamicBankingEntry } from '../data/islamicBankingBasis.js';
@@ -1177,6 +1178,7 @@ export function tickUniversityAndConscriptionMonthly(S) {
       if (!S.education.degrees.includes(u.majorId)) {
         S.education.degrees.push(u.majorId);
       }
+      recordGraduation(S, { majorId: u.majorId, majorLabel: u.majorLabel, university: u.name, country: u.country });
       if (!S.education.degreeCountries || typeof S.education.degreeCountries !== 'object') {
         S.education.degreeCountries = {};
       }
@@ -2316,6 +2318,7 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
   const rawGross = extra.exactGross != null ? Math.round(extra.exactGross) : offerGross(S, jobOffer, workAuth);
   const gross = Math.max(rawGross, jobLegalFloorGross(S.country, S.year, S.month, { title: workAuth.partTimeOnly ? 'Part-Time' : '' }));
   const prevGross = S.career.job?.monthlyGross || 0;
+  if (S.career.job) recordJobEnd(S, 'left');
 
   S.career.employed = true;
   S.career.unemployedMonths = 0;
@@ -2347,6 +2350,7 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
     const co = findOrCreateCompany(S, S.career.job.employer, S.career.job.track);
     if (co) S.career.job.companyId = co.id;
   }
+  recordJobStart(S, S.career.job);
 
   /* If on PSW / Chancenkarte / Grace Period in a host country and hired in skilled role, upgrade to Sponsored Work Visa! */
   if (['post_study_work', 'grace_period'].includes(S.legal.residency.kind) && !S.legal.citizenships.includes(S.country)) {
@@ -3031,6 +3035,7 @@ export function tickCareerMonthly(S) {
       job.titleSinceTitle = job.title;
       job.monthlyGross = Math.round(job.monthlyGross * ratio); job.payIndexYear=S.year;
       S.career.lastPromotion={at:S.year*12+S.month,year:S.year,month:S.month,employer:job.employer,track:job.track,level:job.level,title:job.title,previousTitle:promotionFrom.title,previousGross:promotionFrom.monthlyGross,monthlyGross:job.monthlyGross};
+      recordPromotion(S, { employer: job.employer, title: job.title, previousTitle: promotionFrom.title, noticedBy: job.bossId && S.people?.[job.bossId]?.alive ? S.people[job.bossId].fullName : null });
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
       emitFact(S, 'INCOME_SURGE', { employer: job.employer, monthlyGross: job.monthlyGross });
       recordJournal(
@@ -3168,6 +3173,7 @@ export function resignCurrentJob(S) {
     }
   }
 
+  recordJobEnd(S, 'resigned');
   S.career.employed = false;
   S.career.job = null;
   syncEmployerBenefits(S);
@@ -3193,6 +3199,7 @@ export function retireFromCareer(S) {
   /* v2.8 — projectedPension is the one formula: the Benefits card shows
      this same number before you retire. */
   const proj = projectedPension(S);
+  recordJobEnd(S, 'retired');
   S.career.employed = false;
   S.career.job = null;
   S.career.retired = true;

@@ -15,6 +15,7 @@ import{careerHours,partTimeJob,firmYearsService}from'./careerSchedule.js';
    ========================================================================== */
 
 import { payRatio } from './payShape.js';
+import { recordJobEnd, recordPromotion } from './deedRecords.js';
 import { rand, randInt, chance, clamp } from '../core/rng.js';
 import { recordJournal, recordJournalCapped, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
@@ -857,6 +858,7 @@ function decidePromotion(S, approach) {
   if (score >= 150) {
     const track = getMergedCareerTracks(S.year)[job.track];
     const ratio = payRatio(S.country, job.track, track.payMult, track.rungs[job.level]?.mult || 1, rung.mult);
+    const previousTitle = job.title;
     job.level = rung.level;
     job.title = jobEmploymentFraction(job) < 1 ? `Part-Time ${rung.title}` : rung.title;
     /* v460 TENURE SPLIT (design call, mine, disclosed): this promotion resets
@@ -872,6 +874,8 @@ function decidePromotion(S, approach) {
     job.monthsInRole = 0;
     job.performance = clamp(job.performance + 3, 0, 100);
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
+    recordPromotion(S, { employer: job.employer, title: job.title, previousTitle, noticedBy: boss ? boss.fullName : null });
+    S.career.lastPromotion = { at: S.year * 12 + S.month, year: S.year, month: S.month, employer: job.employer, track: job.track, level: job.level, title: job.title, previousTitle };
     st.promotion = { rungTitle: rung.title, stage: 'offer', appliedYear: S.year };
     recordJournal(S, `Promoted to ${rung.title} at ${job.employer}! Monthly pay rose to ${formatMoney(job.monthlyGross, S.country)}.${rivalPerson ? ` You beat ${rivalPerson.firstName} to the seat.` : ''}`, 'milestone');
     return;
@@ -1029,6 +1033,7 @@ export function dismissForCause(S) {
   const noticePay = Math.round(job.monthlyGross * noticeMonths);
   const boss = bossOf(S);
   const employer = job.employer;
+  recordJobEnd(S, 'dismissed');
   S.career.employed = false;
   S.career.job = null;
   S.career.lastReference = { kind: 'poor', from: boss ? boss.fullName : 'Management', note: 'Dismissed after three warnings.' };

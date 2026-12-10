@@ -1,6 +1,7 @@
 import { moneyEvent } from '../core/schema.js';
 import { convertCurrency } from '../data/economy.js';
 import { stampRecordCountry, householdAmount } from './recordCountry.js';
+import { recordRepaidLoan } from './deedRecords.js';
 
 /* Pay a recorded debt: the balance is in the debt's own country money, the
    cash is household money, and the two meet at the exchange rate - the same
@@ -24,6 +25,7 @@ export function payRecordedDebt(S, kind, id, fraction = 1) {
     person.career.savingsLocal = (person.career.savingsLocal || 0) + convertCurrency(target, country, person.residenceCountry || S.country, S.year);
   }
   if (kind !== 'card' && debt.balance === 0) {
+    recordRepaidLoan(S, debt);
     if (debt.narrativeKind) { S.money.narrativeLoanHistory ??= []; S.money.narrativeLoanHistory.push({ ...debt, settled: true }); }
     S.money.loans = S.money.loans.filter(x => x !== debt);
   }

@@ -1,5 +1,6 @@
 import { monthIndex as monthIndexOfYearMonth, stateMonthIndexOrZero } from '../core/monthIndex.js';
 import { egyptHouseholdFor } from '../data/economy.js';
+import { recordRedundancy } from './deedRecords.js';
 /* ============================================================================
    World Life 2.0 — v2.18 Worker 2: Career consequences (spec §3).
    A career failure reaches the rest of the life, and the world reaches
@@ -300,6 +301,7 @@ export function makeRedundant(S, opts = {}) {
      NOTICE_SEVERANCE_RULES table the dismissal path and the Career tab use. */
   const noticePay = Math.round(gross * noticeMonths);
   S.career.jobLoss.lastJob = { employer, title, monthlyGross: gross, year: S.year, month: S.month, reason: 'redundancy' };
+  recordRedundancy(S, { employer, title, deliveredBy: job.bossId && S.people?.[job.bossId]?.alive ? S.people[job.bossId].fullName : null });
   (S.career.dismissedFrom ||= []).push({ employer, year: S.year, kind: 'redundant' });
   S.career.employed = false;
   S.career.job = null;

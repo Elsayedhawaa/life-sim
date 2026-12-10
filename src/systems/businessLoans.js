@@ -62,6 +62,7 @@ import { hasValidResidenceForBanking } from './economyEngine.js';
 /* v2.12 Worker 3 — the one central disabled-button reason helper. */
 import { lockReason } from '../ui/lockReason.js';
 import { adjustCreditScore } from './creditScoreScale.js';
+import { recordRepaidLoan } from './deedRecords.js';
 
 const MAX_ACTIVE_LOANS = 2; // same cap as takePersonalLoan
 const FALLBACK_REQ_SCORE = 620;
@@ -206,6 +207,7 @@ export function payExtraOnBusinessLoan(S, biz, amountLocal) {
   loan.remainingMonths = remainingTermAfterPaydown(loan.balance, loan.monthlyPayment, (loan.flatMarkup || loan.inCollections) ? 0 : loan.annualRate);
   if (loan.balance <= 0) {
     loan.balance = 0;
+    recordRepaidLoan(S, loan);
     S.money.loans = (S.money.loans || []).filter(l => l.id !== loan.id);
     biz.loanId = null;
     adjustCreditScore(S, 18);
