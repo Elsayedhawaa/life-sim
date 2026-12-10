@@ -454,6 +454,19 @@ export const UNIT_FAMILIES = [
     ]
   },
   {
+    /* THE SMALLEST TIER A BUSINESS CAN STAND IN. Every commercial unit in the catalogue was a
+       shop floor: the smallest is 45 square metres, which rents for 45,765 EGP a month in Cairo
+       and 25,695 in Alexandria. A counter that repairs phones does not need a shop floor, and
+       until this tier existed the only premises the engine would give it cost more a month than
+       the counter takes. Fifteen square metres is a third of the small shop, which is a kiosk
+       with a shutter and a counter behind it, and it is priced the same way every other unit is:
+       the city's own sourced rent per square metre, times the metres. */
+    id: 'kiosk', use: 'shop', label: 'Kiosk', for: ['repair_counter'],
+    sizes: [
+      { key: 'small', label: 'Kiosk counter', areaM2: 15, levelCap: 3, desc: 'A kiosk with a shutter, a counter and a shelf: one person serving through the window.' }
+    ]
+  },
+  {
     id: 'stall', use: 'shop', label: 'Market stall', for: ['fruit_stall', 'retail', 'shop'],
     sizes: [
       { key: 'small', label: 'Market Stall', areaM2: 6, levelCap: 2, desc: 'A pitch in the local market. Cheap, busy, and weather-dependent.' }
@@ -531,7 +544,7 @@ export function premisesFrontageM(biz) {
    - a stall-family trade (the fruit stall, the retail trade, the bare shop) tops out at the SMALL SHOP: a pitch and a
      greengrocer's shop are the same trade at two sizes; the medium and large shops are a supermarket, which is a
      different format and a different row. */
-export const UNIT_CEILING_M2 = { fruit_stall: 45, retail: 45, shop: 45 };
+export const UNIT_CEILING_M2 = { fruit_stall: 45, retail: 45, shop: 45, repair_counter: 15 };
 /* v685 - THE LAUNCH SCREEN NAMES THE FORMAT. A trade with two formats is choosing between two ways of practising, not
    between two floor areas, so the card says which: "high-street practice" or "office floor". This is the data for that
    line; the launch screen (businessScreens.js, the screens builder's file) prints it beside the unit's name. */

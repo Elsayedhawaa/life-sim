@@ -1228,6 +1228,25 @@ export const EMPLOYERS = {
 
 export const BUSINESS_TYPES = [
   {
+    /* THE BOTTOM RUNG. Every other entry needs capital a salaried player cannot reach:
+       12,000 USD for the software studio is 669,960 EGP in Egypt, against 198,000 of
+       bank credit, so there was nothing on the shelf at a price a salary opens.
+       One person's counter costs 1,000 USD 2026 and clears about a minimum wage at the
+       cheapest rent. ownerOperated is a property of the ROW: the bottom rung of any
+       trade is you, and hiring is the first thing profit buys. The other rows keep
+       their three staff. */
+    "id": "repair_counter",
+    "label": "Phone Repair & Accessories Counter",
+    "capitalUsd2026": 1500,
+    "monthlyRevUsd2026": 1500,
+    "monthlyCostUsd2026": 950,
+    "volatility": 0.3,
+    "reqMajor": null,
+    "from": 1995,
+    "maxLevel": 3,
+    "ownerOperated": true
+  },
+  {
     "id": "cafe",
     "label": "Specialty Caf\u00e9 & Bakery",
     "capitalUsd2026": 18000,

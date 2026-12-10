@@ -50,10 +50,12 @@ import {
   listAllBusinessVentures, findVentureRow, ventureLocalPricing, ventureRepriced,
   BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, BUSINESS_PART_TIME_REV_MULT
 } from './businessEngine.js';
-import { seedStartingStaff } from './businessStaff.js';
+import { seedStartingStaff, isOwnerOperated } from './businessStaff.js';
 import {houseBusiness, listCommercialPremises } from './businessPremises.js';
 
 export const FOR_SALE_COUNT = 4;
+/* The one trade every shelf carries: the cheapest way into business ownership. */
+export const BOTTOM_RUNG_TYPE_ID = 'repair_counter';
 export const DUE_DILIGENCE_MONTHS = 1;
 /* An inspection costs 2% of the valuation (a real accountant's fee for
    a small business), floored so a cheap business still costs something
@@ -213,7 +215,7 @@ export function makeForSaleListing(S, overrides = {}) {
     lastPL: null,
     history: []
   };
-  seedStartingStaff(S, draft, 3);
+  seedStartingStaff(S, draft, isOwnerOperated(row.id) ? 0 : 3);
   /* Premises: the unit a business of this trade is offered in this city, at this city's rent — the rent shown is the rent the
      P&L will charge. */
   draft.premises = listingPremisesRecord(S, draft);
@@ -316,7 +318,14 @@ export function listBusinessesForSale(S) {
   if (!S.career) S.career = {};
   if (!Array.isArray(S.career.forSaleListings)) S.career.forSaleListings = [];
   if (S.career.forSaleListings.length === 0) {
-    for (let i = 0; i < FOR_SALE_COUNT; i++) {
+    /* THE BOTTOM RUNG IS ALWAYS ON THE SHELF. Four listings drawn at random from two
+       dozen priced ventures put the one a salaried player can afford in about one save
+       in six, which is the same as not having it: the player reads a shelf of things he
+       cannot buy. The owner-operated counter is offered first in every life, and the
+       rest of the shelf is drawn exactly as before. */
+    const counter = makeForSaleListing(S, { typeId: BOTTOM_RUNG_TYPE_ID });
+    if (counter) S.career.forSaleListings.push(counter);
+    for (let i = S.career.forSaleListings.length; i < FOR_SALE_COUNT; i++) {
       const listing = makeForSaleListing(S);
       if (listing) S.career.forSaleListings.push(listing);
     }

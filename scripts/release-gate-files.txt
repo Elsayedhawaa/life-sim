@@ -203,3 +203,4 @@ remodel-logic-plumbing.test.js
 life-tab-duplicates-people-order.test.js
 marriage-path-names-the-cheapest-home.test.js
 trying-for-a-baby-turns-on-and-agrees.test.js
+repair-counter-is-the-bottom-rung.test.js

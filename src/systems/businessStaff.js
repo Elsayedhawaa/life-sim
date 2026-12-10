@@ -175,6 +175,15 @@ export function getBusinessTypeRow(typeId) {
     || null;
 }
 
+/* THE BOTTOM RUNG IS YOU. A row can declare ownerOperated, and then opening it seeds
+   nobody: the player works the counter and hiring is the first thing profit buys. This
+   is a property of the row, not a special case for one trade id, so the next bottom
+   rung declares it the same way. Every other row keeps the team it always had. */
+export function isOwnerOperated(typeId) {
+  const row = getBusinessTypeRow(typeId);
+  return !!(row && row.ownerOperated);
+}
+
 /* Roles a business of this type can hire: the V1 staffRoles where they
    exist, otherwise the sensible default list for the industry — plus
    the v2.17 completions, so no type hires only one or two roles. */
