@@ -904,6 +904,24 @@ function moneyHtml(S, biz, net, pl, hasPL) {
       : '';
     return `<div class="bd-note">This shop was opened before districts were recorded. Which district is it in?${pick}</div>`;
   })();
+  /* v9xx - THE MONTH'S OWN SWING, IN THE SAME VOICE AS THE STREET AND THE CAP LINES (parent ruling, 10 Dec 2026, wording his
+     and quoted here exactly). The month already swings on the wave in businessEngine (about a fifth either way on a shop with
+     nothing changed), and a low month printed as a bare figure reads as a fault in the shop. This says which it is.
+     IT PRINTS ONLY WHEN THE MONTH CAME IN UNDER THE SHOP'S RECENT AVERAGE: an explanation for a low month, not an excuse for
+     every month. The average is the shop's own settled months, the last six, with the month being shown left out of it so the
+     month is never compared with itself. "Here" rather than "on this street" is deliberate: the swing is the month's demand,
+     not the pavement, and a screen that blames the street for a ceiling as well would teach him to read the wrong thing. */
+  const swingNote = (() => {
+    const thisMonth = Number(pl && pl.revenue) || 0;
+    if (!thisMonth) return '';
+    const prior = (Array.isArray(biz.history) ? biz.history : [])
+      .filter(h => h && Number(h.revenue) > 0 && !(Number(h.year) === Number(pl.year) && Number(h.month) === Number(pl.month)))
+      .slice(-6);
+    if (prior.length < 2) return '';
+    const average = prior.reduce((n, h) => n + Number(h.revenue || 0), 0) / prior.length;
+    if (!(thisMonth < average)) return '';
+    return `<div class="bd-note">Takings here swing by about a fifth either way from month to month with nothing having changed. A low month is just the month, not a fault in the shop.</div>`;
+  })();
   const supplierNote = pl && pl.supplierLine ? `<div class="bd-note">${esc(String(pl.supplierLine))}</div>` : '';
   const lines = blockedNote + (legacy
     ? `<div class="bd-note">This month predates the item record: it has no goods line and its wage bill is not the payroll on the Team tab.</div>`
@@ -933,6 +951,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     ${chainNote}
     ${streetNote}
     ${capNote}
+    ${swingNote}
     ${staffNote}
     ${districtNote}
     ${supplierNote}

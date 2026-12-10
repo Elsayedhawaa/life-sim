@@ -930,6 +930,12 @@ function priceVarianceLines(S, bizBefore, pl, rngAtEntry, opts) {
   return lines;
 }
 
+/* v9xx - THE RULESET A MONTH WAS SETTLED UNDER, STAMPED ON THE MONTH ITSELF. A saved month is evidence of what the rules said
+   when it settled, and a month settled under rules that no longer exist cannot be compared with one settled today: his save's
+   booked months predate the demand anchor, the band, the shelf put-back and the ledger's spoilage rule. The stamp is a date and
+   a counter, moved whenever a rule that moves a settled number changes, so a probe can tell "this differs, look at it" from
+   "this was settled by different rules". */
+export const RULESET_VERSION = '2026-12-10.1';
 export function computeBusinessMonthFull(S,biz,opts={}){const rngAtEntry=S&&typeof S.rngState==='number'?S.rngState:null;
   /* v614 - THE COPY THE CAUSES ARE PRICED ON HAS TO BE THE SHOP AS IT STOOD BEFORE THE MONTH RAN. Taken after the settle
      it would be a shop whose shelf the month has already sold, so the replay would be stock-bound and the cause would be
@@ -950,6 +956,7 @@ export function computeBusinessMonthFull(S,biz,opts={}){const rngAtEntry=S&&type
   if(out&&out.variance&&out.variance.causes&&out.variance.causes.length&&!opts.varianceOff)out.varianceLines=priceVarianceLines(S,bizBefore,out,rngAtEntry,opts);
   /* v784 - the shelf's month as facts (businessEngine shelfMonthFactsV784); read off the settled month, moves no money */
   if(out&&settlesFromCatalog(biz.typeId)){try{out.shelfMonth=shelfMonthFactsV784(S,biz,out);}catch(_e4){out.shelfMonth=null;}}
+  if(out)out.rulesetV=RULESET_VERSION;
   return out;}
 
 

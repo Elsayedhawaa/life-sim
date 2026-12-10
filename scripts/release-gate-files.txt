@@ -216,3 +216,4 @@ deed-field-records.test.js
 job-start-never-from-load-year.test.js
 footfall-band.test.js
 conversion-reference.test.js
+month-swing-line.test.js
