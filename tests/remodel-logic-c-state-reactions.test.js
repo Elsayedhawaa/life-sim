@@ -82,7 +82,10 @@ function add(S, role, list, age) {
   }
 }
 
-/* Story library gates follow state, not the calendar alone. */
+/* Story library gates follow state, not the calendar alone.
+   Ruling: the branch's guards stay, with one exception at the grandchild
+   scene, which needs a child of 26 or over who has a partner, married or
+   not, and the player at 50 or over. */
 {
   const keys = (S) => { const out = []; collectExtendedLifeScenes(S, (k, fn) => out.push(k)); return out; };
   const S = state(40);
@@ -95,10 +98,18 @@ function add(S, role, list, age) {
   ok(!keys(S).includes('st_child_wedding_wali'), 'married child is not introduced as hoping to marry');
   const S2 = state(55);
   const youngFriend = add(S2, 'friend', 'friendIds', 25);
-  ok(!keys(S2).includes('st_old_friend_reunion'), 'young new friend is not a decades reunion');
+  /* Ruling: the old-friend scene fires from 52 as it did on main, so the
+     branch's "friend is 45 or over" narrowing was removed. */
+  ok(keys(S2).includes('st_old_friend_reunion'), 'the coffee scene fires from 52 whatever the friend\u2019s age');
   const S3 = state(10);
   S3.education.stage = 'primary';
   ok(!keys(S3).includes('st_first_school_gate'), 'age 10 is not first morning at school');
+  /* Grandchild: 26 or over with a partner, married or not, player 50 or over. */
+  const S4 = state(52);
+  const gcChild = add(S4, 'child', 'childIds', 28);
+  ok(!keys(S4).includes('st_first_grandchild'), 'no grandchild scene without a partner on record');
+  gcChild.spouseIds = [add(S4, 'spouse', 'spouseIds', 27).id];
+  ok(keys(S4).includes('st_first_grandchild'), 'an unmarried child with a partner does get the scene');
 }
 
 /* Childhood scenes name only people in state. */

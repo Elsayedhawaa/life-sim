@@ -45,7 +45,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
     addOnce('st_first_school_gate', () => ({
       key: 'st_first_school_gate',
       category: 'life',
-      title: 'First morning at school',
+      title: 'The Iron Gate on Morning One',
       text: `Outside ${S.education.schoolName || 'primary school'}, children crowd the courtyard.${livingParent ? ` ${livingParent.firstName} lets go of your hand as the bell rings.` : ' The bell rings and the crowd moves inside.'}`,
       choices: [
         {
@@ -106,7 +106,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       return {
         key: 'st_lost_wallet_bakery',
         category: 'life',
-        title: 'A wallet by the bakery step',
+        title: 'A Thick Wallet Beside the Bakery Step',
         text: `Sent to buy fresh bread, you spot a worn leather wallet stuffed with banknotes (${formatMoney(cashFound, S.country)}) and an ID card belonging to an elderly retired neighbour.`,
         choices: [
           {
@@ -136,7 +136,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
         key: 'st_sibling_heirloom',
         category: 'family',
         speakerId: sib.id,
-        title: 'The broken centrepiece',
+        title: 'Porcelain Shards on the Living Room Rug',
         text: `Reaching for a shelf, ${sib.firstName} knocks over a crystal centrepiece.${livingParent ? ` ${livingParent.firstName} is coming down the hall.` : ''} ${sib.firstName} whispers: "Please don’t say it was me."`,
         choices: [
           {
@@ -168,7 +168,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
     addOnce('st_teen_peer_smoke', () => ({
       key: 'st_teen_peer_smoke',
       category: 'health',
-      title: 'Cigarettes behind the school wall',
+      title: 'Behind the Sports Club Wall',
       text: `After lessons, a group from your year lights cigarettes behind the school wall. One of them says: "Come with us. Or are you scared?"`,
       choices: [
         {
@@ -224,7 +224,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
     addOnce('st_exam_blackout', () => ({
       key: 'st_exam_blackout',
       category: 'career',
-      title: 'Power cut before the exams',
+      title: 'Blackout Two Nights Before Finals',
       text: `The power goes out at 10 p.m., two nights before your final exams. The street is dark and revision stops unless you find light.`,
       choices: [
         {
@@ -283,7 +283,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
     addOnce('st_military_night_watch', () => ({
       key: 'st_military_night_watch',
       category: 'life',
-      title: 'Night watch',
+      title: 'Cold Desert Stars on 2 A.M. Watch',
       text: `On a 2 a.m. guard shift, the men beside you talk about what they will do after discharge. Some of them could be useful contacts; all of them are tired.`,
       choices: [
         {
@@ -737,12 +737,16 @@ export function collectExtendedLifeScenes(S, addOnce) {
     });
 
   }
+  /* Ruling: the grandchild scene needs a child of 26 or over who has a
+     partner, married or not, and you at 50 or over. Requiring a marriage
+     excludes unmarried parents; allowing no partner at all lets the scene
+     repeat off state that is not there. */
   const marriedChild = S.relations.childIds.map(id => S.people[id])
-    .find(p => p && p.alive && p.age >= 24 && (p.maritalStatus === 'married' || (p.spouseIds || []).length)) || null;
-  if (marriedChild && age >= 45 && !(S.sceneCounts || {}).st_first_grandchild) {
+    .find(p => p && p.alive && p.age >= 26 && (p.maritalStatus === 'married' || (p.spouseIds || []).length)) || null;
+  if (marriedChild && age >= 50 && !(S.sceneCounts || {}).st_first_grandchild) {
     addOnce('st_first_grandchild', () => ({
       key: 'st_first_grandchild', category: 'milestone', speakerId: marriedChild.id,
-      title: 'A grandchild',
+      title: 'A New Generation in Your Arms',
       text: `${marriedChild.firstName} has a newborn. You are a grandparent now, and ${marriedChild.firstName} is short on sleep and money at the same time.`,
       choices: [
         { label: 'Give money toward the baby’s first months', available: () => S.money.cash > 0,
@@ -752,22 +756,24 @@ export function collectExtendedLifeScenes(S, addOnce) {
             recordJournal(st, `You gave ${formatMoney(gift, st.country)} toward your grandchild’s first months.`, 'milestone'); } },
         { label: 'Visit, hold the baby, and help in person instead',
           effect: (st) => { rememberDeed(st, marriedChild, 'visited', 'Came to help with the newborn.', { affection: 8, trust: 6 });
-            recordJournal(st, `You visited ${marriedChild.firstName} and the baby and helped where you could.`, 'milestone'); } }
+            st.player.vitals.happiness = clamp(st.player.vitals.happiness + 20);
+            st.player.vitals.stress = clamp(st.player.vitals.stress - 15);
+            recordJournal(st, `Welcomed your first grandchild into the world, seeing the ${st.player.familyName} line carry forward filled you with deep peace.`, 'milestone'); } }
       ]
     }));
   }
-  if (age >= 52 && friend && friend.alive && friend.age >= 45) {
+  if (age >= 52 && friend && friend.alive) {
     addOnce('st_old_friend_reunion', () => ({
       key: 'st_old_friend_reunion',
       category: 'relationship',
       speakerId: friend.id,
-      title: `Coffee with ${friend.firstName}`,
+      title: 'Thirty Years in a Single Afternoon',
       text: `${friend.fullName} (${friend.age}) is in town and free for coffee. You have not sat down properly in a long time.`,
       choices: [
         {
-          label: 'Make time for it and pay for coffee',
+          label: 'Make time for it, pick up the check, and promise never to let years slip by unvisited again',
           effect: (st) => {
-            st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
+            st.player.vitals.happiness = clamp(st.player.vitals.happiness + 11);
             st.player.vitals.stress = clamp(st.player.vitals.stress - 12);
             rememberDeed(st, friend, 'visited', 'Reconnected deeply over decades of shared history.', { affection: 15, trust: 12 });
             recordJournal(st, `Coffee with ${friend.fullName}. You talked about who you both used to be and who you are now.`, 'relationship');
