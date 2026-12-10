@@ -309,7 +309,7 @@ function buildDriftNoticeScene(S, p) {
         label: 'Not today. Keep the door open.',
         effect: st => {
           p.rel.driftState = 'noticed';
-          recordJournal(st, `You left the door open with ${p.fullName}. You have not reconnected yet; you can call or visit from the People tab when you are ready.`, 'relationship');
+          recordJournal(st, `You left the door open with ${p.fullName} in ${st.year}. You have not reconnected yet; you can call or visit from the People tab when you are ready.`, 'relationship');
         }
       },
       {
@@ -468,7 +468,7 @@ export function driftWarnText(S, p, months) {
     `You and ${p.fullName} are drifting apart, ${cause}. You have not spoken in ${span}. A call or a visit would stop the drift.`,
     `You and ${p.fullName} are drifting apart, ${cause}. It has been ${span} since you last talked, and a short call would change that.`,
     `${p.firstName} has gone quiet, and you are drifting apart, ${cause}: ${span} without a word. A message now would still feel natural.`
-  ][variantIndex(S, p, 3)] + running;
+  ][variantIndex(S, p, 3)] + running + ` (${S.year})`;
 }
 export function driftNoticeText(S, p, months) {
   const span = quietSpan(months);
