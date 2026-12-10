@@ -7,6 +7,7 @@ import { formatMoney } from './countries.js';
 import { visitHospitalCheckup } from '../systems/healthDirectorEngine.js';
 import { rememberDeed } from '../systems/soulEngine.js';
 import { noteSocialContact } from '../systems/socialEnergy.js';
+import { recordRepaidLoan } from '../systems/deedRecords.js';
 
 const nameOf = (p, fb) => p?.firstName || fb;
 const stress = (st, d) => { st.player.vitals.stress = clamp(st.player.vitals.stress + d); };
@@ -136,7 +137,7 @@ const evictionAbroad = {
         const l = rentalLiability(st); if (!l) return;
         const pay = Math.min(Math.floor(l.balance), part);
         if (pay <= 0 || !walletMove(st, -pay, 'Payment toward rental liability', 'money')) return;
-        l.balance = Math.max(0, l.balance - pay); if (l.balance <= 0) st.money.loans = st.money.loans.filter((x) => x !== l);
+        l.balance = Math.max(0, l.balance - pay); if (l.balance <= 0) { recordRepaidLoan(st, l); st.money.loans = st.money.loans.filter((x) => x !== l); }
         stress(st, -2); recordJournal(st, `You paid ${formatMoney(pay, st.country)} toward the rental liability left after the eviction.`, 'money');
       } });
     }

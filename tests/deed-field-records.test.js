@@ -1,5 +1,6 @@
 import assert from 'node:assert';
 import { recordJobStart, recordJobEnd, recordRedundancy, recordPromotion, recordRepaidLoan, recordGraduation } from '../src/systems/deedRecords.js';
+import { payNarrativeLoan } from '../src/systems/narrativeLoans.js';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { hireIntoJob, resignCurrentJob } from '../src/systems/careerEducationEngine.js';
 import { makeRedundant } from '../src/systems/careerConsequences.js';
@@ -72,6 +73,28 @@ import { payRecordedDebt } from '../src/systems/recordedDebtPayments.js';
   assert.equal(S.money.loans.length, 0, 'loan cleared from open list');
   assert.equal(S.money.repaidLoans[0].id, 'loan9', 'repaid record kept');
   assert.equal(S.money.repaidLoans[0].repaidYear, 2025);
+}
+
+/* Gap 1: narrative payoff and landlord payoff both keep repaidLoans. */
+{
+  const S = createNewLifeState({ seed: 5, country: 'egy', birthYear: 1990, gender: 'm' });
+  ensureExtendedState(S);
+  S.year = 2025; S.month = 3; S.money.cash = 100000;
+  S.money.loans = [{ id: 'narr1', label: 'Corner loan shop', balance: 5000, narrativeKind: 'payday', country: 'egy' }];
+  assert.equal(payNarrativeLoan(S, 'narr1').ok, true);
+  assert.equal(S.money.repaidLoans[0].id, 'narr1');
+  assert.equal(S.money.repaidLoans[0].repaidYear, 2025);
+}
+/* Gap 2: a job a life begins with gets startYear and a history entry. */
+{
+  const S = createNewLifeState({ seed: 5, country: 'egy', birthYear: 1990, gender: 'm' });
+  S.year = 2020; S.month = 1;
+  S.career.employed = true;
+  S.career.job = { employer: 'Starting Firm', title: 'Clerk', track: 'admin', monthlyGross: 9000 };
+  ensureExtendedState(S);
+  assert.equal(S.career.job.startYear, 2020);
+  assert.equal(S.career.jobHistory[0].employer, 'Starting Firm');
+  assert.equal(S.career.jobHistory[0].startYear, 2020);
 }
 
 console.log('deed field records ok');

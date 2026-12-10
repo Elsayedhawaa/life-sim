@@ -3276,6 +3276,7 @@ export function buildHealthcareGraduateScene(S,q){
                   workMode: 'normal',
                   bossId: null
                 };
+                recordJobStart(st, st.career.job);
                 getJobContract(st);
                 syncEmployerBenefits(st);
                 recordJournal(st, `Registered at ${st.syndicate.name} and reported for Ministry of Health Takleef clinical duty.`, 'career');

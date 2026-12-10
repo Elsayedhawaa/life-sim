@@ -10,6 +10,7 @@ import{lendPersonalMoney,settlePersonalReceivable,givePersonalMoney}from'../syst
 import{eraDepositRates}from'./economy.js';
 import{worldEventEffects}from'../systems/worldEvents.js';
 import{bookNarrativeLoan,narrativeLoanQuote,payNarrativeLoan}from'../systems/narrativeLoans.js';
+import{recordRepaidLoan}from'../systems/deedRecords.js';
 import {topUpPrivatePension} from '../systems/careerMarket.js';
 import {computeZakatDueLocal,payAnnualZakat,investInMarketAsset,sendInternationalRemittance,remittanceQuote,householdStaffQuote,hireHouseholdStaff,showroomCarQuote,buyShowroomCar,tripCostLocal,tripExecutionQuote,takeVacationOrPilgrimage} from '../systems/completeLifeSystems.js';
 import {GLOBAL_MARKET_ASSETS, marketAssetName, marketAssetsFor} from './megaFinanceAndMarkets.js';
@@ -2089,7 +2090,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               for (const loan of st.money.loans || []) {
                 const paid = Math.min(remaining, Math.max(0, Number(loan.balance) || 0));
                 if (!paid) continue;
-                loan.balance -= paid; remaining -= paid;
+                loan.balance -= paid; remaining -= paid; if (loan.balance <= 0) recordRepaidLoan(st, loan);
                 walletMove(st, -paid, `Inheritance repayment: ${loan.label || 'loan'}`, 'debt');
               }
               st.money.loans = (st.money.loans || []).filter(loan => loan.balance > 0);
