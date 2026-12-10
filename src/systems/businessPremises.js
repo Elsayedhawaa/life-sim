@@ -1841,6 +1841,10 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
      owner's own hours vanished from the roster and businessCatalog was left computing them a second time. The shop still hires
      nobody; what changes is that the roster now states the hours the owner actually works, from the one writer. Parent ruling,
      7 Dec 2026 13:35. */
+  /* THE OWNER IS THE CREW, FOR A ROW THAT SAYS SO. A counter trade is filed owner-operated: the player stands at the till,
+     the trade hires nobody and it opens in the smallest tier its format names. The roster says so here, in the one place both
+     the launch card and the press read their heads from, so neither bills a wage the shop will never pay. */
+  try { const ownRow = findVentureRow(S, trade); if (ownRow && ownRow.ownerOperated === true && runBy !== 'manager') return { roles: [], heads: 0, rota: ownerRotaMinutes({ mode: mode || 'part_time', runBy }), owner: ownerRotaMinutes({ mode: mode || 'part_time', runBy }) }; } catch (_e) {}
   if (runBy !== 'manager' && microCap && !(sourcedCrew && trade === 'retail_shop' && sourcedCrew.hiresAllowed > 0)) return { roles: [], heads: 0, /* margin rules: retail crew is sized by the sourced per-head figure, not the micro cap (footfall identity made it a counter trade) */ rota: ownerRotaMinutes({ mode: mode || 'part_time', runBy }), owner: ownerRotaMinutes({ mode: mode || 'part_time', runBy }) };
   const itemRoles = (() => {
     /* v804 - THE SAME ALIAS, A SECOND CONSUMER IN THIS FILE. The roles a trade's items are made by decide the order the crew
@@ -2148,6 +2152,11 @@ function launchUnitForUncached(S, typeId, district = null, cityOverride = null, 
      briefs: asked crew is the production crew, so the shop opens on the 45 m2 rung it can pay for.
      Converged countries (egy/gbr/usa/deu) keep the household roster and floor. */
   const smallRetailCrew = id === 'enterprise_retail' && (Number(niche) > 0 || itemsPerSqmPerDayFor(country).kind === 'unsourced');
+  /* THE OWNER IS THE CREW. An owner-operated row hires nobody, so there is no crew for a floor to hold and the
+     default unit is the smallest rung its families name: a phone counter opens in a kiosk, not in the 45 square
+     metre shop the crew rule would demand for a trade that has no crew. Every other trade keeps the crew rule. */
+  let ownerRunsIt = false;
+  try { const ownRow = findVentureRow(S, id); ownerRunsIt = !!(ownRow && ownRow.ownerOperated); } catch (_e) { ownerRunsIt = false; }
   let crewV880 = 0;
   let pricedV880 = null;
   if (!launchCrewState.busy) {
@@ -2157,7 +2166,7 @@ function launchUnitForUncached(S, typeId, district = null, cityOverride = null, 
       try { const row = findVentureRow(S, id); if (row) pricedV880 = evaluateBusinessLaunch(S, row, 'full_time'); } catch (_e) { pricedV880 = null; }
       const r = launchOpeningRosterAskedV880(S, id, { country, mode: 'full_time',
         monthlyRev: pricedV880 ? pricedV880.revLocal : null, capitalInvested: pricedV880 ? pricedV880.capitalLocal : null });
-      crewV880 = smallRetailCrew ? 3 : (Array.isArray(r && r.roles) ? r.roles.length : 0);
+      crewV880 = ownerRunsIt ? 0 : smallRetailCrew ? 3 : (Array.isArray(r && r.roles) ? r.roles.length : 0);
     } catch (_e) { crewV880 = 0; } finally { launchCrewState.busy = false; }
   }
   const holdsCrewV880 = u => {

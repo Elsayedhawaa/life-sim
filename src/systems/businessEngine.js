@@ -254,6 +254,9 @@ function normalizeVentureRow(b, source) {
     from: b.from || 1960, to: b.to || null,
     /* v682 - the trade's own statement that its takings come from the floor it stands on; carried through from the row */
     demandFromFloor: b.demandFromFloor === true,
+    /* THE OWNER IS THE CREW. An owner-operated row hires nobody and opens in the smallest tier its format
+       names; the flag has to survive this normalisation or every reader downstream sees an ordinary trade. */
+    ownerOperated: b.ownerOperated === true,
     industry: industryForBusiness(b.id, b.label)
   };
 }

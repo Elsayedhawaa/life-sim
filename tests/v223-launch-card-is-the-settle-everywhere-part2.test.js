@@ -15,8 +15,8 @@ import assert from 'node:assert/strict';
    for them) and the ventures the engine refuses a fresh life (degree or licence gates); the count of each is asserted so a change
    in what is uncovered is seen. */
 const COUNTRIES = ['sau', 'gbr', 'deu', 'aus', 'fra', 'ita', 'bra', 'che', 'tur'];
-const PART1 = { companies: 108, gated: 189, pressed: 288 };
-const WHOLE = { companies: 216, gated: 378, pressed: 576 }; /* 378, not 360: the repair counter is a catalogue-only row refused a fresh-life launch in each of the eighteen countries, so eighteen more gated ventures across the whole original and none more pressed. */
+const PART1 = { companies: 108, gated: 180, pressed: 297 };
+const WHOLE = { companies: 216, gated: 360, pressed: 594 }; /* 360, not 378: the repair counter is owner-operated and a fresh life can open one in every country (it sizes to the kiosk), so it is not a gated venture. Parent ruling, 10 Dec 2026 13:32. */
 const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const be = await import('../src/systems/businessEngine.js');

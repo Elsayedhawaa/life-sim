@@ -11,6 +11,7 @@ import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../src/data/megaCareerEduMe
 import { listBusinessesForSale, makeForSaleListing, buyBusiness } from '../src/systems/businessAcquisitions.js';
 import { unitFamiliesFor } from '../src/systems/businessPremises.js';
 import { isOwnerOperated as ownerOperatedRow } from '../src/systems/businessStaff.js';
+import { launchSmallBusiness } from '../src/systems/careerEducationEngine.js';
 
 const mk = (country = 'egy', city) => {
   const s = createNewLifeState({ country, seed: 11, birthYear: 1998, gender: 'm' });
@@ -80,3 +81,24 @@ const mk = (country = 'egy', city) => {
   assert.equal(biz.premises.label, 'Kiosk counter', 'and it trades from the kiosk');
 }
 console.log('the bottom rung is openable: a kiosk counter that clears money in his own city.');
+
+// 6. He can also open one himself, from nothing: it sizes to the kiosk, hires nobody, and bills the ruled month.
+{
+  for (const country of ['egy', 'gbr', 'usa', 'ind', 'jpn']) {
+    const s = mk(country);
+    s.money.cash = 200000000;
+    const r = launchSmallBusiness(s, 'repair_counter', '', { mode: 'full_time', runBy: 'self' });
+    assert.equal(r.ok, true, `${country}: an owner-operated counter launches: ` + (r.msg || ''));
+    const biz = (s.career.businesses || []).slice(-1)[0];
+    assert.equal(biz.typeId, 'repair_counter', `${country}: it is the counter`);
+    assert.ok(String(biz.premises.label).startsWith('Kiosk counter'), `${country}: in the kiosk, its smallest format (got ${biz.premises.label})`);
+    assert.equal((biz.staff || []).length, 0, `${country}: and it hires nobody, the player is the counter`);
+  }
+  const s = mk('egy');
+  s.money.cash = 200000000;
+  const r = launchSmallBusiness(s, 'repair_counter', '', { mode: 'full_time', runBy: 'self' });
+  assert.equal(r.ok, true, 'Cairo launches');
+  const biz = (s.career.businesses || []).slice(-1)[0];
+  assert.equal(Math.round(biz.monthlyRev), 83745, 'the ruled month: 83,745 a month in Cairo');
+}
+console.log('the counter opens from nothing too: a kiosk, no payroll, the ruled month.');
