@@ -23,6 +23,7 @@ import { staffTreatmentEligible } from './careerEducationEngine.js';
 import { transferBusinessesOnDeath, deliverInheritedBusinesses, describeBusinessDeathOutcome, convertBusinessFiguresInPlace } from './businessLegacy.js';
 import { rememberDeed } from './soulEngine.js';
 import { collectExtendedLifeScenes } from './storyLibrary.js';
+import { collectDeedCallbacks } from './deedCallbacks.js';
 import { collectRandomLifeEvents, pickRandomLifeEvent } from './eventEngine.js';
 import {
   agingYearlyDecline, rollMortality,
@@ -1276,6 +1277,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
 
   /* Collect 30+ extended psychological, workplace, marriage, expat & elder-life scenes */
   collectExtendedLifeScenes(S, addOnce);
+  collectDeedCallbacks(S, addOnce);
   if(restoreBaseId)return restoreBuilder?restoreBuilder():null;
 
   /* v2.5: the same roll also draws from the new random-events pool.
