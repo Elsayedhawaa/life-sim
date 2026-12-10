@@ -6,7 +6,7 @@ export function loanFromOutcome(S, eventId) {
   if (!o || !(Number(o.cashDelta) < 0)) return null;
   const settled = S.loanSettlements?.[eventId] || null;
   const months = (S.year - o.year) * 12 + (S.month - o.month);
-  return { eventId, amount: Math.round(-o.cashDelta), months, settled, borrowerId: Object.values(o.participants || {})[0] || null };
+  return { eventId, amount: Math.round(-o.cashDelta), months, settled, borrowerId: o.borrowerId || (Object.values(o.participants || {}).length === 1 ? Object.values(o.participants)[0] : null) };
 }
 export function loanOutstanding(S, eventId, minMonths = 0) {
   const l = loanFromOutcome(S, eventId);

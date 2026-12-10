@@ -50,7 +50,8 @@ export function parentsHomeGiftOptions(S) {
   const keeperId = homeKeeper(S);
   const keeper = keeperId ? S.people[keeperId] : null;
   if (!keeper) return { ok: false, reason: 'No living parent.' };
-  const R = keeper.residenceCountry || S.country;
+  const R = keeper.residenceCountry;
+  if (!R) return { ok: false, reason: 'The record holds no country for your parents, so a home cannot be priced honestly.' };
   const options = getHousingFor(R, S.year)
     .filter(h => (h.launchYear || 0) <= S.year)
     .map(h => {
@@ -78,12 +79,13 @@ export function buyParentsHomeGift(S, catalogId) {
      same rule syncParentAssets applies to its own upgrades (design call 5). */
   let traded = 0;
   if (keeper.assets.home) {
-    traded = Math.round(convertCurrency(keeper.assets.home.price, keeper.assets.home.country || q.country, q.country, S.year));
+    traded = keeper.assets.home.country ? Math.round(convertCurrency(keeper.assets.home.price, keeper.assets.home.country, q.country, S.year)) : 0;
     keeper.career.savingsLocal = (Number(keeper.career.savingsLocal) || 0) + traded;
   }
   keeper.assets.home = { id: opt.id, kind: opt.kind, tier: opt.tier, price: opt.priceNative, country: q.country, year: S.year, estate: false, giftedByPlayer: true };
+  const downgrade = traded > opt.priceNative;
   for (const p of [father, mother]) {
-    if (p?.alive) rememberDeed(S, p, 'gift', `You bought the family a home (${opt.name}).`, { affection: 15, trust: 12, respect: 8 });
+    if (p?.alive) rememberDeed(S, p, 'gift', `You bought the family a home (${opt.name}).`, downgrade ? { affection: 4, trust: 4, respect: 2 } : { affection: 15, trust: 12, respect: 8 });
   }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 6);
   if (S.values) S.values.familyDevotion = clamp((S.values.familyDevotion || 65) + 3);

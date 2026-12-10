@@ -371,6 +371,7 @@ import {
   renderRealEstateTabHtml,
   renderFinanceTabHtml,
   renderLifestyleTabHtml,
+  renderMedicalTabHtml,
   renderWorldTabHtml,
   renderBottomDockHtml,
   renderNewLifeModalHtml, renderNewLifePreviewInnerHtml, renderChapterOneHtml, renderYearReviewHtml, tabVisibleForAge,
@@ -577,6 +578,7 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
   else if (uiState.activeTab === 'work') tabContent = renderWorkTabHtml(S, uiState);
   else if (uiState.activeTab === 'realestate') tabContent = renderRealEstateTabHtml(S, uiState);
   else if (uiState.activeTab === 'finance') tabContent = renderFinanceTabHtml(S, uiState);
+  else if (uiState.activeTab === 'medical') tabContent = renderMedicalTabHtml(S);
   else if (uiState.activeTab === 'lifestyle') tabContent = renderLifestyleTabHtml(S, uiState);
   else if (uiState.activeTab === 'world') tabContent = renderWorldTabHtml(S, uiState);
   else tabContent = renderLifeTabHtml(S, uiState);
@@ -759,6 +761,12 @@ if (typeof document !== 'undefined') {
     /* ---- NAVIGATION & SUB-TABS ---- */
     if (action === 'switch-tab') {
       uiState.activeTab = btn.dataset.tab || 'life';
+      /* Deep links land on the subtab that owns the action, not the tab's
+         default screen (courts under Passport, bank loans under Finance). */
+      if (btn.dataset.sub) {
+        const subKey = { people: 'peopleSub', work: 'workSub', realestate: 'reSub', finance: 'finSub', lifestyle: 'lifeSub', world: 'worldSub' }[uiState.activeTab];
+        if (subKey) uiState[subKey] = btn.dataset.sub;
+      }
       renderApp();
       if (btn.dataset.jump) window.scrollTo(0, 0);
       return;

@@ -70,7 +70,13 @@ export const FRONTAGE_MAX = { value: Math.SQRT2, basis: 'Estimate: the frontage 
 export const HOME_SHARE = { value: 0.3, basis: 'Estimate: a home business sees about three in ten of the passing trade a shopfront on a median street does.' };
 export const DISTRICT_PULL = { times: 3, basis: 'Estimate: a district centre draws about three wards of people around it, so a ward population is multiplied by 3 to stand for the district.' };
 
-export function cityMedianDistrictPop(city, country = 'egy') {
+export function cityMedianDistrictPop(city, country = null) {
+  /* The census is Egypt's: an omitted country is Egypt only where the named
+     city is a census city; with no city and no country there is no market
+     to take a median of, and missingCountry() says so. */
+  if (!country) {
+    country = city && Object.keys(DISTRICT_CENSUS).some(d => cityForDistrict(d, 'egy') === city) ? 'egy' : missingCountry();
+  }
   /* v560 - A CITY WITH NO NAME IS STILL A CITY IN SOME COUNTRY. Without the country filter this returned the median of
      every district in the table whatever country was asked for, so a shop in Manchester or Edinburgh traded on the
      population of an Egyptian district. */
@@ -86,7 +92,10 @@ export function cityMedianDistrictPop(city, country = 'egy') {
 
 export function chainPopulation(S, b) {
   const district = b?.premises?.district || null;
-  const row = district ? DISTRICT_CENSUS[district] : null;
+  /* A census district is Egypt's: a foreign business carrying a stale
+     Egyptian district name does not trade on Egypt's population. */
+  const bizCountry = b?.country || S?.country || null;
+  const row = district && bizCountry === 'egy' ? DISTRICT_CENSUS[district] : null;
   if (row) {
     const growth = populationFactor(S.year);
     return { pop: row.pop * growth, district, sourced: true };
@@ -263,9 +272,10 @@ export const DISTRICTS_NOT_ON_CARD = ['Downtown Cairo'];
 /* v656 - ONE FUNCTION WORKS THE ANCHOR INTO A DOOR. The settled month (businessCatalog), the district table and the move preview
    all need the passers-by a shop of these heads requires, in a median district at 45 m2, to book the anchor's revenue at an
    average item price, and the item ceiling above it. Three copies of that arithmetic would give three doors. */
-export function anchoredDoor({ anchorMonthlyRevenue = 0, avgItemPrice = 0, country = 'usa' } = {}) {
+export function anchoredDoor({ anchorMonthlyRevenue = 0, avgItemPrice = 0, country = null } = {}) {
   const rev = Number(anchorMonthlyRevenue) || 0, price = Number(avgItemPrice) || 0;
   if (!(rev > 0) || !(price > 0)) return { anchorFootfallDay: 0, anchorUnitsCap: 0 };
+  if (!country) country = missingCountry();
   const units = rev / price;
   return { anchorFootfallDay: units / (TICKET.unitsPerVisit * DAYS_PER_MONTH) / CONVERSION.base, anchorUnitsCap: units * anchorCeilingRatio(country) };
 }

@@ -20,12 +20,12 @@ S.year = 2010; S.currentYear = 2010; S.month = 3; S.money.cash = 100000;
 fastForwardTurns(S, 12);
 assert.ok(S.activeScene, 'a card stopped the skip');
 assert.equal(S.activeScene.category, 'world', 'the stopper is the news card');
-assert.ok((S.activeScene.choices || []).length >= 2, 'the stopper offers real options');
+assert.equal((S.activeScene.choices || []).length, 1, 'the news card is one acknowledgement, no fake choice');
 assert.ok(!S.journal.some(j => /ride it out|read the news/i.test(j.text || '')), 'the skip did not answer the news card');
 
 /* The player answers it; only then does the month move on. */
 resolveActiveSceneChoice(S, 0);
-assert.ok(S.journal.some(j => /ride it out|read the news/i.test(j.text || '')), 'the player acknowledged the news card');
+assert.ok(!S.activeScene || S.activeScene.category !== 'world', 'the player acknowledged the news card');
 
 /* Across clicks the skip shows real multi-month runs (12-month capacity,
    not a 1-month cap). Any card that stops it - news or decision - is

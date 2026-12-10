@@ -23,7 +23,7 @@ function candidateTracks(S) {
   for (const [id, t] of Object.entries(tracks)) {
     const title = t.rungs?.[0]?.title; if (!title) continue; if (MODERN_ONLY_FROM[id] && S.year < MODERN_ONLY_FROM[id]) continue;
     const app = { employer: j.employer, title, track: id, level: 0, monthlyGross: j.monthlyGross, reqDegrees: t.reqDegrees || [], qualifiedByDegree: (t.reqDegrees || []).length === 0 || (t.reqDegrees || []).some(d => (S.education?.degrees || []).includes(d)) };
-    let ok = false; try { ok = !!checkJobApplication(S, app).ok; } catch (_) { ok = false; }
+    let ok = false; try { ok = !!checkJobApplication(S, app, { forRecordRepair: true }).ok; } catch (_) { ok = false; }
     if (ok && app.qualifiedByDegree) out.push({ id, label: t.label || id, title });
   }
   return out.sort((a, b) => a.label.localeCompare(b.label));

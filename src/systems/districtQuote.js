@@ -8,22 +8,25 @@
 import { cloneWorld } from '../core/cloneWorld.js';
 import { computeBusinessMonthFull } from './businessMonthly.js';
 import { TICKET } from './companyDemandChain.js';
-import { listCommercialPremises } from './businessPremises.js';
+import { listCommercialPremises, frontageFromArea } from './businessPremises.js';
 
 const CACHE = new Map();
 function cacheKey(S, biz, unitId, district) {
-  /* A quote is a whole settlement, so it is memoised on everything that can move its answer and thrown away when the month,
-     the shop, its shelf or its cash changes. Re-rendering a screen must not re-settle the world five times. */
-  return [biz.id, unitId, district || '', S.year, S.month, biz.level, (biz.staff || []).length, biz.lastPL && biz.lastPL.year, biz.lastPL && biz.lastPL.month, Math.round((Number(S.money.cash) || 0) / 500)].join('|');
+  /* A quote is a whole settlement, so it is memoised on everything that can move its answer. The old key named the
+     shop, the unit, the month, the level, the headcount and a cash bucket - so a price change, a wage change, a
+     shelf change or a skill change in the same month quoted the month before it, while the settlement charged the
+     new one. The key is now the business record itself plus the household facts a month reads. */
+  try {
+    return JSON.stringify([unitId, district || '', S.year, S.month, S.country, S.city, S.money && S.money.cash, biz]);
+  } catch (e) { return null; }
 }
 
 export function districtMonthQuote(S, biz, { unitId, district }) {
   if (!S || !biz || !unitId) return null;
   const key = cacheKey(S, biz, unitId, district);
-  if (CACHE.has(key)) return CACHE.get(key);
+  if (key && CACHE.has(key)) return CACHE.get(key);
   const out = quoteUncached(S, biz, unitId, district);
-  if (CACHE.size > 60) CACHE.clear();
-  CACHE.set(key, out);
+  if (key) { if (CACHE.size > 60) CACHE.clear(); CACHE.set(key, out); }
   return out;
 }
 
@@ -47,6 +50,9 @@ function quoteUncached(S, biz, unitId, district) {
     kind: unit.kind,
     unitId: unit.unitId,
     label: unit.label,
+    city: unit.city || b.city || temp.city || null,
+    areaM2: Number(unit.areaM2) || null,
+    frontageM: frontageFromArea(Number(unit.areaM2) || null),
     monthlyRentLocal: unit.monthlyRentLocal,
     conditionPct: unit.conditionPct,
     valueNative: unit.valueNative,

@@ -2,6 +2,7 @@ import {clamp} from '../core/rng.js';
 import {recordJournal,queueScene,setCoupleStage,getCoupleForPartner,newCoupleRecord,syncCoupleToLegacy,isMarried} from '../core/schema.js';
 import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from './socialEnergy.js';
 import {recordMemory} from './npcMemory.js';
+import {personMind} from './personMind.js';
 
 const now = S => S.year * 12 + S.month;
 export function courtshipState(S,p) {
@@ -45,7 +46,7 @@ export function courtshipAction(S,id,kind,serial=null){
   if(r.lastDeferredAt===now(S))return{ok:false,msg:'You already answered this month.'};
   clearDecision(S,p.id);
   r.lastDeferredAt=now(S);r.deferrals++;r.pending=null;r.nextAskAt=now(S)+3;
-  p.rel.trust=clamp(p.rel.trust-3);note(S,p,S.career.employed&&S.career.job?'work_first':'deferred');
+  p.rel.trust=clamp(p.rel.trust-(personMind(S,p).independence>65?5:personMind(S,p).family>65?2:3));note(S,p,S.career.employed&&S.career.job?'work_first':'deferred');
   if(S.career.employed&&S.career.job){S.career.job.performance=clamp((S.career.job.performance||0)+2);S.player.vitals.stress=clamp(S.player.vitals.stress+3);}
   recordJournal(S,S.career.employed?`You told ${p.firstName} work came first for now. No date was set.`:`You told ${p.firstName} you were not ready to make plans.`,'relationship');
   return{ok:true,msg:S.career.employed&&S.career.job?'Work first · performance +2, stress +3. No plans made.':'Not now. No plans made.'};
@@ -63,10 +64,17 @@ export function buildCourtshipScene(S,id,serial){
 export function restoreCourtshipScene(S,saved){const e=saved?.courtshipEnding;if(e)return buildCourtshipEnding(S,e.id,e.at);const d=saved?.courtshipDecision;return d?buildCourtshipScene(S,d.id,d.serial):null;}
 export function tickCourtship(S){
   const p=S.people[S.relations.partnerId];if(!active(S,p))return;const r=courtshipState(S,p),n=now(S),months=courtshipMonthsApart(S,p);
-  if(months<3||p.relationLabel==='Live-In Partner'){r.warningAt=null;r.pending=null;clearDecision(S,p.id);return;}
-  if(r.warningAt!=null&&n-r.warningAt>=3&&months>=9){endCourtship(S,p,'stopped_waiting');queueScene(S,buildCourtshipEnding(S,p.id,n));return;}
+  /* Patience is the partner's, not a timer for everyone: a family-minded
+     partner waits longer, an independent one does not, and a partner in
+     another country cannot expect evenings together. */
+  const mind=personMind(S,p);
+  const apart=p.residenceCountry&&p.residenceCountry!==S.country;
+  const askAfter=apart?6:3;
+  const endAfter=apart?15:9;
+  if(months<askAfter||p.relationLabel==='Live-In Partner'){r.warningAt=null;r.pending=null;clearDecision(S,p.id);return;}
+  if(r.warningAt!=null&&n-r.warningAt>=3&&months>=endAfter){endCourtship(S,p,'stopped_waiting');queueScene(S,buildCourtshipEnding(S,p.id,n));return;}
   if(r.pending||n<(r.nextAskAt||0))return;
-  const kind=months>=6?'boundary':'plans';r.pending={kind,serial:++r.serial};
+  const kind=months>=askAfter+3?'boundary':'plans';r.pending={kind,serial:++r.serial};
   const scene=buildCourtshipScene(S,p.id,r.serial);
   if(queueScene(S,scene)){if(kind==='boundary'&&r.warningAt==null)r.warningAt=n;r.nextAskAt=n+3;}
   else r.pending=null;
@@ -79,7 +87,7 @@ export function reconnectCourtship(S,id){
   if(married)return{ok:false,msg:`${p.firstName} has married. They are not available.`};
   if(r.lastReconnectAt!=null&&now(S)-r.lastReconnectAt<12)return{ok:false,msg:'They already answered. Give them space.'};
   const e=checkSocialEnergy(S,2);if(!e.ok)return e;spendSocialEnergy(S,2);r.lastReconnectAt=now(S);
-  if(p.rel.trust<60||p.rel.affection<60||r.deferrals>=2){
+  if(p.rel.trust<60||p.rel.affection<60||(r.deferrals>=2&&now(S)-r.endedAt<36)){
     recordJournal(S,`${p.firstName}: "I do not want to start this again."`,'relationship');note(S,p,'reconnect_declined');return{ok:true,msg:'They do not want to start again.'};
   }
   p.role='partner';p.relationLabel='Romantic Partner';r.lastTimeAt=now(S);r.warningAt=null;r.pending=null;r.deferrals=0;r.nextAskAt=now(S)+3;

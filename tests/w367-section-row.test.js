@@ -42,7 +42,7 @@ const labels = (html) => [...html.matchAll(/class="subtab-pill[^"]*"[^>]*>\s*([^
   const s = mk();
   const l = labels(renderFinanceTabHtml(s));
   assert.ok(l.some(x => /^Cashflow/.test(x)), 'the cashflow section keeps its label');
-  assert.ok(l.some(x => /^Credit cards and instalments \(\d+\)$/.test(x)), 'the cards section keeps its real count');
+  assert.ok(l.some(x => /^Cards & instalments \(\d+\)$/.test(x)), 'the cards section keeps its real count');
 }
 
 {

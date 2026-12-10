@@ -57,6 +57,7 @@ import { convertCurrency, noticeAndSeveranceFor, unemploymentBenefitFor, compute
 import { listPhrase } from '../core/listPhrase.js';
 import { activeWorldEvents, worldEventEffects, payPercentFor } from './worldEvents.js';
 import { spouseOf } from './businessFate.js';
+import { firmTenureMonths, firmYearsService } from './careerSchedule.js';
 
 /* ------------------------------------------------------------------ */
 /* Own RNG stream (see header).                                        */
@@ -236,9 +237,12 @@ export function warnCrisisYear(S, info) {
      same function the payslip uses. A year that has already passed is never printed. */
   const payPct = payPercentFor(S, job);
   const printYear = frozenTo && frozenTo >= S.year ? frozenTo : 0;
-  for (const e of unwarned) c.crisisWarnings[e.id] = { year: S.year, month: S.month };
   const scene = buildCrisisWarningScene(S,{names,untilYear:printYear,employer:job.employer,payPct,key:`crisis_warn_${unwarned.map(e=>e.id).join('_')}_${S.year}`});
   const queued = queueScene(S, scene, true);
+  /* Mark warned only once the warning actually queued: redundancy is gated
+     on this record, so marking first would allow a redundancy the player
+     was never warned about when the queue refused the scene. */
+  if (queued) for (const e of unwarned) c.crisisWarnings[e.id] = { year: S.year, month: S.month };
   if (queued) {
     const effects = crisisPayWords(printYear, payPct);
     recordJournal(S, `${names}: headhunters are calling less, ${effects ? `${effects}. ` : ''}${effects ? 'Redundancies' : 'redundancies'} are a real risk while the crisis lasts.`, 'career');
@@ -288,7 +292,7 @@ export function makeRedundant(S, opts = {}) {
   const employer = job.employer;
   const title = job.title;
   const gross = Number(job.monthlyGross) || 0;
-  const years = Math.floor((Number(job.monthsInRole) || 0) / 12);
+  const years = firmYearsService(job); /* severance reads firm tenure, not months since promotion */
   const { noticeMonths, severanceMonths, source } = noticeAndSeveranceFor(S.country, years);
   const severance = Math.round(gross * severanceMonths);
   /* v2.40 — the employer ends the job immediately, so the notice period is
@@ -306,7 +310,7 @@ export function makeRedundant(S, opts = {}) {
      >=12 months in the role (see UNEMPLOYMENT_BENEFIT in data/economy.js).
      Resignation and dismissal-for-cause never create this record. */
   const ubRule = unemploymentBenefitFor(S.country);
-  if (ubRule && (Number(job.monthsInRole) || 0) >= 12) {
+  if (ubRule && firmTenureMonths(job) >= 12) {
     const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency?.kind === 'permanent_resident';
     const base = ubRule.flat2026
       ? eraLocalCost(ubRule.flat2026, S.country, S.year)
@@ -441,7 +445,8 @@ function buildSpouseScene(S, lossKey, spouse, lastJob) {
 }
 
 function buildChildrenScene(S, lossKey, children, lastJob) {
-  const alive = children.filter((c) => c && c.alive);
+  /* Only children old enough to notice and ask: a baby does not hold this conversation. */
+  const alive = children.filter((c) => c && c.alive && (c.age ?? 0) >= 5);
   if (!alive.length) return null;
   const names = alive.map((c) => personName(c, 'your child')).join(', ');
   const oldest = alive[0];
@@ -541,7 +546,7 @@ export function fireJobLossReactions(S, lossKey) {
 
   /* Children. */
   const children = (S.relations?.childIds || []).map((id) => S.people && S.people[id]).filter(Boolean);
-  if (!children.filter((p) => p.alive).length) report.skipped.push({ kind: 'children', reason: 'no living children' });
+  if (!children.filter((p) => p.alive && (p.age ?? 0) >= 5).length) report.skipped.push({ kind: 'children', reason: 'no living children aged 5+' });
   else tryFire('children', buildChildrenScene(S, lossKey, children, lastJob));
 
   /* Visa — only where the permit depends on employment. */

@@ -1,4 +1,3 @@
-import { missingCountry } from '../data/countries.js';
 /* v498 SUPERMARKET STAFFING — what the floor needs to trade, and what happens when it is short.
    Every figure it prints is either counted from the business's own staff records (biz.staff, the same records the hire
    and fire actions write) or comes from the supermarket data file with its basis written down:
@@ -10,6 +9,7 @@ import { missingCountry } from '../data/countries.js';
      departments and posts, so the card can name it in numbers ("tills 4 of 7 open, short 3 cashiers"). */
 
 import { supermarketDemand } from './supermarketDemand.js';
+import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { tierForLevel, levelForArea, departmentsForLevel, postsForLevel, tillsForLevel, SUPERMARKET_TRADING, SHIFTS_PER_DAY } from '../data/supermarket.js';
 
 const roleOf = e => String(e?.role || '').toLowerCase();
@@ -117,7 +117,7 @@ export function supermarketTradingShare(biz) {
    floor that is staffed, the sourced margin on that share, the rent given up, and any wage bill that does not fit inside
    the margin. `afterWages` is what the player is actually credited. */
 export function supermarketRunMonthly({ rentMonthly = 0, floorSqm = 0, wageBillMonthly = 0, tradingShare = 0, district = null, year = 2026, country = null } = {}) {
-  country = country || (district ? 'egy' : missingCountry()); /* district rows are Egypt's census */
+  country = country || (district && DISTRICT_CENSUS[district] ? 'egy' : null); /* a census district is Egypt's; any other district names no country, and the rent basis below needs none */
   const econ = supermarketEconomics({ rentMonthly, floorSqm, wageBillMonthly, district, year, country });
   const share = Math.max(0, Math.min(1, Number(tradingShare) || 0));
   const margin = econ.preRentOperatingMonthly * share;
@@ -133,7 +133,7 @@ export function supermarketRunMonthly({ rentMonthly = 0, floorSqm = 0, wageBillM
    margin (the operator's own note 1 says adjusted EBITDA is after wages), so the card shows wages beside the staffing
    line as information, never as a second charge. */
 export function supermarketEconomics({ rentMonthly = 0, floorSqm = 0, wageBillMonthly = 0, buildCost = 0, district = null, year = 2026, country = null } = {}) {
-  country = country || (district ? 'egy' : missingCountry()); /* district rows are Egypt's census */
+  country = country || (district && DISTRICT_CENSUS[district] ? 'egy' : null); /* a census district is Egypt's; any other district names no country, and the rent basis below needs none */
   const rent = Math.max(0, Number(rentMonthly) || 0);
   const rentYear = rent * 12;
   /* v514 turnover is what the district can buy and the floor can serve, not the rent the floor pays. A district with no

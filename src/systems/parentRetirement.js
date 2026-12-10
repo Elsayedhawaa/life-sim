@@ -81,17 +81,25 @@ export function cancelParentRetirementSupport(S, parentId) {
   const sup = p?.career?.retirementSupport;
   if (!p || !sup?.active) return { ok: false, msg: 'No running pledge to end.' };
   sup.active = false;
+  const wasRetiredOnIt = p.career.title === 'Retired' && sup.relied;
   rememberDeed(S, p, 'refused_help', 'You ended the retirement support you had promised.', { affection: -8, trust: -10, resentment: 8 });
-  if (p.career.title === 'Retired' && sup.relied) returnToWorkPartTime(S, p, sup);
-  recordJournal(S, `You ended the retirement pledge to your ${p.role}.${p.career.title !== 'Retired' ? '' : ' They had stopped working counting on it.'}`, 'family');
+  if (wasRetiredOnIt) returnToWorkPartTime(S, p, sup);
+  recordJournal(S, `You ended the retirement pledge to your ${p.role}.${wasRetiredOnIt ? ' They had stopped working counting on it.' : ''}`, 'family');
   return { ok: true, msg: 'Pledge ended.' };
 }
 
 /* A parent whose funded retirement loses its money goes back to work
    part-time (call 4): a real recorded income, not a narrated one. */
 export function returnToWorkPartTime(S, p, sup) {
-  const base = Number(p.career.previousIncomeLocal) || 0;
+  /* Base is the last working income; where that was not recorded, the
+     pension on file is 52% of it, so the base is recovered from the record
+     rather than returning to work at zero pay. The retirement flags clear
+     with the title, or income indexing and the pledge quote would keep
+     reading this working parent as retired. */
+  const base = Number(p.career.previousIncomeLocal) || Math.round((Number(p.career.monthlyIncomeNative) || 0) / (1 - RETIREMENT_TOPUP_SHARE));
   p.career.title = 'Part-time (out of retirement)';
+  delete p.career.retiredYear;
+  if (sup) { sup.relied = false; sup.active = false; }
   p.career.monthlyIncomeNative = Math.round(base * RETURN_WORK_SHARE);
   recordJournal(S, `Without the pledged support, your ${p.role} could not afford to stay retired. Back to part-time work at about a third of the old salary.`, 'family');
 }

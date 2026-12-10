@@ -114,7 +114,8 @@ for (const country of ['egy', 'sau', 'uae', 'tur', 'gbr', 'usa', 'can', 'aus', '
     assert.ok(st.ok, `${country}/${religion}: a death with a living child settles`);
     /* One owner for "who inherits": where a law is modelled it answers, and the
        will path is unreachable there - no line is ever marked byWill. */
-    const modelled = ['egy', 'sau', 'uae', 'tur'].includes(country) && religion === 'muslim';
+    /* Turkey is civil-law: no fara'id there, the will/civil path answers. */
+    const modelled = ['egy', 'sau', 'uae'].includes(country) && religion === 'muslim';
     if (modelled) assert.equal(st.law, 'faraid', `${country}/${religion}: the modelled law answers, not the will`);
     assert.equal(st.lines.some(l => l.byWill), st.law === 'will', `${country}/${religion}: the will path is taken only where no law is modelled`);
     assert.ok(st.lines.length >= 1, `${country}/${religion}: and prints at least one line`);

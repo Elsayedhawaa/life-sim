@@ -143,7 +143,7 @@ export function resolveThread(S, chainId, { how = 'choice', outcome = '', lastEv
   };
   store[chainId] = record;
   /* "You chose: <button label>" only repeats the choice the journal already holds on the next line, so it is not written out a second time. The record itself is kept. */
-  if (!/^You chose:/.test(record.outcome)) recordJournal(S, `A loose thread closed: ${record.outcome}`, 'life');
+  if (!/^You chose:/.test(record.outcome)) recordJournal(S, record.outcome, 'life');
   return record;
 }
 
@@ -196,11 +196,15 @@ export function closeStaleThreads(S, index, isEligible) {
     if (!anyDue) continue;
     if (monthsBetween(lastFired.year, lastFired.month, S.year, S.month) < THREAD_TIMEOUT_MONTHS) continue;
     const label = CHAIN_LABELS[chain.root] || chain.root.replace(/^ev_/, '').replace(/_/g, ' ');
+    const participantId = Object.values(S.eventOutcomes?.[chain.root]?.participants || {})[0] || null;
+    const person = participantId ? S.people?.[participantId] : null;
     closed.push(resolveThread(S, chain.root, {
       how: 'timeout',
-      outcome: `Time moved on, ${label} was never settled, and the moment passed.`,
+      outcome: person?.firstName
+        ? `${label.charAt(0).toUpperCase() + label.slice(1)} was never settled with ${person.firstName}.`
+        : `${label.charAt(0).toUpperCase() + label.slice(1)} was never settled.`,
       lastEventId: lastMember,
-      personId: null,
+      personId: participantId,
     }));
   }
   return closed;

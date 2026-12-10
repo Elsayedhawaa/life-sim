@@ -62,7 +62,7 @@ const VOICE_CLAUSES = {
   traditional: [
     'Family carries each other. That is how it should be.',
     'People remember who stood by their own.',
-    'Duty is not a word, it is what you do.',
+    'Family should show up for each other.',
   ],
   ambitious: [
     'I am trying to build something, not sit still.',
@@ -235,12 +235,14 @@ const CORES = {
       : `No steady work yet. Do not tell the family I said that.`,
   ],
   conversation_family: [
-    c => `Family is fine on the surface. Underneath, everyone is carrying something.`,
-    c => `We should check on each other before there is a crisis, not after.`,
+    c => c.abroad
+      ? `From ${c.place}, family news reaches me late. Tell me what is actually happening at home.`
+      : c.health < 55
+        ? `I am managing, but my health takes most of my attention now.`
+        : `At home we are getting by. I would rather hear how you are doing.`,
   ],
   conversation_news: [
-    c => `That is real news. Thank you for telling me yourself, not letting me hear it from someone else.`,
-    c => `I am glad you told me. Now tell me the part you are worried about.`,
+    c => `Thank you for telling me yourself. What do you need from me now?`,
   ],
   promise: [
     c => `Do not forget what we talked about: ${c.promise.description}, by ${c.promise.dueYear}.`,
@@ -350,6 +352,7 @@ export function npcReactionLine(S, person, situation = {}) {
 
   const cores = CORES[kind];
   if (!cores) return '';
+  if (kind === 'ask_money' && (!ctx.amount || !ctx.purpose)) return '';
   const parts = [pickShape(ctx, kind, cores.map(f => f(ctx)))];
   /* Memory is read back where it changes the meaning of this moment: an ask
      after a refusal, thanks after a history, a decline from someone who was

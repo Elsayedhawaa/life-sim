@@ -119,7 +119,7 @@ export const BUILD_KINDS = [
 /* The sourced all-in band for a kind, or null when the sheet has no figure for it. */
 /* v498: the build band is a 2026 figure, so it is carried to the life's year by the same general price index the land
    sheet uses. Without this a 1987 build was quoted in 2026 money while the plot beside it was quoted in 1987 money. */
-export function buildKindCost(districtName, kindId, country = 'egy', era = 2026, market = null) {
+export function buildKindCost(districtName, kindId, country = missingCountry(), era = 2026, market = null) {
   const kind = BUILD_KINDS.find(k => k.id === kindId);
   if (!kind) return null;
   /* v498 — THE BAND IS AN EGYPTIAN EGP FIGURE. Applying it to Tokyo or New York charged a Cairo price in yen and
@@ -135,7 +135,9 @@ export function buildKindCost(districtName, kindId, country = 'egy', era = 2026,
 
 /* A per-square-metre figure for a kind, kept for the older readers. Null means the build refuses. */
 export function buildKindCostPerSqm(market, kindId, districtName) {
-  const row = buildKindCost(districtName, kindId);
+  const country = market && market.key ? String(market.key).split('_')[0] : (market && market.currency === 'EGP' ? 'egy' : null);
+  if (!country) return null;
+  const row = buildKindCost(districtName, kindId, country, (market && market.era) || 2026, market);
   return row ? row.perSqm : null;
 }
 
@@ -148,7 +150,7 @@ function bothRows(where, land, sale) {
 }
 
 /* Why a kind cannot be built in a district, in one sentence. Null means it can. */
-export function buildKindBlocker(districtName, kindId, floors, country = 'egy', era = 2026, landPerPlotSqm = null, cityHint = null) {
+export function buildKindBlocker(districtName, kindId, floors, country = missingCountry(), era = 2026, landPerPlotSqm = null, cityHint = null) {
   const kind = BUILD_KINDS.find(k => k.id === kindId);
   if (!kind) return 'That is not a kind of building this company puts up.';
   /* v498 — never a raw null in a player-facing sentence: a plot with no district is a city-wide plot, and the city it
@@ -264,7 +266,7 @@ export function commercialValuesFor(market, kindId) {
   return { sale, rent };
 }
 
-export function buildCostForKind(districtName, sizeSqm, floors, kindId, country = 'egy', era = 2026) {
+export function buildCostForKind(districtName, sizeSqm, floors, kindId, country = missingCountry(), era = 2026) {
   const row = buildKindCost(districtName, kindId, country, era);
   if (!row) return null;
   return Math.round(row.perSqm * Number(sizeSqm) * Number(floors));
@@ -279,7 +281,7 @@ export function buildCostForKind(districtName, sizeSqm, floors, kindId, country 
    `base` says which of the two the three figures came from, and the card prints it, so nothing is silently mixed. */
 export function siteFigures(plot, market, kindId = 'apartments') {
   const district = plot?.district || null;
-  const country = plot?.country || 'egy';
+  const country = plot?.country || (market && market.key ? String(market.key).split('_')[0] : null) || missingCountry();
   /* the build and the sale are priced in the year being played; only the land is the plot's own record, because that is
      money already spent. A plot held three years must not build at three-year-old prices. */
   const era = (market && market.era) || plot?.era || 2026;
@@ -324,6 +326,7 @@ export function siteFigures(plot, market, kindId = 'apartments') {
     : (Number(plot?.landPerSqm) > 0 ? Number(plot.landPerSqm) : null);
   return {
     district,
+    country,
     base: district ? 'district' : 'city',
     landFromRecord: recordedLand != null,
     landPerPlotSqm: recordedLand ?? (land ? land.perPlotSqm : (market ? landPricePerSqm(market) : null)),
@@ -393,7 +396,7 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
     return { ...fig, marginPct: null, reason: fig.salePerSqm == null ? (kindId === 'offices' ? 'no sourced office sale price for this city' : (kindId === 'shops' || kindId === 'supermarket' || kindId === 'mall') ? 'no sourced shop sale price for this city' : 'no published street sale price for flats') : fig.landPerPlotSqm == null ? 'no sourced land price' : 'no sourced build cost' };
   }
   const landPerBuildable = fig.landPerPlotSqm / n;
-  if ((kindId === 'mixed' || kindId === 'apartments') && fig.district && n >= 2 && (plot?.country || 'egy') === 'egy') {
+  if ((kindId === 'mixed' || kindId === 'apartments') && fig.district && n >= 2 && fig.country === 'egy') {
     const plotSqm = Number(plot?.sizeSqm) > 1 ? Number(plot.sizeSqm) : STANDARD_PLOT.sizeSqm;
     const v = buildingValuation({ district: fig.district, sizeSqm: plotSqm, floors: n, country: 'egy', era: (market && market.era) || plot?.era || 2026, landPerPlotSqm: fig.landPerPlotSqm, buildKind: kindId });
     if (v && (kindId === 'apartments' || v.shops > 0)) {
@@ -462,7 +465,8 @@ export function marginDerivation(m, sizeSqm, floors) {
    its ordinary one (Smouha's villa street at 87,719 against its ordinary 4,500-5,300) is two choices, never one price. */
 export const STANDARD_PLOT = { sizeSqm: 600, floors: 5 };
 
-export function districtLandOffers(country = 'egy', era = 2026) {
+export function districtLandOffers(country = missingCountry(), era = 2026) {
+  if (country !== 'egy') return []; /* the district land sheet is Egypt's; no foreign offers are priced off it */
   const rows = [];
   for (const c of plotChoices()) {
     const name = c.district || String(c.place).split(',')[0].trim();
@@ -523,10 +527,10 @@ export function unitDistrict(S, u) {
   return (pr && pr.district) || null;
 }
 export function unitRentNow(S, u) {
-  return scaleUnitMoney(u.monthlyRent, u, S.year);
+  return scaleUnitMoney(u.monthlyRent, u, S.year, 'rent', S);
 }
 export function unitSaleNow(S, u) {
-  return scaleUnitMoney(u.salePrice, u, S.year, 'sale');
+  return scaleUnitMoney(u.salePrice, u, S.year, 'sale', S);
 }
 /* A unit's rent and sale price are minted in one year's money and stored. Every reader scales that stored figure from
    the year it was minted (moneyYear, 2026 for units that predate this field, which is the year the sheet's figures are
@@ -535,10 +539,10 @@ export function unitSaleNow(S, u) {
    calls the same function the card calls. v517 was the bulk sale summing u.salePrice while the card summed unitSaleNow:
    identical in 2026, and the button paid less than the card said from 2027 on. A new sell or pay action that reads a
    stored price must go through unitSaleNow / unitRentNow (or its own *Now), never the raw field. */
-function scaleUnitMoney(value, u, year, kind = 'rent') {
+function scaleUnitMoney(value, u, year, kind = 'rent', S = null) {
   const base = Number(value);
   if (!(base > 0)) return 0;
-  const country = u.country || 'egy';
+  const country = u.country || (S && S.country) || missingCountry();
   const from = Number(u.moneyYear) || 2026;
   const to = Number(year) || from;
   if (from === to) return Math.round(base);
@@ -975,7 +979,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
 /* The year index applied to what a build spends this year, relative to the year it started: the one wageFactor series the
    unit sale and rent already use. 1 in the start year. */
 export function projectIndex(S, p) {
-  const country = p.country || 'egy';
+  const country = p.country || S.country || missingCountry();
   const from = Number(p.startYear) || Number(p.era) || Number(S.year) || 2026;
   const to = Number(S.year) || from;
   if (from === to) return 1;

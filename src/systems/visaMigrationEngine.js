@@ -115,6 +115,18 @@ export function checkCanCrossBorder(S) {
   return { ok: true };
 }
 
+/* A deportation ban is a record with consequences, not a comment: it was
+   written on a failed appeal and read nowhere, so a banned player could
+   re-apply to the same country the next month through any route. */
+export function entryBanUntil(S, destCountry) {
+  const until = S.legal?.entryBans?.[destCountry];
+  return until != null && S.year < until ? until : null;
+}
+function entryBanRefusal(S, destCountry) {
+  const until = entryBanUntil(S, destCountry);
+  return until ? { ok: false, msg: `Entry ban: ${countryNameInSentence(destCountry)} will not admit you until ${until}.` } : null;
+}
+
 /* ============================================================================
    ONE VISA STATE MACHINE (D6/D7/D8): transitionResidency is the ONLY function
    allowed to assign `S.legal.residency.kind`. Every route — work, study,
@@ -140,9 +152,11 @@ export function transitionResidency(S, toKind, opts = {}) {
      does not need a Saudi iqama). The old blanket block refused every
      citizen -> visa move, stranding expats on kind 'citizen' with no
      matching citizenship — and the salary gate then withheld their pay. */
-  if (fromKind === 'citizen' && toKind !== 'citizen' && S.legal.citizenships.includes(S.legal.residency.country)) {
-    return { ok: false, msg: `You are already a citizen of ${countryNameInSentence(S.legal.residency.country)}. No visa permit applies there.` };
+  const recordCountry = opts.country || res.country || S.country;
+  if (fromKind === 'citizen' && toKind !== 'citizen' && S.legal.citizenships.includes(recordCountry)) {
+    return { ok: false, msg: `You are already a citizen of ${countryNameInSentence(recordCountry)}. No visa permit applies there.` };
   }
+  res.country = recordCountry;
   res.kind = toKind;
   if (opts.permitName !== undefined) res.permitName = opts.permitName;
   if (opts.sponsorName !== undefined) res.sponsorName = opts.sponsorName;
@@ -630,6 +644,7 @@ function finishStudyAbroad(S,q){
   recordJournal(S,`Started overseas ${q.level} study at ${q.uniName}. International tuition funded via ${q.funding}; no living stipend. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
 }
 export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
+  const ban=entryBanRefusal(S,destCountry);if(ban)return ban;
   const q=studyAbroadQuote(S,destCountry,{...opts,majorId});
   if(!q.ok)return {ok:false,msg:q.reason};
   const border=checkCanCrossBorder(S);if(!border.ok)return {ok:false,msg:border.reason};
@@ -655,6 +670,7 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
   const border = checkCanCrossBorder(S);
   if (!border.ok) return { ok: false, msg: border.reason };
   if (!['sau', 'uae'].includes(destCountry)) return { ok: false, msg: 'Invalid Gulf destination.' };
+  const ban = entryBanRefusal(S, destCountry); if (ban) return ban;
   if (destCountry === S.country) return { ok: false, msg: 'You are already in this country.' };
 
   const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
@@ -668,6 +684,20 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
   }
   if ((S.career.yearsExperience || 0) < (ch.minExpYears || 0)) {
     return { ok: false, msg: `Requires ${ch.minExpYears}+ years of work experience.` };
+  }
+
+  /* Deterministic licence refusal comes BEFORE any fee is taken: it used
+     to sit after the commission and the success roll, so a doctor without
+     clearance paid for a contract the desk then refused on sight. */
+  /* Medical / Engineering Board Check for Direct Specialist Gulf Hiring (2018+) */
+  const degCheck = S.education.degrees[0];
+  if (degCheck === 'medicine' && S.year >= 2018) {
+    if (destCountry === 'sau' && !(S.credentials?.licenses || []).includes('lic_sau_scfhs')) {
+      return { ok: false, msg: 'Saudi hospitals require SCFHS SMLE & DataFlow clearance first. Sit it on the Education tab (Languages & Licensing Boards)!' };
+    }
+    if (destCountry === 'uae' && !['lic_uae_dha', 'lic_uk_plab', 'lic_us_usmle'].some(l => (S.credentials?.licenses || []).includes(l))) {
+      return { ok: false, msg: 'UAE hospitals require DHA/MOHAP license (or UK GMC / US USMLE Tier-1 exemption) first!' };
+    }
   }
 
   const feeLocal = Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year));
@@ -697,17 +727,6 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
   if (!chance(S, Math.min(0.92, ch.baseSuccess + skillBonus))) {
     recordJournal(S, `Your ${getCountry(destCountry).name} application via ${ch.label} didn’t result in a contract offer this round.`, 'career');
     return { ok: false, msg: 'No contract offer secured this time.' };
-  }
-
-  /* Medical / Engineering Board Check for Direct Specialist Gulf Hiring (2018+) */
-  const degCheck = S.education.degrees[0];
-  if (degCheck === 'medicine' && S.year >= 2018) {
-    if (destCountry === 'sau' && !(S.credentials?.licenses || []).includes('lic_sau_scfhs')) {
-      return { ok: false, msg: 'Saudi hospitals require SCFHS SMLE & DataFlow clearance first. Sit it on the Education tab (Languages & Licensing Boards)!' };
-    }
-    if (destCountry === 'uae' && !['lic_uae_dha', 'lic_uk_plab', 'lic_us_usmle'].some(l => (S.credentials?.licenses || []).includes(l))) {
-      return { ok: false, msg: 'UAE hospitals require DHA/MOHAP license (or UK GMC / US USMLE Tier-1 exemption) first!' };
-    }
   }
 
   walletMove(S, -flightLocal, `One-way flight & medical attestation to ${countryNameInSentence(destCountry)}`, 'visa');
@@ -794,6 +813,8 @@ export function applyDirectSkilledVisa(S, destCountry) {
   if (['sau', 'uae'].includes(destCountry)) {
     return applyGulfWorkChannel(S, destCountry, 'direct_portal');
   }
+  const ban = entryBanRefusal(S, destCountry); if (ban) return ban;
+  if (!SKILLED_MIGRATION_RULES[destCountry]) return { ok: false, msg: 'No skilled route is recorded for that destination.' };
 
   if (S.education.degrees.length === 0 || (S.career.yearsExperience || 0) < 2) {
     return { ok: false, msg: `Overseas skilled sponsorship to ${countryNameInSentence(destCountry)} requires a university degree + at least 2 years experience.` };
@@ -846,11 +867,12 @@ export function applyDirectSkilledVisa(S, destCountry) {
     return { ok: false, msg: `No overseas visa sponsor matched this month. Try again or build seniority.` };
   }
 
-  walletMove(S, -(feePlayer + Math.round(relocationReserve * 0.45)), `Visa & international relocation to ${countryNameInSentence(destCountry)}`, 'visa');
   const destObj = getCountry(destCountry);
-  const rules = SKILLED_MIGRATION_RULES[destCountry] || SKILLED_MIGRATION_RULES.gbr;
+  const rules = SKILLED_MIGRATION_RULES[destCountry];
   const employers = employerCandidates(destCountry, S.year, trackId, track.industry); /* Phase 6 era-gated sponsor */
-  const sponsorEmployer = pick(S, employers) || 'Local sponsor employer';
+  if (!employers.length) return { ok: false, msg: `No sponsor in ${countryNameInSentence(destCountry)} is hiring in your field in ${S.year}.` };
+  const sponsorEmployer = pick(S, employers);
+  walletMove(S, -(feePlayer + Math.round(relocationReserve * 0.45)), `Visa & international relocation to ${countryNameInSentence(destCountry)}`, 'visa');
 
   /* v2.11 W4: pay is computed BEFORE the move so the 'skilled'
      continuation can set up the same job after a deferred move. */
@@ -905,6 +927,7 @@ export function applyDirectSkilledVisa(S, destCountry) {
 
 /* 4. DIRECT SAUDI IQAMA MUMAYAZA (800k / 100k SAR) & UAE 2M AED INVESTOR GOLDEN VISA */
 export function premiumResidencyQuote(S,destCountry=S.country,tier='permanent'){
+ if(entryBanUntil(S,destCountry))return{ok:false,msg:`Entry ban: ${countryNameInSentence(destCountry)} will not admit you until ${entryBanUntil(S,destCountry)}.`};
  if(S.year<2019||!['sau','uae'].includes(destCountry)||!['annual','permanent'].includes(tier))return{ok:false,msg:'This residency route is not open to you.'};
  if(S.legal.citizenships.includes(destCountry)||S.legal.residency.kind==='golden_visa'&&S.country===destCountry)return{ok:false,msg:'Already holds this status.'};
  const fee=destCountry==='sau'?Math.round(convertCurrency(eraLocalCost(tier==='annual'?100000:800000,'sau',S.year),'sau',S.country,S.year)):Math.round(convertCurrency(1250,'usa',S.country,S.year));
@@ -984,6 +1007,16 @@ export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent'
 }
 
 export function sponsorFamilyReunification(S) {
+  /* Sponsoring a spouse needs a status that can sponsor: an undocumented,
+     grace-period, student or post-study resident could previously reunite
+     the household instantly for one fee, for ever. */
+  if (!S.legal.citizenships.includes(S.country)
+      && !['permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa'].includes(S.legal.residency.kind)) {
+    return { ok: false, msg: 'Your current status cannot sponsor family residence. Secure work, permanent or golden residence first.' };
+  }
+  if (S.legal.residency.country && S.legal.residency.country !== S.country && !S.legal.citizenships.includes(S.country)) {
+    return { ok: false, msg: 'Your residence record is for another country, so it cannot sponsor family here.' };
+  }
   if (S.relations.spouseIds.length === 0) return { ok: false, msg: 'You have no spouse living abroad.' };
   const abroadSpouses = S.relations.spouseIds.map(id => S.people[id]).filter(sp => sp && sp.alive && sp.residenceCountry !== S.country);
   if (!abroadSpouses.length) return { ok: false, msg: 'Your household already lives with you.' };
@@ -1072,34 +1105,44 @@ function evaluateReturnHomeGreeting(S) {
 
 export function permitRenewalQuote(S){
  const r=S.legal.residency,kind=r.kind;
- const due=r.expiresYear!=null&&(S.year>r.expiresYear||(S.year===r.expiresYear&&S.month>=(r.expiresMonth||12)));
- if(!['work_visa','student_visa','gulf_iqama','golden_visa'].includes(kind)||!due)return{ok:false,msg:'No eligible permit renewal due.'};
- return{ok:true,kind,permitName:r.permitName,fee:Math.round(convertCurrency(250,'usa',S.country,S.year))};
+ if(r.country&&r.country!==S.country)return{ok:false,msg:'Your permit record is for another country.'};
+ /* Renewal opens two months BEFORE expiry: it used to open only in the
+    expiry month itself, so every renewal began already lapsed. */
+ const monthsLeft=r.expiresYear==null?null:(r.expiresYear*12+(r.expiresMonth||12))-(S.year*12+S.month);
+ if(!['work_visa','student_visa','gulf_iqama','golden_visa'].includes(kind)||monthsLeft==null||monthsLeft>2)return{ok:false,msg:'No eligible permit renewal due.'};
+ /* Years follow the permit, not one flat two: a 1-year Saudi premium
+    permit and a 10-year UAE golden visa renewed for "two more years". */
+ const years=kind==='student_visa'?1:/10-Year/.test(r.permitName||'')?10:/1-Year|Annual/.test(r.permitName||'')?1:kind==='golden_visa'?5:2;
+ return{ok:true,kind,permitName:r.permitName,years,fee:Math.round(convertCurrency(250,'usa',S.country,S.year))};
 }
 export function renewCurrentPermit(st){
- const q=permitRenewalQuote(st);if(!q.ok)return q;if(st.money.cash<q.fee)return{ok:false,msg:'Not enough cash for renewal.'};
-  const r2 = st.legal.residency;
-  walletMove(st, -q.fee, `Renewed ${q.permitName}`, 'visa');
-  if (q.kind === 'gulf_iqama' && r2.sponsorArchetype) {
-    const arch = GULF_SPONSOR_ARCHETYPES[r2.sponsorArchetype];
-    if (arch && !chance(st, arch.renewsPermitChance)) {
-      recordJournal(st, `Your sponsor ${r2.sponsorName || ''} refused to renew your Iqama. You fall into the 60-day grace period.`, 'visa');
-      transitionResidency(st, 'grace_period', { permitName: `${q.permitName}: Sponsor Refused Renewal (60-Day Grace)`, graceMonthsLeft: 2 });
-      return {ok:false,refused:true};
-    }
-  }
-  if (q.kind === 'student_visa' && st.education.stage !== 'university' && !st.postgrad?.active?.international) {
-    recordJournal(st, `Student visa renewal refused. You are no longer enrolled at a university in ${countryNameInSentence(st.country)}.`, 'visa');
-    transitionResidency(st, 'grace_period', { permitName: `${q.permitName} Expired (60-Day Grace)`, graceMonthsLeft: 2 });
-    return {ok:false,refused:true};
-  }
-  if (['work_visa','gulf_iqama'].includes(q.kind) && !st.career.employed) {
-    recordJournal(st, `Work visa renewal refused. You have no employer sponsoring you in ${countryNameInSentence(st.country)}.`, 'visa');
-    transitionResidency(st, 'grace_period', { permitName: `${q.permitName} Expired (60-Day Grace)`, graceMonthsLeft: 2 });
-    return {ok:false,refused:true};
-  }
-  transitionResidency(st, q.kind, { permitName: q.permitName, sponsorName: r2.sponsorName, sponsorArchetype: r2.sponsorArchetype, expiresYear: st.year + 2, expiresMonth: st.month, familySponsored: r2.familySponsored, force: true });
-  recordJournal(st, `Renewed your ${q.permitName} for two more years in ${countryNameInSentence(st.country)}.`, 'visa');
+ const q=permitRenewalQuote(st);if(!q.ok)return q;
+ const r2 = st.legal.residency;
+ /* Deterministic refusals (no sponsor job, no enrolment) are decided
+    before the fee: the fee used to be taken first and kept. A sponsor who
+    then refuses the lodged application keeps the fee, as a lodged fee. */
+ if (q.kind === 'student_visa' && st.education.stage !== 'university' && !st.postgrad?.active?.international) {
+   recordJournal(st, `Student visa renewal refused. You are no longer enrolled at a university in ${countryNameInSentence(st.country)}.`, 'visa');
+   transitionResidency(st, 'grace_period', { permitName: `${q.permitName} Expired (60-Day Grace)`, graceMonthsLeft: 2 });
+   return {ok:false,refused:true};
+ }
+ if (['work_visa','gulf_iqama'].includes(q.kind) && !st.career.employed) {
+   recordJournal(st, `Work visa renewal refused. You have no employer sponsoring you in ${countryNameInSentence(st.country)}.`, 'visa');
+   transitionResidency(st, 'grace_period', { permitName: `${q.permitName} Expired (60-Day Grace)`, graceMonthsLeft: 2 });
+   return {ok:false,refused:true};
+ }
+ if(st.money.cash<q.fee)return{ok:false,msg:'Not enough cash for renewal.'};
+ walletMove(st, -q.fee, `Renewed ${q.permitName}`, 'visa');
+ if (q.kind === 'gulf_iqama' && r2.sponsorArchetype) {
+   const arch = GULF_SPONSOR_ARCHETYPES[r2.sponsorArchetype];
+   if (arch && !chance(st, arch.renewsPermitChance)) {
+     recordJournal(st, `Your sponsor ${r2.sponsorName || ''} refused to renew your Iqama. You fall into the 60-day grace period.`, 'visa');
+     transitionResidency(st, 'grace_period', { permitName: `${q.permitName}: Sponsor Refused Renewal (60-Day Grace)`, graceMonthsLeft: 2 });
+     return {ok:false,refused:true};
+   }
+ }
+ transitionResidency(st, q.kind, { permitName: q.permitName, sponsorName: r2.sponsorName, sponsorArchetype: r2.sponsorArchetype, expiresYear: st.year + q.years, expiresMonth: st.month, familySponsored: r2.familySponsored, force: true });
+ recordJournal(st, `Renewed your ${q.permitName} for ${q.years} more year${q.years===1?'':'s'} in ${countryNameInSentence(st.country)}.`, 'visa');
  return{ok:true,msg:'Permit renewed.'};
 }
 
@@ -1240,7 +1283,7 @@ export const CONSULAR_TOURIST_VISAS = [
    Egyptian applicant in 1997 ran two years, not ten; Schengen ran one. Japan's tourist eVisa is a 2023 product, so before
    it the same desk issues a paper visa with the same vetting. */
 const VISA_ERA = {
-  schengen_c: { fee: { before: 2001, cur: 'usa', amount: 40, game: true }, validYears: { before: 2001, value: 1 }, rule: { before: 2001, code: 'Schengen Convention Art. 5' }, label: { before: 2001, value: 'Schengen Short-Stay Visa' } },
+  schengen_c: { fee: { before: 2001, cur: 'usa', amount: 40, game: true }, validYears: { before: 2001, value: 1 }, rule: { before: 1995, code: 'National immigration law' }, label: { before: 1995, value: 'National Visitor Visa (pre-Schengen)' } },
   us_b1b2:    { fee: { before: 2002, cur: 'usa', amount: 45 }, validYears: { before: 2003, value: 2 }, label: { before: 2003, value: 'USA B1/B2 Visitor Visa' } },
   uk_visitor: { fee: { before: 2002, cur: 'gbr', amount: 33 }, validYears: { before: 2002, value: 1 }, rule: { before: 2002, code: 'HC 395 para 41' }, label: { before: 2002, value: 'UK Visitor Visa' } },
   can_trv:    { fee: { before: 2002, cur: 'can', amount: 75, game: true }, validYears: { before: 2002, value: 1 }, label: { before: 2002, value: 'Canada Visitor Visa' } },
@@ -1417,6 +1460,8 @@ export function applyConsularTouristVisa(S, visaId) {
 
   const border = checkCanCrossBorder(S);
   if (!border.ok) return { ok: false, msg: border.reason };
+  const era = consularVisaFor(spec, S.year);
+  for (const dest of spec.covers) { const ban = entryBanRefusal(S, dest); if (ban) return ban; }
   if (S.legal.criminalRecord) {
     return { ok: false, msg: `Refused (${era.ruleCode}): Criminal record inadmissibility.` };
   }
@@ -1428,7 +1473,6 @@ export function applyConsularTouristVisa(S, visaId) {
 
   /* v670 - the year's fee, in the year's currency: a 1997 US application is $45 and a 1997 UK visit visa is GBP 33, not the
      2026 sheet. If the fee currency has no rate in this year the engine falls back to the dollar figure rather than inventing one. */
-  const era = consularVisaFor(spec, S.year);
   let feeLocal;
   try { feeLocal = Math.round(convertCurrency(era.feeAmount, era.feeCur, S.country, S.year)); }
   catch (e) { feeLocal = Math.round(convertCurrency(era.feeAmount, 'usa', S.country, S.year)); }
@@ -1544,7 +1588,7 @@ function buildMonthlyRenewal(S,q){const res=S.legal.residency,kindNow=q.kind,per
           // real event, and each one is a distinct dated event — the
           // per-title repeat cap must not swallow the 4th renewal of a life.
           title: `${permitNow} Renewal (${q.year})`,
-          text: `Your ${permitNow} in ${countryNameInSentence(S.country)} has reached its expiry date. Renew it now for ${formatMoney(renewFee, S.country)} (two more years), or let it lapse into the two-month grace period.${kindNow === 'gulf_iqama' ? ' Renewal depends on your sponsor agreeing to renew the Iqama.' : ''}`,
+          text: `Your ${permitNow} in ${countryNameInSentence(S.country)} has reached its expiry date. Renew it now for ${formatMoney(renewFee, S.country)}, or let it lapse into the two-month grace period.${kindNow === 'gulf_iqama' ? ' Renewal depends on your sponsor agreeing to renew the Iqama.' : ''}`,
           choices: [
             {
               label: `Renew for ${formatMoney(renewFee, S.country)}`,

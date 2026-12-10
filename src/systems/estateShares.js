@@ -26,12 +26,13 @@ const clampPct = (v) => Math.max(0, Math.min(33, Number(v) || 0));
 export function heirsOf(S, deceasedId) {
   const d = S.people?.[deceasedId] || (deceasedId === 'player' ? S.player : null);
   if (!d) return null;
-  const out = { spouse: null, children: [], parents: [], siblings: [] };
+  const out = { spouse: null, spouses: [], children: [], parents: [], siblings: [] };
   if (deceasedId === 'player') {
     for (const id of S.relations?.spouseIds || []) {
       const sp = S.people?.[id];
-      if (sp && sp.alive) { out.spouse = sp; break; }
+      if (sp && sp.alive) out.spouses.push(sp);
     }
+    out.spouse = out.spouses[0] || null;
     for (const id of S.relations?.childIds || []) {
       const c = S.people?.[id];
       if (c && c.alive) out.children.push(c);
@@ -48,28 +49,42 @@ export function heirsOf(S, deceasedId) {
     }
     return out;
   }
-  /* Spouse: the other parent in this household, alive, of the opposite role. */
-  for (const p of Object.values(S.people || {})) {
-    if (!p || !p.alive || p.id === deceasedId) continue;
-    if (!isParentRole(p) || !isParentRole(d)) continue;
-    if (p.role === d.role) continue;
-    out.spouse = p;
-    break;
+  /* Anyone else: heirs come from their own records — spouseIds, children
+     who name them as a parent, and siblings who share a parent. The
+     player's parents are the one household the save records by role: their
+     children are the player and the player's siblings, and each is the
+     other's spouse only while that marriage is recorded as live. */
+  const spouseIds = new Set([...(d.spouseIds || []), ...(d.spouseId ? [d.spouseId] : [])]);
+  if (isParentRole(d)) {
+    const otherId = d.role === 'father' ? S.relations?.motherId : S.relations?.fatherId;
+    const other = otherId ? S.people?.[otherId] : null;
+    if (other && other.alive && d.maritalStatus !== 'divorced' && other.maritalStatus !== 'divorced') spouseIds.add(other.id);
   }
-  /* Children: the player and the player's siblings are this household's
-     children; the save records them on relations, not on the parent. */
-  const childIds = new Set([...(S.relations?.childIds || []), ...(S.relations?.siblingIds || [])]);
-  if (S.player && S.player.alive !== false) childIds.add('player');
-  for (const id of childIds) {
-    if (id === deceasedId) continue;
-    const c = S.people?.[id];
-    if (!c || !c.alive) continue;
-    out.children.push(c);
+  for (const id of spouseIds) {
+    const sp = id === 'player' ? S.player : S.people?.[id];
+    if (sp && sp.alive !== false && id !== deceasedId) out.spouses.push(sp);
   }
-  /* The deceased's own parents, where the save holds them as a third party. */
-  for (const p of Object.values(S.people || {})) {
-    if (!p || !p.alive || p.id === deceasedId) continue;
-    if (p.role === 'paternalGrandfather' || p.role === 'grandfather' || p.role === 'grandmother') out.parents.push(p);
+  out.spouse = out.spouses[0] || null;
+  if (isParentRole(d)) {
+    const childIds = new Set([...(S.relations?.siblingIds || [])]);
+    if (S.player && S.player.alive !== false) childIds.add('player');
+    for (const id of childIds) {
+      const c = id === 'player' ? S.player : S.people?.[id];
+      if (c && c.alive !== false && id !== deceasedId) out.children.push(c);
+    }
+  } else {
+    for (const person of Object.values(S.people || {})) {
+      if (person && person.alive && Array.isArray(person.parentIds) && person.parentIds.includes(deceasedId)) out.children.push(person);
+    }
+    const myParents = new Set(d.parentIds || []);
+    for (const person of Object.values(S.people || {})) {
+      if (!person || !person.alive || person.id === deceasedId) continue;
+      if (myParents.size && (person.parentIds || []).some(id => myParents.has(id))) out.siblings.push(person);
+    }
+    for (const id of d.parentIds || []) {
+      const par = S.people?.[id];
+      if (par && par.alive) out.parents.push(par);
+    }
   }
   return out;
 }
@@ -98,7 +113,7 @@ export function estateValue(S, deceasedId) {
     const rest = total - named;
     if (rest > 0) parts.push({ label: 'the rest of what you own (cars, the home, gold, pension, business stakes)', amount: rest });
     else if (rest < 0 && parts.length) parts[parts.length - 1].amount += rest;
-    return { total: parts.reduce((n, p) => n + p.amount, 0), parts, country: d.residenceCountry || S.country };
+    return { total: parts.reduce((n, p) => n + p.amount, 0), parts, country: d.residenceCountry || null };
   }
   const savings = Math.round(Number(d.career?.savingsLocal) || 0);
   if (savings > 0) parts.push({ label: 'savings', amount: savings });
@@ -106,7 +121,7 @@ export function estateValue(S, deceasedId) {
   if (home > 0) parts.push({ label: `the home in ${d.assets.home.tier ? d.assets.home.tier + ' ' : ''}${String(d.assets.home.kind || 'home').replace(/_/g, ' ')}`, amount: Math.round(home) });
   const car = Number(d.assets?.car?.price) || 0;
   if (car > 0) parts.push({ label: `the ${d.assets.car.name || 'car'}`, amount: Math.round(car) });
-  return { total: parts.reduce((n, p) => n + p.amount, 0), parts, country: d.residenceCountry || S.country };
+  return { total: parts.reduce((n, p) => n + p.amount, 0), parts, country: d.residenceCountry || null };
 }
 
 /* The spouse's fixed net sum, by date of death (HMRC IHTM12122):
@@ -133,12 +148,13 @@ export function statutoryLegacy(year, withIssue) {
 export function deferredMahrDebt(S, deceasedId) {
   if (deceasedId !== 'player') return { owed: 0, wifeId: null, coupleId: null };
   if ((S.player?.gender || 'm') !== 'm') return { owed: 0, wifeId: null, coupleId: null };
+  let owed = 0; const wives = [];
   for (const c of S.marriage?.couples || []) {
     if (!c || c.stage !== 'married') continue;
-    const owed = Math.max(0, Math.round((Number(c.money?.mahrDeferred) || 0) - (Number(c.money?.mahrDeferredPaid) || 0)));
-    if (owed > 0) return { owed, wifeId: (c.partners || []).find(pid => pid !== 'player') || null, coupleId: c.id };
+    const o = Math.max(0, Math.round((Number(c.money?.mahrDeferred) || 0) - (Number(c.money?.mahrDeferredPaid) || 0)));
+    if (o > 0) { owed += o; wives.push({ wifeId: (c.partners || []).find(pid => pid !== 'player') || null, coupleId: c.id, owed: o, country: c.country || null }); }
   }
-  return { owed: 0, wifeId: null, coupleId: null };
+  return { owed, wifeId: wives[0]?.wifeId || null, coupleId: wives[0]?.coupleId || null, wives };
 }
 
 /* THE LAW A DEATH IS DIVIDED BY, IN ONE PLACE. The hand-over used to pay the
@@ -149,9 +165,10 @@ export function deferredMahrDebt(S, deceasedId) {
    can be the only one that knows the difference. */
 export function estateLawFor(S, deceasedId) {
   const d = S.people?.[deceasedId] || (deceasedId === 'player' ? S.player : null);
-  const country = d?.residenceCountry || d?.country || S.country;
+  const country = d?.residenceCountry || d?.country || null;
+  if (!country) return { ok: false, law: 'unknown', country: null, reason: 'The record holds no country for this death, so no succession law can be named honestly.' };
   const religion = d?.religion || (deceasedId === 'player' ? S.player?.religion : null);
-  const faraid = ['egy', 'sau', 'uae', 'tur', 'mys'].includes(country) && religion === 'muslim';
+  const faraid = ['egy', 'sau', 'uae'].includes(country) && religion === 'muslim';
   if (faraid) return { ok: true, law: 'faraid', country };
   /* England and Wales: S46 Administration of Estates Act 1925, as amended by
      the Inheritance and Trustees' Powers Act 2014. The boundary, for whoever
@@ -384,7 +401,11 @@ export function estateSettlement(S, deceasedId, opts = {}) {
   if (h.spouse) {
     const female = h.spouse.gender === 'f';
     const den = female ? (hasChildren ? 8 : 4) : (hasChildren ? 4 : 2);
-    spouseLine = fixedPush(h.spouse, female ? 'wife' : 'husband', 1 / den, `1/${den}`);
+    const wives = female && h.spouses?.length ? h.spouses : [h.spouse];
+    for (const w of wives) {
+      const line = fixedPush(w, female ? 'wife' : 'husband', 1 / den / wives.length, wives.length > 1 ? `1/${den} shared by ${wives.length} wives` : `1/${den}`);
+      if (!spouseLine) spouseLine = line;
+    }
   }
   if (father && hasChildren) fatherLine = fixedPush(father, 'father', 1 / 6, '1/6');
   if (mother) {

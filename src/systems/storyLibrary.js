@@ -25,67 +25,75 @@ export function collectExtendedLifeScenes(S, addOnce) {
   const dad = S.relations.fatherId ? S.people[S.relations.fatherId] : null;
   const mom = S.relations.motherId ? S.people[S.relations.motherId] : null;
   const sib = S.relations.siblingIds.map(id => S.people[id]).find(p => p && p.alive);
-  const friend = S.relations.friendIds.map(id => S.people[id]).find(p => p && p.alive);
+  const friend = S.relations.friendIds.map(id => S.people[id]).filter(p => p && p.alive)
+    .sort((a, b) => (b.rel?.affection || 0) - (a.rel?.affection || 0))[0] || null;
+  const livingParent = [mom, dad].find(x => x && x.alive) || null;
+  const couple = (S.marriage?.couples || []).find(c => c && c.stage === 'married');
+  const marriedYears = couple ? Math.max(0, S.year - (couple.stageSince?.year || couple.year || S.year)) : 0;
   const spouse = S.relations.spouseIds.map(id => S.people[id]).find(p => p && p.alive);
   const youngChild = S.relations.childIds.map(id => S.people[id]).find(p => p && p.alive && p.age <= 5);
   const teenChild = S.relations.childIds.map(id => S.people[id]).find(p => p && p.alive && p.age >= 13 && p.age <= 17);
   const adultChild = S.relations.childIds.map(id => S.people[id]).find(p => p && p.alive && p.age >= 23);
+  const unmarriedAdultChild = S.relations.childIds.map(id => S.people[id])
+    .find(p => p && p.alive && p.age >= 23 && p.maritalStatus !== 'married' && !(p.spouseIds || []).length) || null;
 
   /* ==========================================================================
      1. CHILDHOOD PSYCHOLOGY & FORMATIVE VALUES (Ages 6–12)
      ======================================================================== */
   if (age >= 6 && age <= 12) {
+    if (age <= 7) {
     addOnce('st_first_school_gate', () => ({
       key: 'st_first_school_gate',
       category: 'life',
-      title: 'The Iron Gate on Morning One',
-      text: `Outside ${S.education.schoolName || 'primary school'}, dozens of children crowd the courtyard noisy and unfamiliar. Your hand slips out of your parent’s grip as the bell rings.`,
+      title: 'First morning at school',
+      text: `Outside ${S.education.schoolName || 'primary school'}, children crowd the courtyard.${livingParent ? ` ${livingParent.firstName} lets go of your hand as the bell rings.` : ' The bell rings and the crowd moves inside.'}`,
       choices: [
         {
-          label: 'Walk straight up to the nearest group and introduce yourself (+Charisma)',
+          label: 'Walk straight up to the nearest group and introduce yourself',
           effect: (st) => {
-            st.skills.charisma = clamp(st.skills.charisma + 8);
+            st.skills.charisma = clamp(st.skills.charisma + 3);
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
             recordJournal(st, `From your very first morning at school, you walked into unfamiliar rooms head-first and made friends fast.`, 'life');
           }
         },
         {
-          label: 'Take a front-row desk, observe quietly, and master every lesson (+Smarts, +Creativity)',
+          label: 'Take a front-row desk, observe quietly, and master every lesson',
           effect: (st) => {
             st.player.vitals.smarts = clamp(st.player.vitals.smarts + 4);
-            st.skills.creativity = clamp(st.skills.creativity + 7);
+            st.skills.creativity = clamp(st.skills.creativity + 3);
             recordJournal(st, `You took a quiet front-row seat and quickly became the sharpest observer in your class.`, 'career');
           }
         }
       ]
     }));
 
+    }
     addOnce('st_hidden_spark', () => ({
       key: 'st_hidden_spark',
       category: 'life',
       title: 'An Afternoon Obsession',
-      text: `Long after homework finishes, one pastime completely absorbs your afternoons until someone has to call you twice for dinner.`,
+      text: `After homework, one pastime takes most of your afternoons. Which one is it?`,
       choices: [
         {
-          label: 'Taking apart electronics, logic puzzles & numbers (+Smarts, +Financial IQ)',
+          label: 'Taking apart electronics, logic puzzles & numbers',
           effect: (st) => {
             st.player.vitals.smarts = clamp(st.player.vitals.smarts + 5);
-            st.skills.financialIq = clamp(st.skills.financialIq + 8);
+            st.skills.financialIq = clamp(st.skills.financialIq + 3);
             recordJournal(st, `You spent childhood afternoons taking apart gadgets and solving number puzzles until dusk.`, 'career');
           }
         },
         {
-          label: 'Street & club football matches until your legs ache (+Fitness, +Health)',
+          label: 'Street & club football matches until your legs ache',
           effect: (st) => {
-            st.skills.fitness = clamp(st.skills.fitness + 10);
+            st.skills.fitness = clamp(st.skills.fitness + 4);
             st.player.vitals.health = clamp(st.player.vitals.health + 5);
             recordJournal(st, `Endless neighbourhood matches built your stamina, reflexes, and competitive grit early.`, 'health');
           }
         },
         {
-          label: 'Sketchbooks, music & storytelling (+Creativity, +Happiness)',
+          label: 'Sketchbooks, music & storytelling',
           effect: (st) => {
-            st.skills.creativity = clamp(st.skills.creativity + 11);
+            st.skills.creativity = clamp(st.skills.creativity + 4);
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
             recordJournal(st, `Sketching and storytelling became your private world throughout childhood.`, 'life');
           }
@@ -98,23 +106,23 @@ export function collectExtendedLifeScenes(S, addOnce) {
       return {
         key: 'st_lost_wallet_bakery',
         category: 'life',
-        title: 'A Thick Wallet Beside the Bakery Step',
+        title: 'A wallet by the bakery step',
         text: `Sent to buy fresh bread, you spot a worn leather wallet stuffed with banknotes (${formatMoney(cashFound, S.country)}) and an ID card belonging to an elderly retired neighbour.`,
         choices: [
           {
-            label: 'Walk straight to the neighbour’s building and return every note (+Integrity, +Reputation)',
+            label: 'Walk straight to the neighbour’s building and return every note',
             effect: (st) => {
-              st.values.integrity = clamp(st.values.integrity + 14);
+              st.values.integrity = clamp(st.values.integrity + 5);
               st.reputation = clamp(st.reputation + 8);
               if (dad && dad.alive) rememberDeed(st, dad, 'proud_moment', 'Returned a neighbour’s lost wallet untouched.', { respect: 12, trust: 10 });
-              recordJournal(st, `You returned the lost wallet intact; word of your honesty made your parents beam with pride all week.`, 'life');
+              recordJournal(st, `You returned the lost wallet intact.${dad && dad.alive ? ` ${dad.firstName} heard about it and said so, plainly, at dinner.` : ''}`, 'life');
             }
           },
           {
             label: `Slip the banknotes (${formatMoney(cashFound, S.country)}) into your pocket and drop the wallet by the curb`,
             effect: (st) => {
               walletMove(st, cashFound, 'Kept cash from found wallet', 'money');
-              st.values.integrity = clamp(st.values.integrity - 14);
+              st.values.integrity = clamp(st.values.integrity - 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
               recordJournal(st, `You pocketed ${formatMoney(cashFound, st.country)} from the lost wallet and told nobody, though guilt pricked whenever you passed that bakery.`, 'money');
             }
@@ -128,15 +136,15 @@ export function collectExtendedLifeScenes(S, addOnce) {
         key: 'st_sibling_heirloom',
         category: 'family',
         speakerId: sib.id,
-        title: 'Porcelain Shards on the Living Room Rug',
-        text: `Reaching for a shelf, ${sib.firstName} knocks over a prized crystal centerpiece just as footsteps approach down the hall. Wide-eyed, ${sib.firstName} whispers: "Please don’t say it was me!"`,
+        title: 'The broken centrepiece',
+        text: `Reaching for a shelf, ${sib.firstName} knocks over a crystal centrepiece.${livingParent ? ` ${livingParent.firstName} is coming down the hall.` : ''} ${sib.firstName} whispers: "Please don’t say it was me."`,
         choices: [
           {
             label: `Step forward and share the blame so ${sib.firstName} isn’t punished alone`,
             effect: (st) => {
-              st.values.familyDevotion = clamp(st.values.familyDevotion + 10);
+              st.values.familyDevotion = clamp(st.values.familyDevotion + 4);
               rememberDeed(st, sib, 'supported_crisis', 'Shared the blame over the broken centerpiece.', { affection: 16, trust: 18 });
-              recordJournal(st, `You covered for ${sib.firstName} when the crystal centerpiece shattered, sealing an unspoken sibling pact.`, 'relationship');
+              recordJournal(st, `You shared the blame for the broken centrepiece. ${sib.firstName} remembered that.`, 'relationship');
             }
           },
           {
@@ -145,7 +153,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
               st.values.integrity = clamp(st.values.integrity + 6);
               if (mom && mom.alive) mom.rel.trust = clamp(mom.rel.trust + 6);
               sib.rel.resentment = clamp(sib.rel.resentment + 6);
-              recordJournal(st, `You told the truth about the broken crystal; ${sib.firstName} sulked for days, though your parents trusted your word.`, 'family');
+              recordJournal(st, `You said what happened to the centrepiece. ${sib.firstName} was angry with you for days.`, 'family');
             }
           }
         ]
@@ -156,15 +164,15 @@ export function collectExtendedLifeScenes(S, addOnce) {
   /* ==========================================================================
      2. TEENAGE CRUCIBLE & IDENTITY (Ages 13–17)
      ======================================================================== */
-  if (age >= 13 && age <= 17) {
+  if (age >= 13 && age <= 17 && ['middle','high'].includes(S.education.stage)) {
     addOnce('st_teen_peer_smoke', () => ({
       key: 'st_teen_peer_smoke',
       category: 'health',
-      title: 'Behind the Sports Club Wall',
-      text: `After afternoon practice, the loudest clique in your grade lights cigarettes behind the wall and laughs: "Don't tell us you're too scared to cut sixth period with us."`,
+      title: 'Cigarettes behind the school wall',
+      text: `After lessons, a group from your year lights cigarettes behind the school wall. One of them says: "Come with us. Or are you scared?"`,
       choices: [
         {
-          label: 'Laugh it off without preaching and head back to training (+Fitness, +Integrity)',
+          label: 'Say no and go home',
           effect: (st) => {
             st.skills.fitness = clamp(st.skills.fitness + 6);
             st.values.integrity = clamp(st.values.integrity + 6);
@@ -173,7 +181,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
           }
         },
         {
-          label: 'Cut class with them for the afternoon thrill (+Charisma, −Health)',
+          label: 'Go with them and smoke',
           effect: (st) => {
             st.skills.charisma = clamp(st.skills.charisma + 5);
             st.player.vitals.health = clamp(st.player.vitals.health - 4);
@@ -184,29 +192,29 @@ export function collectExtendedLifeScenes(S, addOnce) {
       ]
     }));
 
-    addOnce('st_summer_apprentice', () => {
+    if (livingParent) addOnce('st_summer_apprentice', () => {
       const summerPay = eraLocalCost(cObj.monthlyBasket2026.foodAdult * 0.9, S.country, S.year);
       return {
         key: 'st_summer_apprentice',
         category: 'career',
         title: 'Six Weeks of Real Summer Work',
-        text: `A family acquaintance offers you six weeks helping with inventory, customer ledgers, and errands over the summer break for ${formatMoney(summerPay, S.country)}.`,
+        text: `${livingParent.firstName} found you six weeks of summer work: stock counts, customer ledgers, and errands, for ${formatMoney(summerPay, S.country)}.`,
         choices: [
           {
-            label: `Show up at 8 a.m. sharp every day (+${formatMoney(summerPay, S.country)}, +Financial IQ, +Wasta)`,
+            label: `Show up at 8 a.m. sharp every day (${formatMoney(summerPay, S.country)})`,
             effect: (st) => {
               walletMove(st, summerPay, 'Summer youth apprenticeship', 'money');
               st.skills.financialIq = clamp(st.skills.financialIq + 8);
-              st.skills.wasta = clamp(st.skills.wasta + 7);
+              st.skills.wasta = clamp(st.skills.wasta + 2);
               recordJournal(st, `Six weeks of honest summer work earned you ${formatMoney(summerPay, st.country)} and a practical eye for how money actually moves.`, 'career');
             }
           },
           {
-            label: 'Spend the summer reading, resting & hanging out with friends (+Happiness, −Stress)',
+            label: 'Turn it down and keep the summer free',
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 10);
-              recordJournal(st, `You savored a carefree summer of long evenings with friends before exam years began.`, 'life');
+              recordJournal(st, `You turned the summer work down and had the break to yourself.`, 'life');
             }
           }
         ]
@@ -216,20 +224,20 @@ export function collectExtendedLifeScenes(S, addOnce) {
     addOnce('st_exam_blackout', () => ({
       key: 'st_exam_blackout',
       category: 'career',
-      title: 'Blackout Two Nights Before Finals',
-      text: `At 10 p.m. on a stifling evening right before final exams, the neighbourhood transformer trips. Plunging the entire block into pitch darkness and heat.`,
+      title: 'Power cut before the exams',
+      text: `The power goes out at 10 p.m., two nights before your final exams. The street is dark and revision stops unless you find light.`,
       choices: [
         {
-          label: 'Prop a flashlight on the balcony rail and drill past-papers until 2 a.m. (+Academic Skill)',
+          label: 'Prop a flashlight on the balcony rail and drill past-papers until 2 a.m.',
           effect: (st) => {
             st.education.academicSkill = clamp(st.education.academicSkill + 5);
             st.player.vitals.smarts = clamp(st.player.vitals.smarts + 3);
             st.values.ambitionDrive = clamp(st.values.ambitionDrive + 7);
-            recordJournal(st, `Not even a four-hour blackout stopped you. You finished revising on the balcony by flashlight.`, 'career');
+            recordJournal(st, `You revised by torchlight until the power came back.`, 'career');
           }
         },
         {
-          label: 'Close the books early and get a full night’s sleep so your mind is fresh (−Stress)',
+          label: 'Close the books early and get a full night’s sleep so your mind is fresh',
           effect: (st) => {
             st.player.vitals.stress = clamp(st.player.vitals.stress - 10);
             st.education.academicSkill = clamp(st.education.academicSkill + 2);
@@ -243,18 +251,18 @@ export function collectExtendedLifeScenes(S, addOnce) {
   /* ==========================================================================
      3. UNIVERSITY, MILITARY SERVICE & FIRST PAYCHECK (Ages 18–26)
      ======================================================================== */
-  if (S.education.university && age >= 19) {
+  if (S.education.university && age >= 19 && age <= 30) {
     addOnce('st_uni_mentor_prof', () => ({
       key: 'st_uni_mentor_prof',
       category: 'career',
       title: 'An Unexpected Note on Your Paper',
-      text: `A notoriously demanding senior professor at ${S.education.university.name} writes "See me in office hours" across your coursework, then invites you to co-assist on an industry research brief.`,
+      text: `A senior lecturer at ${S.education.university.name} writes "See me in office hours" on your coursework and offers you unpaid hours helping on a research brief. It is experience, not pay.`,
       choices: [
         {
-          label: 'Accept the extra hours & build a strong faculty mentorship (+Smarts, +Wasta, +Reputation)',
+          label: 'Accept the extra hours & build a strong faculty mentorship',
           effect: (st) => {
             st.player.vitals.smarts = clamp(st.player.vitals.smarts + 4);
-            st.skills.wasta = clamp(st.skills.wasta + 10);
+            st.skills.wasta = clamp(st.skills.wasta + 3);
             st.reputation = clamp(st.reputation + 7);
             st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
             recordJournal(st, `Assisting a senior professor at ${st.education.university?.name || 'university'} opened doors and sharpened your analytical edge.`, 'career');
@@ -275,16 +283,16 @@ export function collectExtendedLifeScenes(S, addOnce) {
     addOnce('st_military_night_watch', () => ({
       key: 'st_military_night_watch',
       category: 'life',
-      title: 'Cold Desert Stars on 2 A.M. Watch',
-      text: `Halfway through national military service, you share thermos tea on a freezing 2 a.m. guard shift with engineers, doctors, and tradesmen from across the country. Trading stories of what everyone plans to build after discharge.`,
+      title: 'Night watch',
+      text: `On a 2 a.m. guard shift, the men beside you talk about what they will do after discharge. Some of them could be useful contacts; all of them are tired.`,
       choices: [
         {
-          label: 'Swap numbers and vow to back each other in civilian life (+Wasta, +Fitness, +Happiness)',
+          label: 'Swap numbers and vow to back each other in civilian life',
           effect: (st) => {
-            st.skills.wasta = clamp(st.skills.wasta + 12);
+            st.skills.wasta = clamp(st.skills.wasta + 4);
             st.skills.fitness = clamp(st.skills.fitness + 6);
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
-            recordJournal(st, `Forged lasting camaraderie during night watch in military service. Connections that span every province and profession.`, 'milestone');
+            recordJournal(st, `You swapped numbers with men from your night watch. Whether they answer later is another matter.`, 'milestone');
           }
         },
         {
@@ -298,14 +306,14 @@ export function collectExtendedLifeScenes(S, addOnce) {
     }));
   }
 
-  if (S.career.employed && S.career.job && age >= 20 && age <= 29 && [dad, mom].some(p => p && p.alive)) {
+  if (S.career.employed && S.career.job && age >= 18 && age <= 29 && !(S.career.yearsExperience > 1) && [dad, mom].some(p => p && p.alive)) {
     addOnce('st_first_paycheck_ritual', () => {
       const treatCost = Math.min(Math.max(50, Math.round(S.career.job.monthlyGross * 0.2)), Math.max(50, S.money.cash));
       return {
         key: 'st_first_paycheck_ritual',
         category: 'family',
-        title: 'Your First Real Salary Hits the Account',
-        text: `Seeing your own earned salary (${formatMoney(S.career.job.monthlyGross, S.country)}/mo) land in your account for the first time feels unreal.`,
+        title: 'First salary',
+        text: `Your first salary (${formatMoney(S.career.job.monthlyGross, S.country)} a month) has landed. ${[dad, mom].filter(x => x && x.alive).map(x => x.firstName).join(' and ')} know it is payday.`,
         choices: [
           {
             label: `Bring groceries/sweets home & take family to dinner (${formatMoney(treatCost, S.country)})`,
@@ -321,7 +329,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
             }
           },
           {
-            label: 'Move half straight into savings & build an emergency runway (+Financial IQ)',
+            label: 'Move half straight into savings & build an emergency runway',
             effect: (st) => {
               const sv = Math.floor(st.money.cash * 0.4);
               if (sv > 0) {
@@ -342,21 +350,20 @@ export function collectExtendedLifeScenes(S, addOnce) {
   /* ==========================================================================
      4. WORKPLACE POLITICS, WASTA, LAYOFFS & ETHICS (Ages 24–58)
      ======================================================================== */
-  if (S.career.employed && S.career.job && age >= 24) {
+  if (S.career.employed && S.career.job && age >= 24 && age <= 64) {
     addOnce('st_wasta_nepotism_hire', () => ({
       key: 'st_wasta_nepotism_hire',
       category: 'career',
-      title: 'The Connected Nephew on Your Team',
-      text: `A board member’s 23-year-old nephew joins ${S.career.job.employer} on a senior band despite barely knowing the workflow. And management quietly expects you to carry his onboarding.`,
+      title: 'A connected new hire',
+      text: `A board member’s nephew joins ${S.career.job.employer} on a senior band and barely knows the work. Your manager expects you to train him.`,
       choices: [
         {
-          label: 'Mentor him tactfully & turn his family connection into your own political capital (+Wasta, +Raise)',
+          label: 'Train him properly and let management see who did it',
           effect: (st) => {
-            st.skills.wasta = clamp(st.skills.wasta + 15);
+            st.skills.wasta = clamp(st.skills.wasta + 4);
             st.skills.charisma = clamp(st.skills.charisma + 6);
-            if (st.career.job) st.career.job.monthlyGross = Math.round(st.career.job.monthlyGross * 1.10);
             if (st.values.integrity >= 75) st.player.vitals.stress = clamp(st.player.vitals.stress + 6); // CK3 value friction!
-            recordJournal(st, `You handled the connected new hire with diplomatic finesse, earning executive goodwill and a 10% pay bump.`, 'career');
+            recordJournal(st, `You trained the connected new hire. Management noticed; no raise was promised.`, 'career');
           }
         },
         {
@@ -377,14 +384,13 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `Consultants appear on your floor at ${S.career.job.employer} with spreadsheets, and rumors swirl that 15% of roles are on the chopping block next quarter.`,
       choices: [
         {
-          label: 'Pitch a revenue-saving client retention plan directly to leadership (+Performance, +Reputation)',
+          label: 'Pitch a revenue-saving client retention plan directly to leadership',
           effect: (st) => {
             const win = (st.player.vitals.smarts + st.skills.charisma) >= 105 || chance(st, 0.72);
             if (win && st.career.job) {
               st.career.job.performance = clamp(st.career.job.performance + 14);
-              st.career.job.monthlyGross = Math.round(st.career.job.monthlyGross * 1.12);
               st.reputation = clamp(st.reputation + 9);
-              recordJournal(st, `While others froze during restructuring at ${st.career.job.employer}, your turnaround pitch secured your team and a 12% raise.`, 'career');
+              recordJournal(st, `Your cost-saving plan was accepted at ${st.career.job.employer}. Your team stayed off the cut list this round.`, 'career');
             } else {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 8);
               recordJournal(st, `Survived the restructuring wave at ${st.career.job?.employer || 'work'}, though budgets remained tight.`, 'career');
@@ -392,18 +398,18 @@ export function collectExtendedLifeScenes(S, addOnce) {
           }
         },
         {
-          label: 'Protect a vulnerable junior teammate on the cut list at your own political expense (+Integrity)',
+          label: 'Protect a vulnerable junior teammate on the cut list at your own political expense',
           effect: (st) => {
-            st.values.integrity = clamp(st.values.integrity + 12);
-            st.reputation = clamp(st.reputation + 10);
+            st.values.integrity = clamp(st.values.integrity + 4);
+            st.reputation = clamp(st.reputation + 3);
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 7);
-            recordJournal(st, `You went to bat for a junior colleague during layoffs and saved their livelihood. Everyone on the floor respected you for it.`, 'relationship');
+            recordJournal(st, `You argued for a junior colleague on the cut list. The decision was not yours to make.`, 'relationship');
           }
         }
       ]
     }));
 
-    if (age >= 30) {
+    if (age >= 30 && (S.career.job.performance || 0) >= 65) {
       addOnce('st_international_summit', () => ({
         key: 'st_international_summit',
         category: 'career',
@@ -411,16 +417,15 @@ export function collectExtendedLifeScenes(S, addOnce) {
         text: `${S.career.job.employer} nominates you to present at a three-day regional industry summit, putting you in the same room as overseas directors and recruiters.`,
         choices: [
           {
-            label: 'Deliver a standout keynote & work the room afterwards (+Reputation, +Wasta, +Pay)',
+            label: 'Deliver a standout keynote & work the room afterwards',
             effect: (st) => {
-              st.reputation = clamp(st.reputation + 11);
-              st.skills.wasta = clamp(st.skills.wasta + 10);
-              if (st.career.job) st.career.job.monthlyGross = Math.round(st.career.job.monthlyGross * 1.11);
-              recordJournal(st, `Your presentation at the international summit drew applause and elevated your standing across the industry.`, 'milestone');
+              st.reputation = clamp(st.reputation + 4);
+              st.skills.wasta = clamp(st.skills.wasta + 3);
+              recordJournal(st, `You presented at the summit. Two recruiters took your number; nothing was offered on the spot.`, 'milestone');
             }
           },
           {
-            label: 'Attend the technical sessions and enjoy two quiet evenings exploring the host city (−Stress)',
+            label: 'Attend the technical sessions and enjoy two quiet evenings exploring the host city',
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress - 12);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 7);
@@ -482,18 +487,18 @@ export function collectExtendedLifeScenes(S, addOnce) {
         text: `Ministry labour localization quotas tighten across ${countryNameInSentence(S.country)}. HR reviews every expat role to verify specialized skills that justify visa renewal.`,
         choices: [
           {
-            label: 'Lead internal training for young national hires & position yourself as indispensable (+Performance, +Wasta)',
+            label: 'Lead internal training for young national hires & position yourself as indispensable',
             effect: (st) => {
               if (st.career.job) {
                 st.career.job.performance = clamp(st.career.job.performance + 12);
                 st.career.job.monthlyGross = Math.round(st.career.job.monthlyGross * 1.09);
               }
-              st.skills.wasta = clamp(st.skills.wasta + 10);
+              st.skills.wasta = clamp(st.skills.wasta + 3);
               recordJournal(st, `By mentoring incoming national graduates generously, you became management’s most trusted anchor in ${st.city}.`, 'career');
             }
           },
           {
-            label: 'Accelerate personal savings & hedge property back home just in case (+Financial IQ)',
+            label: 'Accelerate personal savings & hedge property back home just in case',
             effect: (st) => {
               st.skills.financialIq = clamp(st.skills.financialIq + 8);
               recordJournal(st, `Tightening Gulf quotas reminded you never to treat employer-sponsored residency as permanent. You boosted your savings discipline.`, 'visa');
@@ -503,17 +508,17 @@ export function collectExtendedLifeScenes(S, addOnce) {
       }));
     }
 
-    if (['deu', 'gbr', 'usa', 'can', 'nld', 'fra', 'aus'].includes(S.country) && S.career.employed) {
+    if (['deu', 'gbr', 'usa', 'can', 'nld', 'fra', 'aus'].includes(S.country) && S.career.employed && S.year >= 1990) {
       addOnce('st_western_tax_rebate', () => {
         const rebate = Math.round((S.career.job?.monthlyGross || 2500) * 0.55);
         return {
           key: 'st_western_tax_rebate',
           category: 'money',
           title: 'Annual Tax Assessment & Deductibles Notice',
-          text: `An official envelope from the revenue authority arrives reviewing your annual withholding, pension deductions, and work-from-home expenses.`,
+          text: `Your annual tax assessment is due. Itemising deductions takes an evening and may return more; the standard form takes minutes.`,
           choices: [
             {
-              label: `Itemize every legal deduction carefully (+${formatMoney(rebate, S.country)} tax refund, +Financial IQ)`,
+              label: `Itemize every legal deduction carefully (about ${formatMoney(rebate, S.country)} back)`,
               effect: (st) => {
                 walletMove(st, rebate, 'Annual income tax refund', 'money');
                 st.skills.financialIq = clamp(st.skills.financialIq + 6);
@@ -538,15 +543,15 @@ export function collectExtendedLifeScenes(S, addOnce) {
      6. MARRIAGE, PARENTHOOD, AGING PARENTS & GRANDCHILDREN (Ages 24–85+)
      ======================================================================== */
   if (spouse) {
-    addOnce('st_spouse_career_leap', () => ({
+    if (spouse.age >= 22 && spouse.age <= 58 && spouse.career?.title !== 'Retired') addOnce('st_spouse_career_leap', () => ({
       key: 'st_spouse_career_leap',
       category: 'family',
       speakerId: spouse.id,
-      title: `${spouse.firstName}’s Big Career Opportunity`,
-      text: `${spouse.fullName} comes home glowing, offered a major step-up role (+35% income), though it means heavier evening hours and reorganizing household routines.`,
+      title: `${spouse.firstName} has a job offer`,
+      text: `${spouse.fullName} has been offered a bigger role, about a third more pay, with heavier evening hours. Home routines would have to change.`,
       choices: [
         {
-          label: `Back ${spouse.firstName} 100% and rebalance home duties together (+Affection, +Household Income)`,
+          label: `Back ${spouse.firstName} and rebalance home duties together`,
           effect: (st) => {
             const base = eraSalary(cObj.annualSalaryTiers2026.entry / 12, st.country, st.year);
             spouse.career.monthlyIncomeNative = Math.max(Math.round(base * 1.15), Math.round((spouse.career.monthlyIncomeNative || base) * 1.35));
@@ -561,21 +566,21 @@ export function collectExtendedLifeScenes(S, addOnce) {
               spouse.rel.resentment = clamp(spouse.rel.resentment + 14);
               spouse.rel.affection = clamp(spouse.rel.affection - 6);
             }
-            recordJournal(st, `${spouse.firstName} passed on the demanding promotion at your request, though a quiet wistfulness lingered.`, 'relationship');
+            recordJournal(st, `${spouse.firstName} turned the role down after you asked. That decision is on the record between you.`, 'relationship');
           }
         }
       ]
     }));
 
-    if (age >= 34) {
+    if (marriedYears >= 5) {
       addOnce('st_marriage_anniversary_escape', () => {
         const dinnerCost = eraLocalCost(cObj.monthlyBasket2026.foodAdult * 0.7, S.country, S.year);
         return {
           key: 'st_marriage_anniversary_escape',
           category: 'relationship',
           speakerId: spouse.id,
-          title: 'Between Work, Bills, and Years Passing',
-          text: `Looking across the dinner table at ${spouse.firstName}, you realize months of errands and responsibilities have crowded out unhurried time for just the two of you.`,
+          title: 'Time for the two of you',
+          text: `You and ${spouse.firstName} have been married ${marriedYears} years. Lately most talk at home is bills, errands, and who is doing what.`,
           choices: [
             {
               label: `Plan a surprise anniversary weekend away (${formatMoney(dinnerCost, S.country)})`,
@@ -585,15 +590,15 @@ export function collectExtendedLifeScenes(S, addOnce) {
                 rememberDeed(st, spouse, 'gift', 'Planned a heartfelt anniversary escape.', { affection: 16, trust: 10, resentment: -14 });
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 10);
                 st.player.vitals.stress = clamp(st.player.vitals.stress - 10);
-                recordJournal(st, `Two unhurried days away with ${spouse.firstName} rekindled the warmth of your earliest years together.`, 'relationship');
+                recordJournal(st, `Two days away with ${spouse.firstName}, with no errands attached.`, 'relationship');
               }
             },
             {
-              label: 'Leave phones in another room and walk along the waterfront talking until midnight',
+              label: 'Leave phones in another room and take a long walk together',
               effect: (st) => {
                 rememberDeed(st, spouse, 'visited', 'Shared a long, honest midnight walk.', { affection: 10, resentment: -8 });
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
-                recordJournal(st, `A quiet midnight walk with ${spouse.firstName} cleared away months of unspoken fatigue.`, 'relationship');
+                recordJournal(st, `You and ${spouse.firstName} walked and talked without phones. It helped; it did not fix everything.`, 'relationship');
               }
             }
           ]
@@ -644,7 +649,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `At age ${teenChild.age}, your ${teenChild.relationLabel.toLowerCase()} ${teenChild.firstName} shuts their textbook and says firmly: "I don't want to live a copy of someone else's plan, let me choose my own specialization."`,
       choices: [
         {
-          label: `Listen seriously, coach their strengths & give ${teenChild.firstName} real agency (+Trust, +Child Smarts)`,
+          label: `Listen seriously, coach their strengths & give ${teenChild.firstName} real agency`,
           effect: (st) => {
             teenChild.vitals.smarts = clamp(teenChild.vitals.smarts + 7);
             teenChild.vitals.happiness = clamp(teenChild.vitals.happiness + 10);
@@ -664,7 +669,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
     }));
   }
 
-  const agingParent = [dad, mom].find(p => p && p.alive && p.age >= 64);
+  const agingParent = [dad, mom].find(p => p && p.alive && p.age >= 64 && p.householdWith !== 'player');
   if (agingParent && age >= 32) {
     addOnce('st_aging_parent_dignity', () => {
       const careSetup = eraLocalCost(cObj.monthlyBasket2026.rentModest * 0.9, S.country, S.year);
@@ -672,16 +677,16 @@ export function collectExtendedLifeScenes(S, addOnce) {
         key: 'st_aging_parent_dignity',
         category: 'family',
         speakerId: agingParent.id,
-        title: `Protecting ${agingParent.firstName}’s Dignity`,
-        text: `Visiting ${agingParent.firstName} (age ${agingParent.age}), you notice how slowly they climb the stairs now. Though pride keeps them from ever asking for help.`,
+        title: `${agingParent.firstName} is slowing down`,
+        text: `${agingParent.firstName} is ${agingParent.age} and moving slower than last year. They have not asked for help.`,
         choices: [
           {
             label: `Arrange home comfort upgrades & medical checkups framed as a gift (${formatMoney(careSetup, S.country)})`,
             available: () => S.money.cash >= careSetup,
             effect: (st) => {
               walletMove(st, -careSetup, `Home care & comfort upgrades for ${agingParent.fullName}`, 'family');
-              agingParent.vitals.health = clamp(agingParent.vitals.health + 10);
-              st.values.familyDevotion = clamp(st.values.familyDevotion + 12);
+              agingParent.vitals.health = clamp(agingParent.vitals.health + 3);
+              st.values.familyDevotion = clamp(st.values.familyDevotion + 4);
               rememberDeed(st, agingParent, 'helped_money', 'Cared for them in old age while honouring their pride.', { affection: 18, respect: 16, trust: 14 });
               recordJournal(st, `You upgraded ${agingParent.firstName}’s home and medical care tactfully without ever wounding their pride.`, 'family');
             }
@@ -698,30 +703,31 @@ export function collectExtendedLifeScenes(S, addOnce) {
     });
   }
 
-  if (adultChild) {
+  if (unmarriedAdultChild) {
+    const adultChild = unmarriedAdultChild;
     addOnce('st_child_wedding_wali', () => {
       const weddingGift = eraLocalCost(cObj.monthlyBasket2026.rentStandard * 3, S.country, S.year);
       return {
         key: 'st_child_wedding_wali',
         category: 'milestone',
         speakerId: adultChild.id,
-        title: `${adultChild.firstName} Brings Someone Home to Meet You`,
-        text: `Life comes full circle: your ${adultChild.relationLabel.toLowerCase()} ${adultChild.fullName} (age ${adultChild.age}) introduces the person they hope to marry, looking to you for your blessing.`,
+        title: `${adultChild.firstName} introduces a partner`,
+        text: `Your ${adultChild.relationLabel.toLowerCase()} ${adultChild.fullName} (${adultChild.age}) introduces the person they hope to marry and asks what you think.`,
         choices: [
           {
             label: `Give your warm blessing & back their marital home setup (${formatMoney(weddingGift, S.country)})`,
             available: () => S.money.cash >= weddingGift,
             effect: (st) => {
               walletMove(st, -weddingGift, `Wedding & marital home gift for ${adultChild.fullName}`, 'family');
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 18);
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               rememberDeed(st, adultChild, 'helped_money', 'Blessed their marriage and helped set up their home.', { affection: 22, respect: 18, trust: 18 });
-              recordJournal(st, `Stood proudly at ${adultChild.fullName}’s wedding and contributed ${formatMoney(weddingGift, st.country)} to launch their new household!`, 'milestone');
+              recordJournal(st, `You gave ${adultChild.fullName} ${formatMoney(weddingGift, st.country)} toward the wedding and the new home.`, 'milestone');
             }
           },
           {
             label: 'Welcome their partner warmly & pass down family wisdom and prayers',
             effect: (st) => {
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 14);
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               rememberDeed(st, adultChild, 'proud_moment', 'Gave a heartfelt blessing at their wedding.', { affection: 15, respect: 12 });
               recordJournal(st, `Celebrated ${adultChild.fullName}’s marriage surrounded by family and lifelong memories.`, 'milestone');
             }
@@ -730,44 +736,48 @@ export function collectExtendedLifeScenes(S, addOnce) {
       };
     });
 
-    if (adultChild.age >= 26 && age >= 50) {
-      addOnce('st_first_grandchild', () => ({
-        key: 'st_first_grandchild',
-        category: 'milestone',
-        speakerId: adultChild.id,
-        title: 'A New Generation in Your Arms',
-        text: `${adultChild.firstName} places your newborn grandchild gently into your arms at the hospital. Tiny fingers curling around your thumb as three generations share one room.`,
-        choices: [
-          {
-            label: 'Whisper a blessing & open a gold/savings nest egg for the baby (+Happiness)',
-            effect: (st) => {
-              const gift = Math.min(Math.max(0, Math.floor(st.money.cash * 0.05)), eraLocalCost(cObj.monthlyBasket2026.rentStandard, st.country, st.year));
-              if (gift > 0) walletMove(st, -gift, `Newborn grandchild gift (${adultChild.firstName}'s baby)`, 'family');
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 20);
-              st.player.vitals.stress = clamp(st.player.vitals.stress - 15);
-              recordJournal(st, `Welcomed your first grandchild into the world, seeing the ${st.player.familyName} line carry forward filled you with deep peace.`, 'milestone');
-            }
-          }
-        ]
-      }));
-    }
   }
-
-  if (age >= 52 && friend && friend.alive) {
+  const marriedChild = S.relations.childIds.map(id => S.people[id])
+    .find(p => p && p.alive && p.age >= 24 && (p.maritalStatus === 'married' || (p.spouseIds || []).length)) || null;
+  if (marriedChild && age >= 45 && !(S.sceneCounts || {}).st_first_grandchild) {
+    addOnce('st_first_grandchild', () => ({
+      key: 'st_first_grandchild', category: 'milestone', speakerId: marriedChild.id,
+      title: 'A grandchild',
+      text: `${marriedChild.firstName} has a newborn. You are a grandparent now, and ${marriedChild.firstName} is short on sleep and money at the same time.`,
+      choices: [
+        { label: 'Give money toward the baby’s first months', available: () => S.money.cash > 0,
+          effect: (st) => { const gift = Math.min(Math.max(0, Math.floor(st.money.cash * 0.05)), eraLocalCost(cObj.monthlyBasket2026.rentStandard, st.country, st.year));
+            if (gift > 0) walletMove(st, -gift, `Newborn grandchild gift (${marriedChild.firstName}'s baby)`, 'family');
+            rememberDeed(st, marriedChild, 'helped_money', 'Helped with the new baby’s costs.', { affection: 10, trust: 8 });
+            recordJournal(st, `You gave ${formatMoney(gift, st.country)} toward your grandchild’s first months.`, 'milestone'); } },
+        { label: 'Visit, hold the baby, and help in person instead',
+          effect: (st) => { rememberDeed(st, marriedChild, 'visited', 'Came to help with the newborn.', { affection: 8, trust: 6 });
+            recordJournal(st, `You visited ${marriedChild.firstName} and the baby and helped where you could.`, 'milestone'); } }
+      ]
+    }));
+  }
+  if (age >= 52 && friend && friend.alive && friend.age >= 45) {
     addOnce('st_old_friend_reunion', () => ({
       key: 'st_old_friend_reunion',
       category: 'relationship',
       speakerId: friend.id,
-      title: 'Thirty Years in a Single Afternoon',
-      text: `Over coffee with ${friend.fullName} (age ${friend.age}), the two of you laugh until your eyes water remembering who you were at twenty and marveling at every twist since.`,
+      title: `Coffee with ${friend.firstName}`,
+      text: `${friend.fullName} (${friend.age}) is in town and free for coffee. You have not sat down properly in a long time.`,
       choices: [
         {
-          label: 'Pick up the check and promise never to let years slip by unvisited again (+Happiness, −Stress)',
+          label: 'Make time for it and pay for coffee',
           effect: (st) => {
-            st.player.vitals.happiness = clamp(st.player.vitals.happiness + 11);
+            st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
             st.player.vitals.stress = clamp(st.player.vitals.stress - 12);
             rememberDeed(st, friend, 'visited', 'Reconnected deeply over decades of shared history.', { affection: 15, trust: 12 });
-            recordJournal(st, `Spent an unforgettable afternoon reminiscing with ${friend.fullName} across decades of life.`, 'relationship');
+            recordJournal(st, `Coffee with ${friend.fullName}. You talked about who you both used to be and who you are now.`, 'relationship');
+          }
+        },
+        {
+          label: 'Say you are too busy this time',
+          effect: (st) => {
+            rememberDeed(st, friend, 'refused_help', 'Turned down coffee while in town.', { affection: -4, resentment: 4 });
+            recordJournal(st, `You told ${friend.firstName} you were too busy. The chance passed.`, 'relationship');
           }
         }
       ]
@@ -778,18 +788,18 @@ export function collectExtendedLifeScenes(S, addOnce) {
     addOnce('st_sixty_estate_reflection', () => ({
       key: 'st_sixty_estate_reflection',
       category: 'milestone',
-      title: 'Putting Your House & Legacy in Order',
-      text: `Crossing ${age}, you sit quietly at your desk reviewing deeds, memories, and what kind of name and estate you want to leave behind.`,
+      title: 'Will, deeds, and accounts',
+      text: `At ${age}, your deeds, accounts, and will decide what your family faces later. Sorting them now is unglamorous and useful.`,
       choices: [
         {
-          label: 'Dedicate 10% of future estate to ongoing charity (Sadaqah Jariyah / Endowment) & gather the family',
+          label: 'Leave 10% of the estate to charity and tell the family now',
           effect: (st) => {
             st.willPlan.charityPct = 10;
             st.willPlan.draftedYear = st.year;
-            st.reputation = clamp(st.reputation + 12);
-            st.player.vitals.happiness = clamp(st.player.vitals.happiness + 12);
+            st.reputation = clamp(st.reputation + 3);
+            st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
             st.player.vitals.stress = clamp(st.player.vitals.stress - 14);
-            recordJournal(st, `Formalized your estate plan with a 10% charitable endowment and gathered loved ones in harmony.`, 'milestone');
+            recordJournal(st, `You put 10% of the estate to charity in the will and told the family while you could answer questions.`, 'milestone');
           }
         },
         {
@@ -798,7 +808,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
             st.willPlan.charityPct = 0;
             st.willPlan.draftedYear = st.year;
             st.player.vitals.stress = clamp(st.player.vitals.stress - 10);
-            recordJournal(st, `Organized every deed and account cleanly so your heirs will face zero legal friction.`, 'milestone');
+            recordJournal(st, `You organised the deeds and accounts so your heirs are not left guessing.`, 'milestone');
           }
         }
       ]

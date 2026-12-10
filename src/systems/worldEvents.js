@@ -284,16 +284,9 @@ export function buildWorldEventScene(S, ev, effect) {
     text: `${eventHeadline(ev, S.country)} ${eventMeaning(ev, S.country)} ${meansLine}`,
     choices: [
       {
-        label: 'Carry on: I will ride this out',
+        label: 'Note it and change nothing',
         effect: (st) => {
-          recordJournal(st, `You read the news about ${ev.name} and decided to ride it out without changing your plans.`, 'world');
-        },
-      },
-      {
-        label: 'Tighten the belt while this lasts',
-        effect: (st) => {
-          st.player.vitals.happiness = Math.max(0, Math.min(100, (st.player.vitals.happiness || 50) - 3));
-          recordJournal(st, `With ${ev.name} in the news, you cut back spending and braced for tight months.`, 'world');
+          recordJournal(st, `${ev.name}: you changed no plans.`, 'world');
         },
       },
     ],

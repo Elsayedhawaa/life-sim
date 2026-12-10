@@ -31,8 +31,8 @@ for (const f of ['src/systems/businessExits.js', 'src/systems/businessDecisions.
   const s = read(f);
   assert.ok(!/stays in the game as the new owner|A named (client|co-founder|buyer|senior|specialist)|Unknown NPC|simplified model/.test(s), f);
 }
-// Stat hints are mechanical feedback, not slop: they stay.
-assert.ok(/label:\s*'[^']*\(\+/.test(read('src/systems/storyLibrary.js')), 'stat hints stay');
+// Gamified stat hints are gone from story choices; consequences are shown in words.
+assert.ok(!/label:\s*'[^']*\(\+/.test(read('src/systems/storyLibrary.js')), 'no stat-hint labels');
 // No shop row may share name+brand+description with a twin at another price.
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
 const seen = new Map(); let collisions = 0;

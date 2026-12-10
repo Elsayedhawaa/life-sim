@@ -10,7 +10,7 @@
      fee each one really charges that year, and only the ones the family can
      carry. Choosing writes the same school fields the age-6 tick reads, so the
      fee, the yearly learning boost and the language all follow from it.
-   - childhood_nursery, age 3, Egypt: hadana or Teta's flat.
+   - childhood_nursery, age 3, Egypt: hadana or home.
    - childhood_summer, age 8, Egypt: where the long school holiday goes.
    - childhood_game_shop, age 9, Egypt, births 1985 to 2006: the corner game shop.
 
@@ -140,12 +140,13 @@ export function buildFirstSchoolScene(S) {
   const opts = schoolOptions(S);
   if (opts.length < 2) return null;
   const caregiver = caregiverOf(S);
-  const mother = caregiver.name;
-  const father = nameOf(S, S.relations?.fatherId, 'your father');
+  const parents = [S.people?.[S.relations?.motherId], S.people?.[S.relations?.fatherId]]
+    .filter(x => x && x.alive !== false && x.firstName).map(x => x.firstName);
+  const who = parents.length ? parents.join(' and ') : 'The family';
   const egy = S.country === 'egy';
   const text = egy
-    ? `School starts in September, and ${mother} and ${father} have talked about nothing else for weeks. Everyone at work and on the stairs has an opinion, and the opinions do not agree. The little ones are asked to sit and talk to a teacher before they are let in. Where you start sets a lot of what comes after.`
-    : `School starts in September, and ${mother} and ${father} have been weighing it up all year. Where you start sets a lot of what comes after.`;
+    ? `School starts in September, and ${who} ${parents.length > 1 ? 'have' : 'has'} talked about little else for weeks. The fees below are every year, not once. Where you start sets a lot of what comes after.`
+    : `School starts in September, and ${who} ${parents.length > 1 ? 'have' : 'has'} been weighing it up all year. The fees below are every year, not once.`;
   return {
     key: 'first_school_choice',
     category: 'life',
@@ -160,11 +161,11 @@ export function buildFirstSchoolScene(S) {
         edu.schoolName = r.s.name;
         edu.schoolTier = r.s.tier;
         edu.firstSchoolChosen = true;
-        const m = nameOf(st, st.relations?.motherId, 'Your mother');
+        const m = caregiverOf(st).name;
         const shown = r.name || r.s.name;
         recordJournal(st, r.s.tier === 'state'
-          ? `You will start at ${shown} in September. ${m} has already bought the notebooks.`
-          : `You will start at ${shown} in September. The fees are settled and ${m} has already bought the uniform.`, 'milestone');
+          ? `You will start at ${shown} in September. ${m === 'the family' ? 'The notebooks are bought.' : `${m} has bought the notebooks.`}`
+          : `You will start at ${shown} in September. The fees are settled for the first year.`, 'milestone');
       }
     }))
   };
@@ -180,35 +181,36 @@ function buildNurseryScene(S) {
   return {
     key: 'childhood_nursery',
     category: 'life',
-    title: 'Nursery, or Teta\u2019s flat?',
+    title: 'Nursery, or home?',
     speakerId: caregiver.person ? caregiver.person.id : undefined,
     /* The card sets its first letter as a drop cap, so a body never opens on a
        name: "Aliia" would print a huge A and "liia goes back to work" beside it. */
     text: working
-      ? `Somebody has to have you now that ${mother} is back at work. There is a nursery two streets away with a yard and a teacher who sings, and there is Teta\u2019s flat, where the television is always on and nobody ever says no.`
-      : `You could stay at home with ${mother}, but the neighbours\u2019 children have started at the nursery two streets away, and Teta says you will be spoiled if you stay in her flat all day.`,
+      ? `Somebody has to have you now that ${mother} is back at work. There is a nursery two streets away with a yard and other children your age, or you stay at home with family.`
+      : `You could stay at home with ${mother}, or start at the nursery two streets away with children your own age.`,
     choices: [
       { label: 'The nursery. A yard, songs, and children your own age.', effect: st => { bumpSkill(st, 'charisma', 3); bumpVital(st, 'smarts', 2); recordJournal(st, 'You started at the nursery. The first week you cried at the gate, and by the second you did not want to leave.', 'life'); } },
-      { label: 'Teta\u2019s flat. Her cooking, her stories, and all the sweets you can carry.', effect: st => { bumpVital(st, 'happiness', 4); bumpVital(st, 'health', 1); recordJournal(st, 'You spent your days at Teta\u2019s flat. She taught you the names of everyone in the family and fed you twice as much as you needed.', 'life'); } },
+      { label: 'Home with family. Familiar rooms, familiar food, no new faces.', effect: st => { bumpVital(st, 'happiness', 4); bumpVital(st, 'health', 1); recordJournal(st, 'You spent your days at home with family before school. You knew every room and every routine.', 'life'); } },
       { label: 'Stay at home with the family.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'creativity', 2); recordJournal(st, 'You stayed at home and played among the furniture, and made up your own games.', 'life'); } }
     ]
   };
 }
 
 function buildSummerScene(S) {
-  const alex = String(S.city || '').toLowerCase() === 'alexandria';
+  const caregiver = caregiverOf(S);
+  const sib = (S.relations?.siblingIds || []).map(id => S.people?.[id]).find(x => x && x.alive !== false);
   return {
     key: 'childhood_summer',
     category: 'life',
     title: 'The long summer',
-    text: 'School is out for three months and the heat sits on the city. Half of your friends are going away. Your parents say you can choose, within reason, and none of these costs the household anything this year.',
+    text: `School is out for three months and the heat sits on the city. ${caregiver.name === 'the family' ? 'The family says' : `${caregiver.name} says`} you can choose, within reason, and none of these costs the household anything this year.`,
     choices: [
-      alex
-        ? { label: 'Cairo, at your uncle\u2019s flat. The zoo, the Nile at night, and cousins you hardly know.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); recordJournal(st, 'You spent the summer at your uncle\u2019s flat in Cairo. The city was louder than you expected, and you loved it.', 'life'); } }
-        : { label: 'Alexandria, at your uncle\u2019s flat. The sea every afternoon.', effect: st => { bumpVital(st, 'happiness', 5); bumpVital(st, 'health', 2); recordJournal(st, 'You spent the summer by the sea in Alexandria. You came back brown, and with a shell you refused to put down.', 'life'); } },
+      sib
+        ? { label: `Days out with ${sib.firstName}. The zoo, the river at night, and being the younger one who gets dragged along.`, effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); recordJournal(st, `You spent much of the summer following ${sib.firstName} around.`, 'life'); } }
+        : { label: 'Long days outside near home. A ball, a wall, and nowhere you have to be.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'fitness', 2); recordJournal(st, 'You spent the summer outside near home, mostly with a ball.', 'life'); } },
       { label: 'The club. Swimming lessons in the morning, football in the evening.', effect: st => { bumpSkill(st, 'fitness', 4); bumpSkill(st, 'charisma', 2); recordJournal(st, 'You spent the summer at the club. By August you could swim the length of the pool.', 'life'); } },
-      { label: 'Stay in the street with your cousins. Football until the call to prayer.', effect: st => { bumpVital(st, 'happiness', 3); bumpSkill(st, 'charisma', 3); bumpSkill(st, 'fitness', 2); recordJournal(st, 'You spent the summer in the street with your cousins. Nobody knew where you were, and nobody worried.', 'life'); } },
-      { label: 'A summer course. Your mother found one for reading and maths.', effect: st => { bumpVital(st, 'smarts', 4); bumpVital(st, 'stress', 3); recordJournal(st, 'You did a summer course. You hated it in July, and in September school was easy.', 'life'); } }
+      { label: 'Football in the street until dark.', effect: st => { bumpVital(st, 'happiness', 3); bumpSkill(st, 'charisma', 3); bumpSkill(st, 'fitness', 2); recordJournal(st, 'You spent the summer playing football in the street until dark.', 'life'); } },
+      { label: `A summer course in reading and maths${caregiver.name === 'the family' ? '' : ` that ${caregiver.name} found`}.`, effect: st => { bumpVital(st, 'smarts', 4); bumpVital(st, 'stress', 3); recordJournal(st, 'You did a summer course. You hated it in July, and in September school was easy.', 'life'); } }
     ]
   };
 }
@@ -220,8 +222,8 @@ function buildGameShopScene(S) {
     title: 'The corner arcade',
     text: 'The shop on the corner has a row of arcade cabinets and a boy behind the counter who watches the clock. Every child you know has a few coins and an opinion about which cabinet is best. You have your pocket money, and it is yours: nothing on this card comes out of the household money.',
     choices: [
-      { label: 'Spend it at the shop with your friends, every Thursday.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); bumpVital(st, 'smarts', -1); recordJournal(st, 'Your pocket money went on the corner arcade. You were never the best player, but you were always there.', 'life'); } },
-      { label: 'Keep it in the tin and count it on Fridays.', effect: st => { bumpSkill(st, 'financialIq', 4); bumpVital(st, 'happiness', -1); recordJournal(st, 'You kept your pocket money in a tin and counted it every Friday. Your friends called you the bank.', 'life'); } },
+      { label: 'Spend it at the shop with children from school, every Thursday.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); bumpVital(st, 'smarts', -1); recordJournal(st, 'Your pocket money went on the corner arcade. You were never the best player, but you were always there.', 'life'); } },
+      { label: 'Keep it in the tin and count it on Fridays.', effect: st => { bumpSkill(st, 'financialIq', 4); bumpVital(st, 'happiness', -1); recordJournal(st, 'You kept your pocket money in a tin and counted it every Friday.', 'life'); } },
       { label: 'Spend half there and keep half.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'financialIq', 2); recordJournal(st, 'You split your pocket money between the arcade and the tin, and told yourself it was a system.', 'life'); } }
     ]
   };
