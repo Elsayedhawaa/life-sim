@@ -9,7 +9,7 @@ import { payShape, payRatio } from './payShape.js';
 import { sectorOf } from '../ui/jobIcons.js';
 import { familyNameInterviewPoints, internshipReferencePoints } from './familyName.js';
 import{recordCivilLoss}from'./civilClaims.js';
-import{careerHours,firmTenureMonths,firmYearsService}from'./careerSchedule.js';
+import{careerHours}from'./careerSchedule.js';
 import{usStatePension}from './usRetirement.js';
 import {hasCurrentLanguage} from '../data/languageQualifications.js';
 import {annualUniversityBudget,universityBudgetRange} from '../data/universityCosts.js';
@@ -925,6 +925,7 @@ export function changeSchool(S, schoolId) {
   edu.schoolId = school.id;
   edu.schoolName = school.name;
   edu.schoolTier = school.tier;
+  edu.academicSkill = clamp(edu.academicSkill + (school.tier === 'international' ? 2 : school.tier === 'private' ? 1 : 0));
   /* v2.7 — the track follows the school. Moving to a school that teaches a
      different system switches the track with it (and says so); moving
      inside the same system keeps the track. */
@@ -971,6 +972,7 @@ export function setTrack(S, trackId) {
     };
   }
   edu.trackId = trackId;
+  edu.academicSkill = clamp(edu.academicSkill + 1);
   recordJournal(S, `You chose the ${track.label} track at school.`, 'career');
   return { ok: true, msg: `Now on the ${track.label} track.` };
 }
@@ -983,8 +985,12 @@ export function setStudyEffort(S, effort) {
   }
   if (edu.studyEffort === effort) return { ok: false, msg: 'You are already studying that way.' };
   edu.studyEffort = effort;
-  /* No instant vitals here: effort pays through the yearly school tick, so
-     toggling hard/coasting cannot farm smarts or happiness in one sitting. */
+  if (effort === 'hard') {
+    S.player.vitals.stress = clamp(S.player.vitals.stress + 4);
+    S.player.vitals.smarts = clamp(S.player.vitals.smarts + 1);
+  } else if (effort === 'coasting') {
+    S.player.vitals.happiness = clamp(S.player.vitals.happiness + 2);
+  }
   recordJournal(S, effort === 'hard' ? 'You committed to studying hard every evening.' : effort === 'normal' ? 'You settled into a steady, balanced study routine.' : 'You decided to coast through classes and enjoy life instead.', 'career');
   return { ok: true, msg: effort === 'hard' ? 'Studying hard now, expect higher scores and more stress.' : effort === 'normal' ? 'Steady, balanced study routine.' : 'Coasting, happier, but scores will slip.' };
 }
@@ -1642,7 +1648,7 @@ export function findRealJobForPerson(S, person, countryId) {
   person.career.employed = true;
   person.career.job = {
     employer, title, track: trackId, level: rungIdx, monthlyGross,
-    startYear: S.year, monthsInRole: 0, monthsAtFirm: 0, performance: 65, workMode: 'normal', bossId: null
+    startYear: S.year, monthsInRole: 0, performance: 65, workMode: 'normal', bossId: null
   };
   person.residenceCountry = countryId;
   return person.career.job;
@@ -2019,7 +2025,7 @@ export function getJobContract(S) {
   ensureExtendedState(S);
   const job = S.career?.job;
   if (!job) return null;
-  const yearsService = firmYearsService(job);
+  const yearsService = Math.floor((job.monthsInRole || 0) / 12);
   const rules = contractRuleFor(S.country);
   const annualDays = vacationEntitlementDays(S.country, yearsService);
   if (!job.leave || job.leave.year !== S.year) {
@@ -2034,17 +2040,17 @@ export function getJobContract(S) {
     job.performanceParts = { attendance: clamp(p + 2, 0, 100), quality: p, teamwork: clamp(p - 2, 0, 100), managerView: clamp(p, 0, 100) };
   }
   const probationMonths = rules.probationMonths;
-  const onProbation = firmTenureMonths(job) < probationMonths;
+  const onProbation = (job.monthsInRole || 0) < probationMonths;
   const notice = noticeAndSeveranceFor(S.country, yearsService);
   const isPartTime = jobEmploymentFraction(job) < 1;
   const contractType = isPartTime ? 'Part-time contract' : onProbation ? 'Permanent contract, on probation' : 'Permanent contract';
   const merged = getMergedCareerTracks(S.year);
   const industry = merged[job.track]?.industry || 'general';
-  const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : job.shiftPreference === 'daytime' ? 'Daytime shift, agreed with your manager' : shiftFor(job.track, industry, Number(job.weeklyHours) || weeklyHoursForTrack(job.track, statutoryWeekFor(S.country)));
+  const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : shiftFor(job.track, industry, Number(job.weeklyHours) || weeklyHoursForTrack(job.track, statutoryWeekFor(S.country)));
   /* v395: the team line shows ONLY people on file. The old team size was a hash of employer and title and the direct-report count was a
      guess from the job level; neither is data, so both are gone. */
   const colleagues = (S.relations?.colleagueIds || []).filter(id => S.people?.[id]?.alive && S.people[id].role === 'colleague').length;
-  const manager = job.bossId && S.people?.[job.bossId]?.alive ? (S.people?.[job.bossId]?.fullName || null) : null;
+  const manager = job.bossId && S.people?.[job.bossId]?.alive !== false ? (S.people?.[job.bossId]?.fullName || null) : null;
   return {
     rules, yearsService, annualDays,
     leave: job.leave,
@@ -2063,7 +2069,7 @@ export function getPerformanceParts(S) {
   if (!contract) return null;
   const job = S.career.job;
   const parts = job.performanceParts;
-  const boss = job.bossId && S.people[job.bossId]?.alive ? S.people[job.bossId] : null;
+  const boss = job.bossId ? S.people[job.bossId] : null;
   let managerView = parts.managerView;
   let bossRel = null;
   if (boss?.rel) {
@@ -2140,7 +2146,7 @@ export function projectedPension(S) {
 export function computeEndOfService(S) {
   const job = S.career?.job;
   if (!job) return { eligible: false, amount: 0, yrsServed: 0 };
-  const yrsServed = firmYearsService(job);
+  const yrsServed = Math.floor((job.monthsInRole || 0) / 12);
   if (!['sau', 'uae', 'egy'].includes(S.country) || yrsServed < 2 || !(job.monthlyGross > 0)) {
     return { eligible: false, amount: 0, yrsServed };
   }
@@ -2327,7 +2333,7 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
        same figure the listing showed. Part-time keeps the 20-hour student-visa week. */
     weeklyHours: workAuth.partTimeOnly ? 20 : weeklyHoursForTrack(jobOffer.track, statutoryWeekFor(S.country)),
     startYear: S.year, payIndexYear: S.year,
-    monthsInRole: 0, monthsAtFirm: 0,
+    monthsInRole: 0,
     performance: 68,
     workMode: 'normal',
     bossId: null
@@ -2975,17 +2981,12 @@ export function tickCareerMonthly(S) {
        promotion is re-judged at the next yearly review, once the
        freeze lifts; the merit branch below journals the freeze. */
     const payFrozen = (Number(job.payFrozenUntilYear) || 0) >= S.year;
-    /* A mentor or rival from a previous employer does not sit in this
-       firm's review: the person must be alive, still a colleague on file,
-       and recorded at this employer where their record names one. */
-    const atThisFirm = pid => { const p = pid && S.people[pid]; return !!p?.alive && (S.relations?.colleagueIds || []).includes(pid) && (!p.career?.employer || p.career.employer === job.employer); };
-    const mentorBoost = atThisFirm(S.career.market?.mentor?.personId) ? 6 : 0;
-    const rivalRec = atThisFirm(S.career.market?.rival?.personId) ? S.career.market.rival : null;
+    const mentorBoost = S.career.market?.mentor ? 6 : 0;
+    const rivalRec = S.career.market?.rival;
     const rivalBlocks = !!rivalRec && (rivalRec.performance ?? 0) > job.performance;
-    const onPlan = (job.actionState?.warnings || 0) >= 2;
     const check=job.actionState?.licence||{};
     const overdue=(check.medicalDueYear!=null&&check.medicalDueYear<S.year)||(check.simDueYear!=null&&check.simDueYear<S.year)||PROFESSIONAL_LICENSES.some(l=>(track?.reqDegrees||[]).includes(l.reqDegree)&&(S.credentials.licenses||[]).includes(l.id)&&(S.credentials.licenceRenewals?.[l.id]?.validUntilYear??Infinity)<S.year);
-    const wouldPromote = nextRung && trackExp >= nextRung.minExp && job.performance + mentorBoost >= 72 && !payFrozen && !overdue && !onPlan;
+    const wouldPromote = nextRung && trackExp >= nextRung.minExp && job.performance + mentorBoost >= 72 && !payFrozen && !overdue;
     if(overdue&&nextRung&&trackExp>=nextRung.minExp){const as=job.actionState||(job.actionState={});const fresh=as.promoPauseSeenYear==null||as.promoPauseSeenYear<S.year-1;as.promoPauseSeenYear=S.year;if(fresh)as.promoPauseSinceYear=S.year;/* v385 - REPEAT CAP (design call, mine): the hold is noted when it starts, then once every 5 years, not every year. */if((fresh||S.year-(as.promoPauseNotedYear??-1e9)>=5)&&(S.career.promoHoldNoteYear??-1e9)+5<=S.year&&(S.career.promoHoldNotes||0)<3/* max 3 lines per life; v385 REPEAT CAP (design call, mine): also across jobs */){S.career.promoHoldNoteYear=S.year;S.career.promoHoldNotes=(S.career.promoHoldNotes||0)+1;as.promoPauseNotedYear=S.year;const held=S.year-(as.promoPauseSinceYear??S.year);recordJournal(S,held>=1?`Promotion still on hold: your licence check has been overdue for ${held} year${held===1?'':'s'} and you have met the bar for the next rung. Nothing moves until you renew it under Train & Licences.`:'Promotion on hold: your licence check is overdue. Renew it under Train & Licences.','career');}}
     /* GAME DESIGN (not a real-world figure): the two senior rungs (level 3 and
        above) are not handed out by a tenure clock. Meeting the bar makes you
@@ -3114,9 +3115,8 @@ export function tickCareerMonthly(S) {
 export function requestRaiseOrPromotion(S) {
   if (!S.career.employed || !S.career.job) return { ok: false, msg: 'You are not currently employed.' };
   const job = S.career.job;
-  /* Rolling 12 months from the last ask, not a calendar-year key: asking in
-     December and again in January is one month apart, not a new year. */
-  if (S.career.lastRaiseAskTurn != null && S.turn - S.career.lastRaiseAskTurn < 12) {
+  const key = `raise_ask_${S.year}`;
+  if (S.cooldowns[key] && S.turn < S.cooldowns[key]) {
     return { ok: false, msg: 'Wait at least a year between formal compensation reviews.' };
   }
 
@@ -3126,9 +3126,9 @@ export function requestRaiseOrPromotion(S) {
   if ((Number(job.payFrozenUntilYear) || 0) >= S.year) {
     return { ok: false, msg: `${job.bossId && S.people[job.bossId] ? S.people[job.bossId].firstName : 'Management'} cannot give a raise this year. ${payFreezeSentence(job)}` };
   }
-  S.career.lastRaiseAskTurn = S.turn;
+  S.cooldowns[key] = S.turn + 12;
 
-  const boss = job.bossId && S.people[job.bossId]?.alive ? S.people[job.bossId] : null;
+  const boss = job.bossId ? S.people[job.bossId] : null;
   const bossRespect = boss ? boss.rel.respect : 60;
   const score = job.performance * 0.6 + bossRespect * 0.4;
 
@@ -3261,7 +3261,7 @@ export function buildHealthcareGraduateScene(S,q){
                   level: 0,
                   monthlyGross: takleefPay,
                   startYear: st.year,
-                  monthsInRole: 0, monthsAtFirm: 0,
+                  monthsInRole: 0,
                   performance: 74,
                   workMode: 'normal',
                   bossId: null

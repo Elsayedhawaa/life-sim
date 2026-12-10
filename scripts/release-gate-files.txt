@@ -199,6 +199,4 @@ swiss-doctors-fees-wage-scale.test.js
 remodel-remove-ai-slop.test.js
 remodel-education-scholarships.test.js
 logic-a-explicit-country-one-record.test.js
-remodel-logic-c-state-reactions.test.js
-remodel-logic-d-tab-placement.test.js
-logic-b1-career-education-retirement.test.js
+remodel-logic-plumbing.test.js

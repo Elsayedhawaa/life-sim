@@ -114,8 +114,6 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   const history=S.medical.servicePeriods||{};
   const key=`${kind}_${id}`;
   if(history[key]===period)return {ok:false,msg:'Already completed this month.'};
-  const pending=(S.medical.pendingTests||[]).find(t=>t.id===id&&t.duePeriod>period);
-  if(kind==='test'&&pending)return {ok:false,msg:`Result still pending until ${pending.duePeriod%12||12}/${Math.floor((pending.duePeriod-1)/12)}.`};
   const matches=S.medical.conditions.filter(c=>(kind==='test'?item.detects:item.treats||[]).includes(c.id));
   if(kind==='med'&&!matches.length)return {ok:false,msg:'No matching active condition for this prescription.'};
   const cost=S.player.age<18?0:Math.max(kind==='test'?8:5,Math.round(convertCurrency(((kind==='test'?item.costEGP:item.monthlyEGP)||450)/50,'usa',S.country,S.year)));
@@ -123,40 +121,18 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   if(cost>0)walletMove(S,-cost,`${kind==='test'?'Diagnostic screening':'Prescription course'}: ${item.label}`,'medical');
   S.medical.servicePeriods={...history,[key]:period};
   if(kind==='test'){
-    /* waitMonths is state, not decoration: the result is due later and the
-       screening record only lands then (delivered in the yearly tick). */
-    const wait=item.waitMonths||0;
-    if(wait>0){S.medical.pendingTests=[...(S.medical.pendingTests||[]).filter(t=>t.duePeriod>period),{id,label:item.label,duePeriod:period+wait,conditionIds:matches.map(c=>c.id)}];
-      recordJournal(S,`Booked ${item.label} screening. The result is due in ${wait} month${wait===1?'':'s'}; screening alone does not treat disease.`,'health');
-      return {ok:true,msg:`Screening booked, result due in ${wait} month${wait===1?'':'s'}.`};}
     for(const c of matches)c.lastScreenedPeriod=period;
     recordJournal(S,`Completed ${item.label} screening. ${matches.length?'Matching recorded conditions reviewed.':'No matching recorded condition.'} Screening alone does not treat disease.`,'health');
   }else{
-    /* One filled course manages the condition for that month only. It used
-       to set managed=true for ever (and +5 health on every refill), so one
-       cheap prescription permanently halved a disease's toll. */
-    const newly=matches.some(c=>!c.managed);
-    for(const c of matches){c.managed=true;c.lastPrescriptionPeriod=period;c.prescriptionUntilPeriod=period;}
-    if(newly)S.player.vitals.health=clamp(S.player.vitals.health+5);
-    recordJournal(S,`Filled one course of ${item.label} prescription for ${matches.map(c=>c.label||c.id).join(', ')}. No automatic refill; it manages the condition for this month.`,'health');
+    for(const c of matches){c.managed=true;c.lastPrescriptionPeriod=period;}
+    S.player.vitals.health=clamp(S.player.vitals.health+5);
+    recordJournal(S,`Filled one course of ${item.label} prescription for ${matches.map(c=>c.label||c.id).join(', ')}. No automatic refill.`,'health');
   }
   return {ok:true,msg:kind==='test'?'Screening done, no treatment effect.':'Prescription course filled for matching conditions.'};
 }
 
 export function tickHealthAndMortalityYearly(S) {
   const age = S.player.age;
-  const period=S.year*12+S.month;
-  for(const t of (S.medical.pendingTests||[]).filter(t=>t.duePeriod<=period)){
-    for(const c of S.medical.conditions)if(t.conditionIds.includes(c.id))c.lastScreenedPeriod=t.duePeriod;
-    recordJournal(S,`${t.label} result is back. ${t.conditionIds.length?'Matching recorded conditions reviewed.':'No matching recorded condition.'}`,'health');
-  }
-  S.medical.pendingTests=(S.medical.pendingTests||[]).filter(t=>t.duePeriod>period);
-  for(const c of S.medical.conditions){
-    if(c.managed&&c.prescriptionUntilPeriod!=null&&c.prescriptionUntilPeriod<period&&c.treatmentStatus!=='treated'){
-      c.managed=false;delete c.prescriptionUntilPeriod;
-      recordJournal(S,`Your prescription for ${c.label||c.id} ran out and was not refilled. The condition is unmanaged again.`,'health');
-    }
-  }
   const cObj = getCountry(S.country);
 
   /* Aging: yearly health decline from 50, SLOWED by fitness (mortality

@@ -115,18 +115,6 @@ export function checkCanCrossBorder(S) {
   return { ok: true };
 }
 
-/* A deportation ban is a record with consequences, not a comment: it was
-   written on a failed appeal and read nowhere, so a banned player could
-   re-apply to the same country the next month through any route. */
-export function entryBanUntil(S, destCountry) {
-  const until = S.legal?.entryBans?.[destCountry];
-  return until != null && S.year < until ? until : null;
-}
-function entryBanRefusal(S, destCountry) {
-  const until = entryBanUntil(S, destCountry);
-  return until ? { ok: false, msg: `Entry ban: ${countryNameInSentence(destCountry)} will not admit you until ${until}.` } : null;
-}
-
 /* ============================================================================
    ONE VISA STATE MACHINE (D6/D7/D8): transitionResidency is the ONLY function
    allowed to assign `S.legal.residency.kind`. Every route — work, study,
@@ -644,7 +632,6 @@ function finishStudyAbroad(S,q){
   recordJournal(S,`Started overseas ${q.level} study at ${q.uniName}. International tuition funded via ${q.funding}; no living stipend. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
 }
 export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
-  const ban=entryBanRefusal(S,destCountry);if(ban)return ban;
   const q=studyAbroadQuote(S,destCountry,{...opts,majorId});
   if(!q.ok)return {ok:false,msg:q.reason};
   const border=checkCanCrossBorder(S);if(!border.ok)return {ok:false,msg:border.reason};
@@ -670,7 +657,6 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
   const border = checkCanCrossBorder(S);
   if (!border.ok) return { ok: false, msg: border.reason };
   if (!['sau', 'uae'].includes(destCountry)) return { ok: false, msg: 'Invalid Gulf destination.' };
-  const ban = entryBanRefusal(S, destCountry); if (ban) return ban;
   if (destCountry === S.country) return { ok: false, msg: 'You are already in this country.' };
 
   const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
@@ -813,7 +799,6 @@ export function applyDirectSkilledVisa(S, destCountry) {
   if (['sau', 'uae'].includes(destCountry)) {
     return applyGulfWorkChannel(S, destCountry, 'direct_portal');
   }
-  const ban = entryBanRefusal(S, destCountry); if (ban) return ban;
   if (!SKILLED_MIGRATION_RULES[destCountry]) return { ok: false, msg: 'No skilled route is recorded for that destination.' };
 
   if (S.education.degrees.length === 0 || (S.career.yearsExperience || 0) < 2) {
@@ -927,7 +912,6 @@ export function applyDirectSkilledVisa(S, destCountry) {
 
 /* 4. DIRECT SAUDI IQAMA MUMAYAZA (800k / 100k SAR) & UAE 2M AED INVESTOR GOLDEN VISA */
 export function premiumResidencyQuote(S,destCountry=S.country,tier='permanent'){
- if(entryBanUntil(S,destCountry))return{ok:false,msg:`Entry ban: ${countryNameInSentence(destCountry)} will not admit you until ${entryBanUntil(S,destCountry)}.`};
  if(S.year<2019||!['sau','uae'].includes(destCountry)||!['annual','permanent'].includes(tier))return{ok:false,msg:'This residency route is not open to you.'};
  if(S.legal.citizenships.includes(destCountry)||S.legal.residency.kind==='golden_visa'&&S.country===destCountry)return{ok:false,msg:'Already holds this status.'};
  const fee=destCountry==='sau'?Math.round(convertCurrency(eraLocalCost(tier==='annual'?100000:800000,'sau',S.year),'sau',S.country,S.year)):Math.round(convertCurrency(1250,'usa',S.country,S.year));
@@ -1007,16 +991,6 @@ export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent'
 }
 
 export function sponsorFamilyReunification(S) {
-  /* Sponsoring a spouse needs a status that can sponsor: an undocumented,
-     grace-period, student or post-study resident could previously reunite
-     the household instantly for one fee, for ever. */
-  if (!S.legal.citizenships.includes(S.country)
-      && !['permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa'].includes(S.legal.residency.kind)) {
-    return { ok: false, msg: 'Your current status cannot sponsor family residence. Secure work, permanent or golden residence first.' };
-  }
-  if (S.legal.residency.country && S.legal.residency.country !== S.country && !S.legal.citizenships.includes(S.country)) {
-    return { ok: false, msg: 'Your residence record is for another country, so it cannot sponsor family here.' };
-  }
   if (S.relations.spouseIds.length === 0) return { ok: false, msg: 'You have no spouse living abroad.' };
   const abroadSpouses = S.relations.spouseIds.map(id => S.people[id]).filter(sp => sp && sp.alive && sp.residenceCountry !== S.country);
   if (!abroadSpouses.length) return { ok: false, msg: 'Your household already lives with you.' };
@@ -1283,7 +1257,7 @@ export const CONSULAR_TOURIST_VISAS = [
    Egyptian applicant in 1997 ran two years, not ten; Schengen ran one. Japan's tourist eVisa is a 2023 product, so before
    it the same desk issues a paper visa with the same vetting. */
 const VISA_ERA = {
-  schengen_c: { fee: { before: 2001, cur: 'usa', amount: 40, game: true }, validYears: { before: 2001, value: 1 }, rule: { before: 1995, code: 'National immigration law' }, label: { before: 1995, value: 'National Visitor Visa (pre-Schengen)' } },
+  schengen_c: { fee: { before: 2001, cur: 'usa', amount: 40, game: true }, validYears: { before: 2001, value: 1 }, rule: { before: 2001, code: 'Schengen Convention Art. 5' }, label: { before: 2001, value: 'Schengen Short-Stay Visa' } },
   us_b1b2:    { fee: { before: 2002, cur: 'usa', amount: 45 }, validYears: { before: 2003, value: 2 }, label: { before: 2003, value: 'USA B1/B2 Visitor Visa' } },
   uk_visitor: { fee: { before: 2002, cur: 'gbr', amount: 33 }, validYears: { before: 2002, value: 1 }, rule: { before: 2002, code: 'HC 395 para 41' }, label: { before: 2002, value: 'UK Visitor Visa' } },
   can_trv:    { fee: { before: 2002, cur: 'can', amount: 75, game: true }, validYears: { before: 2002, value: 1 }, label: { before: 2002, value: 'Canada Visitor Visa' } },
@@ -1460,8 +1434,6 @@ export function applyConsularTouristVisa(S, visaId) {
 
   const border = checkCanCrossBorder(S);
   if (!border.ok) return { ok: false, msg: border.reason };
-  const era = consularVisaFor(spec, S.year);
-  for (const dest of spec.covers) { const ban = entryBanRefusal(S, dest); if (ban) return ban; }
   if (S.legal.criminalRecord) {
     return { ok: false, msg: `Refused (${era.ruleCode}): Criminal record inadmissibility.` };
   }
@@ -1473,6 +1445,7 @@ export function applyConsularTouristVisa(S, visaId) {
 
   /* v670 - the year's fee, in the year's currency: a 1997 US application is $45 and a 1997 UK visit visa is GBP 33, not the
      2026 sheet. If the fee currency has no rate in this year the engine falls back to the dollar figure rather than inventing one. */
+  const era = consularVisaFor(spec, S.year);
   let feeLocal;
   try { feeLocal = Math.round(convertCurrency(era.feeAmount, era.feeCur, S.country, S.year)); }
   catch (e) { feeLocal = Math.round(convertCurrency(era.feeAmount, 'usa', S.country, S.year)); }

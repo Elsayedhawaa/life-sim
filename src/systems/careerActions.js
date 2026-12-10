@@ -1,5 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
-import{careerHours,partTimeJob,firmYearsService}from'./careerSchedule.js';
+import{careerHours,partTimeJob}from'./careerSchedule.js';
 /* ============================================================================
    World Life 2.0 — Career actions (v2.8 §3)
    Everything the player DOES inside a job: pace, stepping up, training,
@@ -80,16 +80,15 @@ export function ensureJobActionState(S) {
 }
 
 export function yearsService(S) {
-  /* Firm tenure, not months in the current seat: a promotion resets
-     monthsInRole, and notice/severance/vacation rights must not reset with it. */
-  return firmYearsService(S?.career?.job);
+  const job = S?.career?.job;
+  if (!job) return 0;
+  return Math.floor((job.monthsInRole || 0) / 12);
 }
 
 export function bossOf(S) {
   const job = S?.career?.job;
   if (!job || !job.bossId) return null;
-  const boss = S.people[job.bossId];
-  return boss?.alive ? boss : null; /* a dead manager rates nobody */
+  return S.people[job.bossId] || null;
 }
 
 export function colleaguesOf(S) {
@@ -219,12 +218,6 @@ export function takeOnWork(S, kind) {
   if (!def) return { ok: false, msg: 'Unknown assignment.' };
   const job = S.career.job;
   const st = ensureJobActionState(S);
-  /* Mentoring or covering needs a person on the record: no colleague, no
-     reward for helping nobody. Checked before the cooldown is spent. */
-  const junior = kind === 'mentor' ? colleaguesOf(S).filter(c => c.age < S.player.age).sort((a, b) => a.age - b.age)[0] : null;
-  if (kind === 'mentor' && !junior) return { ok: false, msg: 'No junior colleague is on record at this employer to mentor.' };
-  const coverFor = kind === 'cover_shift' ? colleaguesOf(S)[0] : null;
-  if (kind === 'cover_shift' && !coverFor) return { ok: false, msg: 'No colleague is on record at this employer whose shift you could cover.' };
   const cdKey = `takeon_${kind}`;
   if (S.cooldowns[cdKey] && S.turn < S.cooldowns[cdKey]) {
     return { ok: false, msg: 'You only just did that, give it a few months before volunteering again.' };
@@ -268,6 +261,7 @@ export function takeOnWork(S, kind) {
     /* v2.15 W2 — mentoring a junior is the fastest way the team warms to you. */
     if (job.performanceParts) job.performanceParts.teamwork = clamp(job.performanceParts.teamwork + 2, 0, 100);
     st.steppedUp.push({ kind, label: def.label, year: S.year, month: S.month });
+    const junior = colleaguesOf(S)[0];
     if (junior) rememberDeed(S, junior, 'mentored', 'You mentored them when they were struggling.', { affection: 6, respect: 4, trust: 4 });
     if (boss) rememberDeed(S, boss, 'stepped_up', 'You mentored a junior colleague.', { respect: 3 });
     recordJournal(S, `Started mentoring a junior colleague at ${job.employer}.`, 'career');
@@ -280,7 +274,7 @@ export function takeOnWork(S, kind) {
   /* v2.15 W2 — covering a shift is the fastest way the team warms to you. */
   if (job.performanceParts) job.performanceParts.teamwork = clamp(job.performanceParts.teamwork + 2, 0, 100);
   st.steppedUp.push({ kind, label: def.label, year: S.year, month: S.month });
-  const colleague = coverFor;
+  const colleague = colleaguesOf(S)[0];
   if (colleague) rememberDeed(S, colleague, 'covered_shift', 'You covered their shift when they needed it.', { affection: 5, trust: 8 });
   recordJournal(S, `Covered a colleague’s shift at ${job.employer}.`, 'career');
   return { ok: true, msg: 'Shift covered, performance +2, colleague trust +8, stress +3.' };
@@ -488,11 +482,10 @@ export function askForMore(S, kind) {
   if (!def) return { ok: false, msg: 'Unknown request.' };
   const job = S.career.job;
   const st = ensureJobActionState(S);
-  st.lastAskTurn = st.lastAskTurn || {};
-  if (st.lastAskTurn[kind] != null && S.turn - st.lastAskTurn[kind] < 12) {
-    return { ok: false, msg: 'You already asked about that within the last year. Asking again now would only annoy your manager.' };
+  if (st.lastAskYear[kind] === S.year) {
+    return { ok: false, msg: 'You already asked about that this year. Asking again now would only annoy your manager.' };
   }
-  st.lastAskTurn[kind] = S.turn;
+  st.lastAskYear[kind] = S.year;
   const { boss, bossRespect, score } = bossScore(S);
   const bossName = boss ? boss.firstName : 'Management';
 
@@ -503,15 +496,7 @@ export function askForMore(S, kind) {
   };
 
   if (kind === 'shift') {
-    /* A better shift only exists where the job's own roster has nights or
-       rotating shifts, and the grant is recorded on the job so the contract
-       card reads the same roster. Daytime work has nothing to move from. */
-    const contract = getJobContract(S);
-    if (job.shiftPreference === 'daytime' || !/night|rotating|shift work|roster/i.test(contract?.shift || '')) {
-      return { ok: false, msg: `Your roster at ${job.employer} is already daytime (${contract?.shift || 'daytime hours'}). There is no night shift to move off.` };
-    }
     if (score >= 60 && chance(S, 0.45 + score / 200)) {
-      job.shiftPreference = 'daytime';
       S.player.vitals.stress = clamp(S.player.vitals.stress - 3);
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 3);
       if (boss) rememberDeed(S, boss, 'ask_granted', 'You asked for a better shift and they arranged it.', { affection: 3 });
@@ -852,9 +837,8 @@ function decidePromotion(S, approach) {
   /* v2.15 W2 — a mentor's word in the room (+12) and a rival for the
      same seat (−10 if they are ahead of you, +5 if you are ahead).
      promotionScoreParts in careerMarket.js mirrors this sum exactly. */
-  const atThisFirm = pid => { const p = pid && S.people[pid]; if (!p?.alive) return false; if (p.career?.employer) return p.career.employer === job.employer; return (S.relations.colleagueIds || []).includes(pid); };
-  const mentorBonus = atThisFirm(S.career.market?.mentor?.personId) ? 12 : 0;
-  const rivalRec = atThisFirm(S.career.market?.rival?.personId) ? S.career.market.rival : null;
+  const mentorBonus = S.career.market?.mentor ? 12 : 0;
+  const rivalRec = S.career.market?.rival;
   const rivalTerm = !rivalRec ? 0 : (rivalRec.performance ?? 0) > job.performance ? -10 : 5;
   const rivalPerson = rivalRec ? S.people[rivalRec.personId] : null;
   const score = job.performance + (boss ? boss.rel.respect : 60) + steppedUp * 3 + refBonus + mentorBonus + rivalTerm + randInt(S, 0, 20);
@@ -911,9 +895,6 @@ export function peopleAtWork(S, action, personId) {
   const st = ensureJobActionState(S);
 
   if (action === 'praise') {
-    const cdKey = `praise_${person.id}`;
-    if (S.cooldowns[cdKey] && S.turn < S.cooldowns[cdKey]) return { ok: false, msg: `You praised ${person.firstName} only recently. Praise every week reads as flattery, not regard.` };
-    S.cooldowns[cdKey] = S.turn + 3;
     rememberDeed(S, person, 'praised', `You praised ${person.firstName} in front of the team.`, { affection: 5, respect: 3 });
     if (isBoss) recordJournal(S, `You told ${person.firstName}, your manager, that their leadership this quarter was genuinely good. They remembered it.`, 'career');
     else recordJournal(S, `You praised ${person.firstName} in front of the team.`, 'career');
@@ -934,7 +915,6 @@ export function peopleAtWork(S, action, personId) {
   }
 
   if (action === 'ask_reference') {
-    if (st.reference?.fromId === person.id) return { ok: false, msg: `${person.firstName} has already agreed to write your reference.` };
     if (person.rel.respect < 65 || person.rel.trust < 60) {
       const missing = [];
       if (person.rel.respect < 65) missing.push(`their respect for you is ${Math.round(person.rel.respect)}% (needs 65%)`);
@@ -948,9 +928,6 @@ export function peopleAtWork(S, action, personId) {
   }
 
   if (action === 'argue') {
-    const cdKey = `argue_${person.id}`;
-    if (S.cooldowns[cdKey] && S.turn < S.cooldowns[cdKey]) return { ok: false, msg: `You and ${person.firstName} already had it out recently. Another row now helps nobody.` };
-    S.cooldowns[cdKey] = S.turn + 3;
     rememberDeed(S, person, 'argued', `You argued with ${person.firstName} at work.`, { affection: -8, respect: -5, resentment: 10 });
     recordJournal(S, `You argued with ${person.firstName} at ${job.employer}, voices raised, in front of people. It reached the rest of the team.`, 'career');
     if (isBoss) {

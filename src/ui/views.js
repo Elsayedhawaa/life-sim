@@ -1081,6 +1081,11 @@ export function renderLifeTabHtml(S, uiState = {}) {
             <span class="muted"> · ${activityCostLocal(S, a) > 0 ? esc(formatMoney(activityCostLocal(S, a), S.country)) : 'Free'}</span>
           </button>
         `).join('')}
+        ${(zakat.eligible && S.credentials.zakatLastYearPaid !== S.year) ? `
+          <button type="button" class="btn btn-primary btn-sm" data-action="pay-zakat">
+            Pay 2.5% Zakat (${esc(formatMoney(zakat.due, S.country, true))})
+          </button>
+        ` : ''}
       </div>
       <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line-soft);display:flex;flex-wrap:wrap;gap:6px;align-items:center">
         <span class="hud-pill">People skills <strong>${Math.round(S.skills?.charisma || 30)}</strong></span>
@@ -1431,7 +1436,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
       <p class="muted ui-note-xs">Read from your recorded history only. What happened, not a judgement of your life.</p>
     </div>`;
   })() : '';
-  return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${renderStakesDashboardHtml(S)}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${trajectoryHtml}${S.gameOver ? '' : renderChapterShelfHtml(S, chapter)}${journalHtml}`;
+  return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${S.gameOver ? '' : renderChapterShelfHtml(S, chapter)}${journalHtml}`;
 }
 
 /* v2.13 Worker 1 — Progress panel. Shows the level, the XP progress to
@@ -1454,16 +1459,22 @@ function renderProgressPanelHtml(S) {
      (main.js hooks: every action, advance, fast-forward, scene choice);
      this panel only reads it via getProgress(). */
   const prog = getProgress(S);
+  const score = computeLiveLegacyScore(S);
   const barPct = prog.total > 0 ? Math.round(100 * prog.earned.length / prog.total) : 0;
   return `
-    <details class="card">
-      <summary><strong>Milestones (${prog.earned.length} of ${prog.total})</strong></summary>
+    <div class="card card-elevated">
+      <div class="section-head">
+        <h3>${icon('life', 17)} Your Progress</h3>
+        <span class="ui-pill mono">Legacy Score: ${score}/100</span>
+      </div>
+      <div class="ui-note ui-mb-1"><strong>${prog.earned.length} of ${prog.total} milestones earned</strong></div>
       <div class="ui-progress"><div class="ui-progress-fill" style="width:${barPct}%"></div></div>
       ${prog.next ? `
         <div class="ui-note ui-mb-2"><strong>Next milestone: ${esc(prog.next.label)}</strong>${milestoneDescRestatesLabel(prog.next.label, prog.next.desc) ? '' : `, ${esc(prog.next.desc)}`}</div>
       ` : `
         <div class="ui-note ui-mb-2"><strong>Every milestone earned.</strong></div>
       `}
+      <div class="ui-note ui-mb-1"><strong>Milestones earned (${prog.earned.length}/${prog.total}):</strong></div>
       ${prog.earned.length === 0 ? `
         <div class="muted ui-note-sm ui-mb-2">No milestones earned yet. Your first job, first home or first finished goal will be the first.</div>
       ` : prog.earned.map(a => `
@@ -1474,7 +1485,8 @@ function renderProgressPanelHtml(S) {
              goals card owns the reasons now; this panel keeps the live
              score in its header and points up, instead of repeating
              the whole list. */''}
-    </details>
+
+    </div>
   `;
 }
 
@@ -1490,7 +1502,7 @@ function renderStakesDashboardHtml(S) {
   return `
     <div class="card card-elevated">
       <div class="section-head">
-        <h3>${icon('life', 17)} At risk now</h3>
+        <h3>${icon('life', 17)} What Is At Stake Right Now</h3>
         <span class="muted mono">${stakes.length === 0 ? 'Nothing at risk' : `${stakes.length} stake${stakes.length > 1 ? 's' : ''}`}</span>
       </div>
       ${stakes.length === 0 ? `
@@ -1544,6 +1556,7 @@ function renderGoalsCardHtml(S) {
         <h3>${icon('life', 17)} Life Goals (${doneCount}/${S.goals.length} done)</h3>
         <span class="hud-pill mono">Legacy Score: ${score}/100</span>
       </div>
+      <div class="muted ui-note-sm ui-mb-2">Your goals, tracked live, and your Legacy Score as it stands today, not only at the end of your life.</div>
       ${S.goals.some(g => g.label === amb.label) ? '' : `<div style="margin-bottom:10px;padding:10px 12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413">
         <div class="ui-note"><strong>Your ambition: ${esc(amb.label)}</strong>, ${amb.state === 'achieved' ? 'Achieved' : amb.state === 'failed' ? 'Ended' : 'In progress'} (${amb.pct}%)</div>
         <div class="ui-note-sm ui-ink-2">${esc(amb.reason)}</div>
@@ -2113,6 +2126,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
   return `
     ${renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'circle'), `${getCountry(S.country).name} · People`)}
     ${nav}
+    ${renderPortraitWallHtml(S, livingPeople)}
     ${/* v452 PEOPLE ROWS CARDING (design call, mine, disclosed): the rows used to sit inside one big elevated
          card, so every person card was a card inside a card with a near-identical fill, and the list read as
          flat rows divided by hairlines rather than as separate people. The wrapper is now a plain section: the
@@ -2124,14 +2138,13 @@ export function renderPeopleTabHtml(S, uiState = {}) {
       </div>
       ${/* v2.15 W3, the social-energy budget, stated on the screen. */ renderSocialEnergyHtml(S)}
       ${livingPeople.filter(p=>p.role!=='spouse'&&p.mind?.pending).map(p=>`<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('')}
-      <div class="npc-grid">
-        ${personCards.join('')}
-      </div>
       ${renderFamilyLedgerCardHtml(S)}
       ${renderTenantsCardHtml(S)}
       ${renderFormerTenantsHtml(S)}
-      ${renderPortraitWallHtml(S, livingPeople)}
       ${renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' })}
+      <div class="npc-grid">
+        ${personCards.join('')}
+      </div>
     </section>
     ${renderMemorialGardenHtml(S, departedAll)}
   `;
@@ -5577,10 +5590,10 @@ export function renderFinanceTabHtml(S, uiState = {}) {
   const sub = uiState.finSub || 'cashflow';
   const nav = renderSubtabs('finance', [
     { id: 'cashflow', label: ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Cashflow & Zakat' : 'Cashflow' },
-    { id: 'banks', label: 'Banks & loans' },
-    { id: 'cards', label: `${bnplExists(S) ? 'Cards & instalments' : 'Credit cards'} (${S.creditCards.length})` },
+    { id: 'banks', label: 'Banks, deposits and loans' },
+    { id: 'cards', label: `${bnplExists(S) ? 'Credit cards and instalments' : 'Credit Cards'} (${S.creditCards.length})` },
     /* v2.28 GAME DESIGN (mine, unsourced): Hawala wording only in Arab markets */
-    { id: 'markets', label: 'Gold & investments' }
+    { id: 'markets', label: isArabMarket(S.country) ? 'Gold, stocks & hawala' : 'Gold, stocks & remittances' }
   ], sub);
 
   const cObj = getCountry(S.country);
@@ -7526,9 +7539,9 @@ export function renderWorldTabHtml(S, uiState = {}) {
   const isMinorW = (S.player?.age ?? 0) < 18; /* migration routes are adult decisions */
   const sub = isMinorW ? 'passports' : (uiState.worldSub || 'passports');
   const nav = isMinorW ? '' : renderSubtabs('world', [
-    { id: 'passports', label: 'Passports & status' },
-    { id: 'gulf', label: 'Work in the Gulf' },
-    { id: 'global', label: 'Study & move abroad' },
+    { id: 'passports', label: 'Passports & Legal Status' },
+    { id: 'gulf', label: 'Gulf Kafala Work Visas' },
+    { id: 'global', label: 'Study & Consular Visas' },
     { id: 'legal', label: 'Courts & the law' }
   ], sub);
 
