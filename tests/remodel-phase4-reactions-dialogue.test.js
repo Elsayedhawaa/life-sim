@@ -79,10 +79,18 @@ assert.equal(new Set(Object.values(lines)).size, 3, 'trait changes the line');
 {
   const dir = new URL('../src/data/', import.meta.url);
   let count = 0;
+  let all = '';
   for (const f of fs.readdirSync(dir).filter(f => /^events.*\.js$/.test(f))) {
-    count += (fs.readFileSync(new URL(f, dir), 'utf8').match(/id: '/g) || []).length;
+    const text = fs.readFileSync(new URL(f, dir), 'utf8');
+    all += text;
+    count += (text.match(/id: '/g) || []).length;
   }
-  assert.equal(count, 595, `event card ids unchanged (got ${count})`);
+  /* Three filler cards cut by ruling, named so the next deletion must say which:
+     ev_life_mosquito_night, ev_life_stained_shirt, ev_life_wrong_parcel. */
+  for (const cut of ['ev_life_mosquito_night', 'ev_life_stained_shirt', 'ev_life_wrong_parcel']) {
+    assert.ok(!all.includes(`id: '${cut}'`), `cut card ${cut} is absent`);
+  }
+  assert.equal(count, 592, `event card ids unchanged (got ${count})`);
 }
 
 console.log(`reaction patterns: ${REACTION_PATTERN_COUNT} (was about 10 dialogue templates + 5 advice lines)`);
