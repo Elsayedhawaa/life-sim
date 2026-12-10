@@ -6,7 +6,13 @@ const { renderLifeTabHtml } = await import('../src/ui/views.js');
 const S = createNewLifeState({ country: 'egy', seed: 9, birthYear: 1970, familyTier: 'middle', gender: 'm' }); ensureExtendedState(S);
 S.year = 2000; S.month = 5; S.player.age = 30;
 const html = renderLifeTabHtml(S, {});
-assert.ok(!html.includes('Your Progress'), 'the old Progress panel no longer renders');
+const m = html.match(/Next milestone: ([^<]*)<\/strong>([^<]*)</);
+assert.ok(m, 'the Progress panel names a next milestone');
+const label = m[1].replace(/&amp;/g, '&');
+const desc = m[2].trim().replace(/^\(\+\d+ XP\),?\s*/, '');
+const stem = w => w.toLowerCase().slice(0, 5);
+const dw = (desc.match(/[A-Za-z]+/g) || []).map(stem);
+assert.ok(!desc || !label.match(/[A-Za-z]+/g).every(w => dw.includes(stem(w))), 'the description is not the label again: "' + label + '" / "' + desc + '"');
 /* the rule itself */
 const v = await import('../src/ui/views.js');
 if (v.milestoneDescRestatesLabel) {
