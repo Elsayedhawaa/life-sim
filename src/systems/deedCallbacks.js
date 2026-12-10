@@ -26,8 +26,8 @@ export function buildDeedCallbacks(S) {
   if (awardName && monthsSince(S, award.year, 1) >= 12
       && !((S.sceneCounts || {})['ev_back_uni_scholarship_later'] >= 1)) {
     out.push(['cb_scholarship', () => scene('cb_scholarship',
-      'The Scholarship Office Checks In',
-      `A year after you won the ${awardName}, the office checks in: your grades, your plans, and whether you would speak to the next year's applicants. They want your story.`,
+      'A Year After the Award',
+      `The ${awardName} office writes a year on and asks whether you would speak to the next applicants about how you won it.`,
       [ack('Speak to the new applicants', `You spoke to the new ${awardName} applicants about winning yours, and what it changed.`),
        ack('Decline, you are too busy', 'You declined to speak to the new scholarship applicants. You were too busy.')])]);
   }
@@ -38,20 +38,24 @@ export function buildDeedCallbacks(S) {
     const where = biz.city ? ` in ${biz.city}` : '';
     out.push(['cb_business_opened', () => scene('cb_business_opened',
       'A Year Open',
-      `${biz.name}${where} has been open a year. A regular from the first weeks asks whether you will take on a job for her family.`,
-      [ack('Take the job', `You took on the family job a first regular of ${biz.name} asked for.`),
-       ack('Turn it down', `You turned down the family job a first regular of ${biz.name} asked for.`)])]);
+      `${biz.name}${where} has been open a year. The supplier who took your first order writes to ask whether the year treated you well.`,
+      [ack('Write back', `You wrote back to the supplier who took the first order for ${biz.name}.`),
+       ack('Leave it unanswered', `You left the first supplier of ${biz.name} unanswered.`)])]);
   }
 
   /* 3. Parent helped: the parent's rel.memories, kind helped_money. */
-  for (const pid of [S.relations?.fatherId, S.relations?.motherId]) {
+  for (const [pid, role] of [[S.relations?.fatherId, 'father'], [S.relations?.motherId, 'mother']]) {
     const parent = pid && S.people?.[pid];
     if (!parent || !parent.alive) continue;
     const mem = getMemories(parent).find(m => m.kind === 'helped_money' && m.year && m.summary);
     if (!mem || monthsSince(S, mem.year, mem.month) < 12) continue;
+    const deed = mem.summary.trim().replace(/\.+$/, '');
+    const deedLower = deed.charAt(0).toLowerCase() + deed.slice(1);
+    const self = role === 'father' ? 'himself' : 'herself';
+    const pron = role === 'father' ? 'he' : 'she';
     out.push(['cb_parent_helped', () => scene('cb_parent_helped',
       `${parent.firstName} Has Not Forgotten`,
-      `${parent.firstName} brings it up a year on: ${mem.summary} ${parent.firstName} asks you to come to dinner this week.`,
+      `Your ${role} brings it up ${self}, a year on: ${deedLower}, and ${pron} has not forgotten it.`,
       [ack('Go to dinner', `You went to dinner at ${parent.firstName}'s place.`),
        ack('Call instead', `You called ${parent.firstName} instead of going to dinner.`)])]);
     break;
@@ -61,14 +65,15 @@ export function buildDeedCallbacks(S) {
      name and sex from the child's own record. */
   const child = (S.relations?.childIds || []).map(id => S.people?.[id])
     .find(p => p && p.alive && p.firstName && p.birthYear
-      && monthsSince(S, p.birthYear, p.birthMonth) >= 12);
+      && (p.birthMonth ? monthsSince(S, p.birthYear, p.birthMonth) === 12
+                        : Number(S.year) - Number(p.birthYear) === 1));
   if (child) {
     const noun = child.gender === 'm' ? 'son' : child.gender === 'f' ? 'daughter' : 'child';
-    const years = Math.floor(monthsSince(S, child.birthYear, child.birthMonth) / 12);
+    const years = 1;
     out.push(['cb_child_born', () => scene('cb_child_born',
       `${child.firstName} Turns ${years}`,
       `Your ${noun} ${child.firstName} is ${years} this month. The year since ${noun === 'son' ? 'he' : noun === 'daughter' ? 'she' : 'they'} arrived has gone faster than you expected.`,
-      [ack('Mark the day together', `You marked ${child.firstName}'s ${years}th birthday together.`),
+      [ack('Mark the day together', `You marked ${child.firstName}'s first birthday together.`),
        ack('Let the day pass quietly', `${child.firstName}'s birthday passed quietly this year.`)])]);
   }
 
@@ -84,7 +89,7 @@ export function buildDeedCallbacks(S) {
        ack('Leave it to the other owners', 'You left the roof letter to the other owners.')])]);
   }
 
-  return out;
+  return out.filter(([key]) => !((S.sceneCounts || {})[key] >= 1));
 }
 
 export function collectDeedCallbacks(S, addOnce) {

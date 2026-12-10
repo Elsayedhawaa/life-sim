@@ -38,7 +38,7 @@ assert.deepEqual(buildDeedCallbacks(base()), [], 'empty fields fire nothing');
   S.relations.fatherId = 'dad';
   S.people.dad = { firstName: 'Samir', alive: true, rel: { memories: [
     { kind: 'helped_money', year: 2025, month: 3, summary: 'You paid for his treatment after the accident.' }] } };
-  assert.match(texts(S).cb_parent_helped, /You paid for his treatment after the accident\./);
+  assert.equal(texts(S).cb_parent_helped, 'Your father brings it up himself, a year on: you paid for his treatment after the accident, and he has not forgotten it.');
 }
 
 /* Child: son reads as a son, daughter as a daughter, from the child's record. */
@@ -57,6 +57,39 @@ for (const [gender, noun] of [['m', 'son'], ['f', 'daughter']]) {
   S.housing.properties = [{ name: 'Flat', boughtYear: 2024, boughtMonth: 1 }];
   assert.equal(texts(S).cb_home_taken,
     "The building's management writes about the roof, and asks when the block was built.");
+}
+
+/* Child: first birthday only, never a three-year-old. */
+{
+  const S = base();
+  S.relations.childIds = ['kid'];
+  S.people.kid = { firstName: 'Karim', alive: true, gender: 'm', birthYear: 2023, birthMonth: 6 };
+  assert.equal(texts(S).cb_child_born, undefined, 'age 3: silent');
+}
+
+/* Once in a life: a callback already shown never arrives again. */
+{
+  const S = base();
+  S.career.businesses = [{ name: 'Nile Cafe', city: 'Nasr City', foundedYear: 2025, foundedMonth: 5 }];
+  assert.ok(texts(S).cb_business_opened);
+  S.sceneCounts = { cb_business_opened: 1 };
+  assert.equal(texts(S).cb_business_opened, undefined, 'already shown: no second arrival');
+}
+
+/* Two different records produce two different lines, not a name swap. */
+{
+  const mk = (summary) => {
+    const S = base();
+    S.relations.fatherId = 'dad';
+    S.people.dad = { firstName: 'Samir', alive: true, rel: { memories: [
+      { kind: 'helped_money', year: 2025, month: 3, summary }] } };
+    return texts(S).cb_parent_helped;
+  };
+  const a = mk('You paid for his treatment after the accident.');
+  const b = mk('You covered his rent for three months when work dried up.');
+  assert.notEqual(a, b);
+  assert.match(a, /treatment after the accident/);
+  assert.match(b, /rent for three months/);
 }
 
 console.log('deed callbacks ok');
