@@ -77,7 +77,7 @@ import { lastSettledNet } from './settledMonths.js'; /* v624 - the last settled 
    ========================================================================== */
 
 import { rand, clamp, hashSeed } from '../core/rng.js';
-import { nextId, recordJournal, walletMove, recordLedgerEntry, ensureExtendedState, queueScene } from '../core/schema.js';
+import { nextId, recordJournal, recordJournalCapped, walletMove, recordLedgerEntry, ensureExtendedState, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { monthsInBusiness, consecutiveProfitableMonths, averageStaffSkill, businessMonthIndex, settleBusinessExitDebt, ventureWageScale, ventureEraFactor } from './businessEngine.js';
@@ -785,6 +785,16 @@ export function killBusiness(S, biz, cause) {
    'slump-ongoing' } and writes the effect onto the P&L (revenue down,
    breakdown cost up).
    ------------------------------------------------------------------ */
+/* A SHOCK IS A RECORD, NOT A REFRAIN. A bad month and a slump are things that happen to a
+   business, and one that owns a shop for thirty years will meet several of them. Each one is
+   written with the year it belongs to, and the journal's own cap (recordJournalCapped) folds
+   the rest: the second notice says what has changed rather than printing the first again, and
+   a third does not print at all. Keyed per business and per kind, so a cafe's bad month and
+   its slump are counted apart, and two shops are counted apart. */
+function recordShockLine(S, biz, kind, variants) {
+  recordJournalCapped(S, `bizShock:${biz.id}:${kind}`, variants, 'money', 2);
+}
+
 export function applyMarketShock(S, biz, pl) {
   const priorSettledMonths = Math.max(0, (Array.isArray(biz.history) ? biz.history.length : 0) - 1);
   if (priorSettledMonths < 1) return { shock: 'none' };
@@ -804,14 +814,20 @@ export function applyMarketShock(S, biz, pl) {
       pl.breakdownCost = breakdown;
     }
     pl.marketShock = 'severe';
-    recordJournal(S, `A bad month at ${biz.name}: takings collapsed and something broke (${formatMoney(breakdown, S.country)} to fix). Bad months happen, but two or three in a row will eat the capital.`, 'money');
+    recordShockLine(S, biz, 'severe', [
+      `A bad month at ${biz.name} in ${S.year}: takings collapsed and something broke (${formatMoney(breakdown, S.country)} to fix). Bad months happen, but two or three in a row will eat the capital.`,
+      `Another bad month at ${biz.name} in ${S.year}: takings collapsed again and this repair bill is ${formatMoney(breakdown, S.country)}. Two of these and the capital starts to go.`
+    ]);
     return { shock: 'severe', breakdown };
   }
   if (r < SHOCK_SLUMP_CHANCE) {
     biz.marketSlumpMonths = SHOCK_SLUMP_MONTHS - 1; /* this month counts as the first of three */
     pl.revenue = Math.max(0, Math.round(pl.revenue * SHOCK_SLUMP_REV_MULT));
     pl.marketSlump = true;
-    recordJournal(S, `Trade has turned down for ${biz.name}, fewer customers coming in, and it looks like it will last a few months. A short slump is survivable; a long one eats the capital.`, 'money');
+    recordShockLine(S, biz, 'slump', [
+      `Trade has turned down for ${biz.name} in ${S.year}, fewer customers coming in, and it looks like it will last a few months. A short slump is survivable; a long one eats the capital.`,
+      `Trade has turned down again for ${biz.name} in ${S.year}, the second slump since it opened. Fewer customers, and this one is expected to run a few months too.`
+    ]);
     return { shock: 'slump', monthsLeft: Number(biz.marketSlumpMonths) };
   }
   return { shock: 'none' };
