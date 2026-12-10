@@ -47,6 +47,7 @@ export function askHasReason(ask) {
     && ask.text.includes(ask.want) && ask.basis !== 'parent-papers'
     && !/aged \d|is \d+ now|ageing parent/.test(ask.text + ' ' + ask.reason));
 }
+const summaryClause = s => { const c = String(s || '').trim().replace(/\.$/, ''); return c ? c[0].toLowerCase() + c.slice(1) : c; };
 function candidatesFor(S, p) {
   const mems = getMemories(p).filter(m => !m.familyInitiativeAnswered);
   const betrayals = mems.filter(m => BETRAYAL_MEMORY_KINDS.includes(m.kind));
@@ -65,14 +66,14 @@ function candidatesFor(S, p) {
   const sameCity = !p.city || !S.city || p.city === S.city;
   const out = [];
   for (const betrayal of betrayals) {
-    const want = BETRAYAL_WANT[betrayal.kind] || 'an apology';
+    const want = betrayal.kind === 'betrayed' ? 'an apology to ' + possessive + ' face' : (BETRAYAL_WANT[betrayal.kind] || 'an apology');
     out.push({ score: 1000 + resentment, basis: 'memory:' + betrayal.kind + ':' + betrayal.id, memoryId: betrayal.id, want, reason: betrayal.summary,
-      text: `${name}, ${who}, has not forgotten it: ${betrayal.summary} What ${name} wants is ${want}.` });
+      text: `${name}, ${who}, asks you for ${want}, after ${summaryClause(betrayal.summary)}.` });
   }
   for (const favour of favours) {
     const want = sameCity ? 'a visit this month' : 'a proper call this month';
     out.push({ score: 500, basis: 'memory:' + favour.kind + ':' + favour.id, memoryId: favour.id, want, reason: favour.summary,
-      text: `${name}, ${who}, still talks about it: ${favour.summary} ${name} wants ${want}.` });
+      text: `${name}, ${who}, asks you for ${want}, after ${summaryClause(favour.summary)}.` });
   }
   /* Money owed: a loan on the record where this person borrowed from the
      player and it is not settled (familyLoans shape), or a debt field. */
@@ -87,12 +88,12 @@ function candidatesFor(S, p) {
   if (resentment >= 40) {
     const want = 'an apology, and a proper sit-down talk';
     out.push({ score: 300 + resentment, basis: 'resentment', want, reason: 'resentment carried toward you',
-      text: `${name}, ${who}, has been carrying resentment toward you for a long time. What ${name} wants is ${want}.` });
+      text: `${name}, ${who}, asks you for ${want}, after carrying resentment toward you for a long time.` });
   }
   if (quiet >= 3) {
     const want = 'a call this week';
     out.push({ score: 200 + quiet, basis: 'quiet:' + quiet, want, reason: quiet + ' months since you last spoke',
-      text: `${name}, ${who}, points out that it has been ${quiet} months since you last spoke. ${name} wants ${want}.` });
+      text: `${name}, ${who}, asks you for ${want}, ${quiet} months since you last spoke.` });
   }
   /* Want sources from the record/state, enough distinct wants per person
      to fill a year without repeating inside the window. Each cites a
@@ -197,7 +198,9 @@ function candidatesFor(S, p) {
          suppressed above, so this retry can only happen once. */
       if (putOffs[c.personId + '|' + c.basis] === 1) {
         return { ...c, retry: true, score: c.score + 50,
-          text: `${name} asked before and was put off. ` + c.text };
+          text: c.text.startsWith(`${name}, ${who}, `)
+            ? `${name}, ${who}, asked before and was put off, and now ` + c.text.slice(`${name}, ${who}, `.length)
+            : c.text };
       }
       return c;
     });
