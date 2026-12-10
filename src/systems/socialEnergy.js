@@ -309,7 +309,7 @@ function buildDriftNoticeScene(S, p) {
         label: 'Not today. Keep the door open.',
         effect: st => {
           p.rel.driftState = 'noticed';
-          recordJournal(st, `You left the door open with ${p.fullName} in ${st.year}. You have not reconnected yet; you can call or visit from the People tab when you are ready.`, 'relationship');
+          recordDriftJournal(st, p, 'friend-door-open', `You left the door open with ${p.fullName} in ${st.year}. You have not reconnected yet; you can call or visit from the People tab when you are ready.`);
         }
       },
       {
@@ -468,7 +468,7 @@ export function driftWarnText(S, p, months) {
     `You and ${p.fullName} are drifting apart, ${cause}. You have not spoken in ${span}. A call or a visit would stop the drift.`,
     `You and ${p.fullName} are drifting apart, ${cause}. It has been ${span} since you last talked, and a short call would change that.`,
     `${p.firstName} has gone quiet, and you are drifting apart, ${cause}: ${span} without a word. A message now would still feel natural.`
-  ][variantIndex(S, p, 3)] + running + ` (${S.year})`;
+  ][variantIndex(S, p, 3)] + running;
 }
 export function driftNoticeText(S, p, months) {
   const span = quietSpan(months);
@@ -501,6 +501,19 @@ export function reconnectText(S, p, span) {
    warning. Now a 12-month silence on a never-warned friendship sets
    'drifting' and journals the warning; the notice fires only on a later
    tick, once the warning has had a full turn to be acted on. */
+/* Drift/door-open journal records are keyed by person and year in meta, and
+   capped at three per person per kind: w386 strips digits before counting,
+   so a year in the prose cannot make a recurrence a new record. */
+function recordDriftJournal(S, p, kind, text) {
+  const prior = (S.journal || []).filter(e => e.recordKind === kind && e.personId === p.id);
+  if (prior.some(e => e.recordYear === S.year) || prior.length >= 3) return false;
+  recordJournal(S, text, 'relationship', {
+    recordKind: kind, personId: p.id, recordYear: S.year,
+    recordKey: `${kind}:${p.id}:${S.year}`
+  });
+  return true;
+}
+
 export function tickFriendshipDrift(S) {
   if (!S || !S.people || !S.relations || !Array.isArray(S.relations.friendIds)) {
     return { warned: 0, noticed: 0 };
@@ -523,12 +536,12 @@ export function tickFriendshipDrift(S) {
          gets the warning now, not the notice. */
       if (state !== 'drifting' && state !== 'noticed') {
         p.rel.driftState = 'drifting';
-        recordJournal(S, driftWarnText(S, p, months), 'relationship');
+        recordDriftJournal(S, p, 'friend-drift-warn', driftWarnText(S, p, months));
         warned++;
       } else if (state !== 'noticed') {
         if (queueDriftNoticeScene(S, p)) {
           p.rel.driftState = 'noticed';
-          recordJournal(S, driftNoticeText(S, p, months), 'relationship');
+          recordDriftJournal(S, p, 'friend-drift-notice', driftNoticeText(S, p, months));
           noticed++;
         }
       } else {
@@ -537,7 +550,7 @@ export function tickFriendshipDrift(S) {
     } else if (months >= DRIFT_WARN_MONTHS) {
       if (state === 'none') {
         p.rel.driftState = 'drifting';
-        recordJournal(S, driftWarnText(S, p, months), 'relationship');
+        recordDriftJournal(S, p, 'friend-drift-warn', driftWarnText(S, p, months));
         warned++;
       }
       p.rel.affection = clamp(p.rel.affection - 3);

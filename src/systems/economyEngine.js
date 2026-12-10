@@ -525,6 +525,8 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     nativeValue: spec.nativeValue,
     valueInPlayerMoney: Math.round(convertCurrency(spec.nativeValue, spec.country, S.country, S.year)),
     valueYear: S.year, /* v518 - the year this home's money is in, so its value follows the house-price curve from here */
+    purchaseYear: opts.gift ? null : S.year, purchaseMonth: opts.gift ? null : S.month, /* stamped once at purchase; revaluation moves valueYear, never this */
+    boughtYear: opts.gift ? null : S.year, boughtMonth: opts.gift ? null : S.month,
     nativeMonthlyRent: spec.nativeMonthlyRent || 0,
     rentedOut: !(opts.moveIn !== false && spec.country === S.country),
     nativeInstallmentRemaining: plan ? plan.nativeRemaining : 0,
