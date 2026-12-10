@@ -2485,10 +2485,29 @@ export function personalLoanRate(S) {
   const rates = eraDepositRates(S.country, S.year);
   return Number((rates.cd1Yr + 0.055 + worldEventEffects(S, S.country).rateShift).toFixed(4));
 }
+/* THE CEILING IS THE BANK'S, AND IT LIVES WHERE THE LOAN IS BOOKED. The Borrow card
+   has quoted 18x the monthly rent basket (Express 3x, Standard 8x, Executive 18x)
+   for a while, but that figure was computed in the view: a loan booked from anywhere
+   else - an event, a script, a branch - had no ceiling at all. The same figure is
+   computed here, once, and bookLoanAtRate refuses anything above it. */
+export function personalLoanCeilingLocal(S) {
+  if (!S || !S.money) return 0;
+  const cObj = getCountry(S.country);
+  return Math.max(0, Math.round(eraLocalCost((cObj.monthlyBasket2026?.rentStandard || 0) * 18, S.country, S.year)));
+}
+export function personalLoanHeadroomLocal(S) {
+  const owed = (S?.money?.loans || []).reduce((a, l) => a + (Number(l.balance) || 0), 0);
+  return Math.max(0, personalLoanCeilingLocal(S) - owed);
+}
 function bookLoanAtRate(S, amount, years, annualRate, label) {
   const amt = Math.round(Number(amount));
   if (!Number.isFinite(amt)||amt<=0||amt>Number.MAX_SAFE_INTEGER)return{ok:false,msg:'Invalid finite loan amount.'};
   if(!Number.isInteger(years)||years<1||years>30)return{ok:false,msg:'Choose a whole term from1to30years.'};
+  /* THE CEILING HOLDS WHEREVER THE LOAN IS BOOKED. Above it the bank says no, in the
+     player's own money, and names the most it will lend and what is already owed. */
+  const headroom = personalLoanHeadroomLocal(S);
+  const ceiling = personalLoanCeilingLocal(S);
+  if (amt > headroom) return { ok: false, msg: `The bank will lend at most ${formatMoney(headroom, S.country)} on top of what you already owe (ceiling ${formatMoney(ceiling, S.country)}).` };
   const months = years * 12;
   const monthlyPayment = loanMonthlyPayment(amt, annualRate, years);
 

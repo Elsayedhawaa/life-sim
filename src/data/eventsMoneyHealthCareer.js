@@ -13,7 +13,7 @@ import{bookNarrativeLoan,narrativeLoanQuote,payNarrativeLoan}from'../systems/nar
 import {topUpPrivatePension} from '../systems/careerMarket.js';
 import {computeZakatDueLocal,payAnnualZakat,investInMarketAsset,sendInternationalRemittance,remittanceQuote,householdStaffQuote,hireHouseholdStaff,showroomCarQuote,buyShowroomCar,tripCostLocal,tripExecutionQuote,takeVacationOrPilgrimage} from '../systems/completeLifeSystems.js';
 import {GLOBAL_MARKET_ASSETS, marketAssetName, marketAssetsFor} from './megaFinanceAndMarkets.js';
-import {depositToSavings,withdrawFromSavings,personalLoanGates,takePersonalLoan,sellGold21k,buyBankCertificate} from '../systems/economyEngine.js';
+import {depositToSavings,withdrawFromSavings,personalLoanGates,personalLoanHeadroomLocal,takePersonalLoan,sellGold21k,buyBankCertificate} from '../systems/economyEngine.js';
 import {recordCivilLoss} from '../systems/civilClaims.js';
 /* ============================================================================
    World Life 2.5 — Money / Health / Career / School / University / Gulf events
@@ -2590,7 +2590,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 24, "hasJob": true, "wealth": ["poor", "middle"]},
     build: (S, ctx) => {
       if(personalLoanGates(S))return null;
-      const amount=eraUsdCost(20000, S.country, S.year),rate=Number((eraDepositRates(S.country,S.year).cd1Yr+.055+worldEventEffects(S,S.country).rateShift).toFixed(4)),r=rate/12,pay=Math.ceil(amount*r/(1-Math.pow(1+r,-12)));
+      /* THE OFFER IS A LOAN THE BANK WILL ACTUALLY MAKE. The ceiling is enforced where the loan is
+         booked (economyEngine, bookLoanAtRate), so an offer above it would be a card that quotes
+         money and then refuses it on the tap. The offer is capped at the headroom the bank has,
+         and a player with none gets no offer at all. */
+      const amount=Math.min(eraUsdCost(20000, S.country, S.year), personalLoanHeadroomLocal(S));if(!(amount>0))return null;const rate=Number((eraDepositRates(S.country,S.year).cd1Yr+.055+worldEventEffects(S,S.country).rateShift).toFixed(4)),r=rate/12,pay=Math.ceil(amount*r/(1-Math.pow(1+r,-12)));
       return{key:'ev_money_loan_offer',category:'money',title:'A Bank Loan Offer',text:`Consider ${formatMoney(amount,S.country)} over one year at ${(rate*100).toFixed(1)}% annual, approximately ${formatMoney(pay,S.country)}/month for the full amount. The bank uses the same current rate, credit checks and monthly repayment schedule as the Bank tab. This is not free income.`,choices:[{label:'Borrow the offered amount',effect:st=>takePersonalLoan(st,amount,1)},{label:'Borrow half',effect:st=>takePersonalLoan(st,Math.floor(amount/2),1)},{label:'Refuse the loan',effect:st=>{}}]};
     },
   },
