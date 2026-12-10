@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
    in what is uncovered is seen. */
 const COUNTRIES = ['sau', 'gbr', 'deu', 'aus', 'fra', 'ita', 'bra', 'che', 'tur'];
 const PART1 = { companies: 108, gated: 189, pressed: 288 };
-const WHOLE = { companies: 216, gated: 360, pressed: 576 };
+const WHOLE = { companies: 216, gated: 378, pressed: 576 }; /* 378, not 360: the repair counter is a catalogue-only row refused a fresh-life launch in each of the eighteen countries, so eighteen more gated ventures across the whole original and none more pressed. */
 const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const be = await import('../src/systems/businessEngine.js');
