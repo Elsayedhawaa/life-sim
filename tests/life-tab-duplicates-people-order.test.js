@@ -1,5 +1,6 @@
-// Life tab duplicates have one owner each, old panels are gone, and People
-// actionable cards render above the decorative portrait wall.
+// Life tab duplicates have one owner each; the Your Progress milestone
+// ladder and the What Is At Stake panel stay; People actionable cards
+// render above the decorative portrait wall.
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 const store = new Map();
@@ -16,9 +17,12 @@ s.career.job = { id: 'x', track: 'bpo', level: 0, title: 'Advisor', employer: 'V
 const life = v.renderLifeTabHtml(s, {});
 const count = re => (life.match(re) || []).length;
 assert.equal(count(/data-action="pay-zakat"/g), 1, 'exactly one pay-zakat button on Life tab');
-assert.equal(count(/Legacy Score/g), 1, 'exactly one Legacy Score printed');
-assert.ok(!life.includes('Your Progress'), 'no Your Progress panel');
-assert.ok(!life.includes('What Is At Stake'), 'no What Is At Stake panel');
+assert.equal(count(/Legacy Score: \d+\/100/g), 1, 'exactly one Legacy Score: pill');
+assert.ok(life.includes('Your Progress'), 'Your Progress panel present');
+assert.ok(life.includes('milestones earned'), 'milestone ladder present');
+assert.ok(life.includes('What Is At Stake Right Now'), 'What Is At Stake panel present');
+assert.ok(life.includes('Why your Legacy Score is'), 'goals card copy kept');
+assert.ok(life.includes('your Legacy Score as it stands today'), 'goals card copy kept');
 
 const people = v.renderPeopleTabHtml(s, {});
 const cards = people.indexOf('npc-grid');

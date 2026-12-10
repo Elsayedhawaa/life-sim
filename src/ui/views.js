@@ -174,6 +174,7 @@ import { actionPreviews, securitySummary, licenceStatus } from '../systems/caree
 import { permitRenewalQuote, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor } from '../systems/visaMigrationEngine.js';
 import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
+import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome, LIFE_CHAPTERS } from '../systems/storyLibrary.js';
 import { goalProgressDetail, goalStageProgress, goalIsComplete, completedGoalCount } from '../systems/goalFacts.js';
 /* Re-exported so a view keeps its own import surface; the one implementation is goalFacts.js. */
@@ -1430,7 +1431,87 @@ export function renderLifeTabHtml(S, uiState = {}) {
       <p class="muted ui-note-xs">Read from your recorded history only. What happened, not a judgement of your life.</p>
     </div>`;
   })() : '';
-  return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${trajectoryHtml}${S.gameOver ? '' : renderChapterShelfHtml(S, chapter)}${journalHtml}`;
+  return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${S.gameOver ? '' : renderChapterShelfHtml(S, chapter)}${journalHtml}`;
+}
+
+/* v2.13 Worker 1 — Progress panel. Shows the level, the XP progress to
+   the next level, the next milestone (and what would earn it, in plain
+   words), and every achievement earned with the date it was earned. The
+   Legacy Score pill and its reasons live only in the goals card above,
+   not twice. Dates are when the game first noticed each
+   milestone: achievements already true on an old save are dated to when
+   they were first noticed, never backdated. */
+function renderProgressPanelHtml(S) {
+  if (S.gameOver || (S.player?.age ?? 0) < ADULT_PANEL_MIN_AGE) return '';
+  /* v2.13 coordinator fix — renders must be READ-ONLY. evaluateProgress()
+     used to run here, and granting an achievement writes a journal line,
+     which consumes S.seq; every person created after that render then got
+     an id one higher, and npcBondDriftAndDivorce compares spouse ids as
+     STRINGS ('p_4' > 'p_39' but 'p_4' < 'p_40'), so the drift ran for a
+     different partner and the NPC stream shifted — one render changed
+     which NPC baby was born. Progress is evaluated on real actions only
+     (main.js hooks: every action, advance, fast-forward, scene choice);
+     this panel only reads it via getProgress(). */
+  const prog = getProgress(S);
+  const barPct = prog.total > 0 ? Math.round(100 * prog.earned.length / prog.total) : 0;
+  return `
+    <div class="card card-elevated">
+      <div class="section-head">
+        <h3>${icon('life', 17)} Your Progress</h3>
+      </div>
+      <div class="ui-note ui-mb-1"><strong>${prog.earned.length} of ${prog.total} milestones earned</strong></div>
+      <div class="ui-progress"><div class="ui-progress-fill" style="width:${barPct}%"></div></div>
+      ${prog.next ? `
+        <div class="ui-note ui-mb-2"><strong>Next milestone: ${esc(prog.next.label)}</strong>${milestoneDescRestatesLabel(prog.next.label, prog.next.desc) ? '' : `, ${esc(prog.next.desc)}`}</div>
+      ` : `
+        <div class="ui-note ui-mb-2"><strong>Every milestone earned.</strong></div>
+      `}
+      <div class="ui-note ui-mb-1"><strong>Milestones earned (${prog.earned.length}/${prog.total}):</strong></div>
+      ${prog.earned.length === 0 ? `
+        <div class="muted ui-note-sm ui-mb-2">No milestones earned yet. Your first job, first home or first finished goal will be the first.</div>
+      ` : prog.earned.map(a => `
+        <div class="ui-note-sm">✓ ${esc(a.label)}${a.year ? `, ${esc(MONTH_NAMES[((a.month || 1) - 1) % 12])} ${a.year}` : ''}</div>
+      `).join('')}
+      ${/* v2.19 W5, the "Why your Legacy Score is" reasons used to print
+             here AND in the Life Goals card above, word for word. The
+             goals card owns the pill and the reasons now; this panel
+             keeps the milestone ladder only. */''}
+
+    </div>
+  `;
+}
+
+/* v2.13 Worker 1 — Stakes dashboard. Every stake comes from a real
+   record (loans, instalments, businesses, the marriage, parents' and
+   children's health, untreated conditions, checkups). Nothing is
+   invented: with no real stake the card says so plainly. */
+function renderStakesDashboardHtml(S) {
+  if (S.gameOver) return '';
+  const stakes = computeStakes(S);
+  if (stakes.length === 0) return ''; /* an empty "nothing at risk" card is boilerplate */
+  const order = ['Money', 'Relationships', 'Health', 'Business'];
+  return `
+    <div class="card card-elevated">
+      <div class="section-head">
+        <h3>${icon('life', 17)} What Is At Stake Right Now</h3>
+        <span class="muted mono">${stakes.length === 0 ? 'Nothing at risk' : `${stakes.length} stake${stakes.length > 1 ? 's' : ''}`}</span>
+      </div>
+      ${stakes.length === 0 ? `
+        <div class="muted" style="font-size:0.9rem">Nothing is at risk right now.</div>
+      ` : order.filter(sec => stakes.some(s => s.section === sec)).map(sec => `
+        <div class="ui-mb-2">
+          <div class="ui-note ui-mb-1"><strong>${esc(sec)}</strong></div>
+          ${stakes.filter(s => s.section === sec).map(s => `
+            <div style="font-size:0.85rem;padding:4px 0;border-top:1px dashed var(--line-soft)">
+              <div><strong>${esc(s.title)}</strong></div>
+              <div>${esc(s.detail)}</div>
+              ${s.consequence ? `<div class="muted ui-note-sm">If it goes wrong: ${esc(s.consequence)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `).join('')}
+    </div>
+  `;
 }
 
 /* v2.9 (B3) — S.goals was written and never shown. The Timeline now renders
@@ -1466,7 +1547,7 @@ function renderGoalsCardHtml(S) {
         <h3>${icon('life', 17)} Life Goals (${doneCount}/${S.goals.length} done)</h3>
         <span class="hud-pill mono">Legacy Score: ${score}/100</span>
       </div>
-      <div class="muted ui-note-sm ui-mb-2">Your goals, tracked live, and your score as it stands today, not only at the end of your life.</div>
+      <div class="muted ui-note-sm ui-mb-2">Your goals, tracked live, and your Legacy Score as it stands today, not only at the end of your life.</div>
       ${S.goals.some(g => g.label === amb.label) ? '' : `<div style="margin-bottom:10px;padding:10px 12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413">
         <div class="ui-note"><strong>Your ambition: ${esc(amb.label)}</strong>, ${amb.state === 'achieved' ? 'Achieved' : amb.state === 'failed' ? 'Ended' : 'In progress'} (${amb.pct}%)</div>
         <div class="ui-note-sm ui-ink-2">${esc(amb.reason)}</div>
@@ -1492,7 +1573,7 @@ function renderGoalsCardHtml(S) {
         `;
       }).join('')}
       <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line-soft)">
-        <div class="ui-note ui-mb-1"><strong>Why your score is ${score}/100:</strong></div>
+        <div class="ui-note ui-mb-1"><strong>Why your Legacy Score is ${score}/100:</strong></div>
         ${reasons.map(r => `
           <div style="font-size:0.82rem;padding:1px 0">${r.points > 0 ? `+${r.points}` : '0'}, ${esc(r.text)}${r.open && !(r.points > 0) ? ' (still open)' : ''}</div>
         `).join('')}
