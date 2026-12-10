@@ -436,12 +436,12 @@ function npcChildrenOf(S, person) {
    so a new spouse or a rehired NPC arrives with income and savings, not
    empty-handed. */
 function npcGiveJob(S, person) {
-  const pCountry = getCountry(person.residenceCountry || S.country);
+  if (!person.residenceCountry) return;
+  const pCountry = getCountry(person.residenceCountry);
   const entryPay = eraSalary(pCountry.annualSalaryTiers2026.entry / 12, person.residenceCountry, S.year);
   const mult = 0.75 + (person.traits.ambition / 140);
-  person.career.title = person.vitals.smarts >= 78 ? 'Analyst' : 'Operations Coordinator';
+  person.career.title = person.education?.degree ? (S.year >= 1990 ? 'Analyst' : 'Clerk') : (S.year >= 1980 ? 'Office Coordinator' : 'Clerk');
   person.career.monthlyIncomeNative = Math.round(entryPay * mult); person.career.incomeIndexYear = S.year;
-  person.career.savingsLocal = Math.max(Number(person.career.savingsLocal) || 0, Math.round(person.career.monthlyIncomeNative * 2));
 }
 
 function npcSpouseLabelFor(S, person, spouseGender) {
@@ -553,6 +553,8 @@ function npcMaybeBirth(S, person) {
   if (!spouse || spouse.age < 20 || spouse.age > 60) return;
   if (npcChildrenOf(S, person).length >= 4) return;
   if (person.lastNpcBirthYear != null && S.year - person.lastNpcBirthYear < 2) return;
+  if (!personMind(S, person).wantsChildren || !personMind(S, spouse).wantsChildren) return;
+  if ((person.spouseBond ?? 60) < 35) return;
   let p = 0.14;
   p *= 0.8 + person.traits.traditionalism / 250;
   if (person.age > 35) p *= 0.6;
@@ -609,23 +611,30 @@ export function npcHaveChild(S, mother, father) {
 function npcDivorce(S, person) {
   const spouse = npcSpouseOf(S, person);
   if (!spouse) return;
-  const profile = getMarriageProfile(person.residenceCountry || S.country, S.year);
-  const sharia = profile.inheritanceModel === 'sharia_faraid';
+  const lawCountry = person.residenceCountry || null;
+  const profile = lawCountry ? getMarriageProfile(lawCountry, S.year) : null;
+  const separate = !profile || /separate_property/.test(String(profile.propertyRegime || '')) || /^(Separate property|No community property)/.test(String(profile.fullProfile?.divorce?.assetSplit?.v || ''));
   let splitLine;
-  if (sharia) {
-    splitLine = 'Under Sharia family law, each kept the savings in their own name.';
-  } else {
-    const total = Math.max(0, Number(person.career.savingsLocal) || 0) + Math.max(0, Number(spouse.career.savingsLocal) || 0);
+  if (separate) {
+    splitLine = 'Each kept the savings in their own name.';
+  } else if (person.residenceCountry && spouse.residenceCountry) {
+    const spouseInPerson = convertCurrency(Math.max(0, Number(spouse.career.savingsLocal) || 0), spouse.residenceCountry, person.residenceCountry, S.year);
+    const total = Math.max(0, Number(person.career.savingsLocal) || 0) + spouseInPerson;
     const half = Math.round(total / 2);
     person.career.savingsLocal = half;
-    spouse.career.savingsLocal = total - half;
-    const place = countryInSentence(person.residenceCountry || S.country);
-    splitLine = `Under the civil law in ${place}, their savings were split evenly.`;
+    spouse.career.savingsLocal = Math.round(convertCurrency(total - half, person.residenceCountry, spouse.residenceCountry, S.year));
+    splitLine = `Under the law in ${countryInSentence(lawCountry)}, what the marriage built was split evenly.`;
+  } else {
+    splitLine = 'Their savings stayed where the records held them.';
   }
   const kids = npcChildrenOf(S, person).filter(k => k.age < 18);
+  const mother = person.gender === 'f' ? person : spouse.gender === 'f' ? spouse : null;
   const kidsLine = kids.length
-    ? ` Their ${kids.length === 1 ? 'child' : 'children'} ${kids.slice(0, 2).map(k => k.firstName).join(' and ')} will split their time between both parents now.`
+    ? (['egy','sau'].includes(lawCountry) && mother && kids.some(k => k.age < 15)
+      ? ` Their ${kids.length === 1 ? 'child' : 'children'} ${kids.slice(0, 2).map(k => k.firstName).join(' and ')} will live with ${mother.firstName}; custody stays with the mother until 15.`
+      : ` Their ${kids.length === 1 ? 'child' : 'children'} ${kids.slice(0, 2).map(k => k.firstName).join(' and ')} will split their time between both parents now.`)
     : '';
+  for (const k of kids) { k.custody = { arrangement: ['egy','sau'].includes(lawCountry) && mother && k.age < 15 ? 'mother' : 'shared', otherParentId: spouse.id }; if (['egy','sau'].includes(lawCountry) && mother && k.age < 15) k.householdWith = mother.id; }
   const years = person.marriageYear != null ? S.year - person.marriageYear : 0;
   const yearsLine = years > 0 ? ` after ${years} year${years === 1 ? '' : 's'} of marriage` : '';
   // Unlink both sides (a husband with a second wife stays married to her).
@@ -877,11 +886,11 @@ export function tickNpcAutonomyYearly(S) {
         person.career.title = person.vitals.smarts >= 70 ? 'Graduate Analyst' : 'Graduate Trainee';
         path = 'graduated with the degree you funded';
       } else {
-        person.career.title = person.vitals.smarts >= 78 ? 'Analyst' : 'Operations Coordinator';
+        person.career.title = person.vitals.smarts >= 78 && S.year >= 1990 ? 'Analyst' : (S.year >= 1980 ? 'Office Coordinator' : 'Clerk');
         if (intlYears >= 6) { mult *= 1.10; path = 'finished the international schooling you funded'; }
       }
       person.career.monthlyIncomeNative = Math.round(entryPay * mult); person.career.incomeIndexYear = S.year;
-      person.career.savingsLocal = Math.round(person.career.monthlyIncomeNative * 2);
+      person.career.savingsLocal = Math.max(0, Number(person.career.savingsLocal) || 0);
       if (person.role === 'child') {
         recordJournal(S, `Your ${person.gender === 'f' ? 'daughter' : 'son'} ${person.firstName} ${path} and started working as ${withArticle(person.career.title.toLowerCase())} (${formatMoney(person.career.monthlyIncomeNative, person.residenceCountry)}/mo).`, 'relationship');
       }
@@ -954,7 +963,7 @@ export function tickNpcAutonomyYearly(S) {
         // so neither is ever treated as single and remarried by mistake.
         const otherParentId = person.role === 'father' ? S.relations.motherId : S.relations.fatherId;
         const other = otherParentId ? S.people[otherParentId] : null;
-        if (other && other.alive && !person.spouseIds.length) {
+        if (other && other.alive && !person.spouseIds.length && !['divorced','widowed','single'].includes(person.maritalStatus) && !['divorced','widowed','single'].includes(other.maritalStatus)) {
           person.spouseIds = [other.id];
           person.spouseId = other.id;
           person.maritalStatus = 'married';
@@ -1287,7 +1296,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
      passes energyCharged and is never charged twice. */
   const energyCost = energyCostFor(`interact:${action}`, S, p);
   let energySpent = !!opts.energyCharged;
-  const spendEnergy = () => { if (repeatKey) { if (!S.cooldowns) S.cooldowns = {}; S.cooldowns[repeatKey] = S.turn + 1; } if (!energySpent) { spendSocialEnergy(S, energyCost); energySpent = true; } };
+  const spendEnergy = () => { noteSocialContact(S, p); if (repeatKey) { if (!S.cooldowns) S.cooldowns = {}; S.cooldowns[repeatKey] = S.turn + 1; } if (!energySpent) { spendSocialEnergy(S, energyCost); energySpent = true; } };
   if (!opts.energyCharged) {
     const e = checkSocialEnergy(S, energyCost);
     if (!e.ok) return e;
@@ -1295,7 +1304,9 @@ export function interactWithPerson(S, personId, action, opts = {}) {
 
   const cObj = getCountry(S.country);
   const sameCountry = p.residenceCountry === S.country;
-  noteSocialContact(S, p); /* v2.15 W3 — this is a real contact: it stops any drift. */
+  /* Contact is noted when the interaction actually happens (spendEnergy),
+     so a refused gift or an unaffordable meal does not count as time
+     together and stop the drift it never answered. */
 
   /* No energy budget: time spent on one person is limited instead by a
      real once-per-month record, so repeating it earns nothing extra. It is
@@ -1349,9 +1360,19 @@ export function interactWithPerson(S, personId, action, opts = {}) {
 
   if (action === 'financial_support') {
     if (S.player.age < 18) return { ok: false, msg: 'Adults only.' };
+    if (p.age < 18) return { ok: false, msg: `${p.firstName} is a child; support goes through their household, not as cash to them.` };
+    if (!p.residenceCountry) return { ok: false, msg: `The record holds no country for ${p.firstName}, so money cannot be sent honestly.` };
+    const supportKey = `support_${p.id}`;
+    if ((S.cooldowns?.[supportKey] || 0) > S.turn) return { ok: false, msg: `You already sent ${p.firstName} support this month.` };
+    const theirBasket = getCountry(p.residenceCountry).monthlyBasket2026;
+    const essentials = eraLocalCost((theirBasket.foodAdult || 0) + (theirBasket.rentModest || 0) * .5, p.residenceCountry, S.year);
+    if ((Number(p.career.savingsLocal) || 0) >= essentials * 6 && (Number(p.career.monthlyIncomeNative) || 0) >= essentials) {
+      return { ok: false, msg: `${p.firstName} is not short of money. Support would be a gift, not help.` };
+    }
     const supportAmt = eraLocalCost(cObj.monthlyBasket2026.rentModest, S.country, S.year);
     if (S.money.cash < supportAmt) return { ok: false, msg: `Need ${formatMoney(supportAmt, S.country)} in cash.` };
     spendEnergy(); /* v2.15 W3 */
+    if (!S.cooldowns) S.cooldowns = {}; S.cooldowns[supportKey] = S.turn + 1;
     walletMove(S, -supportAmt, `Financial support sent to ${p.fullName}`, 'family');
     p.career.savingsLocal += Math.round(convertCurrency(supportAmt, S.country, p.residenceCountry, S.year));
     rememberDeed(S, p, 'helped_money', `Supported them with ${formatMoney(supportAmt, S.country)}.`, {
@@ -1366,12 +1387,20 @@ export function interactWithPerson(S, personId, action, opts = {}) {
     if (S.player.age < 18) return { ok: false, msg: 'Your household already covers your childhood needs.' };
     if (isFortuneParent(S, p)) { const fr = askFortuneParent(S, p); if (fr) return fr; }
     if (p.age < 22) return { ok: false, msg: `${p.firstName} is too young to support you financially.` };
+    if (!p.residenceCountry) return { ok: false, msg: `The record holds no country for ${p.firstName}.` };
+    const askKey = `ask_help_${p.id}`;
+    if ((S.cooldowns?.[askKey] || 0) > S.turn) return { ok: false, msg: `You already asked ${p.firstName} recently. Give it time.` };
+    const playerLiquid = (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0);
+    if (playerLiquid > eraLocalCost(cObj.monthlyBasket2026.rentStandard * 6, S.country, S.year)) {
+      return { ok: false, msg: 'You have savings of your own. Asking would not be honest need.' };
+    }
     const theirSavingsInPlayerCurr = convertCurrency(p.career.savingsLocal || 0, p.residenceCountry, S.country, S.year);
     const askTarget = eraLocalCost(cObj.monthlyBasket2026.rentStandard * 1.5, S.country, S.year);
 
     if (theirSavingsInPlayerCurr < askTarget * 0.5) {
       return { ok: false, msg: `${p.firstName} genuinely doesn’t have spare savings right now.` };
     }
+    if (!S.cooldowns) S.cooldowns = {}; S.cooldowns[askKey] = S.turn + 6;
     spendEnergy(); /* v2.15 W3 — the ask itself costs the evening, granted or refused. */
     const willingness = (p.rel.affection * 0.45) + (p.rel.trust * 0.35) + (p.traits.warmth * 0.25) - (p.rel.resentment * 0.6) - (p.traits.materialism * 0.2);
     if (willingness >= 45) {
@@ -1427,6 +1456,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
   }
 
   if (action === 'family_meal') {
+    if (!sameCountry) return { ok: false, msg: `${p.firstName} lives in another country. A family meal needs you at the same table.` };
     const mealCost = S.player.age < 18 ? 0 : eraLocalCost(cObj.monthlyBasket2026.foodAdult * 0.25, S.country, S.year);
     if (mealCost > 0 && S.money.cash < mealCost) return { ok: false, msg: `Need ${formatMoney(mealCost, S.country)} to host lunch.` };
     spendEnergy(); /* v2.15 W3 */
@@ -1439,7 +1469,8 @@ export function interactWithPerson(S, personId, action, opts = {}) {
   }
 
   if (action === 'mentor_child') {
-    if (p.role !== 'child' || p.age < 5) return { ok: false, msg: 'Available for children aged 5+.' };
+    if (p.role !== 'child' || p.age < 5 || p.age >= 18) return { ok: false, msg: 'Mentoring is for your minor children, aged 5 to 17.' };
+    if (!sameCountry) return { ok: false, msg: `${p.firstName} lives in another country.` };
     const cdKey = `mentor_${p.id}_${S.year}`;
     if (S.cooldowns[cdKey]) return { ok: false, msg: `Already mentored ${p.firstName} intensively this year.` };
     S.cooldowns[cdKey] = 999999;

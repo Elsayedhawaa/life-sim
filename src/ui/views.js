@@ -2403,7 +2403,7 @@ function divorceSummaryHtml(S){
       <div class="settle-list">${mainRows}</div>
       <button class="btn btn-sm" data-action="support-review" data-id="${o.id}" ${o.reviewPending?'disabled':''}>${o.reviewPending?'Review pending':'Review support'}</button>
       <details class="settle-details"><summary>Settlement details</summary><div class="settle-list">${detailRows}</div></details>
-      <p class="settle-note">Simplified; real rules vary by country.</p>
+      <p class="settle-note">Settled under ${esc(o.lawCountry||o.country||'')} law (${esc(o.lawKind||'modelled')}).</p>
     </div>`;
   }).join('');
 }

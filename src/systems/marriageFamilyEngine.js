@@ -2,7 +2,7 @@ import {noteSocialContact} from './socialEnergy.js';
 import {courtshipState,tickCourtship} from './courtshipLife.js';
 import{tickSpouseAutonomy,spouseMind}from './spouseAutonomy.js';
 import{fileFamilyCase,tickRelationshipProgression}from './relationshipProgression.js';
-import {recordMarriageAssets,settleGameDivorce,divorceChildren,divorceBuyoutRequired} from './divorceModel.js';
+import {recordMarriageAssets,settleGameDivorce,divorceChildren,divorceBuyoutRequired,divorceLawFor} from './divorceModel.js';
 /* ============================================================================
    World Life 2.0 — Cultural Courtship, Marriage Contracts, Children & Divorce
    Authentic Egypt (Fatiha, Shabka, Qa'ima, Mahr, Khula), Saudi/UAE (Wali,
@@ -65,8 +65,8 @@ export function introducePartnerProspect(S, channel = 'social') {
   const partnerAge = Math.max(18, S.player.age + (S.player.gender === 'm' ? randInt(S, -4, 1) : randInt(S, -1, 5)));
   const used = Object.values(S.people).map(p => p.firstName);
 
-  const basePay = eraSalary(pCountryObj.annualSalaryTiers2026.entry / 12, S.country, S.year);
-  const partnerWorks = chance(S, partnerCountry === 'sau' && S.year < 2017 ? 0.32 : 0.72);
+  const basePay = eraSalary(getCountry(S.country).annualSalaryTiers2026.entry / 12, S.country, S.year);
+  const partnerWorks = partnerAge >= 22 && chance(S, partnerCountry === 'sau' && targetGender==='f' && S.year < 2017 ? 0.32 : 0.72);
 
   const partner = createPerson(S, {
     gender: targetGender,
@@ -79,7 +79,7 @@ export function introducePartnerProspect(S, channel = 'social') {
     city: S.city,
     excludeNames: used,
     traits: channel === 'family_intro' ? { traditionalism: randInt(S, 62, 92) } : undefined,
-    jobTitle: partnerWorks ? pick(S, ['Pharmacist', 'Architect', 'Teacher', 'Financial Analyst', 'Software Designer', 'Physician']) : 'Graduate',
+    jobTitle: partnerWorks ? pick(S, ['Teacher','Architect','Pharmacist',...(S.year>=1980?['Financial Analyst']:[]),...(S.year>=1990?['Software Designer']:[]),...(partnerAge>=28?['Physician']:[])]) : (partnerAge<22?'Student':'Graduate'),
     monthlyIncomeNative: partnerWorks ? Math.round(basePay * (0.9 + rand(S) * 0.7)) : 0,
     savingsLocal: Math.round(basePay * randInt(S, 2, 10)),
     affection: channel === 'family_intro' ? 58 : 70,
@@ -112,7 +112,7 @@ export function introducePartnerProspect(S, channel = 'social') {
     residenceCountry: partnerCountry === S.country ? S.country : partnerCountry,
     city: partnerCountry === S.country ? S.city : pCountryObj.cities[0],
     excludeNames: [...used, partner.firstName],
-    jobTitle: pick(S, ['Retired Civil Engineer', 'Senior Merchant', 'Ministry Advisor', 'Hospital Consultant', 'School Director']),
+    jobTitle: pick(S, ['Civil Engineer', 'Merchant', 'Ministry Advisor', 'Hospital Consultant', 'School Director']),
     affection: 52,
     respect: S.career.employed ? 64 : 42,
     trust: 55
@@ -430,14 +430,17 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
 export function toggleEngagementPrenup(S) {
   if (!S.marriage.engagement) return { ok: false, msg: 'Must be engaged first.' };
   const prof = getMarriageProfile(S.country, S.year);
-  if (prof.hasMahr) return { ok: false, msg: 'In Sharia marriage contracts, financial terms are governed by Mahr & separate-property law rather than Western prenups.' };
+  if (prof.hasMahr) return { ok: false, msg: 'In this marriage contract, financial terms are governed by Mahr and separate-property law, not a Western prenup.' };
+  if (prof.prenupEnforceability === false) return { ok: false, msg: `A prenup is not enforceable in ${countryNameInSentence(S.country)}, so signing one would promise protection the law will not give.` };
 
   const partner = S.people[S.marriage.engagement.partnerId];
   const couple = partner ? getCoupleForSpouse(S, partner.id) : null;
   if (!S.marriage.engagement.prenupSigned) {
-    if (partner && partner.traits.warmth > 75 && partner.traits.pride > 70) {
+    if (partner && (partner.traits.pride > 65 || partner.traits.materialism > 65)) {
       partner.rel.affection = clamp(partner.rel.affection - 6);
+      partner.rel.trust = clamp(partner.rel.trust - 4);
     }
+    if (partner) rememberDeed(S, partner, 'prenup', 'You asked for a prenuptial agreement before the wedding.', {});
     S.marriage.engagement.prenupSigned = true;
     if (couple) {
       couple.money.prenupSigned = true;
@@ -457,7 +460,7 @@ export function toggleEngagementPrenup(S) {
 
 /* Household settings the UI used to write directly — now engine functions. */
 export function setTryingForBaby(S, value) {
-  if(value){const sp=S.relations.spouseIds.map(id=>S.people[id]).find(p=>p?.alive&&p.relationshipProgress?.stage!=='separated'&&p.residenceCountry===S.country&&p.gender!==S.player.gender&&p.age>=18);if(!sp)return{ok:false,msg:'No partner ready for family planning.'};if(!spouseMind(S,sp).wantsChildren)return{ok:false,msg:sp.firstName+' does not want children.'};}
+  if(value){const sp=S.relations.spouseIds.map(id=>S.people[id]).find(p=>p?.alive&&p.relationshipProgress?.stage!=='separated'&&p.residenceCountry===S.country&&p.gender!==S.player.gender&&p.age>=18);if(!sp)return{ok:false,msg:'No partner ready for family planning.'};if(S.player.age<18)return{ok:false,msg:'Family planning is for adults.'};const femAge=S.player.gender==='f'?S.player.age:sp.age;if(femAge>=46)return{ok:false,msg:'Pregnancy is no longer a realistic plan at this age.'};if(!spouseMind(S,sp).wantsChildren)return{ok:false,msg:sp.firstName+' does not want children.'};}
   S.marriage.tryingForBaby = !!value;
   return { ok: true, msg: S.marriage.tryingForBaby ? 'Now trying for a baby!' : 'Paused family planning.' };
 }
@@ -472,6 +475,8 @@ export function cycleHouseholdSplit(S) {
    open a pregnancy through here, so there is exactly one record and one shape. */
 export function startPregnancy(S, motherId, opts = {}) {
   if (S.marriage.pregnancy) return { ok: false, msg: 'Already expecting.' };
+  const mother=motherId==='player'?S.player:S.people[motherId];
+  if(!mother||mother.alive===false||mother.gender!=='f'||mother.age<18||mother.age>=46)return{ok:false,msg:'Pregnancy is not possible for this mother now.'};
   const familyPartner=motherId&&motherId!=='player'?S.people[motherId]:S.relations.spouseIds.map(id=>S.people[id]).find(p=>p?.alive&&p.gender!==S.player.gender);
   if(familyPartner&&!spouseMind(S,familyPartner).wantsChildren)return{ok:false,msg:familyPartner.firstName+' does not want children.'};
   const couple = opts.coupleId
@@ -515,7 +520,7 @@ export function gehazCreditLocal(S) {
   for (const prop of (S.housing && S.housing.properties) || []) {
     const g = Number(prop && prop.gehazInvestedLocal) || 0;
     if (!(g > 0)) continue;
-    if ((prop.country || country) !== country) continue;
+    if (prop.country !== country) continue;
     sum += g;
   }
   return Math.round(sum);
@@ -570,6 +575,10 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
 
   const prof = getMarriageProfile(S.country, S.year);
   const cObj = getCountry(S.country);
+  if (partner.age < 18 || S.player.age < 18) return { ok: false, msg: 'Marriage is for adults.' };
+  if (S.relations.spouseIds.some(id=>S.people[id]?.alive) && !additionalSpousePath(S,prof).allowed) {
+    return { ok: false, msg: 'You are already married, and another marriage is not legally recognised here.' };
+  }
 
   /* Marital Housing Requirement in Egypt, Saudi & UAE! */
   if (['egy', 'sau', 'uae'].includes(S.country) && S.housing.mode === 'parents') {
@@ -613,7 +622,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   const noqtaCash = Math.round(venueCost * noqtaPct);
   if (noqtaCash > 0) {
     const giftWord = ['egy', 'sau', 'uae'].includes(S.country) ? 'Noqta cash envelopes' : 'wedding gift envelopes';
-    walletMove(S, noqtaCash, `Received ${giftWord} from ${warmCircle + 25} guests`, 'family');
+    walletMove(S, noqtaCash, `Received ${giftWord} from family and friends`, 'family');
   }
   /* If female bride in Mahr jurisdiction, prompt Mahr enters her personal/wallet savings! */
   if (S.player.gender === 'f' && prof.hasMahr && eng.mahrPrompt > 0) {
@@ -648,7 +657,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   couple.money.prenupSigned = !!eng.prenupSigned;
   couple.money.regime = prof.propertyRegime || couple.money.regime || null;
   couple.geography.a = { country: S.country, city: S.city, residency: S.legal.residency.kind, visa: null };
-  couple.geography.b = { country: partner.residenceCountry || S.country, city: partner.city || S.city, residency: null, visa: null };
+  couple.geography.b = { country: partner.residenceCountry, city: partner.city, residency: null, visa: null };
   couple.geography.plan.liveCountry = S.country;
   couple.geography.plan.liveCity = S.city;
   recordMarriageAssets(S,couple);
@@ -691,9 +700,12 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
         },
         {
           label: `Guarantee ${firstWife.firstName} an independent household & generous monthly allowance`,
+          available: () => S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard, S.country, S.year) * 2,
           effect: (st) => {
             const monthlyStip = eraLocalCost(cObj.monthlyBasket2026.rentStandard, st.country, st.year);
+            if (st.money.cash < monthlyStip * 2) { recordJournal(st, `${firstWife.firstName} was promised a separate household you could not pay for. She has not forgotten it.`, 'relationship'); firstWife.rel.resentment = clamp(firstWife.rel.resentment + 15); return; }
             walletMove(st, -monthlyStip * 2, `Separate household settlement for ${firstWife.firstName}`, 'family');
+            firstWife.polygamySettlement = { monthlyAllowance: monthlyStip, country: st.country, year: st.year };
             firstWife.rel.resentment = clamp(firstWife.rel.resentment - 12);
             recordJournal(st, `${firstWife.firstName} remained married for the household's stability after securing separate living guarantees, though deep distance remained.`, 'relationship');
           }
@@ -865,23 +877,36 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   if(options.assetMode==='buyout'&&S.money.cash+S.money.savings<divorceBuyoutRequired(S,targetId))return{ok:false,msg:'Not enough liquid cash for the asset buyout and settlement. Save more or choose sale.'};
   if(!options.confirmed){
     const children=divorceChildren(S,targetId);
-    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce settlement and children',text:'Simplified; not local family law. Without a prenup, post-wedding properties (including foreign homes), cars and liquid gains are split 50/50 after debts; Choose sale, or negotiate keeping home/car titles through a funded buyout. 50/50 is an agreement, not the law everywhere. Recorded premarital assets remain separate. Old marriages without an inventory treat existing property/cars as shared. Legal fees apply. Investment gains, new business equity and funded private-pension growth are split in kind. Company equity follows each mutually accepted agreement, baseline protection by default. Public pension rights are not divided; mixed funds and detailed tax/court orders remain unmodelled. Existing mahr obligations are settled separately. Child support lasts to 18, while unpaid arrears remain owed, custody does not delete a parent or child. Infidelity is not a financial penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Contest custody (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' custody':'asset settlement, no minor children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
+    const couple0=getCoupleForSpouse(S,targetId);
+    const law=divorceLawFor(S,couple0);
+    const assetText=law.kind==='separate'
+      ? `Under ${law.country.toUpperCase()} separate-property rules, each of you keeps your own property and savings. Mahr and maintenance rights in the contract are settled separately.`
+      : law.kind==='discretionary'
+      ? `The court weighs need, children and what each of you brought and earned; there is no automatic half.`
+      : `What the marriage built is shared; recorded premarital assets stay separate. Choose sale, or keep titles through a funded buyout.`;
+    const custodyText=children.length?(['egy','sau'].includes(law.country)&&children.some(c=>c.age<15)
+      ? ' Custody stays with the mother until 15; the father pays child support.'
+      : ' Child support lasts to 18 and arrears stay owed.'):'';
+    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce settlement and children',text:`${assetText}${custodyText} Legal fees apply.${law.countryRecorded?'':' The marriage record holds no country, so your current country is used.'}`,choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Contest custody (higher legal fees)':`Proceed: ${children.length?c+' custody':'asset settlement, no minor children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
     return {ok:true,msg:'Review the settlement and custody choice.'};
   }
 
   if(options.staged&&!options.courtApproved)return fileFamilyCase(S,targetId,mode,options);
   const couple = getCoupleForSpouse(S, spouse.id);
   const contract = S.marriage.contracts.find(c => c.spouseId === spouse.id && c.active) || {};
-  const prof = getMarriageProfile((couple && couple.country) || contract.country || S.country, S.year);
+  const marriageCountry=(couple && couple.country) || contract.country || null;
+  const prof = getMarriageProfile(marriageCountry || S.country, S.year);
+  const inPlayerMoney=v=>marriageCountry?Math.round(convertCurrency(v||0,marriageCountry,S.country,S.year)):(v||0);
   // Money truth lives on the couple record: promised vs PAID. Divorce and
   // widowhood settle ONLY the owed remainder (deferred - deferredPaid).
   const mahrPrompt = (couple ? couple.money.mahrPrompt : contract.mahrPrompt) || 0;
-  const mahrPromptPaid = (couple ? couple.money.mahrPromptPaid : contract.mahrPromptPaid) || 0;
+  const mahrPromptPaidRaw = (couple ? couple.money.mahrPromptPaid : contract.mahrPromptPaid) || 0;
+  const mahrPromptPaid = inPlayerMoney(mahrPromptPaidRaw);
   const mahrDeferred = (couple ? couple.money.mahrDeferred : contract.mahrDeferred) || 0;
   const mahrDeferredPaid = (couple ? couple.money.mahrDeferredPaid : contract.mahrDeferredPaid) || 0;
-  const mahrDeferredOwed = Math.max(0, mahrDeferred - mahrDeferredPaid);
+  const mahrDeferredOwed = inPlayerMoney(Math.max(0, mahrDeferred - mahrDeferredPaid));
   const qaimaSigned = couple ? !!couple.money.qaimaSigned : !!contract.qaimaSigned;
-  const qaimaVal = couple ? (couple.money.qaimaValueLocal || 0) : (contract.qaimaValueLocal || 0);
+  const qaimaVal = inPlayerMoney(couple ? (couple.money.qaimaValueLocal || 0) : (contract.qaimaValueLocal || 0));
   const prenupSigned = couple ? !!couple.money.prenupSigned : !!contract.prenupSigned;
 
   const pullFromSavings = (amountNeeded) => {
@@ -900,8 +925,11 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
     // Khula returns only the prompt mahr actually received/paid, and waives
     // the deferred remainder (which is why mahrDeferredPaid stays as-is).
     const returnPrompt = S.player.gender === 'f' ? mahrPromptPaid : 0;
-    if (returnPrompt > 0 && S.money.cash >= returnPrompt) {
-      walletMove(S, -returnPrompt, `Returned prompt Mahr under Khula decree`, 'family');
+    if (returnPrompt > 0) {
+      pullFromSavings(returnPrompt);
+      const paidNow=Math.min(Math.max(0,S.money.cash),returnPrompt);
+      if(paidNow)walletMove(S, -paidNow, `Returned prompt Mahr under Khula decree`, 'family');
+      if(returnPrompt-paidNow>0)S.money.loans.push({id:nextId(S,'loan'),label:'Prompt mahr still owed after khula',balance:returnPrompt-paidNow,monthlyPayment:Math.max(1,Math.ceil((returnPrompt-paidNow)/12)),annualRate:0,remainingMonths:12,country:S.country,missedMonths:0,creditorPersonId:spouse.id});
       if (couple) couple.money.mahrPromptPaid = 0;
     } else if (S.player.gender === 'm' && mahrPromptPaid > 0) {
       // Wife-initiated Khula: she returns the prompt mahr the husband paid.
@@ -953,8 +981,8 @@ export function enrollChildInProgram(S, childId, kind, progId) {
 
   if (kind === 'nursery') {
     if (ch.age > 5) return { ok: false, msg: `${ch.firstName} is past nursery age (${ch.age}). Choose an enrichment club instead!` };
-    const nurs = (V1_CHILD_NURSERIES || []).find(n => n.id === progId) || V1_CHILD_NURSERIES[0];
-    const cost = Math.max(25, Math.round(convertCurrency((nurs?.costEGP || 15000) / 50, 'usa', S.country, S.year)));
+    const nurs = (V1_CHILD_NURSERIES || []).find(n => n.id === progId);if(!nurs)return{ok:false,msg:'That nursery is not on the list.'};if(ch.residenceCountry!==S.country)return{ok:false,msg:ch.firstName+' lives in another country.'};
+    const cost = Math.max(1, Math.round(convertCurrency(nurs.costEGP || 15000, 'egy', S.country, S.year)));
     if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${nurs.label}.` };
     walletMove(S, -cost, `${nurs.label} tuition for ${ch.firstName}`, 'family');
     ch.vitals.smarts = clamp(ch.vitals.smarts + 4);
@@ -964,9 +992,9 @@ export function enrollChildInProgram(S, childId, kind, progId) {
     return { ok: true, msg: `Enrolled ${ch.firstName} in ${nurs.label}!` };
   }
 
-  const act = (V1_CHILD_ACTIVITIES || []).find(a => a.id === progId) || V1_CHILD_ACTIVITIES[0];
+  const act = (V1_CHILD_ACTIVITIES || []).find(a => a.id === progId);if(!act)return{ok:false,msg:'That club is not on the list.'};if(ch.residenceCountry!==S.country)return{ok:false,msg:ch.firstName+' lives in another country.'};
   if (ch.age < 4 || ch.age >= 18) return { ok: false, msg: `Enrichment clubs are for children aged 4–17.` };
-  const cost = Math.max(15, Math.round(convertCurrency(((act?.monthlyEGP || 1500) * 6) / 50, 'usa', S.country, S.year)));
+  const cost = Math.max(1, Math.round(convertCurrency((act.monthlyEGP || 1500) * 6, 'egy', S.country, S.year)));
   if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${act.label}.` };
   walletMove(S, -cost, `${act.label} term for ${ch.firstName}`, 'family');
   ch.vitals.smarts = clamp(ch.vitals.smarts + (act.smarts || 2));
@@ -1014,6 +1042,7 @@ export function playWithChild(S, childId) {
 export function teachChild(S, childId) {
   const ch = S.people[childId];
   if (!ch || !ch.alive || !S.relations.childIds.includes(childId)) return { ok: false, msg: 'Child not found.' };
+  if(ch.residenceCountry!==S.country)return{ok:false,msg:ch.firstName+' lives in another country.'};
   if (ch.age < 4) return { ok: false, msg: `${ch.firstName} is too young for lessons yet.` };
   if ((S.player.vitals.smarts || 0) < 50) {
     return { ok: false, msg: `Your own Smarts are ${Math.round(S.player.vitals.smarts || 0)}%, teach needs 50%+. Study or read first, then teach.` };
@@ -1053,6 +1082,7 @@ export function takeChildOut(S, childId) {
 export function helpChildWithHomework(S, childId) {
   const ch = S.people[childId];
   if (!ch || !ch.alive || !S.relations.childIds.includes(childId)) return { ok: false, msg: 'Child not found.' };
+  if(ch.residenceCountry!==S.country)return{ok:false,msg:ch.firstName+' lives in another country.'};
   if (ch.age < 6) return { ok: false, msg: `${ch.firstName} is not in school yet, homework help starts at 6.` };
   if (ch.age >= 18) return { ok: false, msg: `${ch.firstName} has finished school. No homework left to help with.` };
   const used = childOncePerTurn(S, `child_hw_${ch.id}`, ch);
