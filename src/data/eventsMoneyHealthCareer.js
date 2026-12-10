@@ -10,7 +10,7 @@ import{lendPersonalMoney,settlePersonalReceivable,givePersonalMoney}from'../syst
 import{eraDepositRates}from'./economy.js';
 import{worldEventEffects}from'../systems/worldEvents.js';
 import{bookNarrativeLoan,narrativeLoanQuote,payNarrativeLoan}from'../systems/narrativeLoans.js';
-import{recordRepaidLoan}from'../systems/deedRecords.js';
+import{recordRepaidLoan,recordJobEnd,recordRedundancy}from'../systems/deedRecords.js';
 import {topUpPrivatePension} from '../systems/careerMarket.js';
 import {computeZakatDueLocal,payAnnualZakat,investInMarketAsset,sendInternationalRemittance,remittanceQuote,householdStaffQuote,hireHouseholdStaff,showroomCarQuote,buyShowroomCar,tripCostLocal,tripExecutionQuote,takeVacationOrPilgrimage} from '../systems/completeLifeSystems.js';
 import {GLOBAL_MARKET_ASSETS, marketAssetName, marketAssetsFor} from './megaFinanceAndMarkets.js';
@@ -5973,6 +5973,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             label: "Take the voluntary package",
             effect: (st) => {
               walletMove(st, +A, 'Take the voluntary package', 'career');
+              recordJobEnd(st, 'restructure_voluntary');
               st.career.job = null; st.career.employed = false; st.career.unemployedMonths = 0;
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
               recordJournal(st, `You took the voluntary package of ${formatMoney(A, S.country)} and left the company in the restructure.`, 'career');
@@ -6984,7 +6985,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const A = Math.max(0,Math.round(Number(S.career.job?.monthlyGross)||0));
       const employer = S.career.job?.employer || S.career.job?.company || 'former employer';
       const jobId = S.career.job?.id;
-      const depart=(st,claim=false)=>{if(!st.career.employed||!st.career.job||st.career.job.id!==jobId)return false;st.career.job=null;st.career.employed=false;st.career.unemployedMonths=0;if(claim)recordCivilLoss(st,'unpaid_wages',A,employer,{frozenLocal:A,defendantName:employer});else walletMove(st,A,'Redundancy package','career');return true;};
+      const depart=(st,claim=false)=>{if(!st.career.employed||!st.career.job||st.career.job.id!==jobId)return false;recordRedundancy(st,{employer,title:st.career.job.title||null,deliveredBy:bossName});st.career.job=null;st.career.employed=false;st.career.unemployedMonths=0;if(claim)recordCivilLoss(st,'unpaid_wages',A,employer,{frozenLocal:A,defendantName:employer});else walletMove(st,A,'Redundancy package','career');return true;};
       return {
         key: 'ev_career_fired',
         category: 'career',
@@ -7673,7 +7674,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       const job=S.career.job;if(!S.career.employed||!job)return null;
       const amount=Math.max(0,Math.round(job.monthlyGross||0))*6,negotiated=Math.round(amount*1.25),id=job.id;
-      const leave=(st,pay)=>{if(!st.career.employed||st.career.job?.id!==id)return;moneyEvent(st,pay,{line:m=>`You accepted ${m} as the exit package and left the job. No automatic pension was created; existing private savings remain yours.`,label:'Employer exit package',category:'career'});st.career.job=null;st.career.employed=false;st.career.unemployedMonths=0;};
+      const leave=(st,pay)=>{if(!st.career.employed||st.career.job?.id!==id)return;recordJobEnd(st,'exit_package');moneyEvent(st,pay,{line:m=>`You accepted ${m} as the exit package and left the job. No automatic pension was created; existing private savings remain yours.`,label:'Employer exit package',category:'career'});st.career.job=null;st.career.employed=false;st.career.unemployedMonths=0;};
       return{key:'ev_career_early_retirement',category:'career',title:'An Employer Exit Package',text:`Your employer offers six months of current gross pay, ${formatMoney(amount,S.country)}, to leave this job. A negotiated offer is ${formatMoney(negotiated,S.country)}. Either payment ends the role. This is not a pension: normal retirement eligibility and your recorded private savings remain separate.`,choices:[{label:'Accept package and leave',effect:st=>leave(st,amount)},{label:'Keep working in this job',effect:st=>{}},{label:'Accept negotiated package and leave',effect:st=>leave(st,negotiated)}]};
     },
   },

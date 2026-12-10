@@ -9,6 +9,7 @@
 import { clamp } from '../core/rng.js';
 import { recordJournalCapped, walletMove } from '../core/schema.js';
 import { recordCivilLoss } from '../systems/civilClaims.js';
+import { recordJobEnd } from '../systems/deedRecords.js';
 import { rememberDeed } from '../systems/soulEngine.js';
 import { formatMoney } from './countries.js';
 
@@ -88,6 +89,7 @@ export const EVENTS_WORKPLACE_HARD = [
           { label: 'Leave and take the claim with you', effect(st) {
             const loss = recordCivilLoss(st, 'unpaid_wages', amount, employer, { frozenLocal: amount, defendantName: employer });
             if (loss) loss.evidence = { kind: 'payslips', model: 'amount owed only; no award beyond the unpaid pay' };
+            recordJobEnd(st, 'unpaid_wages');
             st.career.job = null; st.career.employed = false; st.career.unemployedMonths = 0; stress(st, 10);
             recordJournalCapped(st, 'hard_wage', [`${employer} did not pay a month's wages (${formatMoney(amount, st.country)} before tax). You left and kept the payslips. The money stays owed.`, `You left ${employer} again over unpaid wages.`], 'career', 2);
           } },

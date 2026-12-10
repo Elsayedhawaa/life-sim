@@ -5,6 +5,9 @@ import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { hireIntoJob, resignCurrentJob } from '../src/systems/careerEducationEngine.js';
 import { makeRedundant } from '../src/systems/careerConsequences.js';
 import { payRecordedDebt } from '../src/systems/recordedDebtPayments.js';
+import { sendToPrison } from '../src/systems/jail.js';
+import { EVENTS_MONEY_HEALTH_CAREER } from '../src/data/eventsMoneyHealthCareer.js';
+import { EVENTS_WORKPLACE_HARD } from '../src/data/eventsWorkplaceHard.js';
 
 /* Job history: start and end stamped, second job closes the first. */
 {
@@ -85,16 +88,83 @@ import { payRecordedDebt } from '../src/systems/recordedDebtPayments.js';
   assert.equal(S.money.repaidLoans[0].id, 'narr1');
   assert.equal(S.money.repaidLoans[0].repaidYear, 2025);
 }
-/* Gap 2: a job a life begins with gets startYear and a history entry. */
+/* Load is not a deed: unknown job start stays blank, never load year. */
 {
   const S = createNewLifeState({ seed: 5, country: 'egy', birthYear: 1990, gender: 'm' });
   S.year = 2020; S.month = 1;
   S.career.employed = true;
   S.career.job = { employer: 'Starting Firm', title: 'Clerk', track: 'admin', monthlyGross: 9000 };
   ensureExtendedState(S);
-  assert.equal(S.career.job.startYear, 2020);
-  assert.equal(S.career.jobHistory[0].employer, 'Starting Firm');
-  assert.equal(S.career.jobHistory[0].startYear, 2020);
+  assert.equal(S.career.job.startYear, undefined, 'blank stays blank on load');
+  assert.equal((S.career.jobHistory || []).length, 0);
+}
+/* Derived from recorded tenure: 24 months at firm in Jan 2020 = Jan 2018. */
+{
+  const S = createNewLifeState({ seed: 5, country: 'egy', birthYear: 1990, gender: 'm' });
+  S.year = 2020; S.month = 1;
+  S.career.employed = true;
+  S.career.job = { employer: 'Tenure Firm', title: 'Clerk', track: 'admin', monthlyGross: 9000, monthsAtFirm: 24 };
+  ensureExtendedState(S);
+  assert.equal(S.career.job.startYear, 2018);
+  assert.equal(S.career.jobHistory[0].startYear, 2018);
+}
+
+
+/* Load derivation: an employer mention is not a hire; a hire line is. */
+{
+  const mk = journal => {
+    const S = createNewLifeState({ seed: 5, country: 'egy', birthYear: 1990, gender: 'm' });
+    S.year = 2020; S.month = 1; S.career.employed = true;
+    S.career.job = { employer: 'Mention Firm', title: 'Clerk', track: 'admin', monthlyGross: 9000 };
+    S.journal = journal;
+    ensureExtendedState(S);
+    return S;
+  };
+  const mention = mk([{ year: 2019, month: 5, text: 'Annual pay review at Mention Firm: pay rose.' }]);
+  assert.equal(mention.career.job.startYear, undefined, 'employer mention does not date the job');
+  assert.equal((mention.career.jobHistory || []).length, 0);
+  const hire = mk([{ year: 2018, month: 4, text: 'Accepted an offer as Clerk at Mention Firm (9,000 EGP/month gross), reporting to Mona Adel.' }]);
+  assert.equal(hire.career.job.startYear, 2018, 'hire line dates the job');
+  assert.equal(hire.career.jobHistory[0].startYear, 2018);
+}
+
+/* Job endings recorded: prison, redundancy-package card, unpaid-wages leave. */
+{
+  const S = createNewLifeState({ seed: 5, country: 'egy', birthYear: 1990, gender: 'm' });
+  ensureExtendedState(S);
+  S.year = 2021; S.month = 2; S.player.age = 31;
+  hireIntoJob(S, { id: 'egy_analytics_0', employer: 'Vodafone', title: 'Junior Analyst', track: 'analytics', level: 0, monthlyGross: 20000 }, { partTimeOnly: false });
+  S.year = 2023;
+  sendToPrison(S, 6, 'theft');
+  assert.equal(S.career.job, null);
+  assert.equal(S.career.jobHistory[0].endYear, 2023);
+  assert.equal(S.career.jobHistory[0].endReason, 'prison');
+}
+{
+  const S = createNewLifeState({ seed: 5, country: 'egy', birthYear: 1990, gender: 'm' });
+  ensureExtendedState(S);
+  S.year = 2021; S.month = 2; S.player.age = 31; S.money.cash = 100000;
+  hireIntoJob(S, { id: 'egy_analytics_0', employer: 'Vodafone', title: 'Junior Analyst', track: 'analytics', level: 0, monthlyGross: 20000 }, { partTimeOnly: false });
+  const ev = EVENTS_MONEY_HEALTH_CAREER.find(e => e.id === 'ev_career_fired');
+  const scene = ev.build(S, { boss: { firstName: 'Mona', fullName: 'Mona Adel' } });
+  S.year = 2024;
+  scene.choices[0].effect(S);
+  assert.equal(S.career.job, null);
+  assert.equal(S.career.redundancies[0].employer, 'Vodafone', 'redundancy-package card leaves redundancy record');
+  assert.equal(S.career.redundancies[0].year, 2024);
+  assert.equal(S.career.jobHistory[0].endReason, 'redundancy');
+}
+{
+  const S = createNewLifeState({ seed: 5, country: 'egy', birthYear: 1990, gender: 'm' });
+  ensureExtendedState(S);
+  S.year = 2021; S.month = 2; S.player.age = 31;
+  hireIntoJob(S, { id: 'egy_analytics_0', employer: 'Vodafone', title: 'Junior Analyst', track: 'analytics', level: 0, monthlyGross: 20000 }, { partTimeOnly: false });
+  const ev = EVENTS_WORKPLACE_HARD.find(e => e.id === 'ev_hard_wage_theft');
+  const scene = ev.build(S);
+  S.year = 2022;
+  scene.choices[2].effect(S);
+  assert.equal(S.career.job, null);
+  assert.equal(S.career.jobHistory[0].endReason, 'unpaid_wages');
 }
 
 console.log('deed field records ok');

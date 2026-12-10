@@ -1,5 +1,5 @@
 import {closePlayerLease} from './playerTenancy.js';
-import {recordJobStart} from './deedRecords.js';
+import {recordJobStart, recordJobEnd} from './deedRecords.js';
 import {endTenancy} from './propertyLandlord.js';
 import{recordCivilLoss}from './civilClaims.js';
 import {studyAbroadQuote,studyAwardKey,abroadLanguageReady} from './studyAbroadPlanning.js';
@@ -239,6 +239,7 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
   if (!(S.sceneQueue || []).some(x => x && x.key === 'settle_choice')) queueScene(S, buildSettleScene(S)); /* v393: choose where to live */
 
   /* End local job unless the caller sets up the new job right after */
+  if (S.career.job) recordJobEnd(S, 'moved_country');
   S.career.employed = false;
   S.career.job = null;
 
@@ -561,6 +562,7 @@ export function runRelocationContinuation(S, after) {
       workMode: 'normal',
       bossId: null
     };
+    recordJobStart(S, S.career.job);
     const { boss } = spawnWorkplaceCast(S, after.sponsorEmployer, after.trackId, after.monthlyGross);
     S.career.job.bossId = boss.id;
     recordJournal(
@@ -773,8 +775,7 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
       bossId: null
     };
     recordJobStart(S, S.career.job);
-    recordJobStart(S, S.career.job);
-  const { boss } = spawnWorkplaceCast(S, sponsorEmployer, trackId, monthlyGross);
+    const { boss } = spawnWorkplaceCast(S, sponsorEmployer, trackId, monthlyGross);
     S.career.job.bossId = boss.id;
     emitFact(S, 'INCOME_SURGE', { employer: sponsorEmployer, monthlyGross });
     recordJournal(

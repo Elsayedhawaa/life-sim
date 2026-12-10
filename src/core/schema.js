@@ -566,6 +566,13 @@ export function createNewLifeState(opts = {}) {
   // pre-2005), so they skip the old-save lira re-expression too.
   S.migrations = { ...(S.migrations || {}), v245HouseRebase: true, v323TurLira: true };
 
+  /* A life-start job is stamped at creation, on the life's own start year. */
+  if (S.career?.job?.employer && S.career.job.startYear == null) {
+    S.career.job.startYear = S.year; S.career.job.startMonth = S.month;
+    S.career.jobHistory ??= [];
+    S.career.jobHistory.push({ employer: S.career.job.employer, title: S.career.job.title || null, track: S.career.job.track || null, startYear: S.year, startMonth: S.month, endYear: null, endMonth: null, endReason: null });
+  }
+
   return S;
 }
 
@@ -2256,13 +2263,29 @@ export function ensureExtendedState(S, opts) {
 }
 function ensureExtendedStateInner(S, opts) {
   if (!S) return S;
-  /* A job a life begins with: stamp its start from the life's own year and
-     open its jobHistory entry, wherever the job object was created. */
-  if (S.career?.job?.employer) {
-    if (S.career.job.startYear == null) { S.career.job.startYear = S.year; S.career.job.startMonth = S.month; }
-    S.career.jobHistory ??= [];
-    if (!S.career.jobHistory.some(e => e.endYear == null && e.employer === S.career.job.employer)) {
-      S.career.jobHistory.push({ employer: S.career.job.employer, title: S.career.job.title || null, track: S.career.job.track || null, startYear: S.career.job.startYear, startMonth: S.career.job.startMonth ?? null, endYear: null, endMonth: null, endReason: null });
+  /* Loading is not a deed: never stamp a job start from the load year.
+     Derive it only from what the save already records — tenure at the firm,
+     or a dated hire journal line for that employer — else leave it blank.
+     Any other mention of the employer (pay review, warning, news) is not
+     a hire and must not date the job. */
+  if (S.career?.job?.employer && S.career.job.startYear == null) {
+    const job = S.career.job;
+    const tenure = Number(job.monthsAtFirm ?? job.monthsInRole);
+    if (Number.isFinite(tenure) && tenure > 0) {
+      const total = (S.year * 12 + (S.month || 1)) - tenure;
+      job.startYear = Math.floor((total - 1) / 12);
+      job.startMonth = ((total - 1) % 12) + 1;
+    } else {
+      const esc = String(job.employer).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const hireRe = new RegExp(`^(Accepted an offer as .+ at ${esc} \\(|You joined ${esc} as )`);
+      const hire = [...(S.journal || [])].reverse().find(e => e && e.year && hireRe.test(String(e.text || '')));
+      if (hire) { job.startYear = hire.year; job.startMonth = hire.month ?? null; }
+    }
+    if (job.startYear != null) {
+      S.career.jobHistory ??= [];
+      if (!S.career.jobHistory.some(e => e.endYear == null && e.employer === job.employer)) {
+        S.career.jobHistory.push({ employer: job.employer, title: job.title || null, track: job.track || null, startYear: job.startYear, startMonth: job.startMonth ?? null, endYear: null, endMonth: null, endReason: null });
+      }
     }
   }
   try { repairHouseholdStatements(S); } catch (_) {}

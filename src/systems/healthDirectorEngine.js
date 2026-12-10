@@ -1,4 +1,5 @@
 import{registerEstateReview}from'./companyEstateReview.js';
+import{recordJobEnd}from'./deedRecords.js';
 import{estateChargePlan,remapInheritedCompany}from './companyEstate.js';
 /* ============================================================================
    World Life 2.0 — Medical Care, Mortality, Legacy & Human Story Director
@@ -941,6 +942,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               effect: (st) => {
                 if (chance(st, 0.34)) {
                   const emp = st.career.job?.employer || 'your employer';
+                  recordJobEnd(st, 'dismissed');
                   st.career.employed = false;
                   st.career.job = null;
                   st.legal.criminalRecord = true;

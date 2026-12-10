@@ -1292,6 +1292,7 @@ export function evaluateConscriptionCheck(S) {
   mil.monthsRemaining = durationMos;
   mil.travelPermitted = false;
   if (S.career.employed) {
+    recordJobEnd(S, 'conscription');
     S.career.employed = false;
     S.career.job = null;
   }

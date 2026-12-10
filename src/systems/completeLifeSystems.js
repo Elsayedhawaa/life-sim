@@ -8,6 +8,7 @@ import { creditScore } from './familyName.js';
 import {closePlayerLease} from './playerTenancy.js';
 import{careerHours}from'./careerSchedule.js';
 import{recordCivilLoss,fileCivilClaim,tickCivilClaims}from './civilClaims.js';
+import{recordJobEnd}from'./deedRecords.js';
 import{personMind}from './personMind.js';
 import {chargeFamilyEducation as chargeLivingParents,familyCoversUniversity as familyCoversTuition} from './educationFunding.js';
 import {hasCurrentLanguage} from '../data/languageQualifications.js';
@@ -2085,7 +2086,7 @@ export function commitRiskyCrime(S, crimeId) {
       kase.months = Math.max(0, Math.round((crimeSentenceFor(st, crimeId)?.months || 0)));
       if (kase.months > 0) sendToPrison(st, kase.months, kase.charge);
       const hadJob = !!st.career.employed;
-      if (hadJob) { st.career.employed = false; st.career.job = null; }
+      if (hadJob) { if (!(kase.months > 0)) recordJobEnd(st, 'prison'); st.career.employed = false; st.career.job = null; }
       st.player.vitals.happiness = clamp(st.player.vitals.happiness - 24);
       st.player.vitals.stress = clamp(st.player.vitals.stress + 25);
       let shookFamily = false;

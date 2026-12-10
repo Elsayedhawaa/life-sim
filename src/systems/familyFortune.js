@@ -9,6 +9,7 @@
    Tiers: upper_middle, wealthy, very_wealthy. Every other tier is untouched.
    ========================================================================== */
 import { recordJournal, walletMove, queueScene } from '../core/schema.js';
+import { recordJobEnd } from './deedRecords.js';
 import { eraLocalCost, eraLocalHouseCost, eraUsdCost, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
 import { estateChargePlan } from './companyEstate.js';
@@ -1073,7 +1074,7 @@ export function resolveSuccessionTalk(S, how) {
   mine = Math.round(net * f.own.player / 100);
   f.own.player = 0; f.own.pool = 0; f.own.parents = 0; f.own.heirs = 0; f.own.outside = 0; f.companyLocal = 0; f.company.sold = true; f.company.soldYear = S.year; f.yearlyInflowLocal = 0; f.baseInflowLocal = 0; f.yearDividend = 0; f.yearState = null; f.shares = { pct: 0, since: S.year }; sync(f); syncSiblingStanding(S, f);
   if (mine > 0) walletMove(S, mine, `Your share of the sale of ${name}`, 'family');
-  if (S.career?.employed && S.career?.job?.employer === name) { S.career.job = null; S.career.employed = false; }
+  if (S.career?.employed && S.career?.job?.employer === name) { recordJobEnd(S, 'family_company_sold'); S.career.job = null; S.career.employed = false; }
   addGrant(f, S, 'sale', mine, `sale of ${name}`);
   recordJournal(S, `${name} was sold. After ${Math.round(SALE_COST * 100)}% in fees your part was ${formatMoney(mine, S.country)}. The company, and any job there, is gone.`, 'family');
   return { ok: true, how: 'sell', sold: true, mine };
@@ -1639,7 +1640,7 @@ export function resolveFamilyDismissal(S, plead) {
   const co = f?.company?.name || 'the family company';
   const dadP = S.people?.[S.relations?.fatherId], momP = S.people?.[S.relations?.motherId];
   const parent = (dadP?.alive && dadP) || (momP?.alive && momP) || null;
-  const endJob = st => { st.career.job = null; st.career.employed = false; st.career.unemployedMonths = 0; };
+  const endJob = st => { recordJobEnd(st, 'family_dismissal'); st.career.job = null; st.career.employed = false; st.career.unemployedMonths = 0; };
   if (!plead) {
     endJob(S);
     recordJournal(S, `${parent ? parent.firstName : 'Your family'} ended your post at ${co}. You accepted it and cleared your desk. The service shares you earned stay yours, and nothing changes at home.`, 'family');
