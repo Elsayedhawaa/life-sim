@@ -59,6 +59,8 @@ function candidatesFor(S, p) {
   const quiet = lastContact > 0 ? Math.max(0, (S.turn || 0) - lastContact) : 0;
   const resentment = Number(p.rel?.resentment || 0);
   const name = p.firstName || 'Someone in your family';
+  const pronoun = (p.gender === 'f' || ['mother','sister','wife','daughter'].includes(p.role)) ? 'she' : 'he';
+  const possessive = pronoun === 'she' ? 'her' : 'his';
   const who = roleWord(p);
   const sameCity = !p.city || !S.city || p.city === S.city;
   const out = [];
@@ -130,14 +132,14 @@ function candidatesFor(S, p) {
       `${name}, ${who}, asks for a family meal together this month, at home.`, 120);
   }
   if (title && !/retired|unemployed|student/i.test(title)) {
-    add('work-help', 'your help with a work problem they cannot shift alone',
+    add('work-help', 'your help with a work problem ' + pronoun + ' cannot shift alone',
       'works as ' + title,
-      `${name}, ${who}, works as ${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title.toLowerCase()} and asks for your help with a work problem they cannot shift alone this week.`, 110);
+      `${name}, ${who}, works as ${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title.toLowerCase()} and asks for your help with a work problem ${pronoun} cannot shift alone this week.`, 110);
   }
   if (p.birthMonth && Number(p.birthMonth) === Number(S.month)) {
-    add('birthday', 'you there for their birthday this month',
+    add('birthday', 'you there for ' + possessive + ' birthday this month',
       'birthday falls this month',
-      `${name}, ${who}, has a birthday this month and asks for you there for their birthday this month.`, 150);
+      `${name}, ${who}, has a birthday this month and asks for you there for ${possessive} birthday this month.`, 150);
   }
   if (['brother', 'sister', 'sibling'].includes(p.role)) {
     add('sibling-need', income > 0 ? 'your help finding a better-paid opening' : 'your help finding work',
