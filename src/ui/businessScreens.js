@@ -862,6 +862,40 @@ function moneyHtml(S, biz, net, pl, hasPL) {
      (pl.supplierLine): which house the input came from and what that house does to the cost. The statement printed the
      goods figure with no word on where the goods came from. It prints above the cost rows with the month's other lines, and
      a month that carries no line prints nothing. */
+  /* v830 - THREE LINES THE RELEASE EXISTS FOR: why the street stopped the shop, what the surplus staff cost, and
+     whether the shop's street was ever placed. Each prints only when it is true of this month, and each names figures
+     the player can check against his own books. None of them tells him what to do. */
+  const streetNote = (() => {
+    const c = pl && pl.chain ? pl.chain : null;
+    if (!c) return '';
+    const ceiling = Math.round(Number(c.streetCeilingUnits) || 0);
+    const people = Math.round(Number(c.footfallDay) || 0);
+    const sold = Math.round(Number(c.unitsMonth) || 0);
+    if (!ceiling || !people || String(c.limit || '') !== 'people' || sold < ceiling - 1) return '';
+    return `<div class="bd-note">The street brings about ${num(people)} people past this door a day. That is enough for about ${num(ceiling)} items a month, and better quality, a better season or more marketing will not sell one more.</div>`;
+  })();
+  const staffNote = (() => {
+    const c = pl && pl.chain ? pl.chain : null;
+    if (!c) return '';
+    const rota = Math.max(0, Math.round(Number(c.rotaNeeded) || 0));
+    const roster = Array.isArray(biz.staff) ? biz.staff : [];
+    const heads = roster.length;
+    if (!rota || heads <= rota) return '';
+    const wages = roster.reduce((n, e) => n + (Number(e.wageLocal) || 0), 0);
+    const surplus = heads - rota;
+    const restore = Math.round((wages / Math.max(1, heads)) * surplus);
+    if (!wages || !restore) return '';
+    return `<div class="bd-note">You are paying ${heads} people where the door supports ${rota}. Your wage bill is ${money(S, wages, country)} a month, and letting ${surplus} go would put about ${money(S, restore, country)} a month back on the shop.</div>`;
+  })();
+  const districtNote = (() => {
+    if (!biz || !biz.premises || String(biz.premises.kind || '') === 'home') return '';
+    if (biz.premises.district) return '';
+    const list = districtsForCity(biz.city || S.city, biz.country || S.country);
+    const pick = list.length
+      ? `<div style="display:flex;gap:6px;align-items:center;margin:6px 0"><label class="muted" for="biz-district-${esc(biz.id)}">District</label><select id="biz-district-${esc(biz.id)}" data-district="${esc(biz.id)}" data-stored=""><option value="" selected disabled>Where does it stand?</option>${list.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select><button class="btn btn-sm" data-action="biz-set-district" data-biz="${esc(biz.id)}">Place the shop here</button></div>`
+      : '';
+    return `<div class="bd-note">This shop was opened before districts were recorded. Which district is it in?${pick}</div>`;
+  })();
   const supplierNote = pl && pl.supplierLine ? `<div class="bd-note">${esc(String(pl.supplierLine))}</div>` : '';
   const lines = blockedNote + (legacy
     ? `<div class="bd-note">This month predates the item record: it has no goods line and its wage bill is not the payroll on the Team tab.</div>`
@@ -889,6 +923,9 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     </div>
     ${sectionHead(settledTense(S, pl, hasPL).word)}
     ${chainNote}
+    ${streetNote}
+    ${staffNote}
+    ${districtNote}
     ${supplierNote}
     ${row('Takings', money(S, net.revenue, country), 'strong')}
     ${varianceLinesHtml(S, biz, pl, country, 2)}

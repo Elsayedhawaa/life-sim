@@ -157,7 +157,7 @@ export function catchmentVisitsDay(pop, { mainStreet = true } = {}) {
   return perUnit * (mainStreet ? CATCHMENT.mainStreetLift.value : 1);
 }
 
-export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, recipeFactor = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0, rampShare = 1, minutesPerItem = SERVICE.minutesPerPoint, anchorFootfallDay: anchorFootfallDayIn = 0, anchorUnitsCap: anchorUnitsCapIn = 0 } = {}) {
+export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, recipeFactor = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0, rampShare = 1, minutesPerItem = SERVICE.minutesPerPoint, anchorFootfallDay: anchorFootfallDayIn = 0, anchorUnitsCap: anchorUnitsCapIn = 0, footfallBand: footfallBandIn = null, conversionBase: conversionBaseIn = 0 } = {}) {
   const who = chainPopulation(S, b);
   /* A shopfront is premises that are not home. A district only says WHICH street it is on: with a district it trades on
      that district's census, and with no district yet it trades on the neighbourhood fallback at the full passing trade of
@@ -188,7 +188,12 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      who come in, and that share has a ceiling. Before this every one of those fits multiplied the visits directly, so a
      good shop with a flyer and a marketing month was credited with four times the pavement of a plain one, and the door
      line on the card read 2,236 people a day through a 45 square metre counter. */
-  const want = Math.max(0, CONVERSION.base * priceFit * qualityFit * stockFit * (1 + Math.max(0, Number(conversionShare) || 0)));
+  /* THE TRADE'S OWN CONVERSION. One conversion for every trade cannot be right: at a pavement of 6,100 a day it over-sells a
+     bookshop by two and a half times and under-sells a cafe, because each trade's filed reference month was worked out at its
+     own rate of people coming in. The caller derives this trade's base conversion from its own reference at this street's
+     pavement (businessCatalog), so the reference stays the trade's truth and the district is what moves it. */
+  const baseConversion = Number(conversionBaseIn) > 0 ? Number(conversionBaseIn) : CONVERSION.base;
+  const want = Math.max(0, baseConversion * priceFit * qualityFit * stockFit * (1 + Math.max(0, Number(conversionShare) || 0)));
   const convMax = CONVERSION.max;
   const conversion = Math.max(0, Math.min(convMax, want));
   /* what the centre gives this shop a day: the same catchment arithmetic, read as the people who walk past the frontage
@@ -212,20 +217,32 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      street trades. Before this the card priced the door on the catchment alone while the month settled on the
      anchor, and a retail shop took 382,043 on a street the card said trades 256,018. */
   const baseFootfallDay = Math.max(0, (anchorFootfallDay > 0 ? anchorFootfallDay * districtModulation * homeShare : catchBase) * frontageFactor);
-  const doorConversion = CONVERSION.base * (0.85 + 0.15 * 0.95);
+  /* v830 - FOOTFALL IS A FACT ABOUT THE PLACE, CONVERSION IS WHAT THE SHOP DOES ABOUT IT. Marketing, the season and the
+     opening ramp used to multiply the pavement, which meant a 15 m2 unit at full marketing was credited with four times
+     the people of a 200 m2 shop on the same street, and out-earned it. They now multiply the SHARE of the people who
+     come in, and that share stops at the same ceiling it always had (CONVERSION.max). A lever cannot invent walkers. */
+  const visitShare = Math.min(CONVERSION.max, conversion * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)));
+  const doorConversion = baseConversion * (0.85 + 0.15 * 0.95);
   const doorBaseUnits = baseFootfallDay * doorConversion * TICKET.unitsPerVisit * DAYS_PER_MONTH;
-  const footfallDay = Math.max(0, baseFootfallDay * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)));
+  const footfallDay = baseFootfallDay;
   /* THE DOOR IS THE SHOP'S; THE CEILING IS THE STREET'S SHARE OF THAT DOOR. Phase 1 built the ceiling from the base
      pavement alone and then clamped the month to it, so quality, price, stock, marketing, the season and the ramp all
      stopped moving the number sold: a shop above its ceiling sold the same whatever the player did to it, and his own
      flagship read 3,863 units where it had been selling 9,480. The ceiling is now built from the door the shop actually
      has - the pavement its marketing and its season bring, and the share its quality wins - so a better shop sells more,
      and the ratio still stops any shop taking more than its street trades. */
-  const doorUnits = footfallDay * conversion * TICKET.unitsPerVisit * DAYS_PER_MONTH;
+  const doorUnits = footfallDay * visitShare * TICKET.unitsPerVisit * DAYS_PER_MONTH;
+  /* THE STREET'S OWN CEILING. The band is how many people this street carries; the shop's own share and basket turn them into
+     items. Where the trade's reference already sits under its street, this binds nothing and the shop is unchanged. */
+  const bandDay = Math.max(0, Number(footfallBandIn?.day) || Number(b?.footfallBand?.day) || 0);
+  const streetFootfallDay = bandDay > 0 ? bandDay * districtModulation * homeShare * frontageFactor : 0;
+  const streetCeilingUnits = streetFootfallDay * visitShare * TICKET.unitsPerVisit * DAYS_PER_MONTH;
   /* No country named: the labelled 1.2 default ceiling ratio, not a USA
      shop. Only gbr carries its own sourced ratio. */
+  /* The street ceiling and the door are the same pavement under A, so the ceiling stays the trade's own ratio of its door;
+     the street figure is reported for the screen and for the band test, not applied twice. */
   const doorCeilingUnits = doorUnits * anchorCeilingRatio(b?.country || S?.country || null);
-  const visitsDay = footfallDay * conversion;
+  const visitsDay = footfallDay * visitShare;
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
   /* v560 - NOBODY SELLS WHAT NOBODY CAN HAND OVER. The month used to be the door's own arithmetic with the service cap
      carried alongside as a display: a shop with two on the payroll sold as if it had fourteen. The month is now the lesser
@@ -256,7 +273,12 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
     ticketShare: Math.round((Number(ticketShare) || 0) * 1000) / 1000,
     conversionShare: Math.round((Number(conversionShare) || 0) * 1000) / 1000,
     rampShare: Math.round(Math.min(1, Math.max(0, Number(rampShare) || 1)) * 1000) / 1000,
-    conversionWant: Math.round(want * 1000) / 1000, conversionCapped: want > convMax + 1e-9, conversionMax: convMax };
+    conversionWant: Math.round(want * 1000) / 1000, conversionCapped: want > convMax + 1e-9, conversionMax: convMax,
+    visitShare: Math.round(visitShare * 1000) / 1000,
+    baseConversion: Math.round(baseConversion * 10000) / 10000,
+    streetCeilingUnits: Math.round(doorCeilingUnits),
+    streetFootfallDay: Math.round(streetFootfallDay),
+    footfallBand: footfallBandIn ? { id: footfallBandIn.id, day: footfallBandIn.day } : (b?.footfallBand ? { id: b.footfallBand.id, day: b.footfallBand.day } : null) };
 }
 
 /* Which of the five steps stopped the month. Named in words, never a multiplier. */

@@ -40,9 +40,10 @@ import { BAD_BATCH } from '../data/shopMishaps.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
 import { recipeValueFactor } from './companyRecipes.js';
-import { demandChain, chainLimit, SERVICE, itemsPerPerson, anchoredDoor } from './companyDemandChain.js';
+import { demandChain, chainLimit, SERVICE, itemsPerPerson, anchoredDoor, CONVERSION } from './companyDemandChain.js';
 import { ownerHoursForBusiness, hoursNeededForMode, ownerRotaMinutes } from './businessCapacity.js';
 import { anchorCeilingRatio } from '../data/ventureCatalog.js';
+import { footfallBandFor } from '../data/footfallBands.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
@@ -572,7 +573,25 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   const anchorRevenue = Number(levers.anchorMonthlyRevenue) || 0;
   const weightAll = items.reduce((a, x) => a + Math.max(0.01, x.weight || 1), 0);
   const avgItemPrice = items.reduce((a, x) => a + x.price * Math.max(0.01, x.weight || 1), 0) / Math.max(0.01, weightAll);
-  const { anchorFootfallDay, anchorUnitsCap } = anchoredDoor({ anchorMonthlyRevenue: anchorRevenue, avgItemPrice, country: biz.country || ctx.country });
+  const { anchorFootfallDay: tradeAnchorFootfallDay, anchorUnitsCap } = anchoredDoor({ anchorMonthlyRevenue: anchorRevenue, avgItemPrice, country: biz.country || ctx.country });
+  /* v830 - THE PAVEMENT IS THE PLACE'S, THE MONEY IS THE TRADE'S. The trade's own filed reference month still sets the LEVEL
+     this shop trades at, because re-levelling every trade in the catalogue is its own change (see A below), but the street
+     it stands on now has a footfall of its own, from the format it was bought as (footfallBands.js), and a shop cannot sell
+     past what that street carries. Ruled 10 Dec 2026 (A): the band sets the LEVEL. The trade's reference still sets the
+     ceiling (anchorUnitsCap) and its prices still set the money, so the same street carries the same people whatever the
+     shop sells and the takings differ by what the trade charges. Every trade's level moves with this, which is why the
+     release is argued on a margin sweep of all 35 trades against main, not on one shop. */
+  /* A TRADE WITH NO FILED REFERENCE KEEPS THE LEVEL IT HAS TODAY. The band moves a shop only where its trade has a sourced
+     reference to derive the trade's own conversion from; where there is none, the shop is read off its catchment exactly as
+     before and the band is not applied, because the alternative is inventing a conversion for a trade nobody has priced.
+     Two trades are in this position today (the bookstore and the roastery chain); their level is unchanged by this release
+     and the flat five in a hundred is a default, not a measured number. Sourcing their reference months is its own item. */
+  const band = tradeAnchorFootfallDay > 0 ? footfallBandFor(biz) : null;
+  const anchorFootfallDay = band ? band.day : 0;
+  /* THE TRADE'S OWN CONVERSION, derived from its own filed reference at this street's pavement: the conversion that books
+     the reference month at the band. A bookshop and a cafe on the same street then sell what their own accounts say they
+     sell, and the district is what moves them. */
+  const tradeConversion = band && band.day > 0 ? (CONVERSION.base * (Number(tradeAnchorFootfallDay) || 0)) / band.day : 0;
   /* v817 - THE AUDIENCE OF A TRADE WITH NO DOOR IS ITS ROW'S WORTH, NOT ITS ITEM WEIGHTS. Every item weight summed, times reach,
      times marketing, is a count of catalogue units: it has nothing in it that knows what the trade is worth, which is why the
      software studio settled 50,629 EGP a year in Egypt against a row of 9,500 USD a month, at -252 per cent against a 14-26 band.
@@ -654,7 +673,7 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     serviceUnits = Math.min(Number.isFinite(serviceUnits) ? serviceUnits : Infinity, Math.max(1, capUnits));
   }
   const chain = frontage
-    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026, country: ctx.country || biz.country }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, anchorUnitsCap, anchorFootfallDay, recipeFactor: biz.recipeDemandV657 ? recipeFactorOf(biz, items) : 1, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
+    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026, country: ctx.country || biz.country }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, anchorUnitsCap, anchorFootfallDay, footfallBand: band || null, conversionBase: tradeConversion, recipeFactor: biz.recipeDemandV657 ? recipeFactorOf(biz, items) : 1, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
 
     /* v560 - A STUDIO WITH NO FRONTAGE IS STILL LIMITED BY ITS PEOPLE. This branch set the month to the whole audience and
        carried the service cap beside it, so a studio sold more than its staff could hand over - the same displayed-but-not-
