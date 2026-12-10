@@ -15,7 +15,11 @@ assert.deepEqual(buildDeedCallbacks(base()), [], 'empty fields fire nothing');
 {
   const S = base();
   S.education.scholarships = [{ id: 'sawiris', status: 'awarded', year: 2025 }];
-  assert.match(texts(S).cb_scholarship, /Sawiris Foundation Scholarship/);
+  /* The office that writes is the funder from the record, and the line is two sentences: the
+     year going on, then what they want. Parent ruling, 10 Dec 2026 (old assertion: the line
+     named the whole scholarship, "Sawiris Foundation Scholarship"). */
+  assert.match(texts(S).cb_scholarship, /^The Sawiris Foundation office writes a year on\./);
+  assert.match(texts(S).cb_scholarship, /\. They mention your grades before you answer, and ask whether you would speak to the next applicants about how you won it\.$/);
   S.education.scholarships[0].year = 2026;
   assert.equal(texts(S).cb_scholarship, undefined, 'under a year: silent');
   S.education.scholarships[0].year = 2025;

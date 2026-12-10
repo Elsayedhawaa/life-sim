@@ -23,11 +23,15 @@ export function buildDeedCallbacks(S) {
      Skipped if that card already fired, so the deed is not called back twice. */
   const award = (S.education?.scholarships || []).find(a => a && a.status === 'awarded' && a.year);
   const awardName = award && SCHOLARSHIPS.find(x => x.id === award.id)?.name;
-  if (awardName && monthsSince(S, award.year, 1) >= 12
+  /* THE OFFICE THAT WRITES IS THE ONE THAT FUNDED IT, FROM THE RECORD. The name comes off the
+     scholarship row this life actually won, never a hardcoded one; a record with no name to
+     reduce to does not fire at all. Silence beats a generic office. Parent ruling, 10 Dec 2026. */
+  const foundationName = awardName ? String(awardName).replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+Scholarship$/i, '').trim() : '';
+  if (foundationName && monthsSince(S, award.year, 1) >= 12
       && !((S.sceneCounts || {})['ev_back_uni_scholarship_later'] >= 1)) {
     out.push(['cb_scholarship', () => scene('cb_scholarship',
       'A Year After the Award',
-      `The ${awardName} office writes a year on, mentions your grades before you answer, and asks whether you would speak to the next applicants about how you won it.`,
+      `The ${foundationName} office writes a year on. They mention your grades before you answer, and ask whether you would speak to the next applicants about how you won it.`,
       [ack('Speak to the new applicants', `You spoke to the new ${awardName} applicants about winning yours, and what it changed.`),
        ack('Decline, you are too busy', 'You declined to speak to the new scholarship applicants. You were too busy.')])]);
   }
