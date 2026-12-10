@@ -27,7 +27,7 @@ test('twilight chapter gets the once-per-life life review, quoting recorded reso
   assert.equal(queueReflectionScene(S, twilight), true);
   const sc = S.activeScene || S.sceneQueue[0];
   assert.equal(sc.baseId, 'life_review');
-  assert.match(sc.title, /Looking back/);
+  assert.match(sc.title, /A Life, Looked Back On/);
   assert.match(sc.text, /at 2050, you wrote down what those years taught you/);
   assert.match(sc.text, /at 2055, you called the friends who drifted/);
   assert.match(sc.text, /Karim/);
@@ -51,7 +51,7 @@ test('legacy choice journals and records a legacy resolution', () => {
   sc.choices[1].effect(S);
   assert.equal(S.reflections[0].choice, 'legacy');
   assert.equal(S.reflections[0].chapterName, 'The Twilight Years');
-  assert.ok(S.journal.some(j => /what you learned/.test(j.text)));
+  assert.ok(S.journal.some(j => /what the record of your life taught you/.test(j.text)));
 });
 
 test('missed-opportunities thread counts recorded declines, never invents counterfactuals', () => {

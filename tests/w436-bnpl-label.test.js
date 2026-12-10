@@ -15,8 +15,8 @@ for (const [c, p] of Object.entries(BNPL_PROVIDERS)) {
     const hasNow = year >= (prov.availableFrom || 0);
     assert.equal(bnplExists(S), hasNow, `${country} ${year}`);
     const tab = renderFinanceTabHtml(S, {}), cards = renderFinanceTabHtml(S, { finSub: 'cards' });
-    assert.equal(/Cards &amp; instalments/.test(tab), hasNow, `${country} ${year}: tab label`);
-    assert.ok(/Cards|Credit cards/.test(tab), `${country} ${year}: tab still says Cards`);
+    assert.equal(/Credit cards and instalments/.test(tab), hasNow, `${country} ${year}: tab label`);
+    assert.ok(/Credit [Cc]ards/.test(tab), `${country} ${year}: tab still says Credit Cards`);
     assert.equal(/Credit cards and instalments/.test(cards), hasNow, `${country} ${year}: instalments heading on the cards page`);
     checked++;
   }
