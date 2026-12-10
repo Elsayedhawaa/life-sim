@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
    for them) and the ventures the engine refuses a fresh life (degree or licence gates); the count of each is asserted so a change
    in what is uncovered is seen. */
 const COUNTRIES = ['sau', 'gbr', 'deu', 'aus', 'fra', 'ita', 'bra', 'che', 'tur'];
-const PART1 = { companies: 108, gated: 180, pressed: 288 };
+const PART1 = { companies: 108, gated: 189, pressed: 288 };
 const WHOLE = { companies: 216, gated: 360, pressed: 576 };
 const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');

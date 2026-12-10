@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
    for them) and the ventures the engine refuses a fresh life (degree or licence gates); the count of each is asserted so a change
    in what is uncovered is seen. */
 const COUNTRIES = ['egy', 'uae', 'usa', 'can', 'nld', 'jpn', 'sgp', 'ind', 'swe'];
-const PART1_EXPECT = { companies: 108, gated: 180, pressed: 288 };
+const PART1_EXPECT = { companies: 108, gated: 189, pressed: 288 };
 const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const be = await import('../src/systems/businessEngine.js');
@@ -51,6 +51,7 @@ for (const c of (only ? [only] : COUNTRIES)) {
 }
 assert.ok(pressed > 0, 'the sweep pressed shops');
 assert.equal(companies, PART1_EXPECT.companies, 'uncovered: staged companies, twelve per country, in this half');
+/* 189, not 180: the repair counter (repair_counter) is a catalogue-only row - it is bought, not launched - so the engine refuses a fresh-life launch of it in each of this half's nine countries, which is nine more gated ventures and no more pressed shops. */
 assert.equal(gated, PART1_EXPECT.gated, 'uncovered: ventures the engine refuses a fresh life (degree or licence), in this half');
 assert.equal(pressed, PART1_EXPECT.pressed, 'covered: shops pressed, in this half');
 if (!only) console.log(`launch card = settle, first half: ${pressed} shops pressed, ${companies} staged companies and ${gated} gated ventures not covered`);
