@@ -561,7 +561,11 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
         /* v671 RULING (parent, 4 Dec 2026): THIS RESTATEMENT IS FOR NEW LAUNCHES ONLY. A shop opened before v653 (no shelfV671 flag, as every
            shop on his save) keeps the old return, drew minus sold, so its shelf, its orders and its takings read exactly as they did
            on live (his Hawaa Specialty shelf would have gone 7,626 -> 6,469 in month 2). Open question for the owner, not decided. */
-        const extra = drew - sold - (biz.shelfV671 === true ? Math.max(0, Math.round(Number(it.expired) || 0)) : 0);
+        /* v830 - RULED 10 Dec 2026: SPOILED STOCK NEVER COMES BACK, ON EVERY SHOP. The v671 restatement was for new launches
+           only and left every older shop putting its rotted units back on the shelf, so the shelf grew every month and rotted
+           again: on his roastery 12,986 units at the open of month one and 17,301 by month three. Spoilage is what a shop
+           bought badly; it must not also be stock the shop gets back. */
+        const extra = drew - sold - Math.max(0, Math.round(Number(it.expired) || 0));
         /* v612 - the units go back at the cost they left at, so putting them back cannot move the shelf's average */
         if (extra > 0) { shelfAddStock(S, biz, it.id, extra, shelfUnitCost(S, biz, it.id)); putBack += extra; }
       }
@@ -571,7 +575,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
       }
       pl.shelfDraw = { goods: Math.round(Number(pl.goods) || 0), spoilage: Math.round(Number(pl.spoilage) || 0) };
       /* one journal line per shop, the first month the fix applies, with what it is worth to that shop a month */
-      if (biz.shelfV671 === true && !biz.shelfNoteV660 && pl.shelfDraw.spoilage > 0) {
+      if (!biz.shelfNoteV660 && pl.shelfDraw.spoilage > 0) {
         biz.shelfNoteV660 = true;
         recordJournal(S, `${biz.name}: spoiled stock no longer returns to the shelf, so your orders now have to cover it. That is worth about ${formatMoney(pl.shelfDraw.spoilage, biz.figuresCurrency || biz.country || S.country)} a month to this shop. The stock already on the shelf stays as it is.`, 'career');
       }

@@ -231,7 +231,12 @@ export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS, mo
     const onShelf = Math.max(0, Number((biz.shelf || {})[line.id]) || 0);
     const cover = onShelf / perDay;
     if (cover >= targetDays) continue;
-    const want = Math.max(1, Math.ceil((perDay * targetDays) / keep) - onShelf);
+    /* v830 - THE ORDER IS WHAT THE DOOR SELLS, NOT WHAT IT SELLS PLUS WHAT IT EXPECTS TO ROT. The divisor bought extra cover
+for the spoilage rate, so every month the shelf came back fuller than the shop could sell and rotted down to the same
+place, and the shelf grew month on month. The order now covers the target days at the rate the shop sold, less what is
+already on the shelf, and buys nothing when the shelf already covers it. */
+    const want = Math.max(0, Math.ceil(perDay * targetDays) - onShelf);
+    if (!(want > 0)) continue;
     /* v613 - the shop's own standing order is charged at the house it buys from */
     const unitCost = Math.round((Number(localPrice0(S, unitCostOf(line, biz), biz.typeId, biz)) || 0) * supplierPriceMult(biz, line.id) * 100) / 100;
     lines.push({ id: line.id, name: line.label, units: want, cost: Math.round(want * unitCost), unitCost });
