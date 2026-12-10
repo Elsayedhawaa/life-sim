@@ -20,13 +20,20 @@ export function memoryQuote(memory, fallback = '') {
   const summary = String(memory?.summary || '').trim();
   return summary || fallback;
 }
-/* Why this friendship went quiet, from state, named in the line. */
+/* Why this friendship went quiet, from state, named in the line.
+   A drift cause is a phrase of English, never a job title pasted into a
+   sentence: "while Emily's work as a seeking work ate the weeks" was the
+   record's title read out loud. Each cause has its own clause, and the
+   title itself never reaches the player. */
 export function driftCause(S, p) {
   const f = recordFacts(S, p);
+  const she = p?.gender === 'f' ? 'she' : 'he';
   if (f.resentment >= 30) return `since things soured between you`;
   if (f.city && S.city && f.city !== S.city) return `since ${p.firstName} moved to ${f.city}`;
   if (f.married) return `since ${p.firstName} married and life filled up`;
-  if (f.job) return `while ${p.firstName}'s work as a ${String(f.job).toLowerCase()} ate the weeks`;
+  const job = String(f.job || '').toLowerCase();
+  if (/seek|unemploy|between jobs|job hunt|out of work/.test(job)) return `while ${she} was between jobs`;
+  if (f.job) return `while ${she} worked long hours`;
   return `with nothing said on either side`;
 }
 /* What this friend actually wants, drawn from their record. */
@@ -46,7 +53,7 @@ export function friendAsk(S, p, span) {
   if (f.job) return {
     want: 'news of your life',
     title: `${p.firstName} asks how you are`,
-    text: `You have not caught up with ${p.fullName} in ${span}, ${cause}. ${p.firstName} wants to hear what your life looks like now, not a summary of the silence.`,
+    text: `You have not caught up with ${p.fullName} in ${span}, ${cause}.`,
   };
   return {
     want: 'a call',
