@@ -35,7 +35,7 @@ import {
   getUniversitiesFor,
   getEmployersFor
 } from '../data/institutions.js';
-import { SCHOLARSHIPS, INTERNSHIPS, CLUBS, clubInYear, SCHOOL_TRACKS, EGY_TANSIK_REAL, EGY_TANSIK_UNI_DELTA, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
+import { SCHOLARSHIPS, scholarshipName, INTERNSHIPS, CLUBS, clubInYear, SCHOOL_TRACKS, EGY_TANSIK_REAL, EGY_TANSIK_UNI_DELTA, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
 import {
   PROFESSIONAL_LICENSES,
   V1_CAREER_TRACKS,
@@ -767,7 +767,7 @@ export function universityAffordability(S, uni,majorId=null) {
     const pct=scholarshipPctOf(edu.awardedScholarship);
     return {
       annualTuition, status: pct>=1?'covered':'you-can-start', short: pct>=1?'scholarship pays it in full':'scholarship pays half',
-      line: pct>=1?`Your ${sch.name} pays the tuition in full. You can afford this.`:`Your ${sch.name} pays half the tuition. You still need ${formatMoney(Math.round(annualTuition/2), S.country)} a year.`,
+      line: pct>=1?`Your ${scholarshipName(sch, S.year)} pays the tuition in full. You can afford this.`:`Your ${scholarshipName(sch, S.year)} pays half the tuition. You still need ${formatMoney(Math.round(annualTuition/2), S.country)} a year.`,
       paths: []
     };
   }
@@ -1033,27 +1033,27 @@ export function applyScholarship(S, schId) {
   const sch = SCHOLARSHIPS.find(x => x.id === schId);
   if (!sch) return { ok: false, msg: 'That scholarship does not exist.' };
   if (edu.scholarships.some(a => a.id === schId && a.status === 'awarded')) {
-    return { ok: false, msg: `You already hold the ${sch.name}.` };
+    return { ok: false, msg: `You already hold the ${scholarshipName(sch, S.year)}.` };
   }
   if (edu.scholarships.some(a => a.id === schId && a.year === S.year)) {
-    return { ok: false, msg: `You already applied for the ${sch.name} this year.` };
+    return { ok: false, msg: `You already applied for the ${scholarshipName(sch, S.year)} this year.` };
   }
   /* v2.7 — one source of truth with the tab: the same gates the tab locks
      on are the gates the action refuses on, with the same plain reason. */
   const lock = scholarshipLockReason(S, sch);
-  if (lock) return { ok: false, msg: `The ${sch.name}: ${lock}.` };
+  if (lock) return { ok: false, msg: `The ${scholarshipName(sch, S.year)}: ${lock}.` };
   const won = chance(S, sch.acceptanceRate);
   edu.scholarships.push({ id: schId, status: won ? 'awarded' : 'rejected', year: S.year });
   if (won) {
     edu.awardedScholarship = { schId, coverage: sch.coverage, reqUni: sch.reqUni || null };
     if(edu.university&&sch.level!=='postgrad'&&playerHasFullScholarship(S,edu.university)){edu.university.fundingSource='scholarship';edu.university.scholarshipPct=scholarshipPctOf(sch);edu.awardedScholarship=null;}
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
-    recordJournal(S, `You WON the ${sch.name}.`, 'milestone');
-    return { ok: true, msg: `You won the ${sch.name}! ${sch.coverage==='partial'?'Half your tuition is covered.':'Full funding secured.'}` };
+    recordJournal(S, `You WON the ${scholarshipName(sch, S.year)}.`, 'milestone');
+    return { ok: true, msg: `You won the ${scholarshipName(sch, S.year)}! ${sch.coverage==='partial'?'Half your tuition is covered.':'Full funding secured.'}` };
   }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness - 2);
-  recordJournal(S, `Your ${sch.name} application was turned down.`, 'career');
-  return { ok: false, msg: `The ${sch.name} turned you down this year. You can try again next year.` };
+  recordJournal(S, `Your ${scholarshipName(sch, S.year)} application was turned down.`, 'career');
+  return { ok: false, msg: `The ${scholarshipName(sch, S.year)} turned you down this year. You can try again next year.` };
 }
 
 export function applyInternship(S, intId) {
@@ -1122,7 +1122,7 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   enrollInUniversity(S, uni, majorId, pct);
   edu.university.fundingSource = scholarshipPays ? 'scholarship' : familyPaysTuition ? 'family' : 'self';
   if(familyPaysTuition){edu.university.familyMonthsRemaining=12;edu.university.familyPaidTotal=annualTuition;}
-  return { ok: true, msg: `Enrolled at ${uni.name}, ${major.label}${pct === 1.0 ? ' (fully funded)' : ''}!` };
+  return { ok: true, msg: `Enrolled at ${uni.name}, ${major.label}${pct === 1.0 ? ' (fully funded)' : pct > 0 ? ` (partial award: half your tuition is covered, you pay ${formatMoney(Math.round(annualTuition / 2), S.country)} a year)` : ''}!` };
 }
 
 /* Progress University & Conscription Monthly when age 18+ */

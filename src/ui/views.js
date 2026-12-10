@@ -105,7 +105,7 @@ import {
   getHospitalsFor,
   getBanksFor
 } from '../data/institutions.js';
-import { SCHOLARSHIPS, INTERNSHIPS, CLUBS, clubsOpenIn, SCHOOL_TRACKS, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
+import { SCHOLARSHIPS, scholarshipName, INTERNSHIPS, CLUBS, clubsOpenIn, SCHOOL_TRACKS, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
 import {
   GULF_ENTRY_CHANNELS,
   STUDY_ABROAD_PIPELINES,
@@ -3050,7 +3050,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
     return `
       <div class="item-row">
         <div class="item-row-main">
-          <strong>${esc(sch.name)}${sch.modelled ? ' <span class="muted">(bars estimated)</span>' : ''}</strong>
+          <strong>${esc(scholarshipName(sch, S.year))}${sch.modelled ? ' <span class="muted">(bars estimated)</span>' : ''}</strong>
           <span>${esc(sch.desc)}</span>
           <span class="muted">Needs: ${esc(bars)} · Success rate: ${Math.round(sch.acceptanceRate * 100)}%</span>
         </div>
