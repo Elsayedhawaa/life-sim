@@ -210,3 +210,4 @@ w392-corpus-repeat-cap.test.js
 record-drawn-asks.test.js
 personal-loan-ceiling-holds-where-the-loan-is-booked.test.js
 deed-callbacks.test.js
+door-moves-with-the-shop.test.js

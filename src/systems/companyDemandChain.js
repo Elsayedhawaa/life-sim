@@ -214,10 +214,17 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   const baseFootfallDay = Math.max(0, (anchorFootfallDay > 0 ? anchorFootfallDay * districtModulation * homeShare : catchBase) * frontageFactor);
   const doorConversion = CONVERSION.base * (0.85 + 0.15 * 0.95);
   const doorBaseUnits = baseFootfallDay * doorConversion * TICKET.unitsPerVisit * DAYS_PER_MONTH;
+  const footfallDay = Math.max(0, baseFootfallDay * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)));
+  /* THE DOOR IS THE SHOP'S; THE CEILING IS THE STREET'S SHARE OF THAT DOOR. Phase 1 built the ceiling from the base
+     pavement alone and then clamped the month to it, so quality, price, stock, marketing, the season and the ramp all
+     stopped moving the number sold: a shop above its ceiling sold the same whatever the player did to it, and his own
+     flagship read 3,863 units where it had been selling 9,480. The ceiling is now built from the door the shop actually
+     has - the pavement its marketing and its season bring, and the share its quality wins - so a better shop sells more,
+     and the ratio still stops any shop taking more than its street trades. */
+  const doorUnits = footfallDay * conversion * TICKET.unitsPerVisit * DAYS_PER_MONTH;
   /* No country named: the labelled 1.2 default ceiling ratio, not a USA
      shop. Only gbr carries its own sourced ratio. */
-  const doorCeilingUnits = doorBaseUnits * anchorCeilingRatio(b?.country || S?.country || null);
-  const footfallDay = Math.max(0, baseFootfallDay * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)));
+  const doorCeilingUnits = doorUnits * anchorCeilingRatio(b?.country || S?.country || null);
   const visitsDay = footfallDay * conversion;
   const ticket = Math.max(1, TICKET.unitsPerVisit * (1 + (Number(ticketShare) || 0)));
   /* v560 - NOBODY SELLS WHAT NOBODY CAN HAND OVER. The month used to be the door's own arithmetic with the service cap

@@ -70,9 +70,15 @@ for (const [id, units] of Object.entries(LADDERS)) {
     });
     assert.deepEqual(round(press), round(card.pl), `${id} ${unitId}: press ${JSON.stringify(round(press))} != card ${JSON.stringify(round(card.pl))}`);
     assert.deepEqual(round(start), round(card.pl), `${id} ${unitId}: start row ${JSON.stringify(round(start))} != card ${JSON.stringify(round(card.pl))}`);
+    /* THE BOUND IS THE SHOP'S OWN DOOR'S SHARE, NOT THE PLAIN STREET FIGURE. Old assertion: takings stayed under
+       quote.door, the street figure before the shop's marketing and its season are counted, which stopped a shop's
+       quality and campaigns mattering once it reached it. Parent ruling, 10 Dec 2026: the door is built from the
+       things that should move it, and the ceiling is that door times the ceiling ratio. */
     if (quote.door > 0) {
-      assert.ok(Math.round(card.pl.revenue) <= quote.door, `${id} ${unitId}: takings exceed street trade`);
-      assert.ok(card.steady && Math.round(card.steady.revenue) <= quote.door, `${id} ${unitId}: steady takings exceed street trade`);
+      const ceiling = Math.round(Number(card.pl.chain && card.pl.chain.doorCeilingUnits) || 0);
+      assert.ok(ceiling > 0, `${id} ${unitId}: the month states the ceiling it was priced against`);
+      assert.ok(Math.round(card.pl.chain.unitsMonth) <= ceiling + 1, `${id} ${unitId}: units exceed the shop's own ceiling`);
+      assert.ok(card.steady && Math.round(card.steady.chain.unitsMonth) <= ceiling + 1, `${id} ${unitId}: steady units exceed the shop's own ceiling`);
     }
     const row = { area: quote.unit.areaM2, rent: quote.rent, street: quote.door, crew, ...round(card.pl), steadyRev: Math.round(card.steady?.revenue || 0) };
     rows[id].push(row);

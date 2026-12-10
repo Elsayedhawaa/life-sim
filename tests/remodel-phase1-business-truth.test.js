@@ -72,11 +72,19 @@ for (const id of ['cafe', 'restaurant', 'bakery', 'salon', 'gym', 'retail', 'ret
     Math.round(card.pl.revenue) - Math.round(card.pl.costs) - Math.round(card.pl.tax),
     `${id}: net = revenue - costs - tax`);
 
+  /* THE BOUND IS THE SHOP'S OWN DOOR'S SHARE, NOT THE PLAIN STREET FIGURE. Old assertion: takings had to stay under
+     quote.door, the street's own figure before the shop's marketing and its season are counted. That made a shop's
+     quality and its campaigns stop mattering once it reached the plain figure, which is the fault the parent ruled on
+     on 10 Dec 2026: the door is built from the things that should move it, and the ceiling is that door times the
+     ceiling ratio. The invariant is the same one - nothing sells past what its street trades - measured against the
+     door the shop actually has, which the month states. */
   if (quote.door > 0) {
-    assert.ok(Math.round(card.pl.revenue) <= quote.door,
-      `${id}: first-month takings ${Math.round(card.pl.revenue)} exceed street trade ${quote.door}`);
-    assert.ok(card.steady && Math.round(card.steady.revenue) <= quote.door,
-      `${id}: steady takings ${card.steady && Math.round(card.steady.revenue)} exceed street trade ${quote.door}`);
+    const ceiling = Math.round(Number(card.pl.chain && card.pl.chain.doorCeilingUnits) || 0);
+    assert.ok(ceiling > 0, `${id}: the month states the ceiling it was priced against`);
+    assert.ok(Math.round(card.pl.chain.unitsMonth) <= ceiling + 1,
+      `${id}: first-month units ${Math.round(card.pl.chain.unitsMonth)} exceed the shop's own ceiling ${ceiling}`);
+    assert.ok(card.steady && Math.round(card.steady.chain.unitsMonth) <= ceiling + 1,
+      `${id}: steady units ${card.steady && Math.round(card.steady.chain.unitsMonth)} exceed the shop's own ceiling ${ceiling}`);
   }
   console.log(id, 'rev/wages/costs/net', FIELDS.map(f => Math.round(card.pl[f])).join('/'),
     'steadyRev', card.steady ? Math.round(card.steady.revenue) : null, 'street', quote.door, 'rent', quote.rent);
