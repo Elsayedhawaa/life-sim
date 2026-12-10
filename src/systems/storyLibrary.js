@@ -737,10 +737,12 @@ export function collectExtendedLifeScenes(S, addOnce) {
     });
 
   }
-  /* Ruling: the grandchild scene needs a child of 26 or over who has a
-     partner, married or not, and you at 50 or over. Requiring a marriage
-     excludes unmarried parents; allowing no partner at all lets the scene
-     repeat off state that is not there. */
+  /* Ruling: the grandchild scene needs a child of 26 or over who is married
+     or has a spouse, and you at 50 or over. Married-or-spouse is the only
+     partnered state an NPC child can reach today, so this is that shape
+     written as it is rather than a wider "has a partner" rule the game
+     cannot yet produce. If child partnerships ever exist at other stages,
+     this gate widens with them. */
   const marriedChild = S.relations.childIds.map(id => S.people[id])
     .find(p => p && p.alive && p.age >= 26 && (p.maritalStatus === 'married' || (p.spouseIds || []).length)) || null;
   if (marriedChild && age >= 50 && !(S.sceneCounts || {}).st_first_grandchild) {
@@ -762,7 +764,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       ]
     }));
   }
-  if (age >= 52 && friend && friend.alive) {
+  if (age >= 52 && friend && friend.alive && friend.age >= 45) {
     addOnce('st_old_friend_reunion', () => ({
       key: 'st_old_friend_reunion',
       category: 'relationship',

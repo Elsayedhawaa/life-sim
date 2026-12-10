@@ -98,18 +98,29 @@ function add(S, role, list, age) {
   ok(!keys(S).includes('st_child_wedding_wali'), 'married child is not introduced as hoping to marry');
   const S2 = state(55);
   const youngFriend = add(S2, 'friend', 'friendIds', 25);
-  /* Ruling: the old-friend scene fires from 52 as it did on main, so the
-     branch's "friend is 45 or over" narrowing was removed. */
-  ok(keys(S2).includes('st_old_friend_reunion'), 'the coffee scene fires from 52 whatever the friend\u2019s age');
+  /* Ruling: the coffee guard stays at 45. Thirty years needs both lives to
+     have run, and the friend is picked by affection with no age filter, so
+     without the guard the scene can fire with a friend a generation away. */
+  ok(!keys(S2).includes('st_old_friend_reunion'), 'a friend a generation away gets no decades reunion');
   const S3 = state(10);
   S3.education.stage = 'primary';
   ok(!keys(S3).includes('st_first_school_gate'), 'age 10 is not first morning at school');
-  /* Grandchild: 26 or over with a partner, married or not, player 50 or over. */
+  /* Grandchild: 26 or over, married or with a spouse, player 50 or over.
+     The marriage-or-spouse shape is pinned both ways so a later edit cannot
+     widen the gate quietly. */
   const S4 = state(52);
   const gcChild = add(S4, 'child', 'childIds', 28);
-  ok(!keys(S4).includes('st_first_grandchild'), 'no grandchild scene without a partner on record');
+  ok(!keys(S4).includes('st_first_grandchild'), 'no grandchild scene without a marriage or spouse on record');
   gcChild.spouseIds = [add(S4, 'spouse', 'spouseIds', 27).id];
-  ok(keys(S4).includes('st_first_grandchild'), 'an unmarried child with a partner does get the scene');
+  ok(keys(S4).includes('st_first_grandchild'), 'a spouse on record is enough, married flag or not');
+  const S5 = state(52);
+  const marriedChild = add(S5, 'child', 'childIds', 28);
+  marriedChild.maritalStatus = 'married';
+  ok(keys(S5).includes('st_first_grandchild'), 'the married flag alone is enough, spouse record or not');
+  const S6 = state(45);
+  const youngAdult = add(S6, 'child', 'childIds', 28);
+  youngAdult.spouseIds = [add(S6, 'spouse', 'spouseIds', 27).id];
+  ok(!keys(S6).includes('st_first_grandchild'), 'a partnered child does not fire the scene before you are 50');
 }
 
 /* Childhood scenes name only people in state. */
