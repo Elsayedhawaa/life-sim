@@ -7,6 +7,7 @@ import { registrationRenewalFor, renewalLinesInEra } from '../data/egyptCarFees.
 import { plateFor } from '../core/carPlate.js';
 import { creditScore } from './familyName.js';
 import { stampRecordCountry, householdAmount, recordAmount } from './recordCountry.js';
+import { recordRepaidLoan } from './deedRecords.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
 import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep } from './familyFortune.js';
 import {closePlayerLease,reconcilePlayerLease,recordPlayerRentDue,tickPlayerRentalDamage} from './playerTenancy.js';
@@ -1925,6 +1926,7 @@ function settleHouseholdMonthRows(S) {
         loan.balance = Math.max(0, Math.round(loan.balance - payAmt));
         loan.missedMonths = 0;
         if (loan.balance <= 0) {
+          recordRepaidLoan(S, loan);
           recordJournal(S, `Cleared collections debt in full: ${loan.label}.`, 'money');
           adjustCreditScore(S, 10);
           continue;
@@ -1973,7 +1975,7 @@ function settleHouseholdMonthRows(S) {
     const interest = loan.flatMarkup ? 0 : Math.round(loan.balance * ((loan.annualRate || 0) / 12));
     if (interest > 0) recordLedgerEntry(S, householdAmount(S, interest, loanCountry), `Interest on ${loan.label}`, 'debt', 'loan', householdAmount(S, loan.balance, loanCountry));
     loan.balance = Math.max(0, Math.round(loan.balance - payAmt + interest));
-    if(loan.balance<=0&&loan.narrativeKind){S.money.narrativeLoanHistory??=[];S.money.narrativeLoanHistory.push({...loan,settled:true});}
+    if(loan.balance<=0){recordRepaidLoan(S,loan);if(loan.narrativeKind){S.money.narrativeLoanHistory??=[];S.money.narrativeLoanHistory.push({...loan,settled:true});}}
     loan.remainingMonths -= 1;
     if (loan.balance > 0) {
       loan.remainingMonths=Math.max(1,loan.remainingMonths);

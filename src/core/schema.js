@@ -247,6 +247,7 @@ export function createNewLifeState(opts = {}) {
       certificates: [],     // { id, bankName, principal, annualRate, maturityYear, maturityMonth, country }
       goldGrams21k: 0,      // Physical 21K gold holdings (Shabka / bullion hedge)
       loans: [],            // { id, label, balance, monthlyPayment, annualRate, remainingMonths, country }
+      repaidLoans: [],      // { id, label, lender, creditorPersonId, amount, repaidYear, repaidMonth } kept after clearing
       creditScore: 680,
       missedRentMonths: 0,
       bankruptUntilYear: 0,
@@ -306,6 +307,7 @@ export function createNewLifeState(opts = {}) {
       highSchoolScore: null,
       university: null,     // { id, name, country, majorId, majorLabel, yearInProgram, totalYears, annualTuition, scholarshipPct }
       degrees: [],          // ['cs', 'medicine', ...]
+      degreeRecords: [],    // { majorId, majorLabel, university, country, year, month } at graduation
       languages: [countryId === 'egy' || countryId === 'sau' || countryId === 'uae' ? 'Arabic' : 'Native', 'English (Basic)']
     },
 
@@ -318,6 +320,9 @@ export function createNewLifeState(opts = {}) {
       unemployment: null,  // v2.38: { monthlyBenefit, monthsLeft, startedYear, startedMonth, lastEmployer } after an involuntary job loss
       business: null,       // { id, typeId, name, country, employees, monthlyRev, monthlyCost, capitalInvested, repeatRate }
       businesses: [],       // v2.11: the real list — business above is a live mirror (= businesses[0] or null)
+      jobHistory: [],       // { employer, title, track, startYear, startMonth, endYear, endMonth, endReason }
+      redundancies: [],     // { employer, title, year, month, deliveredBy }
+      promotions: [],       // { employer, title, previousTitle, year, month, noticedBy }
       retired: false,
       monthlyPension: 0
     },
