@@ -44,6 +44,7 @@ import { demandChain, chainLimit, SERVICE, itemsPerPerson, anchoredDoor, CONVERS
 import { ownerHoursForBusiness, hoursNeededForMode, ownerRotaMinutes } from './businessCapacity.js';
 import { anchorCeilingRatio } from '../data/ventureCatalog.js';
 import { footfallBandFor } from '../data/footfallBands.js';
+import { anchoredShopMonthlyDemand } from '../data/ventureCatalog.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 
 export const CATALOG_MIN_PRICE_MULT = 0.5;
@@ -570,7 +571,17 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      district) sits at exactly 1.0, so the anchor means what it says there. The modulation is clamped 0.6 to 1.6, which
      is an Estimate: no source says a district's passing trade tracks its population that tightly, only that it moves
      with it. 45 m2 is the neutral unit for the frontage factor, so the anchor is a 45 m2 unit in a median district. */
-  const anchorRevenue = Number(levers.anchorMonthlyRevenue) || 0;
+  /* THE TRADE'S FILED REFERENCE: the levers carry it where the caller passed one, and where it is absent the catalogue's own
+     filed month is the reference (anchoredShopMonthlyDemand, ventureCatalog). Reading only the levers made a shop whose caller
+     passed nothing look like a trade with no reference at all, which is how the roastery chain was misreported as having none:
+     the catalogue files a month for it at 45 m2 with REFERENCE_ROTA 8. The catalogue reference is read only where the shop
+     carries the demand-anchor flag (demandAnchorV656), because a shop opened before that anchor keeps the door it had
+     (tests/v656-demand-anchor.test.js pins it), so his own shops keep their level for that reason, not for want of a
+     reference. One trade has no reference at all: the bookstore, whose catalogue row files nothing. */
+  const anchorRevenue = Number(levers.anchorMonthlyRevenue)
+    || (biz.demandAnchorV656 === true
+      ? Math.max(0, Number(anchoredShopMonthlyDemand(biz.country || ctx.country, Number(ctx.year) || biz.foundedYear || 2026, biz.typeId, Number(biz.premises?.areaM2) || 45)) || 0)
+      : 0);
   const weightAll = items.reduce((a, x) => a + Math.max(0.01, x.weight || 1), 0);
   const avgItemPrice = items.reduce((a, x) => a + x.price * Math.max(0.01, x.weight || 1), 0) / Math.max(0.01, weightAll);
   const { anchorFootfallDay: tradeAnchorFootfallDay, anchorUnitsCap } = anchoredDoor({ anchorMonthlyRevenue: anchorRevenue, avgItemPrice, country: biz.country || ctx.country });
@@ -584,8 +595,8 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   /* A TRADE WITH NO FILED REFERENCE KEEPS THE LEVEL IT HAS TODAY. The band moves a shop only where its trade has a sourced
      reference to derive the trade's own conversion from; where there is none, the shop is read off its catchment exactly as
      before and the band is not applied, because the alternative is inventing a conversion for a trade nobody has priced.
-     Two trades are in this position today (the bookstore and the roastery chain); their level is unchanged by this release
-     and the flat five in a hundred is a default, not a measured number. Sourcing their reference months is its own item. */
+     The bookstore is in that position today, and so is every shop opened before the demand anchor; their level is unchanged
+     by this release. Sourcing the bookstore's reference month is its own item. */
   const band = tradeAnchorFootfallDay > 0 ? footfallBandFor(biz) : null;
   const anchorFootfallDay = band ? band.day : 0;
   /* THE TRADE'S OWN CONVERSION, derived from its own filed reference at this street's pavement: the conversion that books

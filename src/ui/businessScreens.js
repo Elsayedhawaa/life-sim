@@ -887,6 +887,14 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     if (!wages || !restore) return '';
     return `<div class="bd-note">You are paying ${heads} people where the door supports ${rota}. Your wage bill is ${money(S, wages, country)} a month, and letting ${surplus} go would put about ${money(S, restore, country)} a month back on the shop.</div>`;
   })();
+  /* THE SHARE THE SHOP CANNOT PASS, SAID OUT LOUD. A trade whose reference implies more people coming in than a shopfront can
+     take is capped, and the month falls without a word. This says which share it stopped at and what the fix is. */
+  const capNote = (() => {
+    const c = pl && pl.chain ? pl.chain : null;
+    if (!c || !c.conversionCapped) return '';
+    const pct = Math.round((Number(c.conversionMax) || 0) * 100);
+    return `<div class="bd-note">This shop cannot serve more than about ${pct} in every 100 people who pass, and it is already at that share, so the month is smaller than its trade would otherwise bring. A bigger format or a different trade is the fix.</div>`;
+  })();
   const districtNote = (() => {
     if (!biz || !biz.premises || String(biz.premises.kind || '') === 'home') return '';
     if (biz.premises.district) return '';
@@ -924,6 +932,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     ${sectionHead(settledTense(S, pl, hasPL).word)}
     ${chainNote}
     ${streetNote}
+    ${capNote}
     ${staffNote}
     ${districtNote}
     ${supplierNote}

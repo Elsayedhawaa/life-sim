@@ -13,7 +13,8 @@ import { cloneWorld } from '../core/cloneWorld.js';
 import { applyStaffSavingsFold } from './businessMonthEffects.js';
 import { anchoredMonthlyDemand, anchoredShopMonthlyDemand, referenceRotaFor, REFERENCE_ROTA_AREA, FOOTFALL_TRADES, stockShareFor, shopCeilingPerM2MonthV782, shopCeilingPerM2V783, shopSalesPerEmployeeUsdV798, getVentureCatalog, tradeGrossMarginV840, TRADE_COST_SHARE_OF_TAKINGS } from '../data/ventureCatalog.js';
 import { shopLocationTerm } from '../data/propertyMarket.js';
-import { itemsPerPerson, SERVICE } from './companyDemandChain.js';
+import { itemsPerPerson, SERVICE, anchoredDoor, CONVERSION } from './companyDemandChain.js';
+import { FOOTFALL_BAND } from '../data/footfallBands.js';
 export { businessValuation } from '../data/businessValuation.js';
 /* ============================================================================
    World Life 2.0 — Business Engine (v2.11 W1: Core, v2.14 §1: no cap)
@@ -916,7 +917,28 @@ function evaluateBusinessLaunchUncached(S, bp, mode = null) {
    salary. Returns '' when the takings cover the wage bill.
    ------------------------------------------------------------------ */
 export function ventureViabilityWarningHtml(S, bp, ev = null) {
-  return ventureViabilityNotesHtml(S, bp, ev) + ventureLowCashNoteHtml(S, bp, ev);
+  return ventureConversionCapNoteHtml(S, bp) + ventureViabilityNotesHtml(S, bp, ev) + ventureLowCashNoteHtml(S, bp, ev);
+}
+/* v830 - A TRADE IN A FORMAT TOO SMALL FOR ITS OWN REFERENCE IS CAPPED BEFORE IT OPENS. The conversion a trade needs to book
+   its filed month on a given street stops at the share a shopfront can serve (CONVERSION.max). Where the reference implies
+   more, the shop will be capped every month of its life, and he should read that before he pays rather than discover it on
+   the shop screen. An estimate of the format's street, not a promise: the district moves it. */
+export function ventureConversionCapNoteHtml(S, bp) {
+  if (!S || !bp || !FOOTFALL_TRADES.has(String(bp.id))) return '';
+  const country = bp.country || S.country;
+  const ref = Math.max(0, Number(anchoredShopMonthlyDemand(country, S.year, bp.id, REFERENCE_ROTA_AREA)) || 0);
+  if (!(ref > 0)) return '';
+  const cat = getVentureCatalog(bp.id);
+  const items = cat && Array.isArray(cat.items) ? cat.items : [];
+  const weight = items.reduce((a, x) => a + Math.max(0.01, Number(x.weight) || 1), 0);
+  const avg = items.reduce((a, x) => a + (Number(x.price) || 0) * Math.max(0.01, Number(x.weight) || 1), 0) / Math.max(0.01, weight);
+  if (!(avg > 0)) return '';
+  const units = ref / avg;
+  const { anchorFootfallDay } = anchoredDoor({ anchorMonthlyRevenue: ref, avgItemPrice: avg, country });
+  const band = FOOTFALL_BAND.high_street.day;
+  const share = band > 0 ? (CONVERSION.base * anchorFootfallDay) / band : CONVERSION.base;
+  if (!(share > CONVERSION.max)) return '';
+  return `<div class="bd-note">This trade needs more people coming in than a shop can serve: on a high street its own filed month works out at ${Math.round(share * 100)} in every 100 passers-by, and no shopfront serves more than ${Math.round(CONVERSION.max * 100)}. It will be capped every month unless it is bought in a bigger format.</div>`;
 }
 /* v2.21 GAME DESIGN: a business's loss is paid from the owner's own cash and savings, and a loss they cannot cover becomes a missed bill (three of them close it). So the launch screen compares what the owner would have left after the startup capital with three months of a bad month. A bad month is the game's own severe-month rule: sales at half of expected, costs as usual. Costs are the manager-run scenario's, the dearer of the two. The three-month buffer is mine, not sourced. */
 export function ventureLowCashNoteHtml(S, bp, ev = null) {
