@@ -2198,6 +2198,13 @@ function renderMarriageSubtabHtml(S) {
      plainly; married and it does not, no second-wife path is offered. */
   const spousePath = additionalSpousePath(S, prof);
   const canPolygamy = spousePath.allowed;
+  /* THE SWITCH REFUSES WHEN THE SPOUSE AT HOME DOES NOT WANT CHILDREN, and the
+     refusal used to exist only in a toast: the tap looked like nothing
+     happened, and the Children tab kept saying "switch it on". The reason now
+     sits beside the switch, and the Children tab prints the same sentence. */
+  const homeSpouse = spouses.find(sp => sp.relationshipProgress?.stage !== 'separated' && sp.residenceCountry === S.country && sp.gender !== S.player.gender && sp.age >= 18) || null;
+  const homeMind = homeSpouse ? spouseMind(S, homeSpouse) : null;
+  const babySwitchRefused = !S.marriage.tryingForBaby && !!homeSpouse && !homeMind.wantsChildren;
   const gehazCredit = gehazCreditLocal(S);
 
   return `
@@ -2370,6 +2377,7 @@ function renderMarriageSubtabHtml(S) {
             ? `<span class="hud-pill" style="background:#EAF6F0;color:#1B734E">Expecting baby in ${S.marriage.pregnancy.dueMonths} month${S.marriage.pregnancy.dueMonths === 1 ? '' : 's'}</span>`
             : `<button class="btn btn-primary btn-sm" data-action="toggle-baby" ${spouses.every(sp=>sp.relationshipProgress?.stage==='separated')?'disabled':''}>${S.marriage.tryingForBaby ? '✓ Trying for Baby (Pause)' : 'Try for a Baby'}</button>`
           }
+          ${babySwitchRefused ? `<span class="muted" style="font-size:0.82rem;align-self:center">${esc(homeSpouse.firstName)} does not want children, so this switch will not turn on</span>` : ''}
           <button class="btn btn-sm" data-action="cycle-split">Finances: ${S.marriage.householdSplit === 'traditional_provider' ? 'Provider' : S.marriage.householdSplit === 'shared_50_50' ? 'Shared 50/50' : 'Proportional'}</button>
           ${spouses.some(sp => sp.residenceCountry !== S.country) ? `<button class="btn btn-navy btn-sm" data-action="reunify-family">Sponsor Family Reunification to ${esc(countryNameInSentence(S.country))}</button>` : ''}
           <button class="btn btn-sm" data-action="divorce" data-mode="standard">Divorce, sell shared titles</button><button class="btn btn-sm" data-action="divorce" data-mode="standard" data-assets="buyout">Negotiate keeping home/car titles (cash buyout)</button>
@@ -2465,10 +2473,15 @@ function renderChildrenReadinessHtml(S) {
     });
   }
 
+  /* THE ROW MUST AGREE WITH THE SWITCH IT POINTS AT. When she does not want
+     children the switch refuses every tap, so "Off, switch it on under
+     Relationships & Marriage" was an instruction that could not be followed. */
+  const babySwitchRefused = !S.marriage.tryingForBaby && !!atHome && !!mind && !mind.wantsChildren;
   rows.push({
     state: S.marriage.tryingForBaby ? 'ok' : 'open',
     label: 'Try for a Baby',
     detail: S.marriage.tryingForBaby ? 'On, the monthly chance is rolled'
+      : babySwitchRefused ? `Off, ${atHome.firstName} does not want children, so the switch will not turn on`
       : atHome ? 'Off, switch it on under Relationships & Marriage' : 'Opens after the wedding'
   });
 
