@@ -85,16 +85,18 @@ import { payRecordedDebt } from '../src/systems/recordedDebtPayments.js';
   assert.equal(S.money.repaidLoans[0].id, 'narr1');
   assert.equal(S.money.repaidLoans[0].repaidYear, 2025);
 }
-/* Gap 2: a job a life begins with gets startYear and a history entry. */
+/* Gap 2, REWRITTEN under the ruling of 10 Dec: the load no longer stamps a start year.
+   This block used to assert that opening a save gave a job startYear 2020 and a history entry,
+   which is the invented-number rule now removed: a job's start is stamped at creation by
+   recordJobStart, never by the year the save was opened. An old job with no counter keeps null. */
 {
   const S = createNewLifeState({ seed: 5, country: 'egy', birthYear: 1990, gender: 'm' });
   S.year = 2020; S.month = 1;
   S.career.employed = true;
   S.career.job = { employer: 'Starting Firm', title: 'Clerk', track: 'admin', monthlyGross: 9000 };
   ensureExtendedState(S);
-  assert.equal(S.career.job.startYear, 2020);
-  assert.equal(S.career.jobHistory[0].employer, 'Starting Firm');
-  assert.equal(S.career.jobHistory[0].startYear, 2020);
+  assert.equal(S.career.job.startYear ?? null, null, 'the load year is not a start year');
+  assert.equal((S.career.jobHistory || []).length, 0, 'and the load invents no history row');
 }
 
 console.log('deed field records ok');

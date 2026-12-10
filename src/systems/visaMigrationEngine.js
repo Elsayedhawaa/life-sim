@@ -561,6 +561,7 @@ export function runRelocationContinuation(S, after) {
       workMode: 'normal',
       bossId: null
     };
+    recordJobStart(S, S.career.job);
     const { boss } = spawnWorkplaceCast(S, after.sponsorEmployer, after.trackId, after.monthlyGross);
     S.career.job.bossId = boss.id;
     recordJournal(
@@ -773,8 +774,7 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
       bossId: null
     };
     recordJobStart(S, S.career.job);
-    recordJobStart(S, S.career.job);
-  const { boss } = spawnWorkplaceCast(S, sponsorEmployer, trackId, monthlyGross);
+    const { boss } = spawnWorkplaceCast(S, sponsorEmployer, trackId, monthlyGross);
     S.career.job.bossId = boss.id;
     emitFact(S, 'INCOME_SURGE', { employer: sponsorEmployer, monthlyGross });
     recordJournal(

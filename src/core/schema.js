@@ -2256,13 +2256,30 @@ export function ensureExtendedState(S, opts) {
 }
 function ensureExtendedStateInner(S, opts) {
   if (!S) return S;
-  /* A job a life begins with: stamp its start from the life's own year and
-     open its jobHistory entry, wherever the job object was created. */
+  /* A JOB'S START IS A FACT ABOUT WHEN IT BEGAN, NEVER ABOUT WHEN THE SAVE WAS OPENED.
+     Every path that builds a job stamps startYear and startMonth at creation (see the recordJobStart
+     calls in careerEducationEngine and visaMigrationEngine). This function runs on LOAD and must not
+     stamp anything: writing S.year here turned the load year into a start year, which is an invented
+     number becoming a fact. An old save whose job carries no start year is derived from a counter the
+     record already keeps - the firm tenure, monthsAtFirm, which never resets inside one job - and where
+     even that is missing the start stays null, which reads as unknown. No history row is invented here
+     either: the record is written by recordJobStart at the deed, not by opening the save. */
   if (S.career?.job?.employer) {
-    if (S.career.job.startYear == null) { S.career.job.startYear = S.year; S.career.job.startMonth = S.month; }
-    S.career.jobHistory ??= [];
-    if (!S.career.jobHistory.some(e => e.endYear == null && e.employer === S.career.job.employer)) {
-      S.career.jobHistory.push({ employer: S.career.job.employer, title: S.career.job.title || null, track: S.career.job.track || null, startYear: S.career.job.startYear, startMonth: S.career.job.startMonth ?? null, endYear: null, endMonth: null, endReason: null });
+    const job = S.career.job;
+    if (job.startYear == null) {
+      /* monthsInRole RESETS to 0 on promotion (careerActions.js), so counting back from it would give
+         the promotion date wearing a start's clothes. monthsAtFirm is the firm tenure and never resets
+         inside one job (careerSchedule.firmTenureMonths), so it is the counter worth counting from.
+         Where that is missing too, the start stays null: unknown, not invented. */
+      const firm = Number.isFinite(Number(job.monthsAtFirm)) ? Math.max(0, Math.floor(Number(job.monthsAtFirm))) : null;
+      const role = Number.isFinite(Number(job.monthsInRole)) ? Math.max(0, Math.floor(Number(job.monthsInRole))) : null;
+      const promotedHere = S.career?.lastPromotion?.employer && S.career.lastPromotion.employer === job.employer;
+      const months = firm != null ? firm : (role != null && !promotedHere ? role : null);
+      if (months != null) {
+        const back = (Number(S.year) || 0) * 12 + (Number(S.month) || 1) - 1 - months;
+        job.startYear = Math.floor(back / 12);
+        job.startMonth = (back % 12) + 1;
+      }
     }
   }
   try { repairHouseholdStatements(S); } catch (_) {}
