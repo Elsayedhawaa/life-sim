@@ -296,13 +296,16 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
       const childName = ctx.child ? ctx.child.firstName : 'your child';
       const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
-      const A = eraUsdCost(600, S.country, S.year);
-      const B = eraUsdCost(250, S.country, S.year);
+      const phone = (S.inventory || []).find(it => it.category === 'phone');
+      if (!phone) return null;
+      const value = Math.max(1, Number(phone.valueLocal) || eraUsdCost(400, S.country, S.year));
+      const A = Math.max(1, Math.round(value * 0.35));
+      const B = value;
       return {
         key: 'ev_money_phone_screen',
         category: 'money',
         title: "The Phone Screen Shatters",
-        text: `The phone slips out of your hand on the pavement and lands face down. The screen is a spiderweb of cracks. A proper repair costs ${formatMoney(A, S.country)}; a cheap shop will do it for ${formatMoney(B, S.country)}.`,
+        text: `Your ${phone.name} slips out of your hand on the pavement and lands face down. The screen is a spiderweb of cracks. Repairing it costs ${formatMoney(A, S.country)}; replacing the phone costs about ${formatMoney(B, S.country)}.`,
         choices: [
           {
             label: "Repair it properly",
@@ -313,11 +316,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Use the cheap shop",
+            label: "Replace the phone",
             effect: (st) => {
-              walletMove(st, -B, 'Use the cheap shop', 'money');
+              walletMove(st, -B, 'Replacement phone', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You had the cracked screen replaced at a cheap shop for ${formatMoney(B, S.country)}. It works, mostly.`, 'money');
+              recordJournal(st, `You replaced your cracked ${phone.name} for ${formatMoney(B, S.country)}.`, 'money');
             },
           },
           {

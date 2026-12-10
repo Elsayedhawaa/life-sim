@@ -871,38 +871,6 @@ export const EVENTS_EVERYDAY_FAMILY = [
     },
   },
   {
-    id: 'ev_life_wrong_parcel',
-    category: 'life',
-    gates: { minAge: 18, maxAge: 75, minYear: 1995 },
-    build: (S, ctx) => {
-      const p = live(S, ctx);
-      return {
-        key: 'ev_life_wrong_parcel', category: 'life',
-        title: 'A Parcel for the Wrong Flat',
-        text: `The courier leaves a parcel at your door. But the name on it is your neighbour's, two floors up. Inside, by the weight of it, is something they have clearly been waiting for.`,
-        choices: [
-          { label: 'Carry it up to them', effect: (st) => {
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-              st.values.integrity = clamp(st.values.integrity + 3);
-              st.reputation = clamp(st.reputation + 2);
-              recordJournal(st, `A parcel for your neighbour was left at your door; you carried it up to them.`, 'life');
-          } },
-          { label: 'Leave it by their door without a word', effect: (st) => {
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              st.values.integrity = clamp(st.values.integrity + 2);
-              recordJournal(st, `You left your neighbour's misdelivered parcel by their door.`, 'life');
-          } },
-          { label: 'Keep it, finders keepers', effect: (st) => {
-              st.values.integrity = clamp(st.values.integrity - 6);
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
-              recordJournal(st, `A parcel for your neighbour was left at your door, and you kept it.`, 'life');
-          } },
-        ],
-      };
-    },
-  },
-  {
     id: 'ev_life_lost_parcel',
     category: 'life',
     gates: { minAge: 18, maxAge: 75, minYear: 1995 },
@@ -1089,32 +1057,6 @@ export const EVENTS_EVERYDAY_FAMILY = [
     },
   },
   {
-    id: 'ev_life_mosquito_night',
-    category: 'life',
-    gates: { minAge: 10, maxAge: 80 },
-    repeatable: true, cooldownYears: 2,
-    build: (S, ctx) => {
-      const p = live(S, ctx);
-      return {
-        key: 'ev_life_mosquito_night', category: 'life',
-        title: 'One Mosquito, All Night',
-        text: `A single mosquito has got into your bedroom. It whines past your ear, you swat at the dark, it comes back. By 3 a.m. you have three bites on your arm and no sleep.`,
-        choices: [
-          { label: 'Get up, hunt it down, and win', effect: (st) => {
-              st.player.vitals.health = clamp(st.player.vitals.health + 1);
-              st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
-              recordJournal(st, `A mosquito kept you awake half the night in ${st.city}; you got up and hunted it down.`, 'life');
-          } },
-          { label: 'Pull the blanket over your head and suffer', effect: (st) => {
-              st.player.vitals.health = clamp(st.player.vitals.health - 2);
-              st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
-              recordJournal(st, `A mosquito whined around your ear all night in ${st.city} and you barely slept.`, 'life');
-          } },
-        ],
-      };
-    },
-  },
-  {
     id: 'ev_life_toothache',
     category: 'life',
     gates: { minAge: 16, maxAge: 80 },
@@ -1164,32 +1106,6 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.health = clamp(st.player.vitals.health - 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               recordJournal(st, `You pushed through a bad headache all day in ${st.city} and felt worse for it.`, 'life');
-          } },
-        ],
-      };
-    },
-  },
-  {
-    id: 'ev_life_stained_shirt',
-    category: 'life',
-    gates: { minAge: 18, maxAge: 65, hasJob: true },
-    build: (S, ctx) => {
-      const p = live(S, ctx);
-      return {
-        key: 'ev_life_stained_shirt', category: 'life',
-        title: 'Coffee on Your Shirt Before a Meeting',
-        text: `You are about to walk into an important meeting when you look down: a coffee stain, right in the middle of your shirt, from the cup you grabbed on the way in. There is no time to go home and change.`,
-        choices: [
-          { label: 'Own it with a joke and carry on', effect: (st) => {
-              st.skills.charisma = clamp(st.skills.charisma + 4);
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
-              if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 60) + 2);
-              recordJournal(st, `You walked into a meeting with a coffee stain on your shirt and joked about it. Nobody cared.`, 'life');
-          } },
-          { label: 'Hide behind your jacket all meeting', effect: (st) => {
-              st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
-              recordJournal(st, `You spent a whole meeting hiding a coffee stain under your jacket.`, 'life');
           } },
         ],
       };
@@ -1305,24 +1221,26 @@ export const EVENTS_EVERYDAY_FAMILY = [
     category: 'life',
     gates: { minAge: 18, maxAge: 80 },
     build: (S, ctx) => {
-      const p = live(S, ctx);
       const ticket = cost(S, 20);
       const win = cost(S, 300);
       return {
         key: 'ev_life_lottery_win_small', category: 'life',
-        title: 'A Small Win',
-        text: `On a whim you buy a lottery ticket at a kiosk in your city for ${formatMoney(ticket, S.country)}. That evening you check the numbers. And you have actually won something: ${formatMoney(win, S.country)}. Not life-changing, but real.`,
+        title: 'A Lottery Ticket',
+        text: `A kiosk in your city is selling lottery tickets for ${formatMoney(ticket, S.country)}. Most tickets lose. A small win pays ${formatMoney(win, S.country)}.`,
         choices: [
-          { label: 'Pocket the win and buy another ticket', effect: (st) => {
-              walletMove(st, win - ticket, 'Small lottery win, minus a new ticket', 'money');
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
-              recordJournal(st, `You won ${formatMoney(win, st.country)} on a lottery ticket in ${st.city} and bought another one with the excitement.`, 'life');
+          { label: `Buy one ticket (${formatMoney(ticket, S.country)})`, effect: (st) => {
+              walletMove(st, -ticket, 'Lottery ticket', 'money');
+              if (chance(st, 0.05)) {
+                walletMove(st, win, 'Small lottery win', 'money');
+                st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
+                recordJournal(st, `Your lottery ticket won ${formatMoney(win, st.country)}. Rare, and it felt like it.`, 'life');
+              } else {
+                st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
+                recordJournal(st, `Your lottery ticket lost. The ${formatMoney(ticket, st.country)} is gone.`, 'life');
+              }
           } },
-          { label: 'Pocket the win and stop while you are ahead', effect: (st) => {
-              walletMove(st, win - ticket, 'Small lottery win', 'money');
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-              st.skills.financialIq = clamp(st.skills.financialIq + 2);
-              recordJournal(st, `You won ${formatMoney(win, st.country)} on a lottery ticket and stopped while you were ahead.`, 'life');
+          { label: 'Walk past', effect: (st) => {
+              recordJournal(st, `You walked past the lottery kiosk and kept your money.`, 'life');
           } },
         ],
       };

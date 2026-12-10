@@ -23,7 +23,10 @@
    back-filled for old saves. The rates are game-design numbers, not
    actuarial data. */
 import { hashSeed, clamp } from '../core/rng.js';
-import { recordJournal, queueScene } from '../core/schema.js';
+import { recordJournal, queueScene, walletMove } from '../core/schema.js';
+import { formatMoney } from '../data/countries.js';
+import { treatmentCostLocal } from './mortalityModel.js';
+import { recordMemory } from './npcMemory.js';
 
 export const NPC_HEALTH_MIN_AGE = 18;
 export const NPC_HEALTH_MAX_AGE = 57;
@@ -78,7 +81,7 @@ function healthCard(S, person, role, kind, title, text, facts) {
   const key = `major_${kind}_${S.year}_${S.month}_${person.id}`;
   const queued = queueScene(S, {
     key, baseId: key, category: 'milestone', title, text, urgent: true, major: true, majorKind: kind, maxPerLife: 99,
-    choices: [{ label: 'Continue', effect: (st) => { recordJournal(st, text, 'family'); } }],
+    choices: facts.choices || [{ label: 'Continue', effect: (st) => { recordJournal(st, text, 'family'); } }],
   }, true);
   /* A card that cannot be queued (an identical one is still unanswered) falls back to the journal. */
   if (!queued) recordJournal(S, text, 'family');
@@ -121,7 +124,20 @@ export function tickNpcHealthLife(S, { die } = {}) {
       }
       person.vitals.health = clamp(person.vitals.health - (sev === 'moderate' ? 15 : 5));
       if (sev === 'minor') recordJournal(S, `${cap(who(person, role))}, had a minor accident.`, 'family');
-      else healthCard(S, person, role, 'relative_injury', `${person.firstName} Was Hurt`, `${cap(who(person, role))}, was hurt in an accident.`, { severity: sev });
+      else {
+        const job = person.career?.title && person.career.title !== 'Retired' ? String(person.career.title).toLowerCase() : null;
+        const cause = person.age >= 50 ? `fell at home in ${person.city || 'their city'} and broke a bone`
+          : job ? `was hurt at work as a ${job} in ${person.city || 'their city'}`
+          : `was hurt in a road accident in ${person.city || 'their city'}`;
+        const bill = treatmentCostLocal(S, { treatmentUsd2026: 6000 }, 'private');
+        person.accident = { ...person.accident, cause, bill };
+        const text = `${cap(who(person, role))}, was hurt in an accident. ${person.firstName} ${cause}. Treatment costs ${formatMoney(bill, S.country)}${S.medical?.healthInsurance || S.insurance?.health ? ' after cover' : ', with no cover to soften it'}.`;
+        healthCard(S, person, role, 'relative_injury', `${person.firstName} Was Hurt`, text, { severity: sev, cause, bill, choices: [
+          { label: `Pay the treatment bill (${formatMoney(bill, S.country)})`, effect: (st) => { walletMove(st, -bill, `Treatment for ${person.firstName}`, 'family'); recordMemory(st, person, 'helped_money', `You paid ${formatMoney(bill, st.country)} for treatment after the accident.`, { affection: 10, trust: 8 }); recordJournal(st, text + ` You paid the bill.`, 'family'); } },
+          { label: 'Visit and help in person', effect: (st) => { recordMemory(st, person, 'visited', `You visited and helped after the accident.`, { affection: 8, trust: 6 }); recordJournal(st, text + ` You visited and helped.`, 'family'); } },
+          { label: 'Arrange care and check in daily', effect: (st) => { recordMemory(st, person, 'supported_crisis', `You arranged care after the accident.`, { affection: 6, trust: 6 }); recordJournal(st, text + ` You arranged care.`, 'family'); } },
+        ] });
+      }
       events.push({ kind: 'accident_injury', id: person.id, role, severity: sev });
     }
     /* 2. An existing illness runs its course. */
