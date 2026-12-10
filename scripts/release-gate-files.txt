@@ -198,3 +198,4 @@ doctors-cover-consistency.test.js
 tests/swiss-doctors-fees-wage-scale.test.js
 tests/remodel-remove-ai-slop.test.js
 tests/remodel-education-scholarships.test.js
+tests/family-initiative.test.js

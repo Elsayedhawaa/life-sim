@@ -24,6 +24,7 @@ import{restoreHealthcareGraduateScene,restoreRecruitmentScene}from'../systems/ca
 import{restoreWorldNewsScene}from'../systems/worldEvents.js';
 import{buildWaterDamageScene}from'../systems/homeWaterDamage.js';
 import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
+import{tickFamilyInitiativeMonthly}from '../systems/familyInitiative.js';
 /* ============================================================================
    World Life 2.0 — Adaptive Clock & Master Turn Orchestrator (gameLoop.js)
    - Ages 0–17: Yearly turns (fast childhood pacing, zero adult money clutter)
@@ -756,6 +757,7 @@ export function advanceSingleTurn(S) {
       tickShopWearOut(S); /* v405 — one 'your item is failing' scene a month, repair or replace is the player's call */
       tickMarriageAndFamilyMonthly(S);
       tickPeopleAutonomy(S);
+      tickFamilyInitiativeMonthly(S); /* slice one: one unprompted family ask a month, from existing records */
       /* v676o - the month has closed, so the statement the slip now prints is kept. Last in the turn on purpose: it is the figures
          the screen shows after the whole turn, and it can never stop the month closing (it catches, counts and returns). */
       recordHouseholdStatement(S);
