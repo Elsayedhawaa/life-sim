@@ -65,6 +65,102 @@ export function turnoverPerHeadYear(country, year = 2026) {
   const f = Number.isFinite(idx) && idx > 0 ? idx : 1;
   return base * f;
 }
+/* v9xx - THE BOOKSHOP'S OWN FILED MONTH, the one trade that had none.
+   THE FIGURE: 194,935 EUR of revenue a head a year, the German book trade's Betriebsvergleich row for shops of UP TO 3 people.
+   THE RULE THAT PICKS THE CLASS, parent ruling 10 Dec 2026, and it is the reason this row reads 194,935 and not 159,988: THE
+   ROTA AND THE SIZE CLASS MUST COME FROM THE SAME BUCKET. A per-head figure is one shop's revenue divided by one shop's staff,
+   so pairing the 4-to-5-people class with a 3-head reference rota multiplies one shop's per-head by another shop's headcount and
+   calls it a month. This trade's REFERENCE_ROTA is 3, so the row is the up-to-3 class. If the rota ever moves, this figure
+   moves with it to the matching class, and the same rule holds for every trade that reads a size class from a survey.
+   Source: Boersenverein des Deutschen Buchhandels, Betriebsvergleich 2025, as published in the Boersenblatt Betriebsvergleich
+   tables, October 2026: https://www.boersenverein.de/fileadmin/bundesverband/dokumente/markt_daten/marktforschung/studien_umfragen/2026_10_nr.20_Boersenblatt_Betriebsvergleich.pdf
+   TWO CAVEATS, both the parent's ruling of 10 Dec 2026, and both written here rather than discovered later:
+     1. ONE COUNTRY'S FILED FIGURES STAND FOR THE TRADE, exactly as the existing anchors do: the UK's SIC 56102 stands for every
+        food service row in this file. No book-trade turnover per head was reached for Egypt, Britain, the United States or Japan.
+     2. THE UK FILINGS READ LOWER AND BRACKET THIS ROW RATHER THAN CONTRADICT IT. Companies House SIC 47610 (retail sale of books)
+        files a median 988,000 GBP of revenue over 7 staff, about 141,000 GBP a head, and that measure is revenue per head across
+        ALL staff with part-timers counted as heads, which is why it sits under a per-full-time-head figure; the same part-time
+        adjustment this file applies to SIC 56102 (0.729 of a full-time equivalent) puts it at about 193,000 GBP a head, either
+        side of the German row. https://companysight.co.uk/industries/47610
+   THE 2019 SERIES IS NOT USED: it is a different, pre-pandemic shape of the trade and the parent ruled it out.
+   THE MONEY ENTERS THE WAY EVERY MODELLED PER-HEAD ROW DOES: converted at the filed year's rate, scaled by the country's wage
+   level against Germany's, then carried to the played year by this file's own price index. That is what keeps a Cairo bookshop
+   at Egyptian money: without the wage level, Egypt reads 562,761 EGP a head in 1998 against the country's own 15,411, because
+   the wage level is the only thing in this file that knows Egypt pays a fraction of what Germany pays.
+   THE UNITED STATES IS THE CROSS-CHECK ON THE ROW'S SIZE, and it reads a fifth HIGH: the US book trade files 8.5bn USD of
+   sales over 48,997 employees, 173,480 USD a head (Census Economic Census 2022 market size for NAICS 451211 over CBP 2023
+   employment, https://vantainsights.com/industry/451211-book-stores), and the German row converts to 173,900 USD at the filed
+   rate, so the two agree as filed; the wage-level uplift then puts a US bookshop head at 211,597. Named here rather than
+   discovered later.
+   WHICH REFERENCE A COUNTRY READS, parent ruling 10 Dec 2026, the same rule as the rota's one level down: A TRADE'S PER-HEAD
+   COMES FROM THAT TRADE'S OWN FILED REFERENCE FOR THE COUNTRY THAT FILES ONE, AND ONLY WHERE THE COUNTRY FILES NONE DOES THE
+   GENERAL CLASS APPLY, THROUGH THE WAGE LEVEL. The United States files its own book trade (the countries.usa row below, 173,480
+   USD a head, 2022); Egypt, Britain, Japan and the rest file none, so they read the German up-to-3-people class and the wage
+   level carries it into their money. This is why the row is US and not German for the USA, and it is not a number chosen to fit
+   a band: the US figure is the book trade's own reference, not a general class standing in for it.
+   MEASURED, every pairing quoted so a number can be checked rather than trusted. On the fixture tests/v221-small-shop-margins
+   pins: the 4-to-5-people class (159,988) with a 4-head rota reads 0.140; the up-to-3-people class (194,935) with the correct
+   3-head rota reads 0.128; the US's own filing with the 3-head rota reads 0.083. The rota was NOT chosen to land inside the
+   band: it is the size class the row comes from, and the band is the check on it.
+   OPEN QUESTION, LOGGED AND NOT RESOLVED HERE (parent, 10 Dec 2026): with the general up-to-three class and a correct three-head
+   rota a bookshop runs at 0.1280, above the band's 0.12 ceiling. Either bookshops are a thinner-margin trade than the band's top
+   end allows, or the general class overstates a bookshop's turnover per head. Both figures and both pairings are on the record
+   above; the country row does not answer the question and does not close it. */
+export const TRADE_TURNOVER_PER_HEAD = {
+  bookstore: {
+    perHeadYear: 194935, currency: 'EUR', fromCountry: 'deu', year: 2025, kind: 'sourced', class: 'shops of up to 3 people (the general class)',
+    basis: 'German book trade Betriebsvergleich 2025, revenue per head for shops of UP TO 3 people - the size class that matches this trade REFERENCE_ROTA of 3 (the trade overall files about 174,000 EUR a head; shops of 4 to 5 people file 159,988)',
+    source: 'Boersenverein des Deutschen Buchhandels / Boersenblatt Betriebsvergleich 2025 (October 2026 tables); bracketed by Companies House SIC 47610 filings, median 988,000 GBP over 7 staff',
+    countries: {
+      usa: {
+        perHeadYear: 173480, currency: 'USD', year: 2022, kind: 'derived', class: 'the US book trade, all shop sizes',
+        basis: 'DERIVED: 8.5bn USD of book-store sales over 48,997 employees, 173,480 USD a head (the division is mine; the two figures are the Census ones in the source)',
+        source: 'Census Economic Census 2022 market size for NAICS 451211 book stores (8.5bn USD) over Census CBP 2023 employment in NAICS 451211 (48,997), as published at https://vantainsights.com/industry/451211-book-stores',
+      },
+    },
+  },
+};
+/* WHICH REFERENCE A COUNTRY READS, SAID IN THE DATA AND NOT LEFT TO BE INFERRED: the row that was used, the country it was
+   used for, the year the reference was filed, and the path it took into this country's money. A country with its own filing
+   reads it (path 'country filing'); a country without one reads the general class and the wage level carries it (path
+   'general class through the wage level'). No silent substitution in either direction: a caller that wants to know why a
+   figure is what it is reads this, not the table. */
+export function tradeTurnoverPerHeadReference(country, year, trade) {
+  const tradeRow = TRADE_TURNOVER_PER_HEAD[String(trade || '')];
+  if (!tradeRow) return null;
+  const c = String(country || '');
+  const y = Number(year) || 2026;
+  const ownRow = tradeRow.countries && tradeRow.countries[c];
+  const row = ownRow || tradeRow;
+  if (!(row.perHeadYear > 0)) return null;
+  const from = ownRow ? c : (tradeRow.fromCountry || '');
+  const midUsd = (x) => (COUNTRIES[x] && COUNTRIES[x].annualSalaryTiers2026 ? COUNTRIES[x].annualSalaryTiers2026.mid / usdRate(x, 2026) : 0);
+  const home = midUsd(from);
+  const wageLevel = ownRow ? 1 : (home > 0 && midUsd(c) > 0 ? midUsd(c) / home : 1);
+  const base = convertCurrency(row.perHeadYear, from, c, row.year) * wageLevel;
+  const idx = Number(priceFactor(c, y)) / (Number(priceFactor(c, row.year)) || 1);
+  const priceIndex = Number.isFinite(idx) && idx > 0 ? idx : 1;
+  return {
+    perHeadYear: base * priceIndex,
+    country: c,
+    year: row.year,
+    referenceYear: row.year,
+    path: ownRow ? 'country filing' : 'general class through the wage level',
+    reference: ownRow ? `${trade} (${c} filing)` : `${trade} (general class)`,
+    class: ownRow ? (row.class || `${c} filing`) : (tradeRow.class || ''),
+    filedIn: from,
+    wageLevel,
+    priceIndex,
+    basis: row.basis,
+    source: row.source,
+  };
+}
+/* The trade's own filed per-head turnover, in the country's money for the year being played, or 0 where the trade has no row
+   of its own and reads the country's generic figure instead. */
+export function tradeTurnoverPerHeadYear(country, year, trade) {
+  const r = tradeTurnoverPerHeadReference(country, year, trade);
+  return r && r.perHeadYear > 0 ? r.perHeadYear : 0;
+}
 /* THE CEILING: no shop reads above it however well it is run. The UK has a filed upper quartile (44,823 against the
    37,333 median, the same compdex.ai page, a ratio of 1.2006), so the UK ceiling is that sourced ratio. Every other
    country (usa, egy, tur, jpn) has no filed upper quartile, so its ceiling is 1.2 times the anchor, an ASSUMPTION
@@ -86,8 +182,11 @@ export function anchorCeilingRatio(country) { return (ANCHOR_CEILING[country] ||
    to them hired a law firm eight heads instead of nine and a gym four instead of nine, and moved both margins. RULING (parent,
    4 Dec 2026): one rule for every trade, market side against service side, with each trade's own basis. So the anchor and the
    reference rota apply to the trades whose demand is people walking past, and no other. */
-export const FOOTFALL_TRADES = new Set(['cafe', 'roastery_chain', 'bakery', 'restaurant', 'salon', 'retail', 'retail_shop']); /* retail_shop is a shop with a door; its anchor is the floor/rota basis, not a catchment fallback */
-export const REFERENCE_ROTA = { cafe: 8, roastery_chain: 8, bakery: 6, restaurant: 12, salon: 5, gym: 4, retail: 4, retail_shop: 4, software_studio: 6 };
+/* v9xx - THE BOOKSHOP HAS A DOOR TOO, AND NOW IT HAS A FILED MONTH TO PRICE IT OFF. It was the one trade in the catalogue
+   whose reference was empty, so its street could not be priced at all and it kept whatever level it opened with. Parent
+   ruling, 10 Dec 2026: source the bookshop's reference month and give it REFERENCE_ROTA 4, no cost changes in the same commit. */
+export const FOOTFALL_TRADES = new Set(['cafe', 'roastery_chain', 'bakery', 'restaurant', 'salon', 'retail', 'retail_shop', 'bookstore']); /* retail_shop is a shop with a door; its anchor is the floor/rota basis, not a catchment fallback */
+export const REFERENCE_ROTA = { cafe: 8, roastery_chain: 8, bakery: 6, restaurant: 12, salon: 5, gym: 4, retail: 4, retail_shop: 4, bookstore: 3, software_studio: 6 };
 export const REFERENCE_ROTA_AREA = 45;
 /* v663 - THE ROTA SCALES WITH THE FLOOR. The reference rota is the trade's normal headcount at 45 m2, the neutral unit of
    the frontage factor, so a unit of another size reads that headcount in proportion to its area: a 22 m2 cafe is a
@@ -357,6 +456,10 @@ export function anchoredMonthlyDemand(country, year, heads) {
 export function anchoredShopMonthlyDemand(country, year, typeId, areaM2 = REFERENCE_ROTA_AREA) {
   /* v664 - no footfall, no anchor: a catchment trade's door is its catchment, not a shop's turnover per head. */
   if (!FOOTFALL_TRADES.has(String(typeId || ''))) return 0;
+  /* v9xx - A TRADE WITH ITS OWN FILED PER-HEAD FIGURE READS IT, not the country's all-trades figure: a bookshop's head turns
+     over what the book trade files, and that row is the reference month this shop's street is priced off. */
+  const ownHead = tradeTurnoverPerHeadYear(country, Number(year) || 2026, typeId);
+  if (ownHead > 0) return Math.round(referenceRotaFor(typeId, areaM2) * ownHead / 12);
   /* v840 - WHERE A SOURCED SALES PER SQUARE METRE EXISTS, THE DOOR IS THE FLOOR AT THAT RATE. The rota anchor above reads a
      national turnover per full-time head, so a 45 m2 shop and a 750 m2 floor with the same rota book the same door and the
      door does not know its own size. The rate is per square metre a month and the year is the row's own, scaled to the year

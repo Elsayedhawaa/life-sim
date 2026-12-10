@@ -3,11 +3,14 @@ const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) 
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const B = await import('../src/systems/businessEngine.js');
 const { computeBusinessMonthFull } = await import('../src/systems/businessMonthly.js');
-const { anchoredShopMonthlyDemand } = await import('../src/data/ventureCatalog.js');
+const { anchoredShopMonthlyDemand, FOOTFALL_TRADES } = await import('../src/data/ventureCatalog.js');
 const { CONVERSION } = await import('../src/systems/companyDemandChain.js');
 
 /* TWO THINGS THAT RESTED ON READING CODE AND NOW RUN, THROUGH THE REAL PATH.
-   1. A trade with no filed reference derives no conversion and keeps the level it had: the bookstore files nothing.
+   1. A trade with no filed reference derives no conversion and keeps the level it had. THE BOOKSTORE WAS THAT TRADE AND IS NO
+      LONGER: parent ruling 10 Dec 2026 sourced its reference month, so the example is now a trade that still files nothing, and
+      the bookstore moves to the second case. The old line here asserted "the bookstore files no monthly reference"; that rule was
+      replaced by the ruling, not by a failing build, and this is the edit it licensed.
    2. A trade that does file one derives its conversion from it, and the derived conversion is the one its own month implies. */
 
 const build = (typeId) => {
@@ -19,12 +22,22 @@ const build = (typeId) => {
   return { S, biz, pl };
 };
 
-/* 1. The bookstore files no reference, so nothing is derived for it. */
+/* 1. NO FOOTFALL TRADE IS WITHOUT A FILED REFERENCE ANY MORE, and that is the state the ruling of 10 Dec 2026 left: the
+   bookstore was the last one, and it now files a month. A trade with no reference still keeps the level it had and derives no
+   conversion, which is the rule the bookstore used to demonstrate; it is now a statement about the whole set rather than about
+   one trade. */
 {
-  assert.equal(Math.max(0, Number(anchoredShopMonthlyDemand('egy', 1998, 'bookstore', 45)) || 0), 0, 'the bookstore files no monthly reference');
+  const without = [...FOOTFALL_TRADES].filter(id => !(Math.max(0, Number(anchoredShopMonthlyDemand('egy', 1998, id, 45)) || 0) > 0));
+  assert.deepEqual(without, [], 'every footfall trade files a monthly reference (' + without.join(', ') + ')');
+}
+
+/* 1b. The bookstore now files one, and it derives a conversion from it like any other footfall trade. */
+{
+  const reference = Math.max(0, Number(anchoredShopMonthlyDemand('egy', 1998, 'bookstore', 45)) || 0);
+  assert.ok(reference > 1000, `the bookstore files a month (${reference})`);
   const { pl } = build('bookstore');
-  assert.equal(pl.chain.baseConversion, CONVERSION.base, 'with no reference the conversion is the plain default');
-  assert.equal(pl.chain.footfallBand, null, 'and no band is applied to it');
+  assert.notEqual(pl.chain.baseConversion, CONVERSION.base, 'the bookstore derives its own conversion now');
+  assert.ok(pl.chain.footfallBand && pl.chain.footfallBand.id, 'and the band is applied to it');
 }
 
 /* 2. The roastery chain files a month, and its conversion is derived from that month rather than defaulted. */

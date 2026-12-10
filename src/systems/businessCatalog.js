@@ -587,7 +587,9 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      the catalogue files a month for it at 45 m2 with REFERENCE_ROTA 8. The catalogue reference is read only where the shop
      carries the demand-anchor flag (demandAnchorV656), because a shop opened before that anchor keeps the door it had
      (tests/v656-demand-anchor.test.js pins it), so his own shops keep their level for that reason, not for want of a
-     reference. One trade has no reference at all: the bookstore, whose catalogue row files nothing. */
+     reference. No trade is in that position any more: the bookstore, the last one whose catalogue row filed nothing, now files
+     a month (ventureCatalog TRADE_TURNOVER_PER_HEAD, the US book trade's own filing for the USA and the German up-to-3-people
+     class through the wage level everywhere else). */
   const anchorRevenue = Number(levers.anchorMonthlyRevenue)
     || (biz.demandAnchorV656 === true
       ? Math.max(0, Number(anchoredShopMonthlyDemand(biz.country || ctx.country, Number(ctx.year) || biz.foundedYear || 2026, biz.typeId, Number(biz.premises?.areaM2) || 45)) || 0)
@@ -605,8 +607,8 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
   /* A TRADE WITH NO FILED REFERENCE KEEPS THE LEVEL IT HAS TODAY. The band moves a shop only where its trade has a sourced
      reference to derive the trade's own conversion from; where there is none, the shop is read off its catchment exactly as
      before and the band is not applied, because the alternative is inventing a conversion for a trade nobody has priced.
-     The bookstore is in that position today, and so is every shop opened before the demand anchor; their level is unchanged
-     by this release. Sourcing the bookstore's reference month is its own item. */
+     Every shop opened before the demand anchor is in that position; their level is unchanged by this release. The bookstore,
+     which was the trade in it, now files a month and is priced off a pavement like the rest. */
   const band = tradeAnchorFootfallDay > 0 ? footfallBandFor(biz) : null;
   const anchorFootfallDay = band ? band.day : 0;
   /* THE TRADE'S OWN CONVERSION, derived from its own filed reference at this street's pavement: the conversion that books
