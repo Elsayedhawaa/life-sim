@@ -27,7 +27,7 @@ export function buildDeedCallbacks(S) {
       && !((S.sceneCounts || {})['ev_back_uni_scholarship_later'] >= 1)) {
     out.push(['cb_scholarship', () => scene('cb_scholarship',
       'A Year After the Award',
-      `The ${awardName} office writes a year on and asks whether you would speak to the next applicants about how you won it.`,
+      `The ${awardName} office writes a year on, mentions your grades before you answer, and asks whether you would speak to the next applicants about how you won it.`,
       [ack('Speak to the new applicants', `You spoke to the new ${awardName} applicants about winning yours, and what it changed.`),
        ack('Decline, you are too busy', 'You declined to speak to the new scholarship applicants. You were too busy.')])]);
   }
