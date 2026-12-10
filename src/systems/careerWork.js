@@ -264,18 +264,20 @@ export const CAREER_WORK_ALIASES = {
   /* v2.24: the v2.21 pilot track was missing here, so pilots drew the
      generic template and an unreadable 'Aviationpilot work' skill label. */
   aviation_pilot: 'aviation',
-  surgery: 'medicine', pediatrics: 'medicine', cardiology: 'medicine', dentistry: 'medicine',
-  psychology: 'medicine', veterinary: 'medicine', physiotherapy: 'medicine', pharmacy: 'medicine',
+  /* Only tracks whose work IS hospital medicine borrow its template: a vet,
+     pharmacist, dentist or psychologist handed an A&E chest-pain case is the
+     wrong job. They fall through to the generic template named for their
+     own track until they have templates of their own. */
+  surgery: 'medicine', pediatrics: 'medicine', cardiology: 'medicine',
   tech: 'software', web_development: 'software', mobile_app_development: 'software',
   data_science: 'data', analytics: 'data', data_analyst: 'data',
   cybersecurity: 'software', cybersecurity_analyst: 'software', cloud_devops_engineer: 'software',
-  qa_engineering: 'software', ai_automation: 'data', product_design: 'software',
+  qa_engineering: 'software', ai_automation: 'data',
   civil_eng: 'engineering', architect: 'engineering', renewable_energy: 'engineering', ev_technician: 'trades',
   accounting: 'finance', investment: 'finance', business: 'finance', consulting: 'finance',
-  marketing: 'sales', sales: 'sales', product: 'sales', ecommerce_operations: 'sales',
-  hr: 'teaching', academia: 'teaching', education: 'teaching',
-  hospitality: 'hospitality', media: 'media', digital_content_creator: 'media',
-  social_media_management: 'media', government: 'law', prosecutor: 'law',
+  marketing: 'sales', sales: 'sales', ecommerce_operations: 'sales',
+  education: 'teaching',
+  hospitality: 'hospitality', media: 'media', prosecutor: 'law',
   bpo: 'sales', last_mile_delivery_ops: 'trades', entry: 'trades'
 };
 
@@ -307,7 +309,11 @@ function genericTemplate(S) {
     deadlineMonths: 2,
     variants: [
       { title: `${/^[aeiou]/i.test(label) ? 'An' : 'A'} ${label} job lands on your desk`, detail: `A real piece of ${label} work. The kind ${/^[aeiou]/i.test(job.title || 'person') ? 'an' : 'a'} ${job.title || 'person in this job'} does every week, with a deadline and a name attached to it. Do it well and it is noticed; let it slip and it is noticed too.`, achievement: `Delivered a difficult piece of ${label} work on time` },
-      { title: `A client asks for your ${label} work by name`, detail: `A client has heard of you and wants you on their job, not just anyone in the team. It is a compliment, and a test, because the client will judge you on the result.`, achievement: `Won a client who asked for you by name` }
+      { title: `A client asks for your ${label} work by name`, detail: `A client has heard of you and wants you on their job, not just anyone in the team. It is a compliment, and a test, because the client will judge you on the result.`, achievement: `Won a client who asked for you by name` },
+      { title: `The ${label} backlog has your name on the hardest item`, detail: `Work nobody wanted has piled up, and your manager has put the hardest piece on your desk. Clearing it is visible; leaving it is visible too.`, achievement: `Cleared the hardest item in the ${label} backlog` },
+      { title: `A colleague's ${label} work needs redoing before it goes out`, detail: `Someone else's work is not good enough to send, and there is no time to send it back. Fixing it costs your month; sending it as-is costs the team.`, achievement: `Saved a colleague's ${label} work before it went out` },
+      { title: `Your manager wants the ${label} numbers explained`, detail: `The results are in and they need a story that holds up. You have the month to check them properly and say what actually happened.`, achievement: `Explained the ${label} numbers and was believed` },
+      { title: `A new starter shadows your ${label} work`, detail: `You are the person they learn from this month. Teaching slows your own work down, and how they turn out reflects on you.`, achievement: `Brought a new starter up to speed in ${label}` }
     ],
     hardLabel: 'Take the job yourself',
     difficultLabel: 'Ask for the hardest job going',
@@ -367,9 +373,17 @@ export function assignCareerWork(S) {
   const job = S.career?.job;
   if (!S.career?.employed || !job) return null;
   if (S.career.currentWork) return S.career.currentWork;
-  const found = templateForTrack(job.track);
+  let found = templateForTrack(job.track);
+  /* Era: the software/data templates are online-checkout and churn-model
+     work. Before 1990 the same tracks were systems programming and
+     statistics, so they take the generic template named for the track. */
+  if (found && (found.key === 'software' || found.key === 'data') && S.year < 1990) found = null;
   const t = found ? found.t : genericTemplate(S);
-  let variant = cwPick(S, t.variants) || t.variants[0];
+  /* Never the same piece twice in a row: a repeated title reads as the
+     same month happening again. */
+  const fresh = t.variants.filter(v => v.title !== S.career.lastWorkTitle);
+  let variant = cwPick(S, fresh.length ? fresh : t.variants) || t.variants[0];
+  S.career.lastWorkTitle = variant.title;
   if (found && found.key === 'aviation') {
     const route = aviationRouteFor(S);
     if (route && /Cairo/.test(variant.title + variant.detail + variant.achievement)) {
@@ -388,6 +402,7 @@ export function assignCareerWork(S) {
   const work = {
     id: `cw_${S.year}_${S.month}_${job.track}_${S.career.workSeq}`,
     trackId: job.track,
+    employer: job.employer,
     title: variant.title,
     detail: variant.detail,
     achievement: variant.achievement,
@@ -431,7 +446,7 @@ export function maybeAssignCareerWork(S) {
   }
   const job = S.career.job;
   let work = S.career.currentWork;
-  if (work && work.trackId !== job.track) {
+  if (work && (work.trackId !== job.track || (work.employer && work.employer !== job.employer))) {
     recordJournal(S, `You left "${work.title}" unfinished when you changed jobs. The new role has its own work.`, 'career');
     S.career.currentWork = null;
     work = null;
@@ -549,6 +564,10 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
   if (!S.career?.employed || !job) return { ok: false, msg: 'You are not currently employed.' };
   const work = S.career.currentWork;
   if (!work || work.status !== 'open') return { ok: false, msg: 'There is no open piece of work to do right now.' };
+  if (work.trackId !== job.track || (work.employer && work.employer !== job.employer)) {
+    S.career.currentWork = null;
+    return { ok: false, msg: 'That piece of work belonged to your previous job. The new role has its own work.' };
+  }
   const choice = (work.choices || []).find((c) => c.id === choiceId);
   if (!choice) return { ok: false, msg: 'That is not one of the choices for this piece of work.' };
   const skill = skillLevelOrInit(S, work.skillId, work.trackId);

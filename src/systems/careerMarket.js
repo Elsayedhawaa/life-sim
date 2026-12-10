@@ -135,6 +135,22 @@ export function ensureCareerMarket(S) {
   return m;
 }
 
+/* A mentor/rival is a person at THIS employer: alive, on the colleague
+   record, and not recorded at a previous firm. After a job change the old
+   mentor's word and the old rival's race do not follow the player. */
+function atThisFirm(S, personId) {
+  const job = S?.career?.job; const person = personId && S.people[personId];
+  if (!job || !person?.alive) return false;
+  /* Recorded at this employer is proof enough: colleagueIds is a capped
+     display list, and treating its pruning as "left the firm" cleared and
+     respawned the same rival every month. No employer record: the
+     colleague list is the only evidence. */
+  if (person.career?.employer) return person.career.employer === job.employer;
+  return (S.relations?.colleagueIds || []).includes(personId);
+}
+export function liveMentor(S) { const m = S?.career?.market?.mentor; return m && atThisFirm(S, m.personId) ? m : null; }
+export function liveRival(S) { const r = S?.career?.market?.rival; return r && atThisFirm(S, r.personId) ? r : null; }
+
 export function ensurePension(S) {
   const m = ensureCareerMarket(S);
   if (!m.pension) {
@@ -384,7 +400,7 @@ export function promotionScoreParts(S) {
   const st = ensureJobActionState(S);
   const boss = bossOf(S);
   const m = S.career.market;
-  const mentorBonus = m?.mentor ? MENTOR_PROMOTION_BONUS : 0;
+  const mentorBonus = liveMentor(S) ? MENTOR_PROMOTION_BONUS : 0;
   const rivalTerm = rivalPromotionTerm(S);
   const refBonus = st.reference ? Math.min(10, st.reference.strength / 10) : 0;
   const performance = job.performance ?? 65;
@@ -417,7 +433,7 @@ export function promotionInterviewScore(S) {
 }
 
 export function rivalPromotionTerm(S) {
-  const r = S?.career?.market?.rival;
+  const r = liveRival(S);
   const job = S?.career?.job;
   if (!r || !job) return 0;
   return (r.performance ?? 0) > (job.performance ?? 0) ? RIVAL_AHEAD_PENALTY : RIVAL_BEHIND_BONUS;
@@ -513,7 +529,7 @@ export function achievementHeadhunterBonus(S) {
 export function headhunterApproachRate(S, opts = {}) {
   const m = ensureCareerMarket(S);
   let p = opts.chance ?? HEADHUNTER_MONTHLY_CHANCE;
-  if (!opts.chance && m.mentor) p *= HEADHUNTER_MENTORED_MULT;
+  if (!opts.chance && liveMentor(S)) p *= HEADHUNTER_MENTORED_MULT;
   if (crisisInfo(S).crisis) p *= CRISIS_HEADHUNTER_MULT;
   p += achievementHeadhunterBonus(S);
   return Math.min(0.9, Math.max(0, p));
@@ -620,6 +636,8 @@ function buildHeadhunterOffer(S) {
     bossQuality: tradeoffs.some(t => t.kind === 'demanding_boss') ? 'demanding' : 'fair',
     offeredYear: S.year,
     offeredMonth: S.month,
+    fromEmployer: job.employer,
+    fromTrack: job.track,
     expiresTurn: S.turn + HEADHUNTER_OFFER_MONTHS,
     status: 'open',
     achievementId: latest ? (latest.id || null) : null,
@@ -657,12 +675,21 @@ export function maybeHeadhunterApproach(S, opts = {}) {
   return { ok: true, offer };
 }
 
+function staleOffer(S, m) {
+  const offer = m.offer; const job = S.career.job;
+  if (!offer) return null;
+  if (S.turn >= (offer.expiresTurn ?? Infinity)) return 'expired';
+  if (!job) return 'unemployed';
+  if (offer.fromEmployer && (offer.fromEmployer !== job.employer || offer.fromTrack !== job.track)) return 'moved';
+  return null;
+}
 export function acceptHeadhunterOffer(S) {
   const m = ensureCareerMarket(S);
   const offer = m.offer;
   if (!offer || offer.status !== 'open') return { ok: false, msg: 'There is no open headhunter offer right now.' };
   const job = S.career.job;
   if (!job) return { ok: false, msg: 'You are not employed any more. The offer has lapsed.' };
+  if (staleOffer(S, m)) { m.offer = null; return { ok: false, msg: 'That offer has lapsed: it was made for your previous job, or its window has closed.' }; }
   const auth = canLegallyWorkInCurrentCountry(S);
   if (!auth.allowed || auth.partTimeOnly) {
     return { ok: false, msg: 'Your work authorisation does not cover this move right now. The offer lapses.' };
@@ -731,6 +758,7 @@ export function negotiateWithOffer(S) {
   const job = S?.career?.job;
   if (!offer || offer.status !== 'open') return { ok: false, msg: 'There is no open offer to negotiate with.' };
   if (!job) return { ok: false, msg: 'You are not employed any more. The offer has lapsed.' };
+  if (staleOffer(S, m)) { m.offer = null; return { ok: false, msg: 'That offer has lapsed: it was made for your previous job, or its window has closed. There is nothing to negotiate with.' }; }
   const boss = bossOf(S);
   const bossRespect = boss ? boss.rel.respect : 60;
   const score = job.performance * 0.6 + bossRespect * 0.4 + 12;
@@ -773,7 +801,7 @@ export function negotiateWithOffer(S) {
 /* ------------------------------------------------------------------ */
 
 export function seniorColleagueCandidates(S) {
-  return colleaguesOf(S).filter(p => p.age >= S.player.age + 5);
+  return colleaguesOf(S).filter(p => p.age >= S.player.age + 5 && atThisFirm(S, p.id));
 }
 
 /* The workplace has more people than the one colleague record the hire
@@ -785,7 +813,7 @@ export function ensureSeniorColleague(S) {
   const job = S?.career?.job;
   if (!job) return null;
   const senior = cmCreatePerson(S, {
-    age: S.player.age + cmRandInt(S, 8, 15),
+    age: Math.min(64, S.player.age + cmRandInt(S, 8, 15)),
     role: 'colleague',
     relationLabel: `Senior colleague at ${job.employer}`,
     residenceCountry: S.country,
@@ -808,10 +836,11 @@ export function ensureSeniorColleague(S) {
 
 export function askMentor(S, personId) {
   const m = ensureCareerMarket(S);
+  if (m.mentor && !liveMentor(S)) m.mentor = null;
   if (m.mentor) return { ok: false, msg: 'You already have a mentor.' };
   const person = personId ? S.people[personId] : null;
   if (!person || !person.alive) return { ok: false, msg: 'That person is not at work any more.' };
-  if (person.role !== 'colleague') return { ok: false, msg: 'That person does not work with you.' };
+  if (person.role !== 'colleague' || !atThisFirm(S, person.id)) return { ok: false, msg: 'That person does not work with you at this employer.' };
   if (person.age < S.player.age + 5) {
     return { ok: false, msg: `${person.firstName} is not senior enough to mentor you. Find someone at least 5 years older.` };
   }
@@ -821,7 +850,7 @@ export function askMentor(S, personId) {
   if (missing.length) {
     return { ok: false, msg: `${person.firstName} will not mentor you yet, ${missing.join(' and ')}. Build the relationship first (praise them, help them, ask for their help).` };
   }
-  m.mentor = { personId: person.id, sinceYear: S.year, adviceTurn: 0, introTurn: 0, introductions: 0 };
+  m.mentor = { personId: person.id, employer: S.career.job?.employer || null, sinceYear: S.year, adviceTurn: 0, introTurn: 0, introductions: 0 };
   rememberDeed(S, person, 'mentor', 'You asked them to mentor you, and they agreed.', { affection: 6, respect: 4, trust: 5 });
   recordJournal(S, `${person.fullName} agreed to mentor you. A senior colleague who has seen how this company really works.`, 'career');
   return { ok: true, msg: `${person.firstName} is your mentor now. Ask them for advice, or for an introduction.` };
@@ -831,9 +860,9 @@ export function askMentorAdvice(S) {
   const m = ensureCareerMarket(S);
   if (!m.mentor) return { ok: false, msg: 'You have no mentor. Ask a senior colleague first.' };
   const mentor = S.people[m.mentor.personId];
-  if (!mentor || !mentor.alive) {
+  if (!mentor || !mentor.alive || !liveMentor(S)) {
     m.mentor = null;
-    return { ok: false, msg: 'Your mentor is no longer at work.' };
+    return { ok: false, msg: 'Your mentor is no longer at work with you at this employer.' };
   }
   if (m.mentor.adviceTurn && S.turn - m.mentor.adviceTurn < 3) {
     return { ok: false, msg: 'You asked for advice only recently. Give it a few months.' };
@@ -865,9 +894,9 @@ export function askMentorIntroduction(S) {
   const m = ensureCareerMarket(S);
   if (!m.mentor) return { ok: false, msg: 'You have no mentor. Ask a senior colleague first.' };
   const mentor = S.people[m.mentor.personId];
-  if (!mentor || !mentor.alive) {
+  if (!mentor || !mentor.alive || !liveMentor(S)) {
     m.mentor = null;
-    return { ok: false, msg: 'Your mentor is no longer at work.' };
+    return { ok: false, msg: 'Your mentor is no longer at work with you at this employer.' };
   }
   if (m.mentor.introTurn && S.turn - m.mentor.introTurn < 6) {
     return { ok: false, msg: 'Your mentor only just put your name forward. Give it a few months.' };
@@ -894,13 +923,16 @@ export function askMentorIntroduction(S) {
 export function maybeSpawnRival(S, opts = {}) {
   const m = ensureCareerMarket(S);
   const job = S?.career?.job;
+  if (m.rival && !liveRival(S)) m.rival = null;
   if (!job || m.rival) return null;
   if (!opts.force) {
     if ((job.performance ?? 0) < 65 || (job.monthsInRole || 0) < 6) return null;
     if (!cmChance(S, 0.10)) return null;
   }
   const mentorId = m.mentor?.personId;
-  let candidate = colleaguesOf(S).find(p => p.id !== mentorId && p.age >= S.player.age - 2);
+  /* Only a colleague at THIS firm can race you: picking a previous employer's
+     colleague spawned a rival liveRival immediately cleared, monthly, forever. */
+  let candidate = colleaguesOf(S).find(p => p.id !== mentorId && p.age >= S.player.age - 2 && atThisFirm(S, p.id));
   if (!candidate) {
     candidate = cmCreatePerson(S, {
       age: Math.max(21, S.player.age + cmRandInt(S, -2, 4)),
@@ -932,9 +964,9 @@ export function rivalAction(S, kind) {
   const r = m.rival;
   if (!r) return { ok: false, msg: 'You have no rival at work right now.' };
   const rival = S.people[r.personId];
-  if (!rival || !rival.alive) {
+  if (!rival || !rival.alive || !liveRival(S)) {
     m.rival = null;
-    return { ok: false, msg: 'Your rival is no longer at work.' };
+    return { ok: false, msg: 'Your rival is no longer at work with you at this employer.' };
   }
   const job = S?.career?.job;
   if (!job) return { ok: false, msg: 'You are not employed.' };
@@ -993,6 +1025,7 @@ export function tickCareerMarketMonth(S) {
     if (m.offer) m.offer = null;
     return;
   }
+  if (m.mentor && !liveMentor(S)) m.mentor = null;
   ensurePension(S);
   /* An open offer expires after 3 months — they hire someone else. */
   if (m.offer && S.turn >= m.offer.expiresTurn) {
@@ -1015,7 +1048,7 @@ export function tickCareerMarketMonth(S) {
   if (!m.rival && S.turn >= (m.rivalCooldownTurn || 0)) maybeSpawnRival(S);
   if (m.rival) {
     const rival = S.people[m.rival.personId];
-    if (!rival || !rival.alive) {
+    if (!rival || !rival.alive || !liveRival(S)) {
       m.rival = null;
       m.rivalCooldownTurn = S.turn + 12;
     } else {

@@ -547,11 +547,30 @@ export function eraFactor(country = missingCountry(), era = 2026) {
   return f > 0 ? f : 1;
 }
 
+/* THE DISTRICT SHEET IS EGYPT'S. Land, street sale, city medians and the build
+   bands below are EGP figures from the Egyptian sheet; scaling one by another
+   country's price index and presenting it as that country's money priced a
+   New Cairo plot in dollars. One gate for the whole sheet: an explicit
+   non-Egypt country is refused (null, no borrowed figure), and an omitted
+   country is Egypt only where the named district is actually on the sheet -
+   derived from the row, never assumed. Every answer carries country:'egy'
+   so a reader can refuse it by name. */
+function egyptSheetCountry(country, districtName) {
+  if (country) return country === 'egy' ? 'egy' : null;
+  if (!districtName) return null;
+  const want = norm(districtName);
+  const onSheet = landRowsNorm().some(r => r.district === want || r.place.includes(want))
+    || !!ordinarySaleFor(districtName) || inGreaterCairo(districtName);
+  return onSheet ? 'egy' : null;
+}
+
 /* v498 — WHICH CITY A DISTRICT BELONGS TO. A district's land row names its place ("Alexandria, Smouha, ..."), and its
    commercial values are the city's own office and shop sale figures. Reading the market by the district's name found no
    city market at all, so offices and shops had no sale price in ten districts that do have one in their city. This maps
    a district to the first place segment that names a real market city. */
-export function cityForDistrict(districtName, country = 'egy', era = 2026) {
+export function cityForDistrict(districtName, country = null, era = 2026) {
+  country = country || egyptSheetCountry(null, districtName);
+  if (!country) return null;
   const cacheKey = country + '|' + era + '|' + String(districtName || '');
   if (_cityForDistrictCache.has(cacheKey)) return _cityForDistrictCache.get(cacheKey);
   const answer = cityForDistrictUncached(districtName, country, era);
@@ -559,7 +578,7 @@ export function cityForDistrict(districtName, country = 'egy', era = 2026) {
   _cityForDistrictCache.set(cacheKey, answer);
   return answer;
 }
-function cityForDistrictUncached(districtName, country = 'egy', era = 2026) {
+function cityForDistrictUncached(districtName, country, era = 2026) {
   const want = norm(districtName);
   if (!want) return null;
   const found = landRowsNorm().find(r => r.district === want || r.place.includes(want));
@@ -576,7 +595,7 @@ function cityForDistrictUncached(districtName, country = 'egy', era = 2026) {
      in a market city (6 October, Sheikh Zayed, Obour are Giza and Qalyubia, not Cairo) resolves to null and its
      commercial uses are refused by name rather than valued on Cairo's figures. */
   const INSIDE = { 'heliopolis': 'Cairo', 'nasr city': 'Cairo', 'mohandessin': 'Cairo', 'maadi': 'Cairo', 'zamalek': 'Cairo' };
-  if (INSIDE[want]) return INSIDE[want];
+  if (country === 'egy' && INSIDE[want]) return INSIDE[want];
   return null;
 }
 
@@ -604,7 +623,9 @@ export function inGreaterCairo(city) {
 const medianOf = (xs) => { const p = xs.slice().sort((a, b) => a - b); return p.length % 2 ? p[(p.length - 1) / 2] : Math.round((p[p.length / 2 - 1] + p[p.length / 2]) / 2); };
 const latestDate = (rows) => (rows.map(r => String(r.date || '')).filter(Boolean).sort().slice(-1)[0] || '').replace(/^undated,\s*/i, '') || null;
 
-export function cityLandMedian(districtName, country = 'egy', era = 2026) {
+export function cityLandMedian(districtName, country = null, era = 2026) {
+  country = egyptSheetCountry(country, districtName);
+  if (!country) return null;
   const city = cityForDistrict(districtName, country, era) || (inGreaterCairo(districtName) ? districtName : null);
   if (!city) return null;
   let rows = LAND_ROWS.filter(r => r.use === 'residential' && cityForDistrict(r.place, country, era) === city && landPriceOf(r) > 0);
@@ -645,7 +666,9 @@ export function cityLandMedian(districtName, country = 'egy', era = 2026) {
 }
 
 const SALE_AGGREGATE = /all projects|all property|compounds|city average|apartments, all/i;
-export function citySaleMedian(districtName, country = 'egy', era = 2026) {
+export function citySaleMedian(districtName, country = null, era = 2026) {
+  country = egyptSheetCountry(country, districtName);
+  if (!country) return null;
   const city = cityForDistrict(districtName, country, era) || (inGreaterCairo(districtName) ? districtName : null);
   if (!city) return null;
   let rows = SALE_PRICES.filter(r => !SALE_AGGREGATE.test(String(r.scope || '')) && cityForDistrict(r.scope, country, era) === city && Number(r.price) > 0);
@@ -671,7 +694,9 @@ function isCityWideRequest(districtName, country, era) {
   return districts.size > 1;
 }
 
-export function landFor(districtName, country = 'egy', era = 2026) {
+export function landFor(districtName, country = null, era = 2026) {
+  country = egyptSheetCountry(country, districtName);
+  if (!country) return null;
   const row = isCityWideRequest(districtName, country, era) ? null : pairableLandRow(districtName);
   if (!row) {
     const fb = cityLandMedian(districtName, country, era);
@@ -681,7 +706,7 @@ export function landFor(districtName, country = 'egy', era = 2026) {
       perPlotSqm: Math.round(fb.perPlotSqm * f2), anchorPerPlotSqm: fb.perPlotSqm, lowestPerPlotSqm: Math.round(fb.perPlotSqm * f2), high: Math.round(fb.perPlotSqm * f2), per: 'plot_sqm',
       basis: (fb.documentedCityFigure ? 'the city figure the sheet documents' : 'asking median of ' + fb.listings + ' plots across ' + fb.cityName) + (fb.estimate ? ', which the sheet takes from another district\'s listings, so it is an estimate for this city' : ''), source: 'the city\'s own land rows, not this district\'s', date: fb.date, era, indexRatio: f2,
       indexNote: null, place: districtName, listings: fb.listings, tier: 'city', otherRows: [],
-      cityFallback: true, cityName: fb.cityName, estimate: !!fb.estimate
+      cityFallback: true, cityName: fb.cityName, estimate: !!fb.estimate, country: 'egy'
     };
   }
   const f = eraFactor(country, era);
@@ -689,17 +714,17 @@ export function landFor(districtName, country = 'egy', era = 2026) {
   const others = premiumLandRows(districtName).map(r => ({ perPlotSqm: Math.round(landPriceOf(r) * f), anchorPerPlotSqm: landPriceOf(r), high: Math.round(r.high * f), use: r.use, listings: r.listings, place: r.place, basis: basisOf(r), source: r.source, date: r.date }));
   return {
     perPlotSqm: Math.round(landPriceOf(row) * f), anchorPerPlotSqm: landPriceOf(row), lowestPerPlotSqm: Math.round(row.low * f), high: Math.round(row.high * f), per: 'plot_sqm',
-    basis: basisOf(row), source: row.source, date: row.date, era, indexRatio: f,
+    basis: basisOf(row), source: row.source, date: row.date, era, indexRatio: f, country: 'egy',
     indexNote: f === 1 ? null : 'the sheet is a 2026 asking price, scaled to this year by the general price index',
     place: row.place, listings: row.listings, tier: row.tier || 'ordinary', otherRows: others
   };
 }
 
-export function plotPriceFor(districtName, plotSqm, country = 'egy', era = 2026) {
+export function plotPriceFor(districtName, plotSqm, country = null, era = 2026) {
   const land = landFor(districtName, country, era);
   const area = Number(plotSqm);
   if (!land || !(area > 0)) return null;
-  return { total: Math.round(land.perPlotSqm * area), perPlotSqm: land.perPlotSqm, anchorPerPlotSqm: land.anchorPerPlotSqm, plotSqm: area, basis: land.basis, source: land.source, date: land.date, place: land.place, era, indexRatio: land.indexRatio };
+  return { total: Math.round(land.perPlotSqm * area), perPlotSqm: land.perPlotSqm, anchorPerPlotSqm: land.anchorPerPlotSqm, plotSqm: area, basis: land.basis, source: land.source, date: land.date, place: land.place, era, indexRatio: land.indexRatio, country: 'egy' };
 }
 
 /* Every district the sheet prices, cheapest plot first, so the plot screen can show cheap land and a seafront plot
@@ -710,13 +735,15 @@ export function plotChoices() {
 
 /* A mall rent level: the sheet carries a shop ask standing in for a mall rent, flagged in the data, with JLL's
    direction beside it so the card can say rents are rising on the measured side while the level is an ask. */
-export function mallRentFor() {
-  return { ...MALL_RENT, direction: MALL_DIRECTION };
+export function mallRentFor(country = null) {
+  if (country && country !== 'egy') return null;
+  return { ...MALL_RENT, direction: MALL_DIRECTION, country: 'egy' };
 }
 
 /* A mall unit value: the mall sale index, asking, not the shop rate and not the office rate. */
-export function mallValuePerSqm() {
-  return MALL_SALE.perSqm > 0 ? { perSqm: MALL_SALE.perSqm, low: MALL_SALE.low, high: MALL_SALE.high, basis: MALL_SALE.basis, source: MALL_SALE.source, date: MALL_SALE.date } : null;
+export function mallValuePerSqm(country = null) {
+  if (country && country !== 'egy') return null;
+  return MALL_SALE.perSqm > 0 ? { perSqm: MALL_SALE.perSqm, low: MALL_SALE.low, high: MALL_SALE.high, basis: MALL_SALE.basis, source: MALL_SALE.source, date: MALL_SALE.date, country: 'egy' } : null;
 }
 
 export function retailRentFor(place) {
@@ -760,15 +787,15 @@ const CITY_SHOP = {
   edinburgh: { country: 'gbr', rentPerSqmMonth: 16.75, source: 'Boxpod Rent Index, Dec 2026, median asking rent on 22 Edinburgh shop listings', date: '2026-12' }
 };
 
-export function shopRentFor(districtName) {
+export function shopRentFor(districtName, country = null) {
   const row = retailRentFor(districtName);
   /* v481 - A ROW BELONGS TO ITS COUNTRY. The desk asks for a city, and a business with no city of its own falls back to
      the player's city while keeping its own country, so a Cairo row answered for a UK shop: 1,286 EGP a square metre,
      era-scaled, read as pounds. The country travels with the row so a caller can refuse a row from another market. */
-  if (row) return { country: 'egy', perSqmMonth: row.perSqmMonth, basis: row.basis, source: row.source, date: row.date, place: row.place, fallback: false };
+  if (row) return (!country || country === 'egy') ? { country: 'egy', perSqmMonth: row.perSqmMonth, basis: row.basis, source: row.source, date: row.date, place: row.place, fallback: false } : null;
   const key = cityPairFor(districtName) || norm(districtName);
   const city = CITY_SHOP[key];
-  if (!city) return null;
+  if (!city || (country && city.country !== country)) return null;
   return { country: city.country || missingCountry(), perSqmMonth: city.rentPerSqmMonth, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true,
     note: 'no retail row for this district, so the city pair is used and the card says so' };
 }
@@ -789,7 +816,7 @@ export const SHOP_RENT_REFERENCE = {
 export function shopLocationTerm(cityName, country) {
   const ref = SHOP_RENT_REFERENCE[String(country || '')];
   if (!ref || !(ref.perSqmMonth > 0)) return null;
-  const row = shopRentFor(cityName);
+  const row = shopRentFor(cityName, country);
   if (!row || !(row.perSqmMonth > 0)) return null;
   return {
     term: row.perSqmMonth / ref.perSqmMonth,
@@ -813,19 +840,21 @@ export function cityPairFor(districtName) {
   return null;
 }
 
-export function shopSaleFor(districtName) {
+export function shopSaleFor(districtName, country = null) {
   const key = cityPairFor(districtName) || norm(districtName);
   const city = CITY_SHOP[key] || null;
   /* A RENT-ONLY ROW HAS NO SALE, AND SAYS SO. The UK rows are sourced rents with no sourced sale, so salePerSqm is absent;
      returning a row without one printed NaN through every caller that multiplied it by an area. No sale figure means null,
      the same answer as a district with no row at all. */
-  if (city && Number(city.salePerSqm) > 0) return { perSqm: city.salePerSqm, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true };
+  if (city && Number(city.salePerSqm) > 0 && (!country || city.country === country)) return { perSqm: city.salePerSqm, basis: 'asking', source: city.source, date: city.date, place: key + ' city pair', fallback: true, country: city.country };
   return null;
 }
 
 /* What an ordinary building in a district can ask, what it costs all-in, and what is left. The sale side is the
    published street asks, never the all-projects index; a district with no street row falls back to its named row. */
-export function saleForDistrict(districtName, country = 'egy', era = 2026) {
+export function saleForDistrict(districtName, country = null, era = 2026) {
+  country = egyptSheetCountry(country, districtName);
+  if (!country) return null;
   const row = ordinarySaleFor(districtName);
   const f = eraFactor(country, era);
   /* a single flat listing is not a district price: it falls back to the city's median, labelled */
@@ -833,9 +862,9 @@ export function saleForDistrict(districtName, country = 'egy', era = 2026) {
     const fb = citySaleMedian(districtName, country, era);
     if (!fb) return null;
     return { perSqm: Math.round(fb.perSqm * f), anchorPerSqm: fb.perSqm, low: null, high: null, listings: fb.listings, basis: 'asking median of ' + fb.listings + ' flats across ' + fb.cityName,
-      source: 'the city\'s own flat asks, not this district\'s', date: fb.date, era, indexRatio: f, cityFallback: true, cityName: fb.cityName };
+      source: 'the city\'s own flat asks, not this district\'s', date: fb.date, era, indexRatio: f, cityFallback: true, cityName: fb.cityName, country: 'egy' };
   }
-  return { ...row, anchorPerSqm: row.perSqm, perSqm: Math.round(row.perSqm * f), low: row.low ? Math.round(row.low * f) : row.low, high: row.high ? Math.round(row.high * f) : row.high, era, indexRatio: f };
+  return { ...row, anchorPerSqm: row.perSqm, perSqm: Math.round(row.perSqm * f), low: row.low ? Math.round(row.low * f) : row.low, high: row.high ? Math.round(row.high * f) : row.high, era, indexRatio: f, country: 'egy' };
 }
 
 /* developMargin lived here as a second margin path that ignored the use's own sale and the plot's own land. It is gone:
@@ -905,12 +934,13 @@ export function commercialFor(country, city, use) {
 }
 
 /* The cost sheet for one build type. No fallback between types: an office with no commercial sheet returns null. */
-export function buildCostFor(use, country = 'egy', era = 2026) {
+export function buildCostFor(use, country = null, era = 2026) {
   const row = BUILD_COST_BY_TYPE[use];
   if (!row) return null;
-  const f = eraFactor(country, era);
-  if (!(row.perSqm > 0)) return { ...row, era, indexRatio: f };
-  return { ...row, anchorPerSqm: row.perSqm, perSqm: Math.round(row.perSqm * f), low: row.low ? Math.round(row.low * f) : row.low, high: row.high ? Math.round(row.high * f) : row.high, era, indexRatio: f };
+  if (country && country !== 'egy') return null;
+  const f = eraFactor('egy', era);
+  if (!(row.perSqm > 0)) return { ...row, era, indexRatio: f, country: 'egy' };
+  return { ...row, anchorPerSqm: row.perSqm, perSqm: Math.round(row.perSqm * f), low: row.low ? Math.round(row.low * f) : row.low, high: row.high ? Math.round(row.high * f) : row.high, era, indexRatio: f, country: 'egy' };
 }
 
 /* A finished value per sqm for a use, from its own sheet only. Residential reads the published street asks for the
@@ -919,14 +949,14 @@ export function buildCostFor(use, country = 'egy', era = 2026) {
    district with nothing sourced returns null instead of borrowing the city average. */
 export function finishedValuePerSqm(country, era, city, use, districtName) {
   if (use === 'residential' || use === 'apartment') {
-    const street = saleForDistrict(districtName || city);
+    const street = saleForDistrict(districtName || city, country, era);
     if (street) return { perSqm: street.perSqm, basis: street.basis, source: street.source, date: street.date, low: street.low, high: street.high };
     const m = getMarket(country, era, city);
     const v = m && (m.newBuildPricePerSqm ?? m.salePricePerSqm);
     return v > 0 ? { perSqm: v, basis: 'estimate', source: 'city project average, not a street price: ' + (m.source || '') } : null;
   }
   if (use === 'mall') {
-    const m = mallValuePerSqm();
+    const m = mallValuePerSqm(country);
     return m ? { ...m } : null;
   }
   const c = commercialFor(country, city, use === 'shop' ? 'shop' : 'office');
@@ -1059,7 +1089,9 @@ export function rentPerSqm(rentPerMonth, sizeSqm) {
 /* v498 — THE TYPICAL LAND ROW OF A CITY. A commercial sale price is a city-wide figure, so it may only be paired with a
    plot whose land is in the same market: within a factor of two of the median land row of that city's own districts. The
    median is taken from the sheet's rows for that city, nothing is typed in. */
-export function typicalLandForCity(city, country = 'egy', era = 2026) {
+export function typicalLandForCity(city, country = null, era = 2026) {
+  country = egyptSheetCountry(country, city);
+  if (!country) return null;
   if (!city) return null;
   const want = norm(city);
   const rows = [];
@@ -1073,5 +1105,5 @@ export function typicalLandForCity(city, country = 'egy', era = 2026) {
   rows.sort((a, b) => a - b);
   const mid = Math.floor(rows.length / 2);
   const median = rows.length % 2 ? rows[mid] : (rows[mid - 1] + rows[mid]) / 2;
-  return { median: Math.round(median), rows: rows.length, city };
+  return { median: Math.round(median), rows: rows.length, city, country: 'egy' };
 }

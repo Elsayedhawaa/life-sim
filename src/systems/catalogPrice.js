@@ -4,13 +4,14 @@
    because the card kept its own list of which ventures sell food and drink and the roastery was not on it.
    This module is the one place the conversion lives, so nothing can drift from it again. */
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
+import { countryOfRecord, bookCountryOf } from './recordCountry.js';
 
 /* Local price of a USD 2026 catalogue figure (US prices), the game's own conversion for such figures. */
 export function catalogLocalPrice(S, usd, typeId, countryId = null) {
   /* v559 - A SHOP IN BRITAIN PRICES IN BRITISH MONEY. This converted every catalogue figure with S.country, the player's
      own country, so a Manchester shop sold an espresso at 2.70 EGP while paying a Manchester wage: its takings were a
      third of what a British shop's are and it could not pay its staff at any volume. The country is the business's. */
-  const where = countryId || S.country;
+  const where = countryId || countryOfRecord(S, null);
   /* v554 — A SHOP SELLS TRADED GOODS. The catalogue's figures are USD 2026 shelf prices, and a bottle of detergent is
      the same bottle everywhere: it converts at the country's own exchange rate, which is the one price scale, not at
      the cost level used for local services. On the cost level a corner shop's whole month came to 3,091 EGP of takings
@@ -67,8 +68,8 @@ export function catalogLocalPrice(S, usd, typeId, countryId = null) {
 /* The price a business in this country prints and charges, in the money its own books are kept in. A branch abroad keeps
    its figures in the currency the player reads (figuresCurrency), so the local price is converted into that book. */
 export function catalogPriceLocal(S, biz, usd) {
-  const countryId = biz?.country || S.country;
-  const book = biz?.figuresCurrency || countryId;
+  const countryId = countryOfRecord(S, biz);
+  const book = bookCountryOf(S, biz);
   const local = catalogLocalPrice(S, usd, biz?.typeId, countryId);
   return Math.max(0.01, Number(convertCurrency(local, countryId, book, S.year)) || 0);
 }

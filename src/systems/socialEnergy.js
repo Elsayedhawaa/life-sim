@@ -295,7 +295,7 @@ function buildDriftNoticeScene(S, p) {
     category: 'relationship',
     speakerId: p.id,
     title: `It has been a while: ${p.firstName}`,
-    text: `You have not caught up with ${p.fullName} in ${shownSpan}. ${close ? `${p.firstName} was one of your closest friends. The kind of friend you do not replace. ` : ''}You have both been busy. The friendship is fading, but it will not end unless you choose to let it go.`,
+    text: `You have not caught up with ${p.fullName} in ${shownSpan}.${close ? ` ${p.firstName} is one of your closest friends.` : ''} Call now, leave it, or end the friendship.`,
     choices: [
       {
         label: `Reach out now, call ${p.firstName}`,
@@ -432,8 +432,8 @@ export function endFriendship(S, p) {
   }
   rememberSocialDeed(S, p, 'neglected', `You let the friendship go in ${S.year}.`, { weight: 2 });
   recordJournal(S, wasClose
-    ? `You let your friendship with ${p.fullName} go. ${p.firstName} was one of your closest friends, and now they are a stranger. That is a real loss. You do not get close friends back by accident.`
-    : `You let the friendship with ${p.fullName} drift away. You stopped calling, they stopped calling, and now the thread is cut.`,
+    ? `You ended your friendship with ${p.fullName}, one of your closest friends.`
+    : `You ended your friendship with ${p.fullName}.`,
   'relationship');
   return { ok: true };
 }

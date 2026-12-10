@@ -6,6 +6,7 @@ import { repairQuoteFor, repairQuoteForYear, repairBandFor } from '../data/egypt
 import { registrationRenewalFor, renewalLinesInEra } from '../data/egyptCarFees.js';
 import { plateFor } from '../core/carPlate.js';
 import { creditScore } from './familyName.js';
+import { stampRecordCountry, householdAmount, recordAmount } from './recordCountry.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
 import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep } from './familyFortune.js';
 import {closePlayerLease,reconcilePlayerLease,recordPlayerRentDue,tickPlayerRentalDamage} from './playerTenancy.js';
@@ -192,6 +193,7 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
     walletMove(S, -firstSplit, `First ${bnpl.providerName} split: ${label}`, opts.category || 'lifestyle');
     const plan = {
       id: nextId(S, 'bnpl'),
+      country: S.country,
       label: `${bnpl.providerName}: ${label}`,
       monthlyPay: firstSplit,
       monthsLeft: (bnpl.months || 4) - 1,
@@ -954,10 +956,13 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     if (plan.balanceRemaining == null) plan.balanceRemaining = Math.round(plan.monthlyPay * plan.monthsLeft);
     if (plan.missedMonths == null) plan.missedMonths = 0;
     if(plan.balanceRemaining<=0)continue;
+    /* The plan's balance is its own country's money; household cash pays the converted amount. */
+    const planCountry = stampRecordCountry(S, plan);
     const splitDue=Math.min(plan.balanceRemaining,plan.monthlyPay);
-    if (avail() >= splitDue) {
-      summary.debt += splitDue;
-      d -= splitDue;
+    const splitHousehold = householdAmount(S, splitDue, planCountry);
+    if (avail() >= splitHousehold) {
+      summary.debt += splitHousehold;
+      d -= splitHousehold;
       plan.balanceRemaining = Math.max(0, plan.balanceRemaining - splitDue);
       plan.monthsLeft -= 1;
       plan.missedMonths = 0;
@@ -966,14 +971,14 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       plan.missedMonths += 1;
       const fee = Math.max(10, Math.round(plan.monthlyPay * 0.10));
       plan.balanceRemaining = Math.round(plan.balanceRemaining + fee);
-      recordLedgerEntry(S, fee, `Late fee on ${plan.label} (miss ${plan.missedMonths})`, 'debt', 'bnpl', plan.balanceRemaining);
+      recordLedgerEntry(S, householdAmount(S, fee, planCountry), `Late fee on ${plan.label} (miss ${plan.missedMonths})`, 'debt', 'bnpl', householdAmount(S, plan.balanceRemaining, planCountry));
       adjustCreditScore(S, -12);
       if (plan.missedMonths === 2) {
         debtMissedWarning(S, `missed_bnpl_${plan.id}`, `Second Missed BNPL Split, ${plan.label}`,
           `You have missed two ${plan.label} splits. One more and the plan is cancelled and the balance sent to collections as a loan.`);
       } else if (plan.missedMonths >= 3) {
-        S.money.loans.push({ id: nextId(S, 'loan'), label: `Cancelled BNPL balance: ${plan.label}`, balance: plan.balanceRemaining, monthlyPayment: Math.max(10, Math.round(plan.balanceRemaining / 12)), annualRate: 0.24, remainingMonths: 12, country: S.country, missedMonths: 0 });
-        recordJournal(S, `${plan.label} was cancelled after 3 missed splits. The remaining ${formatMoney(plan.balanceRemaining, S.country)} became a collections loan.`, 'money');
+        S.money.loans.push({ id: nextId(S, 'loan'), label: `Cancelled BNPL balance: ${plan.label}`, balance: plan.balanceRemaining, monthlyPayment: Math.max(10, Math.round(plan.balanceRemaining / 12)), annualRate: 0.24, remainingMonths: 12, country: planCountry, missedMonths: 0 });
+        recordJournal(S, `${plan.label} was cancelled after 3 missed splits. The remaining ${formatMoney(plan.balanceRemaining, planCountry)} became a collections loan.`, 'money');
         continue;
       }
       activeBnpl.push(plan);
@@ -986,16 +991,18 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
      chain as every other debt. */
   for (const cc of S.creditCards) {
     if (cc.balance > 0) {
+      const cardCountry = stampRecordCountry(S, cc);
       const interest = Math.round(cc.balance * ((cc.apr || 0.24) / 12));
       if (interest > 0) {
         cc.balance += interest;
-        recordLedgerEntry(S, interest, `Card interest (${cc.name})`, 'debt', 'card', cc.balance);
+        recordLedgerEntry(S, householdAmount(S, interest, cardCountry), `Card interest (${cc.name})`, 'debt', 'card', householdAmount(S, cc.balance, cardCountry));
       }
       const minDue = Math.min(cc.balance,Math.max(10, Math.round(cc.balance * 0.05)));
+      const minHousehold = householdAmount(S, minDue, cardCountry);
       if (cc.missedMonths == null) cc.missedMonths = 0;
-      if (avail() >= minDue) {
-        summary.debt += minDue;
-        d -= minDue;
+      if (avail() >= minHousehold) {
+        summary.debt += minHousehold;
+        d -= minHousehold;
         cc.balance = Math.max(0, cc.balance - minDue);
         cc.missedMonths = 0;
         if (cc.balance === 0) adjustCreditScore(S, 8);
@@ -1003,7 +1010,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         cc.missedMonths += 1;
         const fee = Math.max(25, Math.round(cc.balance * 0.05));
         cc.balance = Math.round(cc.balance + fee);
-        recordLedgerEntry(S, fee, `Late fee on ${cc.name} (miss ${cc.missedMonths})`, 'debt', 'card', cc.balance);
+        recordLedgerEntry(S, householdAmount(S, fee, cardCountry), `Late fee on ${cc.name} (miss ${cc.missedMonths})`, 'debt', 'card', householdAmount(S, cc.balance, cardCountry));
         adjustCreditScore(S, -15);
         if (cc.missedMonths === 2) {
           debtMissedWarning(S, `missed_card_${cc.id}`, `Second Missed Card Payment. ${cc.name}`,
@@ -1014,7 +1021,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
           cc.apr = Math.round(((cc.apr || 0.24) + 0.06) * 1000) / 1000;
           cc.missedMonths = 0;
           adjustCreditScore(S, -20);
-          recordJournal(S, `After 3 missed minimums, ${cc.name} cut your limit to ${formatMoney(cc.limit, S.country)} and raised your APR to ${Math.round(cc.apr * 100)}% (penalty APR).`, 'money');
+          recordJournal(S, `After 3 missed minimums, ${cc.name} cut your limit to ${formatMoney(cc.limit, cardCountry)} and raised your APR to ${Math.round(cc.apr * 100)}% (penalty APR).`, 'money');
         }
       }
     }
@@ -1901,14 +1908,18 @@ function settleHouseholdMonthRows(S) {
   const remainingLoans = [];
   for (const loan of S.money.loans) {
     if(loan.deferredEducation&&(S.education.university||(loan.deferredPostgrad&&S.postgrad?.active))){remainingLoans.push(loan);continue;}
+    /* The loan's balance and payment are its own country's money; household
+       cash pays the converted amount, as the property instalment already does. */
+    const loanCountry = stampRecordCountry(S, loan);
     const scheduledInterest=loan.flatMarkup||loan.inCollections?0:Math.round(loan.balance*((loan.annualRate||0)/12));
     const payAmt = Math.min(loan.balance+scheduledInterest,loan.amortizedTerm&&loan.remainingMonths===1?loan.balance+scheduledInterest:loan.monthlyPayment);
+    const payHousehold = householdAmount(S, payAmt, loanCountry);
     if (loan.inCollections) {
       // In collections: frozen balance, no interest, still payable.
-      if (debtCanPay(S, netDelta, payAmt)) {
-        netDelta -= payAmt;
-        summary.debt += payAmt;
-        if(loan.creditorPersonId&&S.people[loan.creditorPersonId]){const p=S.people[loan.creditorPersonId];p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(payAmt,S.country,p.residenceCountry||S.country,S.year);}
+      if (debtCanPay(S, netDelta, payHousehold)) {
+        netDelta -= payHousehold;
+        summary.debt += payHousehold;
+        if(loan.creditorPersonId&&S.people[loan.creditorPersonId]){const p=S.people[loan.creditorPersonId];p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(payAmt,loanCountry,p.residenceCountry||S.country,S.year);}
         loan.balance = Math.max(0, Math.round(loan.balance - payAmt));
         loan.missedMonths = 0;
         if (loan.balance <= 0) {
@@ -1920,11 +1931,11 @@ function settleHouseholdMonthRows(S) {
       remainingLoans.push(loan);
       continue;
     }
-    if (!debtCanPay(S, netDelta, payAmt)) {
+    if (!debtCanPay(S, netDelta, payHousehold)) {
       loan.missedMonths = (loan.missedMonths || 0) + 1;
       const fee = Math.max(10, Math.round(payAmt * 0.05));
       loan.balance = Math.round(loan.balance + fee);
-      recordLedgerEntry(S, fee, `Late fee on ${loan.label} (miss ${loan.missedMonths})`, 'debt', 'loan', loan.balance);
+      recordLedgerEntry(S, householdAmount(S, fee, loanCountry), `Late fee on ${loan.label} (miss ${loan.missedMonths})`, 'debt', 'loan', householdAmount(S, loan.balance, loanCountry));
       adjustCreditScore(S, -12);
       if (loan.missedMonths === 2) {
         debtMissedWarning(S, `missed_loan_${loan.id}`, `Second Missed Payment, ${loan.label}`,
@@ -1935,11 +1946,12 @@ function settleHouseholdMonthRows(S) {
           if (car) {
             S.cars = S.cars.filter(c => c.id !== loan.carId);
             const auction=Math.max(0,Math.round((car.valueLocal||0)*.70));
+            const auctionNative=recordAmount(S,auction,loanCountry);
             const owed=loan.balance;
-            loan.balance=Math.max(0,owed-auction);
-            const surplus=Math.max(0,auction-owed);
+            loan.balance=Math.max(0,owed-auctionNative);
+            const surplus=Math.max(0,auction-householdAmount(S,owed,loanCountry));
             if(surplus>0)walletMove(S,surplus,`Repossession auction surplus: ${car.name}`,'car');
-            recordJournal(S, `The bank repossessed your ${car.name} after 3 missed payments. Auction recovered ${formatMoney(auction,S.country)}.${loan.balance>0?` ${formatMoney(loan.balance,S.country)} remains owed in collections.`:` The loan is cleared.${surplus>0?' Surplus returned to you.':''}`}`, 'money');
+            recordJournal(S, `The bank repossessed your ${car.name} after 3 missed payments. Auction recovered ${formatMoney(auction,S.country)}.${loan.balance>0?` ${formatMoney(loan.balance,loanCountry)} remains owed in collections.`:` The loan is cleared.${surplus>0?' Surplus returned to you.':''}`}`, 'money');
             if(loan.balance<=0)continue;
             loan.assetKind=null;loan.carId=null;
           }
@@ -1951,13 +1963,13 @@ function settleHouseholdMonthRows(S) {
       remainingLoans.push(loan);
       continue;
     }
-    netDelta -= payAmt;
-    summary.debt += payAmt;
+    netDelta -= payHousehold;
+    summary.debt += payHousehold;
     loan.missedMonths = 0;
-    if(loan.creditorPersonId&&S.people[loan.creditorPersonId]){const p=S.people[loan.creditorPersonId];p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(payAmt,S.country,p.residenceCountry||S.country,S.year);}
+    if(loan.creditorPersonId&&S.people[loan.creditorPersonId]){const p=S.people[loan.creditorPersonId];p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(payAmt,loanCountry,p.residenceCountry||S.country,S.year);}
     // Interest accrues on the PRE-payment balance for rate loans only.
     const interest = loan.flatMarkup ? 0 : Math.round(loan.balance * ((loan.annualRate || 0) / 12));
-    if (interest > 0) recordLedgerEntry(S, interest, `Interest on ${loan.label}`, 'debt', 'loan', loan.balance);
+    if (interest > 0) recordLedgerEntry(S, householdAmount(S, interest, loanCountry), `Interest on ${loan.label}`, 'debt', 'loan', householdAmount(S, loan.balance, loanCountry));
     loan.balance = Math.max(0, Math.round(loan.balance - payAmt + interest));
     if(loan.balance<=0&&loan.narrativeKind){S.money.narrativeLoanHistory??=[];S.money.narrativeLoanHistory.push({...loan,settled:true});}
     loan.remainingMonths -= 1;

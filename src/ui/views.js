@@ -256,6 +256,7 @@ import { businessLastMonthNet, businessesLastMonthNet, bookMoneyText, salaryNetF
 /* v2.12 Worker 3 — the one central disabled-button reason helper. Re-exported
    so the other v2.12 workers (and any render file) can use it too. */
 import { lockReason } from './lockReason.js';
+import { actionRowHtml } from './actionRow.js';
 export { lockReason };
 import {
   renderPortraitSvg,
@@ -764,6 +765,8 @@ export function renderNavTabsHtml(S, activeTab) {
     0
   );
   const expiredPass = S.legal.passports.every(p => p.expiresYear <= S.year);
+  const charged = (S.legal.cases || []).some(c => c.status === 'charged');
+  const untreated = (S.medical?.conditions || []).length;
   const visaAlert = (S.player?.age ?? 0) >= 18 && (expiredPass || ['grace_period', 'undocumented'].includes(S.legal.residency.kind));
   const buildActive = (S.housing.lands || []).some(l => !!l.buildProject);
 
@@ -774,8 +777,9 @@ export function renderNavTabsHtml(S, activeTab) {
     { id: 'work',       label: 'Career',      iconName: 'work',       badge: '' },
     { id: 'realestate', label: (S.player?.age ?? 0) < 18 ? 'Home' : 'Real Estate', iconName: 'realestate', badge: buildActive ? 'Building' : '' },
     { id: 'finance',    label: 'Finance',     iconName: 'finance',    badge: S.money.cash < 0 ? '!' : '' },
+    { id: 'medical',    label: 'Medical',     iconName: 'hospital',   badge: untreated ? String(untreated) : '' },
     { id: 'lifestyle',  label: 'Lifestyle',   iconName: 'lifestyle',  badge: '' },
-    { id: 'world',      label: 'Passport',    iconName: 'world',      badge: visaAlert ? '!' : '' }
+    { id: 'world',      label: 'Passport',    iconName: 'world',      badge: (visaAlert || charged) ? '!' : '' }
   ].filter(tb => tabVisibleForAge(tb.id, S.player?.age));
 
   const navArt = {
@@ -785,6 +789,7 @@ export function renderNavTabsHtml(S, activeTab) {
     work: 'career_enterprise_ink.jpg',
     realestate: 'architecture_studio_ink.jpg',
     finance: 'finance_vault_ink.jpg',
+    medical: 'medical_courts_ink.jpg',
     lifestyle: 'family_hearth_home_ink.jpg',
     world: 'passport_world_ink.jpg'
   };
@@ -1076,11 +1081,6 @@ export function renderLifeTabHtml(S, uiState = {}) {
             <span class="muted"> · ${activityCostLocal(S, a) > 0 ? esc(formatMoney(activityCostLocal(S, a), S.country)) : 'Free'}</span>
           </button>
         `).join('')}
-        ${(zakat.eligible && S.credentials.zakatLastYearPaid !== S.year) ? `
-          <button type="button" class="btn btn-primary btn-sm" data-action="pay-zakat">
-            Pay 2.5% Zakat (${esc(formatMoney(zakat.due, S.country, true))})
-          </button>
-        ` : ''}
       </div>
       <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line-soft);display:flex;flex-wrap:wrap;gap:6px;align-items:center">
         <span class="hud-pill">People skills <strong>${Math.round(S.skills?.charisma || 30)}</strong></span>
@@ -1272,6 +1272,9 @@ export function renderLifeTabHtml(S, uiState = {}) {
     if (ls.lapsed) items.push({ label: 'Licence check overdue, promotion and overtime are blocked', tab: 'work', cta: 'Train & Licences' });
     else if (ls.required && !ls.held) items.push({ label: `Your job needs ${ls.required.label}, you do not hold it yet`, tab: 'work', cta: 'Train & Licences' });
     try { const prq = permitRenewalQuote(S); if (prq.ok) items.push({ label: `${prq.permitName} is due for renewal`, tab: 'world', cta: 'Passport' }); } catch (_) {}
+    if ((S.legal.cases || []).some(c => c.status === 'charged')) items.push({ label: 'A charge is waiting on your decision', tab: 'world', sub: 'legal', cta: 'Courts & the law' });
+    if ((S.medical?.conditions || []).length) items.push({ label: `${S.medical.conditions.length} condition${S.medical.conditions.length === 1 ? '' : 's'} on your medical record`, tab: 'medical', cta: 'Doctors & hospitals' });
+    if (S.money.cash < 0) items.push({ label: 'Your cash is below zero', tab: 'finance', cta: 'Finance' });
     if (zakat.eligible && S.credentials.zakatLastYearPaid !== S.year) items.push({ label: `Zakat for ${S.year} is due (${formatMoney(zakat.due, S.country, true)})`, action: 'pay-zakat', cta: 'Pay now' });
     /* A FOUNDER IS NOT OUT OF WORK. The card said "No work right now" on a screen whose header said Founder and
        whose next block said "Running Hawaa Tech with 7 employees": two answers to one question, three lines apart. */
@@ -1292,7 +1295,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
           ${dashboardDecisions.slice(0, 3).map(d => `
               <div class="glance-decision">
                 <span>${esc(d.label)}</span>
-                ${d.action ? `<button type="button" class="btn btn-primary btn-sm" data-action="${esc(d.action)}">${esc(d.cta)}</button>` : `<button type="button" class="btn btn-sm" data-action="switch-tab" data-tab="${esc(d.tab)}">${esc(d.cta)} &rsaquo;</button>`}
+                ${d.action ? `<button type="button" class="btn btn-primary btn-sm" data-action="${esc(d.action)}">${esc(d.cta)}</button>` : `<button type="button" class="btn btn-sm" data-action="switch-tab" data-tab="${esc(d.tab)}"${d.sub ? ` data-sub="${esc(d.sub)}"` : ''}>${esc(d.cta)} &rsaquo;</button>`}
               </div>`).join('')
               + (dashboardDecisions.length > 3 ? `<div class="muted ui-note-xs">+${dashboardDecisions.length - 3} more</div>` : '')}
         </div>`}
@@ -1428,7 +1431,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
       <p class="muted ui-note-xs">Read from your recorded history only. What happened, not a judgement of your life.</p>
     </div>`;
   })() : '';
-  return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${S.gameOver ? '' : renderChapterShelfHtml(S, chapter)}${journalHtml}`;
+  return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${renderStakesDashboardHtml(S)}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${trajectoryHtml}${S.gameOver ? '' : renderChapterShelfHtml(S, chapter)}${journalHtml}`;
 }
 
 /* v2.13 Worker 1 — Progress panel. Shows the level, the XP progress to
@@ -1451,22 +1454,16 @@ function renderProgressPanelHtml(S) {
      (main.js hooks: every action, advance, fast-forward, scene choice);
      this panel only reads it via getProgress(). */
   const prog = getProgress(S);
-  const score = computeLiveLegacyScore(S);
   const barPct = prog.total > 0 ? Math.round(100 * prog.earned.length / prog.total) : 0;
   return `
-    <div class="card card-elevated">
-      <div class="section-head">
-        <h3>${icon('life', 17)} Your Progress</h3>
-        <span class="ui-pill mono">Legacy Score: ${score}/100</span>
-      </div>
-      <div class="ui-note ui-mb-1"><strong>${prog.earned.length} of ${prog.total} milestones earned</strong></div>
+    <details class="card">
+      <summary><strong>Milestones (${prog.earned.length} of ${prog.total})</strong></summary>
       <div class="ui-progress"><div class="ui-progress-fill" style="width:${barPct}%"></div></div>
       ${prog.next ? `
         <div class="ui-note ui-mb-2"><strong>Next milestone: ${esc(prog.next.label)}</strong>${milestoneDescRestatesLabel(prog.next.label, prog.next.desc) ? '' : `, ${esc(prog.next.desc)}`}</div>
       ` : `
         <div class="ui-note ui-mb-2"><strong>Every milestone earned.</strong></div>
       `}
-      <div class="ui-note ui-mb-1"><strong>Milestones earned (${prog.earned.length}/${prog.total}):</strong></div>
       ${prog.earned.length === 0 ? `
         <div class="muted ui-note-sm ui-mb-2">No milestones earned yet. Your first job, first home or first finished goal will be the first.</div>
       ` : prog.earned.map(a => `
@@ -1477,8 +1474,7 @@ function renderProgressPanelHtml(S) {
              goals card owns the reasons now; this panel keeps the live
              score in its header and points up, instead of repeating
              the whole list. */''}
-
-    </div>
+    </details>
   `;
 }
 
@@ -1494,7 +1490,7 @@ function renderStakesDashboardHtml(S) {
   return `
     <div class="card card-elevated">
       <div class="section-head">
-        <h3>${icon('life', 17)} What Is At Stake Right Now</h3>
+        <h3>${icon('life', 17)} At risk now</h3>
         <span class="muted mono">${stakes.length === 0 ? 'Nothing at risk' : `${stakes.length} stake${stakes.length > 1 ? 's' : ''}`}</span>
       </div>
       ${stakes.length === 0 ? `
@@ -1548,7 +1544,6 @@ function renderGoalsCardHtml(S) {
         <h3>${icon('life', 17)} Life Goals (${doneCount}/${S.goals.length} done)</h3>
         <span class="hud-pill mono">Legacy Score: ${score}/100</span>
       </div>
-      <div class="muted ui-note-sm ui-mb-2">Your goals, tracked live, and your Legacy Score as it stands today, not only at the end of your life.</div>
       ${S.goals.some(g => g.label === amb.label) ? '' : `<div style="margin-bottom:10px;padding:10px 12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413">
         <div class="ui-note"><strong>Your ambition: ${esc(amb.label)}</strong>, ${amb.state === 'achieved' ? 'Achieved' : amb.state === 'failed' ? 'Ended' : 'In progress'} (${amb.pct}%)</div>
         <div class="ui-note-sm ui-ink-2">${esc(amb.reason)}</div>
@@ -2118,7 +2113,6 @@ export function renderPeopleTabHtml(S, uiState = {}) {
   return `
     ${renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'circle'), `${getCountry(S.country).name} · People`)}
     ${nav}
-    ${renderPortraitWallHtml(S, livingPeople)}
     ${/* v452 PEOPLE ROWS CARDING (design call, mine, disclosed): the rows used to sit inside one big elevated
          card, so every person card was a card inside a card with a near-identical fill, and the list read as
          flat rows divided by hairlines rather than as separate people. The wrapper is now a plain section: the
@@ -2130,13 +2124,14 @@ export function renderPeopleTabHtml(S, uiState = {}) {
       </div>
       ${/* v2.15 W3, the social-energy budget, stated on the screen. */ renderSocialEnergyHtml(S)}
       ${livingPeople.filter(p=>p.role!=='spouse'&&p.mind?.pending).map(p=>`<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('')}
-      ${renderFamilyLedgerCardHtml(S)}
-      ${renderTenantsCardHtml(S)}
-      ${renderFormerTenantsHtml(S)}
-      ${renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' })}
       <div class="npc-grid">
         ${personCards.join('')}
       </div>
+      ${renderFamilyLedgerCardHtml(S)}
+      ${renderTenantsCardHtml(S)}
+      ${renderFormerTenantsHtml(S)}
+      ${renderPortraitWallHtml(S, livingPeople)}
+      ${renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' })}
     </section>
     ${renderMemorialGardenHtml(S, departedAll)}
   `;
@@ -2479,8 +2474,8 @@ function renderChildrenReadinessHtml(S) {
     state: 'info',
     label: 'IVF, if it does not happen on its own',
     detail: ivf
-      ? `Also needs a spouse at home · ${ivf.label} ${formatMoney(ivfCost, S.country)} · ${Math.round(ivf.successPct * 100)} in 100 a cycle · Lifestyle → Doctors & hospitals`
-      : 'Under Lifestyle → Doctors & hospitals'
+      ? `Also needs a spouse at home · ${ivf.label} ${formatMoney(ivfCost, S.country)} · ${Math.round(ivf.successPct * 100)} in 100 a cycle`
+      : 'Booked at Doctors & hospitals'
   });
 
   return `
@@ -2488,6 +2483,7 @@ function renderChildrenReadinessHtml(S) {
     <div class="ready-list">
       <div class="ready-kicker">Before there is a child here</div>
       ${rows.map(r => `<div class="ready-row is-${r.state}"><span class="ready-mark" aria-hidden="true">${r.state === 'ok' ? '✓' : r.state === 'open' ? '○' : '•'}</span><span class="ready-main"><strong>${esc(r.label)}</strong><span>${esc(r.detail)}</span></span></div>`).join('')}
+      <button type="button" class="btn btn-sm" data-action="switch-tab" data-tab="medical">Doctors &amp; hospitals &rsaquo;</button>
     </div>
   `;
 }
@@ -3107,7 +3103,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       </div>
       <p class="muted">${canApplyNote(age, edu)}</p>
 <details class="edu-model-note"><summary>About these courses</summary><p>${esc(tansikFootnote)} Fees are budgets, not quotes. Clinical coverage is limited to checked examples; other clinical courses are not yet covered.</p></details>
-      ${affordPaths.length ? `<details class="edu-model-note"><summary>Need funding?</summary><p>${esc(affordPaths.join(' '))}</p><button class="btn btn-sm" data-action="switch-tab" data-tab="finance">View bank loan options</button></details>` : ''}
+      ${affordPaths.length ? `<details class="edu-model-note"><summary>Need funding?</summary><p>${esc(affordPaths.join(' '))}</p><button class="btn btn-sm" data-action="switch-tab" data-tab="finance" data-sub="banks">Bank loans</button></details>` : ''}
       ${edu.university ? `<p class="muted">You are currently enrolled at ${esc(edu.university.name)}, ${esc(edu.university.majorLabel)}.</p>` : ''}
       ${uniRows}
     </div>` : (age >= 14 ? `
@@ -5581,10 +5577,10 @@ export function renderFinanceTabHtml(S, uiState = {}) {
   const sub = uiState.finSub || 'cashflow';
   const nav = renderSubtabs('finance', [
     { id: 'cashflow', label: ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Cashflow & Zakat' : 'Cashflow' },
-    { id: 'banks', label: 'Banks, deposits and loans' },
-    { id: 'cards', label: `${bnplExists(S) ? 'Credit cards and instalments' : 'Credit Cards'} (${S.creditCards.length})` },
+    { id: 'banks', label: 'Banks & loans' },
+    { id: 'cards', label: `${bnplExists(S) ? 'Cards & instalments' : 'Credit cards'} (${S.creditCards.length})` },
     /* v2.28 GAME DESIGN (mine, unsourced): Hawala wording only in Arab markets */
-    { id: 'markets', label: isArabMarket(S.country) ? 'Gold, stocks & hawala' : 'Gold, stocks & remittances' }
+    { id: 'markets', label: 'Gold & investments' }
   ], sub);
 
   const cObj = getCountry(S.country);
@@ -6622,22 +6618,25 @@ export function renderPetCornerHtml(S) {
 export function renderLifestyleTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const ageNow = S.player?.age ?? 0;
+  /* Doctors have their own tab and courts sit under Passport & law;
+     Lifestyle is only what a player buys, wears, keeps and travels to.
+     Old lifeSub values 'medical'/'legal' still render their content
+     below for saved deep links, without a pill here. */
   const allSubs = [
     { id: 'cars', label: 'Cars' },
-    { id: 'appearance', label: 'Looks & clothes' },
-    { id: 'shop', label: 'Shopping' },
-    { id: 'pets', label: 'Pets' },
     /* v2.42 — subtab label names Hajj only for Muslim players (card inside is gated the same way); others see a neutral trips label. */
     { id: 'travel', label: ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()) ? 'Trips & pilgrimage' : 'Trips' },
-    { id: 'medical', label: 'Doctors & hospitals' },
-    { id: 'legal', label: 'Courts & the law' }
+    { id: 'shop', label: 'Shopping' },
+    { id: 'appearance', label: 'Looks & clothes' },
+    { id: 'pets', label: 'Pets' }
   ].filter(s => ageNow >= (LIFESTYLE_SUB_MIN_AGE[s.id] || 0));
-  const sub = allSubs.some(s => s.id === uiState.lifeSub) ? uiState.lifeSub : allSubs[0].id;
+  const defaultSub = allSubs.some(s => s.id === 'cars') ? 'cars' : (allSubs.some(s => s.id === 'appearance') ? 'appearance' : allSubs[0].id);
+  const sub = (allSubs.some(s => s.id === uiState.lifeSub) || ['medical', 'legal'].includes(uiState.lifeSub)) ? uiState.lifeSub : defaultSub;
   /* v414 (mine, disclosed): the hard-life toggle used to ride the shared nav, so it repeated at the
      top of every Lifestyle subtab. It now renders once, on the subtab the tab opens to (the first
      pill), with the same button, state and wording. */
   const hardLifeRow = `<div class="item-row hard-life-row"><div><strong>Hard life events</strong><br><span class="muted">Burglary, street robbery and trouble at work can happen to you. Turn off to play without them.</span></div><button class="btn btn-sm ${S.prefs?.hardLifeEvents === false ? '' : 'btn-navy'}" data-action="toggle-hard-life" aria-pressed="${S.prefs?.hardLifeEvents !== false}">${S.prefs?.hardLifeEvents === false ? 'Off' : 'On'}</button></div>`;
-  const nav = renderSubtabs('lifestyle', allSubs, sub) + (sub === allSubs[0].id ? hardLifeRow : '');
+  const nav = renderSubtabs('lifestyle', allSubs, sub) + (sub === defaultSub ? hardLifeRow : '');
 
   if (sub === 'appearance') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'appearance'), 'Looks & clothes') + nav + renderAppearanceStudioSubtabHtml(S);
   if (sub === 'shop') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'shop'), 'Shops') + nav + renderShoppingMallSubtabHtml(S, uiState);
@@ -6647,6 +6646,11 @@ export function renderLifestyleTabHtml(S, uiState = {}) {
   if (sub === 'legal') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'legal'), 'Courts & the law') + nav + renderCourtsAndCrimeSubtabHtml(S);
 
   return nav + renderCarShowroomSubtabHtml(S, uiState);
+}
+
+export function renderMedicalTabHtml(S) {
+  ensureExtendedState(S);
+  return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'medical'), 'Doctors & hospitals') + renderMedicalAndSurgeriesSubtabHtml(S);
 }
 
 function renderAppearanceStudioSubtabHtml(S) {
@@ -7381,10 +7385,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
       </div>
       ${renderMedicineCabinetHtml(S) /* W358: the cabinet is the one place a condition is named on this card. */}
       <div class="muted ui-note-xs ui-mb-2">Fitness: <strong>${Math.round(S.skills?.fitness || 50)}/100</strong>, staying fit slows how fast your health falls after 50. Last full checkup: <strong>${S.medical.lastCheckupYear ? esc(String(S.medical.lastCheckupYear)) : 'never'}</strong>, regular checkups catch serious illness earlier, when it is easier to treat.</div>
-      ${(() => { const cov = (S.career?.employed && S.career?.job) ? employerHealthCover(S) : null; const has = !!S.medical.healthInsurance; const staff = staffTreatmentEligible(S); const minor = S.player.age < 18; return `<div class="muted ui-note-xs ui-mb-2">Health cover: <strong>${S.insurance?.health ? 'Private policy (you pay for it)' : cov?.covered ? esc(cov.label) : cov ? 'No cover from this job' : 'None'}</strong>, ${has ? 'your cover cuts treatment bills (a private policy cuts private treatment to about a quarter; an employer plan cuts it by about 45%).' : minor ? 'checkups, lab tests and prescriptions are free while you are under 18, but with no cover a serious illness is charged in full and can wipe out your savings.' : 'no cover, a serious illness is charged in full and can wipe out your savings.'}${staff ? ' Staff treatment at your own hospital cuts your own private treatment to about a quarter. The prices above already include that.' : ''}</div>`; })()}
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px">
-        ${['gym', 'jog'].map(id => { const av = activityAvailability(S, id); return `<button class="btn btn-sm habit-btn" data-action="do-activity" data-id="${id}" ${av.ok ? '' : 'disabled'}>${id === 'gym' ? 'Hit the Gym (+fitness)' : 'Go for a Run (+fitness)'}${av.ok ? '' : lockReason(av.reason, '')}</button>`; }).join('')}
-      </div>
+      ${(() => { const cov = (S.career?.employed && S.career?.job) ? employerHealthCover(S) : null; const has = !!S.medical.healthInsurance; const staff = staffTreatmentEligible(S); const minor = S.player.age < 18; return `<div class="muted ui-note-xs ui-mb-2">Health cover: <strong>${S.insurance?.health ? 'Private policy (you pay for it)' : cov?.covered ? esc(cov.label) : cov ? 'No cover from this job' : 'None'}</strong>, ${has ? 'your cover cuts treatment bills (a private policy cuts treatment to about a quarter on either route; an employer plan cuts it by about 45%).' : minor ? 'checkups, lab tests and prescriptions are free while you are under 18, but with no cover a serious illness is charged in full and can wipe out your savings.' : 'no cover, a serious illness is charged in full and can wipe out your savings.'}${staff ? ' Staff treatment at your own hospital cuts your own private treatment to about a quarter. The prices above already include that.' : ''}</div>`; })()}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px">
         <button class="btn btn-sm" data-action="visit-hospital" data-sector="public" ${S.medical.lastCheckupPeriod===S.year*12+S.month?'disabled':''}>Public Hospital (${esc(hospitals.find(h => h.sector === 'public')?.name || 'General')})</button>
         <button class="btn btn-primary btn-sm" data-action="visit-hospital" data-sector="private" ${S.medical.lastCheckupPeriod===S.year*12+S.month?'disabled':''}>Private Specialist (${esc(hospitals.find(h => h.sector === 'private')?.name || 'Specialist')})</button>
@@ -7422,17 +7423,11 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
         return (notYet.length ? `<details style="margin:8px 0"><summary>Operations a doctor books once the cause is found (${notYet.length})</summary>${notYet.map(sg => `<div class="muted" style="padding:3px 0">${esc(surgeryLabel(sg))} · about ${esc(aboutMoney(feeOf(sg), S.country))} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}</div>`).join('')}</details>` : '') + shown.map(sg => {
         const eligibility=surgeryEligibility(S,sg);
         const cost = (S.country === 'che' ? swissProcedureFeeLocal(sg, S.year) : eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year));
-        return `
-          <div class="item-row" style="flex-wrap:wrap">
-            <div class="item-row-main" style="min-width:180px;flex:1">
-              <strong>${esc(surgeryLabel(sg))}</strong>
-              <span>Est. Fee: <strong class="figs">${esc(formatMoney(cost, S.country))}</strong> · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}${sg.partial?" · Ongoing care, not a guaranteed cure":""}</span>
-            </div>
-            <button class="btn btn-sm" data-action="surgery-ivf" data-kind="surgery" data-id="${sg.id}" ${S.money.cash >= cost && eligibility.ok ? '' : 'disabled'}>Book</button>
-            ${!eligibility.ok?lockReason(eligibility.reason):''}
-            ${S.money.cash < cost ? lockReason('Not enough cash for this procedure', `Need ${esc(formatMoney(Math.round(cost - S.money.cash), S.country))} more`) : ''}
-          </div>
-        `;
+        return actionRowHtml({ title: surgeryLabel(sg),
+          detailHtml: `<span>Est. Fee: <strong class="figs">${esc(formatMoney(cost, S.country))}</strong> · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}${sg.partial ? ' · Ongoing care, not a guaranteed cure' : ''}</span>`,
+          action: 'surgery-ivf', kind: 'surgery', id: sg.id, label: 'Book',
+          disabled: !(S.money.cash >= cost && eligibility.ok),
+          lockHtml: (!eligibility.ok ? lockReason(eligibility.reason) : '') + (S.money.cash < cost ? lockReason('Not enough cash for this procedure', `Need ${esc(formatMoney(Math.round(cost - S.money.cash), S.country))} more`) : '') });
       }).join('');
       })()}
     </div>
@@ -7480,17 +7475,11 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
           </div>
         `;
         }
-        return `
-          <div class="item-row">
-            <div class="item-row-main">
-              <strong>${esc(su.label)}</strong>
-              <span>Counsel Retainer: <strong class="figs">${esc(formatMoney(fee, S.country))}</strong> · Review 3 mo · Loss ${esc(formatMoney(claim.amount,S.country))}</span><span style="display:block" class="text-bad">${esc(claim.collectionNote)}${claim.collectionAvailable?' · Frozen '+esc(formatMoney(claim.recoverableLocal,S.country)):''}</span>
-              ${fee > maxRecovery ? '<span style="display:block" class="text-bad">Counsel costs more than this claim could recover.</span>' : ''}
-            </div>
-            <button class="btn btn-primary btn-sm" data-action="file-lawsuit" data-id="${su.id}" ${S.money.cash >= fee ? '' : 'disabled'}>${claim.collectionAvailable?'File traced-funds claim':'Pay for review'}</button>
-            ${S.money.cash < fee ? lockReason('Not enough cash for the retainer', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}
-          </div>
-        `;
+        return actionRowHtml({ title: su.label,
+          detailHtml: `<span>Counsel Retainer: <strong class="figs">${esc(formatMoney(fee, S.country))}</strong> · Review 3 mo · Loss ${esc(formatMoney(claim.amount, S.country))}</span><span style="display:block" class="text-bad">${esc(claim.collectionNote)}${claim.collectionAvailable ? ' · Frozen ' + esc(formatMoney(claim.recoverableLocal, S.country)) : ''}</span>` + (fee > maxRecovery ? '<span style="display:block" class="text-bad">Counsel costs more than this claim could recover.</span>' : ''),
+          action: 'file-lawsuit', id: su.id, label: claim.collectionAvailable ? 'File traced-funds claim' : 'Pay for review',
+          primary: true, disabled: S.money.cash < fee,
+          lockHtml: S.money.cash < fee ? lockReason('Not enough cash for the retainer', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : '' });
       }).join('')}
     </div>
 
@@ -7506,24 +7495,18 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
           return `${head}${fam ? ', makes visas harder and shakes your family' : ' and makes visas harder'}.`;
         })()}</p>
       ${isInJail(S) ? `<p class="muted">You are inside for ${jailMonthsLeft(S)} more month${jailMonthsLeft(S) === 1 ? '' : 's'}. Nothing on this card is available until you are out.</p>` : ''}
-      ${(V1_CRIMES || []).map(cr => `
-        <div class="item-row">
-          <div class="item-row-main">
-            <strong>${esc(cr.label)}</strong>
-            <span>You would be caught about 1 time in ${Math.max(1, Math.round(1 / (cr.risk || 0.35)))}.</span>
-            ${(() => {
+      ${(V1_CRIMES || []).map(cr => actionRowHtml({ title: cr.label,
+        detailHtml: `<span>You would be caught about 1 time in ${Math.max(1, Math.round(1 / (cr.risk || 0.35)))}.</span>` + (() => {
               const price = crimeConvictionPreview(S, cr.id);
               if (!price) return '';
               /* Fine and months in one sentence, before the button: nobody presses
                  this without seeing both halves of the sentence. (Deploy 17.) */
               const inside = price.months > 0 ? ` and ${price.months} months inside` : '';
               return `<span class="muted">A conviction: a fine of up to ${esc(formatMoney(price.baseFine, S.country))}${inside}, and a criminal record on file.${S.career.employed && !isInJail(S) ? ' Your job goes too.' : ''}</span>`;
-            })()}
-          </div>
-          <button class="btn btn-sm" data-action="commit-crime" data-id="${cr.id}" ${S.player.age >= (cr.minAge || 16) && !isInJail(S) ? '' : 'disabled'}>Go through with it</button>
-          ${S.player.age < (cr.minAge || 16) ? lockReason(`This opens at ${cr.minAge || 16}`, `You are ${S.player.age}`) : ''}
-        </div>
-      `).join('')}
+            })(),
+        action: 'commit-crime', id: cr.id, label: 'Go through with it',
+        disabled: !(S.player.age >= (cr.minAge || 16) && !isInJail(S)),
+        lockHtml: S.player.age < (cr.minAge || 16) ? lockReason(`This opens at ${cr.minAge || 16}`, `You are ${S.player.age}`) : '' })).join('')}
       </details>
     </div>
   `;
@@ -7543,14 +7526,16 @@ export function renderWorldTabHtml(S, uiState = {}) {
   const isMinorW = (S.player?.age ?? 0) < 18; /* migration routes are adult decisions */
   const sub = isMinorW ? 'passports' : (uiState.worldSub || 'passports');
   const nav = isMinorW ? '' : renderSubtabs('world', [
-    { id: 'passports', label: 'Passports & Legal Status' },
-    { id: 'gulf', label: 'Gulf Kafala Work Visas' },
-    { id: 'global', label: 'Study & Consular Visas' }
+    { id: 'passports', label: 'Passports & status' },
+    { id: 'gulf', label: 'Work in the Gulf' },
+    { id: 'global', label: 'Study & move abroad' },
+    { id: 'legal', label: 'Courts & the law' }
   ], sub);
 
   const passBanner = renderEditorialBannerHtml(pickDynamicBanner(S, 'world', sub), 'Passport & visas');
   if (sub === 'gulf') return passBanner + nav + renderGulfMigrationSubtabHtml(S, uiState);
   if (sub === 'global') return passBanner + nav + renderGlobalMigrationSubtabHtml(S,uiState);
+  if (sub === 'legal') return renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'legal'), 'Courts & the law') + nav + renderCourtsAndCrimeSubtabHtml(S);
 
   const rulesHere = SKILLED_MIGRATION_RULES[S.country];
   /* ONE BOOKLET IS NOT "1 BOOKLET(s)". The pill counted passports the record

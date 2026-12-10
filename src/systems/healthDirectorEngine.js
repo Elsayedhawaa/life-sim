@@ -108,10 +108,14 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   if(!['test','med'].includes(kind))return {ok:false,msg:'Medical action unavailable.'};
   const item=(kind==='test'?V1_MED_TESTS:V1_MED_MEDICATIONS).find(x=>x.id===id);
   if(!item)return {ok:false,msg:'Medical option unavailable.'};
+  if(item.forGender&&S.player.gender!==item.forGender)return {ok:false,msg:'That screening does not apply to you.'};
+  if(item.minAge&&S.player.age<item.minAge)return {ok:false,msg:`That screening starts at age ${item.minAge}.`};
   const period=S.year*12+S.month;
   const history=S.medical.servicePeriods||{};
   const key=`${kind}_${id}`;
   if(history[key]===period)return {ok:false,msg:'Already completed this month.'};
+  const pending=(S.medical.pendingTests||[]).find(t=>t.id===id&&t.duePeriod>period);
+  if(kind==='test'&&pending)return {ok:false,msg:`Result still pending until ${pending.duePeriod%12||12}/${Math.floor((pending.duePeriod-1)/12)}.`};
   const matches=S.medical.conditions.filter(c=>(kind==='test'?item.detects:item.treats||[]).includes(c.id));
   if(kind==='med'&&!matches.length)return {ok:false,msg:'No matching active condition for this prescription.'};
   const cost=S.player.age<18?0:Math.max(kind==='test'?8:5,Math.round(convertCurrency(((kind==='test'?item.costEGP:item.monthlyEGP)||450)/50,'usa',S.country,S.year)));
@@ -119,18 +123,40 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   if(cost>0)walletMove(S,-cost,`${kind==='test'?'Diagnostic screening':'Prescription course'}: ${item.label}`,'medical');
   S.medical.servicePeriods={...history,[key]:period};
   if(kind==='test'){
+    /* waitMonths is state, not decoration: the result is due later and the
+       screening record only lands then (delivered in the yearly tick). */
+    const wait=item.waitMonths||0;
+    if(wait>0){S.medical.pendingTests=[...(S.medical.pendingTests||[]).filter(t=>t.duePeriod>period),{id,label:item.label,duePeriod:period+wait,conditionIds:matches.map(c=>c.id)}];
+      recordJournal(S,`Booked ${item.label} screening. The result is due in ${wait} month${wait===1?'':'s'}; screening alone does not treat disease.`,'health');
+      return {ok:true,msg:`Screening booked, result due in ${wait} month${wait===1?'':'s'}.`};}
     for(const c of matches)c.lastScreenedPeriod=period;
     recordJournal(S,`Completed ${item.label} screening. ${matches.length?'Matching recorded conditions reviewed.':'No matching recorded condition.'} Screening alone does not treat disease.`,'health');
   }else{
-    for(const c of matches){c.managed=true;c.lastPrescriptionPeriod=period;}
-    S.player.vitals.health=clamp(S.player.vitals.health+5);
-    recordJournal(S,`Filled one course of ${item.label} prescription for ${matches.map(c=>c.label||c.id).join(', ')}. No automatic refill.`,'health');
+    /* One filled course manages the condition for that month only. It used
+       to set managed=true for ever (and +5 health on every refill), so one
+       cheap prescription permanently halved a disease's toll. */
+    const newly=matches.some(c=>!c.managed);
+    for(const c of matches){c.managed=true;c.lastPrescriptionPeriod=period;c.prescriptionUntilPeriod=period;}
+    if(newly)S.player.vitals.health=clamp(S.player.vitals.health+5);
+    recordJournal(S,`Filled one course of ${item.label} prescription for ${matches.map(c=>c.label||c.id).join(', ')}. No automatic refill; it manages the condition for this month.`,'health');
   }
   return {ok:true,msg:kind==='test'?'Screening done, no treatment effect.':'Prescription course filled for matching conditions.'};
 }
 
 export function tickHealthAndMortalityYearly(S) {
   const age = S.player.age;
+  const period=S.year*12+S.month;
+  for(const t of (S.medical.pendingTests||[]).filter(t=>t.duePeriod<=period)){
+    for(const c of S.medical.conditions)if(t.conditionIds.includes(c.id))c.lastScreenedPeriod=t.duePeriod;
+    recordJournal(S,`${t.label} result is back. ${t.conditionIds.length?'Matching recorded conditions reviewed.':'No matching recorded condition.'}`,'health');
+  }
+  S.medical.pendingTests=(S.medical.pendingTests||[]).filter(t=>t.duePeriod>period);
+  for(const c of S.medical.conditions){
+    if(c.managed&&c.prescriptionUntilPeriod!=null&&c.prescriptionUntilPeriod<period&&c.treatmentStatus!=='treated'){
+      c.managed=false;delete c.prescriptionUntilPeriod;
+      recordJournal(S,`Your prescription for ${c.label||c.id} ran out and was not refilled. The condition is unmanaged again.`,'health');
+    }
+  }
   const cObj = getCountry(S.country);
 
   /* Aging: yearly health decline from 50, SLOWED by fitness (mortality
@@ -1309,7 +1335,7 @@ export function buildBurnoutScene(S,{stageId,stageTitle,fee:originalFee,country:
 export function restoreBurnoutScene(S,saved){return saved?.burnoutSnapshot?buildBurnoutScene(S,saved.burnoutSnapshot):null;}
 
 export function buildCriticalAdmissionScene(S,snapshot){
- const q=snapshot||{key:'critical_admission_'+S.year,year:S.year};
+ const q={country:S.country,...snapshot};if(q.country!==S.country)return null;
  return{key:q.key,baseId:q.key,maxPerLife:1,category:'health',title:'Emergency Aid ('+q.year+')',criticalAdmissionSnapshot:q,text:'Free emergency aid restores a minimum health level. No cash is charged, and existing conditions are not cured.',choices:[{label:'Accept emergency aid · free',effect:st=>{st.medical.emergencyAidHistory??=[];if(st.medical.emergencyAidHistory.some(r=>r.key===q.key))return;st.medical.emergencyAidHistory.push({key:q.key,year:st.year,month:st.month,cost:0});st.player.vitals.health=Math.max(42,st.player.vitals.health);st.player.vitals.stress=clamp(st.player.vitals.stress-15);recordJournalCapped(st,'emergency_aid',['Received free emergency aid. Existing medical conditions and treatment plans remain.','Emergency aid got you back on your feet. Your conditions and treatment plans are unchanged.','You were treated under emergency aid at no cost. Nothing about your long-term care changed.','A clinic took you in and the aid covered it. Your ongoing conditions are as they were.','Emergency aid paid for your care. The longer-term problems still need their own treatment.'],'health',3);}}]};
 }
 export function restoreCriticalAdmissionScene(S,saved){return saved?.criticalAdmissionSnapshot?buildCriticalAdmissionScene(S,saved.criticalAdmissionSnapshot):null;}

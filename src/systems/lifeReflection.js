@@ -63,21 +63,22 @@ export function computeLifeReflection(S){
   const vals=S.values||{};
   const famVal=vals.familyDevotion??65,integ=vals.integrity??60,ambVal=vals.ambitionDrive??60;
   const threads=[];
-  if(famVal>=70&&familyShown>=3)threads.push({id:'values_family_true',title:'Family is your stated first value, and the record backs it.',detail:`${familyShown} recorded times you showed up for family.`});
-  else if(famVal>=70&&familyLet>=2)threads.push({id:'values_family_gap',title:'Family is your stated first value, with hard moments on the record.',detail:`${familyLet} recorded times family was refused, neglected, or let down.`});
+  if(famVal>=70&&familyShown>=3)threads.push({id:'values_family_true',title:'Family comes first in your choices, and the record backs it.',detail:`${familyShown} recorded times you showed up for family.`});
+  else if(famVal>=70&&familyLet>=2)threads.push({id:'values_family_gap',title:'Family comes first in your choices, with hard moments on the record.',detail:`${familyLet} recorded times family was refused, neglected, or let down.`});
   else if(famVal<=50&&familyShown>=3)threads.push({id:'values_family_quiet',title:'You never named family your centre, but the record shows you showed up anyway.',detail:`${familyShown} recorded times you showed up for family.`});
-  if(integ>=70&&brokePromises>=2)threads.push({id:'values_integrity_gap',title:'Integrity is a stated cornerstone, and broken promises are on the record.',detail:`${brokePromises} recorded broken promises.`});
+  if(integ>=70&&brokePromises>=2)threads.push({id:'values_integrity_gap',title:'You value keeping your word, and broken promises are on the record.',detail:`${brokePromises} recorded broken promises.`});
   const monthsInRole=S.career?.job?.monthsInRole||0;
-  if(ambVal>=70&&monthsInRole>=96)threads.push({id:'values_work_gap',title:'Ambition is a stated driver, and the record shows the same seat for years.',detail:`${Math.floor(monthsInRole/12)} years in the current role without a recorded promotion.`});
+  if(ambVal>=70&&monthsInRole>=96)threads.push({id:'values_work_gap',title:'You value getting ahead, and the record shows the same role for years.',detail:`${Math.floor(monthsInRole/12)} years in the current role without a recorded promotion.`});
   if(declined>=3)threads.push({id:'missed',title:`${declined} recorded times you let an offer pass.`,detail:'Offers, asks and invitations you declined. The record holds the no\'s, not what they would have become.'});
   if(showedUp>=2)threads.push({id:'showed_up',title:'You showed up for people.',detail:`${showedUp} recorded times you helped, visited, gave, or kept your word.`});
   if(letDown>=2)threads.push({id:'let_down',title:'Some people remember being let down.',detail:`${letDown} recorded times you refused, neglected, or broke your word.`});
-  if(closeBonds>=1)threads.push({id:'bonds',title:`${closeBonds} close ${closeBonds===1?'bond':'bonds'} right now.`,detail:'People whose affection for you runs deep.'});
+  if(closeBonds>=1)threads.push({id:'bonds',title:`${closeBonds} close ${closeBonds===1?'bond':'bonds'} right now.`,detail:'Living people with affection of 70 or more.'});
   if(lapsed>=2)threads.push({id:'lapsed',title:`${lapsed} relationships have gone quiet.`,detail:'No contact for over two years, or a drift already under way.'});
   if(lost>=1)threads.push({id:'lost',title:lost===1?'You have lost someone close.':`You have lost ${lost} people close to you.`,detail:'Deaths recorded in your family and close circle.'});
-  const single=!S.relations?.spouseIds?.length&&!(S.relations?.childIds||[]).length;
+  const aliveIn=ids=>(ids||[]).some(id=>S.people?.[id]?.alive);
+  const single=!aliveIn(S.relations?.spouseIds)&&!aliveIn(S.relations?.childIds);
   if(single&&(S.player?.age||0)>=40){
-    if(closeBonds>=2)threads.push({id:'solitude',title:'A life lived unmarried, not unloved.',detail:'No spouse or children on record, and real close bonds besides. Chosen solitude, not isolation.'});
+    if(closeBonds>=2)threads.push({id:'solitude',title:'Unmarried, not unloved.',detail:'No living spouse or children, and close bonds besides.'});
     else if(lapsed>=2||letDown>=2)threads.push({id:'isolation',title:'Your circle has been narrowing.',detail:'Few close bonds, and quiet or strained relationships on record.'});
   }
   return{threads,lapsedIds,hasRecords:showedUp+letDown+lost>0||closeBonds>0};
@@ -135,8 +136,8 @@ function buildLifeReviewScene(S, chapter, r) {
     baseId: 'life_review',
     maxPerLife: 1,
     category: 'milestone',
-    title: 'A Life, Looked Back On',
-    text: `${chapter.name}. The whole record is on the table now. ${lines}${pastLine}${r.lapsedIds.length ? ` ${names.slice(0, 2).join(' and ')}${r.lapsedIds.length > 2 ? ` and ${r.lapsedIds.length - 2} more` : ''} ${r.lapsedIds.length === 1 ? 'is' : 'are'} still out there.` : ''} Nothing here is a verdict. It is what happened. How do you want to hold it?`,
+    title: 'Looking back',
+    text: `${lines}${pastLine}${r.lapsedIds.length ? ` ${names.slice(0, 2).join(' and ')}${r.lapsedIds.length > 2 ? ` and ${r.lapsedIds.length - 2} more` : ''} ${r.lapsedIds.length === 1 ? 'has' : 'have'} drifted out of touch.` : ''}`,
     choices: [
       ...(r.lapsedIds.length ? [{
         label: `Call the ones still here (${r.lapsedIds.length})`,
@@ -152,7 +153,7 @@ function buildLifeReviewScene(S, chapter, r) {
         label: 'Pass on what you learned',
         effect: (st) => {
           st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2, 0, 100);
-          recordJournal(st, `You told the people around you what the record of your life taught you. The showed-up times, the no's, the people who drifted. It landed as a gift, not a lecture.`, 'milestone');
+          recordJournal(st, `You told the people around you what you learned, including the times you said no.`, 'milestone');
           recordLifeResolution(st, chapter, r, 'legacy');
         }
       },
@@ -161,7 +162,7 @@ function buildLifeReviewScene(S, chapter, r) {
         effect: (st) => {
           st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1, 0, 100);
           st.player.vitals.stress = clamp(st.player.vitals.stress - 2, 0, 100);
-          recordJournal(st, `You made peace with the record of your life as it stands. The whole of it, none of it a verdict.`, 'milestone');
+          recordJournal(st, `You left the record as it stands and did not try to rewrite it.`, 'milestone');
           recordLifeResolution(st, chapter, r, 'rest');
         }
       }
@@ -181,7 +182,7 @@ function buildReflectionScene(S, chapter, r) {
     maxPerLife: 1,
     category: 'milestone',
     title: `Looking back, ${chapter.name}`,
-    text: `A new chapter begins, and the one behind you is on the record. ${lines}${lapsedLine} What do you do with that?`,
+    text: `${lines}${lapsedLine}`,
     choices: [
       ...(r.lapsedIds.length ? [{
         label: `Call the ${r.lapsedIds.length === 1 ? 'friend' : 'friends'} who drifted (${r.lapsedIds.length})`,
@@ -198,15 +199,15 @@ function buildReflectionScene(S, chapter, r) {
         effect: (st) => {
           st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2, 0, 100);
           st.player.vitals.stress = clamp(st.player.vitals.stress - 2, 0, 100);
-          recordJournal(st, `You sat with what the record of your years shows and wrote it down. It reads like a life, not a verdict.`, 'milestone');
+          recordJournal(st, `You wrote it down: what those years taught you.`, 'milestone');
           recordLifeResolution(st, chapter, r, 'reflect');
         }
       },
       {
-        label: 'Close the book on it and look ahead',
+        label: 'Do nothing about it for now',
         effect: (st) => {
           st.player.vitals.stress = clamp(st.player.vitals.stress - 1, 0, 100);
-          recordJournal(st, `You closed the book on the last stretch of your life and looked ahead to ${chapter.name}.`, 'milestone');
+          recordJournal(st, `You read the record and changed nothing.`, 'milestone');
           recordLifeResolution(st, chapter, r, 'forward');
         }
       }

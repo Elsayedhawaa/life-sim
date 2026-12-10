@@ -780,7 +780,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
     const sheetRate = ownRentRow && fam.use === 'shop' ? null : commercialRentPerSqm(S, city, countryId, fam.use);
     /* v691 - the sourced city shop row is read for the shop family whether or not the country's sheet has a rate: the sheet
        gave the shop and the pitch one number, which is why a shop paid a pitch's rate per square metre. */
-    const shopRowFor = fam.use === 'shop' && !ownRentRow ? shopRentFor(district || city) : null;
+    const shopRowFor = fam.use === 'shop' && !ownRentRow ? shopRentFor(district || city, countryId) : null;
     /* A ROW FROM ANOTHER COUNTRY IS NOT A PRICE. A business with no city of its own reads the player's city here, so
        without this guard a UK shop would take Cairo's shop rent. */
     const marketShopRow = shopRowFor && shopRowFor.country === countryId ? shopRowFor : null;
@@ -886,7 +886,7 @@ export function listCommercialPremises(S, cityId, countryId=S.country, figuresCu
      holding another business is not offered. */
   for (const u of ((S.propertyDev && S.propertyDev.units) || [])) {
     if (u.kind !== 'shop' || u.sold || u.rented || u.businessId) continue;
-    if ((u.country || 'egy') !== countryId) continue;
+    if ((u.country || S.country) !== countryId) continue;
     const holder = unitHeldBy(S, u);
     if (holder && !(forBiz && holder.id === forBiz.id)) continue;
     if (cityId && u.city && u.city !== cityId) continue;
@@ -1274,8 +1274,10 @@ export function houseBusiness(S, biz) {
   if (!unit) return null;
   /* v624 - a business housed without being asked which unit (a move to another city) is still a placement on record: a move
      held for a unit in the city it is leaving does not follow it. */
-  placeBusinessInUnit(biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || null, city,
-    monthlyRentLocal: Number(unit.monthlyRentLocal) || 0, conditionPct: 90, rentedYear: S.year, rentedMonth: S.month,
+  placeBusinessInUnit(biz, { kind: 'rented', unitId: unit.unitId, label: unit.label, district: unit.district || unit.rentDistrict || null, city,
+    areaM2: Number(unit.areaM2) || null, frontageM: frontageFromArea(Number(unit.areaM2) || null),
+    monthlyRentLocal: Number(unit.monthlyRentLocal) || 0, conditionPct: Number(unit.conditionPct ?? 90), valueNative: unit.valueNative ?? null,
+    rentedYear: S.year, rentedMonth: S.month,
     lastDecayYear: S.year, leaseMonthsLeft: 12, lastReviewYear: null, lastReviewMonth: null, pendingReview: null });
   return unit;
 }
@@ -1457,7 +1459,15 @@ function esc(v) {
 }
 
 /* v515: the districts a shop in this city can be placed in, the ones with a population figure. */
-export function districtsForCity(city, country = 'egy') {
+export function districtsForCity(city, country = null) {
+  /* The census is Egypt's: an omitted country lists districts only where the
+     named city is a census city, derived from the rows, never assumed. */
+  if (!country) {
+    const censusCity = Object.keys(DISTRICT_CENSUS).some(d => cityForDistrict(d, 'egy', 2026) === city);
+    if (!censusCity) return [];
+    country = 'egy';
+  }
+  if (country !== 'egy') return [];
   return Object.keys(DISTRICT_CENSUS).filter(d => { try { return cityForDistrict(d, country, 2026) === city; } catch (e) { return false; } });
 }
 

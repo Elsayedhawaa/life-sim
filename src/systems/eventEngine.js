@@ -77,7 +77,9 @@ import {
 import { EVENTS_MAJOR_FOLLOWUPS } from '../data/eventsMajorFollowups.js';
 import { EVENTS_CONSEQUENCES, illRelative, illMonths } from '../data/eventsConsequences.js';
 import { loanOutstanding } from '../systems/familyLoans.js';
-import { findPeopleWithMemory } from '../systems/npcMemory.js';
+import { findPeopleWithMemory, recordMemory, getMemories } from '../systems/npcMemory.js';
+import { rememberChoice } from '../systems/personMind.js';
+import { recordJournal } from '../core/schema.js';
 
 export const ALL_RANDOM_LIFE_EVENTS = [...EVENTS_HARD_LIFE,...EVENTS_WORKPLACE_HARD,...EVENTS_EMPLOYMENT_DISPUTE,...EVENTS_EVERYDAY_FAMILY, ...EVENTS_MONEY_HEALTH_CAREER, ...BUSINESS_EVENTS, ...EVENTS_MEMORY, ...EVENTS_LIVED_LIFE, ...EVENTS_MAJOR_FOLLOWUPS, ...EVENTS_CONSEQUENCES];
 
@@ -481,8 +483,18 @@ export function eventRelevance(S,ev){
  if(g.memoryKind){score+=6;evidence.push({kind:'memory',kinds:asList(g.memoryKind)});}
  const facts=['civilLossKind','adultChildHome','housingMode','deceasedParent','hasDebt','hasBusiness','hasCar','abroad','employment','education','people','recentPromotionMonths','minJobPerformance','loanOutstanding','afterMajor','autoInsured','affairStatus'].filter(k=>g[k]!==undefined);
  if(facts.length){score+=Math.min(6,facts.length*2);evidence.push({kind:'current_state',gates:Object.fromEntries(facts.map(k=>[k,g[k]]))});}
- const recent=(S.eventHistory||[]).slice(-4);const same=recent.filter(r=>EVENT_BY_ID.get(r.eventId)?.category===ev.category).length;
+ const recent=(S.eventHistory||[]).slice(-6);const same=recent.filter(r=>EVENT_BY_ID.get(r.eventId)?.category===ev.category).length;
  score/=1+same*1.5;
+ /* Same actor starring again and again reads as a fixed card, not a life:
+    a person who was in a recent resolved scene is deprioritised unless this
+    scene is the recorded consequence of that one. */
+ const castIds=Object.values(resolveEventCtx(S,ev)).filter(Boolean).map(p=>p.id);
+ const actorRepeat=recent.filter(r=>Object.values(r.participants||{}).some(id=>castIds.includes(id))).length;
+ if(actorRepeat&&!outcome){score/=1+actorRepeat;evidence.push({kind:'actor_recent',count:actorRepeat});}
+ /* A defining memory with a cast member makes this scene a reaction to
+    history, so it outranks an unrelated card of the same category. */
+ const remembered=Object.values(resolveEventCtx(S,ev)).filter(Boolean).some(p=>getMemories(p).some(m=>['broke_promise','kept_promise','betrayed','supported_crisis','refused_help','helped_money'].includes(m.kind)));
+ if(remembered){score*=1.6;evidence.push({kind:'actor_memory'});}
  return{score,evidence};
 }
 
@@ -512,6 +524,7 @@ export function pickRandomLifeEvent(S) {
         scene = null;
       }
       if (!scene || !scene.title || !Array.isArray(scene.choices) || !scene.choices.length) continue;
+      if (sceneContradictions(S, scene, ev).length) continue;
       return prepareRandomLifeScene(S, ev, scene, resolveEventCtx(S,ev), buildRngState);
     }
   }
@@ -552,7 +565,56 @@ export function isRandomLifeSceneCurrent(scene, S) {
     !S.people[id]?.alive || current[role]?.id !== id)) return false;
   /* A parent named only inside the text (not a required cast member) who has died since the scene was built would still be spoken of as alive. */
   if (Object.values(scene.eventMentionedIds || {}).some(id => !S.people[id]?.alive)) return false;
+  if (sceneContradictions(S, scene, event).length) return false;
   return eventGatePasses(event, S, { ignoreHistory: true });
+}
+
+
+/* Built-text contradiction check. Gates declare intent; the built words are
+   what the player reads, so a card whose words name a spouse/child/parent/
+   boss/friend/car/landlord the life does not have is refused at pick and at
+   restore, whatever its gates forgot to say. Generic minor actors (a van
+   driver, a teacher) are fine; possessive role words are not. */
+export function sceneContradictions(S, scene, ev = null) {
+  if (!S || !scene) return ['no scene'];
+  const labels = (scene.choices || []).map(c => typeof c.label === 'function' ? '' : c.label || '');
+  const said = [scene.title || '', scene.text || '', ...labels].join(' ');
+  const out = [];
+  if (/\bundefined\b|\bNaN\b|\[object Object\]|\ba named\b/i.test(said)) out.push('placeholder text');
+  const alive = id => !!(id && S.people?.[id]?.alive);
+  const hasSpouse = (S.relations?.spouseIds || []).some(alive) || alive(S.relations?.partnerId);
+  const hasChild = (S.relations?.childIds || []).some(alive);
+  const hasFriend = (S.relations?.friendIds || []).some(alive);
+  const hasSibling = (S.relations?.siblingIds || []).some(alive);
+  if (/\byour (wife|husband|spouse|partner)\b/i.test(said) && !hasSpouse) out.push('spouse named, none in state');
+  if (/\byour (son|daughter|child|children|kids|baby|toddler|teenager)\b/i.test(said) && !hasChild) out.push('child named, none in state');
+  /* A grief scene is about the dead parent; that reference is the point. */
+  const grief = ev?.gates?.deceasedParent || (ev?.gates?.afterMajor?.kind === 'death' ? { mother: 'mom', father: 'dad' }[ev.gates.afterMajor.role] : null);
+  if (/\byour (mother|mom|mum)\b/i.test(said) && !alive(S.relations?.motherId) && grief !== 'mom' && grief !== 'either') out.push('mother named, not alive');
+  if (/\byour (father|dad)\b/i.test(said) && !alive(S.relations?.fatherId) && grief !== 'dad' && grief !== 'either') out.push('father named, not alive');
+  if (/\byour (brother|sister|sibling)\b/i.test(said) && !hasSibling) out.push('sibling named, none in state');
+  if (/\byour friend\b/i.test(said) && !hasFriend) out.push('friend named, none in state');
+  if (/\byour boss\b/i.test(said) && !(S.career?.employed && S.career?.job)) out.push('boss named, no job');
+  if (/\byour car\b/i.test(said) && !(S.cars || []).length) out.push('car named, none owned');
+  if (/\byour landlord\b/i.test(said) && S.housing?.mode !== 'rent') out.push('landlord named, not renting');
+  if (/\byour (job|employer|workplace|office|manager)\b/i.test(said) && !(S.career?.employed && S.career?.job) && !S.career?.business) out.push('job named, not employed');
+  return out;
+}
+
+/* Every cast member actually named in the built words is a participant, not
+   only the roles the data remembered to declare. Participants are pinned
+   for follow-ups, invalidate the queued card if they die, and remember the
+   choice (below). */
+function namedParticipants(S, ev, scene, ctx) {
+  const said = [scene.title || '', scene.text || '', ...(scene.choices || []).map(c => typeof c.label === 'function' ? '' : c.label || '')].join(' ');
+  const out = {};
+  for (const role of ev.gates?.requiredPeople || []) if (ctx[role]?.id) out[role] = ctx[role].id;
+  for (const [role, p] of Object.entries(ctx)) {
+    if (!p?.id || !p.firstName || out[role]) continue;
+    const esc = p.firstName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`(^|[^\\p{L}])${esc}([^\\p{L}]|$)`, 'u').test(said)) out[role] = p.id;
+  }
+  return out;
 }
 
 function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutionKey=null) {
@@ -562,9 +624,7 @@ function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutio
       scene.eventId = ev.id;
       scene.eventBuildRngState = buildRngState;
       scene.eventRelevance=eventRelevance(S,ev);
-      scene.eventParticipantIds = Object.fromEntries(
-        (ev.gates?.requiredPeople || []).map(role => [role, ctx[role]?.id]).filter(([, id]) => id)
-      );
+      scene.eventParticipantIds = namedParticipants(S, ev, scene, ctx);
       {
         const said = [scene.title, scene.text, ...(scene.choices || []).map(c => c.label)].join(' ');
         const req = ev.gates?.requiredPeople || [];
@@ -582,7 +642,7 @@ function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutio
       const evChainId = CHAIN_INDEX.chainOf.get(ev.id);
       if (evChainId) {
         scene.chainId = evChainId;
-        const chainPerson = (ev.gates?.requiredPeople||[]).map(role=>ctx[role]).find(Boolean)||null;
+        const chainPerson = Object.values(scene.eventParticipantIds).map(id=>S.people?.[id]).find(Boolean)||null;
         scene.chainPersonId = chainPerson ? chainPerson.id : null;
         const isTerminal = !(CHAIN_INDEX.children.get(ev.id) || []).length;
         if (isTerminal) {
@@ -613,9 +673,34 @@ function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutio
           const available=choice.available;
           if(typeof available==='function'&&!available(st))return;
           const before=Number(st.money?.cash)||0;
+          const journalBefore=st.journal?.[0]?.id;
+          const participants=Object.values(scene.eventParticipantIds||{}).map(id=>st.people?.[id]).filter(p=>p?.alive);
+          const memBefore=new Map(participants.map(p=>[p.id,getMemories(p).length]));
           const result=typeof effect==='function'?effect(st):undefined;
           if(result?.ok===false)return result;
           const label=typeof choice.label==='function'?choice.label(st):choice.label;
+          const cashDelta=(Number(st.money?.cash)||0)-before;
+          /* The actor remembers what you did, even when the card's own effect
+             only moved a number. Help and refusal are recorded as memories
+             later scenes and dialogue read; every participant's mind keeps
+             the decision. No extra affection is added here: the card's own
+             effect already priced the relationship. */
+          const refused=/\b(decline|refuse|turn (it|them|him|her) down|say no|cannot spare|can'?t (spare|help|afford)|not now|walk away|ignore|do nothing|let it go)\b/i.test(label||'');
+          for(const p of participants){
+            try{rememberChoice(st,p,ev.category||'life',label);}catch(_){}
+            if(getMemories(p).length===memBefore.get(p.id)){
+              if(cashDelta<0&&['family','friends','marriage','children','relationship'].includes(ev.category))
+                recordMemory(st,p,'helped_money',`You paid when it mattered: ${label}.`,{});
+              else if(refused)
+                recordMemory(st,p,'refused_help',`You turned this down: ${label}.`,{});
+            }
+          }
+          /* A choice with no journal line has no visible consequence. Name
+             the actor and the act; the cash figure is in the ledger. */
+          if(st.journal?.[0]?.id===journalBefore&&!st.__quietChoice){
+            const who=participants[0]?.firstName;
+            recordJournal(st,who?`${who} asked, and you decided: ${label}.`:`${scene.title}: ${label}.`,ev.category==='money'?'money':'life');
+          }
           const record={eventId:ev.id,resolutionKey,year:st.year,month:st.month,turn:st.turn,choiceIndex,choiceLabel:label,participants:{...scene.eventParticipantIds},cashDelta:(Number(st.money?.cash)||0)-before};
           st.eventOutcomes??={};st.eventOutcomes[ev.id]=record;
           st.eventHistory??=[];st.eventHistory.push(record);if(st.eventHistory.length>240)st.eventHistory.splice(0,st.eventHistory.length-240);
@@ -639,7 +724,7 @@ export function restoreRandomLifeScene(S, saved) {
     if (saved.eventBuildRngState !== undefined) S.rngState = saved.eventBuildRngState;
     const ctx = resolveEventCtx(S,ev);
     const scene = ev.build(S, ctx);
-    if (!scene?.choices?.length) return null;
+    if (!scene?.choices?.length || sceneContradictions(S, scene, ev).length) return null;
     const restored = prepareRandomLifeScene(S, ev, scene, ctx, saved.eventBuildRngState,saved.eventResolutionKey);
     for (const key of ['urgent', 'createdTurn', 'createdYear', 'eventParticipantIds']) {
       if (saved[key] !== undefined) restored[key] = saved[key];

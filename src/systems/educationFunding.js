@@ -2,10 +2,20 @@ import { totalMonthlyIncomeLocal } from './personIncome.js';
 import {convertCurrency,eraLocalCost} from '../data/economy.js';
 import {indexNpcIncome} from './npcIncomeIndex.js';
 import {recordJournal,walletMove,queueScene,nextId} from '../core/schema.js';
-import {formatMoney} from '../data/countries.js';
+import {formatMoney,COUNTRY_IDS} from '../data/countries.js';
+import {getUniversitiesFor} from '../data/institutions.js';
 import {hasFortune,fortuneEducationRoom,fortuneChargeEducation} from './familyFortune.js';
 import {narrativeLoanQuote} from './narrativeLoans.js';
 
+/* The university record's own country. A legacy record missing it is
+   resolved from its university id in the catalogue — never assumed to be
+   the player's country, which would price foreign tuition in home money.
+   An unidentifiable record returns null and its tuition is not charged. */
+export function universityCountry(S,u){
+ if(!u)return null;if(u.country)return u.country;
+ for(const c of COUNTRY_IDS){if(getUniversitiesFor(c,S.year).some(x=>x.id===u.id)){u.country=c;return c;}}
+ return null;
+}
 export function educationFamilyPayers(S){
  return [S.relations?.fatherId,S.relations?.motherId].map(id=>S.people?.[id]).filter(p=>p?.alive&&p.career);
 }
@@ -77,8 +87,8 @@ export function chargeFamilyEducation(S,amount){
 export const SCHOLARSHIP_RENEWAL_MIN_SKILL=60;
 export function buildScholarshipEndedScene(S){
 const u=S.education?.university;if(!u||u.fundingSource!=='scholarship_ended')return null;const el=Number(u.elapsedMonths)||0;
- const annual=Math.round(convertCurrency(u.annualTuition,u.country||S.country,S.country,S.year));const yearsLeft=Math.max(1,(u.totalYears||Math.ceil(el/12)+1)-Math.floor(el/12));
- const canFamily=familyCoversUniversity(S,annual,u.country||S.country);
+ const annual=Math.round(convertCurrency(u.annualTuition,universityCountry(S,u)||S.country,S.country,S.year));const yearsLeft=Math.max(1,(u.totalYears||Math.ceil(el/12)+1)-Math.floor(el/12));
+ const canFamily=familyCoversUniversity(S,annual,universityCountry(S,u));
  const canLoan=!(S.money.loans||[]).some(l=>l.narrativeKind==='student')&&S.player.age>=18;
  const choices=[];
  if(canFamily)choices.push({label:`Ask your parents to pay the next year (${formatMoney(annual,S.country)})`,effect:(st)=>{const x=st.education.university;if(x&&chargeFamilyEducation(st,annual)){x.fundingSource='family';x.familyMonthsRemaining=12;x.familyPaidTotal=(x.familyPaidTotal||0)+annual;recordJournal(st,'Your parents agreed to pay another year of tuition.','money');}else if(x){x.fundingSource='self';recordJournal(st,'Your parents could not cover it after all. You pay tuition monthly yourself.','money');}}});
@@ -103,8 +113,8 @@ export function settleFamilyUniversityMonth(S){
  const u=S.education.university;if(!u)return;if(u.prepaidMonths>0){u.prepaidMonths--;u._tuitionPrepaidThisMonth=true;if(u.fundingSource==='family')u.familyMonthsRemaining=Math.max(0,(u.familyMonthsRemaining||0)-1);return;}u._tuitionPrepaidThisMonth=false;if(u.fundingSource!=='family')return;
  if(!(u.familyMonthsRemaining>0)){
   // No retroactive free family funding in legacy saves; renew against real funds.
-  const renewal=Math.round(convertCurrency(u.annualTuition,u.country||S.country,S.country,S.year));
-  if(chargeFamilyEducation(S,renewal)){u.familyMonthsRemaining=12;u.familyPaidTotal=(u.familyPaidTotal||0)+u.annualTuition;recordJournal(S,`Your parents paid another year of tuition at ${u.name}: ${formatMoney(renewal,S.country)}.`,'money');}
+  const renewal=Math.round(convertCurrency(u.annualTuition,universityCountry(S,u)||S.country,S.country,S.year));
+  if(chargeFamilyEducation(S,renewal)){u.familyMonthsRemaining=12;u.familyPaidTotal=(u.familyPaidTotal||0)+renewal; /* converted amount actually charged, same record the scene writes */recordJournal(S,`Your parents paid another year of tuition at ${u.name}: ${formatMoney(renewal,S.country)}.`,'money');}
   else{u.fundingSource='self';u.scholarshipPct=0;recordJournal(S,`Your parents cannot renew tuition at ${u.name}. You now pay monthly tuition yourself.`,'money');return;}
  }
  u.familyMonthsRemaining--;
@@ -112,7 +122,8 @@ export function settleFamilyUniversityMonth(S){
 export function monthlyUniversityTuition(S){
  const u=S.education.university;if(!u||u._tuitionPrepaidThisMonth||u.prepaidMonths>0)return 0;
  if(u.fundingSource==='family'||u.fundingSource==='loan'||u.fundingSource==='scholarship_ended')return 0;
- return Math.round(convertCurrency(u.annualTuition,u.country||S.country,S.country,S.year)*(1-(u.scholarshipPct||0))/12);
+ const c=universityCountry(S,u);if(!c)return 0;
+ return Math.round(convertCurrency(u.annualTuition,c,S.country,S.year)*(1-(u.scholarshipPct||0))/12);
 }
 
 /* Opt-in fictional four-year local course. Not every adult child attends.

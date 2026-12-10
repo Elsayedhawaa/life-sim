@@ -208,7 +208,7 @@ function buildSummerScene(S) {
         : { label: 'Alexandria, at your uncle\u2019s flat. The sea every afternoon.', effect: st => { bumpVital(st, 'happiness', 5); bumpVital(st, 'health', 2); recordJournal(st, 'You spent the summer by the sea in Alexandria. You came back brown, and with a shell you refused to put down.', 'life'); } },
       { label: 'The club. Swimming lessons in the morning, football in the evening.', effect: st => { bumpSkill(st, 'fitness', 4); bumpSkill(st, 'charisma', 2); recordJournal(st, 'You spent the summer at the club. By August you could swim the length of the pool.', 'life'); } },
       { label: 'Stay in the street with your cousins. Football until the call to prayer.', effect: st => { bumpVital(st, 'happiness', 3); bumpSkill(st, 'charisma', 3); bumpSkill(st, 'fitness', 2); recordJournal(st, 'You spent the summer in the street with your cousins. Nobody knew where you were, and nobody worried.', 'life'); } },
-      { label: 'A summer course. Your mother found one for reading and maths.', effect: st => { bumpVital(st, 'smarts', 4); bumpVital(st, 'stress', 3); recordJournal(st, 'You did a summer course. You hated it in July, and in September school was easy.', 'life'); } }
+      { label: `A summer course. ${S.people?.[S.relations?.motherId]?.alive ? 'Your mother found one' : 'The family found one'} for reading and maths.`, effect: st => { bumpVital(st, 'smarts', 4); bumpVital(st, 'stress', 3); recordJournal(st, 'You did a summer course. You hated it in July, and in September school was easy.', 'life'); } }
     ]
   };
 }
