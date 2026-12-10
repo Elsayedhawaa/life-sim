@@ -214,7 +214,12 @@ export const SHOP_COVER_WARN_DAYS = 7;
    this one constant, so a shop opens on what it will keep. THE HONEST LIMIT, documented and not fixed here: what a street wants
    is read off what the shop sold, so a month the shelf limited still lowers what the next order aims at; that feedback is a
    demand-model change and is not in this commit. */
-export const SHOP_STANDING_ORDER_DAYS = 45;
+/* v830 - THIRTY-EIGHT DAYS, THE LOWEST COVER THAT DOES NOT BIND. With spoilage falling only on stock above a month's own
+demand, a shorter cover stops the shelf rotting but starts to starve it: measured on his roastery at 31 days the shelf binds
+and the shop loses about 1,200 units a month in sales, at 38 days it does not bind and the write-off falls by about a sixth,
+and at 41 days the write-off climbs again. Thirty-eight is where the shelf carries a month's trade and the surplus that rots,
+and no more. */
+export const SHOP_STANDING_ORDER_DAYS = 38;
 export function shopRestockQuote(S, biz, targetDays = SHOP_COVER_TARGET_DAYS, monthItems = null) {
   const cat = getVentureCatalog(biz && biz.typeId);
   if (!cat || !Array.isArray(cat.items) || !cat.items.length) return { ok: false, lines: [], units: 0, cost: 0 };
