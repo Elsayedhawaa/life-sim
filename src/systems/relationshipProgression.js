@@ -1,4 +1,4 @@
-import{hashSeed,clamp}from'../core/rng.js';import{recordJournal,walletMove,getCoupleForSpouse}from'../core/schema.js';import{eraLocalCost}from'../data/economy.js';import{getCountry}from'../data/countries.js';
+import{hashSeed,clamp}from'../core/rng.js';import{recordJournal,walletMove,getCoupleForSpouse}from'../core/schema.js';import{eraLocalCost}from'../data/economy.js';import{getCountry}from'../data/countries.js';import{getMarriageProfile}from'../data/visasAndMarriage.js';
 export function relationshipAction(S,spouseId,action){
  const sp=S.people[spouseId];if(!sp?.alive||!S.relations.spouseIds.includes(spouseId))return{ok:false,msg:'No active marriage.'};
  const r=sp.relationshipProgress??={stage:'together'};
@@ -10,9 +10,9 @@ export function relationshipAction(S,spouseId,action){
 }
 export function fileFamilyCase(S,spouseId,mode,options){
  const sp=S.people[spouseId];if(!sp)return{ok:false,msg:'Spouse not found.'};const r=sp.relationshipProgress??={stage:'together'};if(r.courtCase)return{ok:false,msg:'Case already filed.'};
- relationshipAction(S,spouseId,'separate');const now=S.year*12+S.month;r.courtCase={filedAt:now,stage:'filed',dueAt:now+(options.contested?6:3),mode,options:{...options,staged:false,courtApproved:true}};
+ relationshipAction(S,spouseId,'separate');const now=S.year*12+S.month;const couple0=getCoupleForSpouse(S,spouseId);const lawCountry=couple0?.country||S.country;const waitDays=Number(getMarriageProfile(lawCountry,S.year).fullProfile?.divorce?.waitingPeriodDays?.v)||0;const waitMonths=Math.max(1,Math.ceil(waitDays/30))+(options.contested?3:0);r.courtCase={filedAt:now,stage:'filed',dueAt:now+waitMonths,mode,lawCountry,lawCountryRecorded:!!couple0?.country,options:{...options,staged:false,courtApproved:true}};
  const couple=getCoupleForSpouse(S,spouseId);if(couple)couple.separationAt=now;
- recordJournal(S,`Divorce case filed. ${options.contested?'Contested hearing in 6 months.':'Agreement review in 3 months.'}`,'family');return{ok:true,msg:'Case filed · Settlement pending'};
+ recordJournal(S,`Divorce case filed in ${lawCountry.toUpperCase()}. ${options.contested?'Contested hearing':'Settlement'} in about ${waitMonths} month${waitMonths===1?'':'s'}.`,'family');return{ok:true,msg:'Case filed · Settlement pending'};
 }
 export function tickRelationshipProgression(S){
  const ready=[];const now=S.year*12+S.month;

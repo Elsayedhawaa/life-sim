@@ -2,7 +2,7 @@ import {noteSocialContact} from './socialEnergy.js';
 import {courtshipState,tickCourtship} from './courtshipLife.js';
 import{tickSpouseAutonomy,spouseMind}from './spouseAutonomy.js';
 import{fileFamilyCase,tickRelationshipProgression}from './relationshipProgression.js';
-import {recordMarriageAssets,settleGameDivorce,divorceChildren,divorceBuyoutRequired} from './divorceModel.js';
+import {recordMarriageAssets,settleGameDivorce,divorceChildren,divorceBuyoutRequired,divorceLawFor} from './divorceModel.js';
 /* ============================================================================
    World Life 2.0 — Cultural Courtship, Marriage Contracts, Children & Divorce
    Authentic Egypt (Fatiha, Shabka, Qa'ima, Mahr, Khula), Saudi/UAE (Wali,
@@ -430,7 +430,8 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
 export function toggleEngagementPrenup(S) {
   if (!S.marriage.engagement) return { ok: false, msg: 'Must be engaged first.' };
   const prof = getMarriageProfile(S.country, S.year);
-  if (prof.hasMahr) return { ok: false, msg: 'In Sharia marriage contracts, financial terms are governed by Mahr & separate-property law rather than Western prenups.' };
+  if (prof.hasMahr) return { ok: false, msg: 'In this marriage contract, financial terms are governed by Mahr and separate-property law, not a Western prenup.' };
+  if (prof.prenupEnforceability === false) return { ok: false, msg: `A prenup is not enforceable in ${countryNameInSentence(S.country)}, so signing one would promise protection the law will not give.` };
 
   const partner = S.people[S.marriage.engagement.partnerId];
   const couple = partner ? getCoupleForSpouse(S, partner.id) : null;
@@ -865,23 +866,36 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   if(options.assetMode==='buyout'&&S.money.cash+S.money.savings<divorceBuyoutRequired(S,targetId))return{ok:false,msg:'Not enough liquid cash for the asset buyout and settlement. Save more or choose sale.'};
   if(!options.confirmed){
     const children=divorceChildren(S,targetId);
-    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce settlement and children',text:'Simplified; not local family law. Without a prenup, post-wedding properties (including foreign homes), cars and liquid gains are split 50/50 after debts; Choose sale, or negotiate keeping home/car titles through a funded buyout. 50/50 is an agreement, not the law everywhere. Recorded premarital assets remain separate. Old marriages without an inventory treat existing property/cars as shared. Legal fees apply. Investment gains, new business equity and funded private-pension growth are split in kind. Company equity follows each mutually accepted agreement, baseline protection by default. Public pension rights are not divided; mixed funds and detailed tax/court orders remain unmodelled. Existing mahr obligations are settled separately. Child support lasts to 18, while unpaid arrears remain owed, custody does not delete a parent or child. Infidelity is not a financial penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Contest custody (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' custody':'asset settlement, no minor children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
+    const couple0=getCoupleForSpouse(S,targetId);
+    const law=divorceLawFor(S,couple0);
+    const assetText=law.kind==='separate'
+      ? `Under ${law.country.toUpperCase()} separate-property rules, each of you keeps your own property and savings. Mahr and maintenance rights in the contract are settled separately.`
+      : law.kind==='discretionary'
+      ? `The court weighs need, children and what each of you brought and earned; there is no automatic half.`
+      : `What the marriage built is shared; recorded premarital assets stay separate. Choose sale, or keep titles through a funded buyout.`;
+    const custodyText=children.length?(['egy','sau'].includes(law.country)&&children.some(c=>c.age<15)
+      ? ' Custody stays with the mother until 15; the father pays child support.'
+      : ' Child support lasts to 18 and arrears stay owed.'):'';
+    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce settlement and children',text:`${assetText}${custodyText} Legal fees apply.${law.countryRecorded?'':' The marriage record holds no country, so your current country is used.'}`,choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Contest custody (higher legal fees)':`Proceed: ${children.length?c+' custody':'asset settlement, no minor children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
     return {ok:true,msg:'Review the settlement and custody choice.'};
   }
 
   if(options.staged&&!options.courtApproved)return fileFamilyCase(S,targetId,mode,options);
   const couple = getCoupleForSpouse(S, spouse.id);
   const contract = S.marriage.contracts.find(c => c.spouseId === spouse.id && c.active) || {};
-  const prof = getMarriageProfile((couple && couple.country) || contract.country || S.country, S.year);
+  const marriageCountry=(couple && couple.country) || contract.country || null;
+  const prof = getMarriageProfile(marriageCountry || S.country, S.year);
+  const inPlayerMoney=v=>marriageCountry?Math.round(convertCurrency(v||0,marriageCountry,S.country,S.year)):(v||0);
   // Money truth lives on the couple record: promised vs PAID. Divorce and
   // widowhood settle ONLY the owed remainder (deferred - deferredPaid).
   const mahrPrompt = (couple ? couple.money.mahrPrompt : contract.mahrPrompt) || 0;
-  const mahrPromptPaid = (couple ? couple.money.mahrPromptPaid : contract.mahrPromptPaid) || 0;
+  const mahrPromptPaidRaw = (couple ? couple.money.mahrPromptPaid : contract.mahrPromptPaid) || 0;
+  const mahrPromptPaid = inPlayerMoney(mahrPromptPaidRaw);
   const mahrDeferred = (couple ? couple.money.mahrDeferred : contract.mahrDeferred) || 0;
   const mahrDeferredPaid = (couple ? couple.money.mahrDeferredPaid : contract.mahrDeferredPaid) || 0;
-  const mahrDeferredOwed = Math.max(0, mahrDeferred - mahrDeferredPaid);
+  const mahrDeferredOwed = inPlayerMoney(Math.max(0, mahrDeferred - mahrDeferredPaid));
   const qaimaSigned = couple ? !!couple.money.qaimaSigned : !!contract.qaimaSigned;
-  const qaimaVal = couple ? (couple.money.qaimaValueLocal || 0) : (contract.qaimaValueLocal || 0);
+  const qaimaVal = inPlayerMoney(couple ? (couple.money.qaimaValueLocal || 0) : (contract.qaimaValueLocal || 0));
   const prenupSigned = couple ? !!couple.money.prenupSigned : !!contract.prenupSigned;
 
   const pullFromSavings = (amountNeeded) => {
@@ -900,8 +914,11 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
     // Khula returns only the prompt mahr actually received/paid, and waives
     // the deferred remainder (which is why mahrDeferredPaid stays as-is).
     const returnPrompt = S.player.gender === 'f' ? mahrPromptPaid : 0;
-    if (returnPrompt > 0 && S.money.cash >= returnPrompt) {
-      walletMove(S, -returnPrompt, `Returned prompt Mahr under Khula decree`, 'family');
+    if (returnPrompt > 0) {
+      pullFromSavings(returnPrompt);
+      const paidNow=Math.min(Math.max(0,S.money.cash),returnPrompt);
+      if(paidNow)walletMove(S, -paidNow, `Returned prompt Mahr under Khula decree`, 'family');
+      if(returnPrompt-paidNow>0)S.money.loans.push({id:nextId(S,'loan'),label:'Prompt mahr still owed after khula',balance:returnPrompt-paidNow,monthlyPayment:Math.max(1,Math.ceil((returnPrompt-paidNow)/12)),annualRate:0,remainingMonths:12,country:S.country,missedMonths:0,creditorPersonId:spouse.id});
       if (couple) couple.money.mahrPromptPaid = 0;
     } else if (S.player.gender === 'm' && mahrPromptPaid > 0) {
       // Wife-initiated Khula: she returns the prompt mahr the husband paid.

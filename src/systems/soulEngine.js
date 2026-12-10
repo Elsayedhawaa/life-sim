@@ -609,23 +609,30 @@ export function npcHaveChild(S, mother, father) {
 function npcDivorce(S, person) {
   const spouse = npcSpouseOf(S, person);
   if (!spouse) return;
-  const profile = getMarriageProfile(person.residenceCountry || S.country, S.year);
-  const sharia = profile.inheritanceModel === 'sharia_faraid';
+  const lawCountry = person.residenceCountry || null;
+  const profile = lawCountry ? getMarriageProfile(lawCountry, S.year) : null;
+  const separate = !profile || /separate_property/.test(String(profile.propertyRegime || '')) || /^(Separate property|No community property)/.test(String(profile.fullProfile?.divorce?.assetSplit?.v || ''));
   let splitLine;
-  if (sharia) {
-    splitLine = 'Under Sharia family law, each kept the savings in their own name.';
-  } else {
-    const total = Math.max(0, Number(person.career.savingsLocal) || 0) + Math.max(0, Number(spouse.career.savingsLocal) || 0);
+  if (separate) {
+    splitLine = 'Each kept the savings in their own name.';
+  } else if (person.residenceCountry && spouse.residenceCountry) {
+    const spouseInPerson = convertCurrency(Math.max(0, Number(spouse.career.savingsLocal) || 0), spouse.residenceCountry, person.residenceCountry, S.year);
+    const total = Math.max(0, Number(person.career.savingsLocal) || 0) + spouseInPerson;
     const half = Math.round(total / 2);
     person.career.savingsLocal = half;
-    spouse.career.savingsLocal = total - half;
-    const place = countryInSentence(person.residenceCountry || S.country);
-    splitLine = `Under the civil law in ${place}, their savings were split evenly.`;
+    spouse.career.savingsLocal = Math.round(convertCurrency(total - half, person.residenceCountry, spouse.residenceCountry, S.year));
+    splitLine = `Under the law in ${countryInSentence(lawCountry)}, what the marriage built was split evenly.`;
+  } else {
+    splitLine = 'Their savings stayed where the records held them.';
   }
   const kids = npcChildrenOf(S, person).filter(k => k.age < 18);
+  const mother = person.gender === 'f' ? person : spouse.gender === 'f' ? spouse : null;
   const kidsLine = kids.length
-    ? ` Their ${kids.length === 1 ? 'child' : 'children'} ${kids.slice(0, 2).map(k => k.firstName).join(' and ')} will split their time between both parents now.`
+    ? (['egy','sau'].includes(lawCountry) && mother && kids.some(k => k.age < 15)
+      ? ` Their ${kids.length === 1 ? 'child' : 'children'} ${kids.slice(0, 2).map(k => k.firstName).join(' and ')} will live with ${mother.firstName}; custody stays with the mother until 15.`
+      : ` Their ${kids.length === 1 ? 'child' : 'children'} ${kids.slice(0, 2).map(k => k.firstName).join(' and ')} will split their time between both parents now.`)
     : '';
+  for (const k of kids) { k.custody = { arrangement: ['egy','sau'].includes(lawCountry) && mother && k.age < 15 ? 'mother' : 'shared', otherParentId: spouse.id }; if (['egy','sau'].includes(lawCountry) && mother && k.age < 15) k.householdWith = mother.id; }
   const years = person.marriageYear != null ? S.year - person.marriageYear : 0;
   const yearsLine = years > 0 ? ` after ${years} year${years === 1 ? '' : 's'} of marriage` : '';
   // Unlink both sides (a husband with a second wife stays married to her).
