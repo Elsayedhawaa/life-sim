@@ -320,32 +320,43 @@ export function assignStage(S, cond) {
    (x0.95 success — JUDGMENT CALL, deprivation-gap mechanism), private is
    immediate and full. Insurance cuts the private bill.
    -------------------------------------------------------------------------- */
+/* Who the public system actually subsidises here. The old rule gave every
+   player the public price everywhere: an uninsured cancer course in the USA
+   cost $1,543 through the "public" door against $8,500 private, and a Gulf
+   expat with no policy paid 2,840 SAR, because sau/uae carry a high
+   publicCoveragePct that describes the CITIZEN system. Elsayed's rule is
+   that serious illness without insurance can wipe out savings in Egypt, the
+   USA and the Gulf, so eligibility follows the record: citizenship of this
+   country, or a legal residency record FOR this country (a permit recorded
+   for another country is not residence here). Modelled shares, not sourced:
+   USA safety-net care still bills 85% of the private base uninsured; Gulf
+   non-citizens and undocumented/grace residents get no public subsidy;
+   other non-eligible residents keep half the citizen subsidy. */
+export function publicCareEligible(S) {
+  if ((S.legal?.citizenships || []).includes(S.country)) return true;
+  const res = S.legal?.residency || {};
+  if (res.country && res.country !== S.country) return false;
+  return ['permanent_resident', 'work_visa', 'student_visa', 'post_study_work', 'golden_visa', 'gulf_iqama'].includes(res.kind);
+}
 export function treatmentCostLocal(S, cond, care) {
   const baseUsd = cond.treatmentUsd2026 ?? MEDICAL_CONDITIONS.find(c=>c.id===cond.id)?.treatmentUsd2026 ?? 8500;
-  let usd = baseUsd;
+  const cObj = getCountry(S.country);
+  const coverage = cObj.healthcare?.publicCoveragePct || 0;
+  let share = 1; /* private base */
   if (care === 'public') {
-    const cObj = getCountry(S.country);
-    usd = baseUsd * 0.22 * (1 - (cObj.healthcare?.publicCoveragePct || 0) * 0.7);
-  } else {
-    /* v2.9 — the charge follows the cover you actually hold, and the
-       Medical tab states exactly this rule: a private policy
-       (S.insurance.health) pays about a quarter of the private bill; any
-       other confirmed cover — an employer plan or the public system
-       (S.medical.healthInsurance, the ONE cover flag) — pays about 45%
-       off; with no confirmed cover (typical cover in the USA, limited
-       cover in Egypt, or unemployed) the bill is charged IN FULL. Being
-       merely employed gives no discount.
-       v2.12 — hospital staff are the one exception to "merely employed
-       gives no discount": staff treatment at your own hospital
-       (staffTreatmentEligible — medicine / nursing jobs) cuts your own
-       private bill to about a quarter, the same depth as a private
-       policy, and it is checked before the employer-plan rate so staff
-       are never charged the worse rate. The Medical tab states this too,
-       and the diagnosis scene charges the same factor. */
-    if (S.insurance?.health) usd *= 0.25;
-    else if (staffTreatmentEligible(S)) usd *= 0.25;
-    else if (S.medical?.healthInsurance) usd *= 0.55;
+    if (S.country === 'usa') share = 0.85;
+    else if (['sau', 'uae'].includes(S.country) && !(S.legal?.citizenships || []).includes(S.country)) share = 1;
+    else if (publicCareEligible(S)) share = 0.22 * (1 - coverage * 0.7);
+    else share = 0.22 * (1 - coverage * 0.35) + 0.5;
   }
+  /* Cover you actually hold cuts either route, but never double-dips below
+     an already-subsidised public price: private policy / staff treatment
+     about a quarter, employer or public-system cover about 45% off. Being
+     merely employed gives no discount. */
+  const coverShare = S.insurance?.health ? 0.25
+    : staffTreatmentEligible(S) ? 0.25
+    : S.medical?.healthInsurance ? 0.55 : 1;
+  const usd = baseUsd * Math.min(share, coverShare);
   return Math.max(0, Math.round(convertCurrency(usd, 'usa', S.country, S.year)));
 }
 

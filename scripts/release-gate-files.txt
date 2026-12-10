@@ -203,3 +203,4 @@ remodel-logic-c-state-reactions.test.js
 remodel-logic-d-tab-placement.test.js
 logic-b1-career-education-retirement.test.js
 logic-b2-family-marriage-children.test.js
+logic-b3-medical-visa.test.js
