@@ -28,6 +28,7 @@ import { energyCostFor, checkSocialEnergy, spendSocialEnergy, noteSocialContact,
 import { pruneMemories } from './npcMemory.js';
 import { npcReactionLine, npcMoneyAskMakesSense } from './npcReaction.js';
 import { tickNpcHealthLife } from './npcHealthLife.js';
+import { settleShopUncleEstate } from './familyLoans.js';
 
 export function getAllKnownLivingPeople(S) {
   return Object.values(S.people).filter(p => p && p.alive && p.id !== 'player');
@@ -1593,6 +1594,11 @@ export function handleNpcDeath(S, person) {
        v676bm: the same builder the card uses, so the paper and the record word one death one way. */
     recordJournalCapped(S, `death_${person.id}`, [deathSentence(person, person.relationLabel || 'acquaintance')], 'milestone', 1);
   }
+
+  /* An open stake in the dead man's shop is a claim on his estate, settled
+     here in the same death that closes his record — never left for a
+     follow-up scene that can no longer name a living uncle. */
+  settleShopUncleEstate(S, person);
 }
 
 /* Helper wired cleanly onto S helper or imported directly */
