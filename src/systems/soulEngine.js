@@ -28,6 +28,7 @@ import { energyCostFor, checkSocialEnergy, spendSocialEnergy, noteSocialContact,
 import { pruneMemories } from './npcMemory.js';
 import { npcReactionLine, npcMoneyAskMakesSense } from './npcReaction.js';
 import { tickNpcHealthLife } from './npcHealthLife.js';
+import { settleShopUncleEstate } from './familyLoans.js';
 
 export function getAllKnownLivingPeople(S) {
   return Object.values(S.people).filter(p => p && p.alive && p.id !== 'player');
@@ -1064,6 +1065,13 @@ export function npcJobChange(S, person) {
 export function tickNpcAutonomyYearly(S) {
   const cObj = getCountry(S.country);
 
+  /* A save from before estate settlement existed may hold a dead shop
+     uncle with the stake still open; settle it once, from the same
+     record, instead of stranding it. Idempotent: a closed stake is
+     never paid again. */
+  const stakeUncle = S.people?.[S.extendedKin?.shopUncle?.personId];
+  if (stakeUncle && !stakeUncle.alive) settleShopUncleEstate(S, stakeUncle);
+
   for (const person of Object.values(S.people)) {
     if (!person || !person.alive || person.id === 'player') continue;
     // Ages are set in exactly one place — ageAllPeople() in gameLoop.js
@@ -1409,6 +1417,11 @@ export function handleNpcDeath(S, person) {
        v676bm: the same builder the card uses, so the paper and the record word one death one way. */
     recordJournalCapped(S, `death_${person.id}`, [deathSentence(person, person.relationLabel || 'acquaintance')], 'milestone', 1);
   }
+
+  /* An open stake in the dead man's shop is a claim on his estate, settled
+     here in the same death that closes his record — never left for a
+     follow-up scene that can no longer name a living uncle. */
+  settleShopUncleEstate(S, person);
 }
 
 /* Helper wired cleanly onto S helper or imported directly */

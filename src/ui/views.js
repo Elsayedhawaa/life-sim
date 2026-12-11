@@ -1955,6 +1955,7 @@ export function renderMemorialGardenHtml(S, departedPeople) {
           <span class="pw-rel">${esc(relationLabelText(S, p))}</span>
           <span class="mg-years">${esc(years)}</span>
           ${line ? `<span class="mg-line">${esc(line)}</span>` : ''}
+          ${S.extendedKin?.shopUncle?.personId === p.id && S.extendedKin.shopUncle.outcome ? `<span class="mg-line">Your shop stake: ${esc(S.extendedKin.shopUncle.outcome)}${Number(S.extendedKin.shopUncle.returned) > 0 ? `, ${esc(formatMoney(S.extendedKin.shopUncle.returned, S.extendedKin.shopUncle.country || S.country))} back` : ''} (${S.extendedKin.shopUncle.settledYear}).</span>` : ''}
         </figcaption>
       </figure>`;
   }).join('');

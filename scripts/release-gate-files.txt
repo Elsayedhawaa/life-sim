@@ -221,3 +221,4 @@ month-swing-line.test.js
 adult-child-partner-record.test.js
 placeholder-actors-real-people.test.js
 shop-uncle-people-record.test.js
+shop-uncle-estate-settlement.test.js
