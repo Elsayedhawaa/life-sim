@@ -212,7 +212,7 @@ import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel }
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
-import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES } from '../systems/landSpec.js';
+import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES, LOBBY_SIZES, LOBBY_FINISHES, bedroomOptions } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
 import { renderBusinessWillSection, renderWillHeirSection } from '../systems/businessLegacy.js';
@@ -5013,7 +5013,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
   const ls = uiState.landSpec; if (!ls || ls.lid !== lnd.id) return '';
   const zoning = lnd.zoning || (LAND_PLOTS.find(x => x.id === lnd.catalogId) || {}).zoning || null;
   const inProgress = !!lnd.buildProject;
-  const spec = normaliseSpec({ ...ls.spec, fresh: !inProgress }, { year: S.year }), q = landBuildQuote(S, lnd.id, spec); if (!q) return '';
+  const spec = normaliseSpec({ ...ls.spec, fresh: !inProgress }, { year: S.year, plotM2: lnd.areaM2, dimensions: lnd.dimensions }), q = landBuildQuote(S, lnd.id, spec); if (!q) return '';
   const t = specType(spec.typeId), locked = inProgress ? lockedFields(lnd.buildProject.progressPct) : [];
   const chip = (field, value, label, on, dis) => `<button type="button" class="btn btn-sm ui-nowrap ${on ? 'btn-primary' : ''}" ${dis ? 'disabled' : ''} data-action="land-spec-set" data-field="${field}" data-value="${value}">${esc(label)}</button>`;
   const row = (title, chips) => chips ? `<div style="margin:6px 0"><div class="muted" style="font-size:.8rem">${esc(title)}</div><div class="ui-cluster ui-cluster-tight">${chips}</div></div>` : '';
@@ -5030,10 +5030,10 @@ function landSpecScreenHtml(S, uiState, lnd) {
     ${row('Plot coverage', t.coverages.map(c => chip('coverage', c, c + '%', spec.coverage === c, locked.includes('coverage'))).join(''))}
     ${t.flatsPerFloor ? row('Flats per floor', t.flatsPerFloor.map(n => chip('flatsPerFloor', n, n, spec.flatsPerFloor === n)).join('')) : t.units.length > 1 ? row('Units', t.units.map(n => chip('units', n, n, spec.units === n)).join('')) : ''}
     <p class="muted" style="margin:2px 0">What stands on the plot: ${esc(t.unitLabel)}.</p>
-    ${t.bedrooms.length ? row('Bedrooms', t.bedrooms.map(n => chip('bedrooms', n, n, spec.bedrooms === n)).join('')) + row('Bathrooms', t.bathrooms.map(n => chip('bathrooms', n, n, spec.bathrooms === n)).join('')) : row('Toilets per floor', [1,2,3,4].map(n => chip('toiletsPerFloor', n, n, spec.toiletsPerFloor === n)).join(''))}
+    ${t.bedrooms.length ? row('Bedrooms', bedroomOptions(spec, lnd.areaM2, lnd.dimensions).map(n => chip('bedrooms', n, n, spec.bedrooms === n)).join('')) + row('Bathrooms', t.bathrooms.map(n => chip('bathrooms', n, n, spec.bathrooms === n)).join('')) : row('Toilets per floor', [1,2,3,4].map(n => chip('toiletsPerFloor', n, n, spec.toiletsPerFloor === n)).join(''))}
     ${t.lift !== 'none' ? row('Lifts', [0,1,2,3,4].filter(n => n <= (t.lift === 'tower' ? 4 : 2)).map(n => chip('liftCount', n, n, spec.liftCount === n)).join('')) : ''}
     ${spec.liftCount ? row('Lift capacity (persons)', LIFT_CAPACITIES.map(n => chip('liftCapacity', n, n, spec.liftCapacity === n)).join('')) + row('Lift speed (m/s)', LIFT_SPEEDS.map(n => chip('liftSpeed', n, n, spec.liftSpeed === n)).join('')) + row('Lift make', LIFT_MAKES.map(m => chip('liftMake', m.id, m.label, spec.liftMake === m.id)).join('')) : ''}
-    ${t.lift !== 'none' ? boolRow('Lobby', 'lobby', spec.lobby) + boolRow('Doorman', 'doorman', spec.doorman) : ''}
+    ${t.lift !== 'none' ? boolRow('Lobby', 'lobby', spec.lobby) + (spec.lobby ? row('Lobby size', LOBBY_SIZES.map(x=>chip('lobbySize',x.id,x.label,spec.lobbySize===x.id)).join('')) + row('Lobby finish', optionsForYear(LOBBY_FINISHES,spec.catalogueYear).map(x=>chip('lobbyFinish',x.id,x.label,spec.lobbyFinish===x.id)).join('')) : '') + boolRow('Doorman', 'doorman', spec.doorman) + (t.flatsPerFloor ? boolRow('Letterboxes', 'letterboxes', spec.letterboxes) : '') : ''}
     ${row('Style', optionsForYear(DESIGN_STYLES,spec.catalogueYear).map(x=>chip('styleId',x.id,x.label,spec.styleId===x.id)).join(''))}
     ${row('Boundary', optionsForYear(BOUNDARIES,spec.catalogueYear).map(x=>chip('boundary',x.id,x.label,spec.boundary===x.id)).join(''))}
     ${spec.boundary!=='none'?row('Boundary height',BOUNDARY_HEIGHTS.map(h=>chip('boundaryHeight',h.id,h.label,spec.boundaryHeight===h.id)).join(''))+row('Gate',optionsForYear(GATE_TYPES,spec.catalogueYear).map(x=>chip('gateType',x.id,x.label,spec.gateType===x.id)).join(''))+(optionsForYear([GATE_MOTOR],spec.catalogueYear).length?boolRow('Motorised gate (power to gate)','gateMotor',spec.gateMotor):'')+boolRow('Pedestrian door','gatePedestrian',spec.gatePedestrian):''}
@@ -5061,12 +5061,11 @@ function landSpecScreenHtml(S, uiState, lnd) {
       .map(o=>chip('svc_'+o.field,spec.services[o.field]?'0':'1',o.label,!!spec.services[o.field])).join(''))}
     ${t.amenities.length?row('Amenities',optionsForYear(AMENITY_OPTIONS.filter(o=>t.amenities.includes(o.id)),spec.catalogueYear)
       .map(o=>chip('amenity',o.id,o.label,spec.amenities.includes(o.id))).join('')):''}
-    <p class="muted" style="margin:2px 0">Footprint ${q.footprintM2} m² · ratio ${q.far} / ${q.farCap} · garden ${q.gardenM2} m² · usable ${q.usableGardenM2} m² · plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (derived)':''} · buildable ${q.geometry.buildableM2} m² · parking ${q.parkingSpaces} · service ${f(q.serviceMonthly)}/month</p>
+    <p class="muted" style="margin:2px 0">Footprint ${q.footprintM2} m² · ratio ${q.far} / ${q.farCap} · garden ${q.gardenM2} m² · usable ${q.usableGardenM2} m² · plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (derived)':''} · buildable ${q.geometry.buildableM2} m² · parking ${q.parkingSpaces} · service ${q.refusal?'—':f(q.serviceMonthly)+' a month each'}</p>
     <p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>
-    <p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${esc(q.totalLine)}.</p>
-    ${q.refusal?`<p style="margin:2px 0">${esc(q.refusal)}</p>`:''}
+    ${q.refusal?`<p style="margin:6px 0"><strong>${esc(q.refusal)}</strong></p>`:`<p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${esc(q.totalLine)}.</p>`}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-      ${inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}
+      ${q.refusal&&!inProgress?'':inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}
       <button type="button" class="btn" data-action="land-spec-cancel">Cancel</button>
     </div></div>`;
 }

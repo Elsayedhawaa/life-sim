@@ -180,10 +180,77 @@ import fs from 'node:fs';
   assert.ok(withMotor.rentMult>noMotor.rentMult,'motor convenience in rent');
   // screen: year passed in, refusals in their own 'Not on this plot' block, motor row year-gated
   const views=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8');
-  assert.ok(views.includes("normaliseSpec({ ...ls.spec, fresh: !inProgress }, { year: S.year })"));
+  assert.ok(views.includes("normaliseSpec({ ...ls.spec, fresh: !inProgress }, { year: S.year, plotM2: lnd.areaM2"));
   assert.ok(views.includes('Not on this plot'));
   assert.ok(views.includes("optionsForYear([GATE_MOTOR],spec.catalogueYear)"));
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(main.includes('catalogueYear: S.year'));
 }
 console.log('plot spec year wiring ok');
+// --- six faults: clamped footprint, refused=no price, bedrooms by area, wage service per household, lobby rows ---
+import { bedroomOptions, buildingStaffWageNative, LOBBY_SIZES, LOBBY_FINISHES } from '../src/systems/landSpec.js';
+{
+  const refused=qAt({typeId:'apartment_building',floors:4,coverage:50},1998);
+  // qAt plot 400 derived dims: use explicit 20x20 for the named case
+  const r20=specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:4,coverage:50},400,{...r98,dimensions:{width:20,depth:20}});
+  assert.ok(r20.refusal); assert.equal(r20.total,null); assert.equal(r20.upfront,null); assert.equal(r20.monthly,null);
+  assert.ok(r20.footprintM2<=168&&r20.askedFootprintM2===200,'footprint clamped to buildable');
+  assert.equal(r20.geometry.frontM2+r20.geometry.sideM2+r20.geometry.rearM2,r20.gardenM2,'garden strips sum');
+  assert.equal(r20.gardenM2,400-r20.footprintM2);
+  // 60 m2 flat never offered 4 bedrooms: tower plate 120 / 2 flats
+  const small=norm2({typeId:'residential_tower',fresh:true,catalogueYear:1998,floors:10,coverage:30,flatsPerFloor:2,bedrooms:4},{plotM2:400});
+  assert.ok(!bedroomOptions(small,400).includes(4)||small.bedrooms<=2,'60m2 flat bedrooms bounded: '+small.bedrooms);
+  const apt={typeId:'apartment_building',floors:4,coverage:40,flatsPerFloor:2};
+  const b1=qAt({...apt,bedrooms:1}),b4=qAt({...apt,bedrooms:4});
+  assert.ok(b4.total!==b1.total&&b4.rentMult>b1.rentMult&&b4.valueMult>b1.valueMult,'bedrooms move total/rent/value');
+  // service per household = building total / flats; guard is a catalogue wage
+  const noGuard=qAt({...apt,amenities:[]}),guard=qAt({...apt,amenities:['guard_gate']});
+  assert.equal(guard.serviceMonthlyNative,Math.round(guard.serviceBuildingMonthlyNative/guard.households));
+  assert.equal(guard.guardWageNative,buildingStaffWageNative('egy',1998));
+  assert.ok(guard.guardWageNative>200,'guard wage is a salary, not a percentage: '+guard.guardWageNative);
+  assert.ok(Math.abs((guard.serviceBuildingMonthlyNative-noGuard.serviceBuildingMonthlyNative)-guard.guardWageNative)<=1,'guard raises charge by a wage');
+  assert.ok(guard.serviceMonthly>noGuard.serviceMonthly);
+  // lobby size/finish + intercom + letterboxes move rent
+  const plain=qAt({...apt,lobby:false,letterboxes:false,services:{intercom:'none'}});
+  const grand=qAt({...apt,lobby:true,lobbySize:40,lobbyFinish:'marble',letterboxes:true,services:{intercom:'video'}},2008);
+  const plain08=qAt({...apt,lobby:false,letterboxes:false,services:{intercom:'none'}},2008);
+  assert.ok(grand.rentMult>plain08.rentMult&&grand.valueMult>plain08.valueMult,'marble lobby + video entry raise rent/value');
+  assert.ok(LOBBY_SIZES.length>=3&&LOBBY_FINISHES.some(x=>x.id==='marble'));
+  // row walk: every screen row changes total/months/rent/value/charge (shop income counts as rent)
+  const base={typeId:'apartment_building',fresh:true,catalogueYear:2008,floors:3,coverage:40,flatsPerFloor:2,bedrooms:3,bathrooms:2,
+    liftCount:1,lobby:true,lobbySize:15,lobbyFinish:'terrazzo',doorman:false,letterboxes:false,shops:1,shopTrade:'grocery',shopFrontage:5,shopDepth:9,shopTenure:'rent',
+    structure:'frame',services:{ac:'none',intercom:'none',gas:'cylinder',glazing:'clear',fibre:'phone'}};
+  const rates08={perM2:eraBuildCostPerM2('egy',2008),convert:n=>n,year:2008,district:'Cairo'};
+  const metrics=q=>[q.total,q.months,+q.rentMult.toFixed(6),+q.valueMult.toFixed(6),q.serviceMonthly,q.shopRentMonthly,q.shopSaleProceeds].join('|');
+  const baseQ=specQuote(base,900,rates08); assert.equal(baseQ.refusal,null,baseQ.refusal);
+  const patches={
+    type:{typeId:'mixed_use_building'},floors:{floors:4},coverage:{coverage:45},flatsPerFloor:{flatsPerFloor:3},
+    bedrooms:{bedrooms:4},bathrooms:{bathrooms:3},liftCount:{liftCount:2},liftCapacity:{liftCapacity:13},liftSpeed:{liftSpeed:1.6},
+    liftMake:{liftMake:'local'},lobby:{lobby:false},lobbySize:{lobbySize:40},lobbyFinish:{lobbyFinish:'marble'},doorman:{doorman:true},
+    letterboxes:{letterboxes:true},style:{styleId:'baladi'},boundary:{boundary:'none'},boundaryHeight:{boundaryHeight:2.5},
+    gateType:{gateType:'sliding'},gateMotor:{gateMotor:true},gatePedestrian:{gatePedestrian:false},
+    shops:{shops:2},shopTrade:{shopTrade:'pharmacy'},shopFrontage:{shopFrontage:3},shopDepth:{shopDepth:10},shopTenure:{shopTenure:'sell'},
+    structure:{structure:'brick'},ceiling:{ceiling:3.2},stair:{stair:'straight'},stairFinish:{stairFinish:'marble'},
+    kitchen:{kitchen:'shell'},hob:{hob:'electric'},pipes:{pipes:'galv_alu'},roofWp:{roofWp:'none'},liftRoom:{liftRoom:'mrl'},
+    terrace:{terrace:'roof_shared'},balcony:{balcony:'two'},wardrobes:{wardrobes:'fitted'},roofRoom:{roofRoom:'permitted'},
+    parking:{parking:'basement'},garden:{garden:'landscaped'},pool:{poolSize:'small'},
+    ac:{services:{...base.services,ac:'split'}},intercom:{services:{...base.services,intercom:'video'}},
+    gas:{services:{...base.services,gas:'mains'}},glazing:{services:{...base.services,glazing:'double'}},
+    fibre:{services:{...base.services,fibre:'adsl'}},satellite:{services:{...base.services,satellite:true}},
+    insulation:{services:{...base.services,insulation:true}},chute:{services:{...base.services,chute:true}},
+    solar:{services:{...base.services,solar:true}},threePhase:{services:{...base.services,threePhase:true}},
+    guard:{amenities:['guard_gate']},
+    windowShape:{design:{windowShape:'horizontal'}},entrance:{design:{entrance:'canopy'}},render:{design:{render:'tile'}},
+    ironwork:{design:{ironwork:'bars'}},cornice:{design:{cornice:'simple'}},bands:{design:{bands:'tile'}},corner:{design:{corner:'chamfered'}},
+  };
+  for(const [row,patch] of Object.entries(patches)){
+    const q=specQuote({...base,...patch,design:{...base.design,...(patch.design||{})}},900,rates08);
+    assert.equal(q.refusal,null,row+' refused: '+q.refusal);
+    assert.notEqual(metrics(q),metrics(baseQ),'dead row: '+row);
+  }
+  const views=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8');
+  assert.ok(views.includes("row('Lobby size'")&&views.includes("row('Lobby finish'")&&views.includes("boolRow('Letterboxes'"));
+  assert.ok(views.includes("a month each"));
+  assert.ok(views.includes("q.refusal&&!inProgress?'':"),'refused spec has no break-ground button');
+}
+console.log('plot spec six faults ok');

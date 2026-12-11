@@ -743,8 +743,8 @@ export function installPropertyUpgrade(S, propId, upgKey) {
 
 export function householdStaffQuote(S,roleKey){
  roleKey=roleKey==='chauffeur'?'driver':roleKey;const cat=HOUSEHOLD_STAFF_CATALOG[roleKey==='driver'?'chauffeur':roleKey];if(!cat)return{ok:false,msg:'Unknown household role.'};
- const baseUsd=roleKey==='driver'?420:roleKey==='nanny'?480:roleKey==='chef'?650:280;
- const monthlyLocal=eraLocalCost(Math.round(convertCurrency(baseUsd,'usa',S.country,2026)),S.country,S.year);
+ const variant=cat.variants?.[0]; const base2026=variant?.cost?.[S.country]??convertCurrency(variant?.cost?.usa||280,'usa',S.country,2026);
+ const monthlyLocal=eraLocalCost(Math.round(base2026),S.country,S.year);
  return{ok:true,roleKey,label:cat.variants?.[0]?.name||cat.label,catalogLabel:cat.label||cat.variants?.[0]?.name||roleKey,monthlyLocal};
 }
 export function hireHouseholdStaff(S,roles){
@@ -818,7 +818,7 @@ const specRates = (S, land, spec) => {
   const country = (land && land.country) || S.country;
   const year = Number(spec?.catalogueYear) || S.year;
   const perM2 = eraBuildCostPerM2(country, year);
-  return { perM2, year, district: land?.district || land?.city, city: land?.city, dimensions: land?.dimensions,
+  return { perM2, year, country, district: land?.district || land?.city, city: land?.city, dimensions: land?.dimensions,
     convert: n => (country === S.country ? n : convertCurrency(n, country, S.country, year)) };
 };
 export function landZoning(land){return land?.zoning || (LAND_PLOTS.find(l=>l.id===land?.catalogId)||{}).zoning || null;}
@@ -3289,7 +3289,7 @@ export function tickMegaSystemsMonthly(S) {
         const sp = bp.spec || null;
         const qual = sp ? (CONTRACTORS.find(c => c.id === sp.contractorId) || { quality: 1 }).quality : 1;
         const fin = FINISHING_TIERS.find(f => f.id === bp.finishId) || { rentMult: 1, canLive: true };
-        const footprintBuilt = sp ? Math.round(land.areaM2 * sp.coverage / 100) : Math.round(land.areaM2 * .65);
+        const footprintBuilt = sp ? specQuote(sp, land.areaM2, specRates(S, land, sp)).footprintM2 : Math.round(land.areaM2 * .65);
         const finishedNativeVal = Math.round((landNativeValueNow(S, land) + bp.totalInvestedNative) * (1 + 0.28 * qual));
         const newProp = {
           id: nextId(S, 'prop'),
@@ -3313,6 +3313,7 @@ export function tickMegaSystemsMonthly(S) {
           purchaseYear: S.year, purchaseMonth: S.month, boughtYear: S.year, boughtMonth: S.month, valueYear: S.year,
           valueInPlayerMoney: Math.round(convertCurrency(finishedNativeVal, land.country, S.country, S.year)),
           nativeMonthlyRent: 0, canLive: !!fin.canLive && specType(bp.typeId).livable !== false, monthlyServiceNative: sp ? specQuote(sp, land.areaM2, specRates(S, land, sp)).serviceMonthlyNative : 0,
+          buildingStaff: sp ? (()=>{const q=specQuote(sp, land.areaM2, specRates(S, land, sp));const out=[];if(q.guardWageNative)out.push({roleKey:'security',name:'Gate Guard (Bawab)',monthlyCostNative:q.guardWageNative});if(q.doormanWageNative)out.push({roleKey:'security',name:'Doorman (Bawab)',monthlyCostNative:q.doormanWageNative});return out;})() : [],
           specRentMult: sp ? (specQuote(sp, land.areaM2, specRates(S, land, sp)).rentMult / Math.max(0.0001, fin.rentMult || 1)) : 1, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
           rentedOut: land.country !== S.country,
           nativeInstallmentRemaining: 0,

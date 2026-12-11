@@ -2557,8 +2557,8 @@ if (typeof document !== 'undefined') {
         const cur = uiState.landSpec.spec;
         const patch = f.startsWith('design_') ? { design: { ...(cur.design||{}), [f.slice(7)]: v } } : f === 'amenity' ? { amenities: cur.amenities?.includes(v) ? cur.amenities.filter(x=>x!==v) : [...(cur.amenities||[]), v] }
           : f.startsWith('svc_') ? { services: { ...(cur.services||{}), [f.slice(4)]: ['satellite','insulation','chute','solar','led','threePhase'].includes(f.slice(4)) ? v==='1' : v } }
-          : { [f]: ['pool','lobby','doorman','armouredDoor','pitchedRoof','gateMotor','gatePedestrian'].includes(f) ? v==='1' : ['floors', 'coverage', 'bedrooms', 'bathrooms', 'units', 'flatsPerFloor', 'liftCount', 'liftCapacity', 'liftSpeed', 'toiletsPerFloor','shops','shopFrontage','shopDepth','boundaryHeight','ceiling'].includes(f) ? Number(v) : v };
-        uiState.landSpec.spec = normaliseSpec({ ...cur, fresh: !S.housing.lands.find(l=>l.id===uiState.landSpec.lid)?.buildProject, ...patch }, { year: S.year });
+          : { [f]: ['pool','lobby','doorman','letterboxes','armouredDoor','pitchedRoof','gateMotor','gatePedestrian'].includes(f) ? v==='1' : ['floors', 'coverage', 'bedrooms', 'bathrooms', 'units', 'flatsPerFloor', 'liftCount', 'liftCapacity', 'liftSpeed', 'toiletsPerFloor','shops','shopFrontage','shopDepth','boundaryHeight','ceiling','lobbySize'].includes(f) ? Number(v) : v };
+        const _land=S.housing.lands.find(l=>l.id===uiState.landSpec.lid); uiState.landSpec.spec = normaliseSpec({ ...cur, fresh: !_land?.buildProject, ...patch }, { year: S.year, plotM2: _land?.areaM2, dimensions: _land?.dimensions });
       }
       renderApp();
       return;
