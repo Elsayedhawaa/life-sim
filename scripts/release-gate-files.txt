@@ -208,6 +208,7 @@ repair-counter-is-the-bottom-rung.test.js
 w386-journal-repeat-cap.test.js
 w382-player-voice.test.js
 w392-corpus-repeat-cap.test.js
+journal-line-census.test.js
 record-drawn-asks.test.js
 personal-loan-ceiling-holds-where-the-loan-is-booked.test.js
 deed-callbacks.test.js
