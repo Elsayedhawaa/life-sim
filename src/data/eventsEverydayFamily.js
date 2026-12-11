@@ -820,7 +820,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_cooking_win',
     category: 'life',
-    gates: { requiredPeople: ['friend'], minAge: 18, maxAge: 80, hasHome: true },
+    gates: { requiredPeople: ['friend'], minAge: 18, maxAge: 80, hasHome: true , people: { friend: { minAge: 16, maxAge: 80, sameCountry: true } } },
     repeatable: true, cooldownYears: 3,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -1607,7 +1607,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_water_cut',
     category: 'life',
-    gates: { requiredPeople: ['friend'], minAge: 18, maxAge: 80, hasHome: true },
+    gates: { requiredPeople: ['friend'], minAge: 18, maxAge: 80, hasHome: true , people: { friend: { minAge: 16, maxAge: 80, sameCountry: true } } },
     repeatable: true, cooldownYears: 3,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -1996,7 +1996,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_favourite_meal',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 10, maxAge: 70 },
+    gates: { requiredPeople: ['mom'], minAge: 10, maxAge: 70 , people: { mom: { sameCountry: true } } },
     repeatable: true, cooldownYears: 3,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -2025,7 +2025,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_dad_health_scare',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'dad'], minAge: 25, maxAge: 70 },
+    gates: { requiredPeople: ['mom', 'dad'], minAge: 25, maxAge: 70 , people: { dad: { minAge: 45 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -2055,7 +2055,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_dad_health_followup',
     category: 'family',
-    gates: { requiredPeople: ['dad'], minAge: 25, afterEvent: 'ev_family_dad_health_scare', afterEventMinTurns: 6 },
+    gates: { requiredPeople: ['dad'], minAge: 25, afterEvent: 'ev_family_dad_health_scare', afterEventMinTurns: 6 , people: { dad: { minAge: 45 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -2109,7 +2109,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_wants_grandkids',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 25, maxAge: 45, relationship: ['married'] },
+    gates: { requiredPeople: ['mom'], minAge: 25, maxAge: 45, relationship: ['married'], hasChildren: false, people: { mom: { minAge: 48 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -2135,7 +2135,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_tuition',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 22, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] },
+    gates: { requiredPeople: ['sib'], minAge: 22, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] , people: { sib: { minAge: 16, maxAge: 30 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       if (p.sib && Number(p.sib.age) > 40) return null; /* a sibling past 40 is not starting a first term the family cannot afford */
@@ -2165,7 +2165,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_borrow_car',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 20, maxAge: 60, hasCar: true },
+    gates: { requiredPeople: ['sib'], minAge: 20, maxAge: 60, hasCar: true , people: { sib: { minAge: 18, maxAge: 75, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -2191,7 +2191,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_engaged',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 18, maxAge: 65 },
+    gates: { requiredPeople: ['sib'], minAge: 18, maxAge: 65 , people: { sib: { minAge: 18, maxAge: 60, sameCountry: true, maritalNotIn: ['married', 'engaged'] } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -2218,7 +2218,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_wedding',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 18, afterEvent: 'ev_family_sib_engaged', afterEventMinTurns: 12 },
+    gates: { requiredPeople: ['sib'], minAge: 18, afterEvent: 'ev_family_sib_engaged', afterEventMinTurns: 12 , people: { sib: { minAge: 18, maxAge: 65, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -2226,7 +2226,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_sib_wedding', category: 'family',
         title: `${sibName}'s Wedding Day`,
-        text: `The day has come: ${sibName} is getting married. The hall is full, the music is loud, and ${p.mom ? 'your mother has been crying since the morning' : 'the whole family is emotional from the morning'}. As the eldest present, people keep looking to you. And the gift you bring matters.`,
+        text: `The day has come: ${sibName} is getting married. The hall is full, the music is loud, and ${p.mom ? 'your mother has been crying since the morning' : 'the whole family is emotional from the morning'}. People keep looking to you, and the gift you bring matters.`,
         choices: [
           { label: `Give a generous wedding gift (${formatMoney(gift, S.country)})`, effect: (st) => {
               walletMove(st, -gift, `Wedding gift for ${sibName}`, 'money');
@@ -2247,7 +2247,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_lost_job',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 22, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] },
+    gates: { requiredPeople: ['sib'], minAge: 22, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] , people: { sib: { minAge: 18, maxAge: 67, employed: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -2281,7 +2281,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_moves_abroad',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 20, maxAge: 60 },
+    gates: { requiredPeople: ['sib'], minAge: 20, maxAge: 60 , people: { sib: { minAge: 18, maxAge: 60 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -2307,7 +2307,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_parents_argue',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'dad'], minAge: 14, maxAge: 50 },
+    gates: { requiredPeople: ['mom', 'dad'], minAge: 14, maxAge: 50 , people: { mom: { sameCountry: true }, dad: { sameCountry: true } } },
     repeatable: true, cooldownYears: 3,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -2380,7 +2380,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_dads_old_friend',
     category: 'family',
-    gates: { requiredPeople: ['dad'], minAge: 20, maxAge: 65 },
+    gates: { requiredPeople: ['dad'], minAge: 20, maxAge: 65 , people: { dad: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -2435,7 +2435,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_photo_day',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 10, maxAge: 60 },
+    gates: { requiredPeople: ['mom'], minAge: 10, maxAge: 60 , people: { mom: { sameCountry: true } } },
     repeatable: true, cooldownYears: 4,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -2490,7 +2490,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_dad_teaches_drive',
     category: 'family',
-    gates: { requiredPeople: ['dad'], minAge: 16, maxAge: 20, hasCar: true },
+    gates: { requiredPeople: ['dad'], minAge: 16, maxAge: 20, hasCar: true , people: { dad: { maxAge: 75, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -2518,7 +2518,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_recipe',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 14, maxAge: 50 },
+    gates: { requiredPeople: ['mom'], minAge: 14, maxAge: 50 , people: { mom: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -2545,7 +2545,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_move_back_home',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 18, maxAge: 30 },
+    gates: { requiredPeople: ['mom'], minAge: 18, maxAge: 30 , people: { mom: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -2602,7 +2602,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_dad_car_breaks',
     category: 'family',
-    gates: { requiredPeople: ['dad'], minAge: 20, maxAge: 55, hasJob: true },
+    gates: { requiredPeople: ['dad'], minAge: 20, maxAge: 55, hasJob: true , people: { dad: { maxAge: 80, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -2630,7 +2630,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_falls_ill',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'dad'], minAge: 25, maxAge: 70 },
+    gates: { requiredPeople: ['mom', 'dad'], minAge: 25, maxAge: 70 , people: { mom: { minAge: 45 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -2661,7 +2661,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_recovery',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 25, afterEvent: 'ev_family_mom_falls_ill', afterEventMinTurns: 6 },
+    gates: { requiredPeople: ['mom'], minAge: 25, afterEvent: 'ev_family_mom_falls_ill', afterEventMinTurns: 6 , people: { mom: { minAge: 45 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -2717,7 +2717,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_borrows_money',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 20, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] },
+    gates: { requiredPeople: ['sib'], minAge: 20, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] , people: { sib: { minAge: 18, maxAge: 75 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -2772,7 +2772,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_baby_born',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 20, maxAge: 60 },
+    gates: { requiredPeople: ['sib'], minAge: 20, maxAge: 60 , people: { sib: { minAge: 18, maxAge: 50, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -2800,7 +2800,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_parents_sell_home',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'dad'], minAge: 35, maxAge: 70 },
+    gates: { requiredPeople: ['mom', 'dad'], minAge: 35, maxAge: 70 , people: { mom: { minAge: 60 }, dad: { minAge: 60 } } },
     build: (S, ctx) => {
       /* v335 W104: while a living parent owns a recorded home (assets.home —
          their own purchase or the player's gift), an event that 'sells the
@@ -2836,7 +2836,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_parents_move_in',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'dad'], minAge: 40, maxAge: 75, hasHome: true },
+    gates: { requiredPeople: ['mom', 'dad'], minAge: 40, maxAge: 75, hasHome: true , people: { mom: { minAge: 65 }, dad: { minAge: 65 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -2872,7 +2872,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_vs_spouse_cooking',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'spouse'], minAge: 22, maxAge: 65, relationship: ['married'] },
+    gates: { requiredPeople: ['mom', 'spouse'], minAge: 22, maxAge: 65, relationship: ['married'] , people: { mom: { sameCountry: true }, spouse: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -2901,7 +2901,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_dad_disapproves_career',
     category: 'family',
-    gates: { requiredPeople: ['dad'], minAge: 18, maxAge: 32, hasJob: true },
+    gates: { requiredPeople: ['dad'], minAge: 18, maxAge: 32, hasJob: true , people: { dad: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -2934,7 +2934,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_dad_proud_promotion',
     category: 'family',
-    gates: { requiredPeople: ['dad'], minAge: 22, maxAge: 60, hasJob: true },
+    gates: { requiredPeople: ['dad'], minAge: 22, maxAge: 60, hasJob: true , people: { dad: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -2960,7 +2960,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_weight_worry',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 25, maxAge: 60 },
+    gates: { requiredPeople: ['mom'], minAge: 25, maxAge: 60 , people: { mom: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -3059,7 +3059,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_will_discussion',
     category: 'family',
-    gates: { requiredPeople: ['dad'], minAge: 45, maxAge: 75 },
+    gates: { requiredPeople: ['dad'], minAge: 45, maxAge: 75 , people: { dad: { minAge: 60 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -3316,7 +3316,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_grandmother_visit',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 8, maxAge: 20 },
+    gates: { requiredPeople: ['mom'], minAge: 8, maxAge: 20 , people: { mom: { maxAge: 55 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -3343,7 +3343,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_coast_trip',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'dad'], minAge: 12, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] },
+    gates: { requiredPeople: ['mom', 'dad'], minAge: 12, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] , people: { mom: { sameCountry: true }, dad: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -3373,7 +3373,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_breaks_thing',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 8, maxAge: 16 },
+    gates: { requiredPeople: ['sib'], minAge: 8, maxAge: 16 , people: { sib: { minAge: 4, maxAge: 19, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -3400,7 +3400,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_covers_you',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'sib'], minAge: 8, maxAge: 18 },
+    gates: { requiredPeople: ['mom', 'sib'], minAge: 8, maxAge: 18 , people: { sib: { minAge: 10, maxAge: 25, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -3429,7 +3429,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sneaking_out',
     category: 'family',
-    gates: { requiredPeople: ['dad'], minAge: 13, maxAge: 17 },
+    gates: { requiredPeople: ['dad'], minAge: 13, maxAge: 17 , people: { dad: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -3457,7 +3457,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_finds_diary',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 12, maxAge: 16 },
+    gates: { requiredPeople: ['mom'], minAge: 12, maxAge: 16 , people: { mom: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -3485,7 +3485,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_grounded',
     category: 'family',
-    gates: { requiredPeople: ['dad'], minAge: 10, maxAge: 16, education: ['inSchool'] },
+    gates: { requiredPeople: ['dad'], minAge: 10, maxAge: 16, education: ['inSchool'] , people: { dad: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -3513,7 +3513,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_babysit_niece',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 20, maxAge: 55 },
+    gates: { requiredPeople: ['sib'], minAge: 20, maxAge: 55 , people: { sib: { minAge: 20, maxAge: 55, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -3540,7 +3540,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_abroad_call',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 20, maxAge: 70, abroad: true },
+    gates: { requiredPeople: ['mom'], minAge: 20, maxAge: 70, abroad: true , people: { mom: { sameCountry: false } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -3567,7 +3567,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_dad_parcel_abroad',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'dad'], minAge: 20, maxAge: 65, abroad: true },
+    gates: { requiredPeople: ['mom', 'dad'], minAge: 20, maxAge: 65, abroad: true , people: { mom: { sameCountry: false }, dad: { sameCountry: false } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -3595,7 +3595,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_parents_visit_abroad',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'dad'], minAge: 22, maxAge: 65, abroad: true },
+    gates: { requiredPeople: ['mom', 'dad'], minAge: 22, maxAge: 65, abroad: true , people: { mom: { maxAge: 85, sameCountry: false }, dad: { maxAge: 85, sameCountry: false } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -3626,7 +3626,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_new_phone',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 20, maxAge: 60, minYear: 2005, wealth: ['middle', 'upper_middle', 'wealthy'] },
+    gates: { requiredPeople: ['mom'], minAge: 20, maxAge: 60, minYear: 2005, wealth: ['middle', 'upper_middle', 'wealthy'] , people: { mom: { minAge: 50 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -3691,7 +3691,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_neighbour_dispute',
     category: 'family',
-    gates: { requiredPeople: ['mom', 'dad'], minAge: 25, maxAge: 70, hasHome: true },
+    gates: { requiredPeople: ['mom', 'dad'], minAge: 25, maxAge: 70, hasHome: true , people: { mom: { sameCountry: true }, dad: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -3719,7 +3719,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_dad_lends_car',
     category: 'family',
-    gates: { requiredPeople: ['dad'], minAge: 18, maxAge: 35, hasCar: false },
+    gates: { requiredPeople: ['dad'], minAge: 18, maxAge: 35, hasCar: false , people: { dad: { maxAge: 80, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -3746,7 +3746,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_checkup',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 30, maxAge: 70 },
+    gates: { requiredPeople: ['mom'], minAge: 30, maxAge: 70 , people: { mom: { minAge: 50 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -3776,7 +3776,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_forgot_anniversary',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 20, maxAge: 75, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 20, maxAge: 75, relationship: ['married'] , people: { spouse: { minMarriedYears: 1, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -3804,7 +3804,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_anniversary_dinner',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 20, maxAge: 75, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 20, maxAge: 75, relationship: ['married'] , people: { spouse: { minMarriedYears: 1, sameCountry: true } } },
     repeatable: true, cooldownYears: 2,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -3863,7 +3863,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_baby_question',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 38, relationship: ['married'], hasChildren: false },
+    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 38, relationship: ['married'], hasChildren: false , people: { spouse: { minAge: 20, maxAge: 42, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -3891,7 +3891,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_baby_question_followup',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 38, relationship: ['married'], afterEvent: 'ev_marriage_baby_question', afterEventMinTurns: 12 },
+    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 38, relationship: ['married'], afterEvent: 'ev_marriage_baby_question', afterEventMinTurns: 12 , people: { spouse: { minAge: 20, maxAge: 42, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -3919,7 +3919,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_bigger_home',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 60, relationship: ['married'], hasHome: true },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 60, relationship: ['married'], hasHome: true , people: { spouse: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4085,7 +4085,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_inlaws_visit',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 70, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 70, relationship: ['married'] , people: { spouse: { maxAge: 60, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4112,7 +4112,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_mother_in_law_lovely',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 70, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 70, relationship: ['married'] , people: { spouse: { maxAge: 60, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4138,7 +4138,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_family_abroad',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 65, relationship: ['married'], abroad: true },
+    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 65, relationship: ['married'], abroad: true , people: { spouse: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4164,7 +4164,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_loses_job',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'] , people: { spouse: { minAge: 18, maxAge: 67, employed: true, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4197,7 +4197,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_promotion',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'] , people: { spouse: { minAge: 18, maxAge: 67, employed: true, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4398,7 +4398,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_house_both_names',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'], hasHome: true },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'], hasHome: true , people: { spouse: { minMarriedYears: 2, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4478,7 +4478,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_ill',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 75, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 75, relationship: ['married'] , people: { spouse: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4505,7 +4505,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_you_ill_spouse_cares',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 75, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 75, relationship: ['married'] , people: { spouse: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4532,7 +4532,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_work_party',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'], hasJob: true },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'], hasJob: true , people: { spouse: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4559,7 +4559,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_wedding_album',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 30, maxAge: 80, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 30, maxAge: 80, relationship: ['married'] , people: { spouse: { minMarriedYears: 5, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4586,7 +4586,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_first_meeting_memory',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 25, maxAge: 80, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 25, maxAge: 80, relationship: ['married'] , people: { spouse: { minMarriedYears: 2, sameCountry: true } } },
     repeatable: true, cooldownYears: 3,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -4613,7 +4613,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_renew_vows',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 40, maxAge: 80, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 40, maxAge: 80, relationship: ['married'] , people: { spouse: { minMarriedYears: 10, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4777,7 +4777,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_bad_day_meal',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 70, relationship: ['married'], hasJob: true },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 70, relationship: ['married'], hasJob: true , people: { spouse: { minAge: 18, maxAge: 67, employed: true, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4804,7 +4804,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_surprise_work',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'], hasJob: true },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'], hasJob: true , people: { spouse: { sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4886,7 +4886,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_asks_ex',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 60, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 60, relationship: ['married'] , people: { spouse: { minAge: 22, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4913,7 +4913,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_ex_contacts',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 60, relationship: ['married'], minYear: 2000 },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 60, relationship: ['married'], minYear: 2000 , people: { spouse: { minAge: 22, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4939,7 +4939,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_honeymoon_memory',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 25, maxAge: 80, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 25, maxAge: 80, relationship: ['married'] , people: { spouse: { minMarriedYears: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4965,7 +4965,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_adoption',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 26, maxAge: 45, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 26, maxAge: 45, relationship: ['married'] , people: { spouse: { minAge: 24, maxAge: 50, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -4992,7 +4992,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_parents_money',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'], wealth: ['middle', 'upper_middle', 'wealthy'] },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 65, relationship: ['married'], wealth: ['middle', 'upper_middle', 'wealthy'] , people: { spouse: { maxAge: 60, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -5020,7 +5020,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_study_again',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 25, maxAge: 42, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 25, maxAge: 42, relationship: ['married'] , people: { spouse: { minAge: 20, maxAge: 50, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -5047,7 +5047,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_driving',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 60, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse'], minAge: 24, maxAge: 60, relationship: ['married'] , people: { spouse: { minAge: 17, maxAge: 70, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -5075,7 +5075,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_spouse_flirt_friend',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse', 'friend'], minAge: 24, maxAge: 60, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse', 'friend'], minAge: 24, maxAge: 60, relationship: ['married'] , people: { spouse: { sameCountry: true }, friend: { minAge: 18, maxAge: 65, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
@@ -6328,7 +6328,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_asks_loan',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 65, wealth: ['middle', 'upper_middle', 'wealthy'] },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 65, wealth: ['middle', 'upper_middle', 'wealthy'] , people: { friend: { minAge: 18, maxAge: 75 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -6383,7 +6383,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_best_man',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 18, maxAge: 55 },
+    gates: { requiredPeople: ['friend'], minAge: 18, maxAge: 55 , people: { friend: { minAge: 18, maxAge: 65, sameCountry: true, maritalNotIn: ['married'] } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -6412,7 +6412,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_wedding_invite',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60 },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60 , people: { friend: { minAge: 18, maxAge: 65, maritalNotIn: ['married'] } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -6441,7 +6441,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_engaged_first',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 55 },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 55 , people: { friend: { minAge: 18, maxAge: 60, maritalNotIn: ['married', 'engaged'] } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -6467,7 +6467,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_loses_job_depressed',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 22, maxAge: 60 },
+    gates: { requiredPeople: ['friend'], minAge: 22, maxAge: 60 , people: { friend: { minAge: 18, maxAge: 67, employed: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -6499,7 +6499,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_dream_job',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 22, maxAge: 60 },
+    gates: { requiredPeople: ['friend'], minAge: 22, maxAge: 60 , people: { friend: { minAge: 18, maxAge: 65 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -6526,7 +6526,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_moves_abroad',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60 },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60 , people: { friend: { minAge: 18, maxAge: 65 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -6580,7 +6580,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_job_referral',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 22, maxAge: 60, hasJob: true },
+    gates: { requiredPeople: ['friend'], minAge: 22, maxAge: 60, hasJob: true , people: { friend: { minAge: 18, maxAge: 65 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -6614,7 +6614,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
        settlement ledger, same disclosed reuse as the uncle's shop. */
     id: 'ev_friend_business_invest',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] },
+    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] , people: { friend: { minAge: 18, maxAge: 65, employed: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -6885,7 +6885,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_stay_over',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60, hasHome: true },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60, hasHome: true , people: { friend: { minAge: 16, maxAge: 80, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -6912,7 +6912,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_borrow_car',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60, hasCar: true },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60, hasCar: true , people: { friend: { minAge: 18, maxAge: 75, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -6971,7 +6971,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_car_breaks',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60 },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60 , people: { friend: { minAge: 18, maxAge: 75, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7091,7 +7091,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_divorce_secret',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 65 },
+    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 65 , people: { friend: { minAge: 20, maxAge: 70, maritalIn: ['married'] } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7118,7 +7118,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_keeps_secret',
     category: 'friends',
-    gates: { requiredPeople: ['spouse', 'friend'], minAge: 20, maxAge: 65 },
+    gates: { requiredPeople: ['spouse', 'friend'], minAge: 20, maxAge: 65 , people: { spouse: { sameCountry: true }, friend: { minAge: 18, maxAge: 75, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7205,7 +7205,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_childhood_visit',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 65 },
+    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 65 , people: { friend: { withinYearsOfPlayer: 8, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a childhood friend');
@@ -7232,7 +7232,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_help_moving',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 55 },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 55 , people: { friend: { minAge: 16, maxAge: 80, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7260,7 +7260,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_parent_dies',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 65 },
+    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 65 , people: { friend: { maxAge: 70 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7292,7 +7292,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_becomes_parent',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 60 },
+    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 60 , people: { friend: { minAge: 18, maxAge: 50 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7320,7 +7320,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_godparent',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 60 },
+    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 60 , people: { friend: { minAge: 20, maxAge: 55, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7347,7 +7347,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_business_fails',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 28, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] },
+    gates: { requiredPeople: ['friend'], minAge: 28, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] , people: { friend: { minAge: 20, maxAge: 70 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7385,7 +7385,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
        there — no invented receivables (disclosed). */
     id: 'ev_friend_borrows_disappears',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] , people: { friend: { minAge: 18, maxAge: 75 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7487,7 +7487,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_introduces_someone',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 40, relationship: ['single'] },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 40, relationship: ['single'] , people: { friend: { minAge: 18, maxAge: 60, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7514,7 +7514,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_new_restaurant',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 65 },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 65 , people: { friend: { minAge: 16, maxAge: 80, sameCountry: true } } },
     repeatable: true, cooldownYears: 2,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -7543,7 +7543,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_join_gym',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 55 },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 55 , people: { friend: { minAge: 16, maxAge: 70, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7600,7 +7600,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_airport_lift',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 65, hasCar: true },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 65, hasCar: true , people: { friend: { minAge: 16, maxAge: 80, sameCountry: true } } },
     repeatable: true, cooldownYears: 2,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -7701,7 +7701,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_dad_health_followup_l2',
     category: 'family',
-    gates: { requiredPeople: ['dad'], minAge: 25, afterEvent: 'ev_family_dad_health_followup', afterEventMinTurns: 12 },
+    gates: { requiredPeople: ['dad'], minAge: 25, afterEvent: 'ev_family_dad_health_followup', afterEventMinTurns: 12 , people: { dad: { minAge: 45 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dadName = nm(p.dad, 'your father');
@@ -7734,7 +7734,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_wedding_l2',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 18, afterEvent: 'ev_family_sib_wedding', afterEventMinTurns: 12 },
+    gates: { requiredPeople: ['sib'], minAge: 18, afterEvent: 'ev_family_sib_wedding', afterEventMinTurns: 12 , people: { sib: { minAge: 19, maxAge: 65, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -7768,7 +7768,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_mom_recovery_l2',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 25, afterEvent: 'ev_family_mom_recovery', afterEventMinTurns: 6 },
+    gates: { requiredPeople: ['mom'], minAge: 25, afterEvent: 'ev_family_mom_recovery', afterEventMinTurns: 6 , people: { mom: { minAge: 45 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const momName = nm(p.mom, 'your mother');
@@ -7836,7 +7836,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_baby_question_followup_l2',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 38, relationship: ['married'], afterEvent: 'ev_marriage_baby_question_followup', afterEventMinTurns: 6 },
+    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 38, relationship: ['married'], afterEvent: 'ev_marriage_baby_question_followup', afterEventMinTurns: 6 , people: { spouse: { minAge: 20, maxAge: 42, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your partner');

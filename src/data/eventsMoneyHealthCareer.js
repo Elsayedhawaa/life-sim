@@ -492,7 +492,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_sibling_loan',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['sib'],"minAge": 20, "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['sib'],"minAge": 20, "wealth": ["poor", "middle"], people: { sib: { minAge: 18, maxAge: 75 } } },
     build: (S, ctx) => {
       const p=ctx.sib;if(!p?.alive)return null;
       if((S.money.personalReceivables||[]).some(l=>l.personId===p.id&&l.status==='open'))return null;
@@ -504,7 +504,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_parent_medicine',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'dad'],"minAge": 20, "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['mom', 'dad'],"minAge": 20, "wealth": ["poor", "middle"], people: { mom: { minAge: 55 } } },
     build: (S, ctx) => {
       const mom=ctx.mom;if(!mom?.alive)return null;
       const full=Math.round(eraUsdCost(450, S.country, S.year)),half=Math.max(1,Math.floor(full/2));
@@ -517,7 +517,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_friend_loan',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 18, "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['friend'],"minAge": 18, "wealth": ["poor", "middle"], people: { friend: { minAge: 18, maxAge: 75 } } },
     build: (S, ctx) => {
       const p=ctx.friend;if(!p?.alive)return null;
       if((S.money.personalReceivables||[]).some(l=>l.personId===p.id&&l.status==='open'))return null;
@@ -3811,7 +3811,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_parent_falls',
     category: 'health',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'dad'],"minAge": 30},
+    gates: { requiredPeople: ['mom', 'dad'],"minAge": 30, people: { dad: { minAge: 60 } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3861,7 +3861,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_spouse_sick',
     category: 'health',
     repeatable: false,
-    gates: { requiredPeople: ['spouse'],"minAge": 26, "relationship": ["married"]},
+    gates: { requiredPeople: ['spouse'],"minAge": 26, "relationship": ["married"], people: { spouse: { sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4904,7 +4904,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_pregnancy_check',
     category: 'health',
     repeatable: false,
-    gates: { requiredPeople: ['spouse'],"minAge": 22, "maxAge": 42, "gender": ["f"], "relationship": ["married"]},
+    gates: { requiredPeople: ['spouse'],"minAge": 22, "maxAge": 42, "gender": ["f"], "relationship": ["married"], people: { spouse: { minAge: 18, maxAge: 60, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -7268,7 +7268,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_career_work_friendship',
     category: 'career',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 20, "hasJob": true},
+    gates: { requiredPeople: ['friend'],"minAge": 20, "hasJob": true, people: { friend: { minAge: 18, maxAge: 67, employed: true, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -7730,7 +7730,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_school_bully',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'dad'],"minAge": 8, "maxAge": 16, "education": ["inSchool"]},
+    gates: { requiredPeople: ['mom', 'dad'],"minAge": 8, "maxAge": 16, "education": ["inSchool"], people: { mom: { sameCountry: true }, dad: { sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -7790,7 +7790,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'school',
     repeatable: true,
     cooldownYears: 2,
-    gates: { requiredPeople: ['friend'],"minAge": 8, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['friend'],"minAge": 8, "maxAge": 17, "education": ["inSchool"], people: { friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -8034,7 +8034,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_school_trip',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 8, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['friend'],"minAge": 8, "maxAge": 17, "education": ["inSchool"], people: { friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -8130,7 +8130,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_school_club_join',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 10, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['friend'],"minAge": 10, "maxAge": 17, "education": ["inSchool"], people: { friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -8187,7 +8187,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'school',
     repeatable: true,
     cooldownYears: 3,
-    gates: { requiredPeople: ['friend'],"minAge": 12, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['friend'],"minAge": 12, "maxAge": 17, "education": ["inSchool"], people: { friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -8235,7 +8235,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'school',
     repeatable: true,
     cooldownYears: 2,
-    gates: { requiredPeople: ['mom'],"minAge": 10, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['mom'],"minAge": 10, "maxAge": 17, "education": ["inSchool"], people: { mom: { sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -8282,7 +8282,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_school_lost_book',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'friend'],"minAge": 7, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['mom', 'friend'],"minAge": 7, "maxAge": 17, "education": ["inSchool"], people: { mom: { sameCountry: true }, friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -8330,7 +8330,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_school_new_uniform',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['mom'],"minAge": 7, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['mom'],"minAge": 7, "maxAge": 17, "education": ["inSchool"], people: { mom: { sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -8380,7 +8380,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_school_fees_rise',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'dad'],"minAge": 7, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['mom', 'dad'],"minAge": 7, "maxAge": 17, "education": ["inSchool"], people: { mom: { sameCountry: true }, dad: { sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -8479,7 +8479,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'school',
     repeatable: true,
     cooldownYears: 2,
-    gates: { requiredPeople: ['mom'],"minAge": 10, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['mom'],"minAge": 10, "maxAge": 17, "education": ["inSchool"], people: { mom: { sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -8526,7 +8526,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_school_grade_rise',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'friend'],"minAge": 10, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['mom', 'friend'],"minAge": 10, "maxAge": 17, "education": ["inSchool"], people: { mom: { sameCountry: true }, friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -8624,7 +8624,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_school_art_competition',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 8, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['friend'],"minAge": 8, "maxAge": 17, "education": ["inSchool"], people: { friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -8879,7 +8879,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'school',
     repeatable: true,
     cooldownYears: 3,
-    gates: { requiredPeople: ['friend'],"minAge": 8, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['friend'],"minAge": 8, "maxAge": 17, "education": ["inSchool"], people: { friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -9022,7 +9022,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_school_library_discovery',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 8, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['friend'],"minAge": 8, "maxAge": 17, "education": ["inSchool"], people: { friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -9165,7 +9165,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_school_graduation_party',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 17, "maxAge": 18, "education": ["inSchool"]},
+    gates: { requiredPeople: ['friend'],"minAge": 17, "maxAge": 18, "education": ["inSchool"], people: { friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -9211,7 +9211,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_school_headteacher_call',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'dad'],"minAge": 8, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['mom', 'dad'],"minAge": 8, "maxAge": 17, "education": ["inSchool"], people: { mom: { sameCountry: true }, dad: { sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -9309,7 +9309,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'school',
     repeatable: true,
     cooldownYears: 3,
-    gates: { requiredPeople: ['mom', 'friend'],"minAge": 7, "maxAge": 15, "education": ["inSchool"]},
+    gates: { requiredPeople: ['mom', 'friend'],"minAge": 7, "maxAge": 15, "education": ["inSchool"], people: { mom: { sameCountry: true }, friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -9357,7 +9357,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'school',
     repeatable: true,
     cooldownYears: 3,
-    gates: { requiredPeople: ['friend'],"minAge": 7, "maxAge": 17, "education": ["inSchool"]},
+    gates: { requiredPeople: ['friend'],"minAge": 7, "maxAge": 17, "education": ["inSchool"], people: { friend: { withinYearsOfPlayer: 3, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -9404,7 +9404,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_uni_first_lecture',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 26, "education": ["inUni"]},
+    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 26, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -9452,7 +9452,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'school',
     repeatable: true,
     cooldownYears: 2,
-    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 26, "education": ["inUni"]},
+    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 26, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -9502,7 +9502,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'school',
     repeatable: true,
     cooldownYears: 1,
-    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 26, "education": ["inUni"]},
+    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 26, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -9908,7 +9908,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_uni_club_society',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 26, "education": ["inUni"]},
+    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 26, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -10066,7 +10066,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'school',
     repeatable: true,
     cooldownYears: 2,
-    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 25, "education": ["inUni"]},
+    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 25, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -10358,7 +10358,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_uni_mental_health',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 26, "education": ["inUni"]},
+    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 26, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -10654,7 +10654,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_uni_dorm_flood',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 25, "education": ["inUni"]},
+    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 25, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -10702,7 +10702,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_uni_sports_team',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 25, "education": ["inUni"]},
+    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 25, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -11038,7 +11038,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_gulf_compound_life',
     category: 'life',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 24, "abroad": true, "countries": ["sau", "uae"]},
+    gates: { requiredPeople: ['friend'],"minAge": 24, "abroad": true, "countries": ["sau", "uae"], people: { friend: { minAge: 18, maxAge: 65, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -11150,7 +11150,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_gulf_friend_deported',
     category: 'life',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 26, "abroad": true, "countries": ["sau", "uae"]},
+    gates: { requiredPeople: ['friend'],"minAge": 26, "abroad": true, "countries": ["sau", "uae"], people: { friend: { minAge: 18, maxAge: 65, sameCountry: true } } },
     build:(S,ctx)=>{
       const friend=ctx.friend;if(!friend?.alive)return null;const amount=eraUsdCost(2000, S.country, S.year);
       return{key:'ev_gulf_friend_deported',category:'life',title:'Support a Friend Abroad',text:`${friend.firstName} could use ${formatMoney(amount,S.country)}. Giving transfers your cash to their recorded savings in ${countryNameInSentence(friend.residenceCountry||S.country)}. No deportation or relocation is claimed without a legal record.`,choices:[{label:`Give ${formatMoney(amount,S.country)}`,effect:st=>givePersonalMoney(st,friend.id,amount)},{label:'Keep your cash',effect:st=>{}}]};
@@ -11160,7 +11160,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_gulf_newcomer_help',
     category: 'life',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 28, "abroad": true},
+    gates: { requiredPeople: ['friend'],"minAge": 28, "abroad": true, people: { friend: { minAge: 18, maxAge: 65, sameCountry: true } } },
     build:(S,ctx)=>{
       const friend=ctx.friend;if(!friend?.alive)return null;const amount=eraUsdCost(2500, S.country, S.year);
       return{key:'ev_gulf_newcomer_help',category:'life',title:'Help a Friend Settle In',text:`${friend.firstName} needs ${formatMoney(amount,S.country)}. A loan transfers your cash to their savings, records principal and is due next month. Repayment depends on their actual funds. No job or immigration status is invented.`,choices:[{label:`Lend ${formatMoney(amount,S.country)} for one month`,effect:st=>lendPersonalMoney(st,friend.id,amount)},{label:`Give ${formatMoney(amount,S.country)} without repayment`,effect:st=>givePersonalMoney(st,friend.id,amount)},{label:'Keep your cash',effect:st=>{}}]};
@@ -11272,7 +11272,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_back_mother_promise',
     category: 'life',
     repeatable: false,
-    gates: { requiredPeople: ['mom'],"minAge": 24, "afterEvent": "ev_money_parent_medicine", "afterEventMinTurns": 6},
+    gates: { requiredPeople: ['mom'],"minAge": 24, "afterEvent": "ev_money_parent_medicine", "afterEventMinTurns": 6, people: { mom: { minAge: 55 } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -11849,7 +11849,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_back_mother_promise_l2',
     category: 'life',
     repeatable: false,
-    gates: { requiredPeople: ['mom'],"minAge": 24, "afterEvent": "ev_back_mother_promise", "afterEventMinTurns": 6},
+    gates: { requiredPeople: ['mom'],"minAge": 24, "afterEvent": "ev_back_mother_promise", "afterEventMinTurns": 6, people: { mom: { minAge: 55 } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const A = eraUsdCost(700, S.country, S.year);
