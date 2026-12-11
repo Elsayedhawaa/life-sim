@@ -7,6 +7,7 @@ import {eraLocalCost,convertCurrency} from '../data/economy.js';
 import {STUDY_ABROAD_PIPELINES} from '../data/visasAndMarriage.js';
 import {uniSupportsMajor,tansikCutoffFor} from './careerEducationEngine.js';
 import {familyEducationFunds} from './educationFunding.js';
+import {overseasAwardFor,overseasAwardDesk,awardPeriodLabel} from './scholarshipAwards.js';
 import {hasFortune,fortuneEducationRoom} from './familyFortune.js';
 export const ABROAD_LEVELS=[{id:'bachelor',label:'Bachelor'},{id:'masters',label:"Master's"},{id:'phd',label:'PhD'}];
 export const ABROAD_SUBJECTS=['cs','engineering','business','psychology','law','media','architecture','education'];
@@ -38,9 +39,9 @@ export function studyAbroadQuote(S,dest,opts={}){
  const citizen=!!S.legal?.citizenships?.includes(dest);
  const annualDest=citizen&&uni?annualUniversityBudget({...S,country:dest},uni,majorId):uni?annualInternationalBudget(S,uni,majorId):0;
  const livingDest=Math.round(convertCurrency(eraLocalCost(livingUsd[dest]||12000,'usa',S.year),'usa',dest,S.year));
- const award=S.education.studyAwards?.[studyAwardKey(S,dest,level)];
- const scholarshipPct=funding==='scholarship'&&award?.awarded?1:0;
- if(!reason&&funding==='scholarship'&&!scholarshipPct)reason='Win the overseas tuition award for this country and level first.';
+ const award=overseasAwardFor(S,dest,level);
+ const scholarshipPct=funding==='scholarship'&&award?1:0;
+ if(!reason&&funding==='scholarship'&&!scholarshipPct){const desk=overseasAwardDesk(S,dest,level);reason=desk?.status==='expired'?`Your overseas tuition award for this country and level expired unused: it had to be taken up by ${awardPeriodLabel(desk.deadlinePeriod)}. Apply again.`:'Win the overseas tuition award for this country and level first.';}
  const tuitionDest=Math.round(annualDest*(1-scholarshipPct)*(level==='bachelor'?1:years));
  // Maintenance is escrow only where this game models a blocked account.
  const blockedDest=!citizen&&pipe?.blockedAccountKind?livingDest:0;

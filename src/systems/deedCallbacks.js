@@ -18,16 +18,18 @@ export function buildDeedCallbacks(S) {
   const out = [];
   if (!S) return out;
 
-  /* 1. Scholarship won: education.scholarships awarded entry (id, year).
+  /* 1. Scholarship won and taken up: education.scholarships entry still
+     held ('awarded') or spent on enrolment ('used'). An award that
+     expired unused is not called back — there are no grades to mention.
      Sounds like the existing office card; names the actual scholarship.
      Skipped if that card already fired, so the deed is not called back twice. */
-  const award = (S.education?.scholarships || []).find(a => a && a.status === 'awarded' && a.year);
+  const award = (S.education?.scholarships || []).find(a => a && (a.status === 'awarded' || a.status === 'used') && a.year);
   const awardName = award && SCHOLARSHIPS.find(x => x.id === award.id)?.name;
   /* THE OFFICE THAT WRITES IS THE ONE THAT FUNDED IT, FROM THE RECORD. The name comes off the
      scholarship row this life actually won, never a hardcoded one; a record with no name to
      reduce to does not fire at all. Silence beats a generic office. Parent ruling, 10 Dec 2026. */
   const foundationName = awardName ? String(awardName).replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+Scholarship$/i, '').trim() : '';
-  if (foundationName && monthsSince(S, award.year, 1) >= 12
+  if (foundationName && (award.awardedPeriod ? (S.year * 12 + (S.month || 1)) - award.awardedPeriod >= 12 : monthsSince(S, award.year, 1) >= 12)
       && !((S.sceneCounts || {})['ev_back_uni_scholarship_later'] >= 1)) {
     out.push(['cb_scholarship', () => scene('cb_scholarship',
       'A Year After the Award',

@@ -64,6 +64,7 @@ import {hasCurrentLanguage} from '../data/languageQualifications.js';
 import {ABROAD_LEVELS,ABROAD_SUBJECTS,abroadUniversities,studyAbroadQuote} from '../systems/studyAbroadPlanning.js';
 import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget,outdoorAreaSummary} from '../data/propertyAreas.js';
 import {familyCoversUniversity,childSchoolQuote,childCourseQuote} from '../systems/educationFunding.js';
+import {awardPeriodLabel,heldNamedAward,overseasAwardDesk} from '../systems/scholarshipAwards.js';
 import {annualUniversityBudget,universityBudgetRange} from '../data/universityCosts.js';
 import {degreeProgramFor,programsForCountry} from '../data/degreePrograms.js';
 import {universitySectorLabel} from '../data/institutions.js';
@@ -3093,18 +3094,25 @@ export function renderEducationTabHtml(S, uiState = {}) {
      above the list instead of on every unaffordable row. */
   const affordPaths = (unis.map(u => universityAffordability(S, u)).find(a => a.paths.length) || { paths: [] }).paths;
 
+  const heldAward = heldNamedAward(S);
   const scholarshipRows = SCHOLARSHIPS.filter(sch=>(edu.degrees.length?sch.level!=='undergrad':sch.level!=='postgrad')&&(sch.country===S.country||sch.country==='eu')).map(sch => {
-    const app = (edu.scholarships || []).find(a => a.id === sch.id&&(a.status==='awarded'||a.year===S.year));
+    const rows = (edu.scholarships || []).filter(a => a.id === sch.id);
+    const latest = rows[rows.length - 1] || null;
+    const heldHere = heldAward?.usable && heldAward.held.schId === sch.id;
+    const heldElsewhere = heldAward?.usable && !heldHere;
+    const thisYear = latest && latest.year === S.year ? latest : null;
     const lock = scholarshipLockReason(S, sch);
     const bars = [`GPA ${sch.requiresGPA} (about ${sch.minScore}%)`, sch.requiresIELTS ? `IELTS ${sch.requiresIELTS}` : null, sch.requiresGerman ? 'German B1+' : null, sch.requiresFrench ? 'French B1+' : null, sch.requiresWork ? `${sch.requiresWork} yrs work` : null, sch.requiresLeadership ? 'Leadership' : null, sch.level === 'postgrad' ? 'Needs a degree' : sch.level === 'undergrad' ? 'Before first degree' : 'Any stage'].filter(Boolean).join(' · ');
+    const outcome = latest?.status === 'expired' ? `Expired unused${latest.deadlinePeriod ? ` (had to be taken up by ${awardPeriodLabel(latest.deadlinePeriod)})` : ''}.` : latest?.status === 'used' ? `Used (${latest.year}).` : '';
     return `
       <div class="item-row">
         <div class="item-row-main">
           <strong>${esc(scholarshipName(sch, S.year))}${sch.modelled ? ' <span class="muted">(bars estimated)</span>' : ''}</strong>
           <span>${esc(sch.desc)}</span>
           <span class="muted">Needs: ${esc(bars)} · Success rate: ${Math.round(sch.acceptanceRate * 100)}%</span>
+          ${outcome && !heldHere ? `<span class="muted">${esc(outcome)}</span>` : ''}
         </div>
-        ${app ? `<span class="hud-pill">${app.status === 'awarded' ? '✓ Awarded' : 'Turned down'} (${app.year})</span>` : lock ? `<span class="hud-pill">${esc(lock)}</span>` : `<button class="btn btn-sm btn-primary" data-action="apply-scholarship" data-id="${sch.id}">Apply</button>`}
+        ${heldHere ? `<span class="hud-pill">Awarded${heldAward.deadlinePeriod ? ` · use by ${esc(awardPeriodLabel(heldAward.deadlinePeriod))}` : ''}</span>` : thisYear ? `<span class="hud-pill">${thisYear.status === 'used' ? 'Used' : thisYear.status === 'expired' ? 'Expired' : 'Turned down'} (${thisYear.year})</span>` : heldElsewhere ? `<span class="hud-pill">Use your ${esc(heldAward.sch ? scholarshipName(heldAward.sch, S.year) : 'held award')} first${heldAward.deadlinePeriod ? ` (by ${esc(awardPeriodLabel(heldAward.deadlinePeriod))})` : ''}</span>` : lock ? `<span class="hud-pill">${esc(lock)}</span>` : `<button class="btn btn-sm btn-primary" data-action="apply-scholarship" data-id="${sch.id}">Apply</button>`}
       </div>
     `;
   }).join('');
@@ -4248,12 +4256,12 @@ export function renderDeedBoxHtml(S) {
          sp.bedrooms ? `${sp.bedrooms} bedrooms` : '',
          sp.bathrooms ? `${sp.bathrooms} bathrooms` : '',
          SPEC_FINISH_LABELS[sp.finishId] || '',
-         (CONTRACTORS.find(c => c.id === sp.contractorId) || {}).label || ''].filter(Boolean).join(' \u00b7 ')
+         (CONTRACTORS.find(c => c.id === sp.contractorId) || {}).label || ''].filter(Boolean).join(' · ')
       : '';
     /* a house he designed reads as a house: the size, the floors, the rooms, the finish and the builder, not a room count */
     const specs = (sp && spLine)
-      ? [pr.areaM2 ? `${pr.areaM2} m\u00b2` : '', spLine].filter(Boolean).join(' \u00b7 ')
-      : [pr.rooms ? `${pr.rooms} rooms` : '', pr.areaM2 ? `${pr.areaM2} m\u00b2` : ''].filter(Boolean).join(' \u00b7 ');
+      ? [pr.areaM2 ? `${pr.areaM2} m\u00b2` : '', spLine].filter(Boolean).join(' · ')
+      : [pr.rooms ? `${pr.rooms} rooms` : '', pr.areaM2 ? `${pr.areaM2} m\u00b2` : ''].filter(Boolean).join(' · ');
     const isHome = S.housing.mode === 'owned' && S.housing.currentHomeId === pr.id;
     return `
       <figure class="db-deed">
@@ -4263,7 +4271,7 @@ export function renderDeedBoxHtml(S) {
           ${place ? `<span class="db-place">${esc(place)}</span>` : ''}
           ${specs ? `<span class="db-specs">${esc(specs)}</span>` : ''}
           ${line ? `<span class="db-line">${esc(line)}</span>` : ''}
-          <span class="db-meta">${[year ? String(year) : '', isHome ? 'Home' : ''].filter(Boolean).map(esc).join(' \u00b7 ')}</span>
+          <span class="db-meta">${[year ? String(year) : '', isHome ? 'Home' : ''].filter(Boolean).map(esc).join(' · ')}</span>
         </figcaption>
       </figure>`;
   }).join('');
@@ -7856,6 +7864,8 @@ function renderStudyAbroadHtml(S,uiState){
  const unis=abroadUniversities(S,dest),uniId=unis.some(u=>u.id===uiState.studyUni)?uiState.studyUni:unis[0]?.id;
  const level=uiState.studyLevel||'bachelor',majorId=uiState.studyMajor||'cs',funding=uiState.studyFunding||'self';
  const q=studyAbroadQuote(S,dest,{uniId,level,majorId,funding});
+ const awardDesk=overseasAwardDesk(S,dest,level);
+ const awardLine=!awardDesk?'':awardDesk.status==='awarded'?`Tuition award held for this country and level: take it up by ${awardPeriodLabel(awardDesk.deadlinePeriod)} or it expires.`:awardDesk.status==='expired'?`Tuition award for this country and level expired unused (had to be taken up by ${awardPeriodLabel(awardDesk.deadlinePeriod)}). Apply again.`:awardDesk.status==='used'?'Tuition award for this country and level already used.':'';
  const field=(title,key,value,options)=>`<label style="display:grid;gap:5px;font-size:.84rem">${title}<select class="filter-select" data-filter="${key}" style="width:100%;max-width:100%">${options.map(o=>`<option value="${esc(o.id)}" ${o.id===value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
  return `<div class="card"><h3>Study abroad</h3><p class="muted"><span title="Estimated tuition and permit rules; no guaranteed admission or residency." aria-label="Information">ⓘ</span></p>
  <div style="display:grid;gap:10px;margin:14px 0">
@@ -7871,7 +7881,7 @@ function renderStudyAbroadHtml(S,uiState){
  ${!q.ok?`<p class="text-bad">${esc(q.reason)}</p>`:''}
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-action="apply-study-abroad" data-dest="${dest}" data-uni="${uniId||''}" data-major="${majorId}" data-level="${level}" data-funding="${funding}" ${q.ok?'':'disabled'}>Fund & relocate to study</button>${q.ok?'':lockReason(q.reason)}
  <button class="btn btn-sm" data-action="apply-overseas-scholarship" data-dest="${dest}" data-level="${level}">Apply for tuition award</button></div>
- <p>Tuition award · Score 85+ · Smarts 75+ · English</p></div>`;
+ <p>Tuition award · Score 85+ · Smarts 75+ · English</p>${awardLine?`<p class="muted">${esc(awardLine)}</p>`:''}</div>`;
 }
 
 function renderGlobalMigrationSubtabHtml(S,uiState={}) {

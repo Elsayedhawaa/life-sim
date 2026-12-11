@@ -8,6 +8,7 @@ import { discretionaryLock } from './discretionary.js';
 import {restoreCourtshipScene,courtshipSceneCurrent} from '../systems/courtshipLife.js';
 import{restoreAgingSignScene}from'../systems/mortalityModel.js';
 import{restoreScholarshipEndedScene}from'../systems/educationFunding.js';
+import{syncScholarshipAwardExpiry}from'../systems/scholarshipAwards.js';
 import{restoreBusinessFateScene}from'../systems/businessFate.js';
 import { migrateBusinesses, restoreBusinessMoveScene } from '../systems/businessEngine.js';
 import { repairForSaleListingPremises } from '../systems/businessAcquisitions.js';
@@ -662,6 +663,7 @@ export function advanceSingleTurn(S) {
     redenominateTurkishLiraAt2005(S, prevYearChild); /* Law 5083: six zeros drop on crossing into 2005 */
     ageAllPeople(S);
     syncPrescriptionLapses(S); /* a one-month course filled last year is recorded lapsed before the health tick reads managed */
+    syncScholarshipAwardExpiry(S); /* an award past its deadline expires on this turn, with its journal line */
 
     emitHistoricalHeadlineIfAny(S);
     /* v2.15 W4 — a world event whose date range covers this year fires
@@ -720,6 +722,7 @@ export function advanceSingleTurn(S) {
     /* Birth-month ageing (one site — see ageAllPeople above) */
     ageAllPeople(S);
     syncPrescriptionLapses(S); /* last month's course lapses on this turn, before any yearly health tick reads managed */
+    syncScholarshipAwardExpiry(S); /* an award past its deadline expires on this turn, with its journal line */
 
     if (crossedNewYear) {
       emitHistoricalHeadlineIfAny(S);

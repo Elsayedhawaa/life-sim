@@ -4,6 +4,7 @@ import {endTenancy} from './propertyLandlord.js';
 import{recordCivilLoss}from './civilClaims.js';
 import {studyAbroadQuote,studyAwardKey,abroadLanguageReady} from './studyAbroadPlanning.js';
 import {chargeFamilyEducation} from './educationFunding.js';
+import {awardStamp,awardPeriodLabel,markOverseasAwardUsed,overseasAwardFor,syncScholarshipAwardExpiry} from './scholarshipAwards.js';
 /* ============================================================================
    World Life 2.0 — Passports, Visas, Study Abroad, Gulf Kafala & Migration
    Enforces passport validity, military travel clearance, debt travel bans,
@@ -621,11 +622,15 @@ export function applyOverseasScholarship(S,dest,level='bachelor'){
   if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'A master’s credential is required.'};
   if(!abroadLanguageReady(S))return {ok:false,msg:'A recorded English qualification is required.'};
   if((S.education.highSchoolScore??0)<85||S.player.vitals.smarts<75)return {ok:false,msg:'Award requires85+secondary marks and75+smarts.'};
+  syncScholarshipAwardExpiry(S);
+  const heldAward=overseasAwardFor(S,dest,level);
+  if(heldAward)return {ok:false,msg:`You already hold the overseas tuition award for this country and level, to be taken up by ${awardPeriodLabel(heldAward.deadlinePeriod)}. Use it before applying again.`};
   const key=studyAwardKey(S,dest,level);S.education.studyAwards??={};
   if(S.education.studyAwards[key])return {ok:false,msg:'Already reviewed this country/level award this year.'};
-  const awarded=chance(S,.35);S.education.studyAwards[key]={awarded,year:S.year,dest,level};
-  recordJournal(S,`Overseas tuition award (${dest}, ${level}): ${awarded?'awarded':'not awarded'}. Living costs and travel are not covered.`,'education');
-  return {ok:awarded,msg:awarded?'Full tuition award won for this destination and level this year. Travel and living costs remain yours.':'Not awarded. You can try again next year or fund the course yourself.'};
+  const awarded=chance(S,.35);const stamp=awardStamp(S);
+  S.education.studyAwards[key]={awarded,year:S.year,dest,level,...(awarded?stamp:{status:'rejected',awardedPeriod:stamp.awardedPeriod})};
+  recordJournal(S,`Overseas tuition award (${dest}, ${level}): ${awarded?`awarded, to be taken up by ${awardPeriodLabel(stamp.deadlinePeriod)} or it expires`:'not awarded'}. Living costs and travel are not covered.`,'education');
+  return {ok:awarded,msg:awarded?`Full tuition award won for this destination and level. Take it up by ${awardPeriodLabel(stamp.deadlinePeriod)} or it expires. Travel and living costs remain yours.`:'Not awarded. You can try again next year or fund the course yourself.'};
 }
 function finishStudyAbroad(S,q){
   // Keep pre-upgrade saved business-deferred undergraduate moves recoverable.
@@ -649,6 +654,7 @@ function finishStudyAbroad(S,q){
   recordJournal(S,`Started overseas ${q.level} study at ${q.uniName}. International tuition funded via ${q.funding}; no living stipend. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
 }
 export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
+  syncScholarshipAwardExpiry(S);
   const q=studyAbroadQuote(S,destCountry,{...opts,majorId});
   if(!q.ok)return {ok:false,msg:q.reason};
   const border=checkCanCrossBorder(S);if(!border.ok)return {ok:false,msg:border.reason};
@@ -662,6 +668,9 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
   const after={kind:'study',...q,uniId:q.uni.id,uniName:q.uni.name};delete after.uni;
   const months=q.years*12+3,expiry=S.year*12+S.month-1+months;
   const moved=executeCountryRelocation(S,destCountry,{kind:q.citizen?'citizen':'student_visa',permitName:q.citizen?'Citizenship · no student visa':q.visaName,sponsorName:q.uni.name,expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,familySponsored:false},householdMovePolicy('study'),{after});
+  /* The award is spent on this move, deferred or not: it cannot pay for
+     a second one while the first is still being resolved. */
+  if(q.funding==='scholarship')markOverseasAwardUsed(S,destCountry,q.level);
   if(moved?.deferred)return {ok:true,deferred:true,msg:'Student route accepted. Resolve your business move before departure; tuition and relocation funds are reserved.'};
   finishStudyAbroad(S,after);
   return {ok:true,msg:`Moved to ${countryNameInSentence(destCountry)} for ${q.level} study. Tuition paid ${q.level==='bachelor'?'for12months':'for the full course'}; living costs continue monthly. This is simplified, not a real visa decision.`};

@@ -24,6 +24,7 @@ import {canonicalUniversityId,universitySectorLabel} from '../data/institutions.
 
 import { presentAbroadDestinations, studyAbroadOpen, restoreAbroadDecision } from './studyAbroadScenes.js';
 import { familyCoversUniversity,chargeFamilyEducation } from './educationFunding.js';
+import { awardStamp, awardPeriodLabel, heldNamedAward, markNamedAwardUsed, namedAwardUsable, syncScholarshipAwardExpiry } from './scholarshipAwards.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
 import { isInJail } from './jail.js';
@@ -758,7 +759,7 @@ function cheapestPublicUniversity(S) {
 export function scholarshipPctOf(sch){return sch?.coverage==='full'?1:sch?.coverage==='partial'?0.5:0;}
 function playerHasFullScholarship(S, uni) {
   const edu = S.education;
-  if (!edu.awardedScholarship || !scholarshipPctOf(edu.awardedScholarship)) return null;
+  if (!edu.awardedScholarship || !scholarshipPctOf(edu.awardedScholarship) || !namedAwardUsable(S)) return null;
   const award=SCHOLARSHIPS.find(x=>x.id===edu.awardedScholarship.schId);if(award?.level==='postgrad')return null;
   if(award&&award.country!=='eu'&&award.country!==uni.country)return null;
   const req = edu.awardedScholarship.reqUni;
@@ -1045,8 +1046,15 @@ export function applyScholarship(S, schId) {
   const edu = ensureEduExtras(S);
   const sch = SCHOLARSHIPS.find(x => x.id === schId);
   if (!sch) return { ok: false, msg: 'That scholarship does not exist.' };
-  if (edu.scholarships.some(a => a.id === schId && a.status === 'awarded')) {
-    return { ok: false, msg: `You already hold the ${scholarshipName(sch, S.year)}.` };
+  /* An award past its deadline is expired on the record before anything
+     reads it, so it frees the slot and the journal says why. */
+  syncScholarshipAwardExpiry(S);
+  /* One held award at a time: winning a second used to overwrite the
+     first in silence. Use the one you hold, or let it expire. */
+  const held = heldNamedAward(S);
+  if (held?.usable) {
+    const heldName = held.sch ? scholarshipName(held.sch, S.year) : 'a scholarship';
+    return { ok: false, msg: `You already hold the ${heldName}${held.deadlinePeriod ? `, to be taken up by ${awardPeriodLabel(held.deadlinePeriod)}` : ''}. Use it before applying for another.` };
   }
   if (edu.scholarships.some(a => a.id === schId && a.year === S.year)) {
     return { ok: false, msg: `You already applied for the ${scholarshipName(sch, S.year)} this year.` };
@@ -1056,13 +1064,15 @@ export function applyScholarship(S, schId) {
   const lock = scholarshipLockReason(S, sch);
   if (lock) return { ok: false, msg: `The ${scholarshipName(sch, S.year)}: ${lock}.` };
   const won = chance(S, sch.acceptanceRate);
-  edu.scholarships.push({ id: schId, status: won ? 'awarded' : 'rejected', year: S.year });
+  const stamp = awardStamp(S);
+  edu.scholarships.push({ id: schId, status: won ? 'awarded' : 'rejected', year: S.year, country: sch.country, level: sch.level, coverage: sch.coverage, ...(won ? stamp : { awardedPeriod: stamp.awardedPeriod }) });
   if (won) {
-    edu.awardedScholarship = { schId, coverage: sch.coverage, reqUni: sch.reqUni || null };
-    if(edu.university&&sch.level!=='postgrad'&&playerHasFullScholarship(S,edu.university)){edu.university.fundingSource='scholarship';edu.university.scholarshipPct=scholarshipPctOf(sch);edu.awardedScholarship=null;}
+    edu.awardedScholarship = { schId, coverage: sch.coverage, reqUni: sch.reqUni || null, country: sch.country, level: sch.level, ...stamp };
+    const takenUpNow = !!(edu.university&&sch.level!=='postgrad'&&playerHasFullScholarship(S,edu.university));
+    if(takenUpNow){edu.university.fundingSource='scholarship';edu.university.scholarshipPct=scholarshipPctOf(sch);markNamedAwardUsed(S);}
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
-    recordJournal(S, `You WON the ${scholarshipName(sch, S.year)}.`, 'milestone');
-    return { ok: true, msg: `You won the ${scholarshipName(sch, S.year)}! ${sch.coverage==='partial'?'Half your tuition is covered.':'Full funding secured.'}` };
+    recordJournal(S, `You WON the ${scholarshipName(sch, S.year)}.${takenUpNow?` It now pays your tuition at ${edu.university.name}.`:` Take it up by ${awardPeriodLabel(stamp.deadlinePeriod)} or it expires.`}`, 'milestone');
+    return { ok: true, msg: `You won the ${scholarshipName(sch, S.year)}! ${sch.coverage==='partial'?'Half your tuition is covered.':'Full funding secured.'}${takenUpNow?'':` Take it up by ${awardPeriodLabel(stamp.deadlinePeriod)} or it expires.`}` };
   }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness - 2);
   recordJournal(S, `Your ${scholarshipName(sch, S.year)} application was turned down.`, 'career');
@@ -1110,13 +1120,14 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   if (score < bar) {
     return { ok: false, msg: `${major.label} at ${uni.name} needs ${bar}% in ${S.year}. You scored ${score}%. Try a programme or university with a lower admission cutoff.` };
   }
+  const expiredNow = syncScholarshipAwardExpiry(S).find(e => e.kind === 'named');
   const annualTuition = annualUniversityBudget(S,uni,majorId);
   const aff = universityAffordability(S, uni,majorId);
   const heldScholarship = playerHasFullScholarship(S, uni); const hasFullScholarship = !!heldScholarship; const heldPct = heldScholarship ? scholarshipPctOf(edu.awardedScholarship) : 0;
   /* Use the same family rule as the admission screen and monthly billing. */
   const familyPaysTuition = !['self','scholarship'].includes(funding)&&familyCoversUniversity(S, annualTuition, uni.country);
   if(funding==='family'&&!familyPaysTuition)return {ok:false,msg:'Your parents do not have enough savings for the first year.'};
-  if(funding==='scholarship'&&!hasFullScholarship)return {ok:false,msg:'Win an eligible undergraduate scholarship first.'};
+  if(funding==='scholarship'&&!hasFullScholarship)return {ok:false,msg:expiredNow?`Your ${expiredNow.name} expired unused: it had to be taken up by ${awardPeriodLabel(expiredNow.deadlinePeriod)}. Apply again under Scholarships.`:'Win an eligible undergraduate scholarship first.'};
   const familyCovers = familyPaysTuition;
   if (!familyCovers && annualTuition > 0 && S.money.cash < annualTuition*(1-heldPct)) {
     /* v2.7 — the refusal names the total and the parts, and offers the real
@@ -1131,7 +1142,7 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   if(funding==='self'&&S.money.cash<annualTuition*(1-heldPct))return {ok:false,msg:'You need a first-year cash buffer to self-fund.'};
   const pct = scholarshipPays ? heldPct : 0;
   if(familyPaysTuition&&!chargeFamilyEducation(S,annualTuition))return {ok:false,msg:'Parent savings changed. Choose another funding route.'};
-  if (scholarshipPays) edu.awardedScholarship = null;
+  if (scholarshipPays && !markNamedAwardUsed(S)) return { ok: false, msg: 'That scholarship award is no longer usable. Apply again under Scholarships.' };
   enrollInUniversity(S, uni, majorId, pct);
   edu.university.fundingSource = scholarshipPays ? 'scholarship' : familyPaysTuition ? 'family' : 'self';
   if(familyPaysTuition){edu.university.familyMonthsRemaining=12;edu.university.familyPaidTotal=annualTuition;}

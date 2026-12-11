@@ -10,6 +10,7 @@ import{careerHours}from'./careerSchedule.js';
 import{recordCivilLoss,fileCivilClaim,tickCivilClaims}from './civilClaims.js';
 import{personMind}from './personMind.js';
 import {chargeFamilyEducation as chargeLivingParents,familyCoversUniversity as familyCoversTuition} from './educationFunding.js';
+import { awardPeriodLabel, markNamedAwardUsed, namedAwardUsable, syncScholarshipAwardExpiry } from './scholarshipAwards.js';
 import {hasCurrentLanguage} from '../data/languageQualifications.js';
 import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/propertyAreas.js';
 /* ============================================================================
@@ -2562,7 +2563,7 @@ export function postgradParentsCanPay(S, tier) {
    One award, one programme: it is spent on enrolment. */
 export function postgradScholarshipAward(S) {
   const held = S?.education?.awardedScholarship;
-  if (!held || !['full','partial'].includes(held.coverage)) return null;
+  if (!held || !['full','partial'].includes(held.coverage) || !namedAwardUsable(S)) return null;
   const sch = SCHOLARSHIPS.find(x => x.id === held.schId);
   if (!sch || sch.level === 'undergrad') return null;
   if (sch.country !== 'eu' && sch.country !== S.country) return null;
@@ -2588,8 +2589,9 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   let paidBy = 'you';
   let partialRest = 0;
   if (funding === 'scholarship') {
+    const expiredNow = syncScholarshipAwardExpiry(S).find(e => e.kind === 'named');
     const award = postgradScholarshipAward(S);
-    if (!award) return { ok: false, msg: 'No postgraduate scholarship award held. Apply under Scholarships first.' };
+    if (!award) return { ok: false, msg: expiredNow ? `Your ${expiredNow.name} expired unused: it had to be taken up by ${awardPeriodLabel(expiredNow.deadlinePeriod)}. Apply again under Scholarships.` : 'No postgraduate scholarship award held. Apply under Scholarships first.' };
     if (award.coverage === 'partial') {
       const rest = Math.round(feeLocal / 2);
       if (S.money.cash < rest) return { ok: false, msg: `Your ${scholarshipName(award, S.year)} pays half. You still need ${formatMoney(rest, S.country)}.` };
@@ -2597,7 +2599,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
       partialRest = rest;
       paidBy = scholarshipName(award, S.year) + ' and you';
     } else paidBy = scholarshipName(award, S.year);
-    S.education.awardedScholarship = null;
+    if (!markNamedAwardUsed(S)) return { ok: false, msg: 'That scholarship award is no longer usable. Apply again under Scholarships.' };
   } else if (funding === 'family') {
     if (!postgradParentsCanPay(S, tier)) return { ok: false, msg: S.player.age > 30 ? 'Your parents no longer pay for study after age 30.' : 'Your parents cannot cover this tuition from their funds.' };
     if (!chargeLivingParents(S, feeLocal)) return { ok: false, msg: 'Your parents cannot cover this tuition from their funds.' };
