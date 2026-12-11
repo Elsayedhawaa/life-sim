@@ -1,4 +1,4 @@
-import {ramadanBeginsNow} from './ramadanDates.js';
+import {ramadanBeginsNow,eidMonth} from './ramadanDates.js';
 import { holdsDegree } from '../systems/qualifications.js';
 import{ALL_VACATIONS}from'./megaCareerEduMedical.js';
 import{childSchoolQuote,enrollChildSchoolYear}from'../systems/educationFunding.js';
@@ -441,7 +441,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_school_fees_due',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['child'],"minAge": 24, "hasChildren": true, "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['child'],"minAge": 24, "hasChildren": true, "wealth": ["poor", "middle"], people: { child: { minAge: 6, maxAge: 17, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -806,8 +806,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_eid_children',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['child'],"minAge": 24, "hasChildren": true, "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['child'],"minAge": 24, "hasChildren": true, "wealth": ["poor", "middle"], people: { child: { minAge: 3, maxAge: 16, sameCountry: true } } },
     build: (S, ctx) => {
+      if (String(S.player?.religion || '').toLowerCase() !== 'muslim') return null;
+      const em = eidMonth(S.year);
+      if (S.pacing !== 'yearly' && em && S.month !== em && S.month !== (em === 1 ? 12 : em - 1)) return null;
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
       const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
@@ -824,7 +827,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         text: `Eid is coming and the children are already counting. The custom is clear: new clothes and Eid money for each child, about ${aboutMoney(A, S.country)} in total. The children have not stopped talking about it.`,
         choices: [
           {
-            label: "Buy the clothes and give the money",
+            label: `Buy the clothes and give the money (${formatMoney(A, S.country)})`,
             effect: (st) => {
               walletMove(st, -A, 'Buy the clothes and give the money', 'money');
               if (ctx.child) rememberDeed(st, ctx.child, 'event', 'Buy the clothes and give the money', { affection: (+6) });
@@ -833,7 +836,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Give the money, skip the new clothes",
+            label: `Give the money, skip the new clothes (${formatMoney(B, S.country)})`,
             effect: (st) => {
               walletMove(st, -B, 'Give the money, skip the new clothes', 'money');
               if (ctx.child) rememberDeed(st, ctx.child, 'event', 'Give the money, skip the new clothes', { affection: (+2) });
@@ -907,7 +910,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_uniform_cost',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['child'],"minAge": 24, "hasChildren": true, "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['child'],"minAge": 24, "hasChildren": true, "wealth": ["poor", "middle"], people: { child: { minAge: 6, maxAge: 17, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -1376,7 +1379,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_baby_costs',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'spouse', 'child'],"minAge": 24, "hasChildren": true, "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['mom', 'spouse', 'child'],"minAge": 24, "hasChildren": true, "wealth": ["poor", "middle"], people: { child: { minAge: 0, maxAge: 2, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -1426,7 +1429,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_child_phone',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['child'],"minAge": 30, "hasChildren": true, "minYear": 2005},
+    gates: { requiredPeople: ['child'],"minAge": 30, "hasChildren": true, "minYear": 2005, people: { child: { minAge: 9, maxAge: 17, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -1493,7 +1496,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_child_tutor',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['child'],"minAge": 28, "hasChildren": true, "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['child'],"minAge": 28, "hasChildren": true, "wealth": ["poor", "middle"], people: { child: { minAge: 6, maxAge: 17, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2236,7 +2239,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_school_trip_fee',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['child'],"minAge": 26, "hasChildren": true, "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['child'],"minAge": 26, "hasChildren": true, "wealth": ["poor", "middle"], people: { child: { minAge: 6, maxAge: 17, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3761,7 +3764,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_child_fever',
     category: 'health',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'child'],"minAge": 25, "hasChildren": true},
+    gates: { requiredPeople: ['mom', 'child'],"minAge": 25, "hasChildren": true, people: { child: { minAge: 0, maxAge: 17, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -5052,7 +5055,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_dentist_child',
     category: 'health',
     repeatable: false,
-    gates: { requiredPeople: ['child'],"minAge": 28, "hasChildren": true},
+    gates: { requiredPeople: ['child'],"minAge": 28, "hasChildren": true, people: { child: { minAge: 4, maxAge: 16, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -10868,8 +10871,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_gulf_homesick',
     category: 'life',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'dad', 'friend'],"minAge": 20, "abroad": true},
+    gates: { requiredPeople: ['mom', 'dad', 'friend'],"minAge": 20, "abroad": true, "countries": ["sau", "uae"]},
     build: (S, ctx) => {
+      if (String(S.player?.religion || '').toLowerCase() !== 'muslim') return null;
+      if (S.pacing !== 'yearly' && eidMonth(S.year) && eidMonth(S.year) !== S.month) return null;
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
       const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
@@ -10882,7 +10887,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_gulf_homesick',
         category: 'life',
         title: "Homesickness in the Gulf",
-        text: `It is Eid, and you are far from home. The family table, the noise, ${momName}’s cooking, all of it a phone call away and a world away. The flat is quiet, and the homesickness is physical.`,
+        text: `It is Eid, and you are far from home. The family table, the noise, ${momName}’s cooking, all of it a phone call away and a world away. Home here is quiet, and the homesickness is physical.`,
         choices: [
           {
             label: "Call home and talk for an hour",
@@ -10895,7 +10900,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Book a flight home",
+            label: `Book a flight home (${formatMoney(A, S.country)})`,
+            available: (st) => st.money.cash >= A,
             effect: (st) => {
               walletMove(st, -A, 'Book a flight home', 'life');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+6));
@@ -11194,6 +11200,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     repeatable: false,
     gates: { requiredPeople: ['mom', 'friend'],"minAge": 22, "abroad": true},
     build: (S, ctx) => {
+      if (String(S.player?.religion || '').toLowerCase() !== 'muslim') return null;
+      if (S.pacing !== 'yearly' && eidMonth(S.year) && eidMonth(S.year) !== S.month) return null;
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
       const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
@@ -11206,7 +11214,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_gulf_eid_abroad',
         category: 'life',
         title: "Eid Far from Home",
-        text: `Eid abroad is different: the prayers are the same, but the house is quiet, the family is a phone screen, and the food is never quite ${momName}’s. The expat community gathers, and it helps. A little.`,
+        text: `Eid abroad is different: the prayers are the same, but home is quiet, the family is a call away, and the food is never quite ${momName}’s. The expat community gathers, and it helps. A little.`,
         choices: [
           {
             label: "Join the expat Eid gathering",
@@ -11226,7 +11234,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Work through Eid",
+            label: `Work through Eid (${formatMoney(A, S.country)})`,
+            available: (st) => !!(st.career.employed && st.career.job),
             effect: (st) => {
               walletMove(st, +A, 'Work through Eid', 'life');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-4));
@@ -11465,7 +11474,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_back_child_thanks',
     category: 'life',
     repeatable: false,
-    gates: { requiredPeople: ['child'],"minAge": 28, "hasChildren": true, "afterEvent": "ev_money_child_phone", "afterEventMinTurns": 6},
+    gates: { requiredPeople: ['child'],"minAge": 28, "hasChildren": true, "afterEvent": "ev_money_child_phone", "afterEventMinTurns": 6, people: { child: { minAge: 9, maxAge: 18, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -12241,7 +12250,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_baby_costs_l1',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['spouse', 'child'],"minAge": 24, "hasChildren": true, "afterEvent": "ev_money_baby_costs", "afterEventMinTurns": 6},
+    gates: { requiredPeople: ['spouse', 'child'],"minAge": 24, "hasChildren": true, "afterEvent": "ev_money_baby_costs", "afterEventMinTurns": 6, people: { child: { minAge: 0, maxAge: 1, sameCountry: true } } },
     build: (S, ctx) => {
       const childName = ctx.child ? ctx.child.firstName : 'your child';
       const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
