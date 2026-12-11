@@ -32,4 +32,25 @@ const S1 = withChild(1);
 const sc = ev.build(S1, resolveEventCtx(S1, ev));
 assert.ok(sc && sc.text, 'the card still builds for a baby');
 assert.match(sc.text, /babbling/, 'and still says what it always said');
+
+/* THE WASHING-MACHINE CARD IS CUT BY NAME (main's call, 12 Dec 2026). It asserted a possession the record does not
+   hold. This assertion is here so a later slice cannot quietly put it back without a gate on owning one. */
+assert.ok(!getRandomLifeEventById('ev_money_washing_machine'), 'the washing-machine card is cut, not gated on tone');
+
+/* THE EID CARD ALREADY ASKS THE RIGHT QUESTION. It names the family home, the mother cooking and the elders handing
+   out money, and it carries the religion check the other Ramadan and Eid cards carry - a Christian player in Cairo
+   does not get an Eid card. Its requiredPeople rule already refuses when the parents are gone. */
+{
+  const { eidMonth } = await import('../src/data/ramadanDates.js');
+  const eid = getRandomLifeEventById('ev_family_eid_gathering');
+  const S = withChild(1);
+  S.player.religion = 'christian';
+  S.pacing = 'yearly';
+  assert.equal(eid.build(S, resolveEventCtx(S, eid)), null, 'a non-Muslim player gets no Eid card');
+  S.player.religion = 'muslim';
+  S.month = eidMonth(S.year) || S.month;
+  const card = eid.build(S, resolveEventCtx(S, eid));
+  assert.ok(card && card.text, 'a Muslim player with living parents still gets it');
+}
+
 console.log('Fixed cards: the first-word card is gated on the child being 0 to 2, still builds for a baby, and no longer fires for a five-year-old');

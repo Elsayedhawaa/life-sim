@@ -222,68 +222,12 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       };
     },
   },
-  {
-    id: 'ev_money_washing_machine',
-    category: 'money',
-    repeatable: false,
-    gates: {"minAge": 18, "wealth": ["poor", "middle"]},
-    build: (S, ctx) => {
-      const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
-      const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
-      const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
-      const sibName = ctx.sib ? ctx.sib.firstName : 'your sibling';
-      const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
-      const childName = ctx.child ? ctx.child.firstName : 'your child';
-      const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
-      const A = eraUsdCost(500, S.country, S.year);
-      // v2.7: the replacement is a REAL second-hand washer from the shop
-      // catalogue — the cheapest washer on sale this year, at half its new
-      // shop price — not a made-up number. It is delivered to the home and
-      // lands in the player's owned possessions (see the choice effect).
-      const washer = cheapestShopItem(S, it => it.category === 'appliances' && it.subcat === 'washing');
-      const B = washer ? shopItemPriceLocal(S, washer, { secondHand: true }) : eraUsdCost(1100, S.country, S.year);
-      return {
-        key: 'ev_money_washing_machine',
-        category: 'money',
-        title: "The Washing Machine Floods the Kitchen",
-        text: `Halfway through a wash the machine stops, the kitchen floor is under water, and the drum will not turn. The repairman quotes ${formatMoney(A, S.country)} to fix it. A second-hand ${washer ? `${washer.brand} ${washer.name}` : 'washing machine'} from the shop costs ${formatMoney(B, S.country)}, half its new shop price. And would be delivered to your home.`,
-        choices: [
-          {
-            label: "Repair it",
-            effect: (st) => {
-              walletMove(st, -A, 'Repair it', 'money');
-              st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `The washing machine flooded the kitchen. You paid ${formatMoney(A, S.country)} to have it repaired.`, 'money');
-            },
-          },
-          {
-            label: `Buy a second-hand replacement (${formatMoney(B, S.country)})`,
-            available: (st) => st.money.cash >= B,
-            effect: (st) => {
-              const res = washer
-                ? buyShopItemForEvent(st, washer, { secondHand: true, label: `Second-hand ${washer.brand} ${washer.name} (shop catalogue)` })
-                : { ok: false, msg: 'No washing machine in the shop catalogue.' };
-              if (res.ok) {
-                st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
-                recordJournal(st, `You replaced the dead washing machine with a second-hand ${washer.brand} ${washer.name} for ${formatMoney(res.priceLocal, S.country)}. It was delivered to your home and is now yours.`, 'money');
-              } else {
-                recordJournal(st, `You wanted a second-hand washing machine but could not pay for it (${res.msg}). The old machine is still dead.`, 'money');
-              }
-            },
-          },
-          {
-            label: "Wash by hand until payday",
-            effect: (st) => {
-              st.player.vitals.stress = clamp(st.player.vitals.stress + (+8));
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-4));
-              st.player.vitals.health = clamp(st.player.vitals.health + (-1));
-              recordJournal(st, `With no money for the repair, you washed everything by hand for two weeks.`, 'money');
-            },
-          },
-        ],
-      };
-    },
-  },
+  /* THE WASHING MACHINE CARD IS CUT (item 6, main's call, 12 Dec 2026). It asserted a possession the record does not
+     hold: a player with no washing machine could be told theirs had flooded the kitchen. Rewording it to dodge the
+     machine would only hide the assumption, so it is gone by name. If it comes back it comes back with household
+     appliances actually modelled and the card gated on the player owning one.
+     The old text, for the record: "The Washing Machine Floods the Kitchen" - a repair quote against a second-hand
+     replacement from the shop catalogue. */
   {
     id: 'ev_money_phone_screen',
     category: 'money',
