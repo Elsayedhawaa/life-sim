@@ -5183,7 +5183,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_child_first_word',
     category: 'children',
-    gates: { requiredPeople: ['child', 'youngChild'], minAge: 22, maxAge: 45, hasChildren: true },
+    /* THE CARD IS A BABY'S CARD, SO THE GATE ASKS FOR A BABY (item 6, fixed cards, 12 Dec 2026). "youngChild" is a
+       role that reaches to eight, so a first word could arrive from a five-year-old who has been talking for years.
+       The rule now reads the child's own age on the record, the same shape ev_money_baby_costs already uses. */
+    gates: { requiredPeople: ['child', 'youngChild'], minAge: 22, maxAge: 45, hasChildren: true, people: { child: { minAge: 0, maxAge: 2 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const chName = nm(p.youngChild || p.child, 'your little one');
