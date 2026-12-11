@@ -6,6 +6,7 @@ import { repairQuoteFor, repairQuoteForYear, repairBandFor } from '../data/egypt
 import { registrationRenewalFor, renewalLinesInEra } from '../data/egyptCarFees.js';
 import { plateFor } from '../core/carPlate.js';
 import { creditScore } from './familyName.js';
+import { healthCoverHere } from './healthCover.js';
 import { stampRecordCountry, householdAmount, recordAmount } from './recordCountry.js';
 import { recordRepaidLoan } from './deedRecords.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
@@ -909,7 +910,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
   /* Monthly insurance premiums & pet care */
   const cBasket = getCountry(S.country).monthlyBasket2026;
   let insTotal = 0;
-  if (S.insurance?.health) insTotal += eraLocalCost(cBasket.foodAdult * 0.22, S.country, S.year);
+  if (healthCoverHere(S).paying.some(r => r.source === 'bought')) insTotal += eraLocalCost(cBasket.foodAdult * 0.22, S.country, S.year); /* premium only where the policy pays; a wrong-country policy is not charged here */
   if (S.insurance?.home) insTotal += eraLocalCost(cBasket.utilities * 0.28, S.country, S.year);
   if (insTotal > 0 && avail() >= insTotal) {
     summary.living += insTotal;

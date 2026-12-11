@@ -6,6 +6,7 @@ import { islamicBankingEntry } from '../data/islamicBankingBasis.js';
 import { worldEventEffects } from './worldEvents.js';
 import { jobReach } from './commute.js';
 import { isSeriousCondition } from './mortalityModel.js';
+import { syncHealthCoverRecords } from './healthCover.js';
 import { payShape, payRatio } from './payShape.js';
 import { sectorOf } from '../ui/jobIcons.js';
 import { familyNameInterviewPoints, internshipReferencePoints } from './familyName.js';
@@ -1922,12 +1923,13 @@ export function canLegallyWorkInCurrentCountry(S) {
    - Performance parts live on the job: job.performanceParts. The manager's
      view is BLENDED from the boss's live relationship record each time it is
      read, so the relationship moves the review.
-   - Employer health cover is a flag, S.insurance.employerHealth, set by
+   - Health cover is a record (healthCover.js): country, start, expiry,
+     source (bought / work / public) and scope, reconciled by
      syncEmployerBenefits from the country's contract rules (mandatory /
      NHS / public = covered; typical / limited = not confirmed, so no
-     cover). syncEmployerBenefits also re-derives the ONE cover flag,
-     S.medical.healthInsurance (private policy OR employer cover), so
-     gaining or losing a job updates cover at once. The treatment-cost
+     cover). The old flags are mirrors the record derives, so gaining or
+     losing a job — or moving country — updates cover at once, and an
+     expired or wrong-country policy does not pay. The treatment-cost
      model discounts private care only for cover actually held — a private
      policy pays about a quarter, an employer plan about 45% off, no
      confirmed cover is charged in full — and the Medical tab says
@@ -1989,29 +1991,19 @@ export function staffTreatmentEligible(S) {
   return industry === 'medicine' || industry === 'nursing' || job.track === 'medicine' || job.track === 'nursing';
 }
 
-/* v2.9 — ONE health-cover flag: S.medical.healthInsurance is the single
-   source of truth for "you currently have health cover". It is DERIVED —
-   a private policy you bought (S.insurance.health) OR confirmed cover
-   from your current job (S.insurance.employerHealth, set below from the
-   country's contract rules). Every writer calls this after changing
-   either source, so the three flags can never disagree again: gain a job
-   with cover and cover appears; resign and employer cover goes with the
-   job unless you hold a private policy; cancelling the private policy
-   leaves employer cover alone. */
+/* Cover is a record now (healthCover.js): country, start, expiry, source
+   (bought / work / public) and scope. These two entry points keep their
+   names for every caller; both reconcile the records against the clock,
+   the country and the current job, and the old flags are mirrors the
+   record derives — S.medical.healthInsurance means cover pays here, now,
+   so an expired or wrong-country policy never silently pays. */
 export function syncHealthCover(S) {
-  if (!S.medical) S.medical = { conditions: [], fertilityScore: 82, healthInsurance: false };
-  if (!S.insurance) S.insurance = { health: false, auto: false, home: false, employerHealth: false };
-  S.medical.healthInsurance = !!(S.insurance.health || S.insurance.employerHealth);
+  syncHealthCoverRecords(S);
 }
 
 export function syncEmployerBenefits(S) {
   ensureExtendedState(S);
-  if (!S.insurance) S.insurance = { health: false, auto: false, home: false };
-  if (S.insurance.employerHealth === undefined) S.insurance.employerHealth = false;
-  S.insurance.employerHealth = !!(S.career?.employed && S.career?.job && employerHealthCover(S).covered);
-  /* Resigning (or moving to a job without cover) drops employer cover;
-     a private policy, if held, keeps S.medical.healthInsurance true. */
-  syncHealthCover(S);
+  syncHealthCoverRecords(S);
 }
 
 /* The contract, the leave balance and the performance breakdown for the

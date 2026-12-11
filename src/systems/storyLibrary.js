@@ -15,6 +15,7 @@ import { getCountry, countryNameInSentence, formatMoney } from '../data/countrie
 import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
 import { rememberDeed, introduceNpcPartner, npcPartnerRecordOf, firstGrandchildOf, recordFirstGrandchild } from './soulEngine.js';
 import { getAutoInsuranceTier } from './economyEngine.js';
+import { healthCoverHere } from './healthCover.js';
 import { goalIsComplete } from './goalFacts.js';
 
 export function collectExtendedLifeScenes(S, addOnce) {
@@ -629,7 +630,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
 
   if (youngChild) {
     addOnce('st_toddler_3am_fever', () => {
-      const erBill = S.insurance?.health ? 0 : eraLocalCost(cObj.healthcare.checkup2026 * 1.5, S.country, S.year);
+      const erBill = healthCoverHere(S).best?.source === 'bought' ? 0 : eraLocalCost(cObj.healthcare.checkup2026 * 1.5, S.country, S.year);
       return {
         key: 'st_toddler_3am_fever',
         category: 'family',

@@ -2445,6 +2445,8 @@ function ensureExtendedStateInner(S, opts) {
      country makes the employer insure you (or the public system covers you).
      Old saves have no such key — backfill it without touching the rest. */
   if (S.insurance.employerHealth === undefined) S.insurance.employerHealth = false;
+  /* Cover records (healthCover.js) backfill from the flags above on first
+     sync; an older save is not given a record here sight unseen. */
   if (!S.willPlan) {
     S.willPlan = { charityPct: 0, primaryHeirId: null, draftedYear: null };
   }

@@ -16,6 +16,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { MEDICAL_CONDITIONS } from '../data/institutions.js';
 import { staffTreatmentEligible } from './careerEducationEngine.js';
+import { healthCoverHere } from './healthCover.js';
 
 /* Mortality has its OWN seeded RNG stream (S.mortalityRng, derived from the
    life's seed). Every mortality roll — staging, treatment, disease death,
@@ -327,14 +328,14 @@ export function treatmentCostLocal(S, cond, care) {
     const cObj = getCountry(S.country);
     usd = baseUsd * 0.22 * (1 - (cObj.healthcare?.publicCoveragePct || 0) * 0.7);
   } else {
-    /* v2.9 — the charge follows the cover you actually hold, and the
-       Medical tab states exactly this rule: a private policy
-       (S.insurance.health) pays about a quarter of the private bill; any
-       other confirmed cover — an employer plan or the public system
-       (S.medical.healthInsurance, the ONE cover flag) — pays about 45%
-       off; with no confirmed cover (typical cover in the USA, limited
-       cover in Egypt, or unemployed) the bill is charged IN FULL. Being
-       merely employed gives no discount.
+    /* The charge follows the cover record that pays here, now
+       (healthCoverHere), and the Medical tab states exactly this rule: a
+       bought private policy for this country, in term, pays about a
+       quarter of the private bill; work or public cover for this
+       country pays about 45% off; an expired or wrong-country policy,
+       typical cover in the USA, limited cover in Egypt, or no job
+       carrying cover is charged IN FULL. Being merely employed gives no
+       discount.
        v2.12 — hospital staff are the one exception to "merely employed
        gives no discount": staff treatment at your own hospital
        (staffTreatmentEligible — medicine / nursing jobs) cuts your own
@@ -342,9 +343,10 @@ export function treatmentCostLocal(S, cond, care) {
        policy, and it is checked before the employer-plan rate so staff
        are never charged the worse rate. The Medical tab states this too,
        and the diagnosis scene charges the same factor. */
-    if (S.insurance?.health) usd *= 0.25;
+    const cover = healthCoverHere(S).best;
+    if (cover?.source === 'bought') usd *= 0.25;
     else if (staffTreatmentEligible(S)) usd *= 0.25;
-    else if (S.medical?.healthInsurance) usd *= 0.55;
+    else if (cover) usd *= 0.55;
   }
   return Math.max(0, Math.round(convertCurrency(usd, 'usa', S.country, S.year)));
 }

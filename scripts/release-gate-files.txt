@@ -195,6 +195,7 @@ one-pricer-per-business.test.js
 launch-quote-matches-settled.test.js
 launch-district-row-equals-settled.test.js
 shop-rent-era-label.test.js
+cover-country-expiry-record.test.js
 doctors-cover-consistency.test.js
 swiss-doctors-fees-wage-scale.test.js
 remodel-remove-ai-slop.test.js

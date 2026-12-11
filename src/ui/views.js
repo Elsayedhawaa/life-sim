@@ -174,6 +174,7 @@ import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engage
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor } from '../systems/visaMigrationEngine.js';
 import { medicalPeriodLabel, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows } from '../systems/healthDirectorEngine.js';
+import { healthCoverHere, coverThroughLabel, coverCountryName, coverPeriodLabel } from '../systems/healthCover.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome, LIFE_CHAPTERS } from '../systems/storyLibrary.js';
@@ -3606,7 +3607,7 @@ function renderJobBenefitsHtml(S, job, slip, cObj) {
     <div class="benefits-card" style="margin-top:12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px 2px;box-sizing:border-box;max-width:100%;overflow:hidden">
       <div style="font-weight:800;${ink};padding-bottom:8px">Benefits, beyond the pay</div>
       ${row(ic('M12 20s-7-4.4-7-10a4 4 0 017-2.4A4 4 0 0119 10c0 5.6-7 10-7 10z', '#B03A2E'), medTitle, esc(cover.detail), chip(medChip, !!cover.covered))}
-      ${row(ic('M12 3l7 3v5.5c0 4.2-3 7.7-7 9.5-4-1.8-7-5.3-7-9.5V6l7-3zM9 12l2.2 2.2L15.5 10', '#1F4E6B'), 'Private care', '', chip(S.insurance?.health ? 'Insured' : 'Uninsured', !!S.insurance?.health))}
+      ${(() => { const here = healthCoverHere(S); const bought = here.paying.find(r => r.source === 'bought'); return row(ic('M12 3l7 3v5.5c0 4.2-3 7.7-7 9.5-4-1.8-7-5.3-7-9.5V6l7-3zM9 12l2.2 2.2L15.5 10', '#1F4E6B'), 'Private care', bought ? esc(coverThroughLabel(bought)) : here.heldElsewhere ? `Policy held in ${esc(coverCountryName(here.heldElsewhere.country))}, it does not pay here` : '', chip(bought ? 'Insured' : 'Uninsured', !!bought)); })()}
       ${perk ? row(ic('M12 4l2.4 5 5.4.7-4 3.8 1 5.4L12 16.2 7.2 18.9l1-5.4-4-3.8 5.4-.7L12 4z', '#A8741A'), esc(perk.head), esc(perk.body)) : row(ic('M12 4l2.4 5 5.4.7-4 3.8 1 5.4L12 16.2 7.2 18.9l1-5.4-4-3.8 5.4-.7L12 4z', '#8A8174'), 'Staff perk', 'No staff perk comes with this job.')}
     </div>
   `;
@@ -5851,9 +5852,9 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         </div>
         <div class="muted ui-mb-2">Covers a hospital stay or a road accident, and damage when a pipe bursts.</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-          <button class="btn btn-sm ${S.insurance?.health ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="health">
-            ${S.insurance?.health ? '✓ Private Health Insurance' : '+ Private Health Insurance'} (${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.foodAdult * 0.22, S.country, S.year), S.country))}/mo)
-          </button>
+          ${(() => { const here = healthCoverHere(S); const bought = here.paying.find(r => r.source === 'bought'); return `<button class="btn btn-sm ${bought ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="health">
+            ${bought ? `✓ Private Health Insurance, ${esc(coverThroughLabel(bought))}` : here.heldElsewhere ? `+ Private Health Insurance here (replaces your ${esc(coverCountryName(here.heldElsewhere.country))} policy, which does not pay here)` : '+ Private Health Insurance'} (${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.foodAdult * 0.22, S.country, S.year), S.country))}/mo)
+          </button>`; })()}
           ${(() => { /* v325 — per-tier car cover with the real per-country
              legality table; premium quoted live from the household's actual
              cars (tier rate x current value x class risk). */ const _tier = getAutoInsuranceTier(S); const _law = carInsuranceLaw(S.country, S.year); const _prem = monthlyAutoInsurancePremium(S); if (S.cars.length === 0) return `
@@ -7547,11 +7548,11 @@ export function renderPrescriptionDeskHtml(S) {
 }
 
 export function renderMedicalAndSurgeriesSubtabHtml(S) {
-  /* One cover truth on this screen: re-derive the ONE flag
-     (S.medical.healthInsurance, private policy or confirmed job cover)
-     from the current job and country before anything reads it, so the
-     header label, the sentence under it and the treatment charge can
-     never disagree on a stale save or after a move. */
+  /* One cover truth on this screen: reconcile the cover records
+     (healthCover.js) against the clock, country and current job before
+     anything reads them, so the header label, the sentence under it and
+     the treatment charge can never disagree on a stale save or after a
+     move. */
   syncEmployerBenefits(S);
   /* The engine refuses a fertility cycle for anyone without a living spouse of the opposite sex who lives in the country, so
      the clinic buttons are disabled and say why instead of taking the press and refusing it. Same test as undergoSurgeryOrFertility. */
@@ -7566,7 +7567,16 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
       ${renderMedicineCabinetHtml(S) /* W358: the cabinet is the one place a condition is named on this card. */}
       ${renderPrescriptionDeskHtml(S)}
       <div class="muted ui-note-xs ui-mb-2">Fitness: <strong>${Math.round(S.skills?.fitness || 50)}/100</strong>, staying fit slows how fast your health falls after 50. Last full checkup: <strong>${S.medical.lastCheckupYear ? esc(String(S.medical.lastCheckupYear)) : 'never'}</strong>, regular checkups catch serious illness earlier, when it is easier to treat.</div>
-      ${(() => { const cov = (S.career?.employed && S.career?.job) ? employerHealthCover(S) : null; const has = !!S.medical.healthInsurance; const staff = staffTreatmentEligible(S); const minor = S.player.age < 18; return `<div class="muted ui-note-xs ui-mb-2">Health cover: <strong>${S.insurance?.health ? 'Private policy (you pay for it)' : cov?.covered ? esc(cov.label) : cov ? 'No cover from this job' : 'None'}</strong>, ${has ? 'your cover cuts treatment bills (a private policy cuts treatment to about a quarter on either route; an employer plan cuts it by about 45%).' : minor ? 'checkups, lab tests and prescriptions are free while you are under 18, but with no cover a serious illness is charged in full and can wipe out your savings.' : 'no cover, a serious illness is charged in full and can wipe out your savings.'}${staff ? ' Staff treatment at your own hospital cuts your own private treatment to about a quarter. The prices above already include that.' : ''}</div>`; })()}
+      ${(() => { const cov = (S.career?.employed && S.career?.job) ? employerHealthCover(S) : null; const here = healthCoverHere(S); const best = here.best; const staff = staffTreatmentEligible(S); const minor = S.player.age < 18;
+        /* The desk reads the cover record: source, country and term in
+           plain words, and a policy for another country or a lapsed one
+           is named as not paying here instead of hiding behind a flag. */
+        const head = best?.source === 'bought' ? `Private policy (you pay for it), ${esc(coverThroughLabel(best))}`
+          : best ? `${esc(cov?.label || (best.source === 'public' ? 'Health cover, the public system' : 'Health insurance, through your employer'))}, ${esc(coverThroughLabel(best))}`
+          : here.heldElsewhere ? `Private policy (you pay for it), ${esc(coverThroughLabel(here.heldElsewhere))}, but it does not pay in ${esc(coverCountryName(S.country))}`
+          : cov ? 'No cover from this job' : 'None';
+        const lapsed = !best && here.latestLapsed ? ` Your ${here.latestLapsed.source === 'bought' ? 'private policy' : here.latestLapsed.source === 'public' ? 'public cover' : 'cover through your employer'} in ${esc(coverCountryName(here.latestLapsed.country))} lapsed in ${esc(coverPeriodLabel(here.latestLapsed.lapsedPeriod))}.` : '';
+        return `<div class="muted ui-note-xs ui-mb-2">Health cover: <strong>${head}</strong>, ${best ? 'your cover cuts treatment bills (a private policy cuts treatment to about a quarter on either route; an employer plan cuts it by about 45%).' : minor ? 'checkups, lab tests and prescriptions are free while you are under 18, but with no cover a serious illness is charged in full and can wipe out your savings.' : 'no cover, a serious illness is charged in full and can wipe out your savings.'}${lapsed}${staff ? ' Staff treatment at your own hospital cuts your own private treatment to about a quarter. The prices above already include that.' : ''}</div>`; })()}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px">
         <button class="btn btn-sm" data-action="visit-hospital" data-sector="public" ${S.medical.lastCheckupPeriod===S.year*12+S.month?'disabled':''}>Public Hospital (${esc(hospitals.find(h => h.sector === 'public')?.name || 'General')})</button>
         <button class="btn btn-primary btn-sm" data-action="visit-hospital" data-sector="private" ${S.medical.lastCheckupPeriod===S.year*12+S.month?'disabled':''}>Private Specialist (${esc(hospitals.find(h => h.sector === 'private')?.name || 'Specialist')})</button>

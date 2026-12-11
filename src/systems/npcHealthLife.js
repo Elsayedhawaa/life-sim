@@ -26,6 +26,7 @@ import { hashSeed, clamp } from '../core/rng.js';
 import { recordJournal, queueScene, walletMove } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
 import { treatmentCostLocal } from './mortalityModel.js';
+import { healthCoverHere } from './healthCover.js';
 import { recordMemory } from './npcMemory.js';
 
 export const NPC_HEALTH_MIN_AGE = 18;
@@ -131,7 +132,7 @@ export function tickNpcHealthLife(S, { die } = {}) {
           : `was hurt in a road accident in ${person.city || 'their city'}`;
         const bill = treatmentCostLocal(S, { treatmentUsd2026: 6000 }, 'private');
         person.accident = { ...person.accident, cause, bill };
-        const text = `${cap(who(person, role))}, was hurt in an accident. ${person.firstName} ${cause}. Treatment costs ${formatMoney(bill, S.country)}${S.medical?.healthInsurance || S.insurance?.health ? ' after cover' : ', with no cover to soften it'}.`;
+        const text = `${cap(who(person, role))}, was hurt in an accident. ${person.firstName} ${cause}. Treatment costs ${formatMoney(bill, S.country)}${healthCoverHere(S).best ? ' after cover' : ', with no cover to soften it'}.`;
         healthCard(S, person, role, 'relative_injury', `${person.firstName} Was Hurt`, text, { severity: sev, cause, bill, choices: [
           { label: `Pay the treatment bill (${formatMoney(bill, S.country)})`, effect: (st) => { walletMove(st, -bill, `Treatment for ${person.firstName}`, 'family'); recordMemory(st, person, 'helped_money', `You paid ${formatMoney(bill, st.country)} for treatment after the accident.`, { affection: 10, trust: 8 }); recordJournal(st, text + ` You paid the bill.`, 'family'); } },
           { label: 'Visit and help in person', effect: (st) => { recordMemory(st, person, 'visited', `You visited and helped after the accident.`, { affection: 8, trust: 6 }); recordJournal(st, text + ` You visited and helped.`, 'family'); } },

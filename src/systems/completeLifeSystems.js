@@ -88,7 +88,8 @@ import {
   V1_CASH_JOBS
 } from '../data/megaCareerEduMedical.js';
 import { getEmployersFor } from '../data/institutions.js';
-import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, syncHealthCover, hasStaffTravel, degreeLabel } from './careerEducationEngine.js';
+import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, hasStaffTravel, degreeLabel } from './careerEducationEngine.js';
+import { healthCoverHere, buyPrivateCover, cancelPrivateCover, coverThroughLabel, coverCountryName } from './healthCover.js';
 import { runBusinessOp } from './businessEngine.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
 import { tickHardLife } from '../data/eventsHardLife.js';
@@ -2793,14 +2794,25 @@ export function toggleInsurancePolicy(S, policyKey) {
   ensureExtendedState(S);
   if (S.player.age < 18) return { ok: false, msg: 'Adults 18+ only.' };
   if (!['health', 'auto', 'home'].includes(policyKey)) return { ok: false, msg: 'Invalid policy.' };
+  if (policyKey === 'health') {
+    /* The bought policy is a record for one country with a term. Pressing
+       with a policy that pays here cancels it; pressing with one held for
+       another country replaces it with a policy for where you live now,
+       instead of leaving a flag that silently pays abroad. */
+    const here = healthCoverHere(S);
+    const heldHere = here.paying.find(r => r.source === 'bought');
+    if (heldHere) {
+      cancelPrivateCover(S);
+      recordJournal(S, `Cancelled your private health policy (${coverThroughLabel(heldHere)}).`, 'money');
+      return { ok: true, msg: 'Comprehensive Private Health Insurance: Cancelled' };
+    }
+    const replaced = here.heldElsewhere;
+    const record = buyPrivateCover(S);
+    recordJournal(S, `${replaced ? `Replaced your private health policy in ${coverCountryName(replaced.country)} with one for where you live: ` : 'Activated Comprehensive Private Health Insurance: '}${coverThroughLabel(record)}, renews yearly while you hold it here.`, 'money');
+    return { ok: true, msg: `Comprehensive Private Health Insurance: Active (${coverThroughLabel(record)})` };
+  }
   S.insurance[policyKey] = !S.insurance[policyKey];
-  /* v2.9 — S.medical.healthInsurance is the ONE cover flag, derived from
-     the private policy and employer cover by syncHealthCover(): toggling
-     the private policy on adds cover; cancelling it leaves employer cover
-     alone, so cover only disappears when neither source remains. */
-  if (policyKey === 'health') syncHealthCover(S);
-  const label = policyKey === 'health' ? 'Comprehensive Private Health Insurance'
-    : policyKey === 'auto' ? 'Full-Coverage Auto Insurance'
+  const label = policyKey === 'auto' ? 'Full-Coverage Auto Insurance'
     : 'Home, Fire & Plumbing Insurance';
   recordJournal(S, `${S.insurance[policyKey] ? 'Activated' : 'Cancelled'} ${label}.`, 'money');
   return { ok: true, msg: `${label}: ${S.insurance[policyKey] ? 'Active' : 'Cancelled'}` };
