@@ -472,6 +472,7 @@ export function continueAsChild(S, childId) {
     for(const key of ['parentIds','spouseIds'])if(Array.isArray(person[key]))person[key]=person[key].map(remap);
     if(person.spouseId)person.spouseId=remap(person.spouseId);
     if(person.partnerRecord?.partnerId)person.partnerRecord={...person.partnerRecord,partnerId:remap(person.partnerRecord.partnerId)};
+    if(Array.isArray(person.partnerHistory))person.partnerHistory=person.partnerHistory.map(h=>({...h,partnerId:remap(h.partnerId)}));
     people[person.id]=person;
   }
   nextS.seq=(Number(S.seq)||0)+(Number(nextS.seq)||0)+100;
@@ -498,6 +499,9 @@ export function continueAsChild(S, childId) {
     const key=remap(childPartnerRec.partnerId),p=people[key];
     if(p?.alive){nextS.relations.partnerId=key;kin(key,'partner','Partner');nextS.player.partnerRecord={...childPartnerRec,partnerId:key};}
   }
+  /* Ended couples stay in the new player's history; an ex never becomes
+     the partner above, which only an introduced/engaged record can do. */
+  if(Array.isArray(child.partnerHistory))nextS.player.partnerHistory=child.partnerHistory.map(h=>({...h,partnerId:remap(h.partnerId)}));
   nextS.marriage.status=nextS.relations.spouseIds.length?'married':nextS.relations.partnerId?(childPartnerRec.stage==='engaged'?'engaged':'dating'):nextS.relations.widowedSpouseIds.length?'widowed':'single';
   nextS.journal=[];
 
