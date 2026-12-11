@@ -2940,6 +2940,8 @@ export function renderEducationTabHtml(S, uiState = {}) {
   const mySystemLabel = (TRACK_SYSTEM_INFO[mySystem] || TRACK_SYSTEM_INFO.national).label;
   const tansikFootnote = 'Admission scores, course availability, durations and tuition here are simplified. They are not official university requirements or a guide to applying in real life.';
   const banner = renderEditorialBannerHtml(pickDynamicBanner(S, 'education'), 'School & university');
+  /* THE YEAR HAS A SHAPE (item 5, 11 Dec 2026): the intake month, the terms and how far the next intake is. No fees. */
+  const schoolYearNote = `<div class="card ui-mt-2"><p class="muted" style="margin:0">${esc(schoolYearLine(S))}</p></div>`;
 
   const tierLabel = t => t === 'state' ? 'State' : t === 'private' ? 'Private' : 'International'; /* v716: no money claim in the group header; each row prints its own fee */
   const schoolRows = ['state', 'private', 'international'].map(tier => {
@@ -3123,6 +3125,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
   return `
     <div class="education-screen">
     ${banner}
+    ${schoolYearNote}
     ${renderCredentialsWallHtml(S)}
     ${renderSchoolFileHtml(S)}
     <div class="card card-elevated">
@@ -5203,6 +5206,7 @@ export function eraNameForYear(year) { return eraForYear(year).name; }
    Imported here for the two render call sites below (now idempotent
    safety nets) and re-exported so main.js's import keeps working. */
 import { recordFinanceHistorySnapshot, settleActiveScene } from '../core/gameLoop.js';
+import { schoolYearLine } from '../systems/schoolCalendar.js';
 export { recordFinanceHistorySnapshot };
 
 /* --- Finance charts: every number comes from S.ledger / S.financeHistory.
