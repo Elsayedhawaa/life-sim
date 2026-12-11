@@ -40,7 +40,7 @@ import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml, roleLabel, trainingCostFor, TRAIN_SKILL_GAIN, NO_STAFF_LINE } from '../systems/businessRoles.js';
 import { shopOwnMoney } from '../systems/businessCatalog.js';
-import { streetNeighbours } from '../systems/streetNeighbours.js';
+import { streetNeighbours, blockCompetitor } from '../systems/streetNeighbours.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
 import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
 import { renderBranchesHtml } from '../systems/businessBranches.js';
@@ -1672,7 +1672,10 @@ function placesHtml(S, biz, pl) {
          door - slice two makes the competitor one of these - so the note says so rather than letting a player assume it. */
       const block = streetNeighbours(S, biz);
       if (!block.length) return '';
-      return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}`)).join('')}<div class="bd-note">The shops either side of ${esc(biz.name)}. None of them is priced into your month yet: this is the street you are standing on, not a competitor.</div>`;
+      /* slice two: one of these shops is the one he trades against, and the row says which. The share of the
+         door is not printed yet because nothing has modelled one - the note says what is and is not priced in. */
+      const rival = blockCompetitor(S, biz);
+      return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}${rival && rival.name === n.name ? ' · trades against you' : ''}`)).join('')}<div class="bd-note">The shops either side of ${esc(biz.name)}. The one that trades against you is named on its row; the rest are just the street. None of them is priced into your month yet.</div>`;
     })()}
     ${movePreviewHtml(S, biz)}
     ${sectionHead('District')}

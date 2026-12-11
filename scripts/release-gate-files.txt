@@ -239,3 +239,4 @@ launch-crew-follows-the-door-only-where-the-door-limits.test.js
 part-time-owner-hours-line.test.js
 deed-callbacks-recorded-deeds.test.js
 street-neighbours-block.test.js
+block-competitor-slice-two.test.js

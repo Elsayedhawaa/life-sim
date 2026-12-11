@@ -27,6 +27,7 @@ import { formatMoney } from '../data/countries.js';
 import {
   operatingBusinessesOf as businessesOf, bizStaffList, bizStaffCount, bizAgeMonths,
 } from '../systems/businessPremises.js';
+import { blockCompetitor } from '../systems/streetNeighbours.js';
 
 /* --- deterministic business pickers (shared by build and effects) --- */
 function firstBiz(S) { return businessesOf(S)[0] || null; }
@@ -324,17 +325,26 @@ export const BUSINESS_EVENTS = [
     build: (S, ctx) => {
       const biz = firstBiz(S);
       const invest = Math.round(Number(biz.capitalInvested || revOf(biz) * 6) * 0.2);
+      /* THE RIVAL IS ONE OF THE SHOPS ON HIS OWN BLOCK (slice two of the places work, 11 Dec 2026). This event used to
+         introduce "a rival" from nowhere while the Places tab already listed five neighbours by name; now it names the one
+         that trades against him, from that same cast. No figure moves: the takings shifts below are the ones this event has
+         always applied, and the shop named is the one the block already shows him. */
+      const rival = blockCompetitor(S, biz);
+      const rivalName = rival ? rival.name : null;
+      const rivalLine = rivalName
+        ? `${rivalName} has been on your block for ${rival.years} years and has started trading hard against ${biz.name}: same street, same customers, a new sign and opening discounts.`
+        : `A rival has opened right next door to ${biz.name}, same street, same customers, shiny new sign, opening discounts.`;
       return {
         key: 'ev_biz_competitor_next_door', category: 'business',
-        title: `A Competitor Opens Next Door to ${biz.name}`,
-        text: `A rival has opened right next door to ${biz.name}, same street, same customers, shiny new sign, opening discounts. Your regulars are already drifting across to look.`,
+        title: rivalName ? `${rivalName} Turns on ${biz.name}` : `A Competitor Opens Next Door to ${biz.name}`,
+        text: `${rivalLine} Your regulars are already drifting across to look.`,
         choices: [
           {
             label: 'Start a price war, undercut them',
             effect: (st) => {
               const b = firstBiz(st); if (!b) return;
               shiftRevenue(b, 0.92); shiftRepeatRate(b, 0.03);
-              recordJournal(st, `You undercut the new rival next door to ${b.name}. Revenue down 8% on thinner margins, but you kept your customers.`, 'business');
+              recordJournal(st, `You undercut ${rivalName || 'the new rival next door'} to ${b.name}. Revenue down 8% on thinner margins, but you kept your customers.`, 'business');
             },
           },
           {
@@ -349,7 +359,7 @@ export const BUSINESS_EVENTS = [
               }
               walletMove(st, -amt, `Outfitting to beat a new competitor: ${b.name}`, 'business');
               shiftRevenue(b, 1.05); shiftRepeatRate(b, 0.08);
-              recordJournal(st, `You spent ${formatMoney(amt, st.country)} making ${b.name} clearly better than the rival next door. Revenue up 5%, and more customers come back.`, 'business');
+              recordJournal(st, `You spent ${formatMoney(amt, st.country)} making ${b.name} clearly better than ${rivalName || 'the rival next door'}. Revenue up 5%, and more customers come back.`, 'business');
             },
           },
           {
@@ -357,7 +367,7 @@ export const BUSINESS_EVENTS = [
             effect: (st) => {
               const b = firstBiz(st); if (!b) return;
               shiftRevenue(b, 0.88); shiftRepeatRate(b, -0.05);
-              recordJournal(st, `You ignored the competitor next door to ${b.name}. They did not ignore you, revenue down 12%, and customers stop coming back.`, 'business');
+              recordJournal(st, `You ignored ${rivalName || 'the competitor next door'} to ${b.name}. They did not ignore you, revenue down 12%, and customers stop coming back.`, 'business');
             },
           },
         ],

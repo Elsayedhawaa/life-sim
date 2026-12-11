@@ -10,7 +10,11 @@
    the same save always has the same neighbours, a moved shop has a new block, and
    no save needs a migration to gain one. */
 import { hashSeed } from '../core/rng.js';
-import { unitStreet } from './businessPremises.js';
+/* NO IMPORT FROM businessPremises: that module reaches back into the event engine, and importing it here made
+   eventsBusiness (which now names the rival off this block) initialise before BUSINESS_EVENTS and throw. The one
+   thing needed from it is the street's own name, and unitStreet is two fields with one precedence rule (v865),
+   which is repeated here rather than imported. */
+const unitStreet = (unit) => (unit ? (unit.rentDistrict || unit.district || null) : null);
 
 /* The kinds of shop that stand on a shopping street in this game's own trades,
    with the words a person would actually say for them. */
@@ -86,4 +90,28 @@ export function streetNeighbours(S, biz, count = BLOCK_SIZE) {
     });
   }
   return out;
+}
+
+/* WHICH SHOP ON THE BLOCK TRADES AGAINST HIM (slice two, 11 Dec 2026). The rival the business events
+   introduce used to arrive from nowhere - "a rival has opened right next door" with no shop behind the
+   words - while the block already had five shops with names over the doors. The block now says which of
+   them is the one he trades against: the neighbour in the same line of business where there is one, and
+   otherwise the nearest substitute, chosen the same stable way as the rest of the cast. Nothing here
+   moves a number; the event that already moves the takings names this shop instead of inventing one. */
+const TRADE_FOR_TYPE = {
+  bakery: 'bakery', bookstore: 'bookstore', salon: 'salon', barber: 'barber',
+  cafe: 'cafe', roastery_chain: 'cafe', restaurant: 'cafe',
+  retail: 'retail', retail_shop: 'retail', supermarket: 'retail', fruit_stall: 'retail',
+  pharmacy: 'pharmacy', laundry: 'laundry', tailor: 'tailor', optician: 'optician',
+};
+export function blockTradeFor(typeId) { return TRADE_FOR_TYPE[String(typeId || '')] || null; }
+
+export function blockCompetitor(S, biz) {
+  const block = streetNeighbours(S, biz);
+  if (!block.length) return null;
+  const want = blockTradeFor(biz && biz.typeId);
+  const sameLine = want ? block.find(n => n.tradeId === want) : null;
+  /* no shop in the same line of business on this block: the rival is the one whose door faces his, which
+     is the first neighbour, and the caller says "the shop that trades against you" rather than a trade. */
+  return sameLine || block[0];
 }
