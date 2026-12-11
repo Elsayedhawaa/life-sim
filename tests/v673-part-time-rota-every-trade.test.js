@@ -27,7 +27,13 @@ test('v673: no launched trade pays the factor on a smaller roster (both cuts at 
 test('v673: a shop without the flag (opened before v673) still reads the 18/40 factor; the factor is only dropped where the launch hired by mode', () => {
   const p = mk('egy', 'gym', 'part_time', true);
   assert.equal(p.rotaByModeV673, undefined);
-  assert.ok(be.partTimeWageFactor(p) < 1);
+  /* OLD ASSERTION, EDITED (11 Dec 2026): `assert.ok(be.partTimeWageFactor(p) < 1)` on the launched roster. The 18/40 factor is
+     the owner's shorter week, and since the parent's ruling of 11 Dec 2026 it stands only where nobody is serving the counter: a
+     roster that covers it is paid as hired. The launched gym has hands on the floor, so the assertion states the rule on the shop
+     it is about - the owner's shorter week with nobody behind the counter - and states the covered case beside it. */
+  assert.equal(be.partTimeWageFactor(p), 1, 'a roster on the floor is paid as hired, so no 18/40 on its wages');
+  const alone = { ...p, staff: [] };
+  assert.ok(be.partTimeWageFactor(alone) < 1, 'with nobody behind the counter the owner\'s shorter week is the shop\'s hours');
 });
 /* v822 - THE RULE THIS TEST ENCODES, STATED WHERE IT NOW HOLDS. v798 capped the opening crew at the heads the floor's takings
    can pay for, and that cap reached the full-time launch only: a part-time USA gym opened with six staff against a full-time

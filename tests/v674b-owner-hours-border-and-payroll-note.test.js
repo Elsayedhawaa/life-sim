@@ -47,9 +47,14 @@ function shopIn(S, country, city, name) {
 {
   const S = life();
   const b = shopIn(S, 'gbr', 'Manchester', 'Hawaa Specialty, Second shop Manchester');
+  /* OLD FIXTURE, EDITED (11 Dec 2026): the roster was a waiter and a chef, hands on the counter, and the assertion below was
+     `assert.equal(Math.round(pl.staffWages), 1026, 'the month charges 45% of the 2,280 roster bill')` with
+     `assert.equal(pl.staffWages / 2280, 0.45, 'and 45% is 18/40, the part-time hours cut')`. Since the parent's ruling of
+     11 Dec 2026 a roster that covers the counter is paid as hired, so the cut this note explains exists only where nobody is
+     serving. The fixture's two hands are roles that do not serve the counter, and the covered case is asserted after this block. */
   b.staff = [
-    { id: 'e1', name: 'A', role: 'waiter', wageLocal: 1140, morale: 60, skill: 55, fit: 'average', personId: 'p_e1' },
-    { id: 'e2', name: 'B', role: 'chef', wageLocal: 1140, morale: 60, skill: 55, fit: 'average', personId: 'p_e2' }
+    { id: 'e1', name: 'A', role: 'cleaner', wageLocal: 1140, morale: 60, skill: 55, fit: 'average', personId: 'p_e1' },
+    { id: 'e2', name: 'B', role: 'cleaner', wageLocal: 1140, morale: 60, skill: 55, fit: 'average', personId: 'p_e2' }
   ];
   b.employees = 2;
   const pl = computeBusinessMonth(S, b, { varianceOff: true });
@@ -59,6 +64,12 @@ function shopIn(S, country, city, name) {
   assert.match(note, /Part-time: the shop opens 18 of the 40 hours a week/, 'the note names the mechanic: ' + note);
   assert.match(note, /charges 45% of the roster's full-time bill/, 'and the share it charges');
   assert.match(note, /The roster line above is the full-time bill, the charged line is what the month took\./, 'and which line is which');
+  /* a roster that covers the counter is paid as hired: the ruling of 11 Dec 2026, asserted where it bites */
+  b.staff[0].role = 'waiter'; b.staff[1].role = 'chef';
+  const plCovered = computeBusinessMonth(S, b, { varianceOff: true });
+  assert.equal(Math.round(plCovered.staffWages), 2280, 'hands on the counter work full hours, so the month pays the full bill');
+  assert.equal(payrollHoursNote(S, b), '', 'and there is no hours cut to explain');
+  b.staff[0].role = 'cleaner'; b.staff[1].role = 'cleaner';
   /* a rota-priced shop pays its roster as hired, and the note says nothing */
   b.rotaByModeV673 = true;
   assert.equal(payrollHoursNote(S, b), '', 'a rota-priced shop has no hours cut to explain');

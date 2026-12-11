@@ -106,7 +106,13 @@ export { TRADE_COST_SHARE_OF_TAKINGS };
    rosters are not priced by mode. */
 export function partTimeWageFactor(biz) {
   if (biz && (biz.demandAnchorV656 === true || biz.rotaByModeV673 === true)) return 1;
-  return (biz && biz.mode === 'part_time' && !biz.manager) ? BUSINESS_PART_TIME_HOURS / BUSINESS_FULL_TIME_HOURS : 1;
+  /* v8xx - THE PAYROLL CUT ASKS THE QUESTION THE DOOR CUT ASKS (v806). The 18/40 factor is the owner's shorter week, and it was
+     applied to the whole wage bill of any part-time shop without a manager - so a shop whose roster covers the counter paid
+     45 per cent for full hours worked. The roster that covers the counter is paid as hired; the factor stands only where
+     nobody is serving and the owner's shorter week really is the shop's hours. Same rule as the door: counterRolesFor, not
+     staff.length, so a cleaner on the payroll is not a person serving. Parent ruling, 11 Dec 2026. */
+  const counterCovered = !!biz?.manager || counterRolesFor(biz).length > 0;
+  return (biz && biz.mode === 'part_time' && !counterCovered) ? BUSINESS_PART_TIME_HOURS / BUSINESS_FULL_TIME_HOURS : 1;
 }
 export const BUSINESS_HOME_REV_MULT = 0.8;
 export const BUSINESS_SETTLED_REV_CALIBRATION = 1.3;
@@ -712,11 +718,15 @@ function evaluateBusinessLaunchUncached(S, bp, mode = null) {
   const trueMonthlyCostLocal = costLocal + wageEstimateLocal + rentEstimateLocal;
   /* Calibration (GAME DESIGN, tuned not sourced): 5 seeds x 24 months of full monthly settlement show a manager-run part-time home venture books about 1.2x-1.8x (median 1.5x) of the old 0.9-allowance figure once reach and repeat custom build, while its costs match the estimate within a few percent. The expected takings carry that factor, taken as 1.3 so the warning leans cautious. */
   const expectedRevFullTimeHome = Math.round(revLocal * BUSINESS_HOME_REV_MULT * 0.9 * BUSINESS_SETTLED_REV_CALIBRATION);
-  const expectedRevPartTimeHome = Math.round(revLocal * BUSINESS_PART_TIME_REV_MULT * BUSINESS_HOME_REV_MULT * 0.9 * BUSINESS_SETTLED_REV_CALIBRATION);
+  /* v8xx - THE QUOTE ASKS THE SAME QUESTION THE MONTH ASKS (v806). A part-time launch of a footfall trade opens the trade's
+     roster, and a roster on the floor is not charged the owner's shorter week: the takings are not cut and the wages are paid
+     as hired. Only a trade whose launch leaves the counter to the owner keeps the part-time multipliers. */
+  const launchRotaServesCounter = FOOTFALL_TRADES.has(String(bp.id)) && launchHeadsEst > 0;
+  const expectedRevPartTimeHome = Math.round(revLocal * (launchRotaServesCounter ? 1 : BUSINESS_PART_TIME_REV_MULT) * BUSINESS_HOME_REV_MULT * 0.9 * BUSINESS_SETTLED_REV_CALIBRATION);
   /* Part-time other costs run at BUSINESS_PART_TIME_COST_MULT (the P&L
      charges other ×0.75 part-time — some of it is fixed) — the warning
      tests the same numbers the P&L charges, not the full-time figure. */
-  const monthlyCostPartTimeHomeSelf = Math.round(costLocal * BUSINESS_PART_TIME_COST_MULT) + Math.round(wageEstimateLocal * partTimeWageFactor({ mode: 'part_time', demandAnchorV656: FOOTFALL_TRADES.has(String(bp.id)) }));
+  const monthlyCostPartTimeHomeSelf = Math.round(costLocal * BUSINESS_PART_TIME_COST_MULT) + Math.round(wageEstimateLocal * (launchRotaServesCounter ? 1 : BUSINESS_PART_TIME_HOURS / BUSINESS_FULL_TIME_HOURS));
   const monthlyCostPartTimeHomeManagerRun = Math.round(costLocal * BUSINESS_PART_TIME_COST_MULT) + wageEstimateLocal + managerWageEstimateLocal;
   const monthlyCostFullTimeHomeSelf = costLocal + wageEstimateLocal;
   /* Manager-run: the part-time cuts do not apply, so the estimate is the full-rate revenue against full-rate costs plus the manager. */
