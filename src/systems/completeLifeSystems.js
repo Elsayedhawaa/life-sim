@@ -1,7 +1,7 @@
 import { egyptHouseholdFor } from '../data/economy.js';
 import { SCHOLARSHIPS, scholarshipName } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
-import { specQuote, repriceInProgress, CONTRACTORS } from './landSpec.js';
+import { specQuote, repriceInProgress, CONTRACTORS, zoningRefusal, specType } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { creditScore } from './familyName.js';
@@ -796,7 +796,7 @@ export function purchaseLandPlot(S, landId) {
     name: `${plot.name} (${area} m²)`,
     country: plot.country,
     city: plot.city || getCountry(plot.country).cities[0],
-    areaM2: area,
+    areaM2: area, zoning: plot.zoning || null,
     nativeValue: nativeCost,
     valueInPlayerMoney: costInPlayer,
     buildProject: null
@@ -814,15 +814,20 @@ export function purchaseLandPlot(S, landId) {
    country and the year being played, which is the same writer the Develop tab and the extensions use; only the currency
    changes when the player lives somewhere else. The old line here turned a US dollar rate into the player's money, so a
    Cairo villa was priced at a Washington rate and then carried by the exchange rate alone. */
-const specRates = (S, land) => {
+const specRates = (S, land, spec) => {
   const country = (land && land.country) || S.country;
-  const perM2 = eraBuildCostPerM2(country, S.year);
-  return { perM2, convert: n => (country === S.country ? n : convertCurrency(n, country, S.country, S.year)) };
+  const year = Number(spec?.catalogueYear) || S.year;
+  const perM2 = eraBuildCostPerM2(country, year);
+  return { perM2, year, district: land?.district || land?.city, city: land?.city, dimensions: land?.dimensions,
+    convert: n => (country === S.country ? n : convertCurrency(n, country, S.country, year)) };
 };
+export function landZoning(land){return land?.zoning || (LAND_PLOTS.find(l=>l.id===land?.catalogId)||{}).zoning || null;}
 export function landBuildQuote(S, landId, spec) {
   const land = S.housing.lands.find(l => l.id === landId);
   if (!land) return null;
-  return specQuote(spec, Number(land.areaM2) || 0, specRates(S, land));
+  const q = specQuote(spec, Number(land.areaM2) || 0, specRates(S, land, spec));
+  q.zoning = landZoning(land); q.zoningRefusal = land.buildProject ? null : zoningRefusal(q.type.id, q.zoning);
+  return q;
 }
 export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   ensureExtendedState(S);
@@ -831,6 +836,8 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   if (land.buildProject) return { ok: false, msg: 'Construction is already underway on this plot.' };
   if (!spec || typeof spec !== 'object') return { ok: false, msg: 'Choose the spec for this build first.' };
   const q = landBuildQuote(S, ownedLandId, spec);
+  if (q.zoningRefusal) return { ok: false, msg: q.zoningRefusal };
+  if (q.refusal) return { ok: false, msg: q.refusal };
   if (S.money.cash < q.upfront) return { ok: false, msg: `Need ${formatMoney(q.upfront, S.country)} (35% to the contractor) to break ground.` };
   { const paid = purchase(S, q.upfront, `Broke ground on ${q.type.label} at ${land.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   land.buildProject = {
@@ -853,7 +860,7 @@ export function respecLandBuild(S, ownedLandId, spec) {
      from before the spec has no stored total, so it is its invested cost in the player's money */
   const prevTotal = Number(bp.totalCostPlayer) || Math.round(convertCurrency(bp.totalInvestedNative || 0, land.country, S.country, S.year));
   const paid = Math.max(0, prevTotal - (Number(bp.remainingDrawPlayer) || 0));
-  const r = repriceInProgress(old, spec, Number(land.areaM2) || 0, specRates(S, land), bp.progressPct || 0, paid);
+  const r = repriceInProgress(old, spec, Number(land.areaM2) || 0, specRates(S, land, bp.spec || spec), bp.progressPct || 0, paid);
   const q = r.quote;
   Object.assign(bp, {
     typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec, builtArea: q.builtArea,
@@ -3300,12 +3307,13 @@ export function tickMegaSystemsMonthly(S) {
           plotM2:land.areaM2,
           footprintM2:footprintBuilt,
           gardenM2:Math.max(0,land.areaM2-footprintBuilt),
-          hasGarden:land.areaM2-footprintBuilt>0,poolM2:0,terraceM2:0,courtyardM2:0,parkingM2:0,
+          hasGarden:land.areaM2-footprintBuilt>0,poolM2:sp&&sp.pool?30:0,terraceM2:0,courtyardM2:0,parkingM2:0,
           outdoorAnnualNative:Math.round(finishedNativeVal/Math.max(1,bp.builtArea)*Math.max(0,land.areaM2-footprintBuilt)*.001),
           nativeValue: finishedNativeVal,
           purchaseYear: S.year, purchaseMonth: S.month, boughtYear: S.year, boughtMonth: S.month, valueYear: S.year,
           valueInPlayerMoney: Math.round(convertCurrency(finishedNativeVal, land.country, S.country, S.year)),
-          nativeMonthlyRent: 0, canLive: !!fin.canLive, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
+          nativeMonthlyRent: 0, canLive: !!fin.canLive && specType(bp.typeId).livable !== false, monthlyServiceNative: sp ? specQuote(sp, land.areaM2, specRates(S, land, sp)).serviceMonthlyNative : 0,
+          specRentMult: sp ? (specQuote(sp, land.areaM2, specRates(S, land, sp)).rentMult / Math.max(0.0001, fin.rentMult || 1)) : 1, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
           rentedOut: land.country !== S.country,
           nativeInstallmentRemaining: 0,
           installmentRemaining: 0,

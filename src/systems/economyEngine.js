@@ -1796,6 +1796,11 @@ function settleHouseholdMonthRows(S) {
     if (p.ruralCabin || !p.catalogId) continue;
     const row = getHousingFor(p.country || S.country, S.year).find(h => h.id === p.catalogId);
     const svc2026 = Number(row?.monthlyService2026) || 0;
+    if (svc2026 <= 0 && Number(p.monthlyServiceNative) > 0) {
+      const svc = Math.round(convertCurrency(Number(p.monthlyServiceNative), p.country || S.country, S.country, S.year));
+      if (svc > 0) { netDelta -= svc; summary.service += svc; }
+      continue;
+    }
     if (svc2026 <= 0) continue;
     const svc = Math.round(convertCurrency(eraLocalCost(svc2026, p.country || S.country, S.year), p.country || S.country, S.country, S.year));
     if (svc <= 0) continue;

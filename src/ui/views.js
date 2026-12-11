@@ -212,7 +212,7 @@ import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel }
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
-import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, COVERAGES, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec } from '../systems/landSpec.js';
+import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
 import { renderBusinessWillSection, renderWillHeirSection } from '../systems/businessLegacy.js';
@@ -2580,7 +2580,7 @@ function renderChildrenSubtabHtml(S) {
                   if (!open && !covered) return `${closedNote}<div class="ui-mt-2"><button class="btn btn-sm" data-action="child-school-waitlist" data-cid="${ch.id}" data-tier="standard">Join the waiting list for ${esc(it.monthName)} ${it.year}</button></div>${feeNote}`;
                   return openNote + feeNote;
                 })()}`:''}
-              ${childCourseQuote(S,ch.id)?`<p>Course tuition: ${esc(formatMoney(childCourseQuote(S,ch.id).monthly,childCourseQuote(S,ch.id).country))}/mo · 48 months <span class="muted">${esc(MODELLED_MARK)}</span></p><button class="btn btn-sm" data-action="child-course" data-cid="${ch.id}" ${ch.parentFundedCourse?'disabled':''}>${ch.parentFundedCourse?(ch.parentFundedCourse.completed?'Course completed':ch.parentFundedCourse.paused?'Course paused, insufficient funds':ch.parentFundedCourse.monthsRemaining+' months remaining'):'Enroll and fund child course'}</button>`:''}
+              ${childCourseQuote(S,ch.id)?`<p>Course tuition: ${esc(formatMoney(childCourseQuote(S,ch.id).monthly,childCourseQuote(S,ch.id).country))}/mo · 48 months <span class="muted">(modelled fee)</span></p><button class="btn btn-sm" data-action="child-course" data-cid="${ch.id}" ${ch.parentFundedCourse?'disabled':''}>${ch.parentFundedCourse?(ch.parentFundedCourse.completed?'Course completed':ch.parentFundedCourse.paused?'Course paused, insufficient funds':ch.parentFundedCourse.monthsRemaining+' months remaining'):'Enroll and fund child course'}</button>`:''}
               <div class="muted">Smarts: <strong>${Math.round(ch.vitals.smarts)}%</strong> · Health: <strong>${Math.round(ch.vitals.health)}%</strong> · Happiness: <strong>${Math.round(ch.vitals.happiness)}%</strong></div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
                 ${ch.age <= 5 ? nurseries.map(n => `
@@ -5011,24 +5011,43 @@ function renderCompoundsSubtabHtml(S, uiState) {
    figure is landBuildQuote, the same call the ledger and the settlement use. */
 function landSpecScreenHtml(S, uiState, lnd) {
   const ls = uiState.landSpec; if (!ls || ls.lid !== lnd.id) return '';
-  const spec = normaliseSpec(ls.spec), q = landBuildQuote(S, lnd.id, spec); if (!q) return '';
-  const inProgress = !!lnd.buildProject, locked = inProgress ? lockedFields(lnd.buildProject.progressPct) : [];
+  const zoning = lnd.zoning || (LAND_PLOTS.find(x => x.id === lnd.catalogId) || {}).zoning || null;
+  const inProgress = !!lnd.buildProject;
+  const spec = normaliseSpec({ ...ls.spec, fresh: !inProgress }), q = landBuildQuote(S, lnd.id, spec); if (!q) return '';
+  const t = specType(spec.typeId), locked = inProgress ? lockedFields(lnd.buildProject.progressPct) : [];
   const chip = (field, value, label, on, dis) => `<button type="button" class="btn btn-sm ui-nowrap ${on ? 'btn-primary' : ''}" ${dis ? 'disabled' : ''} data-action="land-spec-set" data-field="${field}" data-value="${value}">${esc(label)}</button>`;
-  const row = (title, chips) => `<div style="margin:6px 0"><div class="muted" style="font-size:.8rem">${esc(title)}</div><div class="ui-cluster ui-cluster-tight">${chips}</div></div>`;
+  const row = (title, chips) => chips ? `<div style="margin:6px 0"><div class="muted" style="font-size:.8rem">${esc(title)}</div><div class="ui-cluster ui-cluster-tight">${chips}</div></div>` : '';
   const f = x => esc(formatMoney(x, S.country));
-  const fin = SPEC_FINISH_IDS.map(id => chip('finishId', id, SPEC_FINISH_LABELS[id], spec.finishId === id)).join('');
+  const offered = inProgress ? SPEC_TYPES : typesForZoning(zoning);
+  const refused = inProgress ? [] : SPEC_TYPES.filter(x => !offered.includes(x));
+  const boolRow = (title, field, on) => row(title, chip(field, '1', 'Yes', on) + chip(field, '0', 'No', !on));
   return `<div class="card" style="margin:8px 0;border:1px solid var(--line-soft)" data-panel="land-spec">
     <strong>${inProgress ? 'Set the spec of this build' : 'Choose the spec before ground is broken'}</strong>
     ${locked.length ? `<p class="muted" style="margin:3px 0">Floors and plot coverage are locked: the structure is already up.</p>` : ''}
-    ${row('Building type', SPEC_TYPES.map(t => chip('typeId', t.id, t.label, spec.typeId === t.id)).join(''))}
-    ${row('Floors', [1, 2, 3, 4].map(n => chip('floors', n, n, spec.floors === n, locked.includes('floors'))).join(''))}
-    ${row('Plot coverage', COVERAGES.map(c => chip('coverage', c, c + '%', spec.coverage === c, locked.includes('coverage'))).join(''))}
-    ${row('Bedrooms', [3, 4, 5, 6].map(n => chip('bedrooms', n, n, spec.bedrooms === n)).join(''))}
-    ${row('Bathrooms', [2, 3, 4].map(n => chip('bathrooms', n, n, spec.bathrooms === n)).join(''))}
-    ${row('Finish', fin)}
-    ${row('Contractor', CONTRACTORS.map(c => chip('contractorId', c.id, c.label, spec.contractorId === c.id)).join(''))}
-    <p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${q.builtArea} m² built (${q.footprintM2} m² footprint × ${spec.floors} floor${spec.floors === 1 ? '' : 's'}), about ${q.months} months.</p>
-    <p class="muted" style="margin:2px 0">${q.canLive ? 'It can be lived in when finished.' : 'At this finish it cannot be lived in: finish it later or rent it out unfinished.'} The ${esc(q.contractor.label.toLowerCase())} ${q.contractor.id === 'standard' ? 'is the baseline.' : 'costs ' + Math.abs(Math.round((q.contractor.cost - 1) * 100)) + '% ' + (q.contractor.cost > 1 ? 'more' : 'less') + ', is ' + Math.abs(Math.round((q.contractor.time - 1) * 100)) + '% ' + (q.contractor.time > 1 ? 'slower' : 'faster') + ' and finishes ' + Math.abs(Math.round((q.contractor.quality - 1) * 100)) + '% ' + (q.contractor.quality > 1 ? 'better' : 'worse') + '.'} Extras are not offered yet.</p>
+    ${row('Building type', offered.map(x => chip('typeId', x.id, x.label, spec.typeId === x.id)).join(''))}
+    ${refused.map(x => `<p class="muted" style="margin:2px 0">${esc(zoningRefusal(x.id, zoning))}</p>`).join('')}
+    ${row('Floors', t.floors.map(n => chip('floors', n, n, spec.floors === n, locked.includes('floors'))).join(''))}
+    ${row('Plot coverage', t.coverages.map(c => chip('coverage', c, c + '%', spec.coverage === c, locked.includes('coverage'))).join(''))}
+    ${t.flatsPerFloor ? row('Flats per floor', t.flatsPerFloor.map(n => chip('flatsPerFloor', n, n, spec.flatsPerFloor === n)).join('')) : t.units.length > 1 ? row('Units', t.units.map(n => chip('units', n, n, spec.units === n)).join('')) : ''}
+    <p class="muted" style="margin:2px 0">What stands on the plot: ${esc(t.unitLabel)}.</p>
+    ${t.bedrooms.length ? row('Bedrooms', t.bedrooms.map(n => chip('bedrooms', n, n, spec.bedrooms === n)).join('')) + row('Bathrooms', t.bathrooms.map(n => chip('bathrooms', n, n, spec.bathrooms === n)).join('')) : row('Toilets per floor', [1,2,3,4].map(n => chip('toiletsPerFloor', n, n, spec.toiletsPerFloor === n)).join(''))}
+    ${t.lift !== 'none' ? row('Lifts', [0,1,2,3,4].filter(n => n <= (t.lift === 'tower' ? 4 : 2)).map(n => chip('liftCount', n, n, spec.liftCount === n)).join('')) : ''}
+    ${spec.liftCount ? row('Lift capacity (persons)', LIFT_CAPACITIES.map(n => chip('liftCapacity', n, n, spec.liftCapacity === n)).join('')) + row('Lift speed (m/s)', LIFT_SPEEDS.map(n => chip('liftSpeed', n, n, spec.liftSpeed === n)).join('')) + row('Lift make', LIFT_MAKES.map(m => chip('liftMake', m.id, m.label, spec.liftMake === m.id)).join('')) : ''}
+    ${t.lift !== 'none' ? boolRow('Lobby', 'lobby', spec.lobby) + boolRow('Doorman', 'doorman', spec.doorman) : ''}
+    ${row('Parking', PARKING.filter(x=>x.id!=='basement2'||['residential_tower','office_building'].includes(t.id)).map(x => chip('parking', x.id, x.label, spec.parking === x.id)).join(''))}
+    ${t.garden ? row('Garden', optionsForYear(GARDEN_LEVELS,spec.catalogueYear).map(x => chip('garden', x.id, x.label, spec.garden === x.id)).join('')) : ''}
+    ${t.pool ? row('Pool', POOL_SIZES.map(x => chip('poolSize', x.id, x.label, spec.poolSize === x.id)).join('')) : ''}
+    ${['ac','intercom','gas','glazing','fibre'].map(field=>row(field==='ac'?'Air conditioning':field[0].toUpperCase()+field.slice(1),
+      optionsForYear(SERVICE_OPTIONS.filter(o=>o.field===field&&(!o.needsGas||q.spec.services.gas==='mains'||spec.catalogueYear>=1982)),spec.catalogueYear)
+      .map(o=>chip('svc_'+field,o.value,o.label,spec.services[field]===o.value)).join(''))).join('')}
+    ${row('Services', optionsForYear(SERVICE_OPTIONS.filter(o=>o.value===true&&t.id!=='office_building'||o.id==='three_phase'),spec.catalogueYear)
+      .map(o=>chip('svc_'+o.field,spec.services[o.field]?'0':'1',o.label,!!spec.services[o.field])).join(''))}
+    ${t.amenities.length?row('Amenities',optionsForYear(AMENITY_OPTIONS.filter(o=>t.amenities.includes(o.id)),spec.catalogueYear)
+      .map(o=>chip('amenity',o.id,o.label,spec.amenities.includes(o.id))).join('')):''}
+    <p class="muted" style="margin:2px 0">Footprint ${q.footprintM2} m² · ratio ${q.far} / ${q.farCap} · garden ${q.gardenM2} m² · usable ${q.usableGardenM2} m² · plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (derived)':''} · buildable ${q.geometry.buildableM2} m² · parking ${q.parkingSpaces} · service ${f(q.serviceMonthly)}/month</p>
+    <p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>
+    <p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${esc(q.totalLine)}.</p>
+    ${q.refusal?`<p style="margin:2px 0">${esc(q.refusal)}</p>`:''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
       ${inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}
       <button type="button" class="btn" data-action="land-spec-cancel">Cancel</button>
@@ -5223,7 +5242,6 @@ export function eraNameForYear(year) { return eraForYear(year).name; }
    Imported here for the two render call sites below (now idempotent
    safety nets) and re-exported so main.js's import keeps working. */
 import { recordFinanceHistorySnapshot, settleActiveScene } from '../core/gameLoop.js';
-import { MODELLED_MARK } from '../data/provenance.js';
 import { schoolYearLine, schoolPlaceOpensNow, nextIntake } from '../systems/schoolCalendar.js';
 import { schoolWaitingListFor } from '../systems/educationFunding.js';
 export { recordFinanceHistorySnapshot };
@@ -7759,7 +7777,7 @@ export function renderWorldTabHtml(S, uiState = {}) {
         <h2>${icon('passport', 18)} ${S.year >= 2008 ? 'Your passport and visas' : 'Your passport and visas'}</h2>
         ${S.legal.travelBanInCountry ? `<span class="hud-pill text-bad">TRAVEL BAN (${esc(getCountry(S.legal.travelBanInCountry).name)})</span>` : `<span class="hud-pill">${validBooklets} valid booklet${validBooklets === 1 ? '' : 's'}</span>`}
       </div>
-      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(countryNameInSentence(S.country))}</strong><br>Citizenship: ${esc(S.legal.citizenships.map(c=>countryNameInSentence(c)).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}<br>${esc(S.legal.residency.permitName||'')}${S.legal.residency.expiresYear?` · expires ${esc(monthNameOf(S.legal.residency.expiresMonth||12))} ${S.legal.residency.expiresYear}`:''}${(()=>{const r=S.legal.residency;if(!r.expiresYear||!['work_visa','student_visa','gulf_iqama','golden_visa'].includes(r.kind))return '';const monthsLeft=(r.expiresYear*12+(r.expiresMonth||12))-(S.year*12+S.month);if(monthsLeft>2){const opens=r.expiresYear*12+(r.expiresMonth||12)-2;return `<br>Renewal opens ${esc(monthNameOf(((opens-1)%12)+1))} ${Math.floor((opens-1)/12)}, two months before expiry. Renewing earlier is not possible; letting it lapse puts you in the 60-day grace period.`;}const q=permitRenewalQuote(S);return q.ok?`<br><strong>Renewal is open now</strong>: ${esc(formatMoney(q.fee,S.country))} ${esc(MODELLED_MARK)} for ${q.years} more year${q.years===1?'':'s'}. If it lapses unrenewed you fall into the 60-day grace period.`:`<br>This permit is at its expiry. If it lapses unrenewed you fall into the 60-day grace period.`;})()}${activeEntryBans(S).map(b=>`<br><strong>Entry ban, ${esc(countryNameInSentence(b.country))}:</strong> no re-entry until ${b.untilYear}${b.reason?` (${esc(b.reason)})`:''}. Visa desks for ${esc(countryNameInSentence(b.country))} will refuse you until then.`).join('')}<br>Moving does not grant a new nationality or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid tuition is not refunded.</strong>':''}</div>
+      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(countryNameInSentence(S.country))}</strong><br>Citizenship: ${esc(S.legal.citizenships.map(c=>countryNameInSentence(c)).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}<br>${esc(S.legal.residency.permitName||'')}${S.legal.residency.expiresYear?` · expires ${esc(monthNameOf(S.legal.residency.expiresMonth||12))} ${S.legal.residency.expiresYear}`:''}${(()=>{const r=S.legal.residency;if(!r.expiresYear||!['work_visa','student_visa','gulf_iqama','golden_visa'].includes(r.kind))return '';const monthsLeft=(r.expiresYear*12+(r.expiresMonth||12))-(S.year*12+S.month);if(monthsLeft>2){const opens=r.expiresYear*12+(r.expiresMonth||12)-2;return `<br>Renewal opens ${esc(monthNameOf(((opens-1)%12)+1))} ${Math.floor((opens-1)/12)}, two months before expiry. Renewing earlier is not possible; letting it lapse puts you in the 60-day grace period.`;}const q=permitRenewalQuote(S);return q.ok?`<br><strong>Renewal is open now</strong>: ${esc(formatMoney(q.fee,S.country))} for ${q.years} more year${q.years===1?'':'s'}. If it lapses unrenewed you fall into the 60-day grace period.`:`<br>This permit is at its expiry. If it lapses unrenewed you fall into the 60-day grace period.`;})()}${activeEntryBans(S).map(b=>`<br><strong>Entry ban, ${esc(countryNameInSentence(b.country))}:</strong> no re-entry until ${b.untilYear}${b.reason?` (${esc(b.reason)})`:''}. Visa desks for ${esc(countryNameInSentence(b.country))} will refuse you until then.`).join('')}<br>Moving does not grant a new nationality or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid tuition is not refunded.</strong>':''}</div>
       ${renderPassportDocumentHtml(S)}
       <div class="ui-cluster ui-cluster-loose">
         ${(S.player?.age ?? 0) < 18 ? '<span class="muted">Your parents handle your passport until you are 18.</span>' : '<button class="btn btn-navy btn-sm" data-action="renew-passport">Renew ' + (S.year >= 2008 ? 'Biometric ' : '') + 'Passport</button>'}
