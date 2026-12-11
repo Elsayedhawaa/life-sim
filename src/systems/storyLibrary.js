@@ -37,13 +37,24 @@ export function collectExtendedLifeScenes(S, addOnce) {
   /* An introduced partner stays eligible so restoring the saved
      introduction scene rebuilds it with the same partner; the once-per-
      life scene count is what stops it being offered again after it was
-     answered. Engaged/married children are past introduction. */
+     answered. Engaged/married children are past introduction. After a
+     breakup (or divorce, or a partner's death) a new partner can be
+     introduced later — not in the year the last couple ended, and at
+     most three introductions for one child, so it cannot repeat forever. */
   const unmarriedAdultChild = S.relations.childIds.map(id => S.people[id])
     .find(p => {
       if (!p || !p.alive || p.age < 23 || p.maritalStatus === 'married') return false;
       if ((p.spouseIds || []).some(id => S.people[id]?.alive)) return false;
       const info = npcPartnerRecordOf(S, p);
-      return !info || info.stage === 'introduced';
+      if (info) return info.stage === 'introduced';
+      const history = p.partnerHistory || [];
+      const unrecordedEnded = p.partnerRecord
+        && ['ended', 'divorced', 'widowed'].includes(p.partnerRecord.stage)
+        && !history.some(h => h.partnerId === p.partnerRecord.partnerId) ? 1 : 0;
+      if (history.length + unrecordedEnded >= 3) return false;
+      const endedYear = p.partnerRecord?.endedYear;
+      if (endedYear != null && S.year <= endedYear) return false;
+      return true;
     }) || null;
 
   /* ==========================================================================
@@ -714,7 +725,20 @@ export function collectExtendedLifeScenes(S, addOnce) {
 
   if (unmarriedAdultChild) {
     const adultChild = unmarriedAdultChild;
-    addOnce('st_child_wedding_wali', () => {
+    /* First introduction keeps its old key (saved scenes restore by it);
+       a later partner after an ended couple gets a new key, or the
+       once-per-life count would block them forever. History length is
+       stable while a couple is live, so restore rebuilds the same key. */
+    const history = adultChild.partnerHistory || [];
+    const prevRec = adultChild.partnerRecord;
+    const unrecordedEnded = prevRec
+      && ['ended', 'divorced', 'widowed'].includes(prevRec.stage)
+      && !history.some(h => h.partnerId === prevRec.partnerId) ? 1 : 0;
+    const introCount = history.length + unrecordedEnded;
+    const introKey = introCount === 0
+      ? 'st_child_wedding_wali'
+      : `st_child_introduces_partner_${adultChild.id}_${introCount + 1}`;
+    addOnce(introKey, () => {
       /* The partner is recorded before a word is journalled: a real person
          linked to the child at stage 'introduced' (introduceNpcPartner is
          idempotent, so restoring this scene returns the same partner).
@@ -724,7 +748,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       if (!partner) return null;
       const homeGift = eraLocalCost(cObj.monthlyBasket2026.rentStandard * 3, S.country, S.year);
       return {
-        key: 'st_child_wedding_wali',
+        key: introKey,
         category: 'milestone',
         speakerId: adultChild.id,
         title: `${adultChild.firstName} introduces ${partner.firstName}`,

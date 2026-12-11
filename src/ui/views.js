@@ -2088,7 +2088,13 @@ export function renderPeopleTabHtml(S, uiState = {}) {
        when an older save never put them in inLawIds. */
     ...[...S.relations.childIds, ...S.relations.siblingIds].flatMap(id => {
       const p = S.people[id];
-      return p ? [...(p.spouseIds || []), ...(p.partnerRecord?.partnerId ? [p.partnerRecord.partnerId] : [])] : [];
+      if (!p) return [];
+      /* Only a live couple's partner stands here; an ex from an ended
+         record is history, not family on the tab. */
+      const activePartnerId = p.partnerRecord
+        && ['introduced', 'engaged', 'married'].includes(p.partnerRecord.stage)
+        ? p.partnerRecord.partnerId : null;
+      return [...(p.spouseIds || []), ...(activePartnerId ? [activePartnerId] : [])];
     }),
     ...Object.values(S.people).filter(p => p && p.role === 'grandchild').map(p => p.id)
   ].filter(Boolean);

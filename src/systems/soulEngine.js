@@ -424,8 +424,10 @@ function npcEnsureMarital(S, person) {
     const partner = S.people[rec.partnerId];
     if (!partner || !partner.alive) {
       const endedStage = rec.stage === 'married' ? 'widowed' : 'ended';
+      pushNpcPartnerHistory(S, person, rec, 'death');
       setNpcPartnerStage(S, person, partner || { id: rec.partnerId }, endedStage);
       if (!person.spouseIds.length) person.maritalStatus = endedStage === 'widowed' ? 'widowed' : 'single';
+      if (endedStage === 'ended' && partner) removeNpcInLaw(S, partner);
     }
   }
   if (person.maritalStatus == null) {
@@ -473,13 +475,22 @@ export function npcPartnerRecordOf(S, person) {
   return null;
 }
 
-function setNpcPartnerStage(S, person, partner, stage) {
+function setNpcPartnerStage(S, person, partner, stage, { reason = null } = {}) {
   const stamp = { stage, stageSinceYear: S.year, stageSinceMonth: S.month };
   if (stage === 'engaged') stamp.engagedYear = S.year;
   if (stage === 'married') stamp.marriedYear = S.year;
+  if (stage === 'ended' || stage === 'divorced' || stage === 'widowed') {
+    stamp.endedYear = S.year;
+    stamp.endedMonth = S.month;
+    if (reason) stamp.endedReason = reason;
+  }
   for (const [self, other] of [[person, partner], [partner, person]]) {
     if (!self || !S.people[self.id]) continue;
-    const prev = self.partnerRecord || {};
+    /* A record about a different person is history, not this couple's
+       dates: a new partner never inherits the ex's introduced/engaged/
+       ended years. The ended couple lives on in partnerHistory. */
+    const prev = self.partnerRecord && self.partnerRecord.partnerId === other.id
+      ? self.partnerRecord : {};
     self.partnerRecord = {
       ...prev,
       partnerId: other.id,
@@ -492,7 +503,38 @@ function setNpcPartnerStage(S, person, partner, stage) {
     if (stage === 'introduced') self.maritalStatus = 'partnered';
     else if (stage === 'engaged') self.maritalStatus = 'engaged';
     else if (stage === 'married') self.maritalStatus = 'married';
+    else if (!(self.spouseIds || []).length) {
+      self.maritalStatus = stage === 'ended' ? 'single' : stage;
+    }
   }
+}
+
+/* Memory of an ended couple, kept on the person after partnerRecord moves
+   on to someone new. One entry per ended partner; the ex stays a person
+   in S.people, this is the link that says who they were. */
+function pushNpcPartnerHistory(S, person, rec, reason) {
+  if (!person || !rec || !rec.partnerId) return;
+  if (!Array.isArray(person.partnerHistory)) person.partnerHistory = [];
+  /* An already-ended record with no ended year is an old save: the year
+     is unknown, not this year. */
+  const endedYear = rec.endedYear
+    ?? (['ended', 'divorced', 'widowed'].includes(rec.stage) ? null : S.year);
+  if (person.partnerHistory.some(h => h.partnerId === rec.partnerId && h.endedYear === endedYear)) return;
+  person.partnerHistory.push({
+    partnerId: rec.partnerId,
+    stageReached: rec.stage,
+    introducedYear: rec.introducedYear ?? null,
+    engagedYear: rec.engagedYear ?? null,
+    marriedYear: rec.marriedYear ?? null,
+    endedYear,
+    endedMonth: rec.endedMonth ?? S.month,
+    reason
+  });
+}
+
+function removeNpcInLaw(S, partner) {
+  if (!partner || !Array.isArray(S.relations.inLawIds)) return;
+  S.relations.inLawIds = S.relations.inLawIds.filter(id => id !== partner.id);
 }
 
 function addNpcInLaw(S, partner) {
@@ -511,6 +553,12 @@ export function introduceNpcPartner(S, person) {
   const existing = npcPartnerRecordOf(S, person);
   if (existing) return existing.partner;
   if (person.maritalStatus === 'married') return null;
+  /* An ended record about to be overwritten goes into history first, so
+     the ex is remembered even on a save from before partnerHistory. */
+  const prevRec = person.partnerRecord;
+  if (prevRec && ['ended', 'divorced', 'widowed'].includes(prevRec.stage)) {
+    pushNpcPartnerHistory(S, person, prevRec, prevRec.endedReason || prevRec.stage);
+  }
   const partnerGender = person.gender === 'f' ? 'm' : 'f';
   const partnerCountry = person.residenceCountry || S.country;
   const partner = npcCreatePerson(S, {
@@ -535,6 +583,96 @@ export function introduceNpcPartner(S, person) {
   partner.partnerRecord.bond = bond;
   addNpcInLaw(S, partner);
   return partner;
+}
+
+/* Why a pre-marriage couple is under strain, read only from the record:
+   distance between their homes, money cover, how far apart their
+   expectations sit, reliability/warmth, and years stuck at one stage.
+   The strongest strain is the reason the journal may name; with none,
+   the journal names no cause rather than inventing one. */
+function npcPartnerStrain(S, person, partner, info) {
+  const parts = [];
+  const homeA = person.residenceCountry || S.country;
+  const homeB = partner.residenceCountry || S.country;
+  if (homeA !== homeB) parts.push(['distance', 3]);
+  else if (person.city && partner.city && person.city !== partner.city) parts.push(['distance', 2]);
+  const cover = (p) => {
+    const income = Number(p.career?.monthlyIncomeNative) || 0;
+    return income > 0 ? (Number(p.career?.savingsLocal) || 0) / income : 0;
+  };
+  const minCover = Math.min(cover(person), cover(partner));
+  if (minCover < 1) parts.push(['money', 2]);
+  else if (minCover < 3) parts.push(['money', 1]);
+  const tradGap = Math.abs((person.traits.traditionalism ?? 50) - (partner.traits.traditionalism ?? 50));
+  if (tradGap >= 35) parts.push(['expectations', 2]);
+  else if (tradGap >= 25) parts.push(['expectations', 1]);
+  let traitStrain = 0;
+  if ((person.traits.reliability ?? 50) < 40 || (partner.traits.reliability ?? 50) < 40) traitStrain += 2;
+  if ((person.traits.warmth ?? 50) < 40 || (partner.traits.warmth ?? 50) < 40) traitStrain += 1;
+  if (traitStrain) parts.push(['traits', traitStrain]);
+  const sinceYear = info.record?.stageSinceYear ?? info.record?.introducedYear ?? S.year;
+  const yearsAtStage = S.year - sinceYear;
+  if (yearsAtStage >= 3) parts.push(['time', info.stage === 'introduced' ? 2 : 1]);
+  else if (yearsAtStage >= 2 && info.stage === 'introduced') parts.push(['time', 1]);
+  const score = parts.reduce((n, [, v]) => n + v, 0);
+  const strongest = parts.sort((a, b) => b[1] - a[1])[0];
+  return { score, reason: strongest && strongest[1] >= 2 ? strongest[0] : 'drift' };
+}
+
+const NPC_BREAKUP_REASON_LINES = {
+  distance: 'Living in different places wore it down.',
+  money: 'Money strain wore it down.',
+  expectations: 'They wanted different things from the future.',
+  traits: 'They kept letting each other down.',
+  time: 'After years without a wedding date, it ended.',
+  drift: ''
+};
+
+/* A breakup before marriage ends the record cleanly on both sides: stage
+   'ended' with the year and reason, both single again, no spouse link
+   ever created, the ex out of the in-law list and labelled as an ex, and
+   the couple kept in partnerHistory plus a memory on each person. A
+   married couple does not end here — that is divorce. Returns null when
+   there is no introduced/engaged record to end. */
+export function breakupNpcPartner(S, person, reason = 'drift') {
+  if (!S || !person || !person.alive) return null;
+  const info = npcPartnerRecordOf(S, person);
+  if (!info || info.stage === 'married') return null;
+  const partner = info.partner;
+  const stageReached = info.stage;
+  const why = NPC_BREAKUP_REASON_LINES[reason] != null ? reason : 'drift';
+  pushNpcPartnerHistory(S, person, info.record, why);
+  pushNpcPartnerHistory(S, partner, partner.partnerRecord, why);
+  /* An ex is never a spouse: no spouse link between them survives. */
+  person.spouseIds = (person.spouseIds || []).filter(id => id !== partner.id);
+  partner.spouseIds = (partner.spouseIds || []).filter(id => id !== person.id);
+  person.spouseId = person.spouseIds[0] || null;
+  partner.spouseId = partner.spouseIds[0] || null;
+  setNpcPartnerStage(S, person, partner, 'ended', { reason: why });
+  if (!person.spouseIds.length) person.maritalStatus = 'single';
+  if (!partner.spouseIds.length) partner.maritalStatus = 'single';
+  if (partner.role === 'in-law') {
+    partner.relationLabel = stageReached === 'engaged'
+      ? `${person.firstName}'s ex-${partner.gender === 'f' ? 'fiancée' : 'fiancé'}`
+      : `${person.firstName}'s ex-partner`;
+  }
+  removeNpcInLaw(S, partner);
+  rememberDeed(S, person, 'breakup', `Their relationship with ${partner.firstName} ended.`, { affection: -3 });
+  rememberDeed(S, partner, 'breakup', `Their relationship with ${person.firstName} ended.`, { affection: -3 });
+  const kin = npcKinWord(person);
+  const reasonLine = NPC_BREAKUP_REASON_LINES[why];
+  const splitLine = stageReached === 'engaged'
+    ? `Your ${kin} ${person.firstName} and ${partner.fullName} called off their engagement.`
+    : `Your ${kin} ${person.firstName} and ${partner.fullName} split up.`;
+  recordJournal(S, reasonLine ? `${splitLine} ${reasonLine}` : splitLine, 'relationship');
+  if (person.role === 'child' || person.role === 'sibling') {
+    S.player.vitals.happiness = clamp(S.player.vitals.happiness - 3);
+    queueScene(S, buildNpcFamilyTransitionScene(S, {
+      kind: 'breakup', personId: person.id, spouseId: partner.id, year: S.year,
+      details: reasonLine
+    }));
+  }
+  return { partner, stageReached, reason: why };
 }
 
 export function firstGrandchildOf(S, child) {
@@ -699,7 +837,10 @@ function npcMarry(S, person, polygamy = false) {
    a couple never progresses twice in one yearly pass. GAME DESIGN (my
    rule, not sourced): after a year at a stage, most couples move to the
    next within a year or two; the bond on the record carries into the
-   marriage instead of being re-rolled. */
+   marriage instead of being re-rolled. The same bond can also fail:
+   strain from distance, money, expectations, traits and time at a stage
+   drags it down each year, and a low bond can end the couple before
+   marriage — an engagement halves that chance, it does not remove it. */
 function progressNpcPartnerYearly(S, person) {
   if (person.role === 'in-law') return;
   const info = npcPartnerRecordOf(S, person);
@@ -708,6 +849,22 @@ function progressNpcPartnerYearly(S, person) {
   if (S.year <= sinceYear) return;
   const partner = info.partner;
   const kin = npcKinWord(person);
+  const strain = npcPartnerStrain(S, person, partner, info);
+  const warmthAvg = ((person.traits.warmth ?? 50) + (partner.traits.warmth ?? 50)) / 2;
+  const reliabilityAvg = ((person.traits.reliability ?? 50) + (partner.traits.reliability ?? 50)) / 2;
+  let bond = info.record?.bond ?? partner.partnerRecord?.bond ?? npcRandInt(S, 62, 90);
+  bond = clamp(bond + npcRandInt(S, -5, 5)
+    + (warmthAvg >= 70 ? 2 : warmthAvg < 45 ? -2 : 0)
+    + (reliabilityAvg < 45 ? -2 : 0)
+    - strain.score);
+  if (person.partnerRecord?.partnerId === partner.id) person.partnerRecord.bond = bond;
+  if (partner.partnerRecord?.partnerId === person.id) partner.partnerRecord.bond = bond;
+  let breakupP = bond < 25 ? 0.4 : bond < 40 ? 0.18 : bond < 50 ? 0.07 : bond < 60 ? 0.02 : 0;
+  if (info.stage === 'engaged') breakupP /= 2;
+  if (breakupP > 0 && npcChance(S, breakupP)) {
+    breakupNpcPartner(S, person, strain.reason);
+    return;
+  }
   if (info.stage === 'introduced') {
     if (!npcChance(S, 0.65)) return;
     setNpcPartnerStage(S, person, partner, 'engaged');
@@ -738,6 +895,11 @@ function npcMaybeMarry(S, person) {
   const partnerInfo = npcPartnerRecordOf(S, person);
   if (partnerInfo && partnerInfo.stage !== 'married') return;
   if (person.maritalStatus === 'partnered' || person.maritalStatus === 'engaged') return;
+  /* A couple that ended this year does not become a stranger marriage in
+     the same yearly pass; a new partner comes later, not at once. */
+  const endedYear = person.partnerRecord?.endedYear;
+  if (endedYear != null && S.year <= endedYear
+    && ['ended', 'divorced', 'widowed'].includes(person.partnerRecord.stage)) return;
   const spouse = npcSpouseOf(S, person);
   if (spouse) {
     // Already married: the only further marriage is polygamy, and only
@@ -856,6 +1018,8 @@ function npcDivorce(S, person) {
      gate reads a divorced couple as partnered. A husband still married to
      another wife keeps that record (setNpcPartnerStage would overwrite
      it), so only the divorced spouse's side is stamped then. */
+  if (person.partnerRecord?.partnerId === spouse.id) pushNpcPartnerHistory(S, person, person.partnerRecord, 'divorce');
+  if (spouse.partnerRecord?.partnerId === person.id) pushNpcPartnerHistory(S, spouse, spouse.partnerRecord, 'divorce');
   if (person.partnerRecord?.partnerId === spouse.id && !person.spouseIds.length) {
     setNpcPartnerStage(S, person, spouse, 'divorced');
     person.maritalStatus = 'divorced';
@@ -2146,10 +2310,17 @@ export function restoreNpcBirthScene(S,saved){return saved?.birthSnapshot?buildN
 
 export function buildNpcFamilyTransitionScene(S,q){
  const p=S.people[q?.personId];if(!p?.alive)return null;
- const moving=q.kind==='leavehome',amount=moving?Math.round(convertCurrency(q.amount,q.country,S.country,S.year)):0,key='npc_'+q.kind+'_'+p.id+'_'+q.year;
+ const moving=q.kind==='leavehome',breakup=q.kind==='breakup';
+ const amount=moving?Math.round(convertCurrency(q.amount,q.country,S.country,S.year)):0,key='npc_'+q.kind+'_'+p.id+'_'+q.year;
  const answered=st=>!!st.legal.familyTransitionReplies?.[key];
- const reply=(st,support)=>{const person=st.people[p.id];if(answered(st)||!person?.alive)return;if(moving&&support&&!givePersonalMoney(st,p.id,amount).ok)return;st.legal.familyTransitionReplies??={};st.legal.familyTransitionReplies[key]={year:st.year,personId:p.id,amount:moving&&support?amount:0,country:st.country};noteSocialContact(st,person);rememberDeed(st,person,support?'supported_crisis':'contact',support?'Offered family support.':'Stayed in touch.',{affection:support?10:2,trust:support?8:1});recordJournal(st,(support?'Supported ':'Stayed in touch with ')+p.firstName+(moving?' after leaving home.':' after their divorce.'),'family');};
- return{key,category:'family',familyTransitionSnapshot:q,title:moving?p.firstName+' Is Leaving Home':p.firstName+' Marriage Ended',text:moving?(q.dest?p.firstName+' is moving to '+q.dest+' for '+q.reason+'.':p.firstName+' is leaving home for '+q.reason+'.')+' Optional support goes to their actual savings.':p.firstName+' and '+(S.people[q.spouseId]?.firstName||'their spouse')+' divorced. '+q.details,choices:[{label:moving?'Send support · '+formatMoney(amount,S.country):'Offer support',available:()=>!answered(S)&&(!moving||S.money.cash>=amount),lockReason:()=>answered(S)?'You have already answered this.':cashShortReason(S,amount),effect:st=>reply(st,true)},{label:'Stay in touch · no payment',effect:st=>reply(st,false)}]};
+ const after=moving?' after leaving home.':breakup?' after the split.':' after their divorce.';
+ const reply=(st,support)=>{const person=st.people[p.id];if(answered(st)||!person?.alive)return;if(moving&&support&&!givePersonalMoney(st,p.id,amount).ok)return;st.legal.familyTransitionReplies??={};st.legal.familyTransitionReplies[key]={year:st.year,personId:p.id,amount:moving&&support?amount:0,country:st.country};noteSocialContact(st,person);rememberDeed(st,person,support?'supported_crisis':'contact',support?'Offered family support.':'Stayed in touch.',{affection:support?10:2,trust:support?8:1});recordJournal(st,(support?'Supported ':'Stayed in touch with ')+p.firstName+after,'family');};
+ const otherFirst=S.people[q.spouseId]?.firstName||(breakup?'their partner':'their spouse');
+ const title=moving?p.firstName+' Is Leaving Home':breakup?p.firstName+' and '+otherFirst+' Split Up':p.firstName+' Marriage Ended';
+ const text=moving?(q.dest?p.firstName+' is moving to '+q.dest+' for '+q.reason+'.':p.firstName+' is leaving home for '+q.reason+'.')+' Optional support goes to their actual savings.'
+   :breakup?p.firstName+' and '+otherFirst+' split up.'+(q.details?' '+q.details:'')
+   :p.firstName+' and '+otherFirst+' divorced. '+q.details;
+ return{key,category:'family',familyTransitionSnapshot:q,title,text,choices:[{label:moving?'Send support · '+formatMoney(amount,S.country):'Offer support',available:()=>!answered(S)&&(!moving||S.money.cash>=amount),lockReason:()=>answered(S)?'You have already answered this.':cashShortReason(S,amount),effect:st=>reply(st,true)},{label:'Stay in touch · no payment',effect:st=>reply(st,false)}]};
 }
 export function restoreNpcFamilyTransitionScene(S,saved){return saved?.familyTransitionSnapshot?buildNpcFamilyTransitionScene(S,saved.familyTransitionSnapshot):null;}
 export function buildPromiseConfrontationScene(S,q){
