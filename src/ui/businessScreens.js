@@ -1726,20 +1726,29 @@ function blockSectionHtml(S, biz) {
        rate he already has, and the per cent of the contested trade the rival gets. A shop that keeps every customer reads
        0 per cent and nothing on the card pretends otherwise. */
     const share = contestedShareFor(S, biz);
+    /* MUSE'S LABEL (relayed 12 Dec 2026): where the block has no census and the rival comes off the rent record instead,
+       the row says so beside the rival, so a derived neighbour never reads as a counted one. */
+    let offCensus = false;
+    try { offCensus = districtDensity(S, biz).basis === 'premises'; } catch (_e) { offCensus = false; }
+    const censusNote = offCensus ? 'street not on the census' : '';
     /* THE SENTENCE AND THE FIGURE ANSWER THE SAME QUESTION (defect one, 12 Dec 2026): the words say "of your contested
        trade", so the number is the rival's SPLIT of that contested trade, and the month carries the effect on the door. A
        shop that keeps every customer has no contested trade at all, and 38 per cent of nothing is not a fact about his
        door, so that row says what is true instead of dividing by a zero-sized pie. */
     const noContested = !!share && share.rival && share.contested < 0.005;
+    /* A SHOP AT 99.6 PER CENT IS NOT AT 100 (main's nit, 12 Dec 2026). The near-zero case used to say "nothing of yours
+       for it to take", which claims a clean 100 the rate does not support: at 99.6 the shop opposite still takes a
+       sliver. It now prints the real figure on the same base the sentence names, to one decimal, so a player who
+       reaches that band is told the truth rather than a round claim. */
     const rivalLine = share && share.rival
       ? (noContested
-        ? ' · nothing of yours for it to take'
+        ? ` · takes ${(share.lost * 100).toFixed(1)}% of your trade`
         : ` · takes ${Math.round(share.split * 100)}% of your contested trade`)
       : '';
     /* THE LONG HALF GOES UNDER THE NAME, NOT IN THE FIGURE COLUMN. With the share on the value line the row ran off the
        card at 390 px ("takes 25% of y..." clipped at the edge); row() carries a note under the label, where it wraps. */
-    return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}`, '', share && share.rival && share.rival.name === n.name ? `trades against you${rivalLine}` : '')).join('')}<div class="bd-note">${noContested
-      ? `The shops either side of ${esc(biz.name)}. Your regulars are all of your trade - the whole 100 per cent comes back - so the shop opposite has nothing of yours to take, and the row above says so.`
+    return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}`, '', share && share.rival && share.rival.name === n.name ? `trades against you${censusNote ? ` · ${censusNote}` : ''}${rivalLine}` : '')).join('')}<div class="bd-note">${noContested
+      ? `The shops either side of ${esc(biz.name)}. Your regulars are ${(Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5))) * 100).toFixed(1)} per cent of your trade, so there is almost nothing on this street for the shop opposite to take, and the row above prints what is left.`
       : `The shops either side of ${esc(biz.name)}. Your regulars below are the ${Math.round(Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5))) * 100)} per cent of your trade that comes back; the other ${Math.round((1 - Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5)))) * 100)} per cent is contested trade, which is what two shops on a street fight over, and the row above says how much of it the shop opposite takes.`}</div>`;
 }
 
@@ -1751,7 +1760,10 @@ function blockSectionHtml(S, biz) {
 function regularsSectionHtml(S, biz) {
   const regulars = regularsFor(S, biz);
   if (!regulars.length) return '';
-  return `${sectionHead('The regulars')}${regulars.map(r => row(r.name, `${num(r.years)} ${r.years === 1 ? 'year' : 'years'} · ${esc(r.frequency)}${r.lapsed ? ' · not been in for a month' : ''}`)).join('')}<div class="bd-note">${esc(regularsNote(biz.repeatRate ?? 0.5))}</div>`;
+  /* THE LAPSED NOTE GOES UNDER THE NAME, NOT IN THE FIGURE COLUMN (main's review, 12 Dec 2026). With "· not been in for
+     a month" appended to the value, a lapsed regular's row ran off the card at 390 px and was clipped mid-word at the
+     viewport edge. row() carries a note under the label, where it wraps, so the row reads whole at phone width. */
+  return `${sectionHead('The regulars')}${regulars.map(r => row(r.name, `${num(r.years)} ${r.years === 1 ? 'year' : 'years'} · ${esc(r.frequency)}`, '', r.lapsed ? 'not been in for a month' : '')).join('')}<div class="bd-note">${esc(regularsNote(biz.repeatRate ?? 0.5))}</div>`;
 }
 
 function capitalIn(S, biz) {

@@ -11,7 +11,7 @@
    no save needs a migration to gain one. */
 import { hashSeed } from '../core/rng.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
-import { cityForDistrict } from '../data/propertyMarket.js';
+import { cityForDistrict, shopRentFor, SHOP_RENT_REFERENCE } from '../data/propertyMarket.js';
 /* NO IMPORT FROM businessPremises: that module reaches back into the event engine, and importing it here made
    eventsBusiness (which now names the rival off this block) initialise before BUSINESS_EVENTS and throw. The one
    thing needed from it is the street's own name, and unitStreet is two fields with one precedence rule (v865),
@@ -157,13 +157,41 @@ export function cityDistrictMedian(city, country) {
   const mid = Math.floor(pops.length / 2);
   return pops.length % 2 ? pops[mid] : (pops[mid - 1] + pops[mid]) / 2;
 }
+/* THE SAME DENSITY RULE, READ FROM THE PREMISES RECORD WHERE THERE IS NO CENSUS (Muse's ruling, relayed 12 Dec 2026).
+   A city with no census row - Manchester and Edinburgh in this game - used to answer "no same-trade neighbour" and so
+   no rival at all: the game went quiet exactly where the player travelled to feel a new place. The rule does not change.
+   What changes is where the reading comes from: the shop's own city carries a sourced shop rent per square metre, and
+   that rent against the national median from the same index is the same ratio >= 1 test the census path uses. Nothing
+   here invents a census figure - the rent rows are the index rows the property desk already prices with - and the card
+   labels the street "not on the census" so the player knows the neighbour is derived from the rent record rather than
+   counted. A city with no rent row either reads no term at all and still has no rival: silence is for an empty record. */
+export function premisesDensity(S, biz) {
+  const p = (biz && biz.premises) || {};
+  const city = String((biz && biz.city) || p.city || '');
+  const country = String((biz && biz.country) || '');
+  if (!city || !country) return null;
+  const ref = SHOP_RENT_REFERENCE[country];
+  if (!ref || !(Number(ref.perSqmMonth) > 0)) return null;
+  let row = null;
+  try { row = shopRentFor(city, country); } catch (_e) { row = null; }
+  if (!row || !(Number(row.perSqmMonth) > 0)) return null;
+  const ratio = Number(row.perSqmMonth) / Number(ref.perSqmMonth);
+  return {
+    city, district: String(p.rentDistrict || p.district || ''), median: Number(ref.perSqmMonth), pop: Number(row.perSqmMonth),
+    ratio, carries: ratio >= 1, basis: 'premises',
+    why: "street not on the census: the city's shop rent against the national median",
+    rentSource: row.source || null, referenceSource: ref.source || null,
+  };
+}
+
 export function districtDensity(S, biz) {
   const p = (biz && biz.premises) || {};
   const city = String((biz && biz.city) || p.city || '');
   const country = String((biz && biz.country) || '');
   const district = String(p.rentDistrict || p.district || '');
   const median = cityDistrictMedian(city, country);
-  if (!(median > 0)) return { city, district, median: null, pop: null, ratio: null, carries: false, why: 'no census row for this city' };
+  /* NO CENSUS FOR THIS CITY: the same rule reads the premises record instead, and says so. */
+  if (!(median > 0)) return premisesDensity(S, biz) || { city, district, median: null, pop: null, ratio: null, carries: false, basis: 'none', why: 'no census row and no rent row for this city' };
   let pop = null;
   if (district) {
     const hit = Object.entries(DISTRICT_CENSUS).find(([k]) => String(k).toLowerCase() === district.toLowerCase());

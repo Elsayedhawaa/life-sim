@@ -103,9 +103,19 @@ const life = (rate) => {
   assert.equal(districtDensity(thin.S, thin.b).carries, false, 'a thin district does not');
   assert.equal(blockHasSameTradeNeighbour(thin.S, thin.b), false, 'so its block has no rival');
   assert.equal(blockCompetitor(thin.S, thin.b), null, 'and no rival is named on it');
+  /* OLD ASSERTION: districtDensity(abroad).median === null, 'a city with no census row has no median', and
+     blockHasSameTradeNeighbour false. Muse ruled on 12 Dec 2026 that a city with no census reads the SAME ratio >= 1
+     test off the premises record instead, so Manchester now reads the national reference rent as its median and
+     carries a same-trade neighbour, labelled "street not on the census" on the card. A city with neither a census
+     nor a rent row still reads nothing and still has no rival. */
   const abroad = withDistrict('', 'Manchester', 'gbr');
-  assert.equal(districtDensity(abroad.S, abroad.b).median, null, 'a city with no census row has no median');
-  assert.equal(blockHasSameTradeNeighbour(abroad.S, abroad.b), false, 'and no rival is claimed for it');
+  const abroadDensity = districtDensity(abroad.S, abroad.b);
+  assert.equal(abroadDensity.basis, 'premises', 'a city with no census reads the premises record and says so');
+  assert.ok(abroadDensity.median > 0, 'and its median is the national reference rent, not null');
+  assert.equal(abroadDensity.carries, true, 'Manchester trades above the national median, so its block carries a rival');
+  assert.equal(blockHasSameTradeNeighbour(abroad.S, abroad.b), true, 'and the rival is claimed for it');
+  const nowhere = withDistrict('', 'Nowhereville', 'gbr');
+  assert.equal(districtDensity(nowhere.S, nowhere.b).carries, false, 'a city with neither a census nor a rent row still has no rival');
 }
 
 /* 8. THE LAUNCH CARD SAYS WHICH OF THE TWO HE IS WALKING INTO, before he signs */
