@@ -899,6 +899,13 @@ export function hireFigures(biz, role, wage) {
       why = `Shelf is the limit: sold ${n(ch.unitsMonth)} of ${n(ch.shelfUnits)}. Stock up first.`;
     } else if (!usable) {
       why = 'The last month was not priced by the team\'s hours. The next one will be.';
+    } else if (limit === 'people') {
+      /* v9xx - CREW BEYOND WHAT THE DOOR FEEDS ADDS COST AND NOT TRADE. The row said "the door brings X and the team serves Y,
+         more trade first", which describes the two figures without saying what the hire costs him. The month's own limit
+         names the answer: when the door is what binds, the shop already sells everything the street brings and one more
+         person is their wage and nothing else. Muse's ruling, 11 Dec 2026: the waste has to be the player's choice to make,
+         so the row says what it costs him before he makes it. */
+      why = `The door already feeds everything this shop can serve: another person adds ${n(wage)} a month of wage and no trade.`;
     } else {
       why = `The door brings ${n(ch.doorUnits)} items a month and the team serves ${n(ch.rushUnits)}. More trade first.`;
     }
