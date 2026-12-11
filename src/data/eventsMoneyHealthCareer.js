@@ -707,7 +707,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_wedding_gift_cash',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['mom'],"minAge": 20},
+    gates: { requiredPeople: ['mom', 'dad', 'sib'],"minAge": 20},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -721,14 +721,14 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_wedding_gift_cash',
         category: 'money',
         title: "A Wedding Gift of Cash",
-        text: `At a cousin’s wedding in your city, an uncle presses an envelope into your hand: ${formatMoney(A, S.country)}, "for the young ones". It is more than you expected, and it is given with real warmth.`,
+        text: `At ${sibName}’s wedding in ${S.city}, ${dadName} presses an envelope into your hand: ${formatMoney(A, S.country)}, "for the young ones". It is more than you expected, and it is given with real warmth.`,
         choices: [
           {
             label: "Save it",
             effect: (st) => {
               moveBalance(st, 'savings', +A, 'Save it', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+3));
-              recordJournal(st, `An uncle gave you ${formatMoney(A, S.country)} at a wedding. You saved it.`, 'money');
+              recordJournal(st, `${dadName} gave you ${formatMoney(A, S.country)} at ${sibName}’s wedding. You saved it.`, 'money');
             },
           },
           {
@@ -2137,7 +2137,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_wedding_contribution',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 26, "relationship": ["married"], "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['sib'], "minAge": 26, "relationship": ["married"], "wealth": ["poor", "middle"]},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2151,8 +2151,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       return {
         key: 'ev_money_wedding_contribution',
         category: 'money',
-        title: "A Cousin\u2019s Wedding Needs a Contribution",
-        text: `The family is collecting for a cousin’s wedding, and your share is ${formatMoney(A, S.country)}. Everyone is giving; the list is read out loud at the gathering, and your name is on it.`,
+        title: `${sibName}’s Wedding Needs a Contribution`,
+        text: `The family is collecting for ${sibName}’s wedding, and your share is ${formatMoney(A, S.country)}. Everyone is giving; the list is read out loud at the gathering, and your name is on it.`,
         choices: [
           {
             label: "Pay your share",
@@ -2160,7 +2160,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -A, 'Pay your share', 'money');
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+3));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+2));
-              recordJournal(st, `You paid your ${formatMoney(A, S.country)} share toward your cousin’s wedding.`, 'money');
+              recordJournal(st, `You paid your ${formatMoney(A, S.country)} share toward ${sibName}’s wedding.`, 'money');
             },
           },
           {
