@@ -93,6 +93,74 @@ export function buildDeedCallbacks(S) {
        ack('Leave it to the other owners', 'You left the roof letter to the other owners.')])]);
   }
 
+  /* 6. First job: career.jobHistory's first entry, written by recordJobStart when the
+     job began. The line names the employer and the title from that record, and it says
+     whether he is still there, because both are true things the player knows. */
+  const firstJob = (S.career?.jobHistory || []).find(e => e && e.employer && e.startYear);
+  if (firstJob && monthsSince(S, firstJob.startYear, firstJob.startMonth) >= 12) {
+    const title = firstJob.title ? ` as ${firstJob.title}` : '';
+    const still = firstJob.endYear == null;
+    out.push(['cb_first_job', () => scene('cb_first_job',
+      'A Year Since the First One',
+      `A year ago this month you started at ${firstJob.employer}${title}. ${still ? 'You are still there.' : `You have since left ${firstJob.employer}, and they still send the occasional note.`} Someone from that first week asks how the year has gone.`,
+      [ack('Tell them how it went', `You told someone from your first week at ${firstJob.employer} how the year had gone.`),
+       ack('Keep it short', `You kept your answer to ${firstJob.employer} short.`)])]);
+  }
+
+  /* 7. Redundancy: career.redundancies, written by recordRedundancy with the person who
+     delivered it. A year on, that person is the one who writes, and the line says the
+     department was cut rather than pretending the player was let go for cause. */
+  const red = (S.career?.redundancies || []).find(r => r && r.employer && r.year);
+  if (red && monthsSince(S, red.year, red.month) >= 12) {
+    const who = red.deliveredBy ? String(red.deliveredBy) : 'The manager who read it out';
+    out.push(['cb_redundancy', () => scene('cb_redundancy',
+      'The One Who Read It Out',
+      `${who} writes from ${red.employer}, a year on. The department was cut, they say, and it was never about your work. They ask what you are doing now.`,
+      [ack('Write back', `You wrote back to ${who} at ${red.employer}, a year after the redundancy.`),
+       ack('Leave it unanswered', `You left the note from ${red.employer} unanswered.`)])]);
+  }
+
+  /* 8. Promotion: career.promotions, written by recordPromotion with the title it moved
+     to, the title it moved from, and who noticed. */
+  const promo = (S.career?.promotions || []).find(p => p && p.employer && p.title && p.year);
+  if (promo && monthsSince(S, promo.year, promo.month) >= 12) {
+    const from = promo.previousTitle ? ` from ${promo.previousTitle}` : '';
+    const who = promo.noticedBy ? String(promo.noticedBy) : 'The person who put your name forward';
+    out.push(['cb_promotion', () => scene('cb_promotion',
+      'A Year in the New Chair',
+      `${who} remembers the week you were made ${promo.title}${from} at ${promo.employer}, and asks whether the job turned out to be what you thought it was.`,
+      [ack('Say what it is really like', `You told ${who} what being ${promo.title} at ${promo.employer} is really like.`),
+       ack('Say it is fine', `You told ${who} the promotion was fine.`)])]);
+  }
+
+  /* 9. Repaid loan: money.repaidLoans, written by recordRepaidLoan when the last payment
+     cleared. The lender is the creditor person's own name where the record carries one,
+     the lender label otherwise, and the line never invents an amount. */
+  const loan = (S.money?.repaidLoans || []).find(l => l && l.repaidYear);
+  if (loan && monthsSince(S, loan.repaidYear, loan.repaidMonth) >= 12) {
+    const creditor = loan.creditorPersonId ? S.people?.[loan.creditorPersonId] : null;
+    const who = creditor?.firstName || loan.lender || 'The lender';
+    const what = loan.label ? String(loan.label) : 'the loan';
+    out.push(['cb_loan_repaid', () => scene('cb_loan_repaid',
+      'The Loan They Wrote Off',
+      `${who} brings up ${what} a year after you cleared it. They had written it off, they say, and they have told people you paid it.`,
+      [ack('Tell them it mattered', `You told ${who} that clearing ${what} mattered to you.`),
+       ack('Brush it off', `You brushed off ${who} bringing up ${what}.`)])]);
+  }
+
+  /* 10. Graduation: education.degreeRecords, written by recordGraduation. The department
+     asks, a year out, and the line names the degree from the record. */
+  const deg = (S.education?.degreeRecords || []).find(d => d && d.year);
+  if (deg && monthsSince(S, deg.year, deg.month) >= 12) {
+    const where = deg.university ? ` at ${deg.university}` : '';
+    const what = deg.majorLabel || deg.majorId;
+    out.push(['cb_graduation', () => scene('cb_graduation',
+      'A Year Out',
+      `A year out${where ? ` of ${deg.university}` : ' of university'}, the department writes. Would you come back and talk to this year's graduates about what ${what} is actually for?`,
+      [ack('Go and talk to them', `You went back${where ? ` to ${deg.university}` : ''} to talk to the new graduates about ${what}.`),
+       ack('Decline', `You declined the department's invitation a year after graduating.`)])]);
+  }
+
   return out.filter(([key]) => !((S.sceneCounts || {})[key] >= 1));
 }
 
