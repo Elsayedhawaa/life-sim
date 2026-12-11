@@ -268,6 +268,12 @@ console.log('plot spec six faults ok');
   assert.ok(apt.includes('assets/homes/egy-balcony-flat.jpg'),'apartment art');
   assert.ok(town.includes('assets/homes/egy-townhouse.jpg'),'townhouse art changes with type');
   assert.ok(!apt.slice(0,600).includes('<svg'),'no old icon on spec card');
+  // whole building: art box takes the picture's own shape, no fixed height to crop into
+  for(const typeId of ['detached_villa','twin_house','townhouse_row','apartment_building','residential_tower','office_building','mixed_use_building','chalet']){
+    const img=panelFor(typeId).match(/<img[^>]*home-art-egy[^>]*>/)[0];
+    assert.ok(img.includes('height:auto')&&img.includes('object-fit:contain'),typeId+' art uncropped');
+    assert.ok(!/height="/.test(img),typeId+' art has no fixed height box');
+  }
   // land value of 1 is never printed as an estimate
   ctx.land.valueLocal=1; ctx.land.nativeValue=1; ctx.land.catalogId='outside-the-game';
   const h=renderRealEstateTabHtml(ctx.S,{reSub:'lands',propMarket:'local'});

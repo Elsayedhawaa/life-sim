@@ -1,5 +1,6 @@
 /* "a" or "an" before a job title: "an accountant", "a nurse". */
 export function withArticle(word){const w=String(word||'');return(/^(?:[aeio]|u(?![sn]i))/i.test(w)?'an ':'a ')+w;}
+import { MODELLED_MARK } from '../data/provenance.js';
 import{isFortuneParent,askFortuneParent,foldParentAssets}from'./familyFortune.js';
 import{givePersonalMoney}from'./personalReceivables.js';
 import{inheritNpcCompanies}from './companyEstate.js';
@@ -2324,7 +2325,7 @@ export function buildParentCareSupportScene(S,q){
  const amount=Math.round(convertCurrency(q.amount,q.country,S.country,S.year));
  const answered=st=>!!st.legal.parentCareReplies?.[q.key];
  const reply=(st,send)=>{if(answered(st)||!st.people[p.id]?.alive)return;if(send&&!givePersonalMoney(st,p.id,amount).ok)return;st.legal.parentCareReplies??={};st.legal.parentCareReplies[q.key]={year:st.year,amount:send?amount:0,country:st.country,personId:p.id};noteSocialContact(st,st.people[p.id]);rememberDeed(st,st.people[p.id],send?'helped_money':'called','Checked in about care support.',{affection:send?10:4,trust:send?8:2});recordJournal(st,send?'You sent '+p.firstName+' money for care. It does not decide how their health turns out.':'You called '+p.firstName+' about their care and sent no money.','family');};
- return{key:q.key,category:'family',speakerId:p.id,parentCareSnapshot:q,title:'Care Support for '+p.firstName,text:p.firstName+' could use '+formatMoney(amount,S.country)+' for care. You can send it from your cash or just call. Nothing here books a flight or decide how their health turns out.',choices:[{label:'Send '+formatMoney(amount,S.country),available:()=>S.money.cash>=amount&&!answered(S),lockReason:()=>answered(S)?'You have already answered this.':cashShortReason(S,amount),effect:st=>reply(st,true)},{label:'Call · no payment',effect:st=>reply(st,false)}]};
+ return{key:q.key,category:'family',speakerId:p.id,parentCareSnapshot:q,title:'Care Support for '+p.firstName,text:p.firstName+' could use '+formatMoney(amount,S.country)+' for care '+MODELLED_MARK+'. You can send it from your cash or just call. Nothing here books a flight or decide how their health turns out.',choices:[{label:'Send '+formatMoney(amount,S.country),available:()=>S.money.cash>=amount&&!answered(S),lockReason:()=>answered(S)?'You have already answered this.':cashShortReason(S,amount),effect:st=>reply(st,true)},{label:'Call · no payment',effect:st=>reply(st,false)}]};
 }
 export function restoreParentCareSupportScene(S,saved){return saved?.parentCareSnapshot?buildParentCareSupportScene(S,saved.parentCareSnapshot):null;}
 export function buildGrownChildGiftScene(S,q){

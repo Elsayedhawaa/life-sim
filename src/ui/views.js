@@ -5026,7 +5026,10 @@ const PLOT_SPEC_ART = {
 function plotSpecArtHtml(S, uiState, spec, t) {
   const art = spec.typeId === 'detached_villa' && spec.styleId === 'neo_islamic'
     ? 'egy-mashrabiya-house.jpg' : PLOT_SPEC_ART[spec.typeId] || PLOT_SPEC_ART.apartment_building;
-  return `<img decoding="async" class="home-art-egy" src="assets/homes/${art}" alt="${esc(t.label)}" width="96" height="96" style="object-fit:contain;flex-shrink:0;border-radius:8px">`;
+  /* Whole building, never cropped: no fixed height, so the box takes the
+     picture's own shape (square for most, portrait for the heritage flat)
+     instead of forcing it into a square. */
+  return `<img decoding="async" class="home-art-egy" src="assets/homes/${art}" alt="${esc(t.label)}" width="132" style="display:block;width:132px;max-width:42vw;height:auto;object-fit:contain;flex-shrink:0;border-radius:8px">`;
 }
 function landSpecScreenHtml(S, uiState, lnd) {
   const ls = uiState.landSpec; if (!ls || ls.lid !== lnd.id) return '';

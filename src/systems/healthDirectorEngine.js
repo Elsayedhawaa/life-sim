@@ -1,3 +1,4 @@
+import { MODELLED_MARK } from '../data/provenance.js';
 import{registerEstateReview}from'./companyEstateReview.js';
 import{estateChargePlan,remapInheritedCompany}from './companyEstate.js';
 /* ============================================================================
@@ -1254,7 +1255,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
           text: `A major holiday arrives while you are abroad in ${countryNameInSentence(S.country)}. Back in ${countryNameInSentence(S.homeCountry)}, everyone is crowded around the family table without you.`,
           choices: [
             {
-              label: `Book a surprise 5-day flight home (${formatMoney(flightBack, S.country)})`,
+              label: `Book a surprise 5-day flight home (${formatMoney(flightBack, S.country)} ${MODELLED_MARK})`,
               available: () => S.money.cash >= flightBack && S.legal.military.travelPermitted,
               effect: (st) => {
                 walletMove(st, -flightBack, `Holiday visit flight to ${countryNameInSentence(st.homeCountry)}`, 'family');
