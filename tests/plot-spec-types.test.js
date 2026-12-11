@@ -73,6 +73,9 @@ assert.equal(specQuote({typeId:'apartment_building',fresh:true,catalogueYear:199
 {
   const q=specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:3,coverage:50},400,{...r98,dimensions:{width:20,depth:20}});
   assert.ok(q.refusal&&q.geometry.buildableM2===168,q.refusal+' '+q.geometry.buildableM2);
+  // suggested coverage snaps down to the type's own set: 42% buildable -> 40% chip, never 42%
+  assert.ok(q.refusal.endsWith('40% coverage.'),q.refusal);
+  assert.ok(!q.refusal.includes('42% coverage'),q.refusal);
 }
 // thin strips: usable garden zero when rear strip under 4m (twin rear 3)
 assert.equal(gardenGeometry(norm2({typeId:'twin_house',fresh:true,floors:2,coverage:50}),400).usableGardenM2,0);

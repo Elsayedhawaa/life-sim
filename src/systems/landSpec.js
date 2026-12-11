@@ -343,8 +343,11 @@ export function specRefusal(s,plotM2,dimensions){
     const roomFar=far+25/plotM2;
     if(roomFar>cap+1e-9)return `This plot carries ${cap}; the building is ${far.toFixed(1)} and a permitted roof room makes ${roomFar.toFixed(1)}.`;
   }
-  if(geo.footprintM2>geo.buildableM2)
-    return `Setbacks leave ${geo.buildableM2} m² (${geo.buildablePct}%); ${s.coverage}% is ${geo.footprintM2} m². ${geo.buildablePct}% coverage.`;
+  if(geo.footprintM2>geo.buildableM2){
+    const fits=t.coverages.filter(c=>c<=geo.buildablePct);
+    const alt=fits.length?`${fits[fits.length-1]}% coverage.`:`No ${t.label.toLowerCase()} coverage fits; smallest is ${t.coverages[0]}%.`;
+    return `Setbacks leave ${geo.buildableM2} m² (${geo.buildablePct}%); ${s.coverage}% is ${geo.footprintM2} m². ${alt}`;
+  }
   return null;
 }
 export function specQuote(spec,plotM2,rates){
