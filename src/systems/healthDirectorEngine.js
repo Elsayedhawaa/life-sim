@@ -471,6 +471,7 @@ export function continueAsChild(S, childId) {
 
     for(const key of ['parentIds','spouseIds'])if(Array.isArray(person[key]))person[key]=person[key].map(remap);
     if(person.spouseId)person.spouseId=remap(person.spouseId);
+    if(person.partnerRecord?.partnerId)person.partnerRecord={...person.partnerRecord,partnerId:remap(person.partnerRecord.partnerId)};
     people[person.id]=person;
   }
   nextS.seq=(Number(S.seq)||0)+(Number(nextS.seq)||0)+100;
@@ -490,7 +491,14 @@ export function continueAsChild(S, childId) {
     else nextS.relations.widowedSpouseIds.push(key);
   }
   nextS.player.spouseIds=[...nextS.relations.spouseIds];
-  nextS.marriage.status=nextS.relations.spouseIds.length?'married':nextS.relations.widowedSpouseIds.length?'widowed':'single';
+  /* A pre-marriage partner on the child's record continues as the new
+     player's partner, not as a family acquaintance with the link cut. */
+  const childPartnerRec=child.partnerRecord;
+  if(!nextS.relations.spouseIds.length&&childPartnerRec&&['introduced','engaged'].includes(childPartnerRec.stage)){
+    const key=remap(childPartnerRec.partnerId),p=people[key];
+    if(p?.alive){nextS.relations.partnerId=key;kin(key,'partner','Partner');nextS.player.partnerRecord={...childPartnerRec,partnerId:key};}
+  }
+  nextS.marriage.status=nextS.relations.spouseIds.length?'married':nextS.relations.partnerId?(childPartnerRec.stage==='engaged'?'engaged':'dating'):nextS.relations.widowedSpouseIds.length?'widowed':'single';
   nextS.journal=[];
 
   /* Fast-set child's current real age, citizenships & status */
