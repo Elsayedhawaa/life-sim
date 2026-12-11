@@ -265,8 +265,21 @@ console.log('plot spec six faults ok');
   const ctx=lifeWith('residential'); ctx.S.year=1998; ctx.land.areaM2=400;
   const panelFor=typeId=>{const h=renderRealEstateTabHtml(ctx.S,{reSub:'lands',propMarket:'local',landSpec:{lid:ctx.land.id,spec:{typeId,catalogueYear:1998}}});return h.slice(h.indexOf('data-panel="land-spec"'));};
   const apt=panelFor('apartment_building'), town=panelFor('townhouse_row');
-  assert.ok(apt.includes('assets/homes/egy-balcony-flat.jpg'),'apartment art');
+  assert.ok(apt.includes('assets/homes/egypt-apartment.jpg'),'apartment art 1998 is the 1980-2005 block');
   assert.ok(town.includes('assets/homes/egy-townhouse.jpg'),'townhouse art changes with type');
+  const panelYear=(typeId,year,extra={})=>{ctx.S.year=year;const h=renderRealEstateTabHtml(ctx.S,{reSub:'lands',propMarket:'local',landSpec:{lid:ctx.land.id,spec:{typeId,catalogueYear:year,...extra}}});ctx.S.year=1998;return h.slice(h.indexOf('data-panel="land-spec"'));};
+  assert.ok(panelYear('detached_villa',1962).includes('egy-nubian-courtyard.jpg'),'villa 1962 nearest band nubian');
+  assert.ok(!panelYear('detached_villa',1998).includes('egy-mashrabiya-house.jpg'),'mashrabiya not buildable 1998');
+  assert.ok(panelYear('detached_villa',1998).includes('egy-standalone.jpg'),'villa 1998 standalone');
+  assert.ok(panelYear('apartment_building',1962).includes('egy-heritage-flat.jpg'),'flat 1962 nearest band heritage');
+  assert.ok(panelYear('apartment_building',1960).includes('egy-heritage-flat.jpg'),'flat 1955 heritage');
+  assert.ok(panelYear('apartment_building',1975).includes('egy-balcony-flat.jpg'),'flat 1975 balcony block');
+  assert.ok(panelYear('apartment_building',1990).includes('egy-balcony-flat.jpg'),'flat 1990 balcony block');
+  assert.ok(panelYear('apartment_building',2010).includes('egy-family-apartment.jpg'),'flat 2010 family apartment');
+  assert.ok(panelYear('chalet',1980).includes('egy-coastal-chalet.jpg'),'chalet 1980 coastal');
+  assert.ok(panelYear('chalet',2010).includes('egy-chalet-beach.jpg'),'chalet 2010 beach');
+  for(const y of [1960,1975,1990,1998,2010]) for(const ty of ['detached_villa','twin_house','townhouse_row','apartment_building','residential_tower','office_building','mixed_use_building','chalet'])
+    assert.ok(!panelYear(ty,y).includes('egy-duplex.jpg'),'duplex never picked '+ty+' '+y);
   assert.ok(!apt.slice(0,600).includes('<svg'),'no old icon on spec card');
   // whole building: art box takes the picture's own shape, no fixed height to crop into
   for(const typeId of ['detached_villa','twin_house','townhouse_row','apartment_building','residential_tower','office_building','mixed_use_building','chalet']){
