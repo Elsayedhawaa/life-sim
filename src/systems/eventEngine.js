@@ -603,6 +603,7 @@ export function sceneContradictions(S, scene, ev = null) {
      with no such person in state is a placeholder actor. */
   const hasKinRole = (role) => Object.values(S.people || {}).some((x) => x && x.alive && x.role === role);
   if (/\b(your|a|their) cousin\b/i.test(said) && !hasKinRole('cousin')) out.push('cousin named, none in state');
+  if (/\byour uncle\b/i.test(said) && !hasKinRole('uncle')) out.push('uncle named, none in state');
   /* "their grandmother" with a living parent is that parent, named in the
      scene; "your grandmother/aunt" needs her own record. */
   if (/\byour (aunt|grandmother|grandfather|grandma|grandpa)\b/i.test(said) && !hasKinRole('aunt') && !hasKinRole('grandmother') && !hasKinRole('grandfather')) out.push('extended kin named, none in state');

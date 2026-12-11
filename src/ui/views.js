@@ -2079,6 +2079,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
     S.relations.fatherId,
     S.relations.motherId,
     ...S.relations.siblingIds,
+    ...(S.relations.extendedKinIds || []),
     ...S.relations.friendIds,
     ...(S.relations.colleagueIds||[]),
     ...(S.relations.bossId ? [S.relations.bossId] : []),
@@ -2635,6 +2636,7 @@ function renderNpcCardHtml(S, p) {
               ${p.role === 'sibling' && (siblingStakeLine(S, p.id) || siblingAssetsLine(S, p.id) || siblingCompanyLine(S, p.id)) ? ` ${esc(siblingStakeLine(S, p.id))} ${esc(siblingAssetsLine(S, p.id))} ${esc(siblingCompanyLine(S, p.id))}` : ''}
             </div>
           ` : ''}
+          ${p.role === 'uncle' && S.extendedKin?.shopUncle?.personId === p.id && Number(S.extendedKin.shopUncle.amount) > 0 ? `<div class="muted ui-note-xs">You put <strong>${esc(formatMoney(S.extendedKin.shopUncle.amount, S.extendedKin.shopUncle.country || S.country))}</strong> into his shop in ${S.extendedKin.shopUncle.investedYear}${S.extendedKin.shopUncle.outcome ? ` · ${esc(S.extendedKin.shopUncle.outcome)}${Number(S.extendedKin.shopUncle.returned) > 0 ? `, ${esc(formatMoney(S.extendedKin.shopUncle.returned, S.extendedKin.shopUncle.country || S.country))} back` : ''} (${S.extendedKin.shopUncle.settledYear})` : ' · still in the shop'}.</div>` : ''}
           ${quote ? `<div class="npc-quote">${esc(quote)}</div>` : ''}
           ${/* v2.15 W5, what this person remembers, in words (up to 5
                memories, newest first). A memory is a real record, not

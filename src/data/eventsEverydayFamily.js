@@ -67,25 +67,48 @@ function money(st, base2026) { return formatMoney(cost(st, base2026), st.country
 
 /* The shop uncle is a real person record, created once and reused on every
    rebuild/restore, so the name in the scene is a man in state — never a
-   fresh generated name each build. He is not in relations: the People tab
-   lists the circle, and he enters it only through this stake. */
+   fresh generated name each build. He stands in relations.extendedKinIds,
+   so the People tab lists him with his age, relationship and memories
+   like any other kin. A dead uncle is returned as he is: no second uncle
+   spawns to pitch again, and the contradiction guard keeps a scene that
+   names a living uncle out. A pre-record stake (firstName only) gives
+   the created man that recorded name, not a new one. */
 function shopUnclePerson(S) {
-  const recordedId = S.extendedKin?.shopUncle?.personId;
-  const existing = (recordedId && S.people?.[recordedId]?.alive ? S.people[recordedId] : null)
-    || Object.values(S.people || {}).find((x) => x && x.alive && x.role === 'uncle');
-  if (existing) return existing;
+  const recorded = S.extendedKin?.shopUncle;
+  const existing = (recorded?.personId && S.people?.[recorded.personId])
+    || Object.values(S.people || {}).find((x) => x && x.role === 'uncle')
+    || null;
+  const listHim = (u) => {
+    S.relations ??= {};
+    if (!Array.isArray(S.relations.extendedKinIds)) S.relations.extendedKinIds = [];
+    if (!S.relations.extendedKinIds.includes(u.id)) S.relations.extendedKinIds.push(u.id);
+    if (u.relationLabel === 'Your uncle') u.relationLabel = 'Uncle';
+    return u;
+  };
+  if (existing) return listHim(existing);
   const parent = S.people?.[S.relations?.fatherId] || S.people?.[S.relations?.motherId];
   const uncle = createPerson(S, {
     gender: 'm',
+    firstName: recorded?.firstName || undefined,
     age: Math.min(85, (S.player?.age || 30) + randInt(S, 12, 28)),
     role: 'uncle',
-    relationLabel: 'Your uncle',
+    relationLabel: 'Uncle',
     familyName: parent?.familyName || S.player?.familyName || undefined,
     residenceCountry: S.country,
     city: S.city,
   });
   S.people[uncle.id] = uncle;
-  return uncle;
+  return listHim(uncle);
+}
+/* The uncle as he stands in the state a choice effect receives, and the
+   stake outcome written back onto his one stake record, which his
+   People card reads. */
+function uncleIn(st, uncle) { return (uncle && st.people?.[uncle.id]) || uncle || null; }
+function settleShopStake(st, uncle, outcome, returned) {
+  const rec = st.extendedKin?.shopUncle;
+  if (rec && uncle && rec.personId === uncle.id) {
+    rec.outcome = outcome; rec.returned = returned; rec.settledYear = st.year;
+  }
 }
 
 export const EVENTS_EVERYDAY_FAMILY = [
@@ -3185,25 +3208,29 @@ export const EVENTS_EVERYDAY_FAMILY = [
       const uncle = shopUnclePerson(S);
       const uncleName = uncle.firstName;
       const ask = stakeCost(S, 3000);
+      const refusedBefore = (uncle.rel?.memories || []).some((m) => m.kind === 'refused_help' && /shop/.test(m.summary || ''));
       return {
         key: 'ev_family_uncle_investment', category: 'family',
         title: 'An Uncle With a Business Idea',
-        text: `Your uncle ${uncleName} has a business idea. A shop, in a good spot, guaranteed to make money, he says. He needs partners, and he is offering you a share for ${formatMoney(ask, S.country)}. He has had three ideas like this before. Two of them failed quietly.`,
+        text: `Your uncle ${uncleName} has a business idea. A shop, in a good spot, guaranteed to make money, he says. He needs partners, and he is offering you a share for ${formatMoney(ask, S.country)}.${refusedBefore ? ' He has not forgotten that you turned him down last time; he says this one is different, and he has brought the figures this time.' : ' He has had three ideas like this before. Two of them failed quietly.'}`,
         choices: [
           { label: `Invest ${formatMoney(ask, S.country)}, trust him`, effect: (st) => {
               walletMove(st, -ask, `Investment in uncle ${uncleName}'s shop`, 'money');
               st.extendedKin ??= {};
-              st.extendedKin.shopUncle = { firstName: uncleName, personId: uncle.id, investedYear: st.year, investedMonth: st.month };
+              st.extendedKin.shopUncle = { firstName: uncleName, personId: uncle.id, amount: ask, country: st.country, investedYear: st.year, investedMonth: st.month };
+              rememberDeed(st, uncleIn(st, uncle), 'helped_money', `You put ${formatMoney(ask, st.country)} into his shop when he asked.`, { affection: 8, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `Your uncle ${uncleName} pitched a shop idea and you invested ${formatMoney(ask, st.country)} in it.`, 'family');
           } },
           { label: 'Ask to see the numbers first', effect: (st) => {
+              rememberDeed(st, uncleIn(st, uncle), 'refused_help', 'You asked to see the numbers before putting money into his shop.', { affection: -2, trust: 2, resentment: 2 });
               st.skills.financialIq = clamp(st.skills.financialIq + 4);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `Your uncle ${uncleName} pitched a shop idea; you asked to see the numbers before putting money in.`, 'family');
           } },
           { label: 'Say no, you have seen his last two ideas', effect: (st) => {
+              rememberDeed(st, uncleIn(st, uncle), 'refused_help', 'You said no to his shop idea, remembering his last two.', { affection: -6, resentment: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `Your uncle ${uncleName} pitched another shop idea and you said no, remembering his last two.`, 'family');
           } },
@@ -3224,7 +3251,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
     category: 'family',
     gates: { minAge: 25, afterEvent: 'ev_family_uncle_investment', afterChoices: [0], afterEventMinTurns: 12 },
     build: (S, ctx) => {
-      const uncleName = S.people?.[S.extendedKin?.shopUncle?.personId]?.firstName || S.extendedKin?.shopUncle?.firstName || null;
+      const uncle = S.people?.[S.extendedKin?.shopUncle?.personId] || null;
+      const uncleName = uncle?.firstName || S.extendedKin?.shopUncle?.firstName || null;
       const him = uncleName ? `your uncle ${uncleName}` : 'your uncle';
       const o = S.eventOutcomes?.['ev_family_uncle_investment'];
       /* afterChoices [0] guarantees the record; the max(1) guard only
@@ -3241,11 +3269,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
             { label: `Take the buyout, ${formatMoney(profit, S.country)}`, effect: (st) => {
                 walletMove(st, profit, `Buyout of the stake in uncle ${uncleName || 'your uncle'}'s shop`, 'money');
                 settleLoan(st, 'ev_family_uncle_investment', 'repaid_with_profit');
+                settleShopStake(st, uncle, 'bought out at a profit', profit);
+                rememberDeed(st, uncleIn(st, uncle), 'kept_promise', `He bought your shop stake back for ${formatMoney(profit, st.country)} and you took it gladly.`, { affection: 4, trust: 4 });
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
                 st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
                 recordJournal(st, `${him}'s shop turned a profit; you sold your ${formatMoney(amount, st.country)} stake back for ${formatMoney(profit, st.country)}.`, 'family');
             } },
             { label: 'Let the stake ride for another year', effect: (st) => {
+                rememberDeed(st, uncleIn(st, uncle), 'helped_money', `You left your ${formatMoney(amount, st.country)} stake in his shop for another year.`, { affection: 6, trust: 5 });
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
                 st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
                 recordJournal(st, `${him}'s shop was doing well; you left your ${formatMoney(amount, st.country)} stake in for another year.`, 'family');
@@ -3262,11 +3293,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
           { label: `Pull out for what's left, ${formatMoney(recovery, S.country)}`, effect: (st) => {
               walletMove(st, recovery, `Partial recovery from uncle ${uncleName || 'your uncle'}'s shop`, 'money');
               settleLoan(st, 'ev_family_uncle_investment', 'partial_recovery');
+              settleShopStake(st, uncle, 'pulled out while the shop was failing', recovery);
+              rememberDeed(st, uncleIn(st, uncle), 'refused_help', `You pulled out of his failing shop with ${formatMoney(recovery, st.country)} of your ${formatMoney(amount, st.country)} stake.`, { affection: -4, resentment: 4 });
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${him}'s shop failed; you pulled out with ${formatMoney(recovery, st.country)} of your ${formatMoney(amount, st.country)} stake.`, 'family');
           } },
           { label: 'Stand by him, the money is gone', effect: (st) => {
               settleLoan(st, 'ev_family_uncle_investment', 'written_off');
+              settleShopStake(st, uncle, 'written off when the shop failed', 0);
+              rememberDeed(st, uncleIn(st, uncle), 'supported_crisis', `You stood by him when the shop failed and wrote off your ${formatMoney(amount, st.country)} stake.`, { affection: 10, trust: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               st.values.familyDevotion = clamp(st.values.familyDevotion + 4);
               recordJournal(st, `${him}'s shop failed; you wrote off your ${formatMoney(amount, st.country)} stake and stood by him.`, 'family');
@@ -3283,7 +3318,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
     category: 'family',
     gates: { minAge: 25, afterEvent: 'ev_family_uncle_investment_l2', afterChoices: [1], afterEventMinTurns: 12 },
     build: (S, ctx) => {
-      const uncleName = S.people?.[S.extendedKin?.shopUncle?.personId]?.firstName || S.extendedKin?.shopUncle?.firstName || null;
+      const uncle = S.people?.[S.extendedKin?.shopUncle?.personId] || null;
+      const uncleName = uncle?.firstName || S.extendedKin?.shopUncle?.firstName || null;
       const him = uncleName ? `your uncle ${uncleName}` : 'your uncle';
       const o = S.eventOutcomes?.['ev_family_uncle_investment'];
       const amount = Math.max(1, Math.round(-(o?.cashDelta || 0)));
@@ -3297,6 +3333,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
             { label: `Take the buyout, ${formatMoney(buyout, S.country)}`, effect: (st) => {
                 walletMove(st, buyout, `Buyout of the stake in uncle ${uncleName || 'your uncle'}'s shop`, 'money');
                 settleLoan(st, 'ev_family_uncle_investment', 'repaid_big');
+                settleShopStake(st, uncle, 'bought out after the shop took off', buyout);
+                rememberDeed(st, uncleIn(st, uncle), 'proud_moment', `His shop took off and he paid your stake back at ${formatMoney(buyout, st.country)}.`, { affection: 6, trust: 6 });
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
                 st.player.vitals.stress = clamp(st.player.vitals.stress - 4);
                 recordJournal(st, `${him}'s shop took off; your ${formatMoney(amount, st.country)} stake paid back ${formatMoney(buyout, st.country)}.`, 'family');
@@ -3311,6 +3349,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
         choices: [
           { label: 'Accept it, it was a gamble', effect: (st) => {
               settleLoan(st, 'ev_family_uncle_investment', 'lost');
+              settleShopStake(st, uncle, 'lost when the shop closed', 0);
+              rememberDeed(st, uncleIn(st, uncle), 'supported_crisis', `You accepted the loss of your ${formatMoney(amount, st.country)} stake when his shop closed and did not hold it against him.`, { affection: 5, trust: 4 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${him}'s shop closed; your ${formatMoney(amount, st.country)} stake went with it.`, 'family');

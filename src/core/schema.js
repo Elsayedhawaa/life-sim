@@ -231,7 +231,8 @@ export function createNewLifeState(opts = {}) {
       friendIds: [],
       colleagueIds: [],
       bossId: null,
-      inLawIds: []
+      inLawIds: [],
+      extendedKinIds: [] /* uncles/aunts on record (the shop uncle); listed in People like any kin */
     },
 
     money: {
@@ -2342,6 +2343,19 @@ function ensureExtendedStateInner(S, opts) {
   syncPlayerCareerMirror(S); // v2.9 B8(a): repair a stale birth-time copy on old saves.
   if (!S.relations) S.relations = {};
   if (!Array.isArray(S.relations.widowedSpouseIds)) S.relations.widowedSpouseIds = [];
+  /* Extended kin on record stand in the People list. A save from before
+     extendedKinIds existed may hold the shop uncle in S.people with no
+     list entry (and a stake naming him by personId): list that same man,
+     never create a second one. Once the list exists, only the recorded
+     stake uncle is added back if missing. */
+  if (!Array.isArray(S.relations.extendedKinIds)) {
+    S.relations.extendedKinIds = Object.values(S.people || {})
+      .filter((x) => x && x.role === 'uncle').map((x) => x.id);
+  }
+  const stakeUncleId = S.extendedKin?.shopUncle?.personId;
+  if (stakeUncleId && S.people?.[stakeUncleId] && !S.relations.extendedKinIds.includes(stakeUncleId)) {
+    S.relations.extendedKinIds.push(stakeUncleId);
+  }
   if (S.marriage) {
     if (!Array.isArray(S.marriage.couples)) S.marriage.couples = [];
     migrateMarriageToCouples(S);
