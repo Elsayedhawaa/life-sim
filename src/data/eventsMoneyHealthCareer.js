@@ -1,5 +1,26 @@
 import {ramadanBeginsNow,eidMonth} from './ramadanDates.js';
+import { MEDICAL_CONDITIONS } from './institutions.js';
+/* A diagnosis card writes the condition it names onto the medical record,
+   in the same shape the health director writes, so the Medical tab, the
+   check-up card and the conditionNotIn gates all read one record. The
+   choice decides managed/treated; refusing leaves it untreated. */
+function recordDiagnosedCondition(st, id, managed) {
+  st.medical ??= { conditions: [] };
+  st.medical.conditions ??= [];
+  if (st.medical.conditions.some((c) => c.id === id)) return;
+  const m = MEDICAL_CONDITIONS.find((x) => x.id === id);
+  if (!m) return;
+  st.medical.conditions.push({
+    id: m.id, label: m.label, severity: m.severity, chronic: m.chronic,
+    sinceYear: st.year, managed: !!managed,
+    treatmentStatus: managed ? 'treated' : 'untreated',
+    ageAtDiagnosis: st.player.age,
+    annualHealthHit: m.annualHealthHit, annualHappinessHit: m.annualHappinessHit,
+    deathRiskPerYear: m.deathRiskPerYear,
+  });
+}
 import { holdsDegree } from '../systems/qualifications.js';
+import { schoolPlaceOpensNow } from '../systems/schoolCalendar.js';
 import{ALL_VACATIONS}from'./megaCareerEduMedical.js';
 import{childSchoolQuote,enrollChildSchoolYear}from'../systems/educationFunding.js';
 import{permitRenewalQuote,renewCurrentPermit,returnToHomeCountry,premiumResidencyQuote,applyPremiumOrGoldenResidency}from'../systems/visaMigrationEngine.js';
@@ -689,7 +710,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_gold_rise',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 25},
+    gates: { minAge: 25, holdsGold: true },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -1160,7 +1181,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_zakat_due',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 25},
+    gates: { minAge: 25, zakatDue: true },
     build: (S, ctx) => {
       if(String(S.player?.religion||'').toLowerCase()!=='muslim')return null;const q=computeZakatDueLocal(S);if(!q.eligible||q.due<=0||S.credentials.zakatLastYearPaid===S.year)return null;
       return{key:'ev_money_zakat_due',category:'money',title:'Review Your Annual Giving',text:`Your Finance estimate is ${formatMoney(q.due,S.country)}, using the same 85g-gold threshold and 2.5% calculation. This is not a personal religious ruling or a verified holding-period calculation. Payment records this year's fulfillment in Finance, so it cannot be charged twice.`,choices:[{label:`Pay the estimated ${formatMoney(q.due,S.country)}`,effect:st=>payAnnualZakat(st)},{label:'Review later in Finance',effect:st=>{}}]};
@@ -2618,7 +2639,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 1,
-    gates: {"minAge": 5},
+    gates: { minAge: 5, months: [11, 12, 1, 2], monthsSouth: [5, 6, 7, 8] },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2668,7 +2689,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_flu',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 8},
+    gates: { minAge: 8, months: [11, 12, 1, 2], monthsSouth: [5, 6, 7, 8] },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2819,7 +2840,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_gym_injury',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 18},
+    gates: { minAge: 18, player: { habitMin: { gym: 3 } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2867,7 +2888,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_eye_test',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 12},
+    gates: { minAge: 12, player: { glasses: false, conditionNotIn: ['myopia'] } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2888,6 +2909,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             label: "Buy proper glasses",
             effect: (st) => {
               walletMove(st, -A, 'Buy proper glasses', 'health');
+              st.player.appearance.glasses = true;
               st.player.vitals.health = clamp(st.player.vitals.health + (+3));
               st.player.vitals.looks = clamp(st.player.vitals.looks + (+1));
               recordJournal(st, `You bought proper glasses for ${formatMoney(A, S.country)}. The world came back into focus.`, 'health');
@@ -2897,6 +2919,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             label: "Buy the cheapest pair",
             effect: (st) => {
               walletMove(st, -B, 'Buy the cheapest pair', 'health');
+              st.player.appearance.glasses = true;
               st.player.vitals.health = clamp(st.player.vitals.health + (+1));
               recordJournal(st, `You bought the cheapest glasses for ${formatMoney(B, S.country)}. They work, though they pinch.`, 'health');
             },
@@ -2929,11 +2952,14 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const childName = ctx.child ? ctx.child.firstName : 'your child';
       const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
       const A = eraHealthCost(600, S.country, S.year);
+      const known = (S.medical?.conditions || []).map((c) => c.label || c.id);
       return {
         key: 'ev_health_checkup',
         category: 'health',
         title: "A Routine Check-Up",
-        text: `At a routine check-up the doctor takes your blood pressure, listens to your heart, and orders blood tests. "Everything looks fine," she says, "but watch the salt, and walk more."`,
+        text: known.length
+          ? `At a routine check-up the doctor takes your blood pressure, listens to your heart, and goes through what is already on your record: ${known.join(', ')}. "Keep taking what you were prescribed," she says, "watch the salt, and walk more."`
+          : `At a routine check-up the doctor takes your blood pressure, listens to your heart, and orders blood tests. "Everything looks fine," she says, "but watch the salt, and walk more."`,
         choices: [
           {
             label: "Follow the advice, walk daily",
@@ -2949,7 +2975,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Book the follow-up blood tests', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+3));
-              recordJournal(st, `You paid ${formatMoney(A, S.country)} for the follow-up blood tests. Everything came back normal.`, 'health');
+              recordJournal(st, known.length ? `You paid ${formatMoney(A, S.country)} for the follow-up blood tests and went over the results against your record.` : `You paid ${formatMoney(A, S.country)} for the follow-up blood tests. Everything came back normal.`, 'health');
             },
           },
           {
@@ -2968,7 +2994,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_blood_pressure',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 35},
+    gates: { minAge: 35, player: { conditionNotIn: ['hypertension'] } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2990,6 +3016,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -A, 'Take the tablets and change your diet', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
+              recordDiagnosedCondition(st, 'hypertension', true);
               recordJournal(st, `You started blood pressure tablets, ${formatMoney(A, S.country)} a month, and cut the salt.`, 'health');
             },
           },
@@ -2998,6 +3025,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Take the tablets, keep eating as before', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+1));
+              recordDiagnosedCondition(st, 'hypertension', true);
               recordJournal(st, `You took the blood pressure tablets but changed nothing about your food.`, 'health');
             },
           },
@@ -3006,6 +3034,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-6));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
+              recordDiagnosedCondition(st, 'hypertension', false);
               recordJournal(st, `You refused the blood pressure tablets. You felt fine, which is what worried the doctor.`, 'health');
             },
           },
@@ -3165,7 +3194,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 2,
-    gates: {"minAge": 20},
+    gates: { minAge: 20, player: { minStress: 55 } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3382,15 +3411,17 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_hair_loss',
         category: 'health',
         title: "Your Hair Is Thinning",
-        text: `The hairline has moved back, and the shower drain tells the rest of the story. It is happening faster than you expected, and every mirror reminds you.`,
+        text: S.player.gender === 'f'
+          ? `Your parting has widened, and the brush holds more hair than it used to. It is happening faster than you expected, and every mirror reminds you.`
+          : `The hairline has moved back, and the shower drain tells the rest of the story. It is happening faster than you expected, and every mirror reminds you.`,
         choices: [
           {
-            label: "Accept it and shave it off",
+            label: S.player.gender === 'f' ? "Accept it and cut it short" : "Accept it and shave it off",
             effect: (st) => {
               st.player.vitals.looks = clamp(st.player.vitals.looks + (+1));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+2));
-              recordJournal(st, `You shaved your thinning hair off and owned the look. It suited you.`, 'health');
+              recordJournal(st, st.player.gender === 'f' ? `You cut your thinning hair short and owned the look. It suited you.` : `You shaved your thinning hair off and owned the look. It suited you.`, 'health');
             },
           },
           {
@@ -3417,7 +3448,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_weight_gain',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 25},
+    gates: { minAge: 25, wealth: ['middle', 'upper_middle', 'wealthy'], player: { maxHealth: 88 } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3468,7 +3499,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_smoking_cough',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 25},
+    gates: { minAge: 25, player: { habitMin: { smoke: 6 }, habitRecentMonths: { smoke: 12 } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3516,7 +3547,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_knee_pain',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 40},
+    gates: { minAge: 40, player: { conditionNotIn: ['arthritis'] } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3565,7 +3596,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_vitamin_deficiency',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 20},
+    gates: { minAge: 20, player: { maxHealth: 80 } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3663,7 +3694,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_appendicitis',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 12, "maxAge": 45},
+    gates: { minAge: 12, maxAge: 45, player: { conditionNotIn: ['appendicitis'] } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3914,7 +3945,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 3,
-    gates: {"minAge": 18},
+    gates: { minAge: 18, player: { habitAbsent: ['gym'] } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3965,7 +3996,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_running_habit',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 16},
+    gates: { minAge: 16, player: { habitAbsent: ['jog'], minHealth: 40 } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4014,7 +4045,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_yoga_class',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 20},
+    gates: { minAge: 20, player: { minStress: 45 } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4066,7 +4097,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_meditation',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 22},
+    gates: { minAge: 22, requiredPeople: ['friend'], player: { habitAbsent: ['meditate'], minStress: 40 } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4113,7 +4144,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_therapy_first',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 22},
+    gates: { minAge: 22, player: { anyOf: [{ minStress: 60 }, { maxHappiness: 45 }] } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4166,7 +4197,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 3,
-    gates: {"minAge": 12},
+    gates: { minAge: 18 },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4215,7 +4246,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_lasik',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 22},
+    gates: { minAge: 22, minYear: 1999, wealth: ['middle', 'upper_middle', 'wealthy'], player: { glasses: true } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4236,6 +4267,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             label: "Have the surgery",
             effect: (st) => {
               walletMove(st, -A, 'Have the surgery', 'health');
+              st.player.appearance.glasses = false;
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
               st.player.vitals.looks = clamp(st.player.vitals.looks + (+2));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+4));
@@ -4265,7 +4297,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_braces_adult',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 20, "maxAge": 45},
+    gates: { minAge: 20, maxAge: 45, wealth: ['middle', 'upper_middle', 'wealthy'] },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4316,7 +4348,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 4,
-    gates: {"minAge": 5},
+    gates: { minAge: 5, months: [9, 10, 11], monthsSouth: [3, 4, 5] },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4364,7 +4396,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 2,
-    gates: {"minAge": 10},
+    gates: { minAge: 10, months: [3, 4, 5], monthsSouth: [9, 10, 11] },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4564,7 +4596,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_diabetes_scare',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 35},
+    gates: { minAge: 35, player: { conditionNotIn: ['type2_diabetes'], maxHealth: 88 } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4613,7 +4645,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_cholesterol',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 40},
+    gates: { minAge: 40, player: { conditionNotIn: ['high_cholesterol'] } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4635,6 +4667,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -A, 'Take statins and eat better', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
+              recordDiagnosedCondition(st, 'high_cholesterol', true);
               recordJournal(st, `You started statins, ${formatMoney(A, S.country)} a month, and ate better. The number came down.`, 'health');
             },
           },
@@ -4643,6 +4676,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (+2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
+              recordDiagnosedCondition(st, 'high_cholesterol', false);
               recordJournal(st, `You changed your diet and skipped the statins. The number moved, slowly.`, 'health');
             },
           },
@@ -4651,6 +4685,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
+              recordDiagnosedCondition(st, 'high_cholesterol', false);
               recordJournal(st, `You did nothing about the cholesterol. The number stayed circled in red.`, 'health');
             },
           },
@@ -4713,7 +4748,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 4,
-    gates: {"minAge": 40},
+    gates: { minAge: 40, maxAge: 74, player: { conditionNotIn: ['colon_cancer', 'lung_cancer', 'breast_cancer', 'cervical_cancer', 'prostate_cancer'] } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4760,7 +4795,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_quit_sugar',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 25},
+    gates: { minAge: 25, player: { maxHealth: 88 } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4807,7 +4842,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_swimming',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 16},
+    gates: { minAge: 16, player: { habitAbsent: ['swim'] } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -5006,7 +5041,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 3,
-    gates: {"minAge": 60},
+    gates: { minAge: 60, player: { maxHealth: 90 } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -11116,7 +11151,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     repeatable: false,
     gates: { requiredPeople: ['child'],"minAge": 30, "hasChildren": true, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
-      const child=(S.relations.childIds||[]).map(id=>S.people[id]).find(p=>p?.alive&&p.age>=6&&p.age<18&&!(p.schoolEnrollment?.until>S.year*12+S.month));if(!child)return null;
+      const child=(S.relations.childIds||[]).map(id=>S.people[id]).find(p=>p?.alive&&p.age>=6&&p.age<18&&!(p.schoolEnrollment?.until>S.year*12+S.month));if(!child||!schoolPlaceOpensNow(S))return null;
       const local=childSchoolQuote(S,child.id),international=childSchoolQuote(S,child.id,'international');
       return{key:'ev_gulf_school_abroad_kids',category:'money',title:'A School Year for '+child.firstName,text:`${child.firstName}, age ${child.age}: 12 prepaid months at a private school in ${countryNameInSentence(local.country)}. Local ${formatMoney(local.cost,S.country)}; international ${formatMoney(international.cost,S.country)}. No employer subsidy or automatic renewal. Enrollment and payment are recorded on your child's file.`,choices:[{label:`International school · ${formatMoney(international.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'international')},{label:`Local school · ${formatMoney(local.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'standard')},{label:'Keep current schooling for now',effect:st=>{}}]};
     },
