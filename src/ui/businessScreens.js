@@ -1670,14 +1670,7 @@ function placesHtml(S, biz, pl) {
       ? `${sectionHead('Customers')}${row('Passers-by', `${num(door.footfallDay)} a day`)}${row('Customers', `${num(door.visitsDay)} a day`)}${row('Customers are worth', `${num(door.itemsMonth)} items a month`)}`
       : (biz.premises ? '' : `${sectionHead('Customers')}<div class="bd-note">No premises on record for this business.</div>`)}
     ${blockSectionHtml(S, biz)}
-    ${(() => {
-      /* THE REGULARS (item 1, slice three, parent approved 11 Dec 2026): the repeat rate as the people behind it.
-         Read from biz.repeatRate, the same figure businessCatalog hands the demand chain as the shop's quality, so
-         the list moves when the model moves and nothing here is priced separately. */
-      const regulars = regularsFor(S, biz);
-      if (!regulars.length) return '';
-      return `${sectionHead('The regulars')}${regulars.map(r => row(r.name, `${num(r.years)} ${r.years === 1 ? 'year' : 'years'} · ${esc(r.frequency)}${r.lapsed ? ' · not been in for a month' : ''}`)).join('')}<div class="bd-note">${esc(regularsNote(biz.repeatRate ?? 0.5))}</div>`;
-    })()}
+    ${regularsSectionHtml(S, biz)}
     ${movePreviewHtml(S, biz)}
     ${sectionHead('District')}
     ${districtNoPick
@@ -1748,6 +1741,17 @@ function blockSectionHtml(S, biz) {
     return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}`, '', share && share.rival && share.rival.name === n.name ? `trades against you${rivalLine}` : '')).join('')}<div class="bd-note">${noContested
       ? `The shops either side of ${esc(biz.name)}. Your regulars are all of your trade - the whole 100 per cent comes back - so the shop opposite has nothing of yours to take, and the row above says so.`
       : `The shops either side of ${esc(biz.name)}. Your regulars below are the ${Math.round(Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5))) * 100)} per cent of your trade that comes back; the other ${Math.round((1 - Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5)))) * 100)} per cent is contested trade, which is what two shops on a street fight over, and the row above says how much of it the shop opposite takes.`}</div>`;
+}
+
+/* THE REGULARS, AS ONE SECTION FOR EVERY SHOP THAT HAS A DOOR (defect five, 12 Dec 2026): the repeat rate as the people
+   behind it. Read from biz.repeatRate, the same figure businessCatalog hands the demand chain as the shop's quality, so
+   the list moves when the model moves and nothing here is priced separately. It was inline for the parent shop only, and
+   the block note above says "your regulars below" on every desk, so a branch card ended on a sentence pointing at a list
+   that was not on it. A branch has its own repeat rate, so it gets its own list. */
+function regularsSectionHtml(S, biz) {
+  const regulars = regularsFor(S, biz);
+  if (!regulars.length) return '';
+  return `${sectionHead('The regulars')}${regulars.map(r => row(r.name, `${num(r.years)} ${r.years === 1 ? 'year' : 'years'} · ${esc(r.frequency)}${r.lapsed ? ' · not been in for a month' : ''}`)).join('')}<div class="bd-note">${esc(regularsNote(biz.repeatRate ?? 0.5))}</div>`;
 }
 
 function capitalIn(S, biz) {
@@ -2134,7 +2138,7 @@ function renderBranchArea(S, branch, area) {
     const door = branch.premises && branchChain
       ? { footfallDay: Math.round(Number(branchChain.footfallDay) || 0), visitsDay: Math.round(Number(branchChain.visitsDay) || 0), itemsMonth: Math.round(Number(branchChain.wantedUnits) || Number(branchChain.unitsMonth) || 0) }
       : null;
-    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, branchRentNow(branch, pl), country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(door.itemsMonth)} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}${blockSectionHtml(S, branch)}`;
+    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, branchRentNow(branch, pl), country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(door.itemsMonth)} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}${blockSectionHtml(S, branch)}${regularsSectionHtml(S, branch)}`;
   }
   if (area === 'growth') return branchGrowthHtml(S, branch);
   /* v618 - A BRANCH CAN BE CLOSED. The desk offered the loan, a trade-sale offer and the franchise check and no way to shut

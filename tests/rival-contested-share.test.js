@@ -121,5 +121,11 @@ const life = (rate) => {
      default, and the card must describe that block rather than the one he tapped - measured: Downtown Cairo on the cafe
      card opens on Nasr City, so the line says there is a same-trade neighbour there. */
   assert.match(cardFor('Downtown Cairo'), /Same-trade neighbour on this block/, 'a district that falls back to the default street describes the default street');
+  /* THE OTHER HALF OF THE SENTENCE IS PRINTED TOO, and on a street the press really opens on. Maadi is below the
+     Cairo median (88,575 against 134,116) and carries a usable unit, so the card opens there instead of falling
+     back to the default street, and the sentence names the district it is describing. */
+  assert.match(cardFor('Maadi'), /No direct competitor on this street: Maadi is at or below the city/, 'a thin street says there is none and names itself');
+  assert.doesNotMatch(cardFor('Maadi'), /Same-trade neighbour on this block/, 'the two sentences never both print');
+  assert.match(cardFor('Nasr City'), /Same-trade neighbour on this block/, 'a dense street still says there is one');
 }
 console.log('rival-contested-share ok');
