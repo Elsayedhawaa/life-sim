@@ -115,7 +115,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'money',
     repeatable: true,
     cooldownYears: 2,
-    gates: {"minAge": 18, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 18, "wealth": ["poor", "middle"], record: { household: true }},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -130,14 +130,14 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_electricity_spike',
         category: 'money',
         title: "The Electricity Bill Doubles",
-        text: `The electricity bill arrives and it is ${formatMoney(A, S.country)}, nearly double last month. The meter man shrugs: the air conditioning ran all summer, and the tariff went up again in ${S.year}.`,
+        text: `The electricity bill arrives and it is ${formatMoney(A, S.country)}, nearly double last month. The meter reading is right there in black and white, and the tariff went up again in ${S.year}.`,
         choices: [
           {
-            label: "Pay it in full and cut back on the air conditioning",
+            label: "Pay it in full and cut back on usage",
             effect: (st) => {
-              walletMove(st, -A, 'Pay it in full and cut back on the air conditioning', 'money');
+              walletMove(st, -A, 'Pay the electricity bill in full', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You paid the ${formatMoney(A, S.country)} electricity bill in full and started switching the air conditioning off at night.`, 'money');
+              recordJournal(st, `You paid the ${formatMoney(A, S.country)} electricity bill in full and started switching things off at night.`, 'money');
             },
           },
           {
@@ -165,7 +165,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_fridge_breaks',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 18, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 18, "wealth": ["poor", "middle"], record: { household: true, inventoryName: "fridge|refrigerator" }},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -233,7 +233,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'money',
     repeatable: true,
     cooldownYears: 2,
-    gates: {"minAge": 14, "minYear": 2000, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 14, "minYear": 2000, "wealth": ["poor", "middle"], record: { inventoryCategory: "phone" }},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -475,7 +475,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'money',
     repeatable: true,
     cooldownYears: 2,
-    gates: {"minAge": 22, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 22, "wealth": ["poor", "middle"], record: { cardBalance: true }},
     build: (S, ctx) => {
       const d=S.creditCards.find(x=>x.balance>0);if(!d)return null;
       return{key:'ev_money_card_minimum',category:'money',title:'Your Actual Card Statement',text:`${d.name||d.label}: actual remaining balance ${formatMoney(d.balance,S.country)}. A payment here reduces this same balance. No new debt or fee is created by the scene. ${false?'Collections are frozen, with no new interest.':'Unpaid card balances follow the card APR and monthly minimum-payment rules.'}`,choices:[{label:'Pay the full balance',effect:st=>payRecordedDebt(st,'card',d.id)},{label:'Pay half the balance',effect:st=>payRecordedDebt(st,'card',d.id,.5)},{label:'Keep current payment schedule',effect:st=>{}}]};
@@ -486,7 +486,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'money',
     repeatable: true,
     cooldownYears: 3,
-    gates: {"minAge": 20, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 20, "wealth": ["poor", "middle"], record: { cashBelowZero: true }},
     build: (S, ctx) => {
       if(!(S.money.cash<0))return null;
       const deficit=Math.ceil(-S.money.cash),transfer=Math.min(deficit,Math.max(0,Math.floor(S.money.savings||0)));
@@ -497,7 +497,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_collector_call',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 22, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 22, "wealth": ["poor", "middle"], record: { collectionsLoan: true }},
     build: (S, ctx) => {
       const d=S.money.loans.find(x=>x.inCollections&&x.balance>0);if(!d)return null;
       return{key:'ev_money_collector_call',category:'money',title:'Your Collections Balance',text:`${d.name||d.label}: you still owe ${formatMoney(d.balance,S.country)}. A payment goes straight against that balance. This call adds no new debt or fee, and collections are frozen, so no new interest is added.`,choices:[{label:'Pay the full balance',available:st=>st.money.cash>=Math.ceil(d.balance),effect:st=>payRecordedDebt(st,'loan',d.id)},{label:'Pay half the balance',available:st=>st.money.cash>=Math.ceil(d.balance*.5),effect:st=>payRecordedDebt(st,'loan',d.id,.5)},{label:'Keep current payment schedule',effect:st=>{}}]};
@@ -604,7 +604,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_tax_refund',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 22, "hasJob": true},
+    gates: {"minAge": 22, "hasJob": true, record: { payrollTax: true }},
     build: (S, ctx) => {
       const tax=S.money.lastMonthSummary?.tax;if(!(tax>0))return null;
       return{key:'ev_money_tax_refund',category:'money',title:'Your Payroll Tax Statement',text:`Your last settled month's payroll tax was ${formatMoney(tax,S.country)}. Your record shows no overpayment or yearly adjustment, so this is a statement, not a refund. Nothing will be paid to you.`,choices:[{label:'Keep the statement for your records',effect:st=>{st.money.taxStatementReviewed={year:st.year,month:st.month,tax};}},{label:'Review later in Finance',effect:st=>{}}]};
@@ -615,7 +615,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'money',
     repeatable: true,
     cooldownYears: 4,
-    gates: {"minAge": 22, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 22, "wealth": ["poor", "middle"], record: { gamiyaPayout: true }},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -701,7 +701,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_funeral_collection',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 22, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 22, "wealth": ["poor", "middle"], record: { household: true, homeShapeIn: ["apartment"] }},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -751,7 +751,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_eid_children',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['child'],"minAge": 24, "hasChildren": true, "wealth": ["poor", "middle"], people: { child: { minAge: 3, maxAge: 16, sameCountry: true } } },
+    gates: { requiredPeople: ['child'],"minAge": 24, "hasChildren": true, "wealth": ["poor", "middle"], people: { child: { minAge: 3, maxAge: 16, sameCountry: true } }, record: { religion: "muslim", eidWindow: true } },
     build: (S, ctx) => {
       if (String(S.player?.religion || '').toLowerCase() !== 'muslim') return null;
       const em = eidMonth(S.year);
@@ -804,7 +804,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_ramadan_food',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['mom'],"minAge": 22, "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['mom'],"minAge": 22, "wealth": ["poor", "middle"], people: { mom: { sameCountry: true } }, record: { household: true, religion: "muslim", ramadanStart: true } },
     build: (S, ctx) => {
       if (String(S.player?.religion || '').toLowerCase() !== 'muslim') return null; /* Ramadan food shopping is a Muslim household's event */
       if (!ramadanBeginsNow(S)) return null;
@@ -905,7 +905,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'money',
     repeatable: true,
     cooldownYears: 2,
-    gates: {"minAge": 20, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 20, "wealth": ["poor", "middle"], months: [6,7,8,9], monthsSouth: [12,1,2,3], excludeCountries: ["gbr","deu","can","nld","che","swe"], record: { household: true }},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -919,7 +919,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_ac_bill',
         category: 'money',
         title: "The Summer Air Conditioning Bill",
-        text: `August is brutal, and the air conditioning has run day and night. The bill is ${formatMoney(A, S.country)}, the biggest of the year. And there are still three hot weeks left.`,
+        text: `The heat is brutal, and the air conditioning has run day and night. The bill is ${formatMoney(A, S.country)}, the biggest of the year. And there are still hot weeks left.`,
         choices: [
           {
             label: "Pay it and keep cool",
@@ -954,7 +954,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_plumber_leak',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 20, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 20, "wealth": ["poor", "middle"], record: { household: true }},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -988,13 +988,21 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               recordJournal(st, `You patched the burst pipe yourself with tape and a bucket, and called a proper plumber in the morning for ${formatMoney(B, S.country)}.`, 'money');
             },
           },
-          {
+          /* The landlord choice exists only where the record says renting;
+             an owner has no landlord to ask. */
+          ...(S.housing?.mode === 'rent' ? [{
             label: "Ask the landlord to pay",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
               recordJournal(st, `You told the landlord the burst pipe was his pipe, and his bill. He argued, then paid half.`, 'money');
             },
-          },
+          }] : [{
+            label: "Shut the water off and wait for a morning quote",
+            effect: (st) => {
+              st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
+              recordJournal(st, `You shut the water off at the stopcock and waited for a morning quote on the burst pipe.`, 'money');
+            },
+          }]),
         ],
       };
     },
@@ -1054,7 +1062,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'money',
     repeatable: true,
     cooldownYears: 2,
-    gates: {"minAge": 20, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 20, "wealth": ["poor", "middle"], record: { household: true }},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -1270,56 +1278,12 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       };
     },
   },
-  {
-    id: 'ev_money_moving_costs',
-    category: 'money',
-    repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 20, "wealth": ["poor", "middle"]},
-    build: (S, ctx) => {
-      const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
-      const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
-      const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
-      const sibName = ctx.sib ? ctx.sib.firstName : 'your sibling';
-      const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
-      const childName = ctx.child ? ctx.child.firstName : 'your child';
-      const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
-      const A = eraUsdCost(2500, S.country, S.year);
-      const B = eraUsdCost(1200, S.country, S.year);
-      return {
-        key: 'ev_money_moving_costs',
-        category: 'money',
-        title: "Moving Day Costs More Than Planned",
-        text: `The movers, the van, the new locks, the cleaning of the old flat. Moving day in your city adds up to ${formatMoney(A, S.country)}, and the van driver wants cash before he unloads a single box.`,
-        choices: [
-          {
-            label: "Pay it all and get it done",
-            effect: (st) => {
-              walletMove(st, -A, 'Pay it all and get it done', 'money');
-              st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `Moving day cost ${formatMoney(A, S.country)} in total. You paid it and slept in the new flat that night.`, 'money');
-            },
-          },
-          {
-            label: "Move half yourself with friends",
-            effect: (st) => {
-              walletMove(st, -B, 'Move half yourself with friends', 'money');
-              st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
-              if (ctx.friend) rememberDeed(st, ctx.friend, 'event', 'Move half yourself with friends', { affection: (+3) });
-              recordJournal(st, `You moved half the flat yourself with ${frName}’s help, cutting the cost to ${formatMoney(B, S.country)}.`, 'money');
-            },
-          },
-          {
-            label: "Delay the move by a month",
-            effect: (st) => {
-              st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
-              recordJournal(st, `You delayed the move by a month to spread the ${formatMoney(A, S.country)} cost across two paydays.`, 'money');
-            },
-          },
-        ],
-      };
-    },
-  },
+  /* THE MOVING-DAY CARD IS CUT (fixed-cards batch, 12 Dec 2026). It asserted
+     a move — movers, a van, a new flat — that no record holds: a player who
+     had not moved anywhere was handed moving day and its bill. The honest
+     version already exists as ev_money_rent_deposit_new, which prices a move
+     before anything is signed. If this comes back it comes back gated on a
+     recorded move. */
   {
     id: 'ev_money_baby_costs',
     category: 'money',
@@ -1812,44 +1776,38 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_sell_furniture',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 22, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 22, "wealth": ["poor", "middle"], record: { household: true, inventoryCategory: "furniture" }},
     build: (S, ctx) => {
-      const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
-      const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
-      const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
-      const sibName = ctx.sib ? ctx.sib.firstName : 'your sibling';
-      const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
-      const childName = ctx.child ? ctx.child.firstName : 'your child';
-      const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
-      const A = eraUsdCost(1800, S.country, S.year);
+      /* The piece sold is a piece on the record, at its recorded value,
+         and selling it removes it — no invented wardrobe and spare bed. */
+      const item = (S.inventory || []).filter((it) => it.category === 'furniture' && Number(it.valueLocal) > 0)
+        .sort((a, b) => Number(b.valueLocal) - Number(a.valueLocal))[0];
+      if (!item) return null;
+      const A = Math.round(Number(item.valueLocal));
+      const remove = (st) => {
+        const idx = (st.inventory || []).findIndex((it) => it.id === item.id);
+        if (idx >= 0) st.inventory.splice(idx, 1);
+      };
       return {
         key: 'ev_money_sell_furniture',
         category: 'money',
-        title: "Selling the Old Furniture",
-        text: `The old wardrobe and the spare bed have sat unused for a year. A buyer offers ${formatMoney(A, S.country)} for both, cash today, if you can get them down the stairs.`,
+        title: "Selling a Piece of Furniture",
+        text: `A buyer offers ${formatMoney(A, S.country)} for your ${item.name}, cash today, if you can get it down the stairs. It is the value the piece carries on your record, no more.`,
         choices: [
           {
-            label: "Sell them both",
+            label: `Sell the ${item.name}`,
             effect: (st) => {
-              walletMove(st, +A, 'Sell them both', 'money');
+              remove(st);
+              walletMove(st, +A, `Sold ${item.name}`, 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+3));
-              recordJournal(st, `You sold the old wardrobe and spare bed for ${formatMoney(A, S.country)}. The flat feels bigger already.`, 'money');
+              recordJournal(st, `You sold your ${item.name} for ${formatMoney(A, S.country)}. The flat feels bigger already.`, 'money');
             },
           },
           {
-            label: "Keep them, you might need them",
+            label: "Keep it, you might need it",
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-1));
-              recordJournal(st, `You kept the old furniture. It still sits there, gathering dust.`, 'money');
-            },
-          },
-          {
-            label: "Give them to a relative who needs them",
-            effect: (st) => {
-              walletMove(st, +A, 'Give them to a relative who needs them', 'money');
-              st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+4));
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+4));
-              recordJournal(st, `You gave the furniture to a relative who needed it, and they insisted on paying ${formatMoney(A, S.country)}.`, 'money');
+              recordJournal(st, `You kept the ${item.name}. It still sits there, gathering dust.`, 'money');
             },
           },
         ],
@@ -1860,43 +1818,47 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_sell_old_phone',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['child'],"minAge": 18, "minYear": 2005},
+    gates: { requiredPeople: ['child'],"minAge": 18, "minYear": 2005, people: { child: { minAge: 6, maxAge: 17, sameCountry: true } }, record: { inventoryCategory: "phone" } },
     build: (S, ctx) => {
-      const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
-      const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
-      const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
-      const sibName = ctx.sib ? ctx.sib.firstName : 'your sibling';
-      const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
-      const childName = ctx.child ? ctx.child.firstName : 'your child';
-      const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
-      const A = eraUsdCost(250, S.country, S.year);
+      /* The phone is the phone on the record, at its recorded value, and
+         selling or giving it away removes it from the player's things. */
+      const phone = (S.inventory || []).find((it) => it.category === 'phone');
+      if (!phone || !ctx.child) return null;
+      const childName = ctx.child.firstName;
+      const A = Math.max(1, Math.round(Number(phone.valueLocal) || eraUsdCost(250, S.country, S.year)));
+      const remove = (st) => {
+        const idx = (st.inventory || []).findIndex((it) => it.id === phone.id);
+        if (idx >= 0) st.inventory.splice(idx, 1);
+      };
       return {
         key: 'ev_money_sell_old_phone',
         category: 'money',
-        title: "Selling Your Old Phone",
-        text: `Your old phone still works, and a shop offers ${formatMoney(A, S.country)} for it. It is not much, but it is sitting in a drawer doing nothing, and the money would help this month.`,
+        title: "Selling Your Phone",
+        text: `A shop offers ${formatMoney(A, S.country)} for your ${phone.name}, the value it carries on your record. It is not much, and the money would help this month.`,
         choices: [
           {
             label: "Sell it",
             effect: (st) => {
-              walletMove(st, +A, 'Sell it', 'money');
+              remove(st);
+              walletMove(st, +A, `Sold ${phone.name}`, 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+2));
-              recordJournal(st, `You sold your old phone for ${formatMoney(A, S.country)}.`, 'money');
+              recordJournal(st, `You sold your ${phone.name} for ${formatMoney(A, S.country)}.`, 'money');
             },
           },
           {
-            label: "Keep it as a spare",
+            label: "Keep it",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
-              recordJournal(st, `You kept the old phone as a spare. It may save you one day.`, 'money');
+              recordJournal(st, `You kept your ${phone.name}. It still does what you need.`, 'money');
             },
           },
           {
             label: `Give it to ${childName}`,
             effect: (st) => {
+              remove(st);
               if (ctx.child) rememberDeed(st, ctx.child, 'event', `Give it to ${childName}`, { affection: (+4) });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+3));
-              recordJournal(st, `You gave the old phone to ${childName}, who acted like it was brand new.`, 'money');
+              recordJournal(st, `You gave your ${phone.name} to ${childName}, who acted like it was brand new.`, 'money');
             },
           },
         ],
@@ -2135,7 +2097,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_utility_reconnection',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['mom'],"minAge": 20, "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['mom'],"minAge": 20, "wealth": ["poor", "middle"], people: { mom: { sameCountry: true } }, record: { household: true } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2149,15 +2111,15 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       return {
         key: 'ev_money_utility_reconnection',
         category: 'money',
-        title: "The Gas Is Cut Off",
-        text: `You come home to a cold stove and a notice on the door: the gas was cut off for a missed bill. Reconnection costs ${formatMoney(A, S.country)}, plus the bill itself of ${formatMoney(B, S.country)}.`,
+        title: "The Power Is Cut Off",
+        text: `You come home to a dark flat and a notice on the door: the power was cut off for a missed bill. Reconnection costs ${formatMoney(A, S.country)}, plus the bill itself of ${formatMoney(B, S.country)}.`,
         choices: [
           {
             label: "Pay both and reconnect today",
             effect: (st) => {
               walletMove(st, -A, 'Pay both and reconnect today', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You paid the bill and the ${formatMoney(A, S.country)} reconnection fee and got the gas back the same day.`, 'money');
+              recordJournal(st, `You paid the bill and the ${formatMoney(A, S.country)} reconnection fee and got the power back the same day.`, 'money');
             },
           },
           {
@@ -2165,7 +2127,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -B, 'Pay the bill, argue the fee', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
-              recordJournal(st, `You paid the gas bill of ${formatMoney(B, S.country)} and argued the reconnection fee for an hour.`, 'money');
+              recordJournal(st, `You paid the electricity bill of ${formatMoney(B, S.country)} and argued the reconnection fee for an hour.`, 'money');
             },
           },
           {
@@ -2173,7 +2135,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               if (ctx.mom) rememberDeed(st, ctx.mom, 'event', `Cook at ${momName}’s until it is sorted`, { affection: (+2) });
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
-              recordJournal(st, `With the gas cut off, you ate at ${momName}’s for three days while you sorted the bill.`, 'money');
+              recordJournal(st, `With the power cut off, you ate at ${momName}’s for three days while you sorted the bill.`, 'money');
             },
           },
         ],
@@ -2285,7 +2247,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'money',
     repeatable: true,
     cooldownYears: 3,
-    gates: {"minAge": 18, "minYear": 2000, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 18, "minYear": 2000, "wealth": ["poor", "middle"], record: { household: true }},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2334,45 +2296,49 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_pet_vet',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 20, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 20, "wealth": ["poor", "middle"], record: { pet: true }},
     build: (S, ctx) => {
-      const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
-      const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
-      const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
-      const sibName = ctx.sib ? ctx.sib.firstName : 'your sibling';
-      const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
-      const childName = ctx.child ? ctx.child.firstName : 'your child';
-      const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
+      /* The animal in the text is the animal on the record, by name and
+         species — not an invented cat for a player whose pet is a dog. */
+      const pet = (S.pets || [])[0];
+      if (!pet) return null;
       const A = eraUsdCost(1200, S.country, S.year);
       const B = eraUsdCost(500, S.country, S.year);
+      const treat = (st, health) => {
+        const pt = (st.pets || []).find((x) => x.id === pet.id);
+        if (pt) pt.health = clamp((Number(pt.health) || 80) + health);
+      };
       return {
         key: 'ev_money_pet_vet',
         category: 'money',
-        title: "The Cat Needs the Vet",
-        text: `The cat has not eaten in two days and hides under the bed. The vet says it is an infection: treatment costs ${formatMoney(A, S.country)}, and the cat needs medicine for a week.`,
+        title: `${pet.name} Needs the Vet`,
+        text: `${pet.name}, your ${String(pet.species || 'pet').toLowerCase()}, has not eaten in two days and hides away from everyone. The vet says it is an infection: treatment costs ${formatMoney(A, S.country)}, and ${pet.name} needs medicine for a week.`,
         choices: [
           {
             label: "Pay for the treatment",
             effect: (st) => {
               walletMove(st, -A, 'Pay for the treatment', 'money');
+              treat(st, +15);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+4));
-              recordJournal(st, `You paid ${formatMoney(A, S.country)} for the cat’s treatment. By the weekend it was eating again.`, 'money');
+              recordJournal(st, `You paid ${formatMoney(A, S.country)} for ${pet.name}'s treatment. By the weekend ${pet.name} was eating again.`, 'money');
             },
           },
           {
             label: "Pay for the medicine only",
             effect: (st) => {
               walletMove(st, -B, 'Pay for the medicine only', 'money');
+              treat(st, +5);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+1));
-              recordJournal(st, `You paid ${formatMoney(B, S.country)} for the medicine only and nursed the cat at home.`, 'money');
+              recordJournal(st, `You paid ${formatMoney(B, S.country)} for the medicine only and nursed ${pet.name} at home.`, 'money');
             },
           },
           {
             label: "Wait and hope it passes",
             effect: (st) => {
+              treat(st, -15);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-5));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
-              recordJournal(st, `You waited, hoping the cat would get better on its own. It did not, for three long days.`, 'money');
+              recordJournal(st, `You waited, hoping ${pet.name} would get better on its own. It did not, for three long days.`, 'money');
             },
           },
         ],
@@ -2383,7 +2349,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_broken_glasses',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 16, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 16, "wealth": ["poor", "middle"], record: { glasses: true }},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';

@@ -204,7 +204,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_loud_neighbour',
     category: 'life',
-    gates: { minAge: 18, maxAge: 80, hasHome: true },
+    gates: { minAge: 18, maxAge: 80, hasHome: true, record: { homeShapeIn: ['apartment'] } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
@@ -236,7 +236,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_broken_kettle',
     category: 'life',
-    gates: { minAge: 18, maxAge: 85, hasHome: true },
+    gates: { minAge: 18, maxAge: 85, hasHome: true, record: { household: true, inventoryName: 'kettle' } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       // v2.7: the kettle is the cheapest kettle actually in the shop
@@ -358,17 +358,17 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_lost_keys', category: 'life',
         title: 'Locked Out',
-        text: `You reach your front door and pat your pockets. Nothing. Your keys are gone, left at work, or dropped somewhere on the way home. A locksmith can open the door for ${formatMoney(locksmith, S.country)}, or you could wait until someone else gets home.`,
+        text: `You reach your front door and pat your pockets. Nothing. Your keys are gone, dropped somewhere on the way home. A locksmith can open the door for ${formatMoney(locksmith, S.country)}, or you could sit on the step and retrace the day.`,
         choices: [
           { label: `Call the locksmith (${formatMoney(locksmith, S.country)})`, effect: (st) => {
               walletMove(st, -locksmith, 'Locksmith call-out', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `You lost your keys and paid ${formatMoney(locksmith, st.country)} for a locksmith to open your door.`, 'life');
           } },
-          { label: 'Wait on the step until someone comes home', effect: (st) => {
+          { label: 'Sit on the step and retrace the day', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
-              recordJournal(st, `Locked out without your keys, you waited on the step for hours until someone came home.`, 'life');
+              recordJournal(st, `Locked out without your keys, you sat on the step retracing the day until you remembered where they were.`, 'life');
           } },
         ],
       };
@@ -377,7 +377,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_washing_flood',
     category: 'life',
-    gates: { minAge: 18, maxAge: 80, hasHome: true },
+    gates: { minAge: 18, maxAge: 80, hasHome: true, record: { household: true, inventoryName: 'washing' } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const repair = cost(S, 600);
@@ -404,7 +404,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_fridge_breaks',
     category: 'life',
-    gates: { minAge: 20, maxAge: 80, hasHome: true },
+    gates: { minAge: 20, maxAge: 80, hasHome: true, record: { household: true, inventoryName: 'fridge|refrigerator' } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const repair = cost(S, 900);
@@ -431,7 +431,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_leaky_tap',
     category: 'life',
-    gates: { minAge: 20, maxAge: 80, hasHome: true },
+    gates: { minAge: 20, maxAge: 80, hasHome: true, record: { household: true } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const plumber = cost(S, 250);
@@ -893,32 +893,11 @@ export const EVENTS_EVERYDAY_FAMILY = [
       };
     },
   },
-  {
-    id: 'ev_life_dying_plant',
-    category: 'life',
-    gates: { minAge: 20, maxAge: 80, hasHome: true },
-    build: (S, ctx) => {
-      const p = live(S, ctx);
-      const plant = cost(S, 90);
-      return {
-        key: 'ev_life_dying_plant', category: 'life',
-        title: 'The Plant on the Windowsill',
-        text: `The plant on your windowsill in your city is drooping badly, its leaves yellow at the edges. You have been forgetting to water it for weeks, and it is clearly giving up.`,
-        choices: [
-          { label: 'Nurse it back, water, light, patience', effect: (st) => {
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-              st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
-              recordJournal(st, `You nursed your drooping windowsill plant back to health with steady watering.`, 'life');
-          } },
-          { label: `Replace it with a new one (${formatMoney(plant, S.country)})`, effect: (st) => {
-              walletMove(st, -plant, 'Replacement house plant', 'money');
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
-              recordJournal(st, `Your windowsill plant died, so you bought a new one for ${formatMoney(plant, st.country)}.`, 'life');
-          } },
-        ],
-      };
-    },
-  },
+  /* THE DYING-PLANT CARD IS CUT (fixed-cards batch, 12 Dec 2026). It asserted
+     a houseplant no record holds — there is no plant in the shop catalogue to
+     own — and its choices moved nothing but a mood number. Same call as the
+     washing-machine card: a possession the record does not hold is cut, not
+     reworded around. */
   {
     id: 'ev_life_lost_parcel',
     category: 'life',
@@ -1053,7 +1032,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_heatwave_ac',
     category: 'life',
-    gates: { minAge: 20, maxAge: 80, hasHome: true, months: [5, 6, 7, 8, 9], monthsSouth: [11, 12, 1, 2, 3] },
+    gates: { minAge: 20, maxAge: 80, hasHome: true, months: [5, 6, 7, 8, 9], monthsSouth: [11, 12, 1, 2, 3], excludeCountries: ['gbr','deu','can','nld','che','swe'], record: { household: true } },
     /* R1-1: a heatwave needs the hot months — May-Sep north, Nov-Mar south. */
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -1081,7 +1060,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_cold_snap_heater',
     category: 'life',
-    gates: { minAge: 20, maxAge: 80, hasHome: true, excludeCountries: ['sau', 'uae'] },
+    gates: { minAge: 20, maxAge: 80, hasHome: true, months: [11,12,1,2,3], monthsSouth: [5,6,7,8], excludeCountries: ['sau', 'uae', 'sgp'], record: { household: true } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const repair = cost(S, 350);
@@ -1568,7 +1547,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_bad_mattress',
     category: 'life',
-    gates: { minAge: 35, maxAge: 80, hasHome: true },
+    gates: { minAge: 35, maxAge: 80, hasHome: true, record: { household: true, inventoryName: 'mattress', inventoryNameNot: 'cover|protector' } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       // v2.7: the mattress is the cheapest real mattress in the shop
@@ -1631,7 +1610,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_lift_stuck',
     category: 'life',
-    gates: { minAge: 18, maxAge: 70, hasHome: true },
+    gates: { minAge: 18, maxAge: 70, hasHome: true, record: { homeShapeIn: ['apartment'] } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
@@ -1656,7 +1635,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_water_cut',
     category: 'life',
-    gates: { requiredPeople: ['friend'], minAge: 18, maxAge: 80, hasHome: true , people: { friend: { minAge: 16, maxAge: 80, sameCountry: true } } },
+    gates: { requiredPeople: ['friend'], minAge: 18, maxAge: 80, hasHome: true , people: { friend: { minAge: 16, maxAge: 80, sameCountry: true } }, record: { homeShapeIn: ['apartment'] } },
     repeatable: true, cooldownYears: 3,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -1707,7 +1686,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_old_neighbour_moves',
     category: 'life',
-    gates: { minAge: 25, maxAge: 80, hasHome: true },
+    gates: { minAge: 25, maxAge: 80, hasHome: true, record: { homeShapeIn: ['apartment'] } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {

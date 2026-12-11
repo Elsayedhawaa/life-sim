@@ -79,7 +79,14 @@ export function introducePartnerProspect(S, channel = 'social') {
     city: S.city,
     excludeNames: used,
     traits: channel === 'family_intro' ? { traditionalism: randInt(S, 62, 92) } : undefined,
-    jobTitle: partnerWorks ? pick(S, ['Pharmacist', 'Architect', 'Teacher', 'Financial Analyst', 'Software Designer', 'Physician']) : 'Graduate',
+    /* The partner's job belongs to the year the two of you meet: a software
+       designer introduced in 1970 is the era leaking into the one person the
+       player is meant to believe in. */
+    jobTitle: partnerWorks ? pick(S, S.year < 1985
+      ? ['Pharmacist', 'Architect', 'Teacher', 'Bank Clerk', 'Physician', 'Civil Engineer']
+      : S.year < 2000
+        ? ['Pharmacist', 'Architect', 'Teacher', 'Financial Analyst', 'Computer Programmer', 'Physician']
+        : ['Pharmacist', 'Architect', 'Teacher', 'Financial Analyst', 'Software Designer', 'Physician']) : 'Graduate',
     monthlyIncomeNative: partnerWorks ? Math.round(basePay * (0.9 + rand(S) * 0.7)) : 0,
     savingsLocal: Math.round(basePay * randInt(S, 2, 10)),
     affection: channel === 'family_intro' ? 58 : 70,
@@ -128,6 +135,122 @@ export function introducePartnerProspect(S, channel = 'social') {
   courtshipState(S, partner);
   recordJournal(S, introText, 'relationship');
   return { ok: true, msg: `Met ${partner.fullName}!`, partner };
+}
+
+/* PLAYTEST ROOT FIX (batch 4): a single adult never met anyone unless the
+   player hunted the meet buttons on the People tab. Twelve fresh lives
+   played headless across countries, eras, wealth and gender - every one
+   stayed single to old age or death, so the whole marriage, children and
+   family arc never started, while school, work and housing all arrived on
+   the turn. The people around a single adult now do what people do: now and
+   then somebody offers an introduction. The offer is read off the record -
+   a living parent, sibling, friend or colleague makes it, through the
+   family where that is how meetings happen in this country and year, and
+   through the social circle where it is not. Accepting runs the same
+   introducePartnerProspect the buttons run; declining spaces the next
+   offer out, and "not looking" spaces it out further, so a player who
+   wants to stay single is asked rarely, not monthly. */
+export function singleIntroductionEligible(S) {
+  if (!S || S.gameOver || !S.player?.alive) return false;
+  const age = Number(S.player.age) || 0;
+  if (age < 20 || age > 65) return false;
+  if (S.relations?.partnerId && S.people?.[S.relations.partnerId]?.alive) return false;
+  if ((S.relations?.spouseIds || []).some(id => S.people?.[id]?.alive)) return false;
+  if (Number(S.legal?.jail?.monthsLeft) > 0) return false;
+  if (Number(S.marriage?.nextIntroOfferYear) > Number(S.year)) return false;
+  return true;
+}
+
+function introductionIntroducer(S, channel) {
+  const alive = ids => (ids || []).map(id => S.people?.[id]).filter(p => p && p.alive);
+  const parents = alive([S.relations?.fatherId, S.relations?.motherId]);
+  const siblings = alive(S.relations?.siblingIds);
+  const friends = alive(S.relations?.friendIds);
+  const colleagues = alive(S.relations?.colleagueIds);
+  const pool = channel === 'family_intro'
+    ? (parents.length ? parents : siblings.length ? siblings : friends)
+    : (friends.length ? friends : colleagues.length ? colleagues : parents);
+  return pool.length ? pick(S, pool) : null;
+}
+
+export function buildIntroductionOfferScene(S, snapshot) {
+  if (!snapshot) return null;
+  const channel = snapshot.channel === 'family_intro' ? 'family_intro' : 'social';
+  const introducer = snapshot.introducerId ? S.people?.[snapshot.introducerId] : null;
+  if (snapshot.introducerId && !introducer?.alive) return null;
+  const who = introducer ? introducer.firstName : null;
+  const title = channel === 'family_intro'
+    ? (who ? `${who} Has Someone in Mind` : 'Your Family Has Someone in Mind')
+    : (who ? `${who} Wants to Introduce You to Someone` : 'Someone Wants to Introduce You');
+  const text = channel === 'family_intro'
+    ? `${who ? `${who} has` : 'Your family has'} been asking around, the way families here do, and there is someone they would like you to meet properly, with family present. No promise either way: you meet, you talk, and you decide for yourself.`
+    : `${who ? `${who} knows` : 'Someone in your circle knows'} someone they think you would get on with, and offers to put the two of you in the same room over coffee. No promise either way: you meet, you talk, and you decide for yourself.`;
+  return {
+    key: `intro_offer_${snapshot.year}_${snapshot.month}`,
+    baseId: 'introduction_offer',
+    recurring: true, /* spaced by the record's own next-offer year, not by the anti-spam caps */
+    category: 'relationship',
+    speakerId: introducer ? introducer.id : undefined,
+    title,
+    text,
+    introOfferSnapshot: snapshot,
+    choices: [
+      {
+        label: channel === 'family_intro' ? 'Meet them, with family present' : 'Meet them for coffee',
+        effect: (st) => {
+          if (!singleIntroductionEligible(st) && st.relations?.partnerId) return;
+          introducePartnerProspect(st, channel);
+        }
+      },
+      {
+        label: 'Not now',
+        effect: (st) => {
+          st.marriage.nextIntroOfferYear = Number(st.year) + 2;
+          recordJournal(st, 'You thanked them and said not now. The subject was dropped.', 'relationship');
+        }
+      },
+      {
+        label: "I'm not looking",
+        effect: (st) => {
+          st.marriage.nextIntroOfferYear = Number(st.year) + 5;
+          recordJournal(st, 'You said plainly that you are not looking. They took it well and let it rest.', 'relationship');
+        }
+      }
+    ]
+  };
+}
+
+export function restoreIntroductionOfferScene(S, saved) {
+  if (!saved?.introOfferSnapshot) return null;
+  /* The offer on file already set the next-offer year when it was queued;
+     restoring it must not read that as a refusal. */
+  const keep = S.marriage?.nextIntroOfferYear;
+  if (S.marriage) S.marriage.nextIntroOfferYear = 0;
+  const ok = singleIntroductionEligible(S);
+  if (S.marriage) S.marriage.nextIntroOfferYear = keep;
+  return ok ? buildIntroductionOfferScene(S, saved.introOfferSnapshot) : null;
+}
+
+/* One roll a month for a single adult with no card waiting. The chances are
+   a game-design fit, not a measured rate: most single adults are offered an
+   introduction within a few years, fewer as they get older, and a refusal
+   (above) is what spaces offers out after that. */
+export function tickSingleIntroductionOffer(S, opts = {}) {
+  if (!singleIntroductionEligible(S)) return null;
+  if (S.activeScene || (S.sceneQueue || []).length) return null;
+  const age = Number(S.player.age) || 0;
+  const monthlyChance = age < 40 ? 0.03 : age < 55 ? 0.018 : 0.01;
+  if (!opts.force && !chance(S, monthlyChance)) return null;
+  const prof = getMarriageProfile(S.country, S.year);
+  const parentAlive = [S.relations?.fatherId, S.relations?.motherId].some(id => S.people?.[id]?.alive);
+  const channel = !prof.cohabitationAllowedNow || (parentAlive && chance(S, 0.25)) ? 'family_intro' : 'social';
+  const introducer = introductionIntroducer(S, channel);
+  const snapshot = { channel, introducerId: introducer ? introducer.id : null, year: S.year, month: S.month };
+  const scene = buildIntroductionOfferScene(S, snapshot);
+  if (!scene || !queueScene(S, scene)) return null;
+  /* One offer at a time: even unanswered, the next cannot queue behind it. */
+  S.marriage.nextIntroOfferYear = Number(S.year) + 1;
+  return { channel, introducerId: snapshot.introducerId };
 }
 
 export function moveInTogetherCohabitation(S) {
@@ -707,6 +830,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
 
 /* Monthly Pregnancy, Birth (with Jus Soli vs Jus Sanguinis Citizenship Logic!) & Marital Health */
 export function tickMarriageAndFamilyMonthly(S) {
+  tickSingleIntroductionOffer(S);
   tickCourtship(S);
   tickSpouseAutonomy(S);
   for(const c of tickRelationshipProgression(S)){if(S.people[c.spouseId]?.relationshipProgress?.courtCase)delete S.people[c.spouseId].relationshipProgress.courtCase;const result=initiateDivorce(S,c.spouseId,c.mode,c.options);if(!result.ok)recordJournal(S,'Court settlement postponed: '+result.msg,'family');}

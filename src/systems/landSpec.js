@@ -25,13 +25,51 @@ export const SPEC_TYPES = [
 export const SPEC_FINISH_IDS = ['core_shell', 'semi_finished', 'standard', 'super_lux', 'ultra_super_lux'];
 export const SPEC_FINISH_LABELS = { core_shell: 'Core and shell', semi_finished: 'Semi-finished', standard: 'Full finish', super_lux: 'Super lux', ultra_super_lux: 'Ultra super lux' };
 export const COVERAGES = [40, 50, 60];
-/* an estimate: the cheaper contractor costs less and takes longer and finishes a little worse, the dearer the reverse */
+/* an estimate: the cheaper contractor costs less and takes longer and finishes a little worse, the dearer the reverse.
+   failureRisk is the modelled chance, per stage, that the firm stops mid-stage with part of that stage's money
+   undelivered; recoverableShare is the modelled share of that undelivered money a court can actually reach (a budget
+   firm working cash-in-hand has little to seize, a premium firm has offices, plant and a bond). Both are estimates,
+   labelled as such on the screen, not sourced rates. */
 export const CONTRACTORS = [
-  { id: 'budget', label: 'Budget contractor', cost: 0.88, time: 1.2, quality: 0.94 },
-  { id: 'standard', label: 'Standard contractor', cost: 1.0, time: 1.0, quality: 1.0 },
-  { id: 'premium', label: 'Premium contractor', cost: 1.12, time: 0.8, quality: 1.06 }
+  { id: 'budget', label: 'Budget contractor', cost: 0.88, time: 1.2, quality: 0.94, failureRisk: 0.06, recoverableShare: 0.25 },
+  { id: 'standard', label: 'Standard contractor', cost: 1.0, time: 1.0, quality: 1.0, failureRisk: 0.025, recoverableShare: 0.5 },
+  { id: 'premium', label: 'Premium contractor', cost: 1.12, time: 0.8, quality: 1.06, failureRisk: 0.01, recoverableShare: 0.75 }
 ];
 export const MOBILISATION = 0.35; /* the share paid on breaking ground, as the build always took */
+
+/* THE FOUR STAGE BILLS. A build is not a monthly direct debit: the contractor is paid a stage at a time, in advance
+   of that stage's work, after the stage before it is standing. 35% breaks ground and lays foundations, 30% puts the
+   structure up, 20% finishes and fits out, 15% is handover and snagging. The shares are the contract's, in every
+   country and era the game already prices; only the money they are shares OF moves with era and country, through
+   eraBuildCostPerM2 above. Paying in advance of each stage is exactly what puts money at risk if the firm fails
+   mid-stage, which is why the failure loss is the undelivered part of the stage already paid, never the whole build. */
+export const BUILD_STAGES = [
+  { id: 'foundations', label: 'Breaking ground and foundations', share: 0.35 },
+  { id: 'structure', label: 'Structure up', share: 0.30 },
+  { id: 'finishing', label: 'Finishing and fit-out', share: 0.20 },
+  { id: 'handover', label: 'Handover and snagging', share: 0.15 }
+];
+/* Stage amounts that add up to the total to the unit: the first three are their share rounded, handover takes the
+   remainder, so no rounding is ever charged twice or lost. */
+export function stageAmounts(total) {
+  const t = Math.max(0, Math.round(Number(total) || 0));
+  const amounts = BUILD_STAGES.map(st => Math.round(t * st.share));
+  amounts[amounts.length - 1] = t - amounts.slice(0, -1).reduce((a, b) => a + b, 0);
+  return amounts;
+}
+/* Stage durations that add up to the quoted months: each stage gets its share of the time, at least a month, and
+   the longest stage absorbs the rounding so the total never drifts. */
+export function stageMonths(totalMonths) {
+  const total = Math.max(BUILD_STAGES.length, Math.round(Number(totalMonths) || BUILD_STAGES.length));
+  const months = BUILD_STAGES.map(st => Math.max(1, Math.round(total * st.share)));
+  let diff = total - months.reduce((a, b) => a + b, 0);
+  while (diff !== 0) {
+    const i = months.indexOf(Math.max(...months));
+    if (diff < 0 && months[i] <= 1) break;
+    months[i] += Math.sign(diff); diff -= Math.sign(diff);
+  }
+  return months;
+}
 
 /* THE FINISH LADDER, ON THE SHEET'S OWN BANDS. egyptDevelopmentCosts.js BUILD_GRADES (varnda.com, 26 Nov 2026) prices a
    whole square metre, structure and finish together: structure 3,500-5,500 (mid 4,500) plus economy finishing
@@ -79,10 +117,12 @@ export function specQuote(spec, plotM2, rates) {
   const upfront = Math.round(total * MOBILISATION);
   const baseMonths = 6 + s.floors + builtArea / 500;
   const months = Math.max(6, Math.round(baseMonths * con.time));
+  const amounts = stageAmounts(total), durations = stageMonths(months);
+  const stages = BUILD_STAGES.map((st, i) => ({ id: st.id, label: st.label, share: st.share, amount: amounts[i], months: durations[i] }));
   return {
     spec: s, type, finish, contractor: con, plotM2, footprintM2, builtArea, gardenM2: Math.max(0, plotM2 - footprintM2),
     ratePerM2: Math.round(convert(perM2Native)), ratePerM2Native: Math.round(perM2Native), finishMult,
-    total, upfront, months,
+    total, upfront, months, stages,
     monthly: Math.ceil((total - upfront) / months), canLive: !!finish.canLive, rentMult: finish.rentMult, quality: con.quality
   };
 }

@@ -248,3 +248,6 @@ school-intake-gate.test.js
 school-waiting-list.test.js
 fixed-cards-batch4-age-gates.test.js
 modelled-fee-labels.test.js
+fixed-cards-household-record-gates.test.js
+staged-build.test.js
+playtest-single-introduction-and-lifestyle.test.js

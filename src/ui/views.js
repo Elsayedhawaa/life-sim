@@ -210,7 +210,7 @@ import { homeSaleQuote, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArre
 /* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
-import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock } from '../systems/completeLifeSystems.js';
+import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, landBuildFailureRoutes, drivingLicenceFee, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, COVERAGES, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
@@ -5027,12 +5027,49 @@ function landSpecScreenHtml(S, uiState, lnd) {
     ${row('Bathrooms', [2, 3, 4].map(n => chip('bathrooms', n, n, spec.bathrooms === n)).join(''))}
     ${row('Finish', fin)}
     ${row('Contractor', CONTRACTORS.map(c => chip('contractorId', c.id, c.label, spec.contractorId === c.id)).join(''))}
-    <p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${q.builtArea} m² built (${q.footprintM2} m² footprint × ${spec.floors} floor${spec.floors === 1 ? '' : 's'}), about ${q.months} months.</p>
+    <p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${q.builtArea} m² built (${q.footprintM2} m² footprint × ${spec.floors} floor${spec.floors === 1 ? '' : 's'}), about ${q.months} months, paid in four stage bills: ${q.stages.map((st, i) => `stage ${i + 1} ${esc(st.label.toLowerCase())} ${Math.round(st.share * 100)}% (${f(st.amount)})`).join(' · ')}. Each bill is paid before that stage's work, the next only when the stage before it is standing.</p>
+    <p class="muted" style="margin:2px 0">If the ${esc(q.contractor.label.toLowerCase())} stops mid-stage (an estimate: about ${Math.round(q.contractor.failureRisk * 1000) / 10}% per stage for this tier), the undelivered part of that stage's money is at risk; a court could reach about ${Math.round(q.contractor.recoverableShare * 100)}% of it for this tier. You would then replace the contractor, finish it yourself where the law allows, or sue on the contract and stage receipts.</p>
     <p class="muted" style="margin:2px 0">${q.canLive ? 'It can be lived in when finished.' : 'At this finish it cannot be lived in: finish it later or rent it out unfinished.'} The ${esc(q.contractor.label.toLowerCase())} ${q.contractor.id === 'standard' ? 'is the baseline.' : 'costs ' + Math.abs(Math.round((q.contractor.cost - 1) * 100)) + '% ' + (q.contractor.cost > 1 ? 'more' : 'less') + ', is ' + Math.abs(Math.round((q.contractor.time - 1) * 100)) + '% ' + (q.contractor.time > 1 ? 'slower' : 'faster') + ' and finishes ' + Math.abs(Math.round((q.contractor.quality - 1) * 100)) + '% ' + (q.contractor.quality > 1 ? 'better' : 'worse') + '.'} Extras are not offered yet.</p>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-      ${inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}
+      ${inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay stage 1, ${f(q.upfront)}, now</button>`}
       <button type="button" class="btn" data-action="land-spec-cancel">Cancel</button>
     </div></div>`;
+}
+
+/* The staged build on the plot row: which stage, what has been paid, what bill comes next — or, when the
+   contractor has stopped, what was lost and the three routes out with their prices from the same quote the
+   resolver charges. */
+function landBuildStageHtml(S, lnd) {
+  const bp = lnd.buildProject;
+  if (!bp || !Array.isArray(bp.stages)) return '';
+  const f = x => esc(formatMoney(x, S.country));
+  const no = { foundations: 1, structure: 2, finishing: 3, handover: 4 };
+  const lines = bp.stages.filter(st => st.status !== 'superseded').map(st => {
+    const state = st.status === 'complete' ? 'done' : st.status === 'paid' ? 'paid, work under way' : st.status === 'due' ? 'bill due' : st.status === 'failed' ? 'contractor stopped here' : 'not yet billed';
+    return `<div class="muted">Stage ${no[st.id] || ''} of 4 · ${esc(st.label)} (${Math.round(st.share * 100)}%) · ${f(st.amount)} · ${state}</div>`;
+  }).join('');
+  let head = '', actions = '';
+  if (bp.status === 'stalled') {
+    const r = landBuildFailureRoutes(S, lnd.id);
+    head = `<strong>The contractor stopped during ${esc(bp.failure.stageLabel.toLowerCase())}.</strong> Work worth ${f(bp.failure.deliveredWorkPlayer)} is standing; ${f(bp.failure.lossPlayer)} of stage money is undelivered. No further bills are taken while it stands.`;
+    if (r) {
+      actions = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        ${r.replace.map(x => `<button type="button" class="btn btn-sm" data-action="land-build-route" data-route="replace" data-tier="${x.contractorId}" data-lid="${lnd.id}" ${S.money.cash + (S.money.savings || 0) < x.firstBill ? 'disabled' : ''}>Replace: ${esc(x.label.replace(' contractor', ''))} ${f(x.amount)} (${x.months}m, first bill ${f(x.firstBill)})</button>`).join('')}
+        ${r.self.allowed ? `<button type="button" class="btn btn-sm" data-action="land-build-route" data-route="self" data-lid="${lnd.id}" ${S.money.cash + (S.money.savings || 0) < r.self.firstBill ? 'disabled' : ''}>Finish it yourself ${f(r.self.amount)} (${r.self.months}m, first bill ${f(r.self.firstBill)})</button>` : `<span class="muted">${esc(r.self.reason)}</span>`}
+        ${r.court.available ? `<button type="button" class="btn btn-sm" data-action="land-build-route" data-route="court" data-lid="${lnd.id}" ${S.money.cash < r.court.fee ? 'disabled' : ''}>Court: claim ${f(r.court.lossPlayer)}, at most ${f(r.court.recoverablePlayer)} reachable (fee ${f(r.court.fee)})</button>` : r.court.filed ? '<span class="muted">The court claim is filed; it does not finish the build.</span>' : ''}
+      </div>
+      <div class="muted">Replacement and self-build price only the work not yet delivered. Court runs alongside either; it recovers money, it does not build.</div>`;
+    }
+  } else if (bp.status === 'awaiting_payment') {
+    const due = bp.stages.find(st => st.status === 'due');
+    head = `<strong>Stage bill due: ${due ? f(due.amount) : ''} for ${due ? esc(due.label.toLowerCase()) : ''}.</strong> Work pauses until it is paid; nothing else is charged meanwhile.`;
+    actions = `<div style="margin-top:6px"><button type="button" class="btn btn-primary btn-sm" data-action="land-build-pay-stage" data-lid="${lnd.id}">Pay the stage bill</button></div>`;
+  } else {
+    const cur = bp.stages[bp.stageIndex || 0];
+    const next = bp.stages.find(st => st.status === 'pending');
+    head = `<strong>Stage ${cur ? (no[cur.id] || '') : ''} of 4: ${cur ? esc(cur.label) : ''}</strong> · paid ${f(bp.paidPlayer || 0)} of ${f(bp.totalCostPlayer)}${next ? ` · next bill ${f(next.amount)} (${esc(next.label.toLowerCase())}, ${Math.round(next.share * 100)}%) when this stage is standing` : ' · no stage bills left'}.`;
+  }
+  return `<div style="margin:6px 0" data-panel="land-build-stages"><div>${head}</div>${lines}${actions}</div>`;
 }
 
 function renderLandAndBuildSubtabHtml(S, uiState) {
@@ -5077,7 +5114,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
               </div>
               ${lnd.buildProject ? `
                 <span class="hud-pill" style="background:#FEF7E6;color:#B67D1E">Building ${esc(lnd.buildProject.label)}: ${lnd.buildProject.progressPct}% (${lnd.buildProject.monthsLeft}m left)</span>
-                <button class="btn btn-primary btn-sm" data-action="open-land-spec" data-lid="${lnd.id}">${lnd.buildProject.spec ? 'Change the spec' : 'Set the spec'}</button>
+                ${['stalled', 'awaiting_payment'].includes(lnd.buildProject.status) ? '' : `<button class="btn btn-primary btn-sm" data-action="open-land-spec" data-lid="${lnd.id}">${lnd.buildProject.spec ? 'Change the spec' : 'Set the spec'}</button>`}
               ` : `
                 <div class="ui-cluster">
                   <button class="btn btn-primary btn-sm" data-action="open-land-spec" data-lid="${lnd.id}">Choose the spec and build</button>
@@ -5085,6 +5122,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
               `}
             </div>
             ${landSpecScreenHtml(S, uiState, lnd)}
+            ${landBuildStageHtml(S, lnd)}
             ${/* v498: illustration in place of the 3D block, same art the property rows use */ ''}
             ${lnd.buildProject ? `<div style="display:flex;justify-content:center;padding:4px 0 2px">${renderHomeTypeArt(lnd.buildProject.shape, propMarket, 200, lnd.id + '_build')}</div>` : ''}
           </div>

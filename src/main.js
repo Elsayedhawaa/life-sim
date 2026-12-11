@@ -274,6 +274,8 @@ import {
   purchaseLandPlot,
   startCustomConstructionOnLand,
   respecLandBuild,
+  resolveLandBuildFailure,
+  payLandBuildStage,
   obtainOrRenewDrivingLicence,
   buyShowroomCar,
   purchaseShopCatalogItem,
@@ -2560,6 +2562,8 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'land-spec-cancel') { uiState.landSpec = null; renderApp(); return; }
+    if (action === 'land-build-pay-stage') { handleActionResult(payLandBuildStage(S, btn.dataset.lid)); return; }
+    if (action === 'land-build-route') { handleActionResult(resolveLandBuildFailure(S, btn.dataset.lid, btn.dataset.route, { contractorId: btn.dataset.tier })); return; }
     if (action === 'land-spec-confirm') {
       const ls = uiState.landSpec; if (!ls) return;
       const land = S.housing.lands.find(l => l.id === ls.lid);
@@ -2661,6 +2665,7 @@ if (typeof document !== 'undefined') {
     /* ---- FINANCE, BANKS, 3D CREDIT CARDS, GOLD VAULT, MARKETS & HAWALA ---- */
     if (action === 'set-lifestyle') {
       S.money.lifestyleMode = btn.dataset.mode || 'comfortable';
+      S.money.lifestyleSetByPlayer = true; /* a standard the player chose is not stepped down for them at the credit limit */
       saveGameToStorage(S);
       renderApp();
       return;

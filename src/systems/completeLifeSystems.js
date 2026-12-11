@@ -824,6 +824,70 @@ export function landBuildQuote(S, landId, spec) {
   if (!land) return null;
   return specQuote(spec, Number(land.areaM2) || 0, specRates(S, land));
 }
+
+/* ============================================================================
+   THE STAGED BUILD. Four stage bills — 35 / 30 / 20 / 15 — each paid in
+   advance of that stage's work, the next only when the stage before it is
+   standing. The build record is the contract: every stage carries its bill,
+   the work value that bill buys, its status and its receipt date, so the
+   plot row, the ledger and the journal all read the same figures and no
+   stage can be charged twice (a paid stage is never payable again).
+
+   A contractor can fail mid-stage, likelier the cheaper the tier. What is
+   lost is only the undelivered part of the stage already paid for — the
+   work standing is still standing. The build then stalls: no progress, no
+   further bills. Three routes out, and they are not interchangeable:
+     replace  a new contractor prices only the work not yet delivered,
+              plus a takeover premium for warranting another firm's work;
+     self     finish it yourself for materials and trades — cheaper than a
+              premium firm, dearer than the budget firm was, half as slow
+              again, and not allowed on an apartment or commercial block,
+              which needs a licensed contractor;
+     court    sue for the undelivered money on the contract and the stage
+              receipts. The court can only reach what the firm has, which
+              is why the recoverable share follows the tier. Court does
+              not finish the house: replace or self still has to happen.
+   ========================================================================== */
+const contractorOf = bp => CONTRACTORS.find(c => c.id === (bp.spec && bp.spec.contractorId)) || CONTRACTORS[1];
+const STAGE_NO = { foundations: 1, structure: 2, finishing: 3, handover: 4 };
+const stageBillLabel = (land, st) => `Stage bill ${STAGE_NO[st.id] || ''} of 4 — ${st.label} (${Math.round(st.share * 100)}%): ${land.name}`;
+function rollFailurePlan(S, contractor, stagePos, stageMonths) {
+  if (!chance(S, contractor.failureRisk || 0)) return null;
+  const afterMonths = randInt(S, 1, Math.max(1, stageMonths));
+  return { stagePos, afterMonths, deliveredFraction: Math.min(0.95, Math.max(0.05, (afterMonths - 0.5) / Math.max(1, stageMonths))) };
+}
+function syncBuildMoney(bp) {
+  bp.remainingDrawPlayer = (bp.stages || []).filter(st => st.status === 'pending' || st.status === 'due').reduce((a, st) => a + st.amount, 0);
+  bp.monthlyDrawPlayer = Math.ceil(bp.remainingDrawPlayer / Math.max(1, bp.monthsLeft || 1));
+}
+/* Pay one stage bill, once. Savings are pulled only for the shortfall, as the old monthly draw did; a bill that
+   cannot be covered in full is not part-paid — it stands due and the work waits. */
+function payStageBill(S, land, bp, pos) {
+  const st = bp.stages[pos];
+  if (!st || st.status === 'paid' || st.status === 'complete' || st.status === 'failed' || st.status === 'superseded') return { ok: false, msg: 'That stage bill is not payable.' };
+  if (S.money.cash < st.amount && S.money.savings > 0) {
+    const pull = Math.min(S.money.savings, st.amount - S.money.cash);
+    moveBalance(S, 'savings', -pull, 'Savings transfer for a stage bill', 'bank');
+    walletMove(S, pull, 'Savings transfer for a stage bill', 'bank');
+  }
+  if (S.money.cash < st.amount) { st.status = 'due'; bp.status = 'awaiting_payment'; syncBuildMoney(bp); return { ok: false, msg: `Stage bill due: ${formatMoney(st.amount, S.country)} for ${st.label.toLowerCase()} on ${land.name}. The work waits until it is paid.` }; }
+  walletMove(S, -st.amount, stageBillLabel(land, st), 'housing');
+  st.status = 'paid'; st.paidYear = S.year; st.paidMonth = S.month;
+  bp.paidPlayer = (bp.paidPlayer || 0) + st.amount;
+  bp.stageIndex = pos; bp.stageElapsed = 0; bp.status = st.contractorId === 'self' ? 'self_build' : 'building';
+  bp.failurePlan = st.contractorId === 'self' ? null : rollFailurePlan(S, CONTRACTORS.find(c => c.id === st.contractorId) || contractorOf(bp), pos, st.months);
+  syncBuildMoney(bp);
+  recordJournal(S, `Paid ${formatMoney(st.amount, S.country)} for stage ${STAGE_NO[st.id] || pos + 1} of 4, ${st.label.toLowerCase()} (${Math.round(st.share * 100)}% of the contract), on ${land.name}. ${bp.remainingDrawPlayer > 0 ? `${formatMoney(bp.remainingDrawPlayer, S.country)} in stage bills still to come.` : 'That was the last stage bill.'}`, 'housing');
+  return { ok: true, msg: `Stage bill paid: ${formatMoney(st.amount, S.country)}.` };
+}
+export function payLandBuildStage(S, landId) {
+  ensureExtendedState(S);
+  const land = S.housing.lands.find(l => l.id === landId), bp = land && land.buildProject;
+  if (!bp || !Array.isArray(bp.stages)) return { ok: false, msg: 'No staged build is under way on this plot.' };
+  const pos = bp.stages.findIndex(st => st.status === 'due');
+  if (pos < 0) return { ok: false, msg: 'No stage bill is due on this plot.' };
+  return payStageBill(S, land, bp, pos);
+}
 export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   ensureExtendedState(S);
   const land = S.housing.lands.find(l => l.id === ownedLandId);
@@ -831,28 +895,167 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   if (land.buildProject) return { ok: false, msg: 'Construction is already underway on this plot.' };
   if (!spec || typeof spec !== 'object') return { ok: false, msg: 'Choose the spec for this build first.' };
   const q = landBuildQuote(S, ownedLandId, spec);
-  if (S.money.cash < q.upfront) return { ok: false, msg: `Need ${formatMoney(q.upfront, S.country)} (35% to the contractor) to break ground.` };
-  { const paid = purchase(S, q.upfront, `Broke ground on ${q.type.label} at ${land.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
+  if (S.money.cash < q.upfront) return { ok: false, msg: `Need ${formatMoney(q.upfront, S.country)} (stage 1 of 4, ${q.stages[0].label.toLowerCase()}, 35%) to break ground.` };
   land.buildProject = {
     typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec,
     builtArea: q.builtArea, monthsLeft: q.months, totalMonths: q.months, monthlyDrawPlayer: q.monthly,
-    totalCostPlayer: q.total, remainingDrawPlayer: q.total - q.upfront,
-    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 8
+    totalCostPlayer: q.total, remainingDrawPlayer: q.total - q.upfront, paidPlayer: 0, deliveredWorkPlayer: 0,
+    status: 'building', stageIndex: 0, stageElapsed: 0, failure: null, failurePlan: null, qualityFactor: q.quality,
+    stages: q.stages.map(st => ({ ...st, workValue: st.amount, status: 'pending', contractorId: q.contractor.id })),
+    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 0
   };
-  recordJournal(S, `Tower cranes and excavation started on ${land.name}: building a ${q.builtArea} m² ${q.type.label} (${q.months} months).`, 'milestone');
-  return { ok: true, msg: `Construction started (${q.months} months)!`, quote: q };
+  const bp = land.buildProject;
+  const paidBill = payStageBill(S, land, bp, 0);
+  if (!paidBill.ok) { land.buildProject = null; return paidBill; }
+  recordJournal(S, `Ground broken on ${land.name}: a ${q.builtArea} m² ${q.type.label} with the ${q.contractor.label.toLowerCase()}, ${formatMoney(q.total, S.country)} over four stage bills (35/30/20/15), about ${q.months} months.`, 'milestone');
+  return { ok: true, msg: `Construction started (${q.months} months, four stage bills)!`, quote: q };
 }
-/* A build already under way takes its spec here: what is paid stays paid, the rest is re-priced. */
+/* What the three routes out of a stalled build cost, priced from the record. The screen prints these and the
+   resolver charges these — one owner. */
+export function landBuildFailureRoutes(S, landId) {
+  const land = S.housing.lands.find(l => l.id === landId), bp = land && land.buildProject;
+  if (!bp || bp.status !== 'stalled' || !bp.failure) return null;
+  const f = bp.failure, old = CONTRACTORS.find(c => c.id === f.contractorId) || contractorOf(bp);
+  const remainingWork = Math.max(0, bp.totalCostPlayer - f.deliveredWorkPlayer);
+  const workMonths = Math.max(2, Math.ceil((bp.totalMonths || 6) * remainingWork / Math.max(1, bp.totalCostPlayer)));
+  const replace = CONTRACTORS.map(c => ({
+    contractorId: c.id, label: c.label,
+    amount: Math.round(remainingWork * (c.cost / old.cost) * 1.08), /* takeover premium: warranting another firm's half-built work */
+    months: Math.max(2, Math.round(workMonths * c.time)), firstBill: 0
+  }));
+  for (const r of replace) r.firstBill = completionStageBills(bp, r.amount, r.months)[0].amount;
+  const selfAllowed = !['apartment_building', 'commercial_building'].includes(bp.typeId);
+  const self = {
+    allowed: selfAllowed,
+    reason: selfAllowed ? '' : 'An apartment or commercial block needs a licensed contractor; you cannot finish this one yourself.',
+    amount: Math.round(remainingWork / old.cost * 0.82), /* materials and trades, no contractor margin */
+    months: Math.ceil(workMonths * 1.5), firstBill: 0
+  };
+  if (selfAllowed) self.firstBill = completionStageBills(bp, self.amount, self.months)[0].amount;
+  const loss = (S.legal.civilLosses || []).find(x => x.id === f.lossId) || null;
+  const suit = CIVIL_LAWSUITS.find(x => x.id === 'sue_contractor');
+  const court = {
+    available: !!loss && loss.status === 'open',
+    filed: !!loss && loss.status !== 'open',
+    lossPlayer: f.lossPlayer,
+    recoverablePlayer: loss && loss.defendant ? Math.floor(convertCurrency(Math.min(loss.amount, loss.defendant.frozenLocal || 0), loss.country, S.country, S.year)) : 0,
+    fee: suit ? Math.round(convertCurrency(suit.lawyerFeeUsd, 'usa', S.country, S.year)) : 0,
+    evidence: f.evidence
+  };
+  return { failure: f, remainingWork, replace, self, court };
+}
+/* The remaining work, re-billed stage by stage: the undelivered part of the failed stage first, then the stages
+   that were never billed. Each bill buys only work not yet delivered, so nothing is charged twice. */
+function completionStageBills(bp, amount, months) {
+  const f = bp.failure;
+  const segments = [{ id: bp.stages[f.stagePos].id, label: bp.stages[f.stagePos].label, share: bp.stages[f.stagePos].share, workValue: f.undeliveredWorkPlayer }];
+  for (const st of bp.stages) if (st.status === 'pending') segments.push({ id: st.id, label: st.label, share: st.share, workValue: st.workValue });
+  const workTotal = segments.reduce((a, x) => a + x.workValue, 0) || 1;
+  let left = amount;
+  const bills = segments.map((seg, i) => {
+    const bill = i === segments.length - 1 ? left : Math.round(amount * seg.workValue / workTotal);
+    left -= bill;
+    return { ...seg, amount: bill, months: Math.max(1, Math.round(months * seg.workValue / workTotal)), status: 'pending' };
+  });
+  let diff = Math.max(bills.length, months) - bills.reduce((a, b) => a + b.months, 0);
+  while (diff !== 0) {
+    const i = bills.indexOf(bills.reduce((a, b) => (b.months > a.months ? b : a)));
+    if (diff < 0 && bills[i].months <= 1) break;
+    bills[i].months += Math.sign(diff); diff -= Math.sign(diff);
+  }
+  return bills;
+}
+export function resolveLandBuildFailure(S, landId, route, opts = {}) {
+  ensureExtendedState(S);
+  const land = S.housing.lands.find(l => l.id === landId), bp = land && land.buildProject;
+  const routes = landBuildFailureRoutes(S, landId);
+  if (!routes) return { ok: false, msg: 'No stalled build on this plot.' };
+  if (route === 'court') {
+    if (!routes.court.available) return { ok: false, msg: routes.court.filed ? 'That claim is already before the court.' : 'There is no undelivered money to claim for.' };
+    const suit = CIVIL_LAWSUITS.find(x => x.id === 'sue_contractor');
+    const filed = fileCivilClaim(S, { ...suit, lossId: bp.failure.lossId });
+    if (!filed.ok) return filed;
+    bp.failure.courtFiledYear = S.year; bp.failure.courtFiledMonth = S.month;
+    recordJournal(S, `Took the ${routes.failure.contractorLabel.toLowerCase()} to court over ${formatMoney(routes.court.lossPlayer, S.country)} of undelivered stage money on ${land.name}, on the contract and the stage receipts. At most ${formatMoney(routes.court.recoverablePlayer, S.country)} can be reached. The build still needs a contractor, or your own hands, to finish.`, 'legal');
+    return { ok: true, msg: 'Claim filed. The build still needs finishing — replace the contractor or finish it yourself.' };
+  }
+  let chosen, contractorId;
+  if (route === 'replace') {
+    chosen = routes.replace.find(r => r.contractorId === opts.contractorId) || routes.replace[1];
+    contractorId = chosen.contractorId;
+  } else if (route === 'self') {
+    if (!routes.self.allowed) return { ok: false, msg: routes.self.reason };
+    chosen = routes.self; contractorId = 'self';
+  } else return { ok: false, msg: 'Choose a route: replace the contractor, finish it yourself, or go to court.' };
+  const bills = completionStageBills(bp, chosen.amount, chosen.months);
+  if (S.money.cash + (S.money.savings || 0) < bills[0].amount) return { ok: false, msg: `Need ${formatMoney(bills[0].amount, S.country)} for the first bill to restart work on ${land.name}.` };
+  for (const st of bp.stages) if (st.status === 'pending') st.status = 'superseded';
+  const insertAt = bp.failure.stagePos + 1;
+  const newStages = bills.map(b => ({ ...b, label: `${b.label} (${route === 'self' ? 'finishing it yourself' : 'replacement contractor'})`, contractorId }));
+  bp.stages.splice(insertAt, 0, ...newStages);
+  bp.monthsLeft = chosen.months; bp.totalMonths = Math.max(bp.totalMonths || 0, chosen.months);
+  if (route === 'self') {
+    bp.qualityFactor = Math.round((bp.qualityFactor || 1) * 0.94 * 1000) / 1000;
+    if (S.player.vitals) S.player.vitals.stress = clamp((S.player.vitals.stress || 0) + 6);
+  } else {
+    const c = CONTRACTORS.find(x => x.id === contractorId);
+    bp.qualityFactor = Math.round(((bp.qualityFactor || 1) * routes.failure.deliveredWorkPlayer + c.quality * routes.remainingWork) / Math.max(1, bp.totalCostPlayer) * 1000) / 1000;
+  }
+  bp.failure.resolvedBy = route; bp.failure.resolvedYear = S.year; bp.failure.resolvedMonth = S.month;
+  const paidBill = payStageBill(S, land, bp, insertAt);
+  if (!paidBill.ok) return paidBill;
+  recordJournal(S, route === 'self'
+    ? `You took over the build on ${land.name} yourself: ${formatMoney(chosen.amount, S.country)} in materials and trades over about ${chosen.months} months, first bill ${formatMoney(bills[0].amount, S.country)} paid.`
+    : `A replacement ${chosen.label.toLowerCase()} took over ${land.name} for ${formatMoney(chosen.amount, S.country)} — only the work not yet delivered, plus a takeover premium — over about ${chosen.months} months, first bill ${formatMoney(bills[0].amount, S.country)} paid.`, 'housing');
+  return { ok: true, msg: route === 'self' ? 'You are finishing it yourself.' : 'Replacement contractor on site.' };
+}
+/* The contractor stops. The loss is the undelivered part of the stage already paid; it becomes a recorded civil
+   loss on the contract and the stage receipts, in the plot's country, capped at what that tier of firm has to seize. */
+function failLandBuild(S, land, bp, pos) {
+  const st = bp.stages[pos];
+  const plan = bp.failurePlan || { deliveredFraction: 0.5 };
+  const deliveredHere = Math.round(st.workValue * plan.deliveredFraction);
+  const deliveredWork = bp.stages.slice(0, pos).filter(x => x.status === 'complete').reduce((a, x) => a + x.workValue, 0) + deliveredHere;
+  const lossPlayer = Math.max(0, (bp.paidPlayer || 0) - deliveredWork);
+  const contractor = CONTRACTORS.find(c => c.id === st.contractorId) || contractorOf(bp);
+  st.status = 'failed'; st.deliveredWorkValue = deliveredHere;
+  bp.status = 'stalled'; bp.failurePlan = null; bp.deliveredWorkPlayer = deliveredWork;
+  bp.progressPct = Math.min(99, Math.round(deliveredWork / Math.max(1, bp.totalCostPlayer) * 100));
+  const receipts = bp.stages.filter(x => x.paidYear).length;
+  const evidence = `the signed contract and ${receipts} stage receipt${receipts === 1 ? '' : 's'}`;
+  let lossId = null;
+  if (lossPlayer > 0) {
+    const lossNative = Math.round(convertCurrency(lossPlayer, S.country, land.country, S.year));
+    const loss = recordCivilLoss(S, 'contractor_failure', lossNative, `${contractor.label} stopped during ${st.label.toLowerCase()} on ${land.name}`, {
+      country: land.country, ref: land.id, evidence,
+      defendantName: `${contractor.label} (${land.name})`,
+      frozenLocal: Math.max(1, Math.round(lossNative * (contractor.recoverableShare || 0)))
+    });
+    lossId = loss && loss.id;
+  }
+  bp.failure = {
+    stagePos: pos, stageId: st.id, stageLabel: st.label, contractorId: contractor.id, contractorLabel: contractor.label,
+    year: S.year, month: S.month, deliveredWorkPlayer: deliveredWork, undeliveredWorkPlayer: Math.max(0, st.workValue - deliveredHere),
+    paidForStagePlayer: st.amount, lossPlayer, lossId, evidence, resolvedBy: null
+  };
+  syncBuildMoney(bp);
+  if (S.player.vitals) S.player.vitals.stress = clamp((S.player.vitals.stress || 0) + 8);
+  recordJournal(S, `The ${contractor.label.toLowerCase()} stopped work on ${land.name} during stage ${STAGE_NO[st.id] || pos + 1} of 4, ${st.label.toLowerCase()}. You had paid ${formatMoney(st.amount, S.country)} for that stage; work worth ${formatMoney(deliveredWork, S.country)} is standing and ${formatMoney(lossPlayer, S.country)} of stage money is undelivered. No further bills will be taken. Replace the contractor, finish it yourself, or take them to court on ${evidence}.`, 'housing');
+}
+/* A build already under way takes its spec here: what is paid stays paid, the rest is re-priced. Paid stage bills
+   are receipts and never move; only the stages not yet billed are re-priced, so a variation cannot re-charge a stage. */
 export function respecLandBuild(S, ownedLandId, spec) {
   ensureExtendedState(S);
   const land = S.housing.lands.find(l => l.id === ownedLandId);
   const bp = land && land.buildProject;
   if (!bp) return { ok: false, msg: 'No build is under way on this plot.' };
+  if (bp.status === 'stalled') return { ok: false, msg: 'The contractor has stopped. Replace them, finish it yourself, or go to court before changing the spec.' };
+  if (bp.status === 'awaiting_payment') return { ok: false, msg: 'A stage bill is due on this plot. Pay it before changing the spec.' };
   const old = landBuildQuote(S, ownedLandId, bp.spec || { typeId: bp.typeId === 'building' ? 'apartment_building' : 'detached_villa', floors: 2, coverage: 65 > 60 ? 60 : 60, finishId: bp.finishId });
-  /* paid so far is the build's total less what the monthly draws have not yet taken, so it stays true as months pass; a build
+  /* paid so far is the build's total less what the draws have not yet taken, so it stays true as months pass; a build
      from before the spec has no stored total, so it is its invested cost in the player's money */
   const prevTotal = Number(bp.totalCostPlayer) || Math.round(convertCurrency(bp.totalInvestedNative || 0, land.country, S.country, S.year));
-  const paid = Math.max(0, prevTotal - (Number(bp.remainingDrawPlayer) || 0));
+  const paid = Number.isFinite(bp.paidPlayer) ? bp.paidPlayer : Math.max(0, prevTotal - (Number(bp.remainingDrawPlayer) || 0));
   const r = repriceInProgress(old, spec, Number(land.areaM2) || 0, specRates(S, land), bp.progressPct || 0, paid);
   const q = r.quote;
   Object.assign(bp, {
@@ -861,7 +1064,29 @@ export function respecLandBuild(S, ownedLandId, spec) {
     totalMonths: Math.max(bp.totalMonths || 0, q.months), monthlyDrawPlayer: r.monthly,
     totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year))
   });
-  recordJournal(S, `Spec set on the ${q.type.label} at ${land.name}: ${q.builtArea} m², ${q.finish.label}.`, 'milestone');
+  if (!Array.isArray(bp.stages)) {
+    /* a build from before stage bills joins the staged contract here: stage 1 is the money already paid, the rest
+       is billed stage by stage, and the total still to pay is exactly what it was */
+    bp.paidPlayer = paid; bp.status = 'building'; bp.stageIndex = 0; bp.stageElapsed = 0; bp.failure = null; bp.qualityFactor = q.quality;
+    bp.stages = q.stages.map((st, i) => ({ ...st, workValue: st.amount, status: i === 0 ? 'paid' : 'pending', contractorId: q.contractor.id, ...(i === 0 ? { paidYear: S.year, paidMonth: S.month } : {}) }));
+  }
+  const pending = bp.stages.filter(st => st.status === 'pending');
+  if (pending.length) {
+    const shareTotal = pending.reduce((a, st) => a + st.share, 0) || 1;
+    let left = r.remaining;
+    pending.forEach((st, i) => {
+      st.amount = i === pending.length - 1 ? left : Math.round(r.remaining * st.share / shareTotal);
+      st.workValue = st.amount; if (st.contractorId !== 'self') st.contractorId = q.contractor.id; left -= st.amount;
+    });
+    /* stage durations for the unbilled stages share the months left after the current stage */
+    const current = bp.stages[bp.stageIndex || 0];
+    const currentLeft = current ? Math.max(1, current.months - (bp.stageElapsed || 0)) : 0;
+    let monthsPool = Math.max(pending.length, r.monthsLeft - currentLeft);
+    pending.forEach((st, i) => { st.months = i === pending.length - 1 ? Math.max(1, monthsPool) : Math.max(1, Math.round(monthsPool / (pending.length - i))); monthsPool -= st.months; });
+    bp.monthsLeft = currentLeft + pending.reduce((a, st) => a + st.months, 0);
+    bp.monthlyDrawPlayer = Math.ceil(bp.remainingDrawPlayer / Math.max(1, bp.monthsLeft));
+  }
+  recordJournal(S, `Spec set on the ${q.type.label} at ${land.name}: ${q.builtArea} m², ${q.finish.label}. Stage bills already paid stay paid; ${formatMoney(bp.remainingDrawPlayer, S.country)} is still to be billed.`, 'milestone');
   return { ok: true, msg: 'Spec saved.', quote: q, locked: r.locked };
 }
 
@@ -3261,64 +3486,109 @@ export function tickMegaSystemsMonthly(S) {
      late fee -> score hit -> warning -> plan cancelled / limit cut. The
      old tick paid BNPL even when broke and accrued card interest silently. */
 
-  /* 6. Active Custom Land Construction Month-by-Month Progress! */
+  /* 6. Active custom land construction, stage by stage. A month of work happens only inside a stage that has been
+     paid for; when a stage finishes standing, the next stage bill falls due and is taken then, or the work waits
+     with the bill showing on the plot row. A stalled build (contractor failed) takes no money and makes no
+     progress until a route out is chosen. A build from before stage bills (no stages on the record) keeps its old
+     monthly draw, so an old save is never re-billed. */
   for (const land of [...S.housing.lands]) {
     const bp = land.buildProject;
     if (!bp) continue;
-    const draw=Math.min(bp.monthlyDrawPlayer,bp.remainingDrawPlayer??bp.monthlyDrawPlayer*bp.monthsLeft);
-    if (S.money.cash < draw && S.money.savings > 0) {
-      const pull = Math.min(S.money.savings, draw - S.money.cash);
-      moveBalance(S, 'savings', -pull, 'Savings transfer for construction draw', 'bank');
-      walletMove(S, pull, 'Savings transfer for construction draw', 'bank');
-    }
-    if (S.money.cash >= draw) {
-      walletMove(S, -draw, `Construction draw: ${bp.label}`, 'housing');
-      bp.remainingDrawPlayer=Math.max(0,(bp.remainingDrawPlayer??bp.monthlyDrawPlayer*bp.monthsLeft)-draw);
-      bp.monthsLeft -= 1;
-      bp.progressPct = Math.min(100, Math.round(((bp.totalMonths - bp.monthsLeft) / bp.totalMonths) * 100));
-      if (bp.monthsLeft <= 0 && bp.remainingDrawPlayer<=0) {
-        /* Construction Completed -> Converts into high-equity finished Property! */
-        /* v531: the development equity is the old 28% scaled by the contractor's quality, and the cost already carries the finish, the floors and the coverage */
-        const sp = bp.spec || null;
-        const qual = sp ? (CONTRACTORS.find(c => c.id === sp.contractorId) || { quality: 1 }).quality : 1;
-        const fin = FINISHING_TIERS.find(f => f.id === bp.finishId) || { rentMult: 1, canLive: true };
-        const footprintBuilt = sp ? Math.round(land.areaM2 * sp.coverage / 100) : Math.round(land.areaM2 * .65);
-        const finishedNativeVal = Math.round((landNativeValueNow(S, land) + bp.totalInvestedNative) * (1 + 0.28 * qual));
-        const newProp = {
-          id: nextId(S, 'prop'),
-          catalogId: land.catalogId,
-          name: `Custom-Built ${bp.label} (${land.city})`,
-          shape: bp.shape,
-          finishing: bp.finishId,
-          furnishedRooms: {},
-          upgrades: [],
-          country: land.country,
-          city: land.city,
-          rooms: sp ? sp.bedrooms + 2 : (bp.shape === 'apartment' ? 8 : 5), spec: sp, bedrooms: sp ? sp.bedrooms : undefined, bathrooms: sp ? sp.bathrooms : undefined, floors: sp ? sp.floors : undefined,
-          areaM2: bp.builtArea,
-          indoorM2:bp.builtArea,
-          plotM2:land.areaM2,
-          footprintM2:footprintBuilt,
-          gardenM2:Math.max(0,land.areaM2-footprintBuilt),
-          hasGarden:land.areaM2-footprintBuilt>0,poolM2:0,terraceM2:0,courtyardM2:0,parkingM2:0,
-          outdoorAnnualNative:Math.round(finishedNativeVal/Math.max(1,bp.builtArea)*Math.max(0,land.areaM2-footprintBuilt)*.001),
-          nativeValue: finishedNativeVal,
-          purchaseYear: S.year, purchaseMonth: S.month, boughtYear: S.year, boughtMonth: S.month, valueYear: S.year,
-          valueInPlayerMoney: Math.round(convertCurrency(finishedNativeVal, land.country, S.country, S.year)),
-          nativeMonthlyRent: 0, canLive: !!fin.canLive, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
-          rentedOut: land.country !== S.country,
-          nativeInstallmentRemaining: 0,
-          installmentRemaining: 0,
-          nativeMonthlyInstallment: 0,
-          monthsLeft: 0
-        };
-        if ((fin.rentMult || 0) > 0) writeStoredRent(S, newProp); /* v676aw - one writer for the stored rent */
-        S.housing.properties.push(newProp);
-        land.buildProject = null;
-        S.housing.lands = S.housing.lands.filter(x => x.id !== land.id);
-        checkRealEstateResidencyUnlocks(S, newProp);
-        recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueInPlayerMoney, S.country)} (+${Math.round(28 * qual)}% over the land and what you spent)!`, 'milestone');
+    let complete = false;
+    if (!Array.isArray(bp.stages)) {
+      const draw = Math.min(bp.monthlyDrawPlayer, bp.remainingDrawPlayer ?? bp.monthlyDrawPlayer * bp.monthsLeft);
+      if (S.money.cash < draw && S.money.savings > 0) {
+        const pull = Math.min(S.money.savings, draw - S.money.cash);
+        moveBalance(S, 'savings', -pull, 'Savings transfer for construction draw', 'bank');
+        walletMove(S, pull, 'Savings transfer for construction draw', 'bank');
       }
+      if (S.money.cash >= draw) {
+        walletMove(S, -draw, `Construction draw: ${bp.label}`, 'housing');
+        bp.remainingDrawPlayer = Math.max(0, (bp.remainingDrawPlayer ?? bp.monthlyDrawPlayer * bp.monthsLeft) - draw);
+        bp.monthsLeft -= 1;
+        bp.progressPct = Math.min(100, Math.round(((bp.totalMonths - bp.monthsLeft) / bp.totalMonths) * 100));
+        complete = bp.monthsLeft <= 0 && bp.remainingDrawPlayer <= 0;
+      }
+    } else if (bp.status === 'stalled') {
+      /* nothing moves and nothing is charged while the player chooses a route out */
+    } else {
+      if (bp.status === 'awaiting_payment') {
+        const duePos = bp.stages.findIndex(st => st.status === 'due');
+        if (duePos >= 0) payStageBill(S, land, bp, duePos); /* salary may have landed since the bill fell due */
+      }
+      if (bp.status === 'building' || bp.status === 'self_build') {
+        const pos = bp.stageIndex || 0, st = bp.stages[pos];
+        if (st && st.status === 'paid') {
+          bp.stageElapsed = (bp.stageElapsed || 0) + 1;
+          bp.monthsLeft = Math.max(0, (bp.monthsLeft || 0) - 1);
+          const doneWork = bp.stages.slice(0, pos).filter(x => x.status === 'complete').reduce((a, x) => a + x.workValue, 0)
+            + (bp.stages.slice(0, pos).filter(x => x.status === 'failed').reduce((a, x) => a + (x.deliveredWorkValue || 0), 0));
+          bp.deliveredWorkPlayer = doneWork + Math.round(st.workValue * Math.min(1, bp.stageElapsed / Math.max(1, st.months)));
+          bp.progressPct = Math.min(99, Math.round(bp.deliveredWorkPlayer / Math.max(1, bp.totalCostPlayer) * 100));
+          if (bp.failurePlan && bp.failurePlan.stagePos === pos && bp.stageElapsed >= bp.failurePlan.afterMonths) {
+            failLandBuild(S, land, bp, pos);
+          } else if (bp.stageElapsed >= st.months) {
+            st.status = 'complete'; st.completedYear = S.year; st.completedMonth = S.month;
+            bp.deliveredWorkPlayer = doneWork + st.workValue;
+            bp.progressPct = Math.min(99, Math.round(bp.deliveredWorkPlayer / Math.max(1, bp.totalCostPlayer) * 100));
+            const nextPos = bp.stages.findIndex(x => x.status === 'pending');
+            if (nextPos < 0) {
+              complete = true;
+            } else {
+              const bill = payStageBill(S, land, bp, nextPos);
+              if (!bill.ok) recordJournal(S, `Stage bill due on ${land.name}: ${formatMoney(bp.stages[nextPos].amount, S.country)} for stage ${STAGE_NO[bp.stages[nextPos].id] || nextPos + 1} of 4, ${bp.stages[nextPos].label.toLowerCase()}. Work pauses until it is paid; no other charge is taken meanwhile.`, 'housing');
+            }
+          }
+          syncBuildMoney(bp);
+        }
+      }
+    }
+    if (complete) {
+      /* Construction completed -> converts into a finished property. The development equity is the old 28% scaled
+         by the quality of whoever actually built it; money lost to a failed contractor does not make the house
+         worth more, so the value stands on the work delivered, not on everything paid. */
+      const sp = bp.spec || null;
+      const qual = Number.isFinite(bp.qualityFactor) ? bp.qualityFactor : (sp ? (CONTRACTORS.find(c => c.id === sp.contractorId) || { quality: 1 }).quality : 1);
+      const fin = FINISHING_TIERS.find(f => f.id === bp.finishId) || { rentMult: 1, canLive: true };
+      const footprintBuilt = sp ? Math.round(land.areaM2 * sp.coverage / 100) : Math.round(land.areaM2 * .65);
+      const finishedNativeVal = Math.round((landNativeValueNow(S, land) + bp.totalInvestedNative) * (1 + 0.28 * qual));
+      const newProp = {
+        id: nextId(S, 'prop'),
+        catalogId: land.catalogId,
+        name: `Custom-Built ${bp.label} (${land.city})`,
+        shape: bp.shape,
+        finishing: bp.finishId,
+        furnishedRooms: {},
+        upgrades: [],
+        country: land.country,
+        city: land.city,
+        rooms: sp ? sp.bedrooms + 2 : (bp.shape === 'apartment' ? 8 : 5), spec: sp, bedrooms: sp ? sp.bedrooms : undefined, bathrooms: sp ? sp.bathrooms : undefined, floors: sp ? sp.floors : undefined,
+        areaM2: bp.builtArea,
+        indoorM2: bp.builtArea,
+        plotM2: land.areaM2,
+        footprintM2: footprintBuilt,
+        gardenM2: Math.max(0, land.areaM2 - footprintBuilt),
+        hasGarden: land.areaM2 - footprintBuilt > 0, poolM2: 0, terraceM2: 0, courtyardM2: 0, parkingM2: 0,
+        outdoorAnnualNative: Math.round(finishedNativeVal / Math.max(1, bp.builtArea) * Math.max(0, land.areaM2 - footprintBuilt) * .001),
+        nativeValue: finishedNativeVal,
+        purchaseYear: S.year, purchaseMonth: S.month, boughtYear: S.year, boughtMonth: S.month, valueYear: S.year,
+        valueInPlayerMoney: Math.round(convertCurrency(finishedNativeVal, land.country, S.country, S.year)),
+        nativeMonthlyRent: 0, canLive: !!fin.canLive, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
+        rentedOut: land.country !== S.country,
+        nativeInstallmentRemaining: 0,
+        installmentRemaining: 0,
+        nativeMonthlyInstallment: 0,
+        monthsLeft: 0,
+        buildStages: Array.isArray(bp.stages) ? bp.stages : undefined,
+        buildPaidPlayer: Number.isFinite(bp.paidPlayer) ? bp.paidPlayer : undefined,
+        contractorFailure: bp.failure || undefined
+      };
+      if ((fin.rentMult || 0) > 0) writeStoredRent(S, newProp); /* v676aw - one writer for the stored rent */
+      S.housing.properties.push(newProp);
+      land.buildProject = null;
+      S.housing.lands = S.housing.lands.filter(x => x.id !== land.id);
+      checkRealEstateResidencyUnlocks(S, newProp);
+      recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueInPlayerMoney, S.country)}${bp.failure ? ` after the contractor failure; you paid ${formatMoney(bp.paidPlayer || 0, S.country)} in stage bills in all` : ` (+${Math.round(28 * qual)}% over the land and what you spent)`}.`, 'milestone');
     }
   }
 

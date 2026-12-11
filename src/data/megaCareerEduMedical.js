@@ -20648,6 +20648,11 @@ export const CIVIL_LAWSUITS = [
     "id": "sue_scam_broker",
     "label": "Fraud & Visa-Broker Restitution Case",
     "lawyerFeeUsd": 600
+  },
+  {
+    "id": "sue_contractor",
+    "label": "Contractor Who Stopped Mid-Build (Undelivered Stage Money)",
+    "lawyerFeeUsd": 900
   }
 ];
 

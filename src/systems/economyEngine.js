@@ -1109,6 +1109,29 @@ function revenueName(biz) {
   if (name.toLowerCase().includes(city.toLowerCase())) return name;
   return `${name}, ${city}`;
 }
+/* PLAYTEST ROOT FIX (batch 4): the living basket a broke life was charged
+   every month was the default 'comfortable' one, which the player may never
+   have chosen, and it never stepped down. Played lives sat at the credit
+   limit for decades - costs going unpaid, happiness down every month -
+   while the game kept billing a standard nobody could pay. After three
+   straight months at the limit the household standard steps down one level
+   on its own, and the journal says so; a standard the player set themselves
+   on the Finance tab is theirs and is not overridden. */
+const LIFESTYLE_STEPS = ['frugal', 'comfortable', 'generous', 'lavish'];
+export function noteCreditLimitMonth(S, atLimit) {
+  if (!S?.money) return null;
+  if (!atLimit) { S.money.creditLimitMonths = 0; return null; }
+  S.money.creditLimitMonths = (Number(S.money.creditLimitMonths) || 0) + 1;
+  if (S.money.creditLimitMonths < 3 || S.money.lifestyleSetByPlayer) return null;
+  const at = LIFESTYLE_STEPS.indexOf(S.money.lifestyleMode);
+  if (at <= 0) return null;
+  const from = S.money.lifestyleMode;
+  S.money.lifestyleMode = LIFESTYLE_STEPS[at - 1];
+  S.money.creditLimitMonths = 0;
+  recordJournal(S, `Three months at the credit limit, and the household standard has stepped down from ${from} to ${S.money.lifestyleMode}. The monthly basket follows it from next month; you can raise it again on the Finance tab when the money allows.`, 'money');
+  return S.money.lifestyleMode;
+}
+
 /* v676q - the settlement's cash rows are tagged (schema.runSettlementLedger); this is the only caller that opens it. */
 export function settleHouseholdMonth(S) { return runSettlementLedger(() => settleHouseholdMonthRows(S)); }
 function settleHouseholdMonthRows(S) {
@@ -2105,6 +2128,7 @@ function settleHouseholdMonthRows(S) {
     if ((cap > 0 || creditBlocked) && monthlyLiving > 0 && S.money.cash < -cap) {
       const unpaid = Math.round((-cap - S.money.cash) * 100) / 100;
       walletMove(S, unpaid, 'Credit limit reached: costs you went without are not added to the debt', 'credit_limit');
+      noteCreditLimitMonth(S, true); /* three straight months here steps the household standard down */
       /* GAME DESIGN: the health hit stops at a floor of 35. Below that, the people around you cover the basics so the slide ends, but happiness and stress keep taking the hit. */
       const CREDIT_HEALTH_FLOOR = 35;
       if (S.player.vitals.health > CREDIT_HEALTH_FLOOR) S.player.vitals.health = Math.max(CREDIT_HEALTH_FLOOR, clamp(S.player.vitals.health - 3));
@@ -2126,6 +2150,8 @@ function settleHouseholdMonthRows(S) {
           : [`You are ${formatMoney(cap, S.country)} in debt, which is as far as lenders will go. Anything beyond that you do without.`, `Lenders have stopped at ${formatMoney(cap, S.country)} of debt. Meals, bills and repairs wait until you bring in money.`];
         recordJournalCapped(S, creditBlocked ? 'credit_limit_relief' : 'credit_limit_debt', [_t, ..._alt], 'money', 3); }
       }
+    } else {
+      noteCreditLimitMonth(S, false); /* a month under the limit breaks the run */
     }
   }
 

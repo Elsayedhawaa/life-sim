@@ -77,6 +77,7 @@ import {
 import { EVENTS_MAJOR_FOLLOWUPS } from '../data/eventsMajorFollowups.js';
 import { EVENTS_CONSEQUENCES, illRelative, illMonths } from '../data/eventsConsequences.js';
 import { loanOutstanding } from '../systems/familyLoans.js';
+import { eidMonth, ramadanBeginsNow } from '../data/ramadanDates.js';
 import { findPeopleWithMemory, recordMemory, getMemories } from '../systems/npcMemory.js';
 import { rememberChoice } from '../systems/personMind.js';
 import { recordJournal } from '../core/schema.js';
@@ -373,6 +374,40 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
 
   /* v389 hard-life gates (design calls, see eventsHardLife.js): the player's "Hard life events" setting,
      cash on hand measured in months of standard rent, and a lock upgrade already done. */
+  /* Household / possession / account cards (fixed-cards batch, 12 Dec 2026):
+     gates.record names the real record the card's words assert — the player
+     runs the household whose bill it is, owns the appliance/pet/glasses/phone
+     in the text, or holds the card balance / collections loan / payout the
+     build reads. A recorded contradiction blocks; a field an older save does
+     not carry at all does not (the build stays the backstop there, exactly as
+     the phone and debt builds already return null). */
+  if (g.record) {
+    const r = g.record;
+    if (r.household && S.housing?.mode && !['rent', 'owned'].includes(S.housing.mode)) return false;
+    if (r.homeShapeIn && S.housing?.currentShape && !r.homeShapeIn.includes(S.housing.currentShape)) return false;
+    if (r.pet && Array.isArray(S.pets) && !S.pets.length) return false;
+    if (r.glasses && S.player?.appearance?.glasses === false) return false;
+    if (r.inventoryCategory && Array.isArray(S.inventory)
+      && !S.inventory.some((it) => it?.category === r.inventoryCategory)) return false;
+    if (r.inventoryName && Array.isArray(S.inventory)
+      && !S.inventory.some((it) => new RegExp(r.inventoryName, 'i').test(it?.name || '')
+        && !(r.inventoryNameNot && new RegExp(r.inventoryNameNot, 'i').test(it?.name || '')))) return false;
+    if (r.cardBalance && Array.isArray(S.creditCards) && !S.creditCards.some((x) => x.balance > 0)) return false;
+    if (r.collectionsLoan && Array.isArray(S.money?.loans)
+      && !S.money.loans.some((x) => x.inCollections && x.balance > 0)) return false;
+    if (r.cashBelowZero && Number.isFinite(S.money?.cash) && !(S.money.cash < 0)) return false;
+    if (r.gamiyaPayout && S.money && 'lastGamiyaPayout' in S.money
+      && (!S.money.lastGamiyaPayout || S.money.lastGamiyaPayout.narrated
+        || S.money.lastGamiyaPayout.country !== S.country)) return false;
+    if (r.payrollTax && S.money?.lastMonthSummary && !(S.money.lastMonthSummary.tax > 0)) return false;
+    if (r.religion && S.player?.religion
+      && String(S.player.religion).toLowerCase() !== r.religion) return false;
+    if (r.eidWindow && S.pacing !== 'yearly') {
+      const em = eidMonth(S.year);
+      if (em && S.month !== em && S.month !== (em === 1 ? 12 : em - 1)) return false;
+    }
+    if (r.ramadanStart && !ramadanBeginsNow(S)) return false;
+  }
   if (g.hardLife && S.prefs?.hardLifeEvents === false) return false;
   if (g.cashRentMonths !== undefined && !((Number(S.money?.cash) || 0) >= g.cashRentMonths * standardRentLocal(S))) return false;
   if (g.exposure && exposureFor(S, g.exposure).score < (EXPOSURE_MIN[g.exposure] ?? 0.3)) return false;
