@@ -1669,27 +1669,7 @@ function placesHtml(S, biz, pl) {
     ${door
       ? `${sectionHead('Customers')}${row('Passers-by', `${num(door.footfallDay)} a day`)}${row('Customers', `${num(door.visitsDay)} a day`)}${row('Customers are worth', `${num(door.itemsMonth)} items a month`)}`
       : (biz.premises ? '' : `${sectionHead('Customers')}<div class="bd-note">No premises on record for this business.</div>`)}
-    ${(() => {
-      /* THE BLOCK (Muse's agenda item 1, slice one, parent approved 11 Dec 2026). The street he is standing on, as a cast:
-         the shops either side, what they are and how long they have been there. Nothing here is read by a month, a price or a
-         door - slice two makes the competitor one of these - so the note says so rather than letting a player assume it. */
-      const block = streetNeighbours(S, biz);
-      if (!block.length) return '';
-      /* slice two: one of these shops is the one he trades against, and the row says which. The share of the
-         door is not printed yet because nothing has modelled one - the note says what is and is not priced in. */
-      const rival = blockCompetitor(S, biz);
-      /* THE SHARE IS PRINTED, NOT ONLY FELT (Muse's ruling, 11 Dec 2026). What the rival takes is the contested part of his
-         trade - 1 minus the repeat rate - split by the two shops' relative pull, and the row says both halves: the repeat
-         rate he already has, and the per cent of the contested trade the rival gets. A shop that keeps every customer reads
-         0 per cent and nothing on the card pretends otherwise. */
-      const share = contestedShareFor(S, biz);
-      const rivalLine = share && share.rival
-        ? ` · takes ${Math.round(share.lost * 100)}% of your contested trade`
-        : '';
-      /* THE LONG HALF GOES UNDER THE NAME, NOT IN THE FIGURE COLUMN. With the share on the value line the row ran off the
-         card at 390 px ("takes 25% of y..." clipped at the edge); row() carries a note under the label, where it wraps. */
-      return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}`, '', share && share.rival && share.rival.name === n.name ? `trades against you${rivalLine}` : '')).join('')}<div class="bd-note">The shops either side of ${esc(biz.name)}. Your regulars below are the ${Math.round(Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5))) * 100)} per cent of your trade that comes back; the other ${Math.round((1 - Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5)))) * 100)} per cent is contested trade, which is what two shops on a street fight over, and the row above says how much of it the shop opposite takes.</div>`;
-    })()}
+    ${blockSectionHtml(S, biz)}
     ${(() => {
       /* THE REGULARS (item 1, slice three, parent approved 11 Dec 2026): the repeat rate as the people behind it.
          Read from biz.repeatRate, the same figure businessCatalog hands the demand chain as the shop's quality, so
@@ -1735,6 +1715,41 @@ function placesHtml(S, biz, pl) {
    capitalInvested is the launch record that those moves never touched. Growth and Ownership read "Capital in 14,043 EGP"
    while the company's own screen read "Your capital in it 2,000,000 EGP" for the same money. Where a company keeps its own
    ledger, that ledger is the capital; the launch figure is what a shop without one falls back to. */
+/* THE BLOCK, AS ONE SECTION FOR EVERY SHOP THAT HAS A DOOR (defect two, 12 Dec 2026): the street he stands on, the shop
+   he trades against, and the share of his contested trade that shop takes. It was written inline for the parent shop, so
+   the branch that actually loses to a rival - a branch prints its own month and its own repeat rate - printed nothing.
+   Muse's binding was that the share is printed on the row and not only felt in the month, and a branch is a shop. */
+function blockSectionHtml(S, biz) {
+    /* THE BLOCK (Muse's agenda item 1, slice one, parent approved 11 Dec 2026). The street he is standing on, as a cast:
+       the shops either side, what they are and how long they have been there. Nothing here is read by a month, a price or a
+       door - slice two makes the competitor one of these - so the note says so rather than letting a player assume it. */
+    const block = streetNeighbours(S, biz);
+    if (!block.length) return '';
+    /* slice two: one of these shops is the one he trades against, and the row says which. The share of the
+       door is not printed yet because nothing has modelled one - the note says what is and is not priced in. */
+    const rival = blockCompetitor(S, biz);
+    /* THE SHARE IS PRINTED, NOT ONLY FELT (Muse's ruling, 11 Dec 2026). What the rival takes is the contested part of his
+       trade - 1 minus the repeat rate - split by the two shops' relative pull, and the row says both halves: the repeat
+       rate he already has, and the per cent of the contested trade the rival gets. A shop that keeps every customer reads
+       0 per cent and nothing on the card pretends otherwise. */
+    const share = contestedShareFor(S, biz);
+    /* THE SENTENCE AND THE FIGURE ANSWER THE SAME QUESTION (defect one, 12 Dec 2026): the words say "of your contested
+       trade", so the number is the rival's SPLIT of that contested trade, and the month carries the effect on the door. A
+       shop that keeps every customer has no contested trade at all, and 38 per cent of nothing is not a fact about his
+       door, so that row says what is true instead of dividing by a zero-sized pie. */
+    const noContested = !!share && share.rival && share.contested < 0.005;
+    const rivalLine = share && share.rival
+      ? (noContested
+        ? ' · nothing of yours for it to take'
+        : ` · takes ${Math.round(share.split * 100)}% of your contested trade`)
+      : '';
+    /* THE LONG HALF GOES UNDER THE NAME, NOT IN THE FIGURE COLUMN. With the share on the value line the row ran off the
+       card at 390 px ("takes 25% of y..." clipped at the edge); row() carries a note under the label, where it wraps. */
+    return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}`, '', share && share.rival && share.rival.name === n.name ? `trades against you${rivalLine}` : '')).join('')}<div class="bd-note">${noContested
+      ? `The shops either side of ${esc(biz.name)}. Your regulars are all of your trade - the whole 100 per cent comes back - so the shop opposite has nothing of yours to take, and the row above says so.`
+      : `The shops either side of ${esc(biz.name)}. Your regulars below are the ${Math.round(Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5))) * 100)} per cent of your trade that comes back; the other ${Math.round((1 - Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5)))) * 100)} per cent is contested trade, which is what two shops on a street fight over, and the row above says how much of it the shop opposite takes.`}</div>`;
+}
+
 function capitalIn(S, biz) {
   try {
     const st = ownerStake(S, biz);
@@ -2119,7 +2134,7 @@ function renderBranchArea(S, branch, area) {
     const door = branch.premises && branchChain
       ? { footfallDay: Math.round(Number(branchChain.footfallDay) || 0), visitsDay: Math.round(Number(branchChain.visitsDay) || 0), itemsMonth: Math.round(Number(branchChain.wantedUnits) || Number(branchChain.unitsMonth) || 0) }
       : null;
-    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, branchRentNow(branch, pl), country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(door.itemsMonth)} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}`;
+    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, branchRentNow(branch, pl), country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(door.itemsMonth)} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}${blockSectionHtml(S, branch)}`;
   }
   if (area === 'growth') return branchGrowthHtml(S, branch);
   /* v618 - A BRANCH CAN BE CLOSED. The desk offered the loan, a trade-sale offer and the franchise check and no way to shut

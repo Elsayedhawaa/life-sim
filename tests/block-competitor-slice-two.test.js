@@ -62,13 +62,17 @@ const rivalEvent = () => (ev.ALL_RANDOM_LIFE_EVENTS || []).find(e => e && e.id =
   assert.deepEqual(shares, [0.92, 1.05, 0.88], 'the three ways still move the takings by the shares they always did: ' + JSON.stringify(shares));
 }
 
-/* 4. a shop with no street keeps the old line and invents no neighbour */
+/* 4. a shop with no street gets NO COMPETITOR EVENT AT ALL (defect three, 12 Dec 2026).
+      The old assertion here was assert.match(sc.text, /^A rival has opened right next door/) - the event
+      fell back to announcing a rival the shop's own card says does not exist. The fallback is gone, so
+      the assertion is now the opposite: the build returns nothing, and no card can announce a rival
+      that is not on the block. */
 {
   const S = life('cafe');
   const b = S.career.businesses[0];
   b.premises = { kind: 'home' };
   assert.equal(blockCompetitor(S, b), null, 'a shop run from home has no block and so no rival on it');
   const sc = rivalEvent().build(S, {});
-  assert.match(sc.text, /^A rival has opened right next door/, 'and the event falls back to its own words: ' + sc.text);
+  assert.equal(sc, null, 'and the event does not fire at all rather than inventing a rival next door');
 }
 console.log('block-competitor ok');
