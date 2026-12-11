@@ -38,7 +38,7 @@ const bizOf = S => S.career.businesses[0];
   b.repeatRate = 0.2; const few = regularsFor(S, b).length;
   b.repeatRate = 0.9; const many = regularsFor(S, b).length;
   assert.ok(many > few, `a shop keeping 90 per cent of its trade knows more regulars than one keeping 20: ${many} against ${few}`);
-  assert.ok(regularsFor(S, b).every(r => r.frequency === 'in most weeks'), 'and the rate\'s own words for how often they come');
+  assert.ok(regularsFor(S, b).every(r => r.frequency === 'most weeks'), 'and the rate\'s own words for how often they come');
 }
 
 /* 3. who has stopped is a reading of the rate, not a story: below a third, the newest has not been in */

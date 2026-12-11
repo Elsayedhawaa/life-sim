@@ -79,6 +79,14 @@ export function supportAgeLimit(countryId){return childSupportRow(countryId).age
    No signal on the record means not qualifying, so support ends at 16. */
 const QUALIFYING_STAGES=new Set(['secondary','high','sixth-form','sixth_form','a-level','a_level','alevel','further-education','further_education','approved-training','approved_training','non-advanced','non_advanced']);
 const NON_QUALIFYING_STAGES=new Set(['university','degree','undergraduate','postgraduate','completed','graduated','graduated_high','left','work','working','none']);
+/* DECIDED, NOT MISSED (Muse's ruling, relayed 12 Dec 2026): a school record dated to the September intake boundary
+   keeps a child in qualifying education through the summer between terms, and that is intended. A child in
+   qualifying education does not stop being in education for the July and August between the last term and the next
+   intake, and maintenance does not pause for two months and resume. The consequence is that a UK child at the age
+   limit can stay support-eligible up to two months longer than a record dated to last term would give - measured at
+   one child, sole custody, UK basic rate: about 240 to 830 of local money depending on the payer's income, once per
+   child at the boundary. Recording the school year honestly is worth more than removing that tail, so neither the
+   date nor this rule changes. */
 export function inQualifyingEducation(child,now=null){
   if(!child)return false;
   const ed=child.education||{};

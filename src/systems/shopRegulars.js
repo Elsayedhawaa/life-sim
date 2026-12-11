@@ -20,8 +20,12 @@ const LAST_NAMES = [
 ];
 
 /* How often a regular comes in, in the words a shopkeeper uses. Read off the rate, not typed per person. */
+/* How often a regular comes in, in the words a shopkeeper uses. Read off the rate, not typed per person.
+   THE FOUR PHRASES ARE ONE TEMPLATE (12 Dec 2026): "in most weeks" carried a preposition the other three did not, so a
+   busy shop and a quieter one printed the same field two different ways on two cards. The rate still decides which
+   phrase; only the wording is now parallel. */
 function frequencyFor(rate) {
-  if (rate >= 0.75) return 'in most weeks';
+  if (rate >= 0.75) return 'most weeks';
   if (rate >= 0.55) return 'most months';
   if (rate >= 0.35) return 'now and then';
   return 'rarely now';

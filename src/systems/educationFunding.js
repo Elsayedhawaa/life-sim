@@ -158,6 +158,11 @@ export function childSchoolQuote(S,childId,tier='standard'){
  const country=ch.residenceCountry||S.country,annual=Math.round(convertCurrency(tier==='international'?9000:2400,'usa',country,S.year));
  /* The year runs from the intake, not from the month the place is arranged: a place secured in
     July covers the September-to-August year that follows it. */
+ /* DECIDED, NOT MISSED (Muse's ruling, relayed 12 Dec 2026): the school year is September to August because that is
+    the school year, so this date is the intake boundary and not the last day of term. inQualifyingEducation reads
+    this field, which means child support runs through the summer between terms and a UK child at the age limit can
+    stay eligible up to two months longer. That was measured and ruled intended; do not shorten this date to end
+    support earlier, and do not change the support rule to match a shorter date. */
  const intake=nextIntake(S),start=intake.year*12+SCHOOL_INTAKE_MONTH;
  return{childId,tier,country,annual,cost:Math.round(convertCurrency(annual,country,S.country,S.year)),from:start,until:start+12,intakeMonth:intake.monthName,intakeYear:intake.year};
 }
