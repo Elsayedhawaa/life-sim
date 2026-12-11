@@ -1,3 +1,4 @@
+import { MODELLED_MARK } from '../data/provenance.js';
 import {closePlayerLease} from './playerTenancy.js';
 import {recordJobStart} from './deedRecords.js';
 import {endTenancy} from './propertyLandlord.js';
@@ -72,7 +73,7 @@ export function renewPassport(S, countryId = null) {
 
   const cObj = getCountry(target);
   const feeLocal = Math.round(convertCurrency(145, 'usa', S.country, S.year));
-  if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} for passport renewal fees.` };
+  if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} for passport renewal fees. ${MODELLED_MARK}` };
 
   walletMove(S, -feeLocal, `Renewed ${cObj.adjective} passport`, 'visa');
   const existing = S.legal.passports.find(p => p.country === target);
@@ -706,7 +707,7 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
   const feeLocal = Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year));
   const flightLocal = Math.round(convertCurrency(480, 'usa', S.country, S.year));
   if (S.money.cash < feeLocal + flightLocal) {
-    return { ok: false, msg: `Need ${formatMoney(feeLocal + flightLocal, S.country)} for ${feeLocal > 0 ? 'commission + ' : ''}travel.` };
+    return { ok: false, msg: `Need ${formatMoney(feeLocal + flightLocal, S.country)} for ${feeLocal > 0 ? 'commission + ' : ''}travel. ${MODELLED_MARK}` };
   }
 
   if (feeLocal > 0) {
@@ -826,7 +827,7 @@ export function applyDirectSkilledVisa(S, destCountry) {
   const feePlayer = Math.round(convertCurrency(1400, 'usa', S.country, S.year));
   const relocationReserve = Math.round(convertCurrency(3500, 'usa', S.country, S.year));
   if (S.money.cash < feePlayer + relocationReserve) {
-    return { ok: false, msg: `Need ${formatMoney(feePlayer + relocationReserve, S.country)} for visa fees, flight & initial deposit.` };
+    return { ok: false, msg: `Need ${formatMoney(feePlayer + relocationReserve, S.country)} for visa fees, flight & initial deposit. ${MODELLED_MARK}` };
   }
 
   const deg = S.education.degrees[0];
@@ -985,7 +986,7 @@ export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent'
       return { ok: false, msg: `UAE Investor 10-Year Golden Visa requires ${formatMoney(depPlayer, S.country)} (${formatMoney(depAed, 'uae')}) in bank deposit/capital (or buy 2M AED real estate!).` };
     }
     const adminFee = Math.round(convertCurrency(1250, 'usa', S.country, S.year));
-    if (S.money.cash < adminFee) return { ok: false, msg: `Need ${formatMoney(adminFee, S.country)} for ICP Golden Visa issuance fees.` };
+    if (S.money.cash < adminFee) return { ok: false, msg: `Need ${formatMoney(adminFee, S.country)} for ICP Golden Visa issuance fees. ${MODELLED_MARK}` };
     walletMove(S, -adminFee, 'UAE 10-Year Golden Visa ICP issuance', 'visa');
     if (S.country !== 'uae') {
       const moved = executeCountryRelocation(S, 'uae', {
@@ -1028,7 +1029,7 @@ export function sponsorFamilyReunification(S) {
     : null;
   const alreadyPaid = plan ? plan.feeCharged : false;
   if (!alreadyPaid) {
-    if (S.money.cash < visaCost) return { ok: false, msg: `Need ${formatMoney(visaCost, S.country)} for dependent visas & flights.` };
+    if (S.money.cash < visaCost) return { ok: false, msg: `Need ${formatMoney(visaCost, S.country)} for dependent visas & flights. ${MODELLED_MARK}` };
     walletMove(S, -visaCost, 'Family reunification visas & flights', 'visa');
   }
   if (plan) {
@@ -1484,7 +1485,7 @@ export function applyConsularTouristVisa(S, visaId) {
   catch (e) { feeLocal = Math.round(convertCurrency(era.feeAmount, 'usa', S.country, S.year)); }
   const feeWord = S.year >= 2008 ? 'non-refundable biometric embassy fee' : 'non-refundable consular fee';
   if (S.money.cash < feeLocal) {
-    return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} ${feeWord}.` };
+    return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} ${feeWord} ${MODELLED_MARK}.` };
   }
   walletMove(S, -feeLocal, `Consular fee: ${era.label}`, 'visa');
 
@@ -1594,10 +1595,10 @@ function buildMonthlyRenewal(S,q){const res=S.legal.residency,kindNow=q.kind,per
           // real event, and each one is a distinct dated event — the
           // per-title repeat cap must not swallow the 4th renewal of a life.
           title: `${permitNow} Renewal (${q.year})`,
-          text: `Your ${permitNow} in ${countryNameInSentence(S.country)} has reached its expiry date. Renew it now for ${formatMoney(renewFee, S.country)}, or let it lapse into the two-month grace period.${kindNow === 'gulf_iqama' ? ' Renewal depends on your sponsor agreeing to renew the Iqama.' : ''}`,
+          text: `Your ${permitNow} in ${countryNameInSentence(S.country)} has reached its expiry date. Renew it now for ${formatMoney(renewFee, S.country)} ${MODELLED_MARK}, or let it lapse into the two-month grace period.${kindNow === 'gulf_iqama' ? ' Renewal depends on your sponsor agreeing to renew the Iqama.' : ''}`,
           choices: [
             {
-              label: `Renew for ${formatMoney(renewFee, S.country)}`,
+              label: `Renew for ${formatMoney(renewFee, S.country)} ${MODELLED_MARK}`,
               available: st => st.money.cash >= renewFee,
               effect: (st) => {
                 renewCurrentPermit(st);
@@ -1615,10 +1616,10 @@ function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountr
         key: `citizenship_offer_${q.year}`,
         category: 'visa',
         title: `Apply for ${cObj.adjective} Citizenship? (${q.year})`,
-        text: `After ${res.yearsInCountryLegally} years of legal residence you qualify for this citizenship route. The application fee is ${formatMoney(citFee, S.country)}.${S.country === 'deu' ? (S.year>2024||(S.year===2024&&S.month>=7)?' This post-June2024game route retains held citizenships; other nationality rules are not fully covered.':' This pre-July 2024 route requires renunciation of previous citizenships, with legal exceptions not covered.') : ''} Co-resident minor children would gain ${cObj.adjective} citizenship with you.`,
+        text: `After ${res.yearsInCountryLegally} years of legal residence you qualify for this citizenship route. The application fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}.${S.country === 'deu' ? (S.year>2024||(S.year===2024&&S.month>=7)?' This post-June2024game route retains held citizenships; other nationality rules are not fully covered.':' This pre-July 2024 route requires renunciation of previous citizenships, with legal exceptions not covered.') : ''} Co-resident minor children would gain ${cObj.adjective} citizenship with you.`,
         choices: [
           {
-            label: `Apply now (${formatMoney(citFee, S.country)})`,
+            label: `Apply now (${formatMoney(citFee, S.country)} ${MODELLED_MARK})`,
             available: st => st.money.cash >= citFee,
             effect: (st) => {
               walletMove(st, -citFee, `Naturalisation application (${cObj.name})`, 'visa');

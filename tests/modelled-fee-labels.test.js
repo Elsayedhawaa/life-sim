@@ -36,5 +36,5 @@ kid.age = 20; kid.residenceCountry = 'egy';
 S.relations.childIds = [kid.id];
 assert.ok(childCourseQuote(S, kid.id), 'a 20-year-old can be funded on a course');
 const courseCard = renderPeopleTabHtml(S, { peopleSub: 'children' }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-assert.match(courseCard, /Course tuition: .*\(modelled fee\)/, 'the course tuition is labelled as a modelled fee too');
+assert.match(courseCard, /Course tuition: .*\(modelled\)/, 'the course tuition carries the same one phrase as every other modelled figure');
 console.log('Modelled fees: the school-year fees are labelled modelled in both the open and closed states, with the reason, and the child course tuition carries the same label');
