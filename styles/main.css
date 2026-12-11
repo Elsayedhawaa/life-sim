@@ -392,6 +392,29 @@ body {
   gap: 8px;
 }
 
+/* Places, not menus: the strip at the door of a place screen — where you
+   are, who the record puts there, and the fact that changes the visit. */
+.place-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+  padding: 7px 10px;
+  margin: 0 0 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  font-size: 0.83rem;
+  color: var(--ink-secondary);
+}
+.place-context .place-where { font-weight: 700; color: var(--ink-main); }
+.place-purpose {
+  font-size: 0.84rem;
+  font-weight: 700;
+  margin: 14px 0 6px;
+  color: var(--brand-emerald);
+}
+
 /* ---------- ACTIVE DECISION / SCENE CARD ---------- */
 .scene-card {
   background: linear-gradient(180deg, #FFFDF9 0%, #FAF3E6 100%);

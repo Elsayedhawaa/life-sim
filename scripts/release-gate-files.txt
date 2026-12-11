@@ -246,3 +246,4 @@ household-initiative.test.js
 school-calendar.test.js
 school-intake-gate.test.js
 school-waiting-list.test.js
+places-not-menus.test.js

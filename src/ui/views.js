@@ -1,4 +1,5 @@
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
+import { placeContextHtml, placePurposeHtml } from './placeContext.js';
 import { cardsOnOffer, cardTierHeader } from '../data/cardEra.js';
 import { creditScore, familyNameCreditPoints, familyNameInterviewPoints } from '../systems/familyName.js';
 import { holdsDegree } from '../systems/qualifications.js';
@@ -3138,6 +3139,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
   return `
     <div class="education-screen">
     ${banner}
+    ${placeContextHtml(S, { kind: 'education', place: edu.university ? edu.university.name : (mySchool ? mySchool.name : ''), city: edu.university ? '' : (mySchool?.city || ''), cues: [inSchool && currentTrack ? `${currentTrack.label} track` : '', edu.university ? `Year ${edu.university.yearInProgram} of ${edu.university.totalYears}` : ''] })}
     ${schoolYearNote}
     ${renderCredentialsWallHtml(S)}
     ${renderSchoolFileHtml(S)}
@@ -5970,6 +5972,7 @@ function renderBanksSubtabHtml(S, cObj) {
         <h3>Deposits &amp; Certificates</h3>
         <span class="hud-pill mono">Credit Score: ${creditScore(S)}</span>
       </div>
+      ${placePurposeHtml('Your bank — move your account and the rate moves with it')}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
         ${banksHere.slice(0, 6).map(b => `
           <button class="btn btn-sm ${S.money.bankName === b.name ? 'btn-navy' : ''}" data-action="switch-bank" data-name="${esc(b.name)}">${esc(b.name)} · ${(bankEffectiveSavingsRate(S, b) * 100).toFixed(2)}%</button>
@@ -6082,6 +6085,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
         <h2>${bnplExists(S) ? `Credit cards and instalments (${esc(bnpl.name)})` : 'Credit cards'}</h2>
         <span class="hud-pill mono">Score: ${creditScore(S)}</span>
       </div>
+      ${placeContextHtml(S, { kind: 'cards', place: S.money.bankName ? `Cards desk at ${S.money.bankName}` : '', cues: [S.creditCards.length ? `${S.creditCards.length} card${S.creditCards.length === 1 ? '' : 's'} in your wallet, ${formatMoney(S.creditCards.reduce((a, c) => a + Math.max(0, (c.limit || 0) - (c.balance || 0)), 0), S.country)} still open on them` : 'No card in your wallet yet', S.bnplPlans.length ? `${S.bnplPlans.length} instalment plan${S.bnplPlans.length === 1 ? '' : 's'} running` : ''] })}
       ${S.creditCards.length > 0 ? `
         <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px">
           ${S.creditCards.map(cc => {
@@ -6972,6 +6976,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
             return `<button class="btn btn-sm btn-primary" data-action="get-licence">${renewal ? 'Renew licence' : 'First licence'} · ${esc(formatMoney(fee, S.country))}</button>`;
           })()}
       </div>
+      ${placeContextHtml(S, { kind: 'showroom', cues: [eraCars.length ? `${eraCars.length} car${eraCars.length === 1 ? '' : 's'} on sale here in ${S.year}` : `No car on sale here in ${S.year}`, (S.cars || []).length ? `${(S.cars || []).length} car${(S.cars || []).length === 1 ? '' : 's'} already yours` : '', licValid ? `Licence valid to ${S.drivingLicence.expiresYear}` : 'No valid licence — buying is not driving'] })}
       ${!licValid && !drivingLicenceFee(S).renewal ? '<p class="muted" style="margin:0 0 10px;font-size:0.8rem">Covers forms, medical, tax and insurance.</p>' : ''}
 
       ${renderLicenceCardHtml(S)}
@@ -7150,10 +7155,10 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         <span class="hud-pill">${filtered.length} items · ${S.year}${filtered.filter(i => shopLaunchedIn(i, S.year)).length ? ` · ${filtered.filter(i => shopLaunchedIn(i, S.year)).length} new` : ''}</span>
       </div>
 
-      <div class="shop-balance">Cash <strong>${esc(formatMoney(S.money.cash,S.country))}</strong></div>
+      ${placeContextHtml(S, { kind: 'shop', cues: [`Cash in hand ${formatMoney(S.money.cash, S.country)}`, S.inventory.length ? `${S.inventory.length} thing${S.inventory.length === 1 ? '' : 's'} already yours` : '', (S.shopWishlist || []).length ? `${(S.shopWishlist || []).length} saved for later` : ''] })}
       ${S.inventory.length > 0 ? `
         <div style="margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
-          <strong style="font-size:0.83rem;color:var(--brand-emerald)">Owned Possessions & Collectibles (${S.inventory.length}):</strong>
+          ${placePurposeHtml(`Yours already (${S.inventory.length}) — repair it, resell it, or keep it`)}
           ${S.inventory.slice(0, 8).map(inv => {
             /* v405 wear-out: condition ages against the catalog working life;
                resale scales with it (appreciating assets never wear). */
@@ -7192,7 +7197,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
       <div class="shop-categories" aria-label="Categories">${cats.map(ct=>`<button class="shop-category ${ct===selCat?'selected':''}${emptyCat(ct)?' is-empty':''}" data-action="shop-category" data-cat="${esc(ct)}">${shopCategoryIcon(ct,24)}<span>${esc(shopCategoryLabel(ct))}</span></button>`).join('')}</div>
       ${(S.shopWishlist || []).length > 0 ? `
         <div style="margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
-          <strong style="font-size:0.83rem;color:var(--brand-emerald)">Saved For Later: Your Wishlist (${S.shopWishlist.length}):</strong>
+          ${placePurposeHtml(`Saved for later (${S.shopWishlist.length})`)}
           ${S.shopWishlist.map(w => `
             <div class="item-row">
               <div class="item-row-main">
@@ -7208,6 +7213,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         </div>
       ` : ''}
 
+      ${filtered.length ? placePurposeHtml('On the shelves') : ''}
       ${filtered.length === 0 ? shopEmptyHtml(S, { selCat, eraSel, q, catItems }) : ''}
       ${/* v676j - THE GRID PRINTS EVERY ITEM THE HEADER COUNTS (play tester, 5 Dec 2026). The header read "575 items" and the
             grid printed 28 of them, with no way to reach the other 547: nine of thirty-seven watches, 542 of 570 items on All.
@@ -7225,7 +7231,6 @@ function renderShoppingMallSubtabHtml(S, uiState) {
             <div class="shop-primary-actions"><button class="btn btn-primary" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" ${affordCash?'':'disabled'}>Buy · ${esc(formatMoney(pLocal,S.country))}</button><button class="btn shop-save" data-action="save-shop-item" data-id="${it.id}" ${wished?'disabled':''}>${wished?'✓ Saved':'♡ Save'}</button></div>
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more</div>`:''}
             <details class="shop-options"><summary>Payment options &amp; compare</summary><div class="shop-more-actions">
-              <span>Cash · paid now</span>
               ${S.creditCards.length?S.creditCards.map(cc=>`<div class="shop-credit-option"><span>${esc(cc.name)} · ${esc(formatMoney(Math.max(0,cc.limit-cc.balance),S.country))} available · ${cc.apr != null ? `${(cc.apr * 100).toFixed(1)}% APR` : 'APR not set'}</span><button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="card" data-card-id="${cc.id}" ${(cc.limit-cc.balance)<pLocal||S.player.age<18?'disabled':''}>Use credit card</button></div>`).join(''):'<div>No credit card yet <button class="btn btn-sm" data-action="shop-finance" data-sub="cards">Cards</button></div>'}
               <button class="btn btn-sm" data-action="shop-finance" data-sub="banks">Bank loan</button><span class="muted">Apply in Finance, then buy with cash.</span>
               ${S.year>=bnpl.availableFrom?`<div>${esc(bnpl.name.split(' ')[0])} · ${bnpl.months} payments · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)/bnpl.months),S.country))} now · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)),S.country))} total <button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="bnpl">Use installments</button></div>`:''}
@@ -7417,6 +7422,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
         <h3>Where to go</h3>
         <span class="muted">${leisure.length} destination${leisure.length === 1 ? '' : 's'} · calendar days spent travelling are limited each month</span>
       </div>
+      ${placeContextHtml(S, { kind: 'travel', place: 'Leaving from home', cues: [(S.tripPlans || []).filter(p => p.status === 'planned').length ? `${(S.tripPlans || []).filter(p => p.status === 'planned').length} trip${(S.tripPlans || []).filter(p => p.status === 'planned').length === 1 ? '' : 's'} already planned` : 'Nothing planned yet', `Cash in hand ${formatMoney(S.money.cash, S.country)}`] })}
       <div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="vacQuery" placeholder="Search Alps, Maldives, Tokyo..." value="${esc(uiState.vacQuery || '')}">
       </div>
@@ -7575,10 +7581,12 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
         <h2>${icon('hospital', 18)} Doctors and hospitals</h2>
         <span class="hud-pill">${S.medical.conditions.length ? `${S.medical.conditions.length} active condition${S.medical.conditions.length === 1 ? '' : 's'}` : 'Clear Bill of Health'}</span>
       </div>
+      ${placeContextHtml(S, { kind: 'medical', place: [hospitals.find(h => h.sector === 'public')?.name, hospitals.find(h => h.sector === 'private')?.name].filter(Boolean).join(' · '), cues: [(S.medical.pendingResults || []).length ? `${(S.medical.pendingResults || []).length} result${(S.medical.pendingResults || []).length === 1 ? '' : 's'} still with the lab` : '', S.medical.lastCheckupYear ? `Last full checkup ${S.medical.lastCheckupYear}` : 'No full checkup on record'] })}
       ${renderMedicineCabinetHtml(S) /* W358: the cabinet is the one place a condition is named on this card. */}
       ${renderPrescriptionDeskHtml(S)}
       <div class="muted ui-note-xs ui-mb-2">Fitness: <strong>${Math.round(S.skills?.fitness || 50)}/100</strong>, staying fit slows how fast your health falls after 50. Last full checkup: <strong>${S.medical.lastCheckupYear ? esc(String(S.medical.lastCheckupYear)) : 'never'}</strong>, regular checkups catch serious illness earlier, when it is easier to treat.</div>
       ${(() => { const cov = (S.career?.employed && S.career?.job) ? employerHealthCover(S) : null; const has = !!S.medical.healthInsurance; const staff = staffTreatmentEligible(S); const minor = S.player.age < 18; return `<div class="muted ui-note-xs ui-mb-2">Health cover: <strong>${S.insurance?.health ? 'Private policy (you pay for it)' : cov?.covered ? esc(cov.label) : cov ? 'No cover from this job' : 'None'}</strong>, ${has ? 'your cover cuts treatment bills (a private policy cuts treatment to about a quarter on either route; an employer plan cuts it by about 45%).' : minor ? 'checkups, lab tests and prescriptions are free while you are under 18, but with no cover a serious illness is charged in full and can wipe out your savings.' : 'no cover, a serious illness is charged in full and can wipe out your savings.'}${staff ? ' Staff treatment at your own hospital cuts your own private treatment to about a quarter. The prices above already include that.' : ''}</div>`; })()}
+      ${placePurposeHtml('See a doctor')}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px">
         <button class="btn btn-sm" data-action="visit-hospital" data-sector="public" ${S.medical.lastCheckupPeriod===S.year*12+S.month?'disabled':''}>Public Hospital (${esc(hospitals.find(h => h.sector === 'public')?.name || 'General')})</button>
         <button class="btn btn-primary btn-sm" data-action="visit-hospital" data-sector="private" ${S.medical.lastCheckupPeriod===S.year*12+S.month?'disabled':''}>Private Specialist (${esc(hospitals.find(h => h.sector === 'private')?.name || 'Specialist')})</button>
@@ -7586,7 +7594,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
       </div>
 
       ${(S.medical.pendingResults||[]).map(r=>`<div class="muted ui-note-xs ui-mb-2">Awaiting result: <strong>${esc(r.label)}</strong>, sample taken ${esc(medicalPeriodLabel(r.takenPeriod))}, result expected <strong>${esc(medicalPeriodLabel(r.duePeriod))}</strong>. Nothing to do until it lands; booking it again would only pay twice.</div>`).join('')}
-      <p>Checkups · Screenings · Prescriptions <span title="Estimated effects, not medical advice." aria-label="Information">ⓘ</span></p><details><summary>Diagnostic Lab Screenings (${V1_MED_TESTS.length} Tests) & Pharmacy (${V1_MED_MEDICATIONS.length} Meds):</summary>
+      ${placePurposeHtml('Tests and prescriptions')}<details><summary>Diagnostic Lab Screenings (${V1_MED_TESTS.length} Tests) & Pharmacy (${V1_MED_MEDICATIONS.length} Meds):</summary>
       <div class="ui-cluster">
         ${[...(V1_MED_TESTS||[]).map(x=>({...x,kind:'test'})),...(V1_MED_MEDICATIONS||[]).filter(m=>(S.medical.conditions||[]).some(c=>(m.treats||[]).includes(c.id))).map(x=>({...x,kind:'med'}))].map(x=>{
           const fee=S.player.age<18?0:Math.max(x.kind==='test'?8:5,Math.round(convertCurrency(((x.kind==='test'?x.costEGP:x.monthlyEGP)||450)/50,'usa',S.country,S.year)));
@@ -7655,6 +7663,8 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
         <h2>${icon('gavel', 18)} Courts and the law</h2>
         <span class="hud-pill">${S.legal.criminalRecord ? '⚠ Criminal Record on File' : (S.legal.cases || []).some(c => c.status === 'charged') ? 'Charged · no record yet' : 'Clean Record'}</span>
       </div>
+      ${placeContextHtml(S, { kind: 'courts', cues: [isInJail(S) ? `Inside for ${jailMonthsLeft(S)} more month${jailMonthsLeft(S) === 1 ? '' : 's'}` : '', (S.legal.cases || []).some(c => c.status === 'charged') ? 'A charge is waiting on your decision' : '', CIVIL_LAWSUITS.some(su => civilClaimQuote(S, su.id).available) ? 'A claim you can file is on file below' : ''] })}
+      ${placePurposeHtml('Your cases and claims')}
       ${(S.legal.cases||[]).map(c=>`<p class="muted">Case · ${esc(c.charge)} · ${c.year} · ${c.outcome==='dropped'?'Dropped':c.outcome==='convicted'?'Convicted'+(c.lawyer?' (with a lawyer)':''):'Charged, waiting on your decision'}</p>`).join('')}
       ${(S.legal.civilLosses||[]).filter(x=>x.status!=='open').map(x=>`<p>Claim · ${x.status==='filed'?'Hearing pending · '+Math.max(0,x.dueAt-S.year*12-S.month)+' mo':x.status==='settled'?'Recovered '+esc(formatMoney(x.paidLocal,x.paidCountry)):x.status==='waived'?'Waived':'Reviewed · Collection unavailable'}</p>`).join('')}
       ${(() => { const none = CIVIL_LAWSUITS.filter(su => !civilClaimQuote(S, su.id).available); return none.length === CIVIL_LAWSUITS.length ? '<p class="muted">No dispute is on file. A claim appears here when you lose money to a breach you can prove.</p>' : ''; })()}
