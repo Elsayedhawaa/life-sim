@@ -157,7 +157,7 @@ export function catchmentVisitsDay(pop, { mainStreet = true } = {}) {
   return perUnit * (mainStreet ? CATCHMENT.mainStreetLift.value : 1);
 }
 
-export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, recipeFactor = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0, rampShare = 1, minutesPerItem = SERVICE.minutesPerPoint, anchorFootfallDay: anchorFootfallDayIn = 0, anchorUnitsCap: anchorUnitsCapIn = 0, footfallBand: footfallBandIn = null, conversionBase: conversionBaseIn = 0 } = {}) {
+export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, priceRatio = 1, stockFit = 1, serviceUnits = Infinity, demandMult = 1, recipeFactor = 1, footfallShare = 0, ticketShare = 0, conversionShare = 0, rampShare = 1, rivalShare = 0, minutesPerItem = SERVICE.minutesPerPoint, anchorFootfallDay: anchorFootfallDayIn = 0, anchorUnitsCap: anchorUnitsCapIn = 0, footfallBand: footfallBandIn = null, conversionBase: conversionBaseIn = 0 } = {}) {
   const who = chainPopulation(S, b);
   /* A shopfront is premises that are not home. A district only says WHICH street it is on: with a district it trades on
      that district's census, and with no district yet it trades on the neighbourhood fallback at the full passing trade of
@@ -221,7 +221,12 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
      opening ramp used to multiply the pavement, which meant a 15 m2 unit at full marketing was credited with four times
      the people of a 200 m2 shop on the same street, and out-earned it. They now multiply the SHARE of the people who
      come in, and that share stops at the same ceiling it always had (CONVERSION.max). A lever cannot invent walkers. */
-  const visitShare = Math.min(CONVERSION.max, conversion * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)));
+  /* THE RIVAL'S SHARE COMES OFF THE SAME SHARE, IN THE SAME PRICER (Muse's ruling, 11 Dec 2026). It is not a multiplier on
+     the takings afterwards: it is a cut to the share of the pavement that comes in, applied here with the other levers, so
+     every reader of the door - the card, the month, the ceiling - sees the same smaller number. The share is already the
+     contested part of his trade times the rival's pull of it, so a shop that keeps all its customers passes 0 and nothing
+     changes for it. */
+  const visitShare = Math.min(CONVERSION.max, conversion * (1 + Math.max(0, Number(footfallShare) || 0)) * Math.max(0, Number(demandMult) || 1) * Math.min(1, Math.max(0, Number(rampShare) || 1)) * (1 - Math.max(0, Math.min(1, Number(rivalShare) || 0))));
   const doorConversion = baseConversion * (0.85 + 0.15 * 0.95);
   const doorBaseUnits = baseFootfallDay * doorConversion * TICKET.unitsPerVisit * DAYS_PER_MONTH;
   const footfallDay = baseFootfallDay;

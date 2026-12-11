@@ -42,6 +42,8 @@ import { renderStaffListHtml, roleLabel, trainingCostFor, TRAIN_SKILL_GAIN, NO_S
 import { shopOwnMoney } from '../systems/businessCatalog.js';
 import { streetNeighbours, blockCompetitor } from '../systems/streetNeighbours.js';
 import { regularsFor, regularsNote } from '../systems/shopRegulars.js';
+import { contestedShareFor } from '../systems/rivalShare.js';
+import { blockHasSameTradeNeighbour, districtDensity } from '../systems/streetNeighbours.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
 import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
 import { renderBranchesHtml } from '../systems/businessBranches.js';
@@ -1676,7 +1678,17 @@ function placesHtml(S, biz, pl) {
       /* slice two: one of these shops is the one he trades against, and the row says which. The share of the
          door is not printed yet because nothing has modelled one - the note says what is and is not priced in. */
       const rival = blockCompetitor(S, biz);
-      return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}${rival && rival.name === n.name ? ' · trades against you' : ''}`)).join('')}<div class="bd-note">The shops either side of ${esc(biz.name)}. The one that trades against you is named on its row; the rest are just the street. None of them is priced into your month yet.</div>`;
+      /* THE SHARE IS PRINTED, NOT ONLY FELT (Muse's ruling, 11 Dec 2026). What the rival takes is the contested part of his
+         trade - 1 minus the repeat rate - split by the two shops' relative pull, and the row says both halves: the repeat
+         rate he already has, and the per cent of the contested trade the rival gets. A shop that keeps every customer reads
+         0 per cent and nothing on the card pretends otherwise. */
+      const share = contestedShareFor(S, biz);
+      const rivalLine = share && share.rival
+        ? ` · takes ${Math.round(share.lost * 100)}% of your contested trade`
+        : '';
+      /* THE LONG HALF GOES UNDER THE NAME, NOT IN THE FIGURE COLUMN. With the share on the value line the row ran off the
+         card at 390 px ("takes 25% of y..." clipped at the edge); row() carries a note under the label, where it wraps. */
+      return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}`, '', share && share.rival && share.rival.name === n.name ? `trades against you${rivalLine}` : '')).join('')}<div class="bd-note">The shops either side of ${esc(biz.name)}. Contested trade is the ${Math.round((1 - Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5)))) * 100)} per cent of your trade that is not already yours - repeat customers come back whatever a rival does, so what two shops on a street fight over is the rest, and the row says how much of it the shop opposite takes.</div>`;
     })()}
     ${(() => {
       /* THE REGULARS (item 1, slice three, parent approved 11 Dec 2026): the repeat rate as the people behind it.
@@ -2997,6 +3009,28 @@ export function renderLaunchScreen(S, bp, uiState) {
     })()}
     ${runsNow || !openKnown ? '' : openPartsNote}
     ${(!company && districtDefaultNote) ? districtDefaultNote : ''}
+    ${(() => {
+      /* WHICH BLOCK IS HE WALKING INTO, BEFORE HE SIGNS (Muse's ruling, relayed 11 Dec 2026). The answer comes from the
+         district the card will actually open the shop on - the picked street, or the engine's default when none is picked -
+         so the line is true of the block the press makes, not of the city in general. */
+      /* THE STREET THE PRESS WILL ACTUALLY OPEN ON, NOT THE ONE HE TAPPED. A district with no usable unit falls back to
+         the engine's default, and the button carries no data-district there - measured: picking Downtown Cairo on the cafe
+         card opens on Nasr City. Reading launchDistrict here said "no direct competitor" for a block the press would never
+         make. The quote's own district is the effective one; with none, the block has no district and is read at the city
+         median, which is what the door does too. */
+      const effectiveDistrict = (districtQuote && districtQuote.district) || null;
+      const probe = {
+        typeId: bp.id, city: S.city, country: S.country,
+        premises: { kind: 'rented', district: effectiveDistrict, rentDistrict: effectiveDistrict, unitId: districtQuote && districtQuote.unitId ? districtQuote.unitId : null },
+      };
+      const carries = blockHasSameTradeNeighbour(S, probe);
+      const dens = districtDensity(S, probe);
+      const where = effectiveDistrict || 'the default street';
+      const line = carries
+        ? `Same-trade neighbour on this block: a shop in your line already stands on ${where}, and it takes its share of the trade that is not already yours.`
+        : `No direct competitor on this street: ${dens.why === 'no census row for this city' ? `no census is on record for ${S.city}, so no same-trade neighbour is claimed` : `${where} is at or below the city's median district population, so a shop in your line does not stand on this block`}.`;
+      return `<div class="bd-note">${esc(line)}</div>`;
+    })()}
     ${company ? '' : `${(districtRows && !runsNow) ? `${sectionHead('Where it trades')}
     ${gapsNoteAbove}${districtRows}` : ''}${runsNow ? '' : unitRows}
     ${gapsNoteAbove ? '' : `${sectionHead(pmSettled ? 'The month that settled' : `The month · ${monthHeadingWay}`)}

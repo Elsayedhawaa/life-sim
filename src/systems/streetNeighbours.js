@@ -10,6 +10,8 @@
    the same save always has the same neighbours, a moved shop has a new block, and
    no save needs a migration to gain one. */
 import { hashSeed } from '../core/rng.js';
+import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
+import { cityForDistrict } from '../data/propertyMarket.js';
 /* NO IMPORT FROM businessPremises: that module reaches back into the event engine, and importing it here made
    eventsBusiness (which now names the rival off this block) initialise before BUSINESS_EVENTS and throw. The one
    thing needed from it is the street's own name, and unitStreet is two fields with one precedence rule (v865),
@@ -89,6 +91,22 @@ export function streetNeighbours(S, biz, count = BLOCK_SIZE) {
       side: i % 2 === 0 ? 'left' : 'right',
     });
   }
+  /* THE SAME-TRADE NEIGHBOUR IS A FACT ABOUT THE DISTRICT, NOT A COINCIDENCE. Where the district carries one, the block
+     has a shop in his own line of business (the last row takes that trade, keeping its name and years); where it does
+     not, none of the five does, and the block has no rival on it. */
+  const ownTrade = blockTradeFor(biz && biz.typeId);
+  if (ownTrade) {
+    const carries = blockHasSameTradeNeighbour(S, biz);
+    const has = out.some(n => n.tradeId === ownTrade);
+    if (carries && !has && out.length) {
+      const trade = BLOCK_TRADES.find(x => x[0] === ownTrade);
+      if (trade) { const last = out[out.length - 1]; last.tradeId = trade[0]; last.trade = trade[1]; last.name = last.name.replace(/\s+\S+$/, '') + ' ' + trade[1]; }
+    } else if (!carries && has) {
+      const row = out.find(n => n.tradeId === ownTrade);
+      const alt = BLOCK_TRADES.find(x => x[0] !== ownTrade && !out.some(n => n.tradeId === x[0]));
+      if (row && alt) { row.tradeId = alt[0]; row.trade = alt[1]; row.name = row.name.replace(/\s+\S+$/, '') + ' ' + alt[1]; }
+    }
+  }
   return out;
 }
 
@@ -111,7 +129,53 @@ export function blockCompetitor(S, biz) {
   if (!block.length) return null;
   const want = blockTradeFor(biz && biz.typeId);
   const sameLine = want ? block.find(n => n.tradeId === want) : null;
-  /* no shop in the same line of business on this block: the rival is the one whose door faces his, which
-     is the first neighbour, and the caller says "the shop that trades against you" rather than a trade. */
-  return sameLine || block[0];
+  /* NO SHOP IN HIS LINE ON THE BLOCK MEANS NO RIVAL ON THE BLOCK. Muse's ruling (11 Dec 2026): a rival on every block is
+     a tax, a rival on some blocks is a location decision. This used to fall back to the first neighbour, which put a rival
+     on every street whatever the district held; the fallback is gone, and the launch card says which of the two a player
+     is walking into before he signs. */
+  return sameLine || null;
+}
+
+/* DOES THIS BLOCK CARRY A SHOP IN HIS OWN LINE OF BUSINESS? (Muse's ruling, relayed 11 Dec 2026: a rival on every
+   block is a tax, a rival on some blocks is a location decision.) The answer is a function of what the record already
+   holds - the district's own census population against the median of the districts in that city - and not a table of
+   typed percentages per district. A dense district supports more shops of each kind, so a same-trade neighbour stands
+   there; a thin one does not. Where a city has no census row at all the answer is no, and the card says there is no
+   direct competitor rather than inventing one. TRADE MIX IS NOT IN THE RECORD: the census holds population per
+   district and nothing about what trades stand there, so nothing here pretends to read a mix. */
+export function cityDistrictMedian(city, country) {
+  const pops = [];
+  for (const [name, row] of Object.entries(DISTRICT_CENSUS)) {
+    if (!row || !(Number(row.pop) > 0)) continue;
+    if (!city) { pops.push(Number(row.pop)); continue; }
+    let c = null;
+    try { c = cityForDistrict(name, country || null, 2026); } catch (_e) { c = null; }
+    if (String(c || '').toLowerCase() === String(city).toLowerCase()) pops.push(Number(row.pop));
+  }
+  if (!pops.length) return null;
+  pops.sort((a, b) => a - b);
+  const mid = Math.floor(pops.length / 2);
+  return pops.length % 2 ? pops[mid] : (pops[mid - 1] + pops[mid]) / 2;
+}
+export function districtDensity(S, biz) {
+  const p = (biz && biz.premises) || {};
+  const city = String((biz && biz.city) || p.city || '');
+  const country = String((biz && biz.country) || '');
+  const district = String(p.rentDistrict || p.district || '');
+  const median = cityDistrictMedian(city, country);
+  if (!(median > 0)) return { city, district, median: null, pop: null, ratio: null, carries: false, why: 'no census row for this city' };
+  let pop = null;
+  if (district) {
+    const hit = Object.entries(DISTRICT_CENSUS).find(([k]) => String(k).toLowerCase() === district.toLowerCase());
+    if (hit && Number(hit[1].pop) > 0) pop = Number(hit[1].pop);
+  }
+  /* no district on the record: the shop is read at its city's median, the same reading the door uses for a shop with no
+     street, so the two cannot disagree about how busy this shop's block is. */
+  const readAt = pop == null ? median : pop;
+  const ratio = readAt / median;
+  return { city, district, median, pop: readAt, ratio, carries: ratio >= 1, why: pop == null ? 'city median (no district on the record)' : 'district census' };
+}
+export function blockHasSameTradeNeighbour(S, biz) {
+  const d = districtDensity(S, biz);
+  return !!(d.carries && blockTradeFor(biz && biz.typeId));
 }

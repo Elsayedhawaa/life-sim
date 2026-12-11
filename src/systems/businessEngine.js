@@ -63,6 +63,7 @@ import { businessOverheads } from './businessOverheads.js';
    wage and cut an unmanaged business's revenue. One-way dependency:
    businessCapacity.js never imports this file. */
 import { alignBusinessBooksToCountry } from './businessLegacy.js';
+import { contestedShareFor } from './rivalShare.js';
 import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, SHOP_COVER_TARGET_DAYS, SHOP_STANDING_ORDER_DAYS, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId, hasFrontage } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
@@ -104,6 +105,10 @@ export { TRADE_COST_SHARE_OF_TAKINGS };
    3-head roster at full pay). Shops launched with demandAnchorV656 (the footfall trades: cafe, roastery, bakery, restaurant, salon,
    retail) pay their roster as hired; every other trade and every shop already on the books keeps the factor, because their
    rosters are not priced by mode. */
+/* THE RIVAL'S CUT, IN ONE PLACE. A shop with no block, no rival, or every customer already its own loses nothing. */
+function rivalLostShare(S, biz) {
+  try { return Number(contestedShareFor(S, biz)?.lost) || 0; } catch (_e) { return 0; }
+}
 export function partTimeWageFactor(biz) {
   if (biz && (biz.demandAnchorV656 === true || biz.rotaByModeV673 === true)) return 1;
   /* v8xx - THE PAYROLL CUT ASKS THE QUESTION THE DOOR CUT ASKS (v806). The 18/40 factor is the owner's shorter week, and it was
@@ -3104,7 +3109,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     const ids = catalogItemIds(biz.typeId);
     if (!ids.length) return null;
     for (const id of ids) probe.shelf[id] = 1000000;
-    const p = catalogMonth(probe, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) }, { year: S.year, country: biz.country || S.country });
+    const p = catalogMonth(probe, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz), rivalShare: rivalLostShare(S, biz) }, { year: S.year, country: biz.country || S.country });
     if (!p || !Array.isArray(p.items)) return null;
     const out = {};
     for (const it of p.items) out[it.id] = Number(it.units) || 0;
@@ -3123,7 +3128,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      money the shop had when the month began, so every settle of the same month buys the same stock. */
   if (biz.stockCashMonthKey === shelfMonthKey && Number.isFinite(Number(biz.stockCashMonthStart))) { /* already taken this month */ }
   else { biz.stockCashMonthKey = shelfMonthKey; biz.stockCashMonthStart = shopOwnMoney(biz); }
-  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz) }, { year: S.year, country: biz.country || S.country });
+  const cat = catalogMonth(biz, demandBase, usd => catalogPriceLocal(S, biz, usd), ownerHoursForBusiness(S, biz), demandMult, { ...leversIn, anchorMonthlyRevenue, rampShare: openingRampShare(S, biz), rivalShare: rivalLostShare(S, biz) }, { year: S.year, country: biz.country || S.country });
   /* v572 - THE SHELF MOVES WITH THE SHOP. A shop fitted out at a new address serves nobody that month, but it has not
      sold or spoiled what it paid for either: the settle had already eaten the stock before the item lines were zeroed,
      so the shelf came back empty and the month after the move traded from nothing. The move month now keeps the shelf it
