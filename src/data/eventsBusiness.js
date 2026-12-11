@@ -344,7 +344,7 @@ export const BUSINESS_EVENTS = [
             effect: (st) => {
               const b = firstBiz(st); if (!b) return;
               shiftRevenue(b, 0.92); shiftRepeatRate(b, 0.03);
-              recordJournal(st, `You undercut ${rivalName || 'the new rival next door'} to ${b.name}. Revenue down 8% on thinner margins, but you kept your customers.`, 'business');
+              recordJournal(st, `You undercut ${rivalName || 'the new rival next door'}, the shop trading against ${b.name}. Revenue down 8% on thinner margins, but you kept your customers.`, 'business');
             },
           },
           {
@@ -367,7 +367,7 @@ export const BUSINESS_EVENTS = [
             effect: (st) => {
               const b = firstBiz(st); if (!b) return;
               shiftRevenue(b, 0.88); shiftRepeatRate(b, -0.05);
-              recordJournal(st, `You ignored ${rivalName || 'the competitor next door'} to ${b.name}. They did not ignore you, revenue down 12%, and customers stop coming back.`, 'business');
+              recordJournal(st, `You ignored ${rivalName || 'the competitor next door'}, the shop trading against ${b.name}. It did not ignore you: revenue down 12%, and customers stop coming back.`, 'business');
             },
           },
         ],
