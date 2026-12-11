@@ -230,3 +230,4 @@ child-support-country-tables.test.js
 uk-child-support-tiers.test.js
 prescription-lapse-record.test.js
 shop-uncle-people-record.test.js
+shop-uncle-stake-record.test.js
