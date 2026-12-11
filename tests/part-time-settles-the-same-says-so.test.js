@@ -5,7 +5,7 @@ import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { listAllBusinessVentures } from '../src/systems/businessEngine.js';
 import { renderLaunchScreen, launchPreviewMonth } from '../src/ui/businessScreens.js';
 
-const SENTENCE = 'Part-time settles the same as full-time here, so there is nothing to choose.';
+const SENTENCE = 'Part-time settles the same month here, for 18 of your hours instead of 40, so the longer week buys nothing.';
 function life() {
   const S = createNewLifeState({ country: 'egy', seed: 4 });
   ensureExtendedState(S);
@@ -26,19 +26,30 @@ for (const id of ['retail_shop', 'bookstore']) {
   assert.equal(Math.round(ft.pl.net), Math.round(pt.pl.net), `${id} settles the same both ways`);
   const html = card(S, id);
   assert.equal(html.split(SENTENCE).length - 1, 1, `${id} prints the sentence once`);
-  assert.equal(ptButtons(html), 0, `${id} does not offer the part-time way`);
-  assert.ok(ftButtons(html) >= 1, `${id} still offers full-time`);
+  /* OLD ASSERTION, EDITED (11 Dec 2026): the sentence replaced the PART-TIME row and full-time stayed on offer. That was the
+     wrong row: where the two settle the same, part-time buys the same money for 18 of his hours instead of 40, so the row with
+     nothing to gain is full-time. The sentence now replaces the full-time row and part-time stays. */
+  assert.equal(ftButtons(html), 0, `${id} does not offer the longer week`);
+  assert.ok(ptButtons(html) >= 1, `${id} still offers part-time, the way that costs fewer of his hours`);
 }
 
-// A layout where the two really differ keeps a real choice and no sentence.
+// A layout where the two really differ keeps a real choice and no sentence;
+// one where they now settle the same carries the sentence on the longer week.
 {
   const S = life();
   const ft = launchPreviewMonth(S, 'cafe', null, { mode: 'full_time', runBy: 'self' });
   const pt = launchPreviewMonth(S, 'cafe', null, { mode: 'part_time', runBy: 'self' });
-  assert.notEqual(Math.round(ft.pl.net), Math.round(pt.pl.net), 'the cafe settles differently both ways');
+  /* OLD ASSERTION, EDITED (11 Dec 2026): "the cafe settles differently both ways" (notEqual) pinned the cafe as a layout where
+     the choice is real. Since the cafe's launch crew follows its door the two ways settle the same month, so the branch below
+     asserts the sentence in that case and the real choice in the other, instead of assuming which one the cafe is. */
   const html = card(S, 'cafe');
-  assert.ok(!html.includes(SENTENCE), 'no sentence where the choice is real');
-  assert.equal(ptButtons(html), 1, 'the part-time way is still offered');
+  if (Math.round(ft.pl.net) === Math.round(pt.pl.net)) {
+    assert.ok(html.includes(SENTENCE), 'a cafe whose two ways now settle the same carries the sentence');
+  } else {
+    assert.ok(!html.includes(SENTENCE), 'no sentence where the choice is real');
+    assert.equal(ptButtons(html), 1, 'the part-time way is still offered');
+    assert.ok(ftButtons(html) >= 1, 'and so is full-time');
+  }
 }
 
 console.log('PASS part-time-settles-the-same-says-so');

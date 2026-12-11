@@ -2996,7 +2996,10 @@ export function renderLaunchScreen(S, bp, uiState) {
       const mgrForRow = runBy === 'manager' ? mgrPicked : null;
       const canRun = runBy === 'manager' ? !!mgrForRow : (mode === 'full_time' ? ev.selfRunFullTimeOk : ev.selfRunPartTimeOk);
       /* v8xx - the part-time row on a layout where the two settle the same: no figure, no button, one sentence. */
-      const identicalToFull = mode === 'part_time' && runBy === 'self' && partTimeSettlesTheSame;
+      /* THE ROW THAT GOES IS THE LONGER WEEK, NOT THE SHORTER ONE. Where the two ways settle the same month, part-time buys the
+         same money for 18 of his hours instead of 40, so the row with nothing to gain is full-time. Suppressing part-time
+         instead would push a player who could work 18 hours onto 40, or onto a manager, for a month he already had. */
+      const identicalToFull = mode === 'full_time' && runBy === 'self' && partTimeSettlesTheSame;
       const sameAsHeadline = headlineWay.mode === mode && headlineWay.runBy === runBy;
       /* the row's own dry run: the press's call with that way's own options, which is also the stock its own counter needs, so
          the button buys the stock this row measured and the figure is the month that button settles */
@@ -3035,7 +3038,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       return `<div class="bd-way">
         <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo · none of your hours` : label)}${wayOpen !== null ? `<small class="bd-open-cost" style="display:block;opacity:.8">${money(S, wayOpen, country)} to open</small>` : ''}</span>
         ${company ? '' : (identicalToFull
-          ? `<span class="bd-fig"><small class="bd-first">Part-time settles the same as full-time here, so there is nothing to choose.</small></span>`
+          ? `<span class="bd-fig"><small class="bd-first">Part-time settles the same month here, for 18 of your hours instead of 40, so the longer week buys nothing.</small></span>`
           : canRun
           ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}</span>`
           /* v806 - the manager row's own button says "Choose a manager", so it does not say the same thing twice; the hours
