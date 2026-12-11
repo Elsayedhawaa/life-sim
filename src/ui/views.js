@@ -5038,6 +5038,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
   return `<div class="card" style="margin:8px 0;border:1px solid var(--line-soft)" data-panel="land-spec">
     <div style="display:flex;gap:10px;align-items:flex-start">${plotSpecArtHtml(S, uiState, spec, t)}<div style="min-width:0">
     <strong>${inProgress ? 'Set the spec of this build' : 'Choose the spec before ground is broken'}</strong>
+    ${q.refusal&&q.askedFootprintM2!=null&&q.geometry?.buildableM2!=null?`<p class="muted" style="margin:6px 0">Asked footprint ${q.askedFootprintM2} m² · setbacks leave ${q.geometry.buildableM2} m²</p>`:''}
     ${q.refusal?`<p style="margin:6px 0"><strong>${esc(q.refusal)}</strong></p>`:`<p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${esc(q.totalLine)}.</p>`}
     </div></div>
     ${locked.length ? `<p class="muted" style="margin:3px 0">Floors and plot coverage are locked: the structure is already up.</p>` : ''}
@@ -5078,7 +5079,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
       .map(o=>chip('svc_'+o.field,spec.services[o.field]?'0':'1',o.label,!!spec.services[o.field])).join(''))}
     ${t.amenities.length?row('Amenities',optionsForYear(AMENITY_OPTIONS.filter(o=>t.amenities.includes(o.id)),spec.catalogueYear)
       .map(o=>chip('amenity',o.id,o.label,spec.amenities.includes(o.id))).join('')):''}
-    <p class="muted" style="margin:2px 0">${[
+    ${q.refusal?'':`<p class="muted" style="margin:2px 0">${[
       q.footprintM2!=null?`Footprint ${q.footprintM2} m²`:null,
       q.far!=null&&q.farCap!=null?`ratio ${q.far} / ${q.farCap}`:(q.farCap!=null?`ratio cap ${q.farCap}`:null),
       q.gardenM2!=null?`garden ${q.gardenM2} m²`:null,
@@ -5087,7 +5088,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
       q.geometry?.buildableM2!=null?`buildable ${q.geometry.buildableM2} m²`:null,
       q.parkingSpaces!=null?`parking ${q.parkingSpaces}`:null,
       q.serviceMonthly!=null?`service ${f(q.serviceMonthly)} a month each`:null,
-    ].filter(Boolean).join(' · ')}</p>
+    ].filter(Boolean).join(' · ')}</p>`}
     ${Array.isArray(q.rooms)&&q.rooms.length?`<p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>`:''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
       ${q.refusal&&!inProgress?'':inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}

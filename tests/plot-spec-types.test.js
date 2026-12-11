@@ -274,5 +274,16 @@ console.log('plot spec painted art flag ok');
   assert.ok(!panel.includes('entrance hall'),'no rooms line on refused spec');
   assert.ok(!/undefined|NaN/.test(panel),'no undefined/NaN on refused spec');
   assert.ok(zoningRefusal('office_building','residential').startsWith('An office building needs'),'article: An office building');
+  /* comparison, not a clamped footprint stated as the spec's: asked vs buildable,
+     same numbers as the refusal line below it */
+  assert.ok(!/Footprint \d+ m²/.test(panel),'no footprint stated as the spec footprint on refused spec');
+  assert.ok(!/garden \d+ m²/.test(panel),'no clamped garden line on refused spec');
+  const cmp=panel.match(/Asked footprint (\d+) m² · setbacks leave (\d+) m²/);
+  assert.ok(cmp,'asked-vs-buildable comparison line present');
+  const ref=panel.match(/Setbacks leave (\d+) m² \(\d+%\); \d+% is (\d+) m²/);
+  assert.ok(ref,'setback refusal with numbers present');
+  assert.equal(cmp[1],ref[2],'asked footprint matches refusal');
+  assert.equal(cmp[2],ref[1],'buildable matches refusal');
+  assert.ok(panel.indexOf(cmp[0])<panel.indexOf(ref[0]),'comparison line sits above the refusal');
 }
 console.log('plot spec refused render ok');
