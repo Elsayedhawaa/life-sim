@@ -24,7 +24,7 @@ const office=specQuote({typeId:'office_building',fresh:true,floors:4,coverage:50
 assert.equal(office.canLive,false);assert.equal(office.spec.bedrooms,0);
 // screen total = ledger charge every type: quote total is upfront+draws basis; start on suitable plot where available
 function lifeWith(zoning){
-  const plot=LAND_PLOTS.find(l=>l.country==='egy'&&l.zoning===zoning);
+  const plot=LAND_PLOTS.find(l=>l.country==='egy'&&l.zoning===zoning&&(!l.launchYear||l.launchYear<=1996));
   if(!plot)return null;
   const S=createNewLifeState({seed:99,country:'egy',birthYear:1971,gender:'m'});ensureExtendedState(S);
   S.country='egy';S.homeCountry='egy';S.year=1996;S.month=4;S.pacing='monthly';S.player.age=25;S.money.cash=9e11;S.housing.lands=[];S.housing.properties=[];
@@ -254,12 +254,31 @@ import { bedroomOptions, buildingStaffWageNative, LOBBY_SIZES, LOBBY_FINISHES } 
   assert.ok(views.includes("q.refusal&&!inProgress?'':"),'refused spec has no break-ground button');
 }
 console.log('plot spec six faults ok');
-{ // step zero: painted villa art behind a flag, SVG fallback otherwise
+{ // painted art per picked type, all eight, no flag, no drawn icon
   const views=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8');
-  assert.ok(views.includes('PLOT_SPEC_PAINTED_ART')&&views.includes('egy_standalone')&&views.includes('svg-fallback'));
-  assert.ok(fs.existsSync(new URL('../assets/homes/egy-standalone.jpg',import.meta.url)));
+  assert.ok(!views.includes('PLOT_SPEC_PAINTED_ART')&&!views.includes('svg-fallback'),'flag and icon fallback gone');
+  for(const f of ['egy-standalone.jpg','egy-twin-house.jpg','egy-townhouse.jpg','egy-balcony-flat.jpg','egypt-apartment.jpg','egy-family-apartment.jpg','egy-heritage-flat.jpg','egy-coastal-chalet.jpg']){
+    assert.ok(views.includes(f),f+' mapped'); assert.ok(fs.existsSync(new URL('../assets/homes/'+f,import.meta.url)),f+' exists');
+  }
+  const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
+  const ctx=lifeWith('residential'); ctx.S.year=1998; ctx.land.areaM2=400;
+  const panelFor=typeId=>{const h=renderRealEstateTabHtml(ctx.S,{reSub:'lands',propMarket:'local',landSpec:{lid:ctx.land.id,spec:{typeId,catalogueYear:1998}}});return h.slice(h.indexOf('data-panel="land-spec"'));};
+  const apt=panelFor('apartment_building'), town=panelFor('townhouse_row');
+  assert.ok(apt.includes('assets/homes/egy-balcony-flat.jpg'),'apartment art');
+  assert.ok(town.includes('assets/homes/egy-townhouse.jpg'),'townhouse art changes with type');
+  assert.ok(!apt.slice(0,600).includes('<svg'),'no old icon on spec card');
+  // land value of 1 is never printed as an estimate
+  ctx.land.valueLocal=1; ctx.land.nativeValue=1; ctx.land.catalogId='outside-the-game';
+  const h=renderRealEstateTabHtml(ctx.S,{reSub:'lands',propMarket:'local'});
+  assert.ok(h.includes('Land value not recorded for this deed.')); assert.ok(!/Land Value:/.test(h));
+  // launch year guard in the purchase function itself
+  const S2=createNewLifeState({seed:3,country:'egy',birthYear:1963,gender:'m'});ensureExtendedState(S2);
+  S2.country='egy';S2.year=1998;S2.player.age=35;S2.money.cash=9e11;S2.housing.lands=[];
+  const cash=S2.money.cash, r=purchaseLandPlot(S2,'land_smouha_alex');
+  assert.equal(r.ok,false); assert.match(r.msg,/not on sale until 2017/);
+  assert.equal(S2.money.cash,cash); assert.equal(S2.housing.lands.length,0);
 }
-console.log('plot spec painted art flag ok');
+console.log('plot spec painted art per type ok');
 { // refused spec renders: refusal + numbers only, no price, no button, no rooms/parking lines
   const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
   const ctx=lifeWith('residential'); assert.ok(ctx,'residential plot');

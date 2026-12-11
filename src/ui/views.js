@@ -5009,19 +5009,18 @@ function renderCompoundsSubtabHtml(S, uiState) {
 
 /* v531 — the spec screen for a custom build, one screen before ground is broken (or on a build already under way). Every
    figure is landBuildQuote, the same call the ledger and the settlement use. */
-/* Step zero, behind a flag: painted art the game already ships, chosen from the
-   type and style on the spec record. Only the standalone villa has an asset
-   mapped; every other type, and any style with no asset, keeps the drawn SVG.
-   Switch off with uiState.plotSpecPaintedArt = false, no revert needed. */
-export const PLOT_SPEC_PAINTED_ART = true;
-const PLOT_SPEC_ART_STYLE = { detached_villa: { neo_islamic: 'egy_mashrabiya_house' } };
+/* Painted art per picked building type, from assets/homes. Chosen by type
+   only, so the same type looks the same everywhere; no drawn-icon fallback. */
+const PLOT_SPEC_ART = {
+  detached_villa: 'egy-standalone.jpg', twin_house: 'egy-twin-house.jpg',
+  townhouse_row: 'egy-townhouse.jpg', apartment_building: 'egy-balcony-flat.jpg',
+  residential_tower: 'egypt-apartment.jpg', office_building: 'egy-family-apartment.jpg',
+  mixed_use_building: 'egy-heritage-flat.jpg', chalet: 'egy-coastal-chalet.jpg',
+};
 function plotSpecArtHtml(S, uiState, spec, t) {
-  const painted = PLOT_SPEC_PAINTED_ART && uiState.plotSpecPaintedArt !== false && S.country === 'egy'
-    ? (PLOT_SPEC_ART_STYLE[spec.typeId] || {})[spec.styleId] || (spec.typeId === 'detached_villa' ? 'egy_standalone' : null)
-    : null;
-  return painted
-    ? renderHomeTypeArt(t.shape, S.country, 96, painted)
-    : renderHomeTypeArt(t.shape, 'svg-fallback', 96, null);
+  const art = spec.typeId === 'detached_villa' && spec.styleId === 'neo_islamic'
+    ? 'egy-mashrabiya-house.jpg' : PLOT_SPEC_ART[spec.typeId] || PLOT_SPEC_ART.apartment_building;
+  return `<img decoding="async" class="home-art-egy" src="assets/homes/${art}" alt="${esc(t.label)}" width="96" height="96" style="object-fit:contain;flex-shrink:0;border-radius:8px">`;
 }
 function landSpecScreenHtml(S, uiState, lnd) {
   const ls = uiState.landSpec; if (!ls || ls.lid !== lnd.id) return '';
@@ -5134,7 +5133,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
               <div>
                 <strong>${esc(lnd.name)}</strong>
-                <div class="muted">Land Value: <strong class="figs">${esc(formatMoney(landValueNow(S, lnd), S.country))}</strong>${landPriceIsEstimate(lnd, S.year) ? ' <span class="muted">(estimate)</span>' : ''}</div>
+                ${landValueNow(S, lnd) > 1 ? `<div class="muted">Land Value: <strong class="figs">${esc(formatMoney(landValueNow(S, lnd), S.country))}</strong>${landPriceIsEstimate(lnd, S.year) ? ' <span class="muted">(estimate)</span>' : ''}</div>` : `<div class="muted">Land value not recorded for this deed.</div>`}
               </div>
               ${lnd.plotHistory||lnd.permit ? (()=>{const h=plotHistoryQuote(S,lnd,null);const btn=(r,l)=>`<button class="btn btn-sm" data-action="plot-history" data-lid="${lnd.id}" data-route="${r}">${l}</button>`;return `<div class="muted" style="margin:4px 0">${h.oldBuilding&&!h.oldBuilding.demolished?`Old building ${h.oldBuilding.areaM2} m², ${h.oldBuilding.floors} floors, built ${h.oldBuilding.builtYear}. Pulling it down costs ${esc(formatMoney(h.demolition.netPlayer,S.country))} after selling ${esc(formatMoney(h.demolition.salvagePlayer,S.country))} of steel, doors and rubble, and takes ${h.demolition.months} ${h.demolition.months===1?'month':'months'} to clear.`:''}${h.tenant&&!h.tenant.resolved?` A tenant on an old-law tenancy pays ${esc(formatMoney(Math.round(h.tenant.frozenRentMonthlyNative),S.country))} a month, frozen since ${h.tenant.sinceYear}, and has the right to stay.`:''}${h.tenant?.resolved==='court_pending'?` The tenant eviction is in court, ${h.tenant.courtMonthsLeft} ${h.tenant.courtMonthsLeft===1?'month':'months'} left.`:''}${lnd.clearingMonths?` Clearing the plot, ${lnd.clearingMonths} ${lnd.clearingMonths===1?'month':'months'} left.`:''}${lnd.permit?` Building permit: ${esc({pending:'waiting for an answer',granted:'granted',refused:'refused',without:'none, building without one'}[lnd.permit.state]||lnd.permit.state)}${lnd.permit.monthsLeft?`, ${lnd.permit.monthsLeft} ${lnd.permit.monthsLeft===1?'month':'months'} left`:''}.`:''}</div><div class="ui-cluster">${h.tenant&&!h.tenant.resolved?btn('buy_out','Buy tenant out')+btn('offer_flat','Offer a flat')+btn('court','Court eviction')+btn('wait','Leave tenant'):''}${h.oldBuilding&&!h.oldBuilding.demolished?btn('demolish','Demolish old building'):''}${!lnd.permit||lnd.permit.state==='refused'?btn('permit_apply','Apply for permit')+btn('permit_facilitate','Facilitate permit')+btn('permit_without','Build without permit'):''}</div>`;})() : ''}
               ${lnd.buildProject ? `
