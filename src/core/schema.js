@@ -374,6 +374,7 @@ export function createNewLifeState(opts = {}) {
 
     medical: {
       conditions: [],       // { id, label, severity, sinceYear, managed, annualHealthHit, annualHappinessHit, deathRiskPerYear }
+      prescriptions: [],    // { id, medId, label, conditionIds, conditionLabels, issuedPeriod, expiryPeriod, status: active|lapsed, lapsedPeriod, prescriber }
       fertilityScore: 82,
       healthInsurance: false
     },
@@ -2407,6 +2408,9 @@ function ensureExtendedStateInner(S, opts) {
   if (S.medical.agingDebt === undefined) S.medical.agingDebt = 0;
   if (!S.medical.agingCooldowns) S.medical.agingCooldowns = {};
   if (!Array.isArray(S.medical.cancerHistory)) S.medical.cancerHistory = [];
+  /* Prescription records: an older save has none; healthDirectorEngine
+     backfills them from servicePeriods when the desk or the turn asks. */
+  if (!Array.isArray(S.medical.prescriptions)) S.medical.prescriptions = [];
   if (S.gamiya === undefined) S.gamiya = null;
   if (!S.syndicate) S.syndicate = { registered: false, name: null, joinedYear: null };
   if (!S.postgrad) S.postgrad = { active: null, completed: [] };

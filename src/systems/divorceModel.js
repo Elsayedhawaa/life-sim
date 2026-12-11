@@ -1,13 +1,18 @@
 import{maritalCompanyValue,companyMaritalShare}from'./companyMarital.js';
-/* Simplified game settlement, not any country's family law. */
+/* Asset split is a simplified game settlement. Child support comes from
+   the per-country table in data/childSupportTables.js, labelled there as
+   sourced (published rates) or modelled from local salary/rent data. */
 import {nextId,recordJournal,walletMove,moveBalance,getCoupleForSpouse} from '../core/schema.js';
 import {getCountry,formatMoney} from '../data/countries.js';
 import {eraLocalCost,convertCurrency} from '../data/economy.js';
+import {childSupportQuote,supportEligible,supportDurationText} from '../data/childSupportTables.js';
 export function recordMarriageAssets(S,couple){
   couple.assetBaseline={year:S.year,country:S.country,liquid:S.money.cash+S.money.savings,
     propertyIds:(S.housing.properties||[]).map(p=>p.id),carIds:(S.cars||[]).map(p=>p.id),investments:(S.investments||[]).map(i=>({assetId:i.assetId,valueLocal:i.valueLocal||0})),businesses:(S.career.businesses||[]).map(b=>({id:b.id,equityOwned:b.equityOwned??100,netValue:maritalCompanyValue(b),currency:b.figuresCurrency||b.country||S.country})),pensionPot:S.career.market?.pension?.pot||0};
 }
-export function divorceChildren(S,spouseId){return(S.relations.childIds||[]).map(id=>S.people[id]).filter(ch=>ch?.alive&&ch.age<18&&(!(ch.parentIds||[]).length||ch.parentIds.includes(spouseId)));}
+/* Children a support order can cover: the order country's table decides
+   (UK past 16 only in qualifying education on the record), not a flat 18. */
+export function divorceChildren(S,spouseId){return(S.relations.childIds||[]).map(id=>S.people[id]).filter(ch=>{try{return supportEligible(S.country,ch,{year:S.year,month:S.month});}catch{return !!ch?.alive&&ch.age<18;}}).filter(ch=>!(ch.parentIds||[]).length||ch.parentIds.includes(spouseId));}
 function payCost(S,amount,label){
   const pull=Math.min(Math.max(0,amount-S.money.cash),Math.max(0,S.money.savings));
   if(pull){moveBalance(S,'savings',-pull,label,'bank');walletMove(S,pull,label,'bank');}
@@ -61,19 +66,20 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
   const playerIncome=Math.max(0,S.career.job?.monthlyGross||S.career.monthlyPension||0);
   const spouseIncome=Math.max(0,convertCurrency(spouse.career?.monthlyIncomeNative||0,spouse.residenceCountry||S.country,S.country,S.year));
   const payer=result==='player'?'spouse':result==='spouse'?'player':playerIncome>=spouseIncome?'player':'spouse';
-  const monthly=children.length?Math.round((payer==='player'?playerIncome:spouseIncome)*Math.min(.4,(result==='shared'?.10:.20)+Math.max(0,children.length-1)*.05)):0;
-  const order={id:nextId(S,'divorce'),spouseId:spouse.id,year:S.year,month:S.month,country:S.country,legalFees:fee,spouseAward,soldAssets:sold,keptAssets:kept,financialTransfers,assetMode,custody:result,childIds:children.map(c=>c.id),payer,monthlySupport:monthly,arrears:0,contested,baselineKnown:!!baseline};
+  const support=childSupportQuote({country:S.country,year:S.year,children:children.length,custody:result,payerIncome:payer==='player'?playerIncome:spouseIncome,recipientIncome:payer==='player'?spouseIncome:playerIncome});
+  const monthly=support.monthly;
+  const order={id:nextId(S,'divorce'),spouseId:spouse.id,year:S.year,month:S.month,country:S.country,legalFees:fee,spouseAward,soldAssets:sold,keptAssets:kept,financialTransfers,assetMode,custody:result,childIds:children.map(c=>c.id),payer,monthlySupport:monthly,arrears:0,contested,baselineKnown:!!baseline,supportBasis:support.basis,supportLaw:support.law,supportLabel:support.label,supportSource:support.source,supportDerivation:support.derivation,supportAgeLimit:support.ageLimit,supportEducationExtensionToAge:support.educationExtensionToAge,supportTier:support.tier,supportBasisLabel:support.basisLabel};
   S.marriage.divorceOrders.push(order);
   for(const ch of children){ch.custody={orderId:order.id,arrangement:result,otherParentId:spouse.id,playerNightsPer14:result==='shared'?7:result==='player'?11:3};ch.householdWith=result==='spouse'?spouse.id:'player';}
   spouse.householdWith=spouse.id;spouse.maritalStatus='divorced';spouse.spouseIds=(spouse.spouseIds||[]).filter(id=>id!=='player');spouse.role='ex_spouse';spouse.relationLabel='Ex-spouse';
-  recordJournal(S,`Divorce settled: ${sold.length} marital properties/cars sold, ${kept.length} kept through buyout; debts remain with kept titles; ${formatMoney(spouseAward,S.country)} awarded to ${spouse.firstName}. Legal fees ${formatMoney(fee,S.country)}. Custody ${result}; ${formatMoney(monthly,S.country)}/month child support from ${payer}. ${baseline?'Premarital assets are protected.':'Legacy marriage has no premarital inventory: existing properties/cars treated as shared.'} Not local family law; no automatic fault penalty for infidelity.`,'family');
+  recordJournal(S,`Divorce settled: ${sold.length} marital properties/cars sold, ${kept.length} kept through buyout; debts remain with kept titles; ${formatMoney(spouseAward,S.country)} awarded to ${spouse.firstName}. Legal fees ${formatMoney(fee,S.country)}. Custody ${result}; ${formatMoney(monthly,S.country)}/month child support from ${payer} under ${support.basisLabel}, ${supportDurationText(support)}. ${baseline?'Premarital assets are protected.':'Legacy marriage has no premarital inventory: existing properties/cars treated as shared.'} No automatic fault penalty for infidelity.`,'family');
   return order;
 }
 export function settleChildSupportMonth(S,available){
   completeSupportReviews(S);
   let outgoing=0,incoming=0;
   for(const order of S.marriage.divorceOrders||[]){
-    const alive=order.childIds.filter(id=>S.people[id]?.alive&&S.people[id].age<18);
+    const alive=order.childIds.filter(id=>{try{return supportEligible(order.country,S.people[id],{year:S.year,month:S.month});}catch{return S.people[id]?.alive&&S.people[id].age<(order.supportAgeLimit??18);}});
     order.active=alive.length>0;
     if(!alive.length&&!(order.arrears>0))continue;
     const amount=Math.round(convertCurrency(order.monthlySupport*alive.length/order.childIds.length,order.country,S.country,S.year));
@@ -96,10 +102,10 @@ export function settleChildSupportMonth(S,available){
 
 /* Review is requested, not an automatic self-declared income cut. Pending
    review leaves the current obligation and arrears intact until next month.
-   Process reference: https://acf.gov/css/parents . Formula remains game-only. */
+   The new amount is re-quoted from the order country's support table. */
 export function requestSupportReview(S,orderId){
  const o=(S.marriage.divorceOrders||[]).find(x=>x.id===orderId);
- if(!o||!o.childIds.some(id=>S.people[id]?.alive&&S.people[id].age<18))return{ok:false,msg:'No active minor-child support order.'};
+ if(!o||!o.childIds.some(id=>{try{return supportEligible(o.country,S.people[id],{year:S.year,month:S.month});}catch{return S.people[id]?.alive&&S.people[id].age<(o.supportAgeLimit??18);}}))return{ok:false,msg:'No active minor-child support order.'};
  if(o.reviewPending)return{ok:false,msg:'A support review is already pending.'};
  const now=S.year*12+S.month;if(o.lastReviewAt!=null&&now-o.lastReviewAt<6)return{ok:false,msg:'Another review is allowed after six months.'};
  o.reviewPending={filedAt:now,dueAt:now+1};recordJournal(S,'Requested support review. Existing monthly support and arrears remain due while current income and parenting arrangements are reviewed. Review takes one month; this is not a local court timetable.','family');return{ok:true,msg:'Support review filed. Current order stays due pending review.'};
@@ -107,16 +113,16 @@ export function requestSupportReview(S,orderId){
 export function completeSupportReviews(S){
  const now=S.year*12+S.month;
  for(const o of S.marriage.divorceOrders||[]){if(!o.reviewPending||now<o.reviewPending.dueAt)continue;
-  const count=o.childIds.filter(id=>S.people[id]?.alive&&S.people[id].age<18).length;
+  const count=o.childIds.filter(id=>{try{return supportEligible(o.country,S.people[id],{year:S.year,month:S.month});}catch{return S.people[id]?.alive&&S.people[id].age<(o.supportAgeLimit??18);}}).length;
   const player=Math.max(0,S.career.retired?S.career.monthlyPension||0:S.career.job?.monthlyGross||0);
   const ex=S.people[o.spouseId];const exIncome=Math.max(0,convertCurrency(Number(ex?.career?.monthlyIncomeNative)||0,ex?.residenceCountry||S.country,S.country,S.year));
   const payer=o.custody==='player'?'spouse':o.custody==='spouse'?'player':player>=exIncome?'player':'spouse';
   if(payer!==o.payer&&o.arrears>0){o.reviewPending=null;o.lastReviewAt=now;recordJournal(S,'Support review requires a separate arrears settlement before changing payer here. Existing arrears and order preserved.','family');continue;}
-  const income=payer==='player'?player:exIncome;const rate=Math.min(.4,(o.custody==='shared'?.1:.2)+Math.max(0,count-1)*.05);
-  const monthly=count?Math.round(convertCurrency(income*rate,S.country,o.country,S.year)):0;
+  const quote=childSupportQuote({country:o.country,year:S.year,children:count,custody:o.custody,payerIncome:convertCurrency(payer==='player'?player:exIncome,S.country,o.country,S.year),recipientIncome:convertCurrency(payer==='player'?exIncome:player,S.country,o.country,S.year)});
+  const monthly=quote.monthly;o.supportBasis=quote.basis;o.supportLaw=quote.law;o.supportLabel=quote.label;o.supportSource=quote.source;o.supportDerivation=quote.derivation;o.supportAgeLimit=quote.ageLimit;o.supportEducationExtensionToAge=quote.educationExtensionToAge;o.supportTier=quote.tier;o.supportBasisLabel=quote.basisLabel;
   const old=o.monthlySupport;o.monthlySupport=monthly*(o.childIds.length/Math.max(1,count));o.payer=payer;o.lastReviewAt=now;o.reviewPending=null;
   o.reviews??=[];o.reviews.push({at:now,oldMonthly:old,newMonthly:o.monthlySupport,arrearsPreserved:o.arrears||0});
-  recordJournal(S,`Support review completed: prospective order ${formatMoney(monthly,o.country)}/month from ${payer}. Prior arrears are unchanged. This simplified income-percentage calculation is not a state guideline.`,'family');
+  recordJournal(S,`Support review completed: prospective order ${formatMoney(monthly,o.country)}/month from ${payer}. Prior arrears are unchanged. Basis: ${quote.basisLabel}.`,'family');
  }
 }
 
