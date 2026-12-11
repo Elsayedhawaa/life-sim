@@ -411,7 +411,7 @@ export function renderSocialConstellationSvg(S, opts = {}) {
   ];
 
   const innerIds = [...(S.relations.spouseIds || []), ...(S.relations.partnerId ? [S.relations.partnerId] : []), ...(S.relations.childIds || [])];
-  const midIds = [S.relations.fatherId, S.relations.motherId, ...(S.relations.siblingIds || [])].filter(Boolean);
+  const midIds = [S.relations.fatherId, S.relations.motherId, ...(S.relations.siblingIds || []), ...(S.relations.extendedKinIds || [])].filter(Boolean);
   const outerIds = [...(S.relations.friendIds || []), ...(S.relations.bossId ? [S.relations.bossId] : []), ...(S.relations.inLawIds || [])];
 
   const turnSpin = ((S.turn || 0) % 24) * 0.04; // Subtle living orbital drift as months advance!

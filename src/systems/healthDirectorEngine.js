@@ -655,7 +655,8 @@ export function continueAsChild(S, childId) {
   nextS.seq=(Number(S.seq)||0)+(Number(nextS.seq)||0)+100;
   nextS.player.parentIds=(child.parentIds?.length?child.parentIds:['player',...((S.relations.spouseIds||[]).length===1?S.relations.spouseIds:[])]).map(remap);
   people.player=nextS.player;nextS.people=people;
-  nextS.relations={fatherId:null,motherId:null,siblingIds:[],partnerId:null,spouseIds:[],exSpouseIds:[],widowedSpouseIds:[],childIds:[],friendIds:[],colleagueIds:[],bossId:null,inLawIds:[]};
+  nextS.relations={fatherId:null,motherId:null,siblingIds:[],partnerId:null,spouseIds:[],exSpouseIds:[],widowedSpouseIds:[],childIds:[],friendIds:[],colleagueIds:[],bossId:null,inLawIds:[],extendedKinIds:[]};
+  for(const oldId of S.relations.extendedKinIds||[]){const p=people[remap(oldId)];if(p&&p.role==='uncle'){p.role='great_uncle';p.relationLabel='Great-uncle';}}
   function kin(id,role,label){const p=people[id];if(p){p.role=role;p.relationLabel=label;}}
   for(const id of nextS.player.parentIds){const p=people[id];if(!p)continue;const key=p.gender==='f'?'motherId':'fatherId';nextS.relations[key]=id;kin(id,p.gender==='f'?'mother':'father',p.gender==='f'?'Mother':'Father');}
   for(const id of S.relations.childIds||[]){if(id===childId)continue;const key=remap(id),p=people[key];if(!p)continue;nextS.relations.siblingIds.push(key);kin(key,'sibling',p.gender==='f'?'Sister':'Brother');}

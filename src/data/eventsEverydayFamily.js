@@ -67,25 +67,38 @@ function money(st, base2026) { return formatMoney(cost(st, base2026), st.country
 
 /* The shop uncle is a real person record, created once and reused on every
    rebuild/restore, so the name in the scene is a man in state — never a
-   fresh generated name each build. He is not in relations: the People tab
-   lists the circle, and he enters it only through this stake. */
+   fresh generated name each build. He stands in relations.extendedKinIds,
+   so the People tab lists him with his age, relationship and memories
+   like any other kin. A dead uncle is returned as he is: no second uncle
+   spawns to pitch again, and the contradiction guard keeps a scene that
+   names a living uncle out. A pre-record stake (firstName only) gives
+   the created man that recorded name, not a new one. */
 function shopUnclePerson(S) {
-  const recordedId = S.extendedKin?.shopUncle?.personId;
-  const existing = (recordedId && S.people?.[recordedId]?.alive ? S.people[recordedId] : null)
-    || Object.values(S.people || {}).find((x) => x && x.alive && x.role === 'uncle');
-  if (existing) return existing;
+  const recorded = S.extendedKin?.shopUncle;
+  const existing = (recorded?.personId && S.people?.[recorded.personId])
+    || Object.values(S.people || {}).find((x) => x && x.role === 'uncle')
+    || null;
+  const listHim = (u) => {
+    S.relations ??= {};
+    if (!Array.isArray(S.relations.extendedKinIds)) S.relations.extendedKinIds = [];
+    if (!S.relations.extendedKinIds.includes(u.id)) S.relations.extendedKinIds.push(u.id);
+    if (u.relationLabel === 'Your uncle') u.relationLabel = 'Uncle';
+    return u;
+  };
+  if (existing) return listHim(existing);
   const parent = S.people?.[S.relations?.fatherId] || S.people?.[S.relations?.motherId];
   const uncle = createPerson(S, {
     gender: 'm',
+    firstName: recorded?.firstName || undefined,
     age: Math.min(85, (S.player?.age || 30) + randInt(S, 12, 28)),
     role: 'uncle',
-    relationLabel: 'Your uncle',
+    relationLabel: 'Uncle',
     familyName: parent?.familyName || S.player?.familyName || undefined,
     residenceCountry: S.country,
     city: S.city,
   });
   S.people[uncle.id] = uncle;
-  return uncle;
+  return listHim(uncle);
 }
 
 export const EVENTS_EVERYDAY_FAMILY = [
@@ -3226,7 +3239,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
     category: 'family',
     gates: { minAge: 25, afterEvent: 'ev_family_uncle_investment', afterChoices: [0], afterEventMinTurns: 12 },
     build: (S, ctx) => {
-      const uncleName = S.people?.[S.extendedKin?.shopUncle?.personId]?.firstName || S.extendedKin?.shopUncle?.firstName || null;
+      const uncle = S.people?.[S.extendedKin?.shopUncle?.personId] || null;
+      const uncleName = uncle?.firstName || S.extendedKin?.shopUncle?.firstName || null;
       const him = uncleName ? `your uncle ${uncleName}` : 'your uncle';
       const o = S.eventOutcomes?.['ev_family_uncle_investment'];
       /* afterChoices [0] guarantees the record; the max(1) guard only
@@ -3285,7 +3299,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
     category: 'family',
     gates: { minAge: 25, afterEvent: 'ev_family_uncle_investment_l2', afterChoices: [1], afterEventMinTurns: 12 },
     build: (S, ctx) => {
-      const uncleName = S.people?.[S.extendedKin?.shopUncle?.personId]?.firstName || S.extendedKin?.shopUncle?.firstName || null;
+      const uncle = S.people?.[S.extendedKin?.shopUncle?.personId] || null;
+      const uncleName = uncle?.firstName || S.extendedKin?.shopUncle?.firstName || null;
       const him = uncleName ? `your uncle ${uncleName}` : 'your uncle';
       const o = S.eventOutcomes?.['ev_family_uncle_investment'];
       const amount = Math.max(1, Math.round(-(o?.cashDelta || 0)));

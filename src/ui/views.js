@@ -2080,6 +2080,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
     S.relations.fatherId,
     S.relations.motherId,
     ...S.relations.siblingIds,
+    ...(S.relations.extendedKinIds || []),
     ...S.relations.friendIds,
     ...(S.relations.colleagueIds||[]),
     ...(S.relations.bossId ? [S.relations.bossId] : []),
