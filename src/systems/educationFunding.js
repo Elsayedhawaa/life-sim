@@ -6,6 +6,7 @@ import {formatMoney,COUNTRY_IDS} from '../data/countries.js';
 import {getUniversitiesFor} from '../data/institutions.js';
 import {hasFortune,fortuneEducationRoom,fortuneChargeEducation} from './familyFortune.js';
 import {narrativeLoanQuote} from './narrativeLoans.js';
+import {SCHOOL_INTAKE_MONTH,nextIntake,schoolPlaceOpensNow} from './schoolCalendar.js';
 
 /* The university record's own country. A legacy record missing it is
    resolved from its university id in the catalogue — never assumed to be
@@ -155,15 +156,22 @@ export function settleChildCourses(S){
 export function childSchoolQuote(S,childId,tier='standard'){
  const ch=S.people[childId];if(!ch?.alive||!S.relations.childIds.includes(childId)||ch.age<6||ch.age>=18||!['standard','international'].includes(tier))return null;
  const country=ch.residenceCountry||S.country,annual=Math.round(convertCurrency(tier==='international'?9000:2400,'usa',country,S.year));
- return{childId,tier,country,annual,cost:Math.round(convertCurrency(annual,country,S.country,S.year)),from:S.year*12+S.month,until:S.year*12+S.month+12};
+ /* The year runs from the intake, not from the month the place is arranged: a place secured in
+    July covers the September-to-August year that follows it. */
+ const intake=nextIntake(S),start=intake.year*12+SCHOOL_INTAKE_MONTH;
+ return{childId,tier,country,annual,cost:Math.round(convertCurrency(annual,country,S.country,S.year)),from:start,until:start+12,intakeMonth:intake.monthName,intakeYear:intake.year};
 }
 export function enrollChildSchoolYear(S,childId,tier='standard'){
  const q=childSchoolQuote(S,childId,tier);if(!q)return{ok:false,msg:'School years cover living children aged6-17.'};const ch=S.people[childId];
+ /* THE INTAKE GATE (Muse's agenda item 5): a school place is arranged for the intake, in the
+    intake month and the two months before it, and nowhere else in the year. A player who tries
+    mid-term is told the date to come back rather than refused without a reason. */
+ if(!schoolPlaceOpensNow(S)){const n=nextIntake(S);return{ok:false,msg:'School places are arranged for the '+n.monthName+' intake, and the next one is '+n.monthsUntil+' months away. A child joins at the intake, not mid-term.'};}
  if(ch.schoolEnrollment?.until>q.from)return{ok:false,msg:'This school year is already paid; no extra charge.'};
  if(S.money.cash<q.cost)return{ok:false,msg:'Not enough cash for the prepaid school year.'};
  walletMove(S,-q.cost,'Prepaid '+tier+' school year for '+ch.firstName,'education');
  ch.schoolEnrollment={...q,paidLocal:q.cost,paymentCountry:S.country,status:'prepaid',label:tier==='international'?'International school':'Local school'};
  ch.schoolHistory??=[];ch.schoolHistory.push({...ch.schoolEnrollment});
- recordJournal(S,'Prepaid12months at '+ch.schoolEnrollment.label+' for '+ch.firstName+'. No employer subsidy or automatic renewal.','family');
+ recordJournal(S,'Prepaid 12 months at '+ch.schoolEnrollment.label+' for '+ch.firstName+' from the '+q.intakeMonth+' '+q.intakeYear+' intake. No employer subsidy or automatic renewal.','family');
  return{ok:true,msg:'School year prepaid.'};
 }
