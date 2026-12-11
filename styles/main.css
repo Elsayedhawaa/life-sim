@@ -1999,6 +1999,10 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .shop-empty strong{font-size:.86rem;color:#3f362c;font-weight:600}
 .shop-empty span{font-size:.78rem;color:#6b6053}
 .shop-category.is-empty{opacity:.55}
+/* Catalogue sections: one summary line to scan, tap to expand. Full width
+   and a 44px tap target so it works at phone width. */
+.catalogue-group{border-top:1px solid var(--line-soft);max-width:100%}
+.catalogue-group>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:.9rem;padding:10px 2px;overflow-wrap:anywhere}
 .shop-product{border:1px solid #ded8cb;border-radius:16px;padding:16px;margin:14px 0;background:linear-gradient(145deg,#fff 50%,#fbf8f0)}
 .shop-product-head{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:14px}
 .shop-item-art{height:100px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:#e8edf0;color:#344e66}

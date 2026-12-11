@@ -7070,6 +7070,51 @@ function renderShoppingMallSubtabHtml(S, uiState) {
   });
   const bnpl = BNPL_PROVIDERS[S.country] || BNPL_PROVIDERS.default;
 
+  /* Catalogue grouping: a player scans, not scrolls hundreds of rows. The
+     full filtered list stays on the page (the header count and the cards
+     are one list), folded into sections by category, cheapest first inside
+     each, 24 to a section. New-this-year rows form the first section.
+     Only the first section is open;
+     the rest expand from their summary, which names the count and the
+     price range inside. A short list (a search, the new filter) is not
+     folded at all. Prices and rows are untouched: this only orders and
+     folds what the filter already chose. */
+  const shopPrice = new Map(filtered.map(it => [it, shopItemPriceLocal(S, it)]));
+  const shopCatRank = new Map();
+  for (const it of filtered) {
+    const r = shopCatRank.get(it.category) || { lo: Infinity };
+    if (!shopLaunchedIn(it, S.year)) r.lo = Math.min(r.lo, shopPrice.get(it));
+    shopCatRank.set(it.category, r);
+  }
+  filtered.sort((a, b) => {
+    const ra = shopCatRank.get(a.category), rb = shopCatRank.get(b.category);
+    return ((shopLaunchedIn(b, S.year) ? 1 : 0) - (shopLaunchedIn(a, S.year) ? 1 : 0))
+      || (ra.lo - rb.lo) || String(a.category).localeCompare(String(b.category))
+      || (shopPrice.get(a) - shopPrice.get(b));
+  });
+  const shopGroups = [];
+  if (filtered.length > 24) {
+    let cur = null;
+    filtered.forEach((it, idx) => {
+      const key = shopLaunchedIn(it, S.year) ? 'New this year' : shopCategoryLabel(it.category);
+      if (!cur || cur.label !== key || cur.count >= 24) {
+        cur = { label: key, start: idx, count: 0, lo: Infinity, hi: -Infinity };
+        shopGroups.push(cur);
+      }
+      cur.count++; cur.end = idx;
+      cur.lo = Math.min(cur.lo, shopPrice.get(it));
+      cur.hi = Math.max(cur.hi, shopPrice.get(it));
+    });
+  }
+  const shopGroupHead = (idx) => {
+    const g = shopGroups.find(x => x.start === idx);
+    if (!g) return '';
+    const range = g.lo === g.hi ? esc(formatMoney(g.lo, S.country))
+      : `${esc(formatMoney(g.lo, S.country))}–${esc(formatMoney(g.hi, S.country))}`;
+    return `<details class="catalogue-group" data-catalogue-group="shop"${idx === 0 ? ' open' : ''}><summary>${esc(g.label)} · ${g.count} items · ${range}</summary>`;
+  };
+  const shopGroupFoot = (idx) => shopGroups.some(x => x.end === idx) ? '</details>' : '';
+
   return `
     <div class="card card-elevated">
       <div class="section-head">
@@ -7146,7 +7191,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         const ownedSameCat = (S.inventory || []).find(inv => inv.category === it.category);
         const nextOther = filtered.find((f, j) => j !== idx && f.id !== it.id);
         const withRef = ownedSameCat ? `inv:${ownedSameCat.id}` : (nextOther ? nextOther.id : '');
-        return `
+        return `${shopGroupHead(idx)}
           <article class="shop-product" data-shop-item="${esc(it.id)}">
             <div class="shop-product-head"><div class="shop-item-art shop-tone-${esc(it.category)}">${shopCategoryIcon(it.category,62)}</div><div><div class="shop-brand">${esc(it.brand)} · ${esc(shopCategoryLabel(it.category))}</div><h3>${esc(it.name)}</h3><div class="shop-price">${esc(formatMoney(pLocal,S.country))}</div>${it.appreciates?'<span class="shop-collectible">Collectible</span>':''}${shopLaunchedIn(it,S.year)?'<span class="shop-era">New this year</span>':''}${S.year===it.yearTo?'<span class="shop-era shop-era-final">Final year · clearance</span>':''}</div></div>
             <div class="shop-primary-actions"><button class="btn btn-primary" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" ${affordCash?'':'disabled'}>Buy · ${esc(formatMoney(pLocal,S.country))}</button><button class="btn shop-save" data-action="save-shop-item" data-id="${it.id}" ${wished?'disabled':''}>${wished?'✓ Saved':'♡ Save'}</button></div>
@@ -7157,7 +7202,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
               <button class="btn btn-sm" data-action="shop-finance" data-sub="banks">Bank loan</button><span class="muted">Apply in Finance, then buy with cash.</span>
               ${S.year>=bnpl.availableFrom?`<div>${esc(bnpl.name.split(' ')[0])} · ${bnpl.months} payments · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)/bnpl.months),S.country))} now · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)),S.country))} total <button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="bnpl">Use installments</button></div>`:''}
               <button class="btn btn-sm" data-action="compare-shop-item" data-id="${it.id}" ${withRef?`data-with="${withRef}"`:''}>Compare</button><button class="btn btn-sm" data-action="ask-shop-item" data-id="${it.id}">Item details</button></div></details>
-          </article>
+          </article>${shopGroupFoot(idx)}
         `;
       }).join('')}
     </div>
@@ -7227,6 +7272,46 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
     north_america: 'north_america_skyline_ink.jpg', south_america: 'tropical_island_ink.jpg',
     oceania: 'tropical_island_ink.jpg', africa: 'safari_savanna_ink.jpg'
   };
+  /* Catalogue grouping, as in the shop: every destination stays on the
+     page, folded into sections. Home first, then each region cheapest
+     first, 20 to a section, only the first open. The summary names the
+     count and the cheapest trip inside. A short list is not folded. */
+  const REGION_WORDS = { mena: 'Middle East and North Africa', europe: 'Europe', asia: 'Asia',
+    north_america: 'North America', south_america: 'South America', oceania: 'Oceania',
+    africa: 'Africa', americas: 'Americas' };
+  const tripGroupOf = (v) => vacationFor(S, v).country === S.country ? 'home' : (v.region || 'elsewhere');
+  const tripPrice = new Map(leisure.map(v => [v, tripCostLocal(S, v)]));
+  const tripRank = new Map();
+  for (const v of leisure) {
+    const k = tripGroupOf(v);
+    const r = tripRank.get(k) || { home: k === 'home' ? 0 : 1, lo: Infinity };
+    r.lo = Math.min(r.lo, tripPrice.get(v));
+    tripRank.set(k, r);
+  }
+  leisure.sort((a, b) => {
+    const ra = tripRank.get(tripGroupOf(a)), rb = tripRank.get(tripGroupOf(b));
+    return (ra.home - rb.home) || (ra.lo - rb.lo) || (tripPrice.get(a) - tripPrice.get(b));
+  });
+  const tripGroups = [];
+  if (leisure.length > 20) {
+    let cur = null;
+    leisure.forEach((v, idx) => {
+      const k = tripGroupOf(v);
+      if (!cur || cur.key !== k || cur.count >= 20) {
+        cur = { key: k, start: idx, count: 0, lo: Infinity };
+        tripGroups.push(cur);
+      }
+      cur.count++; cur.end = idx;
+      cur.lo = Math.min(cur.lo, tripPrice.get(v));
+    });
+  }
+  const tripGroupHead = (idx) => {
+    const g = tripGroups.find(x => x.start === idx);
+    if (!g) return '';
+    const label = g.key === 'home' ? 'At home' : (REGION_WORDS[g.key] || 'Elsewhere');
+    return `<details class="catalogue-group" data-catalogue-group="travel"${idx === 0 ? ' open' : ''}><summary>${esc(label)} · ${g.count} destinations · from ${esc(formatMoney(g.lo, S.country))}</summary>`;
+  };
+  const tripGroupFoot = (idx) => tripGroups.some(x => x.end === idx) ? '</details>' : '';
   const destImgFor = (v) => v.pilgrimage ? 'pilgrimage_travel.jpg'
     : (DEST_IMG_BY_ID[v.id] || DEST_IMG_BY_REGION[v.region] || 'airport_departure_terminal_ink.jpg');
   const destImgHtml = (v) => `<img decoding="async" src="assets/banners/${destImgFor(v)}"${bannerSrcsetAttr(destImgFor(v), '72px')} alt="${esc(v.name)}" loading="lazy" style="width:72px;height:54px;object-fit:cover;border-radius:8px;flex-shrink:0">`;
@@ -7315,7 +7400,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
         const afford = execution.ok;
         const planned = (S.tripPlans || []).some(p => p.destId === v.id && p.status === 'planned');
         const nextDest = leisure[(idx + 1) % leisure.length];
-        return `
+        return `${tripGroupHead(idx)}
           <div class="item-row" style="flex-wrap:wrap">
             ${destImgHtml(v)}
             <div class="item-row-main" style="flex:1;min-width:180px">
@@ -7332,7 +7417,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
               <button class="btn btn-sm" data-action="plan-trip" data-id="${v.id}" ${planned ? 'disabled' : ''}>${planned ? '✓ Planned' : 'Plan It'}</button>
               <button class="btn btn-sm" data-action="compare-trip" data-id="${v.id}" ${nextDest && nextDest.id !== v.id ? `data-with="${nextDest.id}"` : ''}>Compare</button>
             </div>
-          </div>
+          </div>${tripGroupFoot(idx)}
         `;
       }).join('')}
     </div>
