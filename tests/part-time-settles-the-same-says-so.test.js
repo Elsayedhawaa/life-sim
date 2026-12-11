@@ -5,7 +5,10 @@ import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { listAllBusinessVentures } from '../src/systems/businessEngine.js';
 import { renderLaunchScreen, launchPreviewMonth } from '../src/ui/businessScreens.js';
 
-const SENTENCE = 'Part-time settles the same month here, for 18 of your hours instead of 40, so the longer week buys nothing.';
+/* OLD SENTENCE, EDITED (11 Dec 2026, parent): "Part-time settles the same month here, for 18 of your hours instead of 40, so the
+   longer week buys nothing." It printed under the full-time row, which carried no figure, so the row read as broken beside rows
+   that all carried one. The row now prints the same figure and the note says why it is the same for a longer week. */
+const SENTENCE = 'The same month as part-time, for 40 of your hours instead of 18: the longer week buys nothing.';
 function life() {
   const S = createNewLifeState({ country: 'egy', seed: 4 });
   ensureExtendedState(S);
@@ -30,6 +33,12 @@ for (const id of ['retail_shop', 'bookstore']) {
      wrong row: where the two settle the same, part-time buys the same money for 18 of his hours instead of 40, so the row with
      nothing to gain is full-time. The sentence now replaces the full-time row and part-time stays. */
   assert.equal(ftButtons(html), 0, `${id} does not offer the longer week`);
+  /* THE ROW WITHOUT A BUTTON STILL CARRIES ITS FIGURE. Every other row on the card prices a month; a row that printed a price to
+     open and no figure read as something that had failed to render (parent, 11 Dec 2026). */
+  const ftRow = (html.match(new RegExp(`<div class="bd-way">(?:(?!</div>)[\\s\\S])*?${SENTENCE.slice(0, 10).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?</div>`, '')) || [''])[0];
+  const pricedRows = (html.match(/<div class="bd-way">[\s\S]*?<\/div>/g) || []).filter(w => /<strong/.test(w));
+  assert.equal(pricedRows.length, 2, `${id} prices both ways: the shorter week and the longer one`);
+  for (const w of pricedRows) assert.ok(/<strong[^>]*>[^<]*[\d]/.test(w), `${id} every priced row prints a figure`);
   assert.ok(ptButtons(html) >= 1, `${id} still offers part-time, the way that costs fewer of his hours`);
 }
 

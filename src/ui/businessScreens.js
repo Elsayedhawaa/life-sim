@@ -3053,14 +3053,17 @@ export function renderLaunchScreen(S, bp, uiState) {
          at phone width: measured on the live card at 390 px on 11 Dec 2026, both this sentence and the identical-settlement one
          broke the row that way, with the label stacked vertically and the sentences overlapping it. Both now print as a note
          under the row, where they wrap to the card, and the row keeps its three columns. */
+      /* OLD SENTENCE, EDITED (11 Dec 2026, parent): "Part-time settles the same month here, for 18 of your hours instead of 40,
+         so the longer week buys nothing." It sat under the full-time row, which carried no figure at all while every other row
+         on the card carried one, so the row read as something that had failed to render. The row now prints the same figure as
+         the part-time row - because the two really do settle the same month - and the note says why the figure is the same for
+         a longer week. */
       const rowNote = identicalToFull
-        ? 'Part-time settles the same month here, for 18 of your hours instead of 40, so the longer week buys nothing.'
+        ? 'The same month as part-time, for 40 of your hours instead of 18: the longer week buys nothing.'
         : (mode === 'part_time' && runBy === 'self' ? ptLine : '');
       return `<div class="bd-waywrap"><div class="bd-way">
         <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo · none of your hours` : label)}${wayOpen !== null ? `<small class="bd-open-cost" style="display:block;opacity:.8">${money(S, wayOpen, country)} to open</small>` : ''}</span>
-        ${company ? '' : (identicalToFull
-          ? `<span class="bd-fig"></span>`
-          : canRun
+        ${company ? '' : (canRun || identicalToFull
           ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}</span>`
           /* v806 - the manager row's own button says "Choose a manager", so it does not say the same thing twice; the hours
              reason is the only one that needs a sentence, because the button beside it cannot carry it. */
