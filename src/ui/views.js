@@ -5019,15 +5019,16 @@ function renderCompoundsSubtabHtml(S, uiState) {
    Year bands are the publisher's, set from reading the Egyptian pictures;
    they are not adjusted here. Each entry is [picture, firstYear, lastYear]
    in preference order. A year inside a band picks that picture; a year in
-   a gap between bands (1961-64 flats, a 1970 villa) picks the nearest
-   band, so the card is never without a picture and never shows a form
-   decades out of its time. egy-duplex.jpg gets no band: it is a cutaway
+   a gap between bands (1961-64 flats) picks the nearest band, so the card
+   is never without a picture and never shows a form decades out of its
+   time. The standalone villa's band runs back to 1960 so a 1960s villa
+   is a rendered house, not the Nubian mud-brick courtyard. egy-duplex.jpg gets no band: it is a cutaway
    of two floors with the furniture showing, not a street elevation, and
    nothing on this card can pick it. egy-townhouse.jpg was given no band,
    so the townhouse keeps it at every year. */
 const PLOT_SPEC_ART_BANDS = {
   detached_villa: [['egy-mashrabiya-house.jpg', -Infinity, 1949], ['egy-nubian-courtyard.jpg', -Infinity, 1959],
-    ['egy-pool-villa.jpg', 1990, Infinity], ['egy-modern-villa.jpg', 1990, Infinity], ['egy-standalone.jpg', 1990, Infinity]],
+    ['egy-pool-villa.jpg', 1990, Infinity], ['egy-modern-villa.jpg', 1990, Infinity], ['egy-standalone.jpg', 1960, Infinity]],
   twin_house: [['egy-nubian-courtyard.jpg', -Infinity, 1959], ['egy-twin-house.jpg', 1990, Infinity]],
   townhouse_row: [['egy-townhouse.jpg', -Infinity, Infinity]],
   apartment_building: [['egy-heritage-flat.jpg', 1900, 1960], ['egy-balcony-flat.jpg', 1965, 1995],
@@ -5043,6 +5044,11 @@ const PLOT_SPEC_ART_BANDS = {
     ['egy-chalet-beach.jpg', 1995, Infinity], ['egy-chalet-garden.jpg', 1995, Infinity]],
 };
 function plotSpecArt(spec, year) {
+  /* The style overrides the year: a player who picks neo-Islamic gets the
+     mashrabiya look whatever the game year is, because that is the thing
+     they chose. The mashrabiya band itself still ends before 1950; the
+     year decides the picture only when the style does not. */
+  if (spec.styleId === 'neo_islamic') return 'egy-mashrabiya-house.jpg';
   let bands = PLOT_SPEC_ART_BANDS[spec.typeId] || PLOT_SPEC_ART_BANDS.apartment_building;
   /* Within one band, the record chooses: a pool villa only with a pool,
      the modern villa for a Mediterranean style, the small chalet for one
