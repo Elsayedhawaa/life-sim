@@ -242,3 +242,4 @@ street-neighbours-block.test.js
 block-competitor-slice-two.test.js
 shop-regulars-slice-three.test.js
 rival-contested-share.test.js
+household-initiative.test.js

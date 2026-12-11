@@ -23,6 +23,7 @@ import { eraSalary, eraLocalCost, convertCurrency, goldPricePerGram } from '../d
    drift rules live there, so the number on the button and the number
    charged are never two different numbers. */
 import { energyCostFor, checkSocialEnergy, spendSocialEnergy, noteSocialContact, tickFriendshipDrift, driftGapMonths, quietSpan, markReconnected } from './socialEnergy.js';
+import { tickHouseholdInitiative } from './householdInitiative.js';
 /* v2.15 W5 — memories are capped at 5 per person (oldest small memory
    forgotten, defining memories never dropped); see npcMemory.js. */
 import { pruneMemories } from './npcMemory.js';
@@ -1452,6 +1453,9 @@ export function tickNpcAutonomyYearly(S) {
      drifting (warned on the card), at 12 months a notice fires with a
      real choice. Friends only; family ties are not friendships. */
   tickFriendshipDrift(S);
+  /* THE TWO PEOPLE HE SEES MOST GET A VOICE OF THEIR OWN (Muse's agenda item 4, 11 Dec 2026): one household ask a year,
+     the spouse first and the boss only if the spouse had nothing to ask. Both read the record; neither invents a want. */
+  try { tickHouseholdInitiative(S); } catch (_e) { /* a household scene must never stop the year */ }
   /* Adults 18-57 can fall ill or have accidents; see npcHealthLife.js. */
   tickNpcHealthLife(S, { die: handleNpcDeath });
 }
