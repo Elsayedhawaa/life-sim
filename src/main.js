@@ -2546,7 +2546,7 @@ if (typeof document !== 'undefined') {
     if (action === 'open-land-spec') {
       const land = S.housing.lands.find(l => l.id === btn.dataset.lid);
       const bp = land && land.buildProject;
-      const spec = bp && bp.spec ? { ...bp.spec } : bp ? { ...defaultSpec(), typeId: bp.typeId === 'building' ? 'apartment_building' : 'detached_villa', finishId: bp.finishId || 'standard', coverage: 60, floors: 2 } : { ...defaultSpec(), catalogueYear: S.year };
+      const spec = bp && bp.spec ? { ...bp.spec, catalogueYear: bp.spec.catalogueYear ?? S.year } : bp ? { ...defaultSpec(), typeId: bp.typeId === 'building' ? 'apartment_building' : 'detached_villa', finishId: bp.finishId || 'standard', coverage: 60, floors: 2, catalogueYear: S.year } : { ...defaultSpec(), catalogueYear: S.year };
       uiState.landSpec = { lid: btn.dataset.lid, spec };
       renderApp();
       return;
@@ -2558,7 +2558,7 @@ if (typeof document !== 'undefined') {
         const patch = f.startsWith('design_') ? { design: { ...(cur.design||{}), [f.slice(7)]: v } } : f === 'amenity' ? { amenities: cur.amenities?.includes(v) ? cur.amenities.filter(x=>x!==v) : [...(cur.amenities||[]), v] }
           : f.startsWith('svc_') ? { services: { ...(cur.services||{}), [f.slice(4)]: ['satellite','insulation','chute','solar','led','threePhase'].includes(f.slice(4)) ? v==='1' : v } }
           : { [f]: ['pool','lobby','doorman','armouredDoor','pitchedRoof','gateMotor','gatePedestrian'].includes(f) ? v==='1' : ['floors', 'coverage', 'bedrooms', 'bathrooms', 'units', 'flatsPerFloor', 'liftCount', 'liftCapacity', 'liftSpeed', 'toiletsPerFloor','shops','shopFrontage','shopDepth','boundaryHeight','ceiling'].includes(f) ? Number(v) : v };
-        uiState.landSpec.spec = normaliseSpec({ ...cur, fresh: !S.housing.lands.find(l=>l.id===uiState.landSpec.lid)?.buildProject, ...patch });
+        uiState.landSpec.spec = normaliseSpec({ ...cur, fresh: !S.housing.lands.find(l=>l.id===uiState.landSpec.lid)?.buildProject, ...patch }, { year: S.year });
       }
       renderApp();
       return;

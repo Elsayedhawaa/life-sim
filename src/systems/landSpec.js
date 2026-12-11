@@ -113,6 +113,9 @@ export const GATE_TYPES=[
  {id:'single_swing',label:'Single swing gate',ratio:0,from:1960},{id:'double_swing',label:'Double swing gate',ratio:0.001,from:1960},
  {id:'sliding',label:'Sliding gate',ratio:0.002,from:1960,needsWidth:1.5},{id:'steel_sheet',label:'Steel sheet gate',ratio:0,from:1960},
  {id:'timber',label:'Heavy timber gate',ratio:0.002,from:1960,burglary:0.9},{id:'wrought_iron',label:'Wrought iron gate',ratio:0.002,from:1960,value:1.005}];
+/* Motorised gate: imported luxury of the 1990s, a catalogue option from 2000; power run to the gate,
+   0.8% of the build, a shut gate every time (burglary down) and convenience the rent notices. */
+export const GATE_MOTOR={id:'motorised',label:'Motorised gate',from:2000,ratio:0.008,needsPower:true,burglary:0.95,convenience:1.005,upkeep:0.0002};
 export const SHOP_TRADES=[
  {id:'grocery',label:'Grocery / koshk',from:1960,frontages:[3,5],rentMult:1.0,fitRatio:0.004},
  {id:'bakery',label:'Bakery',from:1960,frontages:[5,8],rentMult:1.2,fitRatio:0.010},
@@ -271,7 +274,8 @@ export function normaliseSpec(spec,ctx={}){
   s.boundaryHeight=snap(BOUNDARY_HEIGHTS.map(h=>h.id),s.boundaryHeight??1.8,1.8);
   const gates=GATE_TYPES.filter(x=>(!fresh||inYear(x,year))&&(!fresh||style.gates.includes(x.id)||['single_swing','double_swing'].includes(x.id)));
   if(!gates.some(x=>x.id===s.gateType))s.gateType=gates[0]?.id||'single_swing';
-  s.gateMotor=!!s.gateMotor&&s.boundary!=='none'&&(!fresh||year==null||year>=1990);
+  s.gateMotor=!!s.gateMotor&&s.boundary!=='none'&&(!fresh||(year!=null&&year>=GATE_MOTOR.from));
+  s.gatePower=s.gateMotor; /* power run to the gate, part of the motor option */
   s.gatePedestrian=s.gatePedestrian!==false&&s.boundary!=='none';
   /* widened rows */
   const structs=STRUCTURES.filter(x=>!fresh||inYear(x,year));
@@ -374,7 +378,7 @@ export function specQuote(spec,plotM2,rates){
   if(park.id.startsWith('basement')&&water)ratio*=1.3;
   ratio+=gard.ratio;
   const bound=BOUNDARIES.find(x=>x.id===s.boundary),bHeight=BOUNDARY_HEIGHTS.find(h=>h.id===s.boundaryHeight),gate=GATE_TYPES.find(x=>x.id===s.gateType);
-  ratio+=(bound?.ratio||0)*(bHeight?.mult||1)+(gate?.ratio||0)+(s.gateMotor?0.008:0)+(s.gatePedestrian?0.001:0);
+  ratio+=(bound?.ratio||0)*(bHeight?.mult||1)+(gate?.ratio||0)+(s.gateMotor?GATE_MOTOR.ratio:0)+(s.gatePedestrian?0.001:0);
   const trade=SHOP_TRADES.find(x=>x.id===s.shopTrade);
   if(s.shops)ratio+=trade.fitRatio*s.shops;
   for(const list of [STAIRS,STAIR_FINISH,KITCHENS,HOBS,PIPES,ROOF_WP]){const o=list.find(x=>x.id===s[list===STAIRS?'stair':list===STAIR_FINISH?'stairFinish':list===KITCHENS?'kitchen':list===HOBS?'hob':list===PIPES?'pipes':'roofWp']);ratio+=o?.ratio||0;}
@@ -389,7 +393,7 @@ export function specQuote(spec,plotM2,rates){
   extrasNative+=perM2Base*liftM2Equivalent(s);
   if(pool.m2)extrasNative+=perM2Base*pool.m2;
   if(s.lobby)extrasNative+=structureNative*0.02;
-  let upkeepRatio=(gard.upkeep||0)+(bound?.upkeep||0)+(terrace?.upkeep||0),amenityValue=(style.value||1)*(ceil?.value||1),burglaryMult=(s.armouredDoor?0.7:1)*(bound?.burglary||1)*(gate?.burglary||1)*designBurglary;
+  let upkeepRatio=(gard.upkeep||0)+(bound?.upkeep||0)+(terrace?.upkeep||0)+(s.gateMotor?GATE_MOTOR.upkeep:0),amenityValue=(style.value||1)*(ceil?.value||1),burglaryMult=(s.armouredDoor?0.7:1)*(bound?.burglary||1)*(gate?.burglary||1)*(s.gateMotor?GATE_MOTOR.burglary:1)*designBurglary;
   for(const o of SERVICE_OPTIONS)if(s.services[o.field]===o.value)extrasNative+=structureNative*steppedRatio(o,year);
   for(const id of s.amenities){const o=AMENITY_OPTIONS.find(a=>a.id===id);
     extrasNative+=structureNative*(o.ratio||0)+perM2Base*(o.m2||0);
@@ -408,6 +412,7 @@ export function specQuote(spec,plotM2,rates){
   for(const o of [terrace,balcony,roofRoom,wardrobe])if(o?.rent){rentMult*=o.rent;valueMult*=o.rent;}
   if(t.bedrooms.length&&s.bathrooms>1){rentMult*=1+0.02*(s.bathrooms-1);valueMult*=1+0.01*(s.bathrooms-1);}
   if(bound?.value)valueMult*=bound.value; if(gate?.value)valueMult*=gate.value;
+  if(s.gateMotor){rentMult*=GATE_MOTOR.convenience;valueMult*=GATE_MOTOR.convenience;}
   for(const [field,list] of Object.entries(DESIGN_CHOICES)){const o=list.find(x=>x.id===s.design[field]);if(o?.value)valueMult*=o.value;}
   const standing=districtStanding(rates?.district||rates?.city,year);
   const flatStandingFactor=Math.pow(standing.index,0.5);

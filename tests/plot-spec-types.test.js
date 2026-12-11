@@ -154,3 +154,36 @@ console.log('plot spec part two ok');
             qAt({typeId:'detached_villa',floors:2,coverage:40,bathrooms:2,wardrobes:'none'}).rentMult);
 }
 console.log('plot spec part three ok');
+// --- year layer wired to the game year; motorised gate; refusal block ---
+import { GATE_MOTOR, DESIGN_CHOICES } from '../src/systems/landSpec.js';
+import fs from 'node:fs';
+{
+  // game year stamps the spec through ctx, and a stored catalogue year is never overwritten
+  assert.equal(norm2({fresh:true},{year:1998}).catalogueYear,1998);
+  assert.equal(norm2({fresh:true,catalogueYear:1998},{year:2008}).catalogueYear,1998);
+  // 1998: four styles, no stone-clad compound, no glass balustrade, no motorised gate; 2008: all present
+  const styles98=optionsForYear(DESIGN_STYLES,1998),styles08=optionsForYear(DESIGN_STYLES,2008);
+  assert.equal(styles98.length,4,styles98.map(s=>s.id).join(','));
+  assert.ok(!styles98.some(s=>s.id==='stone_compound')&&styles08.some(s=>s.id==='stone_compound'));
+  assert.ok(!optionsForYear(DESIGN_CHOICES.ironwork,1998).some(o=>o.id==='glass'));
+  assert.ok(optionsForYear(DESIGN_CHOICES.ironwork,2008).some(o=>o.id==='glass'));
+  assert.equal(optionsForYear([GATE_MOTOR],1998).length,0);
+  assert.equal(optionsForYear([GATE_MOTOR],2008).length,1);
+  assert.equal(norm2({fresh:true,catalogueYear:1998,gateMotor:true}).gateMotor,false);
+  const motor=norm2({fresh:true,catalogueYear:2008,gateMotor:true});
+  assert.equal(motor.gateMotor,true);assert.equal(motor.gatePower,true,'power run to the gate');
+  assert.equal(GATE_MOTOR.from,2000);assert.equal(GATE_MOTOR.ratio,0.008);
+  const noMotor=qAt({typeId:'detached_villa',floors:2,coverage:40,gateMotor:false},2008);
+  const withMotor=qAt({typeId:'detached_villa',floors:2,coverage:40,gateMotor:true},2008);
+  assert.ok(withMotor.total>noMotor.total,'motor costs');
+  assert.ok(withMotor.burglaryMult<noMotor.burglaryMult,'motor cuts burglary risk');
+  assert.ok(withMotor.rentMult>noMotor.rentMult,'motor convenience in rent');
+  // screen: year passed in, refusals in their own 'Not on this plot' block, motor row year-gated
+  const views=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8');
+  assert.ok(views.includes("normaliseSpec({ ...ls.spec, fresh: !inProgress }, { year: S.year })"));
+  assert.ok(views.includes('Not on this plot'));
+  assert.ok(views.includes("optionsForYear([GATE_MOTOR],spec.catalogueYear)"));
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(main.includes('catalogueYear: S.year'));
+}
+console.log('plot spec year wiring ok');
