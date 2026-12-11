@@ -5029,7 +5029,7 @@ function plotSpecArtHtml(S, uiState, spec, t) {
   /* Whole building, never cropped: no fixed height, so the box takes the
      picture's own shape (square for most, portrait for the heritage flat)
      instead of forcing it into a square. */
-  return `<img decoding="async" class="home-art-egy" src="assets/homes/${art}" alt="${esc(t.label)}" width="132" style="display:block;width:132px;max-width:42vw;height:auto;object-fit:contain;flex-shrink:0;border-radius:8px">`;
+  return `<img decoding="async" class="home-art-egy" src="assets/homes/${art}" alt="${esc(t.label)}" style="display:block;width:100%;height:auto;object-fit:contain;border-radius:8px;margin-bottom:8px">`;
 }
 function landSpecScreenHtml(S, uiState, lnd) {
   const ls = uiState.landSpec; if (!ls || ls.lid !== lnd.id) return '';
@@ -5044,11 +5044,10 @@ function landSpecScreenHtml(S, uiState, lnd) {
   const refused = inProgress ? [] : SPEC_TYPES.filter(x => !offered.includes(x));
   const range0=n=>Array.from({length:n+1},(_,i)=>i); const boolRow = (title, field, on) => row(title, chip(field, '1', 'Yes', on) + chip(field, '0', 'No', !on));
   return `<div class="card" style="margin:8px 0;border:1px solid var(--line-soft)" data-panel="land-spec">
-    <div style="display:flex;gap:10px;align-items:flex-start">${plotSpecArtHtml(S, uiState, spec, t)}<div style="min-width:0">
+    ${plotSpecArtHtml(S, uiState, spec, t)}
     <strong>${inProgress ? 'Change what you are building' : 'Choose what you are building'}</strong>
     ${q.refusal&&q.askedFootprintM2!=null&&q.geometry?.buildableM2!=null?`<p class="muted" style="margin:6px 0">You asked for a building covering ${q.askedFootprintM2} m² · the gaps you must leave around it leave room for ${q.geometry.buildableM2} m²</p>`:''}
     ${q.refusal?`<p style="margin:6px 0"><strong>${esc(q.refusal)}</strong></p>`:`<p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${esc(q.totalLine)}.</p>`}
-    </div></div>
     ${locked.length ? `<p class="muted" style="margin:3px 0">You cannot change the floors or how much of the plot it covers now: the building is already going up.</p>` : ''}
     ${row('Building type', offered.map(x => chip('typeId', x.id, x.label, spec.typeId === x.id)).join(''))}
     ${refused.length ? `<div style="margin:10px 0;padding:8px 10px;border:1px solid var(--line-soft)"><div class="muted" style="font-size:.8rem">Not on this plot</div>${refused.map(x => `<p class="muted" style="margin:2px 0">${esc(zoningRefusal(x.id, zoning))}</p>`).join('')}</div>` : ''}

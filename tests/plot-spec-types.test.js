@@ -271,8 +271,11 @@ console.log('plot spec six faults ok');
   // whole building: art box takes the picture's own shape, no fixed height to crop into
   for(const typeId of ['detached_villa','twin_house','townhouse_row','apartment_building','residential_tower','office_building','mixed_use_building','chalet']){
     const img=panelFor(typeId).match(/<img[^>]*home-art-egy[^>]*>/)[0];
-    assert.ok(img.includes('height:auto')&&img.includes('object-fit:contain'),typeId+' art uncropped');
-    assert.ok(!/height="/.test(img),typeId+' art has no fixed height box');
+    assert.ok(img.includes('width:100%')&&img.includes('height:auto')&&img.includes('object-fit:contain'),typeId+' art full width uncropped');
+    assert.ok(!/height="/.test(img)&&!/width="/.test(img),typeId+' art has no fixed box');
+    const panel=panelFor(typeId);
+    assert.ok(panel.indexOf('home-art-egy')<panel.indexOf('Choose what you are building'),typeId+' art above heading');
+    assert.ok(!panel.slice(0,panel.indexOf('Choose what you are building')).includes('display:flex'),typeId+' no flex wrapper');
   }
   // land value of 1 is never printed as an estimate
   ctx.land.valueLocal=1; ctx.land.nativeValue=1; ctx.land.catalogId='outside-the-game';
