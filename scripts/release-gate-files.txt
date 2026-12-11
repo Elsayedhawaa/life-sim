@@ -248,3 +248,5 @@ school-intake-gate.test.js
 school-waiting-list.test.js
 fixed-cards-batch4-age-gates.test.js
 modelled-fee-labels.test.js
+household-initiative-memory.test.js
+time-that-costs-week-record.test.js

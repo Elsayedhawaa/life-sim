@@ -242,7 +242,11 @@ export function agingYearlyDecline(S) {
   /* Fitness fades if nobody is moving: not on the wellness focus and no
      gym/run/swim in the last year. The wellness focus itself already adds
      fitness every month, so it counts as active here. */
-  const activeNow = S.timeBudget?.focus === 'wellness_longevity'
+  /* The label alone is not exercise: the time record must show months
+     actually lived on the health week, this year or last. */
+  const wellnessMonths = (S.timeBudget?.monthsThisYear?.wellness_longevity || 0)
+    + (S.timeBudget?.lastYearMonths?.wellness_longevity || 0);
+  const activeNow = wellnessMonths > 0
     || (S.medical.lastExerciseYear != null && S.year - S.medical.lastExerciseYear <= 1);
   if (!activeNow && S.skills) {
     S.skills.fitness = clamp((S.skills.fitness ?? 50) - 2);

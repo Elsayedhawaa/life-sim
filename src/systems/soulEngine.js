@@ -1241,7 +1241,16 @@ export function npcJobChange(S, person) {
       const entryPay = eraSalary(pCountry.annualSalaryTiers2026.entry / 12, person.residenceCountry, S.year);
       person.career.title = next;
       person.career.monthlyIncomeNative = Math.round(entryPay * (0.75 + (person.traits.ambition / 140))); person.career.incomeIndexYear = S.year;
-      recordJournal(S, `Your ${npcKinWord(person)} ${person.firstName} changed careers and is now working as ${withArticle(next.toLowerCase())} in ${person.city}.`, 'career');
+      /* The same count the return line above carries, for the same reason: the census
+         caught this sentence four times in one French life once the household scenes
+         changed which years were reached, and a fourth career change is its own news,
+         not the first said again. Spelled, and early enough in the line to be read. */
+      person.career.careerChanges = (Number(person.career.careerChanges) || 0) + 1;
+      const CHANGES = ['second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
+      const changeOrdinal = CHANGES[Math.min(person.career.careerChanges - 2, CHANGES.length - 1)];
+      recordJournal(S, person.career.careerChanges > 1
+        ? `Your ${npcKinWord(person)} ${person.firstName} changed careers for the ${changeOrdinal} time and is now working as ${withArticle(next.toLowerCase())} in ${person.city}.`
+        : `Your ${npcKinWord(person)} ${person.firstName} changed careers and is now working as ${withArticle(next.toLowerCase())} in ${person.city}.`, 'career');
     }
   }
 }

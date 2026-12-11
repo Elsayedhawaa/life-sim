@@ -7,6 +7,8 @@ import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { creditScore } from './familyName.js';
 import {closePlayerLease} from './playerTenancy.js';
 import{careerHours}from'./careerSchedule.js';
+import { WEEKLY_FOCUS_MODES, focusMode, setWeeklyTimeFocus, accrueFocusMonth, applyFocusYear } from './timeBudget.js';
+export { WEEKLY_FOCUS_MODES, setWeeklyTimeFocus };
 import{recordCivilLoss,fileCivilClaim,tickCivilClaims}from './civilClaims.js';
 import{personMind}from './personMind.js';
 import {chargeFamilyEducation as chargeLivingParents,familyCoversUniversity as familyCoversTuition} from './educationFunding.js';
@@ -2962,20 +2964,9 @@ export function togglePropertyTenantMode(S, propId) {
   };
 }
 
-export const WEEKLY_FOCUS_MODES = [
-  { id: 'balanced', label: 'Balanced Rhythm (42h Work · 14h Wellness · 20h Family)', desc: 'Steady career, health & home harmony' },
-  { id: 'career_surge', label: 'Long hours (62h Work · Networking)', desc: '+Performance, +Wasta, +Stress' },
-  { id: 'wellness_longevity', label: 'Longevity & Athletics (Gym · 8h Sleep · Whole Foods)', desc: '+Health, +Fitness, −Stress' },
-  { id: 'family_harmony', label: 'Present Parent & Spouse (Deep Family Hours)', desc: '+Family Bonds, +Child Smarts, +Peace' },
-  { id: 'mastery_iq', label: 'Study and money (15h Reading/Code)', desc: '+Smarts, +Financial IQ, +Creativity' }
-];
-
-export function setWeeklyTimeFocus(S, focusId) {
-  ensureExtendedState(S);
-  const spec = WEEKLY_FOCUS_MODES.find(m => m.id === focusId) || WEEKLY_FOCUS_MODES[0];
-  S.timeBudget.focus = spec.id;
-  return { ok: true, msg: `Weekly schedule set: ${spec.label.split('(')[0].trim()}` };
-}
+/* The week modes, their hour blocks and the record they spend live in
+   timeBudget.js — one record the card, the refusal, the monthly accrual
+   and December all read. Re-exported above for main.js and views.js. */
 
 /* v2.11 W1 — the 3 run ops now live in businessEngine.runBusinessOp
    (industry labels, caps + cooldowns, temporary buffs, never a
@@ -3196,6 +3187,13 @@ export function tickMegaSystemsMonthly(S) {
 
   ensureExtendedState(S);
   S.money._lastGoldUnitPrice = goldPricePerGram(S.country, S.year, 21);
+  /* Time that costs: this month is lived under the chosen week, and the
+     record counts it. A block the week no longer has room for counts as
+     balanced, said out loud once a year, never silently. */
+  const focusMonth = accrueFocusMonth(S);
+  if (focusMonth?.flag) {
+    recordJournal(S, `Your week no longer has room for ${focusMode(S.timeBudget.focus).label.toLowerCase()}, so these months count as a balanced week until the week eases.`, 'life', { recordKind: 'focus-squeezed', recordYear: S.year, recordKey: `focus-squeezed:${S.year}` });
+  }
   if (S.player.age < 18) return;
 
   /* 1. UAE Nafis top-up now runs inside the ONE monthly settlement
@@ -3380,26 +3378,14 @@ export function tickMegaSystemsMonthly(S) {
       }
     }
 
-    const foc = S.timeBudget?.focus || 'balanced';
-    if (foc === 'career_surge') {
-      if (S.career.job) S.career.job.performance = clamp(S.career.job.performance + 6);
-      S.skills.wasta = clamp((S.skills.wasta || 35) + 3);
-      S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
-    } else if (foc === 'wellness_longevity') {
-      S.player.vitals.health = clamp(S.player.vitals.health + 4);
-      S.skills.fitness = clamp((S.skills.fitness || 50) + 4);
-      S.player.vitals.stress = clamp(S.player.vitals.stress - 7);
-    } else if (foc === 'family_harmony') {
-      S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
-      S.values.familyDevotion = clamp((S.values.familyDevotion || 65) + 2);
-      for (const pid of [...S.relations.spouseIds, ...S.relations.childIds]) {
-        const np = S.people[pid];
-        if (np && np.alive && np.rel) np.rel.affection = clamp(np.rel.affection + 3);
-      }
-    } else if (foc === 'mastery_iq') {
-      S.player.vitals.smarts = clamp(S.player.vitals.smarts + 3);
-      S.skills.financialIq = clamp((S.skills.financialIq || 40) + 4);
-      S.skills.creativity = clamp((S.skills.creativity || 40) + 3);
+    /* December pays for the months actually lived on each week, off the
+       time record — not for whatever label was set in December. */
+    const focusMonths = applyFocusYear(S);
+    const focusParts = WEEKLY_FOCUS_MODES
+      .filter(m => focusMonths[m.id])
+      .map(m => `${focusMonths[m.id]} month${focusMonths[m.id] === 1 ? '' : 's'} ${m.label.toLowerCase()}`);
+    if (focusParts.length) {
+      recordJournal(S, `Your year by the week: ${focusParts.join(', ')}.`, 'life', { recordKind: 'focus-year', recordYear: S.year, recordKey: `focus-year:${S.year}` });
     }
 
     /* 9. Record 4D Life Telemetry Snapshot */

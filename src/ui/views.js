@@ -212,6 +212,7 @@ import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel }
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
+import { focusPreview, committedWeek, focusMode } from '../systems/timeBudget.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, COVERAGES, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
@@ -1092,18 +1093,30 @@ export function renderLifeTabHtml(S, uiState = {}) {
         ${S.player.age >= 12 ? `<span class="muted" style="font-size:0.75rem;margin-left:auto">Values: Integrity: <strong>${Math.round(S.values?.integrity || 60)}</strong> · Family: <strong>${Math.round(S.values?.familyDevotion || 65)}</strong> · Ambition: <strong>${Math.round(S.values?.ambitionDrive || 60)}</strong></span>` : ''}
       </div>
 
-      ${S.player.age >= 16 ? `
+      ${S.player.age >= 18 ? (() => {
+        const week = committedWeek(S);
+        const current = focusMode(S.timeBudget?.focus);
+        const lived = S.timeBudget?.monthsThisYear?.[current.id] || 0;
+        const spoken = [
+          week.work ? `${week.work}h work` : null,
+          week.study ? `${week.study}h study` : null,
+          week.care ? `${week.care}h small-child care` : null
+        ].filter(Boolean).join(' · ');
+        return `
         <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line-soft)">
-          <div class="muted" style="font-size:0.76rem;margin-bottom:5px"><strong>How you spend your week</strong></div>
+          <div class="muted" style="font-size:0.76rem;margin-bottom:5px"><strong>How you spend your week</strong> · ${week.free} free hours${spoken ? ` after ${spoken}` : ''}</div>
           <div class="ui-cluster ui-cluster-tight">
-            ${WEEKLY_FOCUS_MODES.map(fm => `
-              <button type="button" class="btn btn-sm ${(S.timeBudget?.focus || 'balanced') === fm.id ? 'btn-navy' : ''}" data-action="set-time-focus" data-id="${fm.id}" title="${esc(fm.desc)}">
-                ${esc(fm.label.split('(')[0].trim())}
-              </button>
-            `).join('')}
+            ${WEEKLY_FOCUS_MODES.map(fm => {
+              const pv = focusPreview(S, fm.id);
+              return `
+              <button type="button" class="btn btn-sm ${current.id === fm.id ? 'btn-navy' : ''}" data-action="set-time-focus" data-id="${fm.id}" ${pv.ok ? '' : 'disabled'}>
+                ${esc(fm.label)}${fm.hoursPerWeek ? ` <span class="muted">${fm.hoursPerWeek}h</span>` : ''}
+              </button>${pv.ok ? '' : lockReason(pv.reason, '')}`;
+            }).join('')}
           </div>
-        </div>
-      ` : ''}
+          <div class="muted" style="font-size:0.76rem;margin-top:5px">${esc(current.label)}: ${esc(current.gives)}.${lived ? ` ${lived} month${lived === 1 ? '' : 's'} of it lived this year; December pays for the months, not the label.` : ' It counts from this month; December pays for the months you actually live it.'}</div>
+        </div>`;
+      })() : ''}
     </div>
   ` : '';
 
