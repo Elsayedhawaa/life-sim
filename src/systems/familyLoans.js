@@ -38,9 +38,27 @@ export function settleShopUncleEstate(S, person) {
   const rec = S?.extendedKin?.shopUncle;
   if (!rec || !person || rec.personId !== person.id || person.alive) return null;
   if (rec.outcome) return null;
+  const prior = S.loanSettlements?.ev_family_uncle_investment;
+  if (prior) {
+    /* Settled in the loan ledger before the stake record said so: sync
+       the business record, move no money. */
+    rec.outcome = 'settled before his death';
+    rec.returned = Number(rec.returned) || 0;
+    rec.settledYear = prior.year;
+    return null;
+  }
   const stakeCountry = rec.country || S.country;
-  const amount = Math.round(Number(rec.amount) || 0);
+  const amount = Math.round(Number(rec.amount) > 0 ? Number(rec.amount)
+    : (loanFromOutcome(S, 'ev_family_uncle_investment')?.amount || 0));
   const uncleName = person.firstName || rec.firstName || 'your uncle';
+  if (!(amount > 0)) {
+    rec.outcome = 'closed with his estate, no stake amount on record';
+    rec.returned = 0;
+    rec.settledYear = S.year;
+    settleLoan(S, 'ev_family_uncle_investment', 'estate_no_amount_recorded');
+    recordJournal(S, `Your uncle ${uncleName}'s estate was settled; no stake amount was on record, so nothing was paid back to you.`, 'family');
+    return { amount: 0, paidFromEstate: 0, paidFromShop: 0, heirIds: [] };
+  }
   const residence = person.residenceCountry || stakeCountry;
   const estateCash = Math.max(0, Math.round(convertCurrency(
     Math.max(0, Number(person.career?.savingsLocal) || 0), residence, stakeCountry, S.year)));

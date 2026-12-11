@@ -1249,6 +1249,13 @@ export function npcJobChange(S, person) {
 export function tickNpcAutonomyYearly(S) {
   const cObj = getCountry(S.country);
 
+  /* A save from before estate settlement existed may hold a dead shop
+     uncle with the stake still open; settle it once, from the same
+     record, instead of stranding it. Idempotent: a closed stake is
+     never paid again. */
+  const stakeUncle = S.people?.[S.extendedKin?.shopUncle?.personId];
+  if (stakeUncle && !stakeUncle.alive) settleShopUncleEstate(S, stakeUncle);
+
   for (const person of Object.values(S.people)) {
     if (!person || !person.alive || person.id === 'player') continue;
     // Ages are set in exactly one place — ageAllPeople() in gameLoop.js
