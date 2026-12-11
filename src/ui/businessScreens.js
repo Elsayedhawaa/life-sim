@@ -2759,6 +2759,19 @@ export function renderLaunchScreen(S, bp, uiState) {
     });
     return r && r.pl ? Math.round(r.pl.net) : null;
   };
+  /* v8xx - WHERE THE TWO WAYS SETTLE THE SAME, THERE IS NOTHING TO CHOOSE. Part-time and full-time are two ways of spending
+     his week, and on some layouts the owner's shorter week changes no figure at all: the door is not what binds, so both ways
+     settle the same net. Offering that row as a button asks the player to make a choice that cannot change the outcome, which
+     is a fake choice dressed as a decision. The two months are settled here through the same dry run the rows quote
+     (wayPreview), and where the nets are equal the part-time row prints one plain sentence and offers no way to open it.
+     Parent ruling, 11 Dec 2026. */
+  const partTimeSettlesTheSame = (() => {
+    if (company || !quoteUsable) return false;
+    if (!(ev.selfRunFullTimeOk && ev.selfRunPartTimeOk)) return false;
+    const ft = wayPreview('full_time', 'self');
+    const pt = wayPreview('part_time', 'self');
+    return ft !== null && pt !== null && ft === pt;
+  })();
   /* WHAT HE ALREADY RUNS, ON THE SCREEN HE OPENS IT FROM. Pressing Open used to leave this screen exactly as it was, so the
      same three buttons offered a second press for a business that already existed. Every business he runs of this venture is
      listed here with its own figure and its own way in, so the press has a visible result and a second one is not blind. */
@@ -2982,6 +2995,8 @@ export function renderLaunchScreen(S, bp, uiState) {
          one and carries neither a name nor a price until he does. */
       const mgrForRow = runBy === 'manager' ? mgrPicked : null;
       const canRun = runBy === 'manager' ? !!mgrForRow : (mode === 'full_time' ? ev.selfRunFullTimeOk : ev.selfRunPartTimeOk);
+      /* v8xx - the part-time row on a layout where the two settle the same: no figure, no button, one sentence. */
+      const identicalToFull = mode === 'part_time' && runBy === 'self' && partTimeSettlesTheSame;
       const sameAsHeadline = headlineWay.mode === mode && headlineWay.runBy === runBy;
       /* the row's own dry run: the press's call with that way's own options, which is also the stock its own counter needs, so
          the button buys the stock this row measured and the figure is the month that button settles */
@@ -3008,7 +3023,9 @@ export function renderLaunchScreen(S, bp, uiState) {
          manager launch with no manager picked, with a toast at the top of the page: on a phone the player pressed Open and
          saw nothing move, no message and no new business. The row now says which way can actually run and what it needs,
          and the manager way opens the shortlist instead of a button the engine will refuse. */
-      const act = canRun
+      const act = identicalToFull
+        ? ''
+        : canRun
         ? `<button class="bd-mini" data-action="launch-business" data-type="${esc(bp.id)}" data-mode="${mode}" data-runby="${runBy}"${runBy === 'manager' && mgrForRow ? ` data-mgr-name="${esc(mgrForRow.name)}" data-mgr-skill="${Number(mgrForRow.skill) || 50}" data-mgr-wage="${Number(mgrForRow.wage) || 0}" data-mgr-loyalty="${Number(mgrForRow.loyalty) || 60}" data-mgr-person="${esc(mgrForRow.personId || '')}"` : ''}${owned.length ? ' data-allow-dup="1"' : ''}${quoteUsable && districtQuote.unitId ? `${districtQuote.district ? ` data-district="${esc(districtQuote.district)}"` : ''} data-unit="${esc(districtQuote.unitId || '')}" data-unit-label="${esc(districtQuote.unit ? districtQuote.unit.label : '')}" data-unit-rent="${firstRent}" data-unit-cond="${Number(districtQuote.unit && districtQuote.unit.conditionPct) || 90}" data-stock-month="${rowStockUnits}"` : ''} ${ev.ok ? '' : 'disabled'}>${owned.length ? 'Open another' : 'Open'}</button>`
         : runBy === 'manager'
           ? `<button class="bd-mini" data-action="biz-launch-runby" data-type="${esc(bp.id)}" data-runby="manager">Choose a manager</button>`
@@ -3017,7 +3034,9 @@ export function renderLaunchScreen(S, bp, uiState) {
           : company ? `<em class="bd-why">${num(ev.ownerHoursFree)} h free, not enough for it</em>` : '';
       return `<div class="bd-way">
         <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo · none of your hours` : label)}${wayOpen !== null ? `<small class="bd-open-cost" style="display:block;opacity:.8">${money(S, wayOpen, country)} to open</small>` : ''}</span>
-        ${company ? '' : (canRun
+        ${company ? '' : (identicalToFull
+          ? `<span class="bd-fig"><small class="bd-first">Part-time settles the same as full-time here, so there is nothing to choose.</small></span>`
+          : canRun
           ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}</span>`
           /* v806 - the manager row's own button says "Choose a manager", so it does not say the same thing twice; the hours
              reason is the only one that needs a sentence, because the button beside it cannot carry it. */

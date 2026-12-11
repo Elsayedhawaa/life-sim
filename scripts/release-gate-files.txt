@@ -232,3 +232,4 @@ prescription-lapse-record.test.js
 shop-uncle-people-record.test.js
 shop-uncle-stake-record.test.js
 shop-uncle-estate-settlement.test.js
+part-time-settles-the-same-says-so.test.js
