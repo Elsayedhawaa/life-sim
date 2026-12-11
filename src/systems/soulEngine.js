@@ -416,7 +416,23 @@ function npcEnsureMarital(S, person) {
     person.maritalStatus = 'widowed';
   }
   person.spouseId = person.spouseIds[0] || null;
-  if (person.maritalStatus == null) person.maritalStatus = person.spouseIds.length ? 'married' : 'single';
+  /* A pre-marriage partner who dies ends that record too: the child is not
+     left "partnered" to someone no longer living, and no later scene can
+     marry or give a grandchild to a dead partner. */
+  const rec = person.partnerRecord;
+  if (rec && NPC_PARTNER_ACTIVE_STAGES.has(rec.stage)) {
+    const partner = S.people[rec.partnerId];
+    if (!partner || !partner.alive) {
+      const endedStage = rec.stage === 'married' ? 'widowed' : 'ended';
+      setNpcPartnerStage(S, person, partner || { id: rec.partnerId }, endedStage);
+      if (!person.spouseIds.length) person.maritalStatus = endedStage === 'widowed' ? 'widowed' : 'single';
+    }
+  }
+  if (person.maritalStatus == null) {
+    const active = npcPartnerRecordOf(S, person);
+    person.maritalStatus = person.spouseIds.length ? 'married'
+      : active ? (active.stage === 'engaged' ? 'engaged' : 'partnered') : 'single';
+  }
   if (person.spouseIds.length && person.spouseBond == null) person.spouseBond = npcRandInt(S, 58, 85);
   if (!person.spouseIds.length) person.spouseBond = null;
   if (person.leftHome == null) person.leftHome = !['sibling', 'child', 'nephew', 'niece', 'grandchild'].includes(person.role);
@@ -426,6 +442,139 @@ function npcSpouseOf(S, person) {
   if (!person || !Array.isArray(person.spouseIds) || !person.spouseIds.length) return null;
   const s = S.people[person.spouseIds[0]];
   return s && s.alive ? s : null;
+}
+
+/* One partner record, read from either side. Before this, an adult child
+   could "introduce a partner" and celebrate a wedding in the journal while
+   no partner person existed and the child stayed unmarried, so the
+   grandchild gate had nothing real to read. The record now lives on both
+   people (partnerRecord.partnerId pointing at each other, one stage), the
+   partner is a real person in S.people and in relations.inLawIds so the
+   People tab shows them, and marriage is a stage change on that same
+   record — never a second, unrelated spouse invented later. */
+const NPC_PARTNER_ACTIVE_STAGES = new Set(['introduced', 'engaged', 'married']);
+
+export function npcPartnerRecordOf(S, person) {
+  if (!S || !person) return null;
+  const rec = person.partnerRecord;
+  if (rec && NPC_PARTNER_ACTIVE_STAGES.has(rec.stage)) {
+    const partner = S.people[rec.partnerId];
+    if (partner && partner.alive) return { partner, stage: rec.stage, record: rec };
+  }
+  for (const other of Object.values(S.people)) {
+    const otherRec = other && other.partnerRecord;
+    if (other && other.alive && other.id !== person.id && otherRec
+      && otherRec.partnerId === person.id && NPC_PARTNER_ACTIVE_STAGES.has(otherRec.stage)) {
+      return { partner: other, stage: otherRec.stage, record: otherRec };
+    }
+  }
+  const spouse = npcSpouseOf(S, person);
+  if (spouse) return { partner: spouse, stage: 'married', record: spouse.partnerRecord || null };
+  return null;
+}
+
+function setNpcPartnerStage(S, person, partner, stage) {
+  const stamp = { stage, stageSinceYear: S.year, stageSinceMonth: S.month };
+  if (stage === 'engaged') stamp.engagedYear = S.year;
+  if (stage === 'married') stamp.marriedYear = S.year;
+  for (const [self, other] of [[person, partner], [partner, person]]) {
+    if (!self || !S.people[self.id]) continue;
+    const prev = self.partnerRecord || {};
+    self.partnerRecord = {
+      ...prev,
+      partnerId: other.id,
+      /* An autonomy marriage was not introduced on the wedding day; only
+         an actual introduction stamps that date. */
+      introducedYear: prev.introducedYear ?? (stage === 'introduced' ? S.year : undefined),
+      introducedMonth: prev.introducedMonth ?? (stage === 'introduced' ? S.month : undefined),
+      ...stamp
+    };
+    if (stage === 'introduced') self.maritalStatus = 'partnered';
+    else if (stage === 'engaged') self.maritalStatus = 'engaged';
+    else if (stage === 'married') self.maritalStatus = 'married';
+  }
+}
+
+function addNpcInLaw(S, partner) {
+  if (!partner || partner.role !== 'in-law') return;
+  if (!Array.isArray(S.relations.inLawIds)) S.relations.inLawIds = [];
+  if (!S.relations.inLawIds.includes(partner.id)) S.relations.inLawIds.push(partner.id);
+}
+
+/* The introduced partner: a real person from the child's own town, with a
+   job and their own surname, linked both ways at stage 'introduced'.
+   Idempotent — rebuilding or restoring the introduction scene returns the
+   same partner instead of inventing a second one. A child already married
+   on record (flag or spouse) gets no new partner invented. */
+export function introduceNpcPartner(S, person) {
+  if (!S || !person || !person.alive) return null;
+  const existing = npcPartnerRecordOf(S, person);
+  if (existing) return existing.partner;
+  if (person.maritalStatus === 'married') return null;
+  const partnerGender = person.gender === 'f' ? 'm' : 'f';
+  const partnerCountry = person.residenceCountry || S.country;
+  const partner = npcCreatePerson(S, {
+    gender: partnerGender,
+    age: clamp(person.age + npcRandInt(S, -5, 5), 20, 60),
+    role: 'in-law',
+    relationLabel: `${person.firstName}'s partner`,
+    nationality: partnerCountry,
+    residenceCountry: partnerCountry,
+    city: person.city || getCountry(partnerCountry).cities[0],
+    religion: person.religion,
+    traits: { warmth: npcRandInt(S, 45, 90), traditionalism: npcRandInt(S, 30, 90) }
+  });
+  npcGiveJob(S, partner);
+  partner.spouseIds = [];
+  partner.spouseId = null;
+  partner.leftHome = true;
+  S.people[partner.id] = partner;
+  setNpcPartnerStage(S, person, partner, 'introduced');
+  const bond = npcRandInt(S, 62, 90);
+  person.partnerRecord.bond = bond;
+  partner.partnerRecord.bond = bond;
+  addNpcInLaw(S, partner);
+  return partner;
+}
+
+export function firstGrandchildOf(S, child) {
+  if (!S || !child) return null;
+  return Object.values(S.people)
+    .filter(p => p && p.alive && p.role === 'grandchild'
+      && Array.isArray(p.parentIds) && p.parentIds.includes(child.id))
+    .sort((a, b) => a.age - b.age)[0] || null;
+}
+
+/* The grandchild is a person too, not only a journal line. Only a child
+   with a real partnered/married record (a living partner on the record, a
+   living spouse, or the married flag an older save carries) can have one
+   recorded here, and an existing grandchild is returned, never doubled. */
+export function recordFirstGrandchild(S, child) {
+  if (!S || !child || !child.alive) return null;
+  const existing = firstGrandchildOf(S, child);
+  if (existing) return existing;
+  const info = npcPartnerRecordOf(S, child);
+  if (!info && child.maritalStatus !== 'married') return null;
+  const partner = info ? info.partner : null;
+  const mother = child.gender === 'f' ? child : (partner && partner.gender === 'f' ? partner : child);
+  const gender = npcRand(S) < 0.5 ? 'm' : 'f';
+  const babyOpts = {
+    gender,
+    age: 0,
+    role: 'grandchild',
+    relationLabel: gender === 'f' ? 'Granddaughter' : 'Grandson',
+    nationality: mother.residenceCountry || S.country,
+    residenceCountry: mother.residenceCountry || S.country,
+    city: mother.city || child.city || S.city,
+    familyName: mother.familyName
+  };
+  let baby = npcCreatePerson(S, babyOpts);
+  for (let tries = 0; tries < 6 && baby.firstName === mother.firstName; tries++) baby = npcCreatePerson(S, babyOpts);
+  baby.parentIds = [child.id, partner ? partner.id : null].filter(Boolean);
+  baby.leftHome = false;
+  S.people[baby.id] = baby;
+  mother.lastNpcBirthYear = S.year;
+  return baby;
 }
 
 function npcChildrenOf(S, person) {
@@ -456,6 +605,56 @@ function npcWeddingGiftCost(S) {
   return Math.max(1, Math.round(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 0.25, S.country, S.year)));
 }
 
+/* Marriage updates the same partner record the introduction created:
+   spouse links both ways, maritalStatus and marriageYear on both people,
+   the in-law label, and the wedding journal/scene naming both. Used for a
+   partner met through the autonomy roll and for an introduced partner
+   whose relationship progressed — one writer, so the two paths cannot
+   drift into different shapes. */
+function marryNpcPartner(S, person, partner, { polygamy = false, place = null, movedAbroadTo = null } = {}) {
+  const firstWifeId = (person.spouseIds || [])[0] || null;
+  if (!Array.isArray(person.spouseIds)) person.spouseIds = [];
+  if (!person.spouseIds.includes(partner.id)) person.spouseIds.push(partner.id);
+  if (!person.spouseId) person.spouseId = partner.id;
+  if (!Array.isArray(partner.spouseIds)) partner.spouseIds = [];
+  if (!partner.spouseIds.includes(person.id)) partner.spouseIds.push(person.id);
+  if (!partner.spouseId) partner.spouseId = person.id;
+  const bond = person.partnerRecord?.bond ?? partner.partnerRecord?.bond ?? npcRandInt(S, 68, 92);
+  person.spouseBond = person.spouseBond ?? bond;
+  partner.spouseBond = polygamy ? npcRandInt(S, 68, 92) : person.spouseBond;
+  person.marriageYear = S.year;
+  partner.marriageYear = S.year;
+  partner.leftHome = true;
+  person.leftHome = true;
+  if (partner.role === 'in-law') partner.relationLabel = npcSpouseLabelFor(S, person, partner.gender);
+  const priorRecord = polygamy ? person.partnerRecord : null;
+  setNpcPartnerStage(S, person, partner, 'married');
+  /* A second wife does not erase the first marriage from the husband's
+     record; his partnerRecord stays with the first wife, hers points at
+     him, and spouseIds carries both. */
+  if (priorRecord && priorRecord.partnerId !== partner.id) person.partnerRecord = priorRecord;
+  addNpcInLaw(S, partner);
+  const kin = npcKinWord(person);
+  const weddingPlace = place || `${partner.city}, ${getCountry(partner.residenceCountry || S.country).name}`;
+  recordJournal(
+    S,
+    polygamy
+      ? `Your ${kin} ${person.firstName} took a second wife, ${partner.fullName}, in ${weddingPlace}.`
+      : `Your ${kin} ${person.firstName} married ${partner.fullName} in ${weddingPlace}.${movedAbroadTo ? ` ${person.firstName} is moving to ${countryNameInSentence(movedAbroadTo)} to build their life together.` : ''}`,
+    'relationship'
+  );
+  queueScene(S, buildNpcWeddingScene(S, { personId: person.id, partnerId: partner.id, place: weddingPlace, giftCost: npcWeddingGiftCost(S), country: S.country, year: S.year, kin, polygamy }));
+  if (polygamy && firstWifeId && firstWifeId !== partner.id) {
+    const firstWife = S.people[firstWifeId];
+    if (firstWife && firstWife.alive) {
+      if (firstWife.spouseBond != null) firstWife.spouseBond = clamp(firstWife.spouseBond - 35);
+      rememberDeed(S, firstWife, 'polygamy', `Her husband ${person.firstName} took a second wife.`, { affection: -20, trust: -15, resentment: 30 });
+      recordJournal(S, `${firstWife.firstName} learned that ${person.firstName} had taken a second wife. The house went quiet for weeks, and she has not forgiven it.`, 'relationship');
+    }
+  }
+  return partner;
+}
+
 function npcMarry(S, person, polygamy = false) {
   const partnerGender = person.gender === 'f' ? 'm' : 'f';
   const partnerAge = clamp(person.age + npcRandInt(S, -5, 5), 20, 60);
@@ -480,51 +679,65 @@ function npcMarry(S, person, polygamy = false) {
     traits: { warmth: npcRandInt(S, 45, 90), traditionalism: npcRandInt(S, 30, 90) }
   });
   npcGiveJob(S, partner);
-  partner.maritalStatus = 'married';
-  partner.spouseId = person.id;
-  partner.spouseIds = [person.id];
-  partner.spouseBond = npcRandInt(S, 68, 92);
-  partner.marriageYear = S.year;
-  partner.leftHome = true;
   S.people[partner.id] = partner;
-
-  const firstWifeId = person.spouseIds[0] || null;
-  person.spouseIds.push(partner.id);
-  if (!person.spouseId) person.spouseId = partner.id;
-  person.maritalStatus = 'married';
-  person.marriageYear = S.year;
-  if (person.spouseBond == null) person.spouseBond = npcRandInt(S, 68, 92);
-
   const movedAbroad = partnerCountry !== (person.residenceCountry || S.country);
   if (movedAbroad) {
     npcRelocateMoney(S, person, person.residenceCountry || S.country, partnerCountry);
     person.residenceCountry = partnerCountry;
     person.city = partner.city;
   }
-  const kin = npcKinWord(person);
-  const place = `${partner.city}, ${pCountry.name}`;
-  const giftCost = npcWeddingGiftCost(S);
-  recordJournal(
-    S,
-    polygamy
-      ? `Your ${kin} ${person.firstName} took a second wife, ${partner.fullName}, in ${place}.`
-      : `Your ${kin} ${person.firstName} married ${partner.fullName} in ${place}.${movedAbroad ? ` ${person.firstName} is moving to ${countryNameInSentence(pCountry.name)} to build their life together.` : ''}`,
-    'relationship'
-  );
-  queueScene(S,buildNpcWeddingScene(S,{personId:person.id,partnerId:partner.id,place,giftCost,country:S.country,year:S.year,kin,polygamy}));
+  marryNpcPartner(S, person, partner, {
+    polygamy,
+    place: `${partner.city}, ${pCountry.name}`,
+    movedAbroadTo: movedAbroad ? pCountry.name : null
+  });
+}
 
-  if (polygamy && firstWifeId) {
-    const firstWife = S.people[firstWifeId];
-    if (firstWife && firstWife.alive) {
-      if (firstWife.spouseBond != null) firstWife.spouseBond = clamp(firstWife.spouseBond - 35);
-      rememberDeed(S, firstWife, 'polygamy', `Her husband ${person.firstName} took a second wife.`, { affection: -20, trust: -15, resentment: 30 });
-      recordJournal(S, `${firstWife.firstName} learned that ${person.firstName} had taken a second wife. The house went quiet for weeks, and she has not forgiven it.`, 'relationship');
+/* An introduced relationship moves on its own record, one stage a year at
+   most: introduced -> engaged -> married, each step journalled with both
+   names. Driven from the family side only (the partner is the in-law), so
+   a couple never progresses twice in one yearly pass. GAME DESIGN (my
+   rule, not sourced): after a year at a stage, most couples move to the
+   next within a year or two; the bond on the record carries into the
+   marriage instead of being re-rolled. */
+function progressNpcPartnerYearly(S, person) {
+  if (person.role === 'in-law') return;
+  const info = npcPartnerRecordOf(S, person);
+  if (!info || info.stage === 'married') return;
+  const sinceYear = info.record?.stageSinceYear ?? info.record?.introducedYear ?? S.year;
+  if (S.year <= sinceYear) return;
+  const partner = info.partner;
+  const kin = npcKinWord(person);
+  if (info.stage === 'introduced') {
+    if (!npcChance(S, 0.65)) return;
+    setNpcPartnerStage(S, person, partner, 'engaged');
+    recordJournal(S, `Your ${kin} ${person.firstName} and ${partner.fullName} are engaged.`, 'relationship');
+    return;
+  }
+  if (info.stage === 'engaged') {
+    if (!npcChance(S, 0.7)) return;
+    /* They build the married home where the child lives; the partner's
+       money moves with them if that is another country. */
+    const homeCountry = person.residenceCountry || S.country;
+    if ((partner.residenceCountry || S.country) !== homeCountry) {
+      npcRelocateMoney(S, partner, partner.residenceCountry || S.country, homeCountry);
+      partner.residenceCountry = homeCountry;
     }
+    partner.city = person.city || partner.city;
+    marryNpcPartner(S, person, partner, {
+      place: `${partner.city}, ${getCountry(homeCountry).name}`
+    });
   }
 }
 
 function npcMaybeMarry(S, person) {
   if (person.age < 20 || person.age > 55) return;
+  /* Someone with a partner on record — the child or the introduced partner
+     — does not marry a stranger in the autonomy roll. Their relationship
+     progresses on its own record (progressNpcPartnerYearly). */
+  const partnerInfo = npcPartnerRecordOf(S, person);
+  if (partnerInfo && partnerInfo.stage !== 'married') return;
+  if (person.maritalStatus === 'partnered' || person.maritalStatus === 'engaged') return;
   const spouse = npcSpouseOf(S, person);
   if (spouse) {
     // Already married: the only further marriage is polygamy, and only
@@ -639,6 +852,24 @@ function npcDivorce(S, person) {
   spouse.spouseBond = spouse.spouseIds.length ? spouse.spouseBond : null;
   if (spouse.role === 'in-law') spouse.relationLabel = `Ex-${spouse.relationLabel}`;
   if (person.role === 'in-law') person.relationLabel = `Ex-${person.relationLabel}`;
+  /* The partner record ends with the marriage, on both sides, so no later
+     gate reads a divorced couple as partnered. A husband still married to
+     another wife keeps that record (setNpcPartnerStage would overwrite
+     it), so only the divorced spouse's side is stamped then. */
+  if (person.partnerRecord?.partnerId === spouse.id && !person.spouseIds.length) {
+    setNpcPartnerStage(S, person, spouse, 'divorced');
+    person.maritalStatus = 'divorced';
+  }
+  if (spouse.partnerRecord?.partnerId === person.id) {
+    setNpcPartnerStage(S, spouse, person, 'divorced');
+    spouse.maritalStatus = spouse.spouseIds.length ? 'married' : 'divorced';
+    if (person.partnerRecord?.partnerId === spouse.id && person.spouseIds.length) {
+      /* setNpcPartnerStage stamped both sides; restore the husband's
+         surviving marriage record. */
+      const surviving = S.people[person.spouseIds[0]];
+      if (surviving) setNpcPartnerStage(S, person, surviving, 'married');
+    }
+  }
   const kin = npcKinWord(person);
   const close = person.role === 'sibling' || person.role === 'child';
   if (close) S.player.vitals.happiness = clamp(S.player.vitals.happiness - 6);
@@ -963,6 +1194,7 @@ export function tickNpcAutonomyYearly(S) {
         npcJobChange(S, person);
       } else if (NPC_AUTONOMY_ROLES.has(person.role)) {
         npcBondDriftAndDivorce(S, person);
+        progressNpcPartnerYearly(S, person);
         npcMaybeMarry(S, person);
         npcMaybeBirth(S, person);
         /* ONE MOVE PER PERSON PER YEAR: a move that happened comes first and the leave-home roll is skipped for that person this year,

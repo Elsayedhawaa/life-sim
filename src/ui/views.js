@@ -2082,7 +2082,15 @@ export function renderPeopleTabHtml(S, uiState = {}) {
     ...S.relations.friendIds,
     ...(S.relations.colleagueIds||[]),
     ...(S.relations.bossId ? [S.relations.bossId] : []),
-    ...S.relations.inLawIds
+    ...S.relations.inLawIds,
+    /* Partners/spouses on a child's or sibling's own record and
+       grandchildren are family on record, so they stand in this list even
+       when an older save never put them in inLawIds. */
+    ...[...S.relations.childIds, ...S.relations.siblingIds].flatMap(id => {
+      const p = S.people[id];
+      return p ? [...(p.spouseIds || []), ...(p.partnerRecord?.partnerId ? [p.partnerRecord.partnerId] : [])] : [];
+    }),
+    ...Object.values(S.people).filter(p => p && p.role === 'grandchild').map(p => p.id)
   ].filter(Boolean);
 
   const seen = new Set();
@@ -2542,6 +2550,7 @@ function renderChildrenSubtabHtml(S) {
                 <span class="npc-role-badge">Passports: ${esc(ch.citizenships.map(c => getCountry(c).flagCode).join(' '))}</span>
               </div>
               <div class="muted">${ch.age>=18?(ch.leftHome||ch.householdWith&&ch.householdWith!=='player'?'Separate household · ':ch.householdWith==='player'||ch.leftHome===false?'Living at home · ':''):''}${ch.age<18&&ch.custody?`Custody: ${esc(ch.custody.arrangement)} · ${ch.custody.playerNightsPer14}/14 nights with you. `:''}Education fund: ${esc(formatMoney(convertCurrency(ch.educationFund?.balance||0,ch.educationFund?.country||S.country,S.country,S.year),S.country))}.</div>
+              ${(() => { const rec = ch.partnerRecord; const partner = rec && ['introduced', 'engaged', 'married'].includes(rec.stage) ? S.people[rec.partnerId] : (ch.spouseIds || []).map(id => S.people[id]).find(p => p?.alive); if (!partner?.alive) return ''; const stage = rec && rec.partnerId === partner.id ? rec.stage : 'married'; const since = stage === 'married' ? (rec?.marriedYear || ch.marriageYear) : stage === 'engaged' ? rec?.engagedYear : rec?.introducedYear; const words = stage === 'married' ? `Married to ${partner.fullName}` : stage === 'engaged' ? `Engaged to ${partner.fullName}` : `Partner: ${partner.fullName}`; return `<div class="muted">${esc(words)}${since ? ` since ${since}` : ''}.</div>`; })()}
               <div class="ui-cluster"><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="visit">Visit / spend time</button><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="gift">Buy a gift</button><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="education">Add to education fund</button></div>
               ${ch.schoolEnrollment?`<p>School: ${esc(ch.schoolEnrollment.label)} · ${ch.schoolEnrollment.until>S.year*12+S.month?'Prepaid '+(ch.schoolEnrollment.until-S.year*12-S.month)+' months left':'Paid year ended; no automatic renewal'}</p>`:''}
               ${ch.age>=6&&ch.age<18?`<button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="standard">Local year · ${esc(formatMoney(childSchoolQuote(S,ch.id).cost,S.country))}</button><button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="international">International year · ${esc(formatMoney(childSchoolQuote(S,ch.id,"international").cost,S.country))}</button>`:''}

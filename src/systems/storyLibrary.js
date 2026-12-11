@@ -13,7 +13,7 @@ import { chance, clamp, pick, randInt } from '../core/rng.js';
 import { recordJournal, noteRepair, ambitionProgress, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, LIFE_AMBITIONS } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
-import { rememberDeed } from './soulEngine.js';
+import { rememberDeed, introduceNpcPartner, npcPartnerRecordOf, firstGrandchildOf, recordFirstGrandchild } from './soulEngine.js';
 import { getAutoInsuranceTier } from './economyEngine.js';
 import { goalIsComplete } from './goalFacts.js';
 
@@ -34,8 +34,17 @@ export function collectExtendedLifeScenes(S, addOnce) {
   const youngChild = S.relations.childIds.map(id => S.people[id]).find(p => p && p.alive && p.age <= 5);
   const teenChild = S.relations.childIds.map(id => S.people[id]).find(p => p && p.alive && p.age >= 13 && p.age <= 17);
   const adultChild = S.relations.childIds.map(id => S.people[id]).find(p => p && p.alive && p.age >= 23);
+  /* An introduced partner stays eligible so restoring the saved
+     introduction scene rebuilds it with the same partner; the once-per-
+     life scene count is what stops it being offered again after it was
+     answered. Engaged/married children are past introduction. */
   const unmarriedAdultChild = S.relations.childIds.map(id => S.people[id])
-    .find(p => p && p.alive && p.age >= 23 && p.maritalStatus !== 'married' && !(p.spouseIds || []).length) || null;
+    .find(p => {
+      if (!p || !p.alive || p.age < 23 || p.maritalStatus === 'married') return false;
+      if ((p.spouseIds || []).some(id => S.people[id]?.alive)) return false;
+      const info = npcPartnerRecordOf(S, p);
+      return !info || info.stage === 'introduced';
+    }) || null;
 
   /* ==========================================================================
      1. CHILDHOOD PSYCHOLOGY & FORMATIVE VALUES (Ages 6–12)
@@ -706,30 +715,39 @@ export function collectExtendedLifeScenes(S, addOnce) {
   if (unmarriedAdultChild) {
     const adultChild = unmarriedAdultChild;
     addOnce('st_child_wedding_wali', () => {
-      const weddingGift = eraLocalCost(cObj.monthlyBasket2026.rentStandard * 3, S.country, S.year);
+      /* The partner is recorded before a word is journalled: a real person
+         linked to the child at stage 'introduced' (introduceNpcPartner is
+         idempotent, so restoring this scene returns the same partner).
+         Nothing here says a wedding happened — that is a later stage on
+         the same record, reached in the yearly NPC pass. */
+      const partner = introduceNpcPartner(S, adultChild);
+      if (!partner) return null;
+      const homeGift = eraLocalCost(cObj.monthlyBasket2026.rentStandard * 3, S.country, S.year);
       return {
         key: 'st_child_wedding_wali',
         category: 'milestone',
         speakerId: adultChild.id,
-        title: `${adultChild.firstName} introduces a partner`,
-        text: `Your ${adultChild.relationLabel.toLowerCase()} ${adultChild.fullName} (${adultChild.age}) introduces the person they hope to marry and asks what you think.`,
+        title: `${adultChild.firstName} introduces ${partner.firstName}`,
+        text: `Your ${adultChild.relationLabel.toLowerCase()} ${adultChild.fullName} (${adultChild.age}) introduces ${partner.fullName} (${partner.age}), the person they hope to marry, and asks what you think.`,
         choices: [
           {
-            label: `Give your warm blessing & back their marital home setup (${formatMoney(weddingGift, S.country)})`,
-            available: () => S.money.cash >= weddingGift,
+            label: `Give your warm blessing & help toward their future home (${formatMoney(homeGift, S.country)})`,
+            available: () => S.money.cash >= homeGift,
             effect: (st) => {
-              walletMove(st, -weddingGift, `Wedding & marital home gift for ${adultChild.fullName}`, 'family');
+              walletMove(st, -homeGift, `Future home gift for ${adultChild.fullName} and ${partner.firstName}`, 'family');
+              adultChild.career.savingsLocal = (Number(adultChild.career.savingsLocal) || 0)
+                + convertCurrency(homeGift, st.country, adultChild.residenceCountry || st.country, st.year);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
-              rememberDeed(st, adultChild, 'helped_money', 'Blessed their marriage and helped set up their home.', { affection: 22, respect: 18, trust: 18 });
-              recordJournal(st, `You gave ${adultChild.fullName} ${formatMoney(weddingGift, st.country)} toward the wedding and the new home.`, 'milestone');
+              rememberDeed(st, adultChild, 'helped_money', `Blessed their relationship with ${partner.firstName} and helped toward their future home.`, { affection: 22, respect: 18, trust: 18 });
+              recordJournal(st, `You gave ${adultChild.fullName} ${formatMoney(homeGift, st.country)} toward a future home with ${partner.firstName}.`, 'milestone');
             }
           },
           {
-            label: 'Welcome their partner warmly & pass down family wisdom and prayers',
+            label: `Welcome ${partner.firstName} warmly & give them your blessing`,
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
-              rememberDeed(st, adultChild, 'proud_moment', 'Gave a heartfelt blessing at their wedding.', { affection: 15, respect: 12 });
-              recordJournal(st, `Celebrated ${adultChild.fullName}’s marriage surrounded by family and lifelong memories.`, 'milestone');
+              rememberDeed(st, adultChild, 'proud_moment', `Welcomed ${partner.firstName} and blessed their relationship.`, { affection: 15, respect: 12 });
+              recordJournal(st, `You welcomed ${partner.fullName} into the family and gave ${adultChild.firstName} your blessing.`, 'milestone');
             }
           }
         ]
@@ -737,32 +755,49 @@ export function collectExtendedLifeScenes(S, addOnce) {
     });
 
   }
-  /* Ruling: the grandchild scene needs a child of 26 or over who is married
-     or has a spouse, and you at 50 or over. Married-or-spouse is the only
-     partnered state an NPC child can reach today, so this is that shape
-     written as it is rather than a wider "has a partner" rule the game
-     cannot yet produce. If child partnerships ever exist at other stages,
-     this gate widens with them. */
-  const marriedChild = S.relations.childIds.map(id => S.people[id])
-    .find(p => p && p.alive && p.age >= 26 && (p.maritalStatus === 'married' || (p.spouseIds || []).length)) || null;
-  if (marriedChild && age >= 50 && !(S.sceneCounts || {}).st_first_grandchild) {
-    addOnce('st_first_grandchild', () => ({
-      key: 'st_first_grandchild', category: 'milestone', speakerId: marriedChild.id,
-      title: 'A New Generation in Your Arms',
-      text: `${marriedChild.firstName} has a newborn. You are a grandparent now, and ${marriedChild.firstName} is short on sleep and money at the same time.`,
-      choices: [
-        { label: 'Give money toward the baby’s first months', available: () => S.money.cash > 0,
-          effect: (st) => { const gift = Math.min(Math.max(0, Math.floor(st.money.cash * 0.05)), eraLocalCost(cObj.monthlyBasket2026.rentStandard, st.country, st.year));
-            if (gift > 0) walletMove(st, -gift, `Newborn grandchild gift (${marriedChild.firstName}'s baby)`, 'family');
-            rememberDeed(st, marriedChild, 'helped_money', 'Helped with the new baby’s costs.', { affection: 10, trust: 8 });
-            recordJournal(st, `You gave ${formatMoney(gift, st.country)} toward your grandchild’s first months.`, 'milestone'); } },
-        { label: 'Visit, hold the baby, and help in person instead',
-          effect: (st) => { rememberDeed(st, marriedChild, 'visited', 'Came to help with the newborn.', { affection: 8, trust: 6 });
-            st.player.vitals.happiness = clamp(st.player.vitals.happiness + 20);
-            st.player.vitals.stress = clamp(st.player.vitals.stress - 15);
-            recordJournal(st, `Welcomed your first grandchild into the world, seeing the ${st.player.familyName} line carry forward filled you with deep peace.`, 'milestone'); } }
-      ]
-    }));
+  /* The grandchild scene needs a child of 26 or over with a real
+     partnered/married record — a living partner on the partner record, a
+     living spouse, or the married flag an older save carries — and you at
+     50 or over. A child with none of those gets no grandchild scene, and
+     a first grandchild who is already past babyhood is not re-announced
+     as a newborn. */
+  const partneredChild = S.relations.childIds.map(id => S.people[id])
+    .find(p => {
+      if (!p || !p.alive || p.age < 26) return false;
+      const partnered = p.maritalStatus === 'married'
+        || (p.spouseIds || []).some(id => S.people[id]?.alive)
+        || !!npcPartnerRecordOf(S, p);
+      if (!partnered) return false;
+      const existing = firstGrandchildOf(S, p);
+      return !existing || existing.age <= 1;
+    }) || null;
+  if (partneredChild && age >= 50 && !(S.sceneCounts || {}).st_first_grandchild) {
+    addOnce('st_first_grandchild', () => {
+      /* The baby is recorded before the scene speaks of them, with both
+         parents on the record where a partner exists; an existing
+         grandchild is named, never doubled. */
+      const baby = recordFirstGrandchild(S, partneredChild);
+      if (!baby) return null;
+      const partner = npcPartnerRecordOf(S, partneredChild)?.partner || null;
+      const parents = partner ? `${partneredChild.firstName} and ${partner.firstName}` : partneredChild.firstName;
+      return {
+        key: 'st_first_grandchild', category: 'milestone', speakerId: partneredChild.id,
+        title: 'A New Generation in Your Arms',
+        text: `${parents} ${partner ? 'have' : 'has'} a newborn, ${baby.firstName}. You are a grandparent now, and ${partneredChild.firstName} is short on sleep and money at the same time.`,
+        choices: [
+          { label: 'Give money toward the baby’s first months', available: () => S.money.cash > 0,
+            effect: (st) => { const gift = Math.min(Math.max(0, Math.floor(st.money.cash * 0.05)), eraLocalCost(cObj.monthlyBasket2026.rentStandard, st.country, st.year));
+              if (gift > 0) walletMove(st, -gift, `Newborn grandchild gift (${baby.firstName})`, 'family');
+              rememberDeed(st, partneredChild, 'helped_money', 'Helped with the new baby’s costs.', { affection: 10, trust: 8 });
+              recordJournal(st, `You gave ${formatMoney(gift, st.country)} toward your grandchild ${baby.firstName}’s first months.`, 'milestone'); } },
+          { label: 'Visit, hold the baby, and help in person instead',
+            effect: (st) => { rememberDeed(st, partneredChild, 'visited', 'Came to help with the newborn.', { affection: 8, trust: 6 });
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 20);
+              st.player.vitals.stress = clamp(st.player.vitals.stress - 15);
+              recordJournal(st, `Welcomed your first grandchild, ${baby.firstName}, into the world. Seeing the ${st.player.familyName} line carry forward filled you with deep peace.`, 'milestone'); } }
+        ]
+      };
+    });
   }
   if (age >= 52 && friend && friend.alive && friend.age >= 45) {
     addOnce('st_old_friend_reunion', () => ({
