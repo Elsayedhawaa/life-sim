@@ -6,6 +6,7 @@ import { ALL_RANDOM_LIFE_EVENTS, resolveEventCtx } from '../src/systems/eventEng
 import { handleNpcDeath, tickNpcAutonomyYearly } from '../src/systems/soulEngine.js';
 import { settleShopUncleEstate, loanOutstanding } from '../src/systems/familyLoans.js';
 import { formatMoney } from '../src/data/countries.js';
+import { renderPeopleTabHtml } from '../src/ui/views.js';
 import { convertCurrency } from '../src/data/economy.js';
 
 const byId = (id) => ALL_RANDOM_LIFE_EVENTS.find((e) => e.id === id);
@@ -38,6 +39,7 @@ const journalText = (S) => (S.journal || []).map((j) => (typeof j === 'string' ?
   assert.equal(loanOutstanding(S, 'ev_family_uncle_investment'), false, 'loan ledger closed');
   const j = journalText(S);
   assert.ok(j.includes(`Your uncle ${uncle.firstName}'s estate settled your ${formatMoney(amount, 'egy')} stake`), 'journal names parties and amount: ' + j);
+  assert.ok(renderPeopleTabHtml(S).includes('Your shop stake: settled from his estate after his death'), 'memorial card carries the settled stake');
   const before = JSON.stringify(S);
   handleNpcDeath(S, uncle);
   assert.equal(settleShopUncleEstate(S, uncle), null, 'no second settlement');
