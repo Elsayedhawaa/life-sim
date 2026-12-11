@@ -428,7 +428,17 @@ function buildDeportationScene(S) {
         effect: (st) => {
           st.legal.deportationCase = null;
           st.player.vitals.stress = clamp(st.player.vitals.stress + 10);
-          recordJournal(st, 'You lay low after the inspection. The risk of another one stays.', 'visa');
+          /* v9xx - THE SENTENCE IS SAID ONCE, THOUGH THE INSPECTION CAN COME AGAIN. This scene is keyed to the
+             month it fires (deportation_<country>_<year>_<month>) and carries maxPerLife 99, so an undocumented
+             life can be caught over and over - which is right - but the same sentence went into the journal every
+             time: the corpus run in tests/w392-corpus-repeat-cap.test.js caught it four times in one life in France,
+             where every other line in the library obeys a cap of three. The fault is the writing, not the mechanic:
+             the line says the risk stays, so it has nothing new to say the second time. The case still fires, still
+             charges its stress, and the later ones are silent. */
+          st.legal.deportationCases = (Number(st.legal.deportationCases) || 0) + 1;
+          if (st.legal.deportationCases === 1) {
+            recordJournal(st, 'You lay low after the inspection. The risk of another one stays.', 'visa');
+          }
         } }
     ]
   };
