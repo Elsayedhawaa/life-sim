@@ -224,3 +224,4 @@ catalogue-grouping.test.js
 fixed-cards-batch2-state-gates.test.js
 adult-child-breakup.test.js
 placeholder-actors-real-people.test.js
+fixed-cards-batch3-relationship-gates.test.js

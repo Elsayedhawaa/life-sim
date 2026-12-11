@@ -166,6 +166,18 @@ function personFitsEvent(S,p,rules={}){
  if(rules.minMonthsApart!==undefined&&(p.rel?.lastContactUnknown||!Number.isFinite(p.rel?.lastContactYear)||!Number.isFinite(p.rel?.lastContactMonth)||monthsSinceContact(S,p)<rules.minMonthsApart))return false;
  if(rules.retiredWithinYears!==undefined&&!(Number.isFinite(p.career?.retiredYear)&&S.year-p.career.retiredYear>=0&&S.year-p.career.retiredYear<=rules.retiredWithinYears))return false;
  if(rules.maxHealth!==undefined&&(p.vitals?.health??100)>rules.maxHealth)return false;
+ /* Batch 3: stage on the record, not implied by the player's age. A job
+    card needs a recorded employer; an engagement card needs someone not
+    already married/engaged; a divorce card needs a recorded marriage.
+    Unknown marital status reads as not married (most NPCs never get the
+    field until a union is recorded), so maritalIn stays strict while
+    maritalNotIn only blocks a recorded contradiction. Marriage duration
+    likewise blocks only when marriageYear is recorded and too recent, so
+    older saves without the stamp are not silenced. */
+ if(rules.employed!==undefined&&!!(p.career?.employer&&!Number.isFinite(p.career?.retiredYear))!==rules.employed)return false;
+ if(rules.maritalIn&&!rules.maritalIn.includes(p.maritalStatus))return false;
+ if(rules.maritalNotIn&&rules.maritalNotIn.includes(p.maritalStatus))return false;
+ if(rules.minMarriedYears!==undefined&&Number.isFinite(p.marriageYear)&&S.year-p.marriageYear<rules.minMarriedYears)return false;
  return true;
 }
 

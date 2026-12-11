@@ -156,12 +156,12 @@ export const EVENTS_LIVED_LIFE = [
       ['Congratulate them, then be honest that your week is hard', 'You celebrated your friend\'s news without pretending your own week was easy. There was room for both.', { 'vitals.happiness': 3, 'vitals.stress': -2 }, { affection: 5, trust: 4 }],
       ['Send a warm congratulations and take some space', 'You sent a sincere congratulations and gave yourself a quiet evening rather than forcing a celebration.', { 'vitals.stress': -3 }, { affection: 2 }],
     ], { category: 'friends', person: 'friend' }),
-  story('ev_lived_mom_tea', 'No Advice This Time', { ...adult, requiredPeople: ['mom'] },
+  story('ev_lived_mom_tea', 'No Advice This Time', { ...adult, requiredPeople: ['mom'], people: { mom: { sameCountry: true } } },
     (S, name) => `${name} finds you sitting quietly at home. Instead of asking for an update, she asks whether you want a cup of tea and some company.`, [
       ['Sit together without turning it into a progress report', 'You shared a quiet cup with your mother. Nobody had good news to report, and that was fine.', { 'vitals.stress': -5, 'vitals.happiness': 3 }, { affection: 6, trust: 3 }],
       ['Tell her what has been weighing on you', 'You told your mother what had been weighing on you and asked her to listen before offering advice.', { 'vitals.stress': -4 }, { trust: 6 }],
     ], { category: 'family', person: 'mom' }),
-  story('ev_lived_dad_skill', 'The Thing He Never Mentioned', { minAge: 14, requiredPeople: ['dad'] },
+  story('ev_lived_dad_skill', 'The Thing He Never Mentioned', { minAge: 14, requiredPeople: ['dad'], people: { dad: { maxAge: 85, sameCountry: true } } },
     (S, name) => `While sorting a drawer, ${name} shows you something he once made by hand. You realise there are chapters of your father's life you have never asked about.`, [
       ['Ask how he learned it', 'You asked your father about a skill he rarely talked about. An ordinary afternoon became a story you wanted to remember.', { 'skills.creativity': 3, 'vitals.happiness': 3 }, { affection: 5, respect: 4 }],
       ['Try making something together', 'You spent an afternoon trying your father\'s old skill together. Your first attempt was uneven, and worth keeping.', { 'skills.creativity': 4 }, { affection: 6 }],
@@ -174,7 +174,7 @@ export const EVENTS_LIVED_LIFE = [
       ['Write down what you wanted to tell them', 'You wrote down the small thing you had wanted to share with your late parent. The loss remained, but the memory had somewhere to go.', { 'vitals.stress': -3 }],
       ['Make room for a quiet day', 'You gave yourself a quieter day after a reminder of your late parent. You did not demand that grief follow a timetable.', { 'vitals.stress': -4 }],
     ], { category: 'family' })),
-  story('ev_lived_sibling_paths', 'Same Home, Different Lives', { ...adult, requiredPeople: ['sib'] },
+  story('ev_lived_sibling_paths', 'Same Home, Different Lives', { ...adult, requiredPeople: ['sib'], people: { sib: { minAge: 16 } } },
     (S, name) => `${name} remembers a family moment completely differently from you. For a minute it sounds like you grew up in different houses.`, [
       ['Listen before defending your version', 'You listened to your sibling\'s version of growing up and discovered something you had missed.', { 'skills.charisma': 2 }, { trust: 5 }],
       ['Trade the funny parts rather than settle the argument', 'You and your sibling traded the funny parts of an old memory and left the argument unfinished.', { 'vitals.happiness': 4 }, { affection: 4 }],
@@ -210,12 +210,12 @@ export const EVENTS_LIVED_LIFE = [
       ['Keep a small ritual from home and try a new local one', 'You made room for a familiar ritual and a new local habit without choosing which place mattered more.', { 'vitals.happiness': 4, 'vitals.stress': -2 }],
       ['Write about what each place has taught you', 'You wrote about the different parts of yourself that each place had brought out.', { 'skills.creativity': 3, 'vitals.stress': -2 }],
     ]),
-  story('ev_lived_friend_walk', 'Company Without an Occasion', friend,
+  story('ev_lived_friend_walk', 'Company Without an Occasion', { ...friend, people: { friend: { sameCountry: true } } },
     (S, name) => `${name} asks if you want to walk around your city with no booking, no celebration and no reason to spend money. Just an hour outside together.`, [
       ['Go, and put the updates aside for a while', 'You took a free walk with your friend and talked about things that were not progress reports.', { 'vitals.happiness': 4, 'vitals.stress': -4 }, { affection: 5 }],
       ['Say you need quiet, and suggest another day', 'You told your friend honestly that you needed quiet instead of disappearing without a reply.', { 'vitals.stress': -3 }, { trust: 3 }],
     ], { category: 'friends', person: 'friend' }),
-  story('ev_lived_partner_team', 'A Plan That Belongs to Both of You', { minAge: 18, requiredPeople: ['spouse'] },
+  story('ev_lived_partner_team', 'A Plan That Belongs to Both of You', { minAge: 18, requiredPeople: ['spouse'], people: { spouse: { sameCountry: true } } },
     (S, name) => `You and ${name} have both been calling the next few months "busy". Tonight you realise you have been imagining different futures and never compared notes.`, [
       ['Make one small shared plan and leave room for changes', 'You and your partner compared hopes and made one small plan you both wanted.', { 'vitals.stress': -3, 'vitals.happiness': 3 }, { trust: 6, affection: 3 }],
       ['Ask what they need before explaining your own plan', 'You listened to what your partner needed before defending the future you had imagined.', { 'skills.charisma': 2 }, { trust: 5 }],
