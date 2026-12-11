@@ -13,13 +13,13 @@ export const FAR_CAPS={detached_villa:1.4,twin_house:1.5,townhouse_row:1.8,apart
 export const farCap=(typeId)=>FAR_CAPS[specType(typeId).id];
 const SB=(front,side,rear)=>({front,side,rear});
 export const SPEC_TYPES=[
- {id:'detached_villa',label:'Standalone villa',shape:'villa',typeMult:1.0,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(1,3),coverages:range(25,45,5),units:[1],unitLabel:'one household',bedrooms:range(3,6),bathrooms:range(2,4),lift:'optional3',garden:true,pool:true,roof:true,setbacks:SB(4,2,3),rooms:['guest salon','family living','dining','kitchen','maid room + bath','storage under stair','roof room'],amenities:['guard_gate']},
- {id:'twin_house',label:'Twin house',shape:'villa',typeMult:1.0,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(2,3),coverages:range(35,50,5),units:[2],unitLabel:'two halves, shared party wall, half the garden each',bedrooms:range(3,5),bathrooms:range(2,3),lift:'none',garden:true,pool:true,roof:true,setbacks:SB(4,2,3),rooms:['salon','family living','dining','kitchen','maid room + bath','storage under stair'],amenities:['guard_gate']},
- {id:'townhouse_row',label:'Townhouse row',shape:'villa',typeMult:1.05,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(2,3),coverages:range(45,60,5),units:range(3,6),unitLabel:'attached units, own door and garden strip each',bedrooms:range(2,4),bathrooms:range(2,3),lift:'none',garden:true,pool:false,roof:true,setbacks:SB(4,2,3),rooms:['salon','family living','kitchen','maid room + bath','storage under stair'],amenities:['guard_gate']},
- {id:'apartment_building',label:'Apartment building',shape:'apartment',typeMult:950/780,rentable:true,canSell:true,zoning:[...HOMES,...APT,...MIX],floors:range(3,6),coverages:range(40,60,5),flatsPerFloor:range(2,4),unitLabel:'flats a floor round one stair',bedrooms:range(1,4),bathrooms:range(1,3),lift:'apartment',garden:true,pool:true,setbacks:SB(4,3,4),rooms:['living','kitchen','balcony','entrance hall','letterboxes','terrazzo stair'],amenities:['guard_gate']},
- {id:'residential_tower',label:'Residential tower',shape:'apartment',typeMult:1.45,rentable:true,canSell:true,zoning:[...HOMES,...APT,...MIX],floors:range(7,18),coverages:range(25,40,5),flatsPerFloor:range(2,4),unitLabel:'flats a floor',bedrooms:range(1,4),bathrooms:range(1,3),lift:'tower',lobby:true,doorman:true,threePhase:true,garden:true,pool:true,setbacks:SB(5,3,4),rooms:['living','kitchen','balcony','second balcony','storage','marble lobby','doorman desk','guard room'],amenities:['shared_pool','gym','roof_garden','playground','guard_gate','generator','community_room','laundry']},
- {id:'office_building',label:'Office building',shape:'apartment',typeMult:950/780,rentable:true,canSell:true,zoning:[...SHOP,...MIX],floors:range(3,12),coverages:range(40,60,5),units:[1],unitLabel:'floor plates, toilets on every floor',bedrooms:[],bathrooms:[],lift:'office',livable:false,garden:false,pool:false,curtain:true,setbacks:SB(4,3,3),rooms:['reception','open plan / cellular offices','meeting room','pantry','computer room','toilets per floor','directory board'],amenities:[]},
- {id:'mixed_use_building',label:'Mixed-use building',shape:'apartment',typeMult:1.25,rentable:true,canSell:true,zoning:[...MIX,...SHOP,...APT],floors:range(3,8),coverages:range(50,60,5),flatsPerFloor:range(2,4),unitLabel:'shops on the ground floor, flats above on their own entrance',bedrooms:range(1,3),bathrooms:range(1,2),lift:'mixed',garden:false,pool:false,setbacks:SB(4,3,3),rooms:['shop frontage','rolling shutter','display window','store','living','kitchen','balcony'],amenities:['guard_gate','generator','gym','playground']},
+ {id:'detached_villa',label:'Standalone villa',shape:'villa',typeMult:1.0,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(1,3),coverages:range(25,45,5),units:[1],unitLabel:'one household',bedrooms:range(3,6),bathrooms:range(2,4),lift:'optional3',garden:true,pool:true,roof:true,setbacks:SB(4,2,3),rooms:['guest salon','family living','dining','kitchen','maid room with bathroom','storage under stair','roof room'],amenities:['guard_gate']},
+ {id:'twin_house',label:'Twin house',shape:'villa',typeMult:1.0,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(2,3),coverages:range(35,50,5),units:[2],unitLabel:'two halves sharing a wall, with half the garden each',bedrooms:range(3,5),bathrooms:range(2,3),lift:'none',garden:true,pool:true,roof:true,setbacks:SB(4,2,3),rooms:['salon','family living','dining','kitchen','maid room with bathroom','storage under stair'],amenities:['guard_gate']},
+ {id:'townhouse_row',label:'Townhouse row',shape:'villa',typeMult:1.05,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(2,3),coverages:range(45,60,5),units:range(3,6),unitLabel:'attached homes, each with its own door and strip of garden',bedrooms:range(2,4),bathrooms:range(2,3),lift:'none',garden:true,pool:false,roof:true,setbacks:SB(4,2,3),rooms:['salon','family living','kitchen','maid room with bathroom','storage under stair'],amenities:['guard_gate']},
+ {id:'apartment_building',label:'Apartment building',shape:'apartment',typeMult:950/780,rentable:true,canSell:true,zoning:[...HOMES,...APT,...MIX],floors:range(3,6),coverages:range(40,60,5),flatsPerFloor:range(2,4),unitLabel:'flats on each floor around one stair',bedrooms:range(1,4),bathrooms:range(1,3),lift:'apartment',garden:true,pool:true,setbacks:SB(4,3,4),rooms:['living','kitchen','balcony','entrance hall','letterboxes','terrazzo stair'],amenities:['guard_gate']},
+ {id:'residential_tower',label:'Residential tower',shape:'apartment',typeMult:1.45,rentable:true,canSell:true,zoning:[...HOMES,...APT,...MIX],floors:range(7,18),coverages:range(25,40,5),flatsPerFloor:range(2,4),unitLabel:'flats on each floor',bedrooms:range(1,4),bathrooms:range(1,3),lift:'tower',lobby:true,doorman:true,threePhase:true,garden:true,pool:true,setbacks:SB(5,3,4),rooms:['living','kitchen','balcony','second balcony','storage','marble lobby','doorman desk','guard room'],amenities:['shared_pool','gym','roof_garden','playground','guard_gate','generator','community_room','laundry']},
+ {id:'office_building',label:'Office building',shape:'apartment',typeMult:950/780,rentable:true,canSell:true,zoning:[...SHOP,...MIX],floors:range(3,12),coverages:range(40,60,5),units:[1],unitLabel:'open floors for offices, with toilets on every floor',bedrooms:[],bathrooms:[],lift:'office',livable:false,garden:false,pool:false,curtain:true,setbacks:SB(4,3,3),rooms:['reception','open-plan and separate offices','meeting room','pantry','computer room','toilets per floor','directory board'],amenities:[]},
+ {id:'mixed_use_building',label:'Mixed-use building',shape:'apartment',typeMult:1.25,rentable:true,canSell:true,zoning:[...MIX,...SHOP,...APT],floors:range(3,8),coverages:range(50,60,5),flatsPerFloor:range(2,4),unitLabel:'shops on the ground floor, with flats above and their own entrance',bedrooms:range(1,3),bathrooms:range(1,2),lift:'mixed',garden:false,pool:false,setbacks:SB(4,3,3),rooms:['shop frontage','rolling shutter','display window','store','living','kitchen','balcony'],amenities:['guard_gate','generator','gym','playground']},
  {id:'chalet',label:'Chalet',shape:'villa',typeMult:650/780,rentable:true,canSell:true,zoning:['resort_chalet'],floors:range(1,2),coverages:range(20,30,5),units:[1],unitLabel:'one household',bedrooms:range(1,3),bathrooms:range(1,2),lift:'none',garden:true,pool:true,roof:true,resortCharge:true,setbacks:SB(4,3,3),rooms:['terrace','kitchenette','bathroom'],amenities:[]},
 ];
 export const SPEC_TYPE_ALIASES={commercial_building:'office_building',villa:'detached_villa',building:'apartment_building'};
@@ -74,7 +74,7 @@ export const SERVICE_OPTIONS=[
  O('fibre_phone','Telephone line',1960,null,0,{field:'fibre',value:'phone'}),
  O('fibre_adsl','ADSL',2002,null,0.002,{field:'fibre',value:'adsl'}),
  O('fibre_ftth','Fibre to the building',2009,null,0.006,{field:'fibre',value:'fibre',rent:1.01}),
- O('three_phase','Three phase',1960,null,0.008,{field:'threePhase',value:true}),
+ O('three_phase','Three-phase power',1960,null,0.008,{field:'threePhase',value:true}),
 ];
 export const AMENITY_OPTIONS=[
  O('shared_pool','Shared pool',1990,null,0,{m2:40,upkeep:0.004,value:1.05}),
@@ -92,7 +92,7 @@ export const WINDOWS=[{id:'steel',label:'Steel casement',mult:0.94,from:1960,ste
 export const FACADES=[{id:'plaster',label:'Plaster and paint',mult:1.0,from:1960},{id:'tile',label:'Ceramic tile bands',mult:1.03,from:1960},
  {id:'stone',label:'Egyptian limestone',mult:1.06,rent:1.02,from:1960},{id:'brick',label:'Exposed red brick',mult:1.02,from:1960},
  {id:'curtain',label:'Glass curtain wall',mult:1.15,rent:1.02,officeOnly:true,from:1980,steps:[[2000,1.08]]}];
-export const GARDEN_LEVELS=[{id:'none',label:'No garden works',ratio:0},{id:'basic',label:'Lawn',ratio:0.003},
+export const GARDEN_LEVELS=[{id:'none',label:'Leave the garden as it is',ratio:0},{id:'basic',label:'Lawn',ratio:0.003},
  {id:'planted',label:'Lawn and trees',ratio:0.01,shade:true},{id:'landscaped',label:'Full landscaping, drip irrigation',ratio:0.02,from:1990,shade:true,upkeep:0.001}];
 export const PARKING=[{id:'none',label:'No parking',ratio:0},{id:'ground',label:'Ground level',perSpace:0.004},
  {id:'carport',label:'Carport canopy',perSpace:0.01},{id:'basement',label:'Basement, one level',ratio:0.25,months:3},
@@ -108,7 +108,7 @@ export const DESIGN_STYLES=[
  {id:'concrete_tile',label:'Concrete frame, tile bands',mult:1.03,value:1.01,from:1980,windows:['aluminium','upvc'],facades:['tile','plaster','curtain'],boundaries:['rendered_brick','precast','glass_wire'],gates:['steel_sheet','sliding','double_swing'],shapes:['square','horizontal'],renders:['smooth','tile'],ironwork:['plain','bars'],cornices:['none','simple'],bands:['tile','none'],corners:['sharp','chamfered']},
  {id:'stone_compound',label:'Stone-clad compound',mult:1.07,value:1.04,from:2000,windows:['aluminium','upvc','wooden'],facades:['stone','plaster'],boundaries:['brick_timber','wrought_iron','rendered_brick'],gates:['sliding','wrought_iron','timber'],shapes:['tall','square','arched'],renders:['stone_base','smooth'],ironwork:['wrought','glass'],cornices:['classical','simple'],bands:['stone'],corners:['quoins','chamfered']}];
 export const BOUNDARIES=[
- {id:'none',label:'No boundary',ratio:0,from:1960,privacy:0,burglary:1.3,upkeep:0},
+ {id:'none',label:'No wall or fence',ratio:0,from:1960,privacy:0,burglary:1.3,upkeep:0},
  {id:'hedge',label:'Hedge',ratio:0.002,from:1960,privacy:1,burglary:1.05,upkeep:0.0006,value:1.005},
  {id:'low_railings',label:'Low wall, iron railings',ratio:0.006,from:1960,privacy:1,burglary:0.95,upkeep:0.0002},
  {id:'rendered_brick',label:'Rendered brick wall, steel gate',ratio:0.010,from:1960,privacy:3,burglary:0.75,upkeep:0.0002},
@@ -155,11 +155,11 @@ export const STRUCTURES=[{id:'brick',label:'Load-bearing red brick',mult:1.0,fro
 export const CEILINGS=[{id:2.6,label:'2.6 m',mult:0.98},{id:2.8,label:'2.8 m',mult:1.0},{id:3.2,label:'3.2 m',mult:1.06,value:1.02}];
 export const STAIRS=[R('straight','Straight flight',0),R('dogleg','Dog-leg, half landing',0.003),R('spiral','Spiral stair',0.008,{villaOnly:true})];
 export const STAIR_FINISH=[R('painted','Painted concrete',0),R('terrazzo','Terrazzo',0.002),R('marble','Marble treads',0.006,{value:1.005})];
-export const KITCHENS=[R('shell','Kitchen shell',0),R('fitted','Fitted kitchen',0.012,{rent:1.02}),R('fitted_service','Fitted + service door',0.016,{rent:1.03})];
+export const KITCHENS=[R('shell','Kitchen shell',0),R('fitted','Fitted kitchen',0.012,{rent:1.02}),R('fitted_service','Fitted kitchen with a service door',0.016,{rent:1.03})];
 export const HOBS=[R('gas','Gas hob',0),R('electric','Electric hob',0.001)];
-export const PIPES=[{id:'galv_alu',label:'Galvanised + aluminium wiring',ratio:0,from:1960,leakRisk:0.01},{id:'pvc_copper',label:'PVC + copper',ratio:0.006,from:1980,leakRisk:0.002}];
+export const PIPES=[{id:'galv_alu',label:'Galvanised pipes, aluminium wiring',ratio:0,from:1960,leakRisk:0.01},{id:'pvc_copper',label:'PVC pipes, copper wiring',ratio:0.006,from:1980,leakRisk:0.002}];
 export const ROOF_WP=[R('none','No roof waterproofing',0),R('bitumen','Bitumen felt',0.004),{id:'polyurethane',label:'Polyurethane',ratio:0.009,from:1990}];
-export const LIFT_ROOMS=[R('roof_room','Lift machine room on roof',0.002,{roofM2:12}),{id:'mrl',label:'Machine-room-less lift',ratio:0.008,from:2000}];
+export const LIFT_ROOMS=[R('roof_room','Lift machine room on roof',0.002,{roofM2:12}),{id:'mrl',label:'Lift with no machine room',ratio:0.008,from:2000}];
 export const LOBBY_SIZES=[{id:8,label:'8 m² lobby',ratio:0.006,rent:1.005},{id:15,label:'15 m² lobby',ratio:0.012,rent:1.01},{id:25,label:'25 m² lobby',ratio:0.020,rent:1.018},{id:40,label:'40 m² lobby',ratio:0.032,rent:1.028}];
 export const LOBBY_FINISHES=[{id:'terrazzo',label:'Terrazzo lobby',ratio:0,rent:1.0,from:1960},{id:'ceramic',label:'Ceramic lobby',ratio:0.004,rent:1.008,from:1960},{id:'marble',label:'Marble lobby',ratio:0.012,rent:1.02,from:1990},{id:'granite',label:'Granite lobby',ratio:0.016,rent:1.026,from:1990}];
 /* Guard/doorman wage: the household staff catalogue's Gate Guard (Bawab), era-scaled, never a % of build. */
@@ -184,7 +184,7 @@ export const WARDROBES=[R('none','No fitted wardrobes',0),R('fitted','Fitted war
 export const DESIGN_CHOICES={
  windowShape:[R('square','Square windows',0),R('tall','Tall windows',0.004,{value:1.005}),R('horizontal','Horizontal windows',0.002),R('arched','Arched windows',0.006,{value:1.01}),R('mashrabiya','Mashrabiya screens',0.008,{value:1.01,privacy:1})],
  entrance:[R('plain','Plain entrance',0),R('canopy','Entrance canopy',0.003),R('columns','Columned entrance',0.010,{value:1.01}),R('arched','Arched entrance',0.006,{value:1.005})],
- render:[R('smooth','Smooth render',0),R('cream','Cream render',0.001),R('limewash','Limewash',0.001),R('none_brick','Exposed brick render',0),R('patterned_tile','Patterned tile',0.006,{value:1.005}),R('stone_base','Stone base',0.008,{value:1.01}),R('tile','Tile render',0.004)],
+ render:[R('smooth','Smooth plaster',0),R('cream','Cream plaster',0.001),R('limewash','Limewash',0.001),R('none_brick','Bare brick, no plaster',0),R('patterned_tile','Patterned tile',0.006,{value:1.005}),R('stone_base','Stone base',0.008,{value:1.01}),R('tile','Tile finish',0.004)],
  ironwork:[R('plain','Plain ironwork',0),R('bars','Security bars',0.006,{burglary:0.8}),R('wrought','Wrought ironwork',0.008,{value:1.01}),R('mashrabiya','Mashrabiya ironwork',0.009,{privacy:1}),R('glass','Glass balustrade',0.010,{value:1.01,from:2000})],
  cornice:[R('none','No cornice',0),R('simple','Simple cornice',0.003),R('classical','Classical cornice',0.008,{value:1.01}),R('muqarnas','Muqarnas cornice',0.010,{value:1.01})],
  bands:[R('none','No bands',0),R('brick','Brick bands',0.002),R('tile','Tile bands',0.004),R('stone','Stone bands',0.007,{value:1.01})],
@@ -366,22 +366,22 @@ export function specRefusal(s,plotM2,dimensions){
   const geo=gardenGeometry(s,plotM2,dimensions);
   if(far>cap+1e-9){
     const altFloors=Math.floor(cap/(s.coverage/100)),altCov=Math.floor(cap/s.floors*100/5)*5;
-    const alt=altFloors>=t.floors[0]?`${altFloors} floors or ${altCov}%.`:`${altCov}% coverage.`;
-    return `This plot carries ${cap}; ${s.floors} floors at ${s.coverage}% is ${far.toFixed(1)}. ${alt}`;
+    const alt=altFloors>=t.floors[0]?`${altFloors} floors, or covering ${altCov}% of the plot.`:`covering ${altCov}% of the plot.`;
+    return `The most floor area this plot allows is ${cap} times its size; ${s.floors} floors covering ${s.coverage}% of it makes ${far.toFixed(1)} times. Try ${alt}`;
   }
   if(s.structure==='brick'&&s.floors>3)
-    return `Load-bearing brick carries 3 floors; ${s.floors} floors needs a concrete frame.`;
+    return `Brick walls can only hold up 3 floors; ${s.floors} floors needs a concrete frame.`;
   const fit=maxShopsFit(s,plotM2,dimensions);
   if((s.shops||0)>fit)
-    return `${s.shops} shops at ${s.shopFrontage} m need ${s.shops*s.shopFrontage} m of frontage; this plot fits ${fit}.`;
+    return `${s.shops} shops, each ${s.shopFrontage} m wide on the street, need ${s.shops*s.shopFrontage} m of street front; this plot has room for ${fit}.`;
   if(s.roofRoom==='permitted'){
     const roomFar=far+25/plotM2;
-    if(roomFar>cap+1e-9)return `This plot carries ${cap}; the building is ${far.toFixed(1)} and a permitted roof room makes ${roomFar.toFixed(1)}.`;
+    if(roomFar>cap+1e-9)return `The most floor area this plot allows is ${cap} times its size; the building already makes ${far.toFixed(1)} times, and a permitted roof room would make ${roomFar.toFixed(1)}.`;
   }
   if(geo.askedFootprintM2>geo.buildableM2){
     const fits=t.coverages.filter(c=>c<=geo.buildablePct);
-    const alt=fits.length?`${fits[fits.length-1]}% coverage.`:`No ${t.label.toLowerCase()} coverage fits; smallest is ${t.coverages[0]}%.`;
-    return `Setbacks leave ${geo.buildableM2} m² (${geo.buildablePct}%); ${s.coverage}% is ${geo.askedFootprintM2} m². ${alt}`;
+    const alt=fits.length?`Try covering ${fits[fits.length-1]}% of the plot.`:`No ${t.label.toLowerCase()} fits this plot; the smallest covers ${t.coverages[0]}%.`;
+    return `The gaps you must leave around the building leave room for ${geo.buildableM2} m² (${geo.buildablePct}% of the plot); covering ${s.coverage}% would need ${geo.askedFootprintM2} m². ${alt}`;
   }
   return null;
 }
@@ -493,7 +493,7 @@ export function specQuote(spec,plotM2,rates){
     serviceBuildingMonthlyNative,serviceBuildingMonthly:Math.round(convert(serviceBuildingMonthlyNative)),households,
     guardWageNative,doormanWageNative,staffWageNative,flatAreaM2:t.flatsPerFloor?Math.round(footprintM2/Math.max(1,s.flatsPerFloor)):null,
     resortAnnualChargeNative:t.resortCharge?Math.round(perM2Base*builtArea*0.01):0,
-    totalLine:`${builtArea} m² in ${unitWords} on ${plotM2} m² of land, ${gardenM2} m² garden (${geo.usableGardenM2} m² usable), ratio ${far.toFixed(1)}, ${spaces} parking, service ${Math.round(convert(serviceMonthlyNative))}/month each${s.shops?`, ${s.shops} shops ${s.shopTenure==='rent'?Math.round(convert(shopRentMonthlyNative))+'/month rent':Math.round(convert(shopSaleProceedsNative))+' sold'}`:''}, ${standing.label} district (modelled), ${months} months`};
+    totalLine:`${builtArea} m² of building, ${unitWords}, on ${plotM2} m² of land, with ${gardenM2} m² of garden (${geo.usableGardenM2} m² of it usable), floor area ${far.toFixed(1)} times the plot, parking for ${spaces} ${spaces===1?'car':'cars'}, service charge ${Math.round(convert(serviceMonthlyNative))} a month for each home${s.shops?`, ${s.shops} shops ${s.shopTenure==='rent'?'rented for '+Math.round(convert(shopRentMonthlyNative))+' a month':'sold for '+Math.round(convert(shopSaleProceedsNative))}`:''}, in a ${standing.label} district (modelled), taking ${months} months to build`};
 }
 /* Job B, modelled: plot history, old-law tenant, building permit, municipal fine.
    One fine mechanism serves building without a permit and an unpermitted roof room. */

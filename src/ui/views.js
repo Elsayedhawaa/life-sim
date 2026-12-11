@@ -212,7 +212,7 @@ import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel }
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, plotHistoryQuote, drivingLicenceFee, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
-import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES, LOBBY_SIZES, LOBBY_FINISHES, bedroomOptions } from '../systems/landSpec.js';
+import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES, LOBBY_SIZES, LOBBY_FINISHES, bedroomOptions, BUILD_ROUTES, BUILD_FAILURES } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
 import { renderBusinessWillSection, renderWillHeirSection } from '../systems/businessLegacy.js';
@@ -5037,26 +5037,26 @@ function landSpecScreenHtml(S, uiState, lnd) {
   const range0=n=>Array.from({length:n+1},(_,i)=>i); const boolRow = (title, field, on) => row(title, chip(field, '1', 'Yes', on) + chip(field, '0', 'No', !on));
   return `<div class="card" style="margin:8px 0;border:1px solid var(--line-soft)" data-panel="land-spec">
     <div style="display:flex;gap:10px;align-items:flex-start">${plotSpecArtHtml(S, uiState, spec, t)}<div style="min-width:0">
-    <strong>${inProgress ? 'Set the spec of this build' : 'Choose the spec before ground is broken'}</strong>
-    ${q.refusal&&q.askedFootprintM2!=null&&q.geometry?.buildableM2!=null?`<p class="muted" style="margin:6px 0">Asked footprint ${q.askedFootprintM2} m² · setbacks leave ${q.geometry.buildableM2} m²</p>`:''}
+    <strong>${inProgress ? 'Change what you are building' : 'Choose what you are building'}</strong>
+    ${q.refusal&&q.askedFootprintM2!=null&&q.geometry?.buildableM2!=null?`<p class="muted" style="margin:6px 0">You asked for a building covering ${q.askedFootprintM2} m² · the gaps you must leave around it leave room for ${q.geometry.buildableM2} m²</p>`:''}
     ${q.refusal?`<p style="margin:6px 0"><strong>${esc(q.refusal)}</strong></p>`:`<p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${esc(q.totalLine)}.</p>`}
     </div></div>
-    ${locked.length ? `<p class="muted" style="margin:3px 0">Floors and plot coverage are locked: the structure is already up.</p>` : ''}
+    ${locked.length ? `<p class="muted" style="margin:3px 0">You cannot change the floors or how much of the plot it covers now: the building is already going up.</p>` : ''}
     ${row('Building type', offered.map(x => chip('typeId', x.id, x.label, spec.typeId === x.id)).join(''))}
     ${refused.length ? `<div style="margin:10px 0;padding:8px 10px;border:1px solid var(--line-soft)"><div class="muted" style="font-size:.8rem">Not on this plot</div>${refused.map(x => `<p class="muted" style="margin:2px 0">${esc(zoningRefusal(x.id, zoning))}</p>`).join('')}</div>` : ''}
     ${row('Floors', t.floors.map(n => chip('floors', n, n, spec.floors === n, locked.includes('floors'))).join(''))}
-    ${row('Plot coverage', t.coverages.map(c => chip('coverage', c, c + '%', spec.coverage === c, locked.includes('coverage'))).join(''))}
+    ${row('How much of the plot it covers', t.coverages.map(c => chip('coverage', c, c + '%', spec.coverage === c, locked.includes('coverage'))).join(''))}
     ${t.flatsPerFloor ? row('Flats per floor', t.flatsPerFloor.map(n => chip('flatsPerFloor', n, n, spec.flatsPerFloor === n)).join('')) : t.units.length > 1 ? row('Units', t.units.map(n => chip('units', n, n, spec.units === n)).join('')) : ''}
-    <p class="muted" style="margin:2px 0">What stands on the plot: ${esc(t.unitLabel)}.</p>
+    <p class="muted" style="margin:2px 0">This is ${esc(t.unitLabel)}.</p>
     ${t.bedrooms.length ? row('Bedrooms', bedroomOptions(spec, lnd.areaM2, lnd.dimensions).map(n => chip('bedrooms', n, n, spec.bedrooms === n)).join('')) + row('Bathrooms', t.bathrooms.map(n => chip('bathrooms', n, n, spec.bathrooms === n)).join('')) : row('Toilets per floor', [1,2,3,4].map(n => chip('toiletsPerFloor', n, n, spec.toiletsPerFloor === n)).join(''))}
     ${t.lift !== 'none' ? row('Lifts', [0,1,2,3,4].filter(n => n <= (t.lift === 'tower' ? 4 : 2)).map(n => chip('liftCount', n, n, spec.liftCount === n)).join('')) : ''}
     ${spec.liftCount ? row('Lift capacity (persons)', LIFT_CAPACITIES.map(n => chip('liftCapacity', n, n, spec.liftCapacity === n)).join('')) + row('Lift speed (m/s)', LIFT_SPEEDS.map(n => chip('liftSpeed', n, n, spec.liftSpeed === n)).join('')) + row('Lift make', LIFT_MAKES.map(m => chip('liftMake', m.id, m.label, spec.liftMake === m.id)).join('')) : ''}
     ${t.lift !== 'none' ? boolRow('Lobby', 'lobby', spec.lobby) + (spec.lobby ? row('Lobby size', LOBBY_SIZES.map(x=>chip('lobbySize',x.id,x.label,spec.lobbySize===x.id)).join('')) + row('Lobby finish', optionsForYear(LOBBY_FINISHES,spec.catalogueYear).map(x=>chip('lobbyFinish',x.id,x.label,spec.lobbyFinish===x.id)).join('')) : '') + boolRow('Doorman', 'doorman', spec.doorman) + (t.flatsPerFloor ? boolRow('Letterboxes', 'letterboxes', spec.letterboxes) : '') : ''}
     ${row('Style', optionsForYear(DESIGN_STYLES,spec.catalogueYear).map(x=>chip('styleId',x.id,x.label,spec.styleId===x.id)).join(''))}
-    ${row('Boundary', optionsForYear(BOUNDARIES,spec.catalogueYear).map(x=>chip('boundary',x.id,x.label,spec.boundary===x.id)).join(''))}
-    ${spec.boundary!=='none'?row('Boundary height',BOUNDARY_HEIGHTS.map(h=>chip('boundaryHeight',h.id,h.label,spec.boundaryHeight===h.id)).join(''))+row('Gate',optionsForYear(GATE_TYPES,spec.catalogueYear).map(x=>chip('gateType',x.id,x.label,spec.gateType===x.id)).join(''))+(optionsForYear([GATE_MOTOR],spec.catalogueYear).length?boolRow('Motorised gate (power to gate)','gateMotor',spec.gateMotor):'')+boolRow('Pedestrian door','gatePedestrian',spec.gatePedestrian):''}
+    ${row('Wall or fence around the plot', optionsForYear(BOUNDARIES,spec.catalogueYear).map(x=>chip('boundary',x.id,x.label,spec.boundary===x.id)).join(''))}
+    ${spec.boundary!=='none'?row('Height of the wall or fence',BOUNDARY_HEIGHTS.map(h=>chip('boundaryHeight',h.id,h.label,spec.boundaryHeight===h.id)).join(''))+row('Gate',optionsForYear(GATE_TYPES,spec.catalogueYear).map(x=>chip('gateType',x.id,x.label,spec.gateType===x.id)).join(''))+(optionsForYear([GATE_MOTOR],spec.catalogueYear).length?boolRow('Motorised gate, with power run to it','gateMotor',spec.gateMotor):'')+boolRow('Small door for people','gatePedestrian',spec.gatePedestrian):''}
     ${SHOP_TYPES.includes(t.id)?row('Shops',range0(4).map(n=>chip('shops',n,n,spec.shops===n)).join('')):''}
-    ${spec.shops&&!q.refusal?row('Shop trade',optionsForYear(SHOP_TRADES,spec.catalogueYear).map(x=>chip('shopTrade',x.id,x.label,spec.shopTrade===x.id)).join(''))+row('Shop frontage',[3,5,8].map(n=>chip('shopFrontage',n,n+' m',spec.shopFrontage===n)).join(''))+row('Shop depth',[8,9,10].map(n=>chip('shopDepth',n,n+' m',spec.shopDepth===n)).join(''))+row('Shops',[['rent','Rent: '+f(q.shopRentMonthly)+'/month'],['sell','Sell: '+f(q.shopSaleProceeds)]].map(([v,l])=>chip('shopTenure',v,l,spec.shopTenure===v)).join('')):''}
+    ${spec.shops&&!q.refusal?row('Shop trade',optionsForYear(SHOP_TRADES,spec.catalogueYear).map(x=>chip('shopTrade',x.id,x.label,spec.shopTrade===x.id)).join(''))+row('Shop width on the street',[3,5,8].map(n=>chip('shopFrontage',n,n+' m',spec.shopFrontage===n)).join(''))+row('Shop depth',[8,9,10].map(n=>chip('shopDepth',n,n+' m',spec.shopDepth===n)).join(''))+row('Shops',[['rent','Rent: '+f(q.shopRentMonthly)+'/month'],['sell','Sell: '+f(q.shopSaleProceeds)]].map(([v,l])=>chip('shopTenure',v,l,spec.shopTenure===v)).join('')):''}
     ${row('Structure',optionsForYear(STRUCTURES,spec.catalogueYear).map(x=>chip('structure',x.id,x.label,spec.structure===x.id)).join(''))}
     ${row('Ceiling height',CEILINGS.map(x=>chip('ceiling',x.id,x.label,spec.ceiling===x.id)).join(''))}
     ${row('Stair',STAIRS.filter(x=>!x.villaOnly||t.shape==='villa').map(x=>chip('stair',x.id,x.label,spec.stair===x.id)).join(''))}
@@ -5064,34 +5064,34 @@ function landSpecScreenHtml(S, uiState, lnd) {
     ${t.bedrooms.length?row('Kitchen',KITCHENS.map(x=>chip('kitchen',x.id,x.label,spec.kitchen===x.id)).join(''))+row('Hob',HOBS.map(x=>chip('hob',x.id,x.label,spec.hob===x.id)).join('')):''}
     ${row('Pipes and wiring',optionsForYear(PIPES,spec.catalogueYear).map(x=>chip('pipes',x.id,x.label,spec.pipes===x.id)).join(''))}
     ${row('Roof waterproofing',optionsForYear(ROOF_WP,spec.catalogueYear).map(x=>chip('roofWp',x.id,x.label,spec.roofWp===x.id)).join(''))}
-    ${spec.liftCount?row('Lift machine',optionsForYear(LIFT_ROOMS,spec.catalogueYear).map(x=>chip('liftRoom',x.id,x.label,spec.liftRoom===x.id)).join('')):''}
+    ${spec.liftCount?row('Lift machinery',optionsForYear(LIFT_ROOMS,spec.catalogueYear).map(x=>chip('liftRoom',x.id,x.label,spec.liftRoom===x.id)).join('')):''}
     ${row('Terrace',TERRACES.map(x=>chip('terrace',x.id,x.label,spec.terrace===x.id)).join(''))}
     ${t.bedrooms.length?row('Balconies',BALCONIES.map(x=>chip('balcony',x.id,x.label,spec.balcony===x.id)).join(''))+row('Wardrobes',WARDROBES.map(x=>chip('wardrobes',x.id,x.label,spec.wardrobes===x.id)).join('')):''}
     ${row('Roof room',ROOF_ROOMS.map(x=>chip('roofRoom',x.id,x.label,spec.roofRoom===x.id)).join(''))}
-    ${Object.entries(DESIGN_CHOICES).map(([field,list])=>row(field.replace(/([A-Z])/g,' $1'),optionsForYear(list,spec.catalogueYear).map(x=>chip('design_'+field,x.id,x.label,spec.design[field]===x.id)).join(''))).join('')}
+    ${Object.entries(DESIGN_CHOICES).map(([field,list])=>row({windowShape:'Window shape',entrance:'Entrance',render:'Outside finish',ironwork:'Ironwork',cornice:'Cornice',bands:'Bands on the walls',corner:'Corner'}[field]||field,optionsForYear(list,spec.catalogueYear).map(x=>chip('design_'+field,x.id,x.label,spec.design[field]===x.id)).join(''))).join('')}
     ${row('Parking', PARKING.filter(x=>x.id!=='basement2'||['residential_tower','office_building'].includes(t.id)).map(x => chip('parking', x.id, x.label, spec.parking === x.id)).join(''))}
     ${t.garden ? row('Garden', optionsForYear(GARDEN_LEVELS,spec.catalogueYear).map(x => chip('garden', x.id, x.label, spec.garden === x.id)).join('')) : ''}
     ${t.pool ? row('Pool', POOL_SIZES.map(x => chip('poolSize', x.id, x.label, spec.poolSize === x.id)).join('')) : ''}
-    ${['ac','intercom','gas','glazing','fibre'].map(field=>row(field==='ac'?'Air conditioning':field[0].toUpperCase()+field.slice(1),
+    ${['ac','intercom','gas','glazing','fibre'].map(field=>row({ac:'Air conditioning',intercom:'Intercom',gas:'Gas',glazing:'Glass in the windows',fibre:'Phone and internet'}[field]||field,
       optionsForYear(SERVICE_OPTIONS.filter(o=>o.field===field&&(!o.needsGas||q.spec.services.gas==='mains'||spec.catalogueYear>=1982)),spec.catalogueYear)
       .map(o=>chip('svc_'+field,o.value,o.label,spec.services[field]===o.value)).join(''))).join('')}
-    ${row('Services', optionsForYear(SERVICE_OPTIONS.filter(o=>o.value===true&&t.id!=='office_building'||o.id==='three_phase'),spec.catalogueYear)
+    ${row('Other services', optionsForYear(SERVICE_OPTIONS.filter(o=>o.value===true&&t.id!=='office_building'||o.id==='three_phase'),spec.catalogueYear)
       .map(o=>chip('svc_'+o.field,spec.services[o.field]?'0':'1',o.label,!!spec.services[o.field])).join(''))}
     ${t.amenities.length?row('Amenities',optionsForYear(AMENITY_OPTIONS.filter(o=>t.amenities.includes(o.id)),spec.catalogueYear)
       .map(o=>chip('amenity',o.id,o.label,spec.amenities.includes(o.id))).join('')):''}
     ${q.refusal?'':`<p class="muted" style="margin:2px 0">${[
-      q.footprintM2!=null?`Footprint ${q.footprintM2} m²`:null,
-      q.far!=null&&q.farCap!=null?`ratio ${q.far} / ${q.farCap}`:(q.farCap!=null?`ratio cap ${q.farCap}`:null),
+      q.footprintM2!=null?`Covers ${q.footprintM2} m² of the plot`:null,
+      q.far!=null&&q.farCap!=null?`floor area ${q.far} times the plot, limit ${q.farCap}`:(q.farCap!=null?`floor area limit ${q.farCap} times the plot`:null),
       q.gardenM2!=null?`garden ${q.gardenM2} m²`:null,
-      q.usableGardenM2!=null?`usable ${q.usableGardenM2} m²`:null,
-      q.geometry?`plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (derived)':''}`:null,
-      q.geometry?.buildableM2!=null?`buildable ${q.geometry.buildableM2} m²`:null,
-      q.parkingSpaces!=null?`parking ${q.parkingSpaces}`:null,
-      q.serviceMonthly!=null?`service ${f(q.serviceMonthly)} a month each`:null,
+      q.usableGardenM2!=null?`${q.usableGardenM2} m² of it usable`:null,
+      q.geometry?`plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (worked out from its area)':''}`:null,
+      q.geometry?.buildableM2!=null?`room to build on ${q.geometry.buildableM2} m²`:null,
+      q.parkingSpaces!=null?`parking for ${q.parkingSpaces} ${q.parkingSpaces===1?'car':'cars'}`:null,
+      q.serviceMonthly!=null?`service charge ${f(q.serviceMonthly)} a month for each home`:null,
     ].filter(Boolean).join(' · ')}</p>`}
     ${Array.isArray(q.rooms)&&q.rooms.length?`<p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>`:''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-      ${q.refusal&&!inProgress?'':inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}
+      ${q.refusal&&!inProgress?'':inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save these choices</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Start building: pay ${f(q.upfront)} now</button>`}
       <button type="button" class="btn" data-action="land-spec-cancel">Cancel</button>
     </div></div>`;
 }
@@ -5136,14 +5136,14 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
                 <strong>${esc(lnd.name)}</strong>
                 <div class="muted">Land Value: <strong class="figs">${esc(formatMoney(landValueNow(S, lnd), S.country))}</strong>${landPriceIsEstimate(lnd, S.year) ? ' <span class="muted">(estimate)</span>' : ''}</div>
               </div>
-              ${lnd.plotHistory||lnd.permit ? (()=>{const h=plotHistoryQuote(S,lnd,null);const btn=(r,l)=>`<button class="btn btn-sm" data-action="plot-history" data-lid="${lnd.id}" data-route="${r}">${l}</button>`;return `<div class="muted" style="margin:4px 0">${h.oldBuilding&&!h.oldBuilding.demolished?`Old building ${h.oldBuilding.areaM2} m², ${h.oldBuilding.floors} floors, built ${h.oldBuilding.builtYear}. Demolition ${esc(formatMoney(h.demolition.netPlayer,S.country))} net of ${esc(formatMoney(h.demolition.salvagePlayer,S.country))} salvage, ${h.demolition.months}m clearing.`:''}${h.tenant&&!h.tenant.resolved?` Old-law tenant, frozen rent ${esc(formatMoney(Math.round(h.tenant.frozenRentMonthlyNative),S.country))}/month since ${h.tenant.sinceYear}.`:''}${h.tenant?.resolved==='court_pending'?` Tenant eviction in court, ${h.tenant.courtMonthsLeft}m left.`:''}${lnd.clearingMonths?` Clearing, ${lnd.clearingMonths}m left.`:''}${lnd.permit?` Permit: ${esc(lnd.permit.state)}${lnd.permit.monthsLeft?`, ${lnd.permit.monthsLeft}m left`:''}.`:''}</div><div class="ui-cluster">${h.tenant&&!h.tenant.resolved?btn('buy_out','Buy tenant out')+btn('offer_flat','Offer a flat')+btn('court','Court eviction')+btn('wait','Leave tenant'):''}${h.oldBuilding&&!h.oldBuilding.demolished?btn('demolish','Demolish old building'):''}${!lnd.permit||lnd.permit.state==='refused'?btn('permit_apply','Apply for permit')+btn('permit_facilitate','Facilitate permit')+btn('permit_without','Build without permit'):''}</div>`;})() : ''}
+              ${lnd.plotHistory||lnd.permit ? (()=>{const h=plotHistoryQuote(S,lnd,null);const btn=(r,l)=>`<button class="btn btn-sm" data-action="plot-history" data-lid="${lnd.id}" data-route="${r}">${l}</button>`;return `<div class="muted" style="margin:4px 0">${h.oldBuilding&&!h.oldBuilding.demolished?`Old building ${h.oldBuilding.areaM2} m², ${h.oldBuilding.floors} floors, built ${h.oldBuilding.builtYear}. Pulling it down costs ${esc(formatMoney(h.demolition.netPlayer,S.country))} after selling ${esc(formatMoney(h.demolition.salvagePlayer,S.country))} of steel, doors and rubble, and takes ${h.demolition.months} ${h.demolition.months===1?'month':'months'} to clear.`:''}${h.tenant&&!h.tenant.resolved?` A tenant on an old-law tenancy pays ${esc(formatMoney(Math.round(h.tenant.frozenRentMonthlyNative),S.country))} a month, frozen since ${h.tenant.sinceYear}, and has the right to stay.`:''}${h.tenant?.resolved==='court_pending'?` The tenant eviction is in court, ${h.tenant.courtMonthsLeft} ${h.tenant.courtMonthsLeft===1?'month':'months'} left.`:''}${lnd.clearingMonths?` Clearing the plot, ${lnd.clearingMonths} ${lnd.clearingMonths===1?'month':'months'} left.`:''}${lnd.permit?` Building permit: ${esc({pending:'waiting for an answer',granted:'granted',refused:'refused',without:'none, building without one'}[lnd.permit.state]||lnd.permit.state)}${lnd.permit.monthsLeft?`, ${lnd.permit.monthsLeft} ${lnd.permit.monthsLeft===1?'month':'months'} left`:''}.`:''}</div><div class="ui-cluster">${h.tenant&&!h.tenant.resolved?btn('buy_out','Buy tenant out')+btn('offer_flat','Offer a flat')+btn('court','Court eviction')+btn('wait','Leave tenant'):''}${h.oldBuilding&&!h.oldBuilding.demolished?btn('demolish','Demolish old building'):''}${!lnd.permit||lnd.permit.state==='refused'?btn('permit_apply','Apply for permit')+btn('permit_facilitate','Facilitate permit')+btn('permit_without','Build without permit'):''}</div>`;})() : ''}
               ${lnd.buildProject ? `
-                <span class="hud-pill" style="background:#FEF7E6;color:#B67D1E">Building ${esc(lnd.buildProject.label)}: ${esc(lnd.buildProject.stages?.[lnd.buildProject.stageIndex]?.label||'Construction')} stage, ${lnd.buildProject.stages?.[lnd.buildProject.stageIndex]?.monthsLeft??lnd.buildProject.monthsLeft}m left in stage (${lnd.buildProject.progressPct}%)${lnd.buildProject.court?` · Court case running, ${lnd.buildProject.court.monthsLeft}m left`:''}${lnd.buildProject.failure?` · ${esc(lnd.buildProject.failure.kind)}`:''}</span>
-                ${lnd.buildProject.failure?['replace','top_up','wait','court','accept_delay','penalty','extra_crews','redo','accept_defect'].filter(r=>({stopped:['replace','top_up','wait','court'],late:['accept_delay','penalty','extra_crews'],bad_structure:['redo','accept_defect']}[lnd.buildProject.failure.kind]||[]).includes(r)).map(r=>`<button class="btn btn-sm" data-action="build-route" data-lid="${lnd.id}" data-route="${r}">${r.replace(/_/g,' ')}</button>`).join(''):''}
-                <button class="btn btn-primary btn-sm" data-action="open-land-spec" data-lid="${lnd.id}">${lnd.buildProject.spec ? 'Change the spec' : 'Set the spec'}</button>
+                <span class="hud-pill" style="background:#FEF7E6;color:#B67D1E">Building ${esc(lnd.buildProject.label)}: ${esc(lnd.buildProject.stages?.[lnd.buildProject.stageIndex]?.label||'Construction')} stage, ${lnd.buildProject.stages?.[lnd.buildProject.stageIndex]?.monthsLeft??lnd.buildProject.monthsLeft} months left in this stage (${lnd.buildProject.progressPct}% done)${lnd.buildProject.court?` · Court case running, ${lnd.buildProject.court.monthsLeft} months left`:''}${lnd.buildProject.failure?` · ${esc(BUILD_FAILURES[lnd.buildProject.failure.kind]?.label||lnd.buildProject.failure.kind)}`:''}</span>
+                ${lnd.buildProject.failure?['replace','top_up','wait','court','accept_delay','penalty','extra_crews','redo','accept_defect'].filter(r=>({stopped:['replace','top_up','wait','court'],late:['accept_delay','penalty','extra_crews'],bad_structure:['redo','accept_defect']}[lnd.buildProject.failure.kind]||[]).includes(r)).map(r=>`<button class="btn btn-sm" data-action="build-route" data-lid="${lnd.id}" data-route="${r}">${esc(BUILD_ROUTES[r]||r)}</button>`).join(''):''}
+                <button class="btn btn-primary btn-sm" data-action="open-land-spec" data-lid="${lnd.id}">${lnd.buildProject.spec ? 'Change what you are building' : 'Choose what you are building'}</button>
               ` : `
                 <div class="ui-cluster">
-                  <button class="btn btn-primary btn-sm" data-action="open-land-spec" data-lid="${lnd.id}">Choose the spec and build</button>
+                  <button class="btn btn-primary btn-sm" data-action="open-land-spec" data-lid="${lnd.id}">Choose what to build</button>
                 </div>
               `}
             </div>

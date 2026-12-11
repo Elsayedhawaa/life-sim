@@ -74,8 +74,8 @@ assert.equal(specQuote({typeId:'apartment_building',fresh:true,catalogueYear:199
   const q=specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:3,coverage:50},400,{...r98,dimensions:{width:20,depth:20}});
   assert.ok(q.refusal&&q.geometry.buildableM2===168,q.refusal+' '+q.geometry.buildableM2);
   // suggested coverage snaps down to the type's own set: 42% buildable -> 40% chip, never 42%
-  assert.ok(q.refusal.endsWith('40% coverage.'),q.refusal);
-  assert.ok(!q.refusal.includes('42% coverage'),q.refusal);
+  assert.ok(q.refusal.endsWith('Try covering 40% of the plot.'),q.refusal);
+  assert.ok(!q.refusal.includes('covering 42%'),q.refusal);
 }
 // thin strips: usable garden zero when rear strip under 4m (twin rear 3)
 assert.equal(gardenGeometry(norm2({typeId:'twin_house',fresh:true,floors:2,coverage:50}),400).usableGardenM2,0);
@@ -250,7 +250,7 @@ import { bedroomOptions, buildingStaffWageNative, LOBBY_SIZES, LOBBY_FINISHES } 
   }
   const views=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8');
   assert.ok(views.includes("row('Lobby size'")&&views.includes("row('Lobby finish'")&&views.includes("boolRow('Letterboxes'"));
-  assert.ok(views.includes("a month each"));
+  assert.ok(views.includes("a month for each home"));
   assert.ok(views.includes("q.refusal&&!inProgress?'':"),'refused spec has no break-ground button');
 }
 console.log('plot spec six faults ok');
@@ -267,20 +267,22 @@ console.log('plot spec painted art flag ok');
   const ui={reSub:'lands',propMarket:'local',landSpec:{lid:ctx.land.id,spec:{typeId:'apartment_building',floors:4,coverage:50,catalogueYear:1998}}};
   const html=renderRealEstateTabHtml(ctx.S,ui); // must not throw
   const panel=html.slice(html.indexOf('data-panel="land-spec"'));
-  assert.ok(/Setbacks leave|This plot carries/.test(panel),'refusal text present');
+  assert.ok(/gaps you must leave|most floor area this plot allows/.test(panel),'refusal text present');
+  assert.ok(panel.includes('Choose what you are building'),'plain heading');
+  assert.ok(!/ground is broken|Break ground|Asked footprint/.test(panel),'no idiom or variable wording');
   assert.ok(!panel.includes('Total '),'no total on refused spec');
-  assert.ok(!panel.includes('Break ground'),'no break-ground button on refused spec');
-  assert.ok(!panel.includes('parking undefined')&&!/parking \d/.test(panel),'no parking line on refused spec');
+  assert.ok(!panel.includes('Start building'),'no start button on refused spec');
+  assert.ok(!panel.includes('parking undefined')&&!/parking for \d/.test(panel),'no parking line on refused spec');
   assert.ok(!panel.includes('entrance hall'),'no rooms line on refused spec');
   assert.ok(!/undefined|NaN/.test(panel),'no undefined/NaN on refused spec');
   assert.ok(zoningRefusal('office_building','residential').startsWith('An office building needs'),'article: An office building');
   /* comparison, not a clamped footprint stated as the spec's: asked vs buildable,
      same numbers as the refusal line below it */
-  assert.ok(!/Footprint \d+ m²/.test(panel),'no footprint stated as the spec footprint on refused spec');
+  assert.ok(!/Covers \d+ m² of the plot/.test(panel),'no footprint stated as the spec footprint on refused spec');
   assert.ok(!/garden \d+ m²/.test(panel),'no clamped garden line on refused spec');
-  const cmp=panel.match(/Asked footprint (\d+) m² · setbacks leave (\d+) m²/);
+  const cmp=panel.match(/You asked for a building covering (\d+) m² · the gaps you must leave around it leave room for (\d+) m²/);
   assert.ok(cmp,'asked-vs-buildable comparison line present');
-  const ref=panel.match(/Setbacks leave (\d+) m² \(\d+%\); \d+% is (\d+) m²/);
+  const ref=panel.match(/leave room for (\d+) m² \(\d+% of the plot\); covering \d+% would need (\d+) m²/);
   assert.ok(ref,'setback refusal with numbers present');
   assert.equal(cmp[1],ref[2],'asked footprint matches refusal');
   assert.equal(cmp[2],ref[1],'buildable matches refusal');
@@ -301,6 +303,7 @@ console.log('plot spec refused render ok');
   const bp=land.buildProject;
   assert.equal(bp.stages[0].paid,true); assert.equal(bp.stages[1].paid,false,'unreached stage unpaid');
   forceBuildFailure(S,land.id,'stopped');
+  {const {renderRealEstateTabHtml}=await import('../src/ui/views.js');const fh=renderRealEstateTabHtml(S,{reSub:'lands',propMarket:'local'});assert.ok(fh.includes('Contractor stopped'),'failure named in words');for(const r of BUILD_FAILURES.stopped.routes)assert.ok(fh.includes('>'+BUILD_ROUTES[r]+'</button>'),'route button label: '+r);assert.ok(!/>top_up</.test(fh),'no raw route id on button');}
   const cash0=S.money.cash, fee=Math.round(bp.failure.advance*0.04);
   assert.equal(resolveBuildFailure(S,land.id,'court').ok,true);
   assert.equal(cash0-S.money.cash,fee,'court fee charged');
@@ -352,6 +355,6 @@ console.log('plot spec refused render ok');
   assert.ok(JSON.stringify(S.journal).includes('Municipal fine'));
   const {renderRealEstateTabHtml}=await import('../src/ui/views.js');
   const html=renderRealEstateTabHtml(S,{reSub:'lands',propMarket:'local'});
-  assert.match(html,/Old building|Permit: granted/);
+  assert.match(html,/Old building|Building permit: granted/);
   console.log('plot spec job b ok');
 }
