@@ -67,9 +67,12 @@ export function vitalCauseRows(S, key) {
     if (S.career?.employed && S.career.job?.workMode === 'overtime') {
       rows.push({ label: 'Your work', detail: 'Overtime pays more but strains your mood and body.' });
     }
+    if ((S.money?.cash ?? 0) < 0) {
+      rows.push({ label: 'Money', detail: 'Being in the red wears on your mood and stress each month, down to a hardship floor, not to nothing. Getting back above zero lets happiness recover toward 50.' });
+    }
     if (S.housing?.crowdingTier && S.housing.crowdingTier !== 'none') {
       const hit = S.housing.crowdingTier === 'heavy' ? 2 : 1;
-      rows.push({ label: 'Your home', detail: `${S.housing.crowdingHousehold} of you in ${S.housing.crowdingRooms === 1 ? 'one room' : `${S.housing.crowdingRooms} rooms`}, the crowding costs ${hit} happiness and adds ${hit} stress every month (simplified). A bigger place lifts it.` });
+      rows.push({ label: 'Your home', detail: `${S.housing.crowdingHousehold} of you in ${S.housing.crowdingRooms === 1 ? 'one room' : `${S.housing.crowdingRooms} rooms`}, the crowding costs ${hit} happiness and adds ${hit} stress a month down to the hardship floor (simplified). A bigger place lifts it.` });
     }
     for (const j of journalThisYear(S, ['family', 'relationship', 'life', 'milestone'])) rows.push({ label: 'Lately', detail: j.text });
     if (!rows.length) rows.push({ label: 'Right now', detail: 'Nothing big is pulling your mood either way. No illness, no strain, no recent joy or loss.' });

@@ -2279,7 +2279,7 @@ function renderMarriageSubtabHtml(S) {
 
       ${(partner && !S.marriage.engagement) ? `
         <div style="background:var(--bg-canvas);padding:12px;border-radius:8px;margin-top:8px">
-          <p class="muted">${(() => { const m = Number(courtshipMonthsApart(S,partner)) || 0; return m === 0 ? 'Last time together: this month' : `Last time together: ${m} month${m === 1 ? '' : 's'} ago`; })()}</p>
+          <p class="muted">${(() => { const m = Number(courtshipMonthsApart(S,partner)) || 0; const started = partner.courtship?.startedAt; const together = Number.isFinite(started) ? Math.max(0, S.year * 12 + S.month - started) : null; const wait = partner.courtship?.nextProposalAt && S.year * 12 + S.month < partner.courtship.nextProposalAt ? partner.courtship.nextProposalAt - (S.year * 12 + S.month) : 0; return `${together != null ? `Together ${together} month${together === 1 ? '' : 's'} · ` : ''}${m === 0 ? 'Last time together: this month' : `Last time together: ${m} month${m === 1 ? '' : 's'} ago`}${wait ? ` · ${esc(partner.firstName)} said not yet — ask again in ${wait} month${wait === 1 ? '' : 's'}` : ''}`; })()}</p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
             <button class="btn btn-sm" data-action="courtship-action" data-id="${partner.id}" data-kind="time">Make Time</button>
             <button class="btn btn-sm" data-action="courtship-action" data-id="${partner.id}" data-kind="later">${S.career.employed&&S.career.job?'Work First · performance +2, stress +3':'Not Ready Yet'}</button>
@@ -8298,17 +8298,47 @@ export function renderYearReviewHtml(S, endedYear, reviewPos = 1, reviewTotal = 
   const ey = Number(endedYear);
   const endedAge = Math.max(0, (S.player?.age ?? 0) - (S.year - ey));
   const entries = (S.journal || []).filter(j => j && j.year === ey && j.text);
+  /* Highlights cover the year, not one corner of it: a milestone first, then
+     the newest entry from each part of life not yet shown (work, school,
+     family, health, money, home), then fill. Three career lines no longer
+     crowd out the baby, the illness and the debt the same year held. */
+  const domainOf = c => ({ career: 'work', work: 'work', business: 'work', education: 'school', school: 'school', family: 'family', relationship: 'family', health: 'health', medical: 'health', money: 'money', finance: 'money', housing: 'home' })[c] || 'life';
   const seen = new Set();
   const highlights = [];
-  for (const preferMilestone of [true, false]) {
-    for (const j of entries) {
-      if (highlights.length >= 3) break;
-      if (preferMilestone && j.category !== 'milestone') continue;
-      const key = j.text.slice(0, 80);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      highlights.push(j.text);
+  const shownDomains = new Set();
+  const take = j => {
+    const key = j.text.slice(0, 80);
+    if (seen.has(key) || highlights.length >= 3) return;
+    seen.add(key);
+    shownDomains.add(domainOf(j.category));
+    highlights.push(j.text);
+  };
+  for (const j of entries) if (j.category === 'milestone') { take(j); break; }
+  for (const j of entries) if (!shownDomains.has(domainOf(j.category))) take(j);
+  for (const j of entries) take(j);
+  /* Where you stand going into the next year, only for the year that just
+     ended (the record now is that year's end; for an older queued year it
+     would be a false claim) and only facts that bear on a decision: the job
+     and how long you have held it, the school or course, poor health, a
+     spouse and children at home. Money already has its own line below. */
+  let standing = '';
+  if (Number(S.year) === ey + 1) {
+    const facts = [];
+    const job = S.career?.job;
+    if (S.career?.employed && job?.employer) {
+      const yrs = Math.floor((job.monthsAtFirm ?? job.monthsInRole ?? 0) / 12);
+      facts.push(`You go into ${ey + 1} as ${job.title || 'an employee'} at ${job.employer}${yrs >= 1 ? `, ${yrs} year${yrs === 1 ? '' : 's'} there` : ''}.`);
+    } else if (S.education?.university?.name) {
+      facts.push(`You go into ${ey + 1} studying ${S.education.university.majorLabel || 'at university'} at ${S.education.university.name}.`);
+    } else if (S.education?.schoolName && ['primary', 'middle', 'high'].includes(S.education.stage)) {
+      facts.push(`You go into ${ey + 1} at ${S.education.schoolName}.`);
     }
+    const health = Number(S.player?.vitals?.health);
+    if (Number.isFinite(health) && health < 50) facts.push('Your health is poor going into it; that needs attention before anything ambitious.');
+    const spouse = (S.relations?.spouseIds || []).map(id => S.people?.[id]).find(p => p?.alive);
+    const kids = (S.relations?.childIds || []).filter(id => S.people?.[id]?.alive).length;
+    if (spouse) facts.push(`Home is with ${spouse.firstName}${kids ? ` and ${kids} child${kids === 1 ? '' : 'ren'}` : ''}.`);
+    standing = facts.slice(0, 2).join(' ');
   }
   const snaps = Array.isArray(S.financeHistory) ? S.financeHistory : [];
   /* THE YEAR'S FIGURE IS THE HEADER'S. The end is the net worth the header shows now (the card opens on the turn that crossed the year);
@@ -8331,6 +8361,7 @@ export function renderYearReviewHtml(S, endedYear, reviewPos = 1, reviewTotal = 
         ${highlights.length
           ? `<div class="year-review-highlights">${highlights.map(t => `<div class="year-review-line">${esc(t)}</div>`).join('')}</div>`
           : `<p class="muted" style="margin:0 0 14px">A quiet year, the record holds nothing remarkable, and that is the honest record.</p>`}
+        ${standing ? `<p class="muted" style="margin:0 0 14px">${esc(standing)}</p>` : ''}
         ${delta ? `<div class="year-review-money ${delta >= 0 ? 'text-good' : 'text-bad'}">Net worth ${delta >= 0 ? 'grew' : 'fell'} ${esc(formatMoney(Math.abs(delta), S.country, true))} over the year</div>` : (endNow !== null && Number.isFinite(endNow) ? `<div class="year-review-money">Net worth now ${esc(formatMoney(Math.round(endNow), S.country, true))}</div>` : '')}
         <button type="button" class="btn btn-primary chapter-one-begin" data-action="close-year-review">Continue into ${ey + 1}</button>
         ${/* v357 reviewer fix: a Skip-ahead run can leave a queue of ended years, and

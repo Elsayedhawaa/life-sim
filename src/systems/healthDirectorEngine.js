@@ -324,7 +324,13 @@ export function tickHealthAndMortalityYearly(S) {
   for (const cond of S.medical.conditions) {
     const mult = cond.managed ? 0.35 : 1.0;
     S.player.vitals.health = clamp(S.player.vitals.health - Math.round(cond.annualHealthHit * mult));
-    S.player.vitals.happiness = clamp(S.player.vitals.happiness - Math.round(cond.annualHappinessHit * mult));
+    /* A chronic condition weighs on mood, but the same unchanged condition
+       must not subtract its full hit every year until happiness is 0:
+       people adapt to a stable condition, so this drain stops at 20.
+       A new diagnosis or a worsening still lands through its own scene. */
+    if (S.player.vitals.happiness > 20) {
+      S.player.vitals.happiness = Math.max(20, clamp(S.player.vitals.happiness - Math.round(cond.annualHappinessHit * mult)));
+    }
   }
   /* Gradual disease progression: unmanaged hypertension slowly becomes
      heart disease over years; untreated cancers advance; dementia stages

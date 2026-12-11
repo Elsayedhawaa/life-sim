@@ -58,7 +58,8 @@ import {EVENTS_HARD_LIFE,standardRentLocal,exposureFor,EXPOSURE_MIN} from '../da
 
 import { chance, rand } from '../core/rng.js';
 import { getCountry } from '../data/countries.js';
-import { eraSalary } from '../data/economy.js';
+import { eraSalary, eraUsdCost } from '../data/economy.js';
+import { computeZakatDueLocal } from './completeLifeSystems.js';
 import { computeNetWorthLocal, ensureExtendedState, isMarried } from '../core/schema.js';
 import { EVENTS_EVERYDAY_FAMILY } from '../data/eventsEverydayFamily.js';
 import { EVENTS_MONEY_HEALTH_CAREER } from '../data/eventsMoneyHealthCareer.js';
@@ -181,6 +182,47 @@ function personFitsEvent(S,p,rules={}){
  return true;
 }
 
+/* Fixed-cards batches: the player's own record as a gate, the same way gates.people
+   reads a named person's record. A card whose words assert a fact about
+   the player (glasses worn, a diagnosis already on record, a habit the
+   player actually keeps, a birthday this month) declares it here instead
+   of firing on age alone. Unknown fields read as absent, never guessed:
+   no glasses flag means no glasses, no habit record means the habit was
+   never done in this life. */
+function playerFitsEvent(S, rules = {}) {
+  const pl = S.player || {};
+  const v = pl.vitals || {};
+  if (rules.minHealth !== undefined && (v.health ?? 100) < rules.minHealth) return false;
+  if (rules.maxHealth !== undefined && (v.health ?? 100) > rules.maxHealth) return false;
+  if (rules.minStress !== undefined && (v.stress ?? 0) < rules.minStress) return false;
+  if (rules.maxStress !== undefined && (v.stress ?? 0) > rules.maxStress) return false;
+  if (rules.minHappiness !== undefined && (v.happiness ?? 100) < rules.minHappiness) return false;
+  if (rules.maxHappiness !== undefined && (v.happiness ?? 100) > rules.maxHappiness) return false;
+  if (rules.glasses !== undefined && !!pl.appearance?.glasses !== !!rules.glasses) return false;
+  if (rules.hijab !== undefined && !!pl.appearance?.wearsHijab !== !!rules.hijab) return false;
+  if (rules.religionIn && !rules.religionIn.includes(String(pl.religion || '').toLowerCase())) return false;
+  const condIds = (S.medical?.conditions || []).map((c) => c && c.id);
+  if (rules.conditionIn && !rules.conditionIn.some((id) => condIds.includes(id))) return false;
+  if (rules.conditionNotIn && rules.conditionNotIn.some((id) => condIds.includes(id))) return false;
+  if (rules.birthMonth && pl.birthMonth !== S.month) return false;
+  for (const [habit, min] of Object.entries(rules.habitMin || {})) {
+    if (((S.habitUse?.[habit]?.total) || 0) < min) return false;
+  }
+  for (const habit of rules.habitAbsent || []) {
+    if ((S.habitUse?.[habit]?.total || 0) > 0) return false;
+  }
+  for (const [habit, months] of Object.entries(rules.habitRecentMonths || {})) {
+    const use = S.habitUse?.[habit];
+    if (!use || !Number.isFinite(use.year)) return false;
+    const elapsed = (S.year - use.year) * 12 + (S.month - (use.month || 1));
+    if (elapsed < 0 || elapsed > months) return false;
+  }
+  if (rules.minCashUsd2026 !== undefined
+    && (Number(S.money?.cash) || 0) < eraUsdCost(rules.minCashUsd2026, S.country, S.year)) return false;
+  if (rules.anyOf && !rules.anyOf.some((sub) => playerFitsEvent(S, sub))) return false;
+  return true;
+}
+
 /* People for the event text, resolved from live relations exactly the way
    storyLibrary.js does it, so a missing person never crashes the text. */
 /* The default friend in a card rotates through the living friends by month
@@ -238,6 +280,17 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
   const cast = resolveEventCtx(S,ev);
   if(Object.entries(g.people||{}).some(([role,rules])=>!personFitsEvent(S,cast[role],rules)))return false;
   if ((g.requiredPeople || []).some(role => !cast[role] || !cast[role].alive)) return false;
+  if (g.player && !playerFitsEvent(S, g.player)) return false;
+  /* Money cards whose build already returned null without the holding:
+     the gate now says so, so the picker never spends a draw on a card
+     that cannot build. The build keeps its own recheck. */
+  if (g.holdsGold && !(Math.floor(S.money?.goldGrams21k || 0) >= 1)) return false;
+  if (g.zakatDue) {
+    if (String(S.player?.religion || '').toLowerCase() !== 'muslim') return false;
+    if (S.credentials?.zakatLastYearPaid === S.year) return false;
+    const q = computeZakatDueLocal(S);
+    if (!q.eligible || q.due <= 0) return false;
+  }
   if(g.adultChildHome){const child=cast.adultChild;const away=!!child?.leftHome;if(!child||(g.adultChildHome==='away'?!away:away))return false;}
   if (g.hasLivingParent !== undefined) {
     if (!!(cast.mom || cast.dad) !== !!g.hasLivingParent) return false;
@@ -494,7 +547,7 @@ export function eventRelevance(S,ev){
  if(outcome){score+=16;evidence.push({kind:'resolved_event',eventId:g.afterEvent,choiceIndex:outcome.choiceIndex,year:outcome.year,month:outcome.month,participants:outcome.participants});}
  if(g.afterMajor){score+=16;evidence.push({kind:'major_event',major:g.afterMajor.kind});}
  if(g.memoryKind){score+=6;evidence.push({kind:'memory',kinds:asList(g.memoryKind)});}
- const facts=['civilLossKind','adultChildHome','housingMode','deceasedParent','hasDebt','hasBusiness','hasCar','abroad','employment','education','people','recentPromotionMonths','minJobPerformance','loanOutstanding','afterMajor','autoInsured','affairStatus'].filter(k=>g[k]!==undefined);
+ const facts=['civilLossKind','adultChildHome','housingMode','deceasedParent','hasDebt','hasBusiness','hasCar','abroad','employment','education','people','recentPromotionMonths','minJobPerformance','loanOutstanding','afterMajor','autoInsured','affairStatus','player','holdsGold','zakatDue'].filter(k=>g[k]!==undefined);
  if(facts.length){score+=Math.min(6,facts.length*2);evidence.push({kind:'current_state',gates:Object.fromEntries(facts.map(k=>[k,g[k]]))});}
  const recent=(S.eventHistory||[]).slice(-6);const same=recent.filter(r=>EVENT_BY_ID.get(r.eventId)?.category===ev.category).length;
  score/=1+same*1.5;
@@ -621,6 +674,8 @@ export function sceneContradictions(S, scene, ev = null) {
   if (/\byour (aunt|grandmother|grandfather|grandma|grandpa)\b/i.test(said) && !hasKinRole('aunt') && !hasKinRole('grandmother') && !hasKinRole('grandfather')) out.push('extended kin named, none in state');
   if (/\btheir (grandmother|grandfather|grandma|grandpa)\b/i.test(said) && !alive(S.relations?.motherId) && !alive(S.relations?.fatherId) && !hasKinRole('grandmother') && !hasKinRole('grandfather')) out.push('grandparent named, no parent in state');
   if (/\byour (mother-in-law|father-in-law|in-laws)\b/i.test(said) && !(S.relations?.inLawIds || []).some((id) => S.people?.[id]?.alive && S.people[id].role === 'in_law')) out.push('in-law named, none in state');
+  if (/\byour birthday\b/i.test(said) && S.player?.birthMonth && S.player.birthMonth !== S.month) out.push('birthday named, not the birth month');
+  if (/\byour glasses\b/i.test(said) && !S.player?.appearance?.glasses) out.push('glasses named, none worn');
   if (/\byour (job|employer|workplace|office|manager)\b/i.test(said) && !(S.career?.employed && S.career?.job) && !S.career?.business) out.push('job named, not employed');
   return out;
 }

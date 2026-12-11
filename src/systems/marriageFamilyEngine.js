@@ -39,6 +39,103 @@ export function additionalSpousePath(S, prof) {
   return { married: true, allowed, spouses, firstSpouse: spouses[0] };
 }
 
+/* --- The proposal reads the partner's own record ---------------------------
+   One owner for "can these two marry, and does the partner say yes".
+   proposeEngagement and celebrateWedding both read it, so a state the
+   proposal would refuse (a stranger, a partner already married to someone
+   else, a same-sex union, a second spouse where the law does not allow
+   one, either party under 18) cannot slip in through a stale engagement
+   at the wedding either. Consent is deterministic from the record —
+   affection/trust/respect/chemistry, months together and apart, the
+   courtship history (plans kept, plans put off, a declined reconnection),
+   traits, steady standing, housing, debt, family standing, an existing
+   spouse, distance — never a coin flip, so the answer only changes when
+   the life does. A family/Salonat introduction is a real path: family
+   backing stands in for months of dating, which is how that courtship
+   works; it does not stand in for affection or trust. */
+const KIN_ROLES = ['father', 'mother', 'sibling', 'child', 'ex_partner', 'ex_spouse'];
+export function proposalStanding(S, partner, tierChoice = 'standard') {
+  const now = S.year * 12 + S.month;
+  const prof = getMarriageProfile(S.country, S.year);
+  const spouseIds = (S.relations?.spouseIds || []).filter(id => S.people[id]?.alive);
+  const otherSpouses = spouseIds.filter(id => id !== partner?.id).map(id => S.people[id]);
+  const hard = (msg) => ({ ok: false, hardRefusal: msg, partner, monthsTogether: 0, score: 0, threshold: 55, accepts: false, reasons: [], otherSpouses });
+  if (!partner || !partner.alive) return hard('Meet a partner first.');
+  if ((S.player.age ?? 0) < 18 || (partner.age ?? 0) < 18) return hard('Marriage waits until both of you are adults (18+).');
+  if (partner.gender && S.player.gender && partner.gender === S.player.gender) return hard('Same-sex unions are not part of this life; no proposal is made.');
+  const kinIds = [S.relations?.fatherId, S.relations?.motherId, S.relations?.bossId,
+    ...(S.relations?.siblingIds || []), ...(S.relations?.childIds || [])];
+  if (kinIds.includes(partner.id) || KIN_ROLES.includes(partner.role)) {
+    return hard(`${partner.firstName} is not a partner you are courting.`);
+  }
+  const marriedToOther = (partner.maritalStatus === 'married' && !spouseIds.includes(partner.id))
+    || (partner.spouseIds || []).some(id => id !== 'player' && S.people[id]?.alive)
+    || (partner.role === 'spouse' && !spouseIds.includes(partner.id));
+  if (marriedToOther) return hard(`${partner.firstName} is already married. They are not available.`);
+  if (partner.maritalStatus === 'engaged' && partner.engagedToId && partner.engagedToId !== 'player') {
+    return hard(`${partner.firstName} is engaged to someone else.`);
+  }
+  if (spouseIds.includes(partner.id)) return hard(`You are already married to ${partner.firstName}.`);
+  if (otherSpouses.length && !additionalSpousePath(S, prof).allowed) {
+    return hard(`You are already married to ${otherSpouses[0].fullName}, and another marriage is not legally recognised here.`);
+  }
+
+  const court = partner.courtship || {};
+  const couple = getCoupleForSpouse(S, partner.id);
+  const datingSince = (couple?.stageHistory || []).find(h => h.stage === 'dating' && h.year != null);
+  const startedAt = Number.isFinite(court.startedAt) ? court.startedAt
+    : datingSince ? datingSince.year * 12 + (datingSince.month || 1) : now;
+  const monthsTogether = Math.max(0, now - startedAt);
+  const lastContact = Number.isFinite(partner.rel?.lastContactYear)
+    ? partner.rel.lastContactYear * 12 + (partner.rel.lastContactMonth || 1) : null;
+  const monthsApart = Math.max(0, now - Math.max(court.lastTimeAt ?? startedAt, lastContact ?? startedAt));
+  const rel = partner.rel || {};
+  const traits = partner.traits || {};
+  const history = court.history || [];
+  const familyIntro = /Prospective Match|Salonat/.test(partner.relationLabel || '');
+  const wali = partner.waliId ? S.people[partner.waliId] : null;
+  const steady = marriageSteadyStanding(S);
+  const debt = [...(S.money?.loans || []), ...(S.money?.creditCards || [])]
+    .reduce((sum, d) => sum + Math.max(0, Number(d?.balance) || 0), 0);
+
+  let score = (rel.affection ?? 50) * 0.45 + (rel.trust ?? 50) * 0.35
+    + (rel.respect ?? 50) * 0.10 + (rel.chemistry ?? 50) * 0.10;
+  const factors = [];
+  const add = (points, label) => { if (points) { score += points; factors.push({ points: Math.round(points), label }); } };
+  add(Math.min(12, monthsTogether) * 0.8, monthsTogether >= 3 ? `${monthsTogether} months together` : null);
+  if (familyIntro && wali?.alive && (wali.rel?.respect ?? 50) >= 50) add(6, 'the family introduction stands behind it');
+  if (partner.relationLabel === 'Live-In Partner') add(6, 'you already share a home');
+  if (partner.relationLabel !== 'Live-In Partner' && monthsApart >= 3) add(-Math.min(16, (monthsApart - 2) * 2), `${monthsApart} months without time together`);
+  add(-Math.min(12, (court.deferrals || 0) * 3), court.deferrals ? `plans put off ${court.deferrals} time${court.deferrals === 1 ? '' : 's'}` : null);
+  add(Math.min(5, history.filter(h => h.kind === 'made_time').length), 'time actually made for each other');
+  if (history.some(h => h.kind === 'reconnect_declined')) add(-8, 'a reconnection already declined once');
+  add(-(rel.resentment || 0) * 0.25, (rel.resentment || 0) >= 20 ? 'resentment still on the record' : null);
+  const pride = partner.mind?.independence ?? traits.pride ?? 50;
+  if (pride > 60 && (rel.trust ?? 50) < 70) add(-(pride - 60) / 4, 'trust has not caught up with a proud, independent nature');
+  if ((traits.materialism ?? 50) > 70) add(tierChoice === 'generous' ? 4 : tierChoice === 'modest' ? -6 : 0,
+    tierChoice === 'modest' ? 'a modest offer to someone who watches what things cost' : 'an offer that matches what they value');
+  if ((traits.traditionalism ?? 50) > 60 && S.housing?.mode === 'parents') add(-8, 'no marital home of your own yet');
+  add(steady.ok ? 4 : -10, steady.ok ? 'steady standing behind the ask' : 'no steady work, business or home deed yet');
+  if (wali?.alive && (traits.traditionalism ?? 50) > 60 && (wali.rel?.respect ?? 50) < 45) add(-8, 'their family is not won over');
+  if (debt > 0 && (S.money?.cash || 0) < debt) add(-6, 'debts larger than the cash in hand');
+  if (otherSpouses.length) {
+    add(-15, `knowing you are already married to ${otherSpouses[0].firstName}`);
+    if ((traits.traditionalism ?? 50) < 50) add(-10, 'a second-wife life is not one they pictured');
+  }
+  if (partner.residenceCountry && partner.residenceCountry !== S.country && monthsTogether < 6) add(-6, 'living in different countries, unresolved');
+  const ageGap = Math.abs((S.player.age || 0) - (partner.age || 0));
+  if (ageGap > 12) add(-Math.min(8, ageGap - 12), `${ageGap} years between you`);
+  if (S.legal?.criminalRecord) add(-10, 'a criminal record on the file');
+
+  const reasons = factors.filter(f => f.label).sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
+  return {
+    ok: true, hardRefusal: null, partner, monthsTogether, monthsApart,
+    score: Math.round(score), threshold: 55, accepts: score >= 55,
+    reasons, otherSpouses, familyIntro,
+    cooldownUntil: court.nextProposalAt && now < court.nextProposalAt ? court.nextProposalAt : null
+  };
+}
+
 export function introducePartnerProspect(S, channel = 'social') {
   if (S.player.age < 18) return { ok: false, msg: 'Wait until adulthood (18+) for serious courtship.' };
 
@@ -53,6 +150,9 @@ export function introducePartnerProspect(S, channel = 'social') {
   }
   if (S.relations.partnerId && S.people[S.relations.partnerId]?.alive) {
     return { ok: false, msg: `You are already seeing ${S.people[S.relations.partnerId].fullName}.` };
+  }
+  if (S.marriage.engagement) {
+    return { ok: false, msg: `You are already engaged to ${S.people[S.marriage.engagement.partnerId]?.fullName || 'your fiancé(e)'}.` };
   }
 
   const targetGender = S.player.gender === 'm' ? 'f' : 'm';
@@ -88,6 +188,8 @@ export function introducePartnerProspect(S, channel = 'social') {
     chemistry: randInt(S, 55, 94)
   });
 
+  partner.maritalStatus = 'single';
+  partner.spouseIds = [];
   S.people[partner.id] = partner;
   S.relations.partnerId = partner.id;
   // ONE couple record, opened at "dating" — the union type is derived now
@@ -134,6 +236,8 @@ export function moveInTogetherCohabitation(S) {
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
   if (!partner || !partner.alive) return { ok: false, msg: 'No active partner.' };
 
+  const standing = proposalStanding(S, partner);
+  if (!standing.ok) return { ok: false, msg: standing.hardRefusal };
   const prof = getMarriageProfile(S.country, S.year);
   if (!prof.cohabitationAllowedNow) {
     return { ok: false, msg: `Unmarried cohabitation is not legally/socially permitted in ${countryNameInSentence(S.country)} in ${S.year}. Propose formal engagement instead.` };
@@ -158,9 +262,9 @@ export function moveInTogetherCohabitation(S) {
 export const MARRIAGE_INTEGRITY_BAR = 28;
 
 export function marriageSteadyStanding(S) {
-  const ownsLocalHome = S.housing.properties.some(p => p.country === S.country);
+  const ownsLocalHome = (S.housing?.properties || []).some(p => p.country === S.country);
   const bar = eraLocalCost(getCountry(S.country).annualSalaryTiers2026.mid, S.country, S.year);
-  const ok = !!(S.career.employed || S.career.business || ownsLocalHome || S.money.cash >= bar);
+  const ok = !!(S.career?.employed || S.career?.business || ownsLocalHome || (S.money?.cash || 0) >= bar);
   const from = (S.career.employed && S.career.job) ? 'job'
     : S.career.business ? 'business'
     : ownsLocalHome ? 'deed' : 'cash';
@@ -294,6 +398,20 @@ export function qaimaQuote(S, tierChoice = 'standard', signQaima = true) {
 export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) {
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
   if (!partner || !partner.alive) return { ok: false, msg: 'Meet a partner first.' };
+  if (S.marriage.engagement) {
+    return { ok: false, msg: S.marriage.engagement.partnerId === partner.id
+      ? `You are already engaged to ${partner.fullName}.`
+      : `You are already engaged to ${S.people[S.marriage.engagement.partnerId]?.fullName || 'someone else'}.` };
+  }
+  /* The record decides eligibility before any family is approached: a
+     stranger, a married partner, a same-sex union or a second spouse the
+     law does not allow never reaches the wali or the wallet. */
+  const standing = proposalStanding(S, partner, tierChoice);
+  if (!standing.ok) return { ok: false, msg: standing.hardRefusal };
+  if (standing.cooldownUntil) {
+    const monthsLeft = standing.cooldownUntil - (S.year * 12 + S.month);
+    return { ok: false, msg: `${partner.firstName} already said not yet. Give it ${monthsLeft} more month${monthsLeft === 1 ? '' : 's'} before asking again.` };
+  }
 
   const prof = getMarriageProfile(S.country, S.year);
   const wali = partner.waliId ? S.people[partner.waliId] : null;
@@ -372,6 +490,28 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
     };
   }
 
+  /* The partner answers before any money moves. A refusal charges
+     nothing, writes the memory and the journal, and sets a real interval
+     before asking again — asking every month until the record changes
+     is not a courtship. */
+  const court = courtshipState(S, partner);
+  if (!standing.accepts) {
+    const worst = standing.reasons.find(r => r.points < 0);
+    const reason = worst ? worst.label : 'it does not feel right yet';
+    court.lastProposalAt = S.year * 12 + S.month;
+    court.proposalDeclines = (court.proposalDeclines || 0) + 1;
+    court.nextProposalAt = S.year * 12 + S.month + (standing.score < standing.threshold - 15 ? 6 : 3);
+    court.history.push({ kind: 'proposal_declined', at: S.year * 12 + S.month });
+    rememberDeed(S, partner, 'proposal_declined', `You proposed; ${partner.firstName} said not yet — ${reason}.`, {
+      affection: -3, trust: -2, resentment: (partner.traits?.pride ?? 50) > 70 ? 4 : 0, weight: 3
+    });
+    recordJournal(S, `You proposed to ${partner.fullName}. ${partner.firstName} said not yet: ${reason}.`, 'relationship');
+    return { ok: false, refused: true, reason, msg: `${partner.firstName} said not yet: ${reason}.` };
+  }
+  court.lastProposalAt = S.year * 12 + S.month;
+  court.nextProposalAt = null;
+  court.history.push({ kind: 'proposal_accepted', at: S.year * 12 + S.month });
+
   if (upfrontPlayerCost > 0) {
     walletMove(S, -upfrontPlayerCost, `Engagement (${prof.hasShabkaGold ? `${shabkaGrams}g Shabka` : 'Ring'}${medicalFee ? ' & Medical Screening' : ''})`, 'family');
   }
@@ -407,10 +547,22 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
   couple.money.qaimaValueLocal = qaimaVal;
   couple.money.prenupSigned = false;
   couple.money.regime = prof.propertyRegime || null;
+  couple.proposal = {
+    at: { year: S.year, month: S.month },
+    monthsTogether: standing.monthsTogether,
+    score: standing.score,
+    tier: tierKey,
+    reasons: standing.reasons.filter(r => r.points > 0).map(r => r.label)
+  };
+  if (standing.otherSpouses.length) {
+    couple.polygamy = { allowed: true, existingSpouseLearned: false, reaction: null };
+  }
   setCoupleStage(S, couple, 'engaged');
   syncCoupleToLegacy(S, couple);
 
   partner.relationLabel = 'Fiancé(e)';
+  partner.maritalStatus = 'engaged';
+  partner.engagedToId = 'player';
   rememberDeed(S, partner, 'proud_moment', `Celebrated engagement (${tierKey} tier).`, {
     affection: tierKey === 'generous' ? 14 : 9,
     trust: 10
@@ -567,6 +719,18 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   if (!eng) return { ok: false, msg: 'Get engaged first before celebrating the wedding.' };
   const partner = S.people[eng.partnerId];
   if (!partner || !partner.alive) return { ok: false, msg: 'Fiancé(e) unavailable.' };
+  /* The wedding re-reads the same record the proposal read. An engagement
+     gone stale — the partner married someone else, a second spouse the
+     law here does not allow, a same-sex or under-age record, a couple
+     already ended — stops here: no venue paid, no wedding journalled
+     while unmarried. */
+  const standing = proposalStanding(S, partner);
+  if (!standing.ok) return { ok: false, msg: standing.hardRefusal };
+  const priorCouple = getCoupleForSpouse(S, partner.id);
+  if ((S.marriage.couples || []).some(c => c.partners?.includes(partner.id)
+      && ['ended', 'divorced', 'widowed'].includes(c.stage)) && !priorCouple) {
+    return { ok: false, msg: `The engagement to ${partner.firstName} has ended.` };
+  }
 
   const prof = getMarriageProfile(S.country, S.year);
   const cObj = getCountry(S.country);
@@ -626,6 +790,16 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   partner.relationLabel = partner.gender === 'f' ? 'Wife' : 'Husband';
   partner.residenceCountry = S.country;
   partner.city = S.city;
+  /* Both ways, the same shape the NPC marriage writer uses: the spouse's
+     own record says married, to the player, since this year — not only
+     the player's lists. */
+  partner.maritalStatus = 'married';
+  partner.engagedToId = null;
+  if (!Array.isArray(partner.spouseIds)) partner.spouseIds = [];
+  if (!partner.spouseIds.includes('player')) partner.spouseIds.push('player');
+  partner.spouseId = 'player';
+  partner.marriageYear = S.year;
+  partner.householdWith = 'player';
 
   // Advance THE couple record to "married": union type is the caller's
   // explicit type when given, else the profile-derived default — never a
@@ -651,6 +825,9 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   couple.geography.b = { country: partner.residenceCountry || S.country, city: partner.city || S.city, residency: null, visa: null };
   couple.geography.plan.liveCountry = S.country;
   couple.geography.plan.liveCity = S.city;
+  if (existingFirstWives.length > 0) {
+    couple.polygamy = { allowed: true, existingSpouseLearned: true, reaction: 'confronted' };
+  }
   recordMarriageAssets(S,couple);
   setCoupleStage(S, couple, 'married');
   syncCoupleToLegacy(S, couple);
@@ -669,18 +846,21 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
     'milestone'
   );
 
-  /* Mandatory First-Wife Crisis Scene when entering a Polygamous Marriage! */
-  if (existingFirstWives.length > 0) {
-    const firstWife = existingFirstWives[0];
-    rememberDeed(S, firstWife, 'insulted', `Took a second wife (${partner.fullName}).`, {
+  /* Mandatory crisis scene for EVERY existing spouse when entering a
+     polygamous marriage — the third wife's arrival is learned by the
+     first and the second alike. */
+  for (const firstWife of existingFirstWives) {
+    rememberDeed(S, firstWife, 'insulted', `Took another wife (${partner.fullName}).`, {
       affection: -38, trust: -35, resentment: 55, weight: 4
     });
+    recordJournal(S, `${firstWife.firstName} learned of your marriage to ${partner.fullName}.`, 'relationship');
 
     queueScene(S, {
       key: `polygamy_reaction_${firstWife.id}_${S.year}`,
+      baseId: `polygamy_reaction_${firstWife.id}`,
       category: 'family',
       speakerId: firstWife.id,
-      title: `${firstWife.firstName} Learns of Your Second Marriage`,
+      title: `${firstWife.firstName} Learns of Your New Marriage`,
       text: `Word of your marriage contract with ${partner.fullName} reaches ${firstWife.fullName} immediately (under personal status notification rules). Furious and heartbroken, she confronts you that evening.`,
       choices: [
         {

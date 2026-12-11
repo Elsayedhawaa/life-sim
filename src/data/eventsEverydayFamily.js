@@ -116,14 +116,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_found_wallet',
     category: 'life',
-    gates: { minAge: 12, maxAge: 80 },
+    gates: { minAge: 12, maxAge: 80, hasHome: true },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const found = cost(S, randInt(S, 60, 260));
       return {
         key: 'ev_life_found_wallet', category: 'life',
         title: 'A Wallet on the Pavement',
-        text: `Walking home through your city, you spot a worn leather wallet on the pavement. Inside is ${formatMoney(found, S.country)} in cash and an ID card with a photo of an older man. No one nearby is looking for it.`,
+        text: `Walking home through ${S.city}, you spot a worn leather wallet on the pavement. Inside is ${formatMoney(found, S.country)} in cash and an ID card with a photo of an older man. No one nearby is looking for it.`,
         choices: [
           { label: 'Hand it in at the nearest police station', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
@@ -152,7 +152,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_stray_cat',
     category: 'life',
-    gates: { minAge: 6, maxAge: 75 },
+    gates: { minAge: 6, maxAge: 75, hasHome: true },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const food = cost(S, 25);
@@ -246,7 +246,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_broken_kettle', category: 'life',
         title: 'The Kettle Gives Up',
-        text: `Your kettle clicks, sputters, and dies halfway through boiling. No morning tea or coffee until it is replaced, and the shops in your city sell a ${kettle ? `${kettle.brand} ${kettle.name}` : 'decent kettle'} for ${formatMoney(price, S.country)}.`,
+        text: `Your kettle clicks, sputters, and dies halfway through boiling. No morning tea or coffee until it is replaced, and the shops in ${S.city} sell a ${kettle ? `${kettle.brand} ${kettle.name}` : 'decent kettle'} for ${formatMoney(price, S.country)}.`,
         choices: [
           { label: `Buy a new kettle (${formatMoney(price, S.country)})`, available: (st) => st.money.cash >= price, effect: (st) => {
               const res = kettle
@@ -271,14 +271,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_puncture',
     category: 'life',
-    gates: { minAge: 12, maxAge: 65 },
+    gates: { minAge: 12, maxAge: 65, hasCar: false },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const fix = cost(S, 40);
       return {
         key: 'ev_life_puncture', category: 'life',
         title: 'A Flat Tyre on the Way Home',
-        text: `Halfway home across your city your bicycle tyre goes soft, then flat. You are still a long walk from home, and a repair stand by the roadside will patch it for ${formatMoney(fix, S.country)}.`,
+        text: `Halfway home across ${S.city} your bicycle tyre goes soft, then flat. You are still a long walk from home, and a repair stand by the roadside will patch it for ${formatMoney(fix, S.country)}.`,
         choices: [
           { label: `Pay for the patch (${formatMoney(fix, S.country)})`, effect: (st) => {
               walletMove(st, -fix, 'Bicycle puncture repair', 'money');
@@ -304,7 +304,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_rain_soaked', category: 'life',
         title: 'Caught in the Rain',
-        text: `The sky over your city opens without warning on your way to work. By the time you reach the office your shirt is soaked through, your shoes squelch, and your hair is plastered to your forehead.`,
+        text: `The sky over ${S.city} opens without warning on your way to work. By the time you reach the office your shirt is soaked through, your shoes squelch, and your hair is plastered to your forehead.`,
         choices: [
           { label: 'Laugh it off and dry out at your desk', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
@@ -514,25 +514,26 @@ export const EVENTS_EVERYDAY_FAMILY = [
     build: (S, ctx) => {
       const p = live(S, ctx);
       const fix = cost(S, 45);
+      const shop = S.player.gender === 'f' ? 'salon' : 'barber';
       return {
         key: 'ev_life_bad_haircut', category: 'life',
         title: 'The Haircut That Went Wrong',
-        text: `You asked for a trim at a new barber in your city. What you got is uneven on one side and far shorter than you asked for on the other. You stare at the mirror, unsure whether to say something.`,
+        text: `You asked for a trim at a new ${shop} in ${S.city}. What you got is uneven on one side and far shorter than you asked for on the other. You stare at the mirror, unsure whether to say something.`,
         choices: [
           { label: 'Say so, and ask them to fix it', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.skills.charisma = clamp(st.skills.charisma + 3);
-              recordJournal(st, `A barber in ${st.city} cut your hair badly; you spoke up and they fixed it as best they could.`, 'life');
+              recordJournal(st, `A ${shop} in ${st.city} cut your hair badly; you spoke up and they fixed it as best they could.`, 'life');
           } },
-          { label: `Pay and go to another barber to repair it (${formatMoney(fix, S.country)})`, effect: (st) => {
+          { label: `Pay and go to another ${shop} to repair it (${formatMoney(fix, S.country)})`, effect: (st) => {
               walletMove(st, -fix, 'Corrective haircut', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              recordJournal(st, `You paid a second barber to repair a bad haircut in ${st.city}.`, 'life');
+              recordJournal(st, `You paid a second ${shop} to repair a bad haircut in ${st.city}.`, 'life');
           } },
-          { label: 'Wear a hat for two weeks', effect: (st) => {
+          { label: S.player.appearance?.wearsHijab ? 'Keep it covered and wait for it to grow out' : 'Wear a hat for two weeks', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
-              recordJournal(st, `After a terrible haircut, you wore a hat everywhere for two weeks.`, 'life');
+              recordJournal(st, st.player.appearance?.wearsHijab ? `After a terrible haircut, you kept it covered and waited for it to grow out.` : `After a terrible haircut, you wore a hat everywhere for two weeks.`, 'life');
           } },
         ],
       };
@@ -547,7 +548,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_new_shoes_blister', category: 'life',
         title: 'New Shoes, Raw Heels',
-        text: `Your new shoes looked perfect in the shop. By midday walking around your city they have rubbed both heels raw, and every step stings. You still have hours of walking ahead of you.`,
+        text: `Your new shoes looked perfect in the shop. By midday walking around ${S.city} they have rubbed both heels raw, and every step stings. You still have hours of walking ahead of you.`,
         choices: [
           { label: 'Buy plasters and push through', effect: (st) => {
               walletMove(st, -cost(st, 15), 'Plasters for blistered heels', 'money');
@@ -594,14 +595,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_taxi_overcharge',
     category: 'life',
-    gates: { minAge: 16, maxAge: 80 },
+    gates: { minAge: 16, maxAge: 80, hasCar: false },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const over = cost(S, 80);
       return {
         key: 'ev_life_taxi_overcharge', category: 'life',
         title: 'The Meter That Runs Too Fast',
-        text: `Your taxi across your city takes a strange, long route, and the fare comes to far more than the trip usually costs. The driver shrugs and says traffic was bad. You know the shortcut he skipped.`,
+        text: `Your taxi across ${S.city} takes a strange, long route, and the fare comes to far more than the trip usually costs. The driver shrugs and says traffic was bad. You know the shortcut he skipped.`,
         choices: [
           { label: 'Argue the fare down', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
@@ -621,13 +622,13 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_bus_breakdown',
     category: 'life',
-    gates: { minAge: 14, maxAge: 70 },
+    gates: { minAge: 14, maxAge: 70, hasCar: false },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
         key: 'ev_life_bus_breakdown', category: 'life',
         title: 'The Bus Gives Up Halfway',
-        text: `The bus you take every day across your city shudders, coughs out a cloud of smoke, and stops dead in traffic. The driver opens the doors and waves everyone off. You are still miles from where you need to be.`,
+        text: `The bus you take every day across ${S.city} shudders, coughs out a cloud of smoke, and stops dead in traffic. The driver opens the doors and waves everyone off. You are still miles from where you need to be.`,
         choices: [
           { label: 'Walk the rest of the way', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + 3);
@@ -647,13 +648,13 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_queue_jumper',
     category: 'life',
-    gates: { minAge: 12, maxAge: 80 },
+    gates: { minAge: 12, maxAge: 80, wealth: ['poor', 'middle', 'upper_middle'] },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
         key: 'ev_life_queue_jumper', category: 'life',
         title: 'Someone Pushes In',
-        text: `You have been queuing at the bakery in your city for ten minutes when a man walks straight to the front and starts ordering as if the queue does not exist. Everyone behind him exchanges looks.`,
+        text: `You have been queuing at the bakery in ${S.city} for ten minutes when a man walks straight to the front and starts ordering as if the queue does not exist. Everyone behind him exchanges looks.`,
         choices: [
           { label: 'Speak up, the queue starts back here', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
@@ -673,7 +674,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_stranger_directions',
     category: 'life',
-    gates: { minAge: 14, maxAge: 80 },
+    gates: { minAge: 14, maxAge: 80, abroad: false },
     repeatable: true, cooldownYears: 3,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -706,7 +707,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_beggar_asks', category: 'life',
         title: 'A Hand Held Out',
-        text: `Outside the market in your city, an elderly man with tired eyes holds out his hand and asks quietly for help. His clothes are thin and his shoes are coming apart. People walk past without looking.`,
+        text: `Outside the market in ${S.city}, an elderly man with tired eyes holds out his hand and asks quietly for help. His clothes are thin and his shoes are coming apart. People walk past without looking.`,
         choices: [
           { label: `Give him ${formatMoney(give, S.country)}`, effect: (st) => {
               walletMove(st, -give, 'Given to a man begging outside the market', 'money');
@@ -732,22 +733,22 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_cafe_closes',
     category: 'life',
-    gates: { minAge: 18, maxAge: 80 },
+    gates: { minAge: 18, maxAge: 80, hasHome: true },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
         key: 'ev_life_cafe_closes', category: 'life',
-        title: 'Your Café Closes Down',
-        text: `The little café where you have sat a hundred mornings has a sign in the window: closed, for good. The owner is standing inside, packing cups into boxes, and he waves when he sees you.`,
+        title: 'The Café on Your Street Closes',
+        text: `The little café on your street in ${S.city} has a sign in the window: closed, for good. The owner is standing inside, packing cups into boxes, and he waves when he sees you.`,
         choices: [
           { label: 'Go in and wish him well', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.skills.charisma = clamp(st.skills.charisma + 2);
-              recordJournal(st, `Your favourite café in ${st.city} closed down; you went in to wish the owner well.`, 'life');
+              recordJournal(st, `The café on your street in ${st.city} closed down; you went in to wish the owner well.`, 'life');
           } },
           { label: 'Walk on, cafés come and go', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
-              recordJournal(st, `Your favourite café in ${st.city} closed down and you walked straight past.`, 'life');
+              recordJournal(st, `The café on your street in ${st.city} closed down and you walked straight past.`, 'life');
           } },
         ],
       };
@@ -756,7 +757,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_new_cafe',
     category: 'life',
-    gates: { minAge: 18, maxAge: 75 },
+    gates: { minAge: 18, maxAge: 75, hasHome: true },
     repeatable: true, cooldownYears: 4,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -772,10 +773,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `You tried the new café on your street in ${st.city}. The coffee was worth the queue.`, 'life');
           } },
-          { label: 'Stick with your usual place', effect: (st) => {
+          { label: 'Walk past, not today', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 1);
-              recordJournal(st, `A new café opened on your street in ${st.city}, but you stuck with your usual place.`, 'life');
+              recordJournal(st, `A new café opened on your street in ${st.city}; you walked past it.`, 'life');
           } },
         ],
       };
@@ -791,7 +792,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_gym_offer', category: 'life',
         title: 'A Gym Membership Offer',
-        text: `A gym near your work in your city is offering a founding-member rate: ${formatMoney(month, S.country)} a month, no joining fee, if you sign up this week. You have been meaning to get fitter for a year.`,
+        text: `A gym near your work in ${S.city} is offering a founding-member rate: ${formatMoney(month, S.country)} a month, no joining fee, if you sign up this week. You have been meaning to get fitter for a year.`,
         choices: [
           { label: `Join the gym (${formatMoney(month, S.country)}/month)`, effect: (st) => {
               walletMove(st, -month, 'First gym membership payment', 'money');
@@ -812,7 +813,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_twisted_ankle',
     category: 'life',
-    gates: { minAge: 18, maxAge: 60 },
+    gates: { minAge: 18, maxAge: 60, player: { habitMin: { jog: 2 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
@@ -903,7 +904,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_dying_plant', category: 'life',
         title: 'The Plant on the Windowsill',
-        text: `The plant on your windowsill in your city is drooping badly, its leaves yellow at the edges. You have been forgetting to water it for weeks, and it is clearly giving up.`,
+        text: `The plant on your windowsill in ${S.city} is drooping badly, its leaves yellow at the edges. You have been forgetting to water it for weeks, and it is clearly giving up.`,
         choices: [
           { label: 'Nurse it back, water, light, patience', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
@@ -981,7 +982,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_card_swallowed', category: 'life',
         title: 'The ATM Keeps Your Card',
-        text: `You type your PIN wrong three times at an ATM in your city and the machine swallows your bank card with a final clunk. Your money is inside the bank, but your card is inside the machine, and the branch is already closed.`,
+        text: `You type your PIN wrong three times at an ATM in ${S.city} and the machine swallows your bank card with a final clunk. Your money is inside the bank, but your card is inside the machine, and the branch is already closed.`,
         choices: [
           { label: 'Go into the branch tomorrow and get a replacement', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
@@ -1000,7 +1001,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_wallet_stolen',
     category: 'life',
-    gates: { minAge: 16, maxAge: 75 },
+    gates: { minAge: 16, maxAge: 75, player: { minCashUsd2026: 200 } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const lost = cost(S, 200);
@@ -1027,7 +1028,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_pickpocket_caught',
     category: 'life',
-    gates: { minAge: 16, maxAge: 70 },
+    gates: { minAge: 16, maxAge: 70, hasCar: false },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
@@ -1061,7 +1062,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_heatwave_ac', category: 'life',
         title: 'The Hottest Week, No Cooling',
-        text: `A heatwave has settled over your city and your air conditioning has chosen this exact week to die. Inside the flat it is hotter than outside, the fan just pushes warm air around, and sleep is impossible. A technician can come for ${formatMoney(repair, S.country)}.`,
+        text: `A heatwave has settled over ${S.city} and your air conditioning has chosen this exact week to die. Inside the flat it is hotter than outside, the fan just pushes warm air around, and sleep is impossible. A technician can come for ${formatMoney(repair, S.country)}.`,
         choices: [
           { label: `Get the AC fixed now (${formatMoney(repair, S.country)})`, effect: (st) => {
               walletMove(st, -repair, 'Air conditioning repair in a heatwave', 'money');
@@ -1088,7 +1089,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_cold_snap_heater', category: 'life',
         title: 'The Heater Quits in the Cold',
-        text: `A cold snap has hit your city and your heater has stopped working. You can see your breath in the living room, the pipes are at risk, and every blanket in the house is already on the bed. A repairman can come for ${formatMoney(repair, S.country)}.`,
+        text: `A cold snap has hit ${S.city} and your heater has stopped working. You can see your breath in the living room, the pipes are at risk, and every blanket in the house is already on the bed. A repairman can come for ${formatMoney(repair, S.country)}.`,
         choices: [
           { label: `Call the repairman (${formatMoney(repair, S.country)})`, effect: (st) => {
               walletMove(st, -repair, 'Heater repair in a cold snap', 'money');
@@ -1108,14 +1109,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_toothache',
     category: 'life',
-    gates: { minAge: 16, maxAge: 80 },
+    gates: { minAge: 18, maxAge: 80, wealth: ['middle', 'upper_middle', 'wealthy'] },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const dentist = healthCost(S, 400);
       return {
         key: 'ev_life_toothache', category: 'life',
         title: 'A Tooth That Will Not Let You Sleep',
-        text: `A back tooth has started throbbing, sharp and deep, and it is worse at night. Cold water makes it sing. A dentist in your city can see you tomorrow for ${formatMoney(dentist, S.country)}, or you could wait and hope it settles.`,
+        text: `A back tooth has started throbbing, sharp and deep, and it is worse at night. Cold water makes it sing. A dentist in ${S.city} can see you tomorrow for ${formatMoney(dentist, S.country)}, or you could wait and hope it settles.`,
         choices: [
           { label: `See the dentist tomorrow (${formatMoney(dentist, S.country)})`, effect: (st) => {
               walletMove(st, -dentist, 'Dentist, aching tooth', 'money');
@@ -1136,7 +1137,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_headache_pharmacy',
     category: 'life',
-    gates: { minAge: 16, maxAge: 80 },
+    gates: { minAge: 16, maxAge: 80, player: { minStress: 45 } },
     repeatable: true, cooldownYears: 2,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -1190,14 +1191,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_oversleep_weekend',
     category: 'life',
-    gates: { minAge: 18, maxAge: 70 },
+    gates: { minAge: 18, maxAge: 70, hasJob: true },
     repeatable: true, cooldownYears: 2,
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
         key: 'ev_life_oversleep_weekend', category: 'life',
         title: 'Sleeping Until Noon',
-        text: `You wake up to find it is already noon. The whole morning is gone. The market is closing, the sun is high, and you have slept through the best part of the day in your city.`,
+        text: `You wake up to find it is already noon. The whole morning is gone. The market is closing, the sun is high, and you have slept through the best part of the day in ${S.city}.`,
         choices: [
           { label: 'Enjoy it, you clearly needed the sleep', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + 3);
@@ -1268,14 +1269,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_lottery_win_small',
     category: 'life',
-    gates: { minAge: 18, maxAge: 80 },
+    gates: { minAge: 18, maxAge: 80, countries: ['egy','gbr','usa','deu','can','aus','nld','fra','jpn','ita','sgp','bra','che','swe','tur'], wealth: ['poor', 'middle', 'upper_middle'] },
     build: (S, ctx) => {
       const ticket = cost(S, 20);
       const win = cost(S, 300);
       return {
         key: 'ev_life_lottery_win_small', category: 'life',
         title: 'A Lottery Ticket',
-        text: `A kiosk in your city is selling lottery tickets for ${formatMoney(ticket, S.country)}. Most tickets lose. A small win pays ${formatMoney(win, S.country)}.`,
+        text: `A kiosk in ${S.city} is selling lottery tickets for ${formatMoney(ticket, S.country)}. Most tickets lose. A small win pays ${formatMoney(win, S.country)}.`,
         choices: [
           { label: `Buy one ticket (${formatMoney(ticket, S.country)})`, effect: (st) => {
               walletMove(st, -ticket, 'Lottery ticket', 'money');
@@ -1298,7 +1299,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_lottery_nothing',
     category: 'life',
-    gates: { minAge: 18, maxAge: 80 },
+    gates: { minAge: 18, maxAge: 80, countries: ['egy','gbr','usa','deu','can','aus','nld','fra','jpn','ita','sgp','bra','che','swe','tur'], wealth: ['poor', 'middle', 'upper_middle'], player: { habitMin: { lottery: 1 } } },
     repeatable: true, cooldownYears: 2,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -1326,14 +1327,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_charity_door',
     category: 'life',
-    gates: { minAge: 18, maxAge: 75 },
+    gates: { minAge: 18, maxAge: 75, housingModes: ['rent', 'owned'], wealth: ['middle', 'upper_middle', 'wealthy'] },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const give = cost(S, 50);
       return {
         key: 'ev_life_charity_door', category: 'life',
         title: 'A Collector at the Door',
-        text: `A young volunteer knocks on your door in your city, collecting for a children's hospital. She is polite, tired, and clearly on her fiftieth door of the day. She asks if you can spare anything at all.`,
+        text: `A young volunteer knocks on your door in ${S.city}, collecting for a children's hospital. She is polite, tired, and clearly on her fiftieth door of the day. She asks if you can spare anything at all.`,
         choices: [
           { label: `Give ${formatMoney(give, S.country)}`, effect: (st) => {
               walletMove(st, -give, 'Donation to a children\'s hospital collection', 'money');
@@ -1359,7 +1360,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_blood_donation', category: 'life',
         title: 'The Blood Donation Van',
-        text: `A blood donation van is parked outside the community centre in your city, with a small queue and a nurse calling for donors. The hospital is short this month, she says, and one donation can help three people.`,
+        text: `A blood donation van is parked outside the community centre in ${S.city}, with a small queue and a nurse calling for donors. The hospital is short this month, she says, and one donation can help three people.`,
         choices: [
           { label: 'Roll up your sleeve and donate', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health - 1);
@@ -1386,7 +1387,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_voting_day', category: 'life',
         title: 'Election Day',
-        text: `It is election day in ${countryNameInSentence(S.country)}. Posters cover every wall in your city, and the polling station at the school has a steady queue. Your name is on the roll, and the ballot is waiting.`,
+        text: `It is election day in ${countryNameInSentence(S.country)}. Posters cover every wall in ${S.city}, and the polling station at the school has a steady queue. Your name is on the roll, and the ballot is waiting.`,
         choices: [
           { label: 'Go and vote', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
@@ -1406,7 +1407,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_local_match',
     category: 'life',
-    gates: { minAge: 12, maxAge: 70 },
+    gates: { minAge: 12, maxAge: 70, hasHome: true },
     repeatable: true, cooldownYears: 2,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -1414,7 +1415,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_local_match', category: 'life',
         title: 'The Neighbourhood Match',
-        text: `Your local team is playing a derby at the ground near your home in your city, and the whole street is buzzing. Tickets at the gate are ${formatMoney(ticket, S.country)}, and the crowd is already singing.`,
+        text: `Your local team is playing a derby at the ground near your home in ${S.city}, and the whole street is buzzing. Tickets at the gate are ${formatMoney(ticket, S.country)}, and the crowd is already singing.`,
         choices: [
           { label: `Go and cheer them on (${formatMoney(ticket, S.country)})`, effect: (st) => {
               walletMove(st, -ticket, 'Ticket to the local football match', 'money');
@@ -1434,7 +1435,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_street_festival',
     category: 'life',
-    gates: { minAge: 12, maxAge: 75 },
+    gates: { minAge: 12, maxAge: 75, hasHome: true, months: [4, 5, 6, 9, 10], monthsSouth: [10, 11, 12, 3, 4] },
     repeatable: true, cooldownYears: 2,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -1462,7 +1463,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_birthday_forgotten',
     category: 'life',
-    gates: { minAge: 16, maxAge: 80 },
+    gates: { minAge: 16, maxAge: 80, player: { birthMonth: true } },
     repeatable: true, cooldownYears: 3,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -1541,17 +1542,18 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_reading_glasses',
     category: 'life',
-    gates: { minAge: 40, maxAge: 80 },
+    gates: { minAge: 40, maxAge: 80, player: { glasses: false } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const glasses = cost(S, 250);
       return {
         key: 'ev_life_reading_glasses', category: 'life',
         title: 'The Print Keeps Getting Smaller',
-        text: `You have started holding menus and newspapers at arm's length to read them, and it is not working any more. The optician in your city says you need reading glasses, ${formatMoney(glasses, S.country)} for a decent pair.`,
+        text: `You have started holding menus and newspapers at arm's length to read them, and it is not working any more. The optician in ${S.city} says you need reading glasses, ${formatMoney(glasses, S.country)} for a decent pair.`,
         choices: [
           { label: `Buy the reading glasses (${formatMoney(glasses, S.country)})`, effect: (st) => {
               walletMove(st, -glasses, 'Reading glasses', 'money');
+              st.player.appearance.glasses = true;
               st.player.vitals.health = clamp(st.player.vitals.health + 2);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `You finally admitted you need reading glasses and bought a pair for ${formatMoney(glasses, st.country)}.`, 'life');
@@ -1637,7 +1639,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_lift_stuck', category: 'life',
         title: 'Stuck Between Floors',
-        text: `The lift in your building in your city jerks, groans, and stops between floors. The lights flicker but stay on. You are alone in the small metal box, and the emergency button is right there.`,
+        text: `The lift in your building in ${S.city} jerks, groans, and stops between floors. The lights flicker but stay on. You are alone in the small metal box, and the emergency button is right there.`,
         choices: [
           { label: 'Press the alarm and wait calmly', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
@@ -1688,7 +1690,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_street_works', category: 'life',
         title: 'The Street Is Torn Up',
-        text: `Roadworks have torn up your whole street in your city. Jackhammers from 7 a.m., dust on every windowsill, and the pavement closed off. The sign says three weeks. It has already been two.`,
+        text: `Roadworks have torn up your whole street in ${S.city}. Jackhammers from 7 a.m., dust on every windowsill, and the pavement closed off. The sign says three weeks. It has already been two.`,
         choices: [
           { label: 'Complain to the council office', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
@@ -1732,7 +1734,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_new_year_resolution',
     category: 'life',
-    gates: { minAge: 18, maxAge: 70 },
+    gates: { minAge: 18, maxAge: 70, months: [1] },
     repeatable: true, cooldownYears: 2,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -1797,7 +1799,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_ramadan_prep', category: 'life',
         title: 'Lanterns Before Ramadan',
-        text: `Ramadan begins this month in your city, and the streets are filling with lanterns and lights. Your mother is already planning the first iftar, and the shops are packed with dates, drinks, and decorations.`,
+        text: `Ramadan begins this month in ${S.city}, and the streets are filling with lanterns and lights. Your mother is already planning the first iftar, and the shops are packed with dates, drinks, and decorations.`,
         choices: [
           { label: 'Help your mother prepare the first iftar', effect: (st) => {
               walletMove(st, -cost(st, 200), 'Food for the first iftar', 'money');
@@ -1817,7 +1819,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_found_old_letter',
     category: 'life',
-    gates: { minAge: 25, maxAge: 80 },
+    gates: { minAge: 25, maxAge: 80, hasHome: true, education: ['graduated', 'inUni'] },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
@@ -1842,7 +1844,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_childhood_toy',
     category: 'life',
-    gates: { minAge: 25, maxAge: 80 },
+    gates: { minAge: 25, maxAge: 80, hasHome: true, abroad: false },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
@@ -2546,7 +2548,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_family_dad_teaches_drive', category: 'family',
         title: `${dadName} Teaches You to Drive`,
-        text: `${dadName} takes you to an empty stretch of road on the edge of your city, slides over, and says, "Your turn." His hands hover near the wheel the whole time, and he brakes with his feet on the floor every time you get close to anything.`,
+        text: `${dadName} takes you to an empty stretch of road on the edge of ${S.city}, slides over, and says, "Your turn." His hands hover near the wheel the whole time, and he brakes with his feet on the floor every time you get close to anything.`,
         choices: [
           { label: 'Listen carefully and drive slowly', effect: (st) => {
               st.skills.charisma = clamp(st.skills.charisma + 2);
@@ -4058,7 +4060,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_gift_for_spouse', category: 'marriage',
         title: 'A Gift for No Reason',
-        text: `You pass a shop in your city and see something that is so clearly ${spName} that you stop walking. It costs ${formatMoney(gift, S.country)}, and there is no occasion at all. Which is exactly the point.`,
+        text: `You pass a shop in ${S.city} and see something that is so clearly ${spName} that you stop walking. It costs ${formatMoney(gift, S.country)}, and there is no occasion at all. Which is exactly the point.`,
         choices: [
           { label: `Buy it and surprise them tonight (${formatMoney(gift, S.country)})`, effect: (st) => {
               walletMove(st, -gift, `Surprise gift for ${spName}`, 'money');
@@ -5133,7 +5135,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_marriage_spouse_driving', category: 'marriage',
         title: `${spName} Wants Driving Lessons`,
-        text: `${spName} has decided it is time to learn to drive. Lessons in your city are not cheap, and they are nervous. But they are tired of depending on buses and on you for every trip across town.`,
+        text: `${spName} has decided it is time to learn to drive. Lessons in ${S.city} are not cheap, and they are nervous. But they are tired of depending on buses and on you for every trip across town.`,
         choices: [
           { label: 'Pay for the lessons and encourage them', effect: (st) => {
               walletMove(st, -cost(st, 600), `Driving lessons for ${spName}`, 'money');
@@ -5219,7 +5221,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_first_school_day', category: 'children',
         title: `${chName}'s First Day of School`,
-        text: `This morning ${chName} puts on a school uniform for the first time, backpack bigger than their back, lunchbox clutched tight. At the school gate in your city they look back at you once. Brave, terrified, and very small.`,
+        text: `This morning ${chName} puts on a school uniform for the first time, backpack bigger than their back, lunchbox clutched tight. At the school gate in ${S.city} they look back at you once. Brave, terrified, and very small.`,
         choices: [
           { label: 'Walk them in and stay until they settle', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
@@ -5955,7 +5957,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_teen_first_job', category: 'children',
         title: `${chName}'s First Weekend Job`,
-        text: `${chName} has got their first job, weekends at a shop in your city, small pay, real hours. They come home from the first shift exhausted and proud, already talking about what they will buy with their first wages.`,
+        text: `${chName} has got their first job, weekends at a shop in ${S.city}, small pay, real hours. They come home from the first shift exhausted and proud, already talking about what they will buy with their first wages.`,
         choices: [
           { label: 'Celebrate it, their first real pay', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 8); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 7); }
@@ -6008,7 +6010,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_child_teen_driving_lessons', category: 'children',
         title: `${chName} Wants Driving Lessons`,
-        text: `${chName} has reached the age for driving lessons and is asking. Carefully, because they know what it costs. Whether you will pay. Lessons in your city run about ${aboutMoney(lessons, S.country)} for a course, and all their friends are already learning.`,
+        text: `${chName} has reached the age for driving lessons and is asking. Carefully, because they know what it costs. Whether you will pay. Lessons in ${S.city} run about ${aboutMoney(lessons, S.country)} for a course, and all their friends are already learning.`,
         choices: [
           { label: `Pay for the lessons (${formatMoney(lessons, S.country)})`, effect: (st) => {
               walletMove(st, -lessons, `Driving lessons for ${chName}`, 'money');
@@ -7608,7 +7610,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_new_restaurant', category: 'friends',
         title: `${frName} Found a New Restaurant`,
-        text: `${frName} is raving about a new restaurant in your city. Small, crowded, no booking, and the best food they have had in years. They want to take you there this weekend, before everyone else discovers it.`,
+        text: `${frName} is raving about a new restaurant in ${S.city}. Small, crowded, no booking, and the best food they have had in years. They want to take you there this weekend, before everyone else discovers it.`,
         choices: [
           { label: `Go, dinner on you this time (${formatMoney(meal, S.country)})`, effect: (st) => {
               walletMove(st, -meal, 'Dinner at a new restaurant with a friend', 'money');

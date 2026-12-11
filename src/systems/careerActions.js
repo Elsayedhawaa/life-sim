@@ -1051,17 +1051,105 @@ export function dismissForCause(S) {
 /* 10. The yearly review — a real scene with the manager, with words. */
 /* ------------------------------------------------------------------ */
 
-function queueReviewScene(S) {
+/* The review is read off the record, not off a template: the snapshot
+   carries what actually changed this year (rating against last year's
+   review at this employer, tenure, warnings, extra work taken on THIS
+   year, leave, the boss's standing, what promotion still needs), and the
+   scene leads with the most consequential of those facts. A steady year
+   says so in one line and is journaled only on the old noteworthy cap;
+   every answer is written to career.reviewHistory so next year's review
+   can compare against it and the boss's memory names the year and rating. */
+export function careerReviewSnapshotFor(S) {
   const job = S.career.job;
   const boss = bossOf(S);
-  if (!boss) return;
+  if (!job || !boss) return null;
+  const st = ensureJobActionState(S);
   const perf = Math.round(job.performance);
   const band = perf >= 85 ? 'outstanding'
     : perf >= 72 ? 'strong'
     : perf >= 60 ? 'solid but unremarkable'
     : perf >= 45 ? 'below where it needs to be' : 'poor';
-  const steppedUp = ensureJobActionState(S).steppedUp.length;
-  queueScene(S,buildCareerReviewScene(S,{year:S.year,bossId:boss.id,bossName:boss.firstName,employer:job.employer,jobId:job.id,perf,band,steppedUp}));
+  const history = Array.isArray(S.career.reviewHistory) ? S.career.reviewHistory : [];
+  const prev = [...history].reverse().find(r => r && r.employer === job.employer && Number.isFinite(r.perf)) || null;
+  const promo = promotionEligibility(S);
+  return {
+    year: S.year, bossId: boss.id, bossName: boss.firstName,
+    employer: job.employer, jobId: job.id, title: job.title || null,
+    perf, band,
+    steppedUp: st.steppedUp.filter(x => x && x.year === S.year).length,
+    tenureYears: Math.floor((job.monthsInRole || 0) / 12),
+    yearsAtFirm: Math.floor((job.monthsAtFirm ?? job.monthsInRole ?? 0) / 12),
+    prevPerf: prev ? prev.perf : null, prevYear: prev ? prev.year : null,
+    warnings: st.warnings || 0,
+    workMode: job.workMode || 'normal',
+    bossRespect: Math.round(boss.rel?.respect ?? 50),
+    leaveDays: (st.leaveLog || []).filter(x => x && x.year === S.year && x.approved)
+      .reduce((n, x) => n + (Number(x.days) || 0), 0),
+    promoEligible: !!promo.eligible,
+    promoNextTitle: promo.nextRung?.title || null,
+    promoMissing: promo.missing?.[0] || null
+  };
+}
+
+function reviewKind(snap) {
+  const delta = snap.prevPerf == null ? null : snap.perf - snap.prevPerf;
+  if ((snap.warnings || 0) >= 2) return 'plan';
+  if (delta != null && delta <= -10) return 'drop';
+  if (delta != null && delta >= 10) return 'rise';
+  if (snap.promoEligible && snap.promoNextTitle) return 'eligible';
+  if (snap.tenureYears != null && snap.tenureYears <= 1 && snap.prevPerf == null) return 'first';
+  if ([5, 10, 15, 20, 25, 30, 35, 40].includes(snap.yearsAtFirm)) return 'milestone';
+  if (snap.tenureYears != null && (snap.steppedUp || 0) >= 3) return 'stepped';
+  if ((snap.steppedUp || 0) === 0 && snap.perf < 60 && snap.tenureYears != null) return 'quiet-work';
+  if (snap.bossRespect != null && snap.bossRespect >= 75) return 'trusted';
+  if (snap.bossRespect != null && snap.bossRespect <= 35) return 'strained';
+  return 'steady';
+}
+
+function reviewText(snap, kind) {
+  const { bossName, employer, year, perf, band } = snap;
+  const delta = snap.prevPerf == null ? null : perf - snap.prevPerf;
+  const role = snap.title ? ` as ${snap.title}` : '';
+  const lead = {
+    plan: `${bossName} keeps it short: ${perf}% (${band}), and with ${snap.warnings} warnings on file you stay on the performance plan. Promotion is blocked until it clears.`,
+    drop: `${bossName} puts last year's ${snap.prevPerf}% next to this year's ${perf}%. “That is ${Math.abs(delta)} points gone. I need to know what changed.”`,
+    rise: `${bossName} opens with the jump: ${snap.prevPerf}% last year, ${perf}% now (${band}). “Whatever you changed, it worked. Keep doing it.”`,
+    eligible: `${bossName} rates you ${perf}% (${band})${role} at ${employer}, and for once the next step is open: you meet what ${snap.promoNextTitle} asks for.`,
+    first: `Your first review at ${employer}. ${bossName} rates your first year${role} ${perf}% (${band})${snap.steppedUp ? `, and notes the ${snap.steppedUp} time${snap.steppedUp === 1 ? '' : 's'} you took on extra work` : ''}.`,
+    milestone: `${snap.yearsAtFirm} years at ${employer}. ${bossName} marks it before the numbers: ${perf}% this year (${band})${role}.`,
+    stepped: `${bossName} has the list in front of them: ${snap.steppedUp} times this year you took on extra work for the team. It is why the rating is ${perf}% (${band}).`,
+    'quiet-work': `${bossName} rates you ${perf}% (${band}) and points at the empty column: no extra work taken on this year, nothing that puts your name forward.`,
+    trusted: `${bossName} rates you ${perf}% (${band}). The rating matters less than the sentence after it: “You are one of the people I do not worry about.”`,
+    strained: `${bossName} rates you ${perf}% (${band}), formally, without warmth. Whatever this rating is worth, you do not have their confidence behind it.`,
+    steady: `${employer}, ${year}. ${bossName} rates you ${perf}% (${band})${role}${snap.tenureYears > 1 ? `, year ${snap.tenureYears} in the role` : ''}. Nothing about the year surprises either of you.`
+  }[kind];
+  /* One decision fact, only when the lead did not already carry it. */
+  let tail = '';
+  if (kind !== 'eligible' && kind !== 'plan') {
+    if (snap.promoEligible && snap.promoNextTitle) tail = ` You meet what ${snap.promoNextTitle} asks for, if you want to ask.`;
+    else if (snap.promoMissing && snap.promoNextTitle) tail = ` ${snap.promoNextTitle} is still out of reach: it ${snap.promoMissing}.`;
+    else if (snap.workMode === 'overtime') tail = ' The overtime pace is in the file too; it is buying rating with health.';
+    else if (snap.workMode === 'coast') tail = ' The coasted pace is in the file too; it is costing you standing.';
+  }
+  if (snap.leaveDays >= 20 && kind !== 'drop') tail += ` You took ${snap.leaveDays} days of leave this year.`;
+  return lead + tail;
+}
+
+function recordReviewOutcome(stt, snap, choice, outcome) {
+  stt.career.reviewHistory = Array.isArray(stt.career.reviewHistory) ? stt.career.reviewHistory : [];
+  if (!stt.career.reviewHistory.some(r => r && r.year === snap.year && r.employer === snap.employer)) {
+    stt.career.reviewHistory.push({
+      year: snap.year, employer: snap.employer, bossId: snap.bossId,
+      perf: snap.perf, band: snap.band, tenureYears: snap.tenureYears ?? null,
+      choice, outcome
+    });
+    if (stt.career.reviewHistory.length > 40) stt.career.reviewHistory.splice(0, stt.career.reviewHistory.length - 40);
+  }
+}
+
+function queueReviewScene(S) {
+  const snap = careerReviewSnapshotFor(S);
+  if (snap) queueScene(S, buildCareerReviewScene(S, snap));
 }
 
 function queueWarningScene(S) {
@@ -1199,56 +1287,70 @@ export function actionPreviews(S) {
 }
 
 export function buildCareerReviewScene(S,snapshot){
- const{year,bossId,bossName,employer,jobId,perf,band,steppedUp}=snapshot;
+ const{year,bossId,bossName,employer,jobId,perf,band}=snapshot;
  const boss=S.people[bossId];if(!boss?.alive||!S.career.job||S.career.job.employer!==employer||(jobId&&S.career.job.id!==jobId))return null;
+ const kind=reviewKind(snapshot);
   return {
     key: `review_${year}`,
     baseId: 'annual_review',
     recurring: true, /* the review is yearly for the whole career; the anti-spam caps dropped every one after the third */
     title: `Your annual review with ${boss.firstName}`,
     category: 'career',
-    text: `${employer} · ${year}. ${bossName} rates you ${perf}% (${band}). Times you took on extra work for the team: ${steppedUp}. Ask for feedback, check current promotion requirements, or contest the rating.`,
+    text: reviewText(snapshot, kind),
     careerReviewSnapshot:snapshot,
     choices: [
       {
-        /* v385 - ROTATION (design call, mine): the same choice reads three ways across years, so a long career does not show one label 30 times. Same effect each time. */
-        label: ['Thank them, and ask what to improve','Take the feedback, and ask what to work on','Thank them, and ask where you can grow'][Math.abs(year) % 3],
+        /* The label names this year's fact, so the choice reads as a reply to
+           the review in front of you, not the same button every year. */
+        label: { plan:'Accept the plan, and ask what clears it', drop:'Ask what changed, and what would recover it', rise:'Thank them, and ask what the next step needs', eligible:'Thank them, and ask what the new role needs', first:'Thank them, and ask what year two should look like', milestone:'Thank them, and ask where you stand now', stepped:'Thank them, and ask if it puts you forward', 'quiet-work':'Take it, and ask what would put your name forward', trusted:'Thank them, and ask what they need from you', strained:'Stay formal, and ask what to improve', steady:['Thank them, and ask what to improve','Take the feedback, and ask what to work on','Thank them, and ask where you can grow'][Math.abs(year) % 3] }[kind],
         effect: (stt) => {
           if(!stt.career.job||stt.career.job.employer!==employer||(jobId&&stt.career.job.id!==jobId)||!stt.people[bossId]?.alive)return;
-          stt.career.reviewReplies??={};const replyKey=(snapshot.warnings!==undefined?'warning_'+warnings+(snapshot.seq?'#'+snapshot.seq:''):'review')+'_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
+          stt.career.reviewReplies??={};const replyKey='review_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
           const b = stt.people[bossId];
-          if (b) rememberDeed(stt, b, 'review_good', 'You took the review well and asked how to improve.', { affection: 3, respect: 4 });
+          if (b) rememberDeed(stt, b, 'review_good', `At your ${year} review at ${employer} (${perf}%) you took it well and asked how to improve.`, { affection: 3, respect: 4 });
+          recordReviewOutcome(stt, snapshot, 'feedback', kind);
           if (stt.career.job) stt.career.job.performance = clamp(stt.career.job.performance + 2, 0, 100);
           /* v386 LEDGER CAP (design call, mine, parent's decision): the review line is journaled only when the rating moved 10 points or more since the last journaled review, or every 3rd year. The +2 performance and the boss's memory still apply every year. */
           const lastRev = stt.career.lastReviewJournal || null;
-          const noteworthy = !lastRev || Math.abs(perf - lastRev.perf) >= 10 || year - lastRev.year >= 3;
-          const revN = (stt.career.reviewJournalCount || 0); if (noteworthy) { stt.career.lastReviewJournal = { perf, year }; stt.career.reviewJournalCount = revN + 1; }
+          /* Repetition cap: the scene fires yearly, the journal does not.
+             A review is journaled when its kind changes (first eligible
+             year, first strained year, a drop after steady years), when the
+             rating moved 10+ since the last journaled review, at a tenure
+             milestone, or every 3rd steady year. Staying eligible, trusted
+             or strained for a decade is one journal line, not ten. */
+          const noteworthy = !lastRev || kind !== lastRev.kind || Math.abs(perf - lastRev.perf) >= 10
+            || (kind === 'milestone' && year - lastRev.year >= 5)
+            || (kind === 'steady' && year - lastRev.year >= 3);
+          const revN = (stt.career.reviewJournalCount || 0); if (noteworthy) { stt.career.lastReviewJournal = { perf, year, kind }; stt.career.reviewJournalCount = revN + 1; }
           if (!noteworthy) stt.__quietChoice = true;
-          if (noteworthy) recordJournal(stt, [`Your annual review with ${boss.firstName}: ${perf}%. You thanked them and asked what to improve. Performance +2.`,`Annual review, ${boss.firstName} rated you ${perf}%. You took the feedback and asked what to work on. Performance +2.`,`${boss.firstName} gave you ${perf}% at review. You thanked them and asked where you can grow. Performance +2.`,`${boss.firstName} went over your ${perf}% rating with you. You listened and asked what would move it. Performance +2.`,`Review done: ${perf}% from ${boss.firstName}. You asked for specifics on what to do better. Performance +2.`][revN % 5], 'career');
+          if (noteworthy) recordJournal(stt, kind === 'steady' ? [`Your annual review with ${boss.firstName}: ${perf}%. You thanked them and asked what to improve. Performance +2.`,`Annual review, ${boss.firstName} rated you ${perf}%. You took the feedback and asked what to work on. Performance +2.`,`${boss.firstName} gave you ${perf}% at review. You thanked them and asked where you can grow. Performance +2.`,`${boss.firstName} went over your ${perf}% rating with you. You listened and asked what would move it. Performance +2.`,`Review done: ${perf}% from ${boss.firstName}. You asked for specifics on what to do better. Performance +2.`][revN % 5] : [`${reviewText(snapshot, kind)} You asked what to work on. Performance +2.`,`Review at ${employer}, ${year}: ${reviewText(snapshot, kind)} You asked what to work on. Performance +2.`,`${boss.firstName}'s review, ${year}: ${reviewText(snapshot, kind)} You asked what to work on. Performance +2.`][revN % 3], 'career');
         }
       },
       {
-        label: 'Ask directly about promotion',
+        label: snapshot.promoEligible && snapshot.promoNextTitle ? `Ask for the ${snapshot.promoNextTitle} seat now` : 'Ask directly about promotion',
         effect: (stt) => {
           if(!stt.career.job||stt.career.job.employer!==employer||(jobId&&stt.career.job.id!==jobId)||!stt.people[bossId]?.alive)return;
-          stt.career.reviewReplies??={};const replyKey=(snapshot.warnings!==undefined?'warning_'+warnings+(snapshot.seq?'#'+snapshot.seq:''):'review')+'_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
+          stt.career.reviewReplies??={};const replyKey='review_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
           const res = applyPromotion(stt);
+          recordReviewOutcome(stt, snapshot, 'promotion', res.ok ? 'promoted' : 'refused');
           /* v385 - REPEAT CAP (design call, mine): the ask and the answer are one journal line, not two. */
-          recordJournalCapped(stt, 'review_ask_promotion', res.ok ? [`At your review you asked ${boss.firstName} directly about promotion.`] : [`At your review you asked ${boss.firstName} directly about promotion. The answer: ${res.msg}`, `You raised promotion with ${boss.firstName} at the review. ${res.msg}`, `${boss.firstName} gave you a straight answer on promotion. ${res.msg}`], 'career', 3);
+          recordJournalCapped(stt, 'review_ask_promotion', res.ok ? [`At your ${year} review (${perf}%) you asked ${boss.firstName} directly about promotion, and it moved.`] : [`At your review you asked ${boss.firstName} directly about promotion. The answer: ${res.msg}`, `You raised promotion with ${boss.firstName} at the review. ${res.msg}`, `${boss.firstName} gave you a straight answer on promotion. ${res.msg}`], 'career', 3);
         }
       },
       {
-        label: 'Push back, the rating is unfair',
+        label: kind === 'strained' ? 'Push back, knowing it may cost you' : 'Push back, the rating is unfair',
         effect: (stt) => {
           if(!stt.career.job||stt.career.job.employer!==employer||(jobId&&stt.career.job.id!==jobId)||!stt.people[bossId]?.alive)return;
-          stt.career.reviewReplies??={};const replyKey=(snapshot.warnings!==undefined?'warning_'+warnings+(snapshot.seq?'#'+snapshot.seq:''):'review')+'_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
+          stt.career.reviewReplies??={};const replyKey='review_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
           const b = stt.people[bossId];
           if (!b) return;
           if (chance(stt, 0.4)) {
-            rememberDeed(stt, b, 'review_pushback', 'You pushed back on your review rating and made a fair case.', { respect: 2 });
+            rememberDeed(stt, b, 'review_pushback', `At your ${year} review you pushed back on the ${perf}% rating and made a fair case.`, { respect: 2 });
+            recordReviewOutcome(stt, snapshot, 'pushback', 'accepted');
             recordJournalCapped(stt, 'review_pushback_good', [`You pushed back on your review rating, and ${boss.firstName} admitted the year had been harder than the file showed.`, `${boss.firstName} listened to your case on the review rating and agreed the year had been harder than the file said.`, `Your argument about the rating held up. ${boss.firstName} accepted the year was tougher than it looked on paper.`], 'career', 3);
           } else {
-            rememberDeed(stt, b, 'review_pushback_bad', 'You pushed back on your review rating and it went badly.', { respect: -5, resentment: 6 });
+            rememberDeed(stt, b, 'review_pushback_bad', `At your ${year} review you pushed back on the ${perf}% rating and it went badly.`, { respect: -5, resentment: 6 });
+            recordReviewOutcome(stt, snapshot, 'pushback', 'rejected');
             recordJournalCapped(stt, 'review_pushback_bad', [`You pushed back on your review rating and ${boss.firstName} did not take it well. You could tell it had cost you something with them.`, `${boss.firstName} did not like being challenged on the rating. You could tell it had cost you something with them.`, `Arguing the rating went badly with ${boss.firstName}, and ${boss.firstName} thinks a little less of you now.`], 'career', 3);
           }
         }
