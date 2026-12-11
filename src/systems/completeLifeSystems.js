@@ -1,4 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
+import { movePlayerToCity } from './householdMove.js';
 import { SCHOLARSHIPS, scholarshipName } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
 import { specQuote, repriceInProgress, CONTRACTORS } from './landSpec.js';
@@ -300,6 +301,7 @@ export function upgradePropertyFinishing(S, propId, targetFinishId) {
 
   if (nextF.canLive && S.housing.mode !== 'owned' && prop.country === S.country) {
     closePlayerLease(S);
+    if (prop.city) movePlayerToCity(S, prop.city);
     S.housing.mode = 'owned';
     S.housing.currentHomeId = prop.id;
     S.housing.currentHomeName = prop.name;
@@ -2925,6 +2927,7 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
   if (S.housing.currentHomeId === prop.id) {
     const fallback = S.housing.properties.find(p => p.country === S.country);
     if (fallback) {
+      if (fallback.city) movePlayerToCity(S, fallback.city);
       S.housing.currentHomeId = fallback.id;
       S.housing.currentHomeName = fallback.name;
       S.housing.currentShape = fallback.shape || 'apartment';

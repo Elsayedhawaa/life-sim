@@ -16,6 +16,7 @@ import { listPhrase } from '../core/listPhrase.js';
 import{settleCompanyTrusts}from'./companyTrust.js';
 import{settleNpcCompanyHoldings}from './companyEstate.js';
 import{childFoodEquivalent,residentAdultChildren}from './custodyCosts.js';
+import{movePlayerToCity}from './householdMove.js';
 import { setPropertyValueLocal } from './propertyValue.js';
 import { setLandValueLocal } from '../data/megaRealEstate.js';
 import{flyingDutyStatus}from './dutyEligibility.js';
@@ -540,6 +541,9 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   S.housing.properties.push(prop);
   if (opts.moveIn !== false && spec.country === S.country) {
     closePlayerLease(S);
+    /* Moving into a home in another city moves the household record
+       with you; the player does not keep living in the old city. */
+    if (prop.city) movePlayerToCity(S, prop.city);
     S.housing.mode = 'owned';
     S.housing.currentHomeId = prop.id;
     S.housing.currentHomeName = prop.name;
@@ -2626,6 +2630,7 @@ export function rentHousingUnit(S, catalogId) {
   }
 
   closePlayerLease(S);
+  if (item.city) movePlayerToCity(S, item.city);
   walletMove(S, -moveInFee, `Non-refundable move-in fee for ${item.name}`, 'housing');
   walletMove(S,-deposit,`Refundable rental deposit for ${item.name}`,'housing');
   S.housing.playerLease={id:nextId(S,'lease'),homeId:item.id,name:item.name,country:S.country,deposit,status:'active',startedAt:S.year*12+S.month,landlord:`Landlord of ${item.name}`};
@@ -2724,6 +2729,7 @@ export function moveIntoOwnedProperty(S, propId) {
   if (prop.landlord && prop.landlord.tenant) endTenancy(S, prop, 'you moved in');
   prop.rentedOut = false;
   closePlayerLease(S);
+  if (prop.city) movePlayerToCity(S, prop.city);
   S.housing.mode = 'owned';
   S.housing.currentHomeId = prop.id;
   S.housing.currentHomeName = prop.name;

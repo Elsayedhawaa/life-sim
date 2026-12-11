@@ -66,6 +66,7 @@ import {
 import { colleaguesOf, bossOf, ensureJobActionState } from './careerActions.js';
 import { rememberDeed } from './soulEngine.js';
 import { crisisInfo, CRISIS_HEADHUNTER_MULT } from './careerConsequences.js';
+import { movePlayerToCity } from './householdMove.js';
 
 /* The pay freeze lives on the job record (payFrozenUntilYear, set by
    careerConsequences when a crisis year is warned about). Read the
@@ -726,7 +727,9 @@ export function acceptHeadhunterOffer(S) {
       rememberDeed(S, boss, 'demanding_boss', 'Known as a demanding manager, respect has to be earned.', {});
     }
   }
-  if (offer.city && offer.city !== oldCity) S.city = offer.city;
+  /* The household recorded in the old city moves with you; a spouse or
+     child recorded in another city keeps that home (householdMove.js). */
+  if (offer.city && offer.city !== oldCity) movePlayerToCity(S, offer.city);
   if (offer.hasNonCompete) m.nonCompete = { employer: oldEmployer, untilYear: S.year + 2 };
   m.offer = null;
   recordJournal(

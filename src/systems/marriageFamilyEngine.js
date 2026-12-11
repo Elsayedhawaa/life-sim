@@ -143,6 +143,20 @@ export function moveInTogetherCohabitation(S) {
   }
 
   partner.relationLabel = 'Live-In Partner';
+  /* Moving in is a move: the partner's own record now says they live
+     in your city and country, in your household. */
+  partner.residenceCountry = S.country;
+  partner.city = S.city;
+  partner.householdWith = 'player';
+  const couple = getCoupleForSpouse(S, partner.id);
+  if (couple && couple.geography) {
+    couple.geography.a = { country: S.country, city: S.city, residency: S.legal?.residency?.kind || null, visa: null };
+    couple.geography.b = { country: S.country, city: S.city, residency: null, visa: null };
+    if (couple.geography.plan) {
+      couple.geography.plan.liveCountry = S.country;
+      couple.geography.plan.liveCity = S.city;
+    }
+  }
   S.marriage.householdSplit = 'shared_50_50';
   rememberDeed(S, partner, 'visited', `Moved in together at ${S.housing.currentHomeName}.`, { affection: 10, trust: 8 });
   recordJournal(S, `${partner.fullName} moved into ${S.housing.currentHomeName} with you, sharing household bills.`, 'relationship');

@@ -27,6 +27,7 @@ import { payShape } from './payShape.js';
 import { enrollInUniversity, findRealJobForPerson, employerCandidates } from './careerEducationEngine.js';
 import { getBusinesses, buildRelocationBusinessChoices, applyRelocationBusinessDecision, restoreBusinessLocal, convertBusinessFiguresInPlace } from './businessLegacy.js';
 import { emitFact, spawnWorkplaceCast, rememberDeed } from './soulEngine.js';
+import { moveHouseholdWithPlayer } from './householdMove.js';
 
 export function hasValidPassport(S) {
   /* v411 review: tolerate partial state (fresh or migrated saves without legal yet) instead of
@@ -234,16 +235,59 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
   closePlayerLease(S);
   convertFinancesOnCountryMove(S, oldCountry, destCountry);
 
+  const oldCity = S.city;
   S.country = destCountry;
   S.city = destObj.cities[0];
+  /* Moving into a home you already own there puts you in that home's
+     city, not the capital: the household record follows the home. */
+  const ownedThere = S.housing.properties.find(p => p.country === destCountry);
+  if (ownedThere && ownedThere.city) S.city = ownedThere.city;
   if (!(S.sceneQueue || []).some(x => x && x.key === 'settle_choice')) queueScene(S, buildSettleScene(S)); /* v393: choose where to live */
 
   /* End local job unless the caller sets up the new job right after */
   S.career.employed = false;
   S.career.job = null;
 
+  /* Residency status — the one state machine (D6) */
+  S.legal.residency.country = destCountry;
+  if (S.legal.citizenships.includes(destCountry)) {
+    transitionResidency(S, 'citizen', { permitName: `${destObj.adjective} Citizenship`, sponsorName: null, sponsorArchetype: null, expiresYear: null, expiresMonth: null, familySponsored: true, resetYears: true, silent: true, force: true });
+  } else {
+    // force: a relocation always installs the NEW permit's details, even
+    // when the kind is unchanged (e.g. work visa in a new country).
+    transitionResidency(S, residencyObj.kind, { ...residencyObj, resetYears: true, silent: true, force: true });
+  }
+
+  /* The household moves by the one record-driven rule (householdMove.js):
+     spouse, live-in partner and the children who live with you follow
+     when this route moves the household; everyone else stays with the
+     reason written on their record. This runs whether or not there is
+     a spouse, so a single parent's children are not left behind. */
+  const household = moveHouseholdWithPlayer(S, {
+    fromCountry: oldCountry, fromCity: oldCity,
+    toCountry: destCountry, toCity: S.city, moveHousehold
+  });
+  for (const { person } of household.moved) {
+    /* A moved adult gets a REAL job in their field at a real company in
+       the new country — never a converted figure (v86.62 correction).
+       A family-business post is the exception: that record already
+       says where the work is. */
+    if (person.age >= 18 && person.career && !person.career.businessEmployeeId &&
+        (person.career.monthlyIncomeNative > 0 || person.career.employed)) {
+      findRealJobForPerson(S, person, destCountry);
+    }
+  }
+  if (!moveHousehold) {
+    for (const { person, kind, reason } of household.stayed) {
+      if (kind === 'spouse' && reason === 'household stayed behind on this move') {
+        rememberDeed(S, person, 'moved_away', `Relocated to ${countryNameInSentence(destObj.name)} solo while household stayed in ${countryNameInSentence(person.residenceCountry)}.`, {
+          affection: -4, resentment: 8
+        });
+      }
+    }
+  }
+
   /* Set initial rented apartment in new country (unless citizen returning to family/owned property) */
-  const ownedThere = S.housing.properties.find(p => p.country === destCountry);
   if (ownedThere) {
     if(ownedThere.landlord?.tenant)endTenancy(S,ownedThere,'owner returned from abroad');
     ownedThere.rentedOut = false;
@@ -251,7 +295,7 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
     S.housing.currentHomeId = ownedThere.id;
     S.housing.currentHomeName = ownedThere.name;
     S.housing.monthlyRent = 0;
-  } else if (destCountry === S.homeCountry && S.player.age < 26 && S.relations.spouseIds.length === 0) {
+  } else if (destCountry === S.homeCountry && S.player.age < 26 && household.moved.length === 0) {
     S.housing.mode = 'parents';
     S.housing.currentHomeId = null;
     S.housing.currentHomeName = 'Family Home';
@@ -264,54 +308,6 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
     /* A student arriving abroad with no income takes a shared room (the same cheapest-room price the eviction rule uses), not a whole starter flat. */
     S.housing.currentHomeName = studentShare ? 'Shared Bedspace / Room' : `${S.city} Starter Apartment`;
     S.housing.monthlyRent = studentShare ? eraLocalCost(destObj.monthlyBasket2026.rentModest * 0.55, destCountry, S.year) : rentModest;
-  }
-
-  /* Residency status — the one state machine (D6) */
-  S.legal.residency.country = destCountry;
-  if (S.legal.citizenships.includes(destCountry)) {
-    transitionResidency(S, 'citizen', { permitName: `${destObj.adjective} Citizenship`, sponsorName: null, sponsorArchetype: null, expiresYear: null, expiresMonth: null, familySponsored: true, resetYears: true, silent: true, force: true });
-  } else {
-    // force: a relocation always installs the NEW permit's details, even
-    // when the kind is unchanged (e.g. work visa in a new country).
-    transitionResidency(S, residencyObj.kind, { ...residencyObj, resetYears: true, silent: true, force: true });
-  }
-
-  /* Spouse & Children Relocation Logic (No silent teleportation without agreement!) */
-  const livingSpouses = S.relations.spouseIds.map(id => S.people[id]).filter(p => p && p.alive);
-  if (livingSpouses.length > 0) {
-    if (moveHousehold) {
-      for (const sp of livingSpouses) {
-        sp.residenceCountry = destCountry;
-        sp.city = S.city;
-        /* A moved spouse gets a REAL job in her field at a real company in
-           the new country — never a converted figure (v86.62 correction). */
-        if (sp.career.monthlyIncomeNative > 0 || sp.career.employed) {
-          findRealJobForPerson(S, sp, destCountry);
-        }
-        // The couple's shared relocation plan records the arrival.
-        const couple = getCoupleForSpouse(S, sp.id);
-        if (couple && couple.geography.plan && couple.geography.plan.status === 'planned') {
-          couple.geography.plan.status = 'arrived';
-          couple.geography.plan.arrivalYear = S.year;
-          couple.geography.plan.arrivalMonth = S.month;
-          couple.geography.a = S.country;
-          couple.geography.b = S.country;
-        }
-      }
-      for (const cid of S.relations.childIds) {
-        const ch = S.people[cid];
-        if (ch && ch.alive && ch.age < 19) {
-          ch.residenceCountry = destCountry;
-          ch.city = S.city;
-        }
-      }
-    } else {
-      for (const sp of livingSpouses) {
-        rememberDeed(S, sp, 'moved_away', `Relocated to ${countryNameInSentence(destObj.name)} solo while household stayed in ${countryNameInSentence(sp.residenceCountry)}.`, {
-          affection: -4, resentment: 8
-        });
-      }
-    }
   }
 
   /* Introduce a local expat / community contact in the new country */
@@ -742,9 +738,10 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
   const employers = employerCandidates(destCountry, S.year, trackId, track.industry); /* Phase 6 era-gated sponsor */
   const sponsorEmployer = sponsorArchId === 'ghost' ? 'Al-Noor Paper Trading Est.' : (pick(S, employers) || 'Local sponsor employer');
 
-  /* Decide whether married household moves immediately or stays until settled */
-  const hasSpouse = S.relations.spouseIds.length > 0;
-  const moveFamilyNow = hasSpouse && householdMovePolicy('gulf', sponsorArchId);
+  /* Decide whether the household moves immediately or stays until
+     settled. The policy alone decides: a single parent's children move
+     on the same terms as a spouse would. */
+  const moveFamilyNow = householdMovePolicy('gulf', sponsorArchId);
 
   /* v2.11 W4: pay is computed BEFORE the move so the 'gulf' continuation
      can set up the same job after a deferred move. */
@@ -1010,9 +1007,42 @@ export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent'
 }
 
 export function sponsorFamilyReunification(S) {
-  if (S.relations.spouseIds.length === 0) return { ok: false, msg: 'You have no spouse living abroad.' };
-  const abroadSpouses = S.relations.spouseIds.map(id => S.people[id]).filter(sp => sp && sp.alive && sp.residenceCountry !== S.country);
-  if (!abroadSpouses.length) return { ok: false, msg: 'Your household already lives with you.' };
+  const rel = S.relations;
+  const exIds = new Set([...(rel.exSpouseIds || []), ...(rel.widowedSpouseIds || [])]);
+  const abroad = p => p && p.alive && p.residenceCountry && p.residenceCountry !== S.country;
+  const separated = p => p.householdWith === p.id || p.relationshipProgress?.stage === 'separated';
+  /* Who can join you is read from the record: a spouse abroad who has
+     not separated, a partner who was living with you before the solo
+     move, and the minor children who live with you or with one of
+     them. A child living with their other parent abroad, and an adult
+     child, do not move on a dependent visa. */
+  const joiningAdults = [];
+  for (const id of rel.spouseIds || []) {
+    const sp = S.people[id];
+    if (abroad(sp) && !exIds.has(id) && !separated(sp)) joiningAdults.push({ person: sp, kind: 'spouse' });
+  }
+  const partner = rel.partnerId ? S.people[rel.partnerId] : null;
+  if (partner && abroad(partner) && !exIds.has(partner.id) && !separated(partner) &&
+      (partner.householdWith === 'player' || partner.relationLabel === 'Live-In Partner')) {
+    joiningAdults.push({ person: partner, kind: 'partner' });
+  }
+  const joiningIds = new Set(joiningAdults.map(x => x.person.id));
+  const joiningChildren = [];
+  const stayingChildren = [];
+  for (const cid of rel.childIds || []) {
+    const ch = S.people[cid];
+    if (!abroad(ch)) continue;
+    const livesWithJoining = ch.householdWith === 'player' || joiningIds.has(ch.householdWith) ||
+      (!ch.householdWith && ch.custody?.arrangement !== 'spouse') ||
+      (ch.custody?.otherParentId && joiningIds.has(ch.custody.otherParentId) && ch.custody.arrangement !== 'spouse');
+    if (ch.age < 18 && livesWithJoining) joiningChildren.push(ch);
+    else stayingChildren.push({ person: ch, reason: ch.age >= 18 ? 'adult child, moves on their own' : 'lives with their other parent' });
+  }
+  const joining = [...joiningAdults, ...joiningChildren.map(person => ({ person, kind: 'child' }))];
+  if (!joining.length) {
+    return { ok: false, msg: (rel.spouseIds || []).length || rel.partnerId || (rel.childIds || []).length
+      ? 'Your household already lives with you.' : 'You have no family living abroad.' };
+  }
 
   const cObj = getCountry(S.country);
   if (S.country === 'sau' && (S.career.job?.monthlyGross || 0) < eraSalary(6000, 'sau', S.year)) {
@@ -1022,7 +1052,8 @@ export function sponsorFamilyReunification(S) {
   // ONE shared spouse-relocation plan on the couple record: the fee is
   // charged once, ever, for this plan — re-running reunification never
   // re-charges. The plan is also what executeCountryRelocation updates.
-  const couple = getCoupleForSpouse(S, abroadSpouses[0].id);
+  const firstAdult = joiningAdults[0];
+  const couple = firstAdult ? getCoupleForSpouse(S, firstAdult.person.id) : null;
   const plan = couple
     ? (couple.geography.plan || (couple.geography.plan = { liveCountry: S.country, liveCity: S.city, whoMoves: 'spouse', when: 'now', status: 'planned', route: 'family_reunification', documents: [], visa: { kind: S.legal.residency.kind, feeCharged: false, granted: false }, feeCharged: false, feeAmount: 0, reason: '' }))
     : null;
@@ -1040,24 +1071,46 @@ export function sponsorFamilyReunification(S) {
     plan.arrivalMonth = S.month;
     plan.liveCountry = S.country;
     plan.liveCity = S.city;
+    plan.whoMoves = 'spouse_to_player';
+    plan.reason = null;
   }
-  for (const sp of abroadSpouses) {
-    sp.residenceCountry = S.country;
-    sp.city = S.city;
-    // A reunited spouse gets a REAL job in her field at a real company
-    // here — never a converted figure.
-    if (sp.career.monthlyIncomeNative > 0 || sp.career.employed) findRealJobForPerson(S, sp, S.country);
-    rememberDeed(S, sp, 'supported_crisis', `Reunited the household in ${cObj.name}.`, { affection: 14, trust: 12, resentment: -16 });
-  }
-  for (const cid of S.relations.childIds) {
-    const ch = S.people[cid];
-    if (ch && ch.alive && ch.age < 19) {
-      ch.residenceCountry = S.country;
-      ch.city = S.city;
+  for (const { person, kind } of joining) {
+    const fromCountry = person.residenceCountry;
+    const fromCity = person.city || null;
+    person.residenceCountry = S.country;
+    person.city = S.city;
+    person.lastHouseholdMove = {
+      year: S.year, month: S.month, fromCountry, fromCity,
+      toCountry: S.country, toCity: S.city, moved: true, reason: null
+    };
+    if (kind === 'child' && person.schoolEnrollment?.country &&
+        person.schoolEnrollment.country !== S.country && person.schoolEnrollment.status === 'prepaid') {
+      person.schoolEnrollment = { ...person.schoolEnrollment, status: 'ended_move' };
+    }
+    if (kind !== 'child') {
+      const cpl = getCoupleForSpouse(S, person.id);
+      if (cpl && cpl.geography) {
+        cpl.geography.a = { country: S.country, city: S.city, residency: S.legal?.residency?.kind || null, visa: null };
+        cpl.geography.b = { country: S.country, city: S.city, residency: null, visa: null };
+      }
+      // A reunited spouse or partner gets a REAL job in their field at
+      // a real company here — never a converted figure.
+      if (person.career && !person.career.businessEmployeeId &&
+          (person.career.monthlyIncomeNative > 0 || person.career.employed)) {
+        findRealJobForPerson(S, person, S.country);
+      }
+      rememberDeed(S, person, 'supported_crisis', `Reunited the household in ${cObj.name}.`, { affection: 14, trust: 12, resentment: -16 });
     }
   }
+  for (const { person, reason } of stayingChildren) {
+    person.lastHouseholdMove = {
+      year: S.year, month: S.month, fromCountry: person.residenceCountry, fromCity: person.city || null,
+      toCountry: S.country, toCity: S.city, moved: false, reason
+    };
+  }
   S.legal.residency.familySponsored = true;
-  recordJournal(S, `Your family landed at ${S.city} airport. Your household is finally under one roof again in ${cObj.name}!`, 'milestone');
+  const names = joining.map(({ person }) => person.firstName).join(', ');
+  recordJournal(S, `${names} landed in ${S.city}. You are under one roof again in ${cObj.name}.`, 'milestone');
   return { ok: true, msg: 'Household reunited!' };
 }
 
