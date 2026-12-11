@@ -19,7 +19,8 @@ for(const t of SPEC_TYPES){
 }
 // tower lifts+lobby, office never livable
 const tower=specQuote({typeId:'residential_tower',fresh:true,floors:10,coverage:40,finishId:'standard'},400,rates);
-assert.ok(tower.spec.liftCount>=2&&tower.spec.lobby&&tower.spec.doorman);
+assert.ok(tower.spec.lobby&&tower.spec.doorman);
+assert.equal(normaliseSpec({typeId:'residential_tower',fresh:true,floors:10,liftCount:0}).liftCount,0,'elevator never forced');
 const office=specQuote({typeId:'office_building',fresh:true,floors:4,coverage:50,finishId:'ultra_super_lux'},400,rates);
 assert.equal(office.canLive,false);assert.equal(office.spec.bedrooms,0);
 // screen total = ledger charge every type: quote total is upfront+draws basis; start on suitable plot where available
@@ -225,8 +226,8 @@ import { bedroomOptions, buildingStaffWageNative, LOBBY_SIZES, LOBBY_FINISHES } 
   const baseQ=specQuote(base,900,rates08); assert.equal(baseQ.refusal,null,baseQ.refusal);
   const patches={
     type:{typeId:'mixed_use_building'},floors:{floors:4},coverage:{coverage:45},flatsPerFloor:{flatsPerFloor:3},
-    bedrooms:{bedrooms:4},bathrooms:{bathrooms:3},liftCount:{liftCount:2},liftCapacity:{liftCapacity:13},liftSpeed:{liftSpeed:1.6},
-    liftMake:{liftMake:'local'},lobby:{lobby:false},lobbySize:{lobbySize:40},lobbyFinish:{lobbyFinish:'marble'},doorman:{doorman:true},
+    bedrooms:{bedrooms:4},bathrooms:{bathrooms:3},liftCount:{liftCount:2},liftCapacity:{liftCapacity:8},elevatorModel:{elevatorModel:'premium'},
+    elevatorFinish:{elevatorFinish:'wood'},lobby:{lobby:false},lobbySize:{lobbySize:40},lobbyFinish:{lobbyFinish:'marble'},doorman:{doorman:true},
     letterboxes:{letterboxes:true},style:{styleId:'baladi'},boundary:{boundary:'none'},boundaryHeight:{boundaryHeight:2.5},
     gateType:{gateType:'sliding'},gateMotor:{gateMotor:true},gatePedestrian:{gatePedestrian:false},
     shops:{shops:2},shopTrade:{shopTrade:'pharmacy'},shopFrontage:{shopFrontage:3},shopDepth:{shopDepth:10},shopTenure:{shopTenure:'sell'},
@@ -376,4 +377,69 @@ console.log('plot spec refused render ok');
   const html=renderRealEstateTabHtml(S,{reSub:'lands',propMarket:'local'});
   assert.match(html,/Old building|Building permit: granted/);
   console.log('plot spec job b ok');
+}
+
+{ // elevators: optional any building, parts move independently, life, routes, finance
+  const {elevatorQuote,elevatorBreakdownYearly,elevatorMaintenanceNative,ELEVATOR_MODELS}=await import('../src/systems/landSpec.js');
+  const {resolveElevator,forceElevatorBreakdown,elevatorReplacementQuote,tickMegaSystemsMonthly:tick2}=await import('../src/systems/completeLifeSystems.js');
+  const base={typeId:'detached_villa',fresh:true,catalogueYear:1998,floors:1,coverage:40,liftCount:1};
+  const one=specQuote(base,400,r98),none=specQuote({...base,liftCount:0},400,r98);
+  assert.ok(one.total>none.total&&one.serviceMonthlyNative>none.serviceMonthlyNative,'one-floor house may buy one, pays upkeep');
+  const shaft=[1,2,3].map(f=>elevatorQuote({...base,floors:f},585).shaftNative);
+  assert.ok(shaft[0]<shaft[1]&&shaft[1]<shaft[2],'shaft rises with every floor');
+  const models=ELEVATOR_MODELS.map(m=>specQuote({...base,elevatorModel:m.id},400,r98));
+  assert.ok(models[0].total<models[1].total&&models[1].total<models[2].total,'model price steps');
+  assert.ok(models[0].elevator.breakdownYearly>models[1].elevator.breakdownYearly&&models[1].elevator.breakdownYearly>models[2].elevator.breakdownYearly,'cheap breaks often');
+  assert.ok(models[0].elevatorMonthlyNative<models[2].elevatorMonthlyNative,'service rises with model');
+  const caps=[4,6,8].map(c=>specQuote({...base,liftCapacity:c},400,r98).total);
+  assert.ok(caps[0]<caps[1]&&caps[1]<caps[2],'capacity steps');
+  const fins=['plain','mirror','wood'].map(f=>specQuote({...base,elevatorFinish:f},400,r98));
+  assert.ok(fins[0].total<fins[1].total&&fins[1].total<fins[2].total&&fins[0].elevator.shaftNative===fins[2].elevator.shaftNative,'finish moves car, not shaft');
+  assert.ok(elevatorMaintenanceNative({model:'standard',priceNative:100000,ageMonths:240})>elevatorMaintenanceNative({model:'standard',priceNative:100000,ageMonths:0}),'maintenance rises with age');
+  assert.ok(elevatorBreakdownYearly({model:'basic',ageMonths:120,repairs:[]})>elevatorBreakdownYearly({model:'premium',ageMonths:120,repairs:[]}));
+  // playthrough: build with elevator, hand over, break, repair, end of life, financed replacement, scrap
+  const ctx=lifeWith('residential');ctx.S.year=1998;
+  const spec={typeId:'detached_villa',fresh:true,catalogueYear:1998,floors:2,coverage:40,liftCount:1,elevatorModel:'basic',liftCapacity:4,elevatorFinish:'mirror',finishId:'standard',contractorId:'standard'};
+  const q=landBuildQuote(ctx.S,ctx.land.id,spec);
+  assert.equal(startCustomConstructionOnLand(ctx.S,ctx.land.id,spec).ok,true);
+  let guard=0;while(ctx.S.housing.lands.length&&guard++<60)tick2(ctx.S);
+  const prop=ctx.S.housing.properties.find(x=>x.elevators?.length);
+  assert.ok(prop,'elevator on property at handover');const e=prop.elevators[0];
+  assert.equal(e.model,'basic');assert.ok(prop.monthlyServiceNative>0);
+  const maint0=prop.monthlyServiceNative;e.ageMonths=120;tick2(ctx.S);
+  assert.ok(prop.monthlyServiceNative>=maint0,'ageing maintenance in service charge');
+  assert.equal(forceElevatorBreakdown(ctx.S,prop.id,e.id).ok,true);
+  const rq=elevatorReplacementQuote(ctx.S,prop,e);
+  assert.ok(rq.financedTotal>rq.cashPlayer&&rq.monthly>0,'financed total above cash');
+  const cash0=ctx.S.money.cash;
+  assert.equal(resolveElevator(ctx.S,prop.id,e.id,'repair').ok,true);
+  assert.ok(ctx.S.money.cash<cash0&&e.repairs.length===1,'repair costs money, history recorded');
+  tick2(ctx.S);assert.equal(e.state,'working');
+  // end of life: scrap returns money and takes a month
+  e.ageMonths=16*12;assert.equal(forceElevatorBreakdown(ctx.S,prop.id,e.id).ok,true);
+  const cash1=ctx.S.money.cash;
+  assert.equal(resolveElevator(ctx.S,prop.id,e.id,'scrap').ok,true);
+  assert.ok(ctx.S.money.cash>cash1,'scrap returns money');
+  tick2(ctx.S);assert.equal(prop.elevators.length,0,'scrapped elevator gone after a month');
+  // financed replacement through existing loan ledger
+  prop.elevators.push({id:'elev_test',model:'standard',capacity:6,finish:'plain',floors:2,installedYear:1998,installedMonth:1,ageMonths:300,priceNative:50000,repairs:[],state:'working',downMonths:0});
+  const e2=prop.elevators[0];forceElevatorBreakdown(ctx.S,prop.id,e2.id);
+  const loans0=ctx.S.money.loans.length;
+  const rr=resolveElevator(ctx.S,prop.id,e2.id,'replace_financed');
+  assert.equal(rr.ok,true,rr.msg);
+  assert.equal(ctx.S.money.loans.length,loans0+1);
+  const loan=ctx.S.money.loans[ctx.S.money.loans.length-1];
+  assert.equal(loan.purpose,'elevator');assert.ok(loan.monthlyPayment*loan.remainingMonths>loan.balance);
+  tick2(ctx.S);assert.equal(e2.state,'working');assert.equal(e2.ageMonths<=1,true);
+  for(const route of ['wait_parts','keep_repairing','strip']){
+    prop.elevators.push({id:'elev_'+route,model:'basic',capacity:4,finish:'plain',floors:2,installedYear:1998,installedMonth:1,ageMonths:200,priceNative:30000,repairs:[],state:'working',downMonths:0});
+    const ex=prop.elevators[prop.elevators.length-1];forceElevatorBreakdown(ctx.S,prop.id,ex.id);
+    const c=ctx.S.money.cash;assert.equal(resolveElevator(ctx.S,prop.id,ex.id,route).ok,true,route);
+    assert.ok(ctx.S.money.cash!==c,route+' moves money');
+    for(let i=0;i<4;i++)tick2(ctx.S);
+  }
+  const {renderRealEstateTabHtml}=await import('../src/ui/views.js');
+  const html=renderRealEstateTabHtml(ctx.S,{reSub:'myhome'});
+  assert.match(html,/Elevator: Standard elevator/);assert.match(html,/years old, repaired/);
+  console.log('plot spec elevators ok');
 }

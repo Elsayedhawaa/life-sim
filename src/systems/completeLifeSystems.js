@@ -1,7 +1,7 @@
 import { egyptHouseholdFor } from '../data/economy.js';
 import { SCHOLARSHIPS, scholarshipName } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
-import { specQuote, repriceInProgress, CONTRACTORS, zoningRefusal, specType, stagePayments, stageMonths, CONTRACTOR_RISK, BUILD_FAILURES, TENANT_ROUTES, PERMIT_MODEL, FINE_MODEL, permitQuoteFor, demolitionQuoteFor } from './landSpec.js';
+import { specQuote, repriceInProgress, CONTRACTORS, zoningRefusal, specType, stagePayments, stageMonths, CONTRACTOR_RISK, BUILD_FAILURES, TENANT_ROUTES, PERMIT_MODEL, FINE_MODEL, permitQuoteFor, demolitionQuoteFor, elevatorQuote, elevatorModel, elevatorAgeYears, elevatorBreakdownYearly, elevatorMaintenanceNative, elevatorRepairNative, elevatorEndOfLife, ELEVATOR_ROUTES } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { creditScore } from './familyName.js';
@@ -100,7 +100,7 @@ import { tickCarBreakdowns } from './carBreakdowns.js';
 import { settleDepositOnSale, homeSaleQuote, effectiveMonthlyRentNative, writeStoredRent } from './propertyLandlord.js';
 import { FURNISHABLE_KEYS } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates } from './economyEngine.js';
 import { effectiveResaleLocal, isConsumableItem } from './shopWearOut.js';
 import { startPregnancy } from './marriageFamilyEngine.js';
 import { adjustCreditScore } from './creditScoreScale.js';
@@ -905,6 +905,117 @@ export function applyBuildingPermit(S,landId,spec,route='apply'){
   return{ok:true,msg:`Permit pending, ${land.permit.monthsLeft} months.`};
 }
 
+/* Elevators after handover: age, maintenance in the service charge, breakdowns, routes.
+   Replacement finance uses the existing loan ledger (S.money.loans): a durable good for a
+   building fits that record; property instalments belong to a home purchase, business
+   loans to a business. The lender pays the supplier, the loan is billed monthly as usual. */
+export function elevatorReplacementQuote(S,prop,elev){
+  const perM2=eraBuildCostPerM2(prop.country||S.country,S.year);
+  const q=elevatorQuote({liftCount:1,floors:elev.floors||prop.floors||2,liftCapacity:elev.capacity,elevatorModel:elev.model,elevatorFinish:elev.finish},perM2);
+  const cashPlayer=Math.round(convertCurrency(q.eachNative,prop.country||S.country,S.country,S.year));
+  const rate=personalLoanRate(S),months=36;
+  const monthly=loanMonthlyPayment(cashPlayer,rate,months/12);
+  return{eachNative:q.eachNative,cashPlayer,rate,months,monthly,financedTotal:monthly*months,
+    repairPlayer:Math.round(convertCurrency(elevatorRepairNative(elev),prop.country||S.country,S.country,S.year)),
+    scrapPlayer:Math.round(convertCurrency((elev.priceNative||0)*0.05,prop.country||S.country,S.country,S.year)),
+    stripPlayer:Math.round(convertCurrency((elev.priceNative||0)*0.03,prop.country||S.country,S.country,S.year)),
+    maintenancePlayer:Math.round(convertCurrency(elevatorMaintenanceNative(elev),prop.country||S.country,S.country,S.year))};
+}
+function elevatorRentFactor(S,prop,factor){
+  if(!prop.specRentMult)prop.specRentMult=1;
+  prop.specRentMult*=factor; writeStoredRent(S,prop);
+}
+export function forceElevatorBreakdown(S,propId,elevatorId){
+  const prop=(S.housing.properties||[]).find(x=>x.id===propId),e=prop?.elevators?.find(x=>x.id===elevatorId);
+  if(!e||e.state!=='working')return{ok:false};
+  e.state='broken';e.downMonths=0;
+  if(!e.rentFactorApplied){elevatorRentFactor(S,prop,0.92);e.rentFactorApplied=true;}
+  if(S.housing.currentHomeId===prop.id)S.player.vitals.happiness=clamp(S.player.vitals.happiness-3);
+  recordJournal(S,`The elevator at ${prop.name} has broken down. It is ${Math.floor(elevatorAgeYears(e))} years old and has been repaired ${e.repairs.length} time${e.repairs.length===1?'':'s'}; residents are unhappy and the rent feels it.`,'housing');
+  return{ok:true};
+}
+export function resolveElevator(S,propId,elevatorId,route){
+  ensureExtendedState(S);
+  const prop=(S.housing.properties||[]).find(x=>x.id===propId),e=prop?.elevators?.find(x=>x.id===elevatorId);
+  if(!prop||!e)return{ok:false,msg:'No elevator there.'};
+  if(!ELEVATOR_ROUTES[route])return{ok:false,msg:'That route does not resolve this.'};
+  const q=elevatorReplacementQuote(S,prop,e);
+  const charge=(amount,label)=>{if(S.money.cash<amount)return false;walletMove(S,-amount,label,'housing');return true;};
+  const restoreRent=()=>{if(e.rentFactorApplied){elevatorRentFactor(S,prop,1/0.92);e.rentFactorApplied=false;}};
+  if(route==='repair'||route==='keep_repairing'){
+    if(e.state!=='broken')return{ok:false,msg:'The elevator is working.'};
+    if(!charge(q.repairPlayer,`Elevator repair at ${prop.name}`))return{ok:false,msg:'Not enough cash for the repair. It stays broken and the rent feels it.'};
+    e.state='repairing';e.repairMonthsLeft=1;if(route==='keep_repairing')e.keepRepairing=true;
+    e.repairs.push({year:S.year,month:S.month,costPlayer:q.repairPlayer,ageYears:Math.floor(elevatorAgeYears(e))});
+    recordJournal(S,`Elevator repair booked at ${prop.name}: ${formatMoney(q.repairPlayer,S.country)}, back in a month.`,'housing');
+    return{ok:true,msg:'Repair booked, back in a month.'};
+  }
+  if(route==='wait_parts'){
+    if(e.state!=='broken')return{ok:false,msg:'The elevator is working.'};
+    const amt=Math.round(q.repairPlayer*0.6);
+    if(!charge(amt,`Elevator parts at ${prop.name}`))return{ok:false,msg:'Not enough cash for the parts. It stays broken.'};
+    e.state='repairing';e.repairMonthsLeft=3;
+    e.repairs.push({year:S.year,month:S.month,costPlayer:amt,ageYears:Math.floor(elevatorAgeYears(e))});
+    recordJournal(S,`Elevator parts ordered at ${prop.name}: ${formatMoney(amt,S.country)}, three months with no lift.`,'housing');
+    return{ok:true,msg:'Parts ordered, three months.'};
+  }
+  if(route==='replace_cash'||route==='replace_financed'){
+    if(route==='replace_cash'){
+      if(!charge(q.cashPlayer,`New elevator at ${prop.name}`))return{ok:false,msg:`Not enough cash: ${formatMoney(q.cashPlayer,S.country)}. The monthly route is ${formatMoney(q.monthly,S.country)} for ${q.months} months.`};
+    }else{
+      const gate=personalLoanGates(S);
+      if(gate)return{ok:false,msg:gate+' The lift stays broken and the rent feels it.'};
+      /* supplier finance secured on the building, so the personal-loan ceiling does not apply; the loan record and monthly billing are the existing system */
+      if(S.money.cash<q.monthly)return{ok:false,msg:'You cannot cover even the first monthly payment. The lift stays broken and the rent feels it.'};
+      S.money.loans.push({id:nextId(S,'loan'),label:`Elevator finance: ${prop.name}`,balance:q.cashPlayer,
+        monthlyPayment:q.monthly,annualRate:q.rate,remainingMonths:q.months,amortizedTerm:true,
+        country:S.country,missedMonths:0,purpose:'elevator',propertyId:prop.id});
+      recordJournal(S,`New elevator at ${prop.name} on finance: ${formatMoney(q.monthly,S.country)} a month for ${q.months} months, ${formatMoney(q.financedTotal,S.country)} in all against ${formatMoney(q.cashPlayer,S.country)} cash.`,'housing');
+    }
+    restoreRent();
+    Object.assign(e,{ageMonths:0,repairs:[],state:'installing',repairMonthsLeft:1,keepRepairing:false,
+      priceNative:q.eachNative,installedYear:S.year,installedMonth:S.month,downMonths:0});
+    recordJournal(S,`New ${elevatorModel(e.model).label.toLowerCase()} going in at ${prop.name}, working next month.`,'housing');
+    return{ok:true,msg:'New elevator going in.'};
+  }
+  if(route==='scrap'||route==='strip'){
+    if(route==='scrap'){walletMove(S,q.scrapPlayer,`Elevator sold for scrap at ${prop.name}`,'housing');}
+    else if(!charge(q.stripPlayer,`Elevator stripped out at ${prop.name}`))return{ok:false,msg:'Not enough cash for the removal.'};
+    e.state='removing';e.repairMonthsLeft=1;e.removeRoute=route;
+    recordJournal(S,route==='scrap'
+      ?`Elevator at ${prop.name} sold for scrap: ${formatMoney(q.scrapPlayer,S.country)}, gone next month. The building has no lift after that.`
+      :`Elevator at ${prop.name} stripped out for ${formatMoney(q.stripPlayer,S.country)}, gone next month. The building has no lift after that.`,'housing');
+    return{ok:true,msg:route==='scrap'?'Sold for scrap.':'Stripped out.'};
+  }
+  return{ok:false};
+}
+function tickElevatorsMonthly(S,prop){
+  for(const e of [...(prop.elevators||[])]){
+    e.ageMonths=(e.ageMonths||0)+1;
+    if(e.state==='repairing'||e.state==='installing'){
+      e.repairMonthsLeft-=1;
+      if(e.repairMonthsLeft<=0){e.state='working';e.downMonths=0;
+        if(e.rentFactorApplied){elevatorRentFactor(S,prop,1/0.92);e.rentFactorApplied=false;}
+        recordJournal(S,`The elevator at ${prop.name} is working again.`,'housing');}
+    }else if(e.state==='removing'){
+      e.repairMonthsLeft-=1;
+      if(e.repairMonthsLeft<=0){
+        prop.elevators=prop.elevators.filter(x=>x!==e);
+        if(!e.rentFactorApplied)elevatorRentFactor(S,prop,0.95); /* no lift now */
+        recordJournal(S,`The elevator at ${prop.name} is gone. The building has no lift.`,'housing');}
+    }else if(e.state==='broken'){
+      e.downMonths=(e.downMonths||0)+1;
+      if(S.housing.currentHomeId===prop.id)S.player.vitals.happiness=clamp(S.player.vitals.happiness-1);
+    }else if(rand(S)<elevatorBreakdownYearly(e)/12){
+      forceElevatorBreakdown(S,prop.id,e.id);
+    }
+  }
+  /* maintenance rises with age, billed through the service charge like the guard's wage */
+  if(prop.serviceBaseNative!=null){
+    const maint=(prop.elevators||[]).reduce((n,e)=>n+elevatorMaintenanceNative(e),0);
+    prop.monthlyServiceNative=prop.serviceBaseNative+Math.round(maint/Math.max(1,prop.serviceHouseholds||1));
+  }
+}
 export function buildStagesFor(total, months){const pays=stagePayments(total),mos=stageMonths(months);return pays.map((st,i)=>({...st,months:mos[i],monthsLeft:mos[i],paid:i===0,state:i===0?'active':'pending'}));}
 function payBuildStage(S,land,bp,stage){if(stage.paid)return{ok:false,msg:'Stage already paid.'};if(S.money.cash<stage.amount&&S.money.savings>0){const pull=Math.min(S.money.savings,stage.amount-S.money.cash);moveBalance(S,'savings',-pull,'Savings transfer for construction stage','bank');walletMove(S,pull,'Savings transfer for construction stage','bank');}if(S.money.cash<stage.amount)return{ok:false,msg:'Not enough cash for the '+stage.label+' stage.'};walletMove(S,-stage.amount,`Build stage: ${stage.label} at ${land.name}`,'housing');stage.paid=true;bp.remainingDrawPlayer=Math.max(0,(bp.remainingDrawPlayer||0)-stage.amount);recordJournal(S,`Build stage ${stage.label} paid at ${land.name}: ${formatMoney(stage.amount,S.country)}.`,'housing');return{ok:true};}
 function rollBuildFailure(S,land,bp,stage){const risk=CONTRACTOR_RISK[bp.spec?.contractorId]||CONTRACTOR_RISK.standard;let kind=null;if(rand(S)<risk.stop)kind='stopped';else if(stage.id==='structure'&&rand(S)<risk.badStructure)kind='bad_structure';else if(rand(S)<risk.late)kind='late';if(!kind)return null;bp.failure={kind,stageId:stage.id,advance:stage.amount,lateMonths:kind==='late'?1+Math.floor(rand(S)*3):0};recordJournal(S,`Build failure at ${land.name}: ${BUILD_FAILURES[kind].label} during ${stage.label}.`,'housing');return bp.failure;}
@@ -3380,6 +3491,7 @@ export function tickMegaSystemsMonthly(S) {
   }
   for (const prop of [...(S.housing.properties || [])]) {
     if (prop.spec?.roofRoom === 'unpermitted') rollMunicipalFine(S, { label: prop.name, basePlayer: prop.valueInPlayerMoney || 0, risk: 0.08 });
+    if (prop.elevators?.length) tickElevatorsMonthly(S, prop);
   }
   /* 6. Active Custom Land Construction Month-by-Month Progress! */
   for (const land of [...S.housing.lands]) {
@@ -3439,7 +3551,10 @@ export function tickMegaSystemsMonthly(S) {
           purchaseYear: S.year, purchaseMonth: S.month, boughtYear: S.year, boughtMonth: S.month, valueYear: S.year,
           valueInPlayerMoney: Math.round(convertCurrency(finishedNativeVal, land.country, S.country, S.year)),
           nativeMonthlyRent: 0, canLive: !!fin.canLive && specType(bp.typeId).livable !== false, monthlyServiceNative: sp ? specQuote(sp, land.areaM2, specRates(S, land, sp)).serviceMonthlyNative : 0,
-          contractorQuality: qual, defectAccepted: !!bp.defectAccepted, buildingStaff: sp ? (()=>{const q=specQuote(sp, land.areaM2, specRates(S, land, sp));const out=[];if(q.guardWageNative)out.push({roleKey:'security',name:'Gate Guard (Bawab)',monthlyCostNative:q.guardWageNative});if(q.doormanWageNative)out.push({roleKey:'security',name:'Doorman (Bawab)',monthlyCostNative:q.doormanWageNative});return out;})() : [],
+          contractorQuality: qual, defectAccepted: !!bp.defectAccepted,
+          elevators: sp&&sp.liftCount?Array.from({length:sp.liftCount},(_,i)=>{const eq=elevatorQuote(sp,eraBuildCostPerM2(land.country,S.year));return{id:nextId(S,'elev'),model:sp.elevatorModel,capacity:sp.liftCapacity,finish:sp.elevatorFinish,floors:sp.floors,installedYear:S.year,installedMonth:S.month,ageMonths:0,priceNative:eq.eachNative,repairs:[],state:'working',downMonths:0};}):[],
+          serviceBaseNative: sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).serviceMonthlyNative-Math.round(specQuote(sp,land.areaM2,specRates(S,land,sp)).elevatorMonthlyNative/Math.max(1,specQuote(sp,land.areaM2,specRates(S,land,sp)).households)):0,
+          serviceHouseholds: sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).households:1, buildingStaff: sp ? (()=>{const q=specQuote(sp, land.areaM2, specRates(S, land, sp));const out=[];if(q.guardWageNative)out.push({roleKey:'security',name:'Gate Guard (Bawab)',monthlyCostNative:q.guardWageNative});if(q.doormanWageNative)out.push({roleKey:'security',name:'Doorman (Bawab)',monthlyCostNative:q.doormanWageNative});return out;})() : [],
           specRentMult: sp ? (specQuote(sp, land.areaM2, specRates(S, land, sp)).rentMult / Math.max(0.0001, fin.rentMult || 1)) : 1, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
           rentedOut: land.country !== S.country,
           nativeInstallmentRemaining: 0,

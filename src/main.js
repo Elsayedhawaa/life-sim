@@ -272,7 +272,7 @@ import {
   installPropertyUpgrade,
   toggleHouseholdStaff,
   purchaseLandPlot,
-  startCustomConstructionOnLand, resolveBuildFailure, resolvePlotHistory, applyBuildingPermit,
+  startCustomConstructionOnLand, resolveBuildFailure, resolvePlotHistory, applyBuildingPermit, resolveElevator,
   respecLandBuild,
   obtainOrRenewDrivingLicence,
   buyShowroomCar,
@@ -2564,6 +2564,7 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'build-route') { handleActionResult(resolveBuildFailure(S, btn.dataset.lid, btn.dataset.route)); return; }
+    if (action === 'elevator-route') { handleActionResult(resolveElevator(S, btn.dataset.pid, btn.dataset.eid, btn.dataset.route)); return; }
     if (action === 'plot-history') { const r=btn.dataset.route; const spec=uiState.landSpec?.lid===btn.dataset.lid?uiState.landSpec.spec:{...defaultSpec(),catalogueYear:S.year,fresh:true}; handleActionResult(r.startsWith('permit_')?applyBuildingPermit(S,btn.dataset.lid,spec,r==='permit_facilitate'?'facilitate':r==='permit_without'?'build_without':'apply'):resolvePlotHistory(S,btn.dataset.lid,r)); return; }
     if (action === 'land-spec-cancel') { uiState.landSpec = null; renderApp(); return; }
     if (action === 'land-spec-confirm') {

@@ -52,6 +52,42 @@ export const LIFT_MAKES=[
  {id:'schindler',label:'Schindler',mult:1.2,breakdown:0.7,from:1995},{id:'kone',label:'KONE',mult:1.05,breakdown:0.9,from:1960},
  {id:'mitsubishi',label:'Mitsubishi Electric',mult:1.05,breakdown:0.9,from:1960},{id:'hitachi',label:'Hitachi',mult:1.0,breakdown:1.0,from:1960},
  {id:'thyssen',label:'Thyssen',mult:1.02,breakdown:0.95,from:1960}];
+/* Elevators: a machine the player buys, not a count. Three models (price, reliability,
+   service charge), capacity steps, car finish separate from the engine, and a shaft that
+   grows with every floor served. All ratios modelled, priced off the one build rate. */
+export const ELEVATOR_MODELS=[
+ {id:'basic',label:'Basic elevator',priceMult:0.75,serviceMult:0.7,breakdownYearly:0.12,lifeYears:15},
+ {id:'standard',label:'Standard elevator',priceMult:1.0,serviceMult:1.0,breakdownYearly:0.05,lifeYears:20},
+ {id:'premium',label:'Premium elevator',priceMult:1.35,serviceMult:1.5,breakdownYearly:0.015,lifeYears:25}];
+export const ELEVATOR_CAPACITIES=[4,6,8];
+export const ELEVATOR_CAR_M2={4:32,6:40,8:52};
+export const ELEVATOR_FINISHES=[
+ {id:'plain',label:'Plain car',carRatio:0,rent:1.0},
+ {id:'mirror',label:'Mirror car',carRatio:0.08,rent:1.005},
+ {id:'wood',label:'Wood-panel car',carRatio:0.15,rent:1.01}];
+export const ELEVATOR_ROUTES={repair:'Repair it now',wait_parts:'Wait for parts, cheaper and slower',
+ replace_cash:'Replace it, pay cash',replace_financed:'Replace it, pay monthly',
+ scrap:'Sell it for scrap',strip:'Have it stripped out',keep_repairing:'Keep repairing it'};
+export const elevatorModel=id=>ELEVATOR_MODELS.find(m=>m.id===id)||ELEVATOR_MODELS[1];
+export function elevatorQuote(spec,perM2){
+  const count=Math.max(0,Math.round(spec.liftCount||0)),floors=Math.max(1,spec.floors||1);
+  const model=elevatorModel(spec.elevatorModel),fin=ELEVATOR_FINISHES.find(f=>f.id===spec.elevatorFinish)||ELEVATOR_FINISHES[0];
+  const shaftM2=18+7*floors; /* longer shaft, bigger engine: rises with every floor */
+  const carM2=ELEVATOR_CAR_M2[spec.liftCapacity]||40;
+  const shaftNative=perM2*shaftM2*model.priceMult;
+  const carNative=perM2*carM2*model.priceMult*(1+fin.carRatio);
+  const eachNative=Math.round(shaftNative+carNative);
+  const totalNative=eachNative*count;
+  return{count,floors,model:model.id,capacity:spec.liftCapacity,finish:fin.id,shaftM2,carM2,
+    shaftNative:Math.round(shaftNative),carNative:Math.round(carNative),eachNative,totalNative,
+    monthlyMaintenanceNative:Math.round(totalNative*0.004*model.serviceMult),
+    breakdownYearly:model.breakdownYearly,lifeYears:model.lifeYears};
+}
+export const elevatorAgeYears=e=>Math.max(0,(e?.ageMonths||0)/12);
+export const elevatorBreakdownYearly=e=>Math.min(0.6,elevatorModel(e?.model).breakdownYearly*(1+elevatorAgeYears(e)*0.12)+(e?.keepRepairing?0.05:0));
+export const elevatorMaintenanceNative=e=>Math.round((e?.priceNative||0)*0.004*elevatorModel(e?.model).serviceMult*(1+elevatorAgeYears(e)*0.06));
+export const elevatorRepairNative=e=>Math.max(1,Math.round((e?.priceNative||0)*(0.04+elevatorAgeYears(e)*0.004)));
+export const elevatorEndOfLife=e=>elevatorAgeYears(e)>=elevatorModel(e?.model).lifeYears||(e?.repairs?.length||0)>=6;
 /* Year catalogue, Egypt. steps: [year, ratio] at most two steps; ratio is of structure cost unless m2. */
 const O=(id,label,from,to,ratio,extra={})=>({id,label,from,to,ratio,...extra});
 export const SERVICE_OPTIONS=[
@@ -205,7 +241,7 @@ export function defaultSpec(){return{typeId:'detached_villa',floors:2,coverage:4
   boundary:'rendered_brick',boundaryHeight:1.8,gateType:'double_swing',gateMotor:false,gatePedestrian:true,
   shops:0,shopTrade:'grocery',shopFrontage:5,shopDepth:9,shopTenure:'rent',
   structure:'frame',ceiling:2.8,stair:'dogleg',stairFinish:'terrazzo',kitchen:'fitted',hob:'gas',pipes:'pvc_copper',roofWp:'bitumen',liftRoom:'roof_room',
-  terrace:'none',balcony:'one',roofRoom:'none',wardrobes:'none',styleId:null,lobby:false,lobbySize:15,lobbyFinish:'terrazzo',letterboxes:false,
+  elevatorModel:'standard',elevatorFinish:'plain',terrace:'none',balcony:'one',roofRoom:'none',wardrobes:'none',styleId:null,lobby:false,lobbySize:15,lobbyFinish:'terrazzo',letterboxes:false,
   design:{windowShape:'square',entrance:'plain',render:'smooth',ironwork:'plain',cornice:'none',bands:'none',corner:'sharp'},
   services:{ac:'none',intercom:'none',gas:'cylinder',glazing:'clear',fibre:'phone'},amenities:[],fitOut:{windows:null,facade:null,balconies:null,roof:null,gardenPlanting:null,lobbyFinish:null,style:null}};}
 export const SHOP_TYPES=['mixed_use_building','apartment_building','residential_tower'];
@@ -254,15 +290,17 @@ export function normaliseSpec(spec,ctx={}){
   if(fresh&&!trade.frontages.includes(s.shopFrontage))s.shopFrontage=trade.frontages[0];
   s.shops=SHOP_TYPES.includes(t.id)?Math.min(4,Math.max(t.id==='mixed_use_building'?1:0,Math.round(Number(s.shops??(t.id==='mixed_use_building'?2:0))||0))):0;
   if(!['rent','sell'].includes(s.shopTenure))s.shopTenure='rent';
-  const minLift=t.lift==='tower'?2:t.lift==='office'?1:t.lift==='mixed'?1:(t.lift==='apartment'&&s.floors>=5)?1:0;
-  const maxLift=t.lift==='none'?0:t.lift==='tower'?4:2;
-  s.liftCount=Math.min(maxLift,Math.max(minLift,Math.round(Number(s.liftCount??minLift)||0)));
-  if(t.lift==='optional3'&&s.floors<3)s.liftCount=0;
-  s.liftCapacity=snap(LIFT_CAPACITIES,s.liftCapacity??6,6);
+  /* An elevator is always a choice, never forced, in any building of one floor or more. */
+  const maxLift=t.lift==='tower'?4:t.flatsPerFloor||t.id==='office_building'?2:1;
+  const defaultLift=t.lift==='tower'?2:(t.flatsPerFloor||t.id==='office_building')?1:0;
+  s.liftCount=Math.min(maxLift,Math.max(0,Math.round(Number(s.liftCount??defaultLift)||0)));
+  s.liftCapacity=snap(ELEVATOR_CAPACITIES,s.liftCapacity??6,6);
   s.liftSpeed=snap(LIFT_SPEEDS,s.liftSpeed??1.0,1.0);
-  const makes=optionsForYear(LIFT_MAKES,fresh?year:null);
-  if(!makes.some(m=>m.id===s.liftMake))s.liftMake=makes.some(m=>m.id==='otis')?'otis':'local';
-  s.lobby=!!t.lobby||(!!s.lobby&&t.lift!=='none'); s.doorman=!!t.doorman||(!!s.doorman&&s.lobby);
+  if(!ELEVATOR_MODELS.some(m=>m.id===s.elevatorModel))
+    s.elevatorModel=s.liftMake==='local'?'basic':['otis','schindler'].includes(s.liftMake)?'premium':'standard';
+  if(!ELEVATOR_FINISHES.some(f=>f.id===s.elevatorFinish))s.elevatorFinish='plain';
+  s.liftMake={basic:'local',standard:'hitachi',premium:'otis'}[s.elevatorModel];
+  s.lobby=!!t.lobby||(!!s.lobby&&(t.flatsPerFloor||s.liftCount)); s.doorman=!!t.doorman||(!!s.doorman&&s.lobby);
   s.lobbySize=snap(LOBBY_SIZES.map(x=>x.id),s.lobbySize??(t.id==='residential_tower'?25:15),15);
   const lf=LOBBY_FINISHES.filter(x=>!fresh||inYear(x,year));
   if(!lf.some(x=>x.id===s.lobbyFinish))s.lobbyFinish='terrazzo';
@@ -345,10 +383,7 @@ export function normaliseSpec(spec,ctx={}){
   if(!CONTRACTORS.some(c=>c.id===s.contractorId))s.contractorId=d.contractorId;
   return s;
 }
-export function liftM2Equivalent(s){
-  const cap=40+(s.liftCapacity-6)*(20/7),spd=0.85+0.15*s.liftSpeed;
-  return cap*spd*(LIFT_MAKES.find(m=>m.id===s.liftMake)?.mult||1)*s.liftCount;
-}
+export function liftM2Equivalent(s){const q=elevatorQuote(s,1);return q.shaftM2*s.liftCount+q.carM2*s.liftCount;}
 export function parkingSpaces(s,builtArea,units){
   const t=specType(s.typeId);
   if(t.id==='detached_villa')return 2;
@@ -430,7 +465,7 @@ export function specQuote(spec,plotM2,rates){
   let designBurglary=1,privacy=(bound?.privacy||0)+(bHeight?.privacy||0);
   for(const [field,list] of Object.entries(DESIGN_CHOICES)){const o=list.find(x=>x.id===s.design[field]);ratio+=o?.ratio||0;if(o?.burglary)designBurglary*=o.burglary;privacy+=o?.privacy||0;}
   let extrasNative=structureNative*ratio;
-  extrasNative+=perM2Base*liftM2Equivalent(s);
+  const elevator=elevatorQuote(s,perM2Base);extrasNative+=elevator.totalNative;
   if(pool.m2)extrasNative+=perM2Base*pool.m2;
     let upkeepRatio=(gard.upkeep||0)+(bound?.upkeep||0)+(terrace?.upkeep||0)+(s.gateMotor?GATE_MOTOR.upkeep:0),amenityValue=(style.value||1)*(ceil?.value||1),burglaryMult=(s.armouredDoor?0.7:1)*(bound?.burglary||1)*(gate?.burglary||1)*(s.gateMotor?GATE_MOTOR.burglary:1)*designBurglary;
   for(const o of SERVICE_OPTIONS)if(s.services[o.field]===o.value)extrasNative+=structureNative*steppedRatio(o,year);
@@ -442,7 +477,7 @@ export function specQuote(spec,plotM2,rates){
   let months=6+s.floors+builtArea/500+(park.months||0)+(pool.months||0)+(s.liftCount?1:0);
   months=Math.max(6,Math.round(months*con.time));
   let rentMult=(finish.rentMult||0),valueMult=amenityValue;
-  if(s.liftCount&&s.floors>=5){rentMult*=1.08;valueMult*=1.08;}
+  if(s.liftCount){const ef=ELEVATOR_FINISHES.find(f=>f.id===s.elevatorFinish);const lf=(s.floors>=5?1.08:s.floors>=3?1.04:1.01)*(ef?.rent||1)*(s.elevatorModel==='premium'?1.01:1);rentMult*=lf;valueMult*=lf;}
   if(s.doorman){rentMult*=1.03;valueMult*=1.03;}
   if(t.bedrooms.length){const bf=1+0.04*(s.bedrooms-2);rentMult*=bf;valueMult*=1+0.025*(s.bedrooms-2);}
   if(s.lobby){rentMult*=(lobbySize?.rent||1)*(lobbyFinish?.rent||1);valueMult*=(lobbySize?.rent||1)*(lobbyFinish?.rent||1);}
@@ -472,7 +507,7 @@ export function specQuote(spec,plotM2,rates){
   const guardWageNative=s.amenities.includes('guard_gate')?staffWageNative:0;
   const doormanWageNative=s.doorman?staffWageNative:0;
   const serviceBuildingMonthlyNative=Math.round(structureNative*upkeepRatio/12+(s.shops?perM2Base*0.35*s.shops:0)
-    +guardWageNative+doormanWageNative+(t.resortCharge?perM2Base*builtArea*0.01/12:0));
+     +guardWageNative+doormanWageNative+elevator.monthlyMaintenanceNative+(t.resortCharge?perM2Base*builtArea*0.01/12:0));
   const households=Math.max(1,units);
   const serviceMonthlyNative=Math.round(serviceBuildingMonthlyNative/households);
   const unitWords=t.flatsPerFloor?`${units} flats`:units===1?'one household':`${units} units`;
@@ -488,7 +523,7 @@ export function specQuote(spec,plotM2,rates){
     shopFloorPenalty,maxShops:maxShopsFit(s,plotM2,rates?.dimensions),
     fineRisk:roofRoom?.fineRisk||0,leakRisk:PIPES.find(x=>x.id===s.pipes)?.leakRisk||0,
     outdoorM2:(s.terrace!=='none'?Math.round(footprintM2*0.25):0)+(s.roofRoom!=='none'?25:0),
-    liftBreakdown:(LIFT_MAKES.find(m=>m.id===s.liftMake)?.breakdown||1),
+    liftBreakdown:elevator.breakdownYearly,elevator,elevatorMonthlyNative:elevator.monthlyMaintenanceNative,elevatorMonthly:Math.round(convert(elevator.monthlyMaintenanceNative)),
     serviceMonthly:Math.round(convert(serviceMonthlyNative)),serviceMonthlyNative,servicePerHouseholdNative:serviceMonthlyNative,
     serviceBuildingMonthlyNative,serviceBuildingMonthly:Math.round(convert(serviceBuildingMonthlyNative)),households,
     guardWageNative,doormanWageNative,staffWageNative,flatAreaM2:t.flatsPerFloor?Math.round(footprintM2/Math.max(1,s.flatsPerFloor)):null,
