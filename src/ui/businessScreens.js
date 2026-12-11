@@ -40,6 +40,7 @@ import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml, roleLabel, trainingCostFor, TRAIN_SKILL_GAIN, NO_STAFF_LINE } from '../systems/businessRoles.js';
 import { shopOwnMoney } from '../systems/businessCatalog.js';
+import { streetNeighbours } from '../systems/streetNeighbours.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
 import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
 import { renderBranchesHtml } from '../systems/businessBranches.js';
@@ -1665,6 +1666,14 @@ function placesHtml(S, biz, pl) {
     ${door
       ? `${sectionHead('Customers')}${row('Passers-by', `${num(door.footfallDay)} a day`)}${row('Customers', `${num(door.visitsDay)} a day`)}${row('Customers are worth', `${num(door.itemsMonth)} items a month`)}`
       : (biz.premises ? '' : `${sectionHead('Customers')}<div class="bd-note">No premises on record for this business.</div>`)}
+    ${(() => {
+      /* THE BLOCK (Muse's agenda item 1, slice one, parent approved 11 Dec 2026). The street he is standing on, as a cast:
+         the shops either side, what they are and how long they have been there. Nothing here is read by a month, a price or a
+         door - slice two makes the competitor one of these - so the note says so rather than letting a player assume it. */
+      const block = streetNeighbours(S, biz);
+      if (!block.length) return '';
+      return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}`)).join('')}<div class="bd-note">The shops either side of ${esc(biz.name)}. None of them is priced into your month yet: this is the street you are standing on, not a competitor.</div>`;
+    })()}
     ${movePreviewHtml(S, biz)}
     ${sectionHead('District')}
     ${districtNoPick
