@@ -3039,17 +3039,25 @@ export function renderLaunchScreen(S, bp, uiState) {
           /* The reason prints once. For a shop the price column already says "16 h free, not enough for it"; for a company
              that column is not drawn, so the reason lands here instead of printing twice in the same row. */
           : company ? `<em class="bd-why">${num(ev.ownerHoursFree)} h free, not enough for it</em>` : '';
-      return `<div class="bd-way">
+      /* THE SENTENCE GOES UNDER THE ROW, NOT INSIDE ITS FIGURE CELL. .bd-way is a 1fr auto auto grid and .bd-fig is an
+         auto-sized column, so a long sentence inside it takes its max-content width and squeezes the label to one word a line
+         at phone width: measured on the live card at 390 px on 11 Dec 2026, both this sentence and the identical-settlement one
+         broke the row that way, with the label stacked vertically and the sentences overlapping it. Both now print as a note
+         under the row, where they wrap to the card, and the row keeps its three columns. */
+      const rowNote = identicalToFull
+        ? 'Part-time settles the same month here, for 18 of your hours instead of 40, so the longer week buys nothing.'
+        : (mode === 'part_time' && runBy === 'self' ? ptLine : '');
+      return `<div class="bd-waywrap"><div class="bd-way">
         <span>${esc(runBy === 'manager' && mgrForRow ? `A manager runs it · ${mgrForRow.name} · ${money(S, Number(mgrForRow.wage) || 0, country)}/mo · none of your hours` : label)}${wayOpen !== null ? `<small class="bd-open-cost" style="display:block;opacity:.8">${money(S, wayOpen, country)} to open</small>` : ''}</span>
         ${company ? '' : (identicalToFull
-          ? `<span class="bd-fig"><small class="bd-first">Part-time settles the same month here, for 18 of your hours instead of 40, so the longer week buys nothing.</small></span>`
+          ? `<span class="bd-fig"></span>`
           : canRun
-          ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}${ptLine ? `<small class="bd-ptline" style="display:block;opacity:.8">${esc(ptLine)}</small>` : ''}</span>`
+          ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}</span>`
           /* v806 - the manager row's own button says "Choose a manager", so it does not say the same thing twice; the hours
              reason is the only one that needs a sentence, because the button beside it cannot carry it. */
           : (runBy === 'manager' ? '' : `<em class="bd-why">${num(ev.ownerHoursFree)} h free, not enough for it</em>`))}
         ${act}
-      </div>`;
+      </div>${rowNote ? `<div class="bd-note">${esc(rowNote)}</div>` : ''}</div>`;
     }).join('')}
     ${showMgr ? (() => {
       const list = launchManagers(S, ev, bp);
