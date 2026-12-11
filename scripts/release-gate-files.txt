@@ -193,6 +193,7 @@ v675-a-rent-moves-only-at-a-lease-event.test.js
 lease-renewal-no-pay-dead-end.test.js
 one-pricer-per-business.test.js
 launch-quote-matches-settled.test.js
+launch-district-row-equals-settled.test.js
 shop-rent-era-label.test.js
 doctors-cover-consistency.test.js
 swiss-doctors-fees-wage-scale.test.js

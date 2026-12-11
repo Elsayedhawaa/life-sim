@@ -51,4 +51,26 @@ for (const id of ['cafe', 'bakery', 'bookstore']) {
       `${id} ${field}: quote ${quote[field]}, settled ${Math.round(Number(settled[field]) || 0)}`);
   }
 }
+/* AN ACTIVE WORLD EVENT. The quote carried no world-event revenue multiplier while the settle reads one on every real month,
+   so during an event the quote priced takings the month could not pay: Cairo bookshop 2025, Nasr City, full-time self, quoted
+   208,243 of takings and 143,688 of goods against a settled 187,269 and 129,215 - 187,269 / 208,243 = 0.8993, the 0.9 the
+   event put on Egypt's business revenue that year. The gap hid here because every scenario above is priced with no event
+   active. This one is priced inside one. */
+{
+  const egy = (seed) => {
+    const S = createNewLifeState({ country: 'egy', seed });
+    ensureExtendedState(S);
+    S.year = 2025; S.month = 3; S.player.age = 35; S.money.cash = 1e12;
+    return S;
+  };
+  const S = egy(5);
+  const quote = launchMonthPreview(S, findVentureRow(S, 'bookstore'), { runBy: 'self', mode: 'full_time', district: 'Nasr City' });
+  assert.ok(quote, 'the quote prices a month inside an active event');
+  const settled = launchPreviewMonth(egy(5), 'bookstore', 'Nasr City', { mode: 'full_time', runBy: 'self' }).pl;
+  assert.ok(settled, 'the press dry run settles a month inside an active event');
+  for (const field of ['revenue', 'goods', 'wages', 'net']) {
+    assert.equal(quote[field], Math.round(Number(settled[field]) || 0),
+      `egypt 2025 bookstore ${field}: quote ${quote[field]}, settled ${Math.round(Number(settled[field]) || 0)}`);
+  }
+}
 console.log('PASS launch-quote-matches-settled');

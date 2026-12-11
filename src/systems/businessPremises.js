@@ -43,7 +43,7 @@ import { anchoredDoor, doorTakingsFor, districtDoorTable, demandChain, DISTRICTS
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
 import { businessSizeTier } from './businessManager.js';
-import { cloneForPreview, forecastSteadyMonth, computeBusinessMonthFull } from './businessMonthly.js';
+import { cloneForPreview, forecastSteadyMonth, computeBusinessMonthFull, launchMonthPreview } from './businessMonthly.js';
 import { SHOP_REFUSED } from '../data/shopDemand.js';
 import { businessOverheads, repairsUpkeepLocal } from './businessOverheads.js';
 import { itemsPerSqmPerDayFor } from '../data/shopVolume.js';
@@ -2297,7 +2297,14 @@ function launchDistrictQuoteUncached(S, typeId, district = null, cityOverride = 
   /* the card sizes the crew with the launch's own priced figures, so its "to open" bill is the press's own bill */
   let cardPriced = null;
   try { const row = findVentureRow(S, typeId); if (row) cardPriced = evaluateBusinessLaunch(S, row, mode || 'full_time'); } catch (e) { cardPriced = null; }
+  /* v9xx - THE DISTRICT ROWS HIRE THE SAME CREW THE PRESS HIRES. This call passed no runBy and neither of the two rota flags, so it
+     priced the owner-run coverage roster (four heads at 45 m2) in all three ways, while the press hires the trade's reference rota
+     less the head the owner or the manager fills. Measured on this build, Cairo bookshop 2025: the district row quoted a payroll of
+     42,848 and a first month of -22,088 where the press hired two heads for 21,424 and settled -3,566. The rows are the owner-run
+     quote, so they carry the owner-run flags; the manager's own wage is not in them, because no manager has been chosen when the
+     district list is drawn and his row carries the figure once he is. */
   const launchRolesForCard = launchOpeningRoster(S, typeId, { areaM2: unit && unit.areaM2, country, mode, floorTrim: true,
+    runBy: 'self', ownerInRota: true,
     monthlyRev: cardPriced ? cardPriced.revLocal : null, capitalInvested: cardPriced ? cardPriced.capitalLocal : null });
   /* v780 - THE CARD PAYS THE WAGE THE PRESS PAYS: a shopfront launch is on the FTE rota and its counter on the sourced
      retail wage, so the card's wage bill carries the same flag the business will be created with. */
@@ -2313,13 +2320,47 @@ function launchDistrictQuoteUncached(S, typeId, district = null, cityOverride = 
   const unitLike = { kind: 'rented', label: unit ? unit.label : '', areaM2: unit ? unit.areaM2 : undefined, monthlyRentLocal: rent, conditionPct: 90 };
   const priced = rows.map(r => {
     const door = Math.round(Number(r.paidMonth) || 0);
+    /* each row at its own street's unit and rent, the same way the month is charged there */
+    const rowUnit = String(r.district) === String(street) ? unit : unitOnStreet(r.district);
+    const rowRent = Math.round(Number(rowUnit && rowUnit.monthlyRentLocal) || 0);
+    /* v9xx - ONE PRICER FOR THE FIRST MONTH: THE ROW IS THE MONTH THE PRESS SETTLES. The row used to do its own arithmetic - the
+       door times its own opening share, goods capped by the rota, the overheads on top - and by this build that arithmetic had
+       drifted from the settlement in three places at once: it applied a 50 per cent opening share where the settled first month
+       took 59.8 per cent of the same door, it capped goods by the rota's units so they read 59.8 per cent of its own takings where
+       the month charges the filed margin, and it priced the owner-run coverage roster of four heads where the press hires the
+       rota less one. Measured, Cairo bookshop 2025, myself full-time: row -22,088 against a settled -3,566, then -664 after the
+       roster was put right, and neither number was the month he gets. Two formulas for one month is the fault, so the row now
+       reads the first month from launchMonthPreview, the same function the press and the way rows are priced from, given this
+       district's door. The row's own arithmetic stays only as a fallback for a trade the preview cannot build. */
+    let quote = null;
+    try {
+      /* THE ROW CARRIES THE SAME OPTIONS THE BUTTON CARRIES, AND NOT ONE MORE. This passed the street's unit id as well, so the
+         row priced a named unit while the button carries no unit and the press opens the street's own default one: measured Cairo
+         bookshop 2025, Nasr City, the row priced rent 21,202 against the 24,030 the button's shop is charged, and its net read
+         15,428 against a settled -8,078 - the takings, goods and payroll agreed to the pound and the month still did not, because
+         the two were quoting two doors. The district is the whole of what the row is given, which is the whole of what the button
+         carries, so the row and the press open the same shop. */
+      quote = launchMonthPreview(S, findVentureRow(S, typeId), {
+        district: r.district,
+        mode: mode || 'full_time',
+        runBy: 'self'
+      });
+    } catch (_) { quote = null; }
+    if (quote && Number.isFinite(Number(quote.revenue))) {
+      const qPayroll = Math.round(Number(quote.wages) || 0);
+      const qRent = Math.round(Number(quote.rent) || 0);
+      const qGoods = Math.round(Number(quote.goods) || 0);
+      const qNet = Math.round(Number(quote.net) || 0);
+      return { district: r.district, takings: door, visits: Math.round(Number(r.visitsDay) || 0), rent: qRent || rowRent, payroll: qPayroll,
+        after: door - rowRent - qPayroll,
+        firstMonth: Math.round(Number(quote.revenue) || 0), firstGoods: qGoods,
+        running: Math.round(Number(quote.costs) || 0) - qPayroll - qRent - qGoods,
+        net: qNet };
+    }
     const doorFirst = Math.round(door * OPENING_RAMP.firstShare);
     const rotaFirst = rota ? Math.round(rota.unitsMonth * rota.price) : null;
     const first = rotaFirst === null ? doorFirst : Math.min(doorFirst, rotaFirst);
     const goods = rota ? Math.round(Math.min(rota.unitsMonth, first / Math.max(0.01, rota.price)) * rota.cost) : 0;
-    /* each row at its own street's unit and rent, the same way the month is charged there */
-    const rowUnit = String(r.district) === String(street) ? unit : unitOnStreet(r.district);
-    const rowRent = Math.round(Number(rowUnit && rowUnit.monthlyRentLocal) || 0);
     const rowUnitLike = rowUnit
       ? { kind: 'rented', label: rowUnit.label, areaM2: rowUnit.areaM2, monthlyRentLocal: rowRent, conditionPct: 90 }
       : { ...unitLike, monthlyRentLocal: rowRent };

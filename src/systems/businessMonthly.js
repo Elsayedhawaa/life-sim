@@ -12,6 +12,7 @@ import{tickBusinessSafety,robberyRisk}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{tradeGrossMarginV840}from'../data/ventureCatalog.js';
 import{OVERHEAD,businessOverheads}from './businessOverheads.js';
+import{worldEventEffects}from './worldEvents.js';
 import{settlesFromCatalog,catalogItemIds,shelfValueLocal,shelfAddStock,shelfUnitCost,counterRolesFor}from './businessCatalog.js';
 /* ============================================================================
    v2.14 — ONE monthly P&L for a business, with everything folded in.
@@ -1126,10 +1127,19 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
       if (f) steady = { revenue: f.revenue, costs: f.costs, net: f.net, wages: f.wages, rent: f.rent, manager: f.manager };
     }
     let pl = null;
+    /* v9xx - THE QUOTE CARRIES THE WORLD'S OWN MULTIPLIER, because the month it is quoting carries it. The settle reads the
+       world event's business revenue factor (economyEngine passes worldEventEffects(S, S.country).businessRevenue as
+       opts.worldRevenueMult on every real month), and this quote passed nothing, so a quote priced during an active event
+       quoted takings the month could never pay: measured Cairo bookshop 2025 on the launch card, the district quote read
+       takings 208,243, goods 143,688, payroll 21,424 and net +19,148 where the press settled 187,269 / 129,215 / 21,424 and
+       -8,078 - 187,269 / 208,243 is 0.8993, the 0.9 an active event put on that country's business revenue. The gap was one
+       input, not arithmetic, so the quote asks the same function the month asks. */
+    let worldRevenueMult = 1;
+    try { worldRevenueMult = Number(worldEventEffects(temp, temp.country).businessRevenue) || 1; } catch (_) { worldRevenueMult = 1; }
     for (let i = 0; i < Math.max(1, Number(opts.months) || 1); i++) {
       temp.month++;
       if (temp.month > 12) { temp.month = 1; temp.year++; }
-      pl = computeBusinessMonthFull(temp, biz, FOOTFALL_TRADES.has(String(bp.id)) ? { varianceOff: true } : undefined);
+      pl = computeBusinessMonthFull(temp, biz, { ...(FOOTFALL_TRADES.has(String(bp.id)) ? { varianceOff: true } : {}), worldRevenueMult });
     }
     if (!pl) return null;
     return {
