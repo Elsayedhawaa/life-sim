@@ -3025,7 +3025,11 @@ export function renderLaunchScreen(S, bp, uiState) {
       };
       const carries = blockHasSameTradeNeighbour(S, probe);
       const dens = districtDensity(S, probe);
-      const where = effectiveDistrict || 'the default street';
+      /* NAME THE STREET, even when the press opens on the engine's default: the card's own Where-it-trades row names it,
+         so a line that said "the default street" made the player match two sentences to find out which one. */
+      let fallbackStreet = null;
+      try { fallbackStreet = defaultLaunchStreet(S, bp.id, S.city); } catch (_e) { fallbackStreet = null; }
+      const where = effectiveDistrict || fallbackStreet || 'the default street';
       const line = carries
         ? `Same-trade neighbour on this block: a shop in your line already stands on ${where}, and it takes its share of the trade that is not already yours.`
         : `No direct competitor on this street: ${dens.why === 'no census row for this city' ? `no census is on record for ${S.city}, so no same-trade neighbour is claimed` : `${where} is at or below the city's median district population, so a shop in your line does not stand on this block`}.`;
