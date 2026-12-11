@@ -94,3 +94,60 @@ for(const year of [1998,2008])for(const t of SPEC_TYPES){
   assert.equal(ctx.land.buildProject.totalCostPlayer,q.total,t.id+' '+year+' ledger');
 }
 console.log('plot spec slice one ok');
+// --- part two: boundary, shops, district standing, styles, widened rows ---
+import { BOUNDARIES, GATE_TYPES, SHOP_TRADES, DESIGN_STYLES, districtStanding, maxShopsFit } from '../src/systems/landSpec.js';
+const qAt=(spec,year=1998,district='Nasr City')=>specQuote({fresh:true,catalogueYear:year,...spec},400,{perM2:eraBuildCostPerM2('egy',year),convert:n=>n,year,district});
+// 1962: no motor, stone cladding style, mobile shop, 1990s style; 1995: no 1950s style
+assert.ok(!optionsForYear(DESIGN_STYLES,1962).some(s=>['stone_compound','mediterranean','neo_islamic','concrete_tile'].includes(s.id)));
+assert.equal(norm2({fresh:true,catalogueYear:1962,gateMotor:true}).gateMotor,false);
+assert.ok(!optionsForYear(SHOP_TRADES,1962).some(t=>t.id==='mobile'));
+assert.ok(!optionsForYear(DESIGN_STYLES,1995).some(s=>s.id==='modern_1950s'||s.id==='colonial'));
+// brick cannot exceed 3 floors
+assert.ok(qAt({typeId:'apartment_building',floors:4,coverage:40,structure:'brick'}).refusal?.includes('3 floors'));
+// shops: fit calculation, floor-above penalty, mobile before 1997 absent, sold stops income stays service
+assert.ok(maxShopsFit(norm2({typeId:'apartment_building',fresh:true,shopTrade:'bakery',shopFrontage:8}),400)<4);
+const noShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:0});
+const rentShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:2,shopTrade:'pharmacy',shopFrontage:5,shopTenure:'rent'});
+const soldShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:2,shopTrade:'pharmacy',shopFrontage:5,shopTenure:'sell'});
+assert.ok(rentShops.shopRentMonthly>0&&rentShops.rentMult<noShops.rentMult,'shops cut floor-above rent');
+assert.equal(soldShops.shopRentMonthly,0);assert.ok(soldShops.shopSaleProceeds>0);
+assert.equal(soldShops.serviceMonthly,rentShops.serviceMonthly,'sold shop stays in service charge');
+assert.ok(!optionsForYear(SHOP_TRADES,1996).some(t=>t.id==='mobile'));
+assert.equal(norm2({typeId:'apartment_building',fresh:true,catalogueYear:1996,shops:1,shopTrade:'mobile'}).shopTrade,'grocery');
+// district standing: shop rent moves more than flat rent; noise penalty above 1.3
+{
+  const quiet=districtStanding('Shubra',2010),prime=districtStanding('Zamalek',2010);
+  assert.ok(Math.pow(prime.index,1.4)/Math.pow(quiet.index,1.4)>Math.pow(prime.index,0.5)/Math.pow(quiet.index,0.5));
+  const q=qAt({typeId:'apartment_building',floors:4,coverage:40},2010,'Zamalek');
+  assert.ok(q.noisePenalty<1&&q.standingLabel==='prime');
+}
+// boundary moves burglary risk
+assert.ok(qAt({typeId:'detached_villa',floors:2,coverage:40,boundary:'none'}).burglaryMult>
+          qAt({typeId:'detached_villa',floors:2,coverage:40,boundary:'brick_timber'}).burglaryMult);
+console.log('plot spec part two ok');
+// --- part three: terraces/balconies/roof rooms, design, bathrooms/wardrobes ---
+{
+  const villaOff=qAt({typeId:'detached_villa',floors:2,coverage:40,terrace:'none',balcony:'none',roofRoom:'none'});
+  const villaOn=qAt({typeId:'detached_villa',floors:2,coverage:40,terrace:'ground',balcony:'one',roofRoom:'permitted',wardrobes:'fitted',bathrooms:3});
+  assert.ok(villaOn.total>villaOff.total&&villaOn.rentMult>villaOff.rentMult,'outdoor on costs and rents more');
+  const towerOff=qAt({typeId:'residential_tower',floors:10,coverage:30,terrace:'none',balcony:'none',roofRoom:'none'});
+  const towerOn=qAt({typeId:'residential_tower',floors:10,coverage:30,terrace:'roof_shared',balcony:'two',roofRoom:'permitted',wardrobes:'walk_in',bathrooms:3});
+  assert.ok(towerOn.total>towerOff.total&&towerOn.rentMult>towerOff.rentMult);
+  // type gating: office no terrace/balcony/wardrobes; chalet no roof room
+  const office2=norm2({typeId:'office_building',fresh:true,terrace:'ground',balcony:'one',wardrobes:'fitted'});
+  assert.equal(office2.terrace,'none');assert.equal(office2.balcony,'none');assert.equal(office2.wardrobes,'none');
+  assert.equal(norm2({typeId:'chalet',fresh:true,roofRoom:'permitted'}).roofRoom,'none');
+  // permitted roof room FAR refusal; unpermitted fine risk, no refusal
+  assert.ok(qAt({typeId:'apartment_building',floors:6,coverage:40,roofRoom:'permitted'}).refusal?.includes('roof room'));
+  const unp=qAt({typeId:'apartment_building',floors:6,coverage:40,roofRoom:'unpermitted'});
+  assert.ok(!unp.refusal?.includes('roof room')&&unp.fineRisk>0);
+  // no double count: shared terrace drops roof garden amenity; private terrace + roof room counted once
+  const shared=norm2({typeId:'residential_tower',fresh:true,catalogueYear:2008,terrace:'roof_shared',amenities:['roof_garden']});
+  assert.ok(!shared.amenities.includes('roof_garden'));
+  assert.equal(norm2({typeId:'detached_villa',fresh:true,terrace:'roof_private',roofRoom:'permitted'}).terrace,'none');
+  // design style-gated: colonial no glass ironwork; bathrooms/wardrobes rent
+  assert.notEqual(norm2({fresh:true,catalogueYear:1962,styleId:'colonial',design:{ironwork:'glass'}}).design.ironwork,'glass');
+  assert.ok(qAt({typeId:'detached_villa',floors:2,coverage:40,bathrooms:4,wardrobes:'walk_in'}).rentMult>
+            qAt({typeId:'detached_villa',floors:2,coverage:40,bathrooms:2,wardrobes:'none'}).rentMult);
+}
+console.log('plot spec part three ok');

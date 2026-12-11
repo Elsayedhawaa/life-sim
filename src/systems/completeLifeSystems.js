@@ -3307,7 +3307,7 @@ export function tickMegaSystemsMonthly(S) {
           plotM2:land.areaM2,
           footprintM2:footprintBuilt,
           gardenM2:Math.max(0,land.areaM2-footprintBuilt),
-          hasGarden:land.areaM2-footprintBuilt>0,poolM2:sp&&sp.pool?30:0,terraceM2:0,courtyardM2:0,parkingM2:0,
+          hasGarden:land.areaM2-footprintBuilt>0,poolM2:sp&&sp.pool?30:0,terraceM2:sp&&sp.terrace!=='none'?Math.round(footprintBuilt*0.25):0,shops:sp?sp.shops:0,shopTenure:sp?sp.shopTenure:null,districtStanding:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).standingLabel:null,burglaryMult:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).burglaryMult:1,courtyardM2:0,parkingM2:0,
           outdoorAnnualNative:Math.round(finishedNativeVal/Math.max(1,bp.builtArea)*Math.max(0,land.areaM2-footprintBuilt)*.001),
           nativeValue: finishedNativeVal,
           purchaseYear: S.year, purchaseMonth: S.month, boughtYear: S.year, boughtMonth: S.month, valueYear: S.year,

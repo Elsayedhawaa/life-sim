@@ -91,9 +91,77 @@ export const PARKING=[{id:'none',label:'No parking',ratio:0},{id:'ground',label:
  {id:'basement2',label:'Basement, two levels',ratio:0.43,months:5}];
 export const POOL_SIZES=[{id:'none',label:'No pool',m2:0},{id:'small',label:'Pool 6×3',m2:30,months:1},
  {id:'kidney',label:'Pool 8×4 kidney',m2:40,months:1},{id:'large',label:'Pool 12×6 with deck',m2:50,months:1}];
-export const DESIGN_STYLES=[{id:'modern',label:'Plain modern box',mult:1.0},{id:'baladi',label:'Baladi red brick',mult:1.0},
- {id:'mediterranean',label:'Mediterranean coastal',mult:1.04,value:1.02},{id:'neo_islamic',label:'Neo-Islamic',mult:1.05,value:1.02},
- {id:'colonial',label:'Classic colonial',mult:1.06,value:1.03}];
+export const DESIGN_STYLES=[
+ {id:'colonial',label:'Colonial',mult:1.06,value:1.03,from:1920,to:1965,windows:['wooden','steel'],facades:['plaster','stone'],boundaries:['low_railings','brick_timber'],gates:['timber','double_swing'],shapes:['tall','arched'],renders:['limewash','stone_base'],ironwork:['wrought'],cornices:['classical'],bands:['stone'],corners:['quoins']},
+ {id:'modern_1950s',label:'Modern (1950s)',mult:1.02,value:1.01,from:1950,to:1975,windows:['steel'],facades:['plaster'],boundaries:['low_railings','hedge','none'],gates:['single_swing','double_swing'],shapes:['horizontal','square'],renders:['smooth'],ironwork:['plain'],cornices:['none'],bands:['none'],corners:['sharp']},
+ {id:'baladi',label:'Baladi red brick',mult:1.0,from:1960,windows:['steel','wooden','aluminium'],facades:['brick','plaster'],boundaries:['rendered_brick','low_railings','hedge'],gates:['steel_sheet','single_swing','double_swing'],shapes:['square','tall'],renders:['none_brick','smooth'],ironwork:['plain','bars'],cornices:['none','simple'],bands:['none','brick'],corners:['sharp']},
+ {id:'neo_islamic',label:'Neo-Islamic',mult:1.05,value:1.02,from:1975,windows:['wooden','aluminium'],facades:['stone','tile','plaster'],boundaries:['brick_timber','rendered_brick'],gates:['timber','double_swing'],shapes:['arched','mashrabiya'],renders:['patterned_tile','smooth'],ironwork:['wrought','mashrabiya'],cornices:['muqarnas','simple'],bands:['stone','tile'],corners:['chamfered','quoins']},
+ {id:'mediterranean',label:'Mediterranean coastal',mult:1.04,value:1.02,from:1985,windows:['wooden','aluminium'],facades:['plaster','stone'],boundaries:['wrought_iron','rendered_brick','hedge'],gates:['wrought_iron','double_swing','sliding'],shapes:['arched','tall'],renders:['cream','smooth'],ironwork:['wrought'],cornices:['simple'],bands:['none','stone'],corners:['rounded','chamfered']},
+ {id:'concrete_tile',label:'Concrete frame, tile bands',mult:1.03,value:1.01,from:1980,windows:['aluminium','upvc'],facades:['tile','plaster','curtain'],boundaries:['rendered_brick','precast','glass_wire'],gates:['steel_sheet','sliding','double_swing'],shapes:['square','horizontal'],renders:['smooth','tile'],ironwork:['plain','bars'],cornices:['none','simple'],bands:['tile','none'],corners:['sharp','chamfered']},
+ {id:'stone_compound',label:'Stone-clad compound',mult:1.07,value:1.04,from:2000,windows:['aluminium','upvc','wooden'],facades:['stone','plaster'],boundaries:['brick_timber','wrought_iron','rendered_brick'],gates:['sliding','wrought_iron','timber'],shapes:['tall','square','arched'],renders:['stone_base','smooth'],ironwork:['wrought','glass'],cornices:['classical','simple'],bands:['stone'],corners:['quoins','chamfered']}];
+export const BOUNDARIES=[
+ {id:'none',label:'No boundary',ratio:0,from:1960,privacy:0,burglary:1.3,upkeep:0},
+ {id:'hedge',label:'Hedge',ratio:0.002,from:1960,privacy:1,burglary:1.05,upkeep:0.0006,value:1.005},
+ {id:'low_railings',label:'Low wall, iron railings',ratio:0.006,from:1960,privacy:1,burglary:0.95,upkeep:0.0002},
+ {id:'rendered_brick',label:'Rendered brick wall, steel gate',ratio:0.010,from:1960,privacy:3,burglary:0.75,upkeep:0.0002},
+ {id:'brick_timber',label:'Brick/stone wall, timber gate',ratio:0.018,from:1960,privacy:3,burglary:0.6,value:1.015,upkeep:0.0003},
+ {id:'wrought_iron',label:'Wrought iron gate and railings',ratio:0.012,from:1960,privacy:2,burglary:0.8,value:1.01,upkeep:0.0003},
+ {id:'precast',label:'Precast concrete panels',ratio:0.008,from:1980,privacy:2,burglary:0.85,value:0.995,upkeep:0.0002},
+ {id:'glass_wire',label:'Wall, broken glass / barbed wire',ratio:0.011,from:1960,privacy:3,burglary:0.55,value:0.98,upkeep:0.0002}];
+export const BOUNDARY_HEIGHTS=[{id:1.2,label:'1.2 m',mult:0.75,privacy:0},{id:1.8,label:'1.8 m',mult:1,privacy:1},{id:2.5,label:'2.5 m',mult:1.35,privacy:2,shade:true}];
+export const GATE_TYPES=[
+ {id:'single_swing',label:'Single swing gate',ratio:0,from:1960},{id:'double_swing',label:'Double swing gate',ratio:0.001,from:1960},
+ {id:'sliding',label:'Sliding gate',ratio:0.002,from:1960,needsWidth:1.5},{id:'steel_sheet',label:'Steel sheet gate',ratio:0,from:1960},
+ {id:'timber',label:'Heavy timber gate',ratio:0.002,from:1960,burglary:0.9},{id:'wrought_iron',label:'Wrought iron gate',ratio:0.002,from:1960,value:1.005}];
+export const SHOP_TRADES=[
+ {id:'grocery',label:'Grocery / koshk',from:1960,frontages:[3,5],rentMult:1.0,fitRatio:0.004},
+ {id:'bakery',label:'Bakery',from:1960,frontages:[5,8],rentMult:1.2,fitRatio:0.010},
+ {id:'pharmacy',label:'Pharmacy',from:1960,frontages:[5],rentMult:1.3,fitRatio:0.008},
+ {id:'barber',label:'Barber',from:1960,frontages:[3,5],rentMult:0.9,fitRatio:0.004},
+ {id:'cafe',label:'Traditional cafe',from:1960,frontages:[5,8],rentMult:1.2,fitRatio:0.008},
+ {id:'workshop',label:'Workshop',from:1960,frontages:[5,8],rentMult:0.7,fitRatio:0.006,threePhase:true},
+ {id:'laundry',label:'Laundry',from:1990,frontages:[5],rentMult:0.9,fitRatio:0.007},
+ {id:'coffee_shop',label:'Coffee shop',from:1990,frontages:[5,8],rentMult:1.25,fitRatio:0.012},
+ {id:'mobile',label:'Mobile phone shop',from:1997,frontages:[3,5],rentMult:1.4,fitRatio:0.010},
+ {id:'office_first',label:'Office over shops',from:1960,frontages:[5,8],rentMult:0.8,fitRatio:0.005}];
+/* District standing, modelled step curves (no published Alexandria rent history); one table, read by rent+value. */
+export const DISTRICT_STANDING=[
+ {match:/zamalek|garden city/i,steps:[[1960,1.35],[1980,1.3],[2000,1.45],[2020,1.5]]},
+ {match:/heliopolis|korba/i,steps:[[1960,1.25],[1990,1.15],[2010,1.2]]},
+ {match:/maadi/i,steps:[[1960,1.1],[1990,1.25],[2010,1.35]]},
+ {match:/nasr city/i,steps:[[1960,0.8],[1980,0.95],[2000,1.1],[2020,1.05]]},
+ {match:/new cairo|katameya|fifth settlement/i,steps:[[1960,0.6],[1990,0.9],[2005,1.3],[2020,1.45]]},
+ {match:/alexandria|smouha|stanley|gleem/i,steps:[[1960,1.15],[1980,1.05],[2000,1.0],[2020,1.1]]},
+ {match:/shubra|imbaba|bulaq|dar el salam/i,steps:[[1960,0.95],[1990,0.8],[2010,0.75]]},
+ {match:/cairo|giza|dokki|mohandessin/i,steps:[[1960,1.1],[1990,1.05],[2010,1.15]]}];
+export function districtStanding(district,year){
+  const row=DISTRICT_STANDING.find(d=>district&&d.match.test(district));
+  let v=1.0; if(row)for(const [y,s] of row.steps)if(year==null||year>=y)v=s;
+  return{index:v,label:v<0.9?'quiet':v<1.15?'steady':v<1.35?'busy':'prime',modelled:true};
+}
+const R=(id,label,ratio,extra={})=>({id,label,ratio,...extra});
+export const STRUCTURES=[{id:'brick',label:'Load-bearing red brick',mult:1.0,from:1960,maxFloors:3},{id:'frame',label:'Reinforced concrete frame',mult:1.04,from:1970}];
+export const CEILINGS=[{id:2.6,label:'2.6 m',mult:0.98},{id:2.8,label:'2.8 m',mult:1.0},{id:3.2,label:'3.2 m',mult:1.06,value:1.02}];
+export const STAIRS=[R('straight','Straight flight',0),R('dogleg','Dog-leg, half landing',0.003),R('spiral','Spiral stair',0.008,{villaOnly:true})];
+export const STAIR_FINISH=[R('painted','Painted concrete',0),R('terrazzo','Terrazzo',0.002),R('marble','Marble treads',0.006,{value:1.005})];
+export const KITCHENS=[R('shell','Kitchen shell',0),R('fitted','Fitted kitchen',0.012,{rent:1.02}),R('fitted_service','Fitted + service door',0.016,{rent:1.03})];
+export const HOBS=[R('gas','Gas hob',0),R('electric','Electric hob',0.001)];
+export const PIPES=[{id:'galv_alu',label:'Galvanised + aluminium wiring',ratio:0,from:1960,leakRisk:0.01},{id:'pvc_copper',label:'PVC + copper',ratio:0.006,from:1980,leakRisk:0.002}];
+export const ROOF_WP=[R('none','No roof waterproofing',0),R('bitumen','Bitumen felt',0.004),{id:'polyurethane',label:'Polyurethane',ratio:0.009,from:1990}];
+export const LIFT_ROOMS=[R('roof_room','Lift machine room on roof',0.002,{roofM2:12}),{id:'mrl',label:'Machine-room-less lift',ratio:0.008,from:2000}];
+/* Part three: outdoor rooms + design choices. */
+export const TERRACES=[R('none','No terrace',0),R('ground','Ground terrace',0.006,{rent:1.02}),R('roof_private','Private roof terrace',0.010,{rent:1.03}),R('roof_shared','Shared roof terrace',0.008,{rent:1.015,upkeep:0.0008})];
+export const BALCONIES=[R('none','No balcony',0),R('one','One balcony per flat',0.006,{rent:1.02}),R('two','Two balconies',0.010,{rent:1.035}),R('closed','Closed-in balcony',0.012,{rent:1.025,area:1.03})];
+export const ROOF_ROOMS=[R('none','No roof room',0),R('permitted','Permitted roof room',0.020,{rent:1.03,areaM2:25}),R('unpermitted','Unpermitted roof room',0.016,{rent:1.03,areaM2:25,fineRisk:0.08})];
+export const WARDROBES=[R('none','No fitted wardrobes',0),R('fitted','Fitted wardrobes',0.008,{rent:1.015}),R('walk_in','Walk-in wardrobe',0.016,{rent:1.03})];
+export const DESIGN_CHOICES={
+ windowShape:[R('square','Square windows',0),R('tall','Tall windows',0.004,{value:1.005}),R('horizontal','Horizontal windows',0.002),R('arched','Arched windows',0.006,{value:1.01}),R('mashrabiya','Mashrabiya screens',0.008,{value:1.01,privacy:1})],
+ entrance:[R('plain','Plain entrance',0),R('canopy','Entrance canopy',0.003),R('columns','Columned entrance',0.010,{value:1.01}),R('arched','Arched entrance',0.006,{value:1.005})],
+ render:[R('smooth','Smooth render',0),R('cream','Cream render',0.001),R('limewash','Limewash',0.001),R('none_brick','Exposed brick render',0),R('patterned_tile','Patterned tile',0.006,{value:1.005}),R('stone_base','Stone base',0.008,{value:1.01}),R('tile','Tile render',0.004)],
+ ironwork:[R('plain','Plain ironwork',0),R('bars','Security bars',0.006,{burglary:0.8}),R('wrought','Wrought ironwork',0.008,{value:1.01}),R('mashrabiya','Mashrabiya ironwork',0.009,{privacy:1}),R('glass','Glass balustrade',0.010,{value:1.01,from:2000})],
+ cornice:[R('none','No cornice',0),R('simple','Simple cornice',0.003),R('classical','Classical cornice',0.008,{value:1.01}),R('muqarnas','Muqarnas cornice',0.010,{value:1.01})],
+ bands:[R('none','No bands',0),R('brick','Brick bands',0.002),R('tile','Tile bands',0.004),R('stone','Stone bands',0.007,{value:1.01})],
+ corner:[R('sharp','Sharp corner',0),R('chamfered','Chamfered corner',0.003),R('rounded','Rounded corner',0.005,{value:1.005}),R('quoins','Stone quoins',0.006,{value:1.01})]};
 const inYear=(o,year)=>year==null||((o.from==null||year>=o.from)&&(o.to==null||year<=o.to));
 export const optionsForYear=(list,year)=>list.filter(o=>inYear(o,year));
 export function steppedRatio(o,year){
@@ -107,7 +175,18 @@ export const districtHasGas=(district,year)=>!!district&&GAS_DISTRICTS.test(dist
 export const waterTableDistrict=district=>!!district&&/alexandria|delta|mansoura|tanta|damietta|port said|ismailia|kafr|beheira|gharbia/i.test(district);
 
 export function defaultSpec(){return{typeId:'detached_villa',floors:2,coverage:40,bedrooms:4,bathrooms:3,finishId:'standard',contractorId:'standard',
+  boundary:'rendered_brick',boundaryHeight:1.8,gateType:'double_swing',gateMotor:false,gatePedestrian:true,
+  shops:0,shopTrade:'grocery',shopFrontage:5,shopDepth:9,shopTenure:'rent',
+  structure:'frame',ceiling:2.8,stair:'dogleg',stairFinish:'terrazzo',kitchen:'fitted',hob:'gas',pipes:'pvc_copper',roofWp:'bitumen',liftRoom:'roof_room',
+  terrace:'none',balcony:'one',roofRoom:'none',wardrobes:'none',styleId:null,
+  design:{windowShape:'square',entrance:'plain',render:'smooth',ironwork:'plain',cornice:'none',bands:'none',corner:'sharp'},
   services:{ac:'none',intercom:'none',gas:'cylinder',glazing:'clear',fibre:'phone'},amenities:[],fitOut:{windows:null,facade:null,balconies:null,roof:null,gardenPlanting:null,lobbyFinish:null,style:null}};}
+export const SHOP_TYPES=['mixed_use_building','apartment_building','residential_tower'];
+export function maxShopsFit(spec,plotM2,dimensions){
+  const t=specType(spec.typeId); if(!SHOP_TYPES.includes(t.id))return 0;
+  const d=plotDimensions(plotM2,t,dimensions),usable=Math.max(0,d.width-2*t.setbacks.side);
+  return Math.min(4,Math.floor(usable/(spec.shopFrontage||5)));
+}
 const snap=(set,v,def)=>set.includes(Number(v))?Number(v):set.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a,set[0]??def);
 export function plotDimensions(plotM2,type,dimensions){
   if(dimensions?.width>0&&dimensions?.depth>0)return{width:dimensions.width,depth:dimensions.depth,derived:false};
@@ -138,7 +217,13 @@ export function normaliseSpec(spec,ctx={}){
   s.units=t.flatsPerFloor?undefined:snap(t.units,s.units,t.units[0]);
   if(t.flatsPerFloor)s.flatsPerFloor=snap(t.flatsPerFloor,s.flatsPerFloor,2);
   s.shopFrontage=[3,5,8].includes(Number(s.shopFrontage))?Number(s.shopFrontage):5;
-  s.shops=t.id==='mixed_use_building'?Math.min(4,Math.max(1,Math.round(Number(s.shops)||2))):0;
+  s.shopDepth=Math.min(10,Math.max(8,Math.round(Number(s.shopDepth)||9)));
+  const trades=SHOP_TRADES.filter(x=>!fresh||inYear(x,year));
+  if(!trades.some(x=>x.id===s.shopTrade))s.shopTrade='grocery';
+  const trade=SHOP_TRADES.find(x=>x.id===s.shopTrade);
+  if(fresh&&!trade.frontages.includes(s.shopFrontage))s.shopFrontage=trade.frontages[0];
+  s.shops=SHOP_TYPES.includes(t.id)?Math.min(4,Math.max(t.id==='mixed_use_building'?1:0,Math.round(Number(s.shops??(t.id==='mixed_use_building'?2:0))||0))):0;
+  if(!['rent','sell'].includes(s.shopTenure))s.shopTenure='rent';
   const minLift=t.lift==='tower'?2:t.lift==='office'?1:t.lift==='mixed'?1:(t.lift==='apartment'&&s.floors>=5)?1:0;
   const maxLift=t.lift==='none'?0:t.lift==='tower'?4:2;
   s.liftCount=Math.min(maxLift,Math.max(minLift,Math.round(Number(s.liftCount??minLift)||0)));
@@ -172,7 +257,55 @@ export function normaliseSpec(spec,ctx={}){
   s.amenities=[...new Set(Array.isArray(s.amenities)?s.amenities:[])].filter(id=>{
     const o=AMENITY_OPTIONS.find(a=>a.id===id);
     return o&&t.amenities.includes(id)&&(!fresh||inYear(o,year));});
+  /* style: period-gated fresh; coherence snaps windows/facade/boundary/gate/design */
+  const styles=DESIGN_STYLES.filter(x=>!fresh||inYear(x,year));
+  if(!styles.some(x=>x.id===s.styleId))s.styleId=(styles.find(x=>x.id==='concrete_tile')||styles.find(x=>x.id==='baladi')||styles[0]).id;
+  const style=DESIGN_STYLES.find(x=>x.id===s.styleId);
+  if(fresh){
+    if(!style.windows.includes(s.windows))s.windows=style.windows.find(w=>optionsForYear(WINDOWS,year).some(o=>o.id===w))||s.windows;
+    if(!style.facades.includes(s.facade))s.facade=style.facades[0];
+  }
+  const bounds=BOUNDARIES.filter(x=>(!fresh||inYear(x,year))&&(!fresh||style.boundaries.includes(x.id)||x.id==='none'));
+  if(!bounds.some(x=>x.id===s.boundary))s.boundary=bounds.find(x=>x.id===style.boundaries[0])?.id||bounds[0]?.id||'none';
+  if(!t.garden&&t.id==='office_building')s.boundary='none';
+  s.boundaryHeight=snap(BOUNDARY_HEIGHTS.map(h=>h.id),s.boundaryHeight??1.8,1.8);
+  const gates=GATE_TYPES.filter(x=>(!fresh||inYear(x,year))&&(!fresh||style.gates.includes(x.id)||['single_swing','double_swing'].includes(x.id)));
+  if(!gates.some(x=>x.id===s.gateType))s.gateType=gates[0]?.id||'single_swing';
+  s.gateMotor=!!s.gateMotor&&s.boundary!=='none'&&(!fresh||year==null||year>=1990);
+  s.gatePedestrian=s.gatePedestrian!==false&&s.boundary!=='none';
+  /* widened rows */
+  const structs=STRUCTURES.filter(x=>!fresh||inYear(x,year));
+  if(!structs.some(x=>x.id===s.structure))s.structure=structs[structs.length-1].id;
+  if(fresh&&s.floors<=3&&s.structure==='frame'&&spec?.structure==null)s.structure='brick';
+  s.ceiling=snap(CEILINGS.map(c=>c.id),s.ceiling??2.8,2.8);
+  if(!STAIRS.some(x=>x.id===s.stair&&(!x.villaOnly||t.shape==='villa')))s.stair='dogleg';
+  if(!STAIR_FINISH.some(x=>x.id===s.stairFinish))s.stairFinish='terrazzo';
+  if(!KITCHENS.some(x=>x.id===s.kitchen))s.kitchen=t.bedrooms.length?'fitted':'shell';
+  if(!HOBS.some(x=>x.id===s.hob))s.hob='gas';
+  const pipes=PIPES.filter(x=>!fresh||inYear(x,year));
+  if(!pipes.some(x=>x.id===s.pipes))s.pipes=pipes[pipes.length-1].id;
+  const wps=ROOF_WP.filter(x=>!fresh||inYear(x,year));
+  if(!wps.some(x=>x.id===s.roofWp))s.roofWp='bitumen';
+  const lrs=LIFT_ROOMS.filter(x=>!fresh||inYear(x,year));
+  if(!lrs.some(x=>x.id===s.liftRoom))s.liftRoom='roof_room';
+  /* part three outdoor + design */
+  const terraceOk=t.shape==='villa'?['none','ground','roof_private']:t.flatsPerFloor?['none','roof_private','roof_shared']:['none'];
+  if(!TERRACES.some(x=>x.id===s.terrace&&terraceOk.includes(x.id)))s.terrace='none';
+  const balconyOk=t.bedrooms.length?BALCONIES.map(b=>b.id):['none'];
+  if(!balconyOk.includes(s.balcony))s.balcony=t.flatsPerFloor?'one':'none';
+  const roofRoomOk=['detached_villa','townhouse_row','apartment_building','residential_tower','mixed_use_building'].includes(t.id);
+  if(!roofRoomOk||!ROOF_ROOMS.some(x=>x.id===s.roofRoom))s.roofRoom='none';
+  if(s.terrace==='roof_shared')s.amenities=s.amenities.filter(id=>id!=='roof_garden'); /* no double count shared roof */
+  if(s.terrace==='roof_private'&&s.roofRoom!=='none')s.terrace='none'; /* private roof counted once */
+  if(!WARDROBES.some(x=>x.id===s.wardrobes)||!t.bedrooms.length)s.wardrobes='none';
+  s.design={...d.design,...(s.design||{})};
+  const styleKeys={windowShape:'shapes',render:'renders',ironwork:'ironwork',cornice:'cornices',bands:'bands',corner:'corners'};
+  for(const [field,list] of Object.entries(DESIGN_CHOICES)){
+    const allowed=list.filter(o=>(!fresh||inYear(o,year))&&(!fresh||field==='entrance'||(style[styleKeys[field]]||[]).includes(o.id)));
+    if(!allowed.some(o=>o.id===s.design[field]))s.design[field]=(allowed[0]||list[0]).id;
+  }
   s.fitOut={...d.fitOut,...(s.fitOut||{})};
+  s.fitOut.style=s.styleId; s.fitOut.balconies=s.balcony;
   if(!SPEC_FINISH_IDS.includes(s.finishId))s.finishId=d.finishId;
   if(!CONTRACTORS.some(c=>c.id===s.contractorId))s.contractorId=d.contractorId;
   return s;
@@ -201,6 +334,15 @@ export function specRefusal(s,plotM2,dimensions){
     const alt=altFloors>=t.floors[0]?`${altFloors} floors or ${altCov}%.`:`${altCov}% coverage.`;
     return `This plot carries ${cap}; ${s.floors} floors at ${s.coverage}% is ${far.toFixed(1)}. ${alt}`;
   }
+  if(s.structure==='brick'&&s.floors>3)
+    return `Load-bearing brick carries 3 floors; ${s.floors} floors needs a concrete frame.`;
+  const fit=maxShopsFit(s,plotM2,dimensions);
+  if((s.shops||0)>fit)
+    return `${s.shops} shops at ${s.shopFrontage} m need ${s.shops*s.shopFrontage} m of frontage; this plot fits ${fit}.`;
+  if(s.roofRoom==='permitted'){
+    const roomFar=far+25/plotM2;
+    if(roomFar>cap+1e-9)return `This plot carries ${cap}; the building is ${far.toFixed(1)} and a permitted roof room makes ${roomFar.toFixed(1)}.`;
+  }
   if(geo.footprintM2>geo.buildableM2)
     return `Setbacks leave ${geo.buildableM2} m² (${geo.buildablePct}%); ${s.coverage}% is ${geo.footprintM2} m². ${geo.buildablePct}% coverage.`;
   return null;
@@ -219,18 +361,32 @@ export function specQuote(spec,plotM2,rates){
         pool=POOL_SIZES.find(p=>p.id===s.poolSize);
   const units=t.flatsPerFloor?s.flatsPerFloor*(t.id==='mixed_use_building'?Math.max(1,s.floors-1):s.floors):s.units;
   const spaces=parkingSpaces(s,builtArea,units);
-  let mult=t.typeMult*finishMult*steppedRatio(win,year)*steppedRatio(fac,year);
+  const style=DESIGN_STYLES.find(x=>x.id===s.styleId)||DESIGN_STYLES[2];
+  const struct=STRUCTURES.find(x=>x.id===s.structure),ceil=CEILINGS.find(x=>x.id===s.ceiling);
+  let mult=t.typeMult*finishMult*steppedRatio(win,year)*steppedRatio(fac,year)*style.mult*(struct?.mult||1)*(ceil?.mult||1);
   if(s.armouredDoor)mult*=1.005; if(s.pitchedRoof)mult*=1.02;
   const structureNative=perM2Base*builtArea*mult;
   const water=rates?.waterTable??waterTableDistrict(rates?.district||rates?.city);
   let ratio=park.perSpace?park.perSpace*spaces:(park.ratio||0);
   if(park.id.startsWith('basement')&&water)ratio*=1.3;
   ratio+=gard.ratio;
+  const bound=BOUNDARIES.find(x=>x.id===s.boundary),bHeight=BOUNDARY_HEIGHTS.find(h=>h.id===s.boundaryHeight),gate=GATE_TYPES.find(x=>x.id===s.gateType);
+  ratio+=(bound?.ratio||0)*(bHeight?.mult||1)+(gate?.ratio||0)+(s.gateMotor?0.008:0)+(s.gatePedestrian?0.001:0);
+  const trade=SHOP_TRADES.find(x=>x.id===s.shopTrade);
+  if(s.shops)ratio+=trade.fitRatio*s.shops;
+  for(const list of [STAIRS,STAIR_FINISH,KITCHENS,HOBS,PIPES,ROOF_WP]){const o=list.find(x=>x.id===s[list===STAIRS?'stair':list===STAIR_FINISH?'stairFinish':list===KITCHENS?'kitchen':list===HOBS?'hob':list===PIPES?'pipes':'roofWp']);ratio+=o?.ratio||0;}
+  if(s.liftCount)ratio+=(LIFT_ROOMS.find(x=>x.id===s.liftRoom)?.ratio||0);
+  const terrace=TERRACES.find(x=>x.id===s.terrace),balcony=BALCONIES.find(x=>x.id===s.balcony),
+        roofRoom=ROOF_ROOMS.find(x=>x.id===s.roofRoom),wardrobe=WARDROBES.find(x=>x.id===s.wardrobes);
+  ratio+=(terrace?.ratio||0)+(balcony?.ratio||0)+(roofRoom?.ratio||0)+(wardrobe?.ratio||0);
+  if(t.bedrooms.length&&s.bathrooms>1)ratio+=0.008*(s.bathrooms-1);
+  let designBurglary=1,privacy=(bound?.privacy||0)+(bHeight?.privacy||0);
+  for(const [field,list] of Object.entries(DESIGN_CHOICES)){const o=list.find(x=>x.id===s.design[field]);ratio+=o?.ratio||0;if(o?.burglary)designBurglary*=o.burglary;privacy+=o?.privacy||0;}
   let extrasNative=structureNative*ratio;
   extrasNative+=perM2Base*liftM2Equivalent(s);
   if(pool.m2)extrasNative+=perM2Base*pool.m2;
   if(s.lobby)extrasNative+=structureNative*0.02;
-  let upkeepRatio=gard.upkeep||0,amenityValue=1,burglaryMult=s.armouredDoor?0.7:1;
+  let upkeepRatio=(gard.upkeep||0)+(bound?.upkeep||0)+(terrace?.upkeep||0),amenityValue=(style.value||1)*(ceil?.value||1),burglaryMult=(s.armouredDoor?0.7:1)*(bound?.burglary||1)*(gate?.burglary||1)*designBurglary;
   for(const o of SERVICE_OPTIONS)if(s.services[o.field]===o.value)extrasNative+=structureNative*steppedRatio(o,year);
   for(const id of s.amenities){const o=AMENITY_OPTIONS.find(a=>a.id===id);
     extrasNative+=structureNative*(o.ratio||0)+perM2Base*(o.m2||0);
@@ -246,8 +402,21 @@ export function specQuote(spec,plotM2,rates){
   if(fac.rent){rentMult*=fac.rent;valueMult*=fac.rent;}
   if(gard.shade)valueMult*=1.01;
   for(const o of SERVICE_OPTIONS)if(s.services[o.field]===o.value&&o.rent){rentMult*=o.rent;valueMult*=o.rent;}
+  for(const o of [terrace,balcony,roofRoom,wardrobe])if(o?.rent){rentMult*=o.rent;valueMult*=o.rent;}
+  if(t.bedrooms.length&&s.bathrooms>1){rentMult*=1+0.02*(s.bathrooms-1);valueMult*=1+0.01*(s.bathrooms-1);}
+  if(bound?.value)valueMult*=bound.value; if(gate?.value)valueMult*=gate.value;
+  for(const [field,list] of Object.entries(DESIGN_CHOICES)){const o=list.find(x=>x.id===s.design[field]);if(o?.value)valueMult*=o.value;}
+  const standing=districtStanding(rates?.district||rates?.city,year);
+  const flatStandingFactor=Math.pow(standing.index,0.5);
+  const noisePenalty=standing.index>1.3?1-(standing.index-1.3)*0.2:1;
+  rentMult*=flatStandingFactor*noisePenalty; valueMult*=flatStandingFactor;
+  const shopAreaM2=(s.shops||0)*s.shopFrontage*s.shopDepth;
+  const shopRentMonthlyNative=s.shops?Math.round(perM2Base*0.006*shopAreaM2*trade.rentMult*Math.pow(standing.index,1.4)):0;
+  const shopSaleProceedsNative=shopRentMonthlyNative*120;
+  const shopFloorPenalty=s.shops&&t.flatsPerFloor?0.10/Math.max(1,s.floors-1):0;
+  if(shopFloorPenalty){rentMult*=1-shopFloorPenalty;valueMult*=1-shopFloorPenalty/2;}
   const canLive=t.livable!==false&&!!finish.canLive;
-  const serviceMonthlyNative=Math.round(structureNative*upkeepRatio/12+(s.doorman?perM2Base*0.35:0)
+  const serviceMonthlyNative=Math.round(structureNative*upkeepRatio/12+(s.shops?perM2Base*0.35*s.shops:0)+(s.doorman?perM2Base*0.35:0)
     +(t.resortCharge?perM2Base*builtArea*0.01/12:0));
   const unitWords=t.flatsPerFloor?`${units} flats`:units===1?'one household':`${units} units`;
   return{spec:s,type:t,finish,contractor:con,plotM2,footprintM2,builtArea,gardenM2,units,far:+far.toFixed(2),farCap:farCap(t.id,year),
@@ -256,10 +425,16 @@ export function specQuote(spec,plotM2,rates){
     refusal:specRefusal(s,plotM2,rates?.dimensions),rooms:t.rooms,
     ratePerM2:Math.round(convert(builtArea?totalNative/builtArea:0)),ratePerM2Native:Math.round(builtArea?totalNative/builtArea:0),
     finishMult,total,upfront,months,monthly:Math.ceil((total-upfront)/months),canLive,rentMult,valueMult,quality:con.quality,
-    burglaryMult,liftBreakdown:(LIFT_MAKES.find(m=>m.id===s.liftMake)?.breakdown||1),
+    burglaryMult,privacy,districtStanding:standing,standingLabel:standing.label,flatStandingFactor,noisePenalty,
+    shopAreaM2,shopRentMonthly:Math.round(convert(s.shopTenure==='rent'?shopRentMonthlyNative:0)),shopRentMonthlyNative:s.shopTenure==='rent'?shopRentMonthlyNative:0,
+    shopSaleProceeds:Math.round(convert(s.shopTenure==='sell'?shopSaleProceedsNative:0)),shopSaleProceedsNative:s.shopTenure==='sell'?shopSaleProceedsNative:0,
+    shopFloorPenalty,maxShops:maxShopsFit(s,plotM2,rates?.dimensions),
+    fineRisk:roofRoom?.fineRisk||0,leakRisk:PIPES.find(x=>x.id===s.pipes)?.leakRisk||0,
+    outdoorM2:(s.terrace!=='none'?Math.round(footprintM2*0.25):0)+(s.roofRoom!=='none'?25:0),
+    liftBreakdown:(LIFT_MAKES.find(m=>m.id===s.liftMake)?.breakdown||1),
     serviceMonthly:Math.round(convert(serviceMonthlyNative)),serviceMonthlyNative,
     resortAnnualChargeNative:t.resortCharge?Math.round(perM2Base*builtArea*0.01):0,
-    totalLine:`${builtArea} m² in ${unitWords} on ${plotM2} m² of land, ${gardenM2} m² garden (${geo.usableGardenM2} m² usable), ratio ${far.toFixed(1)}, ${spaces} parking, service ${Math.round(convert(serviceMonthlyNative))}/month, ${months} months`};
+    totalLine:`${builtArea} m² in ${unitWords} on ${plotM2} m² of land, ${gardenM2} m² garden (${geo.usableGardenM2} m² usable), ratio ${far.toFixed(1)}, ${spaces} parking, service ${Math.round(convert(serviceMonthlyNative))}/month${s.shops?`, ${s.shops} shops ${s.shopTenure==='rent'?Math.round(convert(shopRentMonthlyNative))+'/month rent':Math.round(convert(shopSaleProceedsNative))+' sold'}`:''}, ${standing.label} district (modelled), ${months} months`};
 }
 export const LOCK_PROGRESS_PCT=25;
 export function lockedFields(p){return Number(p)>LOCK_PROGRESS_PCT?['floors','coverage']:[];}
