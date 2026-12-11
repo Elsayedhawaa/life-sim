@@ -254,3 +254,9 @@ import { bedroomOptions, buildingStaffWageNative, LOBBY_SIZES, LOBBY_FINISHES } 
   assert.ok(views.includes("q.refusal&&!inProgress?'':"),'refused spec has no break-ground button');
 }
 console.log('plot spec six faults ok');
+{ // step zero: painted villa art behind a flag, SVG fallback otherwise
+  const views=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8');
+  assert.ok(views.includes('PLOT_SPEC_PAINTED_ART')&&views.includes('egy_standalone')&&views.includes('svg-fallback'));
+  assert.ok(fs.existsSync(new URL('../assets/homes/egy-standalone.jpg',import.meta.url)));
+}
+console.log('plot spec painted art flag ok');

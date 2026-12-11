@@ -5009,6 +5009,20 @@ function renderCompoundsSubtabHtml(S, uiState) {
 
 /* v531 — the spec screen for a custom build, one screen before ground is broken (or on a build already under way). Every
    figure is landBuildQuote, the same call the ledger and the settlement use. */
+/* Step zero, behind a flag: painted art the game already ships, chosen from the
+   type and style on the spec record. Only the standalone villa has an asset
+   mapped; every other type, and any style with no asset, keeps the drawn SVG.
+   Switch off with uiState.plotSpecPaintedArt = false, no revert needed. */
+export const PLOT_SPEC_PAINTED_ART = true;
+const PLOT_SPEC_ART_STYLE = { detached_villa: { neo_islamic: 'egy_mashrabiya_house' } };
+function plotSpecArtHtml(S, uiState, spec, t) {
+  const painted = PLOT_SPEC_PAINTED_ART && uiState.plotSpecPaintedArt !== false && S.country === 'egy'
+    ? (PLOT_SPEC_ART_STYLE[spec.typeId] || {})[spec.styleId] || (spec.typeId === 'detached_villa' ? 'egy_standalone' : null)
+    : null;
+  return painted
+    ? renderHomeTypeArt(t.shape, S.country, 96, painted)
+    : renderHomeTypeArt(t.shape, 'svg-fallback', 96, null);
+}
 function landSpecScreenHtml(S, uiState, lnd) {
   const ls = uiState.landSpec; if (!ls || ls.lid !== lnd.id) return '';
   const zoning = lnd.zoning || (LAND_PLOTS.find(x => x.id === lnd.catalogId) || {}).zoning || null;
@@ -5022,7 +5036,10 @@ function landSpecScreenHtml(S, uiState, lnd) {
   const refused = inProgress ? [] : SPEC_TYPES.filter(x => !offered.includes(x));
   const range0=n=>Array.from({length:n+1},(_,i)=>i); const boolRow = (title, field, on) => row(title, chip(field, '1', 'Yes', on) + chip(field, '0', 'No', !on));
   return `<div class="card" style="margin:8px 0;border:1px solid var(--line-soft)" data-panel="land-spec">
+    <div style="display:flex;gap:10px;align-items:flex-start">${plotSpecArtHtml(S, uiState, spec, t)}<div style="min-width:0">
     <strong>${inProgress ? 'Set the spec of this build' : 'Choose the spec before ground is broken'}</strong>
+    ${q.refusal?`<p style="margin:6px 0"><strong>${esc(q.refusal)}</strong></p>`:`<p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${esc(q.totalLine)}.</p>`}
+    </div></div>
     ${locked.length ? `<p class="muted" style="margin:3px 0">Floors and plot coverage are locked: the structure is already up.</p>` : ''}
     ${row('Building type', offered.map(x => chip('typeId', x.id, x.label, spec.typeId === x.id)).join(''))}
     ${refused.length ? `<div style="margin:10px 0;padding:8px 10px;border:1px solid var(--line-soft)"><div class="muted" style="font-size:.8rem">Not on this plot</div>${refused.map(x => `<p class="muted" style="margin:2px 0">${esc(zoningRefusal(x.id, zoning))}</p>`).join('')}</div>` : ''}
@@ -5063,7 +5080,6 @@ function landSpecScreenHtml(S, uiState, lnd) {
       .map(o=>chip('amenity',o.id,o.label,spec.amenities.includes(o.id))).join('')):''}
     <p class="muted" style="margin:2px 0">Footprint ${q.footprintM2} m² · ratio ${q.far} / ${q.farCap} · garden ${q.gardenM2} m² · usable ${q.usableGardenM2} m² · plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (derived)':''} · buildable ${q.geometry.buildableM2} m² · parking ${q.parkingSpaces} · service ${q.refusal?'—':f(q.serviceMonthly)+' a month each'}</p>
     <p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>
-    ${q.refusal?`<p style="margin:6px 0"><strong>${esc(q.refusal)}</strong></p>`:`<p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${esc(q.totalLine)}.</p>`}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
       ${q.refusal&&!inProgress?'':inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}
       <button type="button" class="btn" data-action="land-spec-cancel">Cancel</button>
