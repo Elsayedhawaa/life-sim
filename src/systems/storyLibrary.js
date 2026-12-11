@@ -783,13 +783,31 @@ export function collectExtendedLifeScenes(S, addOnce) {
       return {
         key: 'st_first_grandchild', category: 'milestone', speakerId: partneredChild.id,
         title: 'A New Generation in Your Arms',
-        text: `${parents} ${partner ? 'have' : 'has'} a newborn, ${baby.firstName}. You are a grandparent now, and ${partneredChild.firstName} is short on sleep and money at the same time.`,
+        /* v9xx - THE NEWBORN LINE SAYS ONLY WHAT THE RECORD SAYS. It read "and <child> is short on sleep and money at the same time", which
+           nothing checked: a child with money reads as short of it. The money half is gone rather than guessed at, and the sleep half with
+           it, because neither is a fact the record holds. */
+        text: `${parents} ${partner ? 'have' : 'has'} a newborn, ${baby.firstName}. You are a grandparent now.`,
         choices: [
-          { label: 'Give money toward the baby’s first months', available: () => S.money.cash > 0,
-            effect: (st) => { const gift = Math.min(Math.max(0, Math.floor(st.money.cash * 0.05)), eraLocalCost(cObj.monthlyBasket2026.rentStandard, st.country, st.year));
-              if (gift > 0) walletMove(st, -gift, `Newborn grandchild gift (${baby.firstName})`, 'family');
-              rememberDeed(st, partneredChild, 'helped_money', 'Helped with the new baby’s costs.', { affection: 10, trust: 8 });
-              recordJournal(st, `You gave ${formatMoney(gift, st.country)} toward your grandchild ${baby.firstName}’s first months.`, 'milestone'); } },
+          /* v9xx - THE PRICE IS ON THE BUTTON, AND A GIFT OF NOTHING IS NOT A GIFT. The button read "Give money toward the baby's first
+             months" with no figure, so he pressed a money button without seeing the price; the amount is five per cent of his cash capped at
+             one month's standard rent, and it is computed by ONE function here that the label and the effect both call, so the figure he
+             reads and the money that leaves cannot differ. When that function returns zero (his cash is too small for five per cent to
+             round up to anything) the choice is not offered at all: it used to take nothing, record the deed "helped with the new baby's
+             costs" and write a journal line saying he gave 0, which is a line about something that did not happen. */
+          ...(() => {
+            const giftQuote = (st) => Math.min(Math.max(0, Math.floor((Number(st && st.money && st.money.cash) || 0) * 0.05)), eraLocalCost(cObj.monthlyBasket2026.rentStandard, (st && st.country) || S.country, (st && st.year) || S.year));
+            const price = giftQuote(S);
+            if (!(price > 0)) return [];
+            return [{
+              label: `Give money toward the baby’s first months (${formatMoney(price, S.country)})`,
+              available: () => giftQuote(S) > 0,
+              effect: (st) => { const gift = giftQuote(st);
+                if (!(gift > 0)) return;
+                walletMove(st, -gift, `Newborn grandchild gift (${baby.firstName})`, 'family');
+                rememberDeed(st, partneredChild, 'helped_money', 'Helped with the new baby’s costs.', { affection: 10, trust: 8 });
+                recordJournal(st, `You gave ${formatMoney(gift, st.country)} toward your grandchild ${baby.firstName}’s first months.`, 'milestone'); }
+            }];
+          })(),
           { label: 'Visit, hold the baby, and help in person instead',
             effect: (st) => { rememberDeed(st, partneredChild, 'visited', 'Came to help with the newborn.', { affection: 8, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 20);
