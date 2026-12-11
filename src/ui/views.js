@@ -171,8 +171,8 @@ import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, syncEmployerBenefits, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
-import { permitRenewalQuote, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor } from '../systems/visaMigrationEngine.js';
-import { buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
+import { permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor } from '../systems/visaMigrationEngine.js';
+import { medicalPeriodLabel, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome, LIFE_CHAPTERS } from '../systems/storyLibrary.js';
@@ -7441,14 +7441,24 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px">
         <button class="btn btn-sm" data-action="visit-hospital" data-sector="public" ${S.medical.lastCheckupPeriod===S.year*12+S.month?'disabled':''}>Public Hospital (${esc(hospitals.find(h => h.sector === 'public')?.name || 'General')})</button>
         <button class="btn btn-primary btn-sm" data-action="visit-hospital" data-sector="private" ${S.medical.lastCheckupPeriod===S.year*12+S.month?'disabled':''}>Private Specialist (${esc(hospitals.find(h => h.sector === 'private')?.name || 'Specialist')})</button>
+        ${S.medical.lastCheckupPeriod===S.year*12+S.month?lockReason('Checkup already done this month','The next one opens next month'):''}
       </div>
 
+      ${(S.medical.pendingResults||[]).map(r=>`<div class="muted ui-note-xs ui-mb-2">Awaiting result: <strong>${esc(r.label)}</strong>, sample taken ${esc(medicalPeriodLabel(r.takenPeriod))}, result expected <strong>${esc(medicalPeriodLabel(r.duePeriod))}</strong>. Nothing to do until it lands; booking it again would only pay twice.</div>`).join('')}
       <p>Checkups · Screenings · Prescriptions <span title="Estimated effects, not medical advice." aria-label="Information">ⓘ</span></p><details><summary>Diagnostic Lab Screenings (${V1_MED_TESTS.length} Tests) & Pharmacy (${V1_MED_MEDICATIONS.length} Meds):</summary>
       <div class="ui-cluster">
         ${[...(V1_MED_TESTS||[]).map(x=>({...x,kind:'test'})),...(V1_MED_MEDICATIONS||[]).filter(m=>(S.medical.conditions||[]).some(c=>(m.treats||[]).includes(c.id))).map(x=>({...x,kind:'med'}))].map(x=>{
           const fee=S.player.age<18?0:Math.max(x.kind==='test'?8:5,Math.round(convertCurrency(((x.kind==='test'?x.costEGP:x.monthlyEGP)||450)/50,'usa',S.country,S.year)));
           const used=S.medical.servicePeriods?.[`${x.kind}_${x.id}`]===S.year*12+S.month;
-          const reason=used?'Completed this month':S.money.cash<fee?'Not enough cash':'';
+          const pending=x.kind==='test'?(S.medical.pendingResults||[]).find(r=>r.id===x.id):null;
+          /* The button carries the engine's own gate, in plain words, so a
+             locked screening says why instead of taking the press and
+             refusing it: sex-specific tests, age floors, a result still
+             with the lab, then this month's repeat, then cash. */
+          const reason=(x.forGender&&S.player.gender!==x.forGender)?(x.forGender==='f'?'For women, does not apply to you':'For men, does not apply to you')
+            :(x.minAge&&S.player.age<x.minAge)?`Starts at age ${x.minAge}, you are ${S.player.age}`
+            :pending?`Result pending, expected ${medicalPeriodLabel(pending.duePeriod)}`
+            :used?'Completed this month':S.money.cash<fee?'Not enough cash':'';
           /* A zero fee here is the under-18 rule (the engine charges a
              minor nothing for a test or a prescription), not insurance
              cover, so the button says which one it is. */
@@ -7603,7 +7613,7 @@ export function renderWorldTabHtml(S, uiState = {}) {
         <h2>${icon('passport', 18)} ${S.year >= 2008 ? 'Your passport and visas' : 'Your passport and visas'}</h2>
         ${S.legal.travelBanInCountry ? `<span class="hud-pill text-bad">TRAVEL BAN (${esc(getCountry(S.legal.travelBanInCountry).name)})</span>` : `<span class="hud-pill">${validBooklets} valid booklet${validBooklets === 1 ? '' : 's'}</span>`}
       </div>
-      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(countryNameInSentence(S.country))}</strong><br>Citizenship: ${esc(S.legal.citizenships.map(c=>countryNameInSentence(c)).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}<br>${esc(S.legal.residency.permitName||'')}${S.legal.residency.expiresYear?` · expires ${S.legal.residency.expiresMonth||12}/${S.legal.residency.expiresYear}`:''}<br>Moving does not grant a new nationality or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid tuition is not refunded.</strong>':''}</div>
+      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(countryNameInSentence(S.country))}</strong><br>Citizenship: ${esc(S.legal.citizenships.map(c=>countryNameInSentence(c)).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}<br>${esc(S.legal.residency.permitName||'')}${S.legal.residency.expiresYear?` · expires ${esc(monthNameOf(S.legal.residency.expiresMonth||12))} ${S.legal.residency.expiresYear}`:''}${(()=>{const r=S.legal.residency;if(!r.expiresYear||!['work_visa','student_visa','gulf_iqama','golden_visa'].includes(r.kind))return '';const monthsLeft=(r.expiresYear*12+(r.expiresMonth||12))-(S.year*12+S.month);if(monthsLeft>2){const opens=r.expiresYear*12+(r.expiresMonth||12)-2;return `<br>Renewal opens ${esc(monthNameOf(((opens-1)%12)+1))} ${Math.floor((opens-1)/12)}, two months before expiry. Renewing earlier is not possible; letting it lapse puts you in the 60-day grace period.`;}const q=permitRenewalQuote(S);return q.ok?`<br><strong>Renewal is open now</strong>: ${esc(formatMoney(q.fee,S.country))} for ${q.years} more year${q.years===1?'':'s'}. If it lapses unrenewed you fall into the 60-day grace period.`:`<br>This permit is at its expiry. If it lapses unrenewed you fall into the 60-day grace period.`;})()}${activeEntryBans(S).map(b=>`<br><strong>Entry ban, ${esc(countryNameInSentence(b.country))}:</strong> no re-entry until ${b.untilYear}${b.reason?` (${esc(b.reason)})`:''}. Visa desks for ${esc(countryNameInSentence(b.country))} will refuse you until then.`).join('')}<br>Moving does not grant a new nationality or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid tuition is not refunded.</strong>':''}</div>
       ${renderPassportDocumentHtml(S)}
       <div class="ui-cluster ui-cluster-loose">
         ${(S.player?.age ?? 0) < 18 ? '<span class="muted">Your parents handle your passport until you are 18.</span>' : '<button class="btn btn-navy btn-sm" data-action="renew-passport">Renew ' + (S.year >= 2008 ? 'Biometric ' : '') + 'Passport</button>'}
@@ -7638,6 +7648,7 @@ export function renderWorldTabHtml(S, uiState = {}) {
           const sponsorAsk = sponsorNd.needed ? sponsorLetterAsk(vs) : null;
           const reqBank = tripF.total;
           const activeFoil = (S.legal.touristVisas || []).find(tv => tv.id === vs.id && tv.expiresYear > S.year);
+          const banHere = activeEntryBans(S).find(b => vs.covers.includes(b.country));
           const exemptByPass = S.legal.citizenships.some(c => vs.covers.includes(c) || (S.legal.passports||[]).some(p=>p.country===c&&p.expiresYear>S.year&&['uae', 'deu', 'fra', 'ita', 'nld', 'gbr', 'usa', 'can', 'aus', 'jpn', 'sgp'].includes(c)));
           return `
 ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. Fee, solvency floor, validity and rule code are the
@@ -7647,13 +7658,14 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
               title: eraV.label,
               facts: `${eraV.validYears}-Yr · ${esc(eraV.ruleCode)} · a return ticket and ${tripF.days} days at the destination's daily rate${sponsorAsk ? ' · needs a sponsor letter' : ''}`,
               figs: [['EMBASSY FEE', esc(formatMoney(fee, S.country))], ['TRIP FUNDS', esc(formatMoney(reqBank, S.country, true))], ['VALIDITY', `${eraV.validYears} yr`]],
-              held: !!(activeFoil || (exemptByPass && passOk)),
+              held: !banHere && !!(activeFoil || (exemptByPass && passOk)),
               heldText: exemptByPass ? 'VISA-FREE' : 'STAMPED',
-              chip: activeFoil ? ['#2F6B4F', `STAMPED → ${activeFoil.expiresYear}`] : !passOk ? ['#B03A2E', 'PASSPORT EXPIRED'] : exemptByPass ? ['#2F6B4F', 'VISA-FREE'] : S.money.cash < fee ? ['#8A5A00', 'NEED CASH'] : ['#2F6B4F', 'OPEN'],
-              btn: `<button class="btn btn-sm ${(activeFoil || exemptByPass) ? '' : 'btn-primary'}" data-action="apply-tourist-visa" data-id="${vs.id}" ${(activeFoil || exemptByPass || !passOk || S.money.cash < fee) ? 'disabled' : ''}>
-                ${exemptByPass ? '✓ Visa-Free Passport' : activeFoil ? `✓ Stamped (→ ${activeFoil.expiresYear})` : (S.year >= 2008 ? 'Submit Biometrics' : 'Apply at the consulate')}
+              chip: banHere ? ['#B03A2E', `ENTRY BAN → ${banHere.untilYear}`] : activeFoil ? ['#2F6B4F', `STAMPED → ${activeFoil.expiresYear}`] : !passOk ? ['#B03A2E', 'PASSPORT EXPIRED'] : exemptByPass ? ['#2F6B4F', 'VISA-FREE'] : S.money.cash < fee ? ['#8A5A00', 'NEED CASH'] : ['#2F6B4F', 'OPEN'],
+              btn: `<button class="btn btn-sm ${(activeFoil || exemptByPass) ? '' : 'btn-primary'}" data-action="apply-tourist-visa" data-id="${vs.id}" ${(banHere || activeFoil || exemptByPass || !passOk || S.money.cash < fee) ? 'disabled' : ''}>
+                ${banHere ? `Entry ban until ${banHere.untilYear}` : exemptByPass ? '✓ Visa-Free Passport' : activeFoil ? `✓ Stamped (→ ${activeFoil.expiresYear})` : (S.year >= 2008 ? 'Submit Biometrics' : 'Apply at the consulate')}
               </button>
-              ${(!activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}
+              ${banHere ? lockReason(`Entry ban, ${countryNameInSentence(banHere.country)} will not admit you until ${banHere.untilYear}`, banHere.reason ? `On the record: ${banHere.reason}` : 'Apply again once the ban ends') : ''}
+              ${(!banHere && !activeFoil && !exemptByPass && S.money.cash < fee) ? lockReason('Not enough cash for the embassy fee', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : ''}
               ${sponsorAsk ? `<div class="muted ui-mt-1">The desk wants ${esc(sponsorAsk)}.</div>` : ''}
               ${sponsorNd.route && !sponsorNd.needed ? `<div class="muted ui-mt-1">You hold enough to pay for this trip yourself, so the desk does not ask for a sponsor.</div>` : ''}
               ${sponsorAsk ? (() => {

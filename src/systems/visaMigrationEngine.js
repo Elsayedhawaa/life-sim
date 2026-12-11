@@ -396,7 +396,11 @@ function buildDeportationScene(S) {
     st.player.vitals.happiness = clamp(st.player.vitals.happiness - 12);
     if (banned) {
       st.legal.entryBans ??= {};
-      st.legal.entryBans[snap.country] = st.year + 5; // enforcement lands with the legal-status routes task
+      st.legal.entryBans[snap.country] = st.year + 5;
+      /* The reason is part of the record, so the passport desk can say why
+         the ban exists instead of printing a bare year. */
+      st.legal.entryBanReasons ??= {};
+      st.legal.entryBanReasons[snap.country] = 'deportation after a failed appeal';
     }
     executeCountryRelocation(st, snap.homeCountry, { kind: 'citizen' }, true, { reason });
   };
@@ -1082,6 +1086,16 @@ function evaluateReturnHomeGreeting(S) {
   }
 }
 
+
+/* Active entry bans from the record, for the passport desk and for any
+   desk that would otherwise sell a visa into a banned country. */
+export function activeEntryBans(S) {
+  return Object.entries(S.legal?.entryBans || {})
+    .filter(([, untilYear]) => untilYear > S.year)
+    .map(([country, untilYear]) => ({ country, untilYear, reason: S.legal?.entryBanReasons?.[country] || null }))
+    .sort((a, b) => a.untilYear - b.untilYear);
+}
+
 export function permitRenewalQuote(S){
  const r=S.legal.residency,kind=r.kind;
  if(r.country&&r.country!==S.country)return{ok:false,msg:'Your permit record is for another country.'};
@@ -1443,6 +1457,10 @@ export function applyConsularTouristVisa(S, visaId) {
     return { ok: false, msg: `Refused (${era.ruleCode}): Criminal record inadmissibility.` };
   }
 
+  const ban = activeEntryBans(S).find(b => spec.covers.includes(b.country));
+  if (ban) {
+    return { ok: false, msg: `Entry ban: ${getCountry(ban.country).name} will not admit you until ${ban.untilYear}${ban.reason ? ` (${ban.reason})` : ''}. No fee taken.` };
+  }
   const existing = S.legal.touristVisas.find(tv => tv.id === spec.id && tv.expiresYear > S.year);
   if (existing) {
     return { ok: false, msg: `Already stamped in passport (valid until ${existing.expiresYear}).` };
