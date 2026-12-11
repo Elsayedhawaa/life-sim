@@ -105,6 +105,30 @@ export function visitHospitalCheckup(S, sector = 'public') {
   return { ok: true, msg: curedLabel ? `Cured ${curedLabel}!` : `Checkup completed at ${hosp.name}.` };
 }
 
+
+/* A lab result is a record with a due month, not an instant answer: the
+   catalogue's waitMonths says how long the lab takes (0 = read on the spot,
+   like blood pressure). The Medical tab reads S.medical.pendingResults, and
+   the month tick delivers what is due, so the desk and the journal agree. */
+export function medicalPeriodLabel(period) {
+  const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${names[(((period - 1) % 12) + 12) % 12]} ${Math.floor((period - 1) / 12)}`;
+}
+export function deliverPendingMedicalResults(S) {
+  const pending = S.medical?.pendingResults || [];
+  if (!pending.length) return 0;
+  const period = S.year * 12 + S.month;
+  const due = pending.filter(r => r.duePeriod <= period);
+  if (!due.length) return 0;
+  S.medical.pendingResults = pending.filter(r => r.duePeriod > period);
+  for (const r of due) {
+    const still = (S.medical.conditions || []).filter(c => (r.matchIds || []).includes(c.id));
+    for (const c of still) c.lastScreenedPeriod = period;
+    recordJournal(S, `${r.label} result is back. ${still.length ? `Matching recorded conditions reviewed: ${still.map(c => c.label || c.id).join(', ')}.` : 'No matching recorded condition.'} Screening alone does not treat disease.`, 'health');
+  }
+  return due.length;
+}
+
 export function runDiagnosticTestOrMed(S, kind, id) {
   if(!['test','med'].includes(kind))return {ok:false,msg:'Medical action unavailable.'};
   const item=(kind==='test'?V1_MED_TESTS:V1_MED_MEDICATIONS).find(x=>x.id===id);
@@ -114,6 +138,8 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   const period=S.year*12+S.month;
   const history=S.medical.servicePeriods||{};
   const key=`${kind}_${id}`;
+  const pendingResult=kind==='test'?(S.medical.pendingResults||[]).find(r=>r.id===id):null;
+  if(pendingResult)return {ok:false,msg:`${item.label} result is still pending, expected ${medicalPeriodLabel(pendingResult.duePeriod)}.`};
   if(history[key]===period)return {ok:false,msg:'Already completed this month.'};
   const matches=S.medical.conditions.filter(c=>(kind==='test'?item.detects:item.treats||[]).includes(c.id));
   if(kind==='med'&&!matches.length)return {ok:false,msg:'No matching active condition for this prescription.'};
@@ -121,6 +147,12 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   if(S.money.cash<cost)return {ok:false,msg:`Need ${formatMoney(cost,S.country)} for ${item.label}.`};
   if(cost>0)walletMove(S,-cost,`${kind==='test'?'Diagnostic screening':'Prescription course'}: ${item.label}`,'medical');
   S.medical.servicePeriods={...history,[key]:period};
+  if(kind==='test'&&(item.waitMonths||0)>0){
+    const duePeriod=period+item.waitMonths;
+    S.medical.pendingResults=[...(S.medical.pendingResults||[]),{id,label:item.label,takenPeriod:period,duePeriod,matchIds:matches.map(c=>c.id)}];
+    recordJournal(S,`Sample taken for ${item.label}. The lab result is expected in ${medicalPeriodLabel(duePeriod)}.`,'health');
+    return {ok:true,msg:`Sample taken, result expected ${medicalPeriodLabel(duePeriod)}.`};
+  }
   if(kind==='test'){
     for(const c of matches)c.lastScreenedPeriod=period;
     recordJournal(S,`Completed ${item.label} screening. ${matches.length?'Matching recorded conditions reviewed.':'No matching recorded condition.'} Screening alone does not treat disease.`,'health');
@@ -133,6 +165,7 @@ export function runDiagnosticTestOrMed(S, kind, id) {
 }
 
 export function tickHealthAndMortalityYearly(S) {
+  deliverPendingMedicalResults(S);
   const age = S.player.age;
   const cObj = getCountry(S.country);
 

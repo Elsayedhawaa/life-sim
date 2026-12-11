@@ -58,7 +58,7 @@ import {
 import { tickVisaAndLegalMonthly } from '../systems/visaMigrationEngine.js';
 import { tickCareerActionsMonthly } from '../systems/careerActions.js';
 import { tickMarriageAndFamilyMonthly,restoreDivorceDecision } from '../systems/marriageFamilyEngine.js';
-import { tickHealthAndMortalityYearly, pickCuratedLifeScene,restoreCuratedLifeScene } from '../systems/healthDirectorEngine.js';
+import { tickHealthAndMortalityYearly, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene } from '../systems/healthDirectorEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
@@ -742,6 +742,7 @@ export function advanceSingleTurn(S) {
       tickCareerMarketMonth(S); /* v2.15 W2 — headhunters, rivals, pension growth */
       tickCareerActionsMonthly(S); // v2.8 §3: review, warnings, licence lapse, notice
       tickVisaAndLegalMonthly(S);
+      deliverPendingMedicalResults(S); /* lab results due this month land in the journal */
       offerJobRecordRepair(S); /* old placeholder job record: the player decides, nothing is rewritten for them */
       tickFamilyFortuneMonthly(S); /* v2.21 — seeds the fortune the first time, releases the trust at 18/21/25 */
       settleHouseholdMonth(S);
