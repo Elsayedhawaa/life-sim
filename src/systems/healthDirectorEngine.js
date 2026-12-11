@@ -11,7 +11,7 @@ import { completedGoalCount } from './goalFacts.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
 import { estateSettlement } from './estateShares.js';
-import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy } from '../core/schema.js';
+import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy, MONTH_NAMES, nextId } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { scalePropertyValue } from './propertyValue.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
@@ -129,6 +129,126 @@ export function deliverPendingMedicalResults(S) {
   return due.length;
 }
 
+/* ============================================================================
+   PRESCRIPTIONS ARE RECORDS, AND A LAPSE IS A RECORDED STATE.
+   A filled course is one month (monthlyEGP, same-month repeat refused, no
+   automatic refill), so the record says so: issuedPeriod, expiryPeriod (the
+   first month the course no longer covers), condition ids and labels as
+   issued, prescriber only where a record actually carries one (none is
+   invented), and status active -> lapsed. The lapse transition is written
+   once, by syncPrescriptionLapses on the turn the clock crosses expiry, and
+   only that transition writes the journal line — no record, no claim.
+   A condition the fill itself flipped to managed carries
+   managedByPrescriptionId; the lapse un-manages exactly those, and only
+   when no other active prescription still covers the condition. A condition
+   managed some other way (specialist course, parents handling a minor's
+   care) is never un-managed by a prescription running out.
+   Older saves hold only servicePeriods (med_<id> -> last fill period) and
+   condition.lastPrescriptionPeriod. Those backfill into records marked
+   backfilled: already-expired ones arrive lapsed with no journal line (the
+   lapse happened before this record existed, so claiming it now would date
+   it wrong) and no provenance guess (who made the condition managed is not
+   in the old save, so the backfill does not touch it). The Medical desk
+   still shows the lapsed record and offers the refill.
+   ========================================================================== */
+const rxPeriodOf = (S) => S.year * 12 + S.month;
+const rxPeriodLabel = (period) => {
+  const p = Number(period);
+  if (!Number.isFinite(p) || p <= 0) return '';
+  const year = Math.floor((p - 1) / 12);
+  return `${MONTH_NAMES[p - year * 12 - 1] || ''} ${year}`.trim();
+};
+const rxPrescriberName = (raw) => {
+  if (typeof raw === 'string' && raw.trim()) return raw.trim();
+  if (raw && typeof raw.name === 'string' && raw.name.trim()) return raw.name.trim();
+  return null;
+};
+
+export function ensurePrescriptionRecords(S) {
+  if (!S.medical) S.medical = { conditions: [], fertilityScore: 82, healthInsurance: false };
+  if (!Array.isArray(S.medical.prescriptions)) S.medical.prescriptions = [];
+  const records = S.medical.prescriptions;
+  const period = rxPeriodOf(S);
+  for (const [key, filled] of Object.entries(S.medical.servicePeriods || {})) {
+    if (!key.startsWith('med_')) continue;
+    const medId = key.slice(4);
+    const issuedPeriod = Number(filled);
+    if (!Number.isFinite(issuedPeriod) || issuedPeriod <= 0) continue;
+    if (records.some(r => r.medId === medId && Number(r.issuedPeriod) === issuedPeriod)) continue;
+    const item = V1_MED_MEDICATIONS.find(x => x.id === medId);
+    if (!item) continue;
+    const linked = (S.medical.conditions || []).filter(c => Number(c.lastPrescriptionPeriod) === issuedPeriod && (item.treats || []).includes(c.id));
+    const expiryPeriod = issuedPeriod + 1;
+    records.push({
+      id: nextId(S, 'rx'), medId, label: item.label,
+      conditionIds: linked.map(c => c.id), conditionLabels: linked.map(c => c.label || c.id),
+      issuedPeriod, expiryPeriod,
+      status: period >= expiryPeriod ? 'lapsed' : 'active',
+      lapsedPeriod: period >= expiryPeriod ? expiryPeriod : null,
+      prescriber: rxPrescriberName(S.medical.prescriber),
+      backfilled: true
+    });
+  }
+  return records;
+}
+
+export function prescriptionStatusAt(record, period) {
+  if (!record) return 'lapsed';
+  return record.status === 'lapsed' || period >= Number(record.expiryPeriod) ? 'lapsed' : 'active';
+}
+
+/* Write every lapse the clock has crossed, once each. Returns the records
+   that lapsed in this call; a second call at the same clock writes nothing
+   and journals nothing. */
+export function syncPrescriptionLapses(S) {
+  const records = ensurePrescriptionRecords(S);
+  const period = rxPeriodOf(S);
+  const lapsedNow = [];
+  for (const record of records) {
+    if (record.status === 'lapsed' || period < Number(record.expiryPeriod)) continue;
+    record.status = 'lapsed';
+    record.lapsedPeriod = Number(record.expiryPeriod);
+    lapsedNow.push(record);
+    let stillNeedsRefill = false;
+    for (const cond of S.medical.conditions || []) {
+      if (!(record.conditionIds || []).includes(cond.id)) continue;
+      stillNeedsRefill = true;
+      if (cond.managedByPrescriptionId !== record.id) continue;
+      const cover = records.find(r => r !== record && prescriptionStatusAt(r, period) === 'active' && (r.conditionIds || []).includes(cond.id));
+      if (cover) { cond.managedByPrescriptionId = cover.id; continue; }
+      delete cond.managedByPrescriptionId;
+      if (!['treated', 'partial'].includes(cond.treatmentStatus)) cond.managed = false;
+    }
+    const forWhat = (record.conditionLabels || []).length ? ` for ${(record.conditionLabels).join(', ')}` : '';
+    recordJournal(S, `Your ${record.label} prescription${forWhat} has lapsed: the course filled in ${rxPeriodLabel(record.issuedPeriod)} has run out.${stillNeedsRefill ? ' Refill it from the Medical tab if you still need it.' : ''}`, 'health');
+  }
+  return lapsedNow;
+}
+
+/* The Medical desk rows: the latest record per medicine, lapsed first, with
+   the status the clock gives it. Reading the desk backfills an older save's
+   records (the same repair the turn would make) but never journals a lapse
+   the turn has not written. */
+export function prescriptionDeskRows(S) {
+  const records = ensurePrescriptionRecords(S);
+  const period = rxPeriodOf(S);
+  const latest = new Map();
+  for (const record of records) {
+    const held = latest.get(record.medId);
+    if (!held || Number(record.issuedPeriod) >= Number(held.issuedPeriod)) latest.set(record.medId, record);
+  }
+  return [...latest.values()]
+    .map(record => ({
+      record,
+      status: prescriptionStatusAt(record, period),
+      issuedLabel: rxPeriodLabel(record.issuedPeriod),
+      expiryLabel: rxPeriodLabel(record.expiryPeriod),
+      prescriber: rxPrescriberName(record.prescriber),
+      matchingCondition: (S.medical.conditions || []).some(c => (V1_MED_MEDICATIONS.find(x => x.id === record.medId)?.treats || []).includes(c.id))
+    }))
+    .sort((a, b) => (a.status === b.status ? String(a.record.label).localeCompare(String(b.record.label)) : a.status === 'lapsed' ? -1 : 1));
+}
+
 export function runDiagnosticTestOrMed(S, kind, id) {
   if(!['test','med'].includes(kind))return {ok:false,msg:'Medical action unavailable.'};
   const item=(kind==='test'?V1_MED_TESTS:V1_MED_MEDICATIONS).find(x=>x.id===id);
@@ -145,6 +265,13 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   if(kind==='med'&&!matches.length)return {ok:false,msg:'No matching active condition for this prescription.'};
   const cost=S.player.age<18?0:Math.max(kind==='test'?8:5,Math.round(convertCurrency(((kind==='test'?item.costEGP:item.monthlyEGP)||450)/50,'usa',S.country,S.year)));
   if(S.money.cash<cost)return {ok:false,msg:`Need ${formatMoney(cost,S.country)} for ${item.label}.`};
+  /* A refill first writes any lapse the clock already crossed, so the old
+     course is recorded lapsed before the new one replaces it. This runs
+     after every refusal above (a refused action writes nothing) and before
+     servicePeriods moves, so the backfill cannot mistake this fill for an
+     older save's missing record. */
+  let rxRecords=null;
+  if(kind==='med'){syncPrescriptionLapses(S);rxRecords=ensurePrescriptionRecords(S);}
   if(cost>0)walletMove(S,-cost,`${kind==='test'?'Diagnostic screening':'Prescription course'}: ${item.label}`,'medical');
   S.medical.servicePeriods={...history,[key]:period};
   if(kind==='test'&&(item.waitMonths||0)>0){
@@ -157,9 +284,26 @@ export function runDiagnosticTestOrMed(S, kind, id) {
     for(const c of matches)c.lastScreenedPeriod=period;
     recordJournal(S,`Completed ${item.label} screening. ${matches.length?'Matching recorded conditions reviewed.':'No matching recorded condition.'} Screening alone does not treat disease.`,'health');
   }else{
-    for(const c of matches){c.managed=true;c.lastPrescriptionPeriod=period;}
+    const records=rxRecords;
+    const record={
+      id:nextId(S,'rx'),medId:item.id,label:item.label,
+      conditionIds:matches.map(c=>c.id),conditionLabels:matches.map(c=>c.label||c.id),
+      issuedPeriod:period,expiryPeriod:period+1,
+      status:'active',lapsedPeriod:null,
+      prescriber:rxPrescriberName(S.medical.prescriber)
+    };
+    const previous=[...records].reverse().find(r=>r.medId===item.id&&r.status==='lapsed'&&!r.renewedById);
+    if(previous){previous.renewedById=record.id;previous.renewedPeriod=period;}
+    records.push(record);
+    /* Keep the history bounded; the latest record per medicine (the one the
+       desk reads) is never the one dropped. */
+    while(records.length>36){const drop=records.findIndex(r=>r!==record&&prescriptionStatusAt(r,period)==='lapsed');if(drop<0)break;records.splice(drop,1);}
+    for(const c of matches){
+      if(!c.managed){c.managed=true;c.managedByPrescriptionId=record.id;}
+      c.lastPrescriptionPeriod=period;
+    }
     S.player.vitals.health=clamp(S.player.vitals.health+5);
-    recordJournal(S,`Filled one course of ${item.label} prescription for ${matches.map(c=>c.label||c.id).join(', ')}. No automatic refill.`,'health');
+    recordJournal(S,`Filled one course of ${item.label} prescription for ${matches.map(c=>c.label||c.id).join(', ')}. It covers ${rxPeriodLabel(period)}; refill due ${rxPeriodLabel(period+1)}. No automatic refill.`,'health');
   }
   return {ok:true,msg:kind==='test'?'Screening done, no treatment effect.':'Prescription course filled for matching conditions.'};
 }

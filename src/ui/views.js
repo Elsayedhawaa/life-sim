@@ -78,6 +78,7 @@ import { computeLifeReflection } from '../systems/lifeReflection.js';
 import { JOURNAL_KEEP, MONTH_NAMES, FAMILY_TIERS, LIFE_AMBITIONS, computeNetWorthLocal, netWorthChangeBreakdown, netWorthLines, receivableCountedLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents, studentDefermentLapsed, isRepairEntry } from '../core/schema.js';
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
 import { COUNTRIES, COUNTRY_IDS, getCountry, countryNameInSentence, formatMoney, aboutMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel, missingCountry } from '../data/countries.js';
+import { supportEligible, supportDurationText } from '../data/childSupportTables.js';
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
 import { renderSiteTabHtml, renderPropertyCompaniesHtml } from './companyConstructionView.js';
 import { isConstructionCompany, isPropertyCompany } from '../systems/companyConstruction.js';
@@ -172,7 +173,7 @@ import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, desc
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor } from '../systems/visaMigrationEngine.js';
-import { medicalPeriodLabel, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons } from '../systems/healthDirectorEngine.js';
+import { medicalPeriodLabel, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome, LIFE_CHAPTERS } from '../systems/storyLibrary.js';
@@ -2418,7 +2419,7 @@ function divorceSummaryHtml(S){
        support by the minor children, and every figure still comes from the
        order the engine wrote. */
   return (S.marriage.divorceOrders||[]).map(o=>{
-    const kids=o.childIds.filter(id=>S.people[id]?.alive&&S.people[id].age<18).length;
+    const kids=o.childIds.filter(id=>{try{return supportEligible(o.country,S.people[id],{year:S.year,month:S.month});}catch{return S.people[id]?.alive&&S.people[id].age<(o.supportAgeLimit??18);}}).length;
     const money=x=>esc(formatMoney(convertCurrency(x||0,o.country,S.country,S.year),S.country));
     const row=(label,value)=>`<div class="settle-row"><span>${esc(label)}</span><strong>${value}</strong></div>`;
     const mainRows=[
@@ -2443,7 +2444,7 @@ function divorceSummaryHtml(S){
       <div class="settle-list">${mainRows}</div>
       <button class="btn btn-sm" data-action="support-review" data-id="${o.id}" ${o.reviewPending?'disabled':''}>${o.reviewPending?'Review pending':'Review support'}</button>
       <details class="settle-details"><summary>Settlement details</summary><div class="settle-list">${detailRows}</div></details>
-      <p class="settle-note">Simplified; real rules vary by country.</p>
+      <p class="settle-note">${esc(o.supportBasisLabel?`Simplified; real rules vary by country. Support basis: ${o.supportBasisLabel}, ${supportDurationText(o)}.`:'Simplified; real rules vary by country.')}</p>
     </div>`;
   }).join('');
 }
@@ -7509,6 +7510,33 @@ export function renderMedicineCabinetHtml(S) {
     </div>`;
 }
 
+/* The prescription desk: one plain row per medicine on record, latest
+   course only. Active says the month it covers and when the refill is due;
+   lapsed says when it ran out and carries the refill button (the same
+   med-diag action and fee as the pharmacy list below, so the two routes can
+   never charge differently). No record -> no block. A lapsed course with no
+   matching condition left on the record gets no button: the engine would
+   refuse it, so the desk does not offer it. */
+export function renderPrescriptionDeskHtml(S) {
+  const rows = prescriptionDeskRows(S);
+  if (!rows.length) return '';
+  const items = rows.map(row => {
+    const r = row.record;
+    const item = (V1_MED_MEDICATIONS || []).find(x => x.id === r.medId);
+    const fee = S.player.age < 18 ? 0 : Math.max(5, Math.round(convertCurrency(((item?.monthlyEGP) || 450) / 50, 'usa', S.country, S.year)));
+    const forWhat = (r.conditionLabels || []).length ? ` for ${esc(r.conditionLabels.join(', '))}` : '';
+    const prescriber = row.prescriber ? ` Prescribed by ${esc(row.prescriber)}.` : '';
+    if (row.status === 'active') {
+      return `<div class="muted ui-note-xs ui-mb-2"><strong>${esc(r.label)}</strong>${forWhat}: active, filled ${esc(row.issuedLabel)}, covers ${esc(row.issuedLabel)}. Refill due ${esc(row.expiryLabel)}.${prescriber}</div>`;
+    }
+    const refill = row.matchingCondition
+      ? ` <button class="btn btn-sm" data-action="med-diag" data-kind="med" data-id="${esc(r.medId)}" ${S.money.cash < fee ? 'disabled' : ''}>Refill · ${S.player.age < 18 ? 'Free under 18' : esc(formatMoney(fee, S.country))}</button>${S.money.cash < fee ? lockReason('Not enough cash') : ''}`
+      : ' No matching condition on your record now, so there is nothing to refill.';
+    return `<div class="muted ui-note-xs ui-mb-2"><strong>${esc(r.label)}</strong>${forWhat}: <strong>lapsed</strong>, filled ${esc(row.issuedLabel)}, ran out before ${esc(row.expiryLabel)}.${prescriber}${refill}</div>`;
+  }).join('');
+  return `<div class="ui-mb-2"><p>Prescriptions</p>${items}</div>`;
+}
+
 export function renderMedicalAndSurgeriesSubtabHtml(S) {
   /* One cover truth on this screen: re-derive the ONE flag
      (S.medical.healthInsurance, private policy or confirmed job cover)
@@ -7527,6 +7555,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
         <span class="hud-pill">${S.medical.conditions.length ? `${S.medical.conditions.length} active condition${S.medical.conditions.length === 1 ? '' : 's'}` : 'Clear Bill of Health'}</span>
       </div>
       ${renderMedicineCabinetHtml(S) /* W358: the cabinet is the one place a condition is named on this card. */}
+      ${renderPrescriptionDeskHtml(S)}
       <div class="muted ui-note-xs ui-mb-2">Fitness: <strong>${Math.round(S.skills?.fitness || 50)}/100</strong>, staying fit slows how fast your health falls after 50. Last full checkup: <strong>${S.medical.lastCheckupYear ? esc(String(S.medical.lastCheckupYear)) : 'never'}</strong>, regular checkups catch serious illness earlier, when it is easier to treat.</div>
       ${(() => { const cov = (S.career?.employed && S.career?.job) ? employerHealthCover(S) : null; const has = !!S.medical.healthInsurance; const staff = staffTreatmentEligible(S); const minor = S.player.age < 18; return `<div class="muted ui-note-xs ui-mb-2">Health cover: <strong>${S.insurance?.health ? 'Private policy (you pay for it)' : cov?.covered ? esc(cov.label) : cov ? 'No cover from this job' : 'None'}</strong>, ${has ? 'your cover cuts treatment bills (a private policy cuts treatment to about a quarter on either route; an employer plan cuts it by about 45%).' : minor ? 'checkups, lab tests and prescriptions are free while you are under 18, but with no cover a serious illness is charged in full and can wipe out your savings.' : 'no cover, a serious illness is charged in full and can wipe out your savings.'}${staff ? ' Staff treatment at your own hospital cuts your own private treatment to about a quarter. The prices above already include that.' : ''}</div>`; })()}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px">

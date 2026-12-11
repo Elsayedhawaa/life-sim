@@ -58,7 +58,7 @@ import {
 import { tickVisaAndLegalMonthly } from '../systems/visaMigrationEngine.js';
 import { tickCareerActionsMonthly } from '../systems/careerActions.js';
 import { tickMarriageAndFamilyMonthly,restoreDivorceDecision } from '../systems/marriageFamilyEngine.js';
-import { tickHealthAndMortalityYearly, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene } from '../systems/healthDirectorEngine.js';
+import { tickHealthAndMortalityYearly, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses } from '../systems/healthDirectorEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
@@ -661,6 +661,7 @@ export function advanceSingleTurn(S) {
     S.month = 9; // School year anchor
     redenominateTurkishLiraAt2005(S, prevYearChild); /* Law 5083: six zeros drop on crossing into 2005 */
     ageAllPeople(S);
+    syncPrescriptionLapses(S); /* a one-month course filled last year is recorded lapsed before the health tick reads managed */
 
     emitHistoricalHeadlineIfAny(S);
     /* v2.15 W4 — a world event whose date range covers this year fires
@@ -718,6 +719,7 @@ export function advanceSingleTurn(S) {
 
     /* Birth-month ageing (one site — see ageAllPeople above) */
     ageAllPeople(S);
+    syncPrescriptionLapses(S); /* last month's course lapses on this turn, before any yearly health tick reads managed */
 
     if (crossedNewYear) {
       emitHistoricalHeadlineIfAny(S);

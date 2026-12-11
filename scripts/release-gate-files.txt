@@ -226,3 +226,6 @@ adult-child-breakup.test.js
 placeholder-actors-real-people.test.js
 fixed-cards-batch3-relationship-gates.test.js
 medical-visa-desk-record-text.test.js
+child-support-country-tables.test.js
+uk-child-support-tiers.test.js
+prescription-lapse-record.test.js
