@@ -2690,7 +2690,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 3000,
       "cutoff": 78,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1908,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -2701,7 +2701,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 3000,
       "cutoff": 75,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1938,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -2723,7 +2723,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 600000,
       "cutoff": 60,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1919,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -2734,7 +2734,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 300000,
       "cutoff": 60,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 2002,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -2745,7 +2745,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 250000,
       "cutoff": 58,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 2005,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -2756,7 +2756,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 200000,
       "cutoff": 55,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1972,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -2767,7 +2767,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 200000,
       "cutoff": 55,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1996,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -2890,7 +2890,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 0,
       "cutoff": 75,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1957,
       "feeBasis": "Domestic public-study budget, not a fee quote. Evening, international and specialist programmes may charge fees."
     },
     {
@@ -2901,7 +2901,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 0,
       "cutoff": 85,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1963,
       "feeBasis": "Domestic public-study budget, not a fee quote. Evening, international and specialist programmes may charge fees."
     },
     {
@@ -2912,7 +2912,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 80000,
       "cutoff": 90,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 2009,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
       "undergraduate": false
     },
@@ -2926,6 +2926,28 @@ export const UNIVERSITIES = {
       "prestige": 8,
       "founded": 1967,
       "feeBasis": "Domestic public-study budget, not a fee quote. Evening, international and specialist programmes may charge fees."
+    },
+    {
+      "id": "sau_madinah",
+      "name": "Islamic University of Madinah",
+      "country": "sau",
+      "sector": "public",
+      "annualTuition2026": 0,
+      "cutoff": 64,
+      "prestige": 5,
+      "founded": 1961,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "sau_kku",
+      "name": "King Khalid University",
+      "country": "sau",
+      "sector": "public",
+      "annualTuition2026": 0,
+      "cutoff": 58,
+      "prestige": 5,
+      "founded": 1998,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "uae": [
@@ -2937,7 +2959,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 20000,
       "cutoff": 70,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1976,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -2948,7 +2970,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 95000,
       "cutoff": 75,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1997,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -2959,7 +2981,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 220000,
       "cutoff": 92,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 2010,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -2973,6 +2995,28 @@ export const UNIVERSITIES = {
       "founded": 2007,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
       "sectorLabel": "Independent non-profit"
+    },
+    {
+      "id": "uae_hct",
+      "name": "Higher Colleges of Technology",
+      "country": "uae",
+      "sector": "public",
+      "annualTuition2026": 20000,
+      "cutoff": 58,
+      "prestige": 5,
+      "founded": 1988,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "uae_sharjah",
+      "name": "University of Sharjah",
+      "country": "uae",
+      "sector": "private",
+      "annualTuition2026": 60000,
+      "cutoff": 64,
+      "prestige": 6,
+      "founded": 1997,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "gbr": [
@@ -2984,7 +3028,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 9790,
       "cutoff": 80,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1826,
       "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
@@ -2996,7 +3040,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 9790,
       "cutoff": 88,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1907,
       "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
     },
@@ -3107,6 +3151,28 @@ export const UNIVERSITIES = {
       "founded": 1451,
       "feeBasis": "Based on the 2026/27 England home-fee cap. Other UK nations, residency and years have different rules; not a university quote.",
       "sectorLabel": "UK university"
+    },
+    {
+      "id": "gbr_open",
+      "name": "The Open University",
+      "country": "gbr",
+      "sector": "public",
+      "annualTuition2026": 9790,
+      "cutoff": 58,
+      "prestige": 6,
+      "founded": 1969,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "gbr_uel",
+      "name": "University of East London",
+      "country": "gbr",
+      "sector": "public",
+      "annualTuition2026": 9790,
+      "cutoff": 64,
+      "prestige": 5,
+      "founded": 1992,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "usa": [
@@ -3129,7 +3195,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 15000,
       "cutoff": 85,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1868,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3140,7 +3206,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 60000,
       "cutoff": 90,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1636,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3151,7 +3217,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 62000,
       "cutoff": 92,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1861,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3162,7 +3228,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 62000,
       "cutoff": 90,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1885,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3263,7 +3329,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 600,
       "cutoff": 80,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1868,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3274,7 +3340,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 600,
       "cutoff": 82,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1386,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3285,7 +3351,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 600,
       "cutoff": 80,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1472,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3331,6 +3397,28 @@ export const UNIVERSITIES = {
       "prestige": 9,
       "founded": 1818,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "deu_fern",
+      "name": "FernUniversität in Hagen",
+      "country": "deu",
+      "sector": "public",
+      "annualTuition2026": 600,
+      "cutoff": 58,
+      "prestige": 6,
+      "founded": 1974,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "deu_kassel",
+      "name": "University of Kassel",
+      "country": "deu",
+      "sector": "public",
+      "annualTuition2026": 600,
+      "cutoff": 64,
+      "prestige": 6,
+      "founded": 1971,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "can": [
@@ -3342,7 +3430,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 8500,
       "cutoff": 80,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1821,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3353,7 +3441,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 8500,
       "cutoff": 82,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1908,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3364,7 +3452,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 8500,
       "cutoff": 85,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1827,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3410,6 +3498,28 @@ export const UNIVERSITIES = {
       "prestige": 9,
       "founded": 1887,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "can_athabasca",
+      "name": "Athabasca University",
+      "country": "can",
+      "sector": "public",
+      "annualTuition2026": 8500,
+      "cutoff": 58,
+      "prestige": 5,
+      "founded": 1970,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "can_tru",
+      "name": "Thompson Rivers University",
+      "country": "can",
+      "sector": "public",
+      "annualTuition2026": 8500,
+      "cutoff": 64,
+      "prestige": 5,
+      "founded": 1970,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "aus": [
@@ -3421,7 +3531,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 10000,
       "cutoff": 75,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1949,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3432,7 +3542,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 10000,
       "cutoff": 80,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1850,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3443,7 +3553,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 10000,
       "cutoff": 82,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1853,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3454,7 +3564,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 10000,
       "cutoff": 80,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1946,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3467,6 +3577,28 @@ export const UNIVERSITIES = {
       "prestige": 9,
       "founded": 1909,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "aus_usq",
+      "name": "University of Southern Queensland",
+      "country": "aus",
+      "sector": "public",
+      "annualTuition2026": 10000,
+      "cutoff": 58,
+      "prestige": 5,
+      "founded": 1967,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "aus_csu",
+      "name": "Charles Sturt University",
+      "country": "aus",
+      "sector": "public",
+      "annualTuition2026": 10000,
+      "cutoff": 64,
+      "prestige": 5,
+      "founded": 1989,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "nld": [
@@ -3478,7 +3610,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 2694,
       "cutoff": 75,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1575,
       "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
     },
     {
@@ -3489,7 +3621,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 2694,
       "cutoff": 78,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1632,
       "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
     },
     {
@@ -3500,7 +3632,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 2694,
       "cutoff": 82,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1842,
       "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
     },
     {
@@ -3513,6 +3645,28 @@ export const UNIVERSITIES = {
       "prestige": 9,
       "founded": 1636,
       "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
+    },
+    {
+      "id": "nld_open",
+      "name": "Open Universiteit",
+      "country": "nld",
+      "sector": "public",
+      "annualTuition2026": 2694,
+      "cutoff": 58,
+      "prestige": 5,
+      "founded": 1984,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "nld_windesheim",
+      "name": "Windesheim University of Applied Sciences",
+      "country": "nld",
+      "sector": "public",
+      "annualTuition2026": 2694,
+      "cutoff": 64,
+      "prestige": 5,
+      "founded": 1986,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "fra": [
@@ -3524,7 +3678,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 178,
       "cutoff": 75,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1257,
       "feeBasis": "Public Licence registration-fee reference used as the budget here. CVEC, international differentiated fees, exemptions and specialist-school charges are not included."
     },
     {
@@ -3535,7 +3689,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 178,
       "cutoff": 92,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1794,
       "feeBasis": "Public Licence registration-fee reference used as the budget here. CVEC, international differentiated fees, exemptions and specialist-school charges are not included."
     },
     {
@@ -3546,7 +3700,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 25000,
       "cutoff": 88,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1881,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3593,6 +3747,28 @@ export const UNIVERSITIES = {
       "prestige": 8,
       "founded": 1538,
       "feeBasis": "Public Licence registration-fee reference used as the budget here. CVEC, international differentiated fees, exemptions and specialist-school charges are not included."
+    },
+    {
+      "id": "fra_paris8",
+      "name": "Université Paris 8",
+      "country": "fra",
+      "sector": "public",
+      "annualTuition2026": 178,
+      "cutoff": 58,
+      "prestige": 6,
+      "founded": 1969,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "fra_nanterre",
+      "name": "Université Paris Nanterre",
+      "country": "fra",
+      "sector": "public",
+      "annualTuition2026": 178,
+      "cutoff": 64,
+      "prestige": 6,
+      "founded": 1964,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "jpn": [
@@ -3604,7 +3780,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 550000,
       "cutoff": 92,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1877,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3615,7 +3791,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 550000,
       "cutoff": 88,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1897,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3626,7 +3802,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 1200000,
       "cutoff": 80,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1882,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3639,6 +3815,28 @@ export const UNIVERSITIES = {
       "prestige": 9,
       "founded": 1931,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "jpn_open",
+      "name": "The Open University of Japan",
+      "country": "jpn",
+      "sector": "public",
+      "annualTuition2026": 300000,
+      "cutoff": 58,
+      "prestige": 5,
+      "founded": 1983,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "jpn_nihon",
+      "name": "Nihon University",
+      "country": "jpn",
+      "sector": "private",
+      "annualTuition2026": 1200000,
+      "cutoff": 64,
+      "prestige": 6,
+      "founded": 1889,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "ita": [
@@ -3650,7 +3848,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 2000,
       "cutoff": 75,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1303,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3661,7 +3859,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 2000,
       "cutoff": 82,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1863,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3672,7 +3870,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 14000,
       "cutoff": 85,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1902,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3696,6 +3894,28 @@ export const UNIVERSITIES = {
       "prestige": 8,
       "founded": 1924,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "ita_palermo",
+      "name": "University of Palermo",
+      "country": "ita",
+      "sector": "public",
+      "annualTuition2026": 2000,
+      "cutoff": 58,
+      "prestige": 6,
+      "founded": 1806,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "ita_messina",
+      "name": "University of Messina",
+      "country": "ita",
+      "sector": "public",
+      "annualTuition2026": 2000,
+      "cutoff": 64,
+      "prestige": 6,
+      "founded": 1548,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "sgp": [
@@ -3707,7 +3927,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 10000,
       "cutoff": 90,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1905,
       "feeBasis": "Rounded local subsidised-course budget. Tuition Grant eligibility, programme-specific fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
     },
@@ -3719,7 +3939,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 10000,
       "cutoff": 88,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1981,
       "feeBasis": "Rounded local subsidised-course budget. Tuition Grant eligibility, programme-specific fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
     },
@@ -3731,9 +3951,31 @@ export const UNIVERSITIES = {
       "annualTuition2026": 10000,
       "cutoff": 85,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 2000,
       "feeBasis": "Rounded local subsidised-course budget. Tuition Grant eligibility, programme-specific fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
+    },
+    {
+      "id": "sgp_suss",
+      "name": "Singapore University of Social Sciences",
+      "country": "sgp",
+      "sector": "public",
+      "annualTuition2026": 10000,
+      "cutoff": 64,
+      "prestige": 6,
+      "founded": 2005,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "sgp_sit",
+      "name": "Singapore Institute of Technology",
+      "country": "sgp",
+      "sector": "public",
+      "annualTuition2026": 10000,
+      "cutoff": 58,
+      "prestige": 6,
+      "founded": 2009,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "bra": [
@@ -3745,7 +3987,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 0,
       "cutoff": 85,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1934,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3756,7 +3998,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 0,
       "cutoff": 82,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1966,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3767,8 +4009,30 @@ export const UNIVERSITIES = {
       "annualTuition2026": 40000,
       "cutoff": 80,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1944,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "bra_estacio",
+      "name": "Universidade Estácio de Sá",
+      "country": "bra",
+      "sector": "private",
+      "annualTuition2026": 18000,
+      "cutoff": 64,
+      "prestige": 5,
+      "founded": 1970,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "bra_unip",
+      "name": "Universidade Paulista (UNIP)",
+      "country": "bra",
+      "sector": "private",
+      "annualTuition2026": 18000,
+      "cutoff": 58,
+      "prestige": 5,
+      "founded": 1988,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "ind": [
@@ -3780,7 +4044,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 150000,
       "cutoff": 95,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1961,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3791,7 +4055,7 @@ export const UNIVERSITIES = {
       "annualTuition2026": 150000,
       "cutoff": 88,
       "prestige": 9,
-      "founded": 1950,
+      "founded": 1964,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
@@ -3802,8 +4066,19 @@ export const UNIVERSITIES = {
       "annualTuition2026": 400000,
       "cutoff": 60,
       "prestige": 7,
-      "founded": 1950,
+      "founded": 1957,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "ind_ignou",
+      "name": "Indira Gandhi National Open University",
+      "country": "ind",
+      "sector": "public",
+      "annualTuition2026": 10000,
+      "cutoff": 58,
+      "prestige": 6,
+      "founded": 1985,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "che": [
@@ -3872,6 +4147,28 @@ export const UNIVERSITIES = {
       "prestige": 8,
       "founded": 1834,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "che_fern",
+      "name": "FernUni Schweiz",
+      "country": "che",
+      "sector": "public",
+      "annualTuition2026": 2000,
+      "cutoff": 58,
+      "prestige": 5,
+      "founded": 1992,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "che_lucerne",
+      "name": "University of Lucerne",
+      "country": "che",
+      "sector": "public",
+      "annualTuition2026": 2000,
+      "cutoff": 64,
+      "prestige": 6,
+      "founded": 2000,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "swe": [
@@ -3952,6 +4249,28 @@ export const UNIVERSITIES = {
       "founded": 1829,
       "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included.",
       "sectorLabel": "Foundation university"
+    },
+    {
+      "id": "swe_gavle",
+      "name": "University of Gävle",
+      "country": "swe",
+      "sector": "public",
+      "annualTuition2026": 0,
+      "cutoff": 58,
+      "prestige": 5,
+      "founded": 1977,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "swe_mid",
+      "name": "Mid Sweden University",
+      "country": "swe",
+      "sector": "public",
+      "annualTuition2026": 0,
+      "cutoff": 64,
+      "prestige": 5,
+      "founded": 1993,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ],
   "tur": [
@@ -4042,6 +4361,28 @@ export const UNIVERSITIES = {
       "prestige": 9,
       "founded": 1984,
       "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "tur_anadolu",
+      "name": "Anadolu University",
+      "country": "tur",
+      "sector": "public",
+      "annualTuition2026": 0,
+      "cutoff": 58,
+      "prestige": 6,
+      "founded": 1958,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
+    },
+    {
+      "id": "tur_sakarya",
+      "name": "Sakarya University",
+      "country": "tur",
+      "sector": "public",
+      "annualTuition2026": 0,
+      "cutoff": 64,
+      "prestige": 5,
+      "founded": 1992,
+      "feeBasis": "Modelled local undergraduate budget, not an institutional fee quote. Entry index is a game selectivity figure for a less-selective route, not a published admission score."
     }
   ]
 };

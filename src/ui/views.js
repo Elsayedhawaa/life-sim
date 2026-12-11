@@ -142,7 +142,6 @@ import {
 } from '../data/megaCarsAndShop.js';
 import { shopItemCondition, conditionWord, effectiveResaleLocal, repairCostLocal, partsPayoutLocal, isConsumableItem, repairScarcityFactor } from '../systems/shopWearOut.js';
 import {
-  V1_CERTIFICATES,
   V1_CREDIT_CARDS,
   V1_LOAN_PRODUCTS,
   GLOBAL_MARKET_ASSETS,
@@ -212,7 +211,7 @@ import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel }
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
-import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, COVERAGES, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec } from '../systems/landSpec.js';
+import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES, LOBBY_SIZES, LOBBY_FINISHES, bedroomOptions } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
 import { renderBusinessWillSection, renderWillHeirSection } from '../systems/businessLegacy.js';
@@ -3886,14 +3885,14 @@ function renderEduAndLicensingHtml(S) {
         <div class="exam-card" style="margin:12px 0 4px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-sizing:border-box;max-width:100%">
           <div style="width:100%;font-weight:800;font-size:0.95rem;color:#141413">Professional association and further study</div>
           <button class="btn btn-sm ${S.syndicate?.registered ? '' : 'btn-primary'}" data-action="register-syndicate" ${S.syndicate?.registered || S.money.cash<Math.round(convertCurrency(185,'usa',S.country,S.year)) ? 'disabled' : ''}>
-            ${S.syndicate?.registered ? `✓ ${esc(S.syndicate.name)}` : `Join professional association <span class="ui-nowrap">· ${esc(formatMoney(Math.round(convertCurrency(185,'usa',S.country,S.year)),S.country))}</span>`}
+            ${S.syndicate?.registered ? `✓ ${esc(S.syndicate.name)}` : `Join professional association <span class="ui-nowrap">· ${esc(formatMoney(Math.round(convertCurrency(185,'usa',S.country,S.year)),S.country))} ${esc(MODELLED_MARK)}</span>`}
           </button>
           ${S.postgrad?.active ? `<span class="hud-pill">Studying ${esc(S.postgrad.active.label)} (${S.postgrad.active.monthsLeft}m left)</span>` : `
             <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="masters_mba" ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') || S.education.university || S.money.cash<Math.round(convertCurrency(6200,'usa',S.country,S.year)) ? 'disabled' : ''}>
-              ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') ? '✓ Holds MSc/MBA' : `2-year master’s · ${esc(formatMoney(Math.round(convertCurrency(6200,'usa',S.country,S.year)),S.country))} upfront`}
+              ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') ? '✓ Holds MSc/MBA' : `2-year master’s · ${esc(formatMoney(Math.round(convertCurrency(6200,'usa',S.country,S.year)),S.country))} upfront ${esc(MODELLED_MARK)}`}
             </button>
             <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="fellowship_phd" ${S.postgrad?.completed?.some(p => p.tier === 'fellowship_phd') || S.education.university || !S.postgrad?.completed?.some(p=>p.tier==='masters_mba') || S.money.cash<Math.round(convertCurrency(8500,'usa',S.country,S.year)) ? 'disabled' : ''}>
-              ${S.postgrad?.completed?.some(p => p.tier === 'fellowship_phd') ? '✓ Holds Fellowship/PhD' : `3-year doctorate · ${esc(formatMoney(Math.round(convertCurrency(8500,'usa',S.country,S.year)),S.country))} upfront`}
+              ${S.postgrad?.completed?.some(p => p.tier === 'fellowship_phd') ? '✓ Holds Fellowship/PhD' : `3-year doctorate · ${esc(formatMoney(Math.round(convertCurrency(8500,'usa',S.country,S.year)),S.country))} upfront ${esc(MODELLED_MARK)}`}
             </button>${S.postgrad?.completed?.some(p=>p.tier==='fellowship_phd')?lockReason('Doctorate already completed'):S.education.university?lockReason('Finish or withdraw from the current course first'):!S.postgrad?.completed?.some(p=>p.tier==='masters_mba')?lockReason('Complete a master’s first'):S.money.cash<Math.round(convertCurrency(8500,'usa',S.country,S.year))?lockReason('Save the full doctorate tuition shown'):''}
           ${(!S.postgrad?.active&&!S.education.university)?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))&&postgradParentsCanPay(S,tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="family">Parents pay: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))}</button>`).join(''):''}
           ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))} at 6%, 60 payments after you finish</button>`).join(''):''}
@@ -4598,7 +4597,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               <strong>6. Build an extra wing (+45 m²):</strong> Adds a suite and raises the home's value
             </div>
             <button type="button" class="btn btn-sm ${curProp.hasExtension ? 'btn-navy' : 'btn-primary'}" data-action="expand-prop" data-pid="${curProp.id}" ${curProp.hasExtension ? 'disabled' : ''}>
-              ${curProp.hasExtension ? '✓ +45 m² Wing Added' : `Build +45 m² Wing (${esc(formatMoney(Math.max(1500, Math.round(45 * eraBuildCostPerM2(S.country, S.year))), S.country, true))})`}
+              ${curProp.hasExtension ? '✓ +45 m² Wing Added' : `Build +45 m² Wing (${esc(formatMoney(Math.max(1500, Math.round(45 * eraBuildCostPerM2(S.country, S.year))), S.country, true))} ${esc(MODELLED_MARK)})`}
             </button>
           </div>
         </div>
@@ -5011,26 +5010,61 @@ function renderCompoundsSubtabHtml(S, uiState) {
    figure is landBuildQuote, the same call the ledger and the settlement use. */
 function landSpecScreenHtml(S, uiState, lnd) {
   const ls = uiState.landSpec; if (!ls || ls.lid !== lnd.id) return '';
-  const spec = normaliseSpec(ls.spec), q = landBuildQuote(S, lnd.id, spec); if (!q) return '';
-  const inProgress = !!lnd.buildProject, locked = inProgress ? lockedFields(lnd.buildProject.progressPct) : [];
+  const zoning = lnd.zoning || (LAND_PLOTS.find(x => x.id === lnd.catalogId) || {}).zoning || null;
+  const inProgress = !!lnd.buildProject;
+  const spec = normaliseSpec({ ...ls.spec, fresh: !inProgress }, { year: S.year, plotM2: lnd.areaM2, dimensions: lnd.dimensions }), q = landBuildQuote(S, lnd.id, spec); if (!q) return '';
+  const t = specType(spec.typeId), locked = inProgress ? lockedFields(lnd.buildProject.progressPct) : [];
   const chip = (field, value, label, on, dis) => `<button type="button" class="btn btn-sm ui-nowrap ${on ? 'btn-primary' : ''}" ${dis ? 'disabled' : ''} data-action="land-spec-set" data-field="${field}" data-value="${value}">${esc(label)}</button>`;
-  const row = (title, chips) => `<div style="margin:6px 0"><div class="muted" style="font-size:.8rem">${esc(title)}</div><div class="ui-cluster ui-cluster-tight">${chips}</div></div>`;
+  const row = (title, chips) => chips ? `<div style="margin:6px 0"><div class="muted" style="font-size:.8rem">${esc(title)}</div><div class="ui-cluster ui-cluster-tight">${chips}</div></div>` : '';
   const f = x => esc(formatMoney(x, S.country));
-  const fin = SPEC_FINISH_IDS.map(id => chip('finishId', id, SPEC_FINISH_LABELS[id], spec.finishId === id)).join('');
+  const offered = inProgress ? SPEC_TYPES : typesForZoning(zoning);
+  const refused = inProgress ? [] : SPEC_TYPES.filter(x => !offered.includes(x));
+  const range0=n=>Array.from({length:n+1},(_,i)=>i); const boolRow = (title, field, on) => row(title, chip(field, '1', 'Yes', on) + chip(field, '0', 'No', !on));
   return `<div class="card" style="margin:8px 0;border:1px solid var(--line-soft)" data-panel="land-spec">
     <strong>${inProgress ? 'Set the spec of this build' : 'Choose the spec before ground is broken'}</strong>
     ${locked.length ? `<p class="muted" style="margin:3px 0">Floors and plot coverage are locked: the structure is already up.</p>` : ''}
-    ${row('Building type', SPEC_TYPES.map(t => chip('typeId', t.id, t.label, spec.typeId === t.id)).join(''))}
-    ${row('Floors', [1, 2, 3, 4].map(n => chip('floors', n, n, spec.floors === n, locked.includes('floors'))).join(''))}
-    ${row('Plot coverage', COVERAGES.map(c => chip('coverage', c, c + '%', spec.coverage === c, locked.includes('coverage'))).join(''))}
-    ${row('Bedrooms', [3, 4, 5, 6].map(n => chip('bedrooms', n, n, spec.bedrooms === n)).join(''))}
-    ${row('Bathrooms', [2, 3, 4].map(n => chip('bathrooms', n, n, spec.bathrooms === n)).join(''))}
-    ${row('Finish', fin)}
-    ${row('Contractor', CONTRACTORS.map(c => chip('contractorId', c.id, c.label, spec.contractorId === c.id)).join(''))}
-    <p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${q.builtArea} m² built (${q.footprintM2} m² footprint × ${spec.floors} floor${spec.floors === 1 ? '' : 's'}), about ${q.months} months.</p>
-    <p class="muted" style="margin:2px 0">${q.canLive ? 'It can be lived in when finished.' : 'At this finish it cannot be lived in: finish it later or rent it out unfinished.'} The ${esc(q.contractor.label.toLowerCase())} ${q.contractor.id === 'standard' ? 'is the baseline.' : 'costs ' + Math.abs(Math.round((q.contractor.cost - 1) * 100)) + '% ' + (q.contractor.cost > 1 ? 'more' : 'less') + ', is ' + Math.abs(Math.round((q.contractor.time - 1) * 100)) + '% ' + (q.contractor.time > 1 ? 'slower' : 'faster') + ' and finishes ' + Math.abs(Math.round((q.contractor.quality - 1) * 100)) + '% ' + (q.contractor.quality > 1 ? 'better' : 'worse') + '.'} Extras are not offered yet.</p>
+    ${row('Building type', offered.map(x => chip('typeId', x.id, x.label, spec.typeId === x.id)).join(''))}
+    ${refused.length ? `<div style="margin:10px 0;padding:8px 10px;border:1px solid var(--line-soft)"><div class="muted" style="font-size:.8rem">Not on this plot</div>${refused.map(x => `<p class="muted" style="margin:2px 0">${esc(zoningRefusal(x.id, zoning))}</p>`).join('')}</div>` : ''}
+    ${row('Floors', t.floors.map(n => chip('floors', n, n, spec.floors === n, locked.includes('floors'))).join(''))}
+    ${row('Plot coverage', t.coverages.map(c => chip('coverage', c, c + '%', spec.coverage === c, locked.includes('coverage'))).join(''))}
+    ${t.flatsPerFloor ? row('Flats per floor', t.flatsPerFloor.map(n => chip('flatsPerFloor', n, n, spec.flatsPerFloor === n)).join('')) : t.units.length > 1 ? row('Units', t.units.map(n => chip('units', n, n, spec.units === n)).join('')) : ''}
+    <p class="muted" style="margin:2px 0">What stands on the plot: ${esc(t.unitLabel)}.</p>
+    ${t.bedrooms.length ? row('Bedrooms', bedroomOptions(spec, lnd.areaM2, lnd.dimensions).map(n => chip('bedrooms', n, n, spec.bedrooms === n)).join('')) + row('Bathrooms', t.bathrooms.map(n => chip('bathrooms', n, n, spec.bathrooms === n)).join('')) : row('Toilets per floor', [1,2,3,4].map(n => chip('toiletsPerFloor', n, n, spec.toiletsPerFloor === n)).join(''))}
+    ${t.lift !== 'none' ? row('Lifts', [0,1,2,3,4].filter(n => n <= (t.lift === 'tower' ? 4 : 2)).map(n => chip('liftCount', n, n, spec.liftCount === n)).join('')) : ''}
+    ${spec.liftCount ? row('Lift capacity (persons)', LIFT_CAPACITIES.map(n => chip('liftCapacity', n, n, spec.liftCapacity === n)).join('')) + row('Lift speed (m/s)', LIFT_SPEEDS.map(n => chip('liftSpeed', n, n, spec.liftSpeed === n)).join('')) + row('Lift make', LIFT_MAKES.map(m => chip('liftMake', m.id, m.label, spec.liftMake === m.id)).join('')) : ''}
+    ${t.lift !== 'none' ? boolRow('Lobby', 'lobby', spec.lobby) + (spec.lobby ? row('Lobby size', LOBBY_SIZES.map(x=>chip('lobbySize',x.id,x.label,spec.lobbySize===x.id)).join('')) + row('Lobby finish', optionsForYear(LOBBY_FINISHES,spec.catalogueYear).map(x=>chip('lobbyFinish',x.id,x.label,spec.lobbyFinish===x.id)).join('')) : '') + boolRow('Doorman', 'doorman', spec.doorman) + (t.flatsPerFloor ? boolRow('Letterboxes', 'letterboxes', spec.letterboxes) : '') : ''}
+    ${row('Style', optionsForYear(DESIGN_STYLES,spec.catalogueYear).map(x=>chip('styleId',x.id,x.label,spec.styleId===x.id)).join(''))}
+    ${row('Boundary', optionsForYear(BOUNDARIES,spec.catalogueYear).map(x=>chip('boundary',x.id,x.label,spec.boundary===x.id)).join(''))}
+    ${spec.boundary!=='none'?row('Boundary height',BOUNDARY_HEIGHTS.map(h=>chip('boundaryHeight',h.id,h.label,spec.boundaryHeight===h.id)).join(''))+row('Gate',optionsForYear(GATE_TYPES,spec.catalogueYear).map(x=>chip('gateType',x.id,x.label,spec.gateType===x.id)).join(''))+(optionsForYear([GATE_MOTOR],spec.catalogueYear).length?boolRow('Motorised gate (power to gate)','gateMotor',spec.gateMotor):'')+boolRow('Pedestrian door','gatePedestrian',spec.gatePedestrian):''}
+    ${SHOP_TYPES.includes(t.id)?row('Shops',range0(4).map(n=>chip('shops',n,n,spec.shops===n)).join('')):''}
+    ${spec.shops?row('Shop trade',optionsForYear(SHOP_TRADES,spec.catalogueYear).map(x=>chip('shopTrade',x.id,x.label,spec.shopTrade===x.id)).join(''))+row('Shop frontage',[3,5,8].map(n=>chip('shopFrontage',n,n+' m',spec.shopFrontage===n)).join(''))+row('Shop depth',[8,9,10].map(n=>chip('shopDepth',n,n+' m',spec.shopDepth===n)).join(''))+row('Shops',[['rent','Rent: '+f(q.shopRentMonthly)+'/month'],['sell','Sell: '+f(q.shopSaleProceeds)]].map(([v,l])=>chip('shopTenure',v,l,spec.shopTenure===v)).join('')):''}
+    ${row('Structure',optionsForYear(STRUCTURES,spec.catalogueYear).map(x=>chip('structure',x.id,x.label,spec.structure===x.id)).join(''))}
+    ${row('Ceiling height',CEILINGS.map(x=>chip('ceiling',x.id,x.label,spec.ceiling===x.id)).join(''))}
+    ${row('Stair',STAIRS.filter(x=>!x.villaOnly||t.shape==='villa').map(x=>chip('stair',x.id,x.label,spec.stair===x.id)).join(''))}
+    ${row('Stair finish',STAIR_FINISH.map(x=>chip('stairFinish',x.id,x.label,spec.stairFinish===x.id)).join(''))}
+    ${t.bedrooms.length?row('Kitchen',KITCHENS.map(x=>chip('kitchen',x.id,x.label,spec.kitchen===x.id)).join(''))+row('Hob',HOBS.map(x=>chip('hob',x.id,x.label,spec.hob===x.id)).join('')):''}
+    ${row('Pipes and wiring',optionsForYear(PIPES,spec.catalogueYear).map(x=>chip('pipes',x.id,x.label,spec.pipes===x.id)).join(''))}
+    ${row('Roof waterproofing',optionsForYear(ROOF_WP,spec.catalogueYear).map(x=>chip('roofWp',x.id,x.label,spec.roofWp===x.id)).join(''))}
+    ${spec.liftCount?row('Lift machine',optionsForYear(LIFT_ROOMS,spec.catalogueYear).map(x=>chip('liftRoom',x.id,x.label,spec.liftRoom===x.id)).join('')):''}
+    ${row('Terrace',TERRACES.map(x=>chip('terrace',x.id,x.label,spec.terrace===x.id)).join(''))}
+    ${t.bedrooms.length?row('Balconies',BALCONIES.map(x=>chip('balcony',x.id,x.label,spec.balcony===x.id)).join(''))+row('Wardrobes',WARDROBES.map(x=>chip('wardrobes',x.id,x.label,spec.wardrobes===x.id)).join('')):''}
+    ${row('Roof room',ROOF_ROOMS.map(x=>chip('roofRoom',x.id,x.label,spec.roofRoom===x.id)).join(''))}
+    ${Object.entries(DESIGN_CHOICES).map(([field,list])=>row(field.replace(/([A-Z])/g,' $1'),optionsForYear(list,spec.catalogueYear).map(x=>chip('design_'+field,x.id,x.label,spec.design[field]===x.id)).join(''))).join('')}
+    ${row('Parking', PARKING.filter(x=>x.id!=='basement2'||['residential_tower','office_building'].includes(t.id)).map(x => chip('parking', x.id, x.label, spec.parking === x.id)).join(''))}
+    ${t.garden ? row('Garden', optionsForYear(GARDEN_LEVELS,spec.catalogueYear).map(x => chip('garden', x.id, x.label, spec.garden === x.id)).join('')) : ''}
+    ${t.pool ? row('Pool', POOL_SIZES.map(x => chip('poolSize', x.id, x.label, spec.poolSize === x.id)).join('')) : ''}
+    ${['ac','intercom','gas','glazing','fibre'].map(field=>row(field==='ac'?'Air conditioning':field[0].toUpperCase()+field.slice(1),
+      optionsForYear(SERVICE_OPTIONS.filter(o=>o.field===field&&(!o.needsGas||q.spec.services.gas==='mains'||spec.catalogueYear>=1982)),spec.catalogueYear)
+      .map(o=>chip('svc_'+field,o.value,o.label,spec.services[field]===o.value)).join(''))).join('')}
+    ${row('Services', optionsForYear(SERVICE_OPTIONS.filter(o=>o.value===true&&t.id!=='office_building'||o.id==='three_phase'),spec.catalogueYear)
+      .map(o=>chip('svc_'+o.field,spec.services[o.field]?'0':'1',o.label,!!spec.services[o.field])).join(''))}
+    ${t.amenities.length?row('Amenities',optionsForYear(AMENITY_OPTIONS.filter(o=>t.amenities.includes(o.id)),spec.catalogueYear)
+      .map(o=>chip('amenity',o.id,o.label,spec.amenities.includes(o.id))).join('')):''}
+    <p class="muted" style="margin:2px 0">Footprint ${q.footprintM2} m² · ratio ${q.far} / ${q.farCap} · garden ${q.gardenM2} m² · usable ${q.usableGardenM2} m² · plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (derived)':''} · buildable ${q.geometry.buildableM2} m² · parking ${q.parkingSpaces} · service ${q.refusal?'—':f(q.serviceMonthly)+' a month each'}</p>
+    <p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>
+    ${q.refusal?`<p style="margin:6px 0"><strong>${esc(q.refusal)}</strong></p>`:`<p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${esc(q.totalLine)}.</p>`}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-      ${inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}
+      ${q.refusal&&!inProgress?'':inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}
       <button type="button" class="btn" data-action="land-spec-cancel">Cancel</button>
     </div></div>`;
 }
@@ -5963,7 +5997,9 @@ export function renderBankPassbookHeaderHtml(S) {
 function renderBanksSubtabHtml(S, cObj) {
   const rates = eraDepositRates(S.country, S.year);
   const banksHere = getBanksFor(S.country, S.year); /* Phase 6: era-gated, no USA fallback */
-  const cdsHere = V1_CERTIFICATES[S.country] || [];
+  /* No catalogue read here: V1_CERTIFICATES rows are neither shown nor
+     booked (invented, che/swe/tur modelled fill); the certificate card
+     below prints bankEffectiveCdRate, the exact rate Lock books. */
   const loansHere = V1_LOAN_PRODUCTS[S.country] || [];
   const staffTerms = staffLoanTerms(S);
 
@@ -6019,7 +6055,7 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
     ${examCardHtml({
       title: 'High-Yield Bank Certificate',
       facts: `1-year certificate at ${esc(S.money.bankName || 'your bank')}`, /* v404 review fix: Lock books a 1-year certificate at the player's own bank
-          (buy-cd -> buyBankCertificate(S, amt, 1)); the card used to name cdsHere[0], a catalog product Lock never books. */
+          (buy-cd -> buyBankCertificate(S, amt, 1)); the card used to name a catalogue product Lock never books. */
       figs: [['APY', `${(bankEffectiveCdRate(S, 1) * 100).toFixed(1)}%`]],
       chip: S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? ['#2F6B4F', 'CAN LOCK'] : ['#8A5A00', 'NEED CASH'],
       btn: `<button class="btn btn-primary btn-sm" data-action="buy-cd" ${S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? '' : 'disabled'}>Lock ${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year), S.country))} for 1 year</button>
@@ -6463,7 +6499,7 @@ export function renderGettingAroundHtml(S) {
     const ins = monthlyAutoInsurancePremium(S);
     const dep = cars.reduce((t, c) => t + (Number(c.valueLocal) || 0) * carDepreciationPct(c) / 100, 0);
     const total = fuel + upkeep + ins;
-    right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">YOUR ${cars.length > 1 ? 'CARS' : 'CAR'} · ${unit}</div>${row('Fuel', num(fuel))}${row('Upkeep', num(upkeep))}${row('Insurance', ins > 0 ? num(ins) : 'none taken', ins <= 0)}${row('Monthly total', num(total))}<div style="font-size:0.78rem;${sub};margin-top:6px">It loses about ${num(dep)} in value a year, not counted above.</div></div>`;
+    right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">YOUR ${cars.length > 1 ? 'CARS' : 'CAR'} · ${unit}</div>${row('Fuel', num(fuel))}${row('Upkeep ' + MODELLED_MARK, num(upkeep))}${row('Insurance', ins > 0 ? num(ins) : 'none taken', ins <= 0)}${row('Monthly total', num(total))}<div style="font-size:0.78rem;${sub};margin-top:6px">It loses about ${num(dep)} in value a year, not counted above.</div></div>`;
   } else {
     right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WITH A CAR</div><div style="font-size:0.82rem;${sub};padding-top:4px">You do not own one. Once you buy one, its fuel, upkeep and insurance show here next to the cost of going without.</div></div>`;
   }
@@ -6541,7 +6577,7 @@ export function renderUsedCarsHtml(S) {
         <div class="car-row-flex">
           <div class="item-row-main">
           <strong style="${ink}">${esc(li.manufYear + ' ' + li.label)} <span style="font-weight:600;font-size:0.78rem;${sub}">(${li.age} yr old · condition ${li.condition}/100)</span></strong>
-          <span style="${sub}"><span class="figs ui-nowrap">${esc(formatMoney(li.priceLocal, S.country, true))}</span> cash · upkeep about <span class="figs ui-nowrap">${esc(formatMoney(li.upkeepLocal, S.country))}</span>/mo${seats ? ` · seats ${seats}${riders > seats ? ' (your household is ' + riders + ')' : ''}` : ''}</span>
+          <span style="${sub}"><span class="figs ui-nowrap">${esc(formatMoney(li.priceLocal, S.country, true))}</span> cash · upkeep about <span class="figs ui-nowrap">${esc(formatMoney(li.upkeepLocal, S.country))}</span>/mo ${esc(MODELLED_MARK)}${seats ? ` · seats ${seats}${riders > seats ? ' (your household is ' + riders + ')' : ''}` : ''}</span>
           <details style="margin-top:2px"><summary style="font-size:0.74rem;${sub};cursor:pointer">How this was priced</summary><div style="font-size:0.78rem;${sub};padding-top:2px">${esc(usedPriceNote(S, li))}</div></details>
           </div>
         </div>
@@ -6593,7 +6629,7 @@ export function renderGarageHtml(S) {
             <figcaption>
               <span class="grg-plate mono">${esc(`${c.colorName ? c.colorName + ' ' : ''}${c.name}`)}</span>
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
-              <span class="grg-facts">Resale <strong class="figs">${esc(formatMoney(resale.value, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
+              <span class="grg-facts">Resale <strong class="figs">${esc(formatMoney(resale.value, S.country))}</strong> · Upkeep ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo ${esc(MODELLED_MARK)}</span>
               <details class="grg-why"><summary>Resale figure</summary><span class="grg-facts">${esc(carResaleNote(resale))}</span></details>
               ${fitLine ? `<span class="grg-facts">${esc(fitLine)}</span>` : ''}
               ${c.ledger ? (() => {
@@ -6675,19 +6711,19 @@ export function renderPetCornerHtml(S) {
               <span class="pcr-tag mono">${esc(pt.name)}</span>
               <span class="pcr-facts">${esc(pt.species)} · Adopted ${pt.adoptedYear}</span>
               <span class="pcr-facts">Health <strong>${Math.round(st.health)}%</strong> · Happiness <strong>${Math.round(st.happiness)}%</strong> · Obedience <strong>${Math.round(st.obedience)}%</strong></span>
-              <span class="pcr-facts">Care &amp; Vet Food <strong class="figs">${esc(formatMoney(Math.round(convertCurrency(pt.upkeepUsd || 25, 'usa', S.country, S.year)), S.country))}/mo</strong></span>
+              <span class="pcr-facts">Care &amp; Vet Food <strong class="figs">${esc(formatMoney(Math.round(convertCurrency(pt.upkeepUsd || 25, 'usa', S.country, S.year)), S.country))}/mo</strong> ${esc(MODELLED_MARK)}</span>
               ${line ? `<span class="pcr-line">${esc(line)}</span>` : ''}
               <span class="pcr-actions">
                 ${S.money.cash < feedCost
-                  ? `<span class="hud-pill">Feeding costs ${esc(formatMoney(feedCost, S.country))}, you hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
-                  : `<button class="btn btn-sm" data-action="pet-feed" data-id="${pt.id}">Feed (${esc(formatMoney(feedCost, S.country))})</button>`}
+                  ? `<span class="hud-pill">Feeding costs ${esc(formatMoney(feedCost, S.country))} ${esc(MODELLED_MARK)}, you hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
+                  : `<button class="btn btn-sm" data-action="pet-feed" data-id="${pt.id}">Feed (${esc(formatMoney(feedCost, S.country))} ${esc(MODELLED_MARK)})</button>`}
                 <button class="btn btn-sm" data-action="pet-play" data-id="${pt.id}">Play</button>
                 <button class="btn btn-sm" data-action="pet-train" data-id="${pt.id}">Train</button>
                 ${st.health >= 95
                   ? `<span class="hud-pill">${esc(pt.name)} is in perfect health. No vet visit needed</span>`
                   : S.money.cash < vetCost
-                  ? `<span class="hud-pill">A vet visit costs ${esc(formatMoney(vetCost, S.country))}. You hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
-                  : `<button class="btn btn-sm" data-action="pet-vet" data-id="${pt.id}">Take to the Vet (${esc(formatMoney(vetCost, S.country))})</button>`}
+                  ? `<span class="hud-pill">A vet visit costs ${esc(formatMoney(vetCost, S.country))} ${esc(MODELLED_MARK)}. You hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
+                  : `<button class="btn btn-sm" data-action="pet-vet" data-id="${pt.id}">Take to the Vet (${esc(formatMoney(vetCost, S.country))} ${esc(MODELLED_MARK)})</button>`}
               </span>
             </figcaption>
           </figure>`;
@@ -6754,7 +6790,7 @@ function renderAppearanceStudioSubtabHtml(S) {
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px;background:var(--bg-subtle);border:1px solid var(--line-strong);border-radius:14px">
           ${renderPortraitSvg(p, 152, { isMilitaryActive: S.legal.military.status === 'active_duty' })}
           <strong style="font-size:0.9rem">${esc(p.fullName)}</strong>
-          <span class="muted" style="font-size:0.75rem">${app.tailored ? '✓ Tailored clothes' : `Tailor fitting: ${formatMoney(tailorFee, S.country)}`}</span>
+          <span class="muted" style="font-size:0.75rem">${app.tailored ? '✓ Tailored clothes' : `Tailor fitting: ${formatMoney(tailorFee, S.country)} ${MODELLED_MARK}`}</span>
         </div>
 
         <div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:12px">
@@ -6919,7 +6955,7 @@ ${renderPetCornerHtml(S)}
           <div class="item-row">
             <div class="item-row-main">
               <strong>${esc(spec.label)}</strong>
-              <span>Adoption &amp; Vet Setup: <strong class="figs">${esc(formatMoney(fee, S.country))}</strong> · Upkeep: ${esc(formatMoney(upkeep, S.country))}/mo · +${petAdoptionBoost(S, spec).hapBoost} Happiness${S.pets.length ? ' (a smaller lift, the house already has animals)' : ''}</span>
+              <span>Adoption &amp; Vet Setup: <strong class="figs">${esc(formatMoney(fee, S.country))}</strong> ${esc(MODELLED_MARK)} · Upkeep: ${esc(formatMoney(upkeep, S.country))}/mo ${esc(MODELLED_MARK)} · +${petAdoptionBoost(S, spec).hapBoost} Happiness${S.pets.length ? ' (a smaller lift, the house already has animals)' : ''}</span>
             </div>
             <button class="btn btn-sm ${S.money.cash >= fee ? 'btn-primary' : ''}" data-action="adopt-pet" data-id="${spec.id}" ${(S.pets.length < 4 && S.money.cash >= fee) ? '' : 'disabled'}>Adopt</button>
             ${(S.pets.length < 4 && S.money.cash >= fee) ? '' : lockReason(S.pets.length >= 4 ? 'You already have 4 pets. The most you can keep' : 'Not enough cash to adopt', S.pets.length >= 4 ? '' : `Need ${formatMoney(fee - S.money.cash, S.country)} more, adoption fee ${formatMoney(fee, S.country)}`)}
@@ -7803,7 +7839,7 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
             ${examCardHtml({
               title: eraV.label,
               facts: `${eraV.validYears}-Yr · ${esc(eraV.ruleCode)} · a return ticket and ${tripF.days} days at the destination's daily rate${sponsorAsk ? ' · needs a sponsor letter' : ''}`,
-              figs: [['EMBASSY FEE', esc(formatMoney(fee, S.country))], ['TRIP FUNDS', esc(formatMoney(reqBank, S.country, true))], ['VALIDITY', `${eraV.validYears} yr`]],
+              figs: [['EMBASSY FEE', esc(formatMoney(fee, S.country)) + (eraV.feeSourced ? '' : ' ' + esc(MODELLED_MARK))], ['TRIP FUNDS', esc(formatMoney(reqBank, S.country, true)) + ' ' + esc(MODELLED_MARK)], ['VALIDITY', `${eraV.validYears} yr`]],
               held: !banHere && !!(activeFoil || (exemptByPass && passOk)),
               heldText: exemptByPass ? 'VISA-FREE' : 'STAMPED',
               chip: banHere ? ['#B03A2E', `ENTRY BAN → ${banHere.untilYear}`] : activeFoil ? ['#2F6B4F', `STAMPED → ${activeFoil.expiresYear}`] : !passOk ? ['#B03A2E', 'PASSPORT EXPIRED'] : exemptByPass ? ['#2F6B4F', 'VISA-FREE'] : S.money.cash < fee ? ['#8A5A00', 'NEED CASH'] : ['#2F6B4F', 'OPEN'],
@@ -7822,7 +7858,7 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
                 if (best) return `<div class="muted ui-mt-1">The desk will read <strong>${esc(best.sp.name)}</strong>'s letter (${esc(best.sp.relationship)}, ${esc(formatMoney(best.sp.incomeLocal, S.country))} a month).</div>`;
                 return `<div class="muted ui-mt-1">A letter has to come from a relative or friend who earns. Build up your savings to cover the trip instead, or get to know someone who could sign for you.</div>`;
               })() : ''}
-              <div class="muted ui-mt-1">About ${esc(formatMoney(reqBank, S.country))}: a return ticket and ${tripF.days} days at the destination's daily rate.</div>`,
+              <div class="muted ui-mt-1">About ${esc(formatMoney(reqBank, S.country))} ${esc(MODELLED_MARK)}: a return ticket and ${tripF.days} days at the destination's daily rate.</div>`,
               reqs: []
             })}
           `;
@@ -7848,7 +7884,7 @@ function renderGulfMigrationSubtabHtml(S, uiState) {
       </div>
       ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above; the channels below are paused until then.</p>` : ''}
       ${GULF_ENTRY_CHANNELS.map(ch => {
-        const fee = ch.upfrontFeeUsd2026 > 0 ? formatMoney(Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year)), S.country) : 'No Fee';
+        const fee = ch.upfrontFeeUsd2026 > 0 ? formatMoney(Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year)), S.country) + ' ' + MODELLED_MARK : 'No Fee';
         return `
 ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, salary multiplier and scam risk are the catalog's own;
             the scam warning keeps its ⚠ and percentage verbatim. Chip YOU LIVE HERE when already resident, else OPEN. */''}

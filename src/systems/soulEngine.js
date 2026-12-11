@@ -1540,7 +1540,6 @@ export function handleNpcDeath(S, person) {
   person.deathYear = S.year;
   person.deathCause = npcDeathCause(S, person);
 
-  const abroad = person.residenceCountry !== S.country;
   S.player.vitals.happiness = clamp(S.player.vitals.happiness - (person.role === 'father' || person.role === 'mother' || person.role === 'spouse' || person.role === 'child' ? 24 : 12));
   S.player.vitals.stress = clamp(S.player.vitals.stress + 16);
 
@@ -1593,7 +1592,6 @@ export function handleNpcDeath(S, person) {
     }
 
     const inheritedAmount = Math.round(netEstatePlayerLocal * playerSharePct);
-    const flightCost = abroad ? Math.round(convertCurrency(650, 'usa', S.country, S.year)) : 0;
     const funeralShare = Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 1.2, S.country, S.year));
 
     /* v704 - a death is news: it goes into the record so the monthly
@@ -1669,7 +1667,6 @@ export function maybePickDominoSoulScene(S) {
       S.cooldowns[key] = S.turn + (S.pacing === 'monthly' ? 36 : 3);
       const clinicUsd = 950;
       const clinicLocal = Math.round(convertCurrency(clinicUsd, 'usa', S.country, S.year));
-      const tripLocal = Math.round(convertCurrency(1450, 'usa', S.country, S.year));
 
       return buildParentCareSupportScene(S,{key,personId:parent.id,amount:clinicLocal,country:S.country,year:S.year});
     }

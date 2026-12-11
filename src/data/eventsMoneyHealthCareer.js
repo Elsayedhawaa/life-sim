@@ -1,4 +1,5 @@
 import {ramadanBeginsNow,eidMonth} from './ramadanDates.js';
+import{MODELLED_MARK}from './provenance.js';
 import { holdsDegree } from '../systems/qualifications.js';
 import { schoolPlaceOpensNow } from '../systems/schoolCalendar.js';
 import{ALL_VACATIONS}from'./megaCareerEduMedical.js';
@@ -11063,7 +11064,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const child=(S.relations.childIds||[]).map(id=>S.people[id]).find(p=>p?.alive&&p.age>=6&&p.age<18&&!(p.schoolEnrollment?.until>S.year*12+S.month));if(!child||!schoolPlaceOpensNow(S))return null;
       const local=childSchoolQuote(S,child.id),international=childSchoolQuote(S,child.id,'international');
-      return{key:'ev_gulf_school_abroad_kids',category:'money',title:'A School Year for '+child.firstName,text:`${child.firstName}, age ${child.age}: 12 prepaid months at a private school in ${countryNameInSentence(local.country)}. Local ${formatMoney(local.cost,S.country)}; international ${formatMoney(international.cost,S.country)}. No employer subsidy or automatic renewal. Enrollment and payment are recorded on your child's file.`,choices:[{label:`International school · ${formatMoney(international.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'international')},{label:`Local school · ${formatMoney(local.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'standard')},{label:'Keep current schooling for now',effect:st=>{}}]};
+      return{key:'ev_gulf_school_abroad_kids',category:'money',title:'A School Year for '+child.firstName,text:`${child.firstName}, age ${child.age}: 12 prepaid months at a private school in ${countryNameInSentence(local.country)}. Local ${formatMoney(local.cost,S.country)}; international ${formatMoney(international.cost,S.country)}. Both fees are modelled, not sourced. No employer subsidy or automatic renewal. Enrollment and payment are recorded on your child's file.`,choices:[{label:`International school · ${formatMoney(international.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'international')},{label:`Local school · ${formatMoney(local.cost,S.country)}`,effect:st=>enrollChildSchoolYear(st,child.id,'standard')},{label:'Keep current schooling for now',effect:st=>{}}]};
     },
   },
   {
@@ -11073,7 +11074,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 30, "hasJob": true, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
       const q=premiumResidencyQuote(S);if(!q.ok)return null;
-      return{key:'ev_gulf_golden_visa',category:'life',title:'Self-Sponsored Residency',text:`Route: ${S.country==='sau'?'permanent premium residency':'10-year investor residency'}. Fee ${formatMoney(q.fee,S.country)}.${q.capital?` Required liquid capital after fee: ${formatMoney(q.capital,S.country)}.`:''} ${q.eligible?'Current balances qualify.':'Current balances do not qualify.'} No salary-based entitlement or employer funding is assumed.`,choices:[{label:q.eligible?'Apply through Passport rules':'Application unavailable with current balances',effect:st=>applyPremiumOrGoldenResidency(st,st.country)},{label:'Keep current residency',effect:st=>{}}]};
+      return{key:'ev_gulf_golden_visa',category:'life',title:'Self-Sponsored Residency',text:`Route: ${S.country==='sau'?'permanent premium residency':'10-year investor residency'}. Fee ${formatMoney(q.fee,S.country)} ${MODELLED_MARK}.${q.capital?` Required liquid capital after fee: ${formatMoney(q.capital,S.country)} ${MODELLED_MARK}.`:''} ${q.eligible?'Current balances qualify.':'Current balances do not qualify.'} No salary-based entitlement or employer funding is assumed.`,choices:[{label:q.eligible?'Apply through Passport rules':'Application unavailable with current balances',effect:st=>applyPremiumOrGoldenResidency(st,st.country)},{label:'Keep current residency',effect:st=>{}}]};
     },
   },
   {
@@ -11084,7 +11085,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const r=S.legal.residency;if(S.career.employed||!['grace_period','overstay'].includes(r.kind))return null;
       const fee=Math.round(convertCurrency(450,'usa',S.country,S.year));
-      return{key:'ev_gulf_job_loss_grace',category:'life',title:'Your Grace Period',text:`Status: ${r.kind}. Grace remaining: ${r.graceMonthsLeft||0} month(s). No job or sponsor is created by this scene. Returning home uses the Passport relocation route: ${formatMoney(fee,S.country)} flight if affordable, otherwise explicit repatriation aid. Travel bans still apply.`,choices:[{label:'Return home through Passport route',effect:st=>returnToHomeCountry(st)},{label:'Stay and handle work/permit in Passport',effect:st=>{}}]};
+      return{key:'ev_gulf_job_loss_grace',category:'life',title:'Your Grace Period',text:`Status: ${r.kind}. Grace remaining: ${r.graceMonthsLeft||0} month(s). No job or sponsor is created by this scene. Returning home uses the Passport relocation route: ${formatMoney(fee,S.country)} ${MODELLED_MARK} flight if affordable, otherwise explicit repatriation aid. Travel bans still apply.`,choices:[{label:'Return home through Passport route',effect:st=>returnToHomeCountry(st)},{label:'Stay and handle work/permit in Passport',effect:st=>{}}]};
     },
   },
   {
@@ -11136,7 +11137,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const cars=CARS_MEGA_CATALOG.filter(c=>carSoldInCountry(c,S.country)&&S.year>=c.yearFrom&&S.year<=c.yearTo&&carOnShowroomFloor(c,S.year)).sort((a,b)=>a.priceUsd2026-b.priceUsd2026);if(!cars.length)return null;
       const q=showroomCarQuote(S,cars[0].id),car=q.car;
-      return{key:'ev_gulf_car_abroad',category:'money',title:'A Real Car Quote',text:`${car.brandName} ${car.model} · Base. Cash ${formatMoney(q.fullPrice,S.country)}. Finance: ${formatMoney(q.down,S.country)} down; ${formatMoney(q.balance,S.country)} debt after 24% flat markup, 48 payments around ${formatMoney(q.monthlyPayment,S.country)}. Upkeep ${formatMoney(q.monthlyUpkeep,S.country)}/month. Needs valid driving licence or hired driver; normal purchase gates apply.`,choices:[{label:`Buy for ${formatMoney(q.fullPrice,S.country)} cash`,effect:st=>buyShowroomCar(st,car.id)},{label:`Finance · ${formatMoney(q.down,S.country)} down`,effect:st=>buyShowroomCar(st,car.id,'base',0,true)},{label:'Keep current transport',effect:st=>{}}]};
+      return{key:'ev_gulf_car_abroad',category:'money',title:'A Real Car Quote',text:`${car.brandName} ${car.model} · Base. Cash ${formatMoney(q.fullPrice,S.country)}. Finance: ${formatMoney(q.down,S.country)} down; ${formatMoney(q.balance,S.country)} debt after 24% flat markup, 48 payments around ${formatMoney(q.monthlyPayment,S.country)}. Upkeep ${formatMoney(q.monthlyUpkeep,S.country)}/month ${MODELLED_MARK}. Needs valid driving licence or hired driver; normal purchase gates apply.`,choices:[{label:`Buy for ${formatMoney(q.fullPrice,S.country)} cash`,effect:st=>buyShowroomCar(st,car.id)},{label:`Finance · ${formatMoney(q.down,S.country)} down`,effect:st=>buyShowroomCar(st,car.id,'base',0,true)},{label:'Keep current transport',effect:st=>{}}]};
     },
   },
   {

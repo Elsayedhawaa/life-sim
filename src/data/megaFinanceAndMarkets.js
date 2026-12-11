@@ -9,6 +9,17 @@ import { BANKS } from './institutions.js';
 // v2.1: V1_BANKS is an alias of the single BANKS table in institutions.js.
 // The two tables used to disagree (102 vs 111 entries); they can never disagree again.
 export const V1_BANKS = BANKS;;
+/* REFERENCE CATALOGUE ONLY - NOT A PRICE. These named rows are shown on no
+   screen and booked by no settlement: their rates, minimums, payout and
+   earlyPenalty are read nowhere, and no early-break fee is charged. The
+   rows carry no source (invented; che/swe/tur are the modelled policy-rate
+   +0.5pp fill), they have no era, and they disagree with the booked rate
+   (Egypt 21.5-30% here vs the era formula; Turkiye 40-40.5% vs its 11%
+   cap). The one certificate truth is bankEffectiveCdRate in
+   economyEngine.js (eraDepositRates x bank factor + world shift), printed
+   on the card, booked onto the record, and read back by the coupon and
+   maturity. Do not wire this table into a screen or a booking without a
+   sourced rate per country/era replacing the row. */
 export const V1_CERTIFICATES = {
   "egy": [
     {

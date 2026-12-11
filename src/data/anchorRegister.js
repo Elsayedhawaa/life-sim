@@ -199,6 +199,61 @@ function buildRegister() {
   for (const [table, countries, basis] of gaps) {
     out.push(entry(`country-gap:${table}`, 'unsure', countries, basis));
   }
+
+  /* Typed prices and fees (item 7 audit, 2026-12-11): the whole class that
+     prices a thing by converting a typed dollar figure - convertCurrency or
+     eraUsdCost on a literal in systems/ui, plus the scenes that print those
+     figures. The player-facing marker is the one phrase "(modelled)" from
+     provenance.js wherever such a price or fee is shown; this register is
+     finer than the marker. A typed figure with no source in the code is
+     invented, a stated formula on named inputs is modelled, a judgment the
+     code itself calls a design default is assumed, a statutory-looking
+     threshold with no source string is unsure, and sourced is used only
+     where the code cites the published fee. No figure moved for a label,
+     and Egypt's figures are unchanged. Scene amounts that are not a price
+     or fee (a gift, a loan, what a relative asks for) are not in this
+     class and carry no marker; neither is a milestone threshold. */
+  const typedPrices = [
+    ['typed:passport-renewal', 'invented', 'USD 145 converted', 'typed dollar fee in visaMigrationEngine.renewPassport, no source in code; refusal carries the marker'],
+    ['typed:immigration-lawyer', 'invented', 'USD 2,500 converted', 'typed dollar fee in the deportation scene, no source in code; scene text and button carry the marker'],
+    ['typed:gulf-channel-flight', 'invented', 'USD 480 converted', 'typed one-way flight in applyGulfWorkChannel, no source in code; the commission-plus-travel refusal carries the marker'],
+    ['typed:gulf-channel-upfront', 'invented', 'USD 2,600 / 4,200 converted, other channels 0', 'upfrontFeeUsd2026 rows in GULF_ENTRY_CHANNELS carry no source; the Gulf card carries the marker where a fee is charged'],
+    ['typed:skilled-migration', 'invented', 'USD 1,400 fee + 3,500 relocation reserve, converted', 'typed dollar figures in applyDirectSkilledVisa, no source in code; refusal carries the marker'],
+    ['typed:saudi-premium-residency', 'unsure', 'SAR 100,000 annual / 800,000 permanent, era-scaled and converted', 'programme-shaped thresholds with no source string in the repo, and era-scaling a statutory fee is a model; scene and refusal carry the marker, never called sourced'],
+    ['typed:uae-golden-capital', 'unsure', 'AED 2,000,000, era-scaled and converted', 'programme-shaped threshold with no source string in the repo, era-scaled like the Saudi tiers; scene and refusal carry the marker'],
+    ['typed:uae-golden-admin', 'invented', 'USD 1,250 converted', 'typed issuance fee, also the UAE branch of premiumResidencyQuote, no source in code; refusal and scene carry the marker'],
+    ['typed:dependent-visa-flight', 'invented', 'USD 950 converted', 'typed family-reunification cost, no source in code; refusal carries the marker'],
+    ['typed:return-home-ticket', 'invented', 'USD 450 converted', 'typed return flight in returnToHomeCountry and the grace-period scene, no source in code; the scene quote carries the marker, the button quotes no price'],
+    ['typed:permit-renewal', 'invented', 'USD 250 converted', 'typed renewal fee in permitRenewalQuote and the expiry scene, no source in code; World card, scene, button and refusal carry the marker'],
+    ['typed:citizenship-application', 'invented', 'USD 1,000 converted', 'typed application fee in the citizenship scene, no source in code; scene and button carry the marker'],
+    ['typed:consular-trip-funds', 'modelled', 'USD 110 one-way fare x2 + 30 days at destination food/transport basket over 30; USD 60/day fallback', 'stated formula in consularTripFunds on the destination basket; the fare and the fallback daily rate are typed, so the trip-funds figure carries the marker on the desk card and in refusals'],
+    ['typed:consular-fee-modern', 'unsure', 'USD 98 / 185 / 145 / 135 / 45 by route, converted', 'modern CONSULAR_TOURIST_VISAS sheet carries no source string in the code, so it is not called sourced; desk card and refusal carry the marker'],
+    ['typed:consular-fee-era-game', 'invented', 'Schengen USD 40, Canada CAD 75, Japan USD 30 before their era cutovers', 'VISA_ERA marks these game figures in the code itself; desk card and refusal carry the marker'],
+    ['typed:consular-fee-era-us', 'sourced', 'USD 45 before 1 June 2002', 'published nonimmigrant visa fee cited in visaMigrationEngine', 'US State Department, Revision of the Schedule of Fees for Consular Services, 17 May 2002, cited in code'],
+    ['typed:consular-fee-era-uk', 'sourced', 'GBP 33 before 1 July 2002', 'published standard visit visa fee cited in visaMigrationEngine', 'Hansard HL, 2 July 2002, cited in code'],
+    ['typed:school-year-fees', 'invented', 'USD 2,400 local / 9,000 international a year, converted', 'no country published fee schedule on the record; children card and the Gulf school scene say both fees are modelled, not sourced'],
+    ['typed:child-course-tuition', 'invented', 'USD 6,000 a year, converted', 'typed course tuition in educationFunding, no source in code; children card carries the marker'],
+    ['typed:parent-care-clinic', 'invented', 'USD 950 converted', 'typed clinic amount in soulEngine parent-care scene, no source in code; scene carries the marker'],
+    ['typed:visit-trip', 'invented', 'USD 110 converted abroad', 'typed visit fare in visitTripCostLocal, no source in code; visit button carries the marker'],
+    ['typed:surprise-flight-home', 'invented', 'USD 620 converted', 'typed flight in healthDirectorEngine, no source in code; button carries the marker'],
+    ['typed:car-monthly-upkeep', 'modelled', 'USD 75 + 0.3% of catalogue price a month, converted, floor 15', 'stated formula in showroomCarQuote on the catalogue price; the 75 and the 0.3% have no source, so garage, getting-around, used lot and the Gulf car scene carry the marker'],
+    ['typed:tailor-fitting', 'invented', 'USD 180 converted', 'typed wardrobe-fitting fee, charged in completeLifeSystems and quoted in the appearance studio; the quote carries the marker'],
+    ['typed:professional-association', 'invented', 'USD 185, era-scaled on charge, converted on the button', 'typed membership fee with no source in code; button and refusal carry the marker. Known gap: button and charge use different conversions, so the quoted and charged figures can differ by era - reported, not silently moved'],
+    ['typed:postgrad-tuition', 'invented', 'USD 6,200 master / 8,500 doctorate upfront, converted', 'typed tuition in postgradFee and the Qualifications buttons, no source in code; buttons and refusals carry the marker'],
+    ['typed:training-course', 'invented', 'USD 400 era-scaled', 'typed short-course fee in careerActions, no source in code; preview and refusal carry the marker'],
+    ['typed:fitness-medical', 'invented', 'USD 150 era-scaled', 'typed annual medical fee in careerActions, no source in code; preview and refusal carry the marker'],
+    ['typed:simulator-session', 'invented', 'USD 600 era-scaled', 'typed simulator fee in careerActions, no source in code; preview and refusal carry the marker'],
+    ['typed:licence-board-fees', 'invented', 'feeUsd rows converted, renewal 20% of fee, floor USD 60', 'PROFESSIONAL_LICENSES fee rows carry no source in the code; training previews and the renewal refusal carry the marker'],
+    ['typed:facade-cladding', 'invented', 'USD 950 era-scaled', 'typed exterior-cladding cost in completeLifeSystems, no source in code; refusal carries the marker, the palette button quotes no price'],
+    ['typed:pet-feed-vet', 'modelled', 'feed 25% and vet USD 30 + 50% of the pet upkeep row, era-scaled', 'stated formulas on the pet upkeep row in completeLifeSystems; the row and the shares have no source, so pet card buttons, pills and refusals carry the marker'],
+    ['typed:pet-adoption-upkeep', 'invented', 'PET_CATALOG usd and upkeepUsd rows converted', 'pet catalogue price and upkeep rows carry no source in the code; adoption row and pet corner carry the marker'],
+    ['typed:build-cost-per-m2', 'assumed', 'USD 1,900/m2 era-scaled, wing floor 1,500', 'code calls it a typical US/UK extension cost and a disclosed design call, with no named source; the wing button carries the marker'],
+    ['typed:childcare-default', 'assumed', 'USD 400/mo era-scaled outside egy/gbr/usa', 'code calls it a game design default with no country source read; the childcare line prints that source note beside the figure'],
+    ['typed:helped-family-milestone', 'assumed', 'EGP 500,000 equivalent', 'a milestone threshold definition in progressEngine, not a price or fee anyone quotes, so it carries no marker; the conversion shown is arithmetic on the stated threshold'],
+  ];
+  for (const [id, label, value, basis, source] of typedPrices) {
+    out.push(entry(id, label, value, basis, source || null));
+  }
   return out;
 }
 

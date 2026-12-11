@@ -1,0 +1,260 @@
+import assert from 'node:assert/strict';
+import { SPEC_TYPES, normaliseSpec, specQuote, typesForZoning, zoningRefusal } from '../src/systems/landSpec.js';
+import { eraBuildCostPerM2 } from '../src/data/economy.js';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { purchaseLandPlot, startCustomConstructionOnLand, landBuildQuote } from '../src/systems/completeLifeSystems.js';
+import { LAND_PLOTS } from '../src/data/megaRealEstate.js';
+const rates={perM2:eraBuildCostPerM2('egy',1996),convert:n=>n};
+// chalet zoning
+assert.ok(zoningRefusal('chalet','residential').includes('needs resort land'));
+assert.equal(zoningRefusal('chalet','resort_chalet'),null);
+assert.ok(!typesForZoning('residential').some(t=>['chalet','office_building','mixed_use_building'].includes(t.id)));
+assert.ok(typesForZoning('resort_chalet').some(t=>t.id==='chalet'));
+// each type snaps to own sets
+for(const t of SPEC_TYPES){
+  const s=normaliseSpec({typeId:t.id,fresh:true,floors:99,coverage:99,bedrooms:99,bathrooms:99});
+  assert.ok(t.floors.includes(s.floors),t.id+' floors '+s.floors);
+  assert.ok(t.coverages.includes(s.coverage),t.id+' coverage '+s.coverage);
+  if(t.bedrooms.length)assert.ok(t.bedrooms.includes(s.bedrooms));
+}
+// tower lifts+lobby, office never livable
+const tower=specQuote({typeId:'residential_tower',fresh:true,floors:10,coverage:40,finishId:'standard'},400,rates);
+assert.ok(tower.spec.liftCount>=2&&tower.spec.lobby&&tower.spec.doorman);
+const office=specQuote({typeId:'office_building',fresh:true,floors:4,coverage:50,finishId:'ultra_super_lux'},400,rates);
+assert.equal(office.canLive,false);assert.equal(office.spec.bedrooms,0);
+// screen total = ledger charge every type: quote total is upfront+draws basis; start on suitable plot where available
+function lifeWith(zoning){
+  const plot=LAND_PLOTS.find(l=>l.country==='egy'&&l.zoning===zoning);
+  if(!plot)return null;
+  const S=createNewLifeState({seed:99,country:'egy',birthYear:1971,gender:'m'});ensureExtendedState(S);
+  S.country='egy';S.homeCountry='egy';S.year=1996;S.month=4;S.pacing='monthly';S.player.age=25;S.money.cash=9e11;S.housing.lands=[];S.housing.properties=[];
+  const r=purchaseLandPlot(S,plot.id);assert.equal(r.ok,true,r.msg);return{S,land:S.housing.lands[0]};
+}
+let started=0;
+for(const t of SPEC_TYPES){
+  const ctx=lifeWith(t.zoning[0]);if(!ctx)continue;
+  const spec={typeId:t.id,fresh:true,floors:t.floors[Math.min(1,t.floors.length-1)],coverage:t.coverages[0],finishId:'standard',contractorId:'standard'};
+  const q=landBuildQuote(ctx.S,ctx.land.id,spec);if(q.refusal)continue;
+  const before=ctx.S.money.cash;const r=startCustomConstructionOnLand(ctx.S,ctx.land.id,spec);
+  assert.equal(r.ok,true,t.id+' '+r.msg);
+  assert.equal(before-ctx.S.money.cash,q.upfront,t.id+' upfront');
+  assert.equal(ctx.land.buildProject.totalCostPlayer,q.total,t.id+' ledger total');
+  started++;
+}
+assert.ok(started>=5,'started '+started);
+// chalet refused on residential plot through ledger path
+{
+  const ctx=lifeWith('residential');const r=startCustomConstructionOnLand(ctx.S,ctx.land.id,{typeId:'chalet',fresh:true,floors:1,coverage:25});
+  assert.equal(r.ok,false);assert.ok(r.msg.includes('resort land'));
+}
+console.log('plot spec types ok, started',started);
+// --- slice one: ratio, setbacks, year catalogue, amenities, water table ---
+import { SERVICE_OPTIONS, optionsForYear, gardenGeometry, normaliseSpec as norm2 } from '../src/systems/landSpec.js';
+const r98={perM2:eraBuildCostPerM2('egy',1998),convert:n=>n,year:1998,district:'Cairo'};
+const villaPool=specQuote({typeId:'detached_villa',fresh:true,catalogueYear:1998,floors:2,coverage:40,poolSize:'small'},400,r98);
+const villaNo=specQuote({typeId:'detached_villa',fresh:true,catalogueYear:1998,floors:2,coverage:40,poolSize:'none'},400,r98);
+assert.ok(villaPool.total>villaNo.total&&villaPool.months===villaNo.months+1,'pool costs more, month longer');
+// 1998: no double glazing, no split; 1960: no AC, no gas
+assert.ok(!optionsForYear(SERVICE_OPTIONS,1998).some(o=>o.id==='glazing_double'||o.id==='ac_split'));
+assert.equal(norm2({fresh:true,catalogueYear:1998,services:{ac:'split',glazing:'double'}}).services.ac,'window','split AC from 2000; 1998 falls back to window AC, not nothing');
+assert.ok(!optionsForYear(SERVICE_OPTIONS,1960).some(o=>o.id.startsWith('ac_')&&o.id!=='ac_none'||o.id==='gas_mains'));
+// catalogue year prices: opened 1998 built 1999 still 1998
+{
+  const ctx=lifeWith('residential');ctx.S.year=1999;
+  const spec={typeId:'detached_villa',fresh:true,catalogueYear:1998,floors:2,coverage:40,finishId:'standard'};
+  const q=landBuildQuote(ctx.S,ctx.land.id,spec);
+  const direct=specQuote(spec,ctx.land.areaM2,{perM2:eraBuildCostPerM2('egy',1998),convert:n=>n,year:1998,district:ctx.land.city});
+  assert.equal(q.total,direct.total,'1998 catalogue prices in 1999');
+}
+// FAR: apartment 6x60 refused, 6x40 accepted (setbacks: derived dims, buildable check separate)
+assert.ok(specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:6,coverage:60},400,r98).refusal?.includes('2.4'));
+assert.equal(specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:6,coverage:40},400,{...r98,dimensions:{width:20,depth:20}}).refusal,null);
+// setbacks tuned so the envelope and the chips agree: 20x20 apartment buildable is 224 m2
+// (was 168, when only the 40% chip fit); a narrow plot still refuses with numbers
+{
+  const ok=specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:3,coverage:50},400,{...r98,dimensions:{width:20,depth:20}});
+  assert.equal(ok.refusal,null);assert.equal(ok.geometry.buildableM2,224);
+  const q=specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:3,coverage:55},250,{...r98,dimensions:{width:12.5,depth:20}});
+  assert.ok(q.refusal&&q.geometry.buildableM2===119,q.refusal+' '+q.geometry.buildableM2);
+  // suggested coverage snaps down to the type's own set: 47% buildable -> 45% chip, never 47%
+  assert.ok(q.refusal.endsWith('45% coverage.'),q.refusal);
+  assert.ok(!q.refusal.includes('47% coverage'),q.refusal);
+}
+// thin strips: usable garden zero when rear strip under 4m (twin rear 3)
+assert.equal(gardenGeometry(norm2({typeId:'twin_house',fresh:true,floors:2,coverage:50}),400).usableGardenM2,0);
+// basement Alexandria water table costs more than inland
+{
+  const base={typeId:'residential_tower',fresh:true,catalogueYear:1998,floors:10,coverage:30,parking:'basement'};
+  const inland=specQuote(base,400,r98),alex=specQuote(base,400,{...r98,district:'Alexandria'});
+  assert.ok(alex.total>inland.total&&alex.waterTable&&alex.basementLeakChance>0);
+}
+// tower three phase; total=ledger every type at 1998 and 2008 (quote total recorded)
+assert.equal(tower.spec.services.threePhase,true);
+for(const year of [1998,2008])for(const t of SPEC_TYPES){
+  const ctx=lifeWith(t.zoning[0]);if(!ctx)continue;ctx.S.year=year;
+  const spec={typeId:t.id,fresh:true,catalogueYear:year,floors:t.floors[Math.min(1,t.floors.length-1)],coverage:t.coverages[0],finishId:'standard'};
+  const q=landBuildQuote(ctx.S,ctx.land.id,spec);
+  if(q.refusal)continue;
+  const r=startCustomConstructionOnLand(ctx.S,ctx.land.id,spec);
+  assert.equal(r.ok,true,t.id+' '+year+' '+r.msg);
+  assert.equal(ctx.land.buildProject.totalCostPlayer,q.total,t.id+' '+year+' ledger');
+}
+console.log('plot spec slice one ok');
+// --- part two: boundary, shops, district standing, styles, widened rows ---
+import { BOUNDARIES, GATE_TYPES, SHOP_TRADES, DESIGN_STYLES, districtStanding, maxShopsFit } from '../src/systems/landSpec.js';
+const qAt=(spec,year=1998,district='Nasr City')=>specQuote({fresh:true,catalogueYear:year,...spec},400,{perM2:eraBuildCostPerM2('egy',year),convert:n=>n,year,district});
+// 1962: no motor, stone cladding style, mobile shop, 1990s style; 1995: no 1950s style
+assert.ok(!optionsForYear(DESIGN_STYLES,1962).some(s=>['stone_compound','mediterranean','neo_islamic','concrete_tile'].includes(s.id)));
+assert.equal(norm2({fresh:true,catalogueYear:1962,gateMotor:true}).gateMotor,false);
+assert.ok(!optionsForYear(SHOP_TRADES,1962).some(t=>t.id==='mobile'));
+assert.ok(!optionsForYear(DESIGN_STYLES,1995).some(s=>s.id==='modern_1950s'||s.id==='colonial'));
+// brick cannot exceed 3 floors
+assert.ok(qAt({typeId:'apartment_building',floors:4,coverage:40,structure:'brick'}).refusal?.includes('3 floors'));
+// shops: fit calculation, floor-above penalty, mobile before 1997 absent, sold stops income stays service
+assert.ok(maxShopsFit(norm2({typeId:'apartment_building',fresh:true,shopTrade:'bakery',shopFrontage:8}),400)<4);
+const noShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:0});
+const rentShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:2,shopTrade:'pharmacy',shopFrontage:5,shopTenure:'rent'});
+const soldShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:2,shopTrade:'pharmacy',shopFrontage:5,shopTenure:'sell'});
+assert.ok(rentShops.shopRentMonthly>0&&rentShops.rentMult<noShops.rentMult,'shops cut floor-above rent');
+assert.equal(soldShops.shopRentMonthly,0);assert.ok(soldShops.shopSaleProceeds>0);
+assert.equal(soldShops.serviceMonthly,rentShops.serviceMonthly,'sold shop stays in service charge');
+assert.ok(!optionsForYear(SHOP_TRADES,1996).some(t=>t.id==='mobile'));
+assert.equal(norm2({typeId:'apartment_building',fresh:true,catalogueYear:1996,shops:1,shopTrade:'mobile'}).shopTrade,'grocery');
+// district standing: shop rent moves more than flat rent; noise penalty above 1.3
+{
+  const quiet=districtStanding('Shubra',2010),prime=districtStanding('Zamalek',2010);
+  assert.ok(Math.pow(prime.index,1.4)/Math.pow(quiet.index,1.4)>Math.pow(prime.index,0.5)/Math.pow(quiet.index,0.5));
+  const q=qAt({typeId:'apartment_building',floors:4,coverage:40},2010,'Zamalek');
+  assert.ok(q.noisePenalty<1&&q.standingLabel==='prime');
+}
+// boundary moves burglary risk
+assert.ok(qAt({typeId:'detached_villa',floors:2,coverage:40,boundary:'none'}).burglaryMult>
+          qAt({typeId:'detached_villa',floors:2,coverage:40,boundary:'brick_timber'}).burglaryMult);
+console.log('plot spec part two ok');
+// --- part three: terraces/balconies/roof rooms, design, bathrooms/wardrobes ---
+{
+  const villaOff=qAt({typeId:'detached_villa',floors:2,coverage:40,terrace:'none',balcony:'none',roofRoom:'none'});
+  const villaOn=qAt({typeId:'detached_villa',floors:2,coverage:40,terrace:'ground',balcony:'one',roofRoom:'permitted',wardrobes:'fitted',bathrooms:3});
+  assert.ok(villaOn.total>villaOff.total&&villaOn.rentMult>villaOff.rentMult,'outdoor on costs and rents more');
+  const towerOff=qAt({typeId:'residential_tower',floors:10,coverage:30,terrace:'none',balcony:'none',roofRoom:'none'});
+  const towerOn=qAt({typeId:'residential_tower',floors:10,coverage:30,terrace:'roof_shared',balcony:'two',roofRoom:'permitted',wardrobes:'walk_in',bathrooms:3});
+  assert.ok(towerOn.total>towerOff.total&&towerOn.rentMult>towerOff.rentMult);
+  // type gating: office no terrace/balcony/wardrobes; chalet no roof room
+  const office2=norm2({typeId:'office_building',fresh:true,terrace:'ground',balcony:'one',wardrobes:'fitted'});
+  assert.equal(office2.terrace,'none');assert.equal(office2.balcony,'none');assert.equal(office2.wardrobes,'none');
+  assert.equal(norm2({typeId:'chalet',fresh:true,roofRoom:'permitted'}).roofRoom,'none');
+  // permitted roof room FAR refusal; unpermitted fine risk, no refusal
+  assert.ok(qAt({typeId:'apartment_building',floors:6,coverage:40,roofRoom:'permitted'}).refusal?.includes('roof room'));
+  const unp=qAt({typeId:'apartment_building',floors:6,coverage:40,roofRoom:'unpermitted'});
+  assert.ok(!unp.refusal?.includes('roof room')&&unp.fineRisk>0);
+  // no double count: shared terrace drops roof garden amenity; private terrace + roof room counted once
+  const shared=norm2({typeId:'residential_tower',fresh:true,catalogueYear:2008,terrace:'roof_shared',amenities:['roof_garden']});
+  assert.ok(!shared.amenities.includes('roof_garden'));
+  assert.equal(norm2({typeId:'detached_villa',fresh:true,terrace:'roof_private',roofRoom:'permitted'}).terrace,'none');
+  // design style-gated: colonial no glass ironwork; bathrooms/wardrobes rent
+  assert.notEqual(norm2({fresh:true,catalogueYear:1962,styleId:'colonial',design:{ironwork:'glass'}}).design.ironwork,'glass');
+  assert.ok(qAt({typeId:'detached_villa',floors:2,coverage:40,bathrooms:4,wardrobes:'walk_in'}).rentMult>
+            qAt({typeId:'detached_villa',floors:2,coverage:40,bathrooms:2,wardrobes:'none'}).rentMult);
+}
+console.log('plot spec part three ok');
+// --- year layer wired to the game year; motorised gate; refusal block ---
+import { GATE_MOTOR, DESIGN_CHOICES } from '../src/systems/landSpec.js';
+import fs from 'node:fs';
+{
+  // game year stamps the spec through ctx, and a stored catalogue year is never overwritten
+  assert.equal(norm2({fresh:true},{year:1998}).catalogueYear,1998);
+  assert.equal(norm2({fresh:true,catalogueYear:1998},{year:2008}).catalogueYear,1998);
+  // 1998: four styles, no stone-clad compound, no glass balustrade, no motorised gate; 2008: all present
+  const styles98=optionsForYear(DESIGN_STYLES,1998),styles08=optionsForYear(DESIGN_STYLES,2008);
+  assert.equal(styles98.length,4,styles98.map(s=>s.id).join(','));
+  assert.ok(!styles98.some(s=>s.id==='stone_compound')&&styles08.some(s=>s.id==='stone_compound'));
+  assert.ok(!optionsForYear(DESIGN_CHOICES.ironwork,1998).some(o=>o.id==='glass'));
+  assert.ok(optionsForYear(DESIGN_CHOICES.ironwork,2008).some(o=>o.id==='glass'));
+  assert.equal(optionsForYear([GATE_MOTOR],1998).length,0);
+  assert.equal(optionsForYear([GATE_MOTOR],2008).length,1);
+  assert.equal(norm2({fresh:true,catalogueYear:1998,gateMotor:true}).gateMotor,false);
+  const motor=norm2({fresh:true,catalogueYear:2008,gateMotor:true});
+  assert.equal(motor.gateMotor,true);assert.equal(motor.gatePower,true,'power run to the gate');
+  assert.equal(GATE_MOTOR.from,2000);assert.equal(GATE_MOTOR.ratio,0.008);
+  const noMotor=qAt({typeId:'detached_villa',floors:2,coverage:40,gateMotor:false},2008);
+  const withMotor=qAt({typeId:'detached_villa',floors:2,coverage:40,gateMotor:true},2008);
+  assert.ok(withMotor.total>noMotor.total,'motor costs');
+  assert.ok(withMotor.burglaryMult<noMotor.burglaryMult,'motor cuts burglary risk');
+  assert.ok(withMotor.rentMult>noMotor.rentMult,'motor convenience in rent');
+  // screen: year passed in, refusals in their own 'Not on this plot' block, motor row year-gated
+  const views=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8');
+  assert.ok(views.includes("normaliseSpec({ ...ls.spec, fresh: !inProgress }, { year: S.year, plotM2: lnd.areaM2"));
+  assert.ok(views.includes('Not on this plot'));
+  assert.ok(views.includes("optionsForYear([GATE_MOTOR],spec.catalogueYear)"));
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(main.includes('catalogueYear: S.year'));
+}
+console.log('plot spec year wiring ok');
+// --- six faults: clamped footprint, refused=no price, bedrooms by area, wage service per household, lobby rows ---
+import { bedroomOptions, buildingStaffWageNative, LOBBY_SIZES, LOBBY_FINISHES } from '../src/systems/landSpec.js';
+{
+  const refused=qAt({typeId:'apartment_building',floors:6,coverage:55},1998);
+  assert.ok(refused.refusal,'FAR refusal');
+  // narrow plot for the setback case: 12.5x20, buildable 119, asked 55% of 250
+  const r20=specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:4,coverage:55},250,{...r98,dimensions:{width:12.5,depth:20}});
+  assert.ok(r20.refusal); assert.equal(r20.total,null); assert.equal(r20.upfront,null); assert.equal(r20.monthly,null);
+  assert.ok(r20.footprintM2<=119&&r20.askedFootprintM2===138,'footprint clamped to buildable');
+  assert.equal(r20.geometry.frontM2+r20.geometry.sideM2+r20.geometry.rearM2,r20.gardenM2,'garden strips sum');
+  assert.equal(r20.gardenM2,250-r20.footprintM2);
+  // 60 m2 flat never offered 4 bedrooms: tower plate 120 / 2 flats
+  const small=norm2({typeId:'residential_tower',fresh:true,catalogueYear:1998,floors:10,coverage:30,flatsPerFloor:2,bedrooms:4},{plotM2:400});
+  assert.ok(!bedroomOptions(small,400).includes(4)||small.bedrooms<=2,'60m2 flat bedrooms bounded: '+small.bedrooms);
+  const apt={typeId:'apartment_building',floors:4,coverage:40,flatsPerFloor:2};
+  const b1=qAt({...apt,bedrooms:1}),b4=qAt({...apt,bedrooms:4});
+  assert.ok(b4.total!==b1.total&&b4.rentMult>b1.rentMult&&b4.valueMult>b1.valueMult,'bedrooms move total/rent/value');
+  // service per household = building total / flats; guard is a catalogue wage
+  const noGuard=qAt({...apt,amenities:[]}),guard=qAt({...apt,amenities:['guard_gate']});
+  assert.equal(guard.serviceMonthlyNative,Math.round(guard.serviceBuildingMonthlyNative/guard.households));
+  assert.equal(guard.guardWageNative,buildingStaffWageNative('egy',1998));
+  assert.ok(guard.guardWageNative>200,'guard wage is a salary, not a percentage: '+guard.guardWageNative);
+  assert.ok(Math.abs((guard.serviceBuildingMonthlyNative-noGuard.serviceBuildingMonthlyNative)-guard.guardWageNative)<=1,'guard raises charge by a wage');
+  assert.ok(guard.serviceMonthly>noGuard.serviceMonthly);
+  // lobby size/finish + intercom + letterboxes move rent
+  const plain=qAt({...apt,lobby:false,letterboxes:false,services:{intercom:'none'}});
+  const grand=qAt({...apt,lobby:true,lobbySize:40,lobbyFinish:'marble',letterboxes:true,services:{intercom:'video'}},2008);
+  const plain08=qAt({...apt,lobby:false,letterboxes:false,services:{intercom:'none'}},2008);
+  assert.ok(grand.rentMult>plain08.rentMult&&grand.valueMult>plain08.valueMult,'marble lobby + video entry raise rent/value');
+  assert.ok(LOBBY_SIZES.length>=3&&LOBBY_FINISHES.some(x=>x.id==='marble'));
+  // row walk: every screen row changes total/months/rent/value/charge (shop income counts as rent)
+  const base={typeId:'apartment_building',fresh:true,catalogueYear:2008,floors:3,coverage:40,flatsPerFloor:2,bedrooms:3,bathrooms:2,
+    liftCount:1,lobby:true,lobbySize:15,lobbyFinish:'terrazzo',doorman:false,letterboxes:false,shops:1,shopTrade:'grocery',shopFrontage:5,shopDepth:9,shopTenure:'rent',
+    structure:'frame',services:{ac:'none',intercom:'none',gas:'cylinder',glazing:'clear',fibre:'phone'}};
+  const rates08={perM2:eraBuildCostPerM2('egy',2008),convert:n=>n,year:2008,district:'Cairo'};
+  const metrics=q=>[q.total,q.months,+q.rentMult.toFixed(6),+q.valueMult.toFixed(6),q.serviceMonthly,q.shopRentMonthly,q.shopSaleProceeds].join('|');
+  const baseQ=specQuote(base,900,rates08); assert.equal(baseQ.refusal,null,baseQ.refusal);
+  const patches={
+    type:{typeId:'mixed_use_building'},floors:{floors:4},coverage:{coverage:45},flatsPerFloor:{flatsPerFloor:3},
+    bedrooms:{bedrooms:4},bathrooms:{bathrooms:3},liftCount:{liftCount:2},liftCapacity:{liftCapacity:13},liftSpeed:{liftSpeed:1.6},
+    liftMake:{liftMake:'local'},lobby:{lobby:false},lobbySize:{lobbySize:40},lobbyFinish:{lobbyFinish:'marble'},doorman:{doorman:true},
+    letterboxes:{letterboxes:true},style:{styleId:'baladi'},boundary:{boundary:'none'},boundaryHeight:{boundaryHeight:2.5},
+    gateType:{gateType:'sliding'},gateMotor:{gateMotor:true},gatePedestrian:{gatePedestrian:false},
+    shops:{shops:2},shopTrade:{shopTrade:'pharmacy'},shopFrontage:{shopFrontage:3},shopDepth:{shopDepth:10},shopTenure:{shopTenure:'sell'},
+    structure:{structure:'brick'},ceiling:{ceiling:3.2},stair:{stair:'straight'},stairFinish:{stairFinish:'marble'},
+    kitchen:{kitchen:'shell'},hob:{hob:'electric'},pipes:{pipes:'galv_alu'},roofWp:{roofWp:'none'},liftRoom:{liftRoom:'mrl'},
+    terrace:{terrace:'roof_shared'},balcony:{balcony:'two'},wardrobes:{wardrobes:'fitted'},roofRoom:{roofRoom:'permitted'},
+    parking:{parking:'basement'},garden:{garden:'landscaped'},pool:{poolSize:'small'},
+    ac:{services:{...base.services,ac:'split'}},intercom:{services:{...base.services,intercom:'video'}},
+    gas:{services:{...base.services,gas:'mains'}},glazing:{services:{...base.services,glazing:'double'}},
+    fibre:{services:{...base.services,fibre:'adsl'}},satellite:{services:{...base.services,satellite:true}},
+    insulation:{services:{...base.services,insulation:true}},chute:{services:{...base.services,chute:true}},
+    solar:{services:{...base.services,solar:true}},threePhase:{services:{...base.services,threePhase:true}},
+    guard:{amenities:['guard_gate']},
+    windowShape:{design:{windowShape:'horizontal'}},entrance:{design:{entrance:'canopy'}},render:{design:{render:'tile'}},
+    ironwork:{design:{ironwork:'bars'}},cornice:{design:{cornice:'simple'}},bands:{design:{bands:'tile'}},corner:{design:{corner:'chamfered'}},
+  };
+  for(const [row,patch] of Object.entries(patches)){
+    const q=specQuote({...base,...patch,design:{...base.design,...(patch.design||{})}},900,rates08);
+    assert.equal(q.refusal,null,row+' refused: '+q.refusal);
+    assert.notEqual(metrics(q),metrics(baseQ),'dead row: '+row);
+  }
+  const views=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8');
+  assert.ok(views.includes("row('Lobby size'")&&views.includes("row('Lobby finish'")&&views.includes("boolRow('Letterboxes'"));
+  assert.ok(views.includes("a month each"));
+  assert.ok(views.includes("q.refusal&&!inProgress?'':"),'refused spec has no break-ground button');
+}
+console.log('plot spec six faults ok');

@@ -1,7 +1,7 @@
 import { egyptHouseholdFor } from '../data/economy.js';
 import { SCHOLARSHIPS, scholarshipName } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
-import { specQuote, repriceInProgress, CONTRACTORS } from './landSpec.js';
+import { specQuote, repriceInProgress, CONTRACTORS, zoningRefusal, specType } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { creditScore } from './familyName.js';
@@ -29,6 +29,7 @@ import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/prop
 
 import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
+import { MODELLED_MARK } from '../data/provenance.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene } from '../core/schema.js';
 import { sendToPrison } from './jail.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
@@ -743,8 +744,8 @@ export function installPropertyUpgrade(S, propId, upgKey) {
 
 export function householdStaffQuote(S,roleKey){
  roleKey=roleKey==='chauffeur'?'driver':roleKey;const cat=HOUSEHOLD_STAFF_CATALOG[roleKey==='driver'?'chauffeur':roleKey];if(!cat)return{ok:false,msg:'Unknown household role.'};
- const baseUsd=roleKey==='driver'?420:roleKey==='nanny'?480:roleKey==='chef'?650:280;
- const monthlyLocal=eraLocalCost(Math.round(convertCurrency(baseUsd,'usa',S.country,2026)),S.country,S.year);
+ const variant=cat.variants?.[0]; const base2026=variant?.cost?.[S.country]??convertCurrency(variant?.cost?.usa||280,'usa',S.country,2026);
+ const monthlyLocal=eraLocalCost(Math.round(base2026),S.country,S.year);
  return{ok:true,roleKey,label:cat.variants?.[0]?.name||cat.label,catalogLabel:cat.label||cat.variants?.[0]?.name||roleKey,monthlyLocal};
 }
 export function hireHouseholdStaff(S,roles){
@@ -796,7 +797,7 @@ export function purchaseLandPlot(S, landId) {
     name: `${plot.name} (${area} m²)`,
     country: plot.country,
     city: plot.city || getCountry(plot.country).cities[0],
-    areaM2: area,
+    areaM2: area, zoning: plot.zoning || null,
     nativeValue: nativeCost,
     valueInPlayerMoney: costInPlayer,
     buildProject: null
@@ -814,15 +815,20 @@ export function purchaseLandPlot(S, landId) {
    country and the year being played, which is the same writer the Develop tab and the extensions use; only the currency
    changes when the player lives somewhere else. The old line here turned a US dollar rate into the player's money, so a
    Cairo villa was priced at a Washington rate and then carried by the exchange rate alone. */
-const specRates = (S, land) => {
+const specRates = (S, land, spec) => {
   const country = (land && land.country) || S.country;
-  const perM2 = eraBuildCostPerM2(country, S.year);
-  return { perM2, convert: n => (country === S.country ? n : convertCurrency(n, country, S.country, S.year)) };
+  const year = Number(spec?.catalogueYear) || S.year;
+  const perM2 = eraBuildCostPerM2(country, year);
+  return { perM2, year, country, district: land?.district || land?.city, city: land?.city, dimensions: land?.dimensions,
+    convert: n => (country === S.country ? n : convertCurrency(n, country, S.country, year)) };
 };
+export function landZoning(land){return land?.zoning || (LAND_PLOTS.find(l=>l.id===land?.catalogId)||{}).zoning || null;}
 export function landBuildQuote(S, landId, spec) {
   const land = S.housing.lands.find(l => l.id === landId);
   if (!land) return null;
-  return specQuote(spec, Number(land.areaM2) || 0, specRates(S, land));
+  const q = specQuote(spec, Number(land.areaM2) || 0, specRates(S, land, spec));
+  q.zoning = landZoning(land); q.zoningRefusal = land.buildProject ? null : zoningRefusal(q.type.id, q.zoning);
+  return q;
 }
 export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   ensureExtendedState(S);
@@ -831,6 +837,8 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   if (land.buildProject) return { ok: false, msg: 'Construction is already underway on this plot.' };
   if (!spec || typeof spec !== 'object') return { ok: false, msg: 'Choose the spec for this build first.' };
   const q = landBuildQuote(S, ownedLandId, spec);
+  if (q.zoningRefusal) return { ok: false, msg: q.zoningRefusal };
+  if (q.refusal) return { ok: false, msg: q.refusal };
   if (S.money.cash < q.upfront) return { ok: false, msg: `Need ${formatMoney(q.upfront, S.country)} (35% to the contractor) to break ground.` };
   { const paid = purchase(S, q.upfront, `Broke ground on ${q.type.label} at ${land.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   land.buildProject = {
@@ -853,7 +861,7 @@ export function respecLandBuild(S, ownedLandId, spec) {
      from before the spec has no stored total, so it is its invested cost in the player's money */
   const prevTotal = Number(bp.totalCostPlayer) || Math.round(convertCurrency(bp.totalInvestedNative || 0, land.country, S.country, S.year));
   const paid = Math.max(0, prevTotal - (Number(bp.remainingDrawPlayer) || 0));
-  const r = repriceInProgress(old, spec, Number(land.areaM2) || 0, specRates(S, land), bp.progressPct || 0, paid);
+  const r = repriceInProgress(old, spec, Number(land.areaM2) || 0, specRates(S, land, bp.spec || spec), bp.progressPct || 0, paid);
   const q = r.quote;
   Object.assign(bp, {
     typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec, builtArea: q.builtArea,
@@ -2542,7 +2550,7 @@ export function registerProfessionalSyndicate(S) {
   };
   const synName = `${getCountry(S.country).adjective} ${deg==='medicine'?'Medical':deg==='engineering'?'Engineering':'Professional'} Association (membership)`;
   const fee = Math.round(eraUsdCost(185, S.country, S.year));
-  if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for professional-association membership.` };
+  if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} ${MODELLED_MARK} for professional-association membership.` };
 
   walletMove(S, -fee, `Syndicate registration: ${synName}`, 'career');
   S.syndicate = { registered: true, name: synName, joinedYear: S.year };
@@ -2592,7 +2600,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     if (!award) return { ok: false, msg: 'No postgraduate scholarship award held. Apply under Scholarships first.' };
     if (award.coverage === 'partial') {
       const rest = Math.round(feeLocal / 2);
-      if (S.money.cash < rest) return { ok: false, msg: `Your ${scholarshipName(award, S.year)} pays half. You still need ${formatMoney(rest, S.country)}.` };
+      if (S.money.cash < rest) return { ok: false, msg: `Your ${scholarshipName(award, S.year)} pays half. You still need ${formatMoney(rest, S.country)} ${MODELLED_MARK}.` };
       walletMove(S, -rest, `Postgraduate enrollment: ${label}`, 'career');
       partialRest = rest;
       paidBy = scholarshipName(award, S.year) + ' and you';
@@ -2611,12 +2619,12 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     /* The loan is paid straight to the university: the money never touches the player's cash. */
     paidBy = 'a student loan';
   } else {
-    if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} upfront tuition for ${label}.` };
+    if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} ${MODELLED_MARK} upfront tuition for ${label}.` };
     walletMove(S, -feeLocal, `Postgraduate enrollment: ${label}`, 'career');
   }
   S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, country:S.country, paidBy };
   recordJournal(S, `Enrolled in ${label} (${totalMonths / 12}-year evening/research track). Tuition ${formatMoney(feeLocal, S.country)} paid by ${paidBy}.`, 'career');
-  return { ok: true, msg: `Enrolled in ${label}${partialRest ? ` (partial award: half the fee is covered, you pay ${formatMoney(partialRest, S.country)})` : ''}!` };
+  return { ok: true, msg: `Enrolled in ${label}${partialRest ? ` (partial award: half the fee is covered, you pay ${formatMoney(partialRest, S.country)} ${MODELLED_MARK})` : ''}!` };
 }
 
 /* Creator / Expert Thought-Leadership Channel (Passive Sponsor & Consulting Income) */
@@ -2737,7 +2745,7 @@ export function feedPet(S, petId) {
   if (!pt) return { ok: false, msg: 'Pet not found.' };
   petStats(pt);
   const cost = petFeedCostLocal(S, pt);
-  if (S.money.cash < cost) return { ok: false, msg: `Feeding ${pt.name} costs ${formatMoney(cost, S.country)}. You hold ${formatMoney(S.money.cash, S.country)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `Feeding ${pt.name} costs ${formatMoney(cost, S.country)} ${MODELLED_MARK}. You hold ${formatMoney(S.money.cash, S.country)}.` };
   walletMove(S, -cost, `Fed ${pt.name} (${pt.species})`, 'lifestyle');
   pt.health = clamp(pt.health + 6);
   pt.happiness = clamp(pt.happiness + 4);
@@ -2781,7 +2789,7 @@ export function takePetToVet(S, petId) {
   petStats(pt);
   if (pt.health >= 95) return { ok: false, msg: `${pt.name} is in perfect health. No vet visit needed.` };
   const cost = petVetCostLocal(S, pt);
-  if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)}. You hold ${formatMoney(S.money.cash, S.country)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)} ${MODELLED_MARK}. You hold ${formatMoney(S.money.cash, S.country)}.` };
   walletMove(S, -cost, `Vet visit for ${pt.name} (${pt.species})`, 'health');
   pt.health = clamp(pt.health + 20);
   pt.happiness = clamp(pt.happiness + 3);
@@ -3016,7 +3024,7 @@ export function setPropertyFacadePalette(S, propId, facadeId) {
   if (!spec) return { ok: false, msg: 'Unknown facade material.' };
 
   const cost = Math.round(eraUsdCost(950, S.country, S.year));
-  if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for exterior cladding & stonework.` };
+  if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} ${MODELLED_MARK} for exterior cladding & stonework.` };
   { const paid = purchase(S, cost, `Facade cladding: ${spec.label}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   prop.facadeStyle = spec.id;
   prop.conditionPct = 100;
@@ -3282,7 +3290,7 @@ export function tickMegaSystemsMonthly(S) {
         const sp = bp.spec || null;
         const qual = sp ? (CONTRACTORS.find(c => c.id === sp.contractorId) || { quality: 1 }).quality : 1;
         const fin = FINISHING_TIERS.find(f => f.id === bp.finishId) || { rentMult: 1, canLive: true };
-        const footprintBuilt = sp ? Math.round(land.areaM2 * sp.coverage / 100) : Math.round(land.areaM2 * .65);
+        const footprintBuilt = sp ? specQuote(sp, land.areaM2, specRates(S, land, sp)).footprintM2 : Math.round(land.areaM2 * .65);
         const finishedNativeVal = Math.round((landNativeValueNow(S, land) + bp.totalInvestedNative) * (1 + 0.28 * qual));
         const newProp = {
           id: nextId(S, 'prop'),
@@ -3300,12 +3308,14 @@ export function tickMegaSystemsMonthly(S) {
           plotM2:land.areaM2,
           footprintM2:footprintBuilt,
           gardenM2:Math.max(0,land.areaM2-footprintBuilt),
-          hasGarden:land.areaM2-footprintBuilt>0,poolM2:0,terraceM2:0,courtyardM2:0,parkingM2:0,
+          hasGarden:land.areaM2-footprintBuilt>0,poolM2:sp&&sp.pool?30:0,terraceM2:sp&&sp.terrace!=='none'?Math.round(footprintBuilt*0.25):0,shops:sp?sp.shops:0,shopTenure:sp?sp.shopTenure:null,districtStanding:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).standingLabel:null,burglaryMult:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).burglaryMult:1,courtyardM2:0,parkingM2:0,
           outdoorAnnualNative:Math.round(finishedNativeVal/Math.max(1,bp.builtArea)*Math.max(0,land.areaM2-footprintBuilt)*.001),
           nativeValue: finishedNativeVal,
           purchaseYear: S.year, purchaseMonth: S.month, boughtYear: S.year, boughtMonth: S.month, valueYear: S.year,
           valueInPlayerMoney: Math.round(convertCurrency(finishedNativeVal, land.country, S.country, S.year)),
-          nativeMonthlyRent: 0, canLive: !!fin.canLive, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
+          nativeMonthlyRent: 0, canLive: !!fin.canLive && specType(bp.typeId).livable !== false, monthlyServiceNative: sp ? specQuote(sp, land.areaM2, specRates(S, land, sp)).serviceMonthlyNative : 0,
+          buildingStaff: sp ? (()=>{const q=specQuote(sp, land.areaM2, specRates(S, land, sp));const out=[];if(q.guardWageNative)out.push({roleKey:'security',name:'Gate Guard (Bawab)',monthlyCostNative:q.guardWageNative});if(q.doormanWageNative)out.push({roleKey:'security',name:'Doorman (Bawab)',monthlyCostNative:q.doormanWageNative});return out;})() : [],
+          specRentMult: sp ? (specQuote(sp, land.areaM2, specRates(S, land, sp)).rentMult / Math.max(0.0001, fin.rentMult || 1)) : 1, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
           rentedOut: land.country !== S.country,
           nativeInstallmentRemaining: 0,
           installmentRemaining: 0,

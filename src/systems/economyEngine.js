@@ -1058,13 +1058,19 @@ export function bankRateFactor(S) {
   return bankRateFactorFor(S, mine);
 }
 
-/* What a given bank actually pays on savings this year, policy anchor,
-   bank factor and world shift all in — the one number the Bank tab shows
-   per bank, so the button and the settlement can never disagree. */
+/* THE ONE CERTIFICATE RATE. Era formula (eraDepositRates), the player's
+   bank factor and the world shift, rounded to the 4dp the booking has
+   always stored. The Bank tab prints this and buyBankCertificate books
+   this - the same call, not two copies of the formula - so the rate shown
+   is the rate charged, exactly, and the monthly coupon and maturity then
+   read it back off the booked record (cd.annualRate). The named-product
+   catalogue (V1_CERTIFICATES) is not this rate: it is shown nowhere and
+   booked nowhere, and its rows are invented (che/swe/tur modelled fill),
+   so it must never price or advertise a certificate. */
 export function bankEffectiveCdRate(S, termYears = 1) {
   const rates = eraDepositRates(S.country, S.year);
   const base = termYears >= 3 ? rates.cd3Yr : rates.cd1Yr;
-  return Math.max(0.001, base * bankRateFactor(S) + (worldEventEffects(S, S.country).rateShift || 0));
+  return Math.max(0.001, Number((base * bankRateFactor(S) + (worldEventEffects(S, S.country).rateShift || 0)).toFixed(4)));
 }
 /* THE RATE THIS PLAYER'S SAVINGS EARN, the one the monthly settlement pays: the era's deposit rate, the player's own bank's factor and
    the world shift. The Finance panel prints this; it used to print the policy rate x 0.6, which no settlement ever paid. */
@@ -1796,6 +1802,11 @@ function settleHouseholdMonthRows(S) {
     if (p.ruralCabin || !p.catalogId) continue;
     const row = getHousingFor(p.country || S.country, S.year).find(h => h.id === p.catalogId);
     const svc2026 = Number(row?.monthlyService2026) || 0;
+    if (svc2026 <= 0 && Number(p.monthlyServiceNative) > 0) {
+      const svc = Math.round(convertCurrency(Number(p.monthlyServiceNative), p.country || S.country, S.country, S.year));
+      if (svc > 0) { netDelta -= svc; summary.service += svc; }
+      continue;
+    }
     if (svc2026 <= 0) continue;
     const svc = Math.round(convertCurrency(eraLocalCost(svc2026, p.country || S.country, S.year), p.country || S.country, S.country, S.year));
     if (svc <= 0) continue;
@@ -2415,20 +2426,24 @@ export function buyBankCertificate(S, amount, termYears = 1) {
   if(!Number.isInteger(termYears)||termYears<1||termYears>10)return{ok:false,msg:'Certificate term must be1to10whole years.'};
   if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'Opening a new bank product requires a valid residence status. Regularise your visa first.' };
   if (amt <= 0 || S.money.cash < amt) return { ok: false, msg: 'Insufficient cash for certificate.' };
-  const rates = eraDepositRates(S.country, S.year);
-  /* v2.15 W4 — a certificate opened while a world event is moving rates
-     pays that moved rate for its whole term (the rate is locked at
-     opening, like a real certificate). */
-  const baseCdRate = termYears >= 3 ? rates.cd3Yr : rates.cd1Yr;
-  /* v2.48 — the certificate is opened at YOUR bank, so its generosity
-     factor prices the certificate too (same factor as savings). */
-  const annualRate = Math.max(0.001, Number((baseCdRate * bankRateFactor(S) + worldEventEffects(S, S.country).rateShift).toFixed(4)));
+  /* One truth: book exactly the rate the card showed (bankEffectiveCdRate -
+     era formula, your bank's factor, world shift). A certificate opened
+     while a world event is moving rates pays that moved rate for its whole
+     term, locked at opening like a real certificate; the coupon and the
+     maturity read annualRate/principal/maturity off this record, never a
+     fresh formula and never the named-product catalogue. */
+  const annualRate = bankEffectiveCdRate(S, termYears);
   { const paid = purchase(S, amt, `Opened ${termYears}-Year Bank Certificate (${(annualRate * 100).toFixed(1)}% APY)`, 'cash', { category: 'bank' }); if (!paid.ok) return paid; }
   S.money.certificates.push({
     id: nextId(S, 'cd'),
     bankName: S.money.bankName || 'National Bank',
     principal: amt,
     annualRate,
+    /* The record carries its own basis so no later screen has to guess
+       where the rate came from: modelled from the era formula, not a
+       published bank/catalogue rate. */
+    rateBasis: 'modelled-era-formula',
+    termYears,
     maturityYear: S.year + termYears,
     maturityMonth: S.month,
     country: S.country

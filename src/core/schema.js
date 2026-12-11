@@ -245,7 +245,7 @@ export function createNewLifeState(opts = {}) {
       savingsInterestTotal: 0,    // Sum of all savings interest ever credited
       bankId: null,
       bankName: null,
-      certificates: [],     // { id, bankName, principal, annualRate, maturityYear, maturityMonth, country }
+      certificates: [],     // { id, bankName, principal, annualRate, rateBasis, termYears, maturityYear, maturityMonth, country }
       goldGrams21k: 0,      // Physical 21K gold holdings (Shabka / bullion hedge)
       loans: [],            // { id, label, balance, monthlyPayment, annualRate, remainingMonths, country }
       repaidLoans: [],      // { id, label, lender, creditorPersonId, amount, repaidYear, repaidMonth } kept after clearing

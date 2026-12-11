@@ -412,11 +412,11 @@ function buildDeportationScene(S) {
     maxPerLife: 99,
     category: 'visa',
     title: 'Caught overstaying, immigration inspection',
-    text: `An immigration inspection found your expired ${cObj.adjective} permit. Overstaying in ${cObj.name} means removal back to ${homeObj.name}. You can leave on your own terms now, or hire a lawyer (${formatMoney(lawyerFee, cObj.currency || S.currency)}) to argue your case, if the appeal fails you are deported and banned from re-entering ${cObj.name} for 5 years.`,
+    text: `An immigration inspection found your expired ${cObj.adjective} permit. Overstaying in ${cObj.name} means removal back to ${homeObj.name}. You can leave on your own terms now, or hire a lawyer (${formatMoney(lawyerFee, cObj.currency || S.currency)} ${MODELLED_MARK}) to argue your case, if the appeal fails you are deported and banned from re-entering ${cObj.name} for 5 years.`,
     choices: [
       { label: `Leave for ${homeObj.name} on your own terms`,
         effect: (st) => { finish(st, `You chose to leave ${cObj.name} after immigration caught your expired permit.`, false); } },
-      { label: `Hire an immigration lawyer (${formatMoney(lawyerFee, cObj.currency || S.currency)})`,
+      { label: `Hire an immigration lawyer (${formatMoney(lawyerFee, cObj.currency || S.currency)} ${MODELLED_MARK})`,
         available: (st) => st.money.cash >= lawyerFee,
         effect: (st) => {
           walletMove(st, -lawyerFee, 'Immigration lawyer appeal', 'visa');
@@ -939,7 +939,7 @@ export function premiumResidencyQuote(S,destCountry=S.country,tier='permanent'){
  return{ok:true,fee,capital,eligible:S.money.cash>=fee&&S.money.cash+S.money.savings-fee>=capital,destCountry,tier};
 }
 export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent') {
-  const quote=premiumResidencyQuote(S,destCountry,tier);if(!quote.ok)return quote;if(!quote.eligible)return{ok:false,msg:'Insufficient fee/capital after fees under the rules used here.'};
+  const quote=premiumResidencyQuote(S,destCountry,tier);if(!quote.ok)return quote;if(!quote.eligible)return{ok:false,msg:`Insufficient fee/capital after fees under the rules used here. Fee ${formatMoney(quote.fee,S.country)} ${MODELLED_MARK}${quote.capital?`, capital ${formatMoney(quote.capital,S.country)} ${MODELLED_MARK}`:''}.`};
   if (S.year < 2019) return { ok: false, msg: 'Gulf Golden & Premium Residency programs launched in 2019.' };
   if (S.country !== destCountry) {
     const border = checkCanCrossBorder(S);
@@ -951,7 +951,7 @@ export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent'
     const feeSar = eraLocalCost(tier === 'annual' ? 100000 : 800000, 'sau', S.year);
     const feePlayer = Math.round(convertCurrency(feeSar, 'sau', S.country, S.year));
     if (S.money.cash < feePlayer) {
-      return { ok: false, msg: `Need ${formatMoney(feePlayer, S.country)} (${formatMoney(feeSar, 'sau')}) for Saudi Iqama Mumayaza.` };
+      return { ok: false, msg: `Need ${formatMoney(feePlayer, S.country)} (${formatMoney(feeSar, 'sau')}) for Saudi Iqama Mumayaza. ${MODELLED_MARK}` };
     }
     walletMove(S, -feePlayer, `Saudi Premium Residency (${tier === 'annual' ? '1-Yr Renewable' : 'Permanent'})`, 'visa');
     const permitLabel = tier === 'annual'
@@ -983,7 +983,7 @@ export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent'
     const depAed = eraLocalCost(2000000, 'uae', S.year);
     const depPlayer = Math.round(convertCurrency(depAed, 'uae', S.country, S.year));
     if ((S.money.cash + S.money.savings) < depPlayer) {
-      return { ok: false, msg: `UAE Investor 10-Year Golden Visa requires ${formatMoney(depPlayer, S.country)} (${formatMoney(depAed, 'uae')}) in bank deposit/capital (or buy 2M AED real estate!).` };
+      return { ok: false, msg: `UAE Investor 10-Year Golden Visa requires ${formatMoney(depPlayer, S.country)} (${formatMoney(depAed, 'uae')}) in bank deposit/capital (or buy 2M AED real estate!). ${MODELLED_MARK}` };
     }
     const adminFee = Math.round(convertCurrency(1250, 'usa', S.country, S.year));
     if (S.money.cash < adminFee) return { ok: false, msg: `Need ${formatMoney(adminFee, S.country)} for ICP Golden Visa issuance fees. ${MODELLED_MARK}` };
@@ -1135,7 +1135,7 @@ export function renewCurrentPermit(st){
    transitionResidency(st, 'grace_period', { permitName: `${q.permitName} Expired (60-Day Grace)`, graceMonthsLeft: 2 });
    return {ok:false,refused:true};
  }
- if(st.money.cash<q.fee)return{ok:false,msg:'Not enough cash for renewal.'};
+ if(st.money.cash<q.fee)return{ok:false,msg:`Need ${formatMoney(q.fee,st.country)} ${MODELLED_MARK} for renewal.`};
  walletMove(st, -q.fee, `Renewed ${q.permitName}`, 'visa');
  if (q.kind === 'gulf_iqama' && r2.sponsorArchetype) {
    const arch = GULF_SPONSOR_ARCHETYPES[r2.sponsorArchetype];
@@ -1307,6 +1307,8 @@ export function consularVisaFor(spec, year) {
     feeCur: fee ? fee.cur : 'usa',
     feeAmount: fee ? fee.amount : spec.feeUsd,
     feeIsGameFigure: !!(fee && fee.game),
+    /* Sourced only where the era sheet cites a published fee (US pre-2002, UK pre-2002, see above); the modern sheet and the game figures carry no source in the code, so they keep the modelled marker. */
+    feeSourced: !!(fee && !fee.game),
     validYears: valid ? valid.value : spec.validYears,
     ruleCode: rule ? rule.code : spec.ruleCode,
     firstYear: e.firstYear || null
@@ -1485,7 +1487,7 @@ export function applyConsularTouristVisa(S, visaId) {
   catch (e) { feeLocal = Math.round(convertCurrency(era.feeAmount, 'usa', S.country, S.year)); }
   const feeWord = S.year >= 2008 ? 'non-refundable biometric embassy fee' : 'non-refundable consular fee';
   if (S.money.cash < feeLocal) {
-    return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} ${feeWord} ${MODELLED_MARK}.` };
+    return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} ${feeWord}${era.feeSourced ? '' : ' ' + MODELLED_MARK}.` };
   }
   walletMove(S, -feeLocal, `Consular fee: ${era.label}`, 'visa');
 
@@ -1509,7 +1511,7 @@ export function applyConsularTouristVisa(S, visaId) {
     const cands = sponsorCandidates(S, spec);
     if (!cands.length) {
       S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
-      const why = `the trip needs ${formatMoney(reqBankLocal, S.country)} and you hold ${formatMoney(liquidTotal, S.country)}, so ${formatMoney(shortOfTrip, S.country)} is missing. This route takes a sponsor's letter for that, and nobody on your record is an adult with an income who could sign one`;
+      const why = `the trip needs ${formatMoney(reqBankLocal, S.country)} ${MODELLED_MARK} and you hold ${formatMoney(liquidTotal, S.country)}, so ${formatMoney(shortOfTrip, S.country)} is missing. This route takes a sponsor's letter for that, and nobody on your record is an adult with an income who could sign one`;
       recordJournal(S, `Consular refusal for ${era.label}: no sponsor letter. ${why} (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
       return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}.` };
     }
@@ -1537,7 +1539,7 @@ export function applyConsularTouristVisa(S, visaId) {
   if (fundsSeen < reqBankLocal || (!hasHomeTies && S.player.age >= 22)) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
     const why = fundsSeen < reqBankLocal
-      ? `the trip needs ${formatMoney(reqBankLocal, S.country)} the desk can see - a return fare and ${trip.days} days at the destination's daily rate. You hold ${formatMoney(liquidTotal, S.country)}${sponsorCover ? ` and ${sponsorRecord.name}'s letter covers ${formatMoney(sponsorCover, S.country)}` : ''}, so ${formatMoney(Math.max(0, reqBankLocal - fundsSeen), S.country)} is missing`
+      ? `the trip needs ${formatMoney(reqBankLocal, S.country)} ${MODELLED_MARK} the desk can see - a return fare and ${trip.days} days at the destination's daily rate. You hold ${formatMoney(liquidTotal, S.country)}${sponsorCover ? ` and ${sponsorRecord.name}'s letter covers ${formatMoney(sponsorCover, S.country)}` : ''}, so ${formatMoney(Math.max(0, reqBankLocal - fundsSeen), S.country)} is missing`
       : `nothing in ${countryNameInSentence(S.country)} to come back to. The desk looks for a job, a university place, property, a business or a spouse there`;
     recordJournal(
       S,

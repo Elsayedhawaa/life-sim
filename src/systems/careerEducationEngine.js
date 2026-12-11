@@ -447,10 +447,13 @@ export function presentPostHighSchoolCrossroads(S) {
     const tuit = annualUniversityBudget(S,uni);
     const range=universityBudgetRange(S,uni,majors);
     const aff = universityAffordability(S, uni);
+    /* The easiest major this university actually offers, so a locked row
+       names the exact score that would open it instead of a dead button. */
+    const easiest = eligibleMajorsFor(S, uni, 99).reduce((lo, m) => Math.min(lo, tansikCutoffFor(S.country, uni, m.id, S.year).cutoff), Infinity);
     return {
       label: `${uni.name}, ${universitySectorLabel(uni)} · ${formatMoney(range.min, S.country)}${range.max!==range.min?` to ${formatMoney(range.max,S.country)}`:''}/yr budget · ${majors.length} major${majors.length === 1 ? '' : 's'} open to you (score ${score}%) · ${aff.short}`,
       available: st => eligibleMajorsFor(st, uni, score).length > 0,
-      lockReason: `No majors meet your current admission score at ${uni.name}.`,
+      lockReason: Number.isFinite(easiest) ? `No major is open at ${uni.name} with a score of ${score}. Its easiest major needs ${Math.ceil(easiest)}.` : `${uni.name} offers no major you can take yet.`,
       effect: (st) => {
         presentUniversityMajorPicker(st, uni);
       }
@@ -474,7 +477,7 @@ export function presentPostHighSchoolCrossroads(S) {
     navigation: true,
     category: 'career',
     title: 'After school: university or work?',
-    text: `Your admission score is ${score}/100. Browse a university to see eligible majors and funding, or start working. ${unis.length ? '' : ' No universities are listed for this country and year.'}`,
+    text: `Your admission score is ${score}/100. ${!unis.length ? 'No university here exists yet in this year, so work is the route for now; the Education tab lists study options as they open.' : unis.some(uni => eligibleMajorsFor(S, uni, score).length > 0) ? 'Browse a university to see eligible majors and funding, or start working.' : `No university here is open at that score this year — each locked row names the score its easiest major needs. Work first, try study abroad, or check the Education tab later.`}`,
     choices
   }, true);
 }

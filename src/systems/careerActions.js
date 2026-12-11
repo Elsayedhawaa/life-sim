@@ -15,6 +15,7 @@ import{careerHours,partTimeJob,firmYearsService}from'./careerSchedule.js';
    ========================================================================== */
 
 import { payRatio } from './payShape.js';
+import { MODELLED_MARK } from '../data/provenance.js';
 import { recordJobEnd, recordPromotion } from './deedRecords.js';
 import { rand, randInt, chance, clamp } from '../core/rng.js';
 import { recordJournal, recordJournalCapped, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
@@ -338,7 +339,7 @@ export function trainOptions(S) {
   opts.push({
     kind: 'course', id: null,
     label: 'Short professional course',
-    preview: `Costs ${formatMoney(courseFee, S.country)} and a month of evenings. One course per month. +3 performance, +2 manager respect. Counts toward your next rung.`
+    preview: `Costs ${formatMoney(courseFee, S.country)} ${MODELLED_MARK} and a month of evenings. One course per month. +3 performance, +2 manager respect. Counts toward your next rung.`
   });
   const track = (getMergedCareerTracks(S.year)[job.track] || {});
   const cert = (PROFESSIONAL_LICENSES || []).find(l => (l.country===S.country||l.country==='local') && (track.reqDegrees || []).includes(l.reqDegree));
@@ -351,14 +352,14 @@ export function trainOptions(S) {
       opts.push({
         kind: 'certification', id: cert.id,
         label: `Renew ${cert.label}`,
-        preview: `You hold this licence${rec ? ` (current until ${rec.validUntilYear})` : ' (renewal not yet tracked)'}. Renewal costs ${formatMoney(renewFee, S.country)} and keeps it current for 5 years. The same licence the Education tab shows.`
+        preview: `You hold this licence${rec ? ` (current until ${rec.validUntilYear})` : ' (renewal not yet tracked)'}. Renewal costs ${formatMoney(renewFee, S.country)} ${MODELLED_MARK} and keeps it current for 5 years. The same licence the Education tab shows.`
       });
     } else {
       const fee = Math.round(convertCurrency(cert.feeUsd, 'usa', S.country, S.year));
       opts.push({
         kind: 'certification', id: cert.id,
         label: `Sit ${cert.label}`,
-        preview: `Costs ${formatMoney(fee, S.country)} to sit. Passing it is the same board exam the Education tab shows. And it unlocks the next rung.`
+        preview: `Costs ${formatMoney(fee, S.country)} ${MODELLED_MARK} to sit. Passing it is the same board exam the Education tab shows. And it unlocks the next rung.`
       });
     }
   }
@@ -368,7 +369,7 @@ export function trainOptions(S) {
     opts.push({
       kind: 'medical', id: null,
       label: 'Annual fitness medical check',
-      preview: `Costs ${formatMoney(fee, S.country)}. Your fitness check is due ${ls.medicalOverdue ? 'NOW, it is overdue, and promotion and overtime are blocked until you renew it' : `in ${ls.medicalDue}`}. Renewing keeps you cleared to practise for another year.`
+      preview: `Costs ${formatMoney(fee, S.country)} ${MODELLED_MARK}. Your fitness check is due ${ls.medicalOverdue ? 'NOW, it is overdue, and promotion and overtime are blocked until you renew it' : `in ${ls.medicalDue}`}. Renewing keeps you cleared to practise for another year.`
     });
   }
   if (ls.simDue != null) {
@@ -376,7 +377,7 @@ export function trainOptions(S) {
     opts.push({
       kind: 'sim', id: null,
       label: 'Simulator proficiency session',
-      preview: `Costs ${formatMoney(fee, S.country)}. Your simulator check is due ${ls.simOverdue ? 'NOW, it is overdue, and promotion and overtime are blocked until you renew it' : `in ${ls.simDue}`}. Renewing keeps you cleared to fly for another year.`
+      preview: `Costs ${formatMoney(fee, S.country)} ${MODELLED_MARK}. Your simulator check is due ${ls.simOverdue ? 'NOW, it is overdue, and promotion and overtime are blocked until you renew it' : `in ${ls.simDue}`}. Renewing keeps you cleared to fly for another year.`
     });
   }
   return opts.map(o=>({...o,locked:trainingLock(S,o.kind,o.id)}));
@@ -400,7 +401,7 @@ export function trainQualify(S, kind, licId = null) {
   const lock=trainingLock(S,kind,licId);if(lock)return {ok:false,msg:lock};
   if (kind === 'course') {
     const fee = Math.round(eraUsdCost(400, S.country, S.year));
-    if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for the course fee.` };
+    if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} ${MODELLED_MARK} for the course fee.` };
     walletMove(S, -fee, 'Professional short course', 'career');
     job.performance = clamp(job.performance + 3, 0, 100);
     S.player.vitals.stress = clamp(S.player.vitals.stress + 2);
@@ -416,7 +417,7 @@ export function trainQualify(S, kind, licId = null) {
     if ((S.credentials.licenses || []).includes(licId)) {
       /* Renewal of a licence already held — same id, same record. */
       const fee = Math.round(convertCurrency(Math.max(60, cert.feeUsd * 0.2), 'usa', S.country, S.year));
-      if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for the renewal fee.` };
+      if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} ${MODELLED_MARK} for the renewal fee.` };
       walletMove(S, -fee, `${cert.label} renewal`, 'career');
       licenceRenewals(S)[licId] = { lastRenewedYear: S.year, validUntilYear: S.year + 5 };
       st.training.push({ kind, label: `Renewed ${cert.label}`, year: S.year, cost: fee });
@@ -436,7 +437,7 @@ export function trainQualify(S, kind, licId = null) {
     const ls = licenceStatus(S);
     if (ls.medicalDue == null) return { ok: false, msg: 'Your role has no annual fitness medical check.' };
     const fee = Math.round(eraUsdCost(150, S.country, S.year));
-    if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for the medical check.` };
+    if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} ${MODELLED_MARK} for the medical check.` };
     walletMove(S, -fee, 'Annual fitness medical check', 'career');
     st.licence.medicalDueYear = S.year + 1;
     st.licence.lapsed = false;
@@ -449,7 +450,7 @@ export function trainQualify(S, kind, licId = null) {
     const ls = licenceStatus(S);
     if (ls.simDue == null) return { ok: false, msg: 'Your role has no simulator check.' };
     const fee = Math.round(eraUsdCost(600, S.country, S.year));
-    if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for the simulator session.` };
+    if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} ${MODELLED_MARK} for the simulator session.` };
     walletMove(S, -fee, 'Simulator proficiency session', 'career');
     st.licence.simDueYear = S.year + 1;
     st.licence.lapsed = false;
