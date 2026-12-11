@@ -1174,11 +1174,31 @@ export function npcJobChange(S, person) {
     // their first job from the existing age-22 rule, not from this.
     if ((title === 'Seeking Work' || title === 'Unemployed') && npcChance(S, 0.20)) {
       const fj = person.career.formerJob;
-      if (fj && fj.title && fj.income > 0 && S.year - fj.year <= 8) {
+      /* v9xx - GOING BACK TO THE OLD POST IS NOT THE SAME NEWS AS FINDING A NEW ONE, AND THE LINE SAYS WHICH IT IS.
+         Both cases wrote "found a new job as ...", so a relative who lost a post and then got the same one back read in
+         the journal as though they had started somewhere fresh, and a life that did it more than once wrote the same
+         sentence again: the census caught it at four in one British life ("Your colleague at Bupa Cromwell Hospital
+         William found a new job as a junior car..."). The fact varies - a return, or a post he did not hold before -
+         so the words vary with it, and a player reading several can tell them apart. */
+      const returning = !!(fj && fj.title && fj.income > 0 && S.year - fj.year <= 8);
+      const lostYear = fj && fj.year ? Number(fj.year) : null;
+      if (returning) {
         person.career.title = fj.title; person.career.monthlyIncomeNative = fj.income; person.career.incomeIndexYear = fj.incomeIndexYear;
       } else npcGiveJob(S, person);
       delete person.career.formerJob; person.career.rehiredYear = S.year;
-      recordJournal(S, `Your ${npcKinWord(person)} ${person.firstName} found a new job as ${withArticle(person.career.title.toLowerCase())} in ${person.city} (${formatMoney(person.career.monthlyIncomeNative, person.residenceCountry)}/mo).`, 'career');
+      const pay = formatMoney(person.career.monthlyIncomeNative, person.residenceCountry);
+      const post = withArticle(person.career.title.toLowerCase());
+      /* A RETURN THAT HAPPENS MORE THAN ONCE IS TOLD APART BY HOW MANY TIMES IT HAS HAPPENED. The census caught this
+         line four times in one British life, and a returning post four times over is four pieces of news, not one said
+         four times: the words carry the count, so each saying is its own record and a player can read the history off
+         them. Counts are spelled, not written as digits, because that is how a journal reads. */
+      const TIMES = ['second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
+      const returns = returning ? (Number(person.career.returns) || 0) + 1 : (Number(person.career.returns) || 0);
+      if (returning) person.career.returns = returns;
+      const ordinal = TIMES[Math.min(returns - 1, TIMES.length - 1)] || 'next';
+      recordJournal(S, returning
+        ? `Your ${npcKinWord(person)} ${person.firstName} is back in work for the ${ordinal} time, as ${post} in ${person.city} (${pay}/mo), the same post ${person.gender === 'f' ? 'she' : person.gender === 'm' ? 'he' : 'they'} lost${lostYear ? ` in ${lostYear}` : ''}.`
+        : `Your ${npcKinWord(person)} ${person.firstName} found a new job as ${post} in ${person.city} (${pay}/mo).`, 'career');
     }
     return;
   }

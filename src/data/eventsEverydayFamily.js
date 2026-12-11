@@ -14,8 +14,7 @@ import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from '../systems/
    ========================================================================== */
 
 import { chance, clamp, pick, rand, randInt } from '../core/rng.js';
-import { pickFirstName } from '../data/names.js';
-import { recordJournalCapped, recordJournal, walletMove, moneyEvent, moveBalance, queueScene } from '../core/schema.js';
+import { recordJournalCapped, recordJournal, walletMove, moneyEvent, moveBalance, queueScene, createPerson } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { eraUsdCost } from '../data/economy.js';
 import { rememberDeed } from '../systems/soulEngine.js';
@@ -40,16 +39,20 @@ function live(S, ctx) {
   const byId = (id) => (id && people[id]?.alive ? people[id] : null);
   const firstAlive = (ids) => (Array.isArray(ids) ? ids.map(byId).find((p) => p && p.alive) : null) || null;
   const kids = (rel.childIds || []).map(byId).filter((p) => p && p.alive);
+  const aliveOrNull = (x) => (x && x.alive ? x : null);
   return {
-    spouse: c.spouse || firstAlive(rel.spouseIds) || c.partner || byId(rel.partnerId),
-    mom: c.mom || byId(rel.motherId),
-    dad: c.dad || byId(rel.fatherId),
-    sib: c.sib || firstAlive(rel.siblingIds),
-    friend: c.friend || firstAlive(rel.friendIds),
-    child: c.child || kids[0] || null,
-    youngChild: c.youngChild || kids.find((p) => p.age <= 8) || null,
-    teen: c.teen || kids.find((p) => p.age >= 13 && p.age <= 19) || null,
-    adultChild: c.adultChild || kids.find((p) => p.age >= 20) || null,
+    spouse: aliveOrNull(c.spouse) || firstAlive(rel.spouseIds) || aliveOrNull(c.partner) || byId(rel.partnerId),
+    mom: aliveOrNull(c.mom) || byId(rel.motherId),
+    dad: aliveOrNull(c.dad) || byId(rel.fatherId),
+    sib: aliveOrNull(c.sib) || firstAlive(rel.siblingIds),
+    friend: aliveOrNull(c.friend) || firstAlive(rel.friendIds),
+    child: aliveOrNull(c.child) || kids[0] || null,
+    youngChild: aliveOrNull(c.youngChild) || kids.find((p) => p.age <= 8) || null,
+    teen: aliveOrNull(c.teen) || kids.find((p) => p.age >= 13 && p.age <= 19) || null,
+    adultChild: aliveOrNull(c.adultChild) || kids.find((p) => p.age >= 20) || null,
+    /* The spouse's father is a real record (role 'in_law', created with the
+       partner); a child's partner in inLawIds (role 'in-law') is not him. */
+    inLaw: aliveOrNull(c.inLaw) || (rel.inLawIds || []).map(byId).find((x) => x && x.alive && x.role === 'in_law') || null,
   };
 }
 
@@ -61,6 +64,29 @@ function healthCost(st, baseUsd) { return usdMonthlyPayToLocal(st.country, st.ye
 /* A business stake is sized against what people earn, not what goods cost: 2,500 USD at US wages, in this country's wages (the same scale the career pay and family fund use). By goods prices it was 1.4-1.6 months of entry pay in Egypt, Turkey and Brazil against 0.8 in the USA. */
 function stakeCost(st, baseUsd) { return usdMonthlyPayToLocal(st.country, st.year, baseUsd); }
 function money(st, base2026) { return formatMoney(cost(st, base2026), st.country); }
+
+/* The shop uncle is a real person record, created once and reused on every
+   rebuild/restore, so the name in the scene is a man in state — never a
+   fresh generated name each build. He is not in relations: the People tab
+   lists the circle, and he enters it only through this stake. */
+function shopUnclePerson(S) {
+  const recordedId = S.extendedKin?.shopUncle?.personId;
+  const existing = (recordedId && S.people?.[recordedId]?.alive ? S.people[recordedId] : null)
+    || Object.values(S.people || {}).find((x) => x && x.alive && x.role === 'uncle');
+  if (existing) return existing;
+  const parent = S.people?.[S.relations?.fatherId] || S.people?.[S.relations?.motherId];
+  const uncle = createPerson(S, {
+    gender: 'm',
+    age: Math.min(85, (S.player?.age || 30) + randInt(S, 12, 28)),
+    role: 'uncle',
+    relationLabel: 'Your uncle',
+    familyName: parent?.familyName || S.player?.familyName || undefined,
+    residenceCountry: S.country,
+    city: S.city,
+  });
+  S.people[uncle.id] = uncle;
+  return uncle;
+}
 
 export const EVENTS_EVERYDAY_FAMILY = [
   /* ============================ EVERYDAY LIFE ============================ */
@@ -2407,26 +2433,26 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_aunt_visits',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 16, maxAge: 65 },
+    gates: { requiredPeople: ['sib'], people: { sib: { minAge: 16, sameCountry: false } }, minAge: 16, maxAge: 65 },
     build: (S, ctx) => {
       const p = live(S, ctx);
-      const momName = nm(p.mom, 'your mother');
+      const sibName = nm(p.sib, 'your sibling');
       return {
         key: 'ev_family_aunt_visits', category: 'family',
-        title: 'Your Aunt Arrives From Abroad',
-        text: `Your aunt, ${momName}'s sister, who lives abroad, has arrived for a two-week visit, suitcases full of gifts and opinions. Within an hour she has commented on your weight, your hair, your career, and your plans for a family.`,
+        title: `${sibName} Arrives From Abroad`,
+        text: `${sibName}, who lives abroad, has arrived for a two-week visit, suitcases full of gifts and opinions. Within an hour they have commented on your weight, your hair, your career, and your plans for a family.`,
         choices: [
-          { label: 'Take it in good humour and enjoy her visit', effect: (st) => {
+          { label: 'Take it in good humour and enjoy the visit', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               st.skills.charisma = clamp(st.skills.charisma + 2);
-              if (p.mom) rememberDeed(st, p.mom, 'visited', 'Was kind to her sister during the visit.', { affection: 5, trust: 3 });
-              recordJournal(st, `Your aunt arrived from abroad for two weeks, full of gifts and opinions; you took it all in good humour.`, 'family');
+              if (p.sib) rememberDeed(st, p.sib, 'visited', 'Welcomed them home from abroad.', { affection: 5, trust: 3 });
+              recordJournal(st, `${sibName} arrived from abroad for two weeks, full of gifts and opinions; you took it all in good humour.`, 'family');
           } },
-          { label: 'Avoid her for the whole two weeks', effect: (st) => {
+          { label: 'Avoid them for the whole two weeks', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
-              if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Avoided her sister the whole visit.', { affection: -4, trust: -3, resentment: 3 });
-              recordJournal(st, `Your aunt visited from abroad and you avoided her for the whole two weeks.`, 'family');
+              if (p.sib) rememberDeed(st, p.sib, 'neglected', 'Avoided them the whole visit.', { affection: -4, trust: -3, resentment: 3 });
+              recordJournal(st, `${sibName} visited from abroad and you avoided them for the whole two weeks.`, 'family');
           } },
         ],
       };
@@ -3087,25 +3113,28 @@ export const EVENTS_EVERYDAY_FAMILY = [
   },
   {
     id: 'ev_family_cousin_job_referral',
-    category: 'family',
-    gates: { minAge: 22, maxAge: 60, hasJob: true },
+    category: 'friends',
+    gates: { requiredPeople: ['friend'], people: { friend: { minAge: 18 } }, minAge: 22, maxAge: 60, hasJob: true },
     build: (S, ctx) => {
       const p = live(S, ctx);
+      const frName = nm(p.friend, 'a friend');
       return {
-        key: 'ev_family_cousin_job_referral', category: 'family',
-        title: 'A Cousin Asks for a Referral',
-        text: `A cousin you barely see calls you out of the blue: they have applied for a job at a company like yours and want you to put in a good word. You have never worked with them, you do not know how good they are, and your name would be attached to it.`,
+        key: 'ev_family_cousin_job_referral', category: 'friends',
+        title: `${frName} Asks for a Referral`,
+        text: `${frName} calls you out of the blue: they have applied for a job at a company like yours and want you to put in a good word. You have never worked with them, you do not know how good they are, and your name would be attached to it.`,
         choices: [
-          { label: 'Put in a good word, family helps family', effect: (st) => {
+          { label: 'Put in a good word for them', effect: (st) => {
               st.reputation = clamp(st.reputation + 2);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 60) - 2);
-              recordJournal(st, `A cousin asked you to refer them for a job; you put in a good word, family helping family.`, 'family');
+              if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Put in a good word for their job application.', { affection: 6, trust: 4 });
+              recordJournal(st, `${frName} asked you to refer them for a job; you put in a good word.`, 'friends');
           } },
           { label: 'Say you cannot vouch for work you have not seen', effect: (st) => {
               st.reputation = clamp(st.reputation + 1);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
-              recordJournal(st, `A cousin asked for a job referral and you said you could not vouch for work you had not seen.`, 'family');
+              if (p.friend) rememberDeed(st, p.friend, 'refused_help', 'Would not vouch for work they had not seen.', { affection: -4, trust: 2, resentment: 3 });
+              recordJournal(st, `${frName} asked for a job referral and you said you could not vouch for work you had not seen.`, 'friends');
           } },
         ],
       };
@@ -3113,34 +3142,37 @@ export const EVENTS_EVERYDAY_FAMILY = [
   },
   {
     id: 'ev_family_cousin_stay',
-    category: 'family',
-    gates: { minAge: 20, maxAge: 60, hasHome: true },
+    category: 'friends',
+    gates: { requiredPeople: ['friend'], people: { friend: { minAge: 18 } }, minAge: 20, maxAge: 60, hasHome: true },
     build: (S, ctx) => {
       const p = live(S, ctx);
+      const frName = nm(p.friend, 'a friend');
       return {
-        key: 'ev_family_cousin_stay', category: 'family',
-        title: 'A Cousin Needs a Place to Stay',
-        text: `A cousin from another city calls: they have a job interview in your city next week and nowhere to stay. Could they sleep on your sofa for a few nights? They promise to be no trouble. Cousins always promise that.`,
+        key: 'ev_family_cousin_stay', category: 'friends',
+        title: `${frName} Needs a Place to Stay`,
+        text: `${frName} calls: they have a job interview in ${S.city} next week and nowhere to stay. Could they sleep on your sofa for a few nights? They promise to be no trouble.`,
         choices: [
           { label: 'Offer the sofa for the week', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
-              recordJournal(st, `A cousin from another city stayed on your sofa for a week while they interviewed for jobs in ${st.city}.`, 'family');
+              if (p.friend) rememberDeed(st, p.friend, 'visited', 'Gave them the sofa for a week of interviews.', { affection: 6, trust: 4 });
+              recordJournal(st, `${frName} stayed on your sofa for a week while they interviewed for jobs in ${st.city}.`, 'friends');
           } },
           { label: 'Suggest a cheap hotel instead', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
-              recordJournal(st, `A cousin asked to stay on your sofa; you suggested a cheap hotel instead.`, 'family');
+              if (p.friend) rememberDeed(st, p.friend, 'refused_help', 'Suggested a hotel instead of the sofa.', { affection: -4, resentment: 3 });
+              recordJournal(st, `${frName} asked to stay on your sofa; you suggested a cheap hotel instead.`, 'friends');
           } },
         ],
       };
     },
   },
   {
-    /* W123: the uncle is a narrated relative (the model has no
-       extended-family person records). His first name is generated once
-       here and persisted only if the player invests
-       (S.extendedKin.shopUncle), so the _l2/_l3 follow-ups name the same
-       man. The invested money is no longer a vanishing cost: the engine
+    /* W123: the uncle is a real person record (shopUnclePerson, created
+       once and reused), and the stake is persisted only if the player
+       invests (S.extendedKin.shopUncle, with his personId), so the
+       _l2/_l3 follow-ups name the same man. The invested money is no
+       longer a vanishing cost: the engine
        records the cashDelta on resolve (W122), and the stake rides the
        familyLoans outcome/settlement ledger, keyed by this event id
        (disclosed reuse — mechanically a recorded cash outflow with a
@@ -3152,7 +3184,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
     gates: { minAge: 25, maxAge: 60, wealth: ['middle', 'upper_middle', 'wealthy'] },
     build: (S, ctx) => {
       const p = live(S, ctx);
-      const uncleName = pickFirstName(S.country, 'm', () => rand(S));
+      const uncle = shopUnclePerson(S);
+      const uncleName = uncle.firstName;
       const ask = stakeCost(S, 3000);
       return {
         key: 'ev_family_uncle_investment', category: 'family',
@@ -3162,7 +3195,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
           { label: `Invest ${formatMoney(ask, S.country)}, trust him`, effect: (st) => {
               walletMove(st, -ask, `Investment in uncle ${uncleName}'s shop`, 'money');
               st.extendedKin ??= {};
-              st.extendedKin.shopUncle = { firstName: uncleName, investedYear: st.year, investedMonth: st.month };
+              st.extendedKin.shopUncle = { firstName: uncleName, personId: uncle.id, investedYear: st.year, investedMonth: st.month };
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `Your uncle ${uncleName} pitched a shop idea and you invested ${formatMoney(ask, st.country)} in it.`, 'family');
@@ -3193,7 +3226,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
     category: 'family',
     gates: { minAge: 25, afterEvent: 'ev_family_uncle_investment', afterChoices: [0], afterEventMinTurns: 12 },
     build: (S, ctx) => {
-      const uncleName = S.extendedKin?.shopUncle?.firstName || null;
+      const uncleName = S.people?.[S.extendedKin?.shopUncle?.personId]?.firstName || S.extendedKin?.shopUncle?.firstName || null;
       const him = uncleName ? `your uncle ${uncleName}` : 'your uncle';
       const o = S.eventOutcomes?.['ev_family_uncle_investment'];
       /* afterChoices [0] guarantees the record; the max(1) guard only
@@ -3252,7 +3285,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
     category: 'family',
     gates: { minAge: 25, afterEvent: 'ev_family_uncle_investment_l2', afterChoices: [1], afterEventMinTurns: 12 },
     build: (S, ctx) => {
-      const uncleName = S.extendedKin?.shopUncle?.firstName || null;
+      const uncleName = S.people?.[S.extendedKin?.shopUncle?.personId]?.firstName || S.extendedKin?.shopUncle?.firstName || null;
       const him = uncleName ? `your uncle ${uncleName}` : 'your uncle';
       const o = S.eventOutcomes?.['ev_family_uncle_investment'];
       const amount = Math.max(1, Math.round(-(o?.cashDelta || 0)));
@@ -3291,25 +3324,25 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_aunt_gossip',
     category: 'family',
-    gates: { requiredPeople: ['mom'], minAge: 18, maxAge: 65 },
+    gates: { requiredPeople: ['sib'], people: { sib: { minAge: 16 } }, minAge: 18, maxAge: 65 },
     build: (S, ctx) => {
       const p = live(S, ctx);
-      const momName = nm(p.mom, 'your mother');
+      const sibName = nm(p.sib, 'your sibling');
       return {
         key: 'ev_family_aunt_gossip', category: 'family',
-        title: 'Your Aunt Is Talking About You',
-        text: `Word gets back to you: your aunt has been telling the family that you have changed, that you think you are too good for them now, that you never visit. None of it is quite true. But she has said it to enough people that it is starting to stick.`,
+        title: `${sibName} Is Talking About You`,
+        text: `Word gets back to you: ${sibName} has been telling the family that you have changed, that you think you are too good for them now, that you never visit. None of it is quite true. But they have said it to enough people that it is starting to stick.`,
         choices: [
-          { label: 'Confront her calmly and ask what she meant', effect: (st) => {
+          { label: 'Confront them calmly and ask what they meant', effect: (st) => {
               st.skills.charisma = clamp(st.skills.charisma + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
-              if (p.mom) rememberDeed(st, p.mom, 'supported_crisis', 'Handled the aunt\'s gossip calmly.', { affection: 4, trust: 3 });
-              recordJournal(st, `Your aunt had been gossiping about you to the family; you confronted her calmly and asked what she meant.`, 'family');
+              if (p.sib) rememberDeed(st, p.sib, 'supported_crisis', 'Confronted the gossip calmly instead of escalating.', { affection: 4, trust: 3 });
+              recordJournal(st, `${sibName} had been gossiping about you to the family; you confronted them calmly and asked what they meant.`, 'family');
           } },
           { label: 'Ignore it, gossip dies on its own', effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               st.reputation = clamp(st.reputation - 2);
-              recordJournal(st, `Your aunt gossiped about you to the family and you ignored it.`, 'family');
+              recordJournal(st, `${sibName} gossiped about you to the family and you ignored it.`, 'family');
           } },
         ],
       };
@@ -3324,19 +3357,19 @@ export const EVENTS_EVERYDAY_FAMILY = [
       const momName = nm(p.mom, 'your mother');
       return {
         key: 'ev_family_grandmother_visit', category: 'family',
-        title: 'Grandmother Comes to Stay',
-        text: `Your grandmother has come to stay for a week, and the house changes with her in it. She wakes early, prays, cooks too much food, and tells you stories about ${momName} as a little girl that make your mother cover her face.`,
+        title: `${momName} Tells Stories`,
+        text: `${momName} has started telling stories in the evenings: the house she grew up in, the street, the people who are gone now. She cooks too much food while she talks, and some of it she has clearly never told anyone before.`,
         choices: [
           { label: 'Spend every evening listening to her stories', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 7);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
-              if (p.mom) rememberDeed(st, p.mom, 'visited', 'Spent the week with grandmother, listening.', { affection: 6, trust: 4 });
-              recordJournal(st, `Your grandmother came to stay for a week; you spent every evening listening to her stories.`, 'family');
+              if (p.mom) rememberDeed(st, p.mom, 'visited', 'Spent the evenings listening to her stories.', { affection: 6, trust: 4 });
+              recordJournal(st, `${momName} told stories of the house she grew up in; you spent every evening listening.`, 'family');
           } },
           { label: 'Be polite but keep to your own room', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
-              if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Kept to their room while grandmother visited.', { affection: -4, trust: -3 });
-              recordJournal(st, `Your grandmother came to stay and you were polite but kept to your room.`, 'family');
+              if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Kept to their room while she told her stories.', { affection: -4, trust: -3 });
+              recordJournal(st, `${momName} was telling her stories in the evenings and you were polite but kept to your room.`, 'family');
           } },
         ],
       };
@@ -4087,25 +4120,27 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_inlaws_visit',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 70, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse', 'inLaw'], minAge: 22, maxAge: 70, relationship: ['married'] },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
+      const inLawName = nm(p.inLaw, `${spName}'s father`);
       return {
         key: 'ev_marriage_inlaws_visit', category: 'marriage',
-        title: 'Your In-Laws Are Coming to Stay',
-        text: `${spName}'s parents are coming to stay for a week. They are kind people, truly, but they rearrange your kitchen, comment on your cooking, and ask, every morning, when the two of you are going to "sort out" the spare room.`,
+        title: `${inLawName} Is Coming to Stay`,
+        text: `${inLawName}, ${spName}'s father, is coming to stay for a week. He is a kind man, truly, but he rearranges your kitchen, comments on your cooking, and asks, every morning, when the two of you are going to "sort out" the spare room.`,
         choices: [
-          { label: 'Welcome them warmly and make space', effect: (st) => {
-              if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Welcomed their parents warmly for a week.', { affection: 9, trust: 7 });
+          { label: 'Welcome him warmly and make space', effect: (st) => {
+              if (p.spouse) rememberDeed(st, p.spouse, 'supported_crisis', 'Welcomed their father warmly for a week.', { affection: 9, trust: 7 });
+              if (p.inLaw) rememberDeed(st, p.inLaw, 'visited', 'Welcomed him warmly for a week.', { affection: 7, trust: 5 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
-              recordJournal(st, `Your in-laws came to stay for a week; you welcomed them warmly and made space.`, 'marriage');
+              recordJournal(st, `${inLawName} came to stay for a week; you welcomed him warmly and made space.`, 'marriage');
           } },
           { label: 'Be polite, but count the days', effect: (st) => {
-              if (p.spouse) rememberDeed(st, p.spouse, 'neglected', 'Counted the days while their parents stayed.', { affection: -4, trust: -3, resentment: 3 });
+              if (p.spouse) rememberDeed(st, p.spouse, 'neglected', 'Counted the days while their father stayed.', { affection: -4, trust: -3, resentment: 3 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
-              recordJournal(st, `Your in-laws came to stay for a week; you were polite, but you counted the days.`, 'marriage');
+              recordJournal(st, `${inLawName} came to stay for a week; you were polite, but you counted the days.`, 'marriage');
           } },
         ],
       };
@@ -4114,24 +4149,26 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_marriage_mother_in_law_lovely',
     category: 'marriage',
-    gates: { requiredPeople: ['spouse'], minAge: 22, maxAge: 70, relationship: ['married'] },
+    gates: { requiredPeople: ['spouse', 'inLaw'], minAge: 22, maxAge: 70, relationship: ['married'] },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
+      const inLawName = nm(p.inLaw, `${spName}'s father`);
       return {
         key: 'ev_marriage_mother_in_law_lovely', category: 'marriage',
-        title: 'A Kind Word From Your Mother-in-Law',
-        text: `${spName}'s mother takes you aside while you are washing up together and says, quietly, that she is glad her child married you. She has never said anything like that before. She squeezes your hand and goes back to the dishes like nothing happened.`,
+        title: `A Kind Word From ${inLawName}`,
+        text: `${inLawName}, ${spName}'s father, takes you aside after dinner and says, quietly, that he is glad his child married you. He has never said anything like that before. He squeezes your hand and goes back to his tea like nothing happened.`,
         choices: [
-          { label: 'Thank her, it means more than she knows', effect: (st) => {
-              if (p.spouse) rememberDeed(st, p.spouse, 'proud_moment', 'Was kind to their mother, who praised you.', { affection: 8, trust: 6 });
+          { label: 'Thank him, it means more than he knows', effect: (st) => {
+              if (p.spouse) rememberDeed(st, p.spouse, 'proud_moment', 'Was kind to their father, who praised you.', { affection: 8, trust: 6 });
+              if (p.inLaw) rememberDeed(st, p.inLaw, 'proud_moment', 'Thanked him for his kind word.', { affection: 8, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
-              recordJournal(st, `Your mother-in-law told you quietly that she is glad her child married you.`, 'marriage');
+              recordJournal(st, `${inLawName} told you quietly that he is glad his child married you.`, 'marriage');
           } },
           { label: 'Brush it off awkwardly', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               st.values.familyDevotion = clamp(st.values.familyDevotion - 2);
-              recordJournal(st, `Your mother-in-law said she is glad her child married you, and you brushed it off awkwardly.`, 'marriage');
+              recordJournal(st, `${inLawName} said he is glad his child married you, and you brushed it off awkwardly.`, 'marriage');
           } },
         ],
       };
@@ -6089,15 +6126,16 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_child_language_fading',
     category: 'children',
-    gates: { requiredPeople: ['child'], minAge: 30, maxAge: 55, hasChildren: true, abroad: true, people: { child: { minAge: 5, maxAge: 17, sameCountry: true } } },
+    gates: { requiredPeople: ['child', 'mom'], minAge: 30, maxAge: 55, hasChildren: true, abroad: true, people: { child: { minAge: 5, maxAge: 17, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       if (!p.mom) return null; /* the grandmother in the text is your living mother */
       const chName = nm(p.child, 'your child');
+      const momName = nm(p.mom, 'your mother');
       return {
         key: 'ev_child_language_fading', category: 'children',
         title: `${chName} Is Losing Your Language`,
-        text: `You notice it in a phone call with ${p.mom.firstName}: ${chName} is struggling to find the words in your home language, switching to the language of school halfway through every sentence. ${p.mom.firstName} pretends not to notice. You notice.`,
+        text: `You notice it in a phone call with ${momName}, their grandmother: ${chName} is struggling to find the words in your home language, switching to the language of school halfway through every sentence. ${momName} pretends not to notice. You notice.`,
         choices: [
           { label: 'Speak only your home language with them at home', effect: (st) => {
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 4); p.child.vitals.smarts = clamp(p.child.vitals.smarts + 4); }

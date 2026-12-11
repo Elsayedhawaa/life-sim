@@ -1346,7 +1346,24 @@ export function syncParentAssets(S) {
     const wider = getCarsForYear(S.year).filter(c => carSoldInCountry(c, R)).filter(c => !owned || c.id !== owned.id).map(c => ({ c, price: Math.round(convertCurrency(eraLocalCost(c.priceUsd2026, 'usa', S.year), 'usa', R, S.year)) })).filter(x => x.price > 0 && x.price <= baseC);
     const t = cars.length ? pickCar(S, cars, p, wider) : null;
     if (t) { if (!est) p.career.savingsLocal = baseC - t.price; const had = !!p.assets.car; p.assets.car = { id: t.c.id, name: t.c.name, price: t.price, country: R, year: S.year, estate: est };
-      n++; if (seeded) recordJournal(S, `${word} ${had ? 'replaced his car with' : 'bought'} a ${t.c.name} (${formatMoney(t.price, R)}${est ? ', from the family estate' : ''}).`.replace('his car', p.role === 'mother' ? 'her car' : 'his car'), 'family'); }
+      n++; if (seeded) {
+        /* A CAR THAT KEEPS BEING REPLACED IS NOT THE SAME NEWS EVERY TIME. A parent living forty years replaces a car every
+           few of them, and each replacement wrote the same sentence again: the census caught "Your mother replaced her car
+           with a Mercedes-Benz E-Class" four times in one Turkish life. The count is the new fact, so the line carries it in
+           words - her second car, her third - and each saying is its own record a player can read the history off. */
+        const OWN = ['second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
+        const cars = (Number(p.carPurchases) || 0) + 1;
+        p.carPurchases = cars;
+        const ord = OWN[Math.min(cars - 1, OWN.length - 1)] || 'next';
+        const own = p.role === 'mother' ? 'her' : 'his';
+        const tail = `${formatMoney(t.price, R)}${est ? ', from the family estate' : ''}`;
+        const line = had
+          ? (cars >= 2
+            ? `${word} replaced ${own} car again, the ${ord} one, with a ${t.c.name} (${tail}).`
+            : `${word} replaced ${own} car with a ${t.c.name} (${tail}).`)
+          : `${word} bought a ${t.c.name} (${tail}).`;
+        recordJournal(S, line, 'family');
+      } }
   }
   /* v676: living with his parents, his own housing IS the family's recorded home. currentHomeName / currentShape were set at
      birth and never followed an upgrade, so a villa sat behind a card that read "Family Home" and an apartment. */

@@ -195,9 +195,10 @@ export function resolveEventCtx(S, event=null) {
     youngChild: kids.find((p) => p.age <= 8) || null,
     teen: kids.find((p) => p.age >= 13 && p.age <= 19) || null,
     adultChild: kids.find((p) => p.age >= 20) || null,
-    boss: (S.career.job && S.career.job.bossId ? byId(S.career.job.bossId) : null),
+    boss: (S.career.job && S.career.job.bossId && byId(S.career.job.bossId)?.alive ? byId(S.career.job.bossId) : null),
+    inLaw: (S.relations.inLawIds || []).map(byId).find((x) => x && x.alive && x.role === 'in_law') || null,
   };
-  const roleIds={spouse:[...(S.relations.spouseIds||[]),S.relations.partnerId],mom:[S.relations.motherId],dad:[S.relations.fatherId],sib:S.relations.siblingIds,friend:S.relations.friendIds,child:S.relations.childIds,youngChild:S.relations.childIds,teen:S.relations.childIds,adultChild:S.relations.childIds,boss:[S.career.job?.bossId]};
+  const roleIds={spouse:[...(S.relations.spouseIds||[]),S.relations.partnerId],mom:[S.relations.motherId],dad:[S.relations.fatherId],sib:S.relations.siblingIds,friend:S.relations.friendIds,child:S.relations.childIds,youngChild:S.relations.childIds,teen:S.relations.childIds,adultChild:S.relations.childIds,boss:[S.career.job?.bossId],inLaw:S.relations.inLawIds};
   for(const [role,rules]of Object.entries(event?.gates?.people||{})){const fits=(roleIds[role]||[]).map(byId).filter(p=>personFitsEvent(S,p,rules));if(rules.byAffection)fits.sort((a,b)=>(b.rel?.affection??0)-(a.rel?.affection??0));ctx[role]=fits[0]||null;}
   const ri=event?.gates?.relativeIll;
   if(ri){const key={mother:'mom',father:'dad',spouse:'spouse',sibling:'sib',child:'child'}[ri.role];if(key)ctx[key]=illRelative(S,ri.role,{});}
@@ -597,6 +598,16 @@ export function sceneContradictions(S, scene, ev = null) {
   if (/\byour boss\b/i.test(said) && !(S.career?.employed && S.career?.job)) out.push('boss named, no job');
   if (/\byour car\b/i.test(said) && !(S.cars || []).length) out.push('car named, none owned');
   if (/\byour landlord\b/i.test(said) && S.housing?.mode !== 'rent') out.push('landlord named, not renting');
+  /* Extended kin have no circle record unless one was created (the shop
+     uncle, role 'uncle'); a cousin/aunt/grandparent/in-law in the words
+     with no such person in state is a placeholder actor. */
+  const hasKinRole = (role) => Object.values(S.people || {}).some((x) => x && x.alive && x.role === role);
+  if (/\b(your|a|their) cousin\b/i.test(said) && !hasKinRole('cousin')) out.push('cousin named, none in state');
+  /* "their grandmother" with a living parent is that parent, named in the
+     scene; "your grandmother/aunt" needs her own record. */
+  if (/\byour (aunt|grandmother|grandfather|grandma|grandpa)\b/i.test(said) && !hasKinRole('aunt') && !hasKinRole('grandmother') && !hasKinRole('grandfather')) out.push('extended kin named, none in state');
+  if (/\btheir (grandmother|grandfather|grandma|grandpa)\b/i.test(said) && !alive(S.relations?.motherId) && !alive(S.relations?.fatherId) && !hasKinRole('grandmother') && !hasKinRole('grandfather')) out.push('grandparent named, no parent in state');
+  if (/\byour (mother-in-law|father-in-law|in-laws)\b/i.test(said) && !(S.relations?.inLawIds || []).some((id) => S.people?.[id]?.alive && S.people[id].role === 'in_law')) out.push('in-law named, none in state');
   if (/\byour (job|employer|workplace|office|manager)\b/i.test(said) && !(S.career?.employed && S.career?.job) && !S.career?.business) out.push('job named, not employed');
   return out;
 }
@@ -746,7 +757,7 @@ const CAST_LABEL = {
   youngChild: (p) => (p.gender === 'f' ? 'your daughter' : 'your son'),
   teen: (p) => (p.gender === 'f' ? 'your daughter' : 'your son'),
   adultChild: (p) => (p.gender === 'f' ? 'your daughter' : 'your son'),
-  friend: () => 'your friend', boss: () => 'your boss',
+  friend: () => 'your friend', boss: () => 'your boss', inLaw: () => 'your father-in-law',
 };
 export function scenePeopleLabels(scene, ctx) {
   const text = `${scene?.title || ''} ${scene?.text || ''}`;
