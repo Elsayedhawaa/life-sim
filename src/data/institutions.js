@@ -3109,72 +3109,133 @@ export const UNIVERSITIES = {
       "sectorLabel": "UK university"
     }
   ],
+  /* USA: real named institutions only — the old generic "State University" row is gone
+     (its id lives on as an alias below, so an existing enrolment still resolves).
+     Cutoffs and fees are a modelled ladder, not sourced admissions or fee quotes:
+     accessible regional publics first, then flagships, then selective privates.
+     Founded is the era gate: Florida International and UC Irvine (both 1965) do not
+     exist on a 1960 board. */
   "usa": [
     {
-      "id": "usa_state",
-      "name": "State University",
+      "id": "usa_arizona_state",
+      "name": "Arizona State University",
       "country": "usa",
       "sector": "public",
-      "annualTuition2026": 15000,
-      "cutoff": 60,
+      "annualTuition2026": 12000,
+      "cutoff": 62,
       "prestige": 7,
-      "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "founded": 1885,
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
     },
     {
-      "id": "usa_uc_berkeley",
-      "name": "UC Berkeley",
+      "id": "usa_san_jose_state",
+      "name": "San José State University",
       "country": "usa",
       "sector": "public",
-      "annualTuition2026": 15000,
-      "cutoff": 85,
-      "prestige": 9,
-      "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "annualTuition2026": 9000,
+      "cutoff": 64,
+      "prestige": 6,
+      "founded": 1857,
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
     },
     {
-      "id": "usa_harvard",
-      "name": "Harvard",
+      "id": "usa_florida_international",
+      "name": "Florida International University",
+      "country": "usa",
+      "sector": "public",
+      "annualTuition2026": 7000,
+      "cutoff": 65,
+      "prestige": 6,
+      "founded": 1965,
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "usa_houston",
+      "name": "University of Houston",
+      "country": "usa",
+      "sector": "public",
+      "annualTuition2026": 12000,
+      "cutoff": 67,
+      "prestige": 7,
+      "founded": 1927,
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "usa_howard",
+      "name": "Howard University",
+      "country": "usa",
+      "sector": "private",
+      "annualTuition2026": 35000,
+      "cutoff": 68,
+      "prestige": 7,
+      "founded": 1867,
+      "feeBasis": "Modelled undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course; living costs are separate."
+    },
+    {
+      "id": "usa_south_florida",
+      "name": "University of South Florida",
+      "country": "usa",
+      "sector": "public",
+      "annualTuition2026": 7000,
+      "cutoff": 69,
+      "prestige": 7,
+      "founded": 1956,
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "usa_drexel",
+      "name": "Drexel University",
       "country": "usa",
       "sector": "private",
       "annualTuition2026": 60000,
-      "cutoff": 90,
-      "prestige": 9,
-      "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "cutoff": 70,
+      "prestige": 7,
+      "founded": 1891,
+      "feeBasis": "Modelled undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course; living costs are separate."
     },
     {
-      "id": "usa_mit",
-      "name": "MIT",
-      "country": "usa",
-      "sector": "private",
-      "annualTuition2026": 62000,
-      "cutoff": 92,
-      "prestige": 9,
-      "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
-    },
-    {
-      "id": "usa_stanford",
-      "name": "Stanford",
-      "country": "usa",
-      "sector": "private",
-      "annualTuition2026": 62000,
-      "cutoff": 90,
-      "prestige": 9,
-      "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
-    },
-    {
-      "id": "x3-uni-michigan",
-      "name": "University of Michigan",
+      "id": "usa_penn_state",
+      "name": "Pennsylvania State University",
       "country": "usa",
       "sector": "public",
-      "annualTuition2026": 15000,
-      "cutoff": 85,
-      "prestige": 9,
-      "founded": 1817,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "annualTuition2026": 19000,
+      "cutoff": 72,
+      "prestige": 8,
+      "founded": 1855,
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "usa_ohio_state",
+      "name": "Ohio State University",
+      "country": "usa",
+      "sector": "public",
+      "annualTuition2026": 13000,
+      "cutoff": 74,
+      "prestige": 8,
+      "founded": 1870,
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "usa_florida",
+      "name": "University of Florida",
+      "country": "usa",
+      "sector": "public",
+      "annualTuition2026": 7000,
+      "cutoff": 78,
+      "prestige": 8,
+      "founded": 1853,
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "usa_boston",
+      "name": "Boston University",
+      "country": "usa",
+      "sector": "private",
+      "annualTuition2026": 65000,
+      "cutoff": 79,
+      "prestige": 8,
+      "founded": 1839,
+      "feeBasis": "Modelled undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course; living costs are separate."
     },
     {
       "id": "x3-uni-texas-austin",
@@ -3185,40 +3246,18 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1883,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
     },
     {
-      "id": "x-uni-yale",
-      "name": "Yale University",
+      "id": "usa_uc_irvine",
+      "name": "University of California, Irvine (UC Irvine)",
       "country": "usa",
-      "sector": "private",
-      "annualTuition2026": 62000,
-      "cutoff": 90,
-      "prestige": 10,
-      "founded": 1701,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
-    },
-    {
-      "id": "x-uni-princeton",
-      "name": "Princeton University",
-      "country": "usa",
-      "sector": "private",
-      "annualTuition2026": 60000,
-      "cutoff": 90,
-      "prestige": 10,
-      "founded": 1746,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
-    },
-    {
-      "id": "x-uni-columbia",
-      "name": "Columbia University",
-      "country": "usa",
-      "sector": "private",
-      "annualTuition2026": 65000,
-      "cutoff": 87,
-      "prestige": 10,
-      "founded": 1754,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "sector": "public",
+      "annualTuition2026": 15000,
+      "cutoff": 80,
+      "prestige": 8,
+      "founded": 1965,
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-ucla",
@@ -3229,7 +3268,7 @@ export const UNIVERSITIES = {
       "cutoff": 83,
       "prestige": 9,
       "founded": 1919,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-nyu",
@@ -3240,7 +3279,40 @@ export const UNIVERSITIES = {
       "cutoff": 83,
       "prestige": 9,
       "founded": 1831,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Modelled undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course; living costs are separate."
+    },
+    {
+      "id": "usa_uc_berkeley",
+      "name": "UC Berkeley",
+      "country": "usa",
+      "sector": "public",
+      "annualTuition2026": 15000,
+      "cutoff": 85,
+      "prestige": 9,
+      "founded": 1868,
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "x3-uni-michigan",
+      "name": "University of Michigan",
+      "country": "usa",
+      "sector": "public",
+      "annualTuition2026": 15000,
+      "cutoff": 85,
+      "prestige": 9,
+      "founded": 1817,
+      "feeBasis": "Modelled in-state undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course and residency; living costs are separate."
+    },
+    {
+      "id": "x-uni-columbia",
+      "name": "Columbia University",
+      "country": "usa",
+      "sector": "private",
+      "annualTuition2026": 65000,
+      "cutoff": 87,
+      "prestige": 10,
+      "founded": 1754,
+      "feeBasis": "Modelled undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course; living costs are separate."
     },
     {
       "id": "x-uni-chicago",
@@ -3251,7 +3323,62 @@ export const UNIVERSITIES = {
       "cutoff": 87,
       "prestige": 10,
       "founded": 1890,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Modelled undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course; living costs are separate."
+    },
+    {
+      "id": "usa_harvard",
+      "name": "Harvard",
+      "country": "usa",
+      "sector": "private",
+      "annualTuition2026": 60000,
+      "cutoff": 90,
+      "prestige": 10,
+      "founded": 1636,
+      "feeBasis": "Modelled undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course; living costs are separate."
+    },
+    {
+      "id": "usa_stanford",
+      "name": "Stanford",
+      "country": "usa",
+      "sector": "private",
+      "annualTuition2026": 62000,
+      "cutoff": 90,
+      "prestige": 10,
+      "founded": 1885,
+      "feeBasis": "Modelled undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course; living costs are separate."
+    },
+    {
+      "id": "x-uni-yale",
+      "name": "Yale University",
+      "country": "usa",
+      "sector": "private",
+      "annualTuition2026": 62000,
+      "cutoff": 90,
+      "prestige": 10,
+      "founded": 1701,
+      "feeBasis": "Modelled undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course; living costs are separate."
+    },
+    {
+      "id": "x-uni-princeton",
+      "name": "Princeton University",
+      "country": "usa",
+      "sector": "private",
+      "annualTuition2026": 60000,
+      "cutoff": 90,
+      "prestige": 10,
+      "founded": 1746,
+      "feeBasis": "Modelled undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course; living costs are separate."
+    },
+    {
+      "id": "usa_mit",
+      "name": "MIT",
+      "country": "usa",
+      "sector": "private",
+      "annualTuition2026": 62000,
+      "cutoff": 92,
+      "prestige": 10,
+      "founded": 1861,
+      "feeBasis": "Modelled undergraduate budget, not an institutional fee quote and not sourced to the university. Fees vary by course; living costs are separate."
     }
   ],
   "deu": [
@@ -11086,6 +11213,6 @@ export function getEmployersFor(countryId, trackId) {
 }
 
 // Legacy duplicated IDs resolve to the same institution, without rewriting existing enrolments.
-export const UNIVERSITY_ID_ALIASES = {"x-uni-kfupm": "sau_kfupm", "x-uni-lmu": "deu_lmu", "x-uni-ubc": "can_ubc", "x-uni-unsw": "aus_unsw", "x-uni-ntu": "sgp_ntu", "x-uni-smu": "sgp_smu"};
+export const UNIVERSITY_ID_ALIASES = {"x-uni-kfupm": "sau_kfupm", "x-uni-lmu": "deu_lmu", "x-uni-ubc": "can_ubc", "x-uni-unsw": "aus_unsw", "x-uni-ntu": "sgp_ntu", "x-uni-smu": "sgp_smu", "usa_state": "usa_arizona_state"};
 export function canonicalUniversityId(id) { return UNIVERSITY_ID_ALIASES[id] || id; }
 export function universitySectorLabel(u) { return u.sectorLabel || (u.sector === 'public' ? 'Public' : u.sector === 'private' ? 'Private' : 'Independent'); }

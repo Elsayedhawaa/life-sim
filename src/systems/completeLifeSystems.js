@@ -100,7 +100,8 @@ import { tickCarBreakdowns } from './carBreakdowns.js';
 import { settleDepositOnSale, homeSaleQuote, effectiveMonthlyRentNative, writeStoredRent } from './propertyLandlord.js';
 import { FURNISHABLE_KEYS } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, newCreditBlock, cardMinimumDue } from './economyEngine.js';
+import { stampRecordCountry, householdAmount, recordAmount } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem } from './shopWearOut.js';
 import { startPregnancy } from './marriageFamilyEngine.js';
 import { adjustCreditScore } from './creditScoreScale.js';
@@ -1175,6 +1176,7 @@ export function openCreditCard(S, cardId) {
   ensureExtendedState(S);
   if (S.player.age < 21) return { ok: false, msg: 'Minimum age 21 for credit cards.' };
   if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'New credit cards require a valid residence status. Regularise your visa first.' };
+  const block = newCreditBlock(S); if (block) return { ok: false, msg: block };
   /* v423: a card is only openable when it is on offer in this year (same list the screen shows) */
   const cardsHere = cardsOnOffer(S, V1_CREDIT_CARDS);
   const spec = cardsHere.find(c => c.id === cardId);
@@ -1193,7 +1195,9 @@ export function openCreditCard(S, cardId) {
     limit: limitLocal,
     balance: 0,
     apr: spec.apr || 0.24,
-    cashbackRate: spec.cashbackRate ?? 0.01
+    cashbackRate: spec.cashbackRate ?? 0.01,
+    country: S.country,
+    missedMonths: 0
   });
   recordJournal(S, `Approved for ${spec.name} (${spec.tier.toUpperCase()}) with a ${formatMoney(limitLocal, S.country)} limit.`, 'money');
   return { ok: true, msg: `Approved for ${spec.name}!` };
@@ -1202,14 +1206,24 @@ export function openCreditCard(S, cardId) {
 export function payCreditCard(S, ccId, full = true) {
   const cc = S.creditCards.find(c => c.id === ccId);
   if (!cc || cc.balance <= 0) return { ok: false, msg: 'Card balance is already 0.' };
-  const target = full ? cc.balance : Math.min(cc.balance,Math.max(10, Math.round(cc.balance * 0.10)));
-  const pay = Math.min(S.money.cash, target);
-  if (pay <= 0) return { ok: false, msg: 'Insufficient cash to pay statement.' };
-
-  walletMove(S, -pay, `Credit card payment: ${cc.name}`, 'bank');
-  cc.balance = Math.max(0, Math.round(cc.balance - pay));
+  /* The balance is the card's own country's money and cash is household
+     money: convert both ways. A manual payment of at least the minimum
+     cures the missed months and unfreezes the card, exactly as the
+     settlement's automatic minimum does; before, paying in full left
+     missedMonths standing, so the next miss punished a cured card. */
+  const cardCountry = stampRecordCountry(S, cc);
+  const minimum = cardMinimumDue(cc);
+  const targetCard = full ? cc.balance : minimum;
+  const targetHousehold = householdAmount(S, targetCard, cardCountry);
+  const payHousehold = Math.min(Math.max(0, S.money.cash), targetHousehold);
+  if (payHousehold <= 0) return { ok: false, msg: 'Insufficient cash to pay statement.' };
+  const payCard = Math.min(cc.balance, recordAmount(S, payHousehold, cardCountry));
+  walletMove(S, -payHousehold, `Credit card payment: ${cc.name}`, 'bank');
+  cc.balance = Math.max(0, Math.round(cc.balance - payCard));
+  if (payCard >= minimum || cc.balance === 0) { cc.missedMonths = 0; cc.frozen = false; }
   if (cc.balance === 0) adjustCreditScore(S, 8);
-  return { ok: true, msg: `Paid ${formatMoney(pay, S.country)} toward ${cc.name}.` };
+  const paidText = cardCountry === S.country ? formatMoney(payHousehold, S.country) : `${formatMoney(payHousehold, S.country)} (${formatMoney(payCard, cardCountry)})`;
+  return { ok: true, msg: `Paid ${paidText} toward ${cc.name}.${cc.balance > 0 ? ` ${formatMoney(cc.balance, cardCountry)} still owed; the minimum is ${formatMoney(cardMinimumDue(cc), cardCountry)} a month.` : ''}` };
 }
 
 /* ============================================================================
@@ -1235,10 +1249,10 @@ export function cardLimitBenefit(S, ccId) {
     maxPerLife: 99,
     category: 'money',
     title: `${cc.name}, limit & benefits`,
-    text: `${cc.name} (${(cc.tier || 'classic').toUpperCase()}): limit ${formatMoney(cc.limit, S.country)}, balance ${formatMoney(cc.balance, S.country)}, so ${formatMoney(available, S.country)} is still available to spend. APR ${Math.round((cc.apr || 0.24) * 100)}% a year, cashback ${((cc.cashbackRate || 0.01) * 100).toFixed(1)}%. Perks: ${perks}.${cc.perkUsedYear === S.year ? ' You already used this year’s perk discount.' : ' This year’s perk discount is still unused. Use it on a wishlist item from this screen.'}`,
+    text: `${cc.name} (${(cc.tier || 'classic').toUpperCase()}): limit ${formatMoney(cc.limit, stampRecordCountry(S, cc))}, balance ${formatMoney(cc.balance, stampRecordCountry(S, cc))}, so ${formatMoney(available, stampRecordCountry(S, cc))} is still available to spend. APR ${Math.round((cc.apr || 0.24) * 100)}% a year, cashback ${((cc.cashbackRate || 0.01) * 100).toFixed(1)}%. Perks: ${perks}.${cc.perkUsedYear === S.year ? ' You already used this year’s perk discount.' : ' This year’s perk discount is still unused. Use it on a wishlist item from this screen.'}`,
     choices: [{ label: 'Done', dismiss: true }]
   });
-  return { ok: true, msg: `${cc.name}: ${formatMoney(available, S.country)} available of a ${formatMoney(cc.limit, S.country)} limit.` };
+  return { ok: true, msg: `${cc.name}: ${formatMoney(available, stampRecordCountry(S, cc))} available of a ${formatMoney(cc.limit, stampRecordCountry(S, cc))} limit.` };
 }
 
 export function payWithCard(S, ccId, itemId) {
@@ -2525,6 +2539,20 @@ export function joinGamiyaCircle(S, tier = 'standard', slotType = 'early') {
 }
 
 /* Professional Syndicate Registration (Niqaba / Chartered Order) */
+/* ONE PRICER FOR THE ASSOCIATION FEE. The join card used to price it by plain
+   FX conversion of 185 USD while the charge scaled that 185 by cost of living
+   and era, so card and charge disagreed in 17 of 18 countries in 2026 (Egypt
+   quoted 10,329 EGP, charged 990; the UAE quoted 679, charged 720, leaving a
+   live button for a fee the player could not pay) and in all 18 in earlier
+   eras (a 1970 American was quoted $185 and charged $21). The charge formula
+   is the era-true one and stays; the card, the disabled gate, the refusal,
+   the ledger, the journal and the record all read this quote. The 185 anchor
+   has no source in the repo and no country's published membership fee is on
+   the record, so the fee is modelled and says so wherever it is printed. */
+export function professionalAssociationQuote(S) {
+  return { fee: Math.round(eraUsdCost(185, S.country, S.year)), modelled: true };
+}
+
 export function registerProfessionalSyndicate(S) {
   ensureExtendedState(S);
   if (S.syndicate.registered) return { ok: false, msg: `Already registered in ${S.syndicate.name}.` };
@@ -2541,14 +2569,15 @@ export function registerProfessionalSyndicate(S) {
     business: 'Commerce & Chartered Accountants Syndicate'
   };
   const synName = `${getCountry(S.country).adjective} ${deg==='medicine'?'Medical':deg==='engineering'?'Engineering':'Professional'} Association (membership)`;
-  const fee = Math.round(eraUsdCost(185, S.country, S.year));
-  if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for professional-association membership.` };
+  const { fee } = professionalAssociationQuote(S);
+  const money = formatMoney(fee, S.country);
+  if (S.money.cash < fee) return { ok: false, msg: `Need ${money} for professional-association membership (modelled fee).` };
 
-  walletMove(S, -fee, `Syndicate registration: ${synName}`, 'career');
-  S.syndicate = { registered: true, name: synName, joinedYear: S.year };
+  walletMove(S, -fee, `Professional association membership: ${synName} · ${money} (modelled fee)`, 'career');
+  S.syndicate = { registered: true, name: synName, joinedYear: S.year, joinedCountry: S.country, feePaid: fee, feeModelled: true };
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
-  recordJournal(S, `Joined ${synName}. This membership grants a healthcare discount and retirement supplement; it is not a professional licence.`, 'milestone');
-  return { ok: true, msg: `Registered in ${synName}!` };
+  recordJournal(S, `Joined ${synName} for ${money} (modelled fee). This membership grants a healthcare discount and retirement supplement; it is not a professional licence.`, 'milestone');
+  return { ok: true, msg: `Registered in ${synName} for ${money} (modelled fee)!` };
 }
 
 /* Postgraduate Degrees: 2-Yr MSc/MBA & 3-Yr Clinical Fellowship / PhD */

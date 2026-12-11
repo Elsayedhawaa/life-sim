@@ -180,7 +180,7 @@ import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, no
 import { goalProgressDetail, goalStageProgress, goalIsComplete, completedGoalCount } from '../systems/goalFacts.js';
 /* Re-exported so a view keeps its own import surface; the one implementation is goalFacts.js. */
 export { goalProgressDetail, goalStageProgress };
-import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, childcareMonthlyCost, resolveCurrentHome, livingBasketPreview, livingBasketBreakdown, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows } from '../systems/economyEngine.js';
+import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, childcareMonthlyCost, resolveCurrentHome, livingBasketPreview, livingBasketBreakdown, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows, cardMinimumDue, cardInterestDue } from '../systems/economyEngine.js';
 import { vitalCauseRows, rentCauseRows, salaryCauseRows, relationshipCauseRows } from '../systems/causeChains.js';
 import { storyLines } from '../systems/lifeStory.js';
 import { castMembers } from '../systems/worldRoster.js';
@@ -210,7 +210,7 @@ import { homeSaleQuote, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArre
 /* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
-import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock } from '../systems/completeLifeSystems.js';
+import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, drivingLicenceFee, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, professionalAssociationQuote } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, COVERAGES, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
@@ -3860,6 +3860,14 @@ function renderEduAndLicensingHtml(S) {
   const cObj = getCountry(S.country);
   const edu = S.education;
   const mil = S.legal.military;
+  /* The association fee comes from the one pricer the charge reads; after
+     joining, the card reads the fee back off the record instead of pricing
+     it again, so a move or a new year cannot rewrite what was paid. An older
+     save with no feePaid shows the name alone rather than an invented figure. */
+  const assocFee = professionalAssociationQuote(S).fee;
+  const assocPaid = S.syndicate?.registered && S.syndicate.feePaid != null
+    ? ` · fee paid <span class="ui-nowrap">${esc(formatMoney(S.syndicate.feePaid, S.syndicate.joinedCountry || S.country))}</span>${S.syndicate.feeModelled ? ' (modelled)' : ''}`
+    : '';
 
   return `
     <div class="card card-elevated">
@@ -3885,9 +3893,10 @@ function renderEduAndLicensingHtml(S) {
         ${/* v401 DESIGN CALL (mine): the loose button row sits in one cream card with a heading; buttons, fees and lock lines are unchanged. */ ''}
         <div class="exam-card" style="margin:12px 0 4px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-sizing:border-box;max-width:100%">
           <div style="width:100%;font-weight:800;font-size:0.95rem;color:#141413">Professional association and further study</div>
-          <button class="btn btn-sm ${S.syndicate?.registered ? '' : 'btn-primary'}" data-action="register-syndicate" ${S.syndicate?.registered || S.money.cash<Math.round(convertCurrency(185,'usa',S.country,S.year)) ? 'disabled' : ''}>
-            ${S.syndicate?.registered ? `✓ ${esc(S.syndicate.name)}` : `Join professional association <span class="ui-nowrap">· ${esc(formatMoney(Math.round(convertCurrency(185,'usa',S.country,S.year)),S.country))}</span>`}
+          <button class="btn btn-sm ${S.syndicate?.registered ? '' : 'btn-primary'}" data-action="register-syndicate" ${S.syndicate?.registered || S.money.cash<assocFee ? 'disabled' : ''}>
+            ${S.syndicate?.registered ? `✓ ${esc(S.syndicate.name)}${assocPaid}` : `Join professional association <span class="ui-nowrap">· ${esc(formatMoney(assocFee,S.country))}</span>`}
           </button>
+          ${S.syndicate?.registered ? '' : '<p class="muted" style="width:100%;margin:0">Association fee is modelled, not sourced: no country\'s published membership fee is on the record.</p>'}
           ${S.postgrad?.active ? `<span class="hud-pill">Studying ${esc(S.postgrad.active.label)} (${S.postgrad.active.monthsLeft}m left)</span>` : `
             <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="masters_mba" ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') || S.education.university || S.money.cash<Math.round(convertCurrency(6200,'usa',S.country,S.year)) ? 'disabled' : ''}>
               ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') ? '✓ Holds MSc/MBA' : `2-year master’s · ${esc(formatMoney(Math.round(convertCurrency(6200,'usa',S.country,S.year)),S.country))} upfront`}
@@ -6091,20 +6100,23 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
         <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px">
           ${S.creditCards.map(cc => {
             const available = Math.max(0, cc.limit - cc.balance);
+            const ccCountry = cc.country || S.country;
+            const ccHome = v => Math.round(convertCurrency(v, ccCountry, S.country, S.year));
             /* v2.12 W6: the card's real use targets the first wishlist item
                its available limit covers — buying it is what the buttons do. */
-            const target = (S.shopWishlist || []).find(w => w.priceLocal <= available);
+            const target = cc.closed || cc.frozen ? null : (S.shopWishlist || []).find(w => w.priceLocal <= ccHome(available));
             const perkUsed = cc.perkUsedYear === S.year;
             return `
             <div>
               <div style="padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;margin-bottom:6px">
                 <strong>${esc(cc.name)}</strong> <span class="hud-pill">${esc((cc.tier || 'classic').toUpperCase())}</span>
-                <div class="muted">Balance: <strong class="figs">${esc(formatMoney(cc.balance, S.country))}</strong> / Limit ${esc(formatMoney(cc.limit, S.country))} · Cashback ${cc.cashbackRate != null ? `${(Number(cc.cashbackRate) * 100).toFixed(1)}%` : 'not set'}</div>
+                <div class="muted">Balance: <strong class="figs">${esc(formatMoney(cc.balance, ccCountry))}</strong> / Limit ${esc(formatMoney(cc.limit, ccCountry))} · Cashback ${cc.cashbackRate != null ? `${(Number(cc.cashbackRate) * 100).toFixed(1)}%` : 'not set'}${cc.closed ? ' · Closed after missed payments' : cc.frozen ? ' · Frozen until a minimum is paid' : ''}</div>
+                ${cc.balance > 0 ? `<div class="muted">Minimum ${esc(formatMoney(cardMinimumDue(cc), ccCountry))} a month, of which interest is about ${esc(formatMoney(cardInterestDue(cc), ccCountry))} at ${Math.round((cc.apr || 0.24) * 100)}% APR, so paying only the minimum clears it slowly.</div>` : ''}
               </div>
               ${cc.balance > 0 ? `
                 <div class="ui-cluster">
-                  <button class="btn btn-primary btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="1">Pay Full (${esc(formatMoney(cc.balance, S.country))})</button>
-                  <button class="btn btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="0">Pay minimum (${esc(formatMoney(Math.min(cc.balance,Math.max(10,Math.round(cc.balance*.1))),S.country))})</button>
+                  <button class="btn btn-primary btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="1">Pay Full (${esc(formatMoney(ccHome(cc.balance), S.country))})</button>
+                  <button class="btn btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="0">Pay minimum (${esc(formatMoney(ccHome(cardMinimumDue(cc)), S.country))})</button>
                 </div>
               ` : `<span class="muted">✓ Zero Balance · ${cc.cashbackRate != null ? (cc.cashbackRate > 0 ? `${(cc.cashbackRate * 100).toFixed(1)}% Cashback Active` : 'No cashback') : 'Cashback not set'}</span>`}
               <div class="ui-cluster ui-mt-2">
@@ -7231,7 +7243,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more</div>`:''}
             <details class="shop-options"><summary>Payment options &amp; compare</summary><div class="shop-more-actions">
               <span>Cash · paid now</span>
-              ${S.creditCards.length?S.creditCards.map(cc=>`<div class="shop-credit-option"><span>${esc(cc.name)} · ${esc(formatMoney(Math.max(0,cc.limit-cc.balance),S.country))} available · ${cc.apr != null ? `${(cc.apr * 100).toFixed(1)}% APR` : 'APR not set'}</span><button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="card" data-card-id="${cc.id}" ${(cc.limit-cc.balance)<pLocal||S.player.age<18?'disabled':''}>Use credit card</button></div>`).join(''):'<div>No credit card yet <button class="btn btn-sm" data-action="shop-finance" data-sub="cards">Cards</button></div>'}
+              ${S.creditCards.length?S.creditCards.map(cc=>{const availHome=Math.round(convertCurrency(Math.max(0,cc.limit-cc.balance),cc.country||S.country,S.country,S.year));return `<div class="shop-credit-option"><span>${esc(cc.name)} · ${esc(formatMoney(availHome,S.country))} available · ${cc.apr != null ? `${(cc.apr * 100).toFixed(1)}% APR` : 'APR not set'}${cc.closed?' · closed':cc.frozen||cc.missedMonths>0?' · frozen until a minimum is paid':''}</span><button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="card" data-card-id="${cc.id}" ${availHome<pLocal||S.player.age<18||cc.closed||cc.frozen||cc.missedMonths>0?'disabled':''}>Use credit card</button></div>`;}).join(''):'<div>No credit card yet <button class="btn btn-sm" data-action="shop-finance" data-sub="cards">Cards</button></div>'}
               <button class="btn btn-sm" data-action="shop-finance" data-sub="banks">Bank loan</button><span class="muted">Apply in Finance, then buy with cash.</span>
               ${S.year>=bnpl.availableFrom?`<div>${esc(bnpl.name.split(' ')[0])} · ${bnpl.months} payments · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)/bnpl.months),S.country))} now · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)),S.country))} total <button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="bnpl">Use installments</button></div>`:''}
               <button class="btn btn-sm" data-action="compare-shop-item" data-id="${it.id}" ${withRef?`data-with="${withRef}"`:''}>Compare</button><button class="btn btn-sm" data-action="ask-shop-item" data-id="${it.id}">Item details</button></div></details>

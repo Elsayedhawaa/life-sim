@@ -248,3 +248,6 @@ school-intake-gate.test.js
 school-waiting-list.test.js
 fixed-cards-batch4-age-gates.test.js
 modelled-fee-labels.test.js
+debt-spiral-has-an-end.test.js
+usa-universities-real-names.test.js
+professional-association-quote-equals-charge.test.js

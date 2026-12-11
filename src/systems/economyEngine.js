@@ -6,7 +6,7 @@ import { repairQuoteFor, repairQuoteForYear, repairBandFor } from '../data/egypt
 import { registrationRenewalFor, renewalLinesInEra } from '../data/egyptCarFees.js';
 import { plateFor } from '../core/carPlate.js';
 import { creditScore } from './familyName.js';
-import { stampRecordCountry, householdAmount, recordAmount } from './recordCountry.js';
+import { stampRecordCountry, householdAmount, recordAmount, countryOfRecord } from './recordCountry.js';
 import { recordRepaidLoan } from './deedRecords.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
 import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep } from './familyFortune.js';
@@ -163,6 +163,43 @@ export function hasValidResidenceForBanking(S) {
   return ['permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa', 'post_study_work', 'student_visa'].includes(kind);
 }
 
+/* ONE new-credit gate for every lender in the game. Before this, each
+   product checked a different subset: personal loans checked bankruptcy,
+   cards and BNPL checked nothing, auto/property checked bankruptcy only,
+   so a player in collections with a negative balance could open a fresh
+   card and BNPL plan and borrow their way deeper. A lender now refuses
+   while any of these is true, and says which: debt relief running, a debt
+   already in collections, a debt two or more payments behind, or cash and
+   savings together below zero. Paying the arrears down (or back above
+   zero) reopens credit; nothing here is permanent. */
+export function newCreditBlock(S) {
+  if (!S || !S.money) return 'No bank account.';
+  if (S.year <= (S.money.bankruptUntilYear ?? -1)) return `Debt relief blocks new credit until ${S.money.bankruptUntilYear + 1}.`;
+  const loans = S.money.loans || [];
+  if (loans.some(l => l && l.inCollections && Number(l.balance) > 0)) return 'A debt of yours is in collections. Clear it before any lender gives you new credit.';
+  const behind = [...loans, ...(S.creditCards || []), ...(S.bnplPlans || []), ...(S.housing?.properties || [])]
+    .some(d => d && Number(d.missedMonths) >= 2 && (Number(d.balance) > 0 || Number(d.balanceRemaining) > 0 || Number(d.nativeInstallmentRemaining) > 0));
+  if (behind) return 'You are two or more payments behind on a debt. Catch up before taking new credit.';
+  if ((Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) < 0) return 'Your cash and savings together are below zero. Get back above zero before taking new credit.';
+  return null;
+}
+
+/* The card minimum, one owner: settlement, the Pay-minimum button and a
+   manual payment all read this. It is 5% of the balance, but never less
+   than the month's interest plus 1% of the balance, so paying the minimum
+   always cuts the principal instead of feeding interest for ever (at a
+   penalty APR the old flat 5% could leave under 1.5% of principal). */
+export function cardMinimumDue(cc) {
+  const balance = Math.max(0, Math.round(Number(cc?.balance) || 0));
+  if (!balance) return 0;
+  const interest = Math.round(balance * ((Number(cc.apr) || 0.24) / 12));
+  return Math.min(balance, Math.max(10, Math.round(balance * 0.05), interest + Math.max(1, Math.round(balance * 0.01))));
+}
+export function cardInterestDue(cc) {
+  const balance = Math.max(0, Math.round(Number(cc?.balance) || 0));
+  return Math.round(balance * ((Number(cc?.apr) || 0.24) / 12));
+}
+
 /* ONE purchase choke-point: every buy function in the game routes its money
    through here (cash / card / BNPL / loan-down-payment). Behaviour (prices,
    gates, messages) stays in the caller; the money movement is here, once. */
@@ -177,9 +214,16 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
   if (method === 'card') {
     const card = opts.card;
     if (!card||(S.creditCards||[]).every(c=>c!==card)) return { ok: false, msg: 'Choose a card from your actual wallet.' };
-    if ((card.limit - card.balance) < amt) return { ok: false, msg: 'Credit card limit insufficient.' };
-    card.balance = Math.round(card.balance + amt);
-    recordLedgerEntry(S, amt, `${label} (card: ${card.name})`, opts.category || 'lifestyle', 'card', card.balance);
+    if (card.closed) return { ok: false, msg: `${card.name} was closed after missed payments. It cannot be used.` };
+    if (card.frozen || Number(card.missedMonths) > 0) return { ok: false, msg: `${card.name} is frozen until its missed minimum is paid.` };
+    if (S.year <= (S.money.bankruptUntilYear ?? -1)) return { ok: false, msg: `Debt relief blocks card spending until ${S.money.bankruptUntilYear + 1}.` };
+    /* The card's balance and limit are its own country's money; the price
+       is household money. Convert the charge, never add 1:1. */
+    const cardCountry = stampRecordCountry(S, card);
+    const charge = recordAmount(S, amt, cardCountry);
+    if ((card.limit - card.balance) < charge) return { ok: false, msg: 'Credit card limit insufficient.' };
+    card.balance = Math.round(card.balance + charge);
+    recordLedgerEntry(S, amt, `${label} (card: ${card.name})`, opts.category || 'lifestyle', 'card', householdAmount(S, card.balance, cardCountry));
     const cb = Math.round(amt * (card.cashbackRate || 0.01));
     if (cb > 0) walletMove(S, cb, `Card cashback on ${label}`, 'bank');
     return { ok: true, paid: 0, cardCharged: amt };
@@ -188,6 +232,7 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
     const bnpl = opts.bnpl; // { providerName, markup, months }
     if (!bnpl) return { ok: false, msg: 'No BNPL provider.' };
     if(!Number.isFinite(bnpl.markup??1)||(bnpl.markup??1)<1||!Number.isInteger(bnpl.months??4)||(bnpl.months??4)<2||(bnpl.months??4)>60)return{ok:false,msg:'Invalid installment terms.'};
+    const block = newCreditBlock(S); if (block) return { ok: false, msg: block };
     const totalFinanced = Math.round(amt * (bnpl.markup || 1.0));
     const firstSplit = Math.round(totalFinanced / (bnpl.months || 4));
     if (S.money.cash < firstSplit) return { ok: false, msg: `Need first split (${formatMoney(firstSplit, S.country)}).` };
@@ -417,7 +462,7 @@ export function finalizeCarPurchase(S, car, opts = {}) {
   const fullPrice = Math.round(car.fullPrice || 0);
   const monthlyUpkeep = Math.round(car.monthlyUpkeep || 0);
   if (opts.useAutoLoan) {
-    if (S.year <= S.money.bankruptUntilYear) return { ok: false, msg: 'Auto loans blocked during active bankruptcy.' };
+    const block = newCreditBlock(S); if (block) return { ok: false, msg: block };
     const down = Math.round(fullPrice * 0.25);
     const paid = purchase(S, down, `25% Auto Down Payment: ${car.name}`, 'cash', { category: 'lifestyle' });
     if (!paid.ok) return { ok: false, msg: `Need 25% auto down payment (${formatMoney(down, S.country)}).` };
@@ -498,9 +543,7 @@ export function finalizeCarPurchase(S, car, opts = {}) {
 export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   const downInPlayer = Math.round(spec.downInPlayerLocal || 0);
   if (plan) {
-    if (S.year <= S.money.bankruptUntilYear) {
-      return { ok: false, msg: 'Cannot sign installment/mortgage contracts during active bankruptcy.' };
-    }
+    const block = newCreditBlock(S); if (block) return { ok: false, msg: block };
   }
   /* opts.gift: the family hands over a finished asset (the caller journals it and moved the value out of the estate): no player payment. */
   const paid = opts.gift ? { ok: true } : purchase(S, downInPlayer, plan ? `Down payment on ${spec.name}` : `Purchased ${spec.name} outright`, 'cash', { category: 'housing' });
@@ -980,7 +1023,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         debtMissedWarning(S, `missed_bnpl_${plan.id}`, `Second Missed BNPL Split, ${plan.label}`,
           `You have missed two ${plan.label} splits. One more and the plan is cancelled and the balance sent to collections as a loan.`);
       } else if (plan.missedMonths >= 3) {
-        S.money.loans.push({ id: nextId(S, 'loan'), label: `Cancelled BNPL balance: ${plan.label}`, balance: plan.balanceRemaining, monthlyPayment: Math.max(10, Math.round(plan.balanceRemaining / 12)), annualRate: 0.24, remainingMonths: 12, country: planCountry, missedMonths: 0 });
+        S.money.loans.push({ id: nextId(S, 'loan'), label: `Cancelled BNPL balance: ${plan.label}`, balance: plan.balanceRemaining, monthlyPayment: loanMonthlyPayment(plan.balanceRemaining, 0.24, 12), annualRate: 0.24, remainingMonths: 12, country: planCountry, missedMonths: 0 });
         recordJournal(S, `${plan.label} was cancelled after 3 missed splits. The remaining ${formatMoney(plan.balanceRemaining, planCountry)} became a collections loan.`, 'money');
         continue;
       }
@@ -992,39 +1035,58 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
   /* Credit cards — interest is now a ledger line (was a silent balance
      mutation); a missed minimum runs the same fee/score/warning/limit-cut
      chain as every other debt. */
-  for (const cc of S.creditCards) {
+  for (const cc of [...S.creditCards]) {
     if (cc.balance > 0) {
       const cardCountry = stampRecordCountry(S, cc);
-      const interest = Math.round(cc.balance * ((cc.apr || 0.24) / 12));
+      const interest = cardInterestDue(cc);
       if (interest > 0) {
         cc.balance += interest;
         recordLedgerEntry(S, householdAmount(S, interest, cardCountry), `Card interest (${cc.name})`, 'debt', 'card', householdAmount(S, cc.balance, cardCountry));
       }
-      const minDue = Math.min(cc.balance,Math.max(10, Math.round(cc.balance * 0.05)));
+      const minDue = cardMinimumDue(cc);
       const minHousehold = householdAmount(S, minDue, cardCountry);
       if (cc.missedMonths == null) cc.missedMonths = 0;
       if (avail() >= minHousehold) {
         summary.debt += minHousehold;
         d -= minHousehold;
         cc.balance = Math.max(0, cc.balance - minDue);
+        if (cc.frozen && cc.missedMonths > 0) recordJournal(S, `You paid the missed minimum on ${cc.name}, so the card is usable again. Its limit stays cut.`, 'money');
         cc.missedMonths = 0;
+        cc.frozen = false;
         if (cc.balance === 0) adjustCreditScore(S, 8);
       } else {
         cc.missedMonths += 1;
-        const fee = Math.max(25, Math.round(cc.balance * 0.05));
+        /* The fee is capped at the minimum that was missed (and at 1% of
+           the balance): it used to be 5% of the WHOLE balance every month,
+           so interest plus fee grew a maxed card about 8% a month with no
+           end state — 10,000 became 75,445 in 24 missed months. */
+        const fee = Math.min(minDue, Math.max(10, Math.round(cc.balance * 0.01)));
         cc.balance = Math.round(cc.balance + fee);
         recordLedgerEntry(S, householdAmount(S, fee, cardCountry), `Late fee on ${cc.name} (miss ${cc.missedMonths})`, 'debt', 'card', householdAmount(S, cc.balance, cardCountry));
         adjustCreditScore(S, -15);
         if (cc.missedMonths === 2) {
           debtMissedWarning(S, `missed_card_${cc.id}`, `Second Missed Card Payment. ${cc.name}`,
-            `You have missed two minimum payments on ${cc.name}. One more and the bank cuts your limit and raises your APR.`);
-        } else if (cc.missedMonths >= 3 && !cc.limitCutApplied) {
-          cc.limitCutApplied = true;
-          cc.limit = Math.max(100, Math.round(cc.limit * 0.5));
-          cc.apr = Math.round(((cc.apr || 0.24) + 0.06) * 1000) / 1000;
-          cc.missedMonths = 0;
+            `You have missed two minimum payments on ${cc.name}. One more and the bank freezes the card, cuts your limit and raises your APR. Six missed and the balance is charged off to collections.`);
+        } else if (cc.missedMonths === 3) {
+          if (!cc.limitCutApplied) {
+            cc.limitCutApplied = true;
+            cc.limit = Math.max(100, Math.round(cc.limit * 0.5));
+            cc.apr = Math.round(((cc.apr || 0.24) + 0.06) * 1000) / 1000;
+          }
+          cc.frozen = true;
           adjustCreditScore(S, -20);
-          recordJournal(S, `After 3 missed minimums, ${cc.name} cut your limit to ${formatMoney(cc.limit, cardCountry)} and raised your APR to ${Math.round(cc.apr * 100)}% (penalty APR).`, 'money');
+          recordJournal(S, `After 3 missed minimums, ${cc.name} is frozen, its limit cut to ${formatMoney(cc.limit, cardCountry)} and its APR raised to ${Math.round(cc.apr * 100)}%. Pay a minimum to unfreeze it; miss six in a row and the balance goes to collections.`, 'money');
+        } else if (cc.missedMonths >= 6) {
+          /* Charge-off, the card's end state, like a loan's collections:
+             the balance stops growing, the card closes, and what is owed
+             is repaid at a fixed monthly amount. A legacy save already
+             past six misses lands here on its next missed month instead
+             of compounding for ever. */
+          const owed = Math.round(cc.balance);
+          S.money.loans.push({ id: nextId(S, 'loan'), label: `Charged-off card balance: ${cc.name}`, balance: owed, monthlyPayment: Math.max(10, Math.ceil(owed / 24)), annualRate: 0, remainingMonths: 24, country: cardCountry, missedMonths: 0, inCollections: true });
+          cc.balance = 0; cc.limit = 0; cc.missedMonths = 0; cc.frozen = false; cc.closed = true;
+          adjustCreditScore(S, -30);
+          recordJournal(S, `${cc.name} was charged off after 6 missed minimums and closed. The ${formatMoney(owed, cardCountry)} owed stops growing and is now repaid through collections at ${formatMoney(Math.max(10, Math.ceil(owed / 24)), cardCountry)} a month.`, 'money');
         }
       }
     }
@@ -1701,7 +1763,7 @@ function settleHouseholdMonthRows(S) {
           }
           if (surplus > 0) walletMove(S, surplus, `Foreclosure auction surplus: ${prop.name}`, 'housing');
           if (shortfall > 0) {
-            S.money.loans.push({ id: nextId(S, 'loan'), label: `Foreclosure shortfall: ${prop.name}`, balance: shortfall, monthlyPayment: Math.max(10, Math.round(shortfall / 24)), annualRate: 0.18, remainingMonths: 24, country: S.country, missedMonths: 0 });
+            S.money.loans.push({ id: nextId(S, 'loan'), label: `Foreclosure shortfall: ${prop.name}`, balance: shortfall, monthlyPayment: loanMonthlyPayment(shortfall, 0.18, 24), annualRate: 0.18, remainingMonths: 24, country: S.country, missedMonths: 0 });
           }
           recordJournal(S, `The lender foreclosed on ${prop.name} after 3 missed instalments and auctioned it for ${formatMoney(auctionValue, S.country)}.${shortfall > 0 ? ` The ${formatMoney(shortfall, S.country)} shortfall became a court debt.` : ''}`, 'money');
         }
@@ -1915,7 +1977,12 @@ function settleHouseholdMonthRows(S) {
        cash pays the converted amount, as the property instalment already does. */
     const loanCountry = stampRecordCountry(S, loan);
     const scheduledInterest=loan.flatMarkup||loan.inCollections?0:Math.round(loan.balance*((loan.annualRate||0)/12));
-    const payAmt = Math.min(loan.balance+scheduledInterest,loan.amortizedTerm&&loan.remainingMonths===1?loan.balance+scheduledInterest:loan.monthlyPayment);
+    /* A payment that does not cover the month's interest would grow the
+       balance while the player pays. The due amount is at least interest
+       plus a unit of principal, so paying always brings the balance
+       down; any residue past the term keeps being paid at that rate
+       rather than vanishing or ballooning. */
+    const payAmt = Math.min(loan.balance+scheduledInterest,loan.amortizedTerm&&loan.remainingMonths===1?loan.balance+scheduledInterest:Math.max(loan.monthlyPayment,scheduledInterest+1));
     const payHousehold = householdAmount(S, payAmt, loanCountry);
     if (loan.inCollections) {
       // In collections: frozen balance, no interest, still payable.
@@ -1931,6 +1998,8 @@ function settleHouseholdMonthRows(S) {
           adjustCreditScore(S, 10);
           continue;
         }
+      } else {
+        loan.missedMonths = (loan.missedMonths || 0) + 1;
       }
       remainingLoans.push(loan);
       continue;
@@ -2223,6 +2292,14 @@ function settleHouseholdMonthRows(S) {
     if (S.month === 12 && S.year > S.money.bankruptUntilYear) {
       adjustCreditScore(S, 8);
     }
+    /* Recovery has to be possible: misses cost 12-15 a month down to the
+       300 floor, but the only way back used to be +8 each December, so a
+       player who had cleared everything still sat below the 560 lending
+       line for decades. A clean month (cash not negative, nothing behind)
+       now rebuilds 3 points while the score is below that line — about
+       seven clean years from the floor, the same span as debt relief. */
+    const anythingBehind = [...(S.money.loans || []), ...(S.creditCards || []), ...(S.bnplPlans || [])].some(d => d && Number(d.missedMonths) > 0);
+    if (!anythingBehind && S.year > S.money.bankruptUntilYear && (Number(S.money.creditScore) || 0) < 560) adjustCreditScore(S, 3);
   }
 }
 
@@ -2468,7 +2545,7 @@ export function sellGold21k(S, grams) {
 export function personalLoanGates(S) {
   if (S.player.age < 21) return 'Must be at least 21 for bank credit.';
   if (!hasValidResidenceForBanking(S)) return 'New bank credit requires a valid residence status. Regularise your visa first.';
-  if (S.year <= S.money.bankruptUntilYear) return `Bankruptcy flag blocks new credit until ${S.money.bankruptUntilYear}.`;
+  const block = newCreditBlock(S); if (block) return block;
   if (creditScore(S) < 560) return `Credit score (${creditScore(S)}) is too low for approval.`;
   if (S.money.loans.length >= 2) return 'Maximum active personal loans reached.';
   return null;
@@ -2498,7 +2575,7 @@ export function personalLoanCeilingLocal(S) {
   return Math.max(0, Math.round(eraLocalCost((cObj.monthlyBasket2026?.rentStandard || 0) * 18, S.country, S.year)));
 }
 export function personalLoanHeadroomLocal(S) {
-  const owed = (S?.money?.loans || []).reduce((a, l) => a + (Number(l.balance) || 0), 0);
+  const owed = (S?.money?.loans || []).reduce((a, l) => a + householdAmount(S, Number(l.balance) || 0, countryOfRecord(S, l)), 0);
   return Math.max(0, personalLoanCeilingLocal(S) - owed);
 }
 function bookLoanAtRate(S, amount, years, annualRate, label) {

@@ -2426,7 +2426,7 @@ function ensureExtendedStateInner(S, opts) {
      backfills them from servicePeriods when the desk or the turn asks. */
   if (!Array.isArray(S.medical.prescriptions)) S.medical.prescriptions = [];
   if (S.gamiya === undefined) S.gamiya = null;
-  if (!S.syndicate) S.syndicate = { registered: false, name: null, joinedYear: null };
+  if (!S.syndicate) S.syndicate = { registered: false, name: null, joinedYear: null, joinedCountry: null, feePaid: null, feeModelled: null };
   if (!S.postgrad) S.postgrad = { active: null, completed: [] };
   if (!S.creatorChannel) S.creatorChannel = { niche: null, followers: 0, monthlyIncomeLocal: 0 };
   if (!S.skills) {

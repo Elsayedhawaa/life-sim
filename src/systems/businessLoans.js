@@ -58,7 +58,7 @@ import { nextId, recordJournal, walletMove } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraDepositRates, eraLocalCost } from '../data/economy.js';
 import { V1_LOAN_PRODUCTS } from '../data/megaFinanceAndMarkets.js';
-import { hasValidResidenceForBanking } from './economyEngine.js';
+import { hasValidResidenceForBanking, newCreditBlock } from './economyEngine.js';
 /* v2.12 Worker 3 — the one central disabled-button reason helper. */
 import { lockReason } from '../ui/lockReason.js';
 import { adjustCreditScore } from './creditScoreScale.js';
@@ -124,9 +124,8 @@ export function takeBusinessLoan(S, biz, amountLocal, opts = {}) {
   }
   if (S.player.age < 21) return { ok: false, msg: 'Must be at least 21 for bank credit.' };
   if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'New bank credit requires a valid residence status. Regularise your visa first.' };
-  if (S.year <= S.money.bankruptUntilYear) {
-    return { ok: false, msg: `Bankruptcy flag blocks new credit until ${S.money.bankruptUntilYear}.` };
-  }
+  const block = newCreditBlock(S);
+  if (block) return { ok: false, msg: block };
   if ((S.money.loans || []).length >= MAX_ACTIVE_LOANS) {
     return { ok: false, msg: 'Maximum active loans reached (2), clear one first.' };
   }

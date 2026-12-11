@@ -3256,13 +3256,13 @@ export function buildHealthcareGraduateScene(S,q){
           key: `egy_takleef_${q.year}`,
           category: 'career',
           title: `Syndicate Registration & Ministry Takleef Assignment`,
-          text: `You completed academic study at ${q.uniName}. This route now offers a Ministry role; real clinical internship and licensing requirements are not simulated. Proposed pay: (${formatMoney(takleefPay, 'egy')}/mo) alongside Syndicate (Niqaba) registration.`,
+          text: `You completed academic study at ${q.uniName}. This route now offers a Ministry role; real clinical internship and licensing requirements are not simulated. Proposed pay: (${formatMoney(takleefPay, 'egy')}/mo) alongside Syndicate (Niqaba) registration. No membership fee is charged on this route.`,
           choices: [
             {
               label: `Register at the Syndicate & accept Ministry Takleef (${formatMoney(takleefPay, 'egy')}/mo + clinical experience)`,
               effect: (st) => {
                 ensureExtendedState(st);
-                st.syndicate = { registered: true, name: `Egyptian ${q.majorId === 'medicine' ? 'Medical' : q.majorId === 'dentistry' ? 'Dental' : q.majorId === 'nursing'?'Nursing':'Pharmacists'} Syndicate`, joinedYear: st.year };
+                st.syndicate = { registered: true, name: `Egyptian ${q.majorId === 'medicine' ? 'Medical' : q.majorId === 'dentistry' ? 'Dental' : q.majorId === 'nursing'?'Nursing':'Pharmacists'} Syndicate`, joinedYear: st.year, joinedCountry: 'egy', feePaid: 0, feeModelled: false };
                 st.career.employed = true;
                 st.career.job = {
                   employer: 'Ministry of Health / Kasr Al-Ainy',
@@ -3279,16 +3279,16 @@ export function buildHealthcareGraduateScene(S,q){
                 recordJobStart(st, st.career.job);
                 getJobContract(st);
                 syncEmployerBenefits(st);
-                recordJournal(st, `Registered at ${st.syndicate.name} and reported for Ministry of Health Takleef clinical duty.`, 'career');
+                recordJournal(st, `Registered at ${st.syndicate.name} and reported for Ministry of Health Takleef clinical duty. No membership fee was charged on this route.`, 'career');
               }
             },
             {
               label: 'Register at the Syndicate only & waive Takleef to prepare for PLAB / USMLE / Gulf boards',
               effect: (st) => {
                 ensureExtendedState(st);
-                st.syndicate = { registered: true, name: `Egyptian ${q.majorId === 'medicine' ? 'Medical' : 'Healthcare'} Syndicate`, joinedYear: st.year };
+                st.syndicate = { registered: true, name: `Egyptian ${q.majorId === 'medicine' ? 'Medical' : 'Healthcare'} Syndicate`, joinedYear: st.year, joinedCountry: 'egy', feePaid: 0, feeModelled: false };
                 st.player.vitals.smarts = clamp(st.player.vitals.smarts + 3);
-                recordJournal(st, `Recorded Syndicate registration and declined the Ministry job. No foreign board or real practising licence was granted.`, 'career');
+                recordJournal(st, `Recorded Syndicate registration and declined the Ministry job. No membership fee was charged on this route. No foreign board or real practising licence was granted.`, 'career');
               }
             }
           ]

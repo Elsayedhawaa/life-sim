@@ -3,7 +3,7 @@ import {convertCurrency,eraLocalCost} from '../data/economy.js';
 import {indexNpcIncome} from './npcIncomeIndex.js';
 import {recordJournal,walletMove,queueScene,nextId} from '../core/schema.js';
 import {formatMoney,COUNTRY_IDS} from '../data/countries.js';
-import {getUniversitiesFor} from '../data/institutions.js';
+import {getUniversitiesFor,canonicalUniversityId} from '../data/institutions.js';
 import {hasFortune,fortuneEducationRoom,fortuneChargeEducation} from './familyFortune.js';
 import {narrativeLoanQuote} from './narrativeLoans.js';
 import {SCHOOL_INTAKE_MONTH,nextIntake,schoolPlaceOpensNow} from './schoolCalendar.js';
@@ -14,7 +14,7 @@ import {SCHOOL_INTAKE_MONTH,nextIntake,schoolPlaceOpensNow} from './schoolCalend
    An unidentifiable record returns null and its tuition is not charged. */
 export function universityCountry(S,u){
  if(!u)return null;if(u.country)return u.country;
- for(const c of COUNTRY_IDS){if(getUniversitiesFor(c,S.year).some(x=>x.id===u.id)){u.country=c;return c;}}
+ for(const c of COUNTRY_IDS){if(getUniversitiesFor(c,S.year).some(x=>x.id===canonicalUniversityId(u.id))){u.country=c;return c;}}
  return null;
 }
 export function educationFamilyPayers(S){
