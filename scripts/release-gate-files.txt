@@ -236,3 +236,4 @@ part-time-settles-the-same-says-so.test.js
 a-hire-beyond-the-door-adds-wage-and-no-trade.test.js
 medical-desk-runs-on-the-turn.test.js
 launch-crew-follows-the-door-only-where-the-door-limits.test.js
+part-time-owner-hours-line.test.js

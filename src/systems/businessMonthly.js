@@ -1224,6 +1224,10 @@ export function launchRowWords(mode) {
   return {
     figure: 'first month',
     steady: 'a steady month',
-    partTime: mode === 'part_time' ? 'fewer owner hours and a smaller rota, takings follow what the counter can serve' : ''
+    /* OLD WORDING, EDITED (11 Dec 2026): "fewer owner hours and a smaller rota, takings follow what the counter can serve".
+       That was true while part time cut the trade; since v806 the cut applies only where nobody is behind the counter, and
+       since 11 Dec 2026 a covered roster is paid as hired too, so on a staffed shop part-time costs no trade at all. The row
+       now carries the sentence that names which shop it is (partTimeOwnerHoursLine), so the label no longer guesses. */
+    partTime: mode === 'part_time' ? 'fewer owner hours' : ''
   };
 }

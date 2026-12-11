@@ -16,7 +16,7 @@ import { convertCurrency } from '../data/economy.js';
 import { businessLastMonthNet } from '../systems/moneyTruth.js';
 import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches, branchTypeLabel } from '../systems/businessBranches.js';
-import { businessCostLines, payrollHoursNote } from '../systems/businessCostLines.js';
+import { businessCostLines, payrollHoursNote, partTimeOwnerHoursLine } from '../systems/businessCostLines.js';
 import { benefitsCost } from '../systems/businessBenefits.js';
 import { businessLevelCap, districtRentIndex, districtsForCity, HOME_STAFF_CAP, listCommercialPremises, premisesAreaM2, premisesFactsFor, premisesFrontageM, MOVE_FITOUT_DAYS_SAME_STREET, MOVE_FITOUT_DAYS_OTHER_STREET } from '../systems/businessPremises.js';
 import { districtMonthQuote } from '../systems/districtQuote.js';
@@ -1191,6 +1191,7 @@ function teamHtml(S, biz, pl) {
     ${row('Benefits on the wages', money(S, payBenefits, country))}
     ${row('Manager', money(S, payManager, country), '', settledPay && payManager !== mgrWage ? `what the month charged, not his wage: he is on ${money(S, mgrWage, country)} now` : '')}
     ${row('Payroll a month', money(S, wages, country), 'total')}` : ''}
+    ${(() => { const pt = partTimeOwnerHoursLine(S, biz); return pt ? `<div class="bd-note">${esc(pt)}</div>` : ''; })()}
     ${roster || '<div class="bd-empty">Nobody hired yet</div>'}
     ${postsHtml}
     ${capacityHtml}
@@ -2068,7 +2069,7 @@ function renderBranchArea(S, branch, area) {
      charged, and a part-time branch charges the 18/40 share, so the pair reads as a disagreement with nothing joining them.
      The sentence is payrollHoursNote, the same function the parent shop's overview prints, and it prints only where the
      factor is below 1. */
-  if (area === 'team') return `${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(() => {
+  if (area === 'team') return `${(() => { const pt = partTimeOwnerHoursLine(S, branch); return pt ? `<div class="bd-note">${esc(pt)}</div>` : ''; })()}${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(() => {
     const n = payrollHoursNote(S, branch);
     const rosterWages = (branch.staff || []).reduce((x, e) => x + (Number(e.wageLocal) || 0), 0);
     const chargedWages = pl && pl.staffWages != null ? Math.round(Number(pl.staffWages) || 0) : null;
@@ -3022,6 +3023,9 @@ export function renderLaunchScreen(S, bp, uiState) {
       const wayOpen = (runBy === 'manager' && !mgrPicked) ? null
         : (wayQ && Number(wayQ.ledgerCost) > 0 ? Number(wayQ.ledgerCost) : null);
       const m = wp !== null && wp !== undefined ? { net: Math.round(wp), hasPL: true } : monthOfWay(mode, runBy);
+      /* OPTION B, PARENT RULING 11 DEC 2026: the part-time row says what part-time actually costs on THIS shop - owner hours
+         only where the launch puts a crew behind the counter, the door cut where it leaves the counter to him. */
+      const ptLine = mode === 'part_time' && runBy === 'self' && rowPrev && rowPrev.biz ? partTimeOwnerHoursLine(S, rowPrev.biz) : '';
       /* A PRESS THAT CANNOT SUCCEED IS NOT RENDERED. The engine refuses a self-run launch without the free hours, and a
          manager launch with no manager picked, with a toast at the top of the page: on a phone the player pressed Open and
          saw nothing move, no message and no new business. The row now says which way can actually run and what it needs,
@@ -3040,7 +3044,7 @@ export function renderLaunchScreen(S, bp, uiState) {
         ${company ? '' : (identicalToFull
           ? `<span class="bd-fig"><small class="bd-first">Part-time settles the same month here, for 18 of your hours instead of 40, so the longer week buys nothing.</small></span>`
           : canRun
-          ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}</span>`
+          ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}${ptLine ? `<small class="bd-ptline" style="display:block;opacity:.8">${esc(ptLine)}</small>` : ''}</span>`
           /* v806 - the manager row's own button says "Choose a manager", so it does not say the same thing twice; the hours
              reason is the only one that needs a sentence, because the button beside it cannot carry it. */
           : (runBy === 'manager' ? '' : `<em class="bd-why">${num(ev.ownerHoursFree)} h free, not enough for it</em>`))}

@@ -25,7 +25,14 @@ const phrase = `Myself, part-time · ${be.BUSINESS_PART_TIME_HOURS} h of your ${
 /* test updated for the v673 wording ruling (parent, 4 Dec 2026), not a fault fixed: the old words said "takings 60% of full-time", which is false for a counter-bound shop. The part-time demand is cut to 0.6, but a gym's sold items fall to 0.816 because the staff on the counter set the month (min of market and service). So the words no longer print a percentage; they say what is true, fewer owner hours, a smaller rota, takings following what the counter can serve. Pinned instead: no takings percentage, and the three claims are present. */
 const words = bm.launchRowWords('part_time').partTime;
 assert.ok(!/\d+%/.test(words), 'no takings percentage the counter can contradict');
-assert.ok(/owner hours/.test(words) && /smaller rota/.test(words) && /counter can serve/.test(words), 'the words name the owner hours, the smaller rota and the counter');
+/* OLD ASSERTION, EDITED (11 Dec 2026): `assert.ok(/owner hours/.test(words) && /smaller rota/.test(words) && /counter can
+   serve/.test(words), 'the words name the owner hours, the smaller rota and the counter')`. The label no longer names the roster
+   or the trade: on a covered counter part-time costs no trade at all (parent ruling, 11 Dec 2026), so "takings follow what the
+   counter can serve" was false there and true only where nobody serves. That sentence moved into the row itself, where the
+   shop is known (partTimeOwnerHoursLine, pinned in tests/part-time-owner-hours-line.test.js), and the label carries the one
+   thing true of every part-time shop: fewer owner hours. */
+assert.ok(/owner hours/.test(words), 'the words name the owner hours');
+assert.ok(!/smaller rota|counter can serve/.test(words), 'the label makes no claim about the roster or the trade, because the row says which shop this is');
 assert.ok(!/wages \d+%/.test(bm.launchRowWords('part_time').partTime), 'no wage-bill ratio');
 const free = mk();
 assert.ok(free[1].startsWith(phrase), free[1]);

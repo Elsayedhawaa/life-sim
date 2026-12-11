@@ -1,6 +1,8 @@
 import{benefitsCost}from './businessBenefits.js';
 import{partTimeWageFactor}from './businessEngine.js';
-import{BUSINESS_PART_TIME_HOURS,BUSINESS_FULL_TIME_HOURS}from './businessEngine.js';
+import{BUSINESS_PART_TIME_HOURS,BUSINESS_FULL_TIME_HOURS,BUSINESS_PART_TIME_REV_MULT}from './businessEngine.js';
+import{counterRolesFor}from './businessCatalog.js';
+import{ownerHoursForBusiness}from './businessCapacity.js';
 /* v618 — ONE PAYROLL, TWO BASES, AND EACH ONE SAYS WHICH IT IS.
    A business's payroll has two true readings: what the month it last settled actually charged, and what a month at the
    roster it has today would charge. Both are real, and they differ the moment a wage, a hire or a benefit changes. Screens
@@ -60,6 +62,25 @@ export function payrollHoursNote(S, biz) {
     return `${hours} The roster line above is the full-time bill, the charged line is what the month took.`;
   }
   return `${hours} The roster above is the team you have today and the charged line is what the month took when it settled, which was ${pct}% of the roster then. The two differ because the roster changed after that month.`
+}
+/* OPTION B, PARENT RULING 11 DEC 2026: WHAT PART-TIME ACTUALLY COSTS ONCE THE COUNTER IS COVERED.
+   A shop's opening hours are not a free choice of the owner: they are what the people behind the counter can cover. With
+   nobody on the floor a part-time owner opens only when he is there, which v806 already charges as the door cut. With the
+   counter covered the shop opens the full day whatever he does, so his shorter week changes his hours and not the trade -
+   and since 11 Dec 2026 the roster is paid as hired, so it does not change the wage bill either. This is the sentence that
+   says which of those two shops the player is looking at, and it never promises hours the shop cannot free: a shop in a
+   country he is not in claims no owner hours, so it does not claim to free any. */
+export function partTimeOwnerHoursLine(S, biz) {
+  if (!biz || String(biz.mode || '') !== 'part_time') return '';
+  if (biz.manager) return '';
+  const freed = BUSINESS_FULL_TIME_HOURS - BUSINESS_PART_TIME_HOURS;
+  const covered = counterRolesFor(biz).length > 0;
+  if (!covered) {
+    return `Nobody but you is behind the counter, so part-time opens the shop ${BUSINESS_PART_TIME_HOURS} of the ${BUSINESS_FULL_TIME_HOURS} hours a week and takings run at ${Math.round(BUSINESS_PART_TIME_REV_MULT * 100)} per cent of a full week's.`;
+  }
+  return ownerHoursForBusiness(S, biz) > 0
+    ? `Your hours only: the crew keeps this shop open, so part-time costs you no trade and frees ${freed} of your hours.`
+    : 'Your hours only: the crew keeps this shop open, so part-time costs you no trade, and your hours are not what the shop runs on.';
 }
 /* v554 — ONE FUNCTION OWNS A MONTH'S COST TOTAL.
    The card a player reads and the settlement that takes his money must be the same list, not two lists that happen to
