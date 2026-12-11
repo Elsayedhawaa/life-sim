@@ -1665,6 +1665,21 @@ export function launchOpeningRoster(S, typeId, opts = {}) {
       out = { ...out, roles, heads: roles.length };
     }
   }
+  /* v9xx - THE OWNER IS ONE OF THE ROTA'S HEADS TOO, the owner-run counterpart of the manager rule above. An owner-run launch
+     hired the coverage roster (four heads at 45 m2) and the owner then stood in the shop beside them, so five people served a
+     month whose takings are priced for three and four of them were paid. The filing's personnel share already contains the
+     owner's wage, so a full coverage roster with the owner on top charges the shop for a person who is not there.
+     Measured, Cairo bookshop, owner-run, twelve months: -10.3 per cent at 1998 prices, -13.0 at 2010, -12.7 at 2025, in every
+     era, against +0.6 to +2.1 for the manager way, which pays three heads. The owner takes one of the rota's places, so an
+     owner-run launch hires the rota less one and its paid heads are the headcount its takings are priced from.
+     LAUNCH ONLY (ownerInRota): a shop already on the books keeps the crew it hired and the capacity it was priced at. */
+  if (out && Array.isArray(out.roles) && out.roles.length && opts.ownerInRota === true && String(opts.runBy || '') !== 'manager') {
+    const rota = referenceRotaFor(typeId, Number(opts.areaM2) > 0 ? Number(opts.areaM2) : REFERENCE_ROTA_AREA);
+    if (rota > 0 && out.roles.length + 1 > rota) {
+      const roles = out.roles.slice(0, Math.max(1, rota - 1));
+      out = { ...out, roles, heads: roles.length };
+    }
+  }
   /* Margin rules: retail_shop is a footfall trade now, so its roster body returns before the shop-payroll branch;
      attach the record here so card and press pay the same shop wage (India's micro roster hires nobody). */
   if (out) { const shop = shopPayrollV780(typeId, opts.country || S.country, opts.monthlyRev); if (shop && !out.shop) out = { ...out, shop }; }
