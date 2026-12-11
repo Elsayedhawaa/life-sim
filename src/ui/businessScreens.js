@@ -41,6 +41,7 @@ import { businessSector } from './businessVisuals.js';
 import { renderStaffListHtml, roleLabel, trainingCostFor, TRAIN_SKILL_GAIN, NO_STAFF_LINE } from '../systems/businessRoles.js';
 import { shopOwnMoney } from '../systems/businessCatalog.js';
 import { streetNeighbours, blockCompetitor } from '../systems/streetNeighbours.js';
+import { regularsFor, regularsNote } from '../systems/shopRegulars.js';
 import { renderManagerSectionHtml } from '../systems/businessManager.js';
 import { renderBusinessPremisesSection } from '../systems/businessPremises.js';
 import { renderBranchesHtml } from '../systems/businessBranches.js';
@@ -1676,6 +1677,14 @@ function placesHtml(S, biz, pl) {
          door is not printed yet because nothing has modelled one - the note says what is and is not priced in. */
       const rival = blockCompetitor(S, biz);
       return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}${rival && rival.name === n.name ? ' · trades against you' : ''}`)).join('')}<div class="bd-note">The shops either side of ${esc(biz.name)}. The one that trades against you is named on its row; the rest are just the street. None of them is priced into your month yet.</div>`;
+    })()}
+    ${(() => {
+      /* THE REGULARS (item 1, slice three, parent approved 11 Dec 2026): the repeat rate as the people behind it.
+         Read from biz.repeatRate, the same figure businessCatalog hands the demand chain as the shop's quality, so
+         the list moves when the model moves and nothing here is priced separately. */
+      const regulars = regularsFor(S, biz);
+      if (!regulars.length) return '';
+      return `${sectionHead('The regulars')}${regulars.map(r => row(r.name, `${num(r.years)} ${r.years === 1 ? 'year' : 'years'} · ${esc(r.frequency)}${r.lapsed ? ' · not been in for a month' : ''}`)).join('')}<div class="bd-note">${esc(regularsNote(biz.repeatRate ?? 0.5))}</div>`;
     })()}
     ${movePreviewHtml(S, biz)}
     ${sectionHead('District')}
