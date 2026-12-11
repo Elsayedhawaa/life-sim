@@ -1,7 +1,7 @@
 import { egyptHouseholdFor } from '../data/economy.js';
 import { SCHOLARSHIPS, scholarshipName } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
-import { specQuote, repriceInProgress, CONTRACTORS, zoningRefusal, specType, stagePayments, stageMonths, CONTRACTOR_RISK, BUILD_FAILURES } from './landSpec.js';
+import { specQuote, repriceInProgress, CONTRACTORS, zoningRefusal, specType, stagePayments, stageMonths, CONTRACTOR_RISK, BUILD_FAILURES, TENANT_ROUTES, PERMIT_MODEL, FINE_MODEL, permitQuoteFor, demolitionQuoteFor } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { creditScore } from './familyName.js';
@@ -801,9 +801,11 @@ export function purchaseLandPlot(S, landId) {
     valueInPlayerMoney: costInPlayer,
     buildProject: null
   };
+  const history = plotHistoryForPlot(plot, area, S.year);
+  if (history) rec.plotHistory = history;
   S.housing.lands.push(rec);
   setLandValueLocal(S, rec); /* v675 - the deed's stored value is the writer's output from the first day */
-  recordJournal(S, `Bought freehold land deed: ${rec.name} for ${formatMoney(costInPlayer, S.country)}. Ready to commission construction!`, 'milestone');
+  recordJournal(S, `Bought freehold land deed: ${rec.name} for ${formatMoney(costInPlayer, S.country)}.${rec.plotHistory ? ` An old building stands on it${rec.plotHistory.tenant ? ' with an old-law tenant at a frozen rent' : ''}.` : ' Ready to commission construction!'}`, 'milestone');
   return { ok: true, msg: `Purchased ${rec.name}!` };
 }
 
@@ -827,7 +829,79 @@ export function landBuildQuote(S, landId, spec) {
   if (!land) return null;
   const q = specQuote(spec, Number(land.areaM2) || 0, specRates(S, land, spec));
   q.zoning = landZoning(land); q.zoningRefusal = land.buildProject ? null : zoningRefusal(q.type.id, q.zoning);
+  q.history = plotHistoryQuote(S, land, spec);
   return q;
+}
+
+
+/* Job B: a plot can arrive with a past. Only old-district plots carry plotHistory; a save
+   without it quotes and builds exactly as before. */
+const OLD_DISTRICT=/downtown|tahrir|zamalek|garden city|smouha|mahatet|fouad|stanley|gleem|korba|heliopolis/i;
+export function plotHistoryForPlot(plot, area, year){
+  if(!plot||plot.country!=='egy'||/new /i.test(plot.name)||!OLD_DISTRICT.test(`${plot.name} ${plot.city||''}`))return null;
+  let h=0; for(const c of plot.id)h=(h*31+c.charCodeAt(0))>>>0;
+  const oldBuilding={areaM2:Math.round(area*0.6),floors:2+(h%3),builtYear:1930+(h%30),demolished:false};
+  const tenant=(h%2===0)?{frozenRentMonthlyNative:Math.max(5,Math.round(eraLocalCost(900,'egy',year))),sinceYear:1960+(h%20),resolved:null}:null;
+  return{oldBuilding,tenant};
+}
+const toPlayer=(S,land,native)=>Math.round(convertCurrency(native,land.country,S.country,S.year));
+export function plotHistoryQuote(S,land,spec){
+  const hist=land?.plotHistory; if(!hist&&!land?.permit)return null;
+  const perM2=eraBuildCostPerM2(land.country,S.year);
+  const demo=hist&&!hist.oldBuilding.demolished?demolitionQuoteFor(hist.oldBuilding,perM2):null;
+  const q=spec?specQuote(spec,Number(land.areaM2)||0,specRates(S,land,spec)):null;
+  return{oldBuilding:hist?.oldBuilding||null,tenant:hist?.tenant||null,
+    demolition:demo?{...demo,costPlayer:toPlayer(S,land,demo.cost),salvagePlayer:toPlayer(S,land,demo.salvage),netPlayer:toPlayer(S,land,demo.net)}:null,
+    permit:q&&!q.refusal?permitQuoteFor(q.spec,q.total):null,permitState:land.permit||null,clearingMonths:land.clearingMonths||0};
+}
+export function chargeMunicipalFine(S,label,basePlayer){
+  const amount=Math.max(1,Math.round(basePlayer*FINE_MODEL.fineRatio));
+  walletMove(S,-amount,`Municipal fine: ${label}`,'housing');
+  recordJournal(S,`Municipal fine at ${label}: ${formatMoney(amount,S.country)} (modelled).`,'housing');
+  return amount;
+}
+export function rollMunicipalFine(S,{label,basePlayer,risk,force=false}){
+  if(!force&&rand(S)>=risk)return 0;
+  return chargeMunicipalFine(S,label,basePlayer);
+}
+export function resolvePlotHistory(S,landId,route){
+  ensureExtendedState(S);const land=S.housing.lands.find(l=>l.id===landId),hist=land?.plotHistory;
+  if(!land||!hist)return{ok:false,msg:'This plot has no old building on it.'};
+  const charge=(amount,label)=>{if(S.money.cash<amount)return false;walletMove(S,-amount,label,'housing');return true;};
+  if(route==='demolish'){
+    if(hist.oldBuilding.demolished)return{ok:false,msg:'The old building is already down.'};
+    if(hist.tenant&&!hist.tenant.resolved)return{ok:false,msg:'The old-law tenant is still in the building. Settle the tenant first.'};
+    const d=plotHistoryQuote(S,land,null).demolition;
+    if(!charge(d.netPlayer,`Demolition at ${land.name}, net of salvage`))return{ok:false,msg:'Not enough cash for demolition.'};
+    hist.oldBuilding.demolished=true;land.clearingMonths=d.months;
+    recordJournal(S,`Old building demolished at ${land.name}: ${formatMoney(d.costPlayer,S.country)} less ${formatMoney(d.salvagePlayer,S.country)} salvage, ${d.months} month${d.months===1?'':'s'} clearing.`,'housing');
+    return{ok:true,msg:`Demolition done, net ${formatMoney(d.netPlayer,S.country)} after salvage.`};
+  }
+  const t=hist.tenant;
+  if(!t||t.resolved)return{ok:false,msg:'No old-law tenant to settle.'};
+  if(!TENANT_ROUTES[route])return{ok:false,msg:'That route does not settle the tenant.'};
+  const rentPlayer=toPlayer(S,land,t.frozenRentMonthlyNative);
+  if(route==='buy_out'){const amt=rentPlayer*60;if(!charge(amt,`Old-law tenant buy-out at ${land.name}`))return{ok:false,msg:'Not enough cash.'};t.resolved='buy_out';}
+  else if(route==='offer_flat'){const amt=rentPlayer*36;if(!charge(amt,`Tenant rehousing until the new flat at ${land.name}`))return{ok:false,msg:'Not enough cash.'};t.resolved='offer_flat';t.promisedFlat=true;}
+  else if(route==='court'){const amt=rentPlayer*12;if(!charge(amt,`Lawyer fee: tenant eviction at ${land.name}`))return{ok:false,msg:'Not enough cash.'};t.courtMonthsLeft=6+Math.floor(rand(S)*7);t.resolved='court_pending';}
+  else if(route==='wait'){t.resolved=null;t.waiting=true;recordJournal(S,`The old-law tenant stays at ${land.name} at ${formatMoney(rentPlayer,S.country)} a month, frozen.`,'housing');return{ok:true,msg:'Tenant stays. The frozen rent is yours; the building cannot come down.'};}
+  recordJournal(S,`Old-law tenant at ${land.name}: ${TENANT_ROUTES[route]}${t.courtMonthsLeft?`, ${t.courtMonthsLeft} months in court`:''}.`,'housing');
+  return{ok:true,msg:TENANT_ROUTES[route]+' done.'};
+}
+export function applyBuildingPermit(S,landId,spec,route='apply'){
+  ensureExtendedState(S);const land=S.housing.lands.find(l=>l.id===landId);
+  if(!land)return{ok:false,msg:'Land plot not found.'};
+  const q=landBuildQuote(S,landId,spec);
+  const refusal=q.zoningRefusal||q.refusal; /* the same spec check the screen uses */
+  if(refusal){land.permit={state:'refused',reason:refusal};recordJournal(S,`Building permit refused at ${land.name}: ${refusal}`,'housing');return{ok:false,msg:'Permit refused: '+refusal};}
+  const pq=permitQuoteFor(q.spec,q.total);
+  if(route==='build_without'){land.permit={state:'without',fineRisk:FINE_MODEL.unpermittedBuildRisk};recordJournal(S,`Building without a permit at ${land.name}: a municipal fine can follow (modelled).`,'housing');return{ok:true,msg:'Building without a permit. A fine can follow.'};}
+  const fee=pq.fee+(route==='facilitate'?pq.facilitationFee:0);
+  if(S.money.cash<fee)return{ok:false,msg:'Not enough cash for the permit fee.'};
+  walletMove(S,-fee,`Building permit fee at ${land.name}${route==='facilitate'?' with facilitation':''}`,'housing');
+  land.permit={state:'pending',monthsLeft:route==='facilitate'?pq.facilitationMonths:pq.months,fee,facilitated:route==='facilitate'};
+  recordJournal(S,`Building permit applied for at ${land.name}: fee ${formatMoney(fee,S.country)}, ${land.permit.monthsLeft} months (modelled).`,'housing');
+  return{ok:true,msg:`Permit pending, ${land.permit.monthsLeft} months.`};
 }
 
 export function buildStagesFor(total, months){const pays=stagePayments(total),mos=stageMonths(months);return pays.map((st,i)=>({...st,months:mos[i],monthsLeft:mos[i],paid:i===0,state:i===0?'active':'pending'}));}
@@ -854,13 +928,21 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   const q = landBuildQuote(S, ownedLandId, spec);
   if (q.zoningRefusal) return { ok: false, msg: q.zoningRefusal };
   if (q.refusal) return { ok: false, msg: q.refusal };
+  const hist = land.plotHistory;
+  if (hist && hist.tenant && !hist.tenant.resolved) return { ok: false, msg: 'An old-law tenant is still in the old building. Settle the tenant first.' };
+  if (hist && hist.tenant && hist.tenant.resolved === 'court_pending') return { ok: false, msg: 'The tenant eviction is still in court.' };
+  if (hist && !hist.oldBuilding.demolished) return { ok: false, msg: 'The old building still stands. Demolish it first.' };
+  if ((land.clearingMonths || 0) > 0) return { ok: false, msg: `The plot is still being cleared, ${land.clearingMonths} month${land.clearingMonths === 1 ? '' : 's'} left.` };
+  if (land.permit && land.permit.state === 'pending') return { ok: false, msg: `The building permit is pending, ${land.permit.monthsLeft} months left.` };
+  if (land.permit && land.permit.state === 'refused') return { ok: false, msg: 'The building permit was refused: ' + land.permit.reason };
+  if (hist && !(land.permit && ['granted','without'].includes(land.permit.state))) return { ok: false, msg: 'Apply for the building permit first, or build without one.' };
   if (S.money.cash < q.upfront) return { ok: false, msg: `Need ${formatMoney(q.upfront, S.country)} (35% to the contractor) to break ground.` };
   { const paid = purchase(S, q.upfront, `Broke ground on ${q.type.label} at ${land.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   land.buildProject = {
     typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec,
     builtArea: q.builtArea, monthsLeft: q.months, totalMonths: q.months, monthlyDrawPlayer: q.monthly,
     totalCostPlayer: q.total, remainingDrawPlayer: q.total - q.upfront,
-    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 8, stages: buildStagesFor(q.total,q.months), stageIndex: 0, failure: null, court: null, defectAccepted: false, qualityMult: 1
+    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 8, unpermitted: land.permit?.state==='without', fineBasePlayer: q.total, stages: buildStagesFor(q.total,q.months), stageIndex: 0, failure: null, court: null, defectAccepted: false, qualityMult: 1
   };
   recordJournal(S, `Build stage Mobilisation paid at ${land.name}: ${formatMoney(q.upfront, S.country)}.`,'housing');
   recordJournal(S, `Tower cranes and excavation started on ${land.name}: building a ${q.builtArea} m² ${q.type.label} (${q.months} months).`, 'milestone');
@@ -3285,6 +3367,19 @@ export function tickMegaSystemsMonthly(S) {
      late fee -> score hit -> warning -> plan cancelled / limit cut. The
      old tick paid BNPL even when broke and accrued card interest silently. */
 
+  /* 6a. Plot history: permit, clearing, tenant court, frozen rent, municipal fines. */
+  for (const land of [...S.housing.lands]) {
+    if (land.permit?.state === 'pending') { land.permit.monthsLeft -= 1; if (land.permit.monthsLeft <= 0) { land.permit = { state: 'granted' }; recordJournal(S, `Building permit granted at ${land.name}.`, 'housing'); } }
+    if ((land.clearingMonths || 0) > 0) land.clearingMonths -= 1;
+    const t = land.plotHistory?.tenant;
+    if (t && !t.resolved) walletMove(S, toPlayer(S, land, t.frozenRentMonthlyNative), `Frozen old-law rent at ${land.name}`, 'housing');
+    if (t?.resolved === 'court_pending') { t.courtMonthsLeft -= 1; if (t.courtMonthsLeft <= 0) { t.resolved = 'court'; recordJournal(S, `Tenant eviction decided at ${land.name}: the building is empty.`, 'housing'); } }
+    const bp0 = land.buildProject;
+    if (bp0?.unpermitted) rollMunicipalFine(S, { label: land.name, basePlayer: bp0.fineBasePlayer || bp0.totalCostPlayer || 0, risk: FINE_MODEL.unpermittedBuildRisk });
+  }
+  for (const prop of [...(S.housing.properties || [])]) {
+    if (prop.spec?.roofRoom === 'unpermitted') rollMunicipalFine(S, { label: prop.name, basePlayer: prop.valueInPlayerMoney || 0, risk: 0.08 });
+  }
   /* 6. Active Custom Land Construction Month-by-Month Progress! */
   for (const land of [...S.housing.lands]) {
     const bp = land.buildProject;
