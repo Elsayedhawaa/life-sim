@@ -559,21 +559,16 @@ export function hireBusinessEmployee(S, biz, roleId, tierId) {
   /* v829 - the cap is the trade's own ceiling for this floor, not one flat number for every business in the game. A business
      that carries its own cap (the supermarket's rota) still wins: it knows its own floor better than a per-m2 guard does. */
   const floorCap = home ? 2 : (Number(biz.staffCap) > 0 ? Number(biz.staffCap) : staffCeilingV829(biz));
-  /* THE DOOR HIRES THE HANDS, NOT THE FLOOR ALONE. A 45 m2 shop with a street that serves 3,900 items a month does not need
-     eleven people: the rota the door asks for is the month's items divided by what one pair of hands can make, and the rest
-     would be paid to stand there. The cap is the smaller of what the floor holds and what the door can feed, plus the
-     manager, who does not stand at the counter. Nobody already on the payroll is touched: a save that has eleven keeps its
-     eleven, and this only stops the twelfth. Parent ruling, 10 Dec 2026. */
+  /* THE LAUNCH ROSTER IS SIZED TO THE DOOR; HIRING ABOVE IT IS THE PLAYER'S CHOICE (Elsayed ruling,
+     11 Dec 2026, superseding the 10 Dec door cap). A 45 m2 shop whose street serves about 9,700 items
+     a month does not need eleven people, and the launch no longer hires them - but if the player wants
+     the extra hands anyway, the hire goes through up to what the floor physically holds, and the
+     message says plainly that crew beyond the door adds cost, not trade. Only the floor refuses. */
   const doorRota = Math.max(0, Number(biz?.lastPL?.chain?.rotaNeeded) || 0);
   const doorCap = doorRota > 0 ? doorRota + (biz.manager ? 1 : 0) : 0;
-  const staffCap = doorCap > 0 ? Math.min(floorCap, doorCap) : floorCap;
+  const beyondDoor = doorCap > 0 && staff.length >= doorCap;
+  const staffCap = floorCap;
   if (staff.length >= staffCap) {
-    if (!home && doorCap > 0 && doorCap < floorCap) {
-      const units = Math.round(Number(biz?.lastPL?.chain?.unitsMonth) || 0);
-      const perHead = Math.round(Number(biz?.lastPL?.chain?.itemsPerPersonMonth) || 0);
-      const wage = formatMoney(hireWageFor(S, biz, roleId, 1), biz.figuresCurrency || biz.country || S.country);
-      return { ok: false, msg: `${biz.name}'s door serves about ${units.toLocaleString('en-US')} items a month, and that is ${doorRota} ${doorRota === 1 ? 'person' : 'people'} on the floor at ${perHead.toLocaleString('en-US')} items each${biz.manager ? ', plus your manager' : ''}. It already has ${staff.length}. Another person would add ${wage} a month in wages and not one customer.` };
-    }
     return { ok: false, msg: home
       ? `A home holds two people. ${biz.name} already has ${staff.length}. Sign a lease to hire anyone else.`
       : `${biz.name} already holds ${staffCap} staff for its floor. A bigger floor carries more, a smaller one fewer.` };
@@ -592,7 +587,10 @@ export function hireBusinessEmployee(S, biz, roleId, tierId) {
   walletMove(S, -charge, `Onboarding, ${emp.name} (${roleId})`, 'business');
   recordJournal(S, `Hired ${emp.name} as ${roleId} at ${biz.name} (${formatMoney(wage, bookCountry)}/month).`, 'career');
   stampMonthEffects(S, biz);
-  return { ok: true, msg: `Hired ${emp.name} (${roleId}) for ${formatMoney(wage, bookCountry)}/month. ${roleHireBlurb(roleId)}, skill ${Math.round(emp.skill)}.`, employee: emp };
+  const doorNote = beyondDoor
+    ? ` Crew beyond the door adds cost, not trade: ${biz.name}'s door serves about ${Math.round(Number(biz?.lastPL?.chain?.unitsMonth) || 0).toLocaleString('en-US')} items a month, ${doorRota} ${doorRota === 1 ? 'person' : 'people'} at ${Math.round(Number(biz?.lastPL?.chain?.itemsPerPersonMonth) || 0).toLocaleString('en-US')} items each${biz.manager ? ', plus your manager' : ''}, so this hire adds ${formatMoney(wage, bookCountry)} a month in wages and not one customer.`
+    : '';
+  return { ok: true, msg: `Hired ${emp.name} (${roleId}) for ${formatMoney(wage, bookCountry)}/month. ${roleHireBlurb(roleId)}, skill ${Math.round(emp.skill)}.${doorNote}`, employee: emp, beyondDoor };
 }
 
 /* Years of service from the hire date, fractional. */

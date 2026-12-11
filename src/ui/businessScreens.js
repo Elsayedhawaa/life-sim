@@ -1195,6 +1195,7 @@ function teamHtml(S, biz, pl) {
     ${postsHtml}
     ${capacityHtml}
     ${sectionHead('Hire', hireRows ? "today's rate for a new hire" : '')}
+    ${(chainLast && Number(chainLast.rotaNeeded) > 0 && staff.length >= Number(chainLast.rotaNeeded) + (biz.manager ? 1 : 0)) ? `<div class="bd-note">Crew beyond the door adds cost, not trade: the door serves about ${num(Math.round(Number(chainLast.wantedUnits) || Number(chainLast.unitsMonth) || 0))} items a month and the team already covers it. Another hire adds a wage, not customers.</div>` : ''}
     ${hireRows || '<div class="bd-empty">This business has no staff roles</div>'}
     ${sectionHead('Manager')}
     ${row('Runs it', (mgrRow || biz.manager) ? `<button class="bd-link" data-action="biz-tab" data-area="more-manager">${esc(mgrRow ? mgrRow.name : biz.manager.name)}</button>` : 'Nobody', (mgrRow || biz.manager) ? '' : 'warn', (mgrRow || biz.manager) ? `${money(S, mgrWage, country)} a month, what he was hired at` : '')}`;
@@ -2741,7 +2742,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     /* v799e - THE HOURS ARE THE POINT OF THE PART-TIME ROW. His week is capped and the hours are handed to shops oldest first,
        so 18 hours is not a smaller version of 40: it is the only way he runs a second shop himself, and the 22 it leaves him
        are the benefit. The manager row costs him none of his week, which is the other half of the same fact. */
-    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h of your ${BUSINESS_FULL_TIME_HOURS}, ${BUSINESS_FULL_TIME_HOURS - BUSINESS_PART_TIME_HOURS} left · ${launchRowWords('part_time').partTime}`],
+    ['part_time', 'self', `Myself, part-time · ${BUSINESS_PART_TIME_HOURS} h of your ${BUSINESS_FULL_TIME_HOURS}, ${BUSINESS_FULL_TIME_HOURS - BUSINESS_PART_TIME_HOURS} left · ${launchRowWords('part_time', bp.id).partTime}`],
     ['full_time', 'manager', 'A manager runs it · uses none of your hours']
   ];
   const monthOfWay = (mode, runBy) => { const w = priced.find(x => x.mode === mode && x.runBy === runBy); return w ? w.m : null; };
@@ -2988,6 +2989,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     </button>`; }).join('')}` : ''}
     ${company ? ventureViabilityWarningHtml(S, bp, ev) : ''}
     ${sectionHead('How you run it')}
+    ${(!company && (bp.id === 'cafe' || bp.id === 'roastery_chain')) ? `<div class="bd-note">It opens with the crew its door needs. You can hire above that afterwards, but crew beyond the door adds cost, not trade.</div>` : ''}
     ${ways.map(([mode, runBy, label]) => {
       const hrs = mode === 'full_time' ? BUSINESS_FULL_TIME_HOURS : BUSINESS_PART_TIME_HOURS;
       /* v806 - THE MANAGER ROW SPEAKS FOR A MANAGER HE HAS PICKED AND NOBODY ELSE. It used to name the first name on the
@@ -3037,7 +3039,7 @@ export function renderLaunchScreen(S, bp, uiState) {
         ${company ? '' : (identicalToFull
           ? `<span class="bd-fig"><small class="bd-first">Part-time settles the same as full-time here, so there is nothing to choose.</small></span>`
           : canRun
-          ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode).figure)}</small>` : ''}</span>`
+          ? `<span class="bd-fig"><strong class="${m ? (m.net < 0 ? 'neg' : 'pos') : ''}">${m ? signed(S, m.net, country) : '—'}</strong>${m ? `<small class="bd-first">${esc(launchRowWords(mode, bp.id).figure)}</small>` : ''}</span>`
           /* v806 - the manager row's own button says "Choose a manager", so it does not say the same thing twice; the hours
              reason is the only one that needs a sentence, because the button beside it cannot carry it. */
           : (runBy === 'manager' ? '' : `<em class="bd-why">${num(ev.ownerHoursFree)} h free, not enough for it</em>`))}

@@ -1220,10 +1220,16 @@ export function forecastSteadyMonth(S, biz) {
    (forecastSteadyMonth, repeat 0.83). Each says which it is, so nobody reads one as the other. businessScreens.js calls this:
    `${launchRowWords(mode).figure}` after the row's <strong> figure, and `${launchRowWords(mode).partTime}` in place of the old
    "wages 45% of the full-time bill" text, which v669's one-cut ruling made untrue (part time hires a smaller rota and pays it as hired). */
-export function launchRowWords(mode) {
+export function launchRowWords(mode, typeId = null) {
+  /* Cafe/roastery part-time is owner hours only (Elsayed ruling, 11 Dec 2026): the launch roster is
+     sized to the door and does not shrink part-time, and neither does the door. Only the owner's
+     own week in the shop is shorter, so the row says that and not a smaller-rota story. */
+  const ownerHoursOnly = typeId === 'cafe' || typeId === 'roastery_chain';
   return {
     figure: 'first month',
     steady: 'a steady month',
-    partTime: mode === 'part_time' ? 'fewer owner hours and a smaller rota, takings follow what the counter can serve' : ''
+    partTime: mode !== 'part_time' ? ''
+      : ownerHoursOnly ? 'owner hours only: the door and the crew stay full-time, only your week is shorter'
+      : 'fewer owner hours and a smaller rota, takings follow what the counter can serve'
   };
 }

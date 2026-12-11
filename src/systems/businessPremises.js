@@ -2035,11 +2035,20 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
      sourced crew, so at 250 m2 the coverage rota's four heads beat the sourced five and the shop opened one head short of
      what its own takings pay for. The rota was never a sourced figure; it was a stand-in. A shop opening bigger than its
      reference rota says is correct when its takings pay for it. A trade with no sourced figure keeps the rota it had. */
+  /* CAFE/ROASTERY LAUNCH ROSTER IS SIZED TO THE DOOR, NOT THE FLOOR (Elsayed ruling, 11 Dec 2026).
+     Coverage heads scale with frontage (2 positions at 45 m2, more at 90/180), so an Egypt cafe opened
+     with 4/6/8 hires while its door workload was 2/2/3 heads: the extra hands served nobody and only
+     added wages. For these two trades the launch hires the door's workload heads and no more; the
+     player may hire above that afterwards (businessStaff), where the card says crew beyond the door
+     adds cost, not trade. Part-time does not shrink this roster or the door: it is the owner's hours
+     only (his minutes in the month fall, the shop's door and crew stay full-time), and the launch
+     card labels it that way. Other footfall trades keep max(workload, coverage) until ruled on. */
+  const doorSized = trade === 'cafe' || trade === 'roastery_chain';
   const want = sourcedCrew
     ? Math.max(1, Math.min(full.length, sourcedCrew.hiresAllowed))
-    : Math.max(1, Math.min(full.length, microCap ? MICRO_HEADS : Math.max(workloadHeads, coverageHeads)));
+    : Math.max(1, Math.min(full.length, microCap ? MICRO_HEADS : doorSized ? workloadHeads : Math.max(workloadHeads, coverageHeads)));
   const rolesOut = crewFrom(full, want);
-  return { roles: rolesOut, heads: rolesOut.length, rota };
+  return { roles: rolesOut, heads: rolesOut.length, rota, doorHeads: workloadHeads, coverageHeads };
 }
 
 export function launchRotaCapacity(S, typeId, roles) {
