@@ -14,7 +14,10 @@ const clean = (v) => String(v ?? '').trim();
    holds it, duplicates dropped, unknown country never guessed. */
 export function placeWhereText(S, opts = {}) {
   const countryId = clean(opts.country) || clean(S?.country);
-  const city = cityLabel(clean(opts.city) || clean(S?.city), countryId);
+  /* city: null means this place is not in the city you live in (buying
+     back home from abroad): the residence city must not be paired with
+     another country just because the record holds it. */
+  const city = opts.city === null ? '' : cityLabel(clean(opts.city) || clean(S?.city), countryId);
   const parts = [];
   for (const part of [clean(opts.district), city, clean(COUNTRIES[countryId]?.name), S?.year ? String(S.year) : '']) {
     if (part && !parts.some((p) => p.toLowerCase() === part.toLowerCase())) parts.push(part);

@@ -1,4 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
+import { MODELLED_MARK } from '../data/provenance.js';
 import { SCHOLARSHIPS, scholarshipName } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
 import { specQuote, repriceInProgress, CONTRACTORS } from './landSpec.js';
@@ -7,6 +8,8 @@ import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { creditScore } from './familyName.js';
 import {closePlayerLease} from './playerTenancy.js';
 import{careerHours}from'./careerSchedule.js';
+import { WEEKLY_FOCUS_MODES, focusMode, setWeeklyTimeFocus, accrueFocusMonth, applyFocusYear, committedWeek, reclassifyCurrentMonthIfSqueezed, CREATOR_PUBLISH_HOURS_PER_WEEK } from './timeBudget.js';
+export { WEEKLY_FOCUS_MODES, setWeeklyTimeFocus };
 import{recordCivilLoss,fileCivilClaim,tickCivilClaims}from './civilClaims.js';
 import{personMind}from './personMind.js';
 import {chargeFamilyEducation as chargeLivingParents,familyCoversUniversity as familyCoversTuition} from './educationFunding.js';
@@ -1694,7 +1697,7 @@ export function planTrip(S, destId) {
     status: 'planned', createdYear: S.year
   };
   S.tripPlans.push(plan);
-  recordJournal(S, `Planned a ${days}-day trip to ${dest.name} (${formatMoney(cost, S.country)}, departing ${departYear}/${departMonth}).`, 'lifestyle');
+  recordJournal(S, `Planned a ${days}-day trip to ${dest.name} (${formatMoney(cost, S.country)} ${MODELLED_MARK}, departing ${departYear}/${departMonth}).`, 'lifestyle');
   return { ok: true, msg: `Trip planned: ${dest.name}, ${days} days, ${formatMoney(cost, S.country)}, departing ${departYear}/${departMonth}.` };
 }
 
@@ -1813,7 +1816,7 @@ export function takeVacationOrPilgrimage(S, destId) {
       const p = pid && S.people[pid];
       if (p && p.alive) rememberDeed(S, p, 'proud_moment', 'Completed the sacred Hajj pilgrimage.', { affection: 12, respect: 16 });
     }
-    recordJournal(S, `Stood on the plains of Arafat and completed the sacred Hajj pilgrimage${S.year >= NUSUK_YEAR ? ' via Nusuk' : ''} (${formatMoney(totalCostLocal, S.country)}), returning home renewed in spirit.`, 'milestone');
+    recordJournal(S, `Stood on the plains of Arafat and completed the sacred Hajj pilgrimage${S.year >= NUSUK_YEAR ? ' via Nusuk' : ''} (${formatMoney(totalCostLocal, S.country)} ${MODELLED_MARK}), returning home renewed in spirit.`, 'milestone');
     return { ok: true, msg: `Hajj Mabroor! Lifelong spiritual milestone fulfilled!${leaveNote}` };
   }
 
@@ -1821,13 +1824,13 @@ export function takeVacationOrPilgrimage(S, destId) {
     S.credentials.umrahCount = (S.credentials.umrahCount || 0) + 1;
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 14);
     S.player.vitals.stress = clamp(S.player.vitals.stress - 22);
-    recordJournal(S, `Performed Umrah in Makkah and visited Al-Masjid An-Nabawi in Madinah (${formatMoney(totalCostLocal, S.country)}).`, 'milestone');
+    recordJournal(S, `Performed Umrah in Makkah and visited Al-Masjid An-Nabawi in Madinah (${formatMoney(totalCostLocal, S.country)} ${MODELLED_MARK}).`, 'milestone');
     return { ok: true, msg: `Umrah Mabroor!${leaveNote}` };
   }
 
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 12);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 18);
-  recordJournal(S, `Enjoyed a ${dest.days_typical || 5}-day getaway to ${dest.name} (${formatMoney(totalCostLocal, S.country)}).${staffNote}${leaveNote}`, 'lifestyle');
+  recordJournal(S, `Enjoyed a ${dest.days_typical || 5}-day getaway to ${dest.name} (${formatMoney(totalCostLocal, S.country)} ${MODELLED_MARK}).${staffNote}${leaveNote}`, 'lifestyle');
   return { ok: true, msg: `Great trip to ${dest.name}!${staffNote}${leaveNote}` };
 }
 
@@ -2270,6 +2273,16 @@ function gigRiskLines(S, gig, kind, hoursPerWeek) {
   if (employed) risks.push('Your manager may hear you are working a second job. It can count against you at review time.');
   if (inSchool && gig.affectsGrades !== false && hoursPerWeek >= 20) risks.push('These hours eat into study time. Your grades will slip if you keep this up.');
   if (employed && hoursPerWeek + careerHours(S) > 60) risks.push('60+ hour weeks will hurt your health and your job performance.');
+  /* The gig's evenings come out of the same week the focus card spends:
+     say so before the player commits, when this gig is what squeezes
+     the specialist week they are living. Hours are modelled. */
+  if ((Number(S.player?.age) || 0) >= 18) {
+    const mode = focusMode(S.timeBudget?.focus);
+    const free = committedWeek(S).free;
+    if (mode.hoursPerWeek && free >= mode.hoursPerWeek && free - hoursPerWeek < mode.hoursPerWeek) {
+      risks.push(`These ${hoursPerWeek}h a week (modelled) leave no room for your ${mode.label.toLowerCase()} week this month; this month would count as a balanced week.`);
+    }
+  }
   if (kind === 'cash') {
     const rl = Number(gig.riskLevel) || 0;
     if (rl === 0) risks.push('Low risk, honest cash work, but no contract and no protection if you are hurt.');
@@ -2394,6 +2407,15 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
 
   const hist = gigHistory(S, ev.gig.id || ev.label);
   hist.months += 1;
+  /* The deed, on the gig's own record: this month's hours, which the
+     week record reads. Next month this stamp commits nothing. If the
+     month already counted as a specialist week and these hours leave
+     no room for it, the month is re-counted as balanced now. */
+  gigState(S).active = { id: ev.gig.id || ev.label, label: ev.label, kind, hoursPerWeek: ev.hoursPerWeek, year: S.year, month: S.month };
+  const squeezedMonth = reclassifyCurrentMonthIfSqueezed(S);
+  const squeezeNote = squeezedMonth
+    ? ` Your week no longer has room for ${focusMode(squeezedMonth.from).label.toLowerCase()} this month, so this month counts as a balanced week.`
+    : '';
 
   /* The hours come from somewhere: study, the full-time job, sleep, health. */
   const inSchool = ['primary', 'middle', 'high'].includes(S.education.stage) || !!S.education.university;
@@ -2473,7 +2495,7 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
     if (hurt) { caughtNote += ' Your parents were told. They trust you less.'; recordJournal(S, `Caught working ${ev.label} while under 18. Your parents were told and trust you less.`, 'family'); }
   }
   recordJournal(S, `Worked ${ev.label} for the month (${ev.hoursPerWeek}h/week, ${formatMoney(paid, S.country)} from ${ev.payer}).`, 'career');
-  return { ok: true, msg: `Earned +${formatMoney(paid, S.country)} (${ev.label}, ${ev.hoursPerWeek}h/week).${complaintNote}${caughtNote} Stress +${stressAdd}${healthCost ? `, Health −${healthCost}` : ''}.` };
+  return { ok: true, msg: `Earned +${formatMoney(paid, S.country)} (${ev.label}, ${ev.hoursPerWeek}h/week modelled).${complaintNote}${caughtNote}${squeezeNote} Stress +${stressAdd}${healthCost ? `, Health −${healthCost}` : ''}.` };
 }
 
 /* ============================================================================
@@ -2635,6 +2657,14 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
     lifestyle_food: 'Culinary, Travel & Lifestyle Vlog'
   };
   S.creatorChannel.niche = labels[niche] || labels.tech_finance;
+  /* The deed, on the channel's own record: publishing commits modelled
+     hours for this month only. The back catalogue keeps earning in
+     months the player publishes nothing, and commits nothing then. */
+  S.creatorChannel.lastPublished = { niche: S.creatorChannel.niche, hoursPerWeek: CREATOR_PUBLISH_HOURS_PER_WEEK, year: S.year, month: S.month };
+  const squeezedMonth = reclassifyCurrentMonthIfSqueezed(S);
+  const squeezeNote = squeezedMonth
+    ? ` Your week no longer has room for ${focusMode(squeezedMonth.from).label.toLowerCase()} this month, so this month counts as a balanced week.`
+    : '';
   const activeHome = S.housing.properties.find(p => p.id === S.housing.currentHomeId);
   const studioMult = (activeHome?.remodeledRooms || []).includes('creator_studio') ? 2.2 : 1.0;
   const gain = Math.round((280 + S.player.vitals.smarts * 9 + S.player.vitals.looks * 5 + (S.skills?.creativity || 40) * 4) * (1 + Math.min(4, S.creatorChannel.followers / 25000)) * studioMult);
@@ -2647,7 +2677,7 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   }
   return {
     ok: true,
-    msg: `+${gain.toLocaleString()} followers (${S.creatorChannel.followers.toLocaleString()} total${S.creatorChannel.monthlyIncomeLocal > 0 ? ` · ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/mo` : ''})!`
+    msg: `+${gain.toLocaleString()} followers (${S.creatorChannel.followers.toLocaleString()} total${S.creatorChannel.monthlyIncomeLocal > 0 ? ` · ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/mo` : ''})! Publishing took about ${CREATOR_PUBLISH_HOURS_PER_WEEK}h a week this month (modelled).${squeezeNote}`
   };
 }
 
@@ -2962,20 +2992,9 @@ export function togglePropertyTenantMode(S, propId) {
   };
 }
 
-export const WEEKLY_FOCUS_MODES = [
-  { id: 'balanced', label: 'Balanced Rhythm (42h Work · 14h Wellness · 20h Family)', desc: 'Steady career, health & home harmony' },
-  { id: 'career_surge', label: 'Long hours (62h Work · Networking)', desc: '+Performance, +Wasta, +Stress' },
-  { id: 'wellness_longevity', label: 'Longevity & Athletics (Gym · 8h Sleep · Whole Foods)', desc: '+Health, +Fitness, −Stress' },
-  { id: 'family_harmony', label: 'Present Parent & Spouse (Deep Family Hours)', desc: '+Family Bonds, +Child Smarts, +Peace' },
-  { id: 'mastery_iq', label: 'Study and money (15h Reading/Code)', desc: '+Smarts, +Financial IQ, +Creativity' }
-];
-
-export function setWeeklyTimeFocus(S, focusId) {
-  ensureExtendedState(S);
-  const spec = WEEKLY_FOCUS_MODES.find(m => m.id === focusId) || WEEKLY_FOCUS_MODES[0];
-  S.timeBudget.focus = spec.id;
-  return { ok: true, msg: `Weekly schedule set: ${spec.label.split('(')[0].trim()}` };
-}
+/* The week modes, their hour blocks and the record they spend live in
+   timeBudget.js — one record the card, the refusal, the monthly accrual
+   and December all read. Re-exported above for main.js and views.js. */
 
 /* v2.11 W1 — the 3 run ops now live in businessEngine.runBusinessOp
    (industry labels, caps + cooldowns, temporary buffs, never a
@@ -3196,6 +3215,13 @@ export function tickMegaSystemsMonthly(S) {
 
   ensureExtendedState(S);
   S.money._lastGoldUnitPrice = goldPricePerGram(S.country, S.year, 21);
+  /* Time that costs: this month is lived under the chosen week, and the
+     record counts it. A block the week no longer has room for counts as
+     balanced, said out loud once a year, never silently. */
+  const focusMonth = accrueFocusMonth(S);
+  if (focusMonth?.flag) {
+    recordJournal(S, `Your week no longer has room for ${focusMode(S.timeBudget.focus).label.toLowerCase()}, so these months count as a balanced week until the week eases.`, 'life', { recordKind: 'focus-squeezed', recordYear: S.year, recordKey: `focus-squeezed:${S.year}` });
+  }
   if (S.player.age < 18) return;
 
   /* 1. UAE Nafis top-up now runs inside the ONE monthly settlement
@@ -3380,26 +3406,14 @@ export function tickMegaSystemsMonthly(S) {
       }
     }
 
-    const foc = S.timeBudget?.focus || 'balanced';
-    if (foc === 'career_surge') {
-      if (S.career.job) S.career.job.performance = clamp(S.career.job.performance + 6);
-      S.skills.wasta = clamp((S.skills.wasta || 35) + 3);
-      S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
-    } else if (foc === 'wellness_longevity') {
-      S.player.vitals.health = clamp(S.player.vitals.health + 4);
-      S.skills.fitness = clamp((S.skills.fitness || 50) + 4);
-      S.player.vitals.stress = clamp(S.player.vitals.stress - 7);
-    } else if (foc === 'family_harmony') {
-      S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
-      S.values.familyDevotion = clamp((S.values.familyDevotion || 65) + 2);
-      for (const pid of [...S.relations.spouseIds, ...S.relations.childIds]) {
-        const np = S.people[pid];
-        if (np && np.alive && np.rel) np.rel.affection = clamp(np.rel.affection + 3);
-      }
-    } else if (foc === 'mastery_iq') {
-      S.player.vitals.smarts = clamp(S.player.vitals.smarts + 3);
-      S.skills.financialIq = clamp((S.skills.financialIq || 40) + 4);
-      S.skills.creativity = clamp((S.skills.creativity || 40) + 3);
+    /* December pays for the months actually lived on each week, off the
+       time record — not for whatever label was set in December. */
+    const focusMonths = applyFocusYear(S);
+    const focusParts = WEEKLY_FOCUS_MODES
+      .filter(m => focusMonths[m.id])
+      .map(m => `${focusMonths[m.id]} month${focusMonths[m.id] === 1 ? '' : 's'} ${m.label.toLowerCase()}`);
+    if (focusParts.length) {
+      recordJournal(S, `Your year by the week: ${focusParts.join(', ')}.`, 'life', { recordKind: 'focus-year', recordYear: S.year, recordKey: `focus-year:${S.year}` });
     }
 
     /* 9. Record 4D Life Telemetry Snapshot */

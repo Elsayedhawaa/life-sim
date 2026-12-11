@@ -610,7 +610,7 @@ export function renderForSaleHtml(S) {
       <div class="section-head"><div class="biz-card-title">${businessIllustration({typeId:l.typeId,name:l.typeLabel})}<h4>${escHtml(l.name)}</h4></div><span class="muted">${escHtml(l.typeLabel)} · ${escHtml(l.city)}</span></div>
       <strong class="biz-ask">${formatMoney(l.ask,S.country)}<small>Asking price</small></strong><details data-panel="acquisition_${escHtml(l.id)}"><summary>Review business &amp; purchase</summary>
       <div>Trading ${l.ageYears} year${l.ageYears === 1 ? '' : 's'} · repeat customers ${Math.round((Number(l.repeatRate ?? 0.5)) * 100)}% · seller: ${escHtml(l.sellerName)}</div>
-      <div>Seller says it makes <strong>${formatMoney(l.statedAnnualProfit, S.country)}/year</strong> · Valuation <strong>${formatMoney(l.valuation, S.country)}</strong> · Ask <strong>${formatMoney(l.ask, S.country)}</strong>, ${askNote}</div>
+      <div>Seller says it makes <strong>${formatMoney(l.statedAnnualProfit, S.country)}/year</strong> · Valuation <strong>${formatMoney(l.valuation, S.country)}</strong> · ${askNote}</div>
       <div class="muted" style="font-size:12px;">Staff who come with it: ${staffNames || 'none'} · Premises: ${escHtml(l.premises?.label || 'its own premises')}${l.premises?.monthlyRentLocal ? ` (${formatMoney(l.premises.monthlyRentLocal, S.country)}/mo rent)` : ''}</div>
       ${diligenceBlock}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
@@ -622,7 +622,7 @@ export function renderForSaleHtml(S) {
   }).join('');
   return `
   <div class="biz-for-sale-section" style="margin-top:10px;">
-    <h4>Businesses for sale, ${escHtml(getCountry(S.country).name || S.country)}</h4>
+    <h4>Businesses for sale</h4>
     <div class="muted" style="font-size:12px;">Valuation: 0.7× capital + 2.8× annual profit <span title="Hidden debt is possible. Due diligence takes one month." aria-label="Information">ⓘ</span></div>
     ${cards}
   </div>`;

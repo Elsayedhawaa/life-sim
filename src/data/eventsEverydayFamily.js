@@ -1,4 +1,5 @@
 import {ramadanBeginsNow,eidMonth} from './ramadanDates.js';
+import { MODELLED_MARK } from './provenance.js';
 import {loanFromOutcome,settleLoan} from '../systems/familyLoans.js';
 import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from '../systems/socialEnergy.js';
 /* ============================================================================
@@ -2667,7 +2668,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               walletMove(st, -fix, `Repair for ${dadName}'s car`, 'money');
               if (p.dad) rememberDeed(st, p.dad, 'helped_money', 'Paid to repair his car.', { affection: 10, trust: 8 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
-              recordJournal(st, `Your father's car broke down; you paid ${formatMoney(fix, st.country)} to repair it.`, 'family');
+              recordJournal(st, `Your father's car broke down; you paid ${formatMoney(fix, st.country)} ${MODELLED_MARK} to repair it.`, 'family');
           } },
           { label: 'Lend him your car until his is fixed', effect: (st) => {
               if (p.dad) rememberDeed(st, p.dad, 'helped_money', 'Lent their car while his was broken.', { affection: 8, trust: 6 });
@@ -7049,7 +7050,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               walletMove(st, repair, `Car repair paid by ${frName}`, 'money');
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Paid for the car repair.', { affection: 4, trust: 6, resentment: -3 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              recordJournal(st, `${frName} scratched your car; they paid ${formatMoney(repair, st.country)} for the repair.`, 'friends');
+              recordJournal(st, `${frName} scratched your car; they paid ${formatMoney(repair, st.country)} ${MODELLED_MARK} for the repair.`, 'friends');
           } },
         ],
       };
@@ -8261,7 +8262,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         text: `${sibName} calls from abroad, late at night their time. The job is fine, the flat is fine. But they miss home in a way they did not expect. They are asking whether they should come back, or stick it out.`,
         choices: [
           { label: `Pay for their flight home for a visit (${formatMoney(flight, S.country)})`, effect: (st) => {
-              moneyEvent(st, -flight, { line: m => `${sibName} was homesick abroad; you paid ${m} for their flight home for a visit.`, label: `Flight home for ${sibName}`, category: 'family' });
+              moneyEvent(st, -flight, { line: m => `${sibName} was homesick abroad; you paid ${m} ${MODELLED_MARK} for their flight home for a visit.`, label: `Flight home for ${sibName}`, category: 'family' });
               if (p.sib) rememberDeed(st, p.sib, 'helped_money', 'Paid for their flight home when they were homesick.', { affection: 10, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
 

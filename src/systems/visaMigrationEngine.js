@@ -721,7 +721,7 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
     S.player.vitals.happiness = clamp(S.player.vitals.happiness - 14);
     recordJournal(
       S,
-      `The ${ch.label.toLowerCase()} disappeared with your ${formatMoney(feeLocal, S.country)} commission. The promised visa number never existed in the ministry portal.`,
+      `The ${ch.label.toLowerCase()} disappeared with your ${formatMoney(feeLocal, S.country)} ${MODELLED_MARK} commission. The promised visa number never existed in the ministry portal.`,
       'visa'
     );
     return { ok: false, msg: `Broker scam! Lost ${formatMoney(feeLocal, S.country)} commission.` };
@@ -1509,8 +1509,8 @@ export function applyConsularTouristVisa(S, visaId) {
     const cands = sponsorCandidates(S, spec);
     if (!cands.length) {
       S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
-      const why = `the trip needs ${formatMoney(reqBankLocal, S.country)} and you hold ${formatMoney(liquidTotal, S.country)}, so ${formatMoney(shortOfTrip, S.country)} is missing. This route takes a sponsor's letter for that, and nobody on your record is an adult with an income who could sign one`;
-      recordJournal(S, `Consular refusal for ${era.label}: no sponsor letter. ${why} (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
+      const why = `the trip needs ${formatMoney(reqBankLocal, S.country)} ${MODELLED_MARK} and you hold ${formatMoney(liquidTotal, S.country)}, so ${formatMoney(shortOfTrip, S.country)} is missing. This route takes a sponsor's letter for that, and nobody on your record is an adult with an income who could sign one`;
+      recordJournal(S, `Consular refusal for ${era.label}: no sponsor letter. ${why} (${formatMoney(feeLocal, S.country)} ${MODELLED_MARK} fee forfeited).`, 'visa');
       return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}.` };
     }
     const valued = cands.map(sp => ({ sp, ...sponsorCoverIn(S, sp, trip) })).sort((a, b) => (b.ok ? b.amount : -1) - (a.ok ? a.amount : -1));
@@ -1520,7 +1520,7 @@ export function applyConsularTouristVisa(S, visaId) {
       let fromName = String(top.from);
       try { fromName = getCountry(top.from)?.name || fromName; } catch (e) {}
       const why = `${top.sp.name}'s letter is in ${fromName} money and the desk has no rate to value it against this trip, so it cannot be counted. ${formatMoney(shortOfTrip, S.country)} is missing`;
-      recordJournal(S, `Consular refusal for ${era.label} under ${era.ruleCode}: ${why} (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
+      recordJournal(S, `Consular refusal for ${era.label} under ${era.ruleCode}: ${why} (${formatMoney(feeLocal, S.country)} ${MODELLED_MARK} fee forfeited).`, 'visa');
       return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}.` };
     }
     sponsorCover = top.amount;
@@ -1537,11 +1537,11 @@ export function applyConsularTouristVisa(S, visaId) {
   if (fundsSeen < reqBankLocal || (!hasHomeTies && S.player.age >= 22)) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
     const why = fundsSeen < reqBankLocal
-      ? `the trip needs ${formatMoney(reqBankLocal, S.country)} the desk can see - a return fare and ${trip.days} days at the destination's daily rate. You hold ${formatMoney(liquidTotal, S.country)}${sponsorCover ? ` and ${sponsorRecord.name}'s letter covers ${formatMoney(sponsorCover, S.country)}` : ''}, so ${formatMoney(Math.max(0, reqBankLocal - fundsSeen), S.country)} is missing`
+      ? `the trip needs ${formatMoney(reqBankLocal, S.country)} ${MODELLED_MARK} the desk can see - a return fare and ${trip.days} days at the destination's daily rate. You hold ${formatMoney(liquidTotal, S.country)}${sponsorCover ? ` and ${sponsorRecord.name}'s letter covers ${formatMoney(sponsorCover, S.country)}` : ''}, so ${formatMoney(Math.max(0, reqBankLocal - fundsSeen), S.country)} is missing`
       : `nothing in ${countryNameInSentence(S.country)} to come back to. The desk looks for a job, a university place, property, a business or a spouse there`;
     recordJournal(
       S,
-      `Consular refusal for ${era.label} under ${era.ruleCode} (${why}; ${formatMoney(feeLocal, S.country)} fee forfeited).`,
+      `Consular refusal for ${era.label} under ${era.ruleCode} (${why}; ${formatMoney(feeLocal, S.country)} ${MODELLED_MARK} fee forfeited).`,
       'visa'
     );
     return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}!` };

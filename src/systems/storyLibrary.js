@@ -1,4 +1,5 @@
 import { closeBondCount } from './closeBond.js';
+import { MODELLED_MARK } from '../data/provenance.js';
 import { getMergedCareerTracks } from './careerEducationEngine.js';
 import { queueReflectionScene } from './lifeReflection.js';
 import{buildWaterDamageScene}from'./homeWaterDamage.js';
@@ -482,7 +483,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
               effect: (st) => {
                 if (!insured) walletMove(st, -fixCost, `Bodywork repair on ${car.name}`, 'lifestyle');
                 car.condition = clamp((car.condition || 85) + 8, 20, 100);
-                recordJournal(st, insured ? `Comprehensive auto insurance restored your ${car.name} at zero cost.` : `Paid ${formatMoney(fixCost, st.country)} to restore your ${car.name} to spotless condition.`, 'money');
+                recordJournal(st, insured ? `Comprehensive auto insurance restored your ${car.name} at zero cost.` : `Paid ${formatMoney(fixCost, st.country)} ${MODELLED_MARK} to restore your ${car.name} to spotless condition.`, 'money');
               }
             },
             {
@@ -491,7 +492,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
                 const cashSettle = Math.round(fixCost * 0.35);
                 walletMove(st, cashSettle, 'Roadside bumper settlement', 'money');
                 car.valueLocal = Math.round(car.valueLocal * 0.94);
-                recordJournal(st, `Settled the traffic scrape on the spot for ${formatMoney(cashSettle, st.country)} rather than spending hours at the station.`, 'life');
+                recordJournal(st, `Settled the traffic scrape on the spot for ${formatMoney(cashSettle, st.country)} ${MODELLED_MARK} rather than spending hours at the station.`, 'life');
               }
             }
           ]

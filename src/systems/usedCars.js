@@ -32,6 +32,7 @@ import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { CARS_MEGA_CATALOG, carSoldInCountry, carOnShowroomFloor } from '../data/megaCarsAndShop.js';
 import { finalizeCarPurchase, carDepreciationPct } from './economyEngine.js';
 import { recordJournal } from '../core/schema.js';
+import { MODELLED_MARK } from '../data/provenance.js';
 
 /* FNV-1a, same pattern as carBreakdowns: deterministic, no random-stream draw. */
 function hash01(str) {
@@ -197,7 +198,7 @@ export function buyUsedCar(S, ref) {
   }, { useAutoLoan: false, usedCondition: li.condition, usedValue: li.priceLocal });
   if (!res.ok) return res;
   usedLotSales(S).refs.push(li.ref);
-  recordJournal(S, `Bought a used ${li.manufYear} ${li.label} for ${formatMoney(li.priceLocal, S.country)} (condition ${li.condition}/100).`, 'lifestyle');
+  recordJournal(S, `Bought a used ${li.manufYear} ${li.label} for ${formatMoney(li.priceLocal, S.country)} ${MODELLED_MARK} (condition ${li.condition}/100).`, 'lifestyle');
   return { ok: true, msg: `Bought the used ${li.manufYear} ${li.label}!`, car: res.car };
 }
 

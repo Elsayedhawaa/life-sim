@@ -24,6 +24,7 @@ import { CONSULTATION_ANCHORS, PUBLIC_CONSULTATION_ANCHORS } from './consultatio
 import { RESIDENTIAL_YIELD_ANCHORS } from './residentialYields.js';
 import { POLICY_RATE_ANCHORS } from './worldEvents.js';
 import { MARGIN_BANDS, LABOUR_SHARE, CONSTRUCTION_MARKUP } from './marginRules.js';
+import { V1_CERTIFICATES } from './megaFinanceAndMarkets.js';
 
 const entry = (id, label, value, basis, source = null) => ({ id, label, value, basis, source });
 
@@ -208,8 +209,8 @@ function buildRegister() {
   const typedPrices = [
     ['typed-price:passport-visa-permit-fees', 'invented', 'USD 145 passport renewal; 250 permit/renewal; 950 visa; 1,000 citizenship; 1,250 admin; 1,400 work-visa fee', 'typed dollar figures in visaMigrationEngine converted to local money; no government fee schedule on the record for any of the 18 countries'],
     ['typed-price:migration-lawyer-relocation', 'invented', 'USD 2,500 lawyer; 3,500 relocation reserve', 'typed dollar figures in visaMigrationEngine; no source in code'],
-    ['typed-price:flights-and-trips', 'invented', 'USD 110 one-way; 450/480/620/650 flights; 1,450 trip; 60/day fallback', 'typed dollar figures in visaMigrationEngine, soulEngine, healthDirectorEngine and the Gulf grace-period card; no airline or route fare on the record'],
-    ['typed-price:car-monthly-upkeep', 'invented', 'USD 75 + 0.3% of price per month', 'completeLifeSystems car upkeep formula; no source in code'],
+    ['typed-price:flights-and-trips', 'invented', 'USD 110 one-way; 450/480/620/650 flights; 1,450 trip; 60/day fallback; 2,500 sibling flight; 3,500 homesick flight; vacation baseFlightUSD + 140/320 per day', 'typed dollar figures in visaMigrationEngine, soulEngine, healthDirectorEngine, completeLifeSystems and the event files; no airline or route fare on the record; journal lines naming these figures carry (modelled)'],
+    ['typed-price:car-monthly-upkeep', 'invented', 'USD 75 + 0.3% of price per month', 'completeLifeSystems car upkeep formula; no source in code; the sale journal running total that includes upkeep carries (modelled), as do used/book car prices and typed event car repair/insurance figures; sourced new-car list prices, Egypt repair/service/registration sheets and published resale medians stay unlabelled'],
     ['typed-price:education-fees', 'invented', 'USD 2,400/9,000 school year; 6,000 course year; 6,200 master; 8,500 doctorate; 185 association', 'typed dollar figures in educationFunding and views; school/course already labelled modelled on the children card (first slice), association/postgrad card labelled in this slice'],
     ['typed-price:tailor-fitting', 'invented', 'USD 180', 'typed dollar figure in views/completeLifeSystems appearance; labelled modelled on the appearance card in this slice'],
     ['typed-price:uae-golden-fee', 'invented', 'USD 1,250', 'UAE Golden Visa application fee in premiumResidencyQuote; the published Dubai Land Department total is a different figure, so replacing this one is a figure change for a ruling, not a label'],
@@ -221,6 +222,40 @@ function buildRegister() {
   out.push(entry('uae-golden-capital', 'sourced', 'AED 2,000,000',
     'UAE Golden Visa investor capital threshold (deposit, company or property), era-scaled in code',
     'UAE Federal Authority for Identity, Citizenship, Customs and Port Security (ICP), Golden Residency Guide, read 11 December 2026'));
+  /* Bank/deposit certificates (certs slice). Two different things wear the
+     name and they do not agree: the named-product catalogue
+     (V1_CERTIFICATES, 60 rows over the 18 countries) is never shown and
+     never booked - no screen reads its rates, minimums, payout or
+     earlyPenalty, and there is no early-break action to charge a penalty
+     with - while the certificate the player actually locks is priced by
+     eraDepositRates in economy.js. Egypt's catalogue says 21.5-27% where
+     the booked 2026 rate is 13.9%; Turkiye's catalogue says 40-40.5%
+     where the booked formula caps at 11%. No figure moves here: closing
+     that gap needs a sourced rate per country, not a label. The che/swe/tur
+     catalogue rows are the modelled fill already named above (2025 policy
+     rate +0.5pp, minimums salary-scaled from the deu rows); the other 15
+     countries' rows carry no source field at all, so they are invented. */
+  for (const [country, rows] of Object.entries(V1_CERTIFICATES)) {
+    const rates = rows.flatMap(r => r.rates);
+    const modelled = ['che', 'swe', 'tur'].includes(country);
+    out.push(entry(`certificate-catalogue:${country}`,
+      modelled ? 'modelled' : 'invented',
+      `${rows.length} products, rates ${(Math.min(...rates) * 100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}-${(Math.max(...rates) * 100).toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}%, minimums ${Math.min(...rows.map(r => r.minAmount))}-${Math.max(...rows.map(r => r.minAmount))}, early penalty ${(Math.min(...rows.map(r => r.earlyPenalty)) * 100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}-${(Math.max(...rows.map(r => r.earlyPenalty)) * 100).toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}%`,
+      modelled
+        ? 'modelled fill: rate = own 2025 policy rate +0.5pp, minimums are the deu rows scaled by mid-salary ratio (comment in megaFinanceAndMarkets); catalogue is not shown or booked, the locked certificate pays the era formula below'
+        : 'named-product rows carry no source in the code; catalogue is not shown or booked - rates, minimums, payout and earlyPenalty are read by no screen or settlement, the locked certificate pays the era formula below'));
+  }
+  out.push(entry('certificate-era-rate-formula', 'modelled',
+    'egy cd = clamp((inflation x0.82+2.5)%, 6-27%), 3yr x0.88; bra/ind clamp((inflation x0.85+2)%, 5-15%), 3yr x0.95; jpn clamp((inflation x0.5+0.15)%, 0.1-5%), 3yr x1.1; other 14 clamp((inflation x0.72+1.1)%, 1.2-11%), 3yr x1.05',
+    'eraDepositRates in economy.js derives the booked certificate rate from the era inflation figure by these stated coefficients; the coefficients themselves have no source in the code, and the 11% cap is why a Turkish certificate books far below the catalogue rate'));
+  out.push(entry('certificate-bank-factor', 'assumed', 'bank savings rate / country mean, clamped 0.6-1.4',
+    'bankRateFactor in economyEngine, self-declared in code as a game-balance design call, not a real-world figure; it moves the booked certificate rate with the chosen bank'));
+  out.push(entry('certificate-lock-amount', 'assumed', '2 x rentStandard, era-scaled',
+    'the Banks card Lock button amount in views.js; a design choice with no source, it is the player\'s own principal, not a fee'));
+  out.push(entry('certificate-early-break-fee', 'assumed', 'none charged',
+    'no early-redemption action exists: a certificate pays monthly and returns principal at maturity, so the catalogue earlyPenalty column is never charged; adding a break fee is a design decision, not a label'));
+  out.push(entry('certificate-event-amounts', 'invented', 'USD 10,000 / 5,000 converted to local money',
+    'typed dollar principals in the ev_money_bank_certificate scene; the scene quotes no rate, and no source in code sets the amounts'));
   return out;
 }
 

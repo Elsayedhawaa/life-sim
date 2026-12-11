@@ -1,5 +1,6 @@
 import {ramadanBeginsNow,eidMonth} from './ramadanDates.js';
 import { MEDICAL_CONDITIONS } from './institutions.js';
+import { MODELLED_MARK } from './provenance.js';
 /* A diagnosis card writes the condition it names onto the medical record,
    in the same shape the health director writes, so the Medical tab, the
    check-up card and the conditionNotIn gates all read one record. The
@@ -327,7 +328,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Pay for the repair now', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
-              recordJournal(st, `The car needed new brakes. You paid ${formatMoney(A, S.country)} and drove home quietly.`, 'money');
+              recordJournal(st, `The car needed new brakes. You paid ${formatMoney(A, S.country)} ${MODELLED_MARK} and drove home quietly.`, 'money');
             },
           },
           {
@@ -335,7 +336,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -B, 'Ask him to do the brakes only', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+4));
-              recordJournal(st, `You paid ${formatMoney(B, S.country)} for the brakes only and left the other part for later, hoping it holds.`, 'money');
+              recordJournal(st, `You paid ${formatMoney(B, S.country)} ${MODELLED_MARK} for the brakes only and left the other part for later, hoping it holds.`, 'money');
             },
           },
           {
@@ -344,7 +345,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -B, 'Leave the car and take the bus for a month', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-3));
-              recordJournal(st, `You left the car parked and took the bus for a month while you saved for the ${formatMoney(A, S.country)} repair.`, 'money');
+              recordJournal(st, `You left the car parked and took the bus for a month while you saved for the ${formatMoney(A, S.country)} ${MODELLED_MARK} repair.`, 'money');
             },
           },
         ],
@@ -1650,7 +1651,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Pay it in full', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
-              recordJournal(st, `You paid the ${formatMoney(A, S.country)} car insurance renewal in full.`, 'money');
+              recordJournal(st, `You paid the ${formatMoney(A, S.country)} ${MODELLED_MARK} car insurance renewal in full.`, 'money');
             },
           },
           {
@@ -1658,7 +1659,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -B, 'Pay monthly instead', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
-              recordJournal(st, `You switched the car insurance to monthly payments of ${formatMoney(B, S.country)}. It costs more in total, but it spreads.`, 'money');
+              recordJournal(st, `You switched the car insurance to monthly payments of ${formatMoney(B, S.country)} ${MODELLED_MARK}. It costs more in total, but it spreads.`, 'money');
             },
           },
           {
@@ -1667,7 +1668,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -B, 'Shop around for a cheaper insurer', 'money');
               if (st.skills) st.skills.financialIq = clamp(st.skills.financialIq + (+3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You shopped around and found insurance for ${formatMoney(B, S.country)}, cheaper, with less cover.`, 'money');
+              recordJournal(st, `You shopped around and found insurance for ${formatMoney(B, S.country)} ${MODELLED_MARK}, cheaper, with less cover.`, 'money');
             },
           },
         ],
@@ -10885,7 +10886,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -A, 'Book a flight home', 'life');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+6));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
-              recordJournal(st, `You booked a flight home for ${formatMoney(A, S.country)}, homesick and done waiting.`, 'life');
+              recordJournal(st, `You booked a flight home for ${formatMoney(A, S.country)} ${MODELLED_MARK}, homesick and done waiting.`, 'life');
             },
           },
           {

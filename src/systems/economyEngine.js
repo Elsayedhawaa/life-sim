@@ -1,4 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
+import { MODELLED_MARK } from '../data/provenance.js';
 import { carResaleLocal } from './carResale.js';
 import { engineCcForCar } from '../data/carEngineCc.js';
 import { comprehensivePremiumFor, serviceCostPerYear } from '../data/egyptCarCosts.js';
@@ -487,7 +488,7 @@ export function finalizeCarPurchase(S, car, opts = {}) {
   if (car.tier === 'luxury' || car.tier === 'executive' || ['lux', 'exec', 'sport', 'hyper'].includes(car.class)) {
     emitFact(S, 'LUXURY_PURCHASE', { itemName: owned.name });
   }
-  recordJournal(S, `Picked up the keys to a ${owned.name} (${formatMoney(fullPrice, S.country)}).`, 'lifestyle');
+  recordJournal(S, `Picked up the keys to a ${owned.name} (${formatMoney(fullPrice, S.country)}${opts.usedValue > 0 ? ` ${MODELLED_MARK}` : ''}).`, 'lifestyle');
   return { ok: true, msg: `Bought ${owned.name}!${carDim < 1 ? ` A smaller lift than your first. The garage already had ${nthCar === 1 ? 'a car' : nthCar + ' cars'}.` : ''}`, car: owned };
 }
 
@@ -1955,7 +1956,7 @@ function settleHouseholdMonthRows(S) {
             loan.balance=Math.max(0,owed-auctionNative);
             const surplus=Math.max(0,auction-householdAmount(S,owed,loanCountry));
             if(surplus>0)walletMove(S,surplus,`Repossession auction surplus: ${car.name}`,'car');
-            recordJournal(S, `The bank repossessed your ${car.name} after 3 missed payments. Auction recovered ${formatMoney(auction,S.country)}.${loan.balance>0?` ${formatMoney(loan.balance,loanCountry)} remains owed in collections.`:` The loan is cleared.${surplus>0?' Surplus returned to you.':''}`}`, 'money');
+            recordJournal(S, `The bank repossessed your ${car.name} after 3 missed payments. Auction recovered ${formatMoney(auction,S.country)} ${MODELLED_MARK}.${loan.balance>0?` ${formatMoney(loan.balance,loanCountry)} remains owed in collections.`:` The loan is cleared.${surplus>0?' Surplus returned to you.':''}`}`, 'money');
             if(loan.balance<=0)continue;
             loan.assetKind=null;loan.carId=null;
           }
@@ -2844,7 +2845,7 @@ export function payCarInsurance(S, carId) {
   if (cash < prem.premium) return { ok: false, msg: `Comprehensive cover on the ${car.name} costs ${formatMoney(prem.premium, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
   walletMove(S, -prem.premium, `Comprehensive cover, ${car.name}`, 'lifestyle');
   car.insurance = { comprehensive: true, paidYear: S.year, premium: prem.premium };
-  recordJournal(S, `Paid ${formatMoney(prem.premium, S.country)} for comprehensive cover on your ${car.name} for ${S.year}.`, 'money');
+  recordJournal(S, `Paid ${formatMoney(prem.premium, S.country)} ${MODELLED_MARK} for comprehensive cover on your ${car.name} for ${S.year}.`, 'money');
   return { ok: true, msg: `Comprehensive cover paid on the ${car.name}: ${formatMoney(prem.premium, S.country)}.` };
 }
 
@@ -2905,7 +2906,7 @@ export function sellVehicle(S, carId) {
   const proceeds = Math.max(1, Math.round(resale.value));
   walletMove(S, proceeds, `Sold ${car.name}`, 'lifestyle');
   const lg = car.ledger; /* v394: the whole ownership in one line, from the record */
-  recordJournal(S, lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, upkeep and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`, 'money');
+  recordJournal(S, lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}${resale.source === 'published' ? '' : ` ${MODELLED_MARK}`}. You paid ${formatMoney(lg.price, S.country)}, and fuel, upkeep and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} ${MODELLED_MARK} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}${resale.source === 'published' ? '' : ` ${MODELLED_MARK}`}.`, 'money');
   return { ok: true, msg: `Sold ${car.name} for ${formatMoney(proceeds, S.country)}.` };
 }
 
@@ -2973,7 +2974,7 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
       // v2.9 B9: car-sale proceeds go through walletMove (was: direct cash
       // assignment + manual ledger line) — same ledger line, minor floor held.
       walletMove(S, carSaleNew, `Sold ${count > 1 ? 'vehicles' : 'car'} before relocating abroad`, 'lifestyle');
-      recordJournal(S, `Sold your ${count > 1 ? 'vehicles' : 'car'} before relocating abroad (+${formatMoney(carSaleNew, toCountry)}).`, 'money');
+      recordJournal(S, `Sold your ${count > 1 ? 'vehicles' : 'car'} before relocating abroad (+${formatMoney(carSaleNew, toCountry)} ${MODELLED_MARK}).`, 'money');
     }
   } else {
     for (const car of S.cars) {
