@@ -43,9 +43,21 @@ const heads = (m) => (launch(m).staff || []).length;
    the month charges. The assertion reads the hires rather than a figure, so it cannot go stale the next time the roster
    changes: the part-time wage row is the sum of the wages of the staff the launch hired, with no hours factor on top. */
 const hiredWages = (m) => (launch(m).staff || []).reduce((a, w) => a + (Number(w.wageLocal) || 0), 0);
-assert.ok(heads('part_time') < heads('full_time'), 'the part-time rota is smaller than the full-time one');
+/* OLD ASSERTION, EDITED (11 Dec 2026): "the part-time rota is smaller than the full-time one" (3 heads against 5). The cafe's
+   launch crew now follows the door its floor brings, and the door needs the same two hands in either mode, so the two rotas are
+   equal. The rule the assertion protects is that part time is never the LARGER rota - a shop open 18 of 40 hours never hires
+   more people than the same shop open all week - which is what v822 was written for. */
+assert.ok(heads('part_time') <= heads('full_time'), 'the part-time rota is never larger than the full-time one');
 assert.equal(wageRow(part), hiredWages('part_time'), 'part-time wages are the heads it hired at their own wages, with no hours factor on top');
-assert.ok(wageRow(part) > Math.round(wageRow(full) * ratio) && wageRow(part) < wageRow(full), `part-time wages ${wageRow(part)} are cut once: between ${Math.round(wageRow(full) * ratio)} and ${wageRow(full)}`);
+if (heads('part_time') < heads('full_time')) {
+  assert.ok(wageRow(part) > Math.round(wageRow(full) * ratio) && wageRow(part) < wageRow(full), `part-time wages ${wageRow(part)} are cut once: between ${Math.round(wageRow(full) * ratio)} and ${wageRow(full)}`);
+} else {
+  /* OLD ASSERTION, EDITED (11 Dec 2026): the wage row was always strictly between the 18/40 share and the full bill, because
+     the part-time rota was always smaller. Where the crew is the same in both modes - a cafe whose door sets the crew - the
+     people hired are paid the same, and the part-time cut is the hours the shop is open rather than the pay of the people
+     standing in it. */
+  assert.equal(wageRow(part), wageRow(full), `with the same crew the wage row is the same: ${wageRow(part)} against ${wageRow(full)}`);
+}
 for (const [label, pl] of [['full time', full], ['part time', part]]) {
   assert.equal(businessCostTotal(pl), pl.costs, `${label}: the printed cost lines add to the month's costs`);
   assert.equal(pl.revenue - pl.profit, pl.costs, `${label}: revenue minus profit is the costs`);

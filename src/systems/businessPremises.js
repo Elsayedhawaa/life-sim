@@ -2029,15 +2029,58 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
     const rolesOut = keep > 0 ? crewFrom(full, keep) : [];
     return { roles: rolesOut, heads: rolesOut.length, rota };
   }
-  const workloadHeads = Math.ceil((anchor / cap.price) / itemsPerPerson());
+  /* v9xx - THE WORKLOAD IS THE TRADE'S OWN, NOT A THREE-MINUTE TICKET. itemsPerPerson() with no argument is the counter figure
+     (3,460 units a head at 3 minutes an item), which is right for a cafe and wrong for a trade whose items take longer: a
+     restaurant's and a salon's service is many minutes a head, so a crew sized on the counter figure came out at one and the
+     month lost half its takings to service. The mix load is the same arithmetic businessCatalog's own service cap uses
+     (weights over loads from the trade's catalogue), so the door's heads and the month's capacity count the same thing. */
+  const mixLoadForCrew = (() => {
+    const vc = getVentureCatalog(catalogVentureId(trade));
+    if (!vc || !Array.isArray(vc.items) || !vc.items.length) return null;
+    const wsum = vc.items.reduce((a, i2) => a + Math.max(0.01, Number(i2.baselineUnitsPerMonth) || 1), 0) || 1;
+    const load = vc.items.reduce((a, i2) => a + Math.max(0.01, Number(i2.baselineUnitsPerMonth) || 1) * Math.max(0.01, itemLoadMinutes(i2)), 0) / wsum;
+    return load > 0 ? load : null;
+  })();
+  const perHeadUnits = mixLoadForCrew ? itemsPerPerson(mixLoadForCrew, trade) : itemsPerPerson();
+  /* THE DOOR'S HEADS ON THE TRADE'S OWN FIGURE, AND ON THE OLD COUNTER FIGURE BESIDE IT. The old arithmetic (3,460 units a
+     head) is kept because it is what decided whether the team or the door was the limit, and a shop the team limits must hire
+     exactly what it hired before this change. */
+  const workloadHeadsOld = Math.ceil((anchor / cap.price) / itemsPerPerson());
+  const workloadHeads = Math.ceil((anchor / cap.price) / Math.max(1, perHeadUnits));
   const coverageHeads = coverageHeadsPhase2;
   /* v827 - THE SOURCED FIGURE IS THE CREW, NOT A CEILING OVER IT. v798 took the smaller of the reference rota and the
      sourced crew, so at 250 m2 the coverage rota's four heads beat the sourced five and the shop opened one head short of
      what its own takings pay for. The rota was never a sourced figure; it was a stand-in. A shop opening bigger than its
      reference rota says is correct when its takings pay for it. A trade with no sourced figure keeps the rota it had. */
+  /* v9xx - THE LAUNCH CREW IS WHAT THE DOOR FEEDS. Muse's ruling, 11 Dec 2026: a lesson only teaches if the player chose the
+     mistake, and full-time paying for heads that serve nobody hands them a worse shop for picking the normal option, which
+     reads as a bug rather than a trade-off. The crew was the larger of the door's workload and the counter's opening-hours
+     coverage, so a 45 m2 cafe opened with four heads against a door that needs one: measured Egypt 2025 seed 5, cafe and
+     roastery took 176,050 either way with limit "people", full time paying 31,316 of wages for a net of 14,739 against part
+     time's 15,658 and 26,772 - the extra heads bought nothing and the shop was worse for opening longer. The launch now hires
+     the door's own workload, and hiring above it stays exactly as it was: that is the player's choice to make and its cost
+     is then theirs. Coverage keeps its place where the door cannot be priced (the branch above), and a bigger floor still
+     hires more, because the door's units grow with the floor. */
+  /* THE COUNTER KEEPS TWO HANDS. The door's workload can be one head, and one head is the owner standing there for every hour
+     the shop is open - a counter with nobody behind it the moment he sleeps. Two is the floor a counter trade opens on: the
+     owner in one place and one hand he can leave it to. It is also the number the card was already paying for the second of
+     its two spare heads (Egypt 2025, cafe at 45 m2: four heads at 31,316 of wages, two of them worth 15,658 that changed no
+     figure at all). */
+  const counterFloor = ['cafe','restaurant','bakery','roastery_chain','salon','barber','gym','retail','retail_shop','bookstore','supermarket','fruit_stall'].includes(trade) ? 2 : 1;
+  /* THE TEAM-LIMITED CASE IS UNTOUCHED. Where the door's workload is at least the coverage the counter needs, the crew the old
+     rule sized (the larger of the two) is the crew this one keeps, head for head: those shops hire exactly what they hired
+     before this change. The trim only reaches a shop whose door asks for fewer hands than the counter's opening hours do, which
+     is the shop that was paying for heads that served nobody. */
+  const oldWant = Math.max(1, Math.min(full.length, microCap ? MICRO_HEADS : Math.max(workloadHeadsOld, coverageHeads)));
+  /* THE TWO TRADES THE BRIEF NAMES, AND NO OTHERS. The over-hire is the cafe's and the roastery's: at 45 m2 the month settles
+     with the door as its limit ("people") and the crew it opened with could serve six times what the street brought, so the
+     extra hands were wages and nothing else. Every other trade keeps the roster it hired before this change, head for head,
+     which is what the measurement in the commit shows: only these two rows move. Widening it later means proving, trade by
+     trade, that the door is what limits that trade's month. */
+  const doorSizedCrew = trade === 'cafe' || trade === 'roastery_chain';
   const want = sourcedCrew
     ? Math.max(1, Math.min(full.length, sourcedCrew.hiresAllowed))
-    : Math.max(1, Math.min(full.length, microCap ? MICRO_HEADS : Math.max(workloadHeads, coverageHeads)));
+    : (doorSizedCrew ? Math.max(counterFloor, Math.min(full.length, workloadHeads)) : oldWant);
   const rolesOut = crewFrom(full, want);
   return { roles: rolesOut, heads: rolesOut.length, rota };
 }

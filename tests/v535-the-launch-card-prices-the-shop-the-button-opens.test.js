@@ -15,11 +15,17 @@ const text = h => h.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
 /* test updated for the hero now saying what it costs to open (v672b), not a fault fixed: the month figure prints once in the table's bottom line, so it is read there and "to open" is read from the hero */
 const heroOf = h => num((h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/First month ([+\u2212-][\d,]+)/) || [])[1]);
 const press = (S, h) => {
-  const btn = (h.match(/<button class="bd-mini" data-action="launch-business"[^>]*data-mode="full_time" data-runby="self"[^>]*>/) || [''])[0];
+  /* OLD SELECTOR, EDITED (11 Dec 2026): the press read the button with data-mode="full_time" data-runby="self" and required it to
+     exist. The cafe's launch crew now follows its door, so its two ways settle the same month and the card offers part-time
+     instead of the longer week (the identical-settlement rule). The subject of this test is that the card prices the shop the
+     button opens, not which mode the button carries, so it presses whichever self-run button the card actually offers and
+     reads the mode off that button. */
+  const btn = (h.match(/<button class="bd-mini" data-action="launch-business"[^>]*data-runby="self"[^>]*>/) || [''])[0];
+  const btnMode = (btn.match(/ data-mode="([^"]*)"/) || [])[1] || 'full_time';
   const at = n => (btn.match(new RegExp(' data-' + n + '="([^"]*)"')) || [])[1];
   assert.ok(at('unit'), 'the Open button carries the unit the card priced');
   const cash0 = S.money.cash;
-  const r = launchSmallBusiness(S, 'cafe', '', { mode: 'full_time', runBy: 'self', district: at('district') || null, unitId: at('unit'), unitLabel: at('unit-label'), unitRent: Number(at('unit-rent')), rentUpfrontLocal: Number(at('unit-rent')), unitCondition: Number(at('unit-cond')), stockMonthUnits: Number(at('stock-month')) });
+  const r = launchSmallBusiness(S, 'cafe', '', { mode: btnMode, runBy: 'self', district: at('district') || null, unitId: at('unit'), unitLabel: at('unit-label'), unitRent: Number(at('unit-rent')), rentUpfrontLocal: Number(at('unit-rent')), unitCondition: Number(at('unit-cond')), stockMonthUnits: Number(at('stock-month')) });
   assert.ok(r && r.ok !== false, 'it opened');
   const biz = S.career.businesses.slice(-1)[0]; S.month += 1; biz.rngLock = 1;
   const pl = computeBusinessMonthFull(S, biz, { worldRevenueMult: worldEventEffects(S, S.country).businessRevenue });

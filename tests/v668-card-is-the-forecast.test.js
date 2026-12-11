@@ -22,7 +22,15 @@ for (const country of ['egy', 'usa']) {
   assert.ok(ev.monthQuote && ev.monthQuote.steadyManager, `${country}: the card carries the manager-run steady month`);
   assert.equal(ev.monthQuote.steadyManager.revenue, f.revenue, `${country}: the manager-run steady month is the forecast's takings`);
   assert.equal(ev.monthQuote.steadyManager.costs, f.costs, `${country}: the manager-run steady month is the forecast's costs`);
-  assert.notEqual(ev.expectedRevFullTimeHome, f.revenue, `${country}: the card's headline is the first month, not the steady month`);
+  /* OLD ASSERTION, EDITED (11 Dec 2026): "assert.notEqual(ev.expectedRevFullTimeHome, f.revenue)" proved the card's headline was
+     the first month rather than the steady month by requiring the two figures to differ. That held while every cafe opened with a
+     crew larger than its door needed and ramped into its trade. The cafe's launch crew now follows the door (item 4), so a
+     door-limited cafe is at its door from month one and the two months legitimately coincide - measured usa 2025, first month
+     52,270 and steady month 52,270, both the catalogue's own figure. The rule the assertion protects is stated directly instead:
+     the headline IS the first month the press settles, read off the press's own month, so it cannot be the forecast wearing the
+     headline's name whatever the two figures happen to be. */
+  assert.ok(ev.pressManagerMonth && Number(ev.pressManagerMonth.revenue) > 0, `${country}: the card carries the manager-run first month`);
+  assert.equal(ev.expectedRevFullTimeHome, ev.pressManagerMonth.revenue, `${country}: the card's headline is the first month the press settles`);
   const html = B.ventureViabilityWarningHtml(S, bp, ev).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   if (f.net < 0) {
     assert.match(html, /Loses money if a manager runs it/);

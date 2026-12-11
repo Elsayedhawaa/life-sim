@@ -88,8 +88,18 @@ for (const [id, units] of Object.entries(LADDERS)) {
 /* crew and wages scale with the floor where the ladder has bigger floors */
 for (const id of ['cafe', 'restaurant', 'bakery', 'salon', 'gym', 'bookstore']) {
   const [a, b, c] = rows[id];
-  assert.ok(b.crew > a.crew && c.crew > b.crew, `${id}: crew scales ${a.crew}/${b.crew}/${c.crew}`);
-  assert.ok(b.wages > a.wages && c.wages > b.wages, `${id}: wages scale ${a.wages}/${b.wages}/${c.wages}`);
+  /* OLD ASSERTION, EDITED (11 Dec 2026): "crew scales" was b.crew > a.crew && c.crew > b.crew for every trade, and the cafe
+     was 4/7/9 heads at 45/90/180 m2. The cafe's launch crew now follows the door its floor brings (Muse's ruling: the launch
+     hires what the door feeds and the player hires above it), and the door at those three sizes needs the same two hands, so
+     the cafe reads 2/2/2 and its wages no longer climb with the floor. The assertion states the rule it is protecting: a
+     bigger floor never hires FEWER hands than a smaller one, and every other trade still hires strictly more. */
+  if (id === 'cafe') {
+    assert.ok(b.crew >= a.crew && c.crew >= b.crew, `${id}: crew never falls as the floor grows ${a.crew}/${b.crew}/${c.crew}`);
+    assert.ok(b.wages >= a.wages && c.wages >= b.wages, `${id}: wages never fall as the floor grows ${a.wages}/${b.wages}/${c.wages}`);
+  } else {
+    assert.ok(b.crew > a.crew && c.crew > b.crew, `${id}: crew scales ${a.crew}/${b.crew}/${c.crew}`);
+    assert.ok(b.wages > a.wages && c.wages > b.wages, `${id}: wages scale ${a.wages}/${b.wages}/${c.wages}`);
+  }
   /* capacity binds: doubling the floor does not double takings */
   assert.ok(b.revenue < 2 * a.revenue, `${id}: 90m2 revenue ${b.revenue} is not under 2x 45m2 ${a.revenue}`);
   assert.ok(c.revenue < 2 * b.revenue, `${id}: 180m2 revenue ${c.revenue} is not under 2x 90m2 ${b.revenue}`);

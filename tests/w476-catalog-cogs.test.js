@@ -41,6 +41,12 @@ function run(mult) {
   const S = createNewLifeState({ country: 'usa', seed: 7 }); ensureExtendedState(S);
   S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 1e9; S.skills.financialIq = 60;
   createBusiness(S, 'cafe', 'T'); const biz = S.career.businesses[0];
+  /* THE FIXTURE HIRES ABOVE THE DOOR, WHICH IS THE CASE IT EXISTS TO CHECK. Since the cafe's launch crew follows the door (item 4),
+     the shop it opens serves exactly what the street brings and the month is limited by the team, not by the door, so the strict
+     line below ("with the shop selling its whole demand a cheaper latte sells more of itself") had no month to run in. One hire
+     above the door - a thing the player can do, and the reason the launch default is a default - puts the shop back in the state
+     this file was written for: more hands than the street needs, and the door as the limit. */
+  biz.staff.push({ role: String((biz.staff[0] || {}).role || 'barista'), skill: 50, wageLocal: Math.round(Number((biz.staff[0] || {}).wageLocal) || 3000) });
   if (mult) setItemPriceMult(biz, 'latte', mult);
   const fill = { ...(biz.shelf || {}) };
   /* v837 - THE FIXTURE PUTS THE LAUNCH COST BACK WITH THE LAUNCH LINES. It restocks the shelf to its launch quantities every
