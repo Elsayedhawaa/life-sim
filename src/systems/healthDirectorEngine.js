@@ -675,7 +675,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
   const mom = S.relations.motherId ? S.people[S.relations.motherId] : null;
   const sib = S.relations.siblingIds.map(id => S.people[id]).find(p => p && p.alive);
   const spouse = S.relations.spouseIds.map(id => S.people[id]).find(p => p && p.alive);
-  const child = S.relations.childIds.map(id => S.people[id]).find(p => p && p.alive && p.age >= 6);
+  const child = S.relations.childIds.map(id => S.people[id]).find(p => p && p.alive && p.age >= 6 && p.age <= 17 && (p.residenceCountry || S.country) === S.country);
 
   /* ---- CHILDHOOD SCENES (Ages 7–17 — Zero adult money/debt leaks!) ---- */
   if (age >= 7 && age <= 17) {
@@ -757,7 +757,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               }
             },
             {
-              label: 'Spend it all with friends on games & street treats (+happiness)',
+              label: 'Spend it all with friends on games & street treats',
               effect: (st) => {
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 9);
                 if (friend) friend.rel.affection = clamp(friend.rel.affection + 6);
@@ -841,7 +841,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
         text: `Two teammates on your final-year ${u.majorLabel} graduation project at ${u.name} vanish the week before defence, leaving half the deliverables unfinished.`,
         choices: [
           {
-            label: 'Pull three all-nighters, finish their modules & ace the jury defence (+smarts, +stress)',
+            label: 'Pull three all-nighters, finish their modules & face the jury defence',
             effect: (st) => {
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 12);
@@ -867,7 +867,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
         text: `During an exhausting night rotation at ${u.name}’s teaching hospital, a patient’s vitals drop subtly before the senior resident notices.`,
         choices: [
           {
-            label: 'Flag the chart findings immediately and assist the senior resident calmly (+smarts)',
+            label: 'Flag the chart findings immediately and assist the senior resident calmly',
             effect: (st) => {
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
@@ -1069,7 +1069,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
           key: 'ad_expat_ramadan_holiday',
           category: 'family',
           title: 'The Empty Chair at the Holiday Table',
-          text: `Your first major holiday season abroad in ${countryNameInSentence(S.country)} arrives. Photos from the family group chat in ${countryNameInSentence(S.homeCountry)} show everyone crowded around the table without you.`,
+          text: `A major holiday arrives while you are abroad in ${countryNameInSentence(S.country)}. Back in ${countryNameInSentence(S.homeCountry)}, everyone is crowded around the family table without you.`,
           choices: [
             {
               label: `Book a surprise 5-day flight home (${formatMoney(flightBack, S.country)})`,
@@ -1082,7 +1082,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               }
             },
             {
-              label: 'Host fellow expats in your apartment so nobody eats alone',
+              label: 'Host fellow expats at home so nobody eats alone',
               effect: (st) => {
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
                 recordJournal(st, `You cooked a full spread for fellow expats in ${st.city}, turning homesickness into warm camaraderie.`, 'relationship');
@@ -1142,7 +1142,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               }
             },
             {
-              label: 'Practice with them in the neighbourhood park after work for free',
+              label: 'Practice with them in the neighbourhood park yourself, for free',
               effect: (st) => {
                 child.vitals.smarts = clamp(child.vitals.smarts + 4);
                 rememberDeed(st, child, 'visited', 'Practiced together in the park after work.', { affection: 11 });
@@ -1235,7 +1235,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
         text: `Three separate Buy-Now-Pay-Later notifications buzz on your phone in the same morning. Small monthly splits have quietly snowballed into a serious drag on your paycheck.`,
         choices: [
           {
-            label: 'Freeze new impulse splits until current plans clear (-stress)',
+            label: 'Freeze new impulse splits until current plans clear',
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress - 8);
               adjustCreditScore(st, 10);
@@ -1259,7 +1259,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
         key: 'ad_midlife_perspective',
         category: 'life',
         title: age < 50 ? 'Forty Candles & Looking Back' : 'Looking Back',
-        text: `Turning ${age} brings an unexpectedly quiet evening. Looking back over the years, you weigh what deserves the best of your remaining energy.`,
+        text: `At ${age}, a quiet evening brings the years back. You weigh what deserves the best of your remaining energy.`,
         choices: [
           {
             label: 'Prioritize health, peace of mind, and the people who truly love you',
