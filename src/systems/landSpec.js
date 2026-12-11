@@ -8,9 +8,9 @@ import { eraLocalCost, convertCurrency } from '../data/economy.js';
 const range=(a,b,s=1)=>{const o=[];for(let n=a;n<=b;n+=s)o.push(n);return o;};
 export const ZONING_LABELS={residential:'homes',single_family:'homes',rural:'homes',residential_villas:'villa land',villa:'villa land',apartment_block:'apartment blocks',commercial:'shops and offices',mixed_use:'mixed use',resort_chalet:'resort land'};
 const HOMES=['residential','single_family','rural'],VILLA=['residential_villas','villa'],APT=['apartment_block'],SHOP=['commercial'],MIX=['mixed_use'];
-/* FAR caps modelled, Building Law 106 of 1976 / 1996 regulations as hook; per type+year in one place. */
+/* FAR caps modelled, Building Law 106 of 1976 / 1996 regulations as hook. Caps are constant across years: no per-year table exists, so farCap takes no year. */
 export const FAR_CAPS={detached_villa:1.4,twin_house:1.5,townhouse_row:1.8,apartment_building:2.4,residential_tower:5.0,office_building:5.0,mixed_use_building:4.0,chalet:0.6};
-export const farCap=(typeId,year)=>FAR_CAPS[specType(typeId).id];
+export const farCap=(typeId)=>FAR_CAPS[specType(typeId).id];
 const SB=(front,side,rear)=>({front,side,rear});
 export const SPEC_TYPES=[
  {id:'detached_villa',label:'Standalone villa',shape:'villa',typeMult:1.0,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(1,3),coverages:range(25,45,5),units:[1],unitLabel:'one household',bedrooms:range(3,6),bathrooms:range(2,4),lift:'optional3',garden:true,pool:true,roof:true,setbacks:SB(4,2,3),rooms:['guest salon','family living','dining','kitchen','maid room + bath','storage under stair','roof room'],amenities:['guard_gate']},
@@ -28,7 +28,7 @@ export function typesForZoning(zoning){return SPEC_TYPES.filter(t=>!zoning||t.zo
 export function zoningRefusal(typeId,zoning){
   const t=specType(typeId); if(!zoning||t.zoning.includes(zoning))return null;
   const need=t.id==='chalet'?'resort land':t.zoning.map(z=>ZONING_LABELS[z]).filter((v,i,a)=>a.indexOf(v)===i).join(' or ');
-  return `A ${t.label.toLowerCase()} needs ${need}. This plot is zoned for ${ZONING_LABELS[zoning]||zoning}.`;
+  return `${/^[aeiou]/i.test(t.label)?'An':'A'} ${t.label.toLowerCase()} needs ${need}. This plot is zoned for ${ZONING_LABELS[zoning]||zoning}.`;
 }
 export const SPEC_FINISH_IDS=['core_shell','semi_finished','standard','super_lux','ultra_super_lux'];
 export const SPEC_FINISH_LABELS={core_shell:'Core and shell',semi_finished:'Semi-finished',standard:'Full finish',super_lux:'Super lux',ultra_super_lux:'Ultra super lux'};
@@ -355,7 +355,7 @@ export function parkingSpaces(s,builtArea,units){
 }
 export function specRefusal(s,plotM2,dimensions){
   if(!s.fresh)return null;
-  const t=specType(s.typeId),far=s.floors*s.coverage/100,cap=farCap(t.id,s.catalogueYear);
+  const t=specType(s.typeId),far=s.floors*s.coverage/100,cap=farCap(t.id);
   const geo=gardenGeometry(s,plotM2,dimensions);
   if(far>cap+1e-9){
     const altFloors=Math.floor(cap/(s.coverage/100)),altCov=Math.floor(cap/s.floors*100/5)*5;
@@ -386,7 +386,7 @@ export function specQuote(spec,plotM2,rates){
   const geo=gardenGeometry(s,plotM2,rates?.dimensions);
   const refusal=specRefusal(s,plotM2,rates?.dimensions);
   if(refusal)return{spec:s,type:t,refused:true,refusal,plotM2,footprintM2:geo.footprintM2,askedFootprintM2:geo.askedFootprintM2,
-    builtArea:null,gardenM2:geo.gardenM2,usableGardenM2:geo.usableGardenM2,geometry:geo,farCap:farCap(t.id,year),
+    builtArea:null,gardenM2:geo.gardenM2,usableGardenM2:geo.usableGardenM2,geometry:geo,farCap:farCap(t.id),
     total:null,upfront:null,monthly:null,months:null,serviceMonthly:null,serviceMonthlyNative:null,totalLine:null,canLive:false};
   const footprintM2=geo.footprintM2,builtArea=footprintM2*s.floors,gardenM2=geo.gardenM2;
   const far=plotM2?builtArea/plotM2:0;
@@ -469,7 +469,7 @@ export function specQuote(spec,plotM2,rates){
   const households=Math.max(1,units);
   const serviceMonthlyNative=Math.round(serviceBuildingMonthlyNative/households);
   const unitWords=t.flatsPerFloor?`${units} flats`:units===1?'one household':`${units} units`;
-  return{spec:s,type:t,finish,contractor:con,plotM2,footprintM2,builtArea,gardenM2,units,far:+far.toFixed(2),farCap:farCap(t.id,year),
+  return{spec:s,type:t,finish,contractor:con,plotM2,footprintM2,builtArea,gardenM2,units,far:+far.toFixed(2),farCap:farCap(t.id),
     geometry:geo,usableGardenM2:geo.usableGardenM2,parkingSpaces:spaces,waterTable:!!water&&park.id.startsWith('basement'),
     basementLeakChance:water&&park.id.startsWith('basement')?0.03:0,
     refusal:null,rooms:t.rooms,

@@ -260,3 +260,19 @@ console.log('plot spec six faults ok');
   assert.ok(fs.existsSync(new URL('../assets/homes/egy-standalone.jpg',import.meta.url)));
 }
 console.log('plot spec painted art flag ok');
+{ // refused spec renders: refusal + numbers only, no price, no button, no rooms/parking lines
+  const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
+  const ctx=lifeWith('residential'); assert.ok(ctx,'residential plot');
+  ctx.S.year=1998; ctx.land.areaM2=400; delete ctx.land.dimensions;
+  const ui={reSub:'lands',propMarket:'local',landSpec:{lid:ctx.land.id,spec:{typeId:'apartment_building',floors:4,coverage:50,catalogueYear:1998}}};
+  const html=renderRealEstateTabHtml(ctx.S,ui); // must not throw
+  const panel=html.slice(html.indexOf('data-panel="land-spec"'));
+  assert.ok(/Setbacks leave|This plot carries/.test(panel),'refusal text present');
+  assert.ok(!panel.includes('Total '),'no total on refused spec');
+  assert.ok(!panel.includes('Break ground'),'no break-ground button on refused spec');
+  assert.ok(!panel.includes('parking undefined')&&!/parking \d/.test(panel),'no parking line on refused spec');
+  assert.ok(!panel.includes('entrance hall'),'no rooms line on refused spec');
+  assert.ok(!/undefined|NaN/.test(panel),'no undefined/NaN on refused spec');
+  assert.ok(zoningRefusal('office_building','residential').startsWith('An office building needs'),'article: An office building');
+}
+console.log('plot spec refused render ok');

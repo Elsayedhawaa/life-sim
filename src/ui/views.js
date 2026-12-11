@@ -5055,7 +5055,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
     ${row('Boundary', optionsForYear(BOUNDARIES,spec.catalogueYear).map(x=>chip('boundary',x.id,x.label,spec.boundary===x.id)).join(''))}
     ${spec.boundary!=='none'?row('Boundary height',BOUNDARY_HEIGHTS.map(h=>chip('boundaryHeight',h.id,h.label,spec.boundaryHeight===h.id)).join(''))+row('Gate',optionsForYear(GATE_TYPES,spec.catalogueYear).map(x=>chip('gateType',x.id,x.label,spec.gateType===x.id)).join(''))+(optionsForYear([GATE_MOTOR],spec.catalogueYear).length?boolRow('Motorised gate (power to gate)','gateMotor',spec.gateMotor):'')+boolRow('Pedestrian door','gatePedestrian',spec.gatePedestrian):''}
     ${SHOP_TYPES.includes(t.id)?row('Shops',range0(4).map(n=>chip('shops',n,n,spec.shops===n)).join('')):''}
-    ${spec.shops?row('Shop trade',optionsForYear(SHOP_TRADES,spec.catalogueYear).map(x=>chip('shopTrade',x.id,x.label,spec.shopTrade===x.id)).join(''))+row('Shop frontage',[3,5,8].map(n=>chip('shopFrontage',n,n+' m',spec.shopFrontage===n)).join(''))+row('Shop depth',[8,9,10].map(n=>chip('shopDepth',n,n+' m',spec.shopDepth===n)).join(''))+row('Shops',[['rent','Rent: '+f(q.shopRentMonthly)+'/month'],['sell','Sell: '+f(q.shopSaleProceeds)]].map(([v,l])=>chip('shopTenure',v,l,spec.shopTenure===v)).join('')):''}
+    ${spec.shops&&!q.refusal?row('Shop trade',optionsForYear(SHOP_TRADES,spec.catalogueYear).map(x=>chip('shopTrade',x.id,x.label,spec.shopTrade===x.id)).join(''))+row('Shop frontage',[3,5,8].map(n=>chip('shopFrontage',n,n+' m',spec.shopFrontage===n)).join(''))+row('Shop depth',[8,9,10].map(n=>chip('shopDepth',n,n+' m',spec.shopDepth===n)).join(''))+row('Shops',[['rent','Rent: '+f(q.shopRentMonthly)+'/month'],['sell','Sell: '+f(q.shopSaleProceeds)]].map(([v,l])=>chip('shopTenure',v,l,spec.shopTenure===v)).join('')):''}
     ${row('Structure',optionsForYear(STRUCTURES,spec.catalogueYear).map(x=>chip('structure',x.id,x.label,spec.structure===x.id)).join(''))}
     ${row('Ceiling height',CEILINGS.map(x=>chip('ceiling',x.id,x.label,spec.ceiling===x.id)).join(''))}
     ${row('Stair',STAIRS.filter(x=>!x.villaOnly||t.shape==='villa').map(x=>chip('stair',x.id,x.label,spec.stair===x.id)).join(''))}
@@ -5078,8 +5078,17 @@ function landSpecScreenHtml(S, uiState, lnd) {
       .map(o=>chip('svc_'+o.field,spec.services[o.field]?'0':'1',o.label,!!spec.services[o.field])).join(''))}
     ${t.amenities.length?row('Amenities',optionsForYear(AMENITY_OPTIONS.filter(o=>t.amenities.includes(o.id)),spec.catalogueYear)
       .map(o=>chip('amenity',o.id,o.label,spec.amenities.includes(o.id))).join('')):''}
-    <p class="muted" style="margin:2px 0">Footprint ${q.footprintM2} m² · ratio ${q.far} / ${q.farCap} · garden ${q.gardenM2} m² · usable ${q.usableGardenM2} m² · plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (derived)':''} · buildable ${q.geometry.buildableM2} m² · parking ${q.parkingSpaces} · service ${q.refusal?'—':f(q.serviceMonthly)+' a month each'}</p>
-    <p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>
+    <p class="muted" style="margin:2px 0">${[
+      q.footprintM2!=null?`Footprint ${q.footprintM2} m²`:null,
+      q.far!=null&&q.farCap!=null?`ratio ${q.far} / ${q.farCap}`:(q.farCap!=null?`ratio cap ${q.farCap}`:null),
+      q.gardenM2!=null?`garden ${q.gardenM2} m²`:null,
+      q.usableGardenM2!=null?`usable ${q.usableGardenM2} m²`:null,
+      q.geometry?`plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (derived)':''}`:null,
+      q.geometry?.buildableM2!=null?`buildable ${q.geometry.buildableM2} m²`:null,
+      q.parkingSpaces!=null?`parking ${q.parkingSpaces}`:null,
+      q.serviceMonthly!=null?`service ${f(q.serviceMonthly)} a month each`:null,
+    ].filter(Boolean).join(' · ')}</p>
+    ${Array.isArray(q.rooms)&&q.rooms.length?`<p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>`:''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
       ${q.refusal&&!inProgress?'':inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save this spec</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Break ground: pay ${f(q.upfront)} now</button>`}
       <button type="button" class="btn" data-action="land-spec-cancel">Cancel</button>
