@@ -287,3 +287,26 @@ console.log('plot spec painted art flag ok');
   assert.ok(panel.indexOf(cmp[0])<panel.indexOf(ref[0]),'comparison line sits above the refusal');
 }
 console.log('plot spec refused render ok');
+
+// Job A: staged build, failures, court, visibility.
+{
+  const { stagePayments, CONTRACTOR_RISK, BUILD_FAILURES, BUILD_ROUTES, BUILD_STAGES } = await import('../src/systems/landSpec.js');
+  const { resolveBuildFailure, forceBuildFailure } = await import('../src/systems/completeLifeSystems.js');
+  assert.equal(stagePayments(100003).reduce((a,x)=>a+x.amount,0),100003,'stage payments sum to total');
+  for(const k of ['stop','late','badStructure']) assert.ok(CONTRACTOR_RISK.premium[k]<=CONTRACTOR_RISK.standard[k],'premium never worse');
+  for(const [kind,f] of Object.entries(BUILD_FAILURES)) assert.ok(f.routes.length>0,kind+' has a route');
+  const {S,land}=lifeWith('residential');S.year=1998;
+  const r=startCustomConstructionOnLand(S,land.id,{typeId:'detached_villa',floors:2,coverage:40,bedrooms:3,bathrooms:2,finishId:'standard',contractorId:'budget'});
+  assert.equal(r.ok,true,r.msg);
+  const bp=land.buildProject;
+  assert.equal(bp.stages[0].paid,true); assert.equal(bp.stages[1].paid,false,'unreached stage unpaid');
+  forceBuildFailure(S,land.id,'stopped');
+  const cash0=S.money.cash, fee=Math.round(bp.failure.advance*0.04);
+  assert.equal(resolveBuildFailure(S,land.id,'court').ok,true);
+  assert.equal(cash0-S.money.cash,fee,'court fee charged');
+  assert.ok(bp.court.monthsLeft>=3&&bp.court.monthsLeft<=6,'court 3-6 months');
+  const {renderRealEstateTabHtml}=await import('../src/ui/views.js');const html=renderRealEstateTabHtml(S,{reSub:'lands',propMarket:'local'}); assert.match(html,/Mobilisation stage/); assert.match(html,/Court case running/);
+  const seen=html+' '+JSON.stringify(S.journal)+' '+Object.values(BUILD_ROUTES).join(' ');
+  assert.deepEqual(BUILD_STAGES.map(x=>x.label),['Mobilisation','Structure','Envelope','Finish']);for(const w of ['stopped','late','bad_structure']) assert.ok(BUILD_FAILURES[w].routes.every(r=>BUILD_ROUTES[r]),w+' routes named');
+  console.log('plot spec staged build ok');
+}

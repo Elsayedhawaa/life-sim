@@ -272,7 +272,7 @@ import {
   installPropertyUpgrade,
   toggleHouseholdStaff,
   purchaseLandPlot,
-  startCustomConstructionOnLand,
+  startCustomConstructionOnLand, resolveBuildFailure,
   respecLandBuild,
   obtainOrRenewDrivingLicence,
   buyShowroomCar,
@@ -2563,6 +2563,7 @@ if (typeof document !== 'undefined') {
       renderApp();
       return;
     }
+    if (action === 'build-route') { handleActionResult(resolveBuildFailure(S, btn.dataset.lid, btn.dataset.route)); return; }
     if (action === 'land-spec-cancel') { uiState.landSpec = null; renderApp(); return; }
     if (action === 'land-spec-confirm') {
       const ls = uiState.landSpec; if (!ls) return;

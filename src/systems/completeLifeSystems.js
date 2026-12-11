@@ -1,7 +1,7 @@
 import { egyptHouseholdFor } from '../data/economy.js';
 import { SCHOLARSHIPS, scholarshipName } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
-import { specQuote, repriceInProgress, CONTRACTORS, zoningRefusal, specType } from './landSpec.js';
+import { specQuote, repriceInProgress, CONTRACTORS, zoningRefusal, specType, stagePayments, stageMonths, CONTRACTOR_RISK, BUILD_FAILURES } from './landSpec.js';
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { creditScore } from './familyName.js';
@@ -829,6 +829,22 @@ export function landBuildQuote(S, landId, spec) {
   q.zoning = landZoning(land); q.zoningRefusal = land.buildProject ? null : zoningRefusal(q.type.id, q.zoning);
   return q;
 }
+
+export function buildStagesFor(total, months){const pays=stagePayments(total),mos=stageMonths(months);return pays.map((st,i)=>({...st,months:mos[i],monthsLeft:mos[i],paid:i===0,state:i===0?'active':'pending'}));}
+function payBuildStage(S,land,bp,stage){if(stage.paid)return{ok:false,msg:'Stage already paid.'};if(S.money.cash<stage.amount&&S.money.savings>0){const pull=Math.min(S.money.savings,stage.amount-S.money.cash);moveBalance(S,'savings',-pull,'Savings transfer for construction stage','bank');walletMove(S,pull,'Savings transfer for construction stage','bank');}if(S.money.cash<stage.amount)return{ok:false,msg:'Not enough cash for the '+stage.label+' stage.'};walletMove(S,-stage.amount,`Build stage: ${stage.label} at ${land.name}`,'housing');stage.paid=true;bp.remainingDrawPlayer=Math.max(0,(bp.remainingDrawPlayer||0)-stage.amount);recordJournal(S,`Build stage ${stage.label} paid at ${land.name}: ${formatMoney(stage.amount,S.country)}.`,'housing');return{ok:true};}
+function rollBuildFailure(S,land,bp,stage){const risk=CONTRACTOR_RISK[bp.spec?.contractorId]||CONTRACTOR_RISK.standard;let kind=null;if(rand(S)<risk.stop)kind='stopped';else if(stage.id==='structure'&&rand(S)<risk.badStructure)kind='bad_structure';else if(rand(S)<risk.late)kind='late';if(!kind)return null;bp.failure={kind,stageId:stage.id,advance:stage.amount,lateMonths:kind==='late'?1+Math.floor(rand(S)*3):0};recordJournal(S,`Build failure at ${land.name}: ${BUILD_FAILURES[kind].label} during ${stage.label}.`,'housing');return bp.failure;}
+export function forceBuildFailure(S,landId,kind){const land=S.housing.lands.find(l=>l.id===landId),bp=land?.buildProject;if(!bp||!BUILD_FAILURES[kind])return{ok:false};const stage=bp.stages[bp.stageIndex];bp.failure={kind,stageId:stage.id,advance:stage.amount,lateMonths:kind==='late'?2:0};recordJournal(S,`Build failure at ${land.name}: ${BUILD_FAILURES[kind].label} during ${stage.label}.`,'housing');return{ok:true};}
+export function resolveBuildFailure(S,landId,route){ensureExtendedState(S);const land=S.housing.lands.find(l=>l.id===landId),bp=land?.buildProject,f=bp?.failure;if(!f)return{ok:false,msg:'No build failure to resolve.'};if(!BUILD_FAILURES[f.kind].routes.includes(route))return{ok:false,msg:'That route does not resolve this failure.'};const stage=bp.stages[bp.stageIndex];const charge=(amount,label)=>{if(S.money.cash<amount)return false;walletMove(S,-amount,label,'housing');return true;};
+ if(route==='replace'){const amt=bp.stages[0].amount;if(!charge(amt,`Replacement contractor mobilisation at ${land.name}`))return{ok:false,msg:'Not enough cash.'};bp.monthsLeft+=stage.months;stage.monthsLeft=stage.months;}
+ else if(route==='top_up'){const amt=Math.round(f.advance*0.25);if(!charge(amt,`Contractor top-up at ${land.name}`))return{ok:false,msg:'Not enough cash.'};if(rand(S)<0.25){recordJournal(S,`The contractor took the top-up at ${land.name} and stopped again.`,'housing');return{ok:true,msg:'He took the money and stopped again.'};}}
+ else if(route==='wait'){bp.monthsLeft+=1;stage.monthsLeft+=1;}
+ else if(route==='court'){const fee=Math.round(f.advance*0.04);if(!charge(fee,`Lawyer fee: contractor case at ${land.name}`))return{ok:false,msg:'Not enough cash for the lawyer.'};bp.court={monthsLeft:3+Math.floor(rand(S)*4),advance:f.advance,fee,tier:bp.spec?.contractorId||'standard'};recordJournal(S,`Court case opened over the contractor at ${land.name}: lawyer fee ${formatMoney(fee,S.country)}, ${bp.court.monthsLeft} months (modelled).`,'housing');}
+ else if(route==='accept_delay'){bp.monthsLeft+=f.lateMonths;stage.monthsLeft+=f.lateMonths;}
+ else if(route==='penalty'){const rec=Math.round(stage.amount*0.03);walletMove(S,rec,`Penalty clause recovery at ${land.name}`,'housing');bp.monthsLeft+=1;stage.monthsLeft+=1;}
+ else if(route==='extra_crews'){const amt=Math.round(stage.amount*0.08);if(!charge(amt,`Extra crews at ${land.name}`))return{ok:false,msg:'Not enough cash.'};bp.monthsLeft=Math.max(1,bp.monthsLeft+Math.max(0,f.lateMonths-1));stage.monthsLeft+=Math.max(0,f.lateMonths-1);}
+ else if(route==='redo'){if(!charge(stage.amount,`Redo structure stage at ${land.name}`))return{ok:false,msg:'Not enough cash.'};bp.monthsLeft+=stage.months;stage.monthsLeft=stage.months;}
+ else if(route==='accept_defect'){bp.defectAccepted=true;bp.qualityMult=(bp.qualityMult||1)*0.92;}
+ bp.failure=null;recordJournal(S,`Build route taken at ${land.name}: ${route}.`,'housing');return{ok:true};}
 export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   ensureExtendedState(S);
   const land = S.housing.lands.find(l => l.id === ownedLandId);
@@ -844,8 +860,9 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
     typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec,
     builtArea: q.builtArea, monthsLeft: q.months, totalMonths: q.months, monthlyDrawPlayer: q.monthly,
     totalCostPlayer: q.total, remainingDrawPlayer: q.total - q.upfront,
-    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 8
+    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 8, stages: buildStagesFor(q.total,q.months), stageIndex: 0, failure: null, court: null, defectAccepted: false, qualityMult: 1
   };
+  recordJournal(S, `Build stage Mobilisation paid at ${land.name}: ${formatMoney(q.upfront, S.country)}.`,'housing');
   recordJournal(S, `Tower cranes and excavation started on ${land.name}: building a ${q.builtArea} m² ${q.type.label} (${q.months} months).`, 'milestone');
   return { ok: true, msg: `Construction started (${q.months} months)!`, quote: q };
 }
@@ -3272,7 +3289,21 @@ export function tickMegaSystemsMonthly(S) {
   for (const land of [...S.housing.lands]) {
     const bp = land.buildProject;
     if (!bp) continue;
-    const draw=Math.min(bp.monthlyDrawPlayer,bp.remainingDrawPlayer??bp.monthlyDrawPlayer*bp.monthsLeft);
+    if (bp.stages) {
+      if (bp.court) { bp.court.monthsLeft-=1; if(bp.court.monthsLeft<=0){const risk=CONTRACTOR_RISK[bp.court.tier]||CONTRACTOR_RISK.standard;const won=rand(S)<risk.courtWin;const rec=won?Math.round(bp.court.advance/2):0;if(rec)walletMove(S,rec,`Court recovery: contractor case at ${land.name}`,'housing');recordJournal(S,`Court case decided at ${land.name}: ${won?'won':'lost'}, recovered ${formatMoney(rec,S.country)}.`,'housing');bp.court=null;} continue; }
+      if (bp.failure) { bp.failure.ageMonths=(bp.failure.ageMonths||0)+1; if(bp.failure.kind==='late'&&bp.failure.ageMonths>1) resolveBuildFailure(S,land.id,'accept_delay'); continue; }
+      const stage=bp.stages[bp.stageIndex];
+      stage.monthsLeft-=1; bp.monthsLeft-=1;
+      bp.progressPct=Math.min(100,Math.round(((bp.totalMonths-bp.monthsLeft)/Math.max(1,bp.totalMonths))*100));
+      if(stage.monthsLeft>0) continue;
+      stage.state='done';
+      if(bp.stageIndex>=bp.stages.length-1){ bp.monthsLeft=0; }
+      else { bp.stageIndex+=1; const next=bp.stages[bp.stageIndex]; next.state='active'; const paidStage=payBuildStage(S,land,bp,next); if(!paidStage.ok){bp.stageIndex-=1;stage.state='active';stage.monthsLeft=1;bp.monthsLeft+=1;continue;} rollBuildFailure(S,land,bp,next); continue; }
+      if(!(bp.monthsLeft<=0&&bp.remainingDrawPlayer<=0)) continue;
+      var draw=0;
+    } else {
+    var draw=Math.min(bp.monthlyDrawPlayer,bp.remainingDrawPlayer??bp.monthlyDrawPlayer*bp.monthsLeft);
+    }
     if (S.money.cash < draw && S.money.savings > 0) {
       const pull = Math.min(S.money.savings, draw - S.money.cash);
       moveBalance(S, 'savings', -pull, 'Savings transfer for construction draw', 'bank');
@@ -3280,14 +3311,13 @@ export function tickMegaSystemsMonthly(S) {
     }
     if (S.money.cash >= draw) {
       walletMove(S, -draw, `Construction draw: ${bp.label}`, 'housing');
-      bp.remainingDrawPlayer=Math.max(0,(bp.remainingDrawPlayer??bp.monthlyDrawPlayer*bp.monthsLeft)-draw);
-      bp.monthsLeft -= 1;
+      if(!bp.stages){bp.remainingDrawPlayer=Math.max(0,(bp.remainingDrawPlayer??bp.monthlyDrawPlayer*bp.monthsLeft)-draw);bp.monthsLeft -= 1;}
       bp.progressPct = Math.min(100, Math.round(((bp.totalMonths - bp.monthsLeft) / bp.totalMonths) * 100));
       if (bp.monthsLeft <= 0 && bp.remainingDrawPlayer<=0) {
         /* Construction Completed -> Converts into high-equity finished Property! */
         /* v531: the development equity is the old 28% scaled by the contractor's quality, and the cost already carries the finish, the floors and the coverage */
         const sp = bp.spec || null;
-        const qual = sp ? (CONTRACTORS.find(c => c.id === sp.contractorId) || { quality: 1 }).quality : 1;
+        const qual = (sp ? (CONTRACTORS.find(c => c.id === sp.contractorId) || { quality: 1 }).quality : 1) * (bp.qualityMult||1);
         const fin = FINISHING_TIERS.find(f => f.id === bp.finishId) || { rentMult: 1, canLive: true };
         const footprintBuilt = sp ? specQuote(sp, land.areaM2, specRates(S, land, sp)).footprintM2 : Math.round(land.areaM2 * .65);
         const finishedNativeVal = Math.round((landNativeValueNow(S, land) + bp.totalInvestedNative) * (1 + 0.28 * qual));
@@ -3313,7 +3343,7 @@ export function tickMegaSystemsMonthly(S) {
           purchaseYear: S.year, purchaseMonth: S.month, boughtYear: S.year, boughtMonth: S.month, valueYear: S.year,
           valueInPlayerMoney: Math.round(convertCurrency(finishedNativeVal, land.country, S.country, S.year)),
           nativeMonthlyRent: 0, canLive: !!fin.canLive && specType(bp.typeId).livable !== false, monthlyServiceNative: sp ? specQuote(sp, land.areaM2, specRates(S, land, sp)).serviceMonthlyNative : 0,
-          buildingStaff: sp ? (()=>{const q=specQuote(sp, land.areaM2, specRates(S, land, sp));const out=[];if(q.guardWageNative)out.push({roleKey:'security',name:'Gate Guard (Bawab)',monthlyCostNative:q.guardWageNative});if(q.doormanWageNative)out.push({roleKey:'security',name:'Doorman (Bawab)',monthlyCostNative:q.doormanWageNative});return out;})() : [],
+          contractorQuality: qual, defectAccepted: !!bp.defectAccepted, buildingStaff: sp ? (()=>{const q=specQuote(sp, land.areaM2, specRates(S, land, sp));const out=[];if(q.guardWageNative)out.push({roleKey:'security',name:'Gate Guard (Bawab)',monthlyCostNative:q.guardWageNative});if(q.doormanWageNative)out.push({roleKey:'security',name:'Doorman (Bawab)',monthlyCostNative:q.doormanWageNative});return out;})() : [],
           specRentMult: sp ? (specQuote(sp, land.areaM2, specRates(S, land, sp)).rentMult / Math.max(0.0001, fin.rentMult || 1)) : 1, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
           rentedOut: land.country !== S.country,
           nativeInstallmentRemaining: 0,

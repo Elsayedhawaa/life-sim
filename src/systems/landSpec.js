@@ -39,6 +39,13 @@ export const CONTRACTORS=[
  {id:'standard',label:'Standard contractor',cost:1.0,time:1.0,quality:1.0},
  {id:'premium',label:'Premium contractor',cost:1.12,time:0.8,quality:1.06}];
 export const MOBILISATION=0.35;
+export const BUILD_STAGES=[{id:'mobilisation',label:'Mobilisation',share:0.35},{id:'structure',label:'Structure',share:0.30},{id:'envelope',label:'Envelope',share:0.20},{id:'finish',label:'Finish',share:0.15}];
+export function stagePayments(total){let left=Math.round(total);return BUILD_STAGES.map((st,i)=>{const amount=i===BUILD_STAGES.length-1?left:Math.round(total*st.share);left-=amount;return{...st,amount};});}
+export function stageMonths(total){const m=Math.max(4,Math.round(total)||4);let left=m;return BUILD_STAGES.map((st,i)=>{const months=i===BUILD_STAGES.length-1?left:Math.max(1,Math.round(m*st.share));left-=months;return months;});}
+/* Modelled contractor failure chances per stage, and court win chances. */
+export const CONTRACTOR_RISK={budget:{stop:0.06,late:0.20,badStructure:0.08,courtWin:0.30},standard:{stop:0.015,late:0.08,badStructure:0.02,courtWin:0.55},premium:{stop:0.003,late:0.02,badStructure:0.005,courtWin:0.70}};
+export const BUILD_FAILURES={stopped:{label:'Contractor stopped',routes:['replace','top_up','wait','court']},late:{label:'Stage running late',routes:['accept_delay','penalty','extra_crews']},bad_structure:{label:'Structure built wrong',routes:['redo','accept_defect']}};
+export const BUILD_ROUTES={replace:'Replace the contractor',top_up:'Top him up to return',wait:'Wait a month',court:'Go to court',accept_delay:'Accept the delay',penalty:'Enforce the penalty clause',extra_crews:'Pay extra crews',redo:'Demolish and redo',accept_defect:'Accept the defect'};
 export const LIFT_CAPACITIES=[4,6,8,10,13],LIFT_SPEEDS=[0.63,1.0,1.6];
 export const LIFT_MAKES=[
  {id:'local',label:'Local assembler',mult:0.75,breakdown:1.8,from:1960},{id:'otis',label:'Otis',mult:1.2,breakdown:0.7,from:1955},
