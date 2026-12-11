@@ -13,6 +13,7 @@
    a figure or a control, never a paragraph; money with separators and no decimals; a label that is true of the state it
    names; one word means one thing; nothing that explains the model to the player. */
 import { convertCurrency } from '../data/economy.js';
+import { placeContextHtml } from './placeContext.js';
 import { businessLastMonthNet } from '../systems/moneyTruth.js';
 import { businessRunway } from '../systems/businessGrowth.js';
 import { listBranches, branchTypeLabel } from '../systems/businessBranches.js';
@@ -423,6 +424,7 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
       <h2>${esc(businessLineLabel(biz))}</h2>
       <p class="bd-meta">${esc(meta)}</p>
     </div>
+    ${placeContextHtml(S, { kind: 'business', district: place, city: biz.city || '', country, who: [(() => { const m = rosterManager(biz); return m ? `Run by ${m.name}` : (biz.manager?.name ? `Run by ${biz.manager.name}` : (managed ? 'Run by you' : '')); })(), (biz.staff || []).length ? `${(biz.staff || []).length} on the roster` : 'Nobody on the roster'], cues: [biz.dead ? 'Closed' : '', (() => { const r = regularsFor(S, biz); return r.length ? `${r.length} regular${r.length === 1 ? '' : 's'} the street knows` : ''; })()] })}
     <div class="bd-hero ${hasPL ? (net.net < 0 ? 'is-bad' : 'is-good') : ''}">
       <div><span>${esc(heroLabel)}</span><strong>${hasPL ? signed(S, net.net, net.book || biz.country || S.country) : '—'}</strong></div>
       <em>${esc(leftNote)}</em>

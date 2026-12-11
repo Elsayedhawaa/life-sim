@@ -248,3 +248,7 @@ school-intake-gate.test.js
 school-waiting-list.test.js
 fixed-cards-batch4-age-gates.test.js
 modelled-fee-labels.test.js
+modelled-typed-price-labels.test.js
+fixed-cards-batch5-player-gates.test.js
+places-not-menus.test.js
+places-work-estate-consular.test.js

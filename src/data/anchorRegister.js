@@ -199,6 +199,28 @@ function buildRegister() {
   for (const [table, countries, basis] of gaps) {
     out.push(entry(`country-gap:${table}`, 'unsure', countries, basis));
   }
+  /* Typed-dollar player prices (item 7, second slice): prices set by
+     convertCurrency(<typed USD>, 'usa', ...) with no source string behind
+     them. Registering them here so they stop hiding; the cards that quote
+     the education/tailor/Gulf figures now say modelled/published beside
+     the price. No figure moves in this slice. The 500,000 EGP in
+     progressEngine is a milestone threshold, not a price, and stays out. */
+  const typedPrices = [
+    ['typed-price:passport-visa-permit-fees', 'invented', 'USD 145 passport renewal; 250 permit/renewal; 950 visa; 1,000 citizenship; 1,250 admin; 1,400 work-visa fee', 'typed dollar figures in visaMigrationEngine converted to local money; no government fee schedule on the record for any of the 18 countries'],
+    ['typed-price:migration-lawyer-relocation', 'invented', 'USD 2,500 lawyer; 3,500 relocation reserve', 'typed dollar figures in visaMigrationEngine; no source in code'],
+    ['typed-price:flights-and-trips', 'invented', 'USD 110 one-way; 450/480/620/650 flights; 1,450 trip; 60/day fallback', 'typed dollar figures in visaMigrationEngine, soulEngine, healthDirectorEngine and the Gulf grace-period card; no airline or route fare on the record'],
+    ['typed-price:car-monthly-upkeep', 'invented', 'USD 75 + 0.3% of price per month', 'completeLifeSystems car upkeep formula; no source in code'],
+    ['typed-price:education-fees', 'invented', 'USD 2,400/9,000 school year; 6,000 course year; 6,200 master; 8,500 doctorate; 185 association', 'typed dollar figures in educationFunding and views; school/course already labelled modelled on the children card (first slice), association/postgrad card labelled in this slice'],
+    ['typed-price:tailor-fitting', 'invented', 'USD 180', 'typed dollar figure in views/completeLifeSystems appearance; labelled modelled on the appearance card in this slice'],
+    ['typed-price:uae-golden-fee', 'invented', 'USD 1,250', 'UAE Golden Visa application fee in premiumResidencyQuote; the published Dubai Land Department total is a different figure, so replacing this one is a figure change for a ruling, not a label'],
+  ];
+  for (const [id, label, value, basis] of typedPrices) out.push(entry(id, label, value, basis));
+  out.push(entry('saudi-premium-residency-fees', 'sourced', 'SAR 800,000 permanent; SAR 100,000 annual',
+    'Saudi Premium Residency (Iqama Mumayyaza) product fees, era-scaled from the 2019 programme figures in code',
+    'Saudi Premium Residency Center (pr.gov.sa), product fees read 11 December 2026'));
+  out.push(entry('uae-golden-capital', 'sourced', 'AED 2,000,000',
+    'UAE Golden Visa investor capital threshold (deposit, company or property), era-scaled in code',
+    'UAE Federal Authority for Identity, Citizenship, Customs and Port Security (ICP), Golden Residency Guide, read 11 December 2026'));
   return out;
 }
 
