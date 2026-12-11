@@ -310,3 +310,48 @@ console.log('plot spec refused render ok');
   assert.deepEqual(BUILD_STAGES.map(x=>x.label),['Mobilisation','Structure','Envelope','Finish']);for(const w of ['stopped','late','bad_structure']) assert.ok(BUILD_FAILURES[w].routes.every(r=>BUILD_ROUTES[r]),w+' routes named');
   console.log('plot spec staged build ok');
 }
+
+// Job B: plot history, old-law tenant, permit, shared municipal fine.
+{
+  const { resolvePlotHistory, applyBuildingPermit, rollMunicipalFine, plotHistoryQuote, tickMegaSystemsMonthly } = await import('../src/systems/completeLifeSystems.js');
+  const { specQuote: sq } = await import('../src/systems/landSpec.js');
+  // old save, no history: quote identical to specQuote, builds as before
+  const plain=lifeWith('residential'); plain.S.year=1998;
+  assert.equal(plain.land.plotHistory,undefined);
+  const spec={typeId:'detached_villa',fresh:true,catalogueYear:1998,floors:2,coverage:40,finishId:'standard',contractorId:'standard'};
+  assert.equal(landBuildQuote(plain.S,plain.land.id,spec).total, sq(spec,plain.land.areaM2,{perM2:eraBuildCostPerM2('egy',1998),convert:n=>n,year:1998,district:plain.land.city}).total,'old-save quote identical');
+  // old-district plot carries history
+  const S=createNewLifeState({seed:7,country:'egy',birthYear:1963,gender:'m'});ensureExtendedState(S);
+  S.country='egy';S.homeCountry='egy';S.year=1998;S.month=4;S.pacing='monthly';S.player.age=35;S.money.cash=9e11;S.housing.lands=[];S.housing.properties=[];
+  const plot=LAND_PLOTS.find(l=>l.id==='land_zamalek')||LAND_PLOTS.find(l=>/zamalek/i.test(l.name));
+  assert.equal(purchaseLandPlot(S,plot.id).ok,true);
+  const land=S.housing.lands[0]; assert.ok(land.plotHistory?.oldBuilding,'old building on plot');
+  if(!land.plotHistory.tenant) land.plotHistory.tenant={frozenRentMonthlyNative:20,sinceYear:1975,resolved:null};
+  const hspec={...spec,coverage:25};
+  const hq=plotHistoryQuote(S,land,hspec);
+  assert.ok(hq.demolition.salvagePlayer>0&&hq.demolition.netPlayer<hq.demolition.costPlayer,'salvage offsets demolition');
+  assert.ok(hq.permit.months>=3&&hq.permit.months<=9&&hq.permit.fee>0,'permit 3-9 months with fee');
+  assert.equal(startCustomConstructionOnLand(S,land.id,spec).ok,false,'tenant blocks breaking ground');
+  assert.equal(resolvePlotHistory(S,land.id,'demolish').ok,false,'tenant blocks demolition');
+  const cash0=S.money.cash; assert.equal(resolvePlotHistory(S,land.id,'buy_out').ok,true);
+  assert.ok(S.money.cash<cash0,'buy-out costs money');
+  assert.equal(resolvePlotHistory(S,land.id,'demolish').ok,true);
+  assert.ok(land.clearingMonths>=1,'clearing takes months');
+  // permit refusal uses the same spec check
+  const bad=applyBuildingPermit(S,land.id,{typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:6,coverage:60});
+  assert.equal(bad.ok,false); assert.equal(land.permit.state,'refused');
+  const applied=applyBuildingPermit(S,land.id,hspec,'facilitate');
+  assert.equal(applied.ok,true,applied.msg); assert.ok(land.permit.monthsLeft<hq.permit.months,'facilitation cuts months');
+  let months=0; while(land.permit.state==='pending'||land.clearingMonths>0){tickMegaSystemsMonthly(S);months++;assert.ok(months<24);}
+  assert.equal(land.permit.state,'granted');
+  const started=startCustomConstructionOnLand(S,land.id,hspec); assert.equal(started.ok,true,started.msg);
+  // shared fine: unpermitted build and unpermitted roof room, same mechanism
+  const fine1=rollMunicipalFine(S,{label:'test plot',basePlayer:100000,risk:0.10,force:true});
+  const fine2=rollMunicipalFine(S,{label:'test roof room',basePlayer:100000,risk:0.08,force:true});
+  assert.equal(fine1,fine2); assert.ok(fine1>0);
+  assert.ok(JSON.stringify(S.journal).includes('Municipal fine'));
+  const {renderRealEstateTabHtml}=await import('../src/ui/views.js');
+  const html=renderRealEstateTabHtml(S,{reSub:'lands',propMarket:'local'});
+  assert.match(html,/Old building|Permit: granted/);
+  console.log('plot spec job b ok');
+}

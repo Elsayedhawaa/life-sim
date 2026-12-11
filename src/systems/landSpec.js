@@ -495,6 +495,13 @@ export function specQuote(spec,plotM2,rates){
     resortAnnualChargeNative:t.resortCharge?Math.round(perM2Base*builtArea*0.01):0,
     totalLine:`${builtArea} m² in ${unitWords} on ${plotM2} m² of land, ${gardenM2} m² garden (${geo.usableGardenM2} m² usable), ratio ${far.toFixed(1)}, ${spaces} parking, service ${Math.round(convert(serviceMonthlyNative))}/month each${s.shops?`, ${s.shops} shops ${s.shopTenure==='rent'?Math.round(convert(shopRentMonthlyNative))+'/month rent':Math.round(convert(shopSaleProceedsNative))+' sold'}`:''}, ${standing.label} district (modelled), ${months} months`};
 }
+/* Job B, modelled: plot history, old-law tenant, building permit, municipal fine.
+   One fine mechanism serves building without a permit and an unpermitted roof room. */
+export const TENANT_ROUTES={buy_out:'Buy the tenant out',offer_flat:'Offer a flat in the new building',court:'Court eviction',wait:'Leave the tenant in place'};
+export const PERMIT_MODEL={minMonths:3,maxMonths:9,feeRatio:0.01,facilitationRatio:0.02,facilitationMonthsCut:2};
+export const FINE_MODEL={unpermittedBuildRisk:0.10,fineRatio:0.05};
+export function permitQuoteFor(spec,total){const months=Math.min(PERMIT_MODEL.maxMonths,Math.max(PERMIT_MODEL.minMonths,2+(spec?.floors||2)));return{months,fee:Math.round((total||0)*PERMIT_MODEL.feeRatio),facilitationFee:Math.round((total||0)*PERMIT_MODEL.facilitationRatio),facilitationMonths:Math.max(1,months-PERMIT_MODEL.facilitationMonthsCut)};}
+export function demolitionQuoteFor(oldBuilding,perM2){const area=(oldBuilding?.areaM2||0)*(oldBuilding?.floors||1);const cost=Math.round(perM2*area*0.08),salvage=Math.round(perM2*area*0.03);return{areaM2:area,cost,salvage,net:cost-salvage,months:area>600?3:area>300?2:1};}
 export const LOCK_PROGRESS_PCT=25;
 export function lockedFields(p){return Number(p)>LOCK_PROGRESS_PCT?['floors','coverage']:[];}
 export function repriceInProgress(oldQuote,newSpecInput,plotM2,rates,progressPct,paidSoFar){
