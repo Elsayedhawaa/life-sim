@@ -245,3 +245,4 @@ rival-contested-share.test.js
 household-initiative.test.js
 school-calendar.test.js
 school-intake-gate.test.js
+adult-child-introduction-choice.test.js

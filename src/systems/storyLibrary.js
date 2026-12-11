@@ -9,13 +9,169 @@ import{buildWaterDamageScene}from'./homeWaterDamage.js';
    Egypt / Gulf / Europe / North America legal, workplace & family realities.
    ========================================================================== */
 
-import { chance, clamp, pick, randInt } from '../core/rng.js';
+import { chance, clamp, pick, randInt, hashSeed } from '../core/rng.js';
 import { recordJournal, noteRepair, ambitionProgress, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, LIFE_AMBITIONS } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
 import { rememberDeed, introduceNpcPartner, npcPartnerRecordOf, firstGrandchildOf, recordFirstGrandchild } from './soulEngine.js';
 import { getAutoInsuranceTier } from './economyEngine.js';
 import { goalIsComplete } from './goalFacts.js';
+
+/* Which adult child brings a partner home next is a choice among every
+   eligible child, not whichever child happens to sit first in childIds.
+   Before this, the first eligible child always won, and because a first
+   introduction used one shared scene key, answering it blocked every
+   sibling's first introduction for the rest of the life.
+
+   The draw is weighted by the record, and only by the record:
+   - age, on a curve peaking in the early thirties (a 23-year-old and a
+     55-year-old can both introduce someone; neither is as likely to be
+     asking for a marriage blessing as a child of 32);
+   - readiness: a job that is not "Seeking Work" or still studying, a
+     degree, a home of their own, savings covering some months of income;
+   - traits: warmth, traditionalism and reliability pull toward bringing
+     a partner home to ask; pride and career-first ambition pull away;
+   - waiting: years since they turned 23 with no introduction yet, or
+     years since the last couple ended / was introduced after a breakup.
+   A repeat introduction (a second or third partner for the same child)
+   is weighted down, more so while a sibling still awaits a first.
+
+   Family repetition is capped two ways, neither of which can block a
+   first introduction: at most one new introduction in a calendar year
+   across all the children, and at most two repeat introductions in the
+   whole family over the life (a child past that can still marry through
+   the yearly autonomy pass; the scene simply stops repeating). The
+   per-child cap of three introductions stands as before.
+
+   A child whose partner is already on the record at stage 'introduced'
+   is not part of the draw at all: that scene is pending or being
+   restored, and it must rebuild with the same child and partner, so the
+   earliest such child is returned outright and the caps do not apply to
+   an introduction that has already happened.
+
+   The draw itself consumes no RNG. Collecting scenes happens on every
+   scene pick, chosen or not, and restoring a saved scene re-collects
+   with a rewound RNG state, so a rand() here would flip the child
+   between calls and break restore. Instead the draw is a hash of the
+   life's seed, the year and month, and the eligible children with their
+   weights: stable within a month, a fresh draw next month, and the same
+   answer on restore. Pure: reads the record, writes nothing. */
+const FAMILY_REPEAT_INTRODUCTION_CAP = 2;
+
+function introductionCountOf(p) {
+  const history = p.partnerHistory || [];
+  const rec = p.partnerRecord;
+  const unrecordedEnded = rec
+    && ['ended', 'divorced', 'widowed'].includes(rec.stage)
+    && !history.some(h => h.partnerId === rec.partnerId) ? 1 : 0;
+  return history.length + unrecordedEnded;
+}
+function introductionsDoneOf(S, p) {
+  const active = npcPartnerRecordOf(S, p);
+  return introductionCountOf(p) + (active && active.record?.introducedYear != null ? 1 : 0);
+}
+function lastIntroductionYearOf(p) {
+  const years = (p.partnerHistory || []).map(h => h.introducedYear)
+    .concat(p.partnerRecord?.introducedYear)
+    .filter(y => Number.isFinite(y));
+  return years.length ? Math.max(...years) : null;
+}
+
+export function adultChildIntroductionChoice(S) {
+  if (!S || !S.relations || !S.people) return null;
+  const children = (S.relations.childIds || []).map(id => S.people[id]).filter(Boolean);
+  const eligible = [];
+  for (const p of children) {
+    if (!p.alive || p.age < 23 || p.maritalStatus === 'married') continue;
+    if ((p.spouseIds || []).some(id => S.people[id]?.alive)) continue;
+    const info = npcPartnerRecordOf(S, p);
+    if (info) {
+      /* Engaged/married children are past introduction; an introduced
+         partner stays eligible so the pending scene rebuilds as itself. */
+      if (info.stage === 'introduced') eligible.push({ child: p, pending: true, info });
+      continue;
+    }
+    if (introductionCountOf(p) >= 3) continue;
+    const endedYear = p.partnerRecord?.endedYear;
+    if (endedYear != null && S.year <= endedYear) continue;
+    eligible.push({ child: p, pending: false, info: null });
+  }
+  if (!eligible.length) return null;
+
+  const pending = eligible.filter(e => e.pending)
+    .sort((a, b) => ((a.info.record?.introducedYear ?? S.year) - (b.info.record?.introducedYear ?? S.year))
+      || ((a.info.record?.introducedMonth ?? 0) - (b.info.record?.introducedMonth ?? 0)));
+  if (pending.length) {
+    const e = pending[0];
+    return { child: e.child, introCount: introductionCountOf(e.child), pending: true,
+      eligible: eligible.map(x => ({ id: x.child.id, pending: x.pending, introCount: introductionCountOf(x.child) })) };
+  }
+
+  /* One new introduction per calendar year across the family, read from
+     the introduction years already on the children's records. */
+  const familyLastYear = children.reduce((max, p) => {
+    const y = lastIntroductionYearOf(p);
+    return y != null && (max == null || y > max) ? y : max;
+  }, null);
+  if (familyLastYear != null && familyLastYear >= S.year) return null;
+
+  const repeatsDone = children.reduce((n, p) => n + Math.max(0, introductionsDoneOf(S, p) - 1), 0);
+  const hasFirstTimer = eligible.some(e => introductionCountOf(e.child) === 0);
+  const weighted = [];
+  for (const e of eligible) {
+    const p = e.child;
+    const introCount = introductionCountOf(p);
+    if (introCount > 0 && repeatsDone >= FAMILY_REPEAT_INTRODUCTION_CAP) continue;
+    let weight = 6 + 14 * Math.exp(-((p.age - 32) ** 2) / 98);
+    const income = Number(p.career?.monthlyIncomeNative) || 0;
+    const title = p.career?.title || '';
+    if (income > 0 && !/seeking work|student/i.test(title)) weight += 7;
+    if (p.education?.degree) weight += 3;
+    if (p.leftHome) weight += 4;
+    if (income > 0) {
+      const cover = (Number(p.career?.savingsLocal) || 0) / income;
+      if (cover >= 3) weight += 5; else if (cover >= 1) weight += 2.5;
+    }
+    const t = p.traits || {};
+    const traitPull = ((t.warmth ?? 50) - 50) / 10
+      + ((t.traditionalism ?? 50) - 50) / 12
+      + ((t.reliability ?? 50) - 50) / 14
+      - ((t.ambition ?? 50) - 50) / 20
+      - ((t.pride ?? 50) - 50) / 25;
+    weight += Math.max(-6, Math.min(9, traitPull));
+    weight += Math.max(-3, Math.min(3, ((p.rel?.affection ?? 60) - 60) / 15));
+    if (introCount === 0) {
+      weight += Math.min(Math.max(p.age - 23, 0), 10) * 0.8;
+    } else {
+      const endedYear = p.partnerRecord?.endedYear
+        ?? Math.max(...(p.partnerHistory || []).map(h => h.endedYear ?? -Infinity));
+      /* An old save may carry no ended year; that is unknown, not recent,
+         so it gets a neutral wait rather than an invented date. */
+      weight += Number.isFinite(endedYear)
+        ? Math.min(2 + Math.max(S.year - endedYear - 1, 0) * 2.5, 12)
+        : 4;
+      const lastIntro = lastIntroductionYearOf(p);
+      if (lastIntro != null) weight += Math.min(Math.max(S.year - lastIntro, 0), 6) * 0.5;
+      weight *= introCount === 1 ? 0.55 : 0.35;
+      if (hasFirstTimer) weight *= 0.6;
+    }
+    weighted.push({ child: p, introCount, weight: Math.max(2, weight) });
+  }
+  if (!weighted.length) return null;
+
+  const total = weighted.reduce((n, w) => n + w.weight, 0);
+  const drawKey = [S.seed ?? '', S.year, S.month,
+    ...weighted.map(w => `${w.child.id}:${w.weight.toFixed(2)}`)].join('|');
+  let draw = (hashSeed(drawKey) / 4294967296) * total;
+  let chosen = weighted[weighted.length - 1];
+  for (const w of weighted) {
+    if (draw < w.weight) { chosen = w; break; }
+    draw -= w.weight;
+  }
+  return { child: chosen.child, introCount: chosen.introCount, pending: false,
+    weight: chosen.weight,
+    eligible: weighted.map(w => ({ id: w.child.id, pending: false, introCount: w.introCount, weight: w.weight })) };
+}
 
 export function collectExtendedLifeScenes(S, addOnce) {
   ensureExtendedState(S);
@@ -34,28 +190,11 @@ export function collectExtendedLifeScenes(S, addOnce) {
   const youngChild = S.relations.childIds.map(id => S.people[id]).find(p => p && p.alive && p.age <= 5);
   const teenChild = S.relations.childIds.map(id => S.people[id]).find(p => p && p.alive && p.age >= 13 && p.age <= 17);
   const adultChild = S.relations.childIds.map(id => S.people[id]).find(p => p && p.alive && p.age >= 23);
-  /* An introduced partner stays eligible so restoring the saved
-     introduction scene rebuilds it with the same partner; the once-per-
-     life scene count is what stops it being offered again after it was
-     answered. Engaged/married children are past introduction. After a
-     breakup (or divorce, or a partner's death) a new partner can be
-     introduced later — not in the year the last couple ended, and at
-     most three introductions for one child, so it cannot repeat forever. */
-  const unmarriedAdultChild = S.relations.childIds.map(id => S.people[id])
-    .find(p => {
-      if (!p || !p.alive || p.age < 23 || p.maritalStatus === 'married') return false;
-      if ((p.spouseIds || []).some(id => S.people[id]?.alive)) return false;
-      const info = npcPartnerRecordOf(S, p);
-      if (info) return info.stage === 'introduced';
-      const history = p.partnerHistory || [];
-      const unrecordedEnded = p.partnerRecord
-        && ['ended', 'divorced', 'widowed'].includes(p.partnerRecord.stage)
-        && !history.some(h => h.partnerId === p.partnerRecord.partnerId) ? 1 : 0;
-      if (history.length + unrecordedEnded >= 3) return false;
-      const endedYear = p.partnerRecord?.endedYear;
-      if (endedYear != null && S.year <= endedYear) return false;
-      return true;
-    }) || null;
+  /* The child who introduces a partner is chosen among every eligible
+     adult child (see adultChildIntroductionChoice), never simply the
+     first in childIds. */
+  const introductionChoice = adultChildIntroductionChoice(S);
+  const unmarriedAdultChild = introductionChoice?.child || null;
 
   /* ==========================================================================
      1. CHILDHOOD PSYCHOLOGY & FORMATIVE VALUES (Ages 6–12)
@@ -725,17 +864,15 @@ export function collectExtendedLifeScenes(S, addOnce) {
 
   if (unmarriedAdultChild) {
     const adultChild = unmarriedAdultChild;
-    /* First introduction keeps its old key (saved scenes restore by it);
-       a later partner after an ended couple gets a new key, or the
-       once-per-life count would block them forever. History length is
-       stable while a couple is live, so restore rebuilds the same key. */
-    const history = adultChild.partnerHistory || [];
-    const prevRec = adultChild.partnerRecord;
-    const unrecordedEnded = prevRec
-      && ['ended', 'divorced', 'widowed'].includes(prevRec.stage)
-      && !history.some(h => h.partnerId === prevRec.partnerId) ? 1 : 0;
-    const introCount = history.length + unrecordedEnded;
-    const introKey = introCount === 0
+    /* The family's first introduction keeps its old key (saved scenes
+       restore by it). Every other introduction — a sibling's first, or a
+       later partner after an ended couple — gets a key of its own naming
+       the child and which introduction it is, or the once-per-life count
+       on the shared key would block that child forever. The count is
+       stable while a couple is live and the shared key's count only ever
+       rises, so restore rebuilds the same key. */
+    const introCount = introductionChoice.introCount;
+    const introKey = introCount === 0 && !(S.sceneCounts || {}).st_child_wedding_wali
       ? 'st_child_wedding_wali'
       : `st_child_introduces_partner_${adultChild.id}_${introCount + 1}`;
     addOnce(introKey, () => {
@@ -763,7 +900,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
                 + convertCurrency(homeGift, st.country, adultChild.residenceCountry || st.country, st.year);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               rememberDeed(st, adultChild, 'helped_money', `Blessed their relationship with ${partner.firstName} and helped toward their future home.`, { affection: 22, respect: 18, trust: 18 });
-              recordJournal(st, `You gave ${adultChild.fullName} ${formatMoney(homeGift, st.country)} toward a future home with ${partner.firstName}.`, 'milestone');
+              recordJournal(st, `You gave ${adultChild.fullName} ${formatMoney(homeGift, st.country)} toward a future home with ${partner.fullName}.`, 'milestone');
             }
           },
           {
