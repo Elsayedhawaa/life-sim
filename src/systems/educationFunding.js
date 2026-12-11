@@ -166,6 +166,35 @@ export function childSchoolQuote(S,childId,tier='standard'){
  const intake=nextIntake(S),start=intake.year*12+SCHOOL_INTAKE_MONTH;
  return{childId,tier,country,annual,cost:Math.round(convertCurrency(annual,country,S.country,S.year)),from:start,until:start+12,intakeMonth:intake.monthName,intakeYear:intake.year};
 }
+/* THE WAITING LIST (Muse's agenda item 5, second half, relayed 12 Dec 2026). A school place is arranged for the
+   intake, and a parent who decides in January should be able to say so and be told when the place comes up, rather
+   than being refused with a date and nothing to hold on to. Joining the list costs nothing and moves no figure: it
+   records the intake the child is waiting for, and the place is offered when that intake opens. No rank, no invented
+   position in a queue - the record does not hold one, so nothing here pretends to. */
+export function schoolWaitingListFor(S,ch){
+ const w=ch&&ch.schoolWaitingList;if(!w)return null;
+ const now=(Number(S.year)||0)*12+(Number(S.month)||1),at=(Number(w.intakeYear)||0)*12+SCHOOL_INTAKE_MONTH;
+ return{...w,offered:at<=now,monthsUntil:Math.max(0,at-now)};
+}
+export function joinSchoolWaitingList(S,childId,tier='standard'){
+ const q=childSchoolQuote(S,childId,tier);
+ if(!q)return{ok:false,msg:'School places cover living children aged 6 to 17.'};
+ const ch=S.people[childId];
+ if(schoolPlaceOpensNow(S))return{ok:false,msg:'Places are open for this intake, so take the place now rather than joining the list.'};
+ if(ch.schoolEnrollment&&ch.schoolEnrollment.until>S.year*12+S.month)return{ok:false,msg:'This child already has a paid school year running.'};
+ const w=schoolWaitingListFor(S,ch);
+ if(w&&!w.offered&&w.intakeYear===q.intakeYear)return{ok:false,msg:'Already on the waiting list for the '+q.intakeMonth+' '+q.intakeYear+' intake.'};
+ ch.schoolWaitingList={tier,joinedYear:S.year,joinedMonth:S.month,intakeYear:q.intakeYear,intakeMonth:q.intakeMonth};
+ recordJournal(S,ch.firstName+' is on the waiting list for the '+q.intakeMonth+' '+q.intakeYear+' school intake. A place is offered at the intake, not before.','family');
+ return{ok:true,msg:'On the waiting list for the '+q.intakeMonth+' '+q.intakeYear+' intake. The place is offered in '+q.intakeMonth+' and paid then.'};
+}
+export function leaveSchoolWaitingList(S,childId){
+ const ch=S.people[childId];
+ if(!ch||!ch.schoolWaitingList)return{ok:false,msg:'Nobody is on a waiting list for this child.'};
+ delete ch.schoolWaitingList;
+ return{ok:true,msg:'Off the waiting list. Nothing was charged for it.'};
+}
+
 export function enrollChildSchoolYear(S,childId,tier='standard'){
  const q=childSchoolQuote(S,childId,tier);if(!q)return{ok:false,msg:'School years cover living children aged6-17.'};const ch=S.people[childId];
  /* THE INTAKE GATE (Muse's agenda item 5): a school place is arranged for the intake, in the
@@ -177,6 +206,7 @@ export function enrollChildSchoolYear(S,childId,tier='standard'){
  walletMove(S,-q.cost,'Prepaid '+tier+' school year for '+ch.firstName,'education');
  ch.schoolEnrollment={...q,paidLocal:q.cost,paymentCountry:S.country,status:'prepaid',label:tier==='international'?'International school':'Local school'};
  ch.schoolHistory??=[];ch.schoolHistory.push({...ch.schoolEnrollment});
+ delete ch.schoolWaitingList;
  recordJournal(S,'Prepaid 12 months at '+ch.schoolEnrollment.label+' for '+ch.firstName+' from the '+q.intakeMonth+' '+q.intakeYear+' intake. No employer subsidy or automatic renewal.','family');
  return{ok:true,msg:'School year prepaid.'};
 }

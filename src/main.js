@@ -44,7 +44,7 @@ import{answerEmployeeRequest,manageEmployee}from './systems/businessPeople.js';
 import{answerPeopleDecision}from './systems/peopleAutonomy.js';
 import{answerSpouseDecision}from './systems/spouseAutonomy.js';
 import{relationshipAction}from './systems/relationshipProgression.js';
-import{enrollChildCourse,enrollChildSchoolYear}from './systems/educationFunding.js';
+import{enrollChildCourse,enrollChildSchoolYear,joinSchoolWaitingList,leaveSchoolWaitingList}from './systems/educationFunding.js';
 import{requestSupportReview}from './systems/divorceModel.js';
 import {buyRuralCabin} from './systems/economyEngine.js';
 import { buyParentsHomeGift } from './systems/parentHousing.js';
@@ -2142,6 +2142,8 @@ if (typeof document !== 'undefined') {
     if(action==='relationship-step'){handleActionResult(relationshipAction(S,btn.dataset.spouse,btn.dataset.step));return;}
     if(action==='repair-ceiling-water'){handleActionResult(settleWaterDamage(S,btn.dataset.id));return;}
     if(action==='child-school-year'){handleActionResult(enrollChildSchoolYear(S,btn.dataset.cid,btn.dataset.tier));return;}
+    if(action==='child-school-waitlist'){handleActionResult(joinSchoolWaitingList(S,btn.dataset.cid,btn.dataset.tier));return;}
+    if(action==='child-school-waitlist-leave'){handleActionResult(leaveSchoolWaitingList(S,btn.dataset.cid));return;}
     if(action==='child-course'){handleActionResult(enrollChildCourse(S,btn.dataset.cid));return;}
     if(action==='support-review'){handleActionResult(requestSupportReview(S,btn.dataset.id));return;}
     if(action==='buy-rural-cabin'){handleActionResult(buyRuralCabin(S));return;}
