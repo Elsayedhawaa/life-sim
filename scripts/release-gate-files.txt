@@ -219,3 +219,4 @@ footfall-band.test.js
 conversion-reference.test.js
 month-swing-line.test.js
 adult-child-partner-record.test.js
+inheritance-one-parent.test.js

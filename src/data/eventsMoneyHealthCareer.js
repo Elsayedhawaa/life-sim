@@ -2058,10 +2058,12 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_inheritance_small',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'dad'],"minAge": 30},
+    gates: {"minAge": 30},
     build: (S, ctx) => {
-      const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
-      const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
+      /* A distant relative can leave money whatever the player's parents'
+         state; sharing it names only the parents still living. */
+      const livingParents = [ctx.mom, ctx.dad].filter(Boolean);
+      const parentNames = livingParents.map(p => p.firstName).join(' and ');
       const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
       const sibName = ctx.sib ? ctx.sib.firstName : 'your sibling';
       const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
@@ -2101,16 +2103,15 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
                 : `You had no outstanding loans, so the ${formatMoney(A, st.country)} inheritance stayed in cash.`, 'money');
             },
           },
-          {
-            label: `Share it with ${momName} and ${dadName}`,
+          ...(livingParents.length ? [{
+            label: `Share it with ${parentNames}`,
             effect: (st) => {
               walletMove(st, A, 'Inheritance received', 'money');
               walletMove(st, -Math.round(A / 2), 'Shared half the inheritance with parents', 'family');
-              if (ctx.mom) rememberDeed(st, ctx.mom, 'event', `Share it with ${momName} and ${dadName}`, { affection: (+5) });
-              if (ctx.dad) rememberDeed(st, ctx.dad, 'event', `Share it with ${momName} and ${dadName}`, { affection: (+5) });
-              recordJournal(st, `You gave half the inheritance (${formatMoney(Math.round(A / 2), st.country)}) to ${momName} and ${dadName}, keeping the rest in cash.`, 'money');
+              for (const parent of livingParents) rememberDeed(st, parent, 'event', `Share it with ${parentNames}`, { affection: (+5) });
+              recordJournal(st, `You gave half the inheritance (${formatMoney(Math.round(A / 2), st.country)}) to ${parentNames}, keeping the rest in cash.`, 'money');
             },
-          },
+          }] : []),
         ],
       };
     },
