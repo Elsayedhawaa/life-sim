@@ -1688,7 +1688,7 @@ function placesHtml(S, biz, pl) {
         : '';
       /* THE LONG HALF GOES UNDER THE NAME, NOT IN THE FIGURE COLUMN. With the share on the value line the row ran off the
          card at 390 px ("takes 25% of y..." clipped at the edge); row() carries a note under the label, where it wraps. */
-      return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}`, '', share && share.rival && share.rival.name === n.name ? `trades against you${rivalLine}` : '')).join('')}<div class="bd-note">The shops either side of ${esc(biz.name)}. Contested trade is the ${Math.round((1 - Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5)))) * 100)} per cent of your trade that is not already yours - repeat customers come back whatever a rival does, so what two shops on a street fight over is the rest, and the row says how much of it the shop opposite takes.</div>`;
+      return `${sectionHead('The block')}${block.map(n => row(n.name, `${num(n.years)} ${n.years === 1 ? 'year' : 'years'}`, '', share && share.rival && share.rival.name === n.name ? `trades against you${rivalLine}` : '')).join('')}<div class="bd-note">The shops either side of ${esc(biz.name)}. Your regulars below are the ${Math.round(Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5))) * 100)} per cent of your trade that comes back; the other ${Math.round((1 - Math.max(0, Math.min(1, Number(biz.repeatRate ?? 0.5)))) * 100)} per cent is contested trade, which is what two shops on a street fight over, and the row above says how much of it the shop opposite takes.</div>`;
     })()}
     ${(() => {
       /* THE REGULARS (item 1, slice three, parent approved 11 Dec 2026): the repeat rate as the people behind it.
