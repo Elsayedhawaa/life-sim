@@ -1650,6 +1650,21 @@ export function launchOpeningRoster(S, typeId, opts = {}) {
     for (let i = out.roles.length - 1; i >= 0; i--) { if (counts[out.roles[i]] > 1 || !itemRoles.includes(out.roles[i])) { drop = i; break; } }
     if (drop >= 0) { const roles = out.roles.filter((_, i) => i !== drop); out = { ...out, roles, heads: roles.length }; }
   }
+  /* v9xx - THE MANAGER IS ONE OF THE ROTA'S HEADS, NOT ONE ON TOP OF IT. The drop above makes room for the manager inside the
+     COVERAGE heads, and coverage is not the headcount the trade's money was priced from: a bookshop's reference month is the
+     filed book trade's turnover per head for shops of UP TO THREE PEOPLE (ventureCatalog.TRADE_TURNOVER_PER_HEAD_V840, 194,935
+     a head against REFERENCE_ROTA 3), while the coverage formula at 45 m2 asks for four. So a manager-run bookshop hired three
+     hands and paid a manager beside them: four paid heads on a month priced for three, and its personnel line read 29.8 per
+     cent of takings against the 19.0 the filing publishes for the class. The manager takes one of the rota's places, so total
+     paid heads are the trade's reference rota and the payroll answers the same headcount the takings do.
+     LAUNCH ONLY (managerInRota): a shop already on the books keeps the crew it hired and the capacity it was priced at. */
+  if (out && Array.isArray(out.roles) && out.roles.length && opts.managerInRota === true && String(opts.runBy || '') === 'manager') {
+    const rota = referenceRotaFor(typeId, Number(opts.areaM2) > 0 ? Number(opts.areaM2) : REFERENCE_ROTA_AREA);
+    if (rota > 0 && out.roles.length + 1 > rota) {
+      const roles = out.roles.slice(0, Math.max(1, rota - 1));
+      out = { ...out, roles, heads: roles.length };
+    }
+  }
   /* Margin rules: retail_shop is a footfall trade now, so its roster body returns before the shop-payroll branch;
      attach the record here so card and press pay the same shop wage (India's micro roster hires nobody). */
   if (out) { const shop = shopPayrollV780(typeId, opts.country || S.country, opts.monthlyRev); if (shop && !out.shop) out = { ...out, shop }; }

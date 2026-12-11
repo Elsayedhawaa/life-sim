@@ -182,9 +182,11 @@ export function anchorCeilingRatio(country) { return (ANCHOR_CEILING[country] ||
    to them hired a law firm eight heads instead of nine and a gym four instead of nine, and moved both margins. RULING (parent,
    4 Dec 2026): one rule for every trade, market side against service side, with each trade's own basis. So the anchor and the
    reference rota apply to the trades whose demand is people walking past, and no other. */
-/* v9xx - THE BOOKSHOP HAS A DOOR TOO, AND NOW IT HAS A FILED MONTH TO PRICE IT OFF. It was the one trade in the catalogue
-   whose reference was empty, so its street could not be priced at all and it kept whatever level it opened with. Parent
-   ruling, 10 Dec 2026: source the bookshop's reference month and give it REFERENCE_ROTA 4, no cost changes in the same commit. */
+/* v9xx - THE BOOKSHOP HAS A DOOR TOO, AND A FILED MONTH TO PRICE IT OFF. It was the one trade in the catalogue whose reference
+   was empty, so its street could not be priced at all and it kept whatever level it opened with. THE RULE THIS CODE IMPLEMENTS
+   (parent ruling, 10 Dec 2026): the rota and the size class come from the SAME survey bucket, which for the bookshop is the
+   up-to-3-people class at three heads (REFERENCE_ROTA 3), and a country that files its own book trade takes its own filing
+   (the USA does: see TRADE_TURNOVER_PER_HEAD). The rota was not chosen to land inside a margin band; the bucket chose it. */
 export const FOOTFALL_TRADES = new Set(['cafe', 'roastery_chain', 'bakery', 'restaurant', 'salon', 'retail', 'retail_shop', 'bookstore']); /* retail_shop is a shop with a door; its anchor is the floor/rota basis, not a catchment fallback */
 export const REFERENCE_ROTA = { cafe: 8, roastery_chain: 8, bakery: 6, restaurant: 12, salon: 5, gym: 4, retail: 4, retail_shop: 4, bookstore: 3, software_studio: 6 };
 export const REFERENCE_ROTA_AREA = 45;
@@ -421,6 +423,12 @@ export function shopSalesPerM2MonthV840(country, trade) {
    the catalogue's costs are re-sourced for Egypt this rule retires. The catalogue is a separate job. */
 export const TRADE_GROSS_MARGIN_V840 = {
   retail: { margin: 0.175, year: 2024, basis: 'gross profit TL 90,817m on sales TL 519,567m', source: 'BIM 2024 Integrated Annual Report, gross margin 17.5 per cent' },
+  /* THE BOOKSHOP'S FILED GROSS MARGIN, from the same document as its per-head turnover: Handelsspanne 31.0 per cent of
+     turnover for shops of up to 3 people (31.2 for 4 to 5, 33.5 for 6 to 10, 36.2 for 11 to 20, 36.2 for 21 plus, 32.7 across
+     all 125 shops). The catalogue prices a book at 60 per cent of cover, a 40 per cent gross margin; the trade files 31.0, so
+     the shop has been buying its goods nine points too well. This sets the item cost from the filed margin, the same way the
+     retail row does, before the goods line is summed. */
+  bookstore: { margin: 0.31, year: 2025, basis: 'Handelsspanne 31.0 per cent of turnover, shops of up to 3 people', source: 'Koelner Betriebsvergleich / Boersenblatt Betriebsvergleich 2025, Auswertung nach Mitarbeiteranzahl' },
 };
 export function tradeGrossMarginV840(trade) {
   const row = TRADE_GROSS_MARGIN_V840[String(trade || '')];
