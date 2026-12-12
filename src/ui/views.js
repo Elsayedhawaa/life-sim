@@ -5199,7 +5199,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
     'Other services': 'Extra things in the walls and roof. Tap to add or take away.',
     'Amenities': 'Things everyone in the building can use. They cost money each month.',
   };
-  const row = (title, chips) => chips ? `<div style="margin:6px 0"><div class="muted" style="font-size:.8rem">${esc(title)}</div>${HELP[title] ? `<div class="muted" style="font-size:.75rem">${esc(HELP[title])}</div>` : ''}<div class="ui-cluster ui-cluster-tight">${chips}</div></div>` : '';
+  const row = (title, chips) => chips ? `<div style="margin:6px 0"><div class="muted" style="font-size:.8rem">${esc(title)}</div>${!q.refusal && HELP[title] ? `<div class="muted" style="font-size:.75rem">${esc(HELP[title])}</div>` : ''}<div class="ui-cluster ui-cluster-tight">${chips}</div></div>` : '';
   const f = x => esc(formatMoney(x, S.country));
   const offered = inProgress ? SPEC_TYPES : typesForZoning(zoning);
   const refused = inProgress ? [] : SPEC_TYPES.filter(x => !offered.includes(x));
@@ -5257,7 +5257,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
       q.parkingSpaces!=null?`parking for ${q.parkingSpaces} ${q.parkingSpaces===1?'car':'cars'}`:null,
       q.serviceMonthly!=null?`service charge ${f(q.serviceMonthly)} a month for each home`:null,
     ].filter(Boolean).join(' · ')}</p>`}
-    ${Array.isArray(q.rooms)&&q.rooms.length?`<p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>`:''}
+    ${!q.refusal&&Array.isArray(q.rooms)&&q.rooms.length?`<p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>`:''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
       ${q.refusal&&!inProgress?'':inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save these choices</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Start building: pay ${f(q.upfront)} now</button>`}
       <button type="button" class="btn" data-action="land-spec-cancel">Cancel</button>
