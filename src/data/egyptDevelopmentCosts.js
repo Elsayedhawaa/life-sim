@@ -1207,7 +1207,7 @@ export const MARGIN_ASSUMPTIONS = {
  "months": 30,
  "financeShareOfBuild": 0.6,
  "basis": "assumption",
- "note": "soft costs are 8% of revenue; finance is 22% a year over 30 months on land plus 60% of build"
+ "note": "fees and papers are 8% of revenue; finance is 22% a year over 30 months on land plus 60% of build"
 };
 
 export const MARGIN_TABLE = [

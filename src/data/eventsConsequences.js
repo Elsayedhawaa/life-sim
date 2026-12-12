@@ -136,16 +136,16 @@ const evictionAbroad = {
       choices.push({ label: `Put ${formatMoney(part, S.country)} toward what you still owe the landlord`, effect: (st) => {
         const l = rentalLiability(st); if (!l) return;
         const pay = Math.min(Math.floor(l.balance), part);
-        if (pay <= 0 || !walletMove(st, -pay, 'Payment toward rental liability', 'money')) return;
+        if (pay <= 0 || !walletMove(st, -pay, 'Payment toward rental money you may have to pay', 'money')) return;
         l.balance = Math.max(0, l.balance - pay); if (l.balance <= 0) { recordRepaidLoan(st, l); st.money.loans = st.money.loans.filter((x) => x !== l); }
-        stress(st, -2); recordJournal(st, `You paid ${formatMoney(pay, st.country)} toward the rental liability left after the eviction.`, 'money');
+        stress(st, -2); recordJournal(st, `You paid ${formatMoney(pay, st.country)} toward the rental money you may have to pay left after the forcing out.`, 'money');
       } });
     }
-    choices.push({ label: shared ? 'Stay in the shared room for now' : 'Carry on for now', effect: (st) => { recordJournal(st, 'You carried on after the eviction.', 'money'); } });
+    choices.push({ label: shared ? 'Stay in the shared room for now' : 'Carry on for now', effect: (st) => { recordJournal(st, 'You carried on after the forcing out.', 'money'); } });
     return {
       key: 'ev_conseq_eviction_abroad', category: 'money',
-      title: 'After the Eviction',
-      text: `Since the eviction${e.from ? ` from ${e.from}` : ''}, ${shared ? `you have been renting a shared room${rent > 0 ? ` at ${formatMoney(rent, S.country)} a month` : ''}` : 'you have found another place to rent'}.${loan ? ` You still owe ${formatMoney(Math.floor(loan.balance), S.country)} on the rental liability.` : ''}`,
+      title: 'After the Forcing out',
+      text: `Since the forcing out${e.from ? ` from ${e.from}` : ''}, ${shared ? `you have been renting a shared room${rent > 0 ? ` at ${formatMoney(rent, S.country)} a month` : ''}` : 'you have found another place to rent'}.${loan ? ` You still owe ${formatMoney(Math.floor(loan.balance), S.country)} on the rental money you may have to pay.` : ''}`,
       choices,
     };
   },
