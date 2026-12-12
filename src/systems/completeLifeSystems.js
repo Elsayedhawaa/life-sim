@@ -829,6 +829,20 @@ const specRates = (S, land, spec) => {
     convert: n => (country === S.country ? n : convertCurrency(n, country, S.country, year)) };
 };
 export function landZoning(land){return land?.zoning || (LAND_PLOTS.find(l=>l.id===land?.catalogId)||{}).zoning || null;}
+/* Why building cannot start on this plot yet, whatever the spec: an
+   old-law tenant still in the old building, the old building itself
+   still standing, or the plot still being cleared. One reader: the
+   quote carries it as its refusal and starting the build reads the
+   same words, so the screen never promises a start the ledger then
+   refuses. */
+function plotStartBlocker(land) {
+  const hist = land?.plotHistory;
+  if (hist && hist.tenant && !hist.tenant.resolved) return 'An old-law tenant is still in the old building. Settle the tenant first.';
+  if (hist && hist.tenant && hist.tenant.resolved === 'court_pending') return 'The tenant forcing out is still in court.';
+  if (hist && !hist.oldBuilding.demolished) return 'The old building still stands. Demolish it first.';
+  if ((land?.clearingMonths || 0) > 0) return `The plot is still being cleared, ${land.clearingMonths} month${land.clearingMonths === 1 ? '' : 's'} left.`;
+  return null;
+}
 export function landBuildQuote(S, landId, spec) {
   const land = S.housing.lands.find(l => l.id === landId);
   if (!land) return null;
@@ -844,6 +858,13 @@ export function landBuildQuote(S, landId, spec) {
   q.neighbours = q.refusal ? null : neighbourWorksQuote(S, land, { kind: 'build', months: q.months,
     plan: q.spec.workHours === 'careful' ? 'careful' : q.spec.workHours === 'long' ? 'rushed' : 'normal',
     contractorId: q.spec.contractorId, hours: q.spec.workHours, basePlayer: q.total, floors: q.spec.floors });
+  /* The spec's own refusal stays apart: a permit can still be asked
+     for while the old building stands or the plot is clearing, but
+     building cannot start. A build already under way is not blocked
+     by the plot it is already rising on. */
+  q.specRefusal = q.refusal || null;
+  q.startBlocker = land.buildProject ? null : plotStartBlocker(land);
+  if (!q.refusal && q.startBlocker) q.refusal = q.startBlocker;
   return q;
 }
 
@@ -916,7 +937,7 @@ export function applyBuildingPermit(S,landId,spec,route='apply'){
   if(land.permit?.state==='without'&&route!=='apply'&&route!=='facilitate')return{ok:false,msg:`You already chose to build with no permit at ${land.name}. Nothing was charged.`};
   const coBlock=coOwnerBlocker(land,'build'); if(coBlock)return{ok:false,msg:coBlock};
   const q=landBuildQuote(S,landId,spec);
-  const refusal=q.zoningRefusal||q.refusal; /* the same spec check the screen uses */
+  const refusal=q.zoningRefusal||q.specRefusal; /* the spec check only: a permit can be asked for while the old building stands or the plot clears */
   if(refusal){land.permit={state:'refused',reason:refusal};recordJournal(S,`Building permit refused at ${land.name}: ${refusal}`,'housing');return{ok:false,msg:'Permit refused: '+refusal};}
   const pq=q.permit||permitQuoteFor(q.spec,q.total,{country:land.country,year:S.year,builtArea:q.builtArea});
   if(pq.exempt){land.permit={state:'exempt',builtArea:q.builtArea};recordJournal(S,`No building permit needed at ${land.name}: ${pq.exemptLine}`,'housing');return{ok:true,exempt:true,msg:pq.exemptLine+' You can start building.'};}
@@ -1091,12 +1112,9 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null, opts 
   if (!spec || typeof spec !== 'object') return { ok: false, msg: 'Choose the spec for this build first.' };
   const q = landBuildQuote(S, ownedLandId, spec);
   if (q.zoningRefusal) return { ok: false, msg: q.zoningRefusal };
-  if (q.refusal) return { ok: false, msg: q.refusal };
+  if (q.specRefusal) return { ok: false, msg: q.specRefusal };
+  if (q.startBlocker) return { ok: false, msg: q.startBlocker };
   const hist = land.plotHistory;
-  if (hist && hist.tenant && !hist.tenant.resolved) return { ok: false, msg: 'An old-law tenant is still in the old building. Settle the tenant first.' };
-  if (hist && hist.tenant && hist.tenant.resolved === 'court_pending') return { ok: false, msg: 'The tenant forcing out is still in court.' };
-  if (hist && !hist.oldBuilding.demolished) return { ok: false, msg: 'The old building still stands. Demolish it first.' };
-  if ((land.clearingMonths || 0) > 0) return { ok: false, msg: `The plot is still being cleared, ${land.clearingMonths} month${land.clearingMonths === 1 ? '' : 's'} left.` };
   if (q.coOwnerBlocker) return { ok: false, msg: q.coOwnerBlocker };
   if (land.permit && land.permit.state === 'pending') return { ok: false, msg: `You are still waiting for the building permit answer, ${land.permit.monthsLeft} months left.` };
   if (land.permit && land.permit.state === 'refused') return { ok: false, msg: 'The building permit was refused: ' + land.permit.reason };
@@ -3244,13 +3262,15 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
     const grossSale = !hadUnits && prop.units?.length ? homeSaleQuote(S, prop).grossSale
       : printedQuote ? printedQuote.grossSale : homeSaleQuote(S, prop).grossSale;
     /* A shop being sold with the building is not also taking a tenant. */
+    const cancelledOffers=(prop.units||[]).filter(u=>u.landlord?.shopOffer).map(u=>({label:u.unitLabel,name:u.landlord.shopOffer.fullName,trade:String(u.landlord.shopOffer.tradeLabel||'business').toLowerCase()}));
     for(const u of (prop.units||[])) if(u.landlord?.shopOffer) u.landlord.shopOffer=null;
     prop.salePending={listedAt:S.year*12+S.month,dueAt:S.year*12+S.month+3,grossSale};
     const tenants=(prop.units||[]).filter(u=>u.landlord?.tenant);
     const tenantNote=tenants.length
       ? ` ${tenants.length} tenant${tenants.length===1?'':'s'} stay${tenants.length===1?'s':''}: the new owner takes over ${tenants.length===1?'the contract and deposit':'their contracts and deposits'}, so rented flats and shops are priced about 10% less.`
       : '';
-    return{ok:true,msg:`Listed for sale at ${formatMoney(grossSale,S.country)}. It should close in about 3 months. Rent and loan payments continue until closing.${tenantNote}`};
+    const offerNote=cancelledOffers.length?` ${cancelledOffers.map(o=>`${o.name} wanted to rent ${o.label} and open a ${o.trade}`).join('; ')}; ${cancelledOffers.length===1?'that offer is':'those offers are'} ended, nothing was signed.`:'';
+    return{ok:true,msg:`Listed for sale at ${formatMoney(grossSale,S.country)}. It should close in about 3 months. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
   }
 
   const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop);

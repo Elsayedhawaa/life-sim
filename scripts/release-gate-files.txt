@@ -271,3 +271,5 @@ batch12-simple-english.test.js
 batch12-logical-choices.test.js
 batch13-insurance-tax.test.js
 batch13-penthouse-conversion.test.js
+batch14-entry-ban-plain-words.test.js
+batch14-playtest-english-logic.test.js

@@ -3484,7 +3484,8 @@ export function listUnitForSale(S, unitId) {
   if (coBlock) return { ok: false, msg: coBlock };
   const tenant = unit.landlord?.tenant || null;
   const q = homeSaleQuote(S, unit, { withTenant: !!tenant });
-  if (unit.landlord?.shopOffer) unit.landlord.shopOffer = null; /* a shell listed for sale is not also being offered */
+  const cancelledOffer = unit.landlord?.shopOffer || null;
+  if (cancelledOffer) unit.landlord.shopOffer = null; /* a shell listed for sale is not also being offered */
   unit.salePending = { listedAt: S.year * 12 + S.month, dueAt: S.year * 12 + S.month + 3, grossSale: q.grossSale };
   if (building) syncBuildingTotals(S, building);
   const tenantNote = tenant
@@ -3492,7 +3493,8 @@ export function listUnitForSale(S, unitId) {
     : unit.rentedOut && unit.tenantMode === 'short_term'
       ? ' Holiday guests keep paying until the sale closes, then the holiday rent stops.'
       : '';
-  const msg = `${unit.unitLabel} listed for sale at ${formatMoney(q.grossSale, S.country)}. It should close in about 3 months, paying about ${formatMoney(q.netProceeds, S.country)} after the 2.5% fee.${tenantNote} The rest of the building stays yours.`;
+  const offerNote = cancelledOffer ? ` ${cancelledOffer.fullName} wanted to rent it and open a ${String(cancelledOffer.tradeLabel || 'business').toLowerCase()}; that offer is ended, nothing was signed.` : '';
+  const msg = `${unit.unitLabel} listed for sale at ${formatMoney(q.grossSale, S.country)}. It should close in about 3 months, paying about ${formatMoney(q.netProceeds, S.country)} after the 2.5% fee.${tenantNote}${offerNote} The rest of the building stays yours.`;
   recordJournal(S, msg, 'housing');
   return { ok: true, msg, unit, quote: q };
 }
