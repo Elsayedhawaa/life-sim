@@ -4666,7 +4666,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
           <span class="muted">Move in, rent out, or pay what you still owe</span>
         </div>
         ${S.housing.properties.map(pr => `
-          <div class="item-row">
+          <div class="item-row"${pr.units?.length ? ' style="flex-wrap:wrap"' : ''}>
             <div style="display:flex;align-items:center;gap:10px">
               ${renderHomeTypeArt(pr.shape || 'apartment', pr.country || S.country, 64, pr.styleId || pr.unitId || pr.id)}
               <div class="item-row-main">
@@ -4679,7 +4679,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               const cost={repair:f2(eq.repairPlayer),wait_parts:f2(Math.round(eq.repairPlayer*0.6))+' · 3 months',replace_cash:f2(eq.cashPlayer),replace_financed:f2(eq.monthly)+'/month for '+eq.months+' months, '+f2(eq.financedTotal)+' in all',scrap:'+'+f2(eq.scrapPlayer),strip:f2(eq.stripPlayer),keep_repairing:f2(eq.repairPlayer)};
               return `<div style="width:100%"><span>Elevator: ${esc(elevatorModel(e.model).label)}, ${e.capacity} persons, serving ${e.floors || pr.floors || '?'} floors, ${age} year${age===1?'':'s'} old, repaired ${e.repairs.length} time${e.repairs.length===1?'':'s'}${e.repairs.length?' (last '+e.repairs[e.repairs.length-1].year+', '+f2(e.repairs[e.repairs.length-1].costPlayer)+')':''}, running cost ${f2(eq.maintenancePlayer)} a month in the monthly building cost. ${e.state==='broken'?'<strong>Broken down.</strong> Residents are unhappy and the rent is down until it runs.':e.state==='working'?(eol?'It has reached the age where replacing it is usually the cheaper road.':'Working.'):esc(e.state)+', '+(e.repairMonthsLeft||0)+' month(s) left.'}</span>
               <div class="ui-cluster ui-cluster-tight">${routes.map(r=>`<button class="btn btn-sm" data-action="elevator-route" data-pid="${pr.id}" data-eid="${e.id}" data-route="${r}">${esc(ELEVATOR_ROUTES[r])} · ${esc(cost[r])}</button>`).join('')}</div></div>`;}).join('')}
-            ${pr.units?.length ? `<div style="width:100%">
+            ${pr.units?.length ? `<div style="width:100%;flex:0 0 100%">
               <strong>${pr.units.filter(u=>u.kind!=='shop').length} flats${pr.units.some(u=>u.kind==='shop') ? ` and ${pr.units.filter(u=>u.kind==='shop').length} shops` : ''}</strong> <span class="muted">· ${pr.units.filter(u=>u.rentedOut).length} rented out · rent coming in ${esc(formatMoney(buildingMonthlyIncomeLocal(S, pr), S.country))} a month · the building value is all the flats and shops added together. Rent out, sell, or live in each flat on its own. A shop is an empty room: rent it to a business (they choose what to open) or sell it.</span>
               ${pr.units.map(u => { const tenant = u.landlord?.tenant; const dep = u.landlord?.deposit; const leaseLeft = Math.round(Number(u.landlord?.lease?.monthsLeft) || 0);
                 const status = u.salePending ? 'Listed for sale, closes in about 3 months'
