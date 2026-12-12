@@ -179,8 +179,8 @@ export const EVENTS_LIVED_LIFE = [
       ['Listen before defending your version', 'You listened to your sibling\'s version of growing up and discovered something you had missed.', { 'skills.charisma': 2 }, { trust: 5 }],
       ['Trade the funny parts rather than settle the argument', 'You and your sibling traded the funny parts of an old memory and left the argument unfinished.', { 'vitals.happiness': 4 }, { affection: 4 }],
     ], { category: 'family', person: 'sib' }),
-  story('ev_lived_cafe_notebook', 'A Table by the Window', adult,
-    S => `Passing ${localPlace(S)} in your city, you stop outside the window. You do not need to buy anything today. A loose idea has been following you around, and there is a bench nearby where you could finally write it down.`, [
+  story('ev_lived_cafe_notebook', 'A Table by the Window', { minAge: 18, player: { anyOf: [{ minStress: 40 }, { minSkill: { creativity: 45 } }] } },
+    S => `Passing ${localPlace(S)} in ${S.city}, you stop outside the window. You do not need to buy anything today. A loose idea has been following you around, and there is a bench nearby where you could finally write it down.`, [
       ['Sketch the smallest version you could actually finish', 'You turned a vague idea into a small, finishable plan on a scrap of paper.', { 'skills.creativity': 4 }],
       ['Enjoy the walk without making it productive', 'You let a walk be a walk. Nothing was earned or fixed, and the afternoon still counted.', { 'vitals.stress': -5, 'vitals.health': 1 }],
     ]),
@@ -225,8 +225,8 @@ export const EVENTS_LIVED_LIFE = [
       ['Learn how to find it again tomorrow', 'You learned to recognise one bright planet above your city. The walk home had a new landmark.', { 'vitals.smarts': 2, 'vitals.happiness': 4 }],
       ['Stay a little longer without naming everything', 'You stayed outside watching the sky, with no need to turn the moment into an achievement.', { 'vitals.stress': -5 }],
     ]),
-  story('ev_lived_repair_table', 'The Repair Table', { minAge: 16 },
-    S => `A free community repair session in your city has a table covered with loose screws and handwritten labels. A volunteer invites you to help sort the parts. Nobody expects you to be an expert.`, [
+  story('ev_lived_repair_table', 'The Repair Table', { minAge: 16, minYear: 2012 },
+    S => `A free community repair session in ${S.city} has a table covered with loose screws and handwritten labels. A volunteer invites you to help sort the parts. Nobody expects you to be an expert.`, [
       ['Ask to learn one simple repair', 'At a free repair session, you learned one simple fix and left with more confidence in your hands.', { 'skills.creativity': 4 }],
       ['Help organise the parts so other people can work', 'You sorted parts at a community repair table, and being useful was enough.', { 'vitals.happiness': 4, 'skills.charisma': 2 }],
     ]),

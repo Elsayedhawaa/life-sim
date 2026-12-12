@@ -788,8 +788,8 @@ export const BUSINESS_EVENTS = [
       const tempCost = Math.round(revOf(biz) * 0.5);
       return {
         key: 'ev_biz_festival_rush', category: 'business',
-        title: `A Festival Is Bringing a Rush to your city`,
-        text: `A big local festival is coming to your city this week. Crowds, visitors, and money to be made, right past the door of ${biz.name}. Everyone else on the street is staying open late. The question is whether you can handle the rush.`,
+        title: `A Festival Is Bringing a Rush to ${S.city}`,
+        text: `A big local festival is coming to ${S.city} this week. Crowds, visitors, and money to be made, right past the door of ${biz.name}. Everyone else on the street is staying open late. The question is whether you can handle the rush.`,
         choices: [
           {
             label: `Open extra hours and take the rush, about ${formatMoney(takings, S.country)} extra`,
