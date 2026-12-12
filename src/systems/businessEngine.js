@@ -182,9 +182,9 @@ export function businessOpCost(S, biz, opId) {
 }
 
 export function businessOpEffectText(opId) {
-  if (opId === 'rd') return '+14% revenue for 12 months';
+  if (opId === 'rd') return '+14% money taken in for 12 months';
   if (opId === 'bonus') return '−5% other costs for 3 months';
-  return 'Toggle between premium (+9% revenue, +3% costs) and value (−7% revenue, −3% costs) positioning';
+  return 'Toggle between premium (+9% money taken in, +3% costs) and value (−7% money taken in, −3% costs) positioning';
 }
 
 export function businessOpInfo(S, biz, opIdRaw) {
@@ -1051,7 +1051,7 @@ function ventureViabilityBaseHtml(S, bp, ev = null) {
     const takings=Number(sc.revenue)||0, cost=Number(sc.costs)||0;
     const lw = sc.wages != null ? Number(sc.wages)||0 : wages;
     const lo = sc.other != null ? Number(sc.other)||0 : (mode==='Part-time'?otherPT:other);
-    return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loss risk</strong> · ${mode}${manager?' + manager':''} · Scenario check: if sales match the assumed ${fmt(takings)}/mo, costs run about ${fmt(cost-takings)}/mo higher. Real months vary, and sales may come in higher or lower than this estimate. Profit is unknown until the first month settles. <span title="Assumption, not a prediction. Real revenue varies and a loss reduces your cash." aria-label="Information">ⓘ</span><details><summary>Assumptions and costs</summary>Assumed sales ${fmt(takings)}/mo<br>Wages ${fmt(lw)}/mo · Other ${fmt(lo)}/mo${manager?` · Manager ${fmt(managerWage)}/mo`:''}</details></div>`;
+    return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loss risk</strong> · ${mode}${manager?' + manager':''} · Scenario check: if sales match the assumed ${fmt(takings)}/mo, costs run about ${fmt(cost-takings)}/mo higher. Real months vary, and sales may come in higher or lower than this estimate. Profit is unknown until the first month settles. <span title="Assumption, not a prediction. Real money taken in varies and a loss reduces your cash." aria-label="Information">ⓘ</span><details><summary>Assumptions and costs</summary>Assumed sales ${fmt(takings)}/mo<br>Wages ${fmt(lw)}/mo · Other ${fmt(lo)}/mo${manager?` · Manager ${fmt(managerWage)}/mo`:''}</details></div>`;
   };
   /* v813 - THE OWNER-RUN LINES READ THE ESTIMATE, NOT THE PREVIEW BUILD'S MONTH. They used to read the quoted month, which sounds
      safer and is not: the preview build charges about a third more than the shop the press creates (dental clinic, USA 2025,
@@ -1168,7 +1168,7 @@ export function normalizeBusiness(S, biz) {
   if (!biz.premises) {
     /* v561 - NO BUSINESS STARTS AT HOME. A row with no address is unhoused until houseBusiness gives it a real unit on
        the next pass; it is never handed a house, a zero rent and a level cap of two. */
-    biz.premises = { kind: 'unhoused', unitId: null, label: 'No premises', monthlyRentLocal: 0, conditionPct: 90 };
+    biz.premises = { kind: 'unhoused', unitId: null, label: 'No place yet', monthlyRentLocal: 0, conditionPct: 90 };
   }
   /* v2.20 I4 — the stored cap follows the premises (see the note
      above): a home business caps at 2, a rented or owned unit has
@@ -2115,7 +2115,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v560 - A TRADE WITH NOWHERE TO TRADE IS REFUSED, NOT STARTED AT HOME. Home is not a premises: no shopfront, no rent.
      A launch that cannot be given a unit in this city says so and stops, instead of opening a business with no address. */
   if (!preview && !opts.unitId && !defaultUnit && bp.id !== 'tech_founder') {
-    return { ok: false, msg: `${bp.label || bp.name || bp.id} cannot trade without premises, and no unit in ${countryNameInSentence(S.country)} can hold it.` };
+    return { ok: false, msg: `${bp.label || bp.name || bp.id} cannot trade without place, and no unit in ${countryNameInSentence(S.country)} can hold it.` };
   }
   /* v624 - a company launch hires nobody at the opening: the card prices it with no staff and the Team tab is where it
      hires. Before this, the launch-in-a-unit path hired openingRoster(bp.id) whatever the type, so an enterprise opened
@@ -2326,7 +2326,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     biz.premises = techOfficePremises(S, biz, 'home');
   } else if (!preview && !opts.unitId) {
     const housed = houseBusiness(S, biz);
-    if (!housed) return { ok: false, msg: `There is no unit to rent in ${biz.city} for a ${String(bp.label || 'business').toLowerCase()}. A business trades from premises.` };
+    if (!housed) return { ok: false, msg: `There is no unit to rent in ${biz.city} for a ${String(bp.label || 'business').toLowerCase()}. A business trades from place.` };
   }
   /* v2.11 merge: a fresh launch starts with a real team of 3 named
      employees (the old launch's "3 employees" rule). Without this the
@@ -2374,7 +2374,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
       /* v663 - THE UNIT'S FLOOR IS PART OF THE PREMISES. A shop launched into a named unit never recorded its area, so a
          22 m2 cafe read the 45 m2 anchor and the card, the anchor and the rota all priced the wrong floor. */
       areaM2: Number(launchUnit?.areaM2 || opts.unitAreaM2) || undefined, sizeKey: launchUnit?.sizeKey || opts.unitSizeKey || undefined,
-      label: opts.unitLabel || 'Rented premises', monthlyRentLocal: rent,
+      label: opts.unitLabel || 'Rented place', monthlyRentLocal: rent,
       conditionPct: Number(opts.unitCondition) || 90, valueNative: 0,
       rentedYear: S.year, rentedMonth: S.month, lastDecayYear: S.year, leaseMonthsLeft: 12,
       lastReviewYear: null, lastReviewMonth: null, pendingReview: null
@@ -2460,13 +2460,13 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     ? `run by ${managerOpt.name} (${formatMoney(managerOpt.wage, S.country)}/month. None of your hours)`
     : mode === 'full_time'
       ? 'full-time, about 40 hours a week'
-      : 'part-time, 18 hours a week (revenue ×0.6; alongside a job your performance falls)';
-  recordJournal(S, `Registered and opened ${name} (${bp.label}) with ${formatMoney(ev.capitalLocal, S.country)} in capital, ${hoursNote}.`, 'milestone');
+      : 'part-time, 18 hours a week (money taken in ×0.6; alongside a job your performance falls)';
+  recordJournal(S, `Registered and opened ${name} (${bp.label}) with ${formatMoney(ev.capitalLocal, S.country)} put in, ${hoursNote}.`, 'milestone');
   /* Launched with no hours left for it (legacy path, no runBy gate):
      say so at once — it will sit unmanaged until a manager is hired
      or hours are freed, and revenue and morale will slip each month. */
   if (!managerOpt && !businessIsManaged(S, biz)) {
-    recordJournal(S, `${name} has nobody with hours to run it. You have no free hours left for it. It will sit unmanaged until you hire a manager or free up time, and revenue and staff morale will slip each month it stays unmanaged.`, 'money');
+    recordJournal(S, `${name} has nobody with hours to run it. You have no free hours left for it. It will sit unmanaged until you hire a manager or free up time, and money taken in and staff morale will slip each month it stays unmanaged.`, 'money');
   }
   if (frontedBy) recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name, your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed. You hold ${Math.round(biz.equityOwned)}% of it, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, 'business');
   const launched = { ok: true, msg: `Launched ${name} (${hoursNote})!`, biz };
@@ -2586,7 +2586,7 @@ export function expandBusiness(S, bizRef) {
   biz.totalCapitalIn = Math.round((Number(biz.totalCapitalIn) || Math.max(0, biz.capitalInvested - expandCost)) + expandCost);
   biz.monthlyRev = Math.round(biz.monthlyRev * 1.42);
   biz.monthlyCost = Math.round(biz.monthlyCost * 1.32);
-  recordJournal(S, `Expanded ${biz.name} to level ${biz.level}, monthly revenue capacity grew substantially.`, 'career');
+  recordJournal(S, `Expanded ${biz.name} to level ${biz.level}, monthly money taken in capacity grew substantially.`, 'career');
   return { ok: true, msg: `Expanded ${biz.name} (level ${biz.level})!`, biz };
 }
 
@@ -2625,7 +2625,7 @@ export function sellBusiness(S, bizRef) {
   S.career.businesses = (S.career.businesses || []).filter(b => b.id !== biz.id);
   syncBusinessMirror(S);
   walletMove(S, exit.proceeds, `Exited & sold ${bName}, after unpaid bills`, 'business');
-  recordJournal(S, `Sold ${bName} to an acquirer: ${formatMoney(valuation, S.country)} gross for your ${equityPct}% share, ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${formatMoney(exit.proceeds, S.country)} paid to you.`, 'milestone');
+  recordJournal(S, `Sold ${bName} to a buyer: ${formatMoney(valuation, S.country)} gross for your ${equityPct}% share, ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${formatMoney(exit.proceeds, S.country)} paid to you.`, 'milestone');
   return { ok: true, msg: `Sold ${bName}: ${formatMoney(exit.proceeds, S.country)} paid to you after ${formatMoney(exit.debtPaid, S.country)} of bills${exit.shortfall ? `; ${formatMoney(exit.shortfall, S.country)} still owed in collections` : ''}.`, ...exit };
 }
 
@@ -2668,9 +2668,9 @@ export function closeBusiness(S, biz, reason, opts = {}) {
   S.career.businesses = (S.career.businesses || []).filter(b => b.id !== target.id);
   syncBusinessMirror(S);
   if (!opts.viaSettlement && exit.proceeds > 0) {
-    walletMove(S, exit.proceeds, `Salvage sale, ${target.name} (${reason})`, 'business');
+    walletMove(S, exit.proceeds, `Money from selling parts sale, ${target.name} (${reason})`, 'business');
   }
-  recordJournal(S, `${target.name} closed (${reason}). Sold off for ${formatMoney(salvage, S.country)} in salvage; ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${formatMoney(exit.proceeds, S.country)} returned to you.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`, 'money');
+  recordJournal(S, `${target.name} closed (${reason}). Sold off for ${formatMoney(salvage, S.country)} in money from selling parts; ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${formatMoney(exit.proceeds, S.country)} returned to you.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`, 'money');
   /* quietScene (v2.11 merge): the relocation decision scene already
      tells the player the business closed — queueing the engine's
      "Has Closed" scene too would say it twice. The journal above
@@ -2679,10 +2679,10 @@ export function closeBusiness(S, biz, reason, opts = {}) {
     key: `biz_closed_${target.id}_${S.year}_${S.month}`,
     category: 'money',
     title: `${target.name} Has Closed`,
-    text: `${target.name} could not keep paying its bills and has closed (${reason}). The salvage sale returned ${formatMoney(exit.proceeds, S.country)} after unpaid bills; ${formatMoney(exit.shortfall, S.country)} remains owed in collections.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`,
+    text: `${target.name} could not keep paying its bills and has closed (${reason}). The money from selling parts sale returned ${formatMoney(exit.proceeds, S.country)} after unpaid bills; ${formatMoney(exit.shortfall, S.country)} remains owed in collections.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`,
     choices: [{ label: 'Understood', dismiss: true }]
   });
-  return { ok: true, msg: `${target.name} closed, salvage ${formatMoney(salvage, S.country)}.`, salvage: exit.proceeds, grossSalvage: salvage, debtPaid: exit.debtPaid, shortfall: exit.shortfall, staffCount, severancePaid, severanceUnpaid };
+  return { ok: true, msg: `${target.name} closed, money from selling parts ${formatMoney(salvage, S.country)}.`, salvage: exit.proceeds, grossSalvage: salvage, debtPaid: exit.debtPaid, shortfall: exit.shortfall, staffCount, severancePaid, severanceUnpaid };
 }
 
 /* Switch full-time <-> part-time. Going full-time while employed
@@ -2712,7 +2712,7 @@ export function setBusinessMode(S, bizRef, mode, opts = {}) {
   if (biz.ownerManaged && !biz.manager) {
     biz.ownerHoursPerWeek = next === 'full_time' ? BUSINESS_FULL_TIME_HOURS : BUSINESS_PART_TIME_HOURS;
   }
-  recordJournal(S, `${biz.name} is now run ${next === 'full_time' ? 'full-time (about 40 hours a week)' : 'part-time (18 hours a week, revenue ×0.6)'}.`, 'career');
+  recordJournal(S, `${biz.name} is now run ${next === 'full_time' ? 'full-time (about 40 hours a week)' : 'part-time (18 hours a week, money taken in ×0.6)'}.`, 'career');
   if (!biz.manager && !businessIsManaged(S, biz)) {
     recordJournal(S, `${biz.name} has nobody with hours to run it at this size. You have no free hours left for it. It will sit unmanaged until you hire a manager or free up time.`, 'money');
   }
@@ -3443,7 +3443,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     const roles = [...new Set(staffRolesForType(biz.typeId) || [])].filter((r) => r && r !== 'manager');
     const cap = roles.length ? (launchRotaCapacity(S, biz.typeId, roles) || {}).unitsMonth : null;
     const units = Number.isFinite(Number(cap)) && Number(cap) > 0 ? Math.round(Number(cap)) : null;
-    return { limit: 'not recorded', known: false, why: 'this month was priced before the shop kept an item record, so what it sold and which of the two limited it were not written down', unitsMonth: null, wantedUnits: null, serviceUnits: units, capacityBasis: units === null ? null : 'the rota this venture type needs, from the same capacity function the ledger month reads', frontage: false };
+    return { limit: 'not recorded', known: false, why: 'this month was priced before the shop kept an item record, so what it sold and which of the two limited it were not written down', unitsMonth: null, wantedUnits: null, serviceUnits: units, capacityBasis: units === null ? null : 'the work schedule this venture type needs, from the same capacity function the money month reads', frontage: false };
   };
   if (cat) { pl.items = cat.items; pl.bestSellerId = cat.bestSellerId; pl.capacity = (biz.history || []).length > 0 ? cat.capacity : []; pl.demandIndex = cat.demandIndex; pl.chain = cat.chain || unknownChain(); }
   else { pl.chain = unknownChain(); }
@@ -3539,7 +3539,7 @@ export function runBusinessOp(S, bizRef, opIdRaw) {
   biz.buffs.pricingDir = nextDir;
   biz.buffs.pricingUntil = now + 1;
   biz.pricingMode = nextDir === 1 ? 'premium' : 'value';
-  recordJournal(S, `${biz.name} repositioned to ${nextDir === 1 ? 'premium pricing (+9% revenue, +3% costs)' : 'value pricing (−7% revenue, −3% costs)'}: ${info.effect}.`, 'work');
+  recordJournal(S, `${biz.name} repositioned to ${nextDir === 1 ? 'premium pricing (+9% money taken in, +3% costs)' : 'value pricing (−7% money taken in, −3% costs)'}: ${info.effect}.`, 'work');
   return { ok: true, msg: `${biz.name}: now ${nextDir === 1 ? 'premium' : 'value'} positioning. Can change again next month.` };
 }
 

@@ -42,7 +42,7 @@ export function answerEmployeeRequest(S,biz,emp,accept){
  const req=emp?.request;if(!req)return{ok:false,msg:'No request pending.'};
  /* Answered or refused, the next ask is a new ask and gets a full record again. */
  emp.askRecorded=0;emp.waitingLoggedYear=undefined;
- const p=employeePerson(S,biz,emp);if(accept){if(req.kind==='raise')emp.wageLocal=Math.round(emp.wageLocal*1.1);else if(req.kind==='training')return{ok:false,msg:'Use Train to fund the course.'};else return{ok:false,msg:'Use Day off to set the rota.'};emp.morale=Math.min(100,emp.morale+12);}else emp.morale=Math.max(0,emp.morale-8);
+ const p=employeePerson(S,biz,emp);if(accept){if(req.kind==='raise')emp.wageLocal=Math.round(emp.wageLocal*1.1);else if(req.kind==='training')return{ok:false,msg:'Use Train to fund the course.'};else return{ok:false,msg:'Use Day off to set the work schedule.'};emp.morale=Math.min(100,emp.morale+12);}else emp.morale=Math.max(0,emp.morale-8);
  p.career.monthlyIncomeNative=convertCurrency(emp.wageLocal,biz.figuresCurrency||biz.country||S.country,p.residenceCountry||S.country,S.year);rememberChoice(S,p,req.kind,accept?'agreed':'declined');emp.request=null;return{ok:true,msg:accept?'Salary increased 10%.':'Request declined.'};
 }
 

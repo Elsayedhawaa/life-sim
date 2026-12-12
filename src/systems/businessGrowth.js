@@ -381,7 +381,7 @@ export function formGroup(S, biz) {
   };
   biz.group.headOffice.monthlyCostLocal = headOfficeCost(S, biz);
   biz.brokeOut = true;
-  recordJournal(S, `${biz.name} has broken out. It is now a group. A head office opened in ${biz.group.headOffice.city} (${formatMoney(biz.group.headOffice.monthlyCostLocal, S.country)} a month, ${HEAD_OFFICE_STAFF} staff), ${rmName} runs the regions as regional manager (${formatMoney(rmWage, S.country)} a month. Every branch earns ${Math.round((regionalManagerRevenueMult(S, biz) - 1) * 100)}% more revenue under them), and buying in bulk now cuts what every branch pays for stock by ${Math.round(bulkDiscount * 100)}%.`, 'milestone');
+  recordJournal(S, `${biz.name} has broken out. It is now a group. A head office opened in ${biz.group.headOffice.city} (${formatMoney(biz.group.headOffice.monthlyCostLocal, S.country)} a month, ${HEAD_OFFICE_STAFF} staff), ${rmName} runs the regions as regional manager (${formatMoney(rmWage, S.country)} a month. Every branch earns ${Math.round((regionalManagerRevenueMult(S, biz) - 1) * 100)}% more money taken in under them), and buying in bulk now cuts what every branch pays for stock by ${Math.round(bulkDiscount * 100)}%.`, 'milestone');
   return { ok: true, check, group: biz.group, msg: `${biz.name} broke out and is now a group. Head office, regional manager ${rmName}, and a supply chain cutting stock costs ${Math.round(bulkDiscount * 100)}% for every branch.` };
 }
 
@@ -759,17 +759,17 @@ export function killBusiness(S, biz, cause) {
   const exit = settleBusinessExitDebt(S, biz, salvage,businessSalvage({...biz,equityOwned:100}));
   const debtPaid = exit.debtPaid;
   const remainder = exit.proceeds;
-  if (remainder > 0) walletMove(S, remainder, `Salvage sale, after bills: ${name} (${cause})`, 'business');
+  if (remainder > 0) walletMove(S, remainder, `Money from selling parts sale, after bills: ${name} (${cause})`, 'business');
   biz.capitalInvested = 0;
   const debtLeft = exit.shortfall;
-  recordJournal(S, `${name} has closed, ${cause}. It was sold off for ${formatMoney(salvage, S.country)} in salvage${debtPaid > 0 ? `, of which ${formatMoney(debtPaid, S.country)} went to pay its debts` : ''}${debtLeft > 0 ? `; ${formatMoney(debtLeft, S.country)} of business debt is still owed` : ''}.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs (severance ${formatMoney(severancePaid, S.country)} paid${severanceUnpaid > 0 ? `, ${formatMoney(severanceUnpaid, S.country)} still owed` : ''}).` : ''}`, 'money');
+  recordJournal(S, `${name} has closed, ${cause}. It was sold off for ${formatMoney(salvage, S.country)} in money from selling parts${debtPaid > 0 ? `, of which ${formatMoney(debtPaid, S.country)} went to pay its debts` : ''}${debtLeft > 0 ? `; ${formatMoney(debtLeft, S.country)} of business debt is still owed` : ''}.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs (leaving pay ${formatMoney(severancePaid, S.country)} paid${severanceUnpaid > 0 ? `, ${formatMoney(severanceUnpaid, S.country)} still owed` : ''}).` : ''}`, 'money');
   /* v532 — the player learns it in the month it happens, in the game, not from a debt row later: the cause, what the
      salvage sale brought, what went to bills, what came back, what is still owed and any severance unpaid. */
   queueScene(S, {
     key: `biz_dead_${biz.id}_${S.year}_${S.month}`,
     category: 'money',
     title: `${name} Has Closed`,
-    text: `${name} has closed, ${cause}. It was sold off for ${formatMoney(salvage, S.country)} in salvage${debtPaid > 0 ? `; ${formatMoney(debtPaid, S.country)} of that paid its unpaid bills` : ''}${remainder > 0 ? `; ${formatMoney(remainder, S.country)} came back to you` : ''}${debtLeft > 0 ? `; ${formatMoney(debtLeft, S.country)} is still owed and is now in collections` : ''}.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs, severance ${formatMoney(severancePaid, S.country)} paid${severanceUnpaid > 0 ? `, ${formatMoney(severanceUnpaid, S.country)} still owed` : ''}.` : ''}`,
+    text: `${name} has closed, ${cause}. It was sold off for ${formatMoney(salvage, S.country)} in money from selling parts${debtPaid > 0 ? `; ${formatMoney(debtPaid, S.country)} of that paid its unpaid bills` : ''}${remainder > 0 ? `; ${formatMoney(remainder, S.country)} came back to you` : ''}${debtLeft > 0 ? `; ${formatMoney(debtLeft, S.country)} is still owed and is now in collections` : ''}.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs, leaving pay ${formatMoney(severancePaid, S.country)} paid${severanceUnpaid > 0 ? `, ${formatMoney(severanceUnpaid, S.country)} still owed` : ''}.` : ''}`,
     choices: [{ label: 'Understood', dismiss: true }]
   });
   return { ok: true, salvage, debtPaid, debtLeft, staffCount, severancePaid, severanceUnpaid };
@@ -882,12 +882,12 @@ export function renderBrandHtml(S, biz) {
     [`Brand value ${formatMoney(brand, S.country)} (needs ${formatMoney(BREAKOUT_MIN_BRAND_VALUE, S.country)})`, brand >= BREAKOUT_MIN_BRAND_VALUE]
   ].map(([label, met]) => `<div>${met ? '✓' : '·'} ${escText(label)}</div>`).join('');
   const groupNote = biz.group
-    ? `<div class="muted">Part of the ${escText(biz.name)} group. The brand that moves revenue is the whole group's (${formatMoney(groupBrandValue(S, biz), S.country)}).</div>`
+    ? `<div class="muted">Part of the ${escText(biz.name)} group. The brand that moves money taken in is the whole group's (${formatMoney(groupBrandValue(S, biz), S.country)}).</div>`
     : '';
   return `
   <div class="biz-brand-section" style="margin-top:10px;">
     <h4>Brand, ${escText(biz.name)}</h4>
-    <div>Brand value: <strong>${escText(formatMoney(brand, S.country))}</strong>${escText(deltaText)}, worth <strong>${pct > 0 ? `+${pct}% revenue` : 'nothing extra yet'}</strong>${pct > 0 ? ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% per ${formatMoney(1000, S.country)}, up to +50%)` : ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% revenue per ${formatMoney(1000, S.country)})`}.</div>
+    <div>Brand value: <strong>${escText(formatMoney(brand, S.country))}</strong>${escText(deltaText)}, worth <strong>${pct > 0 ? `+${pct}% money taken in` : 'nothing extra yet'}</strong>${pct > 0 ? ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% per ${formatMoney(1000, S.country)}, up to +50%)` : ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% money taken in per ${formatMoney(1000, S.country)})`}.</div>
     <div class="muted" style="font-size:12px;">A profitable month grows the brand (+${formatMoney(BRAND_PROFIT_BASE, S.country)} + 2% of the profit); a losing month shrinks it.</div>
     ${groupNote}
     <div style="margin-top:6px;"><strong>Breaking out, what it takes:</strong></div>
@@ -915,9 +915,9 @@ export function renderGroupHtml(S, biz) {
   <div class="biz-group-section" style="margin-top:10px;">
     <h4>Group, ${escText(biz.name)} (formed ${escText(String(g.formedMonth || ''))}/${escText(String(g.formedYear || ''))})</h4>
     <div>Head office in ${escText(g.headOffice?.city || biz.city || '')}: <strong>${escText(formatMoney(g.headOffice?.monthlyCostLocal || headOfficeCost(S, biz), S.country))}/month</strong> · ${g.headOffice?.staff ?? HEAD_OFFICE_STAFF} staff (an office manager and an admin).</div>
-    <div>Regional manager: <strong>${escText(rm.name || '—')}</strong> (skill ${rm.skill ?? '?'}), ${escText(formatMoney(rm.wage || 0, S.country))}/month. Every branch earns <strong>+${rmPct}% revenue</strong> under them.</div>
+    <div>Regional manager: <strong>${escText(rm.name || '—')}</strong> (skill ${rm.skill ?? '?'}), ${escText(formatMoney(rm.wage || 0, S.country))}/month. Every branch earns <strong>+${rmPct}% money taken in</strong> under them.</div>
     <div>Supply chain: buying in bulk cuts what every branch pays for stock by <strong>${Math.round(discount * 100)}%</strong> (${branches.length} ${branches.length === 1 ? 'branch' : 'branches'}${branches.some(b => b.branchType === 'warehouse') ? `, including ${branches.filter(b => b.branchType === 'warehouse').length} warehouse${branches.filter(b => b.branchType === 'warehouse').length === 1 ? '' : 's'}` : ''}).</div>
-    <div>Group brand value: <strong>${escText(formatMoney(groupBrandValue(S, biz), S.country))}</strong>, worth <strong>+${Math.round((brandRevenueMult(S, biz) - 1) * 100)}% revenue</strong> across the group.</div>
+    <div>Group brand value: <strong>${escText(formatMoney(groupBrandValue(S, biz), S.country))}</strong>, worth <strong>+${Math.round((brandRevenueMult(S, biz) - 1) * 100)}% money taken in</strong> across the group.</div>
     <div style="margin-top:4px;">${rows || '<div class="muted">No branches yet, open one and it joins the group.</div>'}</div>
   </div>`;
 }
@@ -938,7 +938,7 @@ export function renderGroupCashLinesHtml(S, biz) {
   return `
   <div style="margin-top:6px;"><strong>Group costs (paid by ${escText(biz.name)}).</strong>
     <div class="muted">Head office in ${escText(g.headOffice?.city || biz.city || '')}: ${escText(formatMoney(hoCost, S.country))}/month · ${g.headOffice?.staff ?? HEAD_OFFICE_STAFF} staff (an office manager and an admin).</div>
-    <div class="muted">Regional manager: ${escText(rm.name || '—')} (skill ${rm.skill ?? '?'}), ${escText(formatMoney(rmWage, S.country))}/month. Every branch earns +${Math.round((regionalManagerRevenueMult(S, biz) - 1) * 100)}% revenue under them.</div>
+    <div class="muted">Regional manager: ${escText(rm.name || '—')} (skill ${rm.skill ?? '?'}), ${escText(formatMoney(rmWage, S.country))}/month. Every branch earns +${Math.round((regionalManagerRevenueMult(S, biz) - 1) * 100)}% money taken in under them.</div>
   </div>`;
 }
 

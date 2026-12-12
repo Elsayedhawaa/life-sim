@@ -374,7 +374,7 @@ export function hireManager(S, biz, candidate) {
   const wage = Math.max(1, Math.round(Number(candidate.wage) || 0));
   const charge=Math.round(convertCurrency(wage,biz.figuresCurrency||biz.country||S.country,S.country,S.year));
   if ((Number(S.money?.cash) || 0) < charge) {
-    return { ok: false, msg: `Hiring ${candidate.name} costs one month's wage (${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}) to onboard, not enough cash.` };
+    return { ok: false, msg: `Hiring ${candidate.name} costs one month's wage (${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}) to start them, not enough cash.` };
   }
   /* v2.20 I3 — never hire silently into a loss: when the wage is more
      than the business netted last month, say so in plain words with
@@ -443,7 +443,7 @@ export function applyManagerEffects(S, biz) {
   const notes = [];
   let rev = 1 + (skill - 50) * 0.006;
   notes.push(skill >= 70
-    ? `${mgr.name} is a strong manager (skill ${skill}), revenue ×${(1 + (skill - 50) * 0.006).toFixed(2)} from skill alone.`
+    ? `${mgr.name} is a strong manager (skill ${skill}), money taken in ×${(1 + (skill - 50) * 0.006).toFixed(2)} from skill alone.`
     : skill >= 50
       ? `${mgr.name} is a competent manager (skill ${skill}).`
       : `${mgr.name} is a weak manager (skill ${skill}). The business earns less under them.`);
@@ -454,7 +454,7 @@ export function applyManagerEffects(S, biz) {
     rev += 0.08;
     revenueVariance = 0.15;
     reinvestAmount = Math.round((Number(biz.monthlyRev) || 0) * 0.08);
-    notes.push('Policy: growth. Reinvests 8% of monthly revenue to get more people walking past. Results swing more month to month.');
+    notes.push('Policy: growth. Reinvests 8% of monthly money taken in to get more people walking past. Results swing more month to month.');
   } else if (policy === 'safe') {
     rev -= 0.03;
     revenueVariance = 0.05;
@@ -482,7 +482,7 @@ export function applyManagerEffects(S, biz) {
   }
   if (biz.managerBudgetBoostUntil && now <= biz.managerBudgetBoostUntil) {
     rev *= 1.05;
-    notes.push('The extra budget you approved is working, revenue ×1.05 this month.');
+    notes.push('The extra budget you approved is working, money taken in ×1.05 this month.');
   }
   const costDelta = Math.max(0, Math.round(Number(mgr.wage) || 0) + reinvestAmount);
   /* v560 - THE SALARY AND THE REINVESTMENT ARE STATED AS WHAT THEY ARE. The wage is the one the roster pays this
@@ -490,7 +490,7 @@ export function applyManagerEffects(S, biz) {
      fixed figure that only holds while the business's revenue figure does not move. */
   const rosterRow = rosterManagerRow(biz);
   const salaryNow = rosterRow && Number(rosterRow.wageLocal) > 0 ? Number(rosterRow.wageLocal) : (Number(mgr.wage) || 0);
-  notes.push(`Manager salary ${formatMoney(salaryNow, biz.figuresCurrency || biz.country || S.country)}/month is charged in the monthly P&L${reinvestAmount > 0 ? `, and 8% of the business's monthly revenue is reinvested in getting more people walking past` : ''}.`);
+  notes.push(`Manager salary ${formatMoney(salaryNow, biz.figuresCurrency || biz.country || S.country)}/month is charged in the monthly P&L${reinvestAmount > 0 ? `, and 8% of the business's monthly money taken in is reinvested in getting more people walking past` : ''}.`);
   return {
     revenueMult: Math.max(0.5, Number(rev.toFixed(3))),
     moraleDelta,
@@ -615,8 +615,8 @@ export function answerManagerAsk(S, biz, askId, accept) {
     managerWalletMove(S, biz, -ask.cost, `Extra budget, ${biz.name} (manager's plan)`);
     biz.managerBudgetBoostUntil = monthIndex(S) + 1;
     mgr.loyalty = clamp(mgr.loyalty + 6, 0, 100);
-    recordJournal(S, `You approved ${formatMoney(ask.cost, biz.figuresCurrency || biz.country || S.country)} of extra budget for ${mgr.name}'s plan at ${biz.name}, revenue gets a lift next month.`, 'career');
-    return { ok: true, accepted: true, loyalty: mgr.loyalty, paid: ask.cost, msg: `Budget approved, revenue ×1.05 next month, loyalty ${mgr.loyalty}.` };
+    recordJournal(S, `You approved ${formatMoney(ask.cost, biz.figuresCurrency || biz.country || S.country)} of extra budget for ${mgr.name}'s plan at ${biz.name}, money taken in gets a lift next month.`, 'career');
+    return { ok: true, accepted: true, loyalty: mgr.loyalty, paid: ask.cost, msg: `Budget approved, money taken in ×1.05 next month, loyalty ${mgr.loyalty}.` };
   }
   /* time off */
   biz.managerOnLeaveUntil = monthIndex(S) + 1;
@@ -705,7 +705,7 @@ export function investigateEmbezzlement(S, biz) {
   biz.embezzlement.stolenTotal = 0;
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   for (const e of staff) e.morale = clamp((Number(e.morale) || 0) - 8, 5, 100);
-  recordJournal(S, `The audit proved it: ${mgr.name} skimmed ${formatMoney(stolen, biz.figuresCurrency || biz.country || S.country)} from ${biz.name}. ${formatMoney(recovered, biz.figuresCurrency || biz.country || S.country)} was recovered (half); the rest is gone. ${mgr.name} was fired on the spot with no severance, and the team is shaken (morale −8). You can still take them to court.`, 'money');
+  recordJournal(S, `The audit proved it: ${mgr.name} skimmed ${formatMoney(stolen, biz.figuresCurrency || biz.country || S.country)} from ${biz.name}. ${formatMoney(recovered, biz.figuresCurrency || biz.country || S.country)} was recovered (half); the rest is gone. ${mgr.name} was fired on the spot with no leaving pay, and the team is shaken (morale −8). You can still take them to court.`, 'money');
   if(biz.manager?.personId&&S.people[biz.manager.personId]){S.people[biz.manager.personId].career.employed=false;S.people[biz.manager.personId].career.employer=null;S.people[biz.manager.personId].career.monthlyIncomeNative=0;S.people[biz.manager.personId].career.businessEmployeeId=null;}
   biz.manager = null;
   biz.ownerManaged = false;
@@ -716,7 +716,7 @@ export function investigateEmbezzlement(S, biz) {
     ok: true, found: true, cost, timeMonths, stolenTotal: stolen,
     recovered, recoveryFraction: EMBEZZLEMENT_RECOVERY_FRACTION,
     unrecovered: stolen - recovered,
-    msg: `Caught: ${mgr.name} stole ${formatMoney(stolen, biz.figuresCurrency || biz.country || S.country)}. ${formatMoney(recovered, biz.figuresCurrency || biz.country || S.country)} recovered (half). They were fired with no severance.`
+    msg: `Caught: ${mgr.name} stole ${formatMoney(stolen, biz.figuresCurrency || biz.country || S.country)}. ${formatMoney(recovered, biz.figuresCurrency || biz.country || S.country)} recovered (half). They were fired with no leaving pay.`
   };
 }
 
@@ -772,7 +772,7 @@ export function managerQuits(S, biz, reason = 'low loyalty') {
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   for (const e of staff) e.morale = clamp((Number(e.morale) || 0) - 5, 5, 100);
   biz.lastManagerQuit = { name: mgr.name, reason, year: S.year, month: S.month };
-  recordJournal(S, `${mgr.name} quit as manager of ${biz.name} (${reason}; loyalty had fallen to ${mgr.loyalty}). ${biz.name} is unmanaged now, hire a new manager or run it yourself, or revenue and morale will slide.`, 'career');
+  recordJournal(S, `${mgr.name} quit as manager of ${biz.name} (${reason}; loyalty had fallen to ${mgr.loyalty}). ${biz.name} is unmanaged now, hire a new manager or run it yourself, or money taken in and morale will slide.`, 'career');
   queueScene(S, {
     key: `biz_mgr_quit_${biz.id}_${S.year}_${S.month}`,
         baseId:'business_quit_notice',
@@ -812,12 +812,12 @@ export function fireManager(S, biz) {
   const sev = managerSeveranceFor(S, biz);
   const charge=Math.round(convertCurrency(sev.amount,biz.figuresCurrency||biz.country||S.country,S.country,S.year));
   if ((Number(S.money?.cash) || 0) < charge) {
-    return { ok: false, msg: `Severance for ${mgr.name} is ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${countryNameInSentence(biz.country || S.country)} law), not enough cash to let them go properly.` };
+    return { ok: false, msg: `Leaving pay for ${mgr.name} is ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${countryNameInSentence(biz.country || S.country)} law), not enough cash to let them go properly.` };
   }
-  walletMove(S, -charge, `Severance, ${mgr.name} (manager, ${biz.name})`, 'business');
+  walletMove(S, -charge, `Leaving pay, ${mgr.name} (manager, ${biz.name})`, 'business');
   const staff = Array.isArray(biz.staff) ? biz.staff : [];
   for (const e of staff) e.morale = clamp((Number(e.morale) || 0) - 8, 5, 100);
-  recordJournal(S, `You fired ${mgr.name} as manager of ${biz.name}. Severance ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} came out of your own pocket; the remaining team is shaken (morale −8). ${biz.name} is unmanaged until you hire a replacement or run it yourself.`, 'career');
+  recordJournal(S, `You fired ${mgr.name} as manager of ${biz.name}. Leaving pay ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} came out of your own pocket; the remaining team is shaken (morale −8). ${biz.name} is unmanaged until you hire a replacement or run it yourself.`, 'career');
   if(biz.manager?.personId&&S.people[biz.manager.personId]){S.people[biz.manager.personId].career.employed=false;S.people[biz.manager.personId].career.employer=null;S.people[biz.manager.personId].career.monthlyIncomeNative=0;S.people[biz.manager.personId].career.businessEmployeeId=null;}
   if(mgr.familyHire&&S.people[mgr.personId]?.rel){const rel=S.people[mgr.personId].rel;rel.trust=Math.max(0,(rel.trust||50)-15);rel.affection=Math.max(0,(rel.affection||50)-10);}
   biz.manager = null;
@@ -825,7 +825,7 @@ export function fireManager(S, biz) {
   biz.ownerHoursPerWeek = 0;
   biz.unmanagedSince = { year: S.year, month: S.month };
   biz.unmanagedMonths = 0;
-  return { ok: true, msg: `Fired ${mgr.name}. Severance ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} paid from your cash.`, severance: sev.amount, severanceMonths: sev.months, source: sev.source, note: sev.note };
+  return { ok: true, msg: `Fired ${mgr.name}. Leaving pay ${formatMoney(sev.amount, biz.figuresCurrency || biz.country || S.country)} paid from your cash.`, severance: sev.amount, severanceMonths: sev.months, source: sev.source, note: sev.note };
 }
 
 /* ------------------------------------------------------------------ *
@@ -1083,7 +1083,7 @@ export function renderManagerSectionHtml(S, biz) {
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"><span class="muted">Brief:</span> ${policyBtns}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
       <button class="btn btn-sm" data-action="biz-fire-manager" data-biz="${esc(biz.id)}">Fire manager</button>
-      <span class="muted" style="font-size:12px;">Severance under ${esc(countryNameInSentence(countryId))} law, from your own cash; the team is shaken (morale −8).</span>
+      <span class="muted" style="font-size:12px;">Leaving pay under ${esc(countryNameInSentence(countryId))} law, from your own cash; the team is shaken (morale −8).</span>
     </div>
     </div>`;
 }

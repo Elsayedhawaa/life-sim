@@ -701,7 +701,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     pl.other = effectiveTotal - pl.namedInsideCost + (Number(pl.decisionCost) || 0) + (Number(pl.safetyCost) || 0);
     pl.costContradiction = pl.namedInsideCost + ohTotal > scaledTotal ? pl.namedInsideCost + ohTotal - scaledTotal : 0;
     pl.costContradictionNote = pl.costContradiction > 0
-      ? 'The row records ' + scaledTotal + ' a month of total cost for a month this size, and the payroll, rent and overheads it carries come to ' + (pl.namedInsideCost + ohTotal) + ': the row is too low for the people the trade takes, and the shortfall is ' + pl.costContradiction + '.'
+      ? 'The row records ' + scaledTotal + ' a month of total cost for a month this size, and the wages, rent and other costs it carries come to ' + (pl.namedInsideCost + ohTotal) + ': the row is too low for the people the trade takes, and the shortfall is ' + pl.costContradiction + '.'
       : null;
   }
   /* v772 - WHAT THE ROSTER IS WORTH, AS ONE NUMBER ON THE MONTH. Each person's own sentence stays; the sum of their extra sales
@@ -1210,7 +1210,7 @@ export function forecastSteadyMonth(S, biz) {
   const where = `${district || 'this district'} ${partTime ? 'part time' : 'full time'}`;
   const warnings = [];
   if (net < 0) warnings.push(`At ${where} this shop does not cover its costs: ${Math.abs(net).toLocaleString('en-US')} short in a month.`);
-  else if (revenue > 0 && net / revenue < 0.1) warnings.push(`At ${where} the margin is thin: ${Math.round((net / revenue) * 1000) / 10} in every 100 of takings is left.`);
+  else if (revenue > 0 && net / revenue < 0.1) warnings.push(`At ${where} the profit left is thin: ${Math.round((net / revenue) * 1000) / 10} in every 100 of takings is left.`);
   const units = Array.isArray(pl.items) ? Math.round(pl.items.reduce((n, i) => n + (Number(i.units) || 0), 0)) : 0;
   return { revenue, costs, net, units, wages: Math.round(Number(pl.wages) || 0), rent: Math.round(Number(pl.rent) || 0), manager: Math.round(Number(pl.manager) || 0), repeatRate: repeat, district, partTime, chain: pl.chain || null, warnings };
 }
