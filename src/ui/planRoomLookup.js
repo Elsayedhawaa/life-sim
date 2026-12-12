@@ -19,16 +19,16 @@ export const PLAN_ROOMS = {
   studio: [
     { no: '101', key: 'foyer', name: 'Entry Vestibule' },
     { no: '102', key: 'bathroom', name: 'Full Bath & Laundry' },
-    { no: '103', key: 'kitchen', name: 'Galley Kitchenette' },
+    { no: '103', key: 'kitchen', name: 'Small narrow kitchen' },
     { no: '104', key: 'living', name: 'Living & Dining Salon' },
     { no: '105', key: 'bedroom', name: 'Sleeping Alcove + Wardrobe' }
   ],
   apartment: [
-    { no: '101', key: 'foyer', name: 'Foyer & Lobby' },
+    { no: '101', key: 'foyer', name: 'Entrance hall' },
     { no: '102', key: 'wc', name: 'Guest WC' },
     { no: '103', key: 'corridor', name: 'Private Gallery Corridor' },
     { no: '104', key: 'living', name: 'Formal Reception & Dining' },
-    { no: '105', key: 'kitchen', name: 'Chef Kitchen & Pantry' },
+    { no: '105', key: 'kitchen', name: 'Chef Kitchen & Small food room' },
     { no: '106', key: 'bedroom', name: 'Main bedroom + walk-in wardrobe' },
     { no: '107', key: 'bathroom', name: 'Master Ensuite' },
     { no: '108', key: 'kids', name: 'Bedroom 02 (Kids)' },
@@ -45,7 +45,7 @@ export const PLAN_ROOMS = {
     { no: '202', key: 'bedroom', name: 'Main bedroom + walk-in wardrobe' },
     { no: '203', key: 'bathroom', name: 'Master Spa Ensuite' },
     { no: '204', key: 'kids', name: 'Kids Bedroom Suites (×2)' },
-    { no: '205', key: 'corridor', name: 'Mezzanine Gallery Bridge' },
+    { no: '205', key: 'corridor', name: 'Half-floor bridge' },
     { no: '206', key: 'corridor', name: 'Upper Landing' }
   ],
   penthouse: [
@@ -66,7 +66,7 @@ export const PLAN_ROOMS = {
     { no: '203', key: 'kids', name: 'Bedroom 02 & Bedroom 03' }
   ],
   twin_house: [
-    { no: '101', key: 'foyer', name: 'Side Garden Entrance Lobby' },
+    { no: '101', key: 'foyer', name: 'Side garden entrance hall' },
     { no: '102', key: 'living', name: 'Salon & 8-SEAT Dining Hall' },
     { no: '103', key: 'kitchen', name: 'Chef Kitchen & Laundry' },
     { no: '104', key: 'office', name: 'Guest Majlis / Office' },
@@ -91,7 +91,7 @@ export const PLAN_ROOMS = {
     { no: '205', key: 'office', name: 'Private Library / Suite 04' },
     { no: '206', key: 'corridor', name: 'Upper Landing' },
     { no: '301', key: 'bathroom', name: 'Laundry, Ironing & Roof WC' },
-    { no: '302', key: 'office', name: 'Roof Penthouse / Gym Lounge' }
+    { no: '302', key: 'office', name: 'Roof top-floor flat / gym room' }
   ],
   chalet: [
     { no: '101', key: 'living', name: 'Open Breeze Salon & Dining' },
@@ -111,9 +111,9 @@ export const PLAN_ROOMS = {
     { no: '202', key: 'bathroom', name: 'Turkish Hammam & Indoor Spa' },
     { no: '203', key: 'kids', name: '4 family bedrooms (west)' },
     { no: '204', key: 'office', name: 'Private 12-SEAT Cinema & Gym' },
-    { no: '205', key: 'corridor', name: 'Rotunda Gallery Mezzanine' },
+    { no: '205', key: 'corridor', name: 'Round half floor' },
     { no: '301', key: 'office', name: 'Sky Observatory & Winter Garden' },
-    { no: '302', key: 'bathroom', name: 'Roof Catering Pantry & WC' }
+    { no: '302', key: 'bathroom', name: 'Roof Catering Small food room & WC' }
   ],
   commercial: [
     { no: '101', key: 'living', name: 'Showroom and reception' },

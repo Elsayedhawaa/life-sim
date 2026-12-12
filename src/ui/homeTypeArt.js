@@ -2,7 +2,7 @@ import { missingCountry } from '../data/countries.js';
 import {propertyStyle} from '../data/localPropertyStyles.js';
 // Static, free home-type artwork. No network calls or paid runtime services.
 export function renderHomeTypeArt(shape='apartment', country=missingCountry(), size=84, styleId=null) {
- const labels={studio:'Studio building',apartment:'Apartment block',duplex:'Two-level home',penthouse:'Rooftop penthouse',townhouse:'Terraced townhouse',twin_house:'Attached twin home',villa:'Detached villa',chalet:'Coastal chalet',mansion:'Large estate',land:'Land plot',commercial:'Shop building'};
+ const labels={studio:'Studio building',apartment:'Apartment block',duplex:'Two-level home',penthouse:'Rooftop top-floor flat',townhouse:'Terraced townhouse',twin_house:'Attached twin home',villa:'Detached villa',chalet:'Coastal chalet',mansion:'Large estate',land:'Land plot',commercial:'Shop building'};
  const label=labels[shape]||'Home';
  /* v457: the Egypt drawings are art on cream paper (a JPEG, so the paper is part of the image). They
     carry a class instead of an inline mix-blend-mode so the theme can decide: multiply in Light, where

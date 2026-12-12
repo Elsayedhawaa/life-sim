@@ -82,7 +82,7 @@ function nextCard(S, biz) {
   /* v562 - THE NEXT MOVE NAMES THE THING THAT IS ACTUALLY STOPPING THE SITE. A stopped build used to fall through to the
      calm line, which read "Every crew is on a site" while the site underneath wanted 132,078 and the account held 27,619:
      true about the crews, useless about the money, and the money is the next move. A stopped build, and a finished one
-     held for its soft costs, are named here with their amount, before anything about crews or tenders. */
+     held for its fees and papers, are named here with their amount, before anything about crews or tenders. */
   const halted = projectsOf(S, biz).filter(p => !p.done && !p.abandoned && (p.suspended || (p.stalled && p.stalled.code === 'handover')));
   if (halted.length) {
     const p = halted[0];
@@ -92,7 +92,7 @@ function nextCard(S, biz) {
     const name = p.name || 'Your build';
     const words = p.suspended
       ? `${name} is stopped: it needs ${money(S, biz, need)} to start again and the account holds ${money(S, biz, held)}.`
-      : `${name} is built and waiting on ${money(S, biz, need)} of soft costs. The account holds ${money(S, biz, held)}.`;
+      : `${name} is built and waiting on ${money(S, biz, need)} of fees and papers. The account holds ${money(S, biz, held)}.`;
     return `<div class="card" id="cc-next">
       <h3>What to do next</h3>
       <p>${esc(words)}</p>
@@ -143,7 +143,7 @@ function closedCard(S, biz) {
   return `<div class="card" id="cc-closed">
     <h3>${esc(biz.name)} is closed</h3>
     <p>${closed ? `Closed in ${esc(monthName(closed.month))} ${esc(String(closed.year))}.` : `Closed${biz.closedYear ? ` in ${esc(monthName(biz.closedMonth))} ${esc(String(biz.closedYear))}` : ''}.`}</p>
-    ${closed ? `<p class="muted">Gear sold ${esc(money(closed.gearSold))} · severance ${esc(money(closed.severancePaid))} · ${esc(money(closed.writtenOff))} written off</p>` : ''}
+    ${closed ? `<p class="muted">Gear sold ${esc(money(closed.gearSold))} · leaving pay ${esc(money(closed.severancePaid))} · ${esc(money(closed.writtenOff))} written off</p>` : ''}
   </div>`;
 }
 
@@ -182,7 +182,7 @@ function moneyCard(S, biz) {
       <button class="btn btn-sm" data-action="cc-family-name" data-biz="${esc(biz.id)}">Save the name</button>
     </div>
     ${row('Value (an estimate)', money(S, biz, valuation.value))}
-    ${row('Revenue', money(S, biz, revenue))}
+    ${row('Money taken in', money(S, biz, revenue))}
     ${row('Profit', `${money(S, biz, profit)}${margin == null ? '' : ` (${margin}%)`}`)}
     ${row('Debt', money(S, biz, Number(biz.debtLocal) || 0))}
     ${row('Cash', money(S, biz, accountBalance(biz)), true)}
@@ -352,10 +352,10 @@ function tenderCard(S, biz) {
   const noCrew = bidOdds(S, biz, { area: 0 }, 0).crews === 0;
   const smallest = TENDER_SCOPES.slice().sort((a, b) => a.crews - b.crews)[0];
   return `<div class="card" id="cc-tenders">
-    <h3>Tenders</h3>
+    <h3>Tenders (jobs to bid for)</h3>
     ${tenders.length ? `<p class="muted">Reputation ${Math.round(Number(c.reputation) || 0)} of 100 only tilts the chance of winning a bid. It never stops you bidding.</p>` : ''}
     ${noCrew && tenders.length ? `<p class="muted">${(c.crews || []).length ? 'Every crew is on a site' : 'No crew formed yet · form one under Crews'} · smallest job takes ${smallest.crews} crew</p>` : ''}
-    ${rows || `<p class="muted">No tender this month: this market has no construction cost on file.</p>`}
+    ${rows || `<p class="muted">No job to bid for this month: this market has no construction cost on file.</p>`}
   </div>`;
 }
 
@@ -419,13 +419,13 @@ function briefCard(S, biz) {
     const have = staff.filter(e => e.role === role).length;
     const want = brief.headcount[role] || 0;
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span>${esc(SITE_ROLE_LABELS[role] || role)} <span class="muted">· ${want ? `${have} of ${want} on the books` : `${have} on the books, no brief set`}</span></span>
+      <span>${esc(SITE_ROLE_LABELS[role] || role)} <span class="muted">· ${want ? `${have} of ${want} on the books` : `${have} on the books, no plan set`}</span></span>
       <input type="number" min="0" step="1" value="${want}" id="cc-brief-${esc(role)}-${esc(biz.id)}" style="width:70px" aria-label="How many ${esc(SITE_ROLE_LABELS[role] || role)} the manager should keep">
     </div>`;
   }).join('');
   const exceptions = (brief.exceptions || []).map(x => `<p class="muted" style="margin:2px 0">${esc(x.text)}</p>`).join('');
   return `<div class="card" id="cc-brief">
-    <h3>Staffing brief</h3>
+    <h3>Staff plan for the manager</h3>
     <p class="muted">The manager fills these roles from the month's applicants and reports only what he could not fill.</p>
     ${rows}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
@@ -433,10 +433,10 @@ function briefCard(S, biz) {
       <input type="number" min="0" step="100" value="${brief.budgetLocal || 0}" id="cc-brief-budget-${esc(biz.id)}" style="width:110px" aria-label="Monthly wage budget">
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-      <button class="btn btn-sm btn-primary" data-action="cc-brief" data-biz="${esc(biz.id)}" data-on="1">${brief.on ? 'Save the brief' : 'Let the manager hire'}</button>
+      <button class="btn btn-sm btn-primary" data-action="cc-brief" data-biz="${esc(biz.id)}" data-on="1">${brief.on ? 'Save the plan' : 'Let the manager hire'}</button>
       ${brief.on ? `<button class="btn btn-sm" data-action="cc-brief" data-biz="${esc(biz.id)}" data-on="0">Stop the manager</button>` : ''}
     </div>
-    <p class="muted" style="margin-top:6px">${brief.on ? `On · hiring to the brief inside ${esc(money(S, biz, brief.budgetLocal))} a month.` : 'Off · you hire each person yourself below.'}</p>
+    <p class="muted" style="margin-top:6px">${brief.on ? `On · hiring to the plan inside ${esc(money(S, biz, brief.budgetLocal))} a month.` : 'Off · you hire each person yourself below.'}</p>
     ${exceptions ? `<div style="margin-top:6px"><strong style="font-size:0.85rem">What the manager could not do</strong>${exceptions}</div>` : ''}
   </div>`;
 }
@@ -473,7 +473,7 @@ function peopleCard(S, biz) {
   }).join('');
   return `<div class="card">
     <h3>People</h3>
-    ${rows || '<p class="muted">Nobody on the payroll yet.</p>'}
+    ${rows || '<p class="muted">Nobody on the wage bill yet.</p>'}
     ${briefCard(S, biz)}
     <h4 style="margin-top:12px">Hiring, one at a time</h4>
     ${openings}
@@ -626,13 +626,13 @@ function landCard(S, biz) {
     const ownPlot = p.ownerCompanyId === biz.id;
     const held = accountBalance(biz);
     const payerMoney = ownPlot ? held : Math.round(Number(S.money.cash) || 0);
-    /* Every kind the sheet can cost, with what the build still takes: the build, the soft costs and the finance. A kind
+    /* Every kind the sheet can cost, with what the build still takes: the build, the fees and papers and the finance. A kind
        with no sourced construction figure is left out of the list rather than printed as a refusal. */
     const priced = BUILD_KINDS.map(k => {
       const build = buildCostForKind(district, p.sizeSqm, p.floors, k.id, S.country || missingCountry(), S.year);
       if (build == null) return null;
       /* the figure is the build itself: that is what the project records and charges, in instalments, and it is what the
-         10% on start is taken from. The soft costs are charged at hand-over and the card names them then. */
+         10% on start is taken from. The fees and papers are charged at hand-over and the card names them then. */
       const total = build;
       /* what the click actually takes is the 10% on start, so that is what decides whether a Build is live; the rest runs
          through the monthly instalments while the building goes up. */
@@ -668,13 +668,13 @@ function landCard(S, biz) {
       
     </div>`;
   };
-  /* A finished build held at hand-over for its soft costs is its own state: not a missed instalment, the units land once the
-     soft costs are paid. It names the cost, the balance and what moving money in does. */
+  /* A finished build held at hand-over for its fees and papers is its own state: not a missed instalment, the units land once the
+     fees and papers are paid. It names the cost, the balance and what moving money in does. */
   const handoverHtml = p => {
     const st = p.stalled;
     if (!st || st.code !== 'handover') return '';
     const held = accountBalance(biz);
-    return `<div data-handover="${esc(p.id)}" style="margin:2px 0 6px"><p class="muted" style="margin:2px 0"><strong>Built, waiting on the soft costs.</strong> The build is finished and paid, but the soft costs of <strong class="figs">${esc(money(S, biz, st.amountDue))}</strong> are due before the units can be handed over, and the account holds ${esc(money(S, biz, held))}${held < st.amountDue ? `, still short by ${esc(money(S, biz, st.amountDue - held))}. Nothing was taken. The soft costs are paid at the next month's turn once the account holds them, and then the units land` : `. That covers it. Nothing was taken yet: the soft costs are paid at the next month's turn and the units land`}. Nothing else is charged while it waits.</p></div>`;
+    return `<div data-handover="${esc(p.id)}" style="margin:2px 0 6px"><p class="muted" style="margin:2px 0"><strong>Built, waiting on the fees and papers.</strong> The build is finished and paid, but the fees and papers of <strong class="figs">${esc(money(S, biz, st.amountDue))}</strong> are due before the units can be handed over, and the account holds ${esc(money(S, biz, held))}${held < st.amountDue ? `, still short by ${esc(money(S, biz, st.amountDue - held))}. Nothing was taken. The fees and papers are paid at the next month's turn once the account holds them, and then the units land` : `. That covers it. Nothing was taken yet: the fees and papers are paid at the next month's turn and the units land`}. Nothing else is charged while it waits.</p></div>`;
   };
   const runningRows = running.map(p => `<p class="muted">${esc(p.name)} · ${esc(String(p.monthsLeft))} months left · ${esc(money(S, biz, p.buildCostTotal))}${p.stalled && !p.suspended && p.stalled.code !== 'handover' ? ` · <span class="text-bad">${esc(p.stalled.reason || 'stalled')}</span>` : ''}</p>${suspendedHtml(p)}${handoverHtml(p)}`).join('');
 
@@ -748,7 +748,7 @@ function statementCard(S, biz) {
     <h3>Last month, line by line</h3>
     <table class="data-table" style="width:100%;margin:6px 0">
       ${line('Opened the month at', money(S, biz, st.opening))}
-      ${line('Trading revenue', money(S, biz, st.revenue))}
+      ${line('Trading money taken in', money(S, biz, st.revenue))}
       ${st.contractIn ? line('Contract instalments', money(S, biz, st.contractIn)) : ''}
       ${st.materials ? line('Materials', `−${money(S, biz, st.materials)}`) : ''}
       ${line('Wages', `−${money(S, biz, st.wages)}`)}

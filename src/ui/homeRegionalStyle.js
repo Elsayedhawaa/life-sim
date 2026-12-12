@@ -17,7 +17,7 @@ export function regionalRoomName(room, country = '', shape = '') {
     corridor: /landing|upper/i.test(room.name) ? 'Upstairs landing' : 'Hallway',
     void: 'Open space above living room',
     living: jp ? 'Living and dining room' : countryCode === 'egy' ? 'Reception and dining room' : 'Living and dining room',
-    kitchen: jp ? 'Kitchen and pantry' : 'Kitchen',
+    kitchen: jp ? 'Kitchen and small food room' : 'Kitchen',
     bedroom: 'Main bedroom and wardrobe',
     bathroom: jp ? 'Bath, washroom and laundry' : 'Bathroom and laundry',
     kids: 'Family bedrooms',
@@ -26,7 +26,7 @@ export function regionalRoomName(room, country = '', shape = '') {
   if (shape === 'studio') {
     if (room.key === 'bedroom') return 'Sleeping area';
     if (room.key === 'living') return 'Living and dining area';
-    if (room.key === 'kitchen') return 'Kitchenette';
+    if (room.key === 'kitchen') return 'Small kitchen';
   }
   if (String(room.no).startsWith('3') && room.key === 'office') return 'Upper-floor hobby room';
   if (String(room.no).startsWith('2') && room.key === 'office') return 'Study / extra bedroom';

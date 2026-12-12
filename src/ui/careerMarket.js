@@ -102,7 +102,7 @@ function renderOfferHtml(S) {
         <button class="btn btn-sm" data-action="cm-offer-negotiate">Use it to negotiate where you are</button>
         <button class="btn btn-sm" data-action="cm-offer-decline">Decline</button>
       </div>
-      <div class="muted" style="margin-top:4px">• <strong>Accept:</strong> you resign from ${esc(job ? job.employer : 'your job')} (gratuity and notice as usual) and start at ${esc(offer.employer)} at the offered pay, exactly. ${offer.city !== S.city ? 'You move for the role. ' : ''}${offer.hasNonCompete ? `You sign the 2-year non-compete with ${esc(job ? job.employer : 'your old employer')}.` : ''}<br>• <strong>Negotiate:</strong> you show the offer to your manager. A strong record gets most of it matched; a weak one gets refused, and the offer is spent either way.<br>• <strong>Decline:</strong> the offer goes away, nothing else changes.</div>
+      <div class="muted" style="margin-top:4px">• <strong>Accept:</strong> you resign from ${esc(job ? job.employer : 'your job')} (end-of-service money and notice as usual) and start at ${esc(offer.employer)} at the offered pay, exactly. ${offer.city !== S.city ? 'You move for the role. ' : ''}${offer.hasNonCompete ? `You sign the 2-year non-compete with ${esc(job ? job.employer : 'your old employer')}.` : ''}<br>• <strong>Negotiate:</strong> you show the offer to your manager. A strong record gets most of it matched; a weak one gets refused, and the offer is spent either way.<br>• <strong>Decline:</strong> the offer goes away, nothing else changes.</div>
     </div>
   `;
 }
@@ -120,8 +120,8 @@ function renderPensionHtml(S) {
   const optOutLine = !scheme.canOptOut
     ? `<div class="muted" style="margin-top:4px">${esc(scheme.note)}</div>`
     : pen.optedOut
-    ? `<div style="margin-top:6px"><button class="btn btn-sm" data-action="cm-pension-optin">Opt back into the pension</button> <span class="muted">Contributions from you and your employer start again next month.</span></div>`
-    : `<div style="margin-top:6px"><button class="btn btn-sm" data-action="cm-pension-optout">Opt out of the pension</button> <span class="muted">${S.country === 'usa' ? 'You keep the 6% of your pay in your pocket and your employer stops matching 3%. Social Security stays separate. 401(k) deposits stop.' : `Your employer stops paying ${esc(formatMoney(preview.employer, S.country))}/month and you stop paying ${esc(formatMoney(preview.employee, S.country))}/month. What is already in your pot stays yours.`}</span></div>`;
+    ? `<div style="margin-top:6px"><button class="btn btn-sm" data-action="cm-pension-optin">Start the pension again</button> <span class="muted">Payments from you and your employer start again next month.</span></div>`
+    : `<div style="margin-top:6px"><button class="btn btn-sm" data-action="cm-pension-optout">Stop the pension</button> <span class="muted">${S.country === 'usa' ? 'You keep the 6% of your pay in your pocket and your employer stops matching 3%. Social Security stays separate. 401(k) deposits stop.' : `Your employer stops paying ${esc(formatMoney(preview.employer, S.country))}/month and you stop paying ${esc(formatMoney(preview.employee, S.country))}/month. What is already in your pot stays yours.`}</span></div>`;
   return `
     <div style="margin-top:12px">
       <strong>Pension, ${esc(scheme.scheme)}</strong>
@@ -177,9 +177,9 @@ function renderMentorRivalHtml(S) {
           <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
             <button class="btn btn-sm" data-action="cm-rival-collaborate">Work with them</button>
             <button class="btn btn-sm" data-action="cm-rival-compete">Race them, fairly</button>
-            <button class="btn btn-sm" data-action="cm-rival-undermine">Undermine them</button>
+            <button class="btn btn-sm" data-action="cm-rival-undermine">Hurt their standing</button>
           </span>
-          <div class="muted" style="margin-top:4px">• <strong>Work with them:</strong> trust +8, they become an ally and stop undercutting you; the team rates you better.<br>• <strong>Race them:</strong> your performance +2 and stress +3. But they push back just as hard (+2).<br>• <strong>Undermine them:</strong> 1-in-3 your manager hears about it (respect −10, and they know). If it works, their standing slips 5 points and your promotion odds rise.</div>
+          <div class="muted" style="margin-top:4px">• <strong>Work with them:</strong> trust +8, they become an ally and stop undercutting you; the team rates you better.<br>• <strong>Race them:</strong> your performance +2 and stress +3. But they push back just as hard (+2).<br>• <strong>Hurt their standing:</strong> 1-in-3 your manager hears about it (respect −10, and they know). If it works, their standing slips 5 points and your promotion odds rise.</div>
         </div>`;
     }
   } else {

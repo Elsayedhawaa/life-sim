@@ -500,7 +500,7 @@ export function renderMarriageContractHtml(S, contract) {
         ${contract.mahrPrompt > 0 ? `<div><span>Prompt Mahr (مقدم)</span><strong class="figs">${esc(formatMoney(contract.mahrPrompt, contract.country))}</strong></div>` : ''}
         ${contract.mahrDeferred > 0 ? `<div><span>Deferred Mahr (مؤخر)</span><strong class="figs">${esc(formatMoney(contract.mahrDeferred, contract.country))}</strong></div>` : ''}
         ${isArab ? `<div><span>Qa'ima Inventory (قائمة المنقولات)</span><strong>${contract.qaimaSigned ? `Signed (${esc(formatMoney(contract.qaimaValueLocal, contract.country))})` : 'Waived'}</strong></div>` : ''}
-        ${!isArab ? `<div><span>Settlement</span><strong>${contract.prenupSigned ? 'Prenup recorded' : 'Shared-asset agreement'}</strong></div>` : ''}
+        ${!isArab ? `<div><span>Agreement</span><strong>${contract.prenupSigned ? 'Prenup recorded' : 'Shared-asset agreement'}</strong></div>` : ''}
       </div>
     </div>
   `;
@@ -601,10 +601,10 @@ export function computeMonthlyStatement(S) {
   let revenueDelta = 0;
   const parts = (Array.isArray(sum.incomeParts) ? sum.incomeParts.slice() : []).map(p => {
     const raw = String(p.label || '');
-    if (!raw.startsWith('Business revenue: ')) return p;
-    const named = raw.slice('Business revenue: '.length);
+    if (!raw.startsWith('Money taken in by the business: ')) return p;
+    const named = raw.slice('Money taken in by the business: '.length);
     const { shop, label: placed } = placedShop(named);
-    const label = `Business revenue: ${placed}`;
+    const label = `Money taken in by the business: ${placed}`;
     const book = shop ? (shop.figuresCurrency || shop.country || S.country) : null;
     if (!shop || !book || book === S.country || / at [\d.]+\)$/.test(raw)) return { ...p, label };
     const amount = Math.round(Number(p.amount) || 0);
@@ -774,7 +774,7 @@ export function computeMonthlyStatement(S) {
   const statement = { month: S.month, year: S.year, country: S.country, isMinor };
   const incomeLines = parts.length > 0
     ? parts.map(p => ({ label: p.label, amount: p.amount }))
-    : (sum.income > 0 ? [{ label: 'Total income, see your ledger for the breakdown', amount: sum.income }] : []);
+    : (sum.income > 0 ? [{ label: 'Total income, see your money record for the breakdown', amount: sum.income }] : []);
   /* v225 - MONEY THAT CAME BACK IS INCOME, NOT A COST. */
   if (bizTruth && bizTruth.credit > 0) incomeLines.push({ label: 'Company money that came back to you this month', amount: bizTruth.credit });
   /* v422: nothing came in and nothing was charged (a young adult still at home with no pay): say so once instead of three zero lines beside a living-basket figure. Design call mine. */
@@ -876,8 +876,8 @@ function shopSilentNotesForStatement(S, st) {
   const bareName = (t) => bookName(String(t || '').replace(/\s*\([^()]*\)\s*$/, ''));
   const withRevenue = new Set((st.incomeLines || [])
     .map(l => String((l && l.label) || ''))
-    .filter(l => l.startsWith('Business revenue: '))
-    .map(l => bareName(l.slice('Business revenue: '.length))));
+    .filter(l => l.startsWith('Money taken in by the business: '))
+    .map(l => bareName(l.slice('Money taken in by the business: '.length))));
   lines.forEach((l, i) => {
     const label = String((l && l.label) || '');
     const shop = shops.find(b => b && b.name && label.startsWith(`${placedShopFor(shops, b.name).label}: running costs`));
@@ -923,12 +923,12 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
   /* P4 item 4 - THE DEPOSIT IS NOT INCOME. It prints as its own row, after the income lines and outside Total income. */
   const depositRows = st.depositHeld > 0
     ? `<div class="doc-slip-row"><span>Deposit held from a tenant, you owe this back</span><strong class="figs">+${money(st.depositHeld)}</strong></div>`
-      + `<div class="muted" style="margin:-2px 0 6px">Held, not earned: it is in your cash and it is a debt to the tenant until the tenancy ends.</div>`
+      + `<div class="muted" style="margin:-2px 0 6px">Held, not earned: it is in your cash and it is a debt to the tenant until the rental contract ends.</div>`
     : '';
   const signedRow = (amount) => `${amount > 0 ? '\u2212' : amount < 0 ? '+' : ''}${money(Math.abs(amount))}`;
   const { hasShape, hh, baseHousehold, shape } = st.household;
   const shapeRows = hasShape
-    ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>Living basket, tuition, insurance &amp; vehicles</span><span class="figs">${signedRow(baseHousehold)}</span></div>`
+    ? `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>Living basket, university fees, insurance &amp; vehicles</span><span class="figs">${signedRow(baseHousehold)}</span></div>`
       + shape.map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${l.label}</span><span class="figs">${signedRow(l.amount)}</span></div>`).join('')
     : '';
   const bizNotes = shopSilentNotesForStatement(S, st);
@@ -947,12 +947,12 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
       ${st.isMinor ? `<div class="muted" style="margin-bottom:6px">You are under 18: your parents cover housing, food and school. The money below is your own. Pocket money from your parents, gifts and anything you earned.</div>` : ''}
       ${incomeRowsAll}
       ${depositRows}
-      ${st.incomeTotal > 0 ? `<div class="doc-slip-row"><span>Total income${st.payrollDeductions > 0 ? ' (payroll deductions already taken)' : ''}</span><strong class="figs text-good">+${money(st.incomeTotal)}</strong></div>` : (st.isMinor ? `<div class="doc-slip-row muted-row"><span>No income of your own yet</span><span class="figs">0 ${getCountry(st.country).currency}</span></div>` : '')}
-      ${st.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Payroll tax &amp; social insurance: already withheld, NOT charged again</span><span class="figs">${money(st.payrollDeductions)}</span></div>` : ''}
+      ${st.incomeTotal > 0 ? `<div class="doc-slip-row"><span>Total income${st.payrollDeductions > 0 ? ' (money taken from pay already taken)' : ''}</span><strong class="figs text-good">+${money(st.incomeTotal)}</strong></div>` : (st.isMinor ? `<div class="doc-slip-row muted-row"><span>No income of your own yet</span><span class="figs">0 ${getCountry(st.country).currency}</span></div>` : '')}
+      ${st.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Wage bill tax &amp; social insurance: already kept back, NOT charged again</span><span class="figs">${money(st.payrollDeductions)}</span></div>` : ''}
       ${st.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="figs">\u2212${money(st.businessTax)}</strong></div>` : ''}
-      ${st.taxNote ? `<div class="muted">Tax and insurance were already accounted for in this saved statement. Advance a month for the separate payroll and business breakdown.</div>` : ''}
+      ${st.taxNote ? `<div class="muted">Tax and insurance were already accounted for in this saved statement. Advance a month for the separate wage bill and business breakdown.</div>` : ''}
       <div class="doc-slip-row"><span>Housing (Lease / ${instalmentsWord(st.country)} / Mortgage / Staff)</span><strong class="figs">${st.housing > 0 ? '\u2212' : ''}${money(st.housing)}</strong></div>
-      <div class="doc-slip-row"><span>${hasShape ? 'Your household' : 'Your household: living basket, tuition, insurance &amp; vehicles'}</span><strong class="figs">${hh > 0 ? '\u2212' : ''}${money(hh)}</strong></div>${shapeRows}${bizRows}
+      <div class="doc-slip-row"><span>${hasShape ? 'Your household' : 'Your household: living basket, university fees, insurance &amp; vehicles'}</span><strong class="figs">${hh > 0 ? '\u2212' : ''}${money(hh)}</strong></div>${shapeRows}${bizRows}
       ${st.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="figs">\u2212${money(st.support)}</strong></div>` : ''}
       ${st.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split instalments</span><strong class="figs">\u2212${money(st.debt)}</strong></div>` : ''}
       ${st.serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home monthly building costs</span><strong class="figs">\u2212${money(st.serviceCharge)}</strong></div>` : ''}
@@ -968,7 +968,7 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
           + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))} (school year ${esc(String(c.schoolYear))}), ${c.payer === 'family' ? "paid from your family's savings" : c.payer === 'self' ? 'paid from your own money' : 'waived: neither you nor your family could pay it'}</span><strong class="figs">${c.payer === 'waived' ? 'waived' : money(Math.round(Number(c.amount) || 0), c.country)}</strong></div>`).join('')
           + `<div class="muted" style="margin-top:4px">The school fee is charged once, in the month the school year rolls over, so it is not divided into monthly amounts. Anything taken from your own money has already left your cash.</div>`;
       })()}
-      ${(st.outside && st.outside.length) ? `<div class="muted" style="padding:8px 0 2px">Your cash also moved ${st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) > 0 ? '+' : '\u2212'}${money(Math.abs(Math.round(st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) * 100) / 100))} this month, outside this bill: ${st.outside.map(i => `${esc(String(i.label))}${i.count > 1 ? ` (${i.count} lines)` : ''} ${i.amount > 0 ? '+' : '\u2212'}${money(Math.abs(i.amount))}`).join('; ')}. ${st.outside.every(i => i.notARow !== true) ? 'Every line is in the ledger.' : 'The ledger holds the rows.'}</div>` : opts.held ? `<div class="muted" style="padding:8px 0 2px">Payments you made during the month, and deposits returned, are in the ledger, not on this statement.</div>` : (() => {
+      ${(st.outside && st.outside.length) ? `<div class="muted" style="padding:8px 0 2px">Your cash also moved ${st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) > 0 ? '+' : '\u2212'}${money(Math.abs(Math.round(st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) * 100) / 100))} this month, outside this bill: ${st.outside.map(i => `${esc(String(i.label))}${i.count > 1 ? ` (${i.count} lines)` : ''} ${i.amount > 0 ? '+' : '\u2212'}${money(Math.abs(i.amount))}`).join('; ')}. ${st.outside.every(i => i.notARow !== true) ? 'Every line is in the money record.' : 'The money record holds the rows.'}</div>` : opts.held ? `<div class="muted" style="padding:8px 0 2px">Payments you made during the month, and deposits returned, are in the money record, not on this statement.</div>` : (() => {
         /* P4 - WHAT MOVED YOUR NET WORTH, by component, under the statement. Each row is one of the named parts net worth is made of,
            and the rows add up to the change in the figure the game reports: if they did not, this block would be wrong, not the number.
            "Owed to you" is shown at what it is counted at, with the face value beside it when the two differ.
