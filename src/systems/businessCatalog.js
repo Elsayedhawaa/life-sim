@@ -884,7 +884,7 @@ export function hireFigures(biz, role, wage) {
     why = fee > 0
       ? `Delivery is on: this driver saves the ${n(fee)} EGP courier fee.`
       : driverOnPayroll
-        ? 'Delivery is on and a driver is already on the payroll: a second one saves nothing.'
+        ? 'Delivery is on and a driver is already on the wage bill: a second one saves nothing.'
         : `Delivery is off. On, a driver saves ${Math.round(COURIER.share * 100)}% of delivery takings: above ${n(perMonth)} EGP a month he pays for himself.`;
   } else if (adds === 0) {
     if (!floorRole) {
@@ -1024,7 +1024,7 @@ export function catalogCardHtml(S, biz, opts = {}) {
     const priceStr = price.toFixed(2);
     return `<div class="prod-row${best ? ' prod-best' : ''}" data-item="${esc(i.id)}">
       <div class="prod-name"><strong>${esc(i.label)}</strong>${best ? '<span class="prod-tag">Best seller</span>' : ''}</div>
-      <div class="prod-nums"><span>Cost <b>${num2(cost)} ${esc(curCode)}</b></span><span>Margin <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : (legacy ? 'not recorded' : 'none yet')}</b></span></div>
+      <div class="prod-nums"><span>Cost <b>${num2(cost)} ${esc(curCode)}</b></span><span>Profit left <b>${margin}%</b></span><span>Sold last month <b>${sold ? esc(sold.units >= 10 ? Math.round(sold.units).toLocaleString('en-US') : (Math.round(sold.units * 10) / 10).toString()) : (legacy ? 'not recorded' : 'none yet')}</b></span></div>
       ${shelfLine ? `<div class="prod-nums">${shelfLine}</div>` : ''}
       ${orderBtns ? `<div class="prod-order" style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px">${orderBtns}</div>` : ''}
       ${readOnly ? '' : `<div class="prod-price"><label>Price ${esc(curCode)}<input type="number" inputmode="decimal" step="any" min="0" value="${esc(priceStr)}" data-catalog-price="${esc(i.id)}" aria-label="${esc(i.label)} price"></label><button class="btn btn-sm" data-action="biz-catalog-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}">Set</button></div>`}

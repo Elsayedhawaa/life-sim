@@ -75,7 +75,7 @@ export const ROLE_EFFECTS = {
   sales:     { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.08, costAdd: 0,     moraleDelta: 0, verb: 'sells, more customers walk out with something' },
   agent:     { repeatRate: 0,    revenueMult: 0,    revenueAdd: 0.08, costAdd: 0,     moraleDelta: 0, verb: 'brings in clients, more deals closed' },
   /* The place itself. */
-  security:{repeatRate:0,revenueMult:0,revenueAdd:0,costAdd:0,moraleDelta:0,verb:'protects the premises, reduces robbery losses'},
+  security:{repeatRate:0,revenueMult:0,revenueAdd:0,costAdd:0,moraleDelta:0,verb:'protects the place, reduces robbery losses'},
   cleaner:   { repeatRate: 0.02, revenueMult: 0.01, revenueAdd: 0,    costAdd: 0,     moraleDelta: 0, verb: 'keeps the place clean, customers notice, and come back' },
   manager:   { repeatRate: 0,    revenueMult: 0.04, revenueAdd: 0,    costAdd: 0,     moraleDelta: 5, verb: 'runs the team, better service and a steadier crew' },
   /* Front of house. */
@@ -550,18 +550,18 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
      A line of zeroes ("add +0 revenue, repeat +0%") is dead text:
      when nothing moves, no line is printed at all. */
   const effectParts = [];
-  if (eff.revenueAdd !== 0) effectParts.push(`add ${eff.revenueAdd >= 0 ? '+' : ''}${formatMoney(eff.revenueAdd, countryId)} revenue`);
+  if (eff.revenueAdd !== 0) effectParts.push(`add ${eff.revenueAdd >= 0 ? '+' : ''}${formatMoney(eff.revenueAdd, countryId)} money taken in`);
   if (eff.costAdd !== 0) effectParts.push(eff.costAdd <= 0 ? `save ${formatMoney(Math.abs(eff.costAdd), countryId)}` : `cost ${formatMoney(eff.costAdd, countryId)} extra`);
   /* A repeat-rate move that rounds to 0% is no move at all — naming it
      ("repeat customers 0%") is the same dead text as the zeroes above. */
   if (Math.round(eff.repeatRateDelta * 100) !== 0) effectParts.push(`repeat customers ${eff.repeatRateDelta > 0 ? '+' : ''}${Math.round(eff.repeatRateDelta * 100)}%`);
-  const effectSummary = biz.enterprise?'Core roles add operating capacity. All hires add recurring payroll.':biz.tech?'Engineers build the product; sales bring users; support reduces churn.':staff.length === 0
+  const effectSummary = biz.enterprise?'Core roles add room to work. All hires add recurring wage bill.':biz.tech?'Engineers build the product; sales bring users; support reduces churn.':staff.length === 0
     ? NO_STAFF_LINE
     : effectParts.length ? `Staff ${effectParts.join(', ')} this month.` : '';
   const rows = staff.length === 0
     ? `<div class="muted">No role employees yet. Hire below; wages come out of the business every month. Managers are listed separately.</div>`
     : staff.filter(emp=>emp.id===(staff.find(e=>e.id===selectedId)||staff[0])?.id).map(emp => {
-        const effectLine = biz.enterprise?'Contributes to the operating team. Wage is charged every month.':biz.tech?({developer:'Builds prototypes, ships features and improves quality.',designer:'Improves development speed and product quality.',sales:'Acquires new users after release.',marketing:'Acquires new users after release.',support:'Reduces customer churn.',cto:'Builds products with the engineering team.',bookkeeper:'Administration, charged as payroll.'}[emp.role]||'Support role, charged as payroll.'):personEffectText(S, biz, emp);
+        const effectLine = biz.enterprise?'Contributes to the operating team. Wage is charged every month.':biz.tech?({developer:'Builds prototypes, ships features and improves quality.',designer:'Improves development speed and product quality.',sales:'Acquires new users after release.',marketing:'Acquires new users after release.',support:'Reduces customer churn.',cto:'Builds products with the engineering team.',bookkeeper:'Administration, charged as wage bill.'}[emp.role]||'Support role, charged as wage bill.'):personEffectText(S, biz, emp);
         /* v2.18 W3 — the row above already names the person and their
            role, so the effect line drops its "Role Name: " prefix here.
            personEffectText keeps the prefix: the P&L notes use the same
@@ -600,7 +600,7 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
           ${emp.request?`<button class="btn btn-sm" data-action="biz-staff-request" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-accept="no">Decline request</button>`:''}
           <section class="biz-person-section"><h5>Pay &amp; conduct</h5><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
           ${[['raise','Raise 10% · '+formatMoney(staffActionQuote(S,biz,emp,'raise').wage,countryId)+'/mo'],['cut','Offer 10% pay cut'],['bonus','Bonus · '+formatMoney(staffActionQuote(S,biz,emp,'bonus').cost,countryId)],['warn','Give warning']].map(([kind,label])=>`<button class="btn btn-sm" data-action="biz-staff-action" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-kind="${kind}">${escHtml(label)}</button>`).join('')}</div><div class="muted">Pay cuts require agreement. Warnings reduce trust.</div></section>
-          <section class="biz-person-section"><h5>Benefits · ${formatMoney(employeeBenefitsCost(emp),countryId)}/mo</h5><div class="muted">Optional packages, not statutory coverage. Recurring payroll costs.</div>${Object.entries(STAFF_BENEFITS).map(([id,b])=>`<button class="btn btn-sm" data-action="biz-benefit" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-benefit="${id}">${emp.benefits?.[id]?'✓ Remove':'Add'} ${b.label} · ${formatMoney(Math.round(emp.wageLocal*b.rate),countryId)}/mo</button>`).join('')}</section>
+          <section class="biz-person-section"><h5>Benefits · ${formatMoney(employeeBenefitsCost(emp),countryId)}/mo</h5><div class="muted">Optional packages, not set by law coverage. Recurring wage bill costs.</div>${Object.entries(STAFF_BENEFITS).map(([id,b])=>`<button class="btn btn-sm" data-action="biz-benefit" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}" data-benefit="${id}">${emp.benefits?.[id]?'✓ Remove':'Add'} ${b.label} · ${formatMoney(Math.round(emp.wageLocal*b.rate),countryId)}/mo</button>`).join('')}</section>
           ${effectShown ? `<div style="font-size:12px;">${escHtml(effectShown)}</div>` : ''}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
@@ -624,11 +624,11 @@ export function renderStaffListHtml(S, biz, selectedId=null) {
   return `
   <div class="biz-staff-section" style="margin-top:10px;">
 
-    <div class="muted" style="margin-bottom:6px;">Payroll + benefits ${formatMoney(wages, countryId)}/mo${avgMorale === null ? '' : ` · ${escHtml(teamHealthWord(avgMorale, avgSkill, staff.length))}`}</div>
+    <div class="muted" style="margin-bottom:6px;">Wage bill + benefits ${formatMoney(wages, countryId)}/mo${avgMorale === null ? '' : ` · ${escHtml(teamHealthWord(avgMorale, avgSkill, staff.length))}`}</div>
     ${effectSummary ? `<div class="muted" style="margin-bottom:6px;">${escHtml(effectSummary)}</div>` : ''}
     <div class="biz-roster">${staff.map(emp=>`<button data-action="biz-employee" data-staff="${escHtml(emp.id)}" class="${emp.id===(staff.find(e=>e.id===selectedId)||staff[0])?.id?'active':''}">${renderPortraitSvg(employeePerson(S,biz,emp),32)}<span><strong>${escHtml(emp.name)}</strong><small>${escHtml(roleLabel(emp.role))}</small></span><span class="biz-roster-score">morale ${escHtml(moraleWord(emp.morale))}</span></button>`).join('')}</div>
     ${rows}
     <details class="biz-hiring"><summary>Hire an employee</summary>${hireBtns}</details>
-    <details class="biz-employment-rules"><summary>Employment costs &amp; rules</summary><div class="muted" style="font-size:12px;margin-top:4px;">Hiring costs one month's wage to onboard. Firing costs severance based on the country table, paid from your own cash. And shakes the team (morale −8). Persistent distress can lead to resignation. A bad hire hurts: low skill loses customers and sales, and a dishonest cashier steals from the till.</div></details>
+    <details class="biz-employment-rules"><summary>Employment costs &amp; rules</summary><div class="muted" style="font-size:12px;margin-top:4px;">Hiring costs one month's wage to start them. Firing costs leaving pay based on the country table, paid from your own cash. And shakes the team (morale −8). Lasting trouble can lead to people quitting. A bad hire hurts: low skill loses customers and sales, and a dishonest cashier steals from the till.</div></details>
   </div>`;
 }

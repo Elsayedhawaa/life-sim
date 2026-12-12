@@ -21,8 +21,8 @@ export const OVERHEAD = {
      catalogue month - which is every footfall trade - paid it not at all and the card could not print it. It is a line here now,
      built by the same writer as every other line, and it carries its own basis. */
   tradeCost: { label: 'Trade cost', basis: 'The reference greengrocer pitch pays 1,522 of trade cost on 39,530 of purchases, 3.85 per cent of takings (v689); charged to a trade that resells a shelf.' },
-  cardFees: { rate: 0.02, label: 'Card machine', basis: 'Estimate: 2% of takings, what a card acquirer keeps on a small merchant.' },
-  waste: { rate: 0.04, label: 'Waste and spoilage', basis: 'Estimate: 4% of the goods bought, what does not sell before it turns.' },
+  cardFees: { rate: 0.02, label: 'Card machine', basis: 'Estimate: 2% of takings, what a card buyer keeps on a small merchant.' },
+  waste: { rate: 0.04, label: 'Waste and food going bad', basis: 'Estimate: 4% of the goods bought, what does not sell before it turns.' },
   /* v554 — THE POWER BILL IS PRICED AT THE PUBLISHED TARIFF, not at a money figure per square metre. The intensity is
      the assumption (0.153 kWh per square metre per open hour: lights, refrigeration, a coffee machine and air
      conditioning); the price of a kWh is not. 0.153 x 2.74 is the 0.42 the old line charged, so no amount moved, but
@@ -31,9 +31,9 @@ export const OVERHEAD = {
      reads a benchmark a square metre a YEAR per trade (ENERGY_INTENSITY_V830) spread over the floor's open hours. */
   utilitiesPerSqmHour: { rate: 0.153, label: 'Power, water and gas', basis: 'Estimate: 0.153 kWh per square metre per open hour, for lights, coffee machines, refrigeration and air conditioning, priced at the published commercial tariff.' },
   commercialTariffPerKwh: { rate: 2.74, label: 'Power, water and gas', basis: 'Egypt commercial electricity tariff, 601-1,000 kW bracket and other commercial subscribers: 2.74 EGP a kWh (April 2026).', url: 'https://see.news/egypt-increases-electricity-prices-for-commercial-sector-between-20-to-90' },
-  repairsShareOfPremises: { rate: 0.10, label: 'Repairs and upkeep', basis: 'Estimate: repairs run at 10% of what the premises cost a month while it is in good condition, and more as it wears.' },
-  utilities: { label: 'Power, water and gas', basis: 'CIBSE TM46:2008 benchmark a square metre a year for the trade, spread over the hours the premises is open (165 general retail, 310 small food store, 400 supermarket; the trade-to-row mapping is assumed), 0.05 a square metre an open hour where it is an office, workshop, depot or yard, priced at the country\'s own tariff.' },
-  repairs: { label: 'Repairs and upkeep', basis: 'Estimate: repairs run at 10% of what the premises cost a month while it is in good condition, and more as it wears.' },
+  repairsShareOfPremises: { rate: 0.10, label: 'Repairs and running costs', basis: 'Estimate: repairs run at 10% of what the place cost a month while it is in good condition, and more as it wears.' },
+  utilities: { label: 'Power, water and gas', basis: 'CIBSE TM46:2008 benchmark a square metre a year for the trade, spread over the hours the place is open (165 general retail, 310 small food store, 400 supermarket; the trade-to-row mapping is assumed), 0.05 a square metre an open hour where it is an office, workshop, depot or yard, priced at the country\'s own tariff.' },
+  repairs: { label: 'Repairs and running costs', basis: 'Estimate: repairs run at 10% of what the place cost a month while it is in good condition, and more as it wears.' },
   /* v554 — INSURANCE AND ACCOUNTING WAS THE BILL THAT WAS WRONG. It charged 0.22 of the country's mid monthly salary,
      which on an Egyptian shop came to 8,360 EGP a month against 45,000 of takings. Bookkeeping for a Cairo small
      business is published at 1,200-2,500 EGP a month, and a small shop's policy runs at a few days' profit a year with a
@@ -43,7 +43,7 @@ export const OVERHEAD = {
   /* v567 - SPOILAGE, COUNTED RATHER THAN ASSUMED. A shop with a shelf knows which units expired, so its write-off is those
      units at what they cost, not a share of what it bought. The modelled 4% waste line is replaced by the counted one, never
      added to it: stock lands once as goods sold or once as spoilage, and the cash that bought it left when it was ordered. */
-  spoilageWriteOff: { label: 'Spoilage write-off', basis: 'Stock that expired before it sold, at what it cost the shop.' },
+  spoilageWriteOff: { label: 'Food gone bad, lost', basis: 'Stock that expired before it sold, at what it cost the shop.' },
   insuranceBase: { egp2026: 2200, label: 'Insurance and accounting', basis: 'Bookkeeping 1,200-2,500 EGP a month for a Cairo small business (Nyrow, 2026), plus a policy at a few days of profit a year (Elfolos, 23 November 2026): about 2,200 EGP a month for a small shop in 2026 money.', url: 'https://nyrow.com/plans.html' },
   insuranceByBand: [0.55, 0.8, 1, 1.9]
 };

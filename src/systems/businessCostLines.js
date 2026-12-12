@@ -106,7 +106,7 @@ export function businessCostLines(pl) {
      so a studio with a 3,015 cloud bill read as 3,158 of nothing in particular. */
   /* v604 - THE COURIER IS ITS OWN LINE. A shop running delivery without a driver pays it out of the month; a driver on the
      payroll removes it. */
-  push('courier', 'Courier', pl?.courier || 0, 'the deliveries, with no driver on the payroll');
+  push('courier', 'Courier', pl?.courier || 0, 'the deliveries, with no driver on the wage bill');
   push('cloud', 'Hosting and servers', pl?.cloud || 0, 'what the servers cost a month');
   push('platform', 'Platform and tools', pl?.fixed || 0, 'the software the product runs on');
   const oh = Array.isArray(pl?.overheads) ? pl.overheads : [];
@@ -123,10 +123,10 @@ export function businessCostLines(pl) {
      expressible. The row floors at zero and the shortfall is named on the month (costContradiction) rather than printed as a
      negative cost. This supersedes v771's no-floor ruling at the parent's instruction, 6 Dec 2026. */
   const residualOther = (Number(pl?.other) || 0) - named - (Number(pl?.decisionCost) || 0) - (Number(pl?.safetyCost) || 0);
-  push('other', 'Other costs', Math.max(0, residualOther), residualOther < 0 ? "the payroll, the rent and the overheads come to more than the month's own cost figure; the shortfall is named on the month" : '');
+  push('other', 'Other costs', Math.max(0, residualOther), residualOther < 0 ? "the wage bill, the rent and the other running costs come to more than the month's own cost figure; the shortfall is named on the month" : '');
   if (residualOther < 0 && pl) {
     pl.costContradiction = Math.max(Number(pl.costContradiction) || 0, Math.round(-residualOther));
-    pl.costContradictionNote = pl.costContradictionNote || "The month's own cost figure is " + Math.round(-residualOther) + ' short of the payroll, the rent and the overheads it carries.';
+    pl.costContradictionNote = pl.costContradictionNote || "The month's own cost figure is " + Math.round(-residualOther) + ' short of the wage bill, the rent and the other running costs it carries.';
   }
   push('remote', 'Remote management', pl?.remote || 0);
   push('reinvest', 'Growth reinvestment', pl?.reinvest || 0);

@@ -249,18 +249,18 @@ function rawBankCallScene(S, biz) {
     maxPerLife: 1,
     category: 'money',
     title: `The Bank Calls About ${biz.name}`,
-    text: `${deadNote}Your bank is on the phone about ${biz.name}: ${formatMoney(debt, biz.figuresCurrency||biz.country||S.country)} of unpaid business bills is on the books${(Number(biz.misses) || 0) > 0 ? ` after ${biz.misses} missed month${biz.misses === 1 ? '' : 's'}` : ''}. "The arrears need clearing, or we start collections."`,
+    text: `${deadNote}Your bank is on the phone about ${biz.name}: ${formatMoney(debt, biz.figuresCurrency||biz.country||S.country)} of unpaid business bills is on the books${(Number(biz.misses) || 0) > 0 ? ` after ${biz.misses} missed month${biz.misses === 1 ? '' : 's'}` : ''}. "The late payments need paying, or we start collections."`,
     choices: [
       {
-        label: `Clear the arrears now, ${formatMoney(debt, biz.figuresCurrency||biz.country||S.country)}`,
+        label: `Pay what is late now, ${formatMoney(debt, biz.figuresCurrency||biz.country||S.country)}`,
         available: (st) => (Number(st.money?.cash) || 0) >= Math.round(convertCurrency(Number(biz.debtLocal)||0,biz.figuresCurrency||biz.country||st.country,st.country,st.year)) && (Number(biz.debtLocal) || 0) > 0,
         effect: (st) => {
           const owed = Math.round(Number(biz.debtLocal) || 0);
           if (owed <= 0) return;
-          walletMove(st, -Math.round(convertCurrency(owed,biz.figuresCurrency||biz.country||st.country,st.country,st.year)), `Cleared ${biz.name} business arrears after the bank's call`, 'bank');
+          walletMove(st, -Math.round(convertCurrency(owed,biz.figuresCurrency||biz.country||st.country,st.country,st.year)), `Cleared ${biz.name} business late payments after the bank's call`, 'bank');
           biz.debtLocal = 0;
           biz.misses = 0;
-          recordJournal(st, `Cleared the ${formatMoney(owed, biz.figuresCurrency||biz.country||st.country)} of arrears on ${biz.name} after the bank's call, the account is clean again.`, 'money');
+          recordJournal(st, `Cleared the ${formatMoney(owed, biz.figuresCurrency||biz.country||st.country)} of late payments on ${biz.name} after the bank's call, the account is clean again.`, 'money');
         },
       },
       {
@@ -428,7 +428,7 @@ function rawFriendJobScene(S, biz, friend, savedOffer=null) {
     maxPerLife: 1,
     category: 'career',
     title: `${first} Offers You a Job`,
-    text: `${deadNote} ${first} calls: "Come and work with me at ${offer.employerLabel}, ${offer.title}, ${formatMoney(offer.monthlyGross, S.country)} a month. You still need the right qualifications and permission to work. The offer stands until the end of the month."`,
+    text: `${deadNote} ${first} calls: "Come and work with me at ${offer.employerLabel}, ${offer.title}, ${formatMoney(offer.monthlyGross, S.country)} a month. You still need the right certificates and permission to work. The offer stands until the end of the month."`,
     choices: [
       {
         label: `Take the job, ${offer.title}, ${formatMoney(offer.monthlyGross, S.country)}/mo`,
@@ -557,18 +557,18 @@ function rawRivalScene(S, biz) {
     text: `A copycat has opened two streets away from ${biz.name}, same look, same prices, undercutting you by a little on everything. Your regulars have noticed, and so have you. What do you do?`,
     choices: [
       {
-        label: 'Cut prices to hold your customers (−8% revenue, +3% repeat customers)',
+        label: 'Cut prices to hold your customers (−8% money taken in, +3% repeat customers)',
         effect: (st) => {
           biz.monthlyRev = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * 0.92));
           biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) + 0.03, 0, 1);
-          recordJournal(st, `Cut prices at ${biz.name} to hold customers against the copycat. Revenue down 8%, but more customers come back.`, 'business');
+          recordJournal(st, `Cut prices at ${biz.name} to hold customers against the copycat. Sales down 8%, but more customers come back.`, 'business');
         },
       },
       {
         label: 'Hold your prices, your regulars will stay (−4% repeat customers)',
         effect: (st) => {
           biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) - 0.04, 0, 1);
-          recordJournal(st, `Held prices at ${biz.name} while the copycat undercuts you. The margin stays, but some regulars drift to the cheaper shop.`, 'business');
+          recordJournal(st, `Held prices at ${biz.name} while the copycat undercuts you. The profit left stays, but some regulars drift to the cheaper shop.`, 'business');
         },
       },
     ],

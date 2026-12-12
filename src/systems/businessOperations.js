@@ -193,7 +193,7 @@ export const OPS_PRICE_HIGH_REV = 1.04; /* per high-priced item */
 export const OPS_PRICE_HIGH_REPEAT = -0.012;
 export const OPS_PRICE_LOW_REV = 0.97; /* per low-priced item */
 export const OPS_PRICE_LOW_REPEAT = 0.006;
-export const OPS_SECTIONS = ['Stock', 'Pricing', 'Suppliers', 'Staff', 'Marketing', 'Premises', 'Cash'];
+export const OPS_SECTIONS = ['Stock', 'Pricing', 'Suppliers', 'Staff', 'Marketing', 'Place', 'Cash'];
 
 /* ------------------------------------------------------------------ *
    State + small helpers
@@ -404,7 +404,7 @@ export function pricingEffectFor(S, biz) {
     } else if (ratio <= OPS_PRICE_LOW_RATIO) {
       revenueMult *= OPS_PRICE_LOW_REV;
       repeatRateDelta += OPS_PRICE_LOW_REPEAT;
-      lines.push(`${it.label} is priced low (${fmt(S, p.price)} vs the usual ${fmt(S, std)}), thinner margin, but customers come back.`);
+      lines.push(`${it.label} is priced low (${fmt(S, p.price)} vs the usual ${fmt(S, std)}), less profit on each sale, but customers come back.`);
     }
   }
   return { revenueMult, repeatRateDelta, lines };
@@ -448,14 +448,14 @@ export function setPrice(S, biz, itemId, dir) {
       const state = ratio >= OPS_PRICE_HIGH_RATIO
         ? 'priced high, more money per sale, but some customers stop coming back'
         : ratio <= OPS_PRICE_LOW_RATIO
-          ? 'priced low, thinner margin, but customers come back'
+          ? 'priced low, less profit on each sale, but customers come back'
           : 'Usual price';
       const eff = { revenueMult: 1, repeatRateDelta: 0 };
       logOps(S, biz, `${label} at ${biz.name} is now ${fmt(S, price)} (usual ${fmt(S, basePrice)}), ${state}.`);
       biz.opsEngaged = true;
       return {
         ok: true, itemId, item: label, price, standard: basePrice, ratio,
-        promised: `${label} at ${fmt(S, price)} (${state}). The whole price list moves next month's revenue ×${eff.revenueMult.toFixed(3)} and repeat customers ${eff.repeatRateDelta >= 0 ? '+' : ''}${(eff.repeatRateDelta * 100).toFixed(1)}%.`,
+        promised: `${label} at ${fmt(S, price)} (${state}). The whole price list moves next month's money taken in ×${eff.revenueMult.toFixed(3)} and repeat customers ${eff.repeatRateDelta >= 0 ? '+' : ''}${(eff.repeatRateDelta * 100).toFixed(1)}%.`,
         promisedNumbers: { price, standard: basePrice, ratio, revenueMult: eff.revenueMult, repeatRateDelta: eff.repeatRateDelta },
         msg: `${label} at ${biz.name} is now ${fmt(S, price)}, ${state}.`
       };
@@ -478,13 +478,13 @@ export function setPrice(S, biz, itemId, dir) {
   const state = ratio >= OPS_PRICE_HIGH_RATIO
     ? 'priced high, more money per sale, but some customers stop coming back'
     : ratio <= OPS_PRICE_LOW_RATIO
-      ? 'priced low, thinner margin, but customers come back'
+      ? 'priced low, less profit on each sale, but customers come back'
       : 'Usual price';
   logOps(S, biz, `${item.label} at ${biz.name} is now ${fmt(S, price)} (usual ${fmt(S, std)}), ${state}.`);
   biz.opsEngaged = true; /* setting a price means the player operates this business now */
   return {
     ok: true, itemId, item: item.label, price, standard: std, ratio,
-    promised: `${item.label} at ${fmt(S, price)} (${state}). The whole price list moves next month's revenue ×${eff.revenueMult.toFixed(3)} and repeat customers ${eff.repeatRateDelta >= 0 ? '+' : ''}${(eff.repeatRateDelta * 100).toFixed(1)}%.`,
+    promised: `${item.label} at ${fmt(S, price)} (${state}). The whole price list moves next month's money taken in ×${eff.revenueMult.toFixed(3)} and repeat customers ${eff.repeatRateDelta >= 0 ? '+' : ''}${(eff.repeatRateDelta * 100).toFixed(1)}%.`,
     promisedNumbers: { price, standard: std, ratio, revenueMult: eff.revenueMult, repeatRateDelta: eff.repeatRateDelta },
     msg: `${item.label} at ${biz.name} is now ${fmt(S, price)}, ${state}.`
   };
@@ -556,13 +556,13 @@ export function giveDayOff(S, biz, staffId) {
   const lostSales = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * 0.02));
   biz.opsRota.dayOff.push(staffId);
   emp.morale = clamp(Math.round(Number(emp.morale) || 0) + 8, 5, 100);
-  addMonthEffect(biz, { revenueAdd: -lostSales, notes: [`${emp.name} took a day off, ${fmt(S, lostSales)} less revenue this month (one person short).`] });
-  logOps(S, biz, `${emp.name} took a day off from ${biz.name}, ${fmt(S, lostSales)} less revenue next month, and they are rested (morale ${Math.round(emp.morale)}).`);
+  addMonthEffect(biz, { revenueAdd: -lostSales, notes: [`${emp.name} took a day off, ${fmt(S, lostSales)} less money taken in this month (one person short).`] });
+  logOps(S, biz, `${emp.name} took a day off from ${biz.name}, ${fmt(S, lostSales)} less money taken in next month, and they are rested (morale ${Math.round(emp.morale)}).`);
   return {
     ok: true, staffId, name: emp.name, lostSales,
     promised: `A day off costs ${fmt(S, lostSales)} in lost sales next month, and ${emp.name}'s morale rises 8 (a rested person works better).`,
     promisedNumbers: { revenueAdd: -lostSales, moraleDelta: 8 },
-    msg: `${emp.name} took a day off, ${fmt(S, lostSales)} less revenue next month, morale +8.`
+    msg: `${emp.name} took a day off, ${fmt(S, lostSales)} less money taken in next month, morale +8.`
   };
 }
 
@@ -588,13 +588,13 @@ export function spendMarketing(S, biz, channelId) {
   const revenueAdd = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.revFrac * factor));
   walletMove(S, -cost, `${ch.label}, ${biz.name}`, 'business');
   biz.opsMarketing.counts[channelId] = n + 1;
-  addMonthEffect(biz, { revenueAdd, notes: [`${ch.label}, ${fmt(S, revenueAdd)} more revenue next month (spend #${n + 1} on this channel this month${n > 0 ? ', worth less than the first' : ''}).`] });
-  logOps(S, biz, `Spent ${fmt(S, cost)} on ${ch.label} for ${biz.name}, ${fmt(S, revenueAdd)} more revenue next month (spend #${n + 1} on this channel this month).`);
+  addMonthEffect(biz, { revenueAdd, notes: [`${ch.label}, ${fmt(S, revenueAdd)} more money taken in next month (spend #${n + 1} on this channel this month${n > 0 ? ', worth less than the first' : ''}).`] });
+  logOps(S, biz, `Spent ${fmt(S, cost)} on ${ch.label} for ${biz.name}, ${fmt(S, revenueAdd)} more money taken in next month (spend #${n + 1} on this channel this month).`);
   return {
     ok: true, channelId, channel: ch.label, cost, revenueAdd, spendNumber: n + 1, factor,
-    promised: `${ch.label} costs ${fmt(S, cost)} now and brings ${fmt(S, revenueAdd)} more revenue next month. This is spend #${n + 1} on this channel this month${n === 0 ? ', a second spend on the same channel is worth half as much' : ', diminishing returns, each spend on the same channel is worth less than the one before'}.`,
+    promised: `${ch.label} costs ${fmt(S, cost)} now and brings ${fmt(S, revenueAdd)} more money taken in next month. This is spend #${n + 1} on this channel this month${n === 0 ? ', a second spend on the same channel is worth half as much' : ', diminishing returns, each spend on the same channel is worth less than the one before'}.`,
     promisedNumbers: { cost, revenueAdd, spendNumber: n + 1, factor },
-    msg: `Spent ${fmt(S, cost)} on ${ch.label}, ${fmt(S, revenueAdd)} more revenue next month.`
+    msg: `Spent ${fmt(S, cost)} on ${ch.label}, ${fmt(S, revenueAdd)} more money taken in next month.`
   };
 }
 
@@ -704,7 +704,7 @@ export function moveBusiness(S, biz, newCity, opts = {}) {
   logOps(S, biz, `Moved ${biz.name} from ${oldCity} to ${newCity} for ${fmt(S, cost)}, repeat customers reset to 30% in the new city${biz.remote ? ', and it is now run remotely' : ''}.`);
   return {
     ok: true, from: oldCity, to: newCity, cost, repeatRateAfter: 0.30, remote: biz.remote,
-    promised: `Moving costs ${fmt(S, cost)} now. In ${newCity} nobody knows the business yet, repeat customers reset to 30%, so next month's revenue falls until regulars build up again.`,
+    promised: `Moving costs ${fmt(S, cost)} now. In ${newCity} nobody knows the business yet, repeat customers reset to 30%, so next month's money taken in falls until regulars build up again.`,
     promisedNumbers: { cost, repeatRateAfter: 0.30 },
     msg: `Moved ${biz.name} to ${newCity} for ${fmt(S, cost)}, repeat customers reset to 30% in the new city.`
   };
@@ -805,11 +805,11 @@ export function applyOperationsEffects(S, biz, opts = {}) {
   const stock = Math.max(0, Math.round(Number(biz.stockLevel) || 0));
   if (stock <= 0) {
     revenueMult *= OPS_STOCKOUT_MULT;
-    notes.push(`No stock on hand, with empty shelves, sales fell 45% this month (revenue ×${OPS_STOCKOUT_MULT}).`);
+    notes.push(`No stock on hand, with empty shelves, sales fell 45% this month (money taken in ×${OPS_STOCKOUT_MULT}).`);
   } else if (stock < demand) {
     const m = OPS_STOCKOUT_MULT + (1 - OPS_STOCKOUT_MULT) * (stock / demand);
     revenueMult *= m;
-    notes.push(`Only ${Number(stock).toLocaleString('en-US')} of the ${Number(demand).toLocaleString('en-US')} units the month usually sells were on hand. Sales fell to ${Math.round(m * 100)}% (revenue ×${m.toFixed(2)}).`);
+    notes.push(`Only ${Number(stock).toLocaleString('en-US')} of the ${Number(demand).toLocaleString('en-US')} units the month usually sells were on hand. Sales fell to ${Math.round(m * 100)}% (money taken in ×${m.toFixed(2)}).`);
   } else if (stock > demand) {
     const waste = Math.round((stock - demand) * opsBaseUnitCost(S, biz));
     if (waste > 0) {
@@ -892,7 +892,7 @@ export function renderOperationsMenuHtml(S, biz, extras = {}) {
       : (displayCatalogFor(biz.typeId) ? catalogCardHtml(S, biz, { display: true, readOnly: true }) : flat(renderPricingSectionHtml(S, biz)));
   }
   if(area==='team')content=`<h4>People</h4>${extras.staffHtml||''}<details class="biz-manager-details"><summary>Manager &amp; work schedule</summary>${extras.managerHtml||''}${flat(renderStaffRotaSectionHtml(S,biz,{}))}</details>`;
-  if(area==='operations')content=flat(renderStockSectionHtml(S,biz))+flat(renderSuppliersSectionHtml(S,biz,extras))+`<details><summary>Premises &amp; maintenance</summary>${flat(renderPremisesSectionHtml(S,biz,{premisesHtml:extras.premisesHtml}))}</details>`;
+  if(area==='operations')content=flat(renderStockSectionHtml(S,biz))+flat(renderSuppliersSectionHtml(S,biz,extras))+`<details><summary>Place &amp; maintenance</summary>${flat(renderPremisesSectionHtml(S,biz,{premisesHtml:extras.premisesHtml}))}</details>`;
   if(area==='growth')content=`<h4>Invest &amp; expand</h4>    
     <details data-panel="improvements_${escHtml(biz.id)}"><summary>Monthly &amp; yearly improvements</summary><div class="muted">Monthly: review prices, stock, marketing and the team below. Yearly: invest in more capacity or equipment. Results depend on demand and costs, not guaranteed profit.</div>${Object.entries(BUSINESS_IMPROVEMENTS).map(([id,def])=>`<div style="margin:8px 0"><button class="btn btn-sm" data-action="biz-improve" data-biz="${escHtml(biz.id)}" data-kind="${id}" ${biz.improvements?.[id]?.year===S.year||(biz.improvements?.[id]?.level||0)>=3?'disabled':''}>${def.label} · ${fmt(S,improvementQuote(biz,id))}</button><div class="muted">${def.desc} · once/year · ${(biz.improvements?.[id]?.level||0)}/3</div></div>`).join('')}</details>
 ${flat(renderMarketingSectionHtml(S,biz,extras))}<details><summary>Branches &amp; locations</summary>${extras.branchesHtml||''}</details>`;
@@ -902,7 +902,7 @@ ${flat(renderMarketingSectionHtml(S,biz,extras))}<details><summary>Branches &amp
 
 export function renderStockSectionHtml(S, biz) {
   setBook(S, biz);
-  if(!usesPhysicalStock(biz))return `<div class="muted" style="padding:10px">Service business · no stock orders. Prices, team and premises affect sales.</div>`;
+  if(!usesPhysicalStock(biz))return `<div class="muted" style="padding:10px">Service business · no stock orders. Prices, team and place affect sales.</div>`;
   ensureOpsState(S, biz);
   const demand = opsMonthlyUnits(biz);
   const unitCost = opsUnitCost(S, biz);
@@ -948,7 +948,7 @@ export function renderPricingSectionHtml(S, biz) {
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;">
         <strong>${escHtml(it.label)}</strong><span class="muted">${fmt(S, p.price)} / unit · ${escHtml(state)}</span>
       </div>
-      <div class="muted">${usesPhysicalStock(biz)?'Stock cost estimate':'Direct delivery cost allocation'} ${fmt(S,Math.round(p.standard*.45*100)/100)}/unit · contribution ${fmt(S,p.price-Math.round(p.standard*.45*100)/100)} before payroll, rent &amp; tax</div>
+      <div class="muted">${usesPhysicalStock(biz)?'Stock cost estimate':'Direct delivery cost allocation'} ${fmt(S,Math.round(p.standard*.45*100)/100)}/unit · contribution ${fmt(S,p.price-Math.round(p.standard*.45*100)/100)} before wages, rent &amp; tax</div>
       <div style="display:flex;gap:6px;margin-top:4px;">
         <button class="btn btn-sm" data-action="biz-ops-price" data-biz="${escHtml(biz.id)}" data-item="${escHtml(it.id)}" data-dir="up">+10%</button>
         <button class="btn btn-sm" data-action="biz-ops-price" data-biz="${escHtml(biz.id)}" data-item="${escHtml(it.id)}" data-dir="down">−10%</button>
@@ -959,9 +959,9 @@ export function renderPricingSectionHtml(S, biz) {
   return `
   <details data-panel="products_${escHtml(biz.id)}" class="biz-ops-pricing" style="margin:6px 0;">
     <summary>Product prices</summary>
-    <div class="muted" style="margin:4px 0;">Capacity ${cat.monthlyUnits} units/mo, shared across products. Price changes affect demand. <span title="Estimates, not market quotes. Direct cost is allocated rather than individually tracked per product. Price range 70–130% of usual." aria-label="Model information">ⓘ</span></div>
+    <div class="muted" style="margin:4px 0;">How many you can serve ${cat.monthlyUnits} units/mo, shared across products. Price changes affect demand. <span title="Estimates, not market quotes. Direct cost is allocated rather than individually tracked per product. Price range 70–130% of usual." aria-label="Model information">ⓘ</span></div>
     ${rows}
-    <details data-panel="newproduct_${escHtml(biz.id)}"><summary>Launch a new product/service</summary><div class="muted">${fmt(S,productLaunchCost(biz))} development cost. Needs average team skill 55. One/year. +6% sales capacity, +4% other costs. Demand is shared, not guaranteed.</div>${productLaunchOptions(biz).map(p=>`<button class="btn btn-sm" data-action="biz-product-launch" data-biz="${escHtml(biz.id)}" data-product="${p.id}" ${biz.lastProductYear===S.year?'disabled':''}>Launch ${escHtml(p.label)}</button>`).join('')||'<div class="muted">All planned products launched.</div>'}</details>
+    <details data-panel="newproduct_${escHtml(biz.id)}"><summary>Launch a new product/service</summary><div class="muted">${fmt(S,productLaunchCost(biz))} development cost. Needs average team skill 55. One/year. +6% how much you can sell, +4% other costs. Demand is shared, not guaranteed.</div>${productLaunchOptions(biz).map(p=>`<button class="btn btn-sm" data-action="biz-product-launch" data-biz="${escHtml(biz.id)}" data-product="${p.id}" ${biz.lastProductYear===S.year?'disabled':''}>Launch ${escHtml(p.label)}</button>`).join('')||'<div class="muted">All planned products launched.</div>'}</details>
   </details>`;
 }
 
@@ -1015,14 +1015,14 @@ export function renderStaffRotaSectionHtml(S, biz, extras = {}) {
   const payroll=staff.reduce((sum,e)=>sum+(Number(e.wageLocal)||0),0)+benefitsCost(biz);
   const summary = staff.length === 0
     ? 'nobody hired yet'
-    : `${staff.length} employee${staff.length === 1 ? '' : 's'} · payroll ${fmt(S, payroll)}/mo · rota`;
+    : `${staff.length} employee${staff.length === 1 ? '' : 's'} · wage bill ${fmt(S, payroll)}/mo · work schedule`;
   if (!staff.length) {
     return `
   <details data-panel="staff_${escHtml(biz.id)}" class="biz-ops-staff" style="margin:6px 0;">
     <summary><strong>Staff</strong>, <span class="muted">${summary}</span></summary>
     <div class="muted">Hygiene ${Math.round(biz.hygiene??80)}/100 · safety ${Math.round(biz.safety??45)}/100. Cleaners maintain hygiene; security reduces robbery risk.${staffingRequirement(biz)?' Core professional: '+staffingRequirement(biz)+' (staffing rule).':''}</div>
     ${extras.staffHtml || ''}
-    <div class="muted">No staff to rota, hire someone below.</div>
+    <div class="muted">No staff to schedule, hire someone below.</div>
     ${extras.managerHtml || ''}
   </details>`;
   }
@@ -1037,7 +1037,7 @@ export function renderStaffRotaSectionHtml(S, biz, extras = {}) {
         <strong>${escHtml(emp.name)}</strong><span class="muted">${escHtml(emp.role || 'Staff member')} · ${fmt(S, wage)}/mo · morale ${Math.round(Number(emp.morale) || 0)}${onOt ? ' · on overtime this month' : ''}${onOff ? ' · day off this month' : ''}</span>
       </div>
       <div style="display:flex;gap:6px;margin-top:4px;">
-        ${onOt || onOff ? '<span class="muted" style="font-size:12px;">Rota already set for this person this month.</span>' : `
+        ${onOt || onOff ? '<span class="muted" style="font-size:12px;">Work schedule already set for this person this month.</span>' : `
         <button class="btn btn-sm" data-action="biz-ops-overtime" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}">Overtime, costs ${fmt(S, otCost)} extra pay, morale −6</button>
         <button class="btn btn-sm" data-action="biz-ops-dayoff" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}">Day off, costs ${fmt(S, offCost)} in lost sales, morale +8</button>`}
       </div>
@@ -1048,7 +1048,7 @@ export function renderStaffRotaSectionHtml(S, biz, extras = {}) {
     <summary><strong>Staff</strong>, <span class="muted">${summary}</span></summary>
     <div class="muted">Hygiene ${Math.round(biz.hygiene??80)}/100 · safety ${Math.round(biz.safety??45)}/100. Cleaners maintain hygiene; security reduces robbery risk.${staffingRequirement(biz)?' Core professional: '+staffingRequirement(biz)+' (staffing rule).':''}</div>
     ${extras.staffHtml || ''}
-    <div class="muted" style="margin:4px 0;">One rota choice per person per month. Tired staff make mistakes. Their morale shows on the card.</div>
+    <div class="muted" style="margin:4px 0;">One work schedule choice per person per month. Tired staff make mistakes. Their morale shows on the card.</div>
     ${rows}
     ${extras.managerHtml || ''}
   </details>`;
@@ -1102,12 +1102,12 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
         ${doorFull
           ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('The door is already full', biz.premises?.kind === 'home' ? 'A shop at home takes all the trade a house door can. Sign a lease on Places and the spend has somewhere to go.' : 'This shop converts every visitor its street brings. A bigger unit or a busier district is what lifts it.')}`
           : teamBound
-          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('The team is the limit', `Last month the shop sold ${soldUnits.toLocaleString('en-US')} items and the rota could hand over ${teamUnits.toLocaleString('en-US')}. More customers cannot become more sales until someone is hired or a shift is added, so the spend would buy nothing.`)}`
+          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('The team is the limit', `Last month the shop sold ${soldUnits.toLocaleString('en-US')} items and the team could hand over ${teamUnits.toLocaleString('en-US')}. More customers cannot become more sales until someone is hired or a shift is added, so the spend would buy nothing.`)}`
           : chainUnknown
           ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('Not recorded', `${chain.why}. There is no figure for what the team could hand over last month, so there is no honest number to promise you here.`)}`
           : afford
-          ? `<button class="btn btn-sm" data-action="biz-ops-market" data-biz="${escHtml(biz.id)}" data-channel="${escHtml(ch.id)}">Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} revenue next month</button>`
-          : `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} revenue next month</button> ${lockReason('Not enough cash', `Need ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)}`)}`}
+          ? `<button class="btn btn-sm" data-action="biz-ops-market" data-biz="${escHtml(biz.id)}" data-channel="${escHtml(ch.id)}">Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} money taken in next month</button>`
+          : `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} money taken in next month</button> ${lockReason('Not enough cash', `Need ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)}`)}`}
         ${dimNote ? `<span class="muted" style="font-size:12px;">${escHtml(dimNote)}</span>` : ''}
         ${capped && !teamBound ? `<span class="muted" style="font-size:12px;">The team can hand over ${headroomUnits.toLocaleString('en-US')} more items than it sold last month, so this is what the spend can add.</span>` : ''}
       </div>
@@ -1145,12 +1145,12 @@ export function renderPremisesSectionHtml(S, biz, extras = {}) {
     </div>`).join('');
   return `
   <details class="biz-ops-premises" style="margin:6px 0;">
-    <summary><strong>Premises</strong>, <span class="muted">${escHtml(biz.premises?.label || 'No premises')} · condition ${cond}% · in ${escHtml(biz.city || S.city)}</span></summary>
-    <div class="muted" style="margin:4px 0;">Condition below 60% drags revenue down. Repairs keep it up.</div>
+    <summary><strong>Place</strong>, <span class="muted">${escHtml(biz.premises?.label || 'No place yet')} · condition ${cond}% · in ${escHtml(biz.city || S.city)}</span></summary>
+    <div class="muted" style="margin:4px 0;">Condition below 60% drags sales down. Repairs keep it up.</div>
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:4px 0;">
-      <span><strong>Maintain the premises</strong>, repair to 100% condition</span>
+      <span><strong>Maintain the place</strong>, repair to 100% condition</span>
       <span>${repairCost > 0
-        ? `<button class="btn btn-sm" data-action="biz-ops-repair" data-biz="${escHtml(biz.id)}">Repair premises, costs ${formatMoney(repairCost,biz.figuresCurrency||biz.country||S.country)}</button>`
+        ? `<button class="btn btn-sm" data-action="biz-ops-repair" data-biz="${escHtml(biz.id)}">Repair place, costs ${formatMoney(repairCost,biz.figuresCurrency||biz.country||S.country)}</button>`
         : '<span class="muted">Nothing to repair, condition is good, or the business runs from home.</span>'}</span>
     </div>
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:4px 0;">
@@ -1177,7 +1177,7 @@ export function renderCashSectionHtml(S, biz, extras = {}) {
   return `
   <details class="biz-ops-cash" style="margin:6px 0;">
     <summary><strong>Cash</strong>, <span class="muted">retained cash ${fmt(S, retained)}${loan ? ` · loan balance ${fmt(S, loan.balance)}` : ' · no business loan'}</span></summary>
-    <div class="muted" style="margin:4px 0;">Retained cash is money already inside the business. Not the monthly profit and loss, which already landed in your household. Withdrawing it is taxed again, under ${escHtml(countryNameInSentence(S.country))}} brackets. Reinvesting lifts next month's revenue.</div>
+    <div class="muted" style="margin:4px 0;">Retained cash is money already inside the business. Not the monthly profit and loss, which already landed in your household. Withdrawing it is taxed again, under ${escHtml(countryNameInSentence(S.country))}} brackets. Reinvesting lifts next month's money taken in.</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;">
       <label class="muted">Withdraw <input type="number" data-ops-cash="withdraw" value="${retained}" min="0" max="${retained}" style="width:130px"> (taxed)</label>
       <button class="btn btn-sm" data-action="biz-ops-withdraw" data-biz="${escHtml(biz.id)}">Withdraw</button>

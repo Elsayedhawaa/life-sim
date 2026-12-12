@@ -419,7 +419,7 @@ export const UNIT_FAMILIES = [
       { key: 'room', label: 'Consulting room', areaM2: 30, levelCap: 3, desc: 'One consulting room, a chair to wait on and a door with your name on it. What a first practice rents.' },
       { key: 'small', label: 'Small office', areaM2: 60, levelCap: 4, desc: 'A plain office floor, desks, a door and a sign.' },
       { key: 'medium', label: 'Medium office', areaM2: 150, levelCap: 6, desc: 'A whole floor: meeting rooms and a place for a team.' },
-      { key: 'large', label: 'Large office', areaM2: 400, levelCap: 9, desc: 'A floor of your own with the frontage to match.' }
+      { key: 'large', label: 'Large office', areaM2: 400, levelCap: 9, desc: 'A floor of your own with the street width to match.' }
     ]
   },
   {
@@ -441,7 +441,7 @@ export const UNIT_FAMILIES = [
     id: 'backoffice', use: 'office', label: 'Back office', for: ['enterprise_facility'],
     sizes: [
       { key: 'small', label: 'Back office', areaM2: 30, levelCap: 3, desc: 'A desk, the paperwork and a store for the equipment. The crews are out at the client site.' },
-      { key: 'medium', label: 'Office and store', areaM2: 90, levelCap: 6, desc: 'Room for a supervisor, the rota, and the machines between jobs.' },
+      { key: 'medium', label: 'Office and store', areaM2: 90, levelCap: 6, desc: 'Room for a supervisor, the work schedule, and the machines between jobs.' },
       { key: 'large', label: 'Depot and office', areaM2: 300, levelCap: 9, desc: 'A depot: stores, plant, and crews coming and going all day.' }
     ]
   },
@@ -1034,7 +1034,7 @@ export function businessMovePreview(S, biz, unitId, districtPick = null) {
   const cityCountry = biz.country || S.country;
   const cityHasDistricts = !!cityName && Object.keys(DISTRICT_CENSUS).some((dd) => { try { return cityForDistrict(dd, cityCountry) === cityName; } catch (e) { return false; } });
   return {
-    ok: true, unit, book, curLabel: cur ? cur.label : 'no premises', curRent, newRent, district,
+    ok: true, unit, book, curLabel: cur ? cur.label : 'no place yet', curRent, newRent, district,
     takingsNow: nowDoor.takingsMonth, takingsThere: thereDoor.takingsMonth, needsDistrict: !district,
     visitsNow: nowDoor.visitsDay, visitsThere: thereDoor.visitsDay,
     payroll, curAfter, newAfter, hereAtNewRent, perVisit,
@@ -1130,13 +1130,13 @@ export function rentBusinessPremises(S, biz, unitId, opts = {}) {
     const holder = unitHeldBy(S, du);
     if (holder && holder.id !== biz.id) return { ok: false, msg: `${holder.name} already trades from that unit. A unit holds one business.` };
     if (du.businessId) return { ok: false, msg: 'You run that floor as a supermarket.' };
-    if (du.rented) return { ok: false, msg: 'That unit is let to a tenant. Letting it and trading from it are alternatives.' };
+    if (du.rented) return { ok: false, msg: 'That unit is rented to a tenant. Letting it and trading from it are alternatives.' };
     if (du.kind !== 'shop') return { ok: false, msg: 'Only a shop floor can hold a shop.' };
   }
   const unit = listCommercialPremises(S, biz.city, biz.country||S.country, biz.figuresCurrency||biz.country||S.country, biz, opts.district || (biz.premises && biz.premises.district) || null).find((u) => u.unitId === unitId);
   if (!unit) return { ok: false, msg: 'That unit is not available here.' };
   if (unit.city && biz.city && unit.city !== biz.city) {
-    return { ok: false, msg: `That unit is in ${unit.city}. ${biz.name} trades in ${biz.city}. A business rents premises in its own city.` };
+    return { ok: false, msg: `That unit is in ${unit.city}. ${biz.name} trades in ${biz.city}. A business rents place in its own city.` };
   }
   if (unit.kind === 'owned' && unit.propId) {
     const prop = (S.housing.properties || []).find((p) => p.id === unit.propId);
@@ -1252,7 +1252,7 @@ export function businessHomePreview(S, biz) {
   const revThen = Math.round(rev * BUSINESS_HOME_REV_MULT);
   const levelCap = businessLevelCap({ ...biz, premises: { kind: 'home' } });
   return {
-    ok: true, from: biz.premises?.label || 'no premises', rev, revThen, net,
+    ok: true, from: biz.premises?.label || 'no place yet', rev, revThen, net,
     netThen: net === null ? null : net + rent - (rev - revThen),
     rentSaved: rent, levelCap, level: Number(biz.level || 1), cut: Number(biz.level || 1) > levelCap
   };
@@ -1323,8 +1323,8 @@ export function repairCostLocal(S, biz) {
 export function repairBusinessPremises(S, biz) {
   ensureExtendedState(S);
   if (!biz) return { ok: false, msg: 'No business to repair.' };
-  if (!biz.premises) return { ok: false, msg: `${biz.name} has no premises to repair, rent a unit or run it from home first.` };
-  if (biz.premises.kind === 'home') return { ok: false, msg: 'A home business has no commercial premises to repair.' };
+  if (!biz.premises) return { ok: false, msg: `${biz.name} has no place yet to repair, rent a unit or run it from home first.` };
+  if (biz.premises.kind === 'home') return { ok: false, msg: 'A home business has no commercial place to repair.' };
   const cond = Number(biz.premises.conditionPct ?? 100);
   if (cond >= 95) return { ok: false, msg: `${biz.premises.label} is already in good shape (${Math.round(cond)}%).` };
   const cost = repairCostLocal(S, biz);
@@ -2440,7 +2440,7 @@ function launchDistrictQuoteUncached(S, typeId, district = null, cityOverride = 
 
 export function setBusinessDistrict(S, biz, district, opts = {}) {
   if (!biz) return { ok: false, msg: 'No such business.' };
-  if (!biz.premises) return { ok: false, msg: 'Give the shop premises first, then say which district they are in.' };
+  if (!biz.premises) return { ok: false, msg: 'Give the shop place first, then say which district they are in.' };
   if (biz.premises.kind === 'home') return { ok: false, msg: `${biz.name} runs from home. A home is where it is, so there is no district to pick. Sign a lease to choose where it trades.` };
   if (biz.premises.districtFromUnit) return { ok: false, msg: `${biz.name} stands in ${biz.premises.district}: it trades from a unit in your own building there.` };
   const list = districtsForCity(biz.city || S.city, biz.country || S.country);
@@ -2556,7 +2556,7 @@ function districtDemandHtml(S, biz) {
       <p style="margin:6px 0">People around the shop: ${Math.round(d.pop).toLocaleString('en-US')} in ${d.year}, the census count of ${d.census.toLocaleString('en-US')} (${esc(d.row.unit)}) brought forward at ${(( Math.pow(d.growth, 1 / ((d.year + 0.5) - (d.row.baseYear || 2017.24))) - 1) * 100).toFixed(2)}% a year. That is an estimate. ${d.row.basis ? esc(d.row.basis) + '.' : ''}</p>
       <p style="margin:6px 0">Spend on meals out per person: ${money(d.spendPerHead)} a year, from the 2021/22 household survey (catering services line), brought up to ${d.year} prices with the same wage index the staff wages use. Households that reported nothing count as spending nothing.</p>
       <p style="margin:6px 0">Cafes' share of that: 37%, which is what cafes were of Egypt's eating-out sales in 2016. District cafe spend: ${money(d.poolMonthly)} a month.</p>
-      <p style="margin:6px 0">Ceiling for the district's cafes: ${money(d.ceilingMonthly)} a month, a tenth of that. Cafes of yours in the same district share it equally, so a second cafe there leaves each with less. This tenth is an assumption, not a published figure: no cafe count per district was found. Staff, morale, repeat customers, price and premises still decide how much of the ceiling you reach.</p>
+      <p style="margin:6px 0">Ceiling for the district's cafes: ${money(d.ceilingMonthly)} a month, a tenth of that. Cafes of yours in the same district share it equally, so a second cafe there leaves each with less. This tenth is an assumption, not a published figure: no cafe count per district was found. Staff, morale, repeat customers, price and place still decide how much of the ceiling you reach.</p>
     </div></details>`;
 }
 
@@ -2586,12 +2586,12 @@ export function renderBusinessPremisesSection(S, biz) {
      its lease yet" over a save that holds the unit and its rent, and it read as a lost lease. The unit is named with the rent
      it will charge, and the month it starts charging. */
   const heldLease = biz.pendingPremises && biz.pendingPremises.label ? biz.pendingPremises : null;
-  const current = !p ? `<span class="muted">No premises yet, the business trades without a base. Rent a unit below, use a property you own, or run it from home.</span>`
+  const current = !p ? `<span class="muted">No place yet yet, the business trades without a base. Rent a unit below, use a property you own, or run it from home.</span>`
     : p.kind === 'home'
       ? (heldLease
         ? `<span><strong>${esc(heldLease.label)}</strong> · lease signed, rent <strong class="figs">${esc(formatMoney(Number(heldLease.monthlyRentLocal) || 0, biz.figuresCurrency||biz.country||S.country))}/mo</strong>, charged from next month</span>`
-        : `<span><strong>No premises</strong> · this business has no unit on its lease yet</span>`)
-      : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="figs">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : `Owned, no rent${giveUp}`} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down premises: revenue x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
+        : `<span><strong>No place yet</strong> · this business has no unit on its lease yet</span>`)
+      : `<span><strong>${esc(p.label)}</strong> · ${p.kind === 'rented' ? `Rent: <strong class="figs">${esc(formatMoney(p.monthlyRentLocal, biz.figuresCurrency||biz.country||S.country))}/mo</strong>` : `Owned, no rent${giveUp}`} · Condition: <strong class="${(p.conditionPct ?? 100) < 60 ? 'text-bad' : 'text-good'}">${Math.round(p.conditionPct ?? 100)}%</strong>${factor < 1 ? ` · Run-down place: money taken in x${factor}` : ''}${p.kind === 'rented' && typeof p.leaseMonthsLeft === 'number' ? ` · Lease: ${p.leaseMonthsLeft} month${p.leaseMonthsLeft === 1 ? '' : 's'} left` : ''}</span>`;
 
   /* v532 — one tap must never move a shop that has customers. A traded shop's unit buttons say "Move this branch here", the
      confirm panel shows the rent and the takings before and after, and "Open a second branch" sits beside them because a
@@ -2608,9 +2608,9 @@ export function renderBusinessPremisesSection(S, biz) {
   const takeLine = pv ? (pv.district
     ? 'Takings, an estimate: ' + money(pv.takingsNow) + ' last month here, ' + money(pv.takingsThere) + ' a month there' + (pv.visitsThere ? ' (' + pv.visitsThere + ' visits a day against ' + pv.visitsNow + ' now).' : '.')
     : 'Takings, an estimate: ' + money(pv.takingsNow) + ' last month here.' + (pv.districtRows.length ? ' The door there is not priced until you pick the district below.' : '')) : '';
-  const afterLine = pv ? 'Payroll he already pays: ' + money(pv.payroll) + ' a month.' + (pv.district
-    ? ' A month after the rent and the payroll: ' + money(pv.curAfter) + ' here, ' + money(pv.newAfter) + ' there.'
-    : ' Here, after the rent and the payroll: ' + money(pv.curAfter) + '. At the rent there, on the same takings: ' + money(pv.hereAtNewRent) + '.') : '';
+  const afterLine = pv ? 'Wage bill he already pays: ' + money(pv.payroll) + ' a month.' + (pv.district
+    ? ' A month after the rent and the wage bill: ' + money(pv.curAfter) + ' here, ' + money(pv.newAfter) + ' there.'
+    : ' Here, after the rent and the wage bill: ' + money(pv.curAfter) + '. At the rent there, on the same takings: ' + money(pv.hereAtNewRent) + '.') : '';
   /* A MOVE INTO A CITY THAT HAS DISTRICTS NEEDS ONE: the panel asks him to pick, so the button that moves is off until he has. */
   const noDistrict = !!(pv && pv.ok && !pv.district);
   const needsPick = noDistrict && pv.districtRows.length > 0;
@@ -2620,13 +2620,13 @@ export function renderBusinessPremisesSection(S, biz) {
         <div class="muted" style="margin:4px 0">${rentLine}</div>
         <div class="muted" style="margin:4px 0">${takeLine}</div>
         <div class="muted" style="margin:4px 0" class="${(pv.newAfter ?? 0) < 0 ? 'text-bad' : ''}">${afterLine}</div>
-        ${pv.turnsLoss ? `<div class="muted" style="margin:4px 0"><strong class="text-bad">This turns a month that covers its rent and payroll into one that does not: short ${money(Math.abs(pv.newAfter || 0))} a month.</strong></div>` : ''}
+        ${pv.turnsLoss ? `<div class="muted" style="margin:4px 0"><strong class="text-bad">This turns a month that covers its rent and wage bill into one that does not: short ${money(Math.abs(pv.newAfter || 0))} a month.</strong></div>` : ''}
         ${noDistrict && !pv.districtRows.length ? `<div class="muted" style="margin:4px 0">${pv.doorBasis === 'no-districts'
           ? `There are no districts to choose from in ${esc(biz.city || S.city || 'this city')}. The door there is priced by the venture itself, not by a street.`
           : `This venture's door is not set by a district: its trade comes from its own customers, so there is no street to pick here.`}</div>` : ''}
         ${!pv.ceilingKnown ? `<div class="muted" style="margin:4px 0">This venture has no district ceiling: the model declines to price one, so no ceiling is shown rather than a zero.</div>` : ''}
         ${pv.districtRows.length ? `<div class="muted" style="margin:6px 0 2px">Where it trades sets the door and the rent.</div>
-        ${pv.districtRows.map(r => `<button class="btn btn-sm ${pv.district === r.district ? 'btn-navy' : ''}" data-action="biz-premises-move-district" data-biz="${esc(biz.id)}" data-unit="${esc(pend.unitId)}" data-district="${esc(r.district)}" style="display:block;width:100%;text-align:left;margin:3px 0;white-space:normal">${esc(r.district)}: would take ${money(r.takings)}, rent ${money(r.rent)}, and a month after the rent and the payroll ${r.after < 0 ? '−' : '+'}${money(Math.abs(r.after))}</button>`).join('')}` : ''}
+        ${pv.districtRows.map(r => `<button class="btn btn-sm ${pv.district === r.district ? 'btn-navy' : ''}" data-action="biz-premises-move-district" data-biz="${esc(biz.id)}" data-unit="${esc(pend.unitId)}" data-district="${esc(r.district)}" style="display:block;width:100%;text-align:left;margin:3px 0;white-space:normal">${esc(r.district)}: would take ${money(r.takings)}, rent ${money(r.rent)}, and a month after the rent and the wage bill ${r.after < 0 ? '−' : '+'}${money(Math.abs(r.after))}</button>`).join('')}` : ''}
         ${needsPick ? `<div class="muted" style="margin:4px 0">Pick the district above to move.</div>` : ''}
         ${pv.fittedOut && pv.district ? `<div class="muted" style="margin:4px 0">The month it is fitted out trades nothing: about ${money(pv.fittedOutCost)} of takings, with the rent and the wages still running.</div>` : ''}
         ${pv.stockShort ? `<div class="muted" style="margin:4px 0">That door needs a shelf of about ${stockUnits(pv.stockNeeded)} units a month. You carry ${stockUnits(pv.shelfHeld)}, about ${pv.stockWeeks} weeks of your old trade, so the first month there sells out.</div>` : ''}
@@ -2678,7 +2678,7 @@ export function renderBusinessPremisesSection(S, biz) {
   }).join('');
   return `
     <div class="card" style="margin-top:8px">
-      <div class="section-head"><h4>Premises, ${esc(biz.name)}</h4></div>
+      <div class="section-head"><h4>Place, ${esc(biz.name)}</h4></div>
       <div class="item-row"><div class="item-row-main">${current}</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px">
           ${p && p.kind !== 'home' && repairCost > 0 ? `<button class="btn btn-sm" data-action="biz-premises-repair" data-biz="${esc(biz.id)}">Repair (${esc(formatMoney(repairCost, biz.figuresCurrency||biz.country||S.country))})</button>` : ''}
