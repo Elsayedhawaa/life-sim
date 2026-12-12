@@ -55,19 +55,16 @@ export const LIFT_MAKES=[
 /* Elevators: a machine the player buys, not a count. Three models (price, reliability,
    service charge), capacity steps, car finish separate from the engine, and a shaft that
    grows with every floor served. All ratios modelled, priced off the one build rate. */
-/* Catalogue years modelled, like the rest of this file: a lift itself is old, the quiet
-   premium drive and the mirror car are later catalogue options, and a machine-room-less
-   lift (LIFT_ROOMS) arrives in 2000. */
 export const ELEVATOR_MODELS=[
- {id:'basic',label:'Basic elevator',priceMult:0.75,serviceMult:0.7,breakdownYearly:0.12,lifeYears:15,from:1960},
- {id:'standard',label:'Standard elevator',priceMult:1.0,serviceMult:1.0,breakdownYearly:0.05,lifeYears:20,from:1960},
- {id:'premium',label:'Premium elevator',priceMult:1.35,serviceMult:1.5,breakdownYearly:0.015,lifeYears:25,from:1985}];
+ {id:'basic',label:'Basic elevator',priceMult:0.75,serviceMult:0.7,breakdownYearly:0.12,lifeYears:15},
+ {id:'standard',label:'Standard elevator',priceMult:1.0,serviceMult:1.0,breakdownYearly:0.05,lifeYears:20},
+ {id:'premium',label:'Premium elevator',priceMult:1.35,serviceMult:1.5,breakdownYearly:0.015,lifeYears:25}];
 export const ELEVATOR_CAPACITIES=[4,6,8];
 export const ELEVATOR_CAR_M2={4:32,6:40,8:52};
 export const ELEVATOR_FINISHES=[
- {id:'plain',label:'Plain car',carRatio:0,rent:1.0,from:1960},
- {id:'mirror',label:'Mirror car',carRatio:0.08,rent:1.005,from:1980},
- {id:'wood',label:'Wood-panel car',carRatio:0.15,rent:1.01,from:1960}];
+ {id:'plain',label:'Plain car',carRatio:0,rent:1.0},
+ {id:'mirror',label:'Mirror car',carRatio:0.08,rent:1.005},
+ {id:'wood',label:'Wood-panel car',carRatio:0.15,rent:1.01}];
 export const ELEVATOR_ROUTES={repair:'Repair it now',wait_parts:'Wait for parts, cheaper and slower',
  replace_cash:'Replace it, pay cash',replace_financed:'Replace it, pay monthly',
  scrap:'Sell it for scrap',strip:'Have it stripped out',keep_repairing:'Keep repairing it'};
@@ -91,30 +88,6 @@ export const elevatorBreakdownYearly=e=>Math.min(0.6,elevatorModel(e?.model).bre
 export const elevatorMaintenanceNative=e=>Math.round((e?.priceNative||0)*0.004*elevatorModel(e?.model).serviceMult*(1+elevatorAgeYears(e)*0.06));
 export const elevatorRepairNative=e=>Math.max(1,Math.round((e?.priceNative||0)*(0.04+elevatorAgeYears(e)*0.004)));
 export const elevatorEndOfLife=e=>elevatorAgeYears(e)>=elevatorModel(e?.model).lifeYears||(e?.repairs?.length||0)>=6;
-/* Where a lift can go at all. It serves floors above the ground, so a one-floor building
-   has nothing for it to reach; twin houses and townhouse rows are homes with their own
-   doors and stairs, and a chalet is one or two floors of holiday house - the type table
-   already says lift:'none' for those three, and this is the one place that reads it.
-   A villa of two or three floors may have one home lift; flats and offices up to two;
-   a tower up to four. Never forced: zero is always allowed, even in a tower - the rent
-   and value simply carry the walk up (see specQuote). */
-export function maxElevatorsFor(typeId,floors){
-  const t=specType(typeId);
-  if(t.lift==='none'||(floors||1)<2)return 0;
-  return t.lift==='tower'?4:(t.flatsPerFloor||t.id==='office_building')?2:1;
-}
-export function specHouseholds(s){
-  const t=specType(s.typeId);
-  return t.flatsPerFloor?s.flatsPerFloor*(t.id==='mixed_use_building'?Math.max(1,s.floors-1):s.floors):(s.units||1);
-}
-/* How many lifts the building's people actually need before the rent stops noticing:
-   one per 24 flats, one per six office floors, one for a villa. Modelled. */
-export function elevatorsNeeded(s){
-  const t=specType(s.typeId);
-  if(t.id==='office_building')return Math.max(1,Math.ceil(s.floors/6));
-  if(t.flatsPerFloor)return Math.max(1,Math.ceil(specHouseholds(s)/24));
-  return 1;
-}
 /* Year catalogue, Egypt. steps: [year, ratio] at most two steps; ratio is of structure cost unless m2. */
 const O=(id,label,from,to,ratio,extra={})=>({id,label,from,to,ratio,...extra});
 export const SERVICE_OPTIONS=[
@@ -317,12 +290,9 @@ export function normaliseSpec(spec,ctx={}){
   if(fresh&&!trade.frontages.includes(s.shopFrontage))s.shopFrontage=trade.frontages[0];
   s.shops=SHOP_TYPES.includes(t.id)?Math.min(4,Math.max(t.id==='mixed_use_building'?1:0,Math.round(Number(s.shops??(t.id==='mixed_use_building'?2:0))||0))):0;
   if(!['rent','sell'].includes(s.shopTenure))s.shopTenure='rent';
-  /* An elevator is always a choice, never forced. The asked count is kept beside the
-     clamped one, the way askedFootprintM2 is, so specRefusal can refuse with the
-     player's own number instead of silently building a different building. */
-  const maxLift=maxElevatorsFor(t.id,s.floors);
+  /* An elevator is always a choice, never forced, in any building of one floor or more. */
+  const maxLift=t.lift==='tower'?4:t.flatsPerFloor||t.id==='office_building'?2:1;
   const defaultLift=t.lift==='tower'?2:(t.flatsPerFloor||t.id==='office_building')?1:0;
-  s.liftCountAsked=spec?.liftCount==null&&spec?.liftCountAsked==null?null:Math.max(0,Math.round(Number(spec.liftCount)||0),Math.round(Number(spec.liftCountAsked)||0));
   s.liftCount=Math.min(maxLift,Math.max(0,Math.round(Number(s.liftCount??defaultLift)||0)));
   s.liftCapacity=snap(ELEVATOR_CAPACITIES,s.liftCapacity??6,6);
   s.liftSpeed=snap(LIFT_SPEEDS,s.liftSpeed??1.0,1.0);
@@ -390,7 +360,6 @@ export function normaliseSpec(spec,ctx={}){
   const wps=ROOF_WP.filter(x=>!fresh||inYear(x,year));
   if(!wps.some(x=>x.id===s.roofWp))s.roofWp='bitumen';
   const lrs=LIFT_ROOMS.filter(x=>!fresh||inYear(x,year));
-  s.liftRoomAsked=spec?.liftRoomAsked||spec?.liftRoom||null;
   if(!lrs.some(x=>x.id===s.liftRoom))s.liftRoom='roof_room';
   /* part three outdoor + design */
   const terraceOk=t.shape==='villa'?['none','ground','roof_private']:t.flatsPerFloor?['none','roof_private','roof_shared']:['none'];
@@ -443,27 +412,6 @@ export function specRefusal(s,plotM2,dimensions){
   if(s.roofRoom==='permitted'){
     const roomFar=far+25/plotM2;
     if(roomFar>cap+1e-9)return `The most floor area this plot allows is ${cap} times its size; the building already makes ${far.toFixed(1)} times, and a permitted roof room would make ${roomFar.toFixed(1)}.`;
-  }
-  const askedLifts=s.liftCountAsked??s.liftCount;
-  if(askedLifts>0){
-    const maxLift=maxElevatorsFor(t.id,s.floors),households=specHouseholds(s);
-    if(s.floors<2)
-      return `An elevator needs a floor above the ground to reach; this building has ${s.floors} floor, so there are 0 floors for it to serve. Set elevators to 0, or build ${t.floors.find(n=>n>=2)||2} floors.`;
-    if(maxLift===0)
-      return `${/^[aeiou]/i.test(t.label)?'An':'A'} ${t.label.toLowerCase()} takes no elevator: ${t.id==='chalet'?`it is ${s.floors} floors of holiday house, and the stair is the way up`:`its ${households} homes each have their own door and stair, so one shared lift would serve neither home's rooms`}. Set elevators to 0.`;
-    if(askedLifts>maxLift)
-      return `${askedLifts} elevators for ${t.id==='office_building'?`${s.floors} office floors`:`${households} ${households===1?'household':'homes'}`} is more lift than building: at most ${maxLift} fit${maxLift===1?'s':''} a ${t.label.toLowerCase()} of ${s.floors} floors. Try ${maxLift}.`;
-    if(t.id==='detached_villa'&&s.liftCapacity>4)
-      return `An ${s.liftCapacity}-person elevator in a one-household villa is a building lift in a house; a home lift carries 4. Choose 4 persons, or no elevator.`;
-    const model=elevatorModel(s.elevatorModel),year=s.catalogueYear;
-    if(year!=null&&model.from&&year<model.from)
-      return `The ${model.label.toLowerCase()} is a ${model.from} catalogue model; in ${year} the choice is the basic or the standard elevator.`;
-    const fin=ELEVATOR_FINISHES.find(f=>f.id===s.elevatorFinish);
-    if(year!=null&&fin?.from&&year<fin.from)
-      return `A ${fin.label.toLowerCase()} is a ${fin.from} catalogue option; in ${year} the car is plain or wood-panelled.`;
-    const room=LIFT_ROOMS.find(x=>x.id===s.liftRoomAsked);
-    if(year!=null&&room?.from&&year<room.from)
-      return `A lift with no machine room is a ${room.from} catalogue option; in ${year} the machinery sits in a room on the roof.`;
   }
   if(geo.askedFootprintM2>geo.buildableM2){
     const fits=t.coverages.filter(c=>c<=geo.buildablePct);
@@ -529,16 +477,7 @@ export function specQuote(spec,plotM2,rates){
   let months=6+s.floors+builtArea/500+(park.months||0)+(pool.months||0)+(s.liftCount?1:0);
   months=Math.max(6,Math.round(months*con.time));
   let rentMult=(finish.rentMult||0),valueMult=amenityValue;
-  /* The lift premium is earned by adequacy, not by presence: one lift for 72 flats is a
-     queue, four is a service. And a tall building with no lift at all lets for less -
-     the walk up is in the rent and the value, modelled. */
-  const liftsNeeded=elevatorsNeeded(s);
-  let elevatorRentFactor=1;
-  if(s.liftCount){const ef=ELEVATOR_FINISHES.find(f=>f.id===s.elevatorFinish);
-    const base=s.floors>=5?1.08:s.floors>=3?1.04:1.01;
-    elevatorRentFactor=(1+(base-1)*Math.min(1,s.liftCount/liftsNeeded))*(ef?.rent||1)*(s.elevatorModel==='premium'?1.01:1);}
-  else if(s.floors>=5)elevatorRentFactor=s.floors>=7?0.90:0.96;
-  rentMult*=elevatorRentFactor;valueMult*=elevatorRentFactor;
+  if(s.liftCount){const ef=ELEVATOR_FINISHES.find(f=>f.id===s.elevatorFinish);const lf=(s.floors>=5?1.08:s.floors>=3?1.04:1.01)*(ef?.rent||1)*(s.elevatorModel==='premium'?1.01:1);rentMult*=lf;valueMult*=lf;}
   if(s.doorman){rentMult*=1.03;valueMult*=1.03;}
   if(t.bedrooms.length){const bf=1+0.04*(s.bedrooms-2);rentMult*=bf;valueMult*=1+0.025*(s.bedrooms-2);}
   if(s.lobby){rentMult*=(lobbySize?.rent||1)*(lobbyFinish?.rent||1);valueMult*=(lobbySize?.rent||1)*(lobbyFinish?.rent||1);}
@@ -584,7 +523,7 @@ export function specQuote(spec,plotM2,rates){
     shopFloorPenalty,maxShops:maxShopsFit(s,plotM2,rates?.dimensions),
     fineRisk:roofRoom?.fineRisk||0,leakRisk:PIPES.find(x=>x.id===s.pipes)?.leakRisk||0,
     outdoorM2:(s.terrace!=='none'?Math.round(footprintM2*0.25):0)+(s.roofRoom!=='none'?25:0),
-    liftBreakdown:elevator.breakdownYearly,elevator,elevatorRentFactor,elevatorsNeeded:liftsNeeded,maxElevators:maxElevatorsFor(t.id,s.floors),elevatorMonthlyNative:elevator.monthlyMaintenanceNative,elevatorTotal:Math.round(convert(elevator.totalNative)),elevatorMonthly:Math.round(convert(elevator.monthlyMaintenanceNative)),
+    liftBreakdown:elevator.breakdownYearly,elevator,elevatorMonthlyNative:elevator.monthlyMaintenanceNative,elevatorMonthly:Math.round(convert(elevator.monthlyMaintenanceNative)),
     serviceMonthly:Math.round(convert(serviceMonthlyNative)),serviceMonthlyNative,servicePerHouseholdNative:serviceMonthlyNative,
     serviceBuildingMonthlyNative,serviceBuildingMonthly:Math.round(convert(serviceBuildingMonthlyNative)),households,
     guardWageNative,doormanWageNative,staffWageNative,flatAreaM2:t.flatsPerFloor?Math.round(footprintM2/Math.max(1,s.flatsPerFloor)):null,

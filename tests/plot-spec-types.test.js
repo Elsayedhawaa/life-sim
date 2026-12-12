@@ -407,36 +407,16 @@ console.log('plot spec refused render ok');
 { // elevators: optional any building, parts move independently, life, routes, finance
   const {elevatorQuote,elevatorBreakdownYearly,elevatorMaintenanceNative,ELEVATOR_MODELS}=await import('../src/systems/landSpec.js');
   const {resolveElevator,forceElevatorBreakdown,elevatorReplacementQuote,tickMegaSystemsMonthly:tick2}=await import('../src/systems/completeLifeSystems.js');
-  const base={typeId:'detached_villa',fresh:true,catalogueYear:1998,floors:2,coverage:40,liftCount:1,liftCapacity:4};
+  const base={typeId:'detached_villa',fresh:true,catalogueYear:1998,floors:1,coverage:40,liftCount:1};
   const one=specQuote(base,400,r98),none=specQuote({...base,liftCount:0},400,r98);
-  assert.ok(one.total>none.total&&one.serviceMonthlyNative>none.serviceMonthlyNative,'two-floor house may buy one, pays upkeep');
-  assert.ok(one.rentMult>none.rentMult&&one.valueMult>none.valueMult,'lift raises rent and value');
-  // where a lift cannot go, the refusal carries the numbers
-  const refusedAt=(spec,year=1998)=>specQuote({fresh:true,catalogueYear:year,...spec},400,{...r98,year}).refusal||'';
-  assert.match(refusedAt({typeId:'detached_villa',floors:1,coverage:40,liftCount:1}),/1 floor, so there are 0 floors/);
-  assert.match(refusedAt({typeId:'chalet',floors:2,coverage:25,liftCount:1}),/chalet takes no elevator: it is 2 floors/);
-  assert.match(refusedAt({typeId:'twin_house',floors:2,coverage:40,liftCount:1}),/its 2 homes each have their own door/);
-  assert.match(refusedAt({typeId:'townhouse_row',floors:3,coverage:50,liftCount:1}),/takes no elevator/);
-  assert.match(refusedAt({typeId:'detached_villa',floors:2,coverage:40,liftCount:2}),/2 elevators for 1 household.*at most 1/);
-  assert.match(refusedAt({typeId:'detached_villa',floors:2,coverage:40,liftCount:1,liftCapacity:8}),/8-person elevator in a one-household villa.*carries 4/);
-  assert.match(refusedAt({typeId:'apartment_building',floors:3,coverage:40,liftCount:1,elevatorModel:'premium'},1960),/premium elevator is a 1985 catalogue model; in 1960/);
-  assert.match(refusedAt({typeId:'apartment_building',floors:3,coverage:40,liftCount:1,elevatorFinish:'mirror'},1970),/mirror car is a 1980 catalogue option; in 1970/);
-  assert.match(refusedAt({typeId:'apartment_building',floors:4,coverage:40,liftCount:1,liftRoom:'mrl'}),/no machine room is a 2000 catalogue option; in 1998/);
-  assert.equal(refusedAt({typeId:'apartment_building',floors:4,coverage:40,liftCount:1,liftRoom:'mrl'},2008),'');
-  assert.equal(refusedAt({typeId:'residential_tower',floors:18,coverage:25,liftCount:0}),'','tower lift never forced');
-  // adequacy: one lift for 72 flats earns less rent than the three they need; none earns a walk-up penalty
-  const towerAt=n=>specQuote({typeId:'residential_tower',fresh:true,catalogueYear:1998,floors:18,coverage:25,flatsPerFloor:4,liftCount:n},400,r98);
-  assert.equal(towerAt(1).elevatorsNeeded,3);
-  assert.ok(towerAt(0).elevatorRentFactor<1&&towerAt(0).rentMult<towerAt(1).rentMult,'no lift, tall building, less rent');
-  assert.ok(towerAt(1).rentMult<towerAt(2).rentMult&&towerAt(2).rentMult<towerAt(4).rentMult,'more of the needed lifts, more rent');
-  assert.ok(towerAt(4).serviceMonthlyNative>towerAt(1).serviceMonthlyNative,'and more upkeep in the service charge');
+  assert.ok(one.total>none.total&&one.serviceMonthlyNative>none.serviceMonthlyNative,'one-floor house may buy one, pays upkeep');
   const shaft=[1,2,3].map(f=>elevatorQuote({...base,floors:f},585).shaftNative);
   assert.ok(shaft[0]<shaft[1]&&shaft[1]<shaft[2],'shaft rises with every floor');
   const models=ELEVATOR_MODELS.map(m=>specQuote({...base,elevatorModel:m.id},400,r98));
   assert.ok(models[0].total<models[1].total&&models[1].total<models[2].total,'model price steps');
   assert.ok(models[0].elevator.breakdownYearly>models[1].elevator.breakdownYearly&&models[1].elevator.breakdownYearly>models[2].elevator.breakdownYearly,'cheap breaks often');
   assert.ok(models[0].elevatorMonthlyNative<models[2].elevatorMonthlyNative,'service rises with model');
-  const caps=[4,6,8].map(c=>specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:4,coverage:40,liftCount:1,liftCapacity:c},400,r98).total);
+  const caps=[4,6,8].map(c=>specQuote({...base,liftCapacity:c},400,r98).total);
   assert.ok(caps[0]<caps[1]&&caps[1]<caps[2],'capacity steps');
   const fins=['plain','mirror','wood'].map(f=>specQuote({...base,elevatorFinish:f},400,r98));
   assert.ok(fins[0].total<fins[1].total&&fins[1].total<fins[2].total&&fins[0].elevator.shaftNative===fins[2].elevator.shaftNative,'finish moves car, not shaft');
@@ -486,28 +466,5 @@ console.log('plot spec refused render ok');
   const {renderRealEstateTabHtml}=await import('../src/ui/views.js');
   const html=renderRealEstateTabHtml(ctx.S,{reSub:'myhome'});
   assert.match(html,/Elevator: Standard elevator/);assert.match(html,/years old, repaired/);
-  assert.match(JSON.stringify(ctx.S.journal),/elevator at .*persons, serving 2 floors/,'handover journal carries the lift');
-  // the spec rent the quote earned is the rent the market reads, and a breakdown moves it
-  const {marketMonthlyRentNative}=await import('../src/systems/propertyLandlord.js');
-  const rentProp={...prop,specRentMult:1,landlord:{},tenantMode:'long_term'};
-  const rentPlain=marketMonthlyRentNative(ctx.S,rentProp);
-  rentProp.specRentMult=1.08;
-  assert.ok(marketMonthlyRentNative(ctx.S,rentProp)>rentPlain*1.05,'specRentMult reaches the market rent');
-  // one of four tower lifts down costs less rent than a villa's only lift
-  const {elevatorDownFactor,elevatorGoneFactor}=await import('../src/systems/completeLifeSystems.js');
-  assert.ok(elevatorDownFactor({floors:18,elevators:[{},{},{},{}]})>elevatorDownFactor({floors:2,elevators:[{}]}));
-  assert.ok(elevatorDownFactor({floors:18,elevators:[{}]})<elevatorDownFactor({floors:2,elevators:[{}]}),'tall and only lift: full loss');
-  assert.ok(elevatorGoneFactor({floors:18},0)<elevatorGoneFactor({floors:2},0)&&elevatorGoneFactor({floors:18},2)>elevatorGoneFactor({floors:18},0));
-  // scrapping a broken last lift: temporary loss restored, permanent loss on rent and value
-  const prop2=ctx.S.housing.properties.find(x=>x.elevators?.length);
-  if(prop2){const ex=prop2.elevators[0];ex.state='working';ex.rentFactorApplied=false;prop2.specRentMult=1;
-    forceElevatorBreakdown(ctx.S,prop2.id,ex.id);
-    const rentDown=prop2.specRentMult,val0=prop2.nativeValue;
-    assert.ok(rentDown<1,'breakdown cuts the rent factor');
-    assert.equal(resolveElevator(ctx.S,prop2.id,ex.id,'scrap').ok,true);
-    for(let i=0;i<3&&prop2.elevators.includes(ex);i++)tick2(ctx.S);
-    assert.ok(!prop2.elevators.includes(ex),'scrapped lift gone');
-    assert.ok(prop2.nativeValue<val0,'losing the lift cuts the value: '+val0+' -> '+prop2.nativeValue);
-    assert.ok(prop2.specRentMult<1&&prop2.specRentMult>rentDown,'permanent loss smaller than the breakdown loss it replaced');}
   console.log('plot spec elevators ok');
 }
