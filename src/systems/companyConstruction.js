@@ -289,7 +289,7 @@ export function hireSiteStaff(S, b, role) {
   try { employeePerson(S, b, emp); } catch (_) {}
   staffHistory(S, b, emp.id, `Hired as ${SITE_ROLE_LABELS[role].toLowerCase()} at ${formatMoney(wage, book)} a month.`);
   logLine(S, b, `${emp.name} joined as a ${SITE_ROLE_LABELS[role].toLowerCase()}, ${formatMoney(wage, book)} a month.`);
-  recordJournal(S, `Hired ${emp.name} as a ${SITE_ROLE_LABELS[role].toLowerCase()} at ${b.name}, ${formatMoney(wage, book)} a month on the company payroll.`, 'career');
+  recordJournal(S, `Hired ${emp.name} as a ${SITE_ROLE_LABELS[role].toLowerCase()} at ${b.name}, ${formatMoney(wage, book)} a month on the company wage bill.`, 'career');
   return { ok: true, msg: `Hired ${emp.name} as a ${SITE_ROLE_LABELS[role].toLowerCase()}, ${formatMoney(wage, book)} a month. Onboarding came out of the company account.` };
 }
 
@@ -303,7 +303,7 @@ export function fireSiteStaff(S, b, staffId) {
   const sev = severanceFor(S, b, emp);
   const charge = Math.round(convertCurrency(sev.amount, b.country || S.country, book, S.year));
   if (accountBalance(b) < charge) {
-    return { ok: false, msg: `Severance for ${emp.name} is ${formatMoney(charge, book)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${b.country || S.country} law) and the company account holds ${formatMoney(accountBalance(b), book)}.` };
+    return { ok: false, msg: `Leaving pay for ${emp.name} is ${formatMoney(charge, book)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${b.country || S.country} law) and the company account holds ${formatMoney(accountBalance(b), book)}.` };
   }
   staff.splice(idx, 1);
   b.employees = staff.length;
@@ -314,10 +314,10 @@ export function fireSiteStaff(S, b, staffId) {
     if (!crew.engineerId || !crew.workerIds.length) crew.incomplete = true;
   }
   try { const p = employeePerson(S, b, emp); if (p) { p.career.employed = false; p.career.employer = null; p.career.monthlyIncomeNative = 0; } } catch (_) {}
-  staffHistory(S, b, emp.id, `Let go. Severance ${formatMoney(charge, book)}.`);
-  logLine(S, b, `${emp.name} was let go. Severance ${formatMoney(charge, book)} came out of the account.`);
-  recordJournal(S, `Let ${emp.name} go from ${b.name}. Severance ${formatMoney(charge, book)} came out of the company account.`, 'career');
-  return { ok: true, msg: `Let ${emp.name} go. Severance ${formatMoney(charge, book)} came out of the company account.` };
+  staffHistory(S, b, emp.id, `Let go. Leaving pay ${formatMoney(charge, book)}.`);
+  logLine(S, b, `${emp.name} was let go. Leaving pay ${formatMoney(charge, book)} came out of the account.`);
+  recordJournal(S, `Let ${emp.name} go from ${b.name}. Leaving pay ${formatMoney(charge, book)} came out of the company account.`, 'career');
+  return { ok: true, msg: `Let ${emp.name} go. Leaving pay ${formatMoney(charge, book)} came out of the company account.` };
 }
 
 /* ---------------------------------------------------------------- crews */
@@ -1139,7 +1139,7 @@ export function jobHealth(S, b, job) {
   const cost = Math.round((Number(job.materialsPaid) || 0) + wages + problems);
   const paid = Math.round(Number(job.paid) || 0);
   const late = Number(job.delayMonths) || 0;
-  const word = paid >= cost * 1.15 ? 'on budget' : paid >= cost ? 'thin margin' : 'losing money';
+  const word = paid >= cost * 1.15 ? 'on budget' : paid >= cost ? 'little profit on each sale' : 'losing money';
   const why = `${money(paid)} in, ${money(cost)} out on materials, wages and problems${late ? `, ${late} month${late === 1 ? '' : 's'} behind` : ''}`;
   return { word, why, paid, cost, late };
 }
@@ -1463,7 +1463,7 @@ export function sellAllGear(S, b) {
 export function cutWages(S, b, percent = 0.1) {
   const c = ensureConstruction(S, b);
   const staff = b.staff || [];
-  if (!staff.length) return { ok: false, msg: 'Nobody is on the payroll to cut.' };
+  if (!staff.length) return { ok: false, msg: 'Nobody is on the wage bill to cut.' };
   const pct = Math.max(0.05, Math.min(0.3, Number(percent) || 0.1));
   const book = companyBookCurrency(S, b);
   let saved = 0;
@@ -1475,7 +1475,7 @@ export function cutWages(S, b, percent = 0.1) {
     e.morale = Math.max(5, (Number(e.morale) || 50) - 8);
     staffHistory(S, b, e.id, `Wage cut ${Math.round(pct * 100)}% to ${formatMoney(after, book)} a month.`);
   }
-  logLine(S, b, `Wages cut ${Math.round(pct * 100)}% across the payroll, saving ${formatMoney(saved, book)} a month. Morale fell.`);
+  logLine(S, b, `Wages cut ${Math.round(pct * 100)}% across the wage bill, saving ${formatMoney(saved, book)} a month. Morale fell.`);
   return { ok: true, saved, msg: `Wages cut ${Math.round(pct * 100)}%: ${formatMoney(saved, book)} a month saved, and the team is unhappy about it.` };
 }
 
@@ -1583,9 +1583,9 @@ export function closeCompany(S, b, reason = 'closed by the owner') {
   b.staff = [];
   b.employees = 0;
   c.closed = { year: S.year, month: S.month, gearSold: fromGear, severance, severancePaid: paid, writtenOff, reason };
-  logLine(S, b, `Closed in ${MONTH_LABEL(S.month)} ${S.year}: gear sold for ${money(fromGear)}, ${money(paid)} of severance paid, ${money(writtenOff)} written off.`);
-  recordJournal(S, `${b.name} closed: gear sold for ${money(fromGear)}, ${money(paid)} severance paid, ${money(writtenOff)} written off as a loss.`, 'career');
-  return { ok: true, msg: `${b.name} is closed. Gear sold for ${money(fromGear)}; ${money(paid)} of severance went to the team; ${money(writtenOff)} was written off.` };
+  logLine(S, b, `Closed in ${MONTH_LABEL(S.month)} ${S.year}: gear sold for ${money(fromGear)}, ${money(paid)} of leaving pay paid, ${money(writtenOff)} written off.`);
+  recordJournal(S, `${b.name} closed: gear sold for ${money(fromGear)}, ${money(paid)} leaving pay paid, ${money(writtenOff)} written off as a loss.`, 'career');
+  return { ok: true, msg: `${b.name} is closed. Gear sold for ${money(fromGear)}; ${money(paid)} of leaving pay went to the team; ${money(writtenOff)} was written off.` };
 }
 
 /* The ladder a company that cannot pay is offered: every way out, with what it costs, before the click. */
@@ -1646,8 +1646,8 @@ export function recoveryOptions(S, b) {
   const closing = closeCosts(S, b);
   out.push({
     code: 'close',
-    short: `Gear ${money(closing.fromGear)} · severance ${money(closing.severance)} · ${money(closing.writtenOff)} written off`,
-    text: `Close the company: gear sold for ${money(closing.fromGear)}, ${money(closing.severance)} of severance, ${money(closing.writtenOff)} written off. It stops here and the record says so.`,
+    short: `Gear ${money(closing.fromGear)} · leaving pay ${money(closing.severance)} · ${money(closing.writtenOff)} written off`,
+    text: `Close the company: gear sold for ${money(closing.fromGear)}, ${money(closing.severance)} of leaving pay, ${money(closing.writtenOff)} written off. It stops here and the record says so.`,
     label: 'Close the company', action: 'cc-close'
   });
   return out;

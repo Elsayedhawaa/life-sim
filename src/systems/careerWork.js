@@ -114,7 +114,7 @@ function useSkill(S, skillId, gain) {
    becomes if you deliver it. */
 export const CAREER_WORK_TEMPLATES = {
   medicine: {
-    skillId: 'diagnosis', skillLabel: 'Diagnosis', deadlineMonths: 1,
+    skillId: 'diagnosis', skillLabel: 'What the doctor found', deadlineMonths: 1,
     variants: [
       { title: 'A patient comes in with chest pain', detail: 'A 58-year-old man arrives at A&E clutching his chest. Rule out a heart attack: the right tests, in the right order, and then the call. Admit him, or send him home.', achievement: 'Caught a silent heart attack in A&E and got the patient to treatment in time' },
       { title: 'A child with a high fever that will not break', detail: 'A four-year-old has had 40°C for two days and her parents are frightened. Work out what it is, explain it to them plainly, and decide whether she stays in tonight.', achievement: 'Diagnosed a child\'s fever correctly and kept a frightened family calm' }
@@ -149,8 +149,8 @@ export const CAREER_WORK_TEMPLATES = {
   law: {
     skillId: 'advocacy', skillLabel: 'Advocacy', deadlineMonths: 2,
     variants: [
-      { title: 'Argue a tenant\'s eviction defence in court', detail: 'A family faces eviction over three months of unpaid rent after the father lost his job. The landlord\'s papers are in order. Your case is the human one, and the judge will want it argued properly.', achievement: 'Won a tenant family time to stay in their home' },
-      { title: 'Draft a contract for a client buying their first shop', detail: 'A shopkeeper is buying the premises she has rented for ten years. The seller\'s draft hides two traps in the fine print. Find them before she signs.', achievement: 'Spotted the traps in a shop purchase contract before the client signed' }
+      { title: 'Argue a tenant\'s defence against being forced out in court', detail: 'A family faces forcing out over three months of unpaid rent after the father lost his job. The landlord\'s papers are in order. Your case is the human one, and the judge will want it argued properly.', achievement: 'Won a tenant family time to stay in their home' },
+      { title: 'Draft a contract for a client buying their first shop', detail: 'A shopkeeper is buying the place she has rented for ten years. The seller\'s draft hides two traps in the fine print. Find them before she signs.', achievement: 'Spotted the traps in a shop purchase contract before the client signed' }
     ],
     hardLabel: 'Take the case to a full hearing yourself',
     difficultLabel: 'Ask for the client nobody else will touch',
@@ -228,7 +228,7 @@ export const CAREER_WORK_TEMPLATES = {
     skillId: 'service', skillLabel: 'Service', deadlineMonths: 1,
     variants: [
       { title: 'Run a wedding banquet for 300 guests', detail: 'A weekend wedding, 300 guests, a menu the kitchen has never cooked at this size, and a bride whose family is watching everything. Run the floor so the night feels effortless.', achievement: 'Ran a 300-guest wedding banquet without a hitch' },
-      { title: 'Handle a fully booked weekend with half the staff', detail: 'Two waiters called in sick on the busiest weekend of the season and the hotel is full. Rearrange the rota, keep the guests happy, and do not let the kitchen fall behind.', achievement: 'Held a fully booked weekend together with half the staff' }
+      { title: 'Handle a fully booked weekend with half the staff', detail: 'Two waiters called in sick on the busiest weekend of the season and the hotel is full. Change the work schedule, keep the guests happy, and do not let the kitchen fall behind.', achievement: 'Held a fully booked weekend together with half the staff' }
     ],
     hardLabel: 'Run the big banquet yourself',
     difficultLabel: 'Ask for the weekend with the staff shortage',

@@ -358,7 +358,7 @@ export function optInPension(S) {
   pen.optedOut = false;
   pen.enrolled = true;
   pen.optedOutYear = null;
-  recordJournal(S, `You opted back into the pension. Contributions from you and your employer start again next month.`, 'money');
+  recordJournal(S, `You opted back into the pension. Payments from you and your employer start again next month.`, 'money');
   return { ok: true, msg: 'Opted back in, contributions from you and your employer start again next month.' };
 }
 

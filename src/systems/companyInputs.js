@@ -13,8 +13,8 @@ export function consumeRecipe(ledger,recipe,requested){const units=Math.min(Math
 export const CAFE_INPUTS=[
 {id:'beans',name:'Roasted coffee beans',unit:'g',expiry:.02,suppliers:[{name:'Harbour Coffee Roastery',unit:.025,reliability:.98,lead:1},{name:'Bulk Bean Exchange',unit:.019,reliability:.82,lead:1}]},
 {id:'milk',name:'Chilled milk',unit:'ml',expiry:.35,suppliers:[{name:'Morning Dairy Co-op',unit:.003,reliability:.98,lead:1},{name:'Market Dairy Wholesale',unit:.0024,reliability:.84,lead:1}]},
-{id:'chocolate',name:'Drinking chocolate',unit:'g',expiry:.01,suppliers:[{name:'Cocoa House Supply',unit:.018,reliability:.97,lead:1},{name:'Pantry Bulk Trade',unit:.014,reliability:.85,lead:1}]},
-{id:'tea',name:'Tea portions',unit:'portion',expiry:.01,suppliers:[{name:'Leaf & Kettle Supply',unit:.15,reliability:.98,lead:1},{name:'Pantry Bulk Trade',unit:.11,reliability:.85,lead:1}]},
+{id:'chocolate',name:'Drinking chocolate',unit:'g',expiry:.01,suppliers:[{name:'Cocoa House Supply',unit:.018,reliability:.97,lead:1},{name:'Small food room Bulk Trade',unit:.014,reliability:.85,lead:1}]},
+{id:'tea',name:'Tea portions',unit:'portion',expiry:.01,suppliers:[{name:'Leaf & Kettle Supply',unit:.15,reliability:.98,lead:1},{name:'Small food room Bulk Trade',unit:.11,reliability:.85,lead:1}]},
 {id:'cups',name:'Cup & lid sets',unit:'set',expiry:0,suppliers:[{name:'Counterpack Supplies',unit:.12,reliability:.99,lead:1},{name:'Value Packaging Depot',unit:.085,reliability:.84,lead:1}]},
 {id:'pastry',name:'Butter croissants',unit:'piece',expiry:.4,suppliers:[{name:'Morning Oven Bakery',unit:.8,reliability:.98,lead:1},{name:'Bakehouse Wholesale',unit:.62,reliability:.87,lead:1}]}
 ];

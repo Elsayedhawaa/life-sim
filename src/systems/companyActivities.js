@@ -1,9 +1,9 @@
 export const ACTIVITY_EFFECTS={
-food:[['demand',.15,'15% more tasting demand for two months'],['skill',5,'Barista/chef skill +5, morale +3'],['spoilage',.5,'50% lower perishable-input spoilage for two months']],
+food:[['demand',.15,'15% more tasting demand for two months'],['skill',5,'Barista/chef skill +5, morale +3'],['spoilage',.5,'50% lower food inputs going bad for two months']],
 retail:[['demand',.12,'12% more demonstration demand for two months'],['morale',7,'Service-team morale +7'],['inventory',.06,'Recover 6% misplaced units; recorded inventory cost unchanged']],
 pharmacy:[['demand',.1,'10% more buyer demand for two months'],['skill',4,'Pharmacist/technician skill +4, morale +3'],['spoilage',.6,'40% lower expiry losses for two months']],
 construction:[['demand',.1,'10% more project enquiries for two months'],['wip',.35,'Active job progress +0.35 month, without finishing early'],['materials',.08,'8% lower new material usage for two months; existing jobs unchanged']],
-manufacturing:[['demand',.12,'12% more trade demand for two months'],['equipment',5,'Owned machine/tool condition +5, no resale-value grant'],['capacity',.1,'10% more line capacity for two months']],
+manufacturing:[['demand',.12,'12% more trade demand for two months'],['equipment',5,'Owned machine/tool condition +5, no resale-value grant'],['capacity',.1,'10% more line output for two months']],
 farming:[['demand',.1,'10% more buyer demand for two months'],['crop',.25,'Active crop progress +0.25 month, without early harvest'],['spoilage',.6,'40% lower perishable-input losses for two months']],
 logistics:[['demand',.12,'12% more route demand for two months'],['skill',5,'Driver/dispatcher skill +5, morale +3'],['fuel',.1,'10% less fuel consumed per new delivery for two months']],
 clinic:[['demand',.1,'10% more appointment demand for two months'],['skill',4,'Doctor/nurse skill +4, morale +3'],['capacity',.08,'8% more appointment capacity for two months']],
