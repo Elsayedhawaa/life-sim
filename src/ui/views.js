@@ -4446,7 +4446,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
   /* The rooms of THIS home's own plan (every floor) — one row per real room,
      so Villa offices 102, 205 and 302 are independent rows, not one shared
      "office" that furnishes all three at once. */
-  const planRooms = curProp ? furnishablePlanRooms(curProp.shape || 'apartment', curProp.country || S.country, curProp.rooms, curProp.furnishedRooms) : [];
+  const planRooms = curProp ? furnishablePlanRooms(curProp.shape || 'apartment', curProp.country || S.country, curProp.rooms, curProp.furnishedRooms, curProp.isUnit ? curProp : null) : [];
   const staffRoles = Object.entries(HOUSEHOLD_STAFF_CATALOG || {}).slice(0, 8);
   /* v450 (design call, mine): the quick rental list used the first four catalogue entries of the whole country, so a New York save was offered
      an Austin flat and a Los Angeles tower before anything in New York. Units in the player's own city now come first; the order inside each group
@@ -4534,6 +4534,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
         <h2>${icon('cube3d', 18)} ${esc(curProp.name)}, your home</h2>
         <span class="hud-pill">${curProp.areaM2 || 140} m²</span>
       </div>
+      ${curProp.isUnit ? `<p class="muted" style="font-size:0.85rem;margin:6px 0">Your flat: ${curProp.areaM2} m² · ${curProp.bedrooms} bedroom${curProp.bedrooms === 1 ? '' : 's'} · ${curProp.bathrooms} bathroom${curProp.bathrooms === 1 ? '' : 's'} · condition ${Math.round(curProp.conditionPct ?? 100)}% · finish ${esc(finishWord(curProp.finishing))}. It is a flat, so it has fewer rooms than a house. The lift, lobby, guard, garden, roof and monthly building cost belong to the whole building, and the other flats stay yours to let or sell below.</p>` : ''}
 
       ${renderHome3dAndFloorplanHtml(stageModel, {
         viewMode: uiState.archViewMode || (uiState.vis3dCutaway ? 'cutaway' : 'elevation'),
@@ -4609,15 +4610,16 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               { k: 'smart_security', l: 'Smart CCTV & Automation' },
               { k: 'home_gym', l: 'Private Home Gym' },
               { k: 'generator', l: '⚡ Silent Backup Generator' }
-            ].map(u => {
+            ].filter(u => !curProp.isUnit || ['smart_security', 'home_gym'].includes(u.k)).map(u => {
               const has = (curProp.upgrades || []).includes(u.k)||(u.k==='pool'&&curProp.hasPool);
               return `<button class="btn btn-sm ${has ? 'btn-navy' : ''}" data-action="install-upgrade" data-pid="${curProp.id}" data-upg="${u.k}" ${has ? 'disabled' : ''}>${has ? '✓ ' : ''}${esc(u.l)}</button>`;
             }).join('')}
           </div>
 
           <strong style="font-size:0.84rem;display:block;margin:12px 0 6px">4. Outside walls and stone:</strong>
+          ${curProp.isUnit ? `<p class="muted ui-note-xs">The outside walls belong to the whole building, not to this flat alone.</p>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-            ${FACADE_PALETTE_OPTIONS.map(fp => `
+            ${(curProp.isUnit ? [] : FACADE_PALETTE_OPTIONS).map(fp => `
               <button type="button" class="btn btn-sm ${curProp.facadeStyle === fp.id ? 'btn-navy' : ''}" data-action="set-facade" data-pid="${curProp.id}" data-fid="${fp.id}">
                 ${curProp.facadeStyle === fp.id ? '✓ ' : ''}${esc(fp.label)}
               </button>
@@ -4645,11 +4647,11 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
 
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px dashed var(--line-soft)">
             <div class="muted ui-note-xs">
-              <strong>6. Build an extra wing (+45 m²):</strong> Adds a suite and raises the home's value
+              <strong>6. Build an extra wing (+45 m²):</strong> ${curProp.isUnit ? 'A flat inside a building cannot grow a wing. The building and its plot stay as they are.' : "Adds a suite and raises the home's value"}
             </div>
-            <button type="button" class="btn btn-sm ${curProp.hasExtension ? 'btn-navy' : 'btn-primary'}" data-action="expand-prop" data-pid="${curProp.id}" ${curProp.hasExtension ? 'disabled' : ''}>
+            ${curProp.isUnit ? '' : `<button type="button" class="btn btn-sm ${curProp.hasExtension ? 'btn-navy' : 'btn-primary'}" data-action="expand-prop" data-pid="${curProp.id}" ${curProp.hasExtension ? 'disabled' : ''}>
               ${curProp.hasExtension ? '✓ +45 m² Wing Added' : `Build +45 m² Wing (${esc(formatMoney(Math.max(1500, Math.round(45 * eraBuildCostPerM2(S.country, S.year))), S.country, true))})`}
-            </button>
+            </button>`}
           </div>
         </div>
       ` : ''}
