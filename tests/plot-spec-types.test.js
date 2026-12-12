@@ -237,7 +237,7 @@ import { bedroomOptions, buildingStaffWageNative, LOBBY_SIZES, LOBBY_FINISHES } 
     elevatorFinish:{elevatorFinish:'wood'},lobby:{lobby:false},lobbySize:{lobbySize:40},lobbyFinish:{lobbyFinish:'marble'},doorman:{doorman:true},
     letterboxes:{letterboxes:true},style:{styleId:'baladi'},boundary:{boundary:'none'},boundaryHeight:{boundaryHeight:2.5},
     gateType:{gateType:'sliding'},gateMotor:{gateMotor:true},gatePedestrian:{gatePedestrian:false},
-    shops:{shops:2},shopTrade:{shopTrade:'pharmacy'},shopFrontage:{shopFrontage:3},shopDepth:{shopDepth:10},shopTenure:{shopTenure:'sell'},
+    shops:{shops:2},shopFrontage:{shopFrontage:3},shopDepth:{shopDepth:10},shopTenure:{shopTenure:'sell'},
     structure:{structure:'brick'},ceiling:{ceiling:3.2},stair:{stair:'straight'},stairFinish:{stairFinish:'marble'},
     kitchen:{kitchen:'shell'},hob:{hob:'electric'},pipes:{pipes:'galv_alu'},roofWp:{roofWp:'none'},liftRoom:{liftRoom:'mrl'},
     terrace:{terrace:'roof_shared'},balcony:{balcony:'two'},wardrobes:{wardrobes:'fitted'},roofRoom:{roofRoom:'permitted'},
