@@ -46,6 +46,7 @@ import {
 } from '../data/megaCareerEduMedical.js';
 import { emitFact, spawnUniversityPeer, spawnWorkplaceCast, rememberDeed } from './soulEngine.js';
 import { payFreezeSentence } from './moneyTruth.js';
+import { ensureTeacherRecord, writeSchoolReview, closeTeacherRecord, schoolReviewJournalLine } from './schoolReview.js';
 /* v2.18 W1 (§1) — real work inside the job: one piece of work a month,
    resolved by the player's choice. The ONLY call the engine makes in. */
 import { maybeAssignCareerWork } from './careerWork.js';
@@ -208,6 +209,15 @@ export function tickEducationYearly(S) {
   const cObj = getCountry(S.country);
   const edu = S.education;
 
+  /* THE TEACHER OF THE YEAR JUST ENDED, captured before anything below moves
+     the pupil: a stage change, a fee-driven move to a state school, or
+     graduation must not hand the review to a teacher who never taught him.
+     Effort and tutoring are captured with it, before tutoring expires. A
+     pupil who only starts school this tick (age 6) has no year to review. */
+  const reviewTeacher = age >= 7 && ['primary', 'middle', 'high'].includes(edu.stage)
+    ? ensureTeacherRecord(S) : null;
+  const reviewSnapshot = { effort: edu.studyEffort, privateTutoring: !!edu.privateTutoring };
+
   /* Age 6: Start Primary School */
   if (age === 6 && edu.stage === 'infancy') {
     edu.stage = 'primary';
@@ -269,6 +279,23 @@ export function tickEducationYearly(S) {
     }
   }
 
+  /* THE YEARLY REVIEW, signed by the teacher who taught the year. It reads the
+     grade the growth above left, the year's journal, effort, tutoring and the
+     previous review; the full text lives on the Education tab, the journal
+     carries one line naming the teacher and the mark. Then the current
+     teacher is re-read, so a stage change or a fee-driven school move above
+     names the new teacher from this September, with the old one archived. */
+  if (reviewTeacher) {
+    const review = writeSchoolReview(S, reviewTeacher, reviewSnapshot);
+    if (review) {
+      /* Keyed by person and which of their reviews this is, in words: a
+         "(school year YYYY)" tail is digits, and the repeat cap strips
+         digits, so it never made the line a new record. */
+      recordJournal(S, schoolReviewJournalLine(review), 'school');
+    }
+  }
+  if (['primary', 'middle', 'high'].includes(edu.stage) && age < 18) ensureTeacherRecord(S);
+
   /* Age 17->18 Transition: Sit National Secondary Exam & Issue Adult ID/Passport! */
   if (age === 18 && edu.stage === 'high') {
     if (S.legal.passports.length > 0) {
@@ -288,6 +315,9 @@ export function tickEducationYearly(S) {
     const finalScore = clamp(Math.round(rawScore), 42, 99);
     edu.highSchoolScore = finalScore;
     edu.stage = 'graduated_high';
+    /* The final review above was the last one this teacher signs; graduation
+       archives the record instead of leaving a current teacher on an adult. */
+    closeTeacherRecord(S, 'graduated');
 
     const dad = S.relations.fatherId ? S.people[S.relations.fatherId] : null;
     if (dad && dad.alive) {
@@ -460,7 +490,7 @@ export function presentPostHighSchoolCrossroads(S) {
   if (studyAbroadOpen(S)) choices.push({ exit: true, label: 'Study abroad (admission, English and funding rules apply)', effect: st => presentAbroadDestinations(st) });
   choices.push({
     exit: true,
-    label: 'Skip university & enter the workforce immediately (check the Education tab anytime)',
+    label: 'Skip university & enter the workers immediately (check the Education tab anytime)',
     effect: (st) => {
       st.education.stage = 'completed';
       st.money.parentalAllowanceActive = false;
@@ -730,10 +760,10 @@ export function internshipLockReason(S, intn) {
   const edu = S.education;
   if (!edu.university) return 'Enrol at university first';
   if(intn.country!==S.country)return 'Available in '+getCountry(intn.country).name+' only';
-  if((edu.internships||[]).some(x=>x.status==='active'))return 'Finish the active internship first';
+  if((edu.internships||[]).some(x=>x.status==='active'))return 'Finish the active training job first';
   const auth=canLegallyWorkInCurrentCountry(S);if(!auth.allowed)return 'Valid work authorization required';
   if(auth.partTimeOnly&&careerHours(S)+20>20)return 'A student visa allows 20 hours of work a week, and your job already uses them.';
-  if(careerHours(S)+20>70)return 'Internship20h plus existing employment exceeds70h model limit';
+  if(careerHours(S)+20>70)return 'Training job20h plus existing employment exceeds70h model limit';
   if (intn.requiresMajor.length && !intn.requiresMajor.includes(edu.university.majorId)) {
     return `For ${intn.requiresMajor.join('/').toUpperCase()} students, you study ${edu.university.majorLabel}`;
   }
@@ -780,14 +810,14 @@ export function universityAffordability(S, uni,majorId=null) {
     const pct=scholarshipPctOf(edu.awardedScholarship);
     return {
       annualTuition, status: pct>=1?'covered':'you-can-start', short: pct>=1?'scholarship pays it in full':'scholarship pays half',
-      line: pct>=1?`Your ${scholarshipName(sch, S.year)} pays the tuition in full. You can afford this.`:`Your ${scholarshipName(sch, S.year)} pays half the tuition. You still need ${formatMoney(Math.round(annualTuition/2), S.country)} a year.`,
+      line: pct>=1?`Your ${scholarshipName(sch, S.year)} pays the university fees in full. You can afford this.`:`Your ${scholarshipName(sch, S.year)} pays half the university fees. You still need ${formatMoney(Math.round(annualTuition/2), S.country)} a year.`,
       paths: []
     };
   }
   if (annualTuition <= 0) {
     return {
       annualTuition, status: 'covered', short: 'free',
-      line: 'No tuition to pay. You can afford this.',
+      line: 'No university fees to pay. You can afford this.',
       paths: []
     };
   }
@@ -803,7 +833,7 @@ export function universityAffordability(S, uni,majorId=null) {
   if (cheap && cheap.id !== uni.id) {
     paths.push(`A cheaper university: ${cheap.name} (public, ${formatMoney(annualUniversityBudget(S, cheap), S.country)}/yr).`);
   }
-  paths.push('A full scholarship, see Named Scholarships below; winning one pays tuition in full.');
+  paths.push('A full scholarship, see Named Scholarships below; winning one pays university fees in full.');
   paths.push(S.player.age<21?'Personal bank loans open at 21; there is no student-loan product.':'Finance has ordinary personal loans, subject to credit checks and repayments. There is no special student loan.');
   paths.push('Work for a year first, save, then reapply.');
   if (cash >= annualTuition) {
@@ -949,7 +979,10 @@ export function changeSchool(S, schoolId) {
       trackNote = ' Your old track does not exist at this school. Pick a new track below.';
     }
   }
-  recordJournal(S, `You moved from ${oldName || 'your old school'} to ${school.name} (${school.tier}${familyPays ? ', family covers the fees' : `, you paid ${formatMoney(fee, S.country)}`}).${trackNote}`, 'milestone');
+  /* A move is a new teacher from the day he arrives, not from the next yearly
+     tick: the old record is archived and the new one named here. */
+  const newTeacher = ensureTeacherRecord(S);
+  recordJournal(S, `You moved from ${oldName || 'your old school'} to ${school.name} (${school.tier}${familyPays ? ', family covers the fees' : `, you paid ${formatMoney(fee, S.country)}`}).${newTeacher ? ` Your teacher there is ${newTeacher.name}.` : ''}${trackNote}`, 'milestone');
   return { ok: true, msg: familyPays ? `Moved to ${school.name}, your family covers the fees.${trackNote}` : `Moved to ${school.name}, you paid ${formatMoney(fee, S.country)} for the first year.${trackNote}` };
 }
 
@@ -1062,7 +1095,7 @@ export function applyScholarship(S, schId) {
     if(edu.university&&sch.level!=='postgrad'&&playerHasFullScholarship(S,edu.university)){edu.university.fundingSource='scholarship';edu.university.scholarshipPct=scholarshipPctOf(sch);edu.awardedScholarship=null;}
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
     recordJournal(S, `You WON the ${scholarshipName(sch, S.year)}.`, 'milestone');
-    return { ok: true, msg: `You won the ${scholarshipName(sch, S.year)}! ${sch.coverage==='partial'?'Half your tuition is covered.':'Full funding secured.'}` };
+    return { ok: true, msg: `You won the ${scholarshipName(sch, S.year)}! ${sch.coverage==='partial'?'Half your university fees are covered.':'Full funding secured.'}` };
   }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness - 2);
   recordJournal(S, `Your ${scholarshipName(sch, S.year)} application was turned down.`, 'career');
@@ -1072,9 +1105,9 @@ export function applyScholarship(S, schId) {
 export function applyInternship(S, intId) {
   const edu = ensureEduExtras(S);
   const intn = INTERNSHIPS.find(x => x.id === intId);
-  if (!intn) return { ok: false, msg: 'That internship does not exist.' };
-  if(edu.internships.some(a=>a.id===intId&&a.status==='completed'))return{ok:false,msg:'You already completed this internship.'};
-  if(edu.internships.some(a=>a.id===intId&&a.year===S.year))return{ok:false,msg:'Already applied for this internship this year.'};
+  if (!intn) return { ok: false, msg: 'That training job does not exist.' };
+  if(edu.internships.some(a=>a.id===intId&&a.status==='completed'))return{ok:false,msg:'You already completed this training job.'};
+  if(edu.internships.some(a=>a.id===intId&&a.year===S.year))return{ok:false,msg:'Already applied for this training job this year.'};
   const lock=internshipLockReason(S,intn);if(lock)return{ok:false,msg:lock};
   const winProb = Math.min(0.95, 0.45 + (edu.academicSkill || 55) / 200);
   const won = chance(S, winProb);
@@ -1085,12 +1118,12 @@ export function applyInternship(S, intId) {
   }
   edu.internships.push({id:intId,status:'active',year:S.year,started:S.year*12+S.month,lastMonth:S.year*12+S.month,completedMonths:0,paidTotal:0,payCountry:S.country,monthlyPay:Math.round(convertCurrency(intn.monthlyPayUsd2026,'usa',S.country,S.year)),hoursPerWeek:20});
   recordJournal(S,'Accepted '+intn.label+'.20h/week; pay and completion arrive through monthly work, not upfront.','career');
-  return{ok:true,msg:'Internship accepted.20h/week, monthly pay after worked months. No upfront payment.'};
+  return{ok:true,msg:'Training job accepted.20h/week, monthly pay after worked months. No upfront payment.'};
 }
 
 export function applyToUniversity(S, uniId, majorId,funding='auto') {
   const edu = ensureEduExtras(S);
-  if(S.postgrad?.active||S.pendingRelocation)return {ok:false,msg:'Finish current postgraduate study or your pending move first.'};
+  if(S.postgrad?.active||S.pendingRelocation)return {ok:false,msg:'Finish current after your first degree study or your pending move first.'};
   if (edu.university) return { ok: false, msg: 'You are already enrolled at university. Finish or leave first.' };
   if (S.player.age < 18) return { ok: false, msg: 'University opens at 18, after your secondary exam.' };
   if (!['graduated_high', 'completed'].includes(edu.stage)) {
@@ -1116,7 +1149,7 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   /* Use the same family rule as the admission screen and monthly billing. */
   const familyPaysTuition = !['self','scholarship'].includes(funding)&&familyCoversUniversity(S, annualTuition, uni.country);
   if(funding==='family'&&!familyPaysTuition)return {ok:false,msg:'Your parents do not have enough savings for the first year.'};
-  if(funding==='scholarship'&&!hasFullScholarship)return {ok:false,msg:'Win an eligible undergraduate scholarship first.'};
+  if(funding==='scholarship'&&!hasFullScholarship)return {ok:false,msg:'Win an eligible first-degree scholarship first.'};
   const familyCovers = familyPaysTuition;
   if (!familyCovers && annualTuition > 0 && S.money.cash < annualTuition*(1-heldPct)) {
     /* v2.7 — the refusal names the total and the parts, and offers the real
@@ -1135,7 +1168,7 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   enrollInUniversity(S, uni, majorId, pct);
   edu.university.fundingSource = scholarshipPays ? 'scholarship' : familyPaysTuition ? 'family' : 'self';
   if(familyPaysTuition){edu.university.familyMonthsRemaining=12;edu.university.familyPaidTotal=annualTuition;}
-  return { ok: true, msg: `Enrolled at ${uni.name}, ${major.label}${pct === 1.0 ? ' (fully funded)' : pct > 0 ? ` (partial award: half your tuition is covered, you pay ${formatMoney(Math.round(annualTuition / 2), S.country)} a year)` : ''}!` };
+  return { ok: true, msg: `Enrolled at ${uni.name}, ${major.label}${pct === 1.0 ? ' (fully funded)' : pct > 0 ? ` (partial award: half your university fees are covered, you pay ${formatMoney(Math.round(annualTuition / 2), S.country)} a year)` : ''}!` };
 }
 
 /* Progress University & Conscription Monthly when age 18+ */
@@ -1808,7 +1841,7 @@ export function getRequiredForeignBoardForJob(S, trackId, reqDegrees = []) {
     }
   }
   if (isEng && foreignEducated && S.country === 'sau' && S.year >= 2018 && !S.credentials.licenses.includes('lic_sau_sce')) {
-    return { id: 'lic_sau_sce', label: 'Saudi Council of Engineers (SCE) Accreditation' };
+    return { id: 'lic_sau_sce', label: 'Saudi Council of Engineers (SCE) Official approval' };
   }
   return null;
 }
@@ -2048,7 +2081,7 @@ export function getJobContract(S) {
   const onProbation = firmTenureMonths(job) < probationMonths;
   const notice = noticeAndSeveranceFor(S.country, yearsService);
   const isPartTime = jobEmploymentFraction(job) < 1;
-  const contractType = isPartTime ? 'Part-time contract' : onProbation ? 'Permanent contract, on probation' : 'Permanent contract';
+  const contractType = isPartTime ? 'Part-time contract' : onProbation ? 'Permanent contract, on trial period at work' : 'Permanent contract';
   const merged = getMergedCareerTracks(S.year);
   const industry = merged[job.track]?.industry || 'general';
   const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : shiftFor(job.track, industry, Number(job.weeklyHours) || weeklyHoursForTrack(job.track, statutoryWeekFor(S.country)));
@@ -2158,7 +2191,7 @@ export function computeEndOfService(S) {
   const basicPay = job.monthlyGross * 0.65;
   const yrsFirst5 = Math.min(5, yrsServed);
   const yrsAfter5 = Math.max(0, yrsServed - 5);
-  return { eligible: true, amount: Math.round(basicPay * (yrsFirst5 * (21 / 30) + yrsAfter5 * 1.0)), yrsServed, model: 'shared simplified rule, not statutory entitlement', basicPayShare: .65 };
+  return { eligible: true, amount: Math.round(basicPay * (yrsFirst5 * (21 / 30) + yrsAfter5 * 1.0)), yrsServed, model: 'shared simplified rule, not set by law entitlement', basicPayShare: .65 };
 }
 
 /* ============================================================================
@@ -2254,7 +2287,7 @@ export function checkJobApplication(S, jobOffer, opts = {}) {
   }
   const missingBoard = getRequiredForeignBoardForJob(S, jobOffer.track, reqDegrees);
   if (missingBoard) {
-    return { ok: false, msg: `Foreign qualification requires ${missingBoard.label}, sit it on the Education tab (Languages & Licensing Boards)!` };
+    return { ok: false, msg: `Foreign certificate requires ${missingBoard.label}, sit it on the Education tab (Languages & Licensing Boards)!` };
   }
   return { ok: true, workAuth };
 }
@@ -2626,7 +2659,7 @@ const INDUSTRY_DUTY_LINES = {
   nursing: 'Patient care on the ward, medication rounds, and handover notes.',
   healthcare: 'Patient care, clinical records, and shift handovers.',
   aviation: 'Flying rostered sectors, pre-flight checks, and crew briefings.',
-  banking: 'Client accounts, lending files, and end-of-day reconciliation.',
+  banking: 'Client accounts, lending files, and end-of-day book check.',
   finance: 'Accounts, reports, and month-end close.',
   tech: 'Building, testing, and shipping software with the team.',
   software: 'Building, testing, and shipping software with the team.',
@@ -2689,7 +2722,7 @@ const TRACK_WEEKLY_HOURS = {
    right on every desk row and wrong on every other one, silently; a missing week is a loud failure now. */
 export function weeklyHoursForTrack(trackId, statutoryWeek) {
   const base = Number(statutoryWeek);
-  if (!Number.isFinite(base) || base <= 0) throw new Error('weeklyHoursForTrack: no statutory week for track ' + trackId + ' (got ' + statutoryWeek + ')');
+  if (!Number.isFinite(base) || base <= 0) throw new Error('weeklyHoursForTrack: no set by law week for track ' + trackId + ' (got ' + statutoryWeek + ')');
   const rule = TRACK_WEEKLY_HOURS[trackId];
   return rule ? rule(base) : base;
 }
@@ -2744,7 +2777,7 @@ export function describeJobOffer(S, job) {
     nextRung,
     nextGross,
     trackExp,
-    contract: `Permanent, full-time, ${contract.probationMonths} months' probation`,
+    contract: `Permanent, full-time, ${contract.probationMonths} months' trial period at work`,
     hoursPerWeek: weeklyHoursForTrack(job.track, contract.weeklyHours),
     shift: shiftFor(job.track, track.industry),
     location: cObj.name,
@@ -3166,9 +3199,9 @@ export function resignCurrentJob(S) {
     if (S.legal.residency.sponsorArchetype === 'strict' && chance(S, 0.5)) {
       const loss=recordCivilLoss(S,'unpaid_wages',rawGratuity,oldEmp);
       if(loss)loss.evidence={kind:'modeled end-service statement',jobId:S.career.job.id,monthsInRole:S.career.job.monthsInRole,monthlyGross:S.career.job.monthlyGross,model:eos.model};
-      gratuityNote = ` Withheld ${formatMoney(rawGratuity,S.country)} under the accrual rule. Dispute recorded under Lifestyle > Courts; no employer assets are identified, so paid review cannot recover cash yet.`;
+      gratuityNote = ` Kept back ${formatMoney(rawGratuity,S.country)} under the accrual rule. Dispute recorded under Lifestyle > Courts; no employer assets are identified, so paid review cannot recover cash yet.`;
     } else {
-      walletMove(S, rawGratuity, `End-of-Service Gratuity (${yrsServed} yrs at ${oldEmp})`, 'money');
+      walletMove(S, rawGratuity, `End-of-Service End-of-service money (${yrsServed} yrs at ${oldEmp})`, 'money');
       gratuityNote = ` Collected ${formatMoney(rawGratuity, S.country)} under the end-of-service rule.`;
     }
   }
@@ -3256,7 +3289,7 @@ export function buildHealthcareGraduateScene(S,q){
           key: `egy_takleef_${q.year}`,
           category: 'career',
           title: `Syndicate Registration & Ministry Takleef Assignment`,
-          text: `You completed academic study at ${q.uniName}. This route now offers a Ministry role; real clinical internship and licensing requirements are not simulated. Proposed pay: (${formatMoney(takleefPay, 'egy')}/mo) alongside Syndicate (Niqaba) registration.`,
+          text: `You completed academic study at ${q.uniName}. This route now offers a Ministry role; real clinical training job and licensing requirements are not simulated. Proposed pay: (${formatMoney(takleefPay, 'egy')}/mo) alongside Syndicate (Niqaba) registration.`,
           choices: [
             {
               label: `Register at the Syndicate & accept Ministry Takleef (${formatMoney(takleefPay, 'egy')}/mo + clinical experience)`,

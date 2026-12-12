@@ -10,13 +10,13 @@ import { anchorCeilingRatio, servesPerHeadMonthV822 } from '../data/ventureCatal
 import { cityForDistrict } from '../data/propertyMarket.js';
 import { shopDemand } from './shopDemand.js';
 
-export const FOOTFALL = { sharePerDay: 0.01, basis: 'Estimate: 1 in 100 district residents pass a given shop front each day. No pedestrian count per frontage is published for Egypt.' };
+export const FOOTFALL = { sharePerDay: 0.01, basis: 'Estimate: 1 in 100 district residents pass a given shop front each day. No pedestrian count for each shop front is published for Egypt.' };
 /* v557 - WHAT A DOOR DOES. The old base was 2 in 100, which put a shop on a street with 180 passers-by a day at four
    and a half customers: a rumour, not a shop. A street-facing cafe converts 15 to 30 in 100 of the people who pass its
    door; this takes the bottom of that range, 15 in 100, before price and quality move it. The earlier 10 in 100 was
    abandoned because it left wages at 8 percent of takings, and that was true of the prices of the time, not of the
    conversion: with the menu priced in the played year's money the ratio is nothing like it was. */
-export const CONVERSION = { base: 0.05, pricePower: 2, max: 0.15, basis: 'Estimate: five in 100 of the people who walk past a street-facing shop come in, and the best-run shop on the street takes fifteen in 100. A frontage that converts more than about one walker in seven is a queue on the pavement, not a shop, so the ceiling sits at fifteen. Before v611 this read 15 in 100 with a ceiling of 30 in 100, which credited a 45 square metre counter with a third of everyone who walked past it.' };
+export const CONVERSION = { base: 0.05, pricePower: 2, max: 0.15, basis: 'Estimate: five in 100 of the people who walk past a street-facing shop come in, and the best-run shop on the street takes fifteen in 100. A width on the street that converts more than about one walker in seven is a queue on the pavement, not a shop, so the ceiling sits at fifteen. Before v611 this read 15 in 100 with a ceiling of 30 in 100, which credited a 45 square metre counter with a third of everyone who walked past it.' };
 export const TICKET = { unitsPerVisit: 1.4, basis: 'Estimate: the average visit buys 1.4 items.' };
 export const HOME_POP = { pop: 60000, basis: 'Estimate: a home kitchen with no district trades as if 60,000 people lived around it.' };
 /* v554 — NO SHOPFRONT, LESS TRAFFIC. A business trading from home sees three in ten of the people a shop on the
@@ -66,7 +66,7 @@ export const UK_CITY_WARD = {
 /* v656 - A HOME BUSINESS SEES A FRACTION OF A SHOPFRONT'S PASSING TRADE. ASSUMPTION, 0.3: no source gives it, the existing
    comment on the shopfront branch already says home sees three in ten of the street, and nothing implemented that until the
    level came from the anchor. A kitchen table has no frontage, so it reads 0.3 of the 45 m2 median-district unit. */
-export const FRONTAGE_MAX = { value: Math.SQRT2, basis: 'Estimate: the frontage factor stops at the 90 m2 value, 1.41, so a bigger unit does not double its trade per head.' };
+export const FRONTAGE_MAX = { value: Math.SQRT2, basis: 'Estimate: the street-width effect stops at the 90 m2 value, 1.41, so a bigger unit does not double its trade per head.' };
 export const HOME_SHARE = { value: 0.3, basis: 'Estimate: a home business sees about three in ten of the passing trade a shopfront on a median street does.' };
 export const DISTRICT_PULL = { times: 3, basis: 'Estimate: a district centre draws about three wards of people around it, so a ward population is multiplied by 3 to stand for the district.' };
 

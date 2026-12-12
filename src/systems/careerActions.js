@@ -39,7 +39,7 @@ import {
   resignCurrentJob
 } from './careerEducationEngine.js';
 import { applyDirectSkilledVisa } from './visaMigrationEngine.js';
-import { rememberDeed } from './soulEngine.js';
+import { rememberDeed, spawnManager } from './soulEngine.js';
 import { sitExamOrLicensingBoard } from './completeLifeSystems.js';
 import { PROFESSIONAL_LICENSES } from '../data/megaCareerEduMedical.js';
 
@@ -90,13 +90,45 @@ export function bossOf(S) {
   const job = S?.career?.job;
   if (!job || !job.bossId) return null;
   const boss = S.people[job.bossId];
-  return boss?.alive ? boss : null; /* a dead manager rates nobody */
+  /* A dead or retired manager rates nobody. Played lives kept getting
+     the annual review from a boss the NPC tick had retired at 70,
+     because the job still pointed at them decades later. */
+  return boss?.alive && boss.career?.title !== 'Retired' && !boss.career?.retiredYear ? boss : null;
+}
+
+/* Boss succession: when the manager on the job record dies, retires, or
+   passes 72 with the yearly tick yet to record it, the employer puts a
+   new manager in. The old boss stays in People as a former manager;
+   the review, warnings and people options read the successor. */
+export function ensureBossSuccession(S) {
+  const job = S?.career?.job;
+  if (!S?.career?.employed || !job || !job.bossId) return null;
+  const old = S.people[job.bossId];
+  /* Managers also move on: nobody manages the same person for thirty
+     years. Twelve years in post and the employer rotates them, which
+     is also what stops one name signing every annual review. */
+  if (job.bossSinceYear == null) job.bossSinceYear = S.year;
+  const rotated = !!(old?.alive && old.career?.title !== 'Retired' && !old.career?.retiredYear && (old.age || 0) < 72 && S.year - job.bossSinceYear >= 12);
+  if (old?.alive && old.career?.title !== 'Retired' && !old.career?.retiredYear && (old.age || 0) < 72 && !rotated) return null;
+  const boss = spawnManager(S, job.employer, job.track, job.monthlyGross || 0);
+  const tenure = S.year - job.bossSinceYear;
+  job.bossId = boss.id;
+  job.bossSinceYear = S.year;
+  if (old?.alive) old.relationLabel = `Former manager at ${job.employer}`;
+  recordJournal(S, !old
+    ? `${boss.fullName} is your manager now at ${job.employer}.`
+    : !old.alive
+      ? `After ${old.fullName}'s death, ${boss.fullName} took over as your manager at ${job.employer}.`
+      : rotated
+        ? `${old.fullName} moved to another team after ${tenure} years as your manager, and ${boss.fullName} is your manager now at ${job.employer}.`
+        : `${old.fullName} retired, and ${boss.fullName} is your manager now at ${job.employer}.`, 'career');
+  return boss;
 }
 
 export function colleaguesOf(S) {
   return (S.relations.colleagueIds || [])
     .map(id => S.people[id])
-    .filter(p => p && p.alive && p.role === 'colleague');
+    .filter(p => p && p.alive && p.role === 'colleague' && p.career?.title !== 'Retired' && !p.career?.retiredYear); /* a retired colleague is not at work any more */
 }
 
 function bossScore(S) {
@@ -561,7 +593,7 @@ export function buildCareerMobilityScene(S,snapshot){
  const q=snapshot||{employer:job.employer,title:job.title,track:job.track,country:S.country,year:S.year};
  const valid=st=>st.career.employed&&st.career.job?.employer===q.employer&&st.career.job?.title===q.title&&st.career.job?.track===q.track&&st.country===q.country;
  if(!valid(S))return null;
- return{key:'transfer_'+q.year,baseId:'job_transfer',category:'career',careerMobilitySnapshot:q,title:'Look for Sponsored Work Abroad',text:'A new-employer search, not an internal transfer from '+q.employer+'. Passport eligibility, fees and relocation checks apply. A match may require a household and business move decision.',choices:TRANSFER_DESTINATIONS.filter(d=>d!==q.country).map(d=>({label:getCountry(d).name+' · search',available:valid,effect:st=>{if(valid(st))doTransfer(st,d);}})).concat([{label:'Stay where I am',effect:st=>recordJournal(st,'Kept the current job and location.','career')}])};
+ return{key:'transfer_'+q.year,baseId:'job_transfer',category:'career',careerMobilitySnapshot:q,title:'Look for work abroad with a visa sponsor',text:'A new-employer search, not an internal transfer from '+q.employer+'. Passport eligibility, fees and relocation checks apply. A match may require a household and business move decision.',choices:TRANSFER_DESTINATIONS.filter(d=>d!==q.country).map(d=>({label:getCountry(d).name+' · search',available:valid,effect:st=>{if(valid(st))doTransfer(st,d);}})).concat([{label:'Stay where I am',effect:st=>recordJournal(st,'Kept the current job and location.','career')}])};
 }
 export function restoreCareerMobilityScene(S,saved){return saved?.careerMobilitySnapshot?buildCareerMobilityScene(S,saved.careerMobilitySnapshot):null;}
 
@@ -1039,12 +1071,12 @@ export function dismissForCause(S) {
   S.career.lastReference = { kind: 'poor', from: boss ? boss.fullName : 'Management', note: 'Dismissed after three warnings.' };
   (S.career.dismissedFrom ||= []).push({ employer, year: S.year });
   if (severance > 0) {
-    walletMove(S, severance, `Severance after dismissal, ${employer}`, 'career');
+    walletMove(S, severance, `Leaving pay after being fired, ${employer}`, 'career');
   }
   if (noticePay > 0) {
-    walletMove(S, noticePay, `Notice pay in lieu after dismissal. ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
+    walletMove(S, noticePay, `Notice pay in lieu after being fired. ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   }
-  recordJournal(S, `Dismissed from ${employer} after three formal warnings, ${[severance > 0 ? `${formatMoney(severance, S.country)} severance` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'usual practice'}). Your reference will say you were dismissed.`, 'career');
+  recordJournal(S, `Dismissed from ${employer} after three formal warnings, ${[severance > 0 ? `${formatMoney(severance, S.country)} leaving pay` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no leaving pay or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'usual practice'}). Your reference will say you were dismissed.`, 'career');
 }
 
 /* ------------------------------------------------------------------ */
@@ -1078,6 +1110,7 @@ function queueWarningScene(S) {
 export function tickCareerActionsMonthly(S) {
   if (!S.career.employed || !S.career.job) return;
   ensureExtendedState(S);
+  ensureBossSuccession(S); /* before any warning or review is signed */
   const job = S.career.job;
   if(partTimeJob(job)&&['hard','overtime'].includes(job.workMode))job.workMode='normal';
   const st = ensureJobActionState(S);
@@ -1200,7 +1233,7 @@ export function actionPreviews(S) {
 
 export function buildCareerReviewScene(S,snapshot){
  const{year,bossId,bossName,employer,jobId,perf,band,steppedUp}=snapshot;
- const boss=S.people[bossId];if(!boss?.alive||!S.career.job||S.career.job.employer!==employer||(jobId&&S.career.job.id!==jobId))return null;
+ const boss=S.people[bossId];if(!boss?.alive||boss.career?.title==='Retired'||boss.career?.retiredYear||!S.career.job||S.career.job.employer!==employer||(jobId&&S.career.job.id!==jobId))return null;
   return {
     key: `review_${year}`,
     baseId: 'annual_review',
@@ -1260,14 +1293,14 @@ export function restoreCareerReviewScene(S,saved){return saved?.careerReviewSnap
 
 export function buildCareerWarningScene(S,snapshot){
  const{year,bossId,bossName,employer,jobId,warnings}=snapshot;
- const boss=S.people[bossId],st={warnings};if(!boss?.alive||!S.career.job||S.career.job.employer!==employer||(jobId&&S.career.job.id!==jobId))return null;
+ const boss=S.people[bossId],st={warnings};if(!boss?.alive||boss.career?.title==='Retired'||boss.career?.retiredYear||!S.career.job||S.career.job.employer!==employer||(jobId&&S.career.job.id!==jobId))return null;
   return {
     key: `warning_${st.warnings}_${year}${snapshot.seq?'_'+snapshot.seq:''}`,
     baseId: 'formal_warning',
     recurring: true, /* played defect: the anti-spam caps silently dropped the third warning, and later warnings in any later job */
     title: `A formal warning from ${boss.firstName}`,
     category: 'career',
-    text: `${boss.firstName} calls you in. “Your performance has been under 45% for three months now. This is formal warning ${st.warnings} of 3. ${st.warnings >= 3 ? 'That is the last warning. The next step is dismissal.' : st.warnings >= 2 ? 'You are now on a performance plan. Improve, or the next step is dismissal.' : 'Two more warnings and you are on a performance plan. After that, dismissal.'}” What do you do?`,
+    text: `${boss.firstName} calls you in. “Your performance has been under 45% for three months now. This is formal warning ${st.warnings} of 3. ${st.warnings >= 3 ? 'That is the last warning. The next step is being fired.' : st.warnings >= 2 ? 'You are now on a performance plan. Improve, or the next step is being fired.' : 'Two more warnings and you are on a performance plan. After that, being fired.'}” What do you do?`,
     careerWarningSnapshot:snapshot,
     choices: [
       {

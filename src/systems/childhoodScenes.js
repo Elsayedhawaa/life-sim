@@ -132,7 +132,7 @@ function schoolLine(S, r) {
   const langs = { french: 'French as well as Arabic from the first week', british: 'English from the first day', american: 'English from the first day', german: 'German lessons from the start' };
   const lang = sys !== homeSys ? langs[sys] : null;
   if (r.s.tier === 'state') return `${n}. ${fee}, a big school with children from all over the area.`;
-  if (r.s.tier === 'international') return `${n}. ${fee}. ${lang || 'An international curriculum'}, and children from a dozen countries.`;
+  if (r.s.tier === 'international') return `${n}. ${fee}. ${lang || 'An international school system'}, and children from a dozen countries.`;
   return `${n}. ${fee}. ${lang || 'Smaller classes'}, and parents who ask about homework.`;
 }
 

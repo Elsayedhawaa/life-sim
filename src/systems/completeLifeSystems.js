@@ -97,7 +97,7 @@ import { tickCommute } from './commute.js';
 import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
-import { settleDepositOnSale, homeSaleQuote, effectiveMonthlyRentNative, writeStoredRent } from './propertyLandlord.js';
+import { settleDepositOnSale, homeSaleQuote, effectiveMonthlyRentNative, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale } from './propertyLandlord.js';
 import { FURNISHABLE_KEYS } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates } from './economyEngine.js';
@@ -434,7 +434,7 @@ export const FURNISHING_STYLES = {
       living: ['Low-profile sectional sofa in neutral fabric', 'Wall-mounted 75-inch OLED TV on a media console', 'Marble-top coffee table, wool rug, floor lamp'],
       kitchen: ['Handleless cabinets with quartz worktops', 'Smart fridge, induction hob and built-in oven', 'Island breakfast bar with two stools'],
       bedroom: ['Upholstered king bed with storage base', 'Walk-in wardrobe rails and chest of drawers', 'Linen bedding, reading lights, blackout blinds'],
-      bathroom: ['Wall-hung vanity with stone top', 'Walk-in rain shower with glass screen', 'Heated towel rail, large mirror, LED lighting'],
+      bathroom: ['Wall-hung vanity with stone top', 'Walk-in rain shower with glass screen', 'Heated towel rail, large mirror, LED lights'],
       kids: ['Bunk or single bed with desk underneath', 'Study desk, ergonomic chair, shelving', 'Soft rug, toy storage and reading nook'],
       office: ['Electric sit-stand desk', 'Ergonomic chair and monitor arm', 'Storage credenza and acoustic panels']
     }
@@ -483,7 +483,7 @@ export const FURNISHING_STYLES = {
       kitchen: ['Hand-built hardwood cabinets with marble tops', 'Classic range cooker and copper pots', 'Stone sink, brass taps, larder cupboard'],
       bedroom: ['Four-poster bed with carved headboard', 'Antique armoire and dressing table', 'Silk bedding, heavy drapes, gilt mirror'],
       bathroom: ['Marble bath with brass and porcelain fittings', 'Carved vanity with marble top', 'Gilt mirror, crystal sconces, linen towels'],
-      kids: ['Carved wooden bed with canopy', 'Antique desk and globe', 'Hand-knotted rug and storybook shelf'],
+      kids: ['Carved wooden bed with small roof over the door', 'Antique desk and globe', 'Hand-knotted rug and storybook shelf'],
       office: ['Mahogany partners desk with leather inlay', 'Leather club chair and library ladder', 'Brass lamps, globe, and framed engravings']
     }
   },
@@ -556,7 +556,7 @@ export const FURNISHING_STYLES = {
     description: 'Steel, reclaimed wood and exposed bulbs: the converted-loft look, tough materials, dark colours and furniture built to last.',
     materials: ['Black steel and iron', 'Reclaimed wood', 'Concrete and leather'],
     colours: ['Charcoal', 'Rust', 'Raw steel'],
-    brands: ['Industrial salvage yards', 'CB2', 'West Elm'],
+    brands: ['Industrial money from selling parts yards', 'CB2', 'West Elm'],
     eraNote: 'Suits converted lofts and modern homes from the 1990s onward.',
     pieces: {
       living: ['Leather and steel sofa with metal frames', 'Reclaimed wood media unit with a 75-inch TV', 'Exposed bulb lighting, metal shelves, dark rug'],
@@ -749,6 +749,9 @@ export function householdStaffQuote(S,roleKey){
 }
 export function hireHouseholdStaff(S,roles){
  ensureExtendedState(S);const unique=[...new Set(roles.map(role=>role==='chauffeur'?'driver':role))];if(!unique.length)return{ok:false};
+ /* Childcare needs a young child in the home to care for. */
+ const fresh=unique.filter(role=>!S.housing.staff.some(x=>x.roleKey===role));
+ if(fresh.includes('nanny')&&!(S.relations.childIds||[]).some(id=>S.people[id]?.alive&&S.people[id].age<12))return{ok:false,msg:'Childcare needs a child under 12 in your home. You have none.'};
  const quotes=unique.filter(role=>!S.housing.staff.some(x=>x.roleKey===role)).map(role=>householdStaffQuote(S,role));
  if(quotes.some(q=>!q.ok))return{ok:false,msg:'Unknown household role.'};
  const total=quotes.reduce((sum,q)=>sum+q.monthlyLocal,0);
@@ -806,7 +809,7 @@ export function purchaseLandPlot(S, landId) {
   if (history) rec.plotHistory = history;
   S.housing.lands.push(rec);
   setLandValueLocal(S, rec); /* v675 - the deed's stored value is the writer's output from the first day */
-  recordJournal(S, `Bought freehold land deed: ${rec.name} for ${formatMoney(costInPlayer, S.country)}.${rec.plotHistory ? ` An old building stands on it${rec.plotHistory.tenant ? ' with an old-law tenant at a frozen rent' : ''}.` : ' Ready to commission construction!'}`, 'milestone');
+  recordJournal(S, `Bought owning the land and building land deed: ${rec.name} for ${formatMoney(costInPlayer, S.country)}.${rec.plotHistory ? ` An old building stands on it${rec.plotHistory.tenant ? ' with an old-law tenant at a frozen rent' : ''}.` : ' Ready to commission construction!'}`, 'milestone');
   return { ok: true, msg: `Purchased ${rec.name}!` };
 }
 
@@ -873,10 +876,10 @@ export function resolvePlotHistory(S,landId,route){
     if(hist.oldBuilding.demolished)return{ok:false,msg:'The old building is already down.'};
     if(hist.tenant&&!hist.tenant.resolved)return{ok:false,msg:'The old-law tenant is still in the building. Settle the tenant first.'};
     const d=plotHistoryQuote(S,land,null).demolition;
-    if(!charge(d.netPlayer,`Demolition at ${land.name}, net of salvage`))return{ok:false,msg:'Not enough cash for demolition.'};
+    if(!charge(d.netPlayer,`Demolition at ${land.name}, net of money from selling parts`))return{ok:false,msg:'Not enough cash for demolition.'};
     hist.oldBuilding.demolished=true;land.clearingMonths=d.months;
-    recordJournal(S,`Old building demolished at ${land.name}: ${formatMoney(d.costPlayer,S.country)} less ${formatMoney(d.salvagePlayer,S.country)} salvage, ${d.months} month${d.months===1?'':'s'} clearing.`,'housing');
-    return{ok:true,msg:`Demolition done, net ${formatMoney(d.netPlayer,S.country)} after salvage.`};
+    recordJournal(S,`Old building demolished at ${land.name}: ${formatMoney(d.costPlayer,S.country)} less ${formatMoney(d.salvagePlayer,S.country)} money from selling parts, ${d.months} month${d.months===1?'':'s'} clearing.`,'housing');
+    return{ok:true,msg:`Demolition done, net ${formatMoney(d.netPlayer,S.country)} after money from selling parts.`};
   }
   const t=hist.tenant;
   if(!t||t.resolved)return{ok:false,msg:'No old-law tenant to settle.'};
@@ -884,7 +887,7 @@ export function resolvePlotHistory(S,landId,route){
   const rentPlayer=toPlayer(S,land,t.frozenRentMonthlyNative);
   if(route==='buy_out'){const amt=rentPlayer*60;if(!charge(amt,`Old-law tenant buy-out at ${land.name}`))return{ok:false,msg:'Not enough cash.'};t.resolved='buy_out';}
   else if(route==='offer_flat'){const amt=rentPlayer*36;if(!charge(amt,`Tenant rehousing until the new flat at ${land.name}`))return{ok:false,msg:'Not enough cash.'};t.resolved='offer_flat';t.promisedFlat=true;}
-  else if(route==='court'){const amt=rentPlayer*12;if(!charge(amt,`Lawyer fee: tenant eviction at ${land.name}`))return{ok:false,msg:'Not enough cash.'};t.courtMonthsLeft=6+Math.floor(rand(S)*7);t.resolved='court_pending';}
+  else if(route==='court'){const amt=rentPlayer*12;if(!charge(amt,`Lawyer fee: tenant forcing out at ${land.name}`))return{ok:false,msg:'Not enough cash.'};t.courtMonthsLeft=6+Math.floor(rand(S)*7);t.resolved='court_pending';}
   else if(route==='wait'){t.resolved=null;t.waiting=true;recordJournal(S,`The old-law tenant stays at ${land.name} at ${formatMoney(rentPlayer,S.country)} a month, frozen.`,'housing');return{ok:true,msg:'Tenant stays. The frozen rent is yours; the building cannot come down.'};}
   recordJournal(S,`Old-law tenant at ${land.name}: ${TENANT_ROUTES[route]}${t.courtMonthsLeft?`, ${t.courtMonthsLeft} months in court`:''}.`,'housing');
   return{ok:true,msg:TENANT_ROUTES[route]+' done.'};
@@ -923,7 +926,9 @@ export function elevatorReplacementQuote(S,prop,elev){
 }
 function elevatorRentFactor(S,prop,factor){
   if(!prop.specRentMult)prop.specRentMult=1;
-  prop.specRentMult*=factor; writeStoredRent(S,prop);
+  prop.specRentMult*=factor;
+  if(prop.units?.length){for(const u of prop.units){u.specRentMult=(u.specRentMult||1)*factor;writeStoredRent(S,u);}syncBuildingTotals(S,prop);}
+  else writeStoredRent(S,prop);
 }
 /* What one lift down costs the rent: the full 8% only where the lift is the way up
    (seven floors or more) and it is the only one. A villa's home lift or one of four
@@ -1065,7 +1070,7 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   if (q.refusal) return { ok: false, msg: q.refusal };
   const hist = land.plotHistory;
   if (hist && hist.tenant && !hist.tenant.resolved) return { ok: false, msg: 'An old-law tenant is still in the old building. Settle the tenant first.' };
-  if (hist && hist.tenant && hist.tenant.resolved === 'court_pending') return { ok: false, msg: 'The tenant eviction is still in court.' };
+  if (hist && hist.tenant && hist.tenant.resolved === 'court_pending') return { ok: false, msg: 'The tenant forcing out is still in court.' };
   if (hist && !hist.oldBuilding.demolished) return { ok: false, msg: 'The old building still stands. Demolish it first.' };
   if ((land.clearingMonths || 0) > 0) return { ok: false, msg: `The plot is still being cleared, ${land.clearingMonths} month${land.clearingMonths === 1 ? '' : 's'} left.` };
   if (land.permit && land.permit.state === 'pending') return { ok: false, msg: `The building permit is pending, ${land.permit.monthsLeft} months left.` };
@@ -1490,7 +1495,7 @@ export function payWithCard(S, ccId, itemId) {
   if (!item) return { ok: false, msg: 'Item not found, save it for later in the Shop first.' };
   const r = purchaseShopCatalogItem(S, itemId, 'card', { cardId: ccId });
   if (!r.ok) return r;
-  return { ok: true, msg: `Paid for ${item.brand} ${item.name} with ${cc.name}. See the ledger line naming the card.` };
+  return { ok: true, msg: `Paid for ${item.brand} ${item.name} with ${cc.name}. See the money line naming the card.` };
 }
 
 export function useCardPerk(S, ccId, itemId) {
@@ -1582,7 +1587,7 @@ export function remittanceQuote(S,channelId,amountLocal){
 export function sendInternationalRemittance(S,channelId,amountLocal){
   const q=remittanceQuote(S,channelId,amountLocal);if(!q.ok)return q;
   const ch=REMITTANCE_CHANNELS.find(c=>c.id===channelId),recipient=S.people[q.recipientId];
-  walletMove(S,-q.amount,'Remittance via '+ch.label,'family');
+  walletMove(S,-q.amount,'Money sent home by '+ch.label,'family');
   S.money.remittanceHistory??=[];
   const receipt={...q,year:S.year,month:S.month,status:'delivered'};
   if(ch.scamRisk>0&&chance(S,ch.scamRisk)){
@@ -1764,7 +1769,7 @@ export function applyGermanChancenkarte(S) {
 export const SURGERY_ONLY_FOR={breast_aug:'f',ovarian_drill:'f',tube_surgery:'f',endo_surgery:'f',varicocele:'m'};
 export function surgeryEligibility(S,surg){
  if(SURGERY_ONLY_FOR[surg.id]&&SURGERY_ONLY_FOR[surg.id]!==S.player.gender)return {ok:false,reason:'This procedure is not for you.'};
- if(surg.id==='ivf_icsi_cycle')return {ok:false,reason:'Use the fertility clinic for conception treatment.'};
+ if(surg.id==='ivf_icsi_cycle')return {ok:false,reason:'Use the chance of a baby clinic for conception treatment.'};
  if(S.medical.surgeryRecoveryUntil>S.year*12+S.month)return {ok:false,reason:'Finish recovery from the previous surgery first.'};
  if((surg.cosmetic||!surg.cures?.length)&&S.player.age<18)return {ok:false,reason:'Elective appearance surgery is adult-only.'};
  if(surg.cures?.length&&!S.medical.conditions.some(c=>surg.cures.includes(c.id)))return {ok:false,reason:'No matching active condition for this procedure.'};
@@ -1797,15 +1802,15 @@ export function undergoSurgeryOrFertility(S, kind, id) {
   }
 
   if(kind!=='ivf')return {ok:false,msg:'Unknown medical treatment.'};
-  if(S.player.age<18)return {ok:false,msg:'Fertility treatment is available to adults.'};
-  if(S.marriage.pregnancy)return {ok:false,msg:'Already expecting. No further fertility cycle is needed.'};
+  if(S.player.age<18)return {ok:false,msg:'Chance of a baby treatment is available to adults.'};
+  if(S.marriage.pregnancy)return {ok:false,msg:'Already expecting. No further chance of a baby cycle is needed.'};
   const partner=(S.relations.spouseIds||[]).map(pid=>S.people[pid]).find(p=>p?.alive&&p.residenceCountry===S.country&&p.gender!==S.player.gender);
-  if(!partner)return {ok:false,msg:'This fertility route requires a living co-resident spouse of the opposite sex. Donor and surrogate routes are not covered.'};
+  if(!partner)return {ok:false,msg:'This chance of a baby route requires a living co-resident spouse of the opposite sex. Donor and surrogate routes are not covered.'};
   if(!personMind(S,partner).wantsChildren)return{ok:false,msg:partner.firstName+' does not want children.'};
   const maternalAge=S.player.gender==='f'?S.player.age:partner.age;
-  if(maternalAge>=46)return {ok:false,msg:'Own-egg fertility cycles are covered only below age 46. Donor-egg routes are not covered.'};
-  if(S.medical.lastFertilityCycleYear===S.year&&S.medical.lastFertilityCycleMonth===S.month)return {ok:false,msg:'Wait until next month before another fertility cycle.'};
-  if(id!=='ivf'&&!V1_FERTILITY_TREATMENTS.some(f=>f.id===id))return {ok:false,msg:'Unknown fertility treatment.'};
+  if(maternalAge>=46)return {ok:false,msg:'Own-egg chance of a baby cycles are covered only below age 46. Donor-egg routes are not covered.'};
+  if(S.medical.lastFertilityCycleYear===S.year&&S.medical.lastFertilityCycleMonth===S.month)return {ok:false,msg:'Wait until next month before another chance of a baby cycle.'};
+  if(id!=='ivf'&&!V1_FERTILITY_TREATMENTS.some(f=>f.id===id))return {ok:false,msg:'Unknown chance of a baby treatment.'};
   /* IVF / ICSI Fertility Treatment */
   const ft = V1_FERTILITY_TREATMENTS.find(f => f.id === (id==='ivf'?'ivf_cycle':id));
   if (S.relations.spouseIds.length === 0) return { ok: false, msg: 'Requires a married spouse.' };
@@ -1813,16 +1818,16 @@ export function undergoSurgeryOrFertility(S, kind, id) {
   if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for IVF/ICSI cycle.` };
 
   S.medical.lastFertilityCycleYear=S.year;S.medical.lastFertilityCycleMonth=S.month;
-  walletMove(S, -cost, `Fertility clinic cycle: ${ft?.label || 'IVF / ICSI'}`, 'medical');
+  walletMove(S, -cost, `Clinic for help having a baby cycle: ${ft?.label || 'IVF / ICSI'}`, 'medical');
   S.medical.fertilityScore = clamp(S.medical.fertilityScore + (ft.successPct>0?28:0), 10, 98);
   if (!S.marriage.pregnancy && ft.successPct>0 && chance(S, ft.successPct)) {
     const spId = partner.id;
     startPregnancy(S, S.player.gender === 'f' ? 'player' : spId, { dueMonths: 9 });
-    recordJournal(S, `Joyful news from the fertility clinic. The IVF/ICSI embryo transfer succeeded! Baby due in 9 months!`, 'milestone');
+    recordJournal(S, `Joyful news from the chance of a baby clinic. The IVF/ICSI embryo transfer succeeded! Baby due in 9 months!`, 'milestone');
     return { ok: true, msg: 'IVF Succeeded: Expecting in 9 months!' };
   }
   recordJournal(S, ft.successPct>0?`Completed ${ft.label}; no pregnancy this cycle.`:`Completed ${ft.label}; assessment only, no procedure performed.`, 'health');
-  return { ok: true, msg: ft.successPct>0?'Fertility cycle completed. No pregnancy this cycle.':'Fertility consultation completed. No procedure was performed.' };
+  return { ok: true, msg: ft.successPct>0?'Chance of a baby cycle completed. No pregnancy this cycle.':'Chance of a baby consultation completed. No procedure was performed.' };
 }
 
 /* Consular tourist visas live in visaMigrationEngine.js (D7 — one visa
@@ -1906,7 +1911,7 @@ export function planTrip(S, destId) {
     papers.push(hasValidPassport(S) ? 'Valid passport, yours is in date.' : 'Valid passport, yours is EXPIRED. Renew it on the Passport & World screen first.');
     if (visa) {
       const feeLocal = Math.round(convertCurrency(visa.feeUsd, 'usa', S.country, S.year));
-      papers.push(`Tourist visa: ${visa.regionLabel}, ${formatMoney(feeLocal, S.country)} embassy fee. Apply at Passport → Consular Visa Desk.`);
+      papers.push(`Tourist visa: ${visa.regionLabel}, ${formatMoney(feeLocal, S.country)} embassy fee. Apply at Passport → Embassy Visa Desk.`);
     } else {
       papers.push('No tourist visa needed for your passport on this route.');
     }
@@ -1987,7 +1992,7 @@ export function takeVacationOrPilgrimage(S, destId) {
       if (missingVisa) {
         return {
           ok: false,
-          msg: `Passport requires a valid ${missingVisa.regionLabel} foil first! Apply under Passport → Consular Visa Desk.`
+          msg: `Passport requires a valid ${missingVisa.regionLabel} foil first! Apply under Passport → Embassy Visa Desk.`
         };
       }
     }
@@ -2519,7 +2524,7 @@ function gigRiskLines(S, gig, kind, hoursPerWeek) {
     else risks.push('Very high risk: raids, violence, and arrest are real possibilities here.');
     if (rl >= 3 && S.player.age < 18) risks.push(`You are ${S.player.age}, under 18. Work like this is illegal for someone your age, and if it comes out, expect the police and your family to get involved.`);
     if (res === 'student_visa') risks.push('Cash work is NOT covered by your student visa. If you are caught you can be fined, and a second offence can cost you the visa itself.');
-    else if (res === 'undocumented' || res === 'grace_period') risks.push('You have no valid status. An inspection can mean a fine and deportation back home.');
+    else if (res === 'undocumented' || res === 'grace_period') risks.push('You have no valid status. An inspection can mean a fine and being sent out of the country back home.');
     else risks.push('If the authorities catch undeclared cash work, expect a fine.');
   }
   if (gig.requiresPhysical) risks.push('Heavy lifting with no safety net. A bad back or a fall is on you.');
@@ -2695,7 +2700,7 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
           recordJournal(S, `Caught working ${ev.label} cash-in-hand on a student visa, fined ${formatMoney(fine, S.country)} and warned by the authorities.`, 'visa');
         }
       } else if (res === 'undocumented' || res === 'grace_period') {
-        caughtNote = ` Caught by an inspection, fined ${formatMoney(fine, S.country)}. With no valid status, the next raid can mean deportation.`;
+        caughtNote = ` Caught by an inspection, fined ${formatMoney(fine, S.country)}. With no valid status, the next raid can mean being sent out of the country.`;
         recordJournal(S, `Caught working ${ev.label} without papers, fined ${formatMoney(fine, S.country)}.`, 'visa');
       } else {
         caughtNote = ` Caught working off the books, fined ${formatMoney(fine, S.country)}.`;
@@ -2812,14 +2817,14 @@ export function postgradScholarshipAward(S) {
 export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'cash') {
   ensureExtendedState(S);
   if(S.pendingRelocation)return {ok:false,msg:'Finish your pending move first.'};
-  if (S.education.degrees.length === 0) return { ok: false, msg: 'Complete a bachelor’s degree before enrolling in postgraduate study.' };
-  if (S.education.university) return { ok: false, msg: 'Finish undergraduate university first.' };
+  if (S.education.degrees.length === 0) return { ok: false, msg: 'Complete a bachelor’s degree before enrolling in after your first degree study.' };
+  if (S.education.university) return { ok: false, msg: 'Finish first-degree university first.' };
   if (S.postgrad.active) return { ok: false, msg: `Already enrolled in ${S.postgrad.active.label}.` };
-  if (S.postgrad.completed.some(p => p.tier === tier)) return { ok: false, msg: 'You already hold this postgraduate credential!' };
+  if (S.postgrad.completed.some(p => p.tier === tier)) return { ok: false, msg: 'You already hold this after your first degree qualification!' };
 
-  if(!['masters_mba','fellowship_phd'].includes(tier))return {ok:false,msg:'Unknown postgraduate programme.'};
+  if(!['masters_mba','fellowship_phd'].includes(tier))return {ok:false,msg:'Unknown after your first degree programme.'};
   const isDoc = tier === 'fellowship_phd';
-  if(isDoc&&!S.postgrad.completed.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'Complete the master’s credential first.'};
+  if(isDoc&&!S.postgrad.completed.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'Complete the master’s qualification first.'};
   const label = isDoc
     ? (S.education.degrees.includes('medicine') ? 'Clinical Specialty Fellowship (MD / Board)' : 'Doctoral Research Degree (PhD)')
     : (S.education.degrees.includes('business') ? 'Executive MBA' : 'Master of Science (MSc)');
@@ -2830,33 +2835,33 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   let partialRest = 0;
   if (funding === 'scholarship') {
     const award = postgradScholarshipAward(S);
-    if (!award) return { ok: false, msg: 'No postgraduate scholarship award held. Apply under Scholarships first.' };
+    if (!award) return { ok: false, msg: 'No after your first degree scholarship award held. Apply under Scholarships first.' };
     if (award.coverage === 'partial') {
       const rest = Math.round(feeLocal / 2);
       if (S.money.cash < rest) return { ok: false, msg: `Your ${scholarshipName(award, S.year)} pays half. You still need ${formatMoney(rest, S.country)}.` };
-      walletMove(S, -rest, `Postgraduate enrollment: ${label}`, 'career');
+      walletMove(S, -rest, `After your first degree signing up: ${label}`, 'career');
       partialRest = rest;
       paidBy = scholarshipName(award, S.year) + ' and you';
     } else paidBy = scholarshipName(award, S.year);
     S.education.awardedScholarship = null;
   } else if (funding === 'family') {
-    if (!postgradParentsCanPay(S, tier)) return { ok: false, msg: S.player.age > 30 ? 'Your parents no longer pay for study after age 30.' : 'Your parents cannot cover this tuition from their funds.' };
-    if (!chargeLivingParents(S, feeLocal)) return { ok: false, msg: 'Your parents cannot cover this tuition from their funds.' };
+    if (!postgradParentsCanPay(S, tier)) return { ok: false, msg: S.player.age > 30 ? 'Your parents no longer pay for study after age 30.' : 'Your parents cannot cover this university fees from their funds.' };
+    if (!chargeLivingParents(S, feeLocal)) return { ok: false, msg: 'Your parents cannot cover this university fees from their funds.' };
     paidBy = 'your parents';
   } else if (funding === 'loan') {
     if (S.player.age < 18) return { ok: false, msg: 'Loans open at 18.' };
     if (S.money.loans.some(l => l.narrativeKind === 'student')) return { ok: false, msg: 'Clear your existing student loan before taking another.' };
     const q = narrativeLoanQuote(S, 'student', feeLocal);
     if (!q) return { ok: false, msg: 'No loan quote for this fee.' };
-    S.money.loans.push({ ...q, id: nextId(S, 'narrloan'), label: `Postgraduate loan, 6% annual`, country: S.country, narrativeKind: 'student', missedMonths: 0, deferredPostgrad: true, deferredEducation: true });
+    S.money.loans.push({ ...q, id: nextId(S, 'narrloan'), label: `Loan for study after your first degree, 6% annual`, country: S.country, narrativeKind: 'student', missedMonths: 0, deferredPostgrad: true, deferredEducation: true });
     /* The loan is paid straight to the university: the money never touches the player's cash. */
     paidBy = 'a student loan';
   } else {
-    if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} upfront tuition for ${label}.` };
-    walletMove(S, -feeLocal, `Postgraduate enrollment: ${label}`, 'career');
+    if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} upfront university fees for ${label}.` };
+    walletMove(S, -feeLocal, `After your first degree signing up: ${label}`, 'career');
   }
   S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, country:S.country, paidBy };
-  recordJournal(S, `Enrolled in ${label} (${totalMonths / 12}-year evening/research track). Tuition ${formatMoney(feeLocal, S.country)} paid by ${paidBy}.`, 'career');
+  recordJournal(S, `Enrolled in ${label} (${totalMonths / 12}-year evening/research track). University fees ${formatMoney(feeLocal, S.country)} paid by ${paidBy}.`, 'career');
   return { ok: true, msg: `Enrolled in ${label}${partialRest ? ` (partial award: half the fee is covered, you pay ${formatMoney(partialRest, S.country)})` : ''}!` };
 }
 
@@ -2871,7 +2876,7 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
 
   const labels = {
     tech_finance: 'Tech, Career & Finance Breakdown Channel',
-    medical_edu: 'Trusted Medical & Wellness Education Channel',
+    medical_edu: 'Health and Wellness Videos Channel',
     architecture_re: 'Real Estate, Architecture & Interiors Channel',
     lifestyle_food: 'Culinary, Travel & Lifestyle Vlog'
   };
@@ -3063,9 +3068,9 @@ export function setEstateWillPlan(S, charityPct = 0) {
     S,
     pct > 0
       ? (shariaEstate
-        ? `Notarized your Will / Wasiyyah allocating ${pct}% to charitable Sadaqah Jariyah / endowment alongside statutory heirs.`
-        : `Notarized your will allocating ${pct}% to charity alongside statutory heirs.`)
-      : `Notarized your Will consolidating 100% of assets cleanly for statutory family heirs.`,
+        ? `Notarized your Will / Wasiyyah allocating ${pct}% to charitable Sadaqah Jariyah / endowment alongside set by law heirs.`
+        : `Notarized your will allocating ${pct}% to charity alongside set by law heirs.`)
+      : `Notarized your Will consolidating 100% of assets cleanly for set by law family heirs.`,
     'milestone'
   );
   return { ok: true, msg: shariaEstate ? `Will / Wasiyyah updated (${pct}% charitable bequest)!` : `Will updated (${pct}% charitable bequest)!` };
@@ -3086,7 +3091,7 @@ export function getMacroEconomicRegime(country, year) {
     return { label: 'FX Devaluation & Hard-Asset Hedge Supercycle', propDelta: 0.16, note: 'Compound brick-and-mortar & 21K gold shield purchasing power', tone: 'gold' };
   }
   if ((country === 'sau' || country === 'uae') && year >= 2021) {
-    return { label: 'Gulf Vision 2030 & Prime Freehold Boom', propDelta: 0.09, note: 'Strong expat inflows, mega-projects & Golden Visa demand', tone: 'good' };
+    return { label: 'Gulf Vision 2030 & Prime Owning the land and building Boom', propDelta: 0.09, note: 'Strong expat inflows, mega-projects & Golden Visa demand', tone: 'good' };
   }
   if (year >= 2023) {
     return { label: 'AI & Frontier Compute Cycle', propDelta: 0.05, note: 'High premium on STEM, medical specialists & scarce land', tone: 'good' };
@@ -3115,14 +3120,23 @@ export function renovateProperty(S, propId) {
 
   const repairCost = renovationCost(prop);
   if (S.money.cash < repairCost) {
-    return { ok: false, msg: `Need ${formatMoney(repairCost, S.country)} for structural MEP, facade & waterproofing restoration.` };
+    return { ok: false, msg: `Need ${formatMoney(repairCost, S.country)} for structure, pipes and wires, outside walls and waterproofing repair.` };
   }
 
   { const paid = purchase(S, repairCost, `Architectural renovation: ${prop.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
-  prop.conditionPct = 100;
-  const reno = scalePropertyValue(S, prop, 1.055);
+  migrateBuildingUnits(S);
+  let reno;
+  if (prop.units?.length) {
+    const before = prop.valueInPlayerMoney;
+    for (const u of prop.units) { u.conditionPct = 100; u.nativeValue = Math.round((Number(u.nativeValue) || 0) * 1.055); }
+    syncBuildingTotals(S, prop);
+    reno = { before, after: prop.valueInPlayerMoney };
+  } else {
+    prop.conditionPct = 100;
+    reno = scalePropertyValue(S, prop, 1.055);
+  }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
-  recordJournal(S, `Completed full MEP, facade & interior restoration on ${prop.name} (${formatMoney(repairCost, S.country)}), condition restored to 100%. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).${sittingTenantRentNote(prop)}`, 'housing');
+  recordJournal(S, `Completed full pipes, wires, outside walls and inside repair on ${prop.name} (${formatMoney(repairCost, S.country)}), condition restored to 100%. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).${sittingTenantRentNote(prop)}`, 'housing');
   return { ok: true, msg: `Restored ${prop.name} to 100% for ${formatMoney(repairCost, S.country)}. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).` };
 }
 
@@ -3142,6 +3156,9 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
   const prop = S.housing.properties[idx];
   if(!complete){
     if(prop.salePending)return{ok:false,msg:'Sale already listed.'};
+    migrateBuildingUnits(S);
+    const listedUnit=(prop.units||[]).find(u=>u.salePending);
+    if(listedUnit)return{ok:false,msg:`${listedUnit.unitLabel} is already listed for sale on its own. Let that sale close first, then list the rest of the building.`};
     const grossSale = printedQuote ? printedQuote.grossSale : homeSaleQuote(S, prop).grossSale;
     prop.salePending={listedAt:S.year*12+S.month,dueAt:S.year*12+S.month+3,grossSale};
     return{ok:true,msg:'Listed for sale. Estimated completion:3months. Costs and loan payments continue until closing.'};
@@ -3157,6 +3174,7 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
      deposit is settled before the property leaves the books — documented
      damage kept, the rest back to the tenant. Before this fix the deposit
      stayed in the player's cash after a plain sale. */
+  for (const u of (prop.units || [])) settleDepositOnSale(S, u, 'sold');
   const dep = settleDepositOnSale(S, prop, 'sold');
   const depNote = dep.tenantName
     ? `, ${dep.tenantName}'s deposit settled (${formatMoney(dep.kept, S.country)} kept for damage, ${formatMoney(dep.returned, S.country)} returned)`
@@ -3189,11 +3207,12 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
 }
 
 export function togglePropertyTenantMode(S, propId) {
-  ensureExtendedState(S);
+  ensureExtendedState(S); migrateBuildingUnits(S);
   const prop = S.housing.properties.find(p => p.id === propId);
   if (!prop) return { ok: false, msg: 'Property not found.' };
+  if (prop.units?.length) return { ok: false, msg: 'That is a building of flats. Holiday-let each flat on its own row.' };
   if(prop.ruralCabin)return{ok:false,msg:'Personal-use cabin.'};
-  if(prop.landlord?.tenant||prop.landlord?.deposit?.held||prop.landlord?.depositSettlement?.status==='pending')return{ok:false,msg:'End the existing tenancy and settle its deposit before changing lease type.'};
+  if(prop.landlord?.tenant||prop.landlord?.deposit?.held||prop.landlord?.depositSettlement?.status==='pending')return{ok:false,msg:'End the existing rental contract and settle its deposit before changing lease type.'};
   prop.tenantMode = prop.tenantMode === 'short_term' ? 'long_term' : 'short_term';
   prop.rentedOut = S.housing.currentHomeId !== prop.id;
   writeStoredRent(S, prop); /* v676aw - one writer for the stored rent (the short-let premium is inside it) */
@@ -3250,18 +3269,18 @@ export const ROOM_SPECIALTY_REMODELS = [
 
 export function setPropertyFacadePalette(S, propId, facadeId) {
   ensureExtendedState(S);
-  const found = ownedPropertyOrRefusal(S, propId, 'Own a property first to customize its architectural facade.');
+  const found = ownedPropertyOrRefusal(S, propId, 'Own a property first to customize its outside front.');
   if (!found.ok) return found;
   const prop = found.prop;
   const spec = FACADE_PALETTE_OPTIONS.find(f => f.id === facadeId);
-  if (!spec) return { ok: false, msg: 'Unknown facade material.' };
+  if (!spec) return { ok: false, msg: 'Unknown outside material.' };
 
   const cost = Math.round(eraUsdCost(950, S.country, S.year));
   if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for exterior cladding & stonework.` };
-  { const paid = purchase(S, cost, `Facade cladding: ${spec.label}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
+  { const paid = purchase(S, cost, `Outside wall cover: ${spec.label}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   prop.facadeStyle = spec.id;
   prop.conditionPct = 100;
-  return { ok: true, msg: `Applied ${spec.label} facade to ${prop.name}!` };
+  return { ok: true, msg: `Applied ${spec.label} outside finish to ${prop.name}!` };
 }
 
 export function remodelPropertyRoomPurpose(S, propId, specialtyId) {
@@ -3284,7 +3303,7 @@ export function remodelPropertyRoomPurpose(S, propId, specialtyId) {
   const wing = scalePropertyValue(S, prop, 1.045);
   S.housing.gehazInvestedLocal = (S.housing.gehazInvestedLocal || 0) + cost;
   recordJournal(S, `Converted an interior wing of ${prop.name} into a ${spec.label} (${spec.benefit}). ${prop.name} is now worth ${formatMoney(wing.after, S.country)}, up from ${formatMoney(wing.before, S.country)} (+4.5%).${sittingTenantRentNote(prop)}`, 'housing');
-  return { ok: true, msg: `Built ${spec.label} (+4.5% equity)!` };
+  return { ok: true, msg: `Built ${spec.label} (+4.5% share)!` };
 }
 
 export function expandPropertyFootprint(S, propId) {
@@ -3433,6 +3452,8 @@ export function tickMegaSystemsMonthly(S) {
   tickWorkplaceHard(S);
   tickCommute(S);
   tickCarBreakdowns(S);
+  migrateBuildingUnits(S);
+  for(const prop of [...(S.housing.properties||[])])for(const u of [...(prop.units||[])])if(u.salePending&&S.year*12+S.month>=u.salePending.dueAt){const res=completeUnitSale(S,u.id);if(!res.ok){u.salePending.dueAt++;recordJournal(S,'Flat sale delayed: available cash cannot clear the outstanding debt.','housing');}}
   for(const prop of [...(S.housing.properties||[])])if(prop.salePending&&S.year*12+S.month>=prop.salePending.dueAt){const res=sellOwnedProperty(S,prop.id,{complete:true});if(!res.ok){prop.salePending.dueAt++;recordJournal(S,'Property sale delayed: available cash cannot clear the outstanding debt.','housing');}}
 
   ensureExtendedState(S);
@@ -3508,7 +3529,7 @@ export function tickMegaSystemsMonthly(S) {
     if ((land.clearingMonths || 0) > 0) land.clearingMonths -= 1;
     const t = land.plotHistory?.tenant;
     if (t && !t.resolved) walletMove(S, toPlayer(S, land, t.frozenRentMonthlyNative), `Frozen old-law rent at ${land.name}`, 'housing');
-    if (t?.resolved === 'court_pending') { t.courtMonthsLeft -= 1; if (t.courtMonthsLeft <= 0) { t.resolved = 'court'; recordJournal(S, `Tenant eviction decided at ${land.name}: the building is empty.`, 'housing'); } }
+    if (t?.resolved === 'court_pending') { t.courtMonthsLeft -= 1; if (t.courtMonthsLeft <= 0) { t.resolved = 'court'; recordJournal(S, `Tenant forcing out decided at ${land.name}: the building is empty.`, 'housing'); } }
     const bp0 = land.buildProject;
     if (bp0?.unpermitted) rollMunicipalFine(S, { label: land.name, basePlayer: bp0.fineBasePlayer || bp0.totalCostPlayer || 0, risk: FINE_MODEL.unpermittedBuildRisk });
   }
@@ -3568,7 +3589,7 @@ export function tickMegaSystemsMonthly(S) {
           plotM2:land.areaM2,
           footprintM2:footprintBuilt,
           gardenM2:Math.max(0,land.areaM2-footprintBuilt),
-          hasGarden:land.areaM2-footprintBuilt>0,poolM2:sp&&sp.pool?30:0,terraceM2:sp&&sp.terrace!=='none'?Math.round(footprintBuilt*0.25):0,shops:sp?sp.shops:0,shopTenure:sp?sp.shopTenure:null,districtStanding:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).standingLabel:null,burglaryMult:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).burglaryMult:1,courtyardM2:0,parkingM2:0,
+          hasGarden:land.areaM2-footprintBuilt>0,poolM2:sp&&sp.pool?30:0,terraceM2:sp&&sp.terrace!=='none'?Math.round(footprintBuilt*0.25):0,shops:sp?sp.shops:0,districtStanding:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).standingLabel:null,burglaryMult:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).burglaryMult:1,courtyardM2:0,parkingM2:0,
           outdoorAnnualNative:Math.round(finishedNativeVal/Math.max(1,bp.builtArea)*Math.max(0,land.areaM2-footprintBuilt)*.001),
           nativeValue: finishedNativeVal,
           purchaseYear: S.year, purchaseMonth: S.month, boughtYear: S.year, boughtMonth: S.month, valueYear: S.year,
@@ -3577,7 +3598,7 @@ export function tickMegaSystemsMonthly(S) {
           contractorQuality: qual, defectAccepted: !!bp.defectAccepted,
           elevators: sp&&sp.liftCount?Array.from({length:sp.liftCount},(_,i)=>{const eq=elevatorQuote(sp,eraBuildCostPerM2(land.country,S.year));return{id:nextId(S,'elev'),model:sp.elevatorModel,capacity:sp.liftCapacity,finish:sp.elevatorFinish,floors:sp.floors,installedYear:S.year,installedMonth:S.month,ageMonths:0,priceNative:eq.eachNative,repairs:[],state:'working',downMonths:0};}):[],
           serviceBaseNative: sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).serviceMonthlyNative-Math.round(specQuote(sp,land.areaM2,specRates(S,land,sp)).elevatorMonthlyNative/Math.max(1,specQuote(sp,land.areaM2,specRates(S,land,sp)).households)):0,
-          serviceHouseholds: sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).households:1, buildingStaff: sp ? (()=>{const q=specQuote(sp, land.areaM2, specRates(S, land, sp));const out=[];if(q.guardWageNative)out.push({roleKey:'security',name:'Gate Guard (Bawab)',monthlyCostNative:q.guardWageNative});if(q.doormanWageNative)out.push({roleKey:'security',name:'Doorman (Bawab)',monthlyCostNative:q.doormanWageNative});return out;})() : [],
+          serviceHouseholds: sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).households:1, buildingStaff: sp ? (()=>{const q=specQuote(sp, land.areaM2, specRates(S, land, sp));const out=[];if(q.guardWageNative)out.push({roleKey:'security',name:'Gate Guard (Bawab)',monthlyCostNative:q.guardWageNative});if(q.doormanWageNative)out.push({roleKey:'security',name:'Man at the door (Bawab)',monthlyCostNative:q.doormanWageNative});return out;})() : [],
           specRentMult: sp ? (specQuote(sp, land.areaM2, specRates(S, land, sp)).rentMult / Math.max(0.0001, fin.rentMult || 1)) : 1, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
           rentedOut: land.country !== S.country,
           nativeInstallmentRemaining: 0,
@@ -3586,12 +3607,13 @@ export function tickMegaSystemsMonthly(S) {
           monthsLeft: 0
         };
         if ((fin.rentMult || 0) > 0) writeStoredRent(S, newProp); /* v676aw - one writer for the stored rent */
+        ensureBuildingUnits(S, newProp); /* a block of flats is handed over as flats, each lettable/sellable/liveable on its own */
         S.housing.properties.push(newProp);
         land.buildProject = null;
         S.housing.lands = S.housing.lands.filter(x => x.id !== land.id);
         checkRealEstateResidencyUnlocks(S, newProp);
-        const liftNote=newProp.elevators.length?(()=>{const e0=newProp.elevators[0];return `, with ${newProp.elevators.length} ${elevatorModel(e0.model).label.toLowerCase()}${newProp.elevators.length===1?'':'s'} at ${newProp.name} carrying ${e0.capacity} persons, serving ${e0.floors} floors, upkeep in the service charge`;})():'';
-        recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueInPlayerMoney, S.country)} (+${Math.round(28 * qual)}% over the land and what you spent)${liftNote}!`, 'milestone');
+        const liftNote=newProp.elevators.length?(()=>{const e0=newProp.elevators[0];return `, with ${newProp.elevators.length} ${elevatorModel(e0.model).label.toLowerCase()}${newProp.elevators.length===1?'':'s'} at ${newProp.name} carrying ${e0.capacity} persons, serving ${e0.floors} floors, running costs in the service charge`;})():'';
+        recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueInPlayerMoney, S.country)} (+${Math.round(28 * qual)}% over the land and what you spent)${newProp.units?.length?`. It is ${newProp.units.length} flats: open the building to let, holiday-let, sell or move into each flat on its own`:''}${liftNote}!`, 'milestone');
       }
     }
   }
@@ -3607,7 +3629,7 @@ export function tickMegaSystemsMonthly(S) {
       const divCash = Math.round(pos.valueLocal * (spec.dividendPct || 0));
       pos.valueLocal = Math.max(10, Math.round(pos.valueLocal * (1 + totalRet - (spec.dividendPct || 0))));
       if (divCash > 0) {
-        walletMove(S, divCash, `Annual dividend/coupon: ${marketPositionName(S, pos)}`, 'investment');
+        walletMove(S, divCash, `Annual share of profit paid to owners/coupon: ${marketPositionName(S, pos)}`, 'investment');
       }
     }
 
