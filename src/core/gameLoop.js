@@ -57,7 +57,7 @@ import {
 } from '../systems/careerEducationEngine.js';
 import { tickVisaAndLegalMonthly } from '../systems/visaMigrationEngine.js';
 import { tickCareerActionsMonthly } from '../systems/careerActions.js';
-import { tickMarriageAndFamilyMonthly,restoreDivorceDecision } from '../systems/marriageFamilyEngine.js';
+import { tickMarriageAndFamilyMonthly,restoreDivorceDecision,restoreEngagementCancellationScene } from '../systems/marriageFamilyEngine.js';
 import { tickHealthAndMortalityYearly, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses } from '../systems/healthDirectorEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly } from '../systems/completeLifeSystems.js';
@@ -503,7 +503,7 @@ export function loadGameFromStorage() {
         if (!scene.eventId && scene.key === 'settle_choice') return buildSettleScene(parsed);
         if (!scene.eventId && scene.key === 'commute_choice') return parsed.career?.job && !parsed.career.job.commute ? buildCommuteScene(parsed) : null; /* v393: a saved commute question is rebuilt from the life, like the other keyed scenes */
         if (!scene.eventId&&scene.key==='st_upstairs_pipe_leak')return buildWaterDamageScene(parsed);
-        if (!scene.eventId) return restoreChildhoodScene(parsed,scene) || restoreKeysScene(parsed,scene) || restoreBusinessMoveScene(parsed,scene) || restoreHomeScene(parsed,scene) || restoreJobRecordRepairScene(parsed,scene) || restoreScholarshipEndedScene(parsed,scene) || restoreAgingSignScene(parsed,scene) || restorePromotionInterviewScene(parsed,scene) || restoreMajorScene(parsed,scene) || restoreSpouseConversation(parsed,scene) || restoreCourtshipScene(parsed,scene) || restoreBusinessFateScene(parsed,scene) || restoreLandlordScene(parsed,scene) || restoreHomeLandlordScene(parsed,scene) || restoreInformationScene(parsed,scene) || restoreHealthcareGraduateScene(parsed,scene) || restoreRelocationBusinessScene(parsed,scene) || restoreMonthlyResidencyScene(parsed,scene) || restoreDeportationScene(parsed,scene) || restoreDebtWarningScene(parsed,scene) || restoreCareerMobilityScene(parsed,scene) || restoreDiagnosisScene(parsed,scene) || restoreJobLossReactionScene(parsed,scene) || restoreRedundancyScene(parsed,scene) || restorePromiseConfrontationScene(parsed,scene) || restoreNpcFamilyTransitionScene(parsed,scene) || restoreNpcBirthScene(parsed,scene) || restoreGrownChildGiftScene(parsed,scene) || restoreParentCareSupportScene(parsed,scene) || restoreBereavementScene(parsed,scene) || restoreCareerWarningScene(parsed,scene) || restoreCareerReviewScene(parsed,scene) || restoreFamilyBackingScene(parsed,scene) || restoreCriticalAdmissionScene(parsed,scene) || restoreBurnoutScene(parsed,scene) || restoreCrisisWarningScene(parsed,scene) || restoreNpcWeddingScene(parsed,scene) || restoreRecruitmentScene(parsed,scene) || restoreWorldNewsScene(parsed,scene) || restoreCuratedLifeScene(parsed,scene) || restoreDivorceDecision(parsed,scene) || restoreEducationDecision(parsed, scene) || restoreDriftNoticeScene(parsed, scene) || restorePeopleDecision(parsed, scene) || restoreShopWearScene(parsed, scene) || (scene.choices?.every(choice => typeof choice.effect === 'function') ? scene : null);
+        if (!scene.eventId) return restoreChildhoodScene(parsed,scene) || restoreKeysScene(parsed,scene) || restoreBusinessMoveScene(parsed,scene) || restoreHomeScene(parsed,scene) || restoreJobRecordRepairScene(parsed,scene) || restoreScholarshipEndedScene(parsed,scene) || restoreAgingSignScene(parsed,scene) || restorePromotionInterviewScene(parsed,scene) || restoreMajorScene(parsed,scene) || restoreSpouseConversation(parsed,scene) || restoreCourtshipScene(parsed,scene) || restoreEngagementCancellationScene(parsed,scene) || restoreBusinessFateScene(parsed,scene) || restoreLandlordScene(parsed,scene) || restoreHomeLandlordScene(parsed,scene) || restoreInformationScene(parsed,scene) || restoreHealthcareGraduateScene(parsed,scene) || restoreRelocationBusinessScene(parsed,scene) || restoreMonthlyResidencyScene(parsed,scene) || restoreDeportationScene(parsed,scene) || restoreDebtWarningScene(parsed,scene) || restoreCareerMobilityScene(parsed,scene) || restoreDiagnosisScene(parsed,scene) || restoreJobLossReactionScene(parsed,scene) || restoreRedundancyScene(parsed,scene) || restorePromiseConfrontationScene(parsed,scene) || restoreNpcFamilyTransitionScene(parsed,scene) || restoreNpcBirthScene(parsed,scene) || restoreGrownChildGiftScene(parsed,scene) || restoreParentCareSupportScene(parsed,scene) || restoreBereavementScene(parsed,scene) || restoreCareerWarningScene(parsed,scene) || restoreCareerReviewScene(parsed,scene) || restoreFamilyBackingScene(parsed,scene) || restoreCriticalAdmissionScene(parsed,scene) || restoreBurnoutScene(parsed,scene) || restoreCrisisWarningScene(parsed,scene) || restoreNpcWeddingScene(parsed,scene) || restoreRecruitmentScene(parsed,scene) || restoreWorldNewsScene(parsed,scene) || restoreCuratedLifeScene(parsed,scene) || restoreDivorceDecision(parsed,scene) || restoreEducationDecision(parsed, scene) || restoreDriftNoticeScene(parsed, scene) || restorePeopleDecision(parsed, scene) || restoreShopWearScene(parsed, scene) || (scene.choices?.every(choice => typeof choice.effect === 'function') ? scene : null);
         return restoreRandomLifeScene(parsed, scene);
       };
       migrateV245HouseRebase(parsed);
@@ -818,17 +818,24 @@ export function advanceSingleTurn(S) {
 function sceneIsSkippableDuringFastForward(scene) {
   if (!scene) return false;
   const choices = scene.choices || [];
-  if (choices.length === 1 && typeof choices[0].label !== 'function') {
-    if (/carry on|understood|^ok$|^okay$|continue|got it|acknowledge|keep going/i.test(String(choices[0].label || ''))) return true;
-  }
-  return false;
+  /* Only a plain notice card: one button, and that button only closes the
+     card. A card with a real choice (two or more buttons, or one button
+     that spends money or changes the life) stops the skip, always. */
+  if (choices.length !== 1) return false;
+  const c = choices[0];
+  if (c.dismiss === true) return true;
+  if (typeof c.label === 'function') return false;
+  return /carry on|understood|^ok$|^okay$|^right$|continue|got it|acknowledge|keep going|read the news|close|done|thanks|thank you/i.test(String(c.label || ''));
 }
 
 export function fastForwardTurns(S, maxSteps = 12) {
-  if (!S || S.gameOver || S.activeScene) return { stepsRun: 0, pausedForScene: !!S.activeScene };
+  if (!S || S.gameOver) return { stepsRun: 0, pausedForScene: false, stopReason: 'gameover', stopTitle: null };
+  if (S.activeScene && !sceneIsSkippableDuringFastForward(S.activeScene)) {
+    return { stepsRun: 0, pausedForScene: true, stopReason: 'scene', stopTitle: S.activeScene.title || 'a decision' };
+  }
   if (S.player.age < 18) {
     advanceSingleTurn(S);
-    return { stepsRun: 1, pausedForScene: !!S.activeScene };
+    return { stepsRun: 1, pausedForScene: !!S.activeScene, stopReason: S.activeScene ? 'scene' : 'child', stopTitle: S.activeScene?.title || null };
   }
   let stepsRun = 0;
   for (let i = 0; i < maxSteps; i++) {
@@ -841,7 +848,15 @@ export function fastForwardTurns(S, maxSteps = 12) {
     stepsRun += 1;
     if (res.gameOver) break;
   }
-  return { stepsRun, pausedForScene: !!S.activeScene };
+  /* Answer plain notice cards that landed on the last month too, so the
+     skip ends on a clean screen or on a real choice, never on a notice. */
+  while (S.activeScene && sceneIsSkippableDuringFastForward(S.activeScene)) {
+    const r = resolveActiveSceneChoice(S, 0);
+    if (!r.ok) break;
+  }
+  return { stepsRun, pausedForScene: !!S.activeScene,
+    stopReason: S.gameOver ? 'gameover' : S.activeScene ? 'scene' : 'cap',
+    stopTitle: S.activeScene?.title || null };
 }
 
 /* A card whose every option has gone unavailable is a dead end: the dock is disabled by S.activeScene alone, so the

@@ -259,7 +259,12 @@ import {
   settleDeposit,
   endTenancy,
   ensureTenancyReceivable,
-  tenantArrearsLocal
+  tenantArrearsLocal,
+  migrateBuildingUnits,
+  rentOutUnit,
+  stopUnitLease,
+  moveIntoUnit,
+  listUnitForSale
 } from './systems/propertyLandlord.js';
 /* v676ci - a tenant out of work can take a job at his own shop in that city. */
 import { hireTenantAtShop, letTenantGoFromShop } from './systems/tenantShopHiring.js';
@@ -425,7 +430,7 @@ if (!S) {
      "your life" (default name, ignored choices) and hide the setup screen.
      Until the player starts a life, a reload shows the setup screen again. */
 }
-ensureExtendedState(S);
+ensureExtendedState(S); migrateBuildingUnits(S); /* an old save's building becomes its flats on load */
 
 /* New-life form draft: what the player has picked so far survives any
    re-render (theme toggle, toast) and a page reload, until a life starts. */
@@ -1228,6 +1233,21 @@ if (typeof document !== 'undefined') {
       handleActionResult(repairBusinessPremises(S, findBusiness(S, btn.dataset.biz)));
       return;
     }
+    /* The lease card's renewal buttons: the landlord proposes the new rent,
+       you accept or decline it. These three were drawn with no handler, so
+       pressing them did nothing. */
+    if (action === 'biz-premises-review') {
+      handleActionResult(reviewBusinessRent(S, findBusiness(S, btn.dataset.biz)));
+      return;
+    }
+    if (action === 'biz-premises-review-accept') {
+      handleActionResult(acceptBusinessRentReview(S, findBusiness(S, btn.dataset.biz)));
+      return;
+    }
+    if (action === 'biz-premises-review-decline') {
+      handleActionResult(declineBusinessRentReview(S, findBusiness(S, btn.dataset.biz)));
+      return;
+    }
 
 
 
@@ -1297,8 +1317,9 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'landlord-end-tenancy') {
-      const prop = (S.housing?.properties || []).find(p => p.id === btn.dataset.id);
-      handleActionResult(prop ? endTenancy(S, prop, 'you ended the tenancy') : { ok: false, msg: 'Property not found.' });
+      migrateBuildingUnits(S);
+      const prop = (S.housing?.properties || []).flatMap(x => x.units?.length ? x.units : [x]).find(p => p.id === btn.dataset.id);
+      handleActionResult(prop ? endTenancy(S, prop, 'you ended the rental contract') : { ok: false, msg: 'Property not found.' });
       return;
     }
 
@@ -1306,6 +1327,11 @@ if (typeof document !== 'undefined') {
       handleActionResult(sellOwnedProperty(S, btn.dataset.id));
       return;
     }
+    if (action === 'unit-rent') { handleActionResult(rentOutUnit(S, btn.dataset.id, 'long_term')); return; }
+    if (action === 'unit-holiday') { handleActionResult(rentOutUnit(S, btn.dataset.id, 'short_term')); return; }
+    if (action === 'unit-stop-lease') { handleActionResult(stopUnitLease(S, btn.dataset.id)); return; }
+    if (action === 'unit-move-in') { handleActionResult(moveIntoUnit(S, btn.dataset.id)); return; }
+    if (action === 'unit-sell') { handleActionResult(listUnitForSale(S, btn.dataset.id)); return; }
 
     if (action === 'toggle-tenant-mode') {
       handleActionResult(togglePropertyTenantMode(S, btn.dataset.id));
@@ -1666,7 +1692,9 @@ if (typeof document !== 'undefined') {
     if (action === 'fast-forward-year') {
       const before = snapshotTurn(S);
       const pacingBefore = S.pacing;
-      const res = fastForwardTurns(S, 12);
+      let res;
+      try { res = fastForwardTurns(S, 12); }
+      catch (err) { showToast('Skip ahead hit a problem and stopped. Time did not move.'); renderApp(); return; }
       try { evaluateProgress(S); } catch (_) {}
       uiState.turnResult = buildTurnResult(S, before, 'fastforward', res.stepsRun);
       /* v364 — THE SKIP RECEIPT (GAME DESIGN CALLS, mine, unsourced):
@@ -1690,8 +1718,8 @@ if (typeof document !== 'undefined') {
          from the recorded year delta. */
       const yearlyRun = before.age < 18;
       const span = yearlyRun ? Math.max(0, S.year - before.year) : res.stepsRun;
-      uiState.skipReceipt = (span > 0 || res.stepsRun > 0)
-        ? {
+      uiState.skipReceipt = {
+            stopTitle: res.stopTitle || null,
             unit: yearlyRun ? 'year' : 'month',
             span: yearlyRun ? span : res.stepsRun,
             stop: S.gameOver ? 'gameover'
@@ -1700,9 +1728,11 @@ if (typeof document !== 'undefined') {
                   : 'cap',
             pacingBefore,
             pacingAfter: S.pacing,
-          }
-        : null;
+          };
       if (res.pausedForScene || S.gameOver) uiState.activeTab = 'life';
+      showToast(res.stepsRun > 0
+        ? (res.pausedForScene ? `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}. It stopped at a choice you must make${res.stopTitle ? ': ' + res.stopTitle : ''}.` : `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}.`)
+        : `Skip ahead did not move time. Answer this card first${res.stopTitle ? ': ' + res.stopTitle : ''}.`);
       renderApp();
       /* v364: the story the skip produced used to sit below the fold with
          the page still at the top, so the player saw the HUD and the tab
@@ -1943,7 +1973,7 @@ if (typeof document !== 'undefined') {
 
     if(action==='education-withdraw-confirm'){
       const u=S.education.university;if(!u)return;
-      S.education.history=S.education.history||[];S.education.history.push({kind:'withdrawn',name:u.name,majorLabel:u.majorLabel,year:S.year});S.education.university=null;S.education.stage='completed';if(u.international&&S.legal.residency.kind==='student_visa')transitionResidency(S,'grace_period',{permitName:'Study withdrawn · 60-day grace period',graceMonthsLeft:2});handleActionResult({ok:true,msg:'You left the degree. Prior tuition is not refunded.'});return;
+      S.education.history=S.education.history||[];S.education.history.push({kind:'withdrawn',name:u.name,majorLabel:u.majorLabel,year:S.year});S.education.university=null;S.education.stage='completed';if(u.international&&S.legal.residency.kind==='student_visa')transitionResidency(S,'grace_period',{permitName:'Study withdrawn · 60-day grace period',graceMonthsLeft:2});handleActionResult({ok:true,msg:'You left the degree. Prior university fees are not refunded.'});return;
     }
     if (action === 'apply-university') {
       handleActionResult(applyToUniversity(S, btn.dataset.uid, btn.dataset.major,btn.dataset.funding||'auto'));
@@ -2587,7 +2617,7 @@ if (typeof document !== 'undefined') {
     if(action==='write-off-rent-debt'){
       const prop=(S.housing?.properties||[]).find(p=>p.id===btn.dataset.prop);
       const t=prop&&prop.landlord&&prop.landlord.tenant;
-      if(!t){handleActionResult({ok:false,msg:'That tenancy is over.'});return;}
+      if(!t){handleActionResult({ok:false,msg:'That rental contract is over.'});return;}
       const owed=tenantArrearsLocal(S,prop,t);
       if(!(owed>0)){handleActionResult({ok:false,msg:'Nothing is owed on it.'});return;}
       const rec=ensureTenancyReceivable(S,prop,t,owed);
@@ -2677,7 +2707,7 @@ if (typeof document !== 'undefined') {
 
     if (action === 'set-remit') {
       S.money.remittanceMonthlyLocal = Number(btn.dataset.amt || 0);
-      showToast(S.money.remittanceMonthlyLocal > 0 ? 'Monthly parent remittance updated.' : 'Monthly remittance paused.');
+      showToast(S.money.remittanceMonthlyLocal > 0 ? 'Monthly money to your parents updated.' : 'Monthly money home paused.');
       saveGameToStorage(S);
       renderApp();
       return;

@@ -177,6 +177,28 @@ export const FAMILY_TIERS = {
   very_wealthy: { label: 'Very wealthy', birth: 'a very wealthy family',         salaryMult: 40,   savingsMonths: 240, schoolPref: 'international', homeMode: 'family_palace' }
 };
 
+/* Four clear wealth classes. The six old family tiers stay as the engine's
+   starting numbers, but the player chooses and reads one of four classes:
+   Poor, Middle, Rich, Ultra-rich. Old saves map in without losing money or
+   support: struggling/working -> Poor, middle/upper_middle -> Middle (an
+   upper-middle fortune and trust keep running), wealthy -> Rich,
+   very_wealthy -> Ultra-rich. Support and trust rules read the class. */
+export const WEALTH_CLASSES = {
+  poor:       { id: 'poor', label: 'Poor', tier: 'struggling', note: 'Money is tight. Your parents help only if they truly have it spare. No trust fund.' },
+  middle:     { id: 'middle', label: 'Middle', tier: 'middle', note: 'A steady family home. Your parents can help with real limits, and set aside a small trust fund for you.' },
+  rich:       { id: 'rich', label: 'Rich', tier: 'wealthy', note: 'Real family money. A trust fund, help with a car and a first home, and parents who can cover a fair ask.' },
+  ultra_rich: { id: 'ultra_rich', label: 'Ultra-rich', tier: 'very_wealthy', note: 'Old family money. A full trust fund. Money is never the problem: a fair ask is always covered.' }
+};
+export const WEALTH_CLASS_OF_TIER = { struggling: 'poor', working: 'poor', middle: 'middle', upper_middle: 'middle', wealthy: 'rich', very_wealthy: 'ultra_rich' };
+export function wealthClassOf(S) {
+  if (S?.wealthClass && WEALTH_CLASSES[S.wealthClass]) return S.wealthClass;
+  return WEALTH_CLASS_OF_TIER[S?.familyTier] || 'middle';
+}
+export function ensureWealthClass(S) {
+  if (S && !WEALTH_CLASSES[S.wealthClass]) S.wealthClass = wealthClassOf(S);
+  return S?.wealthClass;
+}
+
 export const LIFE_AMBITIONS = {
   balanced:        { id: 'balanced',        label: 'A Full, Respected Life',     desc: 'Build strong family roots, financial security, and a name people trust.' },
   global_passport: { id: 'global_passport', label: 'Cross Borders & Rise Abroad', desc: 'Master exams, navigate visas or Gulf offers, and build an international life.' },
@@ -190,7 +212,10 @@ export function createNewLifeState(opts = {}) {
   const countryId = opts.country || 'egy';
   const cObj = getCountry(countryId);
   const birthYear = clamp(Number(opts.birthYear || 1998), 1960, 2015);
-  const familyTierId = FAMILY_TIERS[opts.familyTier] ? opts.familyTier : 'middle';
+  const wealthClassId = WEALTH_CLASSES[opts.wealthClass] ? opts.wealthClass
+    : WEALTH_CLASSES[opts.familyTier] ? opts.familyTier
+    : WEALTH_CLASS_OF_TIER[opts.familyTier] || 'middle';
+  const familyTierId = FAMILY_TIERS[opts.familyTier] ? opts.familyTier : WEALTH_CLASSES[wealthClassId].tier;
   const tier = FAMILY_TIERS[familyTierId];
   const gender = opts.gender === 'f' ? 'f' : 'm';
   const ambition = LIFE_AMBITIONS[opts.ambition] ? opts.ambition : 'balanced';
@@ -215,6 +240,7 @@ export function createNewLifeState(opts = {}) {
     city: opts.city || cObj.cities[0],
     homeCity: opts.city || cObj.cities[0],
     familyTier: familyTierId,
+    wealthClass: wealthClassId,
     ambition,
 
     player: null,
@@ -265,7 +291,7 @@ export function createNewLifeState(opts = {}) {
       mode: 'parents',      // parents | rent | owned | employer_provided
       currentHomeId: null,
       currentHomeName: (familyTierId === 'wealthy' || familyTierId === 'very_wealthy') ? (familyTierId === 'very_wealthy' ? 'Heritage Family Estate' : 'Family Villa')
-        : familyTierId === 'upper_middle' ? 'Family Duplex'
+        : familyTierId === 'upper_middle' ? 'Family home on two floors'
         : familyTierId === 'struggling' ? 'Modest Family Flat'
         : 'Family Apartment',
       currentShape: (familyTierId === 'wealthy' || familyTierId === 'very_wealthy') ? 'villa'
@@ -306,6 +332,9 @@ export function createNewLifeState(opts = {}) {
       privateTutoring: false,
       academicSkill: 55,
       highSchoolScore: null,
+      teacher: null,       // current named teacher for this school+stage (schoolReview.js)
+      teacherHistory: [],  // teachers left behind: school move, stage change, graduation
+      schoolReviews: [],   // one yearly review per school year, in order, never recomputed
       university: null,     // { id, name, country, majorId, majorLabel, yearInProgram, totalYears, annualTuition, scholarshipPct }
       degrees: [],          // ['cs', 'medicine', ...]
       degreeRecords: [],    // { majorId, majorLabel, university, country, year, month } at graduation
@@ -616,7 +645,7 @@ export function ambitionProgress(S,rankPct=null){
  /* A REACHED GOAL IS ONE THE SAVE STILL HOLDS, not a tick stamped once. The rule lives in goalFacts; this asks it, so
     the balanced ambition cannot read 4/4 on a life that no longer holds the home or the work it counted. */
  const ids=['g_grad','g_income','g_home','g_family'],done=ids.filter(id=>{const g=(S.goals||[]).find(x=>x.id===id);return !!g&&goalIsComplete(S,g);}).length;
- return{pct:done*25,complete:done===4,reason:`${done}/4 goals reached: education, work, home and a trusted circle. These milestones do not measure fulfilment.`};
+ return{pct:done*25,complete:done===4,reason:`${done}/4 goals reached: education, work, home and a trusted circle. These big moments do not measure a full life.`};
  }
  const target=Math.max(1,eraSalary(getCountry(S.country).annualSalaryTiers2026.mid,S.country,S.year)*6),worth=computeNetWorthLocal(S);
  const worthPct=Math.max(0,Math.min(100,Math.round(worth/target*100)));
@@ -654,9 +683,9 @@ export function buildStarterGoals(S) {
     ];
   return [
     {
-      id: 'g_grad', label: 'Complete Secondary Exams & Earn a Qualification', done: false,
+      id: 'g_grad', label: 'Complete Secondary Exams & Earn a Certificate', done: false,
       stages: [
-        { id: 's1', label: 'Earn a qualification', check: 'has_degree' }
+        { id: 's1', label: 'Earn a certificate', check: 'has_degree' }
       ]
     },
     {
@@ -949,7 +978,7 @@ export function backfillBusinessRemittances(S) {
       ? (Array.isArray(biz.history) ? biz.history.find(h => h && Number(h.year) === year && Number(h.month) === month) : null)
       : null;
     if (!biz || !homeCur || !bookCur || home === null || book === null || !Number.isFinite(fx) || !record || record.remittance) {
-      out.unmatched.push({ text, why: !biz ? 'no shop by that name' : !record ? 'no month on that branch' : record.remittance ? 'month already carries a remittance' : 'line did not parse' });
+      out.unmatched.push({ text, why: !biz ? 'no shop by that name' : !record ? 'no month on that branch' : record.remittance ? 'month already carries a money sent home' : 'line did not parse' });
       continue;
     }
     record.remittance = { home, book, bookCur, homeCur, fx };
@@ -1231,7 +1260,7 @@ export function archiveLedgerEntries(S, entries) {
     const cur = String(e.currency || '');
     const t = slot.byCurrency[cur] || (slot.byCurrency[cur] = { in: 0, out: 0, bizRevenue: 0 });
     const d = Number(e.delta) || 0;
-    if (d > 0) { t.in += d; if (typeof e.label === 'string' && e.label.startsWith('Business revenue: ')) t.bizRevenue += d; } else t.out += Math.abs(d);
+    if (d > 0) { t.in += d; if (typeof e.label === 'string' && e.label.startsWith('Money taken in by the business: ')) t.bizRevenue += d; } else t.out += Math.abs(d);
   }
 }
 
@@ -1398,7 +1427,7 @@ export function netWorthLines(S) {
   const put = (id, label, amount) => { const v = Math.round(Number(amount) || 0); if (v !== 0) lines.push({ id, label, value: v }); };
   put('cash', 'Cash', Number(S.money.cash) || 0);
   put('savings', 'Savings', Number(S.money.savings) || 0);
-  put('deposit', 'Tenancy deposit held', playerDepositValue(S));
+  put('deposit', 'Rental contract deposit held', playerDepositValue(S));
   put('rentArrears', 'Rent you owe', -Math.max(0,Number(S.housing?.playerLease?.rentArrears)||0));
   /* P4 - A FORMER TENANT'S RENT DEBT IS COUNTED UP TO WHAT THEY ACTUALLY HOLD. Collection is already capped by the borrower's own
      savings (settlePersonalReceivable pays no more than they have), so counting the full face value put money in net worth that
@@ -1444,7 +1473,7 @@ export function netWorthLines(S) {
   put('collectibles', 'Collectibles', (S.inventory || []).reduce((n, item) => n + (item.appreciates ? Math.max(0, Number(item.valueLocal) || 0) : 0), 0));
   /* P4 item 4 - MONEY HELD FOR A TENANT IS NOT THE PLAYER'S. The deposit sits in cash, so without this line net worth counted it as
      his own; the liability makes the cash and the debt cancel, and it leaves when the deposit is returned or kept. */
-  { let heldDeposits = 0; for (const prop of (S.housing?.properties || [])) { const Ld = prop && prop.landlord; const dep = Ld && Ld.deposit; if (dep && dep.held && Number(dep.amountLocal) > 0) heldDeposits += Number(dep.amountLocal); /* amountLocal is already in the player's currency (findTenant converts it at signing): converting it again counted a UK deposit at the pound rate twice */ } put('tenantDeposits', 'Tenant deposits you hold', -Math.round(heldDeposits)); }
+  { let heldDeposits = 0; for (const prop of (S.housing?.properties || []).flatMap(x => x?.units?.length ? x.units : [x])) { const Ld = prop && prop.landlord; const dep = Ld && Ld.deposit; if (dep && dep.held && Number(dep.amountLocal) > 0) heldDeposits += Number(dep.amountLocal); /* amountLocal is already in the player's currency (findTenant converts it at signing): converting it again counted a UK deposit at the pound rate twice */ } put('tenantDeposits', 'Tenant deposits you hold', -Math.round(heldDeposits)); }
   put('loans', 'Loans owed', -S.money.loans.reduce((n, loan) => n + Math.max(0, Number(loan.balance) || 0), 0));
   /* The stake you own in the family company (service shares or inheritance) is yours; siblings' and parents' stakes are not, so nothing is counted twice. */
   { const ff = S.familyFortune; if (ff && ff.own && ff.company && !ff.company.sold) put('familyStake', 'Family company stake', Math.max(0, Math.round((Number(ff.companyLocal) || 0) * (Number(ff.own.player) || 0) / 100))); }
@@ -1718,8 +1747,15 @@ export function newCoupleRecord(S, playerId, spouseId, opts = {}) {
       shabkaGrams: opts.shabkaGrams || 0,
       qaimaSigned: !!opts.qaimaSigned,
       qaimaValueLocal: opts.qaimaValueLocal || 0,
-      engagementTier: opts.engagementTier || null
+      engagementTier: opts.engagementTier || null,
+      /* What the player actually paid at the engagement, split so a called-off
+         wedding can return the gold/ring from the record and never invent a
+         refund for the screening already done. Absent on old saves = unknown. */
+      engagementGoldPaidLocal: opts.engagementGoldPaidLocal || 0,
+      engagementMedicalPaidLocal: opts.engagementMedicalPaidLocal || 0,
+      engagementGoldReturnedLocal: opts.engagementGoldReturnedLocal || 0
     },
+    engagementStartedAt: opts.engagementStartedAt || null,
     children: [],
     timeline: [],
     polygamy: { allowed: false, existingSpouseLearned: false, reaction: null }
@@ -1786,6 +1822,9 @@ export function syncCoupleToLegacy(S, couple) {
       qaimaSigned: !!couple.money.qaimaSigned,
       qaimaValueLocal: couple.money.qaimaValueLocal || 0,
       prenupSigned: !!couple.money.prenupSigned,
+      engagementGoldPaidLocal: couple.money.engagementGoldPaidLocal || 0,
+      engagementMedicalPaidLocal: couple.money.engagementMedicalPaidLocal || 0,
+      engagementStartedAt: couple.engagementStartedAt || prev.engagementStartedAt || null,
       medicalCleared: prev.medicalCleared !== false,
       permitCleared: prev.permitCleared !== false,
       venueId: prev.venueId || null,
@@ -1963,7 +2002,10 @@ export function migrateMarriageToCouples(S) {
       engagementTier: eng.tier || null,
       qaimaSigned: !!eng.qaimaSigned,
       qaimaValueLocal: eng.qaimaValueLocal || 0,
-      prenupSigned: !!eng.prenupSigned
+      prenupSigned: !!eng.prenupSigned,
+      engagementGoldPaidLocal: eng.engagementGoldPaidLocal || 0,
+      engagementMedicalPaidLocal: eng.engagementMedicalPaidLocal || 0,
+      engagementStartedAt: eng.engagementStartedAt || null
     });
     S.marriage.couples.push(couple);
     bySpouse.set(eng.partnerId, couple);
@@ -2258,6 +2300,7 @@ export function ensureExtendedState(S, opts) {
 }
 function ensureExtendedStateInner(S, opts) {
   if (!S) return S;
+  ensureWealthClass(S); /* old save: six tiers map to four classes, money and support untouched */
   /* A JOB'S START IS A FACT ABOUT WHEN IT BEGAN, NEVER ABOUT WHEN THE SAVE WAS OPENED.
      Every path that builds a job stamps startYear and startMonth at creation (see the recordJobStart
      calls in careerEducationEngine and visaMigrationEngine). This function runs on LOAD and must not
