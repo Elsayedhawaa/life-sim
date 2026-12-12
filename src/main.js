@@ -1233,6 +1233,21 @@ if (typeof document !== 'undefined') {
       handleActionResult(repairBusinessPremises(S, findBusiness(S, btn.dataset.biz)));
       return;
     }
+    /* The lease card's renewal buttons: the landlord proposes the new rent,
+       you accept or decline it. These three were drawn with no handler, so
+       pressing them did nothing. */
+    if (action === 'biz-premises-review') {
+      handleActionResult(reviewBusinessRent(S, findBusiness(S, btn.dataset.biz)));
+      return;
+    }
+    if (action === 'biz-premises-review-accept') {
+      handleActionResult(acceptBusinessRentReview(S, findBusiness(S, btn.dataset.biz)));
+      return;
+    }
+    if (action === 'biz-premises-review-decline') {
+      handleActionResult(declineBusinessRentReview(S, findBusiness(S, btn.dataset.biz)));
+      return;
+    }
 
 
 
@@ -1304,7 +1319,7 @@ if (typeof document !== 'undefined') {
     if (action === 'landlord-end-tenancy') {
       migrateBuildingUnits(S);
       const prop = (S.housing?.properties || []).flatMap(x => x.units?.length ? x.units : [x]).find(p => p.id === btn.dataset.id);
-      handleActionResult(prop ? endTenancy(S, prop, 'you ended the tenancy') : { ok: false, msg: 'Property not found.' });
+      handleActionResult(prop ? endTenancy(S, prop, 'you ended the rental contract') : { ok: false, msg: 'Property not found.' });
       return;
     }
 
@@ -1958,7 +1973,7 @@ if (typeof document !== 'undefined') {
 
     if(action==='education-withdraw-confirm'){
       const u=S.education.university;if(!u)return;
-      S.education.history=S.education.history||[];S.education.history.push({kind:'withdrawn',name:u.name,majorLabel:u.majorLabel,year:S.year});S.education.university=null;S.education.stage='completed';if(u.international&&S.legal.residency.kind==='student_visa')transitionResidency(S,'grace_period',{permitName:'Study withdrawn · 60-day grace period',graceMonthsLeft:2});handleActionResult({ok:true,msg:'You left the degree. Prior tuition is not refunded.'});return;
+      S.education.history=S.education.history||[];S.education.history.push({kind:'withdrawn',name:u.name,majorLabel:u.majorLabel,year:S.year});S.education.university=null;S.education.stage='completed';if(u.international&&S.legal.residency.kind==='student_visa')transitionResidency(S,'grace_period',{permitName:'Study withdrawn · 60-day grace period',graceMonthsLeft:2});handleActionResult({ok:true,msg:'You left the degree. Prior university fees are not refunded.'});return;
     }
     if (action === 'apply-university') {
       handleActionResult(applyToUniversity(S, btn.dataset.uid, btn.dataset.major,btn.dataset.funding||'auto'));
@@ -2602,7 +2617,7 @@ if (typeof document !== 'undefined') {
     if(action==='write-off-rent-debt'){
       const prop=(S.housing?.properties||[]).find(p=>p.id===btn.dataset.prop);
       const t=prop&&prop.landlord&&prop.landlord.tenant;
-      if(!t){handleActionResult({ok:false,msg:'That tenancy is over.'});return;}
+      if(!t){handleActionResult({ok:false,msg:'That rental contract is over.'});return;}
       const owed=tenantArrearsLocal(S,prop,t);
       if(!(owed>0)){handleActionResult({ok:false,msg:'Nothing is owed on it.'});return;}
       const rec=ensureTenancyReceivable(S,prop,t,owed);
@@ -2692,7 +2707,7 @@ if (typeof document !== 'undefined') {
 
     if (action === 'set-remit') {
       S.money.remittanceMonthlyLocal = Number(btn.dataset.amt || 0);
-      showToast(S.money.remittanceMonthlyLocal > 0 ? 'Monthly parent remittance updated.' : 'Monthly remittance paused.');
+      showToast(S.money.remittanceMonthlyLocal > 0 ? 'Monthly money to your parents updated.' : 'Monthly money home paused.');
       saveGameToStorage(S);
       renderApp();
       return;

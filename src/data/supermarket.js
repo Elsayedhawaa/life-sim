@@ -116,5 +116,5 @@ export const SUPERMARKET_TRADING = {
   adjustedEbitda: 731000,
   occupancyRatio: (188352 + 55967) / 3646759,
   preRentOperatingMargin: 731000 / 3646759,
-  label: 'occupancy 6.70% and pre-rent operating margin 20.05%, Spinneys 1961 Holding PLC FY2025 audited, a Gulf premium grocer; no Egyptian supermarket figure is sourced, and the rent is the district\'s own retail pair'
+  label: 'occupancy 6.70% and pre-rent operating profit left 20.05%, Spinneys 1961 Holding PLC FY2025 audited, a Gulf premium grocer; no Egyptian supermarket figure is sourced, and the rent is the district\'s own retail pair'
 };

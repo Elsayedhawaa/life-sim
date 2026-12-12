@@ -3,7 +3,7 @@ const room=(no,key,name,x,y,w,h)=>({no,key,name,x,y,w,h,m2:w*h/1200,flr:['bathro
 const floor=(rooms,core=null,courtyard=null)=>({code:'A-101',title:'FICTIONAL STYLE PLAN',dimsMm:['schematic','schematic'],shell:{x:60,y:60,w:600,h:420},baysX:[],baysY:[],rooms,core,courtyard});
 export const STYLE_FLOOR_PLANS={
  courtyard_single:[floor([
- room('101','foyer','Screened entrance',60,350,170,130),room('102','office','Guest reception',60,60,170,160),room('103','kitchen','Kitchen and pantry',490,350,170,130),room('104','living','Family living room',230,60,260,160),room('105','bedroom','Main bedroom',490,60,170,160),room('106','kids','Family bedroom',60,220,170,130),room('107','bathroom','Bathroom and washroom',490,220,170,130)
+ room('101','foyer','Screened entrance',60,350,170,130),room('102','office','Guest reception',60,60,170,160),room('103','kitchen','Kitchen and small food room',490,350,170,130),room('104','living','Family living room',230,60,260,160),room('105','bedroom','Main bedroom',490,60,170,160),room('106','kids','Family bedroom',60,220,170,130),room('107','bathroom','Bathroom and washroom',490,220,170,130)
  ],null,{x:230,y:220,w:260,h:260})],
  courtyard_double:[floor([
  room('101','foyer','Screened entrance',60,350,170,130),room('102','office','Guest reception',60,60,170,160),room('103','kitchen','Separate kitchen',490,350,170,130),room('104','living','Family reception and dining',230,60,260,160),room('105','bathroom','Washroom and laundry',490,220,170,130),room('106','corridor','Stair hall',60,220,170,130),room('107','office','Family sitting room',490,60,170,160)
@@ -41,7 +41,7 @@ STYLE_FLOOR_PLANS.brownstone=[lower('brownstone'),upper(),floor([
 ],{x:265,y:350,w:150,h:110})];
 
 STYLE_FLOOR_PLANS.chalet_one=[floor([
- room('101','living','Living and dining room',60,60,300,270),room('102','kitchen','Kitchenette',60,330,190,150),room('103','bedroom','Bedroom',360,60,300,270),room('104','bathroom','Bathroom',360,330,300,150),room('105','foyer','Entrance',250,330,110,150)
+ room('101','living','Living and dining room',60,60,300,270),room('102','kitchen','Small kitchen',60,330,190,150),room('103','bedroom','Bedroom',360,60,300,270),room('104','bathroom','Bathroom',360,330,300,150),room('105','foyer','Entrance',250,330,110,150)
 ])];
 
 STYLE_FLOOR_PLANS.family_duplex=[floor([

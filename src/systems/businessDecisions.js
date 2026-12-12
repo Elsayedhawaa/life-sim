@@ -488,7 +488,7 @@ export function leverFigure(S, biz, id, pctOverride = null) {
   if (spec.lever === 'footfall') {
     const n = Math.round(pct * ch.footfallBase);
     if (n === 0) return null;
-    return { lever: 'Footfall', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} a day` };
+    return { lever: 'People walking past', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} a day` };
   }
   if (spec.lever === 'ticket') {
     const extra = pct * ch.ticketBase;
@@ -614,7 +614,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Invite a food critic'); if (!ch.ok) return ch;
       markUsed(S, biz, 'food_invite_critic');
       addOneshot(S, biz, 'food_invite_critic', 'Food critic visit', { force: opts.force || null });
-      const promised = 'The critic visits next month and the verdict is printed. A rave, a mixed review, or a pan. And revenue and repeat customers move with it.';
+      const promised = 'The critic visits next month and the verdict is printed. A rave, a mixed review, or a pan. And money taken in and repeat customers move with it.';
       logDecision(S, biz, 'food_invite_critic', 'Invite a food critic', `Invited a food critic to ${biz.name} for ${fmt(S, c)}. The verdict comes next month.`);
       return { ok: true, msg: `A critic is booked at ${biz.name} for next month. ${promised}`, promised, promisedNumbers: { outcome: 'verdict next month', raveRevenue: pct(rev(S, biz), 0.25), mixedRevenue: pct(rev(S, biz), 0.05), panRevenue: -pct(rev(S, biz), 0.12) } };
     }
@@ -635,7 +635,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, this.label(S, biz)); if (!ch.ok) return ch;
       markUsed(S, biz, 'food_enter_competition');
       addOneshot(S, biz, 'food_enter_competition', 'Cooking competition', { force: opts.force || null });
-      const promised = 'The result comes next month, a win, a placing, or a loss. And revenue and repeat customers move with it.';
+      const promised = 'The result comes next month, a win, a placing, or a loss. And money taken in and repeat customers move with it.';
       logDecision(S, biz, 'food_enter_competition', this.label(S, biz), `Entered ${biz.name} in a competition for ${fmt(S, c)}. The result comes next month.`);
       return { ok: true, msg: `${biz.name} is entered in a competition. ${promised}`, promised, promisedNumbers: { outcome: 'result next month', winRevenue: pct(rev(S, biz), 0.30), placeRevenue: pct(rev(S, biz), 0.10), loseRevenue: 0 } };
     }
@@ -653,7 +653,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Launch delivery'); if (!ch.ok) return ch;
       markUsed(S, biz, 'food_launch_delivery');
       addSlice(S, biz, 'food_launch_delivery', 'Delivery service', { months: 12, monthlyRevenue: pct(rev(S, biz), 0.15), monthlyCost: pct(costBase(S, biz), 0.04) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.15))} revenue and +${fmt(S, pct(costBase(S, biz), 0.04))} costs a month for 12 months.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.15))} money taken in and +${fmt(S, pct(costBase(S, biz), 0.04))} costs a month for 12 months.`;
       logDecision(S, biz, 'food_launch_delivery', 'Launch delivery', `Launched delivery at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Delivery is live at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.15), costDelta: pct(costBase(S, biz), 0.04), repeatRateDelta: 0, months: 12 } };
     }
@@ -672,8 +672,8 @@ const DEFS = [
       const c = this.cost(S, biz);
       const ch = chargeCost(S, biz, c, this.label(S, biz)); if (!ch.ok) return ch;
       markUsed(S, biz, 'food_launch_catering');
-      addSlice(S, biz, 'food_launch_catering', biz?.typeId === 'roastery_chain' ? 'Wholesale supply' : 'Catering service', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.20), monthlyCost: pct(costBase(S, biz), 0.08) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.20))} revenue and +${fmt(S, pct(costBase(S, biz), 0.08))} costs a month for 6 months.`;
+      addSlice(S, biz, 'food_launch_catering', biz?.typeId === 'roastery_chain' ? 'Selling to shops' : 'Catering service', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.20), monthlyCost: pct(costBase(S, biz), 0.08) });
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.20))} money taken in and +${fmt(S, pct(costBase(S, biz), 0.08))} costs a month for 6 months.`;
       logDecision(S, biz, 'food_launch_catering', this.label(S, biz), `Launched catering at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `${biz?.typeId === 'roastery_chain' ? 'Wholesale supply is live' : 'Catering is live'} at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.20), costDelta: pct(costBase(S, biz), 0.08), repeatRateDelta: 0, months: 6 } };
     }
@@ -730,7 +730,7 @@ const DEFS = [
   {
     id: 'fruit_better_corner', group: 'food', label: () => 'A better spot on the same street',
     cost: (S, biz) => fruitCost(S, biz, 4000),
-    effectText: (S, biz) => `A better spot on the same street, near the mosque gate, the school, the market entrance: ${leverPhrase(S, biz, 'fruit_better_corner')} for 6 months. The shop does not change premises: this is where its customers walk, not where it stands.`,
+    effectText: (S, biz) => `A better spot on the same street, near the mosque gate, the school, the market entrance: ${leverPhrase(S, biz, 'fruit_better_corner')} for 6 months. The shop does not change place: this is where its customers walk, not where it stands.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'fruit_better_corner')) return { ok: false, reason: 'You just moved the stall. The new corner is still paying off.' };
       const cd = cooldownLeft(S, biz, 'fruit_better_corner', 12);
@@ -748,22 +748,22 @@ const DEFS = [
     }
   },
   {
-    id: 'fruit_spoilage', group: 'food', label: () => 'Beat the spoilage',
+    id: 'fruit_spoilage', group: 'food', label: () => 'Stop food going bad',
     cost: (S, biz) => fruitCost(S, biz, 1500),
     effectText: (S, biz) => `Shade, ice, and selling the soft fruit first instead of last: the goods cost 15 in every 100 less a month for 6 months.`,
     available: (S, biz) => {
-      if (activeEffect(biz, 'fruit_spoilage')) return { ok: false, reason: 'The spoilage measures are already in place.' };
+      if (activeEffect(biz, 'fruit_spoilage')) return { ok: false, reason: 'The steps to stop food going bad are already in place.' };
       const cd = cooldownLeft(S, biz, 'fruit_spoilage', 6);
-      if (cd > 0) return { ok: false, reason: `Spoilage was just tackled, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
+      if (cd > 0) return { ok: false, reason: `Food going bad was just tackled, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
     },
     apply(S, biz) {
       const c = this.cost(S, biz);
-      const ch = chargeCost(S, biz, c, 'Beat the spoilage'); if (!ch.ok) return ch;
+      const ch = chargeCost(S, biz, c, 'Stop food going bad'); if (!ch.ok) return ch;
       markUsed(S, biz, 'fruit_spoilage');
-      addSlice(S, biz, 'fruit_spoilage', 'Spoilage measures', { months: 6, monthlyRevenue: 0, monthlyCost: -pct(costBase(S, biz), 0.15) });
+      addSlice(S, biz, 'fruit_spoilage', 'Steps to stop food going bad', { months: 6, monthlyRevenue: 0, monthlyCost: -pct(costBase(S, biz), 0.15) });
       const promised = `the goods cost 15 in every 100 less a month for 6 months.`;
-      logDecision(S, biz, 'fruit_spoilage', 'Beat the spoilage', `Put spoilage measures in at ${biz.name} for ${fmt(S, c)}, ${promised}`);
+      logDecision(S, biz, 'fruit_spoilage', 'Stop food going bad', `Put steps to stop food going bad in at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Less fruit thrown away at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: 0, costDelta: -pct(costBase(S, biz), 0.15), repeatRateDelta: 0, months: 6 } };
     }
   },
@@ -823,7 +823,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Bicycle delivery to the street'); if (!ch.ok) return ch;
       markUsed(S, biz, 'fruit_bicycle_delivery');
       addSlice(S, biz, 'fruit_bicycle_delivery', 'Bicycle delivery', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.10), monthlyCost: pct(costBase(S, biz), 0.05) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.10))} revenue and +${fmt(S, pct(costBase(S, biz), 0.05))} other costs a month for 6 months.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.10))} money taken in and +${fmt(S, pct(costBase(S, biz), 0.05))} other costs a month for 6 months.`;
       logDecision(S, biz, 'fruit_bicycle_delivery', 'Bicycle delivery to the street', `Started bicycle delivery at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Bicycle delivery is running from ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.10), costDelta: pct(costBase(S, biz), 0.05), repeatRateDelta: 0, months: 6 } };
     }
@@ -843,8 +843,8 @@ const DEFS = [
       const cur = startupStageOf(biz);
       if (cur === 'launched') return 'The product is already launched. There is no next stage.';
       const next = STARTUP_STAGES[stageIndex(biz) + 1];
-      if (next === 'launched') return `Launch month: costs ${fmt(S, this.cost(S, biz))}. A launch can FLOP (25% chance). A flop means revenue ×0.35 for 6 months and repeat customers −10%. A hit means +20% revenue for 6 months and repeat customers +8%. Before launch, revenue stays near zero (×0.08) because the product is not selling yet.`;
-      return `Move from ${STARTUP_STAGE_LABELS[cur]} to ${STARTUP_STAGE_LABELS[next]} for ${fmt(S, this.cost(S, biz))}. Revenue stays near zero (×0.08) until Launch.`;
+      if (next === 'launched') return `Launch month: costs ${fmt(S, this.cost(S, biz))}. A launch can FLOP (25% chance). A flop means money taken in ×0.35 for 6 months and repeat customers −10%. A hit means +20% money taken in for 6 months and repeat customers +8%. Before launch, money taken in stays near zero (×0.08) because the product is not selling yet.`;
+      return `Move from ${STARTUP_STAGE_LABELS[cur]} to ${STARTUP_STAGE_LABELS[next]} for ${fmt(S, this.cost(S, biz))}. Money taken in stays near zero (×0.08) until Launch.`;
     },
     available: (S, biz) => {
       if (startupStageOf(biz) === 'launched') return { ok: false, reason: 'The product is already launched.' };
@@ -865,15 +865,15 @@ const DEFS = [
         biz.launchOutcome = flop ? 'flopped' : 'hit';
         if (flop) {
           addSlice(S, biz, 'tech_advance_stage', 'Flopped launch', { months: 6, monthlyRevenue: 0, monthlyRepeat: -0.1, revenueMult: 0.35 });
-          logDecision(S, biz, 'tech_advance_stage', 'Launch the product', `${biz.name} launched, and it FLOPPED. Nobody came. Revenue is ×0.35 for 6 months and repeat customers fell 10%. The launch cost ${fmt(S, c)}.`);
-          return { ok: true, msg: `${biz.name} launched, but it flopped, revenue ×0.35 for 6 months, repeat customers −10%.`, promised: 'Revenue ×0.35 for 6 months, repeat customers −10%.', promisedNumbers: { revenueMult: 0.35, repeatRateDelta: -0.1, months: 6, outcome: 'flop' } };
+          logDecision(S, biz, 'tech_advance_stage', 'Launch the product', `${biz.name} launched, and it FLOPPED. Nobody came. Money taken in is ×0.35 for 6 months and repeat customers fell 10%. The launch cost ${fmt(S, c)}.`);
+          return { ok: true, msg: `${biz.name} launched, but it flopped, money taken in ×0.35 for 6 months, repeat customers −10%.`, promised: 'Money taken in ×0.35 for 6 months, repeat customers −10%.', promisedNumbers: { revenueMult: 0.35, repeatRateDelta: -0.1, months: 6, outcome: 'flop' } };
         }
         addSlice(S, biz, 'tech_advance_stage', 'Successful launch', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.20), monthlyRepeat: 0.08 });
-        logDecision(S, biz, 'tech_advance_stage', 'Launch the product', `${biz.name} LAUNCHED and it landed, +${fmt(S, pct(rev(S, biz), 0.20))} revenue a month for 6 months, repeat customers +8%. The launch cost ${fmt(S, c)}.`);
-        return { ok: true, msg: `${biz.name} launched and it landed! +${fmt(S, pct(rev(S, biz), 0.20))} revenue a month for 6 months, repeat customers +8%.`, promised: `+${fmt(S, pct(rev(S, biz), 0.20))} revenue a month for 6 months, repeat customers +8%.`, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.20), costDelta: 0, repeatRateDelta: 0.08, months: 6, outcome: 'hit' } };
+        logDecision(S, biz, 'tech_advance_stage', 'Launch the product', `${biz.name} LAUNCHED and it landed, +${fmt(S, pct(rev(S, biz), 0.20))} money taken in a month for 6 months, repeat customers +8%. The launch cost ${fmt(S, c)}.`);
+        return { ok: true, msg: `${biz.name} launched and it landed! +${fmt(S, pct(rev(S, biz), 0.20))} money taken in a month for 6 months, repeat customers +8%.`, promised: `+${fmt(S, pct(rev(S, biz), 0.20))} money taken in a month for 6 months, repeat customers +8%.`, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.20), costDelta: 0, repeatRateDelta: 0.08, months: 6, outcome: 'hit' } };
       }
-      logDecision(S, biz, 'tech_advance_stage', `Build stage (${STARTUP_STAGE_LABELS[cur]} → ${STARTUP_STAGE_LABELS[next]})`, `${biz.name} moved from ${STARTUP_STAGE_LABELS[cur]} to ${STARTUP_STAGE_LABELS[next]} for ${fmt(S, c)}. Still pre-revenue, revenue stays near zero until Launch.`);
-      return { ok: true, msg: `${biz.name} is now at ${STARTUP_STAGE_LABELS[next]}. Still pre-revenue, revenue stays near zero (×0.08) until Launch.`, promised: `Stage ${STARTUP_STAGE_LABELS[next]}; revenue stays near zero (×0.08) until Launch.`, promisedNumbers: { revenueMult: 0.08, outcome: next } };
+      logDecision(S, biz, 'tech_advance_stage', `Build stage (${STARTUP_STAGE_LABELS[cur]} → ${STARTUP_STAGE_LABELS[next]})`, `${biz.name} moved from ${STARTUP_STAGE_LABELS[cur]} to ${STARTUP_STAGE_LABELS[next]} for ${fmt(S, c)}. Still not earning yet, money taken in stays near zero until Launch.`);
+      return { ok: true, msg: `${biz.name} is now at ${STARTUP_STAGE_LABELS[next]}. Still not earning yet, money taken in stays near zero (×0.08) until Launch.`, promised: `Stage ${STARTUP_STAGE_LABELS[next]}; money taken in stays near zero (×0.08) until Launch.`, promisedNumbers: { revenueMult: 0.08, outcome: next } };
     }
   },
   ...Object.entries(FUNDING_ROUNDS).map(([id, round]) => ({
@@ -882,7 +882,7 @@ const DEFS = [
     cost: (S, biz) => Math.max(500, pct(pct(capital(S, biz), round.raiseFrac), 0.02)),
     effectText(S, biz) {
       const raise = pct(capital(S, biz), round.raiseFrac);
-      return `Investors put in ${fmt(S, raise)} cash, but you give away ${round.dilution}% of the company. Your share falls from ${Math.round(biz.equityOwned ?? 100)}% to ${Math.max(0, Math.round(biz.equityOwned ?? 100) - round.dilution)}%. Legal fees ${fmt(S, this.cost(S, biz))}. The money funds growth: +${fmt(S, pct(rev(S, biz), 0.10))} revenue a month for 6 months, repeat customers +3%.`;
+      return `Investors put in ${fmt(S, raise)} cash, but you give away ${round.dilution}% of the company. Your share falls from ${Math.round(biz.equityOwned ?? 100)}% to ${Math.max(0, Math.round(biz.equityOwned ?? 100) - round.dilution)}%. Legal fees ${fmt(S, this.cost(S, biz))}. The money funds growth: +${fmt(S, pct(rev(S, biz), 0.10))} money taken in a month for 6 months, repeat customers +3%.`;
     },
     available: (S, biz) => {
       if (biz.fundingRounds?.[round.key]) return { ok: false, reason: `The ${round.label} is already raised. Each round happens once.` };
@@ -900,7 +900,7 @@ const DEFS = [
       if (fee > 0) walletMove(S, -fee, `${biz.name}, ${round.label} legal fees`, 'business');
       markUsed(S, biz, id);
       addSlice(S, biz, id, round.label, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.10), monthlyRepeat: 0.03 });
-      const promised = `${fmt(S, raise)} cash in, your share now ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}, +${fmt(S, pct(rev(S, biz), 0.10))} revenue a month for 6 months, repeat customers +3%.`;
+      const promised = `${fmt(S, raise)} cash in, your share now ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}, +${fmt(S, pct(rev(S, biz), 0.10))} money taken in a month for 6 months, repeat customers +3%.`;
       logDecision(S, biz, id, round.label, `Raised a ${round.label} for ${biz.name}: ${fmt(S, raise)} in, ${round.dilution}% of the company given away. You now own ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}. Legal fees ${fmt(S, fee)}.`);
       return { ok: true, msg: `${round.label} closed for ${biz.name}. ${promised}`, promised, promisedNumbers: { cashIn: raise, legalFee: fee, equityOwned: biz.equityOwned, dilution: round.dilution, revenueDelta: pct(rev(S, biz), 0.10), months: 6 } };
     }
@@ -922,13 +922,13 @@ const DEFS = [
       biz.equityOwned = Math.max(0, Math.round((biz.equityOwned ?? 100) - 20));
       markUsed(S, biz, 'tech_add_cofounder');
       logDecision(S, biz, 'tech_add_cofounder', 'Bring in a co-founder', `${name} joined ${biz.name} as co-founder with 20% of the company. You now own ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}. The agreement cost ${fmt(S, c)}.`);
-      return { ok: true, msg: `${name} is now your co-founder at ${biz.name} (20% equity). You own ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, promised: `${name} holds 20% and works beside you; they may disagree with you, and that will be a real decision.`, promisedNumbers: { equityOwned: biz.equityOwned, cofounderEquity: 20 } };
+      return { ok: true, msg: `${name} is now your co-founder at ${biz.name} (20% share). You own ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, promised: `${name} holds 20% and works beside you; they may disagree with you, and that will be a real decision.`, promisedNumbers: { equityOwned: biz.equityOwned, cofounderEquity: 20 } };
     }
   },
   {
     id: 'tech_disagree_side', group: 'tech', label: () => 'Co-founder disagrees, side with them',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText(S, biz) { return `Your co-founder ${biz.cofounder ? biz.cofounder.name : ''} wants to change direction. Side with them: it costs ${fmt(S, this.cost(S, biz))} to rebuild their way, but the team pulls together, +${fmt(S, pct(rev(S, biz), 0.05))} revenue a month for 3 months, repeat customers +2%, and the co-founder stays.`; },
+    effectText(S, biz) { return `Your co-founder ${biz.cofounder ? biz.cofounder.name : ''} wants to change direction. Side with them: it costs ${fmt(S, this.cost(S, biz))} to rebuild their way, but the team pulls together, +${fmt(S, pct(rev(S, biz), 0.05))} money taken in a month for 3 months, repeat customers +2%, and the co-founder stays.`; },
     available: (S, biz) => {
       if (!biz.cofounder) return { ok: false, reason: 'You have no co-founder to disagree with.' };
       if (activeEffect(biz, 'tech_disagree_side') || activeEffect(biz, 'tech_disagree_overrule')) return { ok: false, reason: 'A disagreement is already being settled.' };
@@ -943,13 +943,13 @@ const DEFS = [
       markUsed(S, biz, 'tech_disagree_side');
       addSlice(S, biz, 'tech_disagree_side', 'Co-founder direction', { months: 3, monthlyRevenue: pct(rev(S, biz), 0.05), monthlyRepeat: 0.02 });
       logDecision(S, biz, 'tech_disagree_side', 'Co-founder disagreement, sided with them', `You sided with ${biz.cofounder.name} at ${biz.name} and paid ${fmt(S, c)} to rebuild their way. The team pulled together.`);
-      return { ok: true, msg: `You sided with ${biz.cofounder.name}. +${fmt(S, pct(rev(S, biz), 0.05))} revenue a month for 3 months, repeat customers +2%.`, promised: `+${fmt(S, pct(rev(S, biz), 0.05))} revenue a month for 3 months, repeat customers +2%; the co-founder stays.`, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.05), costDelta: 0, repeatRateDelta: 0.02, months: 3 } };
+      return { ok: true, msg: `You sided with ${biz.cofounder.name}. +${fmt(S, pct(rev(S, biz), 0.05))} money taken in a month for 3 months, repeat customers +2%.`, promised: `+${fmt(S, pct(rev(S, biz), 0.05))} money taken in a month for 3 months, repeat customers +2%; the co-founder stays.`, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.05), costDelta: 0, repeatRateDelta: 0.02, months: 3 } };
     }
   },
   {
     id: 'tech_disagree_overrule', group: 'tech', label: () => 'Co-founder disagrees, overrule them',
     cost: () => 0,
-    effectText: (S, biz) => `Overrule your co-founder ${biz.cofounder ? biz.cofounder.name : ''}. It costs nothing now, but there is a 40% chance they quit next month. If they quit: −${fmt(S, pct(rev(S, biz), 0.10))} revenue a month for 3 months, repeat customers −5%, and their 20% stays with them. If they stay, nothing changes.`,
+    effectText: (S, biz) => `Overrule your co-founder ${biz.cofounder ? biz.cofounder.name : ''}. It costs nothing now, but there is a 40% chance they quit next month. If they quit: −${fmt(S, pct(rev(S, biz), 0.10))} money taken in a month for 3 months, repeat customers −5%, and their 20% stays with them. If they stay, nothing changes.`,
     available: (S, biz) => {
       if (!biz.cofounder) return { ok: false, reason: 'You have no co-founder to disagree with.' };
       if (activeEffect(biz, 'tech_disagree_side') || activeEffect(biz, 'tech_disagree_overrule')) return { ok: false, reason: 'A disagreement is already being settled.' };
@@ -962,13 +962,13 @@ const DEFS = [
       markUsed(S, biz, 'tech_disagree_overrule');
       addOneshot(S, biz, 'tech_disagree_overrule', 'Co-founder overruled', { force: opts.force || null, cofounderName: biz.cofounder.name, cofounderEquity: biz.cofounder.equityPct || 20 });
       logDecision(S, biz, 'tech_disagree_overrule', 'Co-founder disagreement, overruled them', `You overruled ${biz.cofounder.name} at ${biz.name}. They will decide next month whether they stay or walk out.`);
-      return { ok: true, msg: `You overruled ${biz.cofounder.name}. Next month you find out whether they stay or quit (40% quit).`, promised: 'Next month: 40% chance the co-founder quits (−10% revenue a month for 3 months, repeat customers −5%); otherwise they stay and nothing changes.', promisedNumbers: { outcome: 'resolved next month', quitRevenue: -pct(rev(S, biz), 0.10), quitRepeatRate: -0.05 } };
+      return { ok: true, msg: `You overruled ${biz.cofounder.name}. Next month you find out whether they stay or quit (40% quit).`, promised: 'Next month: 40% chance the co-founder quits (−10% money taken in a month for 3 months, repeat customers −5%); otherwise they stay and nothing changes.', promisedNumbers: { outcome: 'resolved next month', quitRevenue: -pct(rev(S, biz), 0.10), quitRepeatRate: -0.05 } };
     }
   },
   {
     id: 'tech_paid_acquisition', group: 'tech', label: () => 'Run paid user acquisition',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.10)),
-    effectText: (S, biz) => `Ads and promos to buy users: +${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 3 months. The users may not stay. The lift ends after 3 months.`,
+    effectText: (S, biz) => `Ads and promos to buy users: +${fmt(S, pct(rev(S, biz), 0.12))} money taken in a month for 3 months. The users may not stay. The lift ends after 3 months.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'tech_paid_acquisition')) return { ok: false, reason: 'A paid acquisition campaign is already running.' };
       const cd = cooldownLeft(S, biz, 'tech_paid_acquisition', 3);
@@ -980,7 +980,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Paid user acquisition'); if (!ch.ok) return ch;
       markUsed(S, biz, 'tech_paid_acquisition');
       addSlice(S, biz, 'tech_paid_acquisition', 'Paid acquisition', { months: 3, monthlyRevenue: pct(rev(S, biz), 0.12) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 3 months.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.12))} money taken in a month for 3 months.`;
       logDecision(S, biz, 'tech_paid_acquisition', 'Run paid user acquisition', `Ran paid ads for ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Ads are running for ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.12), costDelta: 0, repeatRateDelta: 0, months: 3 } };
     }
@@ -992,7 +992,7 @@ const DEFS = [
   {
     id: 'consult_win_retainer', group: 'tech', label: () => 'Win a retainer client',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `One named client on a 6-month retainer: +${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 6 months. The risk is real. When the retainer ends there is a 30% chance they leave, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 2 months and repeat customers −4%.`,
+    effectText: (S, biz) => `One named client on a 6-month retainer: +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months. The risk is real. When the retainer ends there is a 30% chance they leave, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months and repeat customers −4%.`,
     available: (S, biz) => {
       if (biz.bigClient) return { ok: false, reason: `You already serve a retainer client (${biz.bigClient.org}). One at a time.` };
       const cd = cooldownLeft(S, biz, 'consult_win_retainer', 3);
@@ -1009,7 +1009,7 @@ const DEFS = [
       markUsed(S, biz, 'consult_win_retainer');
       const eff = addSlice(S, biz, 'consult_win_retainer', `Retainer client, ${org}`, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.30) });
       eff.kind = 'client'; eff.termEndMonth = termEnd; eff.data = { org, contact, force: opts.force || null };
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 6 months from ${org}. At the end of the retainer, a 30% chance they leave (−${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 2 months, repeat customers −4%).`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months from ${org}. At the end of the retainer, a 30% chance they leave (−${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months, repeat customers −4%).`;
       logDecision(S, biz, 'consult_win_retainer', 'Win a retainer client', `Won ${org} (contact ${contact}) as a retainer client at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `${org} is now a retainer client of ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: 0, repeatRateDelta: 0, months: 6, leaveChance: 0.30, leaveRevenue: -pct(rev(S, biz), 0.15) } };
     }
@@ -1017,7 +1017,7 @@ const DEFS = [
   {
     id: 'consult_hire_senior', group: 'tech', label: () => 'Hire a senior developer',
     cost: (S, biz) => Math.round(monthlyMidSalary(S, biz.country || S.country) * 1.2),
-    effectText(S, biz) { return `A senior developer joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, onboarding costs one month's wage, like any hire). They ship real work: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months, repeat customers +4%.`; },
+    effectText(S, biz) { return `A senior developer joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, onboarding costs one month's wage, like any hire). They ship real work: +${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 6 months, repeat customers +4%.`; },
     available: (S, biz) => {
       if ((biz.staff || []).length >= 12) return { ok: false, reason: 'The team is already at the maximum of 12.' };
       const cd = cooldownLeft(S, biz, 'consult_hire_senior', 6);
@@ -1033,7 +1033,7 @@ const DEFS = [
       biz.employees = biz.staff.length;
       markUsed(S, biz, 'consult_hire_senior');
       addSlice(S, biz, 'consult_hire_senior', 'Senior developer', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.15), monthlyRepeat: 0.04 });
-      const promised = `${name} ships real work: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months, repeat customers +4%. Their wage (${fmt(S, wage)}/month) is in the monthly payroll from now on.`;
+      const promised = `${name} ships real work: +${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 6 months, repeat customers +4%. Their wage (${fmt(S, wage)}/month) is in the monthly wage bill from now on.`;
       logDecision(S, biz, 'consult_hire_senior', 'Hire a senior developer', `Hired ${name}, a senior developer, at ${biz.name} for ${fmt(S, wage)}/month (onboarding ${fmt(S, wage)}). ${promised}`);
       return { ok: true, msg: `${name} (senior developer) joined ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.15), costDelta: 0, repeatRateDelta: 0.04, months: 6, starWage: wage, starName: name } };
     }
@@ -1044,10 +1044,10 @@ const DEFS = [
     id: 'retail_buy_stock', group: 'retail', label: (S, biz) => biz?.typeId === 'salon' ? 'Stock products & consumables' : biz?.typeId === 'cyber_cafe' ? 'Upgrade PCs, add consoles' : biz?.typeId === 'radio_repair' ? 'Buy spare parts & stock' : 'Buy stock',
     cost: (S, biz) => Math.max(500, pct(costBase(S, biz), 0.30)),
     effectText: (S, biz) => biz?.typeId === 'salon'
-      ? `Shelves full of products and consumables, nothing running out mid-appointment: +${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 2 months.`
+      ? `Shelves full of products and consumables, nothing running out mid-appointment: +${fmt(S, pct(rev(S, biz), 0.12))} money taken in a month for 2 months.`
       : biz?.typeId === 'cyber_cafe'
-        ? `Faster PCs and a console corner: +${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 2 months, because the machines are why they come.`
-        : `Fill the shelves: +${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 2 months, because full shelves sell.`,
+        ? `Faster PCs and a console corner: +${fmt(S, pct(rev(S, biz), 0.12))} money taken in a month for 2 months, because the machines are why they come.`
+        : `Fill the shelves: +${fmt(S, pct(rev(S, biz), 0.12))} money taken in a month for 2 months, because full shelves sell.`,
     available: (S, biz) => {
       const cd = cooldownLeft(S, biz, 'retail_buy_stock', 2);
       if (cd > 0) return { ok: false, reason: `You just stocked up, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
@@ -1058,7 +1058,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Buy stock'); if (!ch.ok) return ch;
       markUsed(S, biz, 'retail_buy_stock');
       addSlice(S, biz, 'retail_buy_stock', 'Fresh stock', { months: 2, monthlyRevenue: pct(rev(S, biz), 0.12) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 2 months.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.12))} money taken in a month for 2 months.`;
       logDecision(S, biz, 'retail_buy_stock', 'Buy stock', `Bought ${fmt(S, c)} of stock for ${biz.name}, ${promised}`);
       return { ok: true, msg: `Shelves filled at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.12), costDelta: 0, repeatRateDelta: 0, months: 2 } };
     }
@@ -1066,7 +1066,7 @@ const DEFS = [
   {
     id: 'retail_supplier_cheap', group: 'retail', label: (S, biz) => biz?.typeId === 'video_rental' ? 'Switch tape distributor' : biz?.typeId === 'cyber_cafe' ? 'Cheaper, faster internet line' : 'Switch to a cheap supplier',
     cost: (S, biz) => Math.max(300, pct(costBase(S, biz), 0.02)),
-    effectText: (S, biz) => `${biz?.typeId === 'cyber_cafe' ? 'The cheaper line costs' : biz?.typeId === 'video_rental' ? 'Cheaper tapes cost' : 'Cheap stock costs'} ${fmt(S, pct(costBase(S, biz), 0.15))} LESS a month for 3 months. But there is a 35% chance a bad batch lands next month: repeat customers −10% and −${fmt(S, pct(rev(S, biz), 0.08))} revenue that month. You are told which it was.`,
+    effectText: (S, biz) => `${biz?.typeId === 'cyber_cafe' ? 'The cheaper line costs' : biz?.typeId === 'video_rental' ? 'Cheaper tapes cost' : 'Cheap stock costs'} ${fmt(S, pct(costBase(S, biz), 0.15))} LESS a month for 3 months. But there is a 35% chance a bad batch lands next month: repeat customers −10% and −${fmt(S, pct(rev(S, biz), 0.08))} money taken in that month. You are told which it was.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'retail_supplier_cheap') || activeEffect(biz, 'retail_supplier_reliable')) return { ok: false, reason: 'You already switched supplier recently. The current deal is still running.' };
       return { ok: true };
@@ -1077,7 +1077,7 @@ const DEFS = [
       markUsed(S, biz, 'retail_supplier_cheap');
       addSlice(S, biz, 'retail_supplier_cheap', 'Cheap supplier', { months: 3, monthlyRevenue: 0, monthlyCost: -pct(costBase(S, biz), 0.15) });
       addOneshot(S, biz, 'retail_supplier_cheap', 'Cheap supplier batch check', { force: opts.force || null });
-      const promised = `Costs ${fmt(S, pct(costBase(S, biz), 0.15))} less a month for 3 months; next month you find out whether the batch was good or bad (35% bad: repeat customers −10%, −${fmt(S, pct(rev(S, biz), 0.08))} revenue).`;
+      const promised = `Costs ${fmt(S, pct(costBase(S, biz), 0.15))} less a month for 3 months; next month you find out whether the batch was good or bad (35% bad: repeat customers −10%, −${fmt(S, pct(rev(S, biz), 0.08))} money taken in).`;
       logDecision(S, biz, 'retail_supplier_cheap', 'Switch to a cheap supplier', `Switched ${biz.name} to a cheap supplier for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `${biz.name} is on the cheap supplier. ${promised}`, promised, promisedNumbers: { costDelta: -pct(costBase(S, biz), 0.15), months: 3, badBatchChance: 0.35, badRepeatRate: -0.1, badRevenue: -pct(rev(S, biz), 0.08) } };
     }
@@ -1085,7 +1085,7 @@ const DEFS = [
   {
     id: 'retail_supplier_reliable', group: 'retail', label: (S, biz) => biz?.typeId === 'video_rental' ? 'Switch tape distributor' : biz?.typeId === 'cyber_cafe' ? 'Cheaper, faster internet line' : 'Switch to a reliable supplier',
     cost: (S, biz) => Math.max(300, pct(costBase(S, biz), 0.05)),
-    effectText: (S, biz) => `${biz?.typeId === 'cyber_cafe' ? 'A fast, steady line, no dropouts:' : biz?.typeId === 'video_rental' ? 'Good tapes, no surprises:' : 'Good stock, no surprises:'} costs ${fmt(S, pct(costBase(S, biz), 0.05))} MORE a month for 3 months, but +${fmt(S, pct(rev(S, biz), 0.04))} revenue a month for 3 months because the quality sells, and repeat customers +3%.`,
+    effectText: (S, biz) => `${biz?.typeId === 'cyber_cafe' ? 'A fast, steady line, no dropouts:' : biz?.typeId === 'video_rental' ? 'Good tapes, no surprises:' : 'Good stock, no surprises:'} costs ${fmt(S, pct(costBase(S, biz), 0.05))} MORE a month for 3 months, but +${fmt(S, pct(rev(S, biz), 0.04))} money taken in a month for 3 months because the quality sells, and repeat customers +3%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'retail_supplier_cheap') || activeEffect(biz, 'retail_supplier_reliable')) return { ok: false, reason: 'You already switched supplier recently. The current deal is still running.' };
       return { ok: true };
@@ -1095,7 +1095,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, this.label(S, biz)); if (!ch.ok) return ch;
       markUsed(S, biz, 'retail_supplier_reliable');
       addSlice(S, biz, 'retail_supplier_reliable', 'Reliable supplier', { months: 3, monthlyRevenue: pct(rev(S, biz), 0.04), monthlyCost: pct(costBase(S, biz), 0.05), monthlyRepeat: 0.03 });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.04))} revenue and +${fmt(S, pct(costBase(S, biz), 0.05))} costs a month for 3 months, repeat customers +3%.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.04))} money taken in and +${fmt(S, pct(costBase(S, biz), 0.05))} costs a month for 3 months, repeat customers +3%.`;
       logDecision(S, biz, 'retail_supplier_reliable', 'Switch to a reliable supplier', `Switched ${biz.name} to a reliable supplier for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `${biz.name} is on the reliable supplier. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.04), costDelta: pct(costBase(S, biz), 0.05), repeatRateDelta: 0.03, months: 3 } };
     }
@@ -1104,8 +1104,8 @@ const DEFS = [
     id: 'retail_run_sale', group: 'retail', label: (S, biz) => biz?.typeId === 'cyber_cafe' ? 'Happy-hour pricing' : 'Run a sale',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
     effectText: (S, biz) => biz?.typeId === 'cyber_cafe'
-      ? `Happy hours every evening: +${fmt(S, pct(rev(S, biz), 0.25))} revenue next month, but it pulls demand forward, so the month after is −${fmt(S, pct(rev(S, biz), 0.05))} revenue.`
-      : `A sale weekend: +${fmt(S, pct(rev(S, biz), 0.25))} revenue next month, but it pulls demand forward, so the month after is −${fmt(S, pct(rev(S, biz), 0.05))} revenue.`,
+      ? `Happy hours every evening: +${fmt(S, pct(rev(S, biz), 0.25))} money taken in next month, but it pulls demand forward, so the month after is −${fmt(S, pct(rev(S, biz), 0.05))} money taken in.`
+      : `A sale weekend: +${fmt(S, pct(rev(S, biz), 0.25))} money taken in next month, but it pulls demand forward, so the month after is −${fmt(S, pct(rev(S, biz), 0.05))} money taken in.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'retail_run_sale')) return { ok: false, reason: 'A sale is already running.' };
       const cd = cooldownLeft(S, biz, 'retail_run_sale', 3);
@@ -1118,7 +1118,7 @@ const DEFS = [
       markUsed(S, biz, 'retail_run_sale');
       addSlice(S, biz, 'retail_run_sale', 'Sale weekend', { months: 1, monthlyRevenue: pct(rev(S, biz), 0.25), delayMonths: 1 });
       addSlice(S, biz, 'retail_run_sale', 'Post-sale dip', { months: 1, monthlyRevenue: -pct(rev(S, biz), 0.05), delayMonths: 2 });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.25))} revenue next month, then −${fmt(S, pct(rev(S, biz), 0.05))} revenue the month after.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.25))} money taken in next month, then −${fmt(S, pct(rev(S, biz), 0.05))} money taken in the month after.`;
       logDecision(S, biz, 'retail_run_sale', 'Run a sale', `Ran a sale at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Sale on at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.25), nextMonthRevenueDelta: -pct(rev(S, biz), 0.05), months: 1 } };
     }
@@ -1128,7 +1128,7 @@ const DEFS = [
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.03)),
     effectText(S, biz) {
       const what = biz?.typeId === 'textile_workshop' ? 'fabric lot' : biz?.typeId === 'video_rental' ? 'tape' : 'item';
-      return `Pay the appraiser ${fmt(S, this.cost(S, biz))}. Half the time the ${what} is genuine: you buy it on the spot for ${fmt(S, pct(rev(S, biz), 0.40))} and sell it next month for +${fmt(S, pct(rev(S, biz), 0.80))} revenue. Half the time it is a fake: you lose only the appraisal fee, and repeat customers −2% for trying to sell it.`;
+      return `Pay the appraiser ${fmt(S, this.cost(S, biz))}. Half the time the ${what} is genuine: you buy it on the spot for ${fmt(S, pct(rev(S, biz), 0.40))} and sell it next month for +${fmt(S, pct(rev(S, biz), 0.80))} money taken in. Half the time it is a fake: you lose only the appraisal fee, and repeat customers −2% for trying to sell it.`;
     },
     available: (S, biz) => {
       const cd = cooldownLeft(S, biz, 'retail_appraise_rare', 6);
@@ -1160,20 +1160,20 @@ const DEFS = [
       walletMove(S, -buyPrice, `${biz.name}: Bought a rare item to resell`, 'business');
       addSlice(S, biz, 'retail_appraise_rare', 'Rare item resale', { months: 1, monthlyRevenue: pct(rev(S, biz), 0.80) });
       biz.lastRareItem = { genuine: true, buyPrice, sellRevenue: pct(rev(S, biz), 0.80), year: S.year, month: S.month, text: `A genuine rare find, bought for ${fmt(S, buyPrice)} and sold next month for ${fmt(S, pct(rev(S, biz), 0.80))}.` };
-      logDecision(S, biz, 'retail_appraise_rare', this.label(S, biz), `Bought a GENUINE rare item at ${biz.name} for ${fmt(S, buyPrice)}. It sells next month for +${fmt(S, pct(rev(S, biz), 0.80))} revenue.`);
-      return { ok: true, msg: `Genuine! Bought for ${fmt(S, buyPrice)}, it sells next month for +${fmt(S, pct(rev(S, biz), 0.80))} revenue.`, promised: `+${fmt(S, pct(rev(S, biz), 0.80))} revenue next month.`, promisedNumbers: { outcome: 'genuine', buyPrice, revenueDelta: pct(rev(S, biz), 0.80), months: 1 } };
+      logDecision(S, biz, 'retail_appraise_rare', this.label(S, biz), `Bought a GENUINE rare item at ${biz.name} for ${fmt(S, buyPrice)}. It sells next month for +${fmt(S, pct(rev(S, biz), 0.80))} money taken in.`);
+      return { ok: true, msg: `Genuine! Bought for ${fmt(S, buyPrice)}, it sells next month for +${fmt(S, pct(rev(S, biz), 0.80))} money taken in.`, promised: `+${fmt(S, pct(rev(S, biz), 0.80))} money taken in next month.`, promisedNumbers: { outcome: 'genuine', buyPrice, revenueDelta: pct(rev(S, biz), 0.80), months: 1 } };
     }
   },
   {
     id: 'retail_sell_dead_stock', group: 'retail', label: (S, biz) => biz?.typeId === 'salon' ? 'Clear slow treatments, off-peak discount' : biz?.typeId === 'video_rental' ? 'Late-fee amnesty week' : biz?.typeId === 'cyber_cafe' ? 'Off-peak happy hours' : 'Sell dead stock at a loss',
     cost: () => 0,
     effectText: (S, biz) => biz?.typeId === 'salon'
-      ? `Fill the quiet hours with discounted treatments: +${fmt(S, pct(rev(S, biz), 0.06))} revenue next month from the bookings, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a salon that is never empty.`
+      ? `Fill the quiet hours with discounted treatments: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the bookings, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a salon that is never empty.`
       : biz?.typeId === 'video_rental'
-        ? `Waive the late fees for a week and bring the tapes home: +${fmt(S, pct(rev(S, biz), 0.06))} revenue next month from the returns and rentals, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a shop that forgives.`
+        ? `Waive the late fees for a week and bring the tapes home: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the returns and rentals, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a shop that forgives.`
         : biz?.typeId === 'cyber_cafe'
-          ? `Fill the quiet hours with happy-hour prices: +${fmt(S, pct(rev(S, biz), 0.06))} revenue next month from the seats, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a café that is never empty.`
-          : `Clear the shelves that never sell: +${fmt(S, pct(rev(S, biz), 0.06))} revenue next month from the clearance, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in storage and handling costs a month for 3 months. It is a loss on the stock itself. That is the point, it was never going to sell. repeat customers +2% for a clean shop.`,
+          ? `Fill the quiet hours with happy-hour prices: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the seats, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a café that is never empty.`
+          : `Clear the shelves that never sell: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the clearance, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in storage and handling costs a month for 3 months. It is a loss on the stock itself. That is the point, it was never going to sell. repeat customers +2% for a clean shop.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'retail_sell_dead_stock')) return { ok: false, reason: 'The clearance is still running.' };
       const cd = cooldownLeft(S, biz, 'retail_sell_dead_stock', 6);
@@ -1184,7 +1184,7 @@ const DEFS = [
       markUsed(S, biz, 'retail_sell_dead_stock');
       addSlice(S, biz, 'retail_sell_dead_stock', 'Dead-stock clearance', { months: 1, monthlyRevenue: pct(rev(S, biz), 0.06), monthlyRepeat: 0.02 });
       addSlice(S, biz, 'retail_sell_dead_stock', 'Freed storage', { months: 3, monthlyRevenue: 0, monthlyCost: -pct(costBase(S, biz), 0.05) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.06))} revenue next month, ${fmt(S, pct(costBase(S, biz), 0.05))} less in costs a month for 3 months, repeat customers +2%.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month, ${fmt(S, pct(costBase(S, biz), 0.05))} less in costs a month for 3 months, repeat customers +2%.`;
       logDecision(S, biz, 'retail_sell_dead_stock', this.label(S, biz), `Cleared dead stock at ${biz.name} at a loss, ${promised}`);
       return { ok: true, msg: `${this.label(S, biz)}, ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.06), costDelta: -pct(costBase(S, biz), 0.05), repeatRateDelta: 0.02, months: 3 } };
     }
@@ -1197,7 +1197,7 @@ const DEFS = [
   {
     id: 'salon_premium_package', group: 'retail', label: () => 'Sell a premium treatment, bridal package',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `A premium bridal package, hair, makeup, the full morning, booked weeks ahead: +${fmt(S, pct(rev(S, biz), 0.25))} revenue a month for 2 months, repeat customers +3%.`,
+    effectText: (S, biz) => `A premium bridal package, hair, makeup, the full morning, booked weeks ahead: +${fmt(S, pct(rev(S, biz), 0.25))} money taken in a month for 2 months, repeat customers +3%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'salon_premium_package')) return { ok: false, reason: 'A bridal package is already booked.' };
       const cd = cooldownLeft(S, biz, 'salon_premium_package', 3);
@@ -1209,7 +1209,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Sell a premium treatment, bridal package'); if (!ch.ok) return ch;
       markUsed(S, biz, 'salon_premium_package');
       addSlice(S, biz, 'salon_premium_package', 'Bridal package', { months: 2, monthlyRevenue: pct(rev(S, biz), 0.25), monthlyRepeat: 0.03 });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.25))} revenue a month for 2 months, repeat customers +3%.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.25))} money taken in a month for 2 months, repeat customers +3%.`;
       logDecision(S, biz, 'salon_premium_package', 'Sell a premium treatment, bridal package', `Sold a premium bridal package at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `A bridal package is booked at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.25), costDelta: 0, repeatRateDelta: 0.03, months: 2 } };
     }
@@ -1217,7 +1217,7 @@ const DEFS = [
   {
     id: 'print_big_contract', group: 'retail', label: () => 'Take a big corporate print run',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `A company wants its whole run. Letterheads, menus, flyers, thousands of sheets: +${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 3 months.`,
+    effectText: (S, biz) => `A company wants its whole run. Letterheads, menus, flyers, thousands of sheets: +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 3 months.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'print_big_contract')) return { ok: false, reason: 'A big print run is already on the presses.' };
       const cd = cooldownLeft(S, biz, 'print_big_contract', 3);
@@ -1229,7 +1229,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Take a big corporate print run'); if (!ch.ok) return ch;
       markUsed(S, biz, 'print_big_contract');
       addSlice(S, biz, 'print_big_contract', 'Corporate print run', { months: 3, monthlyRevenue: pct(rev(S, biz), 0.30) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 3 months.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 3 months.`;
       logDecision(S, biz, 'print_big_contract', 'Take a big corporate print run', `Took a big corporate print run at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `The presses are running a corporate job at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: 0, repeatRateDelta: 0, months: 3 } };
     }
@@ -1237,7 +1237,7 @@ const DEFS = [
   {
     id: 'cyber_gaming_night', group: 'retail', label: () => 'Host a gaming night / tournament',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `A tournament night, every PC booked, a small prize, the whole street watching: +${fmt(S, pct(rev(S, biz), 0.30))} revenue next month, repeat customers +3%.`,
+    effectText: (S, biz) => `A tournament night, every PC booked, a small prize, the whole street watching: +${fmt(S, pct(rev(S, biz), 0.30))} money taken in next month, repeat customers +3%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'cyber_gaming_night')) return { ok: false, reason: 'A gaming night is already booked.' };
       const cd = cooldownLeft(S, biz, 'cyber_gaming_night', 2);
@@ -1249,7 +1249,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Host a gaming night / tournament'); if (!ch.ok) return ch;
       markUsed(S, biz, 'cyber_gaming_night');
       addSlice(S, biz, 'cyber_gaming_night', 'Gaming night', { months: 1, monthlyRevenue: pct(rev(S, biz), 0.30), monthlyRepeat: 0.03 });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} revenue next month, repeat customers +3%.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in next month, repeat customers +3%.`;
       logDecision(S, biz, 'cyber_gaming_night', 'Host a gaming night / tournament', `Hosted a gaming night at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Tournament night at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: 0, repeatRateDelta: 0.03, months: 1 } };
     }
@@ -1259,7 +1259,7 @@ const DEFS = [
   {
     id: 'svc_hire_star', group: 'services', label: () => 'Hire a star specialist',
     cost: (S, biz) => Math.round(monthlyMidSalary(S, biz.country || S.country) * 1.2),
-    effectText(S, biz) { return `A specialist joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, onboarding costs one month's wage, like any hire). They bring clients: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months, repeat customers +4%.`; },
+    effectText(S, biz) { return `A specialist joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, onboarding costs one month's wage, like any hire). They bring clients: +${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 6 months, repeat customers +4%.`; },
     available: (S, biz) => {
       if ((biz.staff || []).length >= 12) return { ok: false, reason: 'The team is already at the maximum of 12.' };
       const cd = cooldownLeft(S, biz, 'svc_hire_star', 6);
@@ -1276,7 +1276,7 @@ const DEFS = [
       biz.employees = biz.staff.length;
       markUsed(S, biz, 'svc_hire_star');
       addSlice(S, biz, 'svc_hire_star', 'Star specialist', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.15), monthlyRepeat: 0.04 });
-      const promised = `${name} brings clients: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 6 months, repeat customers +4%. Their wage (${fmt(S, wage)}/month) is in the monthly payroll from now on.`;
+      const promised = `${name} brings clients: +${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 6 months, repeat customers +4%. Their wage (${fmt(S, wage)}/month) is in the monthly wage bill from now on.`;
       logDecision(S, biz, 'svc_hire_star', 'Hire a star specialist', `Hired ${name}, a star ${role}, at ${biz.name} for ${fmt(S, wage)}/month (onboarding ${fmt(S, wage)}). ${promised}`);
       return { ok: true, msg: `${name} (star ${role}) joined ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.15), costDelta: 0, repeatRateDelta: 0.04, months: 6, starWage: wage, starName: name } };
     }
@@ -1284,7 +1284,7 @@ const DEFS = [
   {
     id: 'svc_price_premium', group: 'services', label: () => 'Set premium prices',
     cost: () => 0,
-    effectText: (S, biz) => `Charge more per service: +${fmt(S, pct(rev(S, biz), 0.09))} revenue a month for 6 months, but +${fmt(S, pct(costBase(S, biz), 0.03))} costs a month (better materials, longer appointments).`,
+    effectText: (S, biz) => `Charge more per service: +${fmt(S, pct(rev(S, biz), 0.09))} money taken in a month for 6 months, but +${fmt(S, pct(costBase(S, biz), 0.03))} costs a month (better materials, longer appointments).`,
     available: (S, biz) => {
       if (activeEffect(biz, 'svc_price_premium')) return { ok: false, reason: 'Prices are already premium.' };
       if (activeEffect(biz, 'svc_price_value')) return { ok: false, reason: 'Prices are value right now, return to balanced prices first, then set premium.' };
@@ -1297,7 +1297,7 @@ const DEFS = [
          even if apply is reached past the availability check. */
       for (const eff of (biz.decisionEffects || [])) { if (eff.decisionId === 'svc_price_value') eff.monthsLeft = 0; }
       addSlice(S, biz, 'svc_price_premium', 'Premium prices', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.09), monthlyCost: pct(costBase(S, biz), 0.03) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.09))} revenue and +${fmt(S, pct(costBase(S, biz), 0.03))} costs a month for 6 months.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.09))} money taken in and +${fmt(S, pct(costBase(S, biz), 0.03))} costs a month for 6 months.`;
       logDecision(S, biz, 'svc_price_premium', 'Set premium prices', `Set premium prices at ${biz.name}, ${promised}`);
       return { ok: true, msg: `${biz.name} now charges premium prices. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.09), costDelta: pct(costBase(S, biz), 0.03), repeatRateDelta: 0, months: 6 } };
     }
@@ -1305,7 +1305,7 @@ const DEFS = [
   {
     id: 'svc_price_value', group: 'services', label: () => 'Set value prices',
     cost: () => 0,
-    effectText: (S, biz) => `Charge less per service to win volume: −${fmt(S, pct(rev(S, biz), 0.07))} revenue a month for 6 months, but −${fmt(S, pct(costBase(S, biz), 0.03))} costs a month (simpler service, faster turnover).`,
+    effectText: (S, biz) => `Charge less per service to win volume: −${fmt(S, pct(rev(S, biz), 0.07))} money taken in a month for 6 months, but −${fmt(S, pct(costBase(S, biz), 0.03))} costs a month (simpler service, faster sales).`,
     available: (S, biz) => {
       if (activeEffect(biz, 'svc_price_value')) return { ok: false, reason: 'Prices are already value.' };
       if (activeEffect(biz, 'svc_price_premium')) return { ok: false, reason: 'Prices are premium right now, return to balanced prices first, then set value.' };
@@ -1316,7 +1316,7 @@ const DEFS = [
       /* v2.20 I2 — see svc_price_premium: the two pricings exclude each other. */
       for (const eff of (biz.decisionEffects || [])) { if (eff.decisionId === 'svc_price_premium') eff.monthsLeft = 0; }
       addSlice(S, biz, 'svc_price_value', 'Value prices', { months: 6, monthlyRevenue: -pct(rev(S, biz), 0.07), monthlyCost: -pct(costBase(S, biz), 0.03) });
-      const promised = `−${fmt(S, pct(rev(S, biz), 0.07))} revenue and −${fmt(S, pct(costBase(S, biz), 0.03))} costs a month for 6 months.`;
+      const promised = `−${fmt(S, pct(rev(S, biz), 0.07))} money taken in and −${fmt(S, pct(costBase(S, biz), 0.03))} costs a month for 6 months.`;
       logDecision(S, biz, 'svc_price_value', 'Set value prices', `Set value prices at ${biz.name}, ${promised}`);
       return { ok: true, msg: `${biz.name} now charges value prices. ${promised}`, promised, promisedNumbers: { revenueDelta: -pct(rev(S, biz), 0.07), costDelta: -pct(costBase(S, biz), 0.03), repeatRateDelta: 0, months: 6 } };
     }
@@ -1334,13 +1334,13 @@ const DEFS = [
         if (eff.decisionId === 'svc_price_premium' || eff.decisionId === 'svc_price_value') eff.monthsLeft = 0;
       }
       logDecision(S, biz, 'svc_price_balanced', 'Return to balanced prices', `Prices at ${biz.name} are back to balanced.`);
-      return { ok: true, msg: `${biz.name} is back to balanced prices from next month.`, promised: 'Premium/value pricing ends; revenue and costs return to normal from next month.', promisedNumbers: { revenueDelta: 0, costDelta: 0, repeatRateDelta: 0, months: 0 } };
+      return { ok: true, msg: `${biz.name} is back to balanced prices from next month.`, promised: 'Premium/value pricing ends; money taken in and costs return to normal from next month.', promisedNumbers: { revenueDelta: 0, costDelta: 0, repeatRateDelta: 0, months: 0 } };
     }
   },
   {
     id: 'svc_big_client', group: 'services', label: (S, biz) => biz?.typeId === 'pharmacy' || biz?.typeId === 'community_pharmacy' ? 'Win a clinic supply contract' : biz?.typeId === 'nursery_preschool' ? 'Win a company crèche-places deal' : biz?.typeId === 'pet_grooming' ? 'Win a kennel / breeder contract' : biz?.typeId === 'fashion_atelier' ? 'A boutique orders a collection' : biz?.typeId === 'wedding_planner' ? 'Book a full wedding season' : 'Take on a big client',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `${biz?.typeId === 'pharmacy' || biz?.typeId === 'community_pharmacy' ? 'One clinic signs a 6-month supply contract:' : biz?.typeId === 'nursery_preschool' ? 'One company books crèche places for its staff, a 6-month deal:' : biz?.typeId === 'pet_grooming' ? 'One kennel signs a 6-month grooming contract:' : biz?.typeId === 'fashion_atelier' ? 'One boutique orders a whole collection, a 6-month run:' : biz?.typeId === 'wedding_planner' ? 'One family books a full wedding season, a 6-month run:' : 'One named client, a 6-month term:'} +${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 6 months. The risk is real. When the term ends there is a 30% chance they leave, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 2 months and repeat customers −4%.`,
+    effectText: (S, biz) => `${biz?.typeId === 'pharmacy' || biz?.typeId === 'community_pharmacy' ? 'One clinic signs a 6-month supply contract:' : biz?.typeId === 'nursery_preschool' ? 'One company books crèche places for its staff, a 6-month deal:' : biz?.typeId === 'pet_grooming' ? 'One kennel signs a 6-month grooming contract:' : biz?.typeId === 'fashion_atelier' ? 'One boutique orders a whole collection, a 6-month run:' : biz?.typeId === 'wedding_planner' ? 'One family books a full wedding season, a 6-month run:' : 'One named client, a 6-month term:'} +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months. The risk is real. When the term ends there is a 30% chance they leave, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months and repeat customers −4%.`,
     available: (S, biz) => {
       if (biz.bigClient) return { ok: false, reason: `You already serve a big client (${biz.bigClient.org}). One at a time.` };
       const cd = cooldownLeft(S, biz, 'svc_big_client', 3);
@@ -1357,7 +1357,7 @@ const DEFS = [
       markUsed(S, biz, 'svc_big_client');
       const eff = addSlice(S, biz, 'svc_big_client', `Big client, ${org}`, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.30) });
       eff.kind = 'client'; eff.termEndMonth = termEnd; eff.data = { org, contact, force: opts.force || null };
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 6 months from ${org}. At the end of the term, a 30% chance they leave (−${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 2 months, repeat customers −4%).`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months from ${org}. At the end of the term, a 30% chance they leave (−${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months, repeat customers −4%).`;
       logDecision(S, biz, 'svc_big_client', this.label(S, biz), `Took on ${org} (contact ${contact}) as a big client at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `${org} is now a big client of ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: 0, repeatRateDelta: 0, months: 6, leaveChance: 0.30, leaveRevenue: -pct(rev(S, biz), 0.15) } };
     }
@@ -1368,8 +1368,8 @@ const DEFS = [
     id: 'prop_buy_vehicle', group: 'property', label: (S, biz) => /rental|logistics/.test(`${biz?.typeId || ''}`) ? 'Buy a vehicle' : 'Buy a unit',
     cost: (S, biz) => Math.max(5000, pct(capital(S, biz), 0.60)),
     effectText: (S, biz) => {
-      const what = /rental|logistics/.test(`${biz?.typeId || ''}`) ? 'A new vehicle on the fleet' : 'A new unit in the portfolio';
-      return `${what}: +${fmt(S, pct(rev(S, biz), 0.12))} revenue a month for 12 months, but +${fmt(S, pct(costBase(S, biz), 0.03))} costs a month (fuel, maintenance, fees) for the same 12 months.`;
+      const what = /rental|logistics/.test(`${biz?.typeId || ''}`) ? 'A new vehicle on the fleet' : 'A new unit in the investments';
+      return `${what}: +${fmt(S, pct(rev(S, biz), 0.12))} money taken in a month for 12 months, but +${fmt(S, pct(costBase(S, biz), 0.03))} costs a month (fuel, maintenance, fees) for the same 12 months.`;
     },
     available: (S, biz) => {
       if (activeEffect(biz, 'prop_buy_vehicle')) return { ok: false, reason: 'A vehicle/unit purchase is still paying off. One at a time.' };
@@ -1382,7 +1382,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, /rental|logistics/.test(`${biz?.typeId || ''}`) ? 'Buy a vehicle' : 'Buy a unit'); if (!ch.ok) return ch;
       markUsed(S, biz, 'prop_buy_vehicle');
       addSlice(S, biz, 'prop_buy_vehicle', 'New vehicle/unit', { months: 12, monthlyRevenue: pct(rev(S, biz), 0.12), monthlyCost: pct(costBase(S, biz), 0.03) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.12))} revenue and +${fmt(S, pct(costBase(S, biz), 0.03))} costs a month for 12 months.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.12))} money taken in and +${fmt(S, pct(costBase(S, biz), 0.03))} costs a month for 12 months.`;
       logDecision(S, biz, 'prop_buy_vehicle', 'Buy a vehicle / a unit', `Bought a vehicle/unit for ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `New vehicle/unit for ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.12), costDelta: pct(costBase(S, biz), 0.03), repeatRateDelta: 0, months: 12 } };
     }
@@ -1390,7 +1390,7 @@ const DEFS = [
   {
     id: 'prop_fleet_expand', group: 'property', label: () => 'Expand the fleet',
     cost: (S, biz) => Math.max(2000, pct(capital(S, biz), 0.25)),
-    effectText: (S, biz) => `More vehicles/units working: +${fmt(S, pct(rev(S, biz), 0.10))} revenue a month for 6 months, but +${fmt(S, pct(costBase(S, biz), 0.05))} costs a month for the same 6 months.`,
+    effectText: (S, biz) => `More vehicles/units working: +${fmt(S, pct(rev(S, biz), 0.10))} money taken in a month for 6 months, but +${fmt(S, pct(costBase(S, biz), 0.05))} costs a month for the same 6 months.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'prop_fleet_expand') || activeEffect(biz, 'prop_fleet_trim')) return { ok: false, reason: 'A fleet change is already running.' };
       return { ok: true };
@@ -1400,7 +1400,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Expand the fleet'); if (!ch.ok) return ch;
       markUsed(S, biz, 'prop_fleet_expand');
       addSlice(S, biz, 'prop_fleet_expand', 'Fleet expansion', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.10), monthlyCost: pct(costBase(S, biz), 0.05) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.10))} revenue and +${fmt(S, pct(costBase(S, biz), 0.05))} costs a month for 6 months.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.10))} money taken in and +${fmt(S, pct(costBase(S, biz), 0.05))} costs a month for 6 months.`;
       logDecision(S, biz, 'prop_fleet_expand', 'Expand the fleet', `Expanded the fleet at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Fleet expanded at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.10), costDelta: pct(costBase(S, biz), 0.05), repeatRateDelta: 0, months: 6 } };
     }
@@ -1408,7 +1408,7 @@ const DEFS = [
   {
     id: 'prop_fleet_trim', group: 'property', label: () => 'Trim the fleet (sell a vehicle)',
     cost: () => 0,
-    effectText: (S, biz) => `Sell off a vehicle/unit now for ${fmt(S, pct(capital(S, biz), 0.15))} cash in hand, but −${fmt(S, pct(rev(S, biz), 0.08))} revenue a month for 6 months, with −${fmt(S, pct(costBase(S, biz), 0.06))} costs a month (less to run) for the same 6 months.`,
+    effectText: (S, biz) => `Sell off a vehicle/unit now for ${fmt(S, pct(capital(S, biz), 0.15))} cash in hand, but −${fmt(S, pct(rev(S, biz), 0.08))} money taken in a month for 6 months, with −${fmt(S, pct(costBase(S, biz), 0.06))} costs a month (less to run) for the same 6 months.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'prop_fleet_expand') || activeEffect(biz, 'prop_fleet_trim')) return { ok: false, reason: 'A fleet change is already running.' };
       return { ok: true };
@@ -1418,7 +1418,7 @@ const DEFS = [
       walletMove(S, sale, `${biz.name}: Sold a vehicle/unit (fleet trim)`, 'business');
       markUsed(S, biz, 'prop_fleet_trim');
       addSlice(S, biz, 'prop_fleet_trim', 'Fleet trim', { months: 6, monthlyRevenue: -pct(rev(S, biz), 0.08), monthlyCost: -pct(costBase(S, biz), 0.06) });
-      const promised = `${fmt(S, sale)} cash now, −${fmt(S, pct(rev(S, biz), 0.08))} revenue and −${fmt(S, pct(costBase(S, biz), 0.06))} costs a month for 6 months.`;
+      const promised = `${fmt(S, sale)} cash now, −${fmt(S, pct(rev(S, biz), 0.08))} money taken in and −${fmt(S, pct(costBase(S, biz), 0.06))} costs a month for 6 months.`;
       logDecision(S, biz, 'prop_fleet_trim', 'Trim the fleet', `Sold a vehicle/unit from ${biz.name} for ${fmt(S, sale)}, ${promised}`);
       return { ok: true, msg: `Fleet trimmed at ${biz.name}. ${promised}`, promised, promisedNumbers: { cashIn: sale, revenueDelta: -pct(rev(S, biz), 0.08), costDelta: -pct(costBase(S, biz), 0.06), repeatRateDelta: 0, months: 6 } };
     }
@@ -1426,7 +1426,7 @@ const DEFS = [
   {
     id: 'prop_take_contract', group: 'property', label: () => 'Take a logistics contract',
     cost: (S, biz) => Math.max(1000, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `A client signs a 12-month contract: +${fmt(S, pct(rev(S, biz), 0.25))} revenue a month for 12 months. But if you fail to deliver in a month, the penalty is charged for real, ${fmt(S, pct(rev(S, biz), 0.30))} that month, repeat customers −6%, and the contract ends. Failing is likely when you are short-staffed (under 2 staff) or the team is unhappy (average morale under 40); otherwise it is rare.`,
+    effectText: (S, biz) => `A client signs a 12-month contract: +${fmt(S, pct(rev(S, biz), 0.25))} money taken in a month for 12 months. But if you fail to deliver in a month, the penalty is charged for real, ${fmt(S, pct(rev(S, biz), 0.30))} that month, repeat customers −6%, and the contract ends. Failing is likely when you are short-staffed (under 2 staff) or the team is unhappy (average morale under 40); otherwise it is rare.`,
     available: (S, biz) => {
       if (biz.activeContract) return { ok: false, reason: `You already hold a contract (${biz.activeContract.org}). One at a time.` };
       return { ok: true };
@@ -1440,7 +1440,7 @@ const DEFS = [
       markUsed(S, biz, 'prop_take_contract');
       const eff = addSlice(S, biz, 'prop_take_contract', `Contract, ${org}`, { months: 12, monthlyRevenue: pct(rev(S, biz), 0.25) });
       eff.kind = 'contract'; eff.termEndMonth = termEnd; eff.data = { org, penalty: pct(rev(S, biz), 0.30), force: opts.force || null };
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.25))} revenue a month for 12 months from ${org}. Fail to deliver in a month and the ${fmt(S, pct(rev(S, biz), 0.30))} penalty is charged that month, repeat customers −6%, contract ends.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.25))} money taken in a month for 12 months from ${org}. Fail to deliver in a month and the ${fmt(S, pct(rev(S, biz), 0.30))} penalty is charged that month, repeat customers −6%, contract ends.`;
       logDecision(S, biz, 'prop_take_contract', 'Take a logistics contract', `Signed a 12-month contract with ${org} for ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `${org} signed a 12-month contract with ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.25), costDelta: 0, repeatRateDelta: 0, months: 12, penalty: pct(rev(S, biz), 0.30) } };
     }
@@ -1449,12 +1449,12 @@ const DEFS = [
     id: 'prop_renovate_unit', group: 'property', label: (S, biz) => biz?.typeId === 'car_rental_fleet' ? 'Refurbish a vehicle' : biz?.typeId === 'logistics' ? 'Refit the depot' : biz?.typeId === 'cold_logistics' ? 'Refit the cold store' : 'Renovate a unit',
     cost: (S, biz) => Math.max(2000, pct(capital(S, biz), 0.10)),
     effectText: (S, biz) => biz?.typeId === 'car_rental_fleet'
-      ? `A proper refurbish of a vehicle in the fleet: +${fmt(S, pct(rev(S, biz), 0.08))} revenue a month for 6 months, repeat customers +2%.`
+      ? `A proper refurbish of a vehicle in the fleet: +${fmt(S, pct(rev(S, biz), 0.08))} money taken in a month for 6 months, repeat customers +2%.`
       : biz?.typeId === 'logistics'
-        ? `A proper refit of the depot: +${fmt(S, pct(rev(S, biz), 0.08))} revenue a month for 6 months, repeat customers +2%.`
+        ? `A proper refit of the depot: +${fmt(S, pct(rev(S, biz), 0.08))} money taken in a month for 6 months, repeat customers +2%.`
         : biz?.typeId === 'cold_logistics'
-          ? `A proper refit of the cold store: +${fmt(S, pct(rev(S, biz), 0.08))} revenue a month for 6 months, repeat customers +2%.`
-          : `A proper refit: +${fmt(S, pct(rev(S, biz), 0.08))} revenue a month for 6 months, repeat customers +2%.`,
+          ? `A proper refit of the cold store: +${fmt(S, pct(rev(S, biz), 0.08))} money taken in a month for 6 months, repeat customers +2%.`
+          : `A proper refit: +${fmt(S, pct(rev(S, biz), 0.08))} money taken in a month for 6 months, repeat customers +2%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'prop_renovate_unit')) return { ok: false, reason: 'A renovation is already running.' };
       const cd = cooldownLeft(S, biz, 'prop_renovate_unit', 12);
@@ -1466,7 +1466,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, this.label(S, biz)); if (!ch.ok) return ch;
       markUsed(S, biz, 'prop_renovate_unit');
       addSlice(S, biz, 'prop_renovate_unit', 'Renovation', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.08), monthlyRepeat: 0.02 });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.08))} revenue a month for 6 months, repeat customers +2%.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.08))} money taken in a month for 6 months, repeat customers +2%.`;
       logDecision(S, biz, 'prop_renovate_unit', this.label(S, biz), `Renovated a unit at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Renovation done at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.08), costDelta: 0, repeatRateDelta: 0.02, months: 6 } };
     }
@@ -1479,7 +1479,7 @@ const DEFS = [
   {
     id: 'agency_open_office', group: 'property', label: () => 'Open a new office',
     cost: (S, biz) => Math.max(2000, pct(capital(S, biz), 0.25)),
-    effectText: (S, biz) => `A second office in a new neighbourhood, listings on the window: +${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 12 months.`,
+    effectText: (S, biz) => `A second office in a new neighbourhood, listings on the window: +${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 12 months.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'agency_open_office')) return { ok: false, reason: 'A new office is still bedding in. One at a time.' };
       const cd = cooldownLeft(S, biz, 'agency_open_office', 12);
@@ -1491,7 +1491,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Open a new office'); if (!ch.ok) return ch;
       markUsed(S, biz, 'agency_open_office');
       addSlice(S, biz, 'agency_open_office', 'New office', { months: 12, monthlyRevenue: pct(rev(S, biz), 0.15) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 12 months.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 12 months.`;
       logDecision(S, biz, 'agency_open_office', 'Open a new office', `Opened a new office for ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `A new office for ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.15), costDelta: 0, repeatRateDelta: 0, months: 12 } };
     }
@@ -1499,7 +1499,7 @@ const DEFS = [
   {
     id: 'agency_hire_agents', group: 'property', label: () => 'Hire more agents',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `More agents on the street, more viewings a week: +${fmt(S, pct(rev(S, biz), 0.10))} revenue a month for 6 months.`,
+    effectText: (S, biz) => `More agents on the street, more viewings a week: +${fmt(S, pct(rev(S, biz), 0.10))} money taken in a month for 6 months.`,
     available: (S, biz) => {
       const cd = cooldownLeft(S, biz, 'agency_hire_agents', 3);
       if (cd > 0) return { ok: false, reason: `You just hired agents, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
@@ -1510,7 +1510,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Hire more agents'); if (!ch.ok) return ch;
       markUsed(S, biz, 'agency_hire_agents');
       addSlice(S, biz, 'agency_hire_agents', 'More agents', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.10) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.10))} revenue a month for 6 months.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.10))} money taken in a month for 6 months.`;
       logDecision(S, biz, 'agency_hire_agents', 'Hire more agents', `Hired more agents at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `More agents on the street for ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.10), costDelta: 0, repeatRateDelta: 0, months: 6 } };
     }
@@ -1518,7 +1518,7 @@ const DEFS = [
   {
     id: 'agency_close_office', group: 'property', label: () => 'Close a slow office',
     cost: () => 0,
-    effectText: (S, biz) => `Shut the office that never earns its rent: ${fmt(S, pct(capital(S, biz), 0.10))} cash back from the furniture and the deposit. But −${fmt(S, pct(rev(S, biz), 0.08))} revenue a month for 6 months, with −${fmt(S, pct(rev(S, biz), 0.02))} costs a month (less to run) for the same 6 months.`,
+    effectText: (S, biz) => `Shut the office that never earns its rent: ${fmt(S, pct(capital(S, biz), 0.10))} cash back from the furniture and the deposit. But −${fmt(S, pct(rev(S, biz), 0.08))} money taken in a month for 6 months, with −${fmt(S, pct(rev(S, biz), 0.02))} costs a month (less to run) for the same 6 months.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'agency_close_office')) return { ok: false, reason: 'An office closure is already running.' };
       return { ok: true };
@@ -1528,7 +1528,7 @@ const DEFS = [
       walletMove(S, sale, `${biz.name}: Closed a slow office (furniture & deposit back)`, 'business');
       markUsed(S, biz, 'agency_close_office');
       addSlice(S, biz, 'agency_close_office', 'Office closure', { months: 6, monthlyRevenue: -pct(rev(S, biz), 0.08), monthlyCost: -pct(rev(S, biz), 0.02) });
-      const promised = `${fmt(S, sale)} cash now, −${fmt(S, pct(rev(S, biz), 0.08))} revenue and −${fmt(S, pct(rev(S, biz), 0.02))} costs a month for 6 months.`;
+      const promised = `${fmt(S, sale)} cash now, −${fmt(S, pct(rev(S, biz), 0.08))} money taken in and −${fmt(S, pct(rev(S, biz), 0.02))} costs a month for 6 months.`;
       logDecision(S, biz, 'agency_close_office', 'Close a slow office', `Closed a slow office at ${biz.name} for ${fmt(S, sale)} back, ${promised}`);
       return { ok: true, msg: `A slow office closed at ${biz.name}. ${promised}`, promised, promisedNumbers: { cashIn: sale, revenueDelta: -pct(rev(S, biz), 0.08), costDelta: -pct(rev(S, biz), 0.02), repeatRateDelta: 0, months: 6 } };
     }
@@ -1536,7 +1536,7 @@ const DEFS = [
   {
     id: 'agency_exclusive_listings', group: 'property', label: () => 'Win an exclusive listings contract',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `A developer hands you the exclusive listings for a whole compound, a 6-month contract: +${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 6 months. When the contract ends there is a 30% chance they move on, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 2 months and repeat customers −4%.`,
+    effectText: (S, biz) => `A developer hands you the exclusive listings for a whole compound, a 6-month contract: +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months. When the contract ends there is a 30% chance they move on, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months and repeat customers −4%.`,
     available: (S, biz) => {
       if (biz.bigClient) return { ok: false, reason: `You already hold an exclusive contract (${biz.bigClient.org}). One at a time.` };
       const cd = cooldownLeft(S, biz, 'agency_exclusive_listings', 3);
@@ -1553,7 +1553,7 @@ const DEFS = [
       markUsed(S, biz, 'agency_exclusive_listings');
       const eff = addSlice(S, biz, 'agency_exclusive_listings', `Exclusive listings, ${org}`, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.30) });
       eff.kind = 'client'; eff.termEndMonth = termEnd; eff.data = { org, contact, force: opts.force || null };
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} revenue a month for 6 months from ${org}. At the end of the contract, a 30% chance they move on (−${fmt(S, pct(rev(S, biz), 0.15))} revenue a month for 2 months, repeat customers −4%).`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months from ${org}. At the end of the contract, a 30% chance they move on (−${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months, repeat customers −4%).`;
       logDecision(S, biz, 'agency_exclusive_listings', 'Win an exclusive listings contract', `Won the exclusive listings for ${org} (contact ${contact}) at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `${org} gave ${biz.name} its exclusive listings. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: 0, repeatRateDelta: 0, months: 6, leaveChance: 0.30, leaveRevenue: -pct(rev(S, biz), 0.15) } };
     }
@@ -1561,7 +1561,7 @@ const DEFS = [
   {
     id: 'agency_refit_office', group: 'property', label: () => 'Refit the office',
     cost: (S, biz) => Math.max(2000, pct(capital(S, biz), 0.10)),
-    effectText: (S, biz) => `A proper refit of the office. The window, the desks, a room clients trust: +${fmt(S, pct(rev(S, biz), 0.08))} revenue a month for 6 months, repeat customers +2%.`,
+    effectText: (S, biz) => `A proper refit of the office. The window, the desks, a room clients trust: +${fmt(S, pct(rev(S, biz), 0.08))} money taken in a month for 6 months, repeat customers +2%.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'agency_refit_office')) return { ok: false, reason: 'A refit is already running.' };
       const cd = cooldownLeft(S, biz, 'agency_refit_office', 12);
@@ -1573,7 +1573,7 @@ const DEFS = [
       const ch = chargeCost(S, biz, c, 'Refit the office'); if (!ch.ok) return ch;
       markUsed(S, biz, 'agency_refit_office');
       addSlice(S, biz, 'agency_refit_office', 'Office refit', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.08), monthlyRepeat: 0.02 });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.08))} revenue a month for 6 months, repeat customers +2%.`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.08))} money taken in a month for 6 months, repeat customers +2%.`;
       logDecision(S, biz, 'agency_refit_office', 'Refit the office', `Refitted the office at ${biz.name} for ${fmt(S, c)}, ${promised}`);
       return { ok: true, msg: `Office refitted at ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.08), costDelta: 0, repeatRateDelta: 0.02, months: 6 } };
     }
@@ -1805,13 +1805,13 @@ function resolveOneshot(S, biz, eff) {
       : (rand(S) < 0.4 ? 'rave' : rand(S) < 0.67 ? 'mixed' : 'pan');
     if (verdict === 'rave') {
       out = { revenueDelta: onChain ? 0 : pct(r, 0.25), leverPct: 0.25, costDelta: 0, repeatRateDelta: 0.1,
-        text: `Rave review! "${criticWords.rave}" ${onChain ? `${leverPhrase(S, biz, 'food_invite_critic', 0.25)} this month` : `Revenue +${fmt(S, pct(r, 0.25))} this month`}, repeat customers +10%.` };
+        text: `Rave review! "${criticWords.rave}" ${onChain ? `${leverPhrase(S, biz, 'food_invite_critic', 0.25)} this month` : `Money taken in +${fmt(S, pct(r, 0.25))} this month`}, repeat customers +10%.` };
     } else if (verdict === 'mixed') {
       out = { revenueDelta: onChain ? 0 : pct(r, 0.05), leverPct: 0.05, costDelta: 0, repeatRateDelta: 0.02,
-        text: `"${criticWords.mixed}" ${onChain ? `${leverPhrase(S, biz, 'food_invite_critic', 0.05)} this month` : `Revenue +${fmt(S, pct(r, 0.05))} this month`}, repeat customers +2%.` };
+        text: `"${criticWords.mixed}" ${onChain ? `${leverPhrase(S, biz, 'food_invite_critic', 0.05)} this month` : `Money taken in +${fmt(S, pct(r, 0.05))} this month`}, repeat customers +2%.` };
     } else {
       out = { revenueDelta: onChain ? 0 : -pct(r, 0.12), leverPct: -0.12, costDelta: 0, repeatRateDelta: -0.08,
-        text: `Pan. "${criticWords.pan}" ${onChain ? `${leverPhrase(S, biz, 'food_invite_critic', -0.12)} this month` : `Revenue −${fmt(S, pct(r, 0.12))} this month`}, repeat customers −8%.` };
+        text: `Pan. "${criticWords.pan}" ${onChain ? `${leverPhrase(S, biz, 'food_invite_critic', -0.12)} this month` : `Money taken in −${fmt(S, pct(r, 0.12))} this month`}, repeat customers −8%.` };
     }
     biz.lastCriticVerdict = { outcome: verdict, year: S.year, month: S.month, text: out.text };
   } else if (eff.decisionId === 'food_enter_competition') {
@@ -1819,20 +1819,20 @@ function resolveOneshot(S, biz, eff) {
       : (rand(S) < 0.25 ? 'win' : rand(S) < 0.6 ? 'place' : 'lose');
     if (result === 'win') {
       out = { revenueDelta: onChain ? 0 : pct(r, 0.30), leverPct: 0.30, costDelta: 0, repeatRateDelta: 0.12,
-        text: `WINNERS! ${biz.name} took first place. The trophy is in the window and the phone will not stop. ${onChain ? `${leverPhrase(S, biz, 'food_enter_competition', 0.30)} this month` : `Revenue +${fmt(S, pct(r, 0.30))} this month`}, repeat customers +12%.` };
+        text: `WINNERS! ${biz.name} took first place. The trophy is in the window and the phone will not stop. ${onChain ? `${leverPhrase(S, biz, 'food_enter_competition', 0.30)} this month` : `Money taken in +${fmt(S, pct(r, 0.30))} this month`}, repeat customers +12%.` };
     } else if (result === 'place') {
       out = { revenueDelta: onChain ? 0 : pct(r, 0.10), leverPct: 0.10, costDelta: 0, repeatRateDelta: 0.05,
-        text: `${biz.name} placed in the competition. No trophy, but the judges named the ${biz?.typeId === 'bakery' ? 'baking' : biz?.typeId === 'roastery_chain' ? 'coffee' : 'cooking'}. ${onChain ? `${leverPhrase(S, biz, 'food_enter_competition', 0.10)} this month` : `Revenue +${fmt(S, pct(r, 0.10))} this month`}, repeat customers +5%.` };
+        text: `${biz.name} placed in the competition. No trophy, but the judges named the ${biz?.typeId === 'bakery' ? 'baking' : biz?.typeId === 'roastery_chain' ? 'coffee' : 'cooking'}. ${onChain ? `${leverPhrase(S, biz, 'food_enter_competition', 0.10)} this month` : `Money taken in +${fmt(S, pct(r, 0.10))} this month`}, repeat customers +5%.` };
     } else {
       out = { revenueDelta: 0, costDelta: 0, repeatRateDelta: -0.03,
-        text: `${biz.name} went out in the first round of the competition. No extra revenue, repeat customers −3%. The regulars noticed.` };
+        text: `${biz.name} went out in the first round of the competition. No extra money taken in, repeat customers −3%. The regulars noticed.` };
     }
     biz.lastCompetitionResult = { outcome: result, year: S.year, month: S.month, text: out.text };
   } else if (eff.decisionId === 'retail_supplier_cheap') {
     const bad = forced === 'bad' ? true : forced === 'fine' ? false : rand(S) < 0.35;
     if (bad) {
       out = { revenueDelta: -pct(r, 0.08), costDelta: 0, repeatRateDelta: -0.1,
-        text: `${biz?.typeId === 'cyber_cafe' ? 'The cheap line kept dropping mid-game. The regulars walked out and word spread.' : biz?.typeId === 'video_rental' ? 'The cheap tapes were worn and chewed. Customers brought them back and word spread.' : 'The cheap batch was BAD, customers brought goods back and word spread.'} Revenue −${fmt(S, pct(r, 0.08))} this month, repeat customers −10%. The cheap supplier is still costing you less each month, but this month it cost you your name.` };
+        text: `${biz?.typeId === 'cyber_cafe' ? 'The cheap line kept dropping mid-game. The regulars walked out and word spread.' : biz?.typeId === 'video_rental' ? 'The cheap tapes were worn and chewed. Customers brought them back and word spread.' : 'The cheap batch was BAD, customers brought goods back and word spread.'} Money taken in −${fmt(S, pct(r, 0.08))} this month, repeat customers −10%. The cheap supplier is still costing you less each month, but this month it cost you your name.` };
     } else {
       out = { revenueDelta: 0, costDelta: 0, repeatRateDelta: 0,
         text: `${biz?.typeId === 'cyber_cafe' ? 'The cheap line held up this month. No dropouts, and the lower costs are still in your favour.' : biz?.typeId === 'video_rental' ? 'The cheap tapes played fine this month. No complaints, and the lower costs are still in your favour.' : 'The cheap batch was fine this month. No complaints, and the lower costs are still in your favour.'}` };
@@ -1847,7 +1847,7 @@ function resolveOneshot(S, biz, eff) {
       addSlice(S, biz, 'tech_disagree_overrule', 'Co-founder quit', { months: 3, monthlyRevenue: -pct(r, 0.10), monthlyRepeat: 0, delayMonths: 0 });
       /* The slice above lands from next month; this month's hit is fewer customers coming back. */
       out = { revenueDelta: 0, costDelta: 0, repeatRateDelta: -0.05,
-        text: `${name} quit. "If my name is on it, my say counts." They walked out with their 20%. Revenue −${fmt(S, pct(r, 0.10))} a month for 3 months from next month, repeat customers −5%.` };
+        text: `${name} quit. "If my name is on it, my say counts." They walked out with their 20%. Money taken in −${fmt(S, pct(r, 0.10))} a month for 3 months from next month, repeat customers −5%.` };
     } else {
       biz.lastCofounderOutcome = { quits: false, year: S.year, month: S.month, text: `${name} stayed, grudgingly. Nothing changes, for now.` };
       out = { revenueDelta: 0, costDelta: 0, repeatRateDelta: 0, text: `${name} stayed, grudgingly. Nothing changes, for now.` };
@@ -1878,7 +1878,7 @@ export function applyDecisionEffects(S, biz) {
      is recorded) — a normally-launched tech business is unaffected. */
   if (biz.startupStage && startupStageOf(biz) !== 'launched') {
     revenueMult = 0.08;
-    notes.push(`${biz.name} is still pre-launch (${STARTUP_STAGE_LABELS[startupStageOf(biz)]}): revenue ×0.08.`);
+    notes.push(`${biz.name} is still pre-launch (${STARTUP_STAGE_LABELS[startupStageOf(biz)]}): money taken in ×0.08.`);
   }
 
   const effects = [...(biz.decisionEffects || [])];
@@ -1959,7 +1959,7 @@ export function applyDecisionEffects(S, biz) {
       if (leaves) {
         biz.bigClient = null;
         addSlice(S, biz, eff.decisionId, `Lost big client, ${org}`, { months: 2, monthlyRevenue: -pct(rev(S, biz), 0.15), monthlyRepeat: -0.04, delayMonths: 0 });
-        const text = `${org} left at the end of the term. They took their business elsewhere. Revenue −${fmt(S, pct(rev(S, biz), 0.15))} a month for 2 months, repeat customers −4%.`;
+        const text = `${org} left at the end of the term. They took their business elsewhere. Money taken in −${fmt(S, pct(rev(S, biz), 0.15))} a month for 2 months, repeat customers −4%.`;
         logDecision(S, biz, eff.decisionId, eff.label, text);
         notes.push(text);
         biz.decisionEffects = (biz.decisionEffects || []).filter(e => e !== eff);
@@ -1984,7 +1984,7 @@ export function applyDecisionEffects(S, biz) {
   /* v559 - ONE ROW A LEVER. Twelve slices that all move the door are one figure on the card, the same figure the chain
      used, so a player never reads two footfall numbers that disagree. */
   const chFig = demandChain({ year: biz?.foundedYear || 2026, country: biz?.country || S?.country }, { premises: biz?.premises, country: biz?.country || S?.country }, {});
-  if (levers.footfallShare) { const n = Math.round(levers.footfallShare * chFig.footfallBase); if (n !== 0) figures.push({ lever: 'Footfall', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} a day` }); }
+  if (levers.footfallShare) { const n = Math.round(levers.footfallShare * chFig.footfallBase); if (n !== 0) figures.push({ lever: 'People walking past', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} a day` }); }
   if (levers.ticketShare) { const extra = levers.ticketShare * chFig.ticketBase; if (Math.abs(extra) > 0) { const every = Math.max(2, Math.round(1 / Math.abs(extra))); figures.push({ lever: 'Ticket', value: `${extra > 0 ? '+' : '-'}1 item in ${every} visits` }); } }
   if (levers.conversionShare) { const n = Math.round(levers.conversionShare * CONVERSION.base * 100); if (n !== 0) figures.push({ lever: 'Conversion', value: `${n > 0 ? '+' : '-'}${Math.abs(n)} in 100` }); }
   if (levers.goodsShare) { const n = Math.round(levers.goodsShare * 100); if (n !== 0) figures.push({ lever: 'Goods', value: `${n > 0 ? '-' : '+'}${Math.abs(n)} in 100` }); }

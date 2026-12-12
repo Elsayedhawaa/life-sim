@@ -113,7 +113,7 @@ function listingPremisesRecord(S, listing) {
   const country = (listing && listing.country) || S.country;
   if (!unit) {
     return houseBusiness(S, { typeId: listing.typeId, city: listing.city, country, figuresCurrency: (listing && listing.figuresCurrency) || country })
-      || { kind: 'unhoused', unitId: null, label: 'No premises', monthlyRentLocal: 0, conditionPct: 90 };
+      || { kind: 'unhoused', unitId: null, label: 'No place yet', monthlyRentLocal: 0, conditionPct: 90 };
   }
   return {
     kind: 'rented',
@@ -387,9 +387,9 @@ export function diligenceFindingsText(S, listing) {
     const end = nextMonth(S.year, S.month);
     let y = S.year, m = S.month;
     for (let i = 0; i < (h.leaseEnding.monthsLeft || 1); i++) { const n = nextMonth(y, m); y = n.year; m = n.month; }
-    lines.push(`LEASE: the lease on ${listing.premises?.label || 'the premises'} ends in ${h.leaseEnding.monthsLeft} month${h.leaseEnding.monthsLeft === 1 ? '' : 's'} (${monthLabel(y, m)}), after that the landlord can raise the rent or ask you to leave.`);
+    lines.push(`LEASE: the lease on ${listing.premises?.label || 'the place'} ends in ${h.leaseEnding.monthsLeft} month${h.leaseEnding.monthsLeft === 1 ? '' : 's'} (${monthLabel(y, m)}), after that the landlord can raise the rent or ask you to leave.`);
   } else {
-    lines.push(`Lease: ${listing.premises?.label || 'the premises'} has ${listing.premises?.leaseMonthsLeft ?? 12} months left on its lease. No immediate problem.`);
+    lines.push(`Lease: ${listing.premises?.label || 'the place'} has ${listing.premises?.leaseMonthsLeft ?? 12} months left on its lease. No immediate problem.`);
   }
   return lines;
 }
@@ -563,7 +563,7 @@ export function buyBusiness(S, listingId, opts = {}) {
       /* v223 - the same words and the same constants as the launch card's part-time row (businessScreens.js): the hours, the
          share of full-time takings, and the share of the full-time wage bill, so a bought shop and a launched one say one thing. */
       : `You run it yourself part-time, ${BUSINESS_PART_TIME_HOURS} hours a week: takings ${Math.round(BUSINESS_PART_TIME_REV_MULT * 100)}% of full-time, wages ${Math.round(BUSINESS_PART_TIME_HOURS / BUSINESS_FULL_TIME_HOURS * 100)}% of the full-time bill.`;
-  recordJournal(S, `You bought ${listing.name} (${listing.typeLabel} in ${listing.city}) from ${listing.sellerName} for ${formatMoney(price, S.country)}${diligent && debtSettled > 0 ? `, the ask was ${formatMoney(listing.ask, S.country)}, cut by the ${formatMoney(debtSettled, S.country)} hidden debt diligence found` : ''}. It comes with ${staff.length} employee${staff.length === 1 ? '' : 's'} and its premises. ${hoursNote}${blindWarning ? ` ${blindWarning}` : ''}${!diligent && (h.debt || 0) > 0 ? ` The hidden debt of ${formatMoney(h.debt, S.country)} is now on the business.` : ''}`, 'milestone');
+  recordJournal(S, `You bought ${listing.name} (${listing.typeLabel} in ${listing.city}) from ${listing.sellerName} for ${formatMoney(price, S.country)}${diligent && debtSettled > 0 ? `, the ask was ${formatMoney(listing.ask, S.country)}, cut by the ${formatMoney(debtSettled, S.country)} hidden debt diligence found` : ''}. It comes with ${staff.length} employee${staff.length === 1 ? '' : 's'} and its place. ${hoursNote}${blindWarning ? ` ${blindWarning}` : ''}${!diligent && (h.debt || 0) > 0 ? ` The hidden debt of ${formatMoney(h.debt, S.country)} is now on the business.` : ''}`, 'milestone');
   return {
     ok: true,
     msg: `You now own ${listing.name} (${listing.typeLabel}, ${listing.city}), ${formatMoney(price, S.country)}. ${hoursNote}${blindWarning ? ` ${blindWarning}` : ''}`,
@@ -596,10 +596,10 @@ export function renderForSaleHtml(S) {
     const h = l.hidden || {};
     const askDiff = l.ask - l.valuation;
     const askNote = askDiff > 0
-      ? `Ask is ${formatMoney(askDiff, S.country)} ABOVE the valuation`
+      ? `Ask is ${formatMoney(askDiff, S.country)} ABOVE its value`
       : askDiff < 0
-        ? `Ask is ${formatMoney(-askDiff, S.country)} BELOW the valuation`
-        : 'Ask matches the valuation';
+        ? `Ask is ${formatMoney(-askDiff, S.country)} BELOW its value`
+        : 'Ask matches its value';
     const d = l.diligence;
     const diligenceBlock = d && d.done
       ? `<div style="margin-top:6px;"><strong>Due diligence done</strong>, report in hand. Purchase can complete from ${escHtml(monthLabel(d.readyYear, d.readyMonth))}.<div class="muted" style="font-size:12px;">${diligenceFindingsText(S, l).map(escHtml).join('<br>')}</div></div>`
@@ -610,8 +610,8 @@ export function renderForSaleHtml(S) {
       <div class="section-head"><div class="biz-card-title">${businessIllustration({typeId:l.typeId,name:l.typeLabel})}<h4>${escHtml(l.name)}</h4></div><span class="muted">${escHtml(l.typeLabel)} · ${escHtml(l.city)}</span></div>
       <strong class="biz-ask">${formatMoney(l.ask,S.country)}<small>Asking price</small></strong><details data-panel="acquisition_${escHtml(l.id)}"><summary>Review business &amp; purchase</summary>
       <div>Trading ${l.ageYears} year${l.ageYears === 1 ? '' : 's'} · repeat customers ${Math.round((Number(l.repeatRate ?? 0.5)) * 100)}% · seller: ${escHtml(l.sellerName)}</div>
-      <div>Seller says it makes <strong>${formatMoney(l.statedAnnualProfit, S.country)}/year</strong> · Valuation <strong>${formatMoney(l.valuation, S.country)}</strong> · Ask <strong>${formatMoney(l.ask, S.country)}</strong>, ${askNote}</div>
-      <div class="muted" style="font-size:12px;">Staff who come with it: ${staffNames || 'none'} · Premises: ${escHtml(l.premises?.label || 'its own premises')}${l.premises?.monthlyRentLocal ? ` (${formatMoney(l.premises.monthlyRentLocal, S.country)}/mo rent)` : ''}</div>
+      <div>Seller says it makes <strong>${formatMoney(l.statedAnnualProfit, S.country)}/year</strong> · Value <strong>${formatMoney(l.valuation, S.country)}</strong> · Ask <strong>${formatMoney(l.ask, S.country)}</strong>, ${askNote}</div>
+      <div class="muted" style="font-size:12px;">Staff who come with it: ${staffNames || 'none'} · Place: ${escHtml(l.premises?.label || 'its own place')}${l.premises?.monthlyRentLocal ? ` (${formatMoney(l.premises.monthlyRentLocal, S.country)}/mo rent)` : ''}</div>
       ${diligenceBlock}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
         ${!(d && d.done) ? `<button class="btn btn-sm" data-action="biz-buy-diligence" data-listing="${escHtml(l.id)}">Due diligence (${formatMoney(l.diligenceCost, S.country)}, 1 month)</button>` : ''}
@@ -623,7 +623,7 @@ export function renderForSaleHtml(S) {
   return `
   <div class="biz-for-sale-section" style="margin-top:10px;">
     <h4>Businesses for sale, ${escHtml(getCountry(S.country).name || S.country)}</h4>
-    <div class="muted" style="font-size:12px;">Valuation: 0.7× capital + 2.8× annual profit <span title="Hidden debt is possible. Due diligence takes one month." aria-label="Information">ⓘ</span></div>
+    <div class="muted" style="font-size:12px;">Value: 0.7× capital + 2.8× annual profit <span title="Hidden debt is possible. Due diligence takes one month." aria-label="Information">ⓘ</span></div>
     ${cards}
   </div>`;
 }
