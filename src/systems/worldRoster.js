@@ -26,6 +26,7 @@ import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { driftGapMonths, BEST_FRIEND_AFFECTION } from './socialEnergy.js';
 import { inflationRate } from '../data/economy.js';
 import { recordJournal } from '../core/schema.js';
+import { ensureTeacherRecord, teacherIdFor } from './schoolReview.js';
 
 const WORLD_VERSION = 1;
 
@@ -102,32 +103,32 @@ export function syncWorld(S) {
     setLink(e, 'school', null);
   }
 
-  // 3b. The teacher: a standalone person per school and stage (a new school
-  // or a move from primary to preparatory brings a new teacher; the old one
-  // stays in the world). Name and temperament are generated for play from a
-  // deterministic hash — disclosed flavor, never a real person, and in S4a
-  // the teacher carries no number effects.
+  // 3b. The teacher: the canonical record is S.education.teacher (schoolReview.js),
+  // one named person per school and stage, who signs the yearly review. The roster
+  // mirrors that record for the cast card; it never generates a second name. A
+  // legacy roster entity is adopted into the record by ensureTeacherRecord, so
+  // the person already in the player's world is the person who reviews him.
   if (S.education?.schoolId && (S.player?.age ?? 99) < 18) {
-    const stage = S.education.stage || 'primary';
-    const tid = `person:teacher:${S.education.schoolId}:${stage}`;
-    if (!world.entities[tid]) {
-      const gender = hash01(tid + ':g') < 0.5 ? 'f' : 'm';
-      const rng = salt => () => hash01(tid + ':' + salt);
-      const first = pickFirstName(S.country, gender, rng('f'));
-      const family = pickFamilyName(S.country, rng('l'));
-      const TEMPERAMENTS = ['strict but fair', 'warm', 'demanding', 'patient'];
-      putEntity(world, tid, {
+    const teacher = ensureTeacherRecord(S);
+    if (teacher) {
+      const tid = teacherIdFor(teacher.schoolId, teacher.stage);
+      const mirror = {
         kind: 'person', standalone: true,
-        name: `${first} ${family}`,
-        gender,
+        name: teacher.name,
+        gender: teacher.gender,
         country: S.country,
-        bornYear: S.year - 25 - Math.floor(hash01(tid + ':a') * 30),
+        bornYear: teacher.bornYear,
         alive: true,
         generated: true,
-        temperament: TEMPERAMENTS[Math.floor(hash01(tid + ':t') * TEMPERAMENTS.length)],
-      });
+        temperament: teacher.temperament,
+        traits: teacher.traits,
+      };
+      /* In place when the entity already exists: the roster entity is the same
+         person across syncs, not a fresh object wearing his name. */
+      if (world.entities[tid]) Object.assign(world.entities[tid], mirror);
+      else putEntity(world, tid, mirror);
+      setLink(world.entities[tid], 'teacher', null);
     }
-    setLink(world.entities[tid], 'teacher', null);
   }
 
   // 4. The bank (canonical row in the BANKS data table)

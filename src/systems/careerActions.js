@@ -39,7 +39,7 @@ import {
   resignCurrentJob
 } from './careerEducationEngine.js';
 import { applyDirectSkilledVisa } from './visaMigrationEngine.js';
-import { rememberDeed } from './soulEngine.js';
+import { rememberDeed, spawnManager } from './soulEngine.js';
 import { sitExamOrLicensingBoard } from './completeLifeSystems.js';
 import { PROFESSIONAL_LICENSES } from '../data/megaCareerEduMedical.js';
 
@@ -90,13 +90,45 @@ export function bossOf(S) {
   const job = S?.career?.job;
   if (!job || !job.bossId) return null;
   const boss = S.people[job.bossId];
-  return boss?.alive ? boss : null; /* a dead manager rates nobody */
+  /* A dead or retired manager rates nobody. Played lives kept getting
+     the annual review from a boss the NPC tick had retired at 70,
+     because the job still pointed at them decades later. */
+  return boss?.alive && boss.career?.title !== 'Retired' && !boss.career?.retiredYear ? boss : null;
+}
+
+/* Boss succession: when the manager on the job record dies, retires, or
+   passes 72 with the yearly tick yet to record it, the employer puts a
+   new manager in. The old boss stays in People as a former manager;
+   the review, warnings and people options read the successor. */
+export function ensureBossSuccession(S) {
+  const job = S?.career?.job;
+  if (!S?.career?.employed || !job || !job.bossId) return null;
+  const old = S.people[job.bossId];
+  /* Managers also move on: nobody manages the same person for thirty
+     years. Twelve years in post and the employer rotates them, which
+     is also what stops one name signing every annual review. */
+  if (job.bossSinceYear == null) job.bossSinceYear = S.year;
+  const rotated = !!(old?.alive && old.career?.title !== 'Retired' && !old.career?.retiredYear && (old.age || 0) < 72 && S.year - job.bossSinceYear >= 12);
+  if (old?.alive && old.career?.title !== 'Retired' && !old.career?.retiredYear && (old.age || 0) < 72 && !rotated) return null;
+  const boss = spawnManager(S, job.employer, job.track, job.monthlyGross || 0);
+  const tenure = S.year - job.bossSinceYear;
+  job.bossId = boss.id;
+  job.bossSinceYear = S.year;
+  if (old?.alive) old.relationLabel = `Former manager at ${job.employer}`;
+  recordJournal(S, !old
+    ? `${boss.fullName} is your manager now at ${job.employer}.`
+    : !old.alive
+      ? `After ${old.fullName}'s death, ${boss.fullName} took over as your manager at ${job.employer}.`
+      : rotated
+        ? `${old.fullName} moved to another team after ${tenure} years as your manager, and ${boss.fullName} is your manager now at ${job.employer}.`
+        : `${old.fullName} retired, and ${boss.fullName} is your manager now at ${job.employer}.`, 'career');
+  return boss;
 }
 
 export function colleaguesOf(S) {
   return (S.relations.colleagueIds || [])
     .map(id => S.people[id])
-    .filter(p => p && p.alive && p.role === 'colleague');
+    .filter(p => p && p.alive && p.role === 'colleague' && p.career?.title !== 'Retired' && !p.career?.retiredYear); /* a retired colleague is not at work any more */
 }
 
 function bossScore(S) {
@@ -1078,6 +1110,7 @@ function queueWarningScene(S) {
 export function tickCareerActionsMonthly(S) {
   if (!S.career.employed || !S.career.job) return;
   ensureExtendedState(S);
+  ensureBossSuccession(S); /* before any warning or review is signed */
   const job = S.career.job;
   if(partTimeJob(job)&&['hard','overtime'].includes(job.workMode))job.workMode='normal';
   const st = ensureJobActionState(S);
@@ -1200,7 +1233,7 @@ export function actionPreviews(S) {
 
 export function buildCareerReviewScene(S,snapshot){
  const{year,bossId,bossName,employer,jobId,perf,band,steppedUp}=snapshot;
- const boss=S.people[bossId];if(!boss?.alive||!S.career.job||S.career.job.employer!==employer||(jobId&&S.career.job.id!==jobId))return null;
+ const boss=S.people[bossId];if(!boss?.alive||boss.career?.title==='Retired'||boss.career?.retiredYear||!S.career.job||S.career.job.employer!==employer||(jobId&&S.career.job.id!==jobId))return null;
   return {
     key: `review_${year}`,
     baseId: 'annual_review',
@@ -1260,7 +1293,7 @@ export function restoreCareerReviewScene(S,saved){return saved?.careerReviewSnap
 
 export function buildCareerWarningScene(S,snapshot){
  const{year,bossId,bossName,employer,jobId,warnings}=snapshot;
- const boss=S.people[bossId],st={warnings};if(!boss?.alive||!S.career.job||S.career.job.employer!==employer||(jobId&&S.career.job.id!==jobId))return null;
+ const boss=S.people[bossId],st={warnings};if(!boss?.alive||boss.career?.title==='Retired'||boss.career?.retiredYear||!S.career.job||S.career.job.employer!==employer||(jobId&&S.career.job.id!==jobId))return null;
   return {
     key: `warning_${st.warnings}_${year}${snapshot.seq?'_'+snapshot.seq:''}`,
     baseId: 'formal_warning',

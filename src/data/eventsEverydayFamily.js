@@ -510,14 +510,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_bad_haircut',
     category: 'life',
-    gates: { minAge: 12, maxAge: 70 },
+    gates: { minAge: 12, maxAge: 70, player: { shavedHead: false } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const fix = cost(S, 45);
       return {
         key: 'ev_life_bad_haircut', category: 'life',
         title: 'The Haircut That Went Wrong',
-        text: `You asked for a trim at a new barber in your city. What you got is uneven on one side and far shorter than you asked for on the other. You stare at the mirror, unsure whether to say something.`,
+        text: `You asked for a trim at a new barber in ${S.city}. What you got is uneven on one side and far shorter than you asked for on the other. You stare at the mirror, unsure whether to say something.`,
         choices: [
           { label: 'Say so, and ask them to fix it', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
@@ -541,13 +541,13 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_new_shoes_blister',
     category: 'life',
-    gates: { minAge: 12, maxAge: 70 },
+    gates: { minAge: 12, maxAge: 70, player: { habitAnyRecentMonths: { habits: ['jog', 'bike', 'hangout'], months: 6 } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
         key: 'ev_life_new_shoes_blister', category: 'life',
         title: 'New Shoes, Raw Heels',
-        text: `Your new shoes looked perfect in the shop. By midday walking around your city they have rubbed both heels raw, and every step stings. You still have hours of walking ahead of you.`,
+        text: `Your new shoes looked perfect in the shop. By midday walking around ${S.city} they have rubbed both heels raw, and every step stings. You still have hours of walking ahead of you.`,
         choices: [
           { label: 'Buy plasters and push through', effect: (st) => {
               walletMove(st, -cost(st, 15), 'Plasters for blistered heels', 'money');
@@ -1243,7 +1243,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_old_song',
     category: 'life',
-    gates: { minAge: 25, maxAge: 80 },
+    gates: { minAge: 25, maxAge: 80, player: { anyOf: [{ lostSomeone: true }, { abroad: true }] } },
     repeatable: true, cooldownYears: 3,
     build: (S, ctx) => {
       const p = live(S, ctx);
@@ -1255,11 +1255,11 @@ export const EVENTS_EVERYDAY_FAMILY = [
           { label: 'Turn it up and let the memory sit', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
-              recordJournal(st, `An old song on the radio took you straight back to a summer from years ago.`, 'life');
+              recordJournalCapped(st, 'old_song', [`An old song on the radio took you straight back to a summer from years ago.`, `Another old song, another summer you had not thought about in a while.`], 'life', 3);
           } },
           { label: 'Change the station, the past is the past', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
-              recordJournal(st, `An old song came on the radio and you changed the station.`, 'life');
+              recordJournalCapped(st, 'old_song_changed', [`An old song came on the radio and you changed the station.`], 'life', 3);
           } },
         ],
       };
@@ -1516,7 +1516,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_first_grey_hair',
     category: 'life',
-    gates: { minAge: 35, maxAge: 70 },
+    gates: { minAge: 35, maxAge: 70, player: { greyHair: false, shavedHead: false } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       return {
@@ -1527,11 +1527,13 @@ export const EVENTS_EVERYDAY_FAMILY = [
           { label: 'Laugh, it was bound to happen', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
+              st.player.appearance.greyHair = true;
               recordJournal(st, `You found your first grey hair in the mirror and laughed about it.`, 'life');
           } },
           { label: 'Stare at it for a while, feeling older', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
+              st.player.appearance.greyHair = true;
               recordJournal(st, `You found your first grey hair and spent a long time staring at it in the mirror.`, 'life');
           } },
         ],

@@ -57,19 +57,28 @@ export function vitalCauseRows(S, key) {
   if (key === 'happiness') {
     for (const c of conds) {
       const hit = Math.round((c.annualHappinessHit || 0) * (c.managed ? 0.35 : 1));
-      if (hit > 0) rows.push({ label: c.label, detail: `Weighs on your mood, about ${hit} a year${c.managed ? ' even managed' : ', unmanaged'}.` });
+      if (hit > 0) rows.push({ label: c.label, detail: `Weighs on your mood, about ${hit} a year${c.managed ? ' even managed' : ', unmanaged'}, down to a floor of 20 for a stable condition — people adapt to what does not change.` });
     }
     const spouse = S.marriage?.spouseId ? S.people?.[S.marriage.spouseId] : null;
     if (spouse?.alive !== false && spouse) {
       const aff = spouse.rel?.affection ?? 50;
-      rows.push({ label: 'Your marriage', detail: aff >= 70 ? `${spouse.firstName} is close to you (${Math.round(aff)}% affection). A daily source of happiness.` : aff >= 40 ? `Things with ${spouse.firstName} are steady (${Math.round(aff)}% affection).` : `The distance between you and ${spouse.firstName} (${Math.round(aff)}% affection) wears on you.` });
+      rows.push({ label: 'Your marriage', detail: aff >= 70 ? `${spouse.firstName} is close to you (${Math.round(aff)}% affection). Time together lifts your mood; the marriage itself adds nothing month by month.` : aff >= 40 ? `Things with ${spouse.firstName} are steady (${Math.round(aff)}% affection).` : `Things with ${spouse.firstName} are distant (${Math.round(aff)}% affection). The distance shows in scenes and choices, not a monthly drain.` });
     }
     if (S.career?.employed && S.career.job?.workMode === 'overtime') {
-      rows.push({ label: 'Your work', detail: 'Overtime pays more but strains your mood and body.' });
+      rows.push({ label: 'Your work', detail: 'Overtime pays more and adds stress and wear each month. It does not drain happiness directly; the strain reaches your mood if it goes on long enough to burn you out.' });
+    }
+    if ((p.age ?? 0) >= 18 && p.vitals.happiness > 70) {
+      rows.push({ label: 'A high stretch', detail: 'Good stretches settle: happiness eases a point or two a month back toward your settle line, which sits above the resting level your work, marriage, children and health set. Fresh joys lift it again; no boost lasts for good.' });
+    }
+    if ((p.age ?? 0) >= 18 && p.vitals.happiness < 62 && (S.money?.cash ?? 0) >= 0) {
+      rows.push({ label: 'Recovery', detail: 'With money not in the red, happiness recovers about 2 a month toward the resting level your work, marriage, children and health set — a close marriage and steady work rest higher than joblessness and poor health. A bad year is not permanent.' });
+    }
+    if ((S.money?.cash ?? 0) < 0) {
+      rows.push({ label: 'Money', detail: 'Being in the red wears on your mood and stress each month, down to a hardship floor, not to nothing. Getting back above zero lets happiness recover toward your resting level.' });
     }
     if (S.housing?.crowdingTier && S.housing.crowdingTier !== 'none') {
       const hit = S.housing.crowdingTier === 'heavy' ? 2 : 1;
-      rows.push({ label: 'Your home', detail: `${S.housing.crowdingHousehold} of you in ${S.housing.crowdingRooms === 1 ? 'one room' : `${S.housing.crowdingRooms} rooms`}, the crowding costs ${hit} happiness and adds ${hit} stress every month (simplified). A bigger place lifts it.` });
+      rows.push({ label: 'Your home', detail: `${S.housing.crowdingHousehold} of you in ${S.housing.crowdingRooms === 1 ? 'one room' : `${S.housing.crowdingRooms} rooms`}, the crowding costs ${hit} happiness and adds ${hit} stress a month down to the hardship floor (simplified). A bigger place lifts it.` });
     }
     for (const j of journalThisYear(S, ['family', 'relationship', 'life', 'milestone'])) rows.push({ label: 'Lately', detail: j.text });
     if (!rows.length) rows.push({ label: 'Right now', detail: 'Nothing big is pulling your mood either way. No illness, no strain, no recent joy or loss.' });
