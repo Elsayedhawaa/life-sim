@@ -259,7 +259,12 @@ import {
   settleDeposit,
   endTenancy,
   ensureTenancyReceivable,
-  tenantArrearsLocal
+  tenantArrearsLocal,
+  migrateBuildingUnits,
+  rentOutUnit,
+  stopUnitLease,
+  moveIntoUnit,
+  listUnitForSale
 } from './systems/propertyLandlord.js';
 /* v676ci - a tenant out of work can take a job at his own shop in that city. */
 import { hireTenantAtShop, letTenantGoFromShop } from './systems/tenantShopHiring.js';
@@ -425,7 +430,7 @@ if (!S) {
      "your life" (default name, ignored choices) and hide the setup screen.
      Until the player starts a life, a reload shows the setup screen again. */
 }
-ensureExtendedState(S);
+ensureExtendedState(S); migrateBuildingUnits(S); /* an old save's building becomes its flats on load */
 
 /* New-life form draft: what the player has picked so far survives any
    re-render (theme toggle, toast) and a page reload, until a life starts. */
@@ -1297,7 +1302,8 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'landlord-end-tenancy') {
-      const prop = (S.housing?.properties || []).find(p => p.id === btn.dataset.id);
+      migrateBuildingUnits(S);
+      const prop = (S.housing?.properties || []).flatMap(x => x.units?.length ? x.units : [x]).find(p => p.id === btn.dataset.id);
       handleActionResult(prop ? endTenancy(S, prop, 'you ended the tenancy') : { ok: false, msg: 'Property not found.' });
       return;
     }
@@ -1306,6 +1312,11 @@ if (typeof document !== 'undefined') {
       handleActionResult(sellOwnedProperty(S, btn.dataset.id));
       return;
     }
+    if (action === 'unit-rent') { handleActionResult(rentOutUnit(S, btn.dataset.id, 'long_term')); return; }
+    if (action === 'unit-holiday') { handleActionResult(rentOutUnit(S, btn.dataset.id, 'short_term')); return; }
+    if (action === 'unit-stop-lease') { handleActionResult(stopUnitLease(S, btn.dataset.id)); return; }
+    if (action === 'unit-move-in') { handleActionResult(moveIntoUnit(S, btn.dataset.id)); return; }
+    if (action === 'unit-sell') { handleActionResult(listUnitForSale(S, btn.dataset.id)); return; }
 
     if (action === 'toggle-tenant-mode') {
       handleActionResult(togglePropertyTenantMode(S, btn.dataset.id));
@@ -1666,7 +1677,9 @@ if (typeof document !== 'undefined') {
     if (action === 'fast-forward-year') {
       const before = snapshotTurn(S);
       const pacingBefore = S.pacing;
-      const res = fastForwardTurns(S, 12);
+      let res;
+      try { res = fastForwardTurns(S, 12); }
+      catch (err) { showToast('Skip ahead hit a problem and stopped. Time did not move.'); renderApp(); return; }
       try { evaluateProgress(S); } catch (_) {}
       uiState.turnResult = buildTurnResult(S, before, 'fastforward', res.stepsRun);
       /* v364 — THE SKIP RECEIPT (GAME DESIGN CALLS, mine, unsourced):
@@ -1690,8 +1703,8 @@ if (typeof document !== 'undefined') {
          from the recorded year delta. */
       const yearlyRun = before.age < 18;
       const span = yearlyRun ? Math.max(0, S.year - before.year) : res.stepsRun;
-      uiState.skipReceipt = (span > 0 || res.stepsRun > 0)
-        ? {
+      uiState.skipReceipt = {
+            stopTitle: res.stopTitle || null,
             unit: yearlyRun ? 'year' : 'month',
             span: yearlyRun ? span : res.stepsRun,
             stop: S.gameOver ? 'gameover'
@@ -1700,9 +1713,11 @@ if (typeof document !== 'undefined') {
                   : 'cap',
             pacingBefore,
             pacingAfter: S.pacing,
-          }
-        : null;
+          };
       if (res.pausedForScene || S.gameOver) uiState.activeTab = 'life';
+      showToast(res.stepsRun > 0
+        ? (res.pausedForScene ? `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}. It stopped at a choice you must make${res.stopTitle ? ': ' + res.stopTitle : ''}.` : `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}.`)
+        : `Skip ahead did not move time. Answer this card first${res.stopTitle ? ': ' + res.stopTitle : ''}.`);
       renderApp();
       /* v364: the story the skip produced used to sit below the fold with
          the page still at the top, so the player saw the HUD and the tab

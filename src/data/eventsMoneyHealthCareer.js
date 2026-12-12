@@ -94,7 +94,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       };
       return {
         key: 'ev_money_rent_rise', category: 'money', title: 'The Renewal Offer',
-        text: `The renewal offer for your home in your city raises monthly rent from ${formatMoney(oldRent, S.country)} to ${formatMoney(requested, S.country)}. There is room to discuss it before the next bill.`,
+        text: `The renewal offer for your home in ${S.city} raises monthly rent from ${formatMoney(oldRent, S.country)} to ${formatMoney(requested, S.country)}. There is room to discuss it before the next bill.`,
         choices: [
           { label: `Accept ${formatMoney(requested, S.country)} per month`, effect: st => applyRent(st, requested, 'You accepted the renewal offer.') },
           { label: 'Push for a smaller increase', effect: st => {
@@ -426,7 +426,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+8));
               if (ctx.child) rememberDeed(st, ctx.child, 'event', `Move ${childName} to a cheaper school`, { affection: (-6) });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-4));
-              recordJournal(st, `You could not pay the fees, so you moved ${childName} to a cheaper school across your city.`, 'money');
+              recordJournal(st, `You could not pay the fees, so you moved ${childName} to a cheaper school across ${st.city}.`, 'money');
             },
           },
         ],
@@ -1289,7 +1289,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_moving_costs',
         category: 'money',
         title: "Moving Day Costs More Than Planned",
-        text: `The movers, the van, the new locks, the cleaning of the old flat. Moving day in your city adds up to ${formatMoney(A, S.country)}, and the van driver wants cash before he unloads a single box.`,
+        text: `The movers, the van, the new locks, the cleaning of the old flat. Moving day in ${S.city} adds up to ${formatMoney(A, S.country)}, and the van driver wants cash before he unloads a single box.`,
         choices: [
           {
             label: "Pay it all and get it done",
@@ -2068,7 +2068,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: { minAge: 20, wealth: ['poor', 'middle'] },
     build: (S) => ({
       key: 'ev_money_rent_deposit_new', category: 'money', title: 'Before You Sign',
-      text: `A rental advert in your city looks affordable until you add the up-front costs. You have not chosen a home or signed anything yet.`,
+      text: `A rental advert in ${S.city} looks affordable until you add the up-front costs. You have not chosen a home or signed anything yet.`,
       choices: [
         { label: 'Work out a move-in budget before booking a viewing', effect: st => {
           st.skills.financialIq = clamp(st.skills.financialIq + 2);
@@ -2662,9 +2662,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
   {
     id: 'ev_health_toothache',
     category: 'health',
-    repeatable: true,
-    cooldownYears: 2,
-    gates: {"minAge": 10},
+    repeatable: false,
+    gates: {"minAge": 18, "afterEvent": "ev_life_toothache", "afterChoices": [1], "afterEventMinTurns": 2},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2678,7 +2677,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_toothache',
         category: 'health',
         title: "A Toothache at Night",
-        text: `The tooth starts aching just as you try to sleep, and by midnight it is throbbing. Nothing helps, not the cold water, not the painkillers, not pressing your cheek.`,
+        text: `The tooth you left to painkillers is back, and worse. It starts aching just as you try to sleep, and by midnight it is throbbing. Nothing helps, not the cold water, not more painkillers, not pressing your cheek.`,
         choices: [
           {
             label: "See the dentist in the morning",
@@ -2864,7 +2863,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 3,
-    gates: {"minAge": 30},
+    gates: {"minAge": 30, "player": {"noCheckupWithinMonths": 12, "anyOf": [{"careAccess": true}, {"minCashUsd2026": 150}]}},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2886,6 +2885,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
               if (st.skills) st.skills.fitness = clamp(st.skills.fitness + (+3));
+              st.medical.lastCheckupPeriod = st.year * 12 + st.month;
               recordJournal(st, `You started walking every day after the check-up. Your blood pressure thanked you.`, 'health');
             },
           },
@@ -2894,6 +2894,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Book the follow-up blood tests', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+3));
+              st.medical.lastCheckupPeriod = st.year * 12 + st.month;
               recordJournal(st, `You paid ${formatMoney(A, S.country)} for the follow-up blood tests. Everything came back normal.`, 'health');
             },
           },
@@ -2902,6 +2903,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+1));
+              st.medical.lastCheckupPeriod = st.year * 12 + st.month;
               recordJournal(st, `You ignored the doctor’s advice about salt and walking. It was easier.`, 'health');
             },
           },
@@ -2963,7 +2965,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 2,
-    gates: {"minAge": 10},
+    gates: {"minAge": 10, "months": [5, 6, 7, 8, 9], "monthsSouth": [11, 12, 1, 2, 3]},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3011,7 +3013,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_sprained_ankle',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 12},
+    gates: {"minAge": 12, "player": {"anyOf": [{"habitAnyRecentMonths": {"habits": ["jog", "gym", "bike"], "months": 6}}, {"maxHealth": 55}]}},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3060,7 +3062,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 2,
-    gates: {"minAge": 16},
+    gates: {"minAge": 16, "player": {"anyOf": [{"conditionIn": ["migraine"]}, {"minStress": 50}]}},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3090,6 +3092,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -A, 'Take migraine medicine', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (-1));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
+              if (!(st.medical.conditions || []).some((c) => c && c.id === 'migraine')) {
+                st.medical.conditions = st.medical.conditions || [];
+                st.medical.conditions.push({ id: 'migraine', label: 'Chronic Migraine', severity: 'mild', chronic: false, sinceYear: st.year, managed: true, treatmentStatus: 'treated', ageAtDiagnosis: st.player.age, annualHealthHit: 1, annualHappinessHit: 5, deathRiskPerYear: 0 });
+              }
               recordJournal(st, `You took migraine medicine, ${formatMoney(A, S.country)}, and the pain eased within the hour.`, 'health');
             },
           },
@@ -3264,7 +3270,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_skin_rash',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 10},
+    gates: {"minAge": 10, "player": {"anyOf": [{"conditionIn": ["eczema", "psoriasis"]}, {"habitRecentMonths": {"skincare": 3}}, {"monthsIn": [6, 7, 8]}]}},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3335,6 +3341,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.looks = clamp(st.player.vitals.looks + (+1));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+2));
+              st.player.appearance.shavedHead = true;
               recordJournal(st, `You shaved your thinning hair off and owned the look. It suited you.`, 'health');
             },
           },
@@ -3559,7 +3566,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_broken_arm',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 10, "maxAge": 60},
+    gates: {"minAge": 10, "player": {"anyOf": [{"habitAnyRecentMonths": {"habits": ["bike", "jog", "gym"], "months": 6}}, {"maxHealth": 55}, {"minAge": 65}]}},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -3580,6 +3587,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-5));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
+              st.medical.lastFractureYear = st.year;
               recordJournal(st, `You broke your arm and wore the cast for six weeks, doing as the doctor said.`, 'health');
             },
           },
@@ -3588,6 +3596,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Pay for a private clinic to set it faster', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (-3));
+              st.medical.lastFractureYear = st.year;
               recordJournal(st, `You paid ${formatMoney(A, S.country)} at a private clinic to have the arm set properly and quickly.`, 'health');
             },
           },
@@ -3597,6 +3606,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (-8));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (-3));
+              st.medical.lastFractureYear = st.year;
               recordJournal(st, `You tried to work through the broken arm. The cast made everything twice as hard.`, 'health');
             },
           },
@@ -4111,7 +4121,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'health',
     repeatable: true,
     cooldownYears: 3,
-    gates: {"minAge": 12},
+    gates: {"minAge": 18, "player": {"anyOf": [{"insured": true}, {"minCashUsd2026": 200}]}},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4133,6 +4143,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Get the fillings now', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+3));
+              st.medical.lastDentalPeriod = st.year * 12 + st.month; st.medical.untreatedCavities = false;
               recordJournal(st, `You paid ${formatMoney(A, S.country)} for the fillings at the dental check. Small now, not expensive later.`, 'health');
             },
           },
@@ -4141,6 +4152,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -B, 'Get one filling, leave the other', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+1));
+              st.medical.lastDentalPeriod = st.year * 12 + st.month; st.medical.untreatedCavities = true;
               recordJournal(st, `You paid ${formatMoney(B, S.country)} for one filling and left the other for later.`, 'health');
             },
           },
@@ -4149,6 +4161,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
+              st.medical.lastDentalPeriod = st.year * 12 + st.month; st.medical.untreatedCavities = true;
               recordJournal(st, `You left both cavities. They did not get better on their own.`, 'health');
             },
           },
@@ -4458,7 +4471,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_hearing_test',
     category: 'health',
     repeatable: false,
-    gates: {"minAge": 45},
+    gates: {"minAge": 45, "player": {"conditionNotIn": ["hearing_loss"], "anyOf": [{"minAge": 60}, {"habitMin": {"club": 6}}]}},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -4481,6 +4494,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -A, 'Get a hearing aid', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+3));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+3));
+              if (!(st.medical.conditions || []).some((c) => c && c.id === 'hearing_loss')) {
+                st.medical.conditions = st.medical.conditions || [];
+                st.medical.conditions.push({ id: 'hearing_loss', label: 'Hearing Loss', severity: 'mild', chronic: true, sinceYear: st.year, managed: true, treatmentStatus: 'treated', ageAtDiagnosis: st.player.age, annualHealthHit: 0, annualHappinessHit: 2, deathRiskPerYear: 0 });
+              }
               recordJournal(st, `You got a hearing aid for ${formatMoney(A, S.country)}. Conversations came back.`, 'health');
             },
           },
@@ -4489,6 +4506,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -B, 'Get a cheaper aid', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+1));
+              if (!(st.medical.conditions || []).some((c) => c && c.id === 'hearing_loss')) {
+                st.medical.conditions = st.medical.conditions || [];
+                st.medical.conditions.push({ id: 'hearing_loss', label: 'Hearing Loss', severity: 'mild', chronic: true, sinceYear: st.year, managed: true, treatmentStatus: 'treated', ageAtDiagnosis: st.player.age, annualHealthHit: 0, annualHappinessHit: 2, deathRiskPerYear: 0 });
+              }
               recordJournal(st, `You bought a cheaper hearing aid for ${formatMoney(B, S.country)}. It helps, when it works.`, 'health');
             },
           },
@@ -4498,6 +4519,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (-2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
+              if (!(st.medical.conditions || []).some((c) => c && c.id === 'hearing_loss')) {
+                st.medical.conditions = st.medical.conditions || [];
+                st.medical.conditions.push({ id: 'hearing_loss', label: 'Hearing Loss', severity: 'mild', chronic: true, sinceYear: st.year, managed: false, treatmentStatus: 'untreated', ageAtDiagnosis: st.player.age, annualHealthHit: 0, annualHappinessHit: 2, deathRiskPerYear: 0 });
+              }
               recordJournal(st, `You started pretending you had heard, nodding along to conversations you missed.`, 'health');
             },
           },

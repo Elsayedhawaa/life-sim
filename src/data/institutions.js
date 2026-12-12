@@ -2680,6 +2680,11 @@ export const BANKS = {
   ]
 };
 
+/* Playtest 12 Dec 2026: several countries listed only elite universities
+   (lowest admission index 75-85), so a score of 77 opened no major
+   anywhere in Brazil, Singapore, Japan or Britain. Each such country
+   now also lists one ordinary real university with a modelled
+   admission index in the low 60s; fees are estimates, as feeBasis says. */
 export const UNIVERSITIES = {
   "egy": [
     {
@@ -2883,6 +2888,17 @@ export const UNIVERSITIES = {
   ],
   "sau": [
     {
+      "id": "sau_kku",
+      "name": "King Khalid University",
+      "country": "sau",
+      "sector": "public",
+      "annualTuition2026": 0,
+      "cutoff": 62,
+      "prestige": 5,
+      "founded": 1998,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
       "id": "sau_ksu",
       "name": "King Saud University",
       "country": "sau",
@@ -2930,6 +2946,17 @@ export const UNIVERSITIES = {
   ],
   "uae": [
     {
+      "id": "uae_sharjah",
+      "name": "University of Sharjah",
+      "country": "uae",
+      "sector": "private",
+      "annualTuition2026": 45000,
+      "cutoff": 63,
+      "prestige": 5,
+      "founded": 1997,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
       "id": "uae_uaeu",
       "name": "UAE University",
       "country": "uae",
@@ -2976,6 +3003,17 @@ export const UNIVERSITIES = {
     }
   ],
   "gbr": [
+    {
+      "id": "gbr_hull",
+      "name": "University of Hull",
+      "country": "gbr",
+      "sector": "public",
+      "annualTuition2026": 9535,
+      "cutoff": 60,
+      "prestige": 5,
+      "founded": 1927,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
     {
       "id": "gbr_ucl",
       "name": "UCL",
@@ -3256,6 +3294,17 @@ export const UNIVERSITIES = {
   ],
   "deu": [
     {
+      "id": "deu_bochum",
+      "name": "Ruhr University Bochum",
+      "country": "deu",
+      "sector": "public",
+      "annualTuition2026": 700,
+      "cutoff": 62,
+      "prestige": 6,
+      "founded": 1962,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
       "id": "deu_tum",
       "name": "TU Munich",
       "country": "deu",
@@ -3334,6 +3383,17 @@ export const UNIVERSITIES = {
     }
   ],
   "can": [
+    {
+      "id": "can_manitoba",
+      "name": "University of Manitoba",
+      "country": "can",
+      "sector": "public",
+      "annualTuition2026": 7000,
+      "cutoff": 62,
+      "prestige": 6,
+      "founded": 1877,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
     {
       "id": "can_mcgill",
       "name": "McGill University",
@@ -3414,6 +3474,17 @@ export const UNIVERSITIES = {
   ],
   "aus": [
     {
+      "id": "aus_wollongong",
+      "name": "University of Wollongong",
+      "country": "aus",
+      "sector": "public",
+      "annualTuition2026": 12000,
+      "cutoff": 63,
+      "prestige": 6,
+      "founded": 1951,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
       "id": "aus_unsw",
       "name": "UNSW",
       "country": "aus",
@@ -3471,6 +3542,17 @@ export const UNIVERSITIES = {
   ],
   "nld": [
     {
+      "id": "nld_twente",
+      "name": "University of Twente",
+      "country": "nld",
+      "sector": "public",
+      "annualTuition2026": 2600,
+      "cutoff": 63,
+      "prestige": 6,
+      "founded": 1961,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
       "id": "nld_leiden",
       "name": "Leiden University",
       "country": "nld",
@@ -3516,6 +3598,17 @@ export const UNIVERSITIES = {
     }
   ],
   "fra": [
+    {
+      "id": "fra_nantes",
+      "name": "University of Nantes",
+      "country": "fra",
+      "sector": "public",
+      "annualTuition2026": 200,
+      "cutoff": 60,
+      "prestige": 5,
+      "founded": 1961,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
     {
       "id": "fra_sorbonne",
       "name": "Sorbonne Université",
@@ -3597,6 +3690,17 @@ export const UNIVERSITIES = {
   ],
   "jpn": [
     {
+      "id": "jpn_chiba",
+      "name": "Chiba University",
+      "country": "jpn",
+      "sector": "public",
+      "annualTuition2026": 535800,
+      "cutoff": 65,
+      "prestige": 6,
+      "founded": 1949,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
       "id": "jpn_tokyo",
       "name": "University of Tokyo",
       "country": "jpn",
@@ -3642,6 +3746,17 @@ export const UNIVERSITIES = {
     }
   ],
   "ita": [
+    {
+      "id": "ita_catania",
+      "name": "University of Catania",
+      "country": "ita",
+      "sector": "public",
+      "annualTuition2026": 2000,
+      "cutoff": 60,
+      "prestige": 5,
+      "founded": 1434,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
     {
       "id": "ita_sapienza",
       "name": "Sapienza University",
@@ -3700,6 +3815,17 @@ export const UNIVERSITIES = {
   ],
   "sgp": [
     {
+      "id": "sgp_suss",
+      "name": "Singapore University of Social Sciences",
+      "country": "sgp",
+      "sector": "public",
+      "annualTuition2026": 8000,
+      "cutoff": 65,
+      "prestige": 5,
+      "founded": 2005,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
       "id": "sgp_nus",
       "name": "NUS",
       "country": "sgp",
@@ -3737,6 +3863,17 @@ export const UNIVERSITIES = {
     }
   ],
   "bra": [
+    {
+      "id": "bra_ufc",
+      "name": "Federal University of Ceará",
+      "country": "bra",
+      "sector": "public",
+      "annualTuition2026": 0,
+      "cutoff": 62,
+      "prestige": 6,
+      "founded": 1954,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
     {
       "id": "bra_usp",
       "name": "USP",
@@ -3808,6 +3945,17 @@ export const UNIVERSITIES = {
   ],
   "che": [
     {
+      "id": "che_fribourg",
+      "name": "University of Fribourg",
+      "country": "che",
+      "sector": "public",
+      "annualTuition2026": 1700,
+      "cutoff": 63,
+      "prestige": 6,
+      "founded": 1889,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
+    {
       "id": "che_eth",
       "name": "ETH Zurich",
       "country": "che",
@@ -3875,6 +4023,17 @@ export const UNIVERSITIES = {
     }
   ],
   "swe": [
+    {
+      "id": "swe_umea",
+      "name": "Umeå University",
+      "country": "swe",
+      "sector": "public",
+      "annualTuition2026": 0,
+      "cutoff": 64,
+      "prestige": 6,
+      "founded": 1965,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
     {
       "id": "swe_uppsala",
       "name": "Uppsala University",
@@ -3955,6 +4114,17 @@ export const UNIVERSITIES = {
     }
   ],
   "tur": [
+    {
+      "id": "tur_ataturk",
+      "name": "Atatürk University",
+      "country": "tur",
+      "sector": "public",
+      "annualTuition2026": 5000,
+      "cutoff": 60,
+      "prestige": 5,
+      "founded": 1957,
+      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+    },
     {
       "id": "tur_istanbul",
       "name": "Istanbul University",
