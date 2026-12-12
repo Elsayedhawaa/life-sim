@@ -3,7 +3,7 @@
    Skip ahead labels/runs. */
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState, wealthClassOf } from '../src/core/schema.js';
-import { ensureBuildingUnits, migrateBuildingUnits, rentOutUnit, stopUnitLease,
+import { ensureBuildingUnits, migrateBuildingUnits, rentOutUnit, acceptShopOffer, stopUnitLease,
   moveIntoUnit, listUnitForSale } from '../src/systems/propertyLandlord.js';
 import { sellOwnedProperty } from '../src/systems/completeLifeSystems.js';
 import { askParentsHousehold, familyTrustRecord, tickFamilyFortuneMonthly } from '../src/systems/familyFortune.js';
@@ -35,8 +35,15 @@ function cairo(spec) {
   const u = ensureBuildingUnits(S, b);
   const flats = u.filter(x => x.kind !== 'shop'), shops = u.filter(x => x.kind === 'shop');
   ok(rentOutUnit(S, flats[0].id).ok, 'rent one flat');
+  /* batch14 gate B: the old pin expected one click to sign the shop
+     lease. That contradicts the shop ruling as built in batch11: the
+     owner rents the empty shop, the tenant chooses the business and
+     offers, and the owner accepts, asks for more, or says no. */
   const rs = rentOutUnit(S, shops[0].id);
-  ok(rs.ok && /tenant will open a/.test(rs.msg), 'rent shop shell, tenant chooses: ' + rs.msg);
+  ok(rs.ok && /wants to open a/.test(rs.msg) && /their business, their choice/.test(rs.msg)
+    && /Nothing is signed yet/.test(rs.msg), 'rent shop shell, tenant chooses and offers: ' + rs.msg);
+  const signed = acceptShopOffer(S, shops[0].id);
+  ok(signed.ok && /They will open a/.test(signed.msg), 'owner accepts the shop offer: ' + signed.msg);
   ok(listUnitForSale(S, flats[1].id).ok, 'list one flat');
   ok(listUnitForSale(S, shops[1].id).ok, 'list one shop');
   const whole = sellOwnedProperty(S, b.id);
@@ -51,7 +58,8 @@ function cairo(spec) {
   ok(moveIntoUnit(S, flats[2].id).ok && S.housing.currentHomeUnitId === flats[2].id, 'move into one flat');
   ok(b.units.find(x => x.id === flats[0].id).rentedOut, 'other flat stays rented');
   ok(stopUnitLease(S, shops[0].id).ok, 'stop shop lease');
-  ok(rentOutUnit(S, shops[0].id).ok, 're-rent shop shell to a new business');
+  ok(rentOutUnit(S, shops[0].id).ok, 're-rent shop shell: a new business offers');
+  ok(acceptShopOffer(S, shops[0].id).ok, 'owner accepts, shop re-let to the new business');
 }
 /* whole-building listing blocks unit rent/move/sell */
 {

@@ -3,7 +3,7 @@
    simple English in the building spec. */
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState, wealthClassOf, WEALTH_CLASSES } from '../src/core/schema.js';
-import { ensureBuildingUnits, migrateBuildingUnits, rentOutUnit, stopUnitLease,
+import { ensureBuildingUnits, migrateBuildingUnits, rentOutUnit, acceptShopOffer, stopUnitLease,
   moveIntoUnit, listUnitForSale, completeUnitSale, buildingMonthlyIncomeLocal } from '../src/systems/propertyLandlord.js';
 import { askParentsHousehold, familyTrustRecord, tickMiddleTrust } from '../src/systems/familyFortune.js';
 import { fastForwardTurns } from '../src/core/gameLoop.js';
@@ -53,8 +53,15 @@ function cairoLife() {
   ok(r1.ok, 'rent one flat: ' + r1.msg);
   const r2 = rentOutUnit(S, flats[1].id, 'short_term');
   ok(r2.ok, 'holiday-let another flat: ' + r2.msg);
+  /* batch14 gate B: the old pin expected one click to sign the shop
+     lease. That contradicts the shop ruling as built in batch11: the
+     owner rents the empty shop, the tenant chooses the business and
+     offers, and the owner accepts, asks for more, or says no. */
   const rs = rentOutUnit(S, shops[0].id, 'long_term');
-  ok(rs.ok && /tenant will open a/.test(rs.msg), 'rent a shop, tenant chooses business: ' + rs.msg);
+  ok(rs.ok && /wants to open a/.test(rs.msg) && /their business, their choice/.test(rs.msg)
+    && /Nothing is signed yet/.test(rs.msg), 'rent a shop, tenant chooses business and offers: ' + rs.msg);
+  const signed = acceptShopOffer(S, shops[0].id);
+  ok(signed.ok && /They will open a/.test(signed.msg), 'owner accepts the shop offer: ' + signed.msg);
   const shop = building.units.find(u => u.id === shops[0].id);
   ok(!!shop.landlord?.tenant?.trade, `tenant record carries the chosen trade (${shop.landlord.tenant.tradeLabel})`);
   ok(shop.landlord.deposit.held && shop.landlord.deposit.amountLocal > 0, 'shop deposit held');
