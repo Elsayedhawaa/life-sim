@@ -58,3 +58,35 @@ export function roomBelongsToHome(room, shape, totalRooms, furnishedRooms = {}) 
   if (bedrooms < 3 && room.no === '109') return false;
   return true;
 }
+
+/* The rooms a flat itself has, from its own bedrooms, bathrooms and area.
+   One list drives the plan drawing, the furnish controls and the furnished
+   counter, so they can never disagree: an 80 m² two-bedroom flat is a living
+   room, a kitchen, two bedrooms and a bathroom, with no study, guest toilet,
+   hallway or second reception room drawn in. A study only appears when the
+   flat is big enough to hold one on top of its bedrooms; a third bedroom is
+   a bedroom, whatever the area. A room already furnished stays listed, so
+   nothing paid for disappears. */
+export function flatPlanRooms(flat, furnishedRooms = {}) {
+  const bedrooms = Math.max(1, Math.round(Number(flat?.bedrooms) || 1));
+  const bathrooms = Math.max(1, Math.round(Number(flat?.bathrooms) || 1));
+  const area = Number(flat?.areaM2) || 0;
+  const rooms = [
+    { no: '104', key: 'living', name: 'Living room' },
+    { no: '105', key: 'kitchen', name: 'Kitchen' },
+    { no: '106', key: 'bedroom', name: 'Main bedroom' },
+    { no: '107', key: 'bathroom', name: 'Bathroom' }
+  ];
+  let next = 110;
+  for (let i = 2; i <= bedrooms; i++) {
+    rooms.push(i === 2 ? { no: '108', key: 'kids', name: 'Bedroom 2' }
+      : i === 3 ? { no: '109', key: 'office', name: 'Bedroom 3' }
+      : { no: String(next++), key: 'kids', name: `Bedroom ${i}` });
+  }
+  for (let i = 2; i <= bathrooms; i++) rooms.push({ no: String(next++), key: 'bathroom', name: `Bathroom ${i}` });
+  if (bedrooms <= 2 && area >= 140) rooms.push({ no: '109', key: 'office', name: 'Study' });
+  else if (furnishedRooms['109'] || furnishedRooms.office) {
+    if (!rooms.some(r => r.no === '109')) rooms.push({ no: '109', key: 'office', name: 'Study' });
+  }
+  return rooms;
+}

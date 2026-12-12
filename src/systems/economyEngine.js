@@ -828,7 +828,12 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
   /* Solar rooftop savings — v2.9: resolve through resolveCurrentHome so a
      rented home is found too (was: owned-properties lookup, silent miss). */
   const curProp = resolveCurrentHome(S);
-  if (curProp && Array.isArray(curProp.upgrades) && curProp.upgrades.includes('solar')) {
+  /* Rooftop solar belongs to the building, so living in one flat of it
+     still saves the same money as living in the whole building did. */
+  const solarHome = curProp && Array.isArray(curProp.upgrades) && curProp.upgrades.includes('solar') ? curProp
+    : (S.housing.properties || []).find(pr => pr && (pr.units || []).some(u => u && u.id === curProp?.id)
+        && Array.isArray(pr.upgrades) && pr.upgrades.includes('solar'));
+  if (solarHome) {
     const solarSave = eraLocalCost(getCountry(S.country).monthlyBasket2026.utilities * 0.4, S.country, S.year);
     summary.income += solarSave;
     if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Solar panels, money saved on electricity', amount: solarSave });
@@ -2666,6 +2671,17 @@ export function takeStaffLoan(S, amount, years = 3, staffRate) {
 export function resolveCurrentHome(S) {
   if (!S || !S.housing || !S.housing.currentHomeId) return null;
   const owned = (S.housing.properties || []).find(pr => pr.id === S.housing.currentHomeId);
+  /* Living in a flat inside a building you own: the home is the FLAT, with
+     its own area, bedrooms, bathrooms, condition, finishing and furnished
+     rooms, not the whole building. Only while that unit is still owned,
+     occupied by the player, not a shop, and in his country. A stale unit
+     id (sold flat, demolished building, moved out) falls through to the
+     building behaviour below and never crashes. */
+  if (owned && S.housing.mode === 'owned' && S.housing.currentHomeUnitId && Array.isArray(owned.units)) {
+    const unit = owned.units.find(u => u && u.id === S.housing.currentHomeUnitId);
+    if (unit && unit.kind !== 'shop' && unit.ownerOccupied
+        && (unit.country || owned.country || S.country) === S.country) return unit;
+  }
   if (owned) return owned;
   const item = getHousingFor(S.country, S.year).find(h => h.id === S.housing.currentHomeId);
   if (item) {
