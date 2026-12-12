@@ -306,6 +306,9 @@ export function createNewLifeState(opts = {}) {
       privateTutoring: false,
       academicSkill: 55,
       highSchoolScore: null,
+      teacher: null,       // current named teacher for this school+stage (schoolReview.js)
+      teacherHistory: [],  // teachers left behind: school move, stage change, graduation
+      schoolReviews: [],   // one yearly review per school year, in order, never recomputed
       university: null,     // { id, name, country, majorId, majorLabel, yearInProgram, totalYears, annualTuition, scholarshipPct }
       degrees: [],          // ['cs', 'medicine', ...]
       degreeRecords: [],    // { majorId, majorLabel, university, country, year, month } at graduation
@@ -1718,8 +1721,15 @@ export function newCoupleRecord(S, playerId, spouseId, opts = {}) {
       shabkaGrams: opts.shabkaGrams || 0,
       qaimaSigned: !!opts.qaimaSigned,
       qaimaValueLocal: opts.qaimaValueLocal || 0,
-      engagementTier: opts.engagementTier || null
+      engagementTier: opts.engagementTier || null,
+      /* What the player actually paid at the engagement, split so a called-off
+         wedding can return the gold/ring from the record and never invent a
+         refund for the screening already done. Absent on old saves = unknown. */
+      engagementGoldPaidLocal: opts.engagementGoldPaidLocal || 0,
+      engagementMedicalPaidLocal: opts.engagementMedicalPaidLocal || 0,
+      engagementGoldReturnedLocal: opts.engagementGoldReturnedLocal || 0
     },
+    engagementStartedAt: opts.engagementStartedAt || null,
     children: [],
     timeline: [],
     polygamy: { allowed: false, existingSpouseLearned: false, reaction: null }
@@ -1786,6 +1796,9 @@ export function syncCoupleToLegacy(S, couple) {
       qaimaSigned: !!couple.money.qaimaSigned,
       qaimaValueLocal: couple.money.qaimaValueLocal || 0,
       prenupSigned: !!couple.money.prenupSigned,
+      engagementGoldPaidLocal: couple.money.engagementGoldPaidLocal || 0,
+      engagementMedicalPaidLocal: couple.money.engagementMedicalPaidLocal || 0,
+      engagementStartedAt: couple.engagementStartedAt || prev.engagementStartedAt || null,
       medicalCleared: prev.medicalCleared !== false,
       permitCleared: prev.permitCleared !== false,
       venueId: prev.venueId || null,
@@ -1963,7 +1976,10 @@ export function migrateMarriageToCouples(S) {
       engagementTier: eng.tier || null,
       qaimaSigned: !!eng.qaimaSigned,
       qaimaValueLocal: eng.qaimaValueLocal || 0,
-      prenupSigned: !!eng.prenupSigned
+      prenupSigned: !!eng.prenupSigned,
+      engagementGoldPaidLocal: eng.engagementGoldPaidLocal || 0,
+      engagementMedicalPaidLocal: eng.engagementMedicalPaidLocal || 0,
+      engagementStartedAt: eng.engagementStartedAt || null
     });
     S.marriage.couples.push(couple);
     bySpouse.set(eng.partnerId, couple);

@@ -170,7 +170,7 @@ import { countryInSentence, generateContextualLine, visitTripCostLocal, giftable
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, syncEmployerBenefits, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
-import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal } from '../systems/marriageFamilyEngine.js';
+import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor } from '../systems/visaMigrationEngine.js';
 import { medicalPeriodLabel, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows } from '../systems/healthDirectorEngine.js';
@@ -184,6 +184,7 @@ import { halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, childcar
 import { vitalCauseRows, rentCauseRows, salaryCauseRows, relationshipCauseRows } from '../systems/causeChains.js';
 import { storyLines } from '../systems/lifeStory.js';
 import { castMembers } from '../systems/worldRoster.js';
+import { ensureTeacherRecord, latestSchoolReview } from '../systems/schoolReview.js';
 import { migrateBusinesses, evaluateBusinessLaunch, computeWorkload, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, eligibleFronters } from '../systems/businessEngine.js';
 /* v2.14 — management capacity (W1), manager (W2), per-industry decisions
    (W3), buying + branches (W4), exits + cash (W5). The hard cap is gone:
@@ -2311,10 +2312,11 @@ function renderMarriageSubtabHtml(S) {
         </div>
       ` : ''}
 
-      ${Object.values(S.people).filter(p=>p?.alive&&p.role==='ex_partner'&&p.courtship).map(p=>`<details class="card"><summary>${esc(p.fullName)} · Former partner${p.maritalStatus==='married'?' · Married':''}</summary><p class="muted">${p.courtship.endedReason==='stopped_waiting'?'Ended after months without time together.':'You chose to end the courtship.'}${p.courtship.deferrals?' Plans put off '+p.courtship.deferrals+' times.':''}</p>${!partner&&!spouses.length&&!S.marriage.engagement?`<button class="btn btn-sm" data-action="courtship-reconnect" data-id="${p.id}">Ask to Meet Again</button>`:''}</details>`).join('')}
+      ${Object.values(S.people).filter(p=>p?.alive&&p.role==='ex_partner'&&p.courtship).map(p=>`<details class="card"><summary>${esc(p.fullName)} · Former partner${p.maritalStatus==='married'?' · Married':''}</summary><p class="muted">${p.courtship.endedReason==='stopped_waiting'?'Ended after months without time together.':String(p.courtship.endedReason||'').startsWith('consent_withdrawn')?'The wedding was called off before it happened.':'You chose to end the courtship.'}${p.courtship.deferrals?' Plans put off '+p.courtship.deferrals+' times.':''}</p>${!partner&&!spouses.length&&!S.marriage.engagement?`<button class="btn btn-sm" data-action="courtship-reconnect" data-id="${p.id}">Ask to Meet Again</button>`:''}</details>`).join('')}
       ${S.marriage.engagement ? `
         <div style="background:var(--bg-accent-warm);border:1px solid var(--brand-gold);padding:12px;border-radius:8px;margin-top:8px">
           <strong>Engaged to ${esc(S.people[S.marriage.engagement.partnerId]?.fullName || '')}</strong>
+          ${(() => { const consent = engagementConsentStanding(S); return consent?.strained && !consent.collapsed ? `<div class="muted" style="margin:4px 0">This engagement is under strain: ${esc(consent.strongest.line)}. Left as it is, consent will not survive to the wedding.</div>` : ''; })()}
           <div class="muted" style="margin:4px 0 10px">
             ${weddingNeedsHome
               ? (cheapestHome
@@ -2869,8 +2871,9 @@ export function renderCredentialsWallHtml(S) {
    thing twice. It also owns the academic skill and the exam score outright:
    the Education card below used to print both in its progress line, and that
    line now carries the school, the effort and the languages only. Nothing
-   here is estimated: no grade the game does not track, no attendance, no
-   term dates. */
+   here is estimated: no grade the game does not track and no term dates.
+   Attendance and behaviour live on the yearly review under the file, written
+   by the named teacher from the year's record (schoolReview.js). */
 export function renderSchoolFileHtml(S) {
   const edu = S?.education;
   if (!edu) return '';
@@ -2933,6 +2936,36 @@ export function renderSchoolFileHtml(S) {
               </div>
     </div>
   `;
+}
+
+/* THE TEACHER AND THE REVIEW, on the Education tab directly under the school
+   file: the file says where he is enrolled, this card says who teaches him and
+   what that teacher last wrote. Every word is read off the record
+   (education.teacher / education.schoolReviews); no review is composed at
+   render time, and after graduation the card keeps the past reviews without
+   claiming a current teacher. */
+export function renderSchoolReviewHtml(S) {
+  const edu = S?.education;
+  if (!edu) return '';
+  const teacher = ensureTeacherRecord(S);
+  const reviews = Array.isArray(edu.schoolReviews) ? edu.schoolReviews : [];
+  const latest = latestSchoolReview(S);
+  if (!teacher && !reviews.length) return '';
+  const stageLabel = ({ primary: 'Primary school', middle: 'Middle school', high: 'Secondary school' })[teacher?.stage] || '';
+  const reviewLine = r => `${r.year} · ${r.teacherName} at ${r.schoolName || 'school'} · ${r.grade}/100 · attendance ${r.attendancePct}% · behaviour ${r.behaviourLabel}`;
+  return `
+    <div class="card">
+      <div class="section-head">
+        <h3>${icon('graduation', 18)} ${teacher ? 'Your teacher' : 'School reviews'}</h3>
+        ${teacher ? `<span class="muted">${esc(stageLabel)}</span>` : `<span class="muted">${reviews.length} on file</span>`}
+      </div>
+      ${teacher ? `<p style="margin:0 0 6px"><strong>${esc(teacher.name)}</strong> · ${esc(teacher.temperament)}${teacher.schoolName ? ` · ${esc(teacher.schoolName)}` : ''}${teacher.sinceYear ? ` · your teacher since ${teacher.sinceYear}` : ''}</p>` : ''}
+      ${latest ? `
+      <p class="muted" style="margin:0 0 4px">Latest review · ${esc(reviewLine(latest))}</p>
+      <p style="margin:0">${esc(latest.comment)}</p>
+      ${reviews.length > 1 ? `<details class="ui-mt-2"><summary>Past reviews (${reviews.length - 1})</summary>${reviews.slice(0, -1).reverse().map(r => `<p class="muted" style="margin:6px 0 0">${esc(reviewLine(r))}<br>${esc(r.comment)}</p>`).join('')}</details>` : ''}`
+      : `<p class="muted" style="margin:0">No review yet. ${esc(teacher.name)} writes the first one at the end of this school year, from your marks, attendance and behaviour on record.</p>`}
+    </div>`;
 }
 
 export function renderEducationTabHtml(S, uiState = {}) {
@@ -3145,6 +3178,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
     ${schoolYearNote}
     ${renderCredentialsWallHtml(S)}
     ${renderSchoolFileHtml(S)}
+    ${renderSchoolReviewHtml(S)}
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('graduation', 18)} ${esc(S.postgrad?.active ? 'Postgraduate student' : (edu.stage === 'completed' && edu.degrees.length ? 'Studies finished' : ({graduated_high:'Ready for university',high:'Secondary school',middle:'Middle school',primary:'Primary school',infancy:'Early years',completed:'Studies finished',university:'At university'})[edu.stage]||edu.stage))}</h2>

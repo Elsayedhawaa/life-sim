@@ -1532,6 +1532,17 @@ export function deathSentence(person, roleLabel) {
   return cause ? `${who} died${at}${cause}.` : `${who} died${at}. The cause is not known.`;
 }
 
+/* How hard a death lands, from the record: core family (parent, spouse,
+   partner, child) 14-26 by affection — even an estranged parent is a real
+   loss; kin and friends 4-14; everyone else on the record 1-6, so an
+   acquaintance's death is sad news, not a bereavement. */
+export function griefHitFor(person) {
+  const aff = Math.max(0, Math.min(100, Number(person?.rel?.affection ?? 50) || 0));
+  if (['father', 'mother', 'spouse', 'partner', 'child'].includes(person?.role)) return Math.round(14 + aff * 0.12);
+  if (['sibling', 'grandchild', 'friend', 'in-law', 'uncle', 'aunt', 'cousin'].includes(person?.role)) return Math.round(4 + aff * 0.10);
+  return Math.round(1 + aff * 0.05);
+}
+
 export function handleNpcDeath(S, person) {
   if (!person || !person.alive) return;
   inheritNpcCompanies(S,person);
@@ -1541,8 +1552,15 @@ export function handleNpcDeath(S, person) {
   person.deathCause = npcDeathCause(S, person);
 
   const abroad = person.residenceCountry !== S.country;
-  S.player.vitals.happiness = clamp(S.player.vitals.happiness - (person.role === 'father' || person.role === 'mother' || person.role === 'spouse' || person.role === 'child' ? 24 : 12));
-  S.player.vitals.stress = clamp(S.player.vitals.stress + 16);
+  /* Grief follows the bond, not the roster. Before this every death on the
+     record cost the same flat -12 (parent/spouse/child -24) and +16 stress:
+     a distant colleague, a landlord and a close friend landed identically,
+     and in old age, when deaths cluster in the yearly tick, a handful of
+     acquaintances could take happiness to 0 in one month. Now the hit is
+     scaled by role and by the affection on the record. */
+  const grief = griefHitFor(person);
+  S.player.vitals.happiness = clamp(S.player.vitals.happiness - grief);
+  S.player.vitals.stress = clamp(S.player.vitals.stress + Math.round(grief * 2 / 3));
 
   if (person.role === 'spouse') {
     // ONE widowhood writer (D5): close the couple record; the legacy lists

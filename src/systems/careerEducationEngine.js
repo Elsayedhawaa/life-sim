@@ -46,6 +46,7 @@ import {
 } from '../data/megaCareerEduMedical.js';
 import { emitFact, spawnUniversityPeer, spawnWorkplaceCast, rememberDeed } from './soulEngine.js';
 import { payFreezeSentence } from './moneyTruth.js';
+import { ensureTeacherRecord, writeSchoolReview, closeTeacherRecord } from './schoolReview.js';
 /* v2.18 W1 (§1) — real work inside the job: one piece of work a month,
    resolved by the player's choice. The ONLY call the engine makes in. */
 import { maybeAssignCareerWork } from './careerWork.js';
@@ -208,6 +209,15 @@ export function tickEducationYearly(S) {
   const cObj = getCountry(S.country);
   const edu = S.education;
 
+  /* THE TEACHER OF THE YEAR JUST ENDED, captured before anything below moves
+     the pupil: a stage change, a fee-driven move to a state school, or
+     graduation must not hand the review to a teacher who never taught him.
+     Effort and tutoring are captured with it, before tutoring expires. A
+     pupil who only starts school this tick (age 6) has no year to review. */
+  const reviewTeacher = age >= 7 && ['primary', 'middle', 'high'].includes(edu.stage)
+    ? ensureTeacherRecord(S) : null;
+  const reviewSnapshot = { effort: edu.studyEffort, privateTutoring: !!edu.privateTutoring };
+
   /* Age 6: Start Primary School */
   if (age === 6 && edu.stage === 'infancy') {
     edu.stage = 'primary';
@@ -269,6 +279,23 @@ export function tickEducationYearly(S) {
     }
   }
 
+  /* THE YEARLY REVIEW, signed by the teacher who taught the year. It reads the
+     grade the growth above left, the year's journal, effort, tutoring and the
+     previous review; the full text lives on the Education tab, the journal
+     carries one line naming the teacher and the mark. Then the current
+     teacher is re-read, so a stage change or a fee-driven school move above
+     names the new teacher from this September, with the old one archived. */
+  if (reviewTeacher) {
+    const review = writeSchoolReview(S, reviewTeacher, reviewSnapshot);
+    if (review) {
+      /* The school-year stamp is what makes each year's line a new record
+         rather than the same sentence repeated (the journal census pattern
+         the school-fee line already follows). */
+      recordJournal(S, `School review from ${review.teacherName} at ${review.schoolName} (school year ${review.year}): ${review.grade}/100, attendance ${review.attendancePct}%, behaviour ${review.behaviourLabel}.`, 'school');
+    }
+  }
+  if (['primary', 'middle', 'high'].includes(edu.stage) && age < 18) ensureTeacherRecord(S);
+
   /* Age 17->18 Transition: Sit National Secondary Exam & Issue Adult ID/Passport! */
   if (age === 18 && edu.stage === 'high') {
     if (S.legal.passports.length > 0) {
@@ -288,6 +315,9 @@ export function tickEducationYearly(S) {
     const finalScore = clamp(Math.round(rawScore), 42, 99);
     edu.highSchoolScore = finalScore;
     edu.stage = 'graduated_high';
+    /* The final review above was the last one this teacher signs; graduation
+       archives the record instead of leaving a current teacher on an adult. */
+    closeTeacherRecord(S, 'graduated');
 
     const dad = S.relations.fatherId ? S.people[S.relations.fatherId] : null;
     if (dad && dad.alive) {
@@ -949,7 +979,10 @@ export function changeSchool(S, schoolId) {
       trackNote = ' Your old track does not exist at this school. Pick a new track below.';
     }
   }
-  recordJournal(S, `You moved from ${oldName || 'your old school'} to ${school.name} (${school.tier}${familyPays ? ', family covers the fees' : `, you paid ${formatMoney(fee, S.country)}`}).${trackNote}`, 'milestone');
+  /* A move is a new teacher from the day he arrives, not from the next yearly
+     tick: the old record is archived and the new one named here. */
+  const newTeacher = ensureTeacherRecord(S);
+  recordJournal(S, `You moved from ${oldName || 'your old school'} to ${school.name} (${school.tier}${familyPays ? ', family covers the fees' : `, you paid ${formatMoney(fee, S.country)}`}).${newTeacher ? ` Your teacher there is ${newTeacher.name}.` : ''}${trackNote}`, 'milestone');
   return { ok: true, msg: familyPays ? `Moved to ${school.name}, your family covers the fees.${trackNote}` : `Moved to ${school.name}, you paid ${formatMoney(fee, S.country)} for the first year.${trackNote}` };
 }
 
