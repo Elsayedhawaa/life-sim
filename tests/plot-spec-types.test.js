@@ -115,16 +115,16 @@ assert.ok(!optionsForYear(SHOP_TRADES,1962).some(t=>t.id==='mobile'));
 assert.ok(!optionsForYear(DESIGN_STYLES,1995).some(s=>s.id==='modern_1950s'||s.id==='colonial'));
 // brick cannot exceed 3 floors
 assert.ok(qAt({typeId:'apartment_building',floors:4,coverage:40,structure:'brick'}).refusal?.includes('3 floors'));
-// shops: fit calculation, floor-above penalty, mobile before 1997 absent, sold stops income stays service
+// shops: fit calculation, floor-above penalty, trade dropped at spec time (tenant decides at letting), sold stops income and service
 assert.ok(maxShopsFit(norm2({typeId:'apartment_building',fresh:true,shopTrade:'bakery',shopFrontage:8}),400)<4);
 const noShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:0});
 const rentShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:2,shopTrade:'pharmacy',shopFrontage:5,shopTenure:'rent'});
 const soldShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:2,shopTrade:'pharmacy',shopFrontage:5,shopTenure:'sell'});
 assert.ok(rentShops.shopRentMonthly>0&&rentShops.rentMult<noShops.rentMult,'shops cut floor-above rent');
 assert.equal(soldShops.shopRentMonthly,0);assert.ok(soldShops.shopSaleProceeds>0);
-assert.equal(soldShops.serviceMonthly,rentShops.serviceMonthly,'sold shop stays in service charge');
+assert.ok(soldShops.serviceMonthly<rentShops.serviceMonthly,'sold shop leaves the service charge too, it is not his');
 assert.ok(!optionsForYear(SHOP_TRADES,1996).some(t=>t.id==='mobile'));
-assert.equal(norm2({typeId:'apartment_building',fresh:true,catalogueYear:1996,shops:1,shopTrade:'mobile'}).shopTrade,'grocery');
+assert.equal(norm2({typeId:'apartment_building',fresh:true,catalogueYear:1996,shops:1,shopTrade:'mobile'}).shopTrade,undefined,'trade is dropped at spec time, the tenant decides at letting');
 // district standing: shop rent moves more than flat rent; noise penalty above 1.3
 {
   const quiet=districtStanding('Shubra',2010),prime=districtStanding('Zamalek',2010);
@@ -237,7 +237,7 @@ import { bedroomOptions, buildingStaffWageNative, LOBBY_SIZES, LOBBY_FINISHES } 
     elevatorFinish:{elevatorFinish:'wood'},lobby:{lobby:false},lobbySize:{lobbySize:40},lobbyFinish:{lobbyFinish:'marble'},doorman:{doorman:true},
     letterboxes:{letterboxes:true},style:{styleId:'baladi'},boundary:{boundary:'none'},boundaryHeight:{boundaryHeight:2.5},
     gateType:{gateType:'sliding'},gateMotor:{gateMotor:true},gatePedestrian:{gatePedestrian:false},
-    shops:{shops:2},shopTrade:{shopTrade:'pharmacy'},shopFrontage:{shopFrontage:3},shopDepth:{shopDepth:10},shopTenure:{shopTenure:'sell'},
+    shops:{shops:2},shopFrontage:{shopFrontage:3},shopDepth:{shopDepth:10},shopTenure:{shopTenure:'sell'},
     structure:{structure:'brick'},ceiling:{ceiling:3.2},stair:{stair:'straight'},stairFinish:{stairFinish:'marble'},
     kitchen:{kitchen:'shell'},hob:{hob:'electric'},pipes:{pipes:'galv_alu'},roofWp:{roofWp:'none'},liftRoom:{liftRoom:'mrl'},
     terrace:{terrace:'roof_shared'},balcony:{balcony:'two'},wardrobes:{wardrobes:'fitted'},roofRoom:{roofRoom:'permitted'},
