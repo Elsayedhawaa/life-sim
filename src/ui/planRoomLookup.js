@@ -131,8 +131,23 @@ export function planRoomsForShape(shape) {
 }
 
 /* Only the rooms that can be furnished on a shape's plan. */
-export function furnishablePlanRooms(shape, country = '', totalRooms = null, furnishedRooms = {}) {
-  return planRoomsForShape(shape).filter(r => FURNISHABLE_KEYS.includes(r.key) && roomBelongsToHome(r, shape, totalRooms, furnishedRooms)).map(r => ({...r, name:regionalRoomName(r, country, shape)}));
+export function furnishablePlanRooms(shape, country = '', totalRooms = null, furnishedRooms = {}, flat = null) {
+  let rooms = planRoomsForShape(shape).filter(r => FURNISHABLE_KEYS.includes(r.key) && roomBelongsToHome(r, shape, totalRooms, furnishedRooms));
+  /* A flat's rooms come from the flat itself, its bedrooms and its area:
+     a 78 m² two-bedroom flat has no study to furnish, however big the
+     building around it is. A room already furnished stays listed, so
+     nothing paid for disappears from the screen. */
+  if (flat && shape === 'apartment') {
+    const bedrooms = Math.max(1, Math.round(Number(flat.bedrooms) || 1));
+    const area = Number(flat.areaM2) || 0;
+    rooms = rooms.filter(r => {
+      if (furnishedRooms[r.no] || furnishedRooms[r.key]) return true;
+      if (r.key === 'kids') return bedrooms >= 2;
+      if (r.key === 'office') return bedrooms >= 3 && area >= 110;
+      return true;
+    });
+  }
+  return rooms.map(r => ({...r, name:regionalRoomName(r, country, shape)}));
 }
 
 /* Room number -> room ({ no, key, name }) on that shape's plan, or null. */
@@ -214,7 +229,16 @@ export function roomInfoMessage(key, no) {
    words and nothing is charged. Returns { ok, prop, room } or { ok:false, msg }. */
 export function resolveFurnishTarget(properties, pid, picturedShape, roomNo) {
   const props = Array.isArray(properties) ? properties : [];
-  const prop = props.find(p => p && p.id === pid);
+  /* A flat inside an owned building is its own home to furnish: the click
+     names the flat, and only that flat's rooms can be furnished. */
+  let building = null;
+  let prop = props.find(p => p && p.id === pid);
+  if (!prop) {
+    for (const b of props) {
+      const u = (b?.units || []).find(x => x && x.id === pid && x.kind !== 'shop');
+      if (u) { prop = u; building = b; break; }
+    }
+  }
   if (!prop) {
     return { ok: false, msg: props.length
       ? 'This is a preview, furnish rooms in a home you own.'
@@ -224,8 +248,10 @@ export function resolveFurnishTarget(properties, pid, picturedShape, roomNo) {
     return { ok: false, msg: 'This is a preview, furnish rooms in a home you own.' };
   }
   const room = findPlanRoom(prop.shape, roomNo);
-  if (!room) {
-    return { ok: false, msg: `There is no room ${roomNo} in ${prop.name}. Nothing was furnished and nothing was charged.` };
+  if (!room || (building && !furnishablePlanRooms(prop.shape, prop.country || '', prop.rooms, prop.furnishedRooms, prop).some(r => r.no === room.no))) {
+    return { ok: false, msg: building
+      ? `There is no room ${roomNo} in ${prop.name}. It is ${prop.areaM2} m² with ${prop.bedrooms} bedroom${prop.bedrooms === 1 ? '' : 's'}, so it has fewer rooms than a house. Nothing was furnished and nothing was charged.`
+      : `There is no room ${roomNo} in ${prop.name}. Nothing was furnished and nothing was charged.` };
   }
   if (!FURNISHABLE_KEYS.includes(room.key)) {
     return { ok: false, msg: roomInfoMessage(room.key, room.no) };
@@ -234,5 +260,5 @@ export function resolveFurnishTarget(properties, pid, picturedShape, roomNo) {
   if (migrated[room.no]) {
     return { ok: false, msg: `Room ${room.no} (${regionalRoomName(room, prop.country || '', prop.shape)}) in ${prop.name} is already furnished.` };
   }
-  return { ok: true, prop, room };
+  return { ok: true, prop, room, building };
 }

@@ -280,8 +280,9 @@ export function checkRealEstateResidencyUnlocks(S, prop) {
 }
 
 export function upgradePropertyFinishing(S, propId, targetFinishId) {
-  const prop = S.housing.properties.find(p => p.id === propId);
-  if (!prop) return { ok: false, msg: 'Property not found.' };
+  const found = ownedPropertyOrRefusal(S, propId, 'Property not found.');
+  if (!found.ok) return { ok: false, msg: 'Property not found.' };
+  const prop = found.prop;
   const curIdx = FINISHING_TIERS.findIndex(f => f.id === prop.finishing);
   const nextIdx = FINISHING_TIERS.findIndex(f => f.id === targetFinishId);
   if (nextIdx <= curIdx) return { ok: false, msg: 'Select a higher finishing tier.' };
@@ -297,8 +298,9 @@ export function upgradePropertyFinishing(S, propId, targetFinishId) {
   prop.finishing = nextF.id;
   addPropertyGrowthNative(S, prop, Math.round((Number(prop.nativeValue) || 0) * diffMult * 0.85));
   writeStoredRent(S, prop); /* v676aw - one writer for the stored rent; was a typed 6.8% x the finish */
+  if (found.building) syncBuildingTotals(S, found.building);
 
-  if (nextF.canLive && S.housing.mode !== 'owned' && prop.country === S.country) {
+  if (!found.building && nextF.canLive && S.housing.mode !== 'owned' && prop.country === S.country) {
     closePlayerLease(S);
     S.housing.mode = 'owned';
     S.housing.currentHomeId = prop.id;
@@ -603,8 +605,16 @@ function ownedPropertyOrRefusal(S, propId, noHomeMsg) {
   const list = (S.housing && S.housing.properties) || [];
   if (!list.length) return { ok: false, msg: noHomeMsg };
   const prop = list.find(p => p.id === propId);
-  if (!prop) return { ok: false, msg: `No home with id "${String(propId)}" was found, nothing was changed.` };
-  return { ok: true, prop };
+  if (prop) return { ok: true, prop, building: null };
+  /* A flat inside a building you own is a home of its own: furnishing,
+     remodelling and finishing write to that flat, never to the building
+     or the flat next door. The building comes back alongside so its
+     totals can be re-added from its units afterwards. */
+  for (const b of list) {
+    const unit = (b.units || []).find(u => u && u.id === propId && u.kind !== 'shop');
+    if (unit) return { ok: true, prop: unit, building: b };
+  }
+  return { ok: false, msg: `No home with id "${String(propId)}" was found, nothing was changed.` };
 }
 
 /* Single source of truth for furnishing prices: furnishingOptions (the UI)
@@ -695,6 +705,7 @@ export function furnishPropertyRoom(S, propId, roomKey, quality = 'standard') {
   if (!prop.furnishingUpkeepByRoom) prop.furnishingUpkeepByRoom = {};
   prop.furnishingUpkeepByRoom[roomKey] = priced.maintenancePerYear;
   prop.furnishingUpkeepPerYear = Object.values(prop.furnishingUpkeepByRoom).reduce((a, b) => a + (Number(b) || 0), 0);
+  if (found.building) syncBuildingTotals(S, found.building);
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + priced.moodBonus);
 
   recordJournal(S, `Furnished the ${roomKey} in ${prop.name} in ${priced.styleName} style (${priced.roomM2} m², ${formatMoney(costLocal, S.country)}), visible right on your home blueprint!`, 'life');
@@ -705,6 +716,9 @@ export function installPropertyUpgrade(S, propId, upgKey) {
   const found = ownedPropertyOrRefusal(S, propId, 'Own a property first.');
   if (!found.ok) return found;
   const prop = found.prop;
+  if (found.building && ['solar', 'pool', 'generator'].includes(upgKey)) {
+    return { ok: false, msg: `That belongs to the whole building, not to ${prop.name} alone. The roof, garden and shared things stay on the building.` };
+  }
   if (!prop.upgrades) prop.upgrades = [];
   if (prop.upgrades.includes(upgKey)) return { ok: false, msg: 'Upgrade already installed.' };
 
@@ -736,6 +750,7 @@ export function installPropertyUpgrade(S, propId, upgKey) {
   }
 
   addPropertyGrowthNative(S, prop, convertCurrency(cost * 0.8, S.country, prop.country, S.year));
+  if (found.building) syncBuildingTotals(S, found.building);
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + spec.hap);
   recordJournal(S, `Installed ${spec.label} at ${prop.name}!`, 'life');
   return { ok: true, msg: `Installed ${spec.label}!` };
@@ -3134,6 +3149,7 @@ export function renovateProperty(S, propId) {
   } else {
     prop.conditionPct = 100;
     reno = scalePropertyValue(S, prop, 1.055);
+    if (found.building) syncBuildingTotals(S, found.building);
   }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
   recordJournal(S, `Completed full pipes, wires, outside walls and inside repair on ${prop.name} (${formatMoney(repairCost, S.country)}), condition restored to 100%. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).${sittingTenantRentNote(prop)}`, 'housing');
@@ -3272,6 +3288,7 @@ export function setPropertyFacadePalette(S, propId, facadeId) {
   const found = ownedPropertyOrRefusal(S, propId, 'Own a property first to customize its outside front.');
   if (!found.ok) return found;
   const prop = found.prop;
+  if (found.building) return { ok: false, msg: `The outside walls belong to the whole building, not to ${prop.name} alone.` };
   const spec = FACADE_PALETTE_OPTIONS.find(f => f.id === facadeId);
   if (!spec) return { ok: false, msg: 'Unknown outside material.' };
 
@@ -3300,7 +3317,9 @@ export function remodelPropertyRoomPurpose(S, propId, specialtyId) {
   if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} to architect ${spec.label}.` };
   { const paid = purchase(S, cost, `Remodeled room: ${spec.label}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   prop.remodeledRooms.push(spec.id);
+  prop.conditionPct = Math.min(100, Math.max(Number(prop.conditionPct ?? 100), 0) + 5);
   const wing = scalePropertyValue(S, prop, 1.045);
+  if (found.building) syncBuildingTotals(S, found.building);
   S.housing.gehazInvestedLocal = (S.housing.gehazInvestedLocal || 0) + cost;
   recordJournal(S, `Converted an interior wing of ${prop.name} into a ${spec.label} (${spec.benefit}). ${prop.name} is now worth ${formatMoney(wing.after, S.country)}, up from ${formatMoney(wing.before, S.country)} (+4.5%).${sittingTenantRentNote(prop)}`, 'housing');
   return { ok: true, msg: `Built ${spec.label} (+4.5% share)!` };
@@ -3311,6 +3330,7 @@ export function expandPropertyFootprint(S, propId) {
   const found = ownedPropertyOrRefusal(S, propId, 'Own a property first.');
   if (!found.ok) return found;
   const prop = found.prop;
+  if (found.building) return { ok: false, msg: `You cannot build a wing onto ${prop.name}. It is a flat inside a building; the building and its plot stay as they are.` };
   if (prop.hasExtension) return { ok: false, msg: `${prop.name} already has its maximum municipal +45 m² wing extension.` };
 
   const areas=propertyAreas(prop);
