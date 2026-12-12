@@ -262,6 +262,9 @@ import {
   tenantArrearsLocal,
   migrateBuildingUnits,
   rentOutUnit,
+  acceptShopOffer,
+  counterShopOffer,
+  declineShopOffer,
   stopUnitLease,
   moveIntoUnit,
   listUnitForSale
@@ -1328,6 +1331,9 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'unit-rent') { handleActionResult(rentOutUnit(S, btn.dataset.id, 'long_term')); return; }
+    if (action === 'shop-offer-accept') { handleActionResult(acceptShopOffer(S, btn.dataset.id)); return; }
+    if (action === 'shop-offer-counter') { handleActionResult(counterShopOffer(S, btn.dataset.id, Number(btn.dataset.rent) || 0)); return; }
+    if (action === 'shop-offer-decline') { handleActionResult(declineShopOffer(S, btn.dataset.id)); return; }
     if (action === 'unit-holiday') { handleActionResult(rentOutUnit(S, btn.dataset.id, 'short_term')); return; }
     if (action === 'unit-stop-lease') { handleActionResult(stopUnitLease(S, btn.dataset.id)); return; }
     if (action === 'unit-move-in') { handleActionResult(moveIntoUnit(S, btn.dataset.id)); return; }
@@ -1731,7 +1737,7 @@ if (typeof document !== 'undefined') {
           };
       if (res.pausedForScene || S.gameOver) uiState.activeTab = 'life';
       showToast(res.stepsRun > 0
-        ? (res.pausedForScene ? `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}. It stopped at a choice you must make${res.stopTitle ? ': ' + res.stopTitle : ''}.` : `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}.`)
+        ? (res.pausedForScene ? `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}. It stopped at a decision${res.stopTitle ? ': ' + res.stopTitle : ''}.` : `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}.`)
         : `Skip ahead did not move time. Answer this card first${res.stopTitle ? ': ' + res.stopTitle : ''}.`);
       renderApp();
       /* v364: the story the skip produced used to sit below the fold with

@@ -712,7 +712,7 @@ export function installPropertyUpgrade(S, propId, upgKey) {
     solar: { label: 'Rooftop Solar & Battery Array (−40% utility bill)', usd: 5800, hap: 4 },
     pool: { label: 'Private Heated Swimming Pool', usd: 14500, hap: 8 },
     smart_security: { label: 'Smart Automation & CCTV Perimeter', usd: 2600, hap: 3 },
-    home_gym: { label: 'Private Home Fitness Studio (+health)', usd: 3400, hap: 4 },
+    home_gym: { label: 'Private Home Fitness Studio', usd: 3400, hap: 4 },
     generator: { label: 'Silent Backup Power Inverter/Generator', usd: 2200, hap: 3 }
   };
   const spec = UPGRADE_COSTS_USD[upgKey];

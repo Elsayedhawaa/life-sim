@@ -1186,8 +1186,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         text: `Your bank calls with an offer: lock ${formatMoney(A, S.country)} away for a year in a certificate and earn a good return. Paid from cash; principal stays locked for one year and the rate is paid monthly.`,
         choices: [
           {
-            label: "Open one-year certificate from cash",
-            available: st=>st.money.cash>=A,
+            label: `Lock ${formatMoney(A, S.country)} away for one year`,
+            available: st=>st.money.cash>=A, lockReason: st=>`You need ${formatMoney(A, S.country)} in cash. You have ${formatMoney(st.money.cash, S.country)}`,
             effect: (st) => {
               if(!buyBankCertificate(st,A,1).ok)return;
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
@@ -1203,8 +1203,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Open half-size certificate from cash",
-            available: st=>st.money.cash>=B,
+            label: `Lock half as much away for one year (${formatMoney(B, S.country)})`,
+            available: st=>st.money.cash>=B, lockReason: st=>`You need ${formatMoney(B, S.country)} in cash. You have ${formatMoney(st.money.cash, S.country)}`,
             effect: (st) => {
               if(!buyBankCertificate(st,B,1).ok)return;
               if (st.skills) st.skills.financialIq = clamp(st.skills.financialIq + (+2));
@@ -2466,8 +2466,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Pay repair, apply rent credit",
-            available: st=>st.money.cash>=A&&st.housing.mode==='rent',
+            label: `Pay for the repair and take it off the rent (${formatMoney(A, S.country)})`,
+            available: st=>st.money.cash>=A&&st.housing.mode==='rent', lockReason: st=>st.housing.mode!=='rent'?'You do not rent this home, so there is no rent to take it off':`You need ${formatMoney(A, S.country)} in cash. You have ${formatMoney(st.money.cash, S.country)}`,
             effect: (st) => {
               if(st.housing.mode!=='rent'||st.money.cash<A)return;
               walletMove(st, -A, 'Repair paid against rent credit', 'money');
@@ -6501,7 +6501,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_career_retirement_plan',
     category: 'career',
     repeatable: false,
-    gates: {"minAge": 55, "hasJob": true},
+    gates: {"minAge": 55, "maxAge": 64, "hasJob": true},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -6518,8 +6518,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         text: `The pension adviser suggests a one-off ${formatMoney(A,S.country)} transfer from savings to your private pot. It stays invested until retirement. This does not change state-pension eligibility or promise an income.`,
         choices: [
           {
-            label: "Transfer one-off savings top-up to private pension",
-            available: st=>st.money.savings>=A&&!st.career.retired,
+            label: `Move ${formatMoney(A, S.country)} from savings to your pension`,
+            available: st=>st.money.savings>=A&&!st.career.retired, lockReason: st=>st.career.retired?'You have already retired':`You need ${formatMoney(A, S.country)} in savings. You have ${formatMoney(st.money.savings||0, S.country)}`,
             effect: (st) => {
               if(!topUpPrivatePension(st,A).ok)return;
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
@@ -7593,7 +7593,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_career_pension_gap',
     category: 'career',
     repeatable: false,
-    gates: {"minAge": 50, "hasJob": true},
+    gates: {"minAge": 50, "maxAge": 64, "hasJob": true},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -7607,11 +7607,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_pension_gap',
         category: 'career',
         title: "The Pension Gap",
-        text: `The pension statement arrives, and the gap is plain: at this rate, retirement will be tight. You have fifteen years to close it. Or to accept a smaller life later.`,
+        text: `The pension statement arrives, and the gap is plain: at this rate, retirement will be tight. You still have time to close it, or to accept a smaller life later.`,
         choices: [
           {
-            label: "Transfer one-off savings top-up to private pension",
-            available: st=>st.money.savings>=A&&!st.career.retired,
+            label: `Move ${formatMoney(A, S.country)} from savings to your pension`,
+            available: st=>st.money.savings>=A&&!st.career.retired, lockReason: st=>st.career.retired?'You have already retired':`You need ${formatMoney(A, S.country)} in savings. You have ${formatMoney(st.money.savings||0, S.country)}`,
             effect: (st) => {
               if(!topUpPrivatePension(st,A).ok)return;
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
@@ -7619,13 +7619,13 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               recordJournal(st, `You moved ${formatMoney(A,S.country)} from savings into your private pension once. No monthly contribution changed.`, 'career');
             },
           },
-          {
-            label: "Plan to sell property later",
+          ...((S.housing.properties || []).length ? [{
+            label: "Plan to sell a property later",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
-              recordJournal(st, `You planned to sell property later to cover the pension gap. It was a plan, of sorts.`, 'career');
+              recordJournal(st, `You planned to sell a property later to cover the pension gap. It was a plan, of sorts.`, 'career');
             },
-          },
+          }] : []),
           {
             label: "Ignore the statement",
             effect: (st) => {
@@ -11098,7 +11098,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 30, "hasJob": true, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
       const q=premiumResidencyQuote(S);if(!q.ok)return null;
-      return{key:'ev_gulf_golden_visa',category:'life',title:'Residence you pay for yourself',text:`Route: ${S.country==='sau'?'permanent premium residency':'10-year investor residency'}. Fee ${formatMoney(q.fee,S.country)}.${q.capital?` Required liquid capital after fee: ${formatMoney(q.capital,S.country)}.`:''} ${q.eligible?'Current balances qualify.':'Current balances do not qualify.'} No salary-based entitlement or employer funding is assumed.`,choices:[{label:q.eligible?'Apply through Passport rules':'Application unavailable with current balances',effect:st=>applyPremiumOrGoldenResidency(st,st.country)},{label:'Keep current residency',effect:st=>{}}]};
+      return{key:'ev_gulf_golden_visa',category:'life',title:'Residence you pay for yourself',text:`Route: ${S.country==='sau'?'permanent premium residency':'10-year investor residency'}. Fee ${formatMoney(q.fee,S.country)}.${q.capital?` Required liquid capital after fee: ${formatMoney(q.capital,S.country)}.`:''} ${q.eligible?'Current balances qualify.':'Current balances do not qualify.'} No salary-based entitlement or employer funding is assumed.`,choices:[{label:'Apply for this residence',available:()=>q.eligible,lockReason:'Your money does not reach the amount this residence needs yet',effect:st=>applyPremiumOrGoldenResidency(st,st.country)},{label:'Keep current residency',effect:st=>{}}]};
     },
   },
   {
