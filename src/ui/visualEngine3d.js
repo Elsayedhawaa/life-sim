@@ -232,7 +232,7 @@ const A101_SCHEMATICS = {
   studio: [
     {
       code: 'A-101',
-      title: 'URBAN STUDIO RESIDENCE: ARCHITECTURAL PLAN',
+      title: 'CITY STUDIO FLAT: BUILDING PLAN',
       dimsMm: ['8,400', '7,200'],
       baysX: [['A', 150], ['B', 350], ['C', 570]],
       baysY: [['1', 110], ['2', 265], ['3', 420]],
@@ -241,7 +241,7 @@ const A101_SCHEMATICS = {
       rooms: [
         { no: '101', key: 'foyer',    name: 'ENTRY VESTIBULE', x: 430, y: 330, w: 140, h: 90, m2: 7,  flr: 'tile', door: [495, 420, 'up', 'double'] },
         { no: '102', key: 'bathroom', name: 'FULL BATH & LAUNDRY', x: 430, y: 110, w: 140, h: 115, m2: 9, flr: 'tile', door: [430, 185, 'right'] },
-        { no: '103', key: 'kitchen',  name: 'GALLEY KITCHENETTE', x: 430, y: 225, w: 140, h: 105, m2: 9, flr: 'tile', door: [430, 275, 'left'] },
+        { no: '103', key: 'kitchen',  name: 'SMALL NARROW KITCHEN', x: 430, y: 225, w: 140, h: 105, m2: 9, flr: 'tile', door: [430, 275, 'left'] },
         { no: '104', key: 'living',   name: 'LIVING & DINING SALON', x: 150, y: 255, w: 280, h: 165, m2: 24, flr: 'wood', door: [260, 420, 'sliding'] },
         { no: '105', key: 'bedroom',  name: 'SLEEPING ALCOVE + WRD', x: 150, y: 110, w: 280, h: 145, m2: 16, flr: 'wood', door: [330, 255, 'up'] }
       ],
@@ -251,14 +251,14 @@ const A101_SCHEMATICS = {
   apartment: [
     {
       code: 'A-101',
-      title: '3-BEDROOM APARTMENT: FLOOR PLAN (SALAMLIK / HARAMLIK ZONING)',
+      title: '3-BEDROOM FLAT: FLOOR PLAN',
       dimsMm: ['14,800', '10,600'],
       baysX: [['A', 84], ['B', 260], ['C', 416], ['D', 554], ['E', 684]],
       baysY: [['1', 92], ['2', 238], ['3', 292], ['4', 428]],
       shell: { x: 84, y: 92, w: 600, h: 336 },
       terrace: { x: 84, y: 428, w: 332, h: 44, label: 'FRONT RECEPTION TERRACE · 1.60m DEEP' },
       rooms: [
-        { no: '101', key: 'foyer',    name: 'FOYER & LOBBY',       x: 416, y: 292, w: 110, h: 136, m2: 12, flr: 'marble', door: [468, 428, 'up', 'double'] },
+        { no: '101', key: 'foyer',    name: 'ENTRANCE HALL',       x: 416, y: 292, w: 110, h: 136, m2: 12, flr: 'marble', door: [468, 428, 'up', 'double'] },
         { no: '102', key: 'wc',       name: 'GUEST WC',            x: 526, y: 356, w: 74,  h: 72,  m2: 4,  flr: 'tile',   door: [526, 386, 'right'] },
         { no: '103', key: 'corridor', name: 'PRIVATE GALLERY CORRIDOR', x: 84, y: 238, w: 470, h: 54, m2: 14, flr: 'marble', door: [468, 292, 'up'] },
         { no: '104', key: 'living',   name: 'FORMAL RECEPTION & DINING', x: 84, y: 292, w: 332, h: 136, m2: 46, flr: 'marble', door: [210, 428, 'sliding'] },
@@ -274,7 +274,7 @@ const A101_SCHEMATICS = {
   duplex: [
     {
       code: 'A-101',
-      title: 'DOUBLE-HEIGHT DUPLEX: LOWER LEVEL (RECEPTION & SERVICE)',
+      title: 'HOME ON TWO FLOORS, HIGH CEILING: LOWER FLOOR',
       dimsMm: ['15,200', '11,000'],
       baysX: [['A', 84], ['B', 294], ['C', 464], ['D', 684]],
       baysY: [['1', 92], ['2', 248], ['3', 428]],
@@ -292,7 +292,7 @@ const A101_SCHEMATICS = {
     },
     {
       code: 'A-102',
-      title: 'DOUBLE-HEIGHT DUPLEX: UPPER LEVEL (MEZZANINE & SUITES)',
+      title: 'HOME ON TWO FLOORS, HIGH CEILING: UPPER FLOOR',
       dimsMm: ['15,200', '11,000'],
       baysX: [['A', 84], ['B', 294], ['C', 464], ['D', 684]],
       baysY: [['1', 92], ['2', 248], ['3', 428]],
@@ -303,7 +303,7 @@ const A101_SCHEMATICS = {
         { no: '202', key: 'bedroom',  name: 'MASTER SUITE + walk-in wardrobe', x: 464, y: 212, w: 220, h: 216, m2: 42, flr: 'wood', door: [464, 280, 'right'] },
         { no: '203', key: 'bathroom', name: 'MASTER SPA ENSUITE', x: 464, y: 92,  w: 220, h: 120, m2: 18, flr: 'tile', door: [540, 212, 'up'] },
         { no: '204', key: 'kids',     name: 'KIDS BEDROOM SUITES (×2)', x: 84, y: 92, w: 210, h: 146, m2: 32, flr: 'wood', door: [294, 165, 'left'] },
-        { no: '205', key: 'corridor', name: 'MEZZANINE GALLERY BRIDGE', x: 294, y: 212, w: 170, h: 216, m2: 22, flr: 'wood', door: [375, 428, 'sliding'] },
+        { no: '205', key: 'corridor', name: 'HALF-FLOOR BRIDGE', x: 294, y: 212, w: 170, h: 216, m2: 22, flr: 'wood', door: [375, 428, 'sliding'] },
         { no: '206', key: 'corridor', name: 'UPPER LANDING', x: 294, y: 92, w: 96, h: 120, m2: 10, flr: 'wood', door: [340, 212, 'up'] }
       ],
       core: { x: 390, y: 92, w: 74, h: 120, label: '← DN 18R' }
@@ -312,7 +312,7 @@ const A101_SCHEMATICS = {
   penthouse: [
     {
       code: 'A-101',
-      title: 'SKY PENTHOUSE PAVILION: PANORAMIC WRAPAROUND TERRACE PLAN',
+      title: 'TOP-FLOOR FLAT: BIG TERRACE ALL AROUND',
       dimsMm: ['18,400', '12,600'],
       baysX: [['A', 84], ['B', 240], ['C', 440], ['D', 684]],
       baysY: [['1', 92], ['2', 246], ['3', 392]],
@@ -321,7 +321,7 @@ const A101_SCHEMATICS = {
       rooms: [
         { no: '101', key: 'living',   name: 'PANORAMIC GREAT SALON & BAR', x: 84, y: 226, w: 356, h: 166, m2: 68, flr: 'marble', door: [250, 392, 'sliding'] },
         { no: '102', key: 'kitchen',  name: 'SHOW KITCHEN & WINE CELLAR',  x: 440, y: 246, w: 244, h: 146, m2: 32, flr: 'marble', door: [440, 315, 'right'] },
-        { no: '103', key: 'bedroom',  name: 'MASTER PENTHOUSE WING + walk-in wardrobe', x: 84, y: 92, w: 236, h: 134, m2: 44, flr: 'wood', door: [210, 226, 'up'] },
+        { no: '103', key: 'bedroom',  name: 'MAIN TOP-FLOOR WING + walk-in wardrobe', x: 84, y: 92, w: 236, h: 134, m2: 44, flr: 'wood', door: [210, 226, 'up'] },
         { no: '104', key: 'bathroom', name: 'MARBLE HAMMAM & SPA BATH',   x: 320, y: 92,  w: 120, h: 134, m2: 18, flr: 'tile', door: [320, 160, 'right'] },
         { no: '105', key: 'kids',     name: 'GUEST SUITE 02',         x: 440, y: 92,  w: 154, h: 154, m2: 24, flr: 'wood', door: [500, 246, 'up'] }
       ],
@@ -372,7 +372,7 @@ const A101_SCHEMATICS = {
       shell: { x: 94, y: 92, w: 590, h: 332 },
       terrace: { x: 94, y: 424, w: 590, h: 46, label: '3-SIDE L-GARDEN TERRACE & PERGOLA' },
       rooms: [
-        { no: '101', key: 'foyer',    name: 'SIDE GARDEN ENTRANCE LOBBY', x: 484, y: 252, w: 200, h: 172, m2: 22, flr: 'marble', door: [580, 424, 'up', 'double'] },
+        { no: '101', key: 'foyer',    name: 'SIDE GARDEN ENTRANCE HALL', x: 484, y: 252, w: 200, h: 172, m2: 22, flr: 'marble', door: [580, 424, 'up', 'double'] },
         { no: '102', key: 'living',   name: 'SALON & 8-SEAT DINING HALL', x: 94,  y: 252, w: 390, h: 172, m2: 52, flr: 'marble', door: [260, 424, 'sliding'] },
         { no: '103', key: 'kitchen',  name: 'CHEF KITCHEN & LAUNDRY',     x: 94,  y: 92,  w: 220, h: 160, m2: 26, flr: 'tile',   door: [210, 252, 'up'] },
         { no: '104', key: 'office',   name: 'GUEST MAJLIS / OFFICE',      x: 314, y: 92,  w: 190, h: 160, m2: 22, flr: 'wood',   door: [410, 252, 'up'] },
@@ -437,7 +437,7 @@ const A101_SCHEMATICS = {
     },
     {
       code: 'A-103',
-      title: 'STANDALONE COMPOUND VILLA: ROOF PENTHOUSE, SKY PERGOLA & SOLAR DECK',
+      title: 'VILLA ON ITS OWN: ROOF ROOM, SHADE ROOF AND SOLAR DECK',
       dimsMm: ['18,600', '14,400'],
       baysX: [['A', 76], ['B', 246], ['C', 456], ['D', 576], ['E', 692]],
       baysY: [['1', 88], ['2', 236], ['3', 418]],
@@ -445,7 +445,7 @@ const A101_SCHEMATICS = {
       terrace: { x: 76, y: 236, w: 616, h: 182, label: '75% OPEN ROOFTOP TERRACE · BBQ PERGOLA, WATER TANKS & PV SOLAR ARRAY' },
       rooms: [
         { no: '301', key: 'bathroom', name: 'LAUNDRY, IRONING & ROOF WC', x: 456, y: 88, w: 236, h: 148, m2: 26, flr: 'tile', door: [540, 236, 'down'] },
-        { no: '302', key: 'office',   name: 'ROOF PENTHOUSE / GYM LOUNGE', x: 76, y: 88, w: 170, h: 148, m2: 28, flr: 'wood', door: [160, 236, 'down'] }
+        { no: '302', key: 'office',   name: 'ROOF TOP-FLOOR FLAT / GYM ROOM', x: 76, y: 88, w: 170, h: 148, m2: 28, flr: 'wood', door: [160, 236, 'down'] }
       ],
       core: { x: 246, y: 88, w: 210, h: 148, label: '← DN TO 1F + LIFT OVERRUN' }
     }
@@ -453,7 +453,7 @@ const A101_SCHEMATICS = {
   chalet: [
     {
       code: 'A-101',
-      title: 'COASTAL LAGOON / SEAFRONT CHALET: ARCHITECTURAL DECK PLAN',
+      title: 'SEA-SIDE CHALET: DECK PLAN',
       dimsMm: ['13,200', '9,800'],
       baysX: [['A', 104], ['B', 304], ['C', 484], ['D', 664]],
       baysY: [['1', 96], ['2', 248], ['3', 396]],
@@ -472,7 +472,7 @@ const A101_SCHEMATICS = {
   mansion: [
     {
       code: 'A-101',
-      title: 'AMBASSADORIAL ESTATE: SYMMETRICAL COURTYARD GROUND PLAN',
+      title: 'BIG HOUSE: COURTYARD PLAN',
       dimsMm: ['28,500', '19,200'],
       baysX: [['A', 68], ['B', 218], ['C', 384], ['D', 550], ['E', 700]],
       baysY: [['1', 86], ['2', 230], ['3', 284], ['4', 414]],
@@ -501,13 +501,13 @@ const A101_SCHEMATICS = {
         { no: '202', key: 'bathroom', name: 'TURKISH HAMMAM & INDOOR SPA',   x: 490, y: 86,  w: 210, h: 144, m2: 52,  flr: 'tile', door: [580, 230, 'up'] },
         { no: '203', key: 'kids',     name: '4 FAMILY SUITES (WEST)',  x: 68,  y: 230, w: 250, h: 184, m2: 120, flr: 'wood', door: [180, 414, 'sliding'] },
         { no: '204', key: 'office',   name: 'PRIVATE 12-SEAT CINEMA & GYM',  x: 68,  y: 86,  w: 270, h: 144, m2: 64,  flr: 'wood', door: [210, 230, 'up'] },
-        { no: '205', key: 'corridor', name: 'ROTUNDA GALLERY MEZZANINE',     x: 318, y: 230, w: 112, h: 184, m2: 40,  flr: 'marble', door: [374, 414, 'sliding'] }
+        { no: '205', key: 'corridor', name: 'ROUND HALF FLOOR',     x: 318, y: 230, w: 112, h: 184, m2: 40,  flr: 'marble', door: [374, 414, 'sliding'] }
       ],
       core: { x: 338, y: 86, w: 152, h: 144, label: '← DN GF / UP ROOF →' }
     },
     {
       code: 'A-103',
-      title: 'AMBASSADORIAL ESTATE: ROOF BELVEDERE, HELIPAD & SOLAR DECK',
+      title: 'BIG HOUSE: ROOF VIEW ROOM, HELICOPTER PAD AND SOLAR DECK',
       dimsMm: ['28,500', '19,200'],
       baysX: [['A', 68], ['B', 218], ['C', 384], ['D', 550], ['E', 700]],
       baysY: [['1', 86], ['2', 230], ['3', 414]],
@@ -523,7 +523,7 @@ const A101_SCHEMATICS = {
   commercial: [
     {
       code: 'A-101',
-      title: 'COMMERCIAL FLAGSHIP SHOWROOM / CLINIC: LEASEHOLD FIT-OUT PLAN',
+      title: 'MAIN SHOP / CLINIC: FITTING-OUT PLAN',
       dimsMm: ['16,000', '11,400'],
       baysX: [['A', 90], ['B', 290], ['C', 490], ['D', 684]],
       baysY: [['1', 92], ['2', 236], ['3', 422]],
@@ -542,7 +542,7 @@ const A101_SCHEMATICS = {
   land: [
     {
       code: 'C-101',
-      title: 'FREEHOLD CADASTRAL TOPOGRAPHIC SURVEY & MUNICIPAL SETBACK PLAN',
+      title: 'LAND MAP AND BUILDING LIMITS PLAN',
       dimsMm: ['25,000', '20,000'],
       baysX: [['A', 90], ['B', 385], ['C', 680]],
       baysY: [['1', 92], ['2', 260], ['3', 428]],
@@ -1575,7 +1575,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
         ${(isMultiFloor && cadFloor === -1 ? floors.map((_, i) => i) : [Math.max(0, cadFloor)]).map(i => renderReadableFloorplanHtml(shape, furnishedRooms, i, home?.id, country, home?.areaM2, home?.rooms, {hasPool,hasGarden,areas:propertyAreas(home),planTitle:style?.name,styleNote:style?.note,placement:home?.outdoorPlacement || style?.outdoorPlacement || (['townhouse','twin_house'].includes(shape)?'front':'rear')})).join('')}
       </div>
 
-      <details style="margin-top:12px"><summary style="cursor:pointer;font-size:0.82rem">Detailed architectural sheets</summary>
+      <details style="margin-top:12px"><summary style="cursor:pointer;font-size:0.82rem">Building drawings in detail</summary>
         <div style="margin-top:10px">${(isMultiFloor && cadFloor === -1)
           ? renderAllPropertyFloorsHtml(shape, finish, furnishedRooms, home?.areaM2 || null, home?.id || null, { cyanotype, showMep, viewMode, timeOfDay, country, totalRooms: home?.rooms, hasPool })
           : renderArchitecturalFloorplanSvg(shape, finish, furnishedRooms, home?.areaM2 || null, Math.max(0, cadFloor), home?.id || null, { cyanotype, showMep, viewMode, timeOfDay, country, totalRooms: home?.rooms, hasPool })}</div>
