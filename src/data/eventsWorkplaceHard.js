@@ -83,7 +83,7 @@ export const EVENTS_WORKPLACE_HARD = [
             const loss = recordCivilLoss(st, 'unpaid_wages', amount, employer, { frozenLocal: amount, defendantName: employer });
             if (loss) loss.evidence = { kind: 'payslips', model: 'amount owed only; no award beyond the unpaid pay' };
             stress(st, 5);
-            recordJournalCapped(st, 'hard_wage', [`${employer} did not pay a month's wages (${formatMoney(amount, st.country)} before tax). You kept your payslips. A claim can be filed from the Courts tab.`, `Wages withheld again at ${employer}. The payslips are in the folder.`], 'career', 2);
+            recordJournalCapped(st, 'hard_wage', [`${employer} did not pay a month's wages (${formatMoney(amount, st.country)} before tax). You kept your payslips. A claim can be filed from the Courts tab.`, `Wages kept back again at ${employer}. The payslips are in the folder.`], 'career', 2);
           } },
           { label: 'Leave and take the claim with you', effect(st) {
             const loss = recordCivilLoss(st, 'unpaid_wages', amount, employer, { frozenLocal: amount, defendantName: employer });

@@ -10,7 +10,7 @@ export const MAJORS = [
   { id: "engineering", label: "Civil, Electrical & Mechanical Engineering", years: 5, minExam: 84, rigor: 8, tracks: ["engineering"] },
   { id: "architecture", label: "Architecture & Urban Design", years: 5, minExam: 82, rigor: 8, tracks: ["architecture", "engineering"] },
   { id: "cs", label: "Computer Science, AI & Cybersecurity", years: 4, minExam: 80, rigor: 8, tracks: ["software", "data"] },
-  { id: "physiotherapy", label: "Physical Therapy & Rehabilitation", years: 5, minExam: 78, rigor: 7, tracks: ["physiotherapy"] },
+  { id: "physiotherapy", label: "Physical Therapy & Recovery help", years: 5, minExam: 78, rigor: 7, tracks: ["physiotherapy"] },
   { id: "veterinary", label: "Veterinary Medicine", years: 5, minExam: 75, rigor: 7, tracks: ["veterinary"] },
   { id: "nursing", label: "Nursing & Critical Care (BSN)", years: 4, minExam: 72, rigor: 7, tracks: ["nursing"] },
   { id: "psychology", label: "Clinical Psychology & Behavioral Science", years: 4, minExam: 68, rigor: 6, tracks: ["psychology"] },
@@ -212,7 +212,7 @@ export const CAREER_TRACKS = {
       },
       {
         "level": 2,
-        "title": "Regulatory & Clinical Lead",
+        "title": "Official & Clinical Lead",
         "minExp": 5,
         "mult": 2.1
       },
@@ -2696,7 +2696,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_alex",
@@ -2707,7 +2707,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_ain",
@@ -2718,7 +2718,7 @@ export const UNIVERSITIES = {
       "cutoff": 72,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_auc",
@@ -2729,7 +2729,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_guc",
@@ -2740,7 +2740,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_bue",
@@ -2751,7 +2751,7 @@ export const UNIVERSITIES = {
       "cutoff": 58,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_aastmt",
@@ -2762,7 +2762,7 @@ export const UNIVERSITIES = {
       "cutoff": 55,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_miu",
@@ -2773,7 +2773,7 @@ export const UNIVERSITIES = {
       "cutoff": 55,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_msa",
@@ -2784,7 +2784,7 @@ export const UNIVERSITIES = {
       "cutoff": 56,
       "prestige": 7,
       "founded": 1996,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_must",
@@ -2795,7 +2795,7 @@ export const UNIVERSITIES = {
       "cutoff": 55,
       "prestige": 7,
       "founded": 1996,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "egy_october",
@@ -2806,7 +2806,7 @@ export const UNIVERSITIES = {
       "cutoff": 55,
       "prestige": 7,
       "founded": 1996,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-mansoura",
@@ -2817,7 +2817,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 7,
       "founded": 1972,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-tanta",
@@ -2828,7 +2828,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 6,
       "founded": 1972,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-zagazig",
@@ -2839,7 +2839,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 6,
       "founded": 1974,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-helwan",
@@ -2850,7 +2850,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 6,
       "founded": 1975,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-assiut",
@@ -2861,7 +2861,7 @@ export const UNIVERSITIES = {
       "cutoff": 74,
       "prestige": 7,
       "founded": 1957,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-menoufia",
@@ -2872,7 +2872,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 6,
       "founded": 1976,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-nile",
@@ -2883,7 +2883,7 @@ export const UNIVERSITIES = {
       "cutoff": 74,
       "prestige": 8,
       "founded": 2006,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "sau": [
@@ -2896,7 +2896,7 @@ export const UNIVERSITIES = {
       "cutoff": 62,
       "prestige": 5,
       "founded": 1998,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "sau_ksu",
@@ -2929,7 +2929,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
       "undergraduate": false
     },
     {
@@ -2954,7 +2954,7 @@ export const UNIVERSITIES = {
       "cutoff": 63,
       "prestige": 5,
       "founded": 1997,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "uae_uaeu",
@@ -2965,7 +2965,7 @@ export const UNIVERSITIES = {
       "cutoff": 70,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "uae_aus",
@@ -2976,7 +2976,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "uae_nyuad",
@@ -2987,7 +2987,7 @@ export const UNIVERSITIES = {
       "cutoff": 92,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "uae_khalifa",
@@ -2998,7 +2998,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 2007,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate.",
       "sectorLabel": "Independent non-profit"
     }
   ],
@@ -3012,7 +3012,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 5,
       "founded": 1927,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "gbr_ucl",
@@ -3157,7 +3157,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "usa_uc_berkeley",
@@ -3168,7 +3168,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "usa_harvard",
@@ -3179,7 +3179,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "usa_mit",
@@ -3190,7 +3190,7 @@ export const UNIVERSITIES = {
       "cutoff": 92,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "usa_stanford",
@@ -3201,7 +3201,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x3-uni-michigan",
@@ -3212,7 +3212,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1817,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x3-uni-texas-austin",
@@ -3223,7 +3223,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1883,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-yale",
@@ -3234,7 +3234,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 10,
       "founded": 1701,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-princeton",
@@ -3245,7 +3245,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 10,
       "founded": 1746,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-columbia",
@@ -3256,7 +3256,7 @@ export const UNIVERSITIES = {
       "cutoff": 87,
       "prestige": 10,
       "founded": 1754,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-ucla",
@@ -3267,7 +3267,7 @@ export const UNIVERSITIES = {
       "cutoff": 83,
       "prestige": 9,
       "founded": 1919,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-nyu",
@@ -3278,7 +3278,7 @@ export const UNIVERSITIES = {
       "cutoff": 83,
       "prestige": 9,
       "founded": 1831,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-chicago",
@@ -3289,7 +3289,7 @@ export const UNIVERSITIES = {
       "cutoff": 87,
       "prestige": 10,
       "founded": 1890,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "deu": [
@@ -3302,7 +3302,7 @@ export const UNIVERSITIES = {
       "cutoff": 62,
       "prestige": 6,
       "founded": 1962,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "deu_tum",
@@ -3313,7 +3313,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "deu_heidelberg",
@@ -3324,7 +3324,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "deu_lmu",
@@ -3335,7 +3335,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x3-uni-hamburg",
@@ -3346,7 +3346,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 8,
       "founded": 1919,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-rwth",
@@ -3357,7 +3357,7 @@ export const UNIVERSITIES = {
       "cutoff": 74,
       "prestige": 9,
       "founded": 1870,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-freiburg",
@@ -3368,7 +3368,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 9,
       "founded": 1457,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-bonn",
@@ -3379,7 +3379,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 9,
       "founded": 1818,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "can": [
@@ -3392,7 +3392,7 @@ export const UNIVERSITIES = {
       "cutoff": 62,
       "prestige": 6,
       "founded": 1877,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "can_mcgill",
@@ -3403,7 +3403,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "can_ubc",
@@ -3414,7 +3414,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "can_uoft",
@@ -3425,7 +3425,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x3-uni-queens",
@@ -3436,7 +3436,7 @@ export const UNIVERSITIES = {
       "cutoff": 76,
       "prestige": 8,
       "founded": 1841,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-waterloo",
@@ -3447,7 +3447,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1957,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-alberta",
@@ -3458,7 +3458,7 @@ export const UNIVERSITIES = {
       "cutoff": 76,
       "prestige": 8,
       "founded": 1908,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-mcmaster",
@@ -3469,7 +3469,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1887,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "aus": [
@@ -3482,7 +3482,7 @@ export const UNIVERSITIES = {
       "cutoff": 63,
       "prestige": 6,
       "founded": 1951,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "aus_unsw",
@@ -3493,7 +3493,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "aus_usyd",
@@ -3504,7 +3504,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "aus_unimelb",
@@ -3515,7 +3515,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "anu",
@@ -3526,7 +3526,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-queensland",
@@ -3537,7 +3537,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1909,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "nld": [
@@ -3550,7 +3550,7 @@ export const UNIVERSITIES = {
       "cutoff": 63,
       "prestige": 6,
       "founded": 1961,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "nld_leiden",
@@ -3561,7 +3561,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
+      "feeBasis": "2026/27 fee set by law reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
     },
     {
       "id": "nld_amsterdam",
@@ -3572,7 +3572,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
+      "feeBasis": "2026/27 fee set by law reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
     },
     {
       "id": "nld_delft",
@@ -3583,7 +3583,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
+      "feeBasis": "2026/27 fee set by law reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
     },
     {
       "id": "x-uni-utrecht",
@@ -3594,7 +3594,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1636,
-      "feeBasis": "2026/27 statutory-fee reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
+      "feeBasis": "2026/27 fee set by law reference for eligible EEA/Swiss/Surinam students, used as the budget here. Institutional/non-EEA fees and second degrees differ."
     }
   ],
   "fra": [
@@ -3607,7 +3607,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 5,
       "founded": 1961,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "fra_sorbonne",
@@ -3640,7 +3640,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x3-uni-lyon",
@@ -3663,7 +3663,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1872,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-ens",
@@ -3698,7 +3698,7 @@ export const UNIVERSITIES = {
       "cutoff": 65,
       "prestige": 6,
       "founded": 1949,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "jpn_tokyo",
@@ -3709,7 +3709,7 @@ export const UNIVERSITIES = {
       "cutoff": 92,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "jpn_kyoto",
@@ -3720,7 +3720,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "jpn_waseda",
@@ -3731,7 +3731,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-osaka",
@@ -3742,7 +3742,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1931,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "ita": [
@@ -3755,7 +3755,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 5,
       "founded": 1434,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "ita_sapienza",
@@ -3766,7 +3766,7 @@ export const UNIVERSITIES = {
       "cutoff": 75,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "ita_polimi",
@@ -3777,7 +3777,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "ita_bocconi",
@@ -3788,7 +3788,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-bologna",
@@ -3799,7 +3799,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 8,
       "founded": 1088,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "x-uni-milan",
@@ -3810,7 +3810,7 @@ export const UNIVERSITIES = {
       "cutoff": 69,
       "prestige": 8,
       "founded": 1924,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "sgp": [
@@ -3823,7 +3823,7 @@ export const UNIVERSITIES = {
       "cutoff": 65,
       "prestige": 5,
       "founded": 2005,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "sgp_nus",
@@ -3834,7 +3834,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Rounded local subsidised-course budget. Tuition Grant eligibility, programme-specific fees and service bonds are not included.",
+      "feeBasis": "Rounded local subsidised-course budget. University fees Grant eligibility, programme-specific fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
     },
     {
@@ -3846,7 +3846,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Rounded local subsidised-course budget. Tuition Grant eligibility, programme-specific fees and service bonds are not included.",
+      "feeBasis": "Rounded local subsidised-course budget. University fees Grant eligibility, programme-specific fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
     },
     {
@@ -3858,7 +3858,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Rounded local subsidised-course budget. Tuition Grant eligibility, programme-specific fees and service bonds are not included.",
+      "feeBasis": "Rounded local subsidised-course budget. University fees Grant eligibility, programme-specific fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
     }
   ],
@@ -3872,7 +3872,7 @@ export const UNIVERSITIES = {
       "cutoff": 62,
       "prestige": 6,
       "founded": 1954,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "bra_usp",
@@ -3883,7 +3883,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "bra_unicamp",
@@ -3894,7 +3894,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "bra_fgv",
@@ -3905,7 +3905,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "ind": [
@@ -3918,7 +3918,7 @@ export const UNIVERSITIES = {
       "cutoff": 95,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "ind_nit",
@@ -3929,7 +3929,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "ind_private_uni",
@@ -3940,7 +3940,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 7,
       "founded": 1950,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "che": [
@@ -3953,7 +3953,7 @@ export const UNIVERSITIES = {
       "cutoff": 63,
       "prestige": 6,
       "founded": 1889,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "che_eth",
@@ -3964,7 +3964,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 10,
       "founded": 1855,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "che_zurich",
@@ -3975,7 +3975,7 @@ export const UNIVERSITIES = {
       "cutoff": 83,
       "prestige": 9,
       "founded": 1833,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "che_geneva",
@@ -3986,7 +3986,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 9,
       "founded": 1559,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "che_epfl",
@@ -3997,7 +3997,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 10,
       "founded": 1853,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "che_basel",
@@ -4008,7 +4008,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 8,
       "founded": 1460,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "che_bern",
@@ -4019,7 +4019,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 8,
       "founded": 1834,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ],
   "swe": [
@@ -4032,7 +4032,7 @@ export const UNIVERSITIES = {
       "cutoff": 64,
       "prestige": 6,
       "founded": 1965,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "swe_uppsala",
@@ -4043,7 +4043,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1477,
-      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_lund",
@@ -4054,7 +4054,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1666,
-      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_stockholm",
@@ -4065,7 +4065,7 @@ export const UNIVERSITIES = {
       "cutoff": 76,
       "prestige": 8,
       "founded": 1878,
-      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_kth",
@@ -4076,7 +4076,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 9,
       "founded": 1827,
-      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_karolinska",
@@ -4087,7 +4087,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 10,
       "founded": 1810,
-      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_gothenburg",
@@ -4098,7 +4098,7 @@ export const UNIVERSITIES = {
       "cutoff": 74,
       "prestige": 8,
       "founded": 1891,
-      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
     },
     {
       "id": "swe_chalmers",
@@ -4109,7 +4109,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 8,
       "founded": 1829,
-      "feeBasis": "No tuition in the domestic/EU pathway. Non-EU tuition, exceptions and residence-based eligibility are not included.",
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included.",
       "sectorLabel": "Foundation university"
     }
   ],
@@ -4123,7 +4123,7 @@ export const UNIVERSITIES = {
       "cutoff": 60,
       "prestige": 5,
       "founded": 1957,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "tur_istanbul",
@@ -4189,7 +4189,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 10,
       "founded": 1993,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "tur_sabanci",
@@ -4200,7 +4200,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1996,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     },
     {
       "id": "tur_bilkent",
@@ -4211,7 +4211,7 @@ export const UNIVERSITIES = {
       "cutoff": 86,
       "prestige": 9,
       "founded": 1984,
-      "feeBasis": "Estimated budget for a local undergraduate, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
+      "feeBasis": "Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate."
     }
   ]
 };
@@ -6167,7 +6167,7 @@ export const MEDICAL_CONDITIONS = [
     "annualHappinessHit": 1,
     "deathRiskPerYear": 0.01,
     "treatmentUsd2026": 1800,
-    "desc": "Chronic high blood pressure. Often silent."
+    "desc": "Long-lasting high blood pressure. Often silent."
   },
   {
     "id": "high_cholesterol",
@@ -6239,7 +6239,7 @@ export const MEDICAL_CONDITIONS = [
     "annualHappinessHit": 4,
     "deathRiskPerYear": 0.03,
     "treatmentUsd2026": 8500,
-    "desc": "Chronic lung disease. Progressive."
+    "desc": "Long-lasting lung disease. Progressive."
   },
   {
     "id": "pneumonia",
@@ -6263,7 +6263,7 @@ export const MEDICAL_CONDITIONS = [
     "annualHappinessHit": 1,
     "deathRiskPerYear": 0.01,
     "treatmentUsd2026": 1800,
-    "desc": "Chronic blood sugar issue. Manageable."
+    "desc": "Long-lasting blood sugar issue. Manageable."
   },
   {
     "id": "type1_diabetes",
@@ -6299,7 +6299,7 @@ export const MEDICAL_CONDITIONS = [
     "annualHappinessHit": 4,
     "deathRiskPerYear": 0.0,
     "treatmentUsd2026": 1800,
-    "desc": "Hormonal imbalance. Affects fertility."
+    "desc": "Hormonal imbalance. Affects chance of a baby."
   },
   {
     "id": "ibs",
@@ -6311,7 +6311,7 @@ export const MEDICAL_CONDITIONS = [
     "annualHappinessHit": 3,
     "deathRiskPerYear": 0.0,
     "treatmentUsd2026": 350,
-    "desc": "Chronic stomach discomfort. Diet helps."
+    "desc": "Long-lasting stomach discomfort. Diet helps."
   },
   {
     "id": "gerd",
@@ -6359,7 +6359,7 @@ export const MEDICAL_CONDITIONS = [
     "annualHappinessHit": 4,
     "deathRiskPerYear": 0.02,
     "treatmentUsd2026": 8500,
-    "desc": "Chronic liver infection. Managed, not cured."
+    "desc": "Long-lasting liver infection. Managed, not cured."
   },
   {
     "id": "appendicitis",
@@ -6411,7 +6411,7 @@ export const MEDICAL_CONDITIONS = [
   },
   {
     "id": "migraine",
-    "label": "Chronic Migraine",
+    "label": "Long-lasting Migraine",
     "category": "neuro",
     "severity": "mild",
     "chronic": false,
@@ -6519,7 +6519,7 @@ export const MEDICAL_CONDITIONS = [
   },
   {
     "id": "ckd",
-    "label": "Chronic Kidney Disease",
+    "label": "Long-lasting Kidney Disease",
     "category": "kidney",
     "severity": "severe",
     "chronic": false,
@@ -6575,7 +6575,7 @@ export const MEDICAL_CONDITIONS = [
     "annualHappinessHit": 5,
     "deathRiskPerYear": 0.0,
     "treatmentUsd2026": 1800,
-    "desc": "Chronic skin condition. Kept down with treatment."
+    "desc": "Long-lasting skin condition. Kept down with treatment."
   },
   {
     "id": "eczema",
@@ -6623,7 +6623,7 @@ export const MEDICAL_CONDITIONS = [
     "annualHappinessHit": 4,
     "deathRiskPerYear": 0.0,
     "treatmentUsd2026": 1800,
-    "desc": "Uterine tissue growth. Affects fertility."
+    "desc": "Uterine tissue growth. Affects chance of a baby."
   },
   {
     "id": "fracture",
@@ -7578,7 +7578,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "lm_new_cairo_5th",
-      "name": "New Cairo 5th Settlement",
+      "name": "New Cairo 5th Agreement",
       "country": "egy",
       "city": "New Cairo",
       "kind": "apartment",
@@ -8113,7 +8113,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "comp_sau_nhc_riyadh_residential",
-      "name": "NHC Residential District (Riyadh)",
+      "name": "NHC Housing District (Riyadh)",
       "country": "sau",
       "city": "Riyadh",
       "kind": "compound_apt",
@@ -8208,7 +8208,7 @@ export const HOUSING_CATALOG = {
     },
     {
       "id": "comp_sau_riyadh_kafd",
-      "name": "KAFD Residential (Riyadh)",
+      "name": "KAFD Housing (Riyadh)",
       "country": "sau",
       "city": "Riyadh",
       "kind": "compound_apt",
