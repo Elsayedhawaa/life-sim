@@ -1,5 +1,5 @@
 import {STYLE_FLOOR_PLANS} from '../data/styleFloorPlans.js';
-import {regionalRoomName, roomBelongsToHome} from './homeRegionalStyle.js';
+import {regionalRoomName, roomBelongsToHome, flatPlanRooms} from './homeRegionalStyle.js';
 /* ============================================================================
    Plan-room lookup — which room number is which room, for every home shape.
    ----------------------------------------------------------------------------
@@ -132,21 +132,10 @@ export function planRoomsForShape(shape) {
 
 /* Only the rooms that can be furnished on a shape's plan. */
 export function furnishablePlanRooms(shape, country = '', totalRooms = null, furnishedRooms = {}, flat = null) {
-  let rooms = planRoomsForShape(shape).filter(r => FURNISHABLE_KEYS.includes(r.key) && roomBelongsToHome(r, shape, totalRooms, furnishedRooms));
-  /* A flat's rooms come from the flat itself, its bedrooms and its area:
-     a 78 m² two-bedroom flat has no study to furnish, however big the
-     building around it is. A room already furnished stays listed, so
-     nothing paid for disappears from the screen. */
-  if (flat && shape === 'apartment') {
-    const bedrooms = Math.max(1, Math.round(Number(flat.bedrooms) || 1));
-    const area = Number(flat.areaM2) || 0;
-    rooms = rooms.filter(r => {
-      if (furnishedRooms[r.no] || furnishedRooms[r.key]) return true;
-      if (r.key === 'kids') return bedrooms >= 2;
-      if (r.key === 'office') return bedrooms >= 3 && area >= 110;
-      return true;
-    });
-  }
+  /* A flat's rooms come from the flat itself, its bedrooms, bathrooms and
+     area: the same list the plan draws and the counter counts. */
+  if (flat && shape === 'apartment') return flatPlanRooms(flat, furnishedRooms);
+  const rooms = planRoomsForShape(shape).filter(r => FURNISHABLE_KEYS.includes(r.key) && roomBelongsToHome(r, shape, totalRooms, furnishedRooms));
   return rooms.map(r => ({...r, name:regionalRoomName(r, country, shape)}));
 }
 
@@ -247,7 +236,7 @@ export function resolveFurnishTarget(properties, pid, picturedShape, roomNo) {
   if (picturedShape && picturedShape !== prop.shape) {
     return { ok: false, msg: 'This is a preview, furnish rooms in a home you own.' };
   }
-  const room = findPlanRoom(prop.shape, roomNo);
+  const room = building ? flatPlanRooms(prop, prop.furnishedRooms || {}).find(r => r.no === String(roomNo ?? '').trim()) || findPlanRoom(prop.shape, roomNo) : findPlanRoom(prop.shape, roomNo);
   if (!room || (building && !furnishablePlanRooms(prop.shape, prop.country || '', prop.rooms, prop.furnishedRooms, prop).some(r => r.no === room.no))) {
     return { ok: false, msg: building
       ? `There is no room ${roomNo} in ${prop.name}. It is ${prop.areaM2} m² with ${prop.bedrooms} bedroom${prop.bedrooms === 1 ? '' : 's'}, so it has fewer rooms than a house. Nothing was furnished and nothing was charged.`

@@ -5,7 +5,7 @@ import {propertyStyle} from '../data/localPropertyStyles.js';
 import {illustratedPlanSvg} from './illustratedPlan.js';
 import {renderHomeTypeArt} from './homeTypeArt.js';
 import {propertyOutdoorFeatures} from './propertyOutdoor.js';
-import {regionalRoomName, homeStyleNote, roomBelongsToHome} from './homeRegionalStyle.js';
+import {regionalRoomName, homeStyleNote, roomBelongsToHome, flatPlanRooms} from './homeRegionalStyle.js';
 /* ============================================================================
    World Life — Sheet A-101 Floor Plan & Drafting Engine (v2.3)
    - Zero cheap 3-box clip-art floorplans; zero pointless spin buttons.
@@ -554,11 +554,40 @@ const A101_SCHEMATICS = {
   ]
 };
 
-export function propertyFloorPlans(shape = 'apartment', country = '', areaM2 = null, totalRooms = null, furnishedRooms = {}) {
+export function propertyFloorPlans(shape = 'apartment', country = '', areaM2 = null, totalRooms = null, furnishedRooms = {}, home = null) {
   const floors = JSON.parse(JSON.stringify(STYLE_FLOOR_PLANS[shape] || A101_SCHEMATICS[shape] || A101_SCHEMATICS.apartment));
+  /* A flat inside a building is drawn as the flat it is: its rooms come
+     from its own bedrooms, bathrooms and area (flatPlanRooms, the same
+     list the furnish controls and the counter read), not the whole
+     apartment template with its guest toilet, hallway and study. */
+  const isFlat = !!(home && home.isUnit && shape === 'apartment');
+  if (isFlat) {
+    const plan = floors[0];
+    const shell = plan.shell;
+    const wanted = flatPlanRooms(home, furnishedRooms);
+    const topKeys = ['bedroom', 'kids', 'office', 'bathroom'];
+    const top = wanted.filter(r => topKeys.includes(r.key) && !(r.key === 'office' && r.name === 'Study'));
+    const bottom = wanted.filter(r => !top.includes(r));
+    const weightOf = r => ({ living: 1.7, kitchen: 1, bedroom: 1, kids: 0.9, office: 0.85, bathroom: 0.55 })[r.key] || 1;
+    const layRow = (row, y, h) => {
+      const total = row.reduce((n, r) => n + weightOf(r), 0) || 1;
+      let x = shell.x;
+      return row.map((r, i) => {
+        const w = i === row.length - 1 ? shell.x + shell.w - x : Math.round(shell.w * weightOf(r) / total);
+        const room = { ...r, x, y, w, h, m2: 0, flr: r.key === 'bathroom' || r.key === 'kitchen' ? 'tile' : 'wood' };
+        x += w;
+        return room;
+      });
+    };
+    const topH = Math.round(shell.h * 0.48);
+    plan.rooms = [...layRow(top, shell.y, topH), ...layRow(bottom, shell.y + topH, shell.h - topH)];
+    plan.terrace = null;
+    plan.core = null;
+    floors.length = 1;
+  }
   // Japanese apartment: wet rooms by the entrance, LDK at the rear, bedrooms
   // off a central hall. Numbers and furnishing keys survive save upgrades.
-  if (country === 'jpn' && shape === 'apartment') {
+  if (!isFlat && country === 'jpn' && shape === 'apartment') {
     const layout = {
       '101':[504,292,90,136], '102':[594,360,90,68],
       '103':[84,238,420,54], '104':[84,292,300,136],
@@ -572,7 +601,7 @@ export function propertyFloorPlans(shape = 'apartment', country = '', areaM2 = n
     }
     floors[0].core = null;
   }
-  if (country === 'uae' && shape === 'apartment') {
+  if (!isFlat && country === 'uae' && shape === 'apartment') {
     const layout = {'101':[416,292,110,136],'102':[526,356,74,72],'103':[84,238,470,54],'104':[84,292,332,136],'105':[344,292,210,64],'106':[84,92,196,146],'107':[554,238,130,118],'108':[280,92,138,146],'109':[418,92,266,146]};
     for (const room of floors[0].rooms) { [room.x,room.y,room.w,room.h] = layout[room.no]; delete room.door; }
     // Open kitchen edge next to living/dining, not a universal formal salon.
@@ -632,19 +661,19 @@ export function propertyFloorPlans(shape = 'apartment', country = '', areaM2 = n
     const layout={'101':[484,252,200,172],'102':[94,252,390,172],'103':[94,92,260,160],'104':[354,92,150,160],'105':[504,172,180,80]};
     for(const r of floors[0].rooms){[r.x,r.y,r.w,r.h]=layout[r.no];delete r.door;}
   }
-  if (country === 'can' && shape === 'apartment') {
+  if (!isFlat && country === 'can' && shape === 'apartment') {
     const layout={'101':[454,292,100,136],'102':[554,362,130,66],'103':[84,238,470,54],'104':[84,292,290,136],'105':[374,292,80,136],'106':[84,92,196,146],'107':[554,238,130,124],'108':[280,92,138,146],'109':[418,92,136,146]};
     for(const r of floors[0].rooms){[r.x,r.y,r.w,r.h]=layout[r.no];delete r.door;}
     floors[0].core=null;
   }
-  if (country === 'deu' && shape === 'apartment') {
+  if (!isFlat && country === 'deu' && shape === 'apartment') {
     const layout={'101':[474,292,80,136],'102':[554,366,130,62],'103':[84,238,470,54],'104':[84,292,300,136],'105':[384,292,90,136],'106':[84,92,196,146],'107':[554,92,130,146],'108':[280,92,138,146],'109':[418,92,136,146]};
     for(const r of floors[0].rooms){[r.x,r.y,r.w,r.h]=layout[r.no];delete r.door;}
     // Bathroom access from the hall beside the entrance.
     const bath=floors[0].rooms.find(r=>r.no==='107');bath.x=554;bath.y=238;bath.w=130;bath.h=128;
     floors[0].core=null;
   }
-  if (country === 'usa' && shape === 'apartment') {
+  if (!isFlat && country === 'usa' && shape === 'apartment') {
     const layout={'101':[454,292,100,136],'102':[554,362,130,66],'103':[84,238,470,54],'104':[84,292,370,136],'105':[554,238,130,124],'106':[84,92,196,146],'107':[554,92,130,146],'108':[280,92,138,146],'109':[418,92,136,146]};
     for(const r of floors[0].rooms){[r.x,r.y,r.w,r.h]=layout[r.no];delete r.door;}
     floors[0].core=null;
@@ -659,7 +688,7 @@ export function propertyFloorPlans(shape = 'apartment', country = '', areaM2 = n
     const layout={'101':[134,246,112,178],'102':[246,246,388,178],'103':[134,92,220,154],'104':[354,92,180,154],'105':[534,168,100,78]};
     for(const r of floors[0].rooms){[r.x,r.y,r.w,r.h]=layout[r.no];delete r.door;}
   }
-  if (country === 'gbr' && shape === 'apartment') {
+  if (!isFlat && country === 'gbr' && shape === 'apartment') {
     const layout={'101':[450,292,104,136],'102':[554,356,130,72],'103':[84,238,470,54],'104':[84,292,366,136],'105':[554,238,130,118],'106':[84,92,196,146],'107':[554,92,130,146],'108':[280,92,138,146],'109':[418,92,136,146]};
     for(const r of floors[0].rooms){[r.x,r.y,r.w,r.h]=layout[r.no];delete r.door;}
     floors[0].core=null;
@@ -678,7 +707,7 @@ export function propertyFloorPlans(shape = 'apartment', country = '', areaM2 = n
     floors[0].terrace.hasPool = false;
     floors[0].terrace.label = 'GARDEN TERRACE';
   }
-  if (shape === 'apartment' && Number(totalRooms) > 0) {
+  if (!isFlat && shape === 'apartment' && Number(totalRooms) > 0) {
     const plan = floors[0];
     plan.rooms = plan.rooms.filter(r => roomBelongsToHome(r, shape, totalRooms, furnishedRooms));
     const beds = plan.rooms.filter(r => ['106','108','109'].includes(r.no));
@@ -709,7 +738,7 @@ export function propertyFloorPlans(shape = 'apartment', country = '', areaM2 = n
     }
   }
   const rooms = floors.flatMap(f => f.rooms);
-  for (const room of rooms) room.name = regionalRoomName(room, country, shape);
+  if (!isFlat) for (const room of rooms) room.name = regionalRoomName(room, country, shape);
   const target = Number(areaM2);
   // A drawing is schematic. Service/traffic boxes must not consume a
   // bedroom-sized allocation merely because the symbol needs space.
@@ -1064,7 +1093,7 @@ export function renderArchitecturalFloorplanSvg(
   clickablePropId = null,
   cadOptions = {}
 ) {
-  const floors = propertyFloorPlans(shape, cadOptions.country, customAreaM2, cadOptions.totalRooms, furnishedRooms);
+  const floors = propertyFloorPlans(shape, cadOptions.country, customAreaM2, cadOptions.totalRooms, furnishedRooms, cadOptions.home || null);
   const idx = Math.min(floors.length - 1, Math.max(0, Number(floorIdx) || 0));
   const plan = floors[idx];
   if (plan.terrace) { plan.terrace.hasPool = !!cadOptions.hasPool && idx === 0; if (!cadOptions.hasPool) plan.terrace.label = 'OUTDOOR TERRACE'; }
@@ -1370,7 +1399,7 @@ export function renderArchitecturalFloorplanSvg(
 
 // Phone-first plan: geometry and room identity stay together; detailed CAD is optional.
 export function renderReadableFloorplanHtml(shape = 'apartment', furnishedRooms = {}, floorIdx = 0, propertyId = null, country = '', areaM2 = null, totalRooms = null, outdoorFeatures = {}) {
-  const floors = propertyFloorPlans(shape, country, areaM2, totalRooms, furnishedRooms);
+  const floors = propertyFloorPlans(shape, country, areaM2, totalRooms, furnishedRooms, outdoorFeatures.home || null);
   const idx = Math.min(floors.length - 1, Math.max(0, Number(floorIdx) || 0));
   const plan = floors[idx];
   if (shape === 'land') return renderArchitecturalFloorplanSvg(shape);
@@ -1402,7 +1431,7 @@ export function renderAllPropertyFloorsHtml(
   clickablePropId = null,
   cadOptions = {}
 ) {
-  const floors = propertyFloorPlans(shape, cadOptions.country, customAreaM2, cadOptions.totalRooms, furnishedRooms);
+  const floors = propertyFloorPlans(shape, cadOptions.country, customAreaM2, cadOptions.totalRooms, furnishedRooms, cadOptions.home || null);
   if (floors.length <= 1) {
     return renderArchitecturalFloorplanSvg(shape, finish, furnishedRooms, customAreaM2, 0, clickablePropId, cadOptions);
   }
@@ -1466,7 +1495,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
 
   const viewMode = opts.viewMode || (opts.cutaway ? 'cutaway' : 'elevation');
   const timeOfDay = opts.timeOfDay || (opts.nightMode ? 'night' : 'noon');
-  const floors = propertyFloorPlans(shape, opts.country || home?.country, home?.areaM2, home?.rooms, furnishedRooms);
+  const floors = propertyFloorPlans(shape, opts.country || home?.country, home?.areaM2, home?.rooms, furnishedRooms, home);
   const isMultiFloor = floors.length > 1;
   // Default to -1 ('ALL LEVELS') on multi-story homes so Villa/Duplex/Townhouse ALWAYS display all floors consistently!
   const cadFloor = opts.cadFloor === undefined || opts.cadFloor === null ? -1 : Number(opts.cadFloor);
@@ -1572,13 +1601,13 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px">
-        ${(isMultiFloor && cadFloor === -1 ? floors.map((_, i) => i) : [Math.max(0, cadFloor)]).map(i => renderReadableFloorplanHtml(shape, furnishedRooms, i, home?.id, country, home?.areaM2, home?.rooms, {hasPool,hasGarden,areas:propertyAreas(home),planTitle:style?.name,styleNote:style?.note,placement:home?.outdoorPlacement || style?.outdoorPlacement || (['townhouse','twin_house'].includes(shape)?'front':'rear')})).join('')}
+        ${(isMultiFloor && cadFloor === -1 ? floors.map((_, i) => i) : [Math.max(0, cadFloor)]).map(i => renderReadableFloorplanHtml(shape, furnishedRooms, i, home?.id, country, home?.areaM2, home?.rooms, {hasPool,hasGarden,areas:propertyAreas(home),planTitle:style?.name,styleNote:home?.isUnit?'Your flat, drawn from its own bedrooms, bathrooms and area.':style?.note,placement:home?.outdoorPlacement || style?.outdoorPlacement || (['townhouse','twin_house'].includes(shape)?'front':'rear'),home})).join('')}
       </div>
 
       <details style="margin-top:12px"><summary style="cursor:pointer;font-size:0.82rem">Building drawings in detail</summary>
         <div style="margin-top:10px">${(isMultiFloor && cadFloor === -1)
-          ? renderAllPropertyFloorsHtml(shape, finish, furnishedRooms, home?.areaM2 || null, home?.id || null, { cyanotype, showMep, viewMode, timeOfDay, country, totalRooms: home?.rooms, hasPool })
-          : renderArchitecturalFloorplanSvg(shape, finish, furnishedRooms, home?.areaM2 || null, Math.max(0, cadFloor), home?.id || null, { cyanotype, showMep, viewMode, timeOfDay, country, totalRooms: home?.rooms, hasPool })}</div>
+          ? renderAllPropertyFloorsHtml(shape, finish, furnishedRooms, home?.areaM2 || null, home?.id || null, { cyanotype, showMep, viewMode, timeOfDay, country, totalRooms: home?.rooms, hasPool, home })
+          : renderArchitecturalFloorplanSvg(shape, finish, furnishedRooms, home?.areaM2 || null, Math.max(0, cadFloor), home?.id || null, { cyanotype, showMep, viewMode, timeOfDay, country, totalRooms: home?.rooms, hasPool, home })}</div>
       </details>
     </div>
   `;

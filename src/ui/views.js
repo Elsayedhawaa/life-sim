@@ -4297,7 +4297,21 @@ export function renderDeedBoxHtml(S) {
   const props = (S.housing && Array.isArray(S.housing.properties)) ? S.housing.properties : [];
   if (!props.length) return '';
   const oldestFirst = Array.isArray(S.journal) ? S.journal.slice().reverse() : [];
-  const deeds = props.map(pr => {
+  /* Living in a flat inside a building he owns: the first paper is the
+     flat he lives in, with its own area, bedrooms and bathrooms, marked
+     Home. The building follows as the building, without the word Home. */
+  const homeFlat = S.housing.mode === 'owned' ? resolveCurrentHome(S) : null;
+  const flatDeed = homeFlat && homeFlat.isUnit ? `
+      <figure class="db-deed">
+        <span class="db-seal">${icon('realestate', 16)}</span>
+        <figcaption>
+          <span class="db-name">${esc(homeFlat.name)}</span>
+          ${[homeFlat.city, homeFlat.country ? getCountry(homeFlat.country).name : ''].filter(Boolean).join(', ') ? `<span class="db-place">${esc([homeFlat.city, homeFlat.country ? getCountry(homeFlat.country).name : ''].filter(Boolean).join(', '))}</span>` : ''}
+          <span class="db-specs">${esc([homeFlat.areaM2 ? `${homeFlat.areaM2} m\u00b2` : '', homeFlat.bedrooms ? `${homeFlat.bedrooms} bedroom${Number(homeFlat.bedrooms) === 1 ? '' : 's'}` : '', homeFlat.bathrooms ? `${homeFlat.bathrooms} bathroom${Number(homeFlat.bathrooms) === 1 ? '' : 's'}` : ''].filter(Boolean).join(' \u00b7 '))}</span>
+          <span class="db-meta">Home</span>
+        </figcaption>
+      </figure>` : '';
+  const deeds = flatDeed + props.map(pr => {
     const entry = oldestFirst.find(e => e && typeof e.text === 'string'
       && e.text.includes(pr.name)
       && /purchased|signed|inherit|received|gift|bought|in your name/i.test(e.text));
@@ -4318,7 +4332,7 @@ export function renderDeedBoxHtml(S) {
     const specs = (sp && spLine)
       ? [pr.areaM2 ? `${pr.areaM2} m\u00b2` : '', spLine].filter(Boolean).join(' \u00b7 ')
       : [pr.rooms ? `${pr.rooms} rooms` : '', pr.areaM2 ? `${pr.areaM2} m\u00b2` : ''].filter(Boolean).join(' \u00b7 ');
-    const isHome = S.housing.mode === 'owned' && S.housing.currentHomeId === pr.id;
+    const isHome = !flatDeed && S.housing.mode === 'owned' && S.housing.currentHomeId === pr.id;
     return `
       <figure class="db-deed">
         <span class="db-seal">${icon('realestate', 16)}</span>

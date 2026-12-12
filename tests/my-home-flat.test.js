@@ -8,7 +8,8 @@ import { ensureBuildingUnits, moveIntoUnit, rentOutUnit, removePropertyOrUnit, b
 import { resolveCurrentHome } from '../src/systems/economyEngine.js';
 import { furnishPropertyRoom, remodelPropertyRoomPurpose, upgradePropertyFinishing } from '../src/systems/completeLifeSystems.js';
 import { furnishablePlanRooms, resolveFurnishTarget, migrateFurnishedRoomsToNumbers } from '../src/ui/planRoomLookup.js';
-import { renderRealEstateTabHtml } from '../src/ui/views.js';
+import { renderRealEstateTabHtml, renderDeedBoxHtml } from '../src/ui/views.js';
+import { propertyFloorPlans } from '../src/ui/visualEngine3d.js';
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
@@ -60,7 +61,32 @@ function setup() {
   ok(!html.includes('480 m²</span>'), 'My Home does not print the building floor area as the home');
   ok(html.includes('6 flats') && html.includes('Flat 1B') && html.includes('Flat 3B'),
     'building card still lists every unit');
+  /* The card above My Home is the flat, marked Home; the building
+     follows as the building, without the word Home on it. */
+  const deeds = renderDeedBoxHtml(S);
+  const flatAt = deeds.indexOf(a.name), buildingAt = deeds.indexOf(b.name, flatAt + a.name.length);
+  ok(flatAt >= 0 && buildingAt > flatAt, 'flat paper comes before the building paper');
+  const flatCard = deeds.slice(flatAt, buildingAt);
+  ok(flatCard.includes(`${a.areaM2} m²`) && flatCard.includes(`${a.bedrooms} bedrooms`) && flatCard.includes(`${a.bathrooms} bathroom`) && flatCard.includes('Home'),
+    `top card is the flat: ${a.name}, ${a.areaM2} m², ${a.bedrooms} bedrooms, ${a.bathrooms} bathroom, Home`);
+  ok(!deeds.slice(buildingAt).includes('Home'), 'building paper carries no Home label');
+  ok(deeds.indexOf('Your property papers') < html.indexOf(`${a.name}, your home`),
+    'property papers sit above My Home');
+  /* The plan is the flat itself: living room, kitchen, two bedrooms,
+     bathroom, summing to the flat area, nothing it cannot hold. */
+  const plan = propertyFloorPlans(a.shape, a.country, a.areaM2, a.rooms, a.furnishedRooms, a);
+  const planRoomsDrawn = plan.flatMap(f => f.rooms);
+  ok(JSON.stringify(planRoomsDrawn.map(r => r.name).sort()) ===
+     JSON.stringify(['Bathroom', 'Bedroom 2', 'Kitchen', 'Living room', 'Main bedroom']),
+    `plan rooms are the flat's own (${planRoomsDrawn.map(r => r.name).join(', ')})`);
+  ok(Math.round(planRoomsDrawn.reduce((n, r) => n + r.m2, 0) * 10) === a.areaM2 * 10,
+    `plan areas sum to the flat area (${a.areaM2} m²)`);
+  ok(!/study|guest|hallway|reception/i.test(html.slice(html.indexOf('Floor Plan'), html.indexOf('Furnish the rooms')).replace(/<!--[\s\S]*?-->/g, '')),
+    'no study, guest toilet, hallway or second reception in the flat plan');
+  ok(html.includes('Furnished rooms: <strong>0 of 5</strong>'), 'counter denominator is the five rooms the flat has');
   const rooms = furnishablePlanRooms(a.shape, a.country, a.rooms, a.furnishedRooms, a);
+  ok(rooms.length === 5 && rooms.every(r => planRoomsDrawn.some(x => x.no === r.no)),
+    'furnish controls and plan list the same five rooms');
   ok(!rooms.some(r => r.key === 'office'), `two-bedroom flat offers no study (${rooms.map(r => r.key).join('/')})`);
   ok(rooms.length < furnishablePlanRooms('villa', 'egy', 6, {}).length,
     'flat offers fewer rooms than a villa');
