@@ -102,7 +102,7 @@ export function checkCanCrossBorder(S) {
     return { ok: false, reason: 'Military travel clearance is blocked while on active duty.' };
   }
   if (S.legal.travelBanInCountry === S.country) {
-    return { ok: false, reason: `Court debt travel ban in ${countryNameInSentence(S.country)} blocks airport departure until arrears are cleared.` };
+    return { ok: false, reason: `Court debt travel ban in ${countryNameInSentence(S.country)} blocks airport departure until late payments are cleared.` };
   }
   if (
     S.country === 'sau' &&
@@ -223,13 +223,13 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
 
   // These courses are full-time in-person routes, not portable remote credentials.
   if(S.education.university?.international&&S.education.university.country!==destCountry){
-    const u=S.education.university;S.education.history??=[];S.education.history.push({kind:'withdrawn_move',name:u.name,majorLabel:u.majorLabel,year:S.year});S.education.university=null;S.education.stage='completed';recordJournal(S,`Left full-time study at ${u.name} when moving away. Paid tuition is not refunded.`,'education');
+    const u=S.education.university;S.education.history??=[];S.education.history.push({kind:'withdrawn_move',name:u.name,majorLabel:u.majorLabel,year:S.year});S.education.university=null;S.education.stage='completed';recordJournal(S,`Left full-time study at ${u.name} when moving away. Paid university fees are not refunded.`,'education');
   }
-  if(S.postgrad?.active?.international&&S.postgrad.active.country!==destCountry){const p=S.postgrad.active;S.postgrad.history??=[];S.postgrad.history.push({...p,status:'withdrawn_move',year:S.year});S.postgrad.active=null;recordJournal(S,`Left ${p.label} when moving away from its study country. Paid tuition is not refunded.`,'education');}
+  if(S.postgrad?.active?.international&&S.postgrad.active.country!==destCountry){const p=S.postgrad.active;S.postgrad.history??=[];S.postgrad.history.push({...p,status:'withdrawn_move',year:S.year});S.postgrad.active=null;recordJournal(S,`Left ${p.label} when moving away from its study country. Paid university fees are not refunded.`,'education');}
   const escrow=S.legal.blockedAccount;
   if(escrow&&escrow.country!==destCountry){
     const refund=Math.round(convertCurrency(escrow.balanceLocal||0,escrow.country,oldCountry,S.year));
-    if(refund>0)walletMove(S,refund,'Released remaining maintenance escrow on departure','education');
+    if(refund>0)walletMove(S,refund,'Released remaining living-cost money held aside on departure','education');
     S.legal.blockedAccount=null;
   }
   closePlayerLease(S);
@@ -368,10 +368,10 @@ function buildRelocationBusinessScene(S, choice) {
     maxPerLife: 99,
     category: 'visa',
     title: `Before you move: decide about ${choice.name}`,
-    text: `${pending.reason ? pending.reason + ' ' : ''}Before the move to ${destObj.name}, decide what happens to ${choice.name}${total>1?` (business ${total-remaining+1} of ${total})`:''}. ${choice.name} stays in ${originObj.name}. ${profitLine} Keep it and a manager runs it for ${formatMoney(choice.remoteManagerWage,choice.currency)}/month. You keep 70% of revenue and its reputation slips. Sell or close it and you stop owning it${choice.staffCount>0?`; ${choice.staffCount} staff lose their jobs on closure`:''}.`,
+    text: `${pending.reason ? pending.reason + ' ' : ''}Before the move to ${destObj.name}, decide what happens to ${choice.name}${total>1?` (business ${total-remaining+1} of ${total})`:''}. ${choice.name} stays in ${originObj.name}. ${profitLine} Keep it and a manager runs it for ${formatMoney(choice.remoteManagerWage,choice.currency)}/month. You keep 70% of money taken in and its reputation slips. Sell or close it and you stop owning it${choice.staffCount>0?`; ${choice.staffCount} staff lose their jobs on closure`:''}.`,
     choices: [
       {
-        label: `Keep ${choice.name}, manage it from abroad (70% revenue, ${formatMoney(choice.remoteManagerWage, choice.currency)}/mo manager)`,
+        label: `Keep ${choice.name}, manage it from abroad (70% money taken in, ${formatMoney(choice.remoteManagerWage, choice.currency)}/mo manager)`,
         effect: (st) => { recordRelocationBusinessDecision(st, choice.bizId, 'keep'); }
       },
       {
@@ -379,7 +379,7 @@ function buildRelocationBusinessScene(S, choice) {
         effect: (st) => { recordRelocationBusinessDecision(st, choice.bizId, 'sell'); }
       },
       {
-        label: `Close ${choice.name}, ${formatMoney(choice.salvage, choice.currency)} salvage`,
+        label: `Close ${choice.name}, ${formatMoney(choice.salvage, choice.currency)} money from selling parts`,
         effect: (st) => { recordRelocationBusinessDecision(st, choice.bizId, 'close'); }
       }
     ]
@@ -401,7 +401,7 @@ function buildDeportationScene(S) {
       /* The reason is part of the record, so the passport desk can say why
          the ban exists instead of printing a bare year. */
       st.legal.entryBanReasons ??= {};
-      st.legal.entryBanReasons[snap.country] = 'deportation after a failed appeal';
+      st.legal.entryBanReasons[snap.country] = 'being sent out of the country after a failed appeal';
     }
     executeCountryRelocation(st, snap.homeCountry, { kind: 'citizen' }, true, { reason });
   };
@@ -619,14 +619,14 @@ export function applyOverseasScholarship(S,dest,level='bachelor'){
   const q=studyAbroadQuote(S,dest,{level});
   if(!q.uni||dest===S.country||S.player.age<18||!['graduated_high','completed'].includes(S.education.stage)||S.education.university||S.postgrad?.active)return {ok:false,msg:'Finish your current school/course and choose a different destination first.'};
   if(level!=='bachelor'&&!S.education.degrees.length)return {ok:false,msg:'A first degree is required.'};
-  if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'A master’s credential is required.'};
-  if(!abroadLanguageReady(S))return {ok:false,msg:'A recorded English qualification is required.'};
+  if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'A master’s qualification is required.'};
+  if(!abroadLanguageReady(S))return {ok:false,msg:'A recorded English certificate is required.'};
   if((S.education.highSchoolScore??0)<85||S.player.vitals.smarts<75)return {ok:false,msg:'Award requires85+secondary marks and75+smarts.'};
   const key=studyAwardKey(S,dest,level);S.education.studyAwards??={};
   if(S.education.studyAwards[key])return {ok:false,msg:'Already reviewed this country/level award this year.'};
   const awarded=chance(S,.35);S.education.studyAwards[key]={awarded,year:S.year,dest,level};
-  recordJournal(S,`Overseas tuition award (${dest}, ${level}): ${awarded?'awarded':'not awarded'}. Living costs and travel are not covered.`,'education');
-  return {ok:awarded,msg:awarded?'Full tuition award won for this destination and level this year. Travel and living costs remain yours.':'Not awarded. You can try again next year or fund the course yourself.'};
+  recordJournal(S,`Overseas university fees award (${dest}, ${level}): ${awarded?'awarded':'not awarded'}. Living costs and travel are not covered.`,'education');
+  return {ok:awarded,msg:awarded?'Full university fees award won for this destination and level this year. Travel and living costs remain yours.':'Not awarded. You can try again next year or fund the course yourself.'};
 }
 function finishStudyAbroad(S,q){
   // Keep pre-upgrade saved business-deferred undergraduate moves recoverable.
@@ -635,10 +635,10 @@ function finishStudyAbroad(S,q){
     if(!uni)return;
     enrollInUniversity(S,uni,q.majorId||'cs',q.scholarshipPct||0);
     if(S.education.university)Object.assign(S.education.university,{prepaidMonths:6,international:true,elapsedMonths:0,fundingSource:'self'});
-    if(q.blockedDest>0)S.legal.blockedAccount={kind:q.blockedKind||'Legacy study escrow',country:q.destCountry,balanceLocal:q.blockedDest,balanceInPlayerLocal:q.blockedDest,monthlyReleaseLocal:Math.round(q.blockedDest/12)};
+    if(q.blockedDest>0)S.legal.blockedAccount={kind:q.blockedKind||'Legacy study money held aside',country:q.destCountry,balanceLocal:q.blockedDest,balanceInPlayerLocal:q.blockedDest,monthlyReleaseLocal:Math.round(q.blockedDest/12)};
     recordJournal(S,'Completed a previously funded study move from an older save. Its original deposit is credited for6months; new international budgets apply to new applications only.','education');return;
   }
-  if(q.blockedDest>0)S.legal.blockedAccount={kind:'Study maintenance escrow',country:q.dest,balanceLocal:q.blockedDest,balanceInPlayerLocal:q.blockedDest,monthlyReleaseLocal:Math.round(q.blockedDest/12)};
+  if(q.blockedDest>0)S.legal.blockedAccount={kind:'Study living-cost money held aside',country:q.dest,balanceLocal:q.blockedDest,balanceInPlayerLocal:q.blockedDest,monthlyReleaseLocal:Math.round(q.blockedDest/12)};
   if(q.level==='bachelor'){
     const uni=getUniversitiesFor(q.dest,S.year).find(u=>u.id===q.uniId);
     enrollInUniversity(S,uni,q.majorId,q.scholarshipPct);
@@ -647,7 +647,7 @@ function finishStudyAbroad(S,q){
     S.postgrad??={active:null,completed:[]};
     S.postgrad.active={tier:q.level==='phd'?'fellowship_phd':'masters_mba',label:`${q.level==='phd'?'PhD':"Master's"} in ${q.majorLabel} · ${q.uniName}`,monthsLeft:q.years*12,totalMonths:q.years*12,feePaid:q.tuitionDest,country:q.dest,international:true,uniId:q.uniId,majorId:q.majorId};
   }
-  recordJournal(S,`Started overseas ${q.level} study at ${q.uniName}. International tuition funded via ${q.funding}; no living stipend. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
+  recordJournal(S,`Started overseas ${q.level} study at ${q.uniName}. International university fees funded via ${q.funding}; no money to live on. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
 }
 export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
   const q=studyAbroadQuote(S,destCountry,{...opts,majorId});
@@ -658,14 +658,14 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
   }else{
     const pull=Math.max(0,q.totalPlayer-S.money.cash);
     if(pull){moveBalance(S,'savings',-pull,'Study abroad savings withdrawal','bank');walletMove(S,pull,'Study abroad savings withdrawal','bank');}
-    walletMove(S,-q.totalPlayer,'International tuition, maintenance escrow and estimated relocation budget','education');
+    walletMove(S,-q.totalPlayer,'International university fees, living-cost money held aside and estimated relocation budget','education');
   }
   const after={kind:'study',...q,uniId:q.uni.id,uniName:q.uni.name};delete after.uni;
   const months=q.years*12+3,expiry=S.year*12+S.month-1+months;
   const moved=executeCountryRelocation(S,destCountry,{kind:q.citizen?'citizen':'student_visa',permitName:q.citizen?'Citizenship · no student visa':q.visaName,sponsorName:q.uni.name,expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,familySponsored:false},householdMovePolicy('study'),{after});
-  if(moved?.deferred)return {ok:true,deferred:true,msg:'Student route accepted. Resolve your business move before departure; tuition and relocation funds are reserved.'};
+  if(moved?.deferred)return {ok:true,deferred:true,msg:'Student route accepted. Resolve your business move before departure; university fees and relocation funds are reserved.'};
   finishStudyAbroad(S,after);
-  return {ok:true,msg:`Moved to ${countryNameInSentence(destCountry)} for ${q.level} study. Tuition paid ${q.level==='bachelor'?'for12months':'for the full course'}; living costs continue monthly. This is simplified, not a real visa decision.`};
+  return {ok:true,msg:`Moved to ${countryNameInSentence(destCountry)} for ${q.level} study. University fees paid ${q.level==='bachelor'?'for12months':'for the full course'}; living costs continue monthly. This is simplified, not a real visa decision.`};
 }
 
 /* ============================================================================
@@ -1483,11 +1483,11 @@ export function applyConsularTouristVisa(S, visaId) {
   let feeLocal;
   try { feeLocal = Math.round(convertCurrency(era.feeAmount, era.feeCur, S.country, S.year)); }
   catch (e) { feeLocal = Math.round(convertCurrency(era.feeAmount, 'usa', S.country, S.year)); }
-  const feeWord = S.year >= 2008 ? 'non-refundable biometric embassy fee' : 'non-refundable consular fee';
+  const feeWord = S.year >= 2008 ? 'non-refundable biometric embassy fee' : 'non-refundable embassy fee';
   if (S.money.cash < feeLocal) {
     return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} ${feeWord} ${MODELLED_MARK}.` };
   }
-  walletMove(S, -feeLocal, `Consular fee: ${era.label}`, 'visa');
+  walletMove(S, -feeLocal, `Embassy fee: ${era.label}`, 'visa');
 
   // Consular Officer Adjudication: Financial Solvency + Home Ties (Job / Uni / Enterprise / Real Estate / Spouse)
   const liquidTotal = Math.max(0, S.money.cash) + Math.max(0, S.money.savings);
@@ -1510,7 +1510,7 @@ export function applyConsularTouristVisa(S, visaId) {
     if (!cands.length) {
       S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
       const why = `the trip needs ${formatMoney(reqBankLocal, S.country)} and you hold ${formatMoney(liquidTotal, S.country)}, so ${formatMoney(shortOfTrip, S.country)} is missing. This route takes a sponsor's letter for that, and nobody on your record is an adult with an income who could sign one`;
-      recordJournal(S, `Consular refusal for ${era.label}: no sponsor letter. ${why} (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
+      recordJournal(S, `Embassy refusal for ${era.label}: no sponsor letter. ${why} (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
       return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}.` };
     }
     const valued = cands.map(sp => ({ sp, ...sponsorCoverIn(S, sp, trip) })).sort((a, b) => (b.ok ? b.amount : -1) - (a.ok ? a.amount : -1));
@@ -1520,7 +1520,7 @@ export function applyConsularTouristVisa(S, visaId) {
       let fromName = String(top.from);
       try { fromName = getCountry(top.from)?.name || fromName; } catch (e) {}
       const why = `${top.sp.name}'s letter is in ${fromName} money and the desk has no rate to value it against this trip, so it cannot be counted. ${formatMoney(shortOfTrip, S.country)} is missing`;
-      recordJournal(S, `Consular refusal for ${era.label} under ${era.ruleCode}: ${why} (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
+      recordJournal(S, `Embassy refusal for ${era.label} under ${era.ruleCode}: ${why} (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
       return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}.` };
     }
     sponsorCover = top.amount;
@@ -1541,7 +1541,7 @@ export function applyConsularTouristVisa(S, visaId) {
       : `nothing in ${countryNameInSentence(S.country)} to come back to. The desk looks for a job, a university place, property, a business or a spouse there`;
     recordJournal(
       S,
-      `Consular refusal for ${era.label} under ${era.ruleCode} (${why}; ${formatMoney(feeLocal, S.country)} fee forfeited).`,
+      `Embassy refusal for ${era.label} under ${era.ruleCode} (${why}; ${formatMoney(feeLocal, S.country)} fee forfeited).`,
       'visa'
     );
     return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}!` };
@@ -1561,7 +1561,7 @@ export function applyConsularTouristVisa(S, visaId) {
   try { ensurePassportBeforeVisas(S); } catch (e) {}
   recordJournal(
     S,
-    `Passport stamped! Granted ${era.validYears}-year ${era.label} visa after passing consular bank-statement and home-ties vetting.`,
+    `Passport stamped! Granted ${era.validYears}-year ${era.label} visa after passing embassy bank-statement and home-ties vetting.`,
     'visa'
   );
   return { ok: true, msg: `Approved! ${era.label} foil stamped in passport (→ ${S.year + era.validYears}).` };

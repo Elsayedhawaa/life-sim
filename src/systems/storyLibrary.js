@@ -223,7 +223,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
           {
             label: `Show up at 8 a.m. sharp every day (${formatMoney(summerPay, S.country)})`,
             effect: (st) => {
-              walletMove(st, summerPay, 'Summer youth apprenticeship', 'money');
+              walletMove(st, summerPay, 'Summer youth learning a job by working', 'money');
               st.skills.financialIq = clamp(st.skills.financialIq + 8);
               st.skills.wasta = clamp(st.skills.wasta + 2);
               recordJournal(st, `Six weeks of honest summer work earned you ${formatMoney(summerPay, st.country)} and a practical eye for how money actually moves.`, 'career');
@@ -404,7 +404,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       text: `Consultants appear on your floor at ${S.career.job.employer} with spreadsheets, and rumors swirl that 15% of roles are on the chopping block next quarter.`,
       choices: [
         {
-          label: 'Pitch a revenue-saving client retention plan directly to leadership (+Performance, +Reputation)',
+          label: 'Pitch a money taken in-saving client keeping people plan directly to leadership (+Performance, +Reputation)',
           effect: (st) => {
             const win = (st.player.vitals.smarts + st.skills.charisma) >= 105 || chance(st, 0.72);
             if (win && st.career.job) {
@@ -503,7 +503,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
       addOnce('st_gulf_nationalization_wave', () => ({
         key: 'st_gulf_nationalization_wave',
         category: 'visa',
-        title: S.country === 'sau' ? 'Nitaqat Localization Quota Review' : 'Emiratisation Workforce Target Review',
+        title: S.country === 'sau' ? 'Nitaqat Localization Quota Review' : 'Emiratisation Workers Target Review',
         text: `Ministry labour localization quotas tighten across ${countryNameInSentence(S.country)}. HR reviews every expat role to verify specialized skills that justify visa renewal.`,
         choices: [
           {
@@ -638,17 +638,17 @@ export function collectExtendedLifeScenes(S, addOnce) {
         text: `Little ${youngChild.firstName} wakes burning with a sudden 39.8°C fever in the middle of the night.`,
         choices: [
           {
-            label: `Rush straight to pediatric emergency care (${erBill > 0 ? formatMoney(erBill, S.country) : 'Covered by Insurance'})`,
+            label: `Rush straight to for children emergency care (${erBill > 0 ? formatMoney(erBill, S.country) : 'Covered by Insurance'})`,
             available: () => S.money.cash >= erBill || erBill === 0,
             effect: (st) => {
               if (erBill > 0) walletMove(st, -erBill, `Pediatric night ER visit for ${youngChild.firstName}`, 'medical');
               youngChild.vitals.health = clamp(youngChild.vitals.health + 10);
               youngChild.rel.affection = clamp(youngChild.rel.affection + 8);
-              recordJournal(st, `Carried ${youngChild.firstName} into the pediatric ER at 3 a.m.; by sunrise the fever broke and they fell asleep on your shoulder.`, 'family');
+              recordJournal(st, `Carried ${youngChild.firstName} into the for children ER at 3 a.m.; by sunrise the fever broke and they fell asleep on your shoulder.`, 'family');
             }
           },
           {
-            label: 'Stay awake applying cool compresses & pediatric antipyretics until morning clinic',
+            label: 'Stay awake applying cool compresses & for children antipyretics until morning clinic',
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 7);
               youngChild.vitals.health = clamp(youngChild.vitals.health + 5);
@@ -978,7 +978,7 @@ function chapterBeats(S, id) {
     if (score != null) done(`Secondary exams taken, scored ${score}%`);
     else open('Take your secondary exams');
     if (hasDegree) done('A degree already earned');
-    else open('Earn a qualification after school');
+    else open('Earn a certificate after school');
     if (closeCircle >= 1) done(`${closeCircle} close ${closeCircle === 1 ? 'bond' : 'bonds'}`);
     else open('Make a close friend');
     return beats;

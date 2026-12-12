@@ -62,7 +62,7 @@ export function hireTenantAtShop(S, propId, bizId) {
   if (!prop || !t) return { ok: false, msg: 'There is no tenant at that home.' };
   if (!biz) return { ok: false, msg: 'That shop is not yours.' };
   if (!t.jobLost) return { ok: false, msg: `${t.name} already has work.` };
-  if (t.eviction) return { ok: false, msg: 'An eviction is running; the tenancy has to be settled first.' };
+  if (t.eviction) return { ok: false, msg: 'An forcing out is running; the rental contract has to be settled first.' };
   if (!same(biz.city, prop.city) || (biz.country || S.country) !== (prop.country || S.country)) {
     return { ok: false, msg: `${biz.name} is not in ${prop.city}.` };
   }
@@ -135,7 +135,7 @@ export function letTenantGoFromShop(S, bizId, propId) {
   const prop = ((S.housing && S.housing.properties) || []).find(p => p.id === propId);
   const st = prop && normalizeLandlordState(S, prop);
   const t = st && st.tenant;
-  if (!biz || !prop || !t) return { ok: false, msg: 'That job is not on a tenancy of yours.' };
+  if (!biz || !prop || !t) return { ok: false, msg: 'That job is not on a rental contract of yours.' };
   const at = (biz.staff || []).findIndex(e => e && e.fromTenancyPropId === prop.id);
   if (at < 0) return { ok: false, msg: `${t.name} does not work at ${biz.name}.` };
   const [row] = biz.staff.splice(at, 1);

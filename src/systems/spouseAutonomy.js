@@ -48,7 +48,7 @@ export function tickSpouseAutonomy(S){
 export function answerSpouseDecision(S,id,accept){
  const sp=S.people[id];if(!sp?.alive||!S.relations.spouseIds.includes(id))return{ok:false,msg:'Spouse unavailable.'};const m=personMind(S,sp),p=m.pending;if(!p)return{ok:false,msg:'No request waiting.'};const kind=p.kind;
  if(accept&&['boundary','reconcile'].includes(kind)){
-  if(kind==='reconcile'&&(sp.relationshipProgress?.courtCase||sp.relationshipProgress?.stage!=='separated'))return{ok:false,msg:'Reconciliation unavailable.'};
+  if(kind==='reconcile'&&(sp.relationshipProgress?.courtCase||sp.relationshipProgress?.stage!=='separated'))return{ok:false,msg:'Making peace is not possible now.'};
   const e=checkSocialEnergy(S,3);if(!e.ok)return e;spendSocialEnergy(S,3);noteSocialContact(S,sp);
  }
  if(accept&&kind==='spending'){const cost=spouseRequestCost(S,kind);if(S.money.cash<cost)return{ok:false,msg:'Not enough shared cash.'};walletMove(S,-cost,'Agreed household purchase','family');sp.vitals.happiness=clamp(sp.vitals.happiness+5);S.player.vitals.happiness=clamp(S.player.vitals.happiness+2);}
