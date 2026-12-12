@@ -952,60 +952,60 @@ export function forceElevatorBreakdown(S,propId,elevatorId){
   e.state='broken';e.downMonths=0;
   if(!e.rentFactorApplied){const f=elevatorDownFactor(prop);elevatorRentFactor(S,prop,f);e.rentFactorApplied=f;}
   if(S.housing.currentHomeId===prop.id)S.player.vitals.happiness=clamp(S.player.vitals.happiness-3);
-  recordJournal(S,`The elevator at ${prop.name} has broken down. It is ${Math.floor(elevatorAgeYears(e))} years old and has been repaired ${e.repairs.length} time${e.repairs.length===1?'':'s'}; residents are unhappy and the rent feels it.`,'housing');
+  recordJournal(S,`The lift at ${prop.name} has broken down. It is ${Math.floor(elevatorAgeYears(e))} years old and has been repaired ${e.repairs.length} time${e.repairs.length===1?'':'s'}; residents are unhappy and the rent feels it.`,'housing');
   return{ok:true};
 }
 export function resolveElevator(S,propId,elevatorId,route){
   ensureExtendedState(S);
   const prop=(S.housing.properties||[]).find(x=>x.id===propId),e=prop?.elevators?.find(x=>x.id===elevatorId);
-  if(!prop||!e)return{ok:false,msg:'No elevator there.'};
+  if(!prop||!e)return{ok:false,msg:'No lift there.'};
   if(!ELEVATOR_ROUTES[route])return{ok:false,msg:'That route does not resolve this.'};
   const q=elevatorReplacementQuote(S,prop,e);
   const charge=(amount,label)=>{if(S.money.cash<amount)return false;walletMove(S,-amount,label,'housing');return true;};
   const restoreRent=()=>{const f=appliedFactor(e);if(f){elevatorRentFactor(S,prop,1/f);e.rentFactorApplied=false;}};
   if(route==='repair'||route==='keep_repairing'){
-    if(e.state!=='broken')return{ok:false,msg:'The elevator is working.'};
-    if(!charge(q.repairPlayer,`Elevator repair at ${prop.name}`))return{ok:false,msg:'Not enough cash for the repair. It stays broken and the rent feels it.'};
+    if(e.state!=='broken')return{ok:false,msg:'The lift is working.'};
+    if(!charge(q.repairPlayer,`Lift repair at ${prop.name}`))return{ok:false,msg:'Not enough cash for the repair. It stays broken and the rent feels it.'};
     e.state='repairing';e.repairMonthsLeft=1;if(route==='keep_repairing')e.keepRepairing=true;
     e.repairs.push({year:S.year,month:S.month,costPlayer:q.repairPlayer,ageYears:Math.floor(elevatorAgeYears(e))});
-    recordJournal(S,`Elevator repair booked at ${prop.name}: ${formatMoney(q.repairPlayer,S.country)}, back in a month.`,'housing');
+    recordJournal(S,`Lift repair booked at ${prop.name}: ${formatMoney(q.repairPlayer,S.country)}, back in a month.`,'housing');
     return{ok:true,msg:'Repair booked, back in a month.'};
   }
   if(route==='wait_parts'){
-    if(e.state!=='broken')return{ok:false,msg:'The elevator is working.'};
+    if(e.state!=='broken')return{ok:false,msg:'The lift is working.'};
     const amt=Math.round(q.repairPlayer*0.6);
-    if(!charge(amt,`Elevator parts at ${prop.name}`))return{ok:false,msg:'Not enough cash for the parts. It stays broken.'};
+    if(!charge(amt,`Lift parts at ${prop.name}`))return{ok:false,msg:'Not enough cash for the parts. It stays broken.'};
     e.state='repairing';e.repairMonthsLeft=3;
     e.repairs.push({year:S.year,month:S.month,costPlayer:amt,ageYears:Math.floor(elevatorAgeYears(e))});
-    recordJournal(S,`Elevator parts ordered at ${prop.name}: ${formatMoney(amt,S.country)}, three months with no lift.`,'housing');
+    recordJournal(S,`Lift parts ordered at ${prop.name}: ${formatMoney(amt,S.country)}, three months with no lift.`,'housing');
     return{ok:true,msg:'Parts ordered, three months.'};
   }
   if(route==='replace_cash'||route==='replace_financed'){
     if(route==='replace_cash'){
-      if(!charge(q.cashPlayer,`New elevator at ${prop.name}`))return{ok:false,msg:`Not enough cash: ${formatMoney(q.cashPlayer,S.country)}. The monthly route is ${formatMoney(q.monthly,S.country)} for ${q.months} months.`};
+      if(!charge(q.cashPlayer,`New lift at ${prop.name}`))return{ok:false,msg:`Not enough cash: ${formatMoney(q.cashPlayer,S.country)}. The monthly route is ${formatMoney(q.monthly,S.country)} for ${q.months} months.`};
     }else{
       const gate=personalLoanGates(S);
       if(gate)return{ok:false,msg:gate+' The lift stays broken and the rent feels it.'};
       /* supplier finance secured on the building, so the personal-loan ceiling does not apply; the loan record and monthly billing are the existing system */
       if(S.money.cash<q.monthly)return{ok:false,msg:'You cannot cover even the first monthly payment. The lift stays broken and the rent feels it.'};
-      S.money.loans.push({id:nextId(S,'loan'),label:`Elevator finance: ${prop.name}`,balance:q.cashPlayer,
+      S.money.loans.push({id:nextId(S,'loan'),label:`Lift finance: ${prop.name}`,balance:q.cashPlayer,
         monthlyPayment:q.monthly,annualRate:q.rate,remainingMonths:q.months,amortizedTerm:true,
         country:S.country,missedMonths:0,purpose:'elevator',propertyId:prop.id});
-      recordJournal(S,`New elevator at ${prop.name} on finance: ${formatMoney(q.monthly,S.country)} a month for ${q.months} months, ${formatMoney(q.financedTotal,S.country)} in all against ${formatMoney(q.cashPlayer,S.country)} cash.`,'housing');
+      recordJournal(S,`New lift at ${prop.name} on finance: ${formatMoney(q.monthly,S.country)} a month for ${q.months} months, ${formatMoney(q.financedTotal,S.country)} in all against ${formatMoney(q.cashPlayer,S.country)} cash.`,'housing');
     }
     restoreRent();
     Object.assign(e,{ageMonths:0,repairs:[],state:'installing',repairMonthsLeft:1,keepRepairing:false,
       priceNative:q.eachNative,installedYear:S.year,installedMonth:S.month,downMonths:0});
     recordJournal(S,`New ${elevatorModel(e.model).label.toLowerCase()} going in at ${prop.name}, working next month.`,'housing');
-    return{ok:true,msg:'New elevator going in.'};
+    return{ok:true,msg:'New lift going in.'};
   }
   if(route==='scrap'||route==='strip'){
-    if(route==='scrap'){walletMove(S,q.scrapPlayer,`Elevator sold for scrap at ${prop.name}`,'housing');}
-    else if(!charge(q.stripPlayer,`Elevator stripped out at ${prop.name}`))return{ok:false,msg:'Not enough cash for the removal.'};
+    if(route==='scrap'){walletMove(S,q.scrapPlayer,`Lift sold for scrap at ${prop.name}`,'housing');}
+    else if(!charge(q.stripPlayer,`Lift stripped out at ${prop.name}`))return{ok:false,msg:'Not enough cash for the removal.'};
     e.state='removing';e.repairMonthsLeft=1;e.removeRoute=route;
     recordJournal(S,route==='scrap'
-      ?`Elevator at ${prop.name} sold for scrap: ${formatMoney(q.scrapPlayer,S.country)}, gone next month. The building has no lift after that.`
-      :`Elevator at ${prop.name} stripped out for ${formatMoney(q.stripPlayer,S.country)}, gone next month. The building has no lift after that.`,'housing');
+      ?`Lift at ${prop.name} sold for scrap: ${formatMoney(q.scrapPlayer,S.country)}, gone next month. The building has no lift after that.`
+      :`Lift at ${prop.name} stripped out for ${formatMoney(q.stripPlayer,S.country)}, gone next month. The building has no lift after that.`,'housing');
     return{ok:true,msg:route==='scrap'?'Sold for scrap.':'Stripped out.'};
   }
   return{ok:false};
@@ -1017,7 +1017,7 @@ function tickElevatorsMonthly(S,prop){
       e.repairMonthsLeft-=1;
       if(e.repairMonthsLeft<=0){e.state='working';e.downMonths=0;
         const f=appliedFactor(e);if(f){elevatorRentFactor(S,prop,1/f);e.rentFactorApplied=false;}
-        recordJournal(S,`The elevator at ${prop.name} is working again.`,'housing');}
+        recordJournal(S,`The lift at ${prop.name} is working again.`,'housing');}
     }else if(e.state==='removing'){
       e.repairMonthsLeft-=1;
       if(e.repairMonthsLeft<=0){
@@ -1029,8 +1029,8 @@ function tickElevatorsMonthly(S,prop){
         elevatorRentFactor(S,prop,gone);
         scalePropertyValue(S,prop,gone); writeStoredRent(S,prop);
         recordJournal(S,prop.elevators.length
-          ?`The elevator at ${prop.name} is gone. ${prop.elevators.length} still run${prop.elevators.length===1?'s':''}.`
-          :`The elevator at ${prop.name} is gone. The building has no lift, and the rent and value feel it.`,'housing');}
+          ?`The lift at ${prop.name} is gone. ${prop.elevators.length} still run${prop.elevators.length===1?'s':''}.`
+          :`The lift at ${prop.name} is gone. The building has no lift, and the rent and value feel it.`,'housing');}
     }else if(e.state==='broken'){
       e.downMonths=(e.downMonths||0)+1;
       if(S.housing.currentHomeId===prop.id)S.player.vitals.happiness=clamp(S.player.vitals.happiness-1);

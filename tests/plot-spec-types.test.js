@@ -327,7 +327,7 @@ console.log('plot spec painted art per type ok');
   assert.ok(!panel.includes('parking undefined')&&!/parking for \d/.test(panel),'no parking line on refused spec');
   assert.ok(!panel.includes('entrance hall'),'no rooms line on refused spec');
   assert.ok(!/undefined|NaN/.test(panel),'no undefined/NaN on refused spec');
-  assert.ok(zoningRefusal('office_building','residential').startsWith('An office building needs'),'article: An office building');
+  assert.equal(zoningRefusal('office_building','residential'),'This plot is zoned for homes. An office building needs shops and offices or mixed use.','article: An office building');
   /* comparison, not a clamped footprint stated as the spec's: asked vs buildable,
      same numbers as the refusal line below it */
   assert.ok(!/Covers \d+ m² of the plot/.test(panel),'no footprint stated as the spec footprint on refused spec');
@@ -421,12 +421,12 @@ console.log('plot spec refused render ok');
   // where a lift cannot go, the refusal carries the numbers
   const refusedAt=(spec,year=1998)=>specQuote({fresh:true,catalogueYear:year,...spec},400,{...r98,year}).refusal||'';
   assert.match(refusedAt({typeId:'detached_villa',floors:1,coverage:40,liftCount:1}),/1 floor, so there are 0 floors/);
-  assert.match(refusedAt({typeId:'chalet',floors:2,coverage:25,liftCount:1}),/chalet takes no elevator: it is 2 floors/);
+  assert.match(refusedAt({typeId:'chalet',floors:2,coverage:25,liftCount:1}),/chalet takes no lift: it is 2 floors/);
   assert.match(refusedAt({typeId:'twin_house',floors:2,coverage:40,liftCount:1}),/its 2 homes each have their own door/);
-  assert.match(refusedAt({typeId:'townhouse_row',floors:3,coverage:50,liftCount:1}),/takes no elevator/);
-  assert.match(refusedAt({typeId:'detached_villa',floors:2,coverage:40,liftCount:2}),/2 elevators for 1 household.*at most 1/);
-  assert.match(refusedAt({typeId:'detached_villa',floors:2,coverage:40,liftCount:1,liftCapacity:8}),/8-person elevator in a one-household villa.*carries 4/);
-  assert.match(refusedAt({typeId:'apartment_building',floors:3,coverage:40,liftCount:1,elevatorModel:'premium'},1960),/premium elevator is a 1985 catalogue model; in 1960/);
+  assert.match(refusedAt({typeId:'townhouse_row',floors:3,coverage:50,liftCount:1}),/takes no lift/);
+  assert.match(refusedAt({typeId:'detached_villa',floors:2,coverage:40,liftCount:2}),/2 lifts for 1 household.*at most 1/);
+  assert.match(refusedAt({typeId:'detached_villa',floors:2,coverage:40,liftCount:1,liftCapacity:8}),/8-person lift in a one-household villa.*carries 4/);
+  assert.match(refusedAt({typeId:'apartment_building',floors:3,coverage:40,liftCount:1,elevatorModel:'premium'},1960),/premium lift is a 1985 catalogue model; in 1960/);
   assert.match(refusedAt({typeId:'apartment_building',floors:3,coverage:40,liftCount:1,elevatorFinish:'mirror'},1970),/mirror car is a 1980 catalogue option; in 1970/);
   assert.match(refusedAt({typeId:'apartment_building',floors:4,coverage:40,liftCount:1,liftRoom:'mrl'}),/no machine room is a 2000 catalogue option; in 1998/);
   assert.equal(refusedAt({typeId:'apartment_building',floors:4,coverage:40,liftCount:1,liftRoom:'mrl'},2008),'');
@@ -492,8 +492,8 @@ console.log('plot spec refused render ok');
   }
   const {renderRealEstateTabHtml}=await import('../src/ui/views.js');
   const html=renderRealEstateTabHtml(ctx.S,{reSub:'myhome'});
-  assert.match(html,/Elevator: Standard elevator/);assert.match(html,/years old, repaired/);
-  assert.match(JSON.stringify(ctx.S.journal),/elevator at .*persons, serving 2 floors/,'handover journal carries the lift');
+  assert.match(html,/Lift: Standard lift/);assert.match(html,/years old, repaired/);
+  assert.match(JSON.stringify(ctx.S.journal),/lift at .*persons, serving 2 floors/,'handover journal carries the lift');
   // the spec rent the quote earned is the rent the market reads, and a breakdown moves it
   const {marketMonthlyRentNative}=await import('../src/systems/propertyLandlord.js');
   const rentProp={...prop,specRentMult:1,landlord:{},tenantMode:'long_term'};

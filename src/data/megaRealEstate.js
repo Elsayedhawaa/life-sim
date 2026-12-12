@@ -3480,7 +3480,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "oceanfront",
         "spa"
       ],
-      "tag": "Oceanfront condo with car elevator to sky garage."
+      "tag": "Oceanfront condo with car lift to sky garage."
     },
     {
       "id": "usa_wolf_point",
@@ -8089,7 +8089,7 @@ export const HOME_UPGRADES = [
   {
     "id": "elevator",
     "category": "Elevated",
-    "name": "Private Elevator",
+    "name": "Private Lift",
     "brands": [
       "KONE",
       "Otis",
@@ -9833,7 +9833,7 @@ export const PROPERTY_DEV_SPECS = {
       "unitsPerFloor": 3,
       "footprint": 0.55,
       "buildMonths": 20,
-      "desc": "Serious density, elevator recommended."
+      "desc": "Serious density, lift recommended."
     },
     {
       "id": "tower",

@@ -261,3 +261,4 @@ batch10-simple-english.test.js
 batch10-logical-choices.test.js
 batch10-exact-flows.test.js
 parents-ask-respect-amount.test.js
+flat-variation-wording.test.js

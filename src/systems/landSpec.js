@@ -13,7 +13,7 @@ export const FAR_CAPS={detached_villa:1.4,twin_house:1.5,townhouse_row:1.8,apart
 export const farCap=(typeId)=>FAR_CAPS[specType(typeId).id];
 const SB=(front,side,rear)=>({front,side,rear});
 export const SPEC_TYPES=[
- {id:'detached_villa',label:'Villa on its own',shape:'villa',typeMult:1.0,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(1,3),coverages:range(25,45,5),units:[1],unitLabel:'one household',bedrooms:range(3,6),bathrooms:range(2,4),lift:'optional3',garden:true,pool:true,roof:true,setbacks:SB(4,2,3),rooms:['guest sitting room','family sitting room','dining room','kitchen','helper room with bathroom','storage under the stairs','roof room'],amenities:['guard_gate']},
+ {id:'detached_villa',label:'Standalone villa',shape:'villa',typeMult:1.0,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(1,3),coverages:range(25,45,5),units:[1],unitLabel:'one household',bedrooms:range(3,6),bathrooms:range(2,4),lift:'optional3',garden:true,pool:true,roof:true,setbacks:SB(4,2,3),rooms:['guest sitting room','family sitting room','dining room','kitchen','helper room with bathroom','storage under the stairs','roof room'],amenities:['guard_gate']},
  {id:'twin_house',label:'Twin house',shape:'villa',typeMult:1.0,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(2,3),coverages:range(35,50,5),units:[2],unitLabel:'two halves sharing a wall, with half the garden each',bedrooms:range(3,5),bathrooms:range(2,3),lift:'none',garden:true,pool:true,roof:true,setbacks:SB(4,2,3),rooms:['sitting room','family sitting room','dining room','kitchen','helper room with bathroom','storage under the stairs'],amenities:['guard_gate']},
  {id:'townhouse_row',label:'Townhouse row',shape:'villa',typeMult:1.05,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(2,3),coverages:range(45,60,5),units:range(3,6),unitLabel:'attached homes, each with its own door and strip of garden',bedrooms:range(2,4),bathrooms:range(2,3),lift:'none',garden:true,pool:false,roof:true,setbacks:SB(4,2,3),rooms:['sitting room','family sitting room','kitchen','helper room with bathroom','storage under the stairs'],amenities:['guard_gate']},
  {id:'apartment_building',label:'Apartment building',shape:'apartment',typeMult:950/780,rentable:true,canSell:true,zoning:[...HOMES,...APT,...MIX],floors:range(3,6),coverages:range(40,60,5),flatsPerFloor:range(2,4),unitLabel:'flats on each floor around one stair',bedrooms:range(1,4),bathrooms:range(1,3),lift:'apartment',garden:true,pool:true,setbacks:SB(4,3,4),rooms:['living room','kitchen','balcony','entrance hall','post boxes','stone-chip stairs'],amenities:['guard_gate']},
@@ -27,8 +27,10 @@ export const specType=id=>SPEC_TYPES.find(t=>t.id===(SPEC_TYPE_ALIASES[id]||id))
 export function typesForZoning(zoning){return SPEC_TYPES.filter(t=>!zoning||t.zoning.includes(zoning));}
 export function zoningRefusal(typeId,zoning){
   const t=specType(typeId); if(!zoning||t.zoning.includes(zoning))return null;
-  const need=t.id==='chalet'?'resort land':t.zoning.map(z=>ZONING_LABELS[z]).filter((v,i,a)=>a.indexOf(v)===i).join(' or ');
-  return `${/^[aeiou]/i.test(t.label)?'An':'A'} ${t.label.toLowerCase()} needs ${need}. This plot is zoned for ${ZONING_LABELS[zoning]||zoning}.`;
+  const needs=t.id==='chalet'?['resort land']:t.id==='mixed_use_building'?['mixed use','shops','apartment blocks']
+    :t.zoning.map(z=>ZONING_LABELS[z]).filter((v,i,a)=>a.indexOf(v)===i);
+  const need=needs.length<=2?needs.join(' or '):`${needs.slice(0,-1).join(', ')}, or ${needs[needs.length-1]}`;
+  return `This plot is zoned for ${ZONING_LABELS[zoning]||zoning}. ${/^[aeiou]/i.test(t.label)?'An':'A'} ${t.label.toLowerCase()} needs ${need}.`;
 }
 export const SPEC_FINISH_IDS=['core_shell','semi_finished','standard','super_lux','ultra_super_lux'];
 export const SPEC_FINISH_LABELS={core_shell:'Core and shell',semi_finished:'Semi-finished',standard:'Full finish',super_lux:'Super lux',ultra_super_lux:'Ultra super lux'};
@@ -59,9 +61,9 @@ export const LIFT_MAKES=[
    premium drive and the mirror car are later catalogue options, and a machine-room-less
    lift (LIFT_ROOMS) arrives in 2000. */
 export const ELEVATOR_MODELS=[
- {id:'basic',label:'Basic elevator',priceMult:0.75,serviceMult:0.7,breakdownYearly:0.12,lifeYears:15,from:1960},
- {id:'standard',label:'Standard elevator',priceMult:1.0,serviceMult:1.0,breakdownYearly:0.05,lifeYears:20,from:1960},
- {id:'premium',label:'Premium elevator',priceMult:1.35,serviceMult:1.5,breakdownYearly:0.015,lifeYears:25,from:1985}];
+ {id:'basic',label:'Basic lift',priceMult:0.75,serviceMult:0.7,breakdownYearly:0.12,lifeYears:15,from:1960},
+ {id:'standard',label:'Standard lift',priceMult:1.0,serviceMult:1.0,breakdownYearly:0.05,lifeYears:20,from:1960},
+ {id:'premium',label:'Premium lift',priceMult:1.35,serviceMult:1.5,breakdownYearly:0.015,lifeYears:25,from:1985}];
 export const ELEVATOR_CAPACITIES=[4,6,8];
 export const ELEVATOR_CAR_M2={4:32,6:40,8:52};
 export const ELEVATOR_FINISHES=[
@@ -448,16 +450,16 @@ export function specRefusal(s,plotM2,dimensions){
   if(askedLifts>0){
     const maxLift=maxElevatorsFor(t.id,s.floors),households=specHouseholds(s);
     if(s.floors<2)
-      return `An elevator needs a floor above the ground to reach; this building has ${s.floors} floor, so there are 0 floors for it to serve. Set lifts to 0, or build ${t.floors.find(n=>n>=2)||2} floors.`;
+      return `A lift needs a floor above the ground to reach; this building has ${s.floors} floor, so there are 0 floors for it to serve. Set lifts to 0, or build ${t.floors.find(n=>n>=2)||2} floors.`;
     if(maxLift===0)
-      return `${/^[aeiou]/i.test(t.label)?'An':'A'} ${t.label.toLowerCase()} takes no elevator: ${t.id==='chalet'?`it is ${s.floors} floors of holiday house, and the stair is the way up`:`its ${households} homes each have their own door and stair, so one shared lift would serve neither home's rooms`}. Set lifts to 0.`;
+      return `${/^[aeiou]/i.test(t.label)?'An':'A'} ${t.label.toLowerCase()} takes no lift: ${t.id==='chalet'?`it is ${s.floors} floors of holiday house, and the stair is the way up`:`its ${households} homes each have their own door and stair, so one shared lift would serve neither home's rooms`}. Set lifts to 0.`;
     if(askedLifts>maxLift)
-      return `${askedLifts} elevators for ${t.id==='office_building'?`${s.floors} office floors`:`${households} ${households===1?'household':'homes'}`} is more elevator than building: at most ${maxLift} fit${maxLift===1?'s':''} a ${t.label.toLowerCase()} of ${s.floors} floors. Try ${maxLift}.`;
+      return `${askedLifts} lifts for ${t.id==='office_building'?`${s.floors} office floors`:`${households} ${households===1?'household':'homes'}`} is more lift than building: at most ${maxLift} fit${maxLift===1?'s':''} a ${t.label.toLowerCase()} of ${s.floors} floors. Try ${maxLift}.`;
     if(t.id==='detached_villa'&&s.liftCapacity>4)
-      return `An ${s.liftCapacity}-person elevator in a one-household villa is a building lift in a house; a home lift carries 4. Choose 4 persons, or no elevator.`;
+      return `An ${s.liftCapacity}-person lift in a one-household villa is a building lift in a house; a home lift carries 4. Choose 4 persons, or no lift.`;
     const model=elevatorModel(s.elevatorModel),year=s.catalogueYear;
     if(year!=null&&model.from&&year<model.from)
-      return `The ${model.label.toLowerCase()} is a ${model.from} catalogue model; in ${year} the choice is the basic or the standard elevator.`;
+      return `The ${model.label.toLowerCase()} is a ${model.from} catalogue model; in ${year} the choice is the basic or the standard lift.`;
     const fin=ELEVATOR_FINISHES.find(f=>f.id===s.elevatorFinish);
     if(year!=null&&fin?.from&&year<fin.from)
       return `A ${fin.label.toLowerCase()} is a ${fin.from} catalogue option; in ${year} the car is plain or wood-panelled.`;
