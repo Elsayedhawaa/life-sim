@@ -709,6 +709,9 @@ export function computeMonthlyStatement(S) {
      charge has its row now, and the net is computed from the rows, so a settled item without a row can never hide inside a
      total again. Anything the settlement carries that still has no row prints as its own line rather than moving the total. */
   const serviceCharge = Math.round(Number(sum.service) || 0);
+  /* Batch13: property tax and home insurance have their own rows, like service charges. */
+  const propTax = Math.round(Number(sum.propTax) || 0);
+  const propIns = Math.round(Number(sum.propIns) || 0);
   /* v225 - the cost side carries the full running costs, and the credit above carries what came back: the two cancel, so
      the net below does not move by a unit. A statement without the flag adds nothing here. */
   /* P4 item 4 - a held deposit is cash in, and it is not income: it has its own row and it is counted in the net cashflow. */
@@ -717,9 +720,9 @@ export function computeMonthlyStatement(S) {
      money line for line and the tax prints once (the lines above carry costs only now). */
   const printedOut = bizLegacy
     ? legacyTax + (Number(sum.housing) || 0) + (Number(sum.living) || 0) - legacyBizBook + bizLegacy.costs
-      + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge
+      + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge + propTax + propIns
     : (Number(sum.businessTax) || 0) + (Number(sum.housing) || 0) + (Number(sum.living) || 0) + (bizTruth ? bizTruth.credit : 0)
-      + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge;
+      + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge + propTax + propIns;
   const printedNet = Math.round(incomeTotal + depositHeld - printedOut);
   /* v676q4 - the stored net is the settlement's own home-money figure, so a month whose cost side is read in home money does not
      add the revenue conversion to it a second time (that double count was 17,952 on 5/1998). */
@@ -858,7 +861,7 @@ export function computeMonthlyStatement(S) {
     payrollDeductions: sum.payrollDeductions, businessTax: bizLegacy ? legacyTax : sum.businessTax,
     taxNote: sum.tax > 0 && sum.payrollDeductions == null,
     housing: sum.housing, household, businesses,
-    support: sum.support, debt: sum.debt, serviceCharge, remainder, netTotal, outside, feeCharges
+    support: sum.support, debt: sum.debt, serviceCharge, propTax, propIns, remainder, netTotal, outside, feeCharges
   };
 }
 
@@ -956,6 +959,8 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
       ${st.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="figs">\u2212${money(st.support)}</strong></div>` : ''}
       ${st.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split instalments</span><strong class="figs">\u2212${money(st.debt)}</strong></div>` : ''}
       ${st.serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home monthly building costs</span><strong class="figs">\u2212${money(st.serviceCharge)}</strong></div>` : ''}
+      ${st.propTax > 0 ? `<div class="doc-slip-row"><span>Property tax on homes you own (estimate)</span><strong class="figs">\u2212${money(st.propTax)}</strong></div>` : ''}
+      ${st.propIns > 0 ? `<div class="doc-slip-row"><span>Insurance on homes you own</span><strong class="figs">\u2212${money(st.propIns)}</strong></div>` : ''}
       ${st.remainder !== 0 ? `<div class="doc-slip-row"><span>Other settled items</span><strong class="figs">${st.remainder > 0 ? '+' : '\u2212'}${money(Math.abs(st.remainder))}</strong></div>` : ''}
       <div class="doc-slip-total">
         <span>Left over this month</span>

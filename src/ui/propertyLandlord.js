@@ -11,7 +11,8 @@ import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
   landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, tenantSearchFor, tenantCandidateList, tenantPayNeededNative, TENANT_MAX_RENT_SHARE, marketStateFor, voidMonthCostLocal, voidMonthCostPriced, homeSaleQuote, depositAtSigning, tenancyOverLine, rentAffordability,
-  leaseRenewalDeadline, tenantArrearsLocal, tenancyArrearsPaceLocal, arrearsUnaccountedClause, effectiveMonthlyRentLocal, migrateBuildingUnits, allLettableHomes } from '../systems/propertyLandlord.js';
+  leaseRenewalDeadline, tenantArrearsLocal, tenancyArrearsPaceLocal, arrearsUnaccountedClause, effectiveMonthlyRentLocal, migrateBuildingUnits, allLettableHomes,
+  propertyChargesForMonth, normalizePropertyInsurance, insuranceClaimFor, HOME_COVER } from '../systems/propertyLandlord.js';
 import { tenantHireCandidates, tenantShopJob } from '../systems/tenantShopHiring.js';
 
 /* v676aq - NO BARE MULTIPLIER ON A PLAYER'S SCREEN. The card printed "Rents Falling (×0.88)" and the chart labelled its
@@ -301,7 +302,7 @@ function renderTenantCardHtml(S, prop) {
         <div class="item-row" style="padding:6px 0">
           <div class="item-row-main">
             <strong>${esc(d.label)}</strong>
-            <span>${d.status === 'cheap-fixed' ? 'Cheap fix, may break again · ' : ''}Proper fix: <strong class="figs">${esc(formatMoney(d.costLocal, S.country))}</strong> · Cheap fix: <strong class="figs">${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))}</strong>${d.tenantCaused ? ' · Tenant-caused, comes out of the deposit at the end' : ''}</span>
+            <span>${d.status === 'cheap-fixed' ? 'Cheap fix, may break again · ' : ''}Proper fix: <strong class="figs">${esc(formatMoney(d.costLocal, S.country))}</strong> · Cheap fix: <strong class="figs">${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))}</strong>${d.tenantCaused ? ' · Tenant-caused, comes out of the deposit at the end' : (() => { const c = insuranceClaimFor(S, prop, d); return c > 0 ? ` · Insurance pays <strong class="figs">${esc(formatMoney(c, S.country))}</strong> of a proper fix` : ''; })()}</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:5px">
             <button class="btn btn-sm" data-action="landlord-fix-damage" data-id="${esc(prop.id)}" data-damage="${esc(d.id)}" data-mode="full">Fix properly (${esc(formatMoney(d.costLocal, S.country))})</button>
@@ -417,13 +418,50 @@ function graceUntilWords(S, t) {
   return `, at most until ${MONTH_NAMES[m - 1] || ''} ${y}`;
 }
 
+/* Batch13: tax and insurance on every home the player owns, lived in,
+   tenanted or empty. One row per home or unit, the monthly figures the
+   settlement will charge, and the cover choice with its price. */
+function renderChargesCardHtml(S) {
+  const homes = allLettableHomes(S).filter(p => p && !p.ruralCabin);
+  if (!homes.length) return '';
+  const rows = homes.map(p => {
+    const ins = normalizePropertyInsurance(S, p);
+    const q = propertyChargesForMonth(S, p);
+    const coverBtns = Object.keys(HOME_COVER).map(key => {
+      const price = key === 'none' ? 0
+        : propertyChargesForMonth(S, { ...p, insurance: { ...ins, cover: key } }).premiumLocal;
+      const label = key === 'none' ? 'No insurance' : `${HOME_COVER[key].label} (${formatMoney(price, S.country)}/mo)`;
+      return `<button class="btn btn-sm${ins.cover === key ? ' btn-navy' : ''}" data-action="prop-insurance" data-id="${esc(p.id)}" data-cover="${key}"${ins.cover === key ? ' disabled' : ''}>${esc(label)}</button>`;
+    }).join('');
+    const claims = (ins.claims || []).length
+      ? ` · Insurance has paid ${esc(formatMoney(ins.claims.reduce((n, c) => n + (Number(c.paidLocal) || 0), 0), S.country))} in claims`
+      : '';
+    return `
+      <div style="border-top:1px solid var(--line-soft);padding-top:8px;margin-top:8px">
+        <strong>${esc(p.name)}</strong>
+        <span class="muted"> · Property tax <strong class="figs">${esc(formatMoney(q.taxLocal, S.country))}/mo</strong> (estimate) · Insurance: <strong>${esc(HOME_COVER[ins.cover].label)}</strong>${ins.cover !== 'none' ? ` <strong class="figs">${esc(formatMoney(q.premiumLocal, S.country))}/mo</strong>, pays ${Math.round(HOME_COVER[ins.cover].paysShare * 100)}% of a proper repair when something breaks` : ', damage there is your bill alone'}${ins.lapsed ? ' · <strong class="text-bad">cover lapsed, last premium not paid</strong>' : ''}${claims}</span>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${coverBtns}</div>
+      </div>`;
+  }).join('');
+  return `
+    <div class="card">
+      <div class="section-head">
+        <h3>Tax and insurance on homes you own</h3>
+        <span class="muted">Charged monthly · tax is an estimate</span>
+      </div>
+      <div class="muted">You pay these whether you live there, a tenant lives there, or the home stands empty. They stop when you sell.</div>
+      ${rows}
+    </div>`;
+}
+
 export function renderLandlordSectionHtml(S) {
   migrateBuildingUnits(S);
   const props = allLettableHomes(S).filter(p =>
     p && p.rentedOut && !p.ownerOccupied && p.id !== S.housing?.currentHomeId && p.tenantMode !== 'short_term');
   const marketHtml = renderMarketCardHtml(S);
-  if (!props.length && !marketHtml) return '';
-  if (!props.length) return marketHtml;
+  const chargesHtml = renderChargesCardHtml(S);
+  if (!props.length && !marketHtml && !chargesHtml) return '';
+  if (!props.length) return chargesHtml + marketHtml;
   return `
     <div class="card">
       <div class="section-head">
@@ -432,6 +470,7 @@ export function renderLandlordSectionHtml(S) {
       </div>
       ${props.map(p => renderTenantCardHtml(S, p)).join('')}
     </div>
+    ${chargesHtml}
     ${marketHtml}`;
 }
 
