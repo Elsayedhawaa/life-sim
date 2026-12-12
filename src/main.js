@@ -1743,6 +1743,7 @@ if (typeof document !== 'undefined') {
 
     if (action === 'choose-scene') {
       const idx = Number(btn.dataset.idx || 0);
+      S._sceneAmountInput = document.getElementById(S.activeScene?.amountInput?.id || 'scene-amount-input')?.value;
       const before = snapshotTurn(S);
       const choiceResult = resolveActiveSceneChoice(S, idx);
       if (!choiceResult.ok) {

@@ -1,7 +1,7 @@
 /* "a" or "an" before a job title: "an accountant", "a nurse". */
 export function withArticle(word){const w=String(word||'');return(/^(?:[aeio]|u(?![sn]i))/i.test(w)?'an ':'a ')+w;}
 import { MODELLED_MARK } from '../data/provenance.js';
-import{isFortuneParent,askFortuneParent,foldParentAssets,askParentsHousehold}from'./familyFortune.js';
+import{isFortuneParent,askFortuneParent,foldParentAssets,askParentsHousehold,askPreview}from'./familyFortune.js';
 import{givePersonalMoney}from'./personalReceivables.js';
 import{inheritNpcCompanies}from './companyEstate.js';
 import{personMind,canContactPerson}from './personMind.js';
@@ -59,7 +59,9 @@ export function rememberDeed(S, person, kind, summary, impact = {}) {
     turn: S.turn,
     kind, // helped_money | refused_help | visited | broke_promise | kept_promise | gift | neglected | supported_crisis | insulted | proud_moment
     summary,
-    weight: impact.weight || 1
+    weight: impact.weight || 1,
+    ...((kind === 'helped_money' || kind === 'refused_help') && Number(impact.amountLocal) > 0
+      ? { amountLocal: Math.round(Number(impact.amountLocal)) } : {})
   });
   /* v2.15 W5 — a person keeps at most 5 memories; the oldest small
      one is forgotten, a defining one never is (pruneMemories). */
@@ -1829,7 +1831,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
     if (S.player.age < 18) return { ok: false, msg: 'Your household already covers your childhood needs.' };
     /* A parent is one half of one household: asking mother or father reads
        the same decision, with the same reason. Never opposite answers. */
-    if (p.id === S.relations?.fatherId || p.id === S.relations?.motherId) { spendEnergy(); return askParentsHousehold(S, p); }
+    if (p.id === S.relations?.fatherId || p.id === S.relations?.motherId) { spendEnergy(); return askParentsHousehold(S, p, { amountLocal: opts.amountLocal, purpose: opts.purpose, rememberDeed }); }
     if (p.age < 22) return { ok: false, msg: `${p.firstName} is too young to support you financially.` };
     const theirSavingsInPlayerCurr = convertCurrency(p.career.savingsLocal || 0, p.residenceCountry, S.country, S.year);
     const askTarget = eraLocalCost(cObj.monthlyBasket2026.rentStandard * 1.5, S.country, S.year);
@@ -2146,6 +2148,30 @@ export function openAskHelpScene(S, personId, rebuild = false) {
   if (!helpEnergy.ok) return helpEnergy;
   const monthTag = `${S.year}-${String(S.month || 1).padStart(2, '0')}`;
   const adviceLine = npcReactionLine(S, p, { kind: 'advice' });
+  const isParent = p.id === S.relations?.fatherId || p.id === S.relations?.motherId;
+  const preview = isParent ? askPreview(S, p) : null;
+  const askMoney = (amountLocal) => (st) => {
+    if (isParent && !(Number(amountLocal) > 0)) {
+      recordJournal(st, 'Enter an amount above 0, or pick one of the three amounts. Nothing was asked.', 'relationship');
+      return;
+    }
+    if (oncePerTurn(st, `askHelp_${p.id}`)) { recordJournal(st, `You already asked ${p.firstName} for help ${st.pacing === 'yearly' ? 'this year' : 'this month'}, so asking again now changes nothing. Nothing was spent.`, 'relationship'); return; }
+    noteSocialContact(st, p);
+    const r = interactWithPerson(st, personId, 'ask_for_help', { energyCharged: true, amountLocal });
+    if (!r.ok) recordJournal(st, `${p.firstName} could not help with money: ${r.msg}`, 'relationship');
+    else if (r.alreadyDecided) recordJournal(st, r.msg, 'relationship');
+  };
+  const moneyChoices = isParent
+    ? [
+        ...preview.quickPicks.map((pick, i) => ({
+          label: i === 0
+            ? `Ask your parents for money (mother and father decide together): ${pick.label.toLowerCase()}, ${formatMoney(pick.amount, S.country)}`
+            : `${pick.label}: ${formatMoney(pick.amount, S.country)}`,
+          effect: askMoney(pick.amount),
+        })),
+        { label: 'Ask for another amount', effect: (st) => askMoney(Number(st._sceneAmountInput))(st) },
+      ]
+    : [{ label: 'Ask for money from their savings', effect: askMoney(undefined) }];
   const scene = {
     key: `askhelp_${p.id}_${S.turn}`,
     baseId: `npc_ask_help_${p.id}`,
@@ -2153,27 +2179,15 @@ export function openAskHelpScene(S, personId, rebuild = false) {
     category: 'relationship',
     speakerId: p.id,
     title: `Ask ${p.firstName} for help (${monthTag})`,
-    text: `You need ${p.firstName}'s help. ${ctxLead(S, p)}What do you ask for?`,
+    text: isParent
+      ? `You need ${p.firstName}'s help. ${ctxLead(S, p)}How much do you ask for?`
+      : `You need ${p.firstName}'s help. ${ctxLead(S, p)}What do you ask for?`,
+    ...(isParent ? { amountInput: { id: 'scene-amount-input', label: 'Another amount' } } : {}),
     choices: [
-      {
-        label: (p.id === S.relations?.fatherId || p.id === S.relations?.motherId)
-          ? 'Ask your parents for money (mother and father decide together)'
-          : 'Ask for money from their savings',
-        effect: (st) => {
-          /* v2.15 W3 — the asking costs 4 social energy and is a real
-             contact; the inner call is already charged, so it must not
-             charge again. */
-          if (oncePerTurn(st, `askHelp_${p.id}`)) { recordJournal(st, `You already asked ${p.firstName} for help ${st.pacing === 'yearly' ? 'this year' : 'this month'}, so asking again now changes nothing. Nothing was spent.`, 'relationship'); return; }
-          noteSocialContact(st, p);
-          const r = interactWithPerson(st, personId, 'ask_for_help', { energyCharged: true });
-          if (!r.ok) recordJournal(st, `${p.firstName} could not help with money: ${r.msg}`, 'relationship');
-          else if (r.alreadyDecided) recordJournal(st, r.msg, 'relationship'); /* asking the other parent shows the same answer, never silence */
-        }
-      },
+      ...moneyChoices,
       {
         label: 'Ask for advice, not money',
         effect: (st) => {
-          /* v2.15 W3 — the asking costs 4 social energy and is a real contact. */
           if (oncePerTurn(st, `askHelp_${p.id}`)) { recordJournal(st, `You already asked ${p.firstName} for help ${st.pacing === 'yearly' ? 'this year' : 'this month'}, so asking again now changes nothing. Nothing was spent.`, 'relationship'); return; }
           noteSocialContact(st, p);
           if (p.rel.resentment >= 60) {
@@ -2195,7 +2209,7 @@ export function openAskHelpScene(S, personId, rebuild = false) {
   };
   if (rebuild) return scene;
   if (!queueScene(S, scene)) return { ok: false, msg: 'Finish the open moment first.' };
-  return { ok: true, msg: `What do you ask ${p.firstName} for?` };
+  return { ok: true, msg: isParent ? 'How much do you ask for?' : `What do you ask ${p.firstName} for?` };
 }
 
 /* A real conversation: a scene whose choices come from who this person is —
