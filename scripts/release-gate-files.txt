@@ -256,4 +256,4 @@ happiness-full-life.test.js
 fixed-cards-batch6-acute-gates.test.js
 playtest-boss-succession.test.js
 playtest-ordinary-university.test.js
-tests/batch9-building-parents-shops-skip.test.js
+batch9-building-parents-shops-skip.test.js

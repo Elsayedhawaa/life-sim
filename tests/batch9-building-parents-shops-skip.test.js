@@ -79,6 +79,16 @@ function cairoLife() {
   ok(building.units.length === before - 1 && !building.units.some(u => u.id === flats[3].id),
     'selling one flat removes only that flat');
   ok(S.housing.properties.some(p => p.id === building.id), 'the rest of the building is still yours');
+  /* sold shops leave rent, staff and service completely, even after market rent rises */
+  building.monthlyServiceNative = 100;
+  const incomeBeforeShopSale = buildingMonthlyIncomeLocal(S, building);
+  const serviceBeforeShopSale = building.monthlyServiceNative * building.units.length;
+  for (const sh of building.units.filter(u => u.kind === 'shop')) completeUnitSale(S, sh.id);
+  S.year += 5; migrateBuildingUnits(S);
+  ok(!building.units.some(u => u.kind === 'shop'), 'sold shops are not recreated from the spec');
+  ok(buildingMonthlyIncomeLocal(S, building) < incomeBeforeShopSale, 'sold shop stays out of the rent after market rent rose');
+  ok(building.monthlyServiceNative * building.units.length < serviceBeforeShopSale,
+    'sold shop leaves the service charge too, it is not his');
 }
 
 /* ---- old save migration: sitting tenant, deposit, value kept ---- */

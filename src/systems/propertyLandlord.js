@@ -2616,7 +2616,7 @@ function addShopUnits(S, prop, shopCount) {
 }
 export function ensureBuildingUnits(S, prop) {
   if (!prop || typeof prop !== 'object') return null;
-  const shopCount = Math.max(0, Math.round(Number(prop.spec?.shops ?? prop.shops) || 0));
+  const shopCount = Math.max(0, Math.round(Number(prop.spec?.shops ?? prop.shops) || 0) - Math.round(Number(prop.shopsSold) || 0)); /* sold shops never come back */
   if (Array.isArray(prop.units) && prop.units.length) {
     if (shopCount > 0 && !prop.units.some(u => u.kind === 'shop')) addShopUnits(S, prop, shopCount);
     syncBuildingTotals(S, prop); return prop.units;
@@ -2730,6 +2730,7 @@ export function removePropertyOrUnit(S, rec) {
   if (rec.isUnit) {
     const b = buildingOfUnit(S, rec);
     if (b) {
+      if (rec.kind === 'shop') b.shopsSold = Math.round(Number(b.shopsSold) || 0) + 1;
       b.units = b.units.filter(u => u.id !== rec.id);
       if (S.housing.currentHomeUnitId === rec.id) S.housing.currentHomeUnitId = null;
       if (!b.units.length) S.housing.properties = S.housing.properties.filter(p => p.id !== b.id);

@@ -314,7 +314,7 @@ export function normaliseSpec(spec,ctx={}){
   /* Shops are empty shells. The owner does not choose the business: the
      tenant who rents the shell chooses it later, to fit the street and the
      year. Any old save's shopTrade is dropped here. */
-  delete s.shopTrade; delete s.shopTenure;
+  delete s.shopTrade; s.shopTenure=s.shopTenure==='sell'?'sell':'rent'; /* sold shop is not his: no rent, no service */
   if(![3,5,8].includes(s.shopFrontage))s.shopFrontage=5; /* owner chooses the empty room's size, never the business */
   s.shops=SHOP_TYPES.includes(t.id)?Math.min(4,Math.max(t.id==='mixed_use_building'?1:0,Math.round(Number(s.shops??(t.id==='mixed_use_building'?2:0))||0))):0;
   /* An elevator is always a choice, never forced. The asked count is kept beside the
@@ -558,15 +558,16 @@ export function specQuote(spec,plotM2,rates){
   const noisePenalty=standing.index>1.3?1-(standing.index-1.3)*0.2:1;
   rentMult*=flatStandingFactor*noisePenalty; valueMult*=flatStandingFactor;
   const shopAreaM2=(s.shops||0)*s.shopFrontage*s.shopDepth;
-  const shopRentMonthlyNative=s.shops?Math.round(perM2Base*0.006*shopAreaM2*1.1*Math.pow(standing.index,1.4)):0; /* estimate only: the real rent is set when a tenant takes the shell */
-  const shopSaleProceedsNative=shopRentMonthlyNative*120;
+  const shopRentEstimateNative=s.shops?Math.round(perM2Base*0.006*shopAreaM2*1.1*Math.pow(standing.index,1.4)):0;
+  const shopRentMonthlyNative=s.shopTenure==='sell'?0:shopRentEstimateNative; /* estimate only: the real rent is set when a tenant takes the shell */
+  const shopSaleProceedsNative=shopRentEstimateNative*120;
   const shopFloorPenalty=s.shops&&t.flatsPerFloor?0.10/Math.max(1,s.floors-1):0;
   if(shopFloorPenalty){rentMult*=1-shopFloorPenalty;valueMult*=1-shopFloorPenalty/2;}
   const canLive=t.livable!==false&&!!finish.canLive;
   const staffWageNative=buildingStaffWageNative(rates?.country||'egy',year);
   const guardWageNative=s.amenities.includes('guard_gate')?staffWageNative:0;
   const doormanWageNative=s.doorman?staffWageNative:0;
-  const serviceBuildingMonthlyNative=Math.round(structureNative*upkeepRatio/12+(s.shops?perM2Base*0.35*s.shops:0)
+  const serviceBuildingMonthlyNative=Math.round(structureNative*upkeepRatio/12+(s.shops&&s.shopTenure!=='sell'?perM2Base*0.35*s.shops:0)
      +guardWageNative+doormanWageNative+elevator.monthlyMaintenanceNative+(t.resortCharge?perM2Base*builtArea*0.01/12:0));
   const households=Math.max(1,units);
   const serviceMonthlyNative=Math.round(serviceBuildingMonthlyNative/households);

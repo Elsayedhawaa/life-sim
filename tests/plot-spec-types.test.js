@@ -115,14 +115,14 @@ assert.ok(!optionsForYear(SHOP_TRADES,1962).some(t=>t.id==='mobile'));
 assert.ok(!optionsForYear(DESIGN_STYLES,1995).some(s=>s.id==='modern_1950s'||s.id==='colonial'));
 // brick cannot exceed 3 floors
 assert.ok(qAt({typeId:'apartment_building',floors:4,coverage:40,structure:'brick'}).refusal?.includes('3 floors'));
-// shops: fit calculation, floor-above penalty, mobile before 1997 absent, sold stops income stays service
+// shops: fit calculation, floor-above penalty, mobile before 1997 absent, sold stops income and service
 assert.ok(maxShopsFit(norm2({typeId:'apartment_building',fresh:true,shopTrade:'bakery',shopFrontage:8}),400)<4);
 const noShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:0});
 const rentShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:2,shopTrade:'pharmacy',shopFrontage:5,shopTenure:'rent'});
 const soldShops=qAt({typeId:'apartment_building',floors:4,coverage:40,shops:2,shopTrade:'pharmacy',shopFrontage:5,shopTenure:'sell'});
 assert.ok(rentShops.shopRentMonthly>0&&rentShops.rentMult<noShops.rentMult,'shops cut floor-above rent');
 assert.equal(soldShops.shopRentMonthly,0);assert.ok(soldShops.shopSaleProceeds>0);
-assert.equal(soldShops.serviceMonthly,rentShops.serviceMonthly,'sold shop stays in service charge');
+assert.ok(soldShops.serviceMonthly<rentShops.serviceMonthly,'sold shop leaves the service charge too, it is not his');
 assert.ok(!optionsForYear(SHOP_TRADES,1996).some(t=>t.id==='mobile'));
 assert.equal(norm2({typeId:'apartment_building',fresh:true,catalogueYear:1996,shops:1,shopTrade:'mobile'}).shopTrade,'grocery');
 // district standing: shop rent moves more than flat rent; noise penalty above 1.3
