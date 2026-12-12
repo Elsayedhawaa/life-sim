@@ -4436,7 +4436,12 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
   /* The rooms of THIS home's own plan (every floor) — one row per real room,
      so Villa offices 102, 205 and 302 are independent rows, not one shared
      "office" that furnishes all three at once. */
-  const planRooms = curProp ? furnishablePlanRooms(curProp.shape || 'apartment', curProp.country || S.country, curProp.rooms, curProp.furnishedRooms) : [];
+  /* Living in a flat in your own building: curProp is that flat (resolveCurrentHome),
+     so its area, bedrooms, bathrooms, condition, finishing and furnished rooms are
+     the flat's own. The building keeps the lift, lobby, guard, garden, roof, monthly
+     building cost and the other flats, on its card below. */
+  const curFlat = curProp && curProp.isUnit ? curProp : null;
+  const planRooms = curProp ? furnishablePlanRooms(curProp.shape || 'apartment', curProp.country || S.country, curProp.rooms, curProp.furnishedRooms, curFlat) : [];
   const staffRoles = Object.entries(HOUSEHOLD_STAFF_CATALOG || {}).slice(0, 8);
   /* v450 (design call, mine): the quick rental list used the first four catalogue entries of the whole country, so a New York save was offered
      an Austin flat and a Los Angeles tower before anything in New York. Units in the player's own city now come first; the order inside each group
@@ -4524,6 +4529,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
         <h2>${icon('cube3d', 18)} ${esc(curProp.name)}, your home</h2>
         <span class="hud-pill">${curProp.areaM2 || 140} m²</span>
       </div>
+      ${curFlat ? `<p class="muted" style="font-size:0.85rem;line-height:1.55;margin:6px 0">You live in ${esc(curFlat.unitLabel)} on floor ${curFlat.floor}: ${curFlat.areaM2} m², ${curFlat.bedrooms} bed, ${curFlat.bathrooms} bath, condition ${Math.round(curFlat.conditionPct ?? 100)}%. A flat this size has fewer rooms than a house, so only its own rooms are listed below. The lift, entrance hall, man at the door, garden, roof and monthly building cost belong to the whole building, and the other flats stay yours to rent out or sell on the building card below. Living in your own flat costs no rent.</p>` : ''}
 
       ${renderHome3dAndFloorplanHtml(stageModel, {
         viewMode: uiState.archViewMode || (uiState.vis3dCutaway ? 'cutaway' : 'elevation'),
@@ -4591,6 +4597,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
             }).join('') : `<p class="muted ui-note-xs">No rooms to furnish in this home.</p>`}
           </div>
 
+          ${curFlat ? `<p class="muted" style="font-size:0.85rem;line-height:1.55;margin:6px 0">Shared building things (lift, entrance hall, garden, roof, monthly building cost) are handled on the building card below, not inside ${esc(curFlat.unitLabel)}.</p>` : `
           <strong style="font-size:0.84rem;display:block;margin-bottom:6px">3. Improvements to the house:</strong>
           <div class="ui-cluster">
             ${[
@@ -4614,6 +4621,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
             `).join('')}
           </div>
 
+          `}
           <strong style="font-size:0.84rem;display:block;margin-bottom:6px">5. Change what a room is for:</strong>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;margin-bottom:12px">
             ${ROOM_SPECIALTY_REMODELS.map(rm => {
@@ -4633,14 +4641,14 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
             }).join('')}
           </div>
 
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px dashed var(--line-soft)">
+          ${curFlat ? '' : `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px dashed var(--line-soft)">
             <div class="muted ui-note-xs">
               <strong>6. Build an extra wing (+45 m²):</strong> Adds a suite and raises the home's value
             </div>
             <button type="button" class="btn btn-sm ${curProp.hasExtension ? 'btn-navy' : 'btn-primary'}" data-action="expand-prop" data-pid="${curProp.id}" ${curProp.hasExtension ? 'disabled' : ''}>
               ${curProp.hasExtension ? '✓ +45 m² Wing Added' : `Build +45 m² Wing (${esc(formatMoney(Math.max(1500, Math.round(45 * eraBuildCostPerM2(S.country, S.year))), S.country, true))})`}
             </button>
-          </div>
+          </div>`}
         </div>
       ` : ''}
       ` : `
@@ -4722,7 +4730,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
                 if(pr.penthouseConversion)return `<div class="muted" style="width:100%">Top floor is being made into a penthouse: ${pr.penthouseConversion.state==='permit'?'waiting for the permit':'work under way'}, about ${Math.max(1,Math.round(Number(pr.penthouseConversion.monthsLeft)||1))} months left. The top flats cannot be rented, sold or lived in until it is finished.</div>`;
                 if(pq.blockers.length)return `<div class="muted" style="width:100%">Make the top floor a penthouse: ${esc(pq.blockers[0])}</div>`;
                 const tenantBit=pq.tenants.length?` ${pq.tenants.map(x=>esc(x.name)).join(', ')} on the top floor ${pq.tenants.length===1?'leaves':'leave'} and ${pq.tenants.length===1?'is':'are'} settled for about ${fm(pq.tenantCost)} (deposit back, plus up to six months of rent left).`:'';
-                return `<button class="btn btn-sm" data-action="penthouse-convert" data-id="${pr.id}">Make the top floor a penthouse · ${fm(pq.totalPlayer)} in all</button><div class="muted" style="width:100%">Floor ${pq.topFloor}: ${pq.topUnits.length} flat${pq.topUnits.length===1?'':'s'} (${pq.areaM2} m²) join into one penthouse with a ${pq.terraceM2} m² terrace. Permit about ${pq.permitMonths} months (fee ${fm(pq.permitFeePlayer)}), then work about ${pq.workMonths} months (${fm(pq.workPlayer)}).${tenantBit} The top floor stands empty until it is done. Building worth about ${fm(pq.valueAfter)}, up from ${fm(pq.valueBefore)}; penthouse rent about ${fm(pq.rentAfterLocal)} a month against about ${fm(pq.rentBeforeLocal)} for the top flats (modelled).</div>`;})()}
+                return `<button class="btn btn-sm" data-action="penthouse-convert" data-id="${pr.id}">Make the top floor a penthouse · ${fm(pq.totalPlayer)} in all</button><div class="muted" style="width:100%">Floor ${pq.topFloor}: ${pq.topUnits.length} flat${pq.topUnits.length===1?'':'s'} (${pq.areaM2} m²) join into one penthouse with a ${pq.terraceM2} m² terrace. Permit about ${pq.permitMonths} months (fee ${fm(pq.permitFeePlayer)}), then work about ${pq.workMonths} months (${fm(pq.workPlayer)}).${tenantBit} The top floor stands empty until it is done. Building worth about ${fm(pq.valueAfter)}, up from ${fm(pq.valueBefore)}; penthouse rent about ${fm(pq.rentAfterLocal)} a month against about ${fm(pq.rentBeforeLocal)} for the top flats (estimate).</div>`;})()}
             </div>
           </div>
         `).join('')}
