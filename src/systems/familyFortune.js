@@ -220,9 +220,11 @@ export function ensureFamilyFortune(S) {
     const f = upgradeEstate(S, S.familyFortune);
     /* A rich/ultra-rich life must actually have the trust fund: an older save
        whose trust was never funded gets it seeded once from the estate,
-       unless trust money was already paid out. */
+       unless trust money was already paid out. Adults only: a child's trust
+       is funded year by year in the yearly tick, so seeding here would take
+       the whole amount out of the estate on a mere look at the record. */
     if (['wealthy', 'very_wealthy'].includes(f.tier) && f.trust && !(f.trust.fundedLocal > 0) && !(f.trust.releasedTotal > 0)
-      && !(f.grants || []).some(g => g.kind === 'trust') && !f.inherited) {
+      && !(f.grants || []).some(g => g.kind === 'trust') && !f.inherited && (S.player?.age ?? 0) >= 18) {
       syncParentHoldings(S, f);
       const full = Math.min(Math.round(f.netWorthLocal * perChildTrustCapPct(S) * 0.9), Math.round(parentsHoldLocal(S) * DIALS.trustShareOfParentsHold));
       if (full > 0) {
@@ -1834,6 +1836,11 @@ export function askPreview(S, p) {
   const decided = hh.rec.lastDecision && hh.rec.lastDecision.index === idx ? hh.rec.lastDecision : null;
   if (hasFortune(S)) {
     const f = ensureFamilyFortune(S);
+    /* The screen must not promise what the ask will refuse. */
+    if (f.inherited || (hh.parents.length && !hh.ultra && (hh.resentment >= 85 || hh.standing <= 0))) {
+      return { low: 0, high: 0, cooldown: !!decided, monthsLeft: decided ? 1 : 0,
+        decidedThisMonth: decided, standing: hh.standing, ultra: hh.ultra };
+    }
     const ceil = askCeiling(S);
     const cap = hh.ultra ? Math.max(0, Math.round(f.fundLocal)) : Math.max(0, Math.min(Math.round(f.fundLocal), Math.round(giftRoom(f, S))));
     const high = Math.min(ceil, cap);
@@ -1842,14 +1849,21 @@ export function askPreview(S, p) {
   }
   const c = getCountry(S.country);
   const target = eraLocalCost((c?.monthlyBasket2026?.rentStandard || 1000) * 1.5, S.country, S.year);
-  const high = Math.round(Math.min(target, householdSavingsLocal(S, hh) * 0.35));
+  const savings = householdSavingsLocal(S, hh);
+  /* Same refusals as the ask itself: no spare savings, cut off, or strained. */
+  const refused = !hh.parents.length || savings < target * 0.5
+    || hh.resentment >= 85 || hh.standing <= 0 || (!hh.rich && hh.standing < 25);
+  const high = refused ? 0 : Math.round(Math.min(target, savings * 0.35));
   return { low: Math.round(high * 0.5), high, cooldown: !!decided, monthsLeft: decided ? 1 : 0,
     decidedThisMonth: decided, standing: hh.standing, ultra: false };
 }
 
 export function askParentsHousehold(S, p) {
   const hh = parentsHousehold(S);
-  if (!hh.parents.length) return { ok: false, msg: 'Neither parent is alive to ask.' };
+  /* No parent alive: a poor or middle family has nobody to ask. A rich or
+     ultra-rich trust does not die with the parents - the fund still pays a
+     fair ask until the estate is shared out. */
+  if (!hh.parents.length && !hasFortune(S)) return { ok: false, msg: 'Neither parent is alive to ask.' };
   if (S.player.age < 18) return { ok: false, msg: 'Your parents already pay for everything you need as a child.' };
   const idx = S.year * 12 + S.month;
   const names = hh.parents.map(x => x.firstName).join(' and ');
@@ -1873,14 +1887,14 @@ export function askParentsHousehold(S, p) {
   };
   /* Non-money limit, stated: cut off entirely. This is the ONLY refusal an
      ultra-wealthy household makes on a reasonable ask. */
-  if (!hh.ultra && (hh.resentment >= 85 || hh.standing <= 0)) { /* ultra-rich: the trust pays, money is never the refusal */
+  if (hh.parents.length && !hh.ultra && (hh.resentment >= 85 || hh.standing <= 0)) { /* ultra-rich: the trust pays, money is never the refusal */
     return refuse(`Your parents have cut you off: the relationship is broken , so no money moves until that is repaired. This is not about what they can afford.`);
   }
   const asksThisYear = hh.rec.asksByYear[S.year] || 0;
   if (!hh.ultra && (hh.rec.misuse || asksThisYear >= 6)) {
     return refuse(`Your parents said no because you have already asked ${asksThisYear} times this year and they have given ${formatMoney(hh.rec.grantedByYear[S.year] || 0, S.country)}. They want to see the money you have stretch first.`);
   }
-  if (!hh.rich && hh.standing < 25) {
+  if (hh.parents.length && !hh.rich && hh.standing < 25) {
     return refuse(`Your parents said no because things between you are strained right now . Clear the air with them first; the money itself is not the whole story.`);
   }
   let amount = 0, source = '', needLocal = 0;
@@ -1930,11 +1944,15 @@ export function askParentsHousehold(S, p) {
     source = 'from their savings';
   }
   decide(true, amount, '');
-  walletMove(S, amount, `Help from your parents (${names})`, 'family');
-  recordJournal(S, `Your parents gave you ${formatMoney(amount, S.country)} ${source}. Asking either of them gets the same answer.`, 'relationship');
+  walletMove(S, amount, names ? `Help from your parents (${names})` : 'Help from the family trust', 'family');
+  recordJournal(S, names
+    ? `Your parents gave you ${formatMoney(amount, S.country)} ${source}. Asking either of them gets the same answer.`
+    : `The family trust paid you ${formatMoney(amount, S.country)} ${source}. Your parents set it up so it still helps after them.`, 'relationship');
   const partial = needLocal > 0 && amount < needLocal * 0.9
     ? ` That is part of the ${formatMoney(needLocal, S.country)} you asked for: it is what they can spare right now, not a refusal.` : '';
-  return { ok: true, amount, msg: `Your parents gave you ${formatMoney(amount, S.country)}.${partial} Asking either parent gets the same answer; you can ask again next month.` };
+  return { ok: true, amount, msg: names
+    ? `Your parents gave you ${formatMoney(amount, S.country)}.${partial} Asking either parent gets the same answer; you can ask again next month.`
+    : `The family trust paid you ${formatMoney(amount, S.country)}.${partial} You can ask the trust again next month.` };
 }
 export function askFortuneParent(S, p) {
   if (!isFortuneParent(S, p)) return null;
@@ -1970,7 +1988,8 @@ export function familyTrustRecord(S) {
 export function tickMiddleTrust(S) {
   if (wealthClassOf(S) !== 'middle' || hasFortune(S)) return 0;
   const rec = familyTrustRecord(S), tr = rec.trust, hh = parentsHousehold(S);
-  if (!hh.parents.length) return 0;
+  /* Money already set aside is the child's: it still pays out at 18/21/25
+     if both parents die first. Only new set-asides need living parents. */
   /* Set-aside money keeps its value: revalue once a year with inflation,
      so a trust funded in 1980s pounds is not paid in 1980s pounds in 2003. */
   if (tr.fundedLocal > 0 && tr._revalueYear !== S.year) {
@@ -1984,6 +2003,7 @@ export function tickMiddleTrust(S) {
   const age = S.player?.age ?? 0;
   const savings = householdSavingsLocal(S, hh);
   if (age < 18) {
+    if (!hh.parents.length) return 0;
     /* set aside a little each year, never more than a fifth of their savings in total */
     const cap = Math.round(savings * 0.2);
     const add = Math.max(0, Math.min(Math.round(savings * 0.02), cap - (tr.fundedLocal + (tr.releasedTotal || 0))));
@@ -2001,9 +2021,18 @@ export function tickMiddleTrust(S) {
     return 0;
   }
   if (tr.totalLocal == null) {
-    /* an adult middle life with no trust yet: seed the small fund once, capped by what they hold */
+    if (!hh.parents.length) return 0; /* no living parents, no new fund from their savings */
+    /* an adult middle life with no trust yet: seed the small fund once, capped
+       by what they hold - and take it out of their savings, like the yearly
+       set-asides, so the money is never created from nothing */
     const seed = Math.round(Math.min(savings * 0.2, eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 6, S.country, S.year)));
     tr.fundedLocal = Math.max(0, seed); tr.totalLocal = Math.max(0, seed);
+    let left = seed;
+    for (const parent of hh.parents) {
+      const held = Math.max(0, convertCurrency(Number(parent.career?.savingsLocal) || 0, parent.residenceCountry || S.country, S.country, S.year));
+      const share = savings > 0 ? Math.min(left, Math.round(seed * held / savings)) : 0;
+      if (share > 0) { parent.career.savingsLocal = Math.max(0, (Number(parent.career.savingsLocal) || 0) - Math.round(convertCurrency(share, S.country, parent.residenceCountry || S.country, S.year))); left -= share; }
+    }
   }
   let paid = 0;
   for (const [releaseAge, share] of DIALS.trustRelease) {

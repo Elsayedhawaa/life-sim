@@ -207,7 +207,7 @@ import { businessUsingProperty, renderBusinessPremisesSection, businessLevelCap 
 /* v2.15 W1 — landlord cards (named tenants, deposits, leases, damage,
    market) on the Real Estate tab. */
 import { renderLandlordSectionHtml } from './propertyLandlord.js';
-import { homeSaleQuote, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArrearsReceivable, migrateBuildingUnits, buildingMonthlyIncomeLocal, effectiveMonthlyRentLocal } from '../systems/propertyLandlord.js';
+import { homeSaleQuote, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArrearsReceivable, migrateBuildingUnits, buildingMonthlyIncomeLocal, effectiveMonthlyRentLocal, shopOfferFor } from '../systems/propertyLandlord.js';
 /* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
@@ -1588,10 +1588,23 @@ function renderGoalsCardHtml(S) {
    carry no lock text, so: use ch.lockReason when present; else, when the
    label names a price the player cannot afford, name the shortfall; else
    a plain generic lock line (never a silent disabled button). */
-function sceneChoiceLockReason(S, ch, lbl) {
+export function sceneChoiceLockReason(S, ch, lbl) {
   const explicit = typeof ch.lockReason === 'function' ? ch.lockReason(S) : ch.lockReason;
   if (explicit) return lockReason(String(explicit), '');
-  return lockReason('Not available right now', 'This choice needs something you do not have yet');
+  /* Batch 11: a locked choice says why, from the record. Most locked
+     choices are priced in their own label ("Buy a new kettle (27 USD)"),
+     so the shortfall is read from that price and the cash on hand —
+     never the old vague "needs something you do not have yet". */
+  const cash = Number(S.money?.cash) || 0;
+  const priced = [...String(lbl || '').matchAll(/([\d][\d,]*(?:\.\d+)?)\s*(?:EGP|USD|GBP|EUR|SAR|AED|KWD|QAR|CAD|AUD|CHF|SEK|TRY|BRL)\b/g)]
+    .map(m => Number(m[1].replace(/,/g, ''))).filter(n => n > cash);
+  if (priced.length) {
+    const need = Math.max(...priced);
+    return lockReason('Not enough cash', `This needs ${formatMoney(need, S.country)}. You have ${formatMoney(cash, S.country)} in cash`);
+  }
+  if (/landlord/i.test(lbl || '') && S.housing?.mode !== 'rent')
+    return lockReason('You do not rent this home', 'There is no landlord to ask');
+  return lockReason('This does not fit your life right now', 'Another choice on this card is open');
 }
 
 function renderActiveSceneHtml(S) {
@@ -4687,10 +4700,13 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
             ${pr.units?.length ? `<div style="width:100%">
               <strong>${pr.units.filter(u=>u.kind!=='shop').length} flats${pr.units.some(u=>u.kind==='shop') ? ` and ${pr.units.filter(u=>u.kind==='shop').length} shops` : ''}</strong> <span class="muted">· ${pr.units.filter(u=>u.rentedOut).length} rented out · rent coming in ${esc(formatMoney(buildingMonthlyIncomeLocal(S, pr), S.country))} a month · the building value is all the flats and shops added together. Rent out, sell, or live in each flat on its own. A shop is an empty room: rent it to a business (they choose what to open) or sell it.</span>
               ${pr.units.map(u => { const tenant = u.landlord?.tenant; const dep = u.landlord?.deposit; const leaseLeft = Math.round(Number(u.landlord?.lease?.monthsLeft) || 0);
+                const shopOffer = u.kind === 'shop' && !tenant ? shopOfferFor(S, u) : null;
+                const shopLocal = n => formatMoney(Math.round(convertCurrency(Math.round(n), u.country || S.country, S.country, S.year)), S.country);
                 const status = u.salePending ? 'Listed for sale, closes in about 3 months'
                   : u.ownerOccupied ? 'You live here'
                   : u.rentedOut && u.tenantMode === 'short_term' ? `Rent to holiday guests, about ${formatMoney(effectiveMonthlyRentLocal(S, u), S.country)}/mo`
-                  : tenant ? `${u.kind === 'shop' ? `Rented to a ${tenant.tradeLabel || tenant.name} (the tenant chose the business)` : `Rented to ${tenant.name}`}, ${formatMoney(effectiveMonthlyRentLocal(S, u), S.country)} a month, ${leaseLeft} month${leaseLeft === 1 ? '' : 's'} left${dep?.held ? `, deposit held ${formatMoney(dep.amountLocal, S.country)}` : ''}`
+                  : tenant ? `${u.kind === 'shop' ? `Rented to ${tenant.name}, who chose to open a ${String(tenant.tradeLabel || 'shop').toLowerCase()}` : `Rented to ${tenant.name}`}, ${formatMoney(effectiveMonthlyRentLocal(S, u), S.country)} a month, ${leaseLeft} month${leaseLeft === 1 ? '' : 's'} left${dep?.held ? `, deposit held ${formatMoney(dep.amountLocal, S.country)}` : ''}`
+                  : shopOffer ? `${shopOffer.fullName} wants to open a ${String(shopOffer.tradeLabel).toLowerCase()} here - their business, their choice. They offer ${shopLocal(shopOffer.offerNative)} a month for ${Math.round(shopOffer.termMonths / 12)} years. Shops like this here let for about ${shopLocal(shopOffer.marketNative)} a month. Nothing is signed yet.`
                   : u.rentedOut ? `Listed for a tenant at about ${formatMoney(effectiveMonthlyRentLocal(S, u), S.country)}/mo`
                   : u.kind === 'shop' ? `Empty shop room. Rent it out and the tenant chooses the business, or sell it.`
                   : `Empty, would rent for about ${formatMoney(effectiveMonthlyRentLocal(S, u), S.country)} a month`;
@@ -4699,7 +4715,8 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
                   <span>${esc(status)}</span></div>
                   <div class="ui-cluster ui-cluster-tight">
                     ${u.ownerOccupied ? '<span class="hud-pill">Your home</span>' : u.salePending ? '<button class="btn btn-sm" disabled>Sale waiting to finish</button>' : `
-                      ${!u.rentedOut ? (u.kind === 'shop' ? `<button class="btn btn-sm" data-action="unit-rent" data-id="${u.id}">Rent to a business</button>` : `<button class="btn btn-sm" data-action="unit-rent" data-id="${u.id}">Rent out</button><button class="btn btn-sm" data-action="unit-holiday" data-id="${u.id}">Rent to holiday guests</button>`) : ''}
+                      ${shopOffer ? `<button class="btn btn-sm" data-action="shop-offer-accept" data-id="${u.id}">Accept ${esc(shopLocal(shopOffer.offerNative))} a month</button>${shopOffer.status !== 'countered' && shopOffer.marketNative > shopOffer.offerNative ? `<button class="btn btn-sm" data-action="shop-offer-counter" data-id="${u.id}" data-rent="${shopOffer.marketNative}">Ask for the market rent, ${esc(shopLocal(shopOffer.marketNative))} a month</button><button class="btn btn-sm" data-action="shop-offer-counter" data-id="${u.id}" data-rent="${Math.round((shopOffer.offerNative + shopOffer.marketNative) / 2)}">Ask halfway, ${esc(shopLocal(Math.round((shopOffer.offerNative + shopOffer.marketNative) / 2)))} a month</button>` : ''}<button class="btn btn-sm" data-action="shop-offer-decline" data-id="${u.id}">Say no</button>`
+                      : !u.rentedOut ? (u.kind === 'shop' ? `<button class="btn btn-sm" data-action="unit-rent" data-id="${u.id}">Rent to a business</button>` : `<button class="btn btn-sm" data-action="unit-rent" data-id="${u.id}">Rent out</button><button class="btn btn-sm" data-action="unit-holiday" data-id="${u.id}">Rent to holiday guests</button>`) : ''}
                       ${u.rentedOut && u.tenantMode === 'short_term' ? `<button class="btn btn-sm" data-action="unit-rent" data-id="${u.id}">Switch to normal rent</button>` : ''}
                       ${u.rentedOut ? `<button class="btn btn-sm" data-action="unit-stop-lease" data-id="${u.id}">Stop the rent</button>` : ''}
                       ${u.kind !== 'shop' && pr.country === S.country ? (tenant && leaseLeft > 0 ? `<button class="btn btn-sm" disabled>Rented for ${leaseLeft} more month${leaseLeft === 1 ? '' : 's'}</button>` : `<button class="btn btn-primary btn-sm" data-action="unit-move-in" data-id="${u.id}">Move in</button>`) : ''}
@@ -5210,7 +5227,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
     'Other services': 'Extra things in the walls and roof. Tap to add or take away.',
     'Shared things': 'Things everyone in the building can use. They cost money each month.',
   };
-  const row = (title, chips) => chips ? `<div style="margin:6px 0"><div class="muted" style="font-size:.8rem">${esc(title)}</div>${HELP[title] ? `<div class="muted" style="font-size:.75rem">${esc(HELP[title])}</div>` : ''}<div class="ui-cluster ui-cluster-tight">${chips}</div></div>` : '';
+  const row = (title, chips) => chips ? `<div style="margin:6px 0"><div class="muted" style="font-size:.8rem">${esc(title)}</div>${HELP[title] && !q.refusal ? `<div class="muted" style="font-size:.75rem">${esc(HELP[title])}</div>` : ''}<div class="ui-cluster ui-cluster-tight">${chips}</div></div>` : '';
   const f = x => esc(formatMoney(x, S.country));
   const offered = inProgress ? SPEC_TYPES : typesForZoning(zoning);
   const refused = inProgress ? [] : SPEC_TYPES.filter(x => !offered.includes(x));
@@ -5268,7 +5285,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
       q.parkingSpaces!=null?`parking for ${q.parkingSpaces} ${q.parkingSpaces===1?'car':'cars'}`:null,
       q.serviceMonthly!=null?`monthly building cost ${f(q.serviceMonthly)} for each home`:null,
     ].filter(Boolean).join(' · ')}</p>`}
-    ${Array.isArray(q.rooms)&&q.rooms.length?`<p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>`:''}
+    ${!q.refusal&&Array.isArray(q.rooms)&&q.rooms.length?`<p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>`:''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
       ${q.refusal&&!inProgress?'':inProgress ? `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Save these choices</button>` : `<button type="button" class="btn btn-primary" data-action="land-spec-confirm" data-lid="${lnd.id}">Start building: pay ${f(q.upfront)} now</button>`}
       <button type="button" class="btn" data-action="land-spec-cancel">Cancel</button>
@@ -8170,16 +8187,21 @@ function renderGlobalMigrationSubtabHtml(S,uiState={}) {
    card is that account. */
 export function skipReceiptText(r) {
   if (!r) return null;
-  if (!(r.span > 0)) return { span: 'Skip ahead did not move time', stop: r.stopTitle ? `answer this card first: ${r.stopTitle}` : 'answer the card first', pacing: '' };
+  /* Nothing moved: only explain when a card really blocked the skip. A
+     zero span with any other stop reason gets no receipt, and the strip
+     never claims a card was in the way when the run says otherwise. */
+  if (!(r.span > 0)) return (r.stop === 'scene' || r.stopTitle)
+    ? { span: 'Skip ahead did not move time', stop: r.stopTitle ? `answer this card first: ${r.stopTitle}` : 'answer the card first', pacing: '' }
+    : null;
   const n = r.span;
   const spanTxt = `${n} ${r.unit || 'month'}${n === 1 ? '' : 's'}`;
   const stopTxt = r.stop === 'scene'
-    ? (r.stopTitle ? `stopped at a choice you must make: ${r.stopTitle}` : 'stopped at a choice you must make')
+    ? (r.stopTitle ? `stopped at a decision: ${r.stopTitle}` : 'stopped at a decision')
     : r.stop === 'gameover'
       ? 'the life ended'
       : r.stop === 'child'
         ? 'childhood runs a year per step'
-        : 'nothing needed your choice';
+        : 'no decision came up';
   const pacingTxt = r.pacingAfter !== r.pacingBefore
     ? `Pacing now ${r.pacingAfter === 'yearly' ? 'yearly' : 'monthly'}`
     : '';

@@ -290,8 +290,8 @@ function renderTenantCardHtml(S, prop) {
   const rentFigure = `<strong class="figs">${esc(formatMoney(sum.rentLocal, S.country))}/mo</strong>`;
   const leaseLine = t ? `
     <div style="margin:6px 0">${renewalNow
-      ? `<strong>Renewal waiting for your answer.</strong> <span class="muted">The 12-month lease is up. The rent is ${rentFigure}; ${rentNote}. You can ${renewalOfferWords}.${renewalDue ? ` ${esc(renewalDue.text)}` : ''}</span>`
-      : `<strong>Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left</strong> <span class="muted">of a 12-month lease at ${rentFigure}; ${rentNote}.</span>`}
+      ? `<strong>Renewal waiting for your answer.</strong> <span class="muted">The ${Math.round(Number(sum.lease.termMonths) || 12)}-month lease is up. The rent is ${rentFigure}; ${rentNote}. You can ${renewalOfferWords}.${renewalDue ? ` ${esc(renewalDue.text)}` : ''}</span>`
+      : `<strong>Lease: ${sum.lease.monthsLeft} month${sum.lease.monthsLeft === 1 ? '' : 's'} left</strong> <span class="muted">of a ${Math.round(Number(sum.lease.termMonths) || 12)}-month lease at ${rentFigure}; ${rentNote}.</span>`}
     </div>` : '';
 
   const damageHtml = openDamage.length ? `

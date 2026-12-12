@@ -682,7 +682,7 @@ const AGING_SIGNS = [
     text: (S) => `Climbing the stairs to your flat leaves you winded in a way it never used to. You stop on the landing, hand on the rail, catching your breath. And realise your legs are not what they were.`,
     choices: () => ([
       {
-        label: 'Start taking the stairs every day and walk more (+fitness)',
+        label: 'Take the stairs every day and walk more',
         effect: (st) => {
           st.skills.fitness = clamp((st.skills?.fitness ?? 50) + 5);
           st.player.vitals.health = clamp(st.player.vitals.health + 2);
@@ -716,7 +716,7 @@ const AGING_SIGNS = [
     text: (S) => `A friend your age who started lifting last year looks a decade younger than you feel. Your back aches getting out of a chair, and you catch yourself thinking: if I do not start moving now, when?`,
     choices: () => ([
       {
-        label: 'Join a gym and make it a weekly habit (+fitness, slower aging)',
+        label: 'Join a gym and go every week',
         effect: (st) => {
           st.skills.fitness = clamp((st.skills?.fitness ?? 50) + 6);
           st.player.vitals.health = clamp(st.player.vitals.health + 3);
@@ -810,7 +810,7 @@ const AGING_SIGNS = [
     text: (S) => `Your knees have started aching every morning, stiff for the first half hour, and going down stairs hurts more than going up. The cold weather makes it worse.`,
     choices: () => ([
       {
-        label: 'Start physiotherapy and gentle strength work (+health, +fitness)',
+        label: 'Start physiotherapy and gentle strength work',
         effect: (st) => {
           st.player.vitals.health = clamp(st.player.vitals.health + 3);
           st.skills.fitness = clamp((st.skills?.fitness ?? 50) + 2);
