@@ -925,26 +925,11 @@ function elevatorRentFactor(S,prop,factor){
   if(!prop.specRentMult)prop.specRentMult=1;
   prop.specRentMult*=factor; writeStoredRent(S,prop);
 }
-/* What one lift down costs the rent: the full 8% only where the lift is the way up
-   (seven floors or more) and it is the only one. A villa's home lift or one of four
-   tower lifts is a smaller loss, in proportion. Modelled. */
-export function elevatorDownFactor(prop){
-  const total=Math.max(1,(prop.elevators||[]).length),floors=prop.floors||prop.spec?.floors||2;
-  const weight=floors>=7?1:floors>=5?0.8:floors>=3?0.55:0.3;
-  return 1-0.08*weight/total;
-}
-/* What losing the last lift for good costs rent and value; one of several, much less. */
-export function elevatorGoneFactor(prop,remaining){
-  if(remaining>0)return 0.995;
-  const floors=prop.floors||prop.spec?.floors||2;
-  return floors>=5?0.94:floors>=3?0.97:0.99;
-}
-const appliedFactor=e=>typeof e.rentFactorApplied==='number'?e.rentFactorApplied:e.rentFactorApplied?0.92:null;
 export function forceElevatorBreakdown(S,propId,elevatorId){
   const prop=(S.housing.properties||[]).find(x=>x.id===propId),e=prop?.elevators?.find(x=>x.id===elevatorId);
   if(!e||e.state!=='working')return{ok:false};
   e.state='broken';e.downMonths=0;
-  if(!e.rentFactorApplied){const f=elevatorDownFactor(prop);elevatorRentFactor(S,prop,f);e.rentFactorApplied=f;}
+  if(!e.rentFactorApplied){elevatorRentFactor(S,prop,0.92);e.rentFactorApplied=true;}
   if(S.housing.currentHomeId===prop.id)S.player.vitals.happiness=clamp(S.player.vitals.happiness-3);
   recordJournal(S,`The elevator at ${prop.name} has broken down. It is ${Math.floor(elevatorAgeYears(e))} years old and has been repaired ${e.repairs.length} time${e.repairs.length===1?'':'s'}; residents are unhappy and the rent feels it.`,'housing');
   return{ok:true};
@@ -956,7 +941,7 @@ export function resolveElevator(S,propId,elevatorId,route){
   if(!ELEVATOR_ROUTES[route])return{ok:false,msg:'That route does not resolve this.'};
   const q=elevatorReplacementQuote(S,prop,e);
   const charge=(amount,label)=>{if(S.money.cash<amount)return false;walletMove(S,-amount,label,'housing');return true;};
-  const restoreRent=()=>{const f=appliedFactor(e);if(f){elevatorRentFactor(S,prop,1/f);e.rentFactorApplied=false;}};
+  const restoreRent=()=>{if(e.rentFactorApplied){elevatorRentFactor(S,prop,1/0.92);e.rentFactorApplied=false;}};
   if(route==='repair'||route==='keep_repairing'){
     if(e.state!=='broken')return{ok:false,msg:'The elevator is working.'};
     if(!charge(q.repairPlayer,`Elevator repair at ${prop.name}`))return{ok:false,msg:'Not enough cash for the repair. It stays broken and the rent feels it.'};
@@ -1010,21 +995,14 @@ function tickElevatorsMonthly(S,prop){
     if(e.state==='repairing'||e.state==='installing'){
       e.repairMonthsLeft-=1;
       if(e.repairMonthsLeft<=0){e.state='working';e.downMonths=0;
-        const f=appliedFactor(e);if(f){elevatorRentFactor(S,prop,1/f);e.rentFactorApplied=false;}
+        if(e.rentFactorApplied){elevatorRentFactor(S,prop,1/0.92);e.rentFactorApplied=false;}
         recordJournal(S,`The elevator at ${prop.name} is working again.`,'housing');}
     }else if(e.state==='removing'){
       e.repairMonthsLeft-=1;
       if(e.repairMonthsLeft<=0){
-        /* A broken lift's rent loss is temporary and comes back first; what stays is
-           the permanent loss of the lift itself, on rent and on value alike. */
-        const f=appliedFactor(e);if(f){elevatorRentFactor(S,prop,1/f);e.rentFactorApplied=false;}
         prop.elevators=prop.elevators.filter(x=>x!==e);
-        const gone=elevatorGoneFactor(prop,prop.elevators.length);
-        elevatorRentFactor(S,prop,gone);
-        scalePropertyValue(S,prop,gone); writeStoredRent(S,prop);
-        recordJournal(S,prop.elevators.length
-          ?`The elevator at ${prop.name} is gone. ${prop.elevators.length} still run${prop.elevators.length===1?'s':''}.`
-          :`The elevator at ${prop.name} is gone. The building has no lift, and the rent and value feel it.`,'housing');}
+        if(!e.rentFactorApplied)elevatorRentFactor(S,prop,0.95); /* no lift now */
+        recordJournal(S,`The elevator at ${prop.name} is gone. The building has no lift.`,'housing');}
     }else if(e.state==='broken'){
       e.downMonths=(e.downMonths||0)+1;
       if(S.housing.currentHomeId===prop.id)S.player.vitals.happiness=clamp(S.player.vitals.happiness-1);
@@ -3590,8 +3568,6 @@ export function tickMegaSystemsMonthly(S) {
         S.housing.lands = S.housing.lands.filter(x => x.id !== land.id);
         checkRealEstateResidencyUnlocks(S, newProp);
         recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueInPlayerMoney, S.country)} (+${Math.round(28 * qual)}% over the land and what you spent)!`, 'milestone');
-        if(newProp.elevators.length){const e0=newProp.elevators[0];
-          recordJournal(S,`${newProp.elevators.length} ${elevatorModel(e0.model).label.toLowerCase()}${newProp.elevators.length===1?'':'s'} at ${newProp.name}: ${e0.capacity} persons, serving ${e0.floors} floors, upkeep in the service charge.`,'housing');}
       }
     }
   }
