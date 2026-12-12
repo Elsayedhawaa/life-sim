@@ -291,7 +291,7 @@ export function defaultSpec(){return{typeId:'detached_villa',floors:2,coverage:4
   shops:0,shopFrontage:5,shopDepth:9,
   structure:'frame',ceiling:2.8,stair:'dogleg',stairFinish:'terrazzo',kitchen:'fitted',hob:'gas',pipes:'pvc_copper',roofWp:'bitumen',liftRoom:'roof_room',
   elevatorModel:'standard',elevatorFinish:'plain',terrace:'none',balcony:'one',roofRoom:'none',wardrobes:'none',styleId:null,lobby:false,lobbySize:15,lobbyFinish:'terrazzo',letterboxes:false,
-  fireSafety:'basic',stepFreeEntrance:false,penthouse:false,
+  fireSafety:'basic',stepFreeEntrance:false,penthouse:false,workHours:'day',
   design:{windowShape:'square',entrance:'plain',render:'smooth',ironwork:'plain',cornice:'none',bands:'none',corner:'sharp'},
   services:{ac:'none',intercom:'none',gas:'cylinder',glazing:'clear',fibre:'phone'},amenities:[],fitOut:{windows:null,facade:null,balconies:null,roof:null,gardenPlanting:null,lobbyFinish:null,style:null}};}
 export const SHOP_TYPES=['mixed_use_building','apartment_building','residential_tower'];
@@ -368,6 +368,7 @@ export function normaliseSpec(spec,ctx={}){
   const fireOpts=FIRE_SAFETY.filter(o=>!fresh||inYear(o,year));
   if(!fireOpts.some(o=>o.id===s.fireSafety))s.fireSafety='basic';
   s.stepFreeEntrance=!!s.stepFreeEntrance;
+  s.workHours=['day','long','careful'].includes(s.workHours)?s.workHours:'day'; /* neighbours: day hours, long hours, or careful with screens */
   if(!GARDEN_LEVELS.some(g=>g.id===s.garden&&(!fresh||inYear(g,year))))s.garden=t.garden?'basic':'none';
   if(!t.garden)s.garden='none';
   s.poolSize=POOL_SIZES.some(p=>p.id===s.poolSize)?s.poolSize:(s.pool?'small':'none');
@@ -645,7 +646,33 @@ export function specQuote(spec,plotM2,rates){
 export const TENANT_ROUTES={buy_out:'Pay the tenant to leave',offer_flat:'Offer a flat in the new building',court:'Court to force the tenant out',wait:'Leave the tenant in place'};
 export const PERMIT_MODEL={minMonths:3,maxMonths:9,feeRatio:0.01,facilitationRatio:0.02,facilitationMonthsCut:2};
 export const FINE_MODEL={unpermittedBuildRisk:0.10,fineRatio:0.05};
-export function permitQuoteFor(spec,total){const months=Math.min(PERMIT_MODEL.maxMonths,Math.max(PERMIT_MODEL.minMonths,2+(spec?.floors||2)));return{months,fee:Math.round((total||0)*PERMIT_MODEL.feeRatio),facilitationFee:Math.round((total||0)*PERMIT_MODEL.facilitationRatio),facilitationMonths:Math.max(1,months-PERMIT_MODEL.facilitationMonthsCut)};}
+/* Batch13 slice B: a permit on a normal bought empty plot, by country
+   and era. Modelled: offices differ by country, and the same office is
+   quicker and cheaper before 1980 and slower and dearer from 2010.
+   Small works need no permit: one floor and 60 m2 or less built (a
+   small chalet, a garden room), the size a council does not chase. */
+export const PERMIT_BY_COUNTRY={
+  egy:{monthsAdd:2,feeRatio:0.012},sau:{monthsAdd:1,feeRatio:0.008},uae:{monthsAdd:1,feeRatio:0.008},
+  gbr:{monthsAdd:3,feeRatio:0.015},usa:{monthsAdd:3,feeRatio:0.015},can:{monthsAdd:3,feeRatio:0.014},
+  aus:{monthsAdd:3,feeRatio:0.014},deu:{monthsAdd:4,feeRatio:0.018},che:{monthsAdd:4,feeRatio:0.018},
+  nld:{monthsAdd:4,feeRatio:0.016},swe:{monthsAdd:4,feeRatio:0.016},fra:{monthsAdd:4,feeRatio:0.016},
+  jpn:{monthsAdd:2,feeRatio:0.012},sgp:{monthsAdd:2,feeRatio:0.012},bra:{monthsAdd:3,feeRatio:0.014},
+  ind:{monthsAdd:3,feeRatio:0.012},tur:{monthsAdd:3,feeRatio:0.014},ita:{monthsAdd:4,feeRatio:0.016}};
+export const PERMIT_EXEMPT_MAX_M2=60;
+export function permitQuoteFor(spec,total,ctx={}){
+  const floors=spec?.floors||2, builtArea=Number(ctx.builtArea)||0;
+  const exempt=floors<=1&&builtArea>0&&builtArea<=PERMIT_EXEMPT_MAX_M2;
+  const row=PERMIT_BY_COUNTRY[ctx.country]||{monthsAdd:2,feeRatio:PERMIT_MODEL.feeRatio};
+  const year=Number(ctx.year)||null;
+  const eraMonths=year!=null&&year<1980?-1:year!=null&&year>=2010?1:0;
+  const eraFee=year!=null&&year<1980?0.7:year!=null&&year>=2010?1.25:1;
+  const months=Math.min(18,Math.max(1,2+floors+row.monthsAdd+eraMonths));
+  const fee=exempt?0:Math.round((total||0)*row.feeRatio*eraFee);
+  return{exempt,exemptLine:exempt?`No permit needed: ${builtArea} m² on one floor is small work (60 m² or less).`:null,
+    months,fee,country:ctx.country||null,year,
+    facilitationFee:exempt?0:Math.round((total||0)*PERMIT_MODEL.facilitationRatio),
+    facilitationMonths:Math.max(1,months-PERMIT_MODEL.facilitationMonthsCut),modelled:true};
+}
 export function demolitionQuoteFor(oldBuilding,perM2){const area=(oldBuilding?.areaM2||0)*(oldBuilding?.floors||1);const cost=Math.round(perM2*area*0.08),salvage=Math.round(perM2*area*0.03);return{areaM2:area,cost,salvage,net:cost-salvage,months:area>600?3:area>300?2:1};}
 export const LOCK_PROGRESS_PCT=25;
 export function lockedFields(p){return Number(p)>LOCK_PROGRESS_PCT?['floors','coverage']:[];}

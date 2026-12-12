@@ -74,7 +74,7 @@ import { tickRemoteBusinesses } from './businessLegacy.js';
 import { tickBusinessPremisesMonth, applyPremisesYearlyDecay } from './businessPremises.js';
 /* v2.15 W1 — landlord: the named tenant pays the rent (or doesn't),
    and the monthly tick runs condition, lease, eviction and damage. */
-import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState, rentLineCurrencyNote, migrateBuildingUnits, syncBuildingTotals, allLettableHomes } from './propertyLandlord.js';
+import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState, rentLineCurrencyNote, migrateBuildingUnits, syncBuildingTotals, allLettableHomes, propertyChargesForMonth, normalizePropertyInsurance, HOME_COVER } from './propertyLandlord.js';
 /* v2.15 W4 — era world events: house prices, salary, business revenue and
    the rate shift on savings, loans and mortgages. */
 import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, payMultiplierFor, payPercentFor, crisisExposureNote } from './worldEvents.js';
@@ -950,7 +950,11 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
   const cBasket = getCountry(S.country).monthlyBasket2026;
   let insTotal = 0;
   if (S.insurance?.health) insTotal += eraLocalCost(cBasket.foodAdult * 0.22, S.country, S.year);
-  if (S.insurance?.home) insTotal += eraLocalCost(cBasket.utilities * 0.28, S.country, S.year);
+  /* Batch13: once the player owns a home, home cover is per home
+     (prop.insurance, charged in the settlement below) and this old
+     flat line stops, so the same cover is never paid for twice. It
+     remains only for a player who owns no home (contents cover). */
+  if (S.insurance?.home && !(S.housing.properties || []).length) insTotal += eraLocalCost(cBasket.utilities * 0.28, S.country, S.year);
   if (insTotal > 0 && avail() >= insTotal) {
     summary.living += insTotal;
     d -= insTotal;
@@ -1223,7 +1227,7 @@ function settleHouseholdMonthRows(S) {
   }
 
   const cObj = getCountry(S.country);
-  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0, carFuel: 0, bizLiving: 0 };
+  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0, carFuel: 0, bizLiving: 0, propTax: 0, propIns: 0 };
   let netDelta = 0;
   /* v2.15 W2 — this month's pension amounts, captured in §1 from the
      pay that actually landed and accrued into the pot at the end of
@@ -1905,6 +1909,47 @@ function settleHouseholdMonthRows(S) {
     netDelta -= svc; summary.service += svc;
   }
 
+  /* Batch13 — property tax and building insurance, monthly, on every
+     home or unit the player owns (owner-occupied, tenanted or empty:
+     the owner pays). A building pays per unit, never for the building
+     record as well. Rural cabins carry their own tax/insurance block
+     above and are skipped. Sold or pulled-down homes are no longer in
+     the list, so their charges stop. Tax is owed whether cash covers
+     it or not (like rent and service charges); a premium the month
+     cannot cover lapses that month, like car insurance, and the
+     player is told once. Rates are estimates, labelled as such. */
+  {
+    const monthIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+    for (const prop of S.housing.properties || []) {
+      if (!prop || prop.ruralCabin) continue;
+      for (const home of (prop.units?.length ? prop.units : [prop])) {
+        const ins = normalizePropertyInsurance(S, home);
+        if (ins.lastChargedIdx === monthIdx) continue; /* never twice in one month */
+        ins.lastChargedIdx = monthIdx;
+        if (ins.migratedFromFlat) {
+          ins.migratedFromFlat = false;
+          recordJournal(S, `Your old home insurance is now basic cover on ${home.name}, charged monthly on the home itself. Change or cancel it on the Real Estate tab.`, 'housing');
+        }
+        const q = propertyChargesForMonth(S, home);
+        if (q.taxLocal > 0) { netDelta -= q.taxLocal; summary.propTax += q.taxLocal; }
+        if (q.premiumLocal > 0) {
+          if ((Number(S.money.cash) || 0) + netDelta >= q.premiumLocal) {
+            netDelta -= q.premiumLocal; summary.propIns += q.premiumLocal;
+            ins.premiumsPaidLocal = (Number(ins.premiumsPaidLocal) || 0) + q.premiumLocal;
+            ins.paidThroughIdx = monthIdx;
+            if (ins.lapsed) {
+              ins.lapsed = false;
+              recordJournal(S, `Insurance on ${home.name} is paid again. Cover is back on.`, 'housing');
+            }
+          } else if (!ins.lapsed) {
+            ins.lapsed = true;
+            recordJournal(S, `You could not pay the ${formatMoney(q.premiumLocal, S.country)} insurance on ${home.name} this month, so the cover has lapsed. Damage there is your bill until it is paid again.`, 'housing');
+          }
+        }
+      }
+    }
+  }
+
   /* 11. HOUSEHOLD LIVING BASKET (Food, Utilities, Transport/Car, Kids, Lifestyle) */
   const coResidentKids = S.relations.childIds
     .map(id => S.people[id])
@@ -2152,6 +2197,8 @@ function settleHouseholdMonthRows(S) {
   if (summary.depositHeld) for (const d of (summary.depositLines || [])) walletMove(S, Math.round(Number(d.amount) || 0), `${d.label} (${S.month}/${S.year})`, 'tenant_deposit'); /* P4 - its own category: a held deposit is the tenant's money, not housing spending */
   if (summary.housing) walletMove(S, -summary.housing, `Monthly housing (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.service) walletMove(S, -summary.service, `Home service charges (${S.month}/${S.year})`, 'monthly_settlement');
+  if (summary.propTax) walletMove(S, -summary.propTax, `Property tax on homes you own, estimate (${S.month}/${S.year})`, 'monthly_settlement');
+  if (summary.propIns) walletMove(S, -summary.propIns, `Insurance on homes you own (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.autoIns) { const _t = CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)]; walletMove(S, -summary.autoIns, S.autoInsFined ? `Car insurance + uninsured-driving fine (${S.month}/${S.year})` : `Car insurance, ${_t ? _t.label : 'No insurance'} on ${S.cars.length} car${S.cars.length > 1 ? 's' : ''} (${S.month}/${S.year})`, 'monthly_settlement'); S.autoInsFined = false; }
   if (summary.carFuel) walletMove(S, -summary.carFuel, `Car fuel (${S.month}/${S.year})`, 'monthly_settlement');
   const ccSettle = S.money._childcareSettle; S.money._childcareSettle = null;

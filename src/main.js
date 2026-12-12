@@ -255,6 +255,7 @@ import {
   startEviction,
   renewLease,
   maintainProperty,
+  setPropertyInsurance,
   fixDamage,
   settleDeposit,
   endTenancy,
@@ -267,8 +268,12 @@ import {
   declineShopOffer,
   stopUnitLease,
   moveIntoUnit,
-  listUnitForSale
+  listUnitForSale,
+  convertTopFloorToPenthouse,
+  askCoOwners,
+  buyOutCoOwners
 } from './systems/propertyLandlord.js';
+import { resolveNeighbourComplaint } from './systems/plotNeighbours.js';
 /* v676ci - a tenant out of work can take a job at his own shop in that city. */
 import { hireTenantAtShop, letTenantGoFromShop } from './systems/tenantShopHiring.js';
 import {
@@ -1310,6 +1315,11 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'prop-insurance') {
+      handleActionResult(setPropertyInsurance(S, btn.dataset.id, btn.dataset.cover || 'none'));
+      return;
+    }
+
     if (action === 'landlord-fix-damage') {
       handleActionResult(fixDamage(S, btn.dataset.id, btn.dataset.damage, btn.dataset.mode || 'full'));
       return;
@@ -1332,9 +1342,12 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'demolish-prop') {
-      handleActionResult(demolishOwnedProperty(S, btn.dataset.id, { settleTenants: true, payLoan: true }));
+      handleActionResult(demolishOwnedProperty(S, btn.dataset.id, { settleTenants: true, payLoan: true, neighbourPlan: btn.dataset.plan || 'normal' }));
       return;
     }
+    if (action === 'coowner-ask') { handleActionResult(askCoOwners(S, btn.dataset.id, btn.dataset.ask || 'sell')); return; }
+    if (action === 'coowner-buyout') { handleActionResult(buyOutCoOwners(S, btn.dataset.id)); return; }
+    if (action === 'neighbour-route') { handleActionResult(resolveNeighbourComplaint(S, btn.dataset.lid, btn.dataset.route)); return; }
     if (action === 'unit-rent') { handleActionResult(rentOutUnit(S, btn.dataset.id, 'long_term')); return; }
     if (action === 'shop-offer-accept') { handleActionResult(acceptShopOffer(S, btn.dataset.id)); return; }
     if (action === 'shop-offer-counter') { handleActionResult(counterShopOffer(S, btn.dataset.id, Number(btn.dataset.rent) || 0)); return; }
@@ -1343,6 +1356,7 @@ if (typeof document !== 'undefined') {
     if (action === 'unit-stop-lease') { handleActionResult(stopUnitLease(S, btn.dataset.id)); return; }
     if (action === 'unit-move-in') { handleActionResult(moveIntoUnit(S, btn.dataset.id)); return; }
     if (action === 'unit-sell') { handleActionResult(listUnitForSale(S, btn.dataset.id)); return; }
+    if (action === 'penthouse-convert') { handleActionResult(convertTopFloorToPenthouse(S, btn.dataset.id, { settleTenants: true })); return; }
 
     if (action === 'toggle-tenant-mode') {
       handleActionResult(togglePropertyTenantMode(S, btn.dataset.id));
@@ -2613,7 +2627,7 @@ if (typeof document !== 'undefined') {
     if (action === 'land-spec-confirm' || action === 'land-spec-confirm-loan') {
       const ls = uiState.landSpec; if (!ls) return;
       const land = S.housing.lands.find(l => l.id === ls.lid);
-      const res = land && land.buildProject ? respecLandBuild(S, ls.lid, ls.spec) : startCustomConstructionOnLand(S, ls.lid, ls.spec, action === 'land-spec-confirm-loan' ? { loanYears: 15 } : {});
+      const res = land && land.buildProject ? respecLandBuild(S, ls.lid, ls.spec) : startCustomConstructionOnLand(S, ls.lid, ls.spec, { requirePermit: true, ...(action === 'land-spec-confirm-loan' ? { loanYears: 15 } : {}) });
       if (res && res.ok) uiState.landSpec = null;
       handleActionResult(res);
       return;

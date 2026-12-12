@@ -266,5 +266,8 @@ batch11-playtest.test.js
 batch11-gate-reds.test.js
 batch12-wealth-playtest.test.js
 batch12-building-exact.test.js
+batch13-neighbours-coowner-permit.test.js
 batch12-simple-english.test.js
 batch12-logical-choices.test.js
+batch13-insurance-tax.test.js
+batch13-penthouse-conversion.test.js
