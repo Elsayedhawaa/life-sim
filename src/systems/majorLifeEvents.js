@@ -160,7 +160,7 @@ export function announceMajorChanges(S, before) {
   if (after.eviction && after.eviction !== before.eviction) {
     const e = S.housing.lastEviction;
     /* The first few evictions are news; the tenth identical one is not. The journal record stays capped in economyEngine. */
-    if (!e.quiet && (S.housing.evictionCount || 0) <= 4) made.push(announce(S, 'eviction', { title: e.again ? 'Evicted Again' : 'You Were Evicted', text: e.again ? [`You lost the lease at ${e.from || 'your home'} again after months of unpaid rent.`, `Another lease ended for unpaid rent, at ${e.from || 'your home'}.`, `The rent went unpaid again and ${e.from || 'your home'} was lost.`][(S.__evictAgainN = (S.__evictAgainN || 0) + 1) % 3] : `Your landlord ended your lease at ${e.from || 'your home'} after months of unpaid rent.`, facts: { from: e.from || null } }));
+    if (!e.quiet && (S.housing.evictionCount || 0) <= 4) made.push(announce(S, 'eviction', { title: e.again ? 'Forced out Again' : 'You Were Forced out', text: e.again ? [`You lost the lease at ${e.from || 'your home'} again after months of unpaid rent.`, `Another lease ended for unpaid rent, at ${e.from || 'your home'}.`, `The rent went unpaid again and ${e.from || 'your home'} was lost.`][(S.__evictAgainN = (S.__evictAgainN || 0) + 1) % 3] : `Your landlord ended your lease at ${e.from || 'your home'} after months of unpaid rent.`, facts: { from: e.from || null } }));
   }
   if (after.crashes > before.crashes) {
     const c = S.carCrashes[S.carCrashes.length - 1];

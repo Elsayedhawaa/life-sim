@@ -92,10 +92,10 @@ const u=S.education?.university;if(!u||u.fundingSource!=='scholarship_ended')ret
  const canFamily=familyCoversUniversity(S,annual,universityCountry(S,u));
  const canLoan=!(S.money.loans||[]).some(l=>l.narrativeKind==='student')&&S.player.age>=18;
  const choices=[];
- if(canFamily)choices.push({label:`Ask your parents to pay the next year (${formatMoney(annual,S.country)})`,effect:(st)=>{const x=st.education.university;if(x&&chargeFamilyEducation(st,annual)){x.fundingSource='family';x.familyMonthsRemaining=12;x.familyPaidTotal=(x.familyPaidTotal||0)+annual;recordJournal(st,'Your parents agreed to pay another year of tuition.','money');}else if(x){x.fundingSource='self';recordJournal(st,'Your parents could not cover it after all. You pay tuition monthly yourself.','money');}}});
+ if(canFamily)choices.push({label:`Ask your parents to pay the next year (${formatMoney(annual,S.country)})`,effect:(st)=>{const x=st.education.university;if(x&&chargeFamilyEducation(st,annual)){x.fundingSource='family';x.familyMonthsRemaining=12;x.familyPaidTotal=(x.familyPaidTotal||0)+annual;recordJournal(st,'Your parents agreed to pay another year of university fees.','money');}else if(x){x.fundingSource='self';recordJournal(st,'Your parents could not cover it after all. You pay university fees monthly yourself.','money');}}});
  if(canLoan)choices.push({label:`Student loan for the remaining ${yearsLeft} year(s): ${formatMoney(annual*yearsLeft,S.country)} at 6%, 60 payments after you finish`,effect:(st)=>{const x=st.education.university;if(!x)return;const q=narrativeLoanQuote(st,'student',annual*yearsLeft);if(!q)return;st.money.loans.push({...q,id:nextId(st,'narrloan'),label:'Student loan, 6% annual',country:st.country,narrativeKind:'student',missedMonths:0});x.fundingSource='loan';recordJournal(st,'You took a student loan to cover the rest of your degree. Payments start after you finish.','money');}});
- choices.push({label:`Pay tuition myself, ${formatMoney(Math.round(annual/12),S.country)} a month`,effect:(st)=>{const x=st.education.university;if(x)x.fundingSource='self';}});
-return({key:`scholarship_lost_${u.name}_${el}`,category:'school',title:'Your scholarship has ended',text:`Your results stayed under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing for two years running, so the award at ${u.name} ends. (Renewal on results is simplified, not any real scheme's policy.) Tuition is ${formatMoney(annual,S.country)} a year. How will you pay for the rest of the degree?`,choices});
+ choices.push({label:`Pay university fees myself, ${formatMoney(Math.round(annual/12),S.country)} a month`,effect:(st)=>{const x=st.education.university;if(x)x.fundingSource='self';}});
+return({key:`scholarship_lost_${u.name}_${el}`,category:'school',title:'Your scholarship has ended',text:`Your results stayed under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing for two years running, so the award at ${u.name} ends. (Renewal on results is simplified, not any real scheme's policy.) University fees are ${formatMoney(annual,S.country)} a year. How will you pay for the rest of the degree?`,choices});
 }
 export function restoreScholarshipEndedScene(S,saved){return saved&&/^scholarship_lost_/.test(saved.key||'')?buildScholarshipEndedScene(S):null;}
 /* A scholarship is renewed on results at each academic-year boundary: academic skill must stay at or above the standing. One miss is probation (funding kept, warned). A second miss in a row ends the award and tuition is paid by the student monthly. */
@@ -104,7 +104,7 @@ export function reviewScholarshipRenewal(S){
  const el=Number(u.elapsedMonths)||0;if(el<=0||el%12!==0||u.renewalReviewedAt===el)return;u.renewalReviewedAt=el;
  const skill=Math.round(S.education.academicSkill||0);
  if(skill>=SCHOLARSHIP_RENEWAL_MIN_SKILL){u.probation=false;recordJournal(S,`Your scholarship at ${u.name} was renewed: your results (${skill}%) met the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing.`,'career');return;}
- if(!u.probation){u.probation=true;recordJournal(S,`Scholarship probation at ${u.name}: your results (${skill}%) are under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing. Funding continues for now. Another weak year ends it.`,'career');return;}
+ if(!u.probation){u.probation=true;recordJournal(S,`Scholarship trial period at work at ${u.name}: your results (${skill}%) are under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing. Funding continues for now. Another weak year ends it.`,'career');return;}
  u.fundingSource='scholarship_ended';u.scholarshipPct=0;u.scholarshipLost=true;u.probation=false;
  recordJournal(S,`Your scholarship at ${u.name} ended: results were under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing two years running (${skill}% now). This is a renewal rule. Choose how to pay the rest of the degree.`,'money');
  const sc=buildScholarshipEndedScene(S);if(sc)queueScene(S,sc,true);
@@ -115,8 +115,8 @@ export function settleFamilyUniversityMonth(S){
  if(!(u.familyMonthsRemaining>0)){
   // No retroactive free family funding in legacy saves; renew against real funds.
   const renewal=Math.round(convertCurrency(u.annualTuition,universityCountry(S,u)||S.country,S.country,S.year));
-  if(chargeFamilyEducation(S,renewal)){u.familyMonthsRemaining=12;u.familyPaidTotal=(u.familyPaidTotal||0)+renewal; /* converted amount actually charged, same record the scene writes */if(u.familyTuitionJournalAmount!==renewal){u.familyTuitionJournalAmount=renewal;recordJournal(S,`Your parents paid another year of tuition at ${u.name}: ${formatMoney(renewal,S.country)}.`,'money');}}
-  else{u.fundingSource='self';u.scholarshipPct=0;recordJournal(S,`Your parents cannot renew tuition at ${u.name}. You now pay monthly tuition yourself.`,'money');return;}
+  if(chargeFamilyEducation(S,renewal)){u.familyMonthsRemaining=12;u.familyPaidTotal=(u.familyPaidTotal||0)+renewal; /* converted amount actually charged, same record the scene writes */if(u.familyTuitionJournalAmount!==renewal){u.familyTuitionJournalAmount=renewal;recordJournal(S,`Your parents paid another year of university fees at ${u.name}: ${formatMoney(renewal,S.country)}.`,'money');}}
+  else{u.fundingSource='self';u.scholarshipPct=0;recordJournal(S,`Your parents cannot renew university fees at ${u.name}. You now pay monthly university fees yourself.`,'money');return;}
  }
  u.familyMonthsRemaining--;
 }
@@ -140,7 +140,7 @@ export function enrollChildCourse(S,childId){
  const fund=convertCurrency(ch.educationFund?.balance||0,ch.educationFund?.country||q.country,S.country,S.year);
  const bill=convertCurrency(q.monthly,q.country,S.country,S.year);
  if(fund+Math.max(0,S.money.cash)<bill)return{ok:false,msg:'The education fund and cash cannot cover the first month.'};
- ch.parentFundedCourse={monthsRemaining:48,monthlyTuition:q.monthly,country:q.country,paid:0,paused:false};return{ok:true,msg:'Enrolled in the four-year course. Education fund pays first, then your cash; unpaid tuition pauses study.'};
+ ch.parentFundedCourse={monthsRemaining:48,monthlyTuition:q.monthly,country:q.country,paid:0,paused:false};return{ok:true,msg:'Enrolled in the four-year course. Education fund pays first, then your cash; unpaid university fees pauses study.'};
 }
 export function settleChildCourses(S){
  let cashCost=0;
@@ -148,7 +148,7 @@ export function settleChildCourses(S){
  const due=convertCurrency(c.monthlyTuition,c.country,S.country,S.year);const fund=ch.educationFund;const fundCountry=fund?.country||S.country;const available=convertCurrency(fund?.balance||0,fundCountry,S.country,S.year);const fromFund=Math.min(due,available);const fromCash=due-fromFund;
  if(Math.max(0,S.money.cash-cashCost)<fromCash){c.paused=true;continue;}
  if(fund)fund.balance=Math.max(0,fund.balance-convertCurrency(fromFund,S.country,fundCountry,S.year));cashCost+=fromCash;c.paused=false;c.monthsRemaining--;c.paid+=c.monthlyTuition;
- if(c.monthsRemaining===0){c.completed=true;ch.education??={};ch.education.degree='Undergraduate course';recordJournal(S,`${ch.firstName} completed the funded four-year course. Tuition came from their education fund and your actual cash.`,'family');}
+ if(c.monthsRemaining===0){c.completed=true;ch.education??={};ch.education.degree='First-degree course';recordJournal(S,`${ch.firstName} completed the funded four-year course. University fees came from their education fund and your actual cash.`,'family');}
  }
  return Math.round(cashCost);
 }

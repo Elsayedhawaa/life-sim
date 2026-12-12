@@ -550,14 +550,14 @@ export function payDividends(S, swing) {
   let mine = 0;
   for (const r of rows) {
     if (r.amt <= 0) continue;
-    if (r.id === 'player') { mine = r.amt; walletMove(S, r.amt, `Dividend from ${f.company.name}`, 'family'); }
+    if (r.id === 'player') { mine = r.amt; walletMove(S, r.amt, `Share of profit paid to owners from ${f.company.name}`, 'family'); }
     else { const p = S.people[r.id]; p.career = p.career || {}; p.career.savingsLocal = (Number(p.career.savingsLocal) || 0) + Math.round(convertCurrency(r.amt, S.country, p.residenceCountry || S.country, S.year)); }
   }
   f.lastDividend = { total, rows: rows.map(r => ({ id: r.id, amt: r.amt })), limit, fromFund: !f.inherited };
   if (mine > 0) {
     f.dividendsPaid = (f.dividendsPaid || 0) + mine; f.yearDividend = mine;
     addGrant(f, S, 'dividend', mine, f.company.name);
-    recordJournal(S, [`${f.company.name} paid you a dividend of ${formatMoney(mine, S.country)}.`,`Your dividend from ${f.company.name} came to ${formatMoney(mine, S.country)}.`,`${formatMoney(mine, S.country)} arrived from ${f.company.name} as your share of profit.`][Math.abs(S.year) % 3], 'money'); /* v385 ROTATION (design call, mine) */
+    recordJournal(S, [`${f.company.name} paid you a share of profit paid to owners of ${formatMoney(mine, S.country)}.`,`Your share of profit paid to owners from ${f.company.name} came to ${formatMoney(mine, S.country)}.`,`${formatMoney(mine, S.country)} arrived from ${f.company.name} as your share of profit.`][Math.abs(S.year) % 3], 'money'); /* v385 ROTATION (design call, mine) */
   }
   return mine;
 }
@@ -1464,10 +1464,10 @@ export function buildInternScene(S) {
   const f = S.familyFortune, o = f?.internOffer;
   if (!o) return null;
   return {
-    key: 'family_intern', category: 'family', title: 'A connected internship',
-    text: `A friend of the family runs ${o.employer}. Through that connection you are offered a paid summer internship there: ${formatMoney(o.pay, S.country)} a month for ${INTERN_MONTHS} months. It takes your summer, so there is less free time. At the end you leave with a reference, and a job offer if you are free to take one.`,
+    key: 'family_intern', category: 'family', title: 'A connected training job',
+    text: `A friend of the family runs ${o.employer}. Through that connection you are offered a paid summer training job there: ${formatMoney(o.pay, S.country)} a month for ${INTERN_MONTHS} months. It takes your summer, so there is less free time. At the end you leave with a reference, and a job offer if you are free to take one.`,
     choices: [
-      { label: `Take the internship at ${o.employer}`, effect: st => resolveIntern(st, true) },
+      { label: `Take the training job at ${o.employer}`, effect: st => resolveIntern(st, true) },
       { label: 'Thank them, not this summer', effect: st => resolveIntern(st, false) }
     ]
   };
@@ -1476,9 +1476,9 @@ export function resolveIntern(S, yes) {
   const f = S.familyFortune, o = f?.internOffer;
   if (!o) return null;
   f.internOffer = null;
-  if (!yes) { f.internDone = true; recordJournal(S, `You thanked the family friend at ${o.employer} and skipped the internship.`, 'family'); return { ok: true, taken: false }; }
+  if (!yes) { f.internDone = true; recordJournal(S, `You thanked the family friend at ${o.employer} and skipped the training job.`, 'family'); return { ok: true, taken: false }; }
   f.intern = { employer: o.employer, pay: o.pay, startAbs: S.year * 12 + (S.month || 1), months: 0, paid: 0 };
-  recordJournal(S, `You started a summer internship at ${o.employer}, paid ${formatMoney(o.pay, S.country)} a month.`, 'career');
+  recordJournal(S, `You started a summer training job at ${o.employer}, paid ${formatMoney(o.pay, S.country)} a month.`, 'career');
   return { ok: true, taken: true };
 }
 export function tickConnectedInternship(S, f) {
@@ -1487,7 +1487,7 @@ export function tickConnectedInternship(S, f) {
   const now = S.year * 12 + (S.month || 1);
   if (now <= it.startAbs + it.months) return null; /* one month's work each tick, never twice in a month */
   it.months++;
-  walletMove(S, it.pay, `${it.employer} internship pay`, 'career'); it.paid += it.pay;
+  walletMove(S, it.pay, `${it.employer} training job pay`, 'career'); it.paid += it.pay;
   S.player.vitals.happiness = Math.max(0, S.player.vitals.happiness - 1);
   if (it.months < INTERN_MONTHS) return null;
   f.intern = null; f.internDone = true; f.reference = { employer: it.employer, year: S.year };
@@ -1511,7 +1511,7 @@ export function buildInternConvertScene(S) {
   if (!o) return null;
   return {
     key: 'family_intern_offer', category: 'career', title: `${o.employer} wants you`,
-    text: `Your internship at ${o.employer} went well and they offer you a first job there as an analyst. Or you can walk away with your reference and look elsewhere.`,
+    text: `Your training job at ${o.employer} went well and they offer you a first job there as an analyst. Or you can walk away with your reference and look elsewhere.`,
     choices: [
       { label: `Take the job at ${o.employer}`, effect: st => resolveInternConvert(st, true) },
       { label: 'Keep the reference and look elsewhere', effect: st => resolveInternConvert(st, false) }
@@ -1873,7 +1873,7 @@ export function askParentsHousehold(S, p) {
   };
   /* Non-money limit, stated: cut off entirely. This is the ONLY refusal an
      ultra-wealthy household makes on a reasonable ask. */
-  if (hh.resentment >= 85 || hh.standing <= 0) {
+  if (!hh.ultra && (hh.resentment >= 85 || hh.standing <= 0)) { /* ultra-rich: the trust pays, money is never the refusal */
     return refuse(`Your parents have cut you off: the relationship is broken , so no money moves until that is repaired. This is not about what they can afford.`);
   }
   const asksThisYear = hh.rec.asksByYear[S.year] || 0;
@@ -1883,24 +1883,23 @@ export function askParentsHousehold(S, p) {
   if (!hh.rich && hh.standing < 25) {
     return refuse(`Your parents said no because things between you are strained right now . Clear the air with them first; the money itself is not the whole story.`);
   }
-  let amount = 0, source = '';
+  let amount = 0, source = '', needLocal = 0;
   if (hasFortune(S)) {
     const f = ensureFamilyFortune(S);
     if (f.inherited) return refuse("Your parents' money has already been shared out. What you got from them replaces asking.");
-    const ceil = askCeiling(S);
+    const ceil = askCeiling(S); needLocal = ceil;
     /* Ultra-rich: the full reasonable ask, every month, no random refusal.
        Rich: near the ceiling. Upper-middle: scaled by standing, never below
        half the ceiling while the relationship is sound. */
     const frac = hh.ultra ? 1 : hh.rich ? 0.85 : Math.max(0.5, Math.min(1, hh.standing / 80));
     amount = Math.round(ceil * frac);
     if (!hh.ultra) amount = Math.min(amount, Math.round(f.fundLocal), Math.round(giftRoom(f, S)));
-    else amount = Math.min(amount, Math.round(f.fundLocal));
+    if (hh.ultra && amount <= 0) amount = Math.max(1, Math.round((Number(f.netWorthLocal) || 0) * 0.02) || Math.round(monthlyInflow(f))); /* fund low: the estate covers a fair ask, never a refusal */
     if (amount <= 0) {
-      return refuse(hh.ultra
-        ? 'The family fund is empty this month, so there is no cash to send until it refills. That is the fund, not a refusal of you.'
-        : `Your parents have already given ${formatMoney(f.yearGifts || 0, S.country)} this year, which is the share of the family income they set aside for gifts. The rest is committed. Ask again next year, or for a smaller need next month.`);
+      return refuse(`Your parents have already given ${formatMoney(f.yearGifts || 0, S.country)} this year, which is the share of the family income they set aside for gifts. The rest is committed. Ask again next year, or for a smaller need next month.`);
     }
-    spend(f, amount); f.yearGifts += amount;
+    if (hh.ultra && amount > f.fundLocal) takeFromEstate(f, amount, S); else spend(f, amount);
+    f.yearGifts += amount;
     addGrant(f, S, 'ask', amount, `asked ${p?.firstName || 'parents'} (parents' decision)`);
     source = hh.ultra ? 'from the family fund and your trust arrangements' : 'from the family fund';
     syncParentHoldings(S, f);
@@ -1908,6 +1907,7 @@ export function askParentsHousehold(S, p) {
     const savings = householdSavingsLocal(S, hh);
     const c = getCountry(S.country);
     const target = eraLocalCost((c?.monthlyBasket2026?.rentStandard || 1000) * 1.5, S.country, S.year);
+    needLocal = Math.round(target);
     if (savings < target * 0.5) {
       return refuse(`Your parents really do not have it spare: together they hold about ${formatMoney(Math.round(savings), S.country)} in savings, and this ask is about ${formatMoney(Math.round(target), S.country)}.`);
     }
@@ -1932,7 +1932,9 @@ export function askParentsHousehold(S, p) {
   decide(true, amount, '');
   walletMove(S, amount, `Help from your parents (${names})`, 'family');
   recordJournal(S, `Your parents gave you ${formatMoney(amount, S.country)} ${source}. Asking either of them gets the same answer.`, 'relationship');
-  return { ok: true, amount, msg: `Your parents gave you ${formatMoney(amount, S.country)}. Asking either parent gets the same answer; you can ask again next month.` };
+  const partial = needLocal > 0 && amount < needLocal * 0.9
+    ? ` That is part of the ${formatMoney(needLocal, S.country)} you asked for: it is what they can spare right now, not a refusal.` : '';
+  return { ok: true, amount, msg: `Your parents gave you ${formatMoney(amount, S.country)}.${partial} Asking either parent gets the same answer; you can ask again next month.` };
 }
 export function askFortuneParent(S, p) {
   if (!isFortuneParent(S, p)) return null;
@@ -1969,6 +1971,16 @@ export function tickMiddleTrust(S) {
   if (wealthClassOf(S) !== 'middle' || hasFortune(S)) return 0;
   const rec = familyTrustRecord(S), tr = rec.trust, hh = parentsHousehold(S);
   if (!hh.parents.length) return 0;
+  /* Set-aside money keeps its value: revalue once a year with inflation,
+     so a trust funded in 1980s pounds is not paid in 1980s pounds in 2003. */
+  if (tr.fundedLocal > 0 && tr._revalueYear !== S.year) {
+    if (tr._revalueYear) {
+      const f = 1 + Math.max(0, inflationRate(S.country, S.year)) / 100;
+      tr.fundedLocal = Math.round(tr.fundedLocal * f);
+      if (tr.totalLocal != null) tr.totalLocal = Math.round(tr.totalLocal * f);
+    }
+    tr._revalueYear = S.year;
+  }
   const age = S.player?.age ?? 0;
   const savings = householdSavingsLocal(S, hh);
   if (age < 18) {

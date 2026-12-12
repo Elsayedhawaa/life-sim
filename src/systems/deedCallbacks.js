@@ -116,7 +116,7 @@ export function buildDeedCallbacks(S) {
     out.push(['cb_redundancy', () => scene('cb_redundancy',
       'The One Who Read It Out',
       `${who} writes from ${red.employer}, a year on. The department was cut, they say, and it was never about your work. They ask what you are doing now.`,
-      [ack('Write back', `You wrote back to ${who} at ${red.employer}, a year after the redundancy.`),
+      [ack('Write back', `You wrote back to ${who} at ${red.employer}, a year after the losing your job.`),
        ack('Leave it unanswered', `You left the note from ${red.employer} unanswered.`)])]);
   }
 

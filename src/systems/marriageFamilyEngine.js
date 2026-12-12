@@ -975,7 +975,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
       text: `Word of your marriage contract with ${partner.fullName} reaches ${firstWife.fullName} immediately (under personal status notification rules). Furious and heartbroken, she confronts you that evening.`,
       choices: [
         {
-          label: 'Grant the statutory divorce she demands and pay her full contract rights',
+          label: 'Grant the court divorce she demands and pay her full contract rights',
           effect: (st) => {
             initiateDivorce(st, firstWife.id, 'spouse_demanded_over_polygamy');
           }
@@ -984,7 +984,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
           label: `Guarantee ${firstWife.firstName} an independent household & generous monthly allowance`,
           effect: (st) => {
             const monthlyStip = eraLocalCost(cObj.monthlyBasket2026.rentStandard, st.country, st.year);
-            walletMove(st, -monthlyStip * 2, `Separate household settlement for ${firstWife.firstName}`, 'family');
+            walletMove(st, -monthlyStip * 2, `Separate household payment for ${firstWife.firstName}`, 'family');
             firstWife.rel.resentment = clamp(firstWife.rel.resentment - 12);
             recordJournal(st, `${firstWife.firstName} remained married for the household's stability after securing separate living guarantees, though deep distance remained.`, 'relationship');
           }
@@ -1060,7 +1060,7 @@ export function tickMarriageAndFamilyMonthly(S) {
           text: `Years of accumulated resentment come to a head. ${sp.fullName} sits across from you: "We cannot keep pretending everything is fine in this marriage."`,
           choices: [
             {
-              label: 'Commit to counselling, clear grievances & prioritize the household',
+              label: 'Commit to talking help, clear complaints & prioritize the household',
               effect: (st) => {
                 sp.rel.resentment = clamp(sp.rel.resentment - 28);
                 sp.rel.affection = clamp(sp.rel.affection + 14);
@@ -1157,8 +1157,8 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   if(options.assetMode==='buyout'&&S.money.cash+S.money.savings<divorceBuyoutRequired(S,targetId))return{ok:false,msg:'Not enough liquid cash for the asset buyout and settlement. Save more or choose sale.'};
   if(!options.confirmed){
     const children=divorceChildren(S,targetId);
-    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce settlement and children',text:'Simplified; not local family law. Without a prenup, post-wedding properties (including foreign homes), cars and liquid gains are split 50/50 after debts; Choose sale, or negotiate keeping home/car titles through a funded buyout. 50/50 is an agreement, not the law everywhere. Recorded premarital assets remain separate. Old marriages without an inventory treat existing property/cars as shared. Legal fees apply. Investment gains, new business equity and funded private-pension growth are split in kind. Company equity follows each mutually accepted agreement, baseline protection by default. Public pension rights are not divided; mixed funds and detailed tax/court orders remain unmodelled. Existing mahr obligations are settled separately. Child support lasts to the age limit in the table for that country (in the UK, past 16 only while the child is in qualifying education), while unpaid arrears remain owed, custody does not delete a parent or child. Infidelity is not a financial penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Contest custody (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' custody':'asset settlement, no minor children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
-    return {ok:true,msg:'Review the settlement and custody choice.'};
+    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:'Simplified; not local family law. Without a prenup, post-wedding properties (including foreign homes), cars and liquid gains are split 50/50 after debts; Choose sale, or negotiate keeping home/car titles through a funded buyout. 50/50 is an agreement, not the law everywhere. Recorded premarital assets remain separate. Old marriages without an inventory treat existing property/cars as shared. Legal fees apply. Investment gains, new business your share and funded private-pension growth are split in kind. Company your share follows each mutually accepted agreement, baseline protection by default. Public pension rights are not divided; mixed funds and detailed tax/court orders remain unmodelled. Existing mahr obligations are settled separately. Child support lasts to the age limit in the table for that country (in the UK, past 16 only while the child is in qualifying education), while unpaid late payments remain owed, where the children live does not delete a parent or child. Infidelity is not a financial penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
+    return {ok:true,msg:'Review the agreement and where the children live.'};
   }
 
   if(options.staged&&!options.courtApproved)return fileFamilyCase(S,targetId,mode,options);
@@ -1187,7 +1187,7 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   /* Egyptian / Arab Khula Option (Wife-initiated waiver of financial rights, >= 2000 in Egypt) */
   if (mode === 'khula') {
     if (prof.khulaAvailableFromYear && S.year < prof.khulaAvailableFromYear) {
-      return { ok: false, msg: `Statutory Khula was not enacted in ${countryNameInSentence(prof.country)} until ${prof.khulaAvailableFromYear}.` };
+      return { ok: false, msg: `Set by law Khula was not enacted in ${countryNameInSentence(prof.country)} until ${prof.khulaAvailableFromYear}.` };
     }
     // Khula returns only the prompt mahr actually received/paid, and waives
     // the deferred remainder (which is why mahrDeferredPaid stays as-is).
@@ -1212,7 +1212,7 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
       if (couple) couple.money.mahrDeferredPaid = mahrDeferred;
       recordJournal(
         S,
-        `Divorced ${spouse.fullName}. Settled ${formatMoney(owed, S.country)} covering the deferred Mahr remainder${qaimaSigned ? ', Qa\'ima furnishings,' : ''} and statutory maintenance.`,
+        `Divorced ${spouse.fullName}. Settled ${formatMoney(owed, S.country)} covering the deferred Mahr remainder${qaimaSigned ? ', Qa\'ima furnishings,' : ''} and set by law maintenance.`,
         'milestone'
       );
     } else {
@@ -1248,7 +1248,7 @@ export function enrollChildInProgram(S, childId, kind, progId) {
     const nurs = (V1_CHILD_NURSERIES || []).find(n => n.id === progId) || V1_CHILD_NURSERIES[0];
     const cost = Math.max(25, Math.round(convertCurrency((nurs?.costEGP || 15000) / 50, 'usa', S.country, S.year)));
     if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${nurs.label}.` };
-    walletMove(S, -cost, `${nurs.label} tuition for ${ch.firstName}`, 'family');
+    walletMove(S, -cost, `${nurs.label} university fees for ${ch.firstName}`, 'family');
     ch.vitals.smarts = clamp(ch.vitals.smarts + 4);
     ch.vitals.happiness = clamp(ch.vitals.happiness + 5);
     ch.rel.affection = clamp(ch.rel.affection + 5);
