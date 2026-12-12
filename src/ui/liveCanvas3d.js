@@ -429,7 +429,7 @@ export function buildHome3DSceneFaces(spec = {}) {
       addPrism(faces, pavX, 36, 12, 56, 2.2, 40, pal.roof, pal.roof, { lightVec });
       addFacadeWindows(faces, pavX, 22, -5, 2, 26, 16, 11, glassHex, lightVec);
       addPrism(faces, pavX > 0 ? -24 : 24, 20.2, -6, 20, 2.4, 16, '#F8FAFC', '#38BDF8', { lightVec, bias: -1 });
-      datums.push({ y: 38, label: 'Penthouse terrace · 42 m up' });
+      datums.push({ y: 38, label: 'Top-floor terrace · 42 m up' });
     } else if (shape === 'villa' || shape === 'mansion') {
       const mainW = shape === 'mansion' ? 62 : 54;
       addPrism(faces, -6, 0, 8, mainW, 16, 48, pal.wall, pal.accent, { lightVec });
@@ -496,7 +496,7 @@ export function buildHome3DSceneFaces(spec = {}) {
       }
       addFacadeWindows(faces, -10, 4, -15, 2, 22, 12, 21, glassHex, lightVec);
       addFacadeWindows(faces, 26, 5, -11, 1, 0, 12, 8, glassHex, lightVec);
-      datums.push({ y: 38, label: 'Duplex roof · 7.8 m up' });
+      datums.push({ y: 38, label: 'Two-floor home roof · 7.8 m up' });
     } else if (shape === 'chalet') {
       addPrism(faces, 0, 0, 6, 74, 2.4, 54, '#92400E', '#D97706', { lightVec });
       addPrism(faces, 0, 2.4, 10, 58, 17, 40, pal.wall, '#FEF3C7', { lightVec });

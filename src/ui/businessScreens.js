@@ -186,9 +186,9 @@ function blockedRoleParts(rec) {
   const role = rec && rec.blockedRole ? String(rec.blockedRole) : '';
   if (!role) return [];
   const parts = [];
-  if (rec.blockedRoster) parts.push(`no ${role} on the payroll`);
+  if (rec.blockedRoster) parts.push(`no ${role} on the wage bill`);
   if (!rec.blockedOwnerQualified) parts.push('you are not qualified to do this yourself');
-  return parts.length ? parts : [`no ${role} on the payroll`];
+  return parts.length ? parts : [`no ${role} on the wage bill`];
 }
 const capFirst = t => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
@@ -574,7 +574,7 @@ function payrollMonthStory(S, biz, pl, country, opts = {}) {
   } else {
     const who = people > 0 ? ` for ${num(people)} ${people === 1 ? 'person' : 'people'}` : (managerWage > 0 ? ", all of it the manager's wage" : '');
     const over = payroll > revenue ? ', more than the shop took' : '';
-    parts.push(`The payroll was ${money(S, payroll, country)}${who}${over}.`);
+    parts.push(`The wage bill was ${money(S, payroll, country)}${who}${over}.`);
     /* the payroll is not the reason on a shop that loses on its goods: name the biggest line so the card does not blame the team */
     const biggest = [{ name: 'the goods and bills', amount: other }, { name: 'the rent', amount: rent }].sort((a, b) => b.amount - a.amount)[0];
     if (biggest && biggest.amount > payroll) parts.push(`The biggest cost was ${biggest.name} at ${money(S, biggest.amount, country)}.`);
@@ -604,7 +604,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     const perVisit = visits !== null && visits > 0 && took > 0 ? took / (visits * 30.4) : 0;
     /* NO HOME IN THE HIRE NOTE. It said "This shop runs from home with N on the payroll. A home carries 2", which named
        the house as the reason for the cap. The cap is real and stays; the house does not get a name on the screen. */
-    const rows = [`This shop runs with ${num(staff)} on the payroll. A home carries ${HOME_STAFF_CAP}.`];
+    const rows = [`This shop runs with ${num(staff)} on the wage bill. A home carries ${HOME_STAFF_CAP}.`];
     if (visits !== null) rows.push(perVisit > 0
       ? `${num(visits)} customers a day out of ${num(passed)} who pass, ${perVisit.toFixed(2)} EGP a visit: ${cash(took)} last month.`
       : `${num(visits)} customers a day out of ${num(passed)} who pass.`);
@@ -641,10 +641,10 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
        again as the charge, so the charge is now the comparison against the takings instead of a repeat of the same figure. */
     const chargeMonth = monthPayroll(pl);
     const charge = chargeMonth != null ? chargeMonth : (w + b + m);
-    const rows = [`Payroll a month: wages to the roster ${cash(w)}, benefits ${cash(b)}, manager ${cash(m)}.`];
+    const rows = [`Wage bill a month: wages to the roster ${cash(w)}, benefits ${cash(b)}, manager ${cash(m)}.`];
     /* A month with no charge on record prints only the plan line above: a second "Payroll a month" line repeated it. */
     if (legacy) rows.push(`Last month predates the item record, so it carries no wage bill of its own. Takings were ${cash(took)}.`);
-    else if (chargeMonth != null) rows.push(`Payroll charged last month ${cash(chargeMonth)} against takings ${cash(took)}.`);
+    else if (chargeMonth != null) rows.push(`Wage bill charged last month ${cash(chargeMonth)} against takings ${cash(took)}.`);
     return rows.map(x => `<div class="bd-note">${esc(x)}</div>`).join('');
   })();
   const next = !hasPL
@@ -928,7 +928,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
   })();
   const supplierNote = pl && pl.supplierLine ? `<div class="bd-note">${esc(String(pl.supplierLine))}</div>` : '';
   const lines = blockedNote + (legacy
-    ? `<div class="bd-note">This month predates the item record: it has no goods line and its wage bill is not the payroll on the Team tab.</div>`
+    ? `<div class="bd-note">This month predates the item record: it has no goods line and its wage bill is not the wage bill on the Team tab.</div>`
     : '') + businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country), '', l.detail || '')).join('');
   const profit = Number(pl.profit != null ? pl.profit : net.net) || 0;
   /* v578 - THE MONTH HE ACTUALLY KEPT. A shop fills its shelf out of the month before the household is paid, so the tile reads
@@ -1137,10 +1137,10 @@ function teamHtml(S, biz, pl) {
     ${postRoles.map(r => {
       const have = staff.filter(e => String(e.role || '') === r).length;
       const need = licensedRole === r;
-      return row(roleLabel(r), have ? `${num(have)} on the payroll` : 'None on the payroll', need ? 'warn' : '', need ? 'the trade needs one' : '');
+      return row(roleLabel(r), have ? `${num(have)} on the wage bill` : 'None on the wage bill', need ? 'warn' : '', need ? 'the trade needs one' : '');
     }).join('')}`
     : '';
-  const capacityHtml = serveItems > 0 ? `${sectionHead('What the rota can serve')}
+  const capacityHtml = serveItems > 0 ? `${sectionHead('What the work schedule can serve')}
     ${row('The team can serve', `${num(serveItems)} items a month`, '', `about ${num(Math.round(serveItems / monthBasket))} visits`)}
     ${wantItems > 0 ? row('Customers asked for', `${num(wantItems)} items a month`, '', `about ${num(Math.round(wantItems / monthBasket))} visits at ${num(monthBasket)} items each`) : ''}
     ${limitNow ? row('Last month the limit was', limitNow.name, '', limitNow.of) : ''}
@@ -1185,16 +1185,16 @@ function teamHtml(S, biz, pl) {
   return `
     <div class="bd-tiles${staff.length ? ' bd-tiles-3' : ''}">
       ${tile('People', num(staff.length))}
-      ${staff.length ? '' : tile(settledPay ? 'Payroll, last month' : 'Payroll a month', money(S, wages, country))}
+      ${staff.length ? '' : tile(settledPay ? 'Wage bill, last month' : 'Wage bill a month', money(S, wages, country))}
       ${tile('Manager', mgrWage === null ? '—' : money(S, mgrWage, country))}
       ${tile('Team skill', num(avgSkill))}
     </div>
     ${isConstructionCompany(biz) && crewRosterHtml(S, biz) ? sectionHead('Crews') + crewRosterHtml(S, biz) : ''}
-    ${sectionHead('On the payroll')}
+    ${sectionHead('On the wage bill')}
     ${staff.length ? `${row('Wages to the roster', money(S, payWages, country))}
     ${row('Benefits on the wages', money(S, payBenefits, country))}
     ${row('Manager', money(S, payManager, country), '', settledPay && payManager !== mgrWage ? `what the month charged, not his wage: he is on ${money(S, mgrWage, country)} now` : '')}
-    ${row('Payroll a month', money(S, wages, country), 'total')}` : ''}
+    ${row('Wage bill a month', money(S, wages, country), 'total')}` : ''}
     ${(() => { const pt = partTimeOwnerHoursLine(S, biz); return pt ? `<div class="bd-note">${esc(pt)}</div>` : ''; })()}
     ${roster || '<div class="bd-empty">Nobody hired yet</div>'}
     ${postsHtml}
@@ -1392,8 +1392,8 @@ function movePreviewHtml(S, biz) {
   if (priced && pv.takingsNow !== undefined) rows.push(row('Takings now', money(S, pv.takingsNow, country), '', 'last month'));
   if (priced && pv.takingsThere !== undefined) rows.push(row('Takings there', money(S, pv.takingsThere, country), '', 'an estimate'));
   else if (pv.revThen !== undefined) rows.push(row('Takings there', money(S, pv.revThen, country)));
-  if (pv.payroll !== undefined) rows.push(row('Payroll he already pays', money(S, pv.payroll, country)));
-  if (priced && pv.newAfter !== undefined && pv.newAfter !== null) rows.push(row('A month after rent and payroll', money(S, pv.newAfter, country), pv.newAfter < 0 ? 'neg' : 'total'));
+  if (pv.payroll !== undefined) rows.push(row('Wage bill he already pays', money(S, pv.payroll, country)));
+  if (priced && pv.newAfter !== undefined && pv.newAfter !== null) rows.push(row('A month after rent and wage bill', money(S, pv.newAfter, country), pv.newAfter < 0 ? 'neg' : 'total'));
   /* v844 - WHAT THE MOVE COSTS HIM IN THE MONTH HE DOES IT, IN DAYS AND IN MONEY, AND WHAT THE NEW FLOOR'S SHELF COSTS.
      A move used to shut the shop for the whole month and the panel said "the fitted-out month costs" with no day count; the
      shop now trades the days it is open (ten shut on the same street, twenty on a different one), so the row names the days,
@@ -1644,7 +1644,7 @@ function placesHtml(S, biz, pl) {
      possible answer to Place it was a refusal in a toast, so the one control on the section read as dead. Where no district
      can be set, the card says where the shop trades and why there is nothing to pick, and draws no control at all. */
   const districtNoPick = !biz.premises || biz.premises.kind === 'unhoused'
-    ? `No premises are on record for ${biz.name}, so there is no district to pick.`
+    ? `No place yet are on record for ${biz.name}, so there is no district to pick.`
     : biz.premises.kind === 'home'
       ? `${biz.name} runs from home, so there is no district to pick.`
       : biz.premises.districtFromUnit
@@ -1665,10 +1665,10 @@ function placesHtml(S, biz, pl) {
     ${leaseCardHtml(S, biz, pl)}
     ${sectionHead('Floor')}
     ${areaM2 ? row('Floor area', `${num(areaM2)} m²`) : ''}
-    ${frontM ? row('Frontage', `${frontM} m`) : ''}
+    ${frontM ? row('Width on the street', `${frontM} m`) : ''}
     ${door
       ? `${sectionHead('Customers')}${row('Passers-by', `${num(door.footfallDay)} a day`)}${row('Customers', `${num(door.visitsDay)} a day`)}${row('Customers are worth', `${num(door.itemsMonth)} items a month`)}`
-      : (biz.premises ? '' : `${sectionHead('Customers')}<div class="bd-note">No premises on record for this business.</div>`)}
+      : (biz.premises ? '' : `${sectionHead('Customers')}<div class="bd-note">No place yet on record for this business.</div>`)}
     ${blockSectionHtml(S, biz)}
     ${regularsSectionHtml(S, biz)}
     ${movePreviewHtml(S, biz)}
@@ -1901,7 +1901,7 @@ function siteGearHtml(S, biz, base) {
   /* What filling every line of the panel would cost, at the standard tier: the figure the builder measures. */
   const allShort = (plan.rows || []).reduce((n, r) => n + costOf(r.type, Math.max(0, Number(r.short) || 0)), 0);
   return `${sectionHead('Crews and gear')}
-    ${row('Crews the premises allow', num(crews))}
+    ${row('Crews the place allow', num(crews))}
     ${row('Crews your gear can field', num(gear.crews), gear.crews < crews ? 'warn' : '')}
     ${row('Tools, one per crew', `${num(gear.tools)} of ${num(crews)}`)}
     ${row('Machines, one per crew', `${num(gear.machines)} of ${num(crews)}`)}
@@ -2133,7 +2133,7 @@ function renderBranchArea(S, branch, area) {
      charged, and a part-time branch charges the 18/40 share, so the pair reads as a disagreement with nothing joining them.
      The sentence is payrollHoursNote, the same function the parent shop's overview prints, and it prints only where the
      factor is below 1. */
-  if (area === 'team') return `${(() => { const pt = partTimeOwnerHoursLine(S, branch); return pt ? `<div class="bd-note">${esc(pt)}</div>` : ''; })()}${row('People', num(staff))}${row('Payroll a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(() => {
+  if (area === 'team') return `${(() => { const pt = partTimeOwnerHoursLine(S, branch); return pt ? `<div class="bd-note">${esc(pt)}</div>` : ''; })()}${row('People', num(staff))}${row('Wage bill a month', money(S, (branch.staff || []).reduce((n, e) => n + (Number(e.wageLocal) || 0), 0) + Math.round(benefitsCost(branch) || 0), country))}${row('Wages charged last month', money(S, (Number(pl?.wages) || 0) + (Number(pl?.manager) || 0), country))}${(() => {
     const n = payrollHoursNote(S, branch);
     const rosterWages = (branch.staff || []).reduce((x, e) => x + (Number(e.wageLocal) || 0), 0);
     const chargedWages = pl && pl.staffWages != null ? Math.round(Number(pl.staffWages) || 0) : null;
@@ -2150,7 +2150,7 @@ function renderBranchArea(S, branch, area) {
     const door = branch.premises && branchChain
       ? { footfallDay: Math.round(Number(branchChain.footfallDay) || 0), visitsDay: Math.round(Number(branchChain.visitsDay) || 0), itemsMonth: Math.round(Number(branchChain.wantedUnits) || Number(branchChain.unitsMonth) || 0) }
       : null;
-    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, branchRentNow(branch, pl), country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Frontage', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(door.itemsMonth)} items a month`) : `<div class="bd-note">No premises on record for this business.</div>`}${blockSectionHtml(S, branch)}${regularsSectionHtml(S, branch)}`;
+    return `${row('Where', `${esc(branch.city || '')}${branch.premises?.district ? ` · ${esc(branch.premises.district)}` : ''}`)}${row('Rent a month', money(S, branchRentNow(branch, pl), country))}${premisesAreaM2(branch) ? row('Floor area', `${num(premisesAreaM2(branch))} m²`) : ''}${premisesFrontageM(branch) ? row('Width on the street', `${premisesFrontageM(branch)} m`) : ''}${door ? row('Passers-by', `${num(door.footfallDay)} a day`) + row('Customers', `${num(door.visitsDay)} a day`) + row('Customers are worth', `${num(door.itemsMonth)} items a month`) : `<div class="bd-note">No place yet on record for this business.</div>`}${blockSectionHtml(S, branch)}${regularsSectionHtml(S, branch)}`;
   }
   if (area === 'growth') return branchGrowthHtml(S, branch);
   /* v618 - A BRANCH CAN BE CLOSED. The desk offered the loan, a trade-sale offer and the franchise check and no way to shut
@@ -2212,14 +2212,14 @@ function closeBranchControlHtml(S, branch) {
   const staff = (branch.staff || []).length;
   if (!pending) {
     return `${sectionHead('Close this branch')}
-      <div class="bd-note">Closing sells the fittings for salvage and pays the branch's unpaid bills out of it. Everyone on its roster is let go with severance under the country's law. The parent business is untouched.</div>
+      <div class="bd-note">Closing sells the fittings for money from selling parts and pays the branch's unpaid bills out of it. Everyone on its roster is let go with leaving pay under the country's law. The parent business is untouched.</div>
       ${row('People on the roster', num(staff))}
       <button class="bd-cta is-ghost" data-action="biz-branch-close" data-biz="${esc(branch.id)}">Close ${esc(businessLineLabel(branch))}</button>`;
   }
   return `${sectionHead('Close this branch')}
     <div class="bd-confirm">
       <div class="bd-confirm-head">Close ${esc(businessLineLabel(branch))}?</div>
-      ${row('People on the roster', num(staff), '', 'each paid severance under the country\'s law')}
+      ${row('People on the roster', num(staff), '', 'each paid leaving pay under the country\'s law')}
       <div class="bd-confirm-acts">
         <button class="bd-cta" data-action="biz-branch-close-confirm" data-biz="${esc(branch.id)}">Close it</button>
         <button class="bd-cta is-ghost" data-action="biz-branch-close-cancel">Keep it open</button>
@@ -2232,7 +2232,7 @@ function closeBranchControlHtml(S, branch) {
    company that is losing money is told that early losses are normal, and that payroll and rent still come out of its cash. */
 export function rampNoteHtml(biz, rw) {
   if (!(rw && rw.losing) || !(biz && biz.enterprise && biz.enterprise.stage==='trading' && (Number(biz.enterprise.reach)||0)<1.2)) return '';
-  return '<div class="bd-note">Still building customers. A new business usually takes a year or two to fill its capacity, so early losses are normal, but payroll and rent keep running and come out of the company cash.</div>';
+  return '<div class="bd-note">Still building customers. A new business usually takes a year or two to fill its capacity, so early losses are normal, but wage bill and rent keep running and come out of the company cash.</div>';
 }
 
 function runFromNoteHtml(S, biz) {
@@ -2749,7 +2749,7 @@ export function renderLaunchScreen(S, bp, uiState) {
        gives him, which is the only case where it is a choice he can make and the only case where it is worth reading. */
     const fullNet = pl ? Math.round(pl.net) : null;
     const full = fullNet !== null && r.run && r.run.staffed > openHeads && (net === null || fullNet > net)
-      ? `<small>full rota of ${r.run.staffed}: ${signed(S, fullNet, country)}, payroll ${money(S, Math.round(pl.wages), country)}</small>` : '';
+      ? `<small>full work schedule of ${r.run.staffed}: ${signed(S, fullNet, country)}, wage bill ${money(S, Math.round(pl.wages), country)}</small>` : '';
     /* v848 - THE ROW NAMES THE CREW ITS FIGURE IS. The headline is the month the press settles on that street, and the press
        hires its opening rota there; the row said the figure but never who it pays. The month table names the payroll, and a
        player comparing four streets had four nets and no way to see that two of them are the same two people. It is read off
@@ -2757,7 +2757,7 @@ export function renderLaunchScreen(S, bp, uiState) {
     const openStaff = (r.open && r.open.biz && Array.isArray(r.open.biz.staff)) ? r.open.biz.staff : [];
     const openWages = openStaff.reduce((a, e) => a + Math.round(Number(e.wageLocal) || 0), 0);
     const crew = openStaff.length > 0
-      ? `<small>${openStaff.length} on the payroll, ${money(S, openWages, country)} in wages</small>` : '';
+      ? `<small>${openStaff.length} on the wage bill, ${money(S, openWages, country)} in wages</small>` : '';
     /* v859 - ONE ROW FORMAT ON EVERY CARD, AND IT PRINTS THE RENT. v858 stacked the row only where both right-hand lines were
        present, which fixed the retail card's clipped visits but left every other card on the old two-column squeeze. Every
        street row now reads the same way: street and figure on the first line, the rent that street's month is charged on the
@@ -2892,10 +2892,10 @@ export function renderLaunchScreen(S, bp, uiState) {
       return `<button class="bd-biz is-street${on ? ' is-picked' : ''}" data-action="biz-launch-unit" data-type="${esc(bp.id)}" data-unit="${esc(u.unitId)}">
       <span class="bd-biz-name">${esc(u.label || 'Unit')} \u00b7 ${num(u.areaM2)} m2</span>
       <span class="bd-biz-fig"><strong>${money(S, Math.round(Number(u.monthlyRentLocal) || 0), country)}</strong><small>rent a month</small></span>
-      ${ceil > 0 ? `<span class="bd-biz-meta">this rent needs ${money(S, ceil, country)} of sales a month to be 8 per cent of turnover${on ? ' \u00b7 picked' : ''}</span>` : (on ? `<span class="bd-biz-meta">picked</span>` : '')}
+      ${ceil > 0 ? `<span class="bd-biz-meta">this rent needs ${money(S, ceil, country)} of sales a month to be 8 per cent of sales${on ? ' \u00b7 picked' : ''}</span>` : (on ? `<span class="bd-biz-meta">picked</span>` : '')}
     </button>`;
     }).join('');
-    return `${sectionHead('Which unit')}${rowsHtml}<div class="bd-note">A bigger unit is a bigger rent at the same rate a square metre. The figure beside each unit is what its rent needs the shop to sell for the rent to be 8 per cent of turnover - it is a requirement of the lease, not a promise about the floor, and it is not what the crew you open with can serve. The month below prices the crew you actually hire.</div>`;
+    return `${sectionHead('Which unit')}${rowsHtml}<div class="bd-note">A bigger unit is a bigger rent at the same rate a square metre. The figure beside each unit is what its rent needs the shop to sell for the rent to be 8 per cent of sales - it is a requirement of the lease, not a promise about the floor, and it is not what the crew you open with can serve. The month below prices the crew you actually hire.</div>`;
   })() : '';
   /* v841 - DOING NOTHING IS NOT THE CHEAP CHOICE, AND THE CARD SAYS WHICH DOOR IT IS.
      With no street picked the card prices the engine's default door. On the shop catalogue that is the city's base rent,
@@ -2967,7 +2967,7 @@ export function renderLaunchScreen(S, bp, uiState) {
       ${pm && pm.stockOrder ? row('Stock ordered', money(S, pm.stockOrder.cost, country), '', `${num(pm.stockOrder.units)} units for the shelf, moved out of the shop's cash into stock`) : ''}
       ${pm && Number(pm.shelfPaidFromMonth) > 0 ? row('Kept in the shop for stock', money(S, pm.shelfPaidFromMonth, country), '', 'paid for the shelf out of the first month, before it reached you') : ''}
       ${(!pmSettled && !company) ? shelfFundNote(S, country, pm, openProj) : ''}
-      ${(!pmSettled && districtQuote.district) ? `<div class="bd-note">The street trades ${money(S, districtQuote.door, country)} a month once it knows the shop, by month ${districtQuote.monthsToFull}.${(districtQuote.rota && Number(districtQuote.rota.unitsMonth) > 0) ? ` The rota you open with serves ${num(districtQuote.rota.unitsMonth)} items a month.` : ''}</div>` : ''}` : '';
+      ${(!pmSettled && districtQuote.district) ? `<div class="bd-note">The street trades ${money(S, districtQuote.door, country)} a month once it knows the shop, by month ${districtQuote.monthsToFull}.${(districtQuote.rota && Number(districtQuote.rota.unitsMonth) > 0) ? ` The work schedule you open with serves ${num(districtQuote.rota.unitsMonth)} items a month.` : ''}</div>` : ''}` : '';
   /* v676cp - the company plan reads the same writer, and "Other costs" stops being a remainder floored at zero: a month whose
      named parts overshot its costs used to print a column that added up to something else. The lines are the month's own now,
      and when they do not add up to the month's costs the screen prints the cost as one honest figure rather than bending a row
