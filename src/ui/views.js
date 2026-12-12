@@ -1629,6 +1629,7 @@ function renderActiveSceneHtml(S) {
       ${speaker ? `<div class="muted sp-speaker">${esc(speaker.fullName)} · ${esc(relationLabelText(S, speaker))} (${esc(speaker.traitTags.join(', '))})</div>` : ''}
       ${Array.isArray(sc.people) && sc.people.length ? `<div class="muted scene-people" style="font-size:0.85rem;margin:2px 0 6px">${sc.people.map(x => `${esc(x.label.charAt(0).toUpperCase() + x.label.slice(1))}, ${esc(x.name)}`).join(" · ")}</div>` : ""}
       <p class="scene-body${sceneBodyDropCapClass(sceneText)}">${esc(sceneText).replace(/\n/g, '<br>')}</p>
+      ${sc.amountInput ? `<label class="muted" style="display:block;margin:8px 0">${esc(sc.amountInput.label || 'Amount')} <input type="number" id="${esc(sc.amountInput.id || 'scene-amount-input')}" min="1" step="1" inputmode="numeric" style="width:150px"></label>` : ''}
       ${sc.details?.text?`<details class="scene-details"><summary>${esc(sc.details.label||'Details')}</summary><p class="muted">${esc(sc.details.text)}</p></details>`:''}
       <div class="scene-choices">
         ${(() => {

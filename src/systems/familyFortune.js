@@ -8,7 +8,8 @@
    defaults (see DIALS), not constants of the game.
    Tiers: upper_middle, wealthy, very_wealthy. Every other tier is untouched.
    ========================================================================== */
-import { recordJournal, walletMove, queueScene, wealthClassOf, ensureWealthClass } from '../core/schema.js';
+import { recordJournal, walletMove, queueScene, wealthClassOf, ensureWealthClass, nextId, MONTH_NAMES } from '../core/schema.js';
+import { pruneMemories } from './npcMemory.js';
 import { eraLocalCost, eraLocalHouseCost, eraUsdCost, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
 import { estateChargePlan } from './companyEstate.js';
@@ -1813,8 +1814,12 @@ export function parentsHousehold(S) {
   const mom = S.relations?.motherId ? S.people?.[S.relations.motherId] : null;
   const parents = [dad, mom].filter(x => x && x.alive);
   const avg = (fn) => parents.length ? parents.reduce((n, x) => n + fn(x), 0) / parents.length : 0;
+  /* Respect is 30, not 50: it is what a parent thinks of you, so it must
+     move the answer, but affection and trust together still say more about
+     whether money moves than respect alone. */
   const standing = parents.length
-    ? Math.round(avg(x => (x.rel?.affection ?? 50) * 0.5 + (x.rel?.trust ?? 50) * 0.5) - avg(x => x.rel?.resentment ?? 0) * 0.5)
+    ? Math.round(avg(x => (x.rel?.affection ?? 50) * 0.35 + (x.rel?.trust ?? 50) * 0.35 + (x.rel?.respect ?? 50) * 0.30)
+      - avg(x => x.rel?.resentment ?? 0) * 0.5)
     : 0;
   if (!S.parentsHousehold || typeof S.parentsHousehold !== 'object') {
     S.parentsHousehold = { lastDecision: null, asksByYear: {}, grantedByYear: {}, misuse: false };
@@ -1827,100 +1832,183 @@ export function parentsHousehold(S) {
 function householdSavingsLocal(S, hh) {
   return hh.parents.reduce((n, x) => n + Math.max(0, convertCurrency(Number(x.career?.savingsLocal) || 0, x.residenceCountry || S.country, S.country, S.year)), 0);
 }
+function standardRentLocal(S) {
+  const c = getCountry(S.country);
+  return Math.max(1, Math.round(eraLocalCost(c?.monthlyBasket2026?.rentStandard || 1000, S.country, S.year)));
+}
+function askBand(amount, rent) {
+  if (amount <= Math.round(rent * 1.5)) return { name: 'small', need: 30, limit: Math.round(rent * 1.5) };
+  if (amount <= Math.round(rent * 6)) return { name: 'medium', need: 55, limit: Math.round(rent * 6) };
+  return { name: 'large', need: 80, limit: Infinity };
+}
+function askCapacity(S, hh) {
+  const savings = Math.round(householdSavingsLocal(S, hh));
+  if (hasFortune(S)) {
+    const f = ensureFamilyFortune(S);
+    const fund = Math.max(0, Math.round(f.fundLocal || 0));
+    const room = Math.max(0, Math.round(giftRoom(f, S)));
+    /* Ultra-rich keeps the existing trust rule: the estate covers a named
+       ask even when the liquid fund is empty. Other fortune households are
+       capped by both the fund and this year's gift room. */
+    const capacity = hh.ultra
+      ? Math.max(fund, Math.round(f.netWorthLocal || 0), standardRentLocal(S) * 12)
+      : Math.min(fund, room);
+    return { capacity, holdings: Math.max(savings, fund), savings, fortune: f };
+  }
+  return { capacity: Math.floor(savings * 0.35), holdings: savings, savings, fortune: null };
+}
+const plainAmount = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+function parentWord(S, hh, p) {
+  const speaker = hh.parents.includes(p) ? p : (hh.dad?.alive ? hh.dad : hh.mom);
+  const mother = speaker?.id === S.relations?.motherId;
+  return { speaker, noun: mother ? 'mother' : 'father', subject: mother ? 'she' : 'he', object: mother ? 'her' : 'him' };
+}
+function writeAskDeed(S, hh, kind, amount, purpose, impact, remember) {
+  const month = MONTH_NAMES[(S.month || 1) - 1] || '';
+  const summary = kind === 'helped_money'
+    ? `Gave you ${plainAmount(amount)} in ${month} for ${purpose}.`
+    : `Refused to give you ${plainAmount(amount)} in ${month} for ${purpose}.`;
+  for (const parent of hh.parents) {
+    if (!parent.rel) continue;
+    if (typeof remember === 'function') {
+      remember(S, parent, kind, summary, { ...impact, amountLocal: Math.round(amount) });
+    } else {
+      parent.rel.memories = Array.isArray(parent.rel.memories) ? parent.rel.memories : [];
+      parent.rel.memories.unshift({ id: nextId(S, 'mem'), year: S.year, month: S.month, turn: S.turn,
+        kind, summary, weight: 1, amountLocal: Math.round(amount) });
+      pruneMemories(parent);
+      const clamp = (v) => Math.max(0, Math.min(100, v));
+      if (impact.respect) parent.rel.respect = clamp((parent.rel.respect ?? 50) + impact.respect);
+      if (impact.resentment) parent.rel.resentment = clamp((parent.rel.resentment ?? 0) + impact.resentment);
+    }
+  }
+}
+function rememberedHelp(S, hh) {
+  const now = S.year * 12 + (S.month || 1);
+  let best = null;
+  for (const parent of hh.parents) {
+    for (const mem of parent.rel?.memories || []) {
+      if (mem.kind !== 'helped_money' || !(Number(mem.amountLocal) > 0)) continue;
+      const then = (Number(mem.year) || 0) * 12 + (Number(mem.month) || 1);
+      if (now - then >= 0 && now - then <= 24 && (!best || then > best.then)) best = { mem, then, parent };
+    }
+  }
+  return best;
+}
+
 /* What the ask screen shows before the player commits. Same for either parent. */
 export function askPreview(S, p) {
   const hh = parentsHousehold(S);
   const idx = S.year * 12 + S.month;
   const decided = hh.rec.lastDecision && hh.rec.lastDecision.index === idx ? hh.rec.lastDecision : null;
-  if (hasFortune(S)) {
-    const f = ensureFamilyFortune(S);
-    const ceil = askCeiling(S);
-    const cap = hh.ultra ? Math.max(0, Math.round(f.fundLocal)) : Math.max(0, Math.min(Math.round(f.fundLocal), Math.round(giftRoom(f, S))));
-    const high = Math.min(ceil, cap);
-    return { low: Math.min(Math.round(ceil * 0.5), high), high, cooldown: !!decided, monthsLeft: decided ? 1 : 0,
-      decidedThisMonth: decided, standing: hh.standing, ultra: hh.ultra };
-  }
-  const c = getCountry(S.country);
-  const target = eraLocalCost((c?.monthlyBasket2026?.rentStandard || 1000) * 1.5, S.country, S.year);
-  const high = Math.round(Math.min(target, householdSavingsLocal(S, hh) * 0.35));
-  return { low: Math.round(high * 0.5), high, cooldown: !!decided, monthsLeft: decided ? 1 : 0,
-    decidedThisMonth: decided, standing: hh.standing, ultra: false };
+  const rent = standardRentLocal(S);
+  const { capacity } = askCapacity(S, hh);
+  const quickPicks = [
+    { label: 'A small ask', amount: Math.round(rent * 1.5) },
+    { label: 'Six months of rent', amount: Math.round(rent * 6) },
+    { label: 'A big ask', amount: Math.round(rent * 12) },
+  ];
+  return { low: quickPicks[0].amount, high: capacity, capacity, rentStandard: rent, quickPicks,
+    question: 'How much do you ask for?', cooldown: !!decided, monthsLeft: decided ? 1 : 0,
+    decidedThisMonth: decided, standing: hh.standing, ultra: hh.ultra };
 }
 
-export function askParentsHousehold(S, p) {
+export function askParentsHousehold(S, p, options = {}) {
   const hh = parentsHousehold(S);
   if (!hh.parents.length) return { ok: false, msg: 'Neither parent is alive to ask.' };
   if (S.player.age < 18) return { ok: false, msg: 'Your parents already pay for everything you need as a child.' };
   const idx = S.year * 12 + S.month;
-  const names = hh.parents.map(x => x.firstName).join(' and ');
   const prev = hh.rec.lastDecision;
   if (prev && prev.index === idx) {
-    /* The same need, the same answer, whichever parent you ask. */
-    return prev.ok
-      ? { ok: true, alreadyDecided: true, amount: prev.amount, msg: `Your parents already covered this month: ${formatMoney(prev.amount, S.country)} from your parents. Asking ${p?.firstName || 'the other parent'} does not change it, and there is no three-month wait: you can ask again next month.` }
-      : { ok: false, alreadyDecided: true, msg: `Your parents already decided this month: ${prev.reason} Asking the other parent does not change their decision. You can ask again next month.` };
+    return { ok: !!prev.ok, alreadyDecided: true, amount: prev.amount || 0,
+      msg: 'Your parents already decided this month. Asking the other one does not change it. You can ask again next month.' };
   }
-  const decide = (ok, amount, reason) => {
-    hh.rec.lastDecision = { index: idx, ok, amount: amount || 0, reason: reason || '', askedVia: p?.id || null };
+  const opts = typeof options === 'number' ? { amountLocal: options } : (options || {});
+  const rent = standardRentLocal(S);
+  const asked = Math.round(Number(opts.amountLocal ?? opts.amount) || 0);
+  const amount = asked > 0 ? asked : Math.round(rent * 1.5);
+  if (opts.amountLocal != null && !(asked > 0)) {
+    return { ok: false, invalidAmount: true, msg: 'Enter an amount above 0, or pick one of the three amounts.' };
+  }
+  const purpose = String(opts.purpose || 'the money you asked for').trim() || 'the money you asked for';
+  const band = askBand(amount, rent);
+  const who = parentWord(S, hh, p);
+  const decide = (ok, granted, reason) => {
+    hh.rec.lastDecision = { index: idx, ok, amount: granted || 0, askedAmount: amount, band: band.name,
+      reason: reason || '', askedVia: p?.id || null };
     hh.rec.asksByYear[S.year] = (hh.rec.asksByYear[S.year] || 0) + 1;
-    if (ok) hh.rec.grantedByYear[S.year] = (hh.rec.grantedByYear[S.year] || 0) + amount;
+    if (ok) hh.rec.grantedByYear[S.year] = (hh.rec.grantedByYear[S.year] || 0) + granted;
     return hh.rec.lastDecision;
   };
-  const refuse = (reason) => {
-    decide(false, 0, reason);
-    recordJournal(S, `You asked your parents for money. ${reason}`, 'relationship');
-    return { ok: false, msg: reason, reason };
+  const refuse = (reason, ordinary = false) => {
+    let msg = reason;
+    if (ordinary) {
+      const deed = rememberedHelp(S, hh);
+      if (deed) {
+        const deedWho = parentWord(S, hh, deed.parent);
+        msg = `Your ${deedWho.noun} said no. ${deedWho.subject === 'she' ? 'She' : 'He'} has not forgotten the ${plainAmount(deed.mem.amountLocal)} ${deedWho.subject} gave you in ${MONTH_NAMES[(Number(deed.mem.month) || 1) - 1]}, and ${deedWho.subject} is not doing it again this year.`;
+      }
+    }
+    decide(false, 0, msg);
+    writeAskDeed(S, hh, 'refused_help', amount, purpose,
+      band.name === 'large' ? { respect: -6, resentment: 3 } : { respect: -4, resentment: 2 }, opts.rememberDeed);
+    recordJournal(S, `You asked your parents for ${plainAmount(amount)}. ${msg}`, 'relationship');
+    return { ok: false, amount: 0, askedAmount: amount, band: band.name, standing: hh.standing, msg, reason: msg };
   };
-  /* Non-money limit, stated: cut off entirely. This is the ONLY refusal an
-     ultra-wealthy household makes on a reasonable ask. */
-  if (!hh.ultra && (hh.resentment >= 85 || hh.standing <= 0)) { /* ultra-rich: the trust pays, money is never the refusal */
-    return refuse(`Your parents have cut you off: the relationship is broken , so no money moves until that is repaired. This is not about what they can afford.`);
+
+  /* 1. Cut off. Ultra-rich keeps the existing trust exception. */
+  if (!hh.ultra && (hh.resentment >= 85 || hh.standing <= 0)) {
+    return refuse(`Your ${who.noun} said no. The two of you are cut off from each other, and no money moves until that is repaired. This is not about what ${who.subject} can afford.`);
   }
+
+  /* 2. Capacity. */
+  const cap = askCapacity(S, hh);
+  if (cap.fortune?.inherited) {
+    return refuse("Your parents' money has already been shared out. What you got from them replaces asking.", true);
+  }
+  if (!hh.ultra && amount > cap.capacity) {
+    return refuse(`Your ${who.noun} said no. Together your parents hold about ${plainAmount(cap.holdings)} and you asked for ${plainAmount(amount)}. There is nothing spare to send.`);
+  }
+
+  /* 3. The size of the ask against standing. */
+  if (!hh.ultra && hh.standing < band.need) {
+    const couldHave = hh.standing >= 80 ? cap.capacity
+      : hh.standing >= 55 ? Math.min(Math.round(rent * 6), cap.capacity)
+      : hh.standing >= 30 ? Math.min(Math.round(rent * 1.5), cap.capacity) : 0;
+    return refuse(`Your ${who.noun} said no. You asked for ${plainAmount(amount)} and the two of you are not close enough for that. ${who.subject === 'she' ? 'She' : 'He'} would have given ${plainAmount(couldHave)}.`);
+  }
+
+  /* The existing ordinary refusal reasons, unchanged. A remembered grant
+     replaces their wording, not the decision rules above. */
   const asksThisYear = hh.rec.asksByYear[S.year] || 0;
   if (!hh.ultra && (hh.rec.misuse || asksThisYear >= 6)) {
-    return refuse(`Your parents said no because you have already asked ${asksThisYear} times this year and they have given ${formatMoney(hh.rec.grantedByYear[S.year] || 0, S.country)}. They want to see the money you have stretch first.`);
+    return refuse(`Your parents said no because you have already asked ${asksThisYear} times this year and they have given ${formatMoney(hh.rec.grantedByYear[S.year] || 0, S.country)}. They want to see the money you have stretch first.`, true);
   }
   if (!hh.rich && hh.standing < 25) {
-    return refuse(`Your parents said no because things between you are strained right now . Clear the air with them first; the money itself is not the whole story.`);
+    return refuse(`Your parents said no because things between you are strained right now . Clear the air with them first; the money itself is not the whole story.`, true);
   }
-  let amount = 0, source = '', needLocal = 0;
-  if (hasFortune(S)) {
-    const f = ensureFamilyFortune(S);
-    if (f.inherited) return refuse("Your parents' money has already been shared out. What you got from them replaces asking.");
-    const ceil = askCeiling(S); needLocal = ceil;
-    /* Ultra-rich: the full reasonable ask, every month, no random refusal.
-       Rich: near the ceiling. Upper-middle: scaled by standing, never below
-       half the ceiling while the relationship is sound. */
-    const frac = hh.ultra ? 1 : hh.rich ? 0.85 : Math.max(0.5, Math.min(1, hh.standing / 80));
-    amount = Math.round(ceil * frac);
-    if (!hh.ultra) amount = Math.min(amount, Math.round(f.fundLocal), Math.round(giftRoom(f, S)));
-    if (hh.ultra && amount <= 0) amount = Math.max(1, Math.round((Number(f.netWorthLocal) || 0) * 0.02) || Math.round(monthlyInflow(f))); /* fund low: the estate covers a fair ask, never a refusal */
-    if (amount <= 0) {
-      return refuse(`Your parents have already given ${formatMoney(f.yearGifts || 0, S.country)} this year, which is the share of the family income they set aside for gifts. The rest is committed. Ask again next year, or for a smaller need next month.`);
+  if (!cap.fortune) {
+    const own = (Number(S.money?.cash) || 0) + (Number(S.money?.savings) || 0);
+    const target = Math.round(rent * 1.5);
+    if (S.player.age >= 35 && own > target * 12) {
+      return refuse(`Your parents said no because you can cover this yourself: you hold ${formatMoney(Math.round(own), S.country)} and the ask is about ${formatMoney(amount, S.country)}. They are keeping their savings for their own old age.`, true);
     }
+  }
+
+  /* 4. Grant exactly the amount named. */
+  let source = '';
+  if (cap.fortune) {
+    const f = cap.fortune;
     if (hh.ultra && amount > f.fundLocal) takeFromEstate(f, amount, S); else spend(f, amount);
     f.yearGifts += amount;
     addGrant(f, S, 'ask', amount, `asked ${p?.firstName || 'parents'} (parents' decision)`);
     source = hh.ultra ? 'from the family fund and your trust arrangements' : 'from the family fund';
     syncParentHoldings(S, f);
   } else {
-    const savings = householdSavingsLocal(S, hh);
-    const c = getCountry(S.country);
-    const target = eraLocalCost((c?.monthlyBasket2026?.rentStandard || 1000) * 1.5, S.country, S.year);
-    needLocal = Math.round(target);
-    if (savings < target * 0.5) {
-      return refuse(`Your parents really do not have it spare: together they hold about ${formatMoney(Math.round(savings), S.country)} in savings, and this ask is about ${formatMoney(Math.round(target), S.country)}.`);
-    }
-    const own = (Number(S.money?.cash) || 0) + (Number(S.money?.savings) || 0);
-    if (S.player.age >= 35 && own > target * 12) {
-      return refuse(`Your parents said no because you can cover this yourself: you hold ${formatMoney(Math.round(own), S.country)} and the ask is about ${formatMoney(Math.round(target), S.country)}. They are keeping their savings for their own old age.`);
-    }
-    amount = Math.round(Math.min(target, savings * 0.35) * Math.max(0.5, Math.min(1, hh.standing / 80)));
-    /* debit the household pot, split by what each parent holds */
     let left = amount;
     for (const parent of hh.parents) {
       const held = Math.max(0, convertCurrency(Number(parent.career?.savingsLocal) || 0, parent.residenceCountry || S.country, S.country, S.year));
-      const share = savings > 0 ? Math.min(left, Math.round(amount * held / savings)) : 0;
+      const share = cap.savings > 0 ? Math.min(left, Math.round(amount * held / cap.savings)) : 0;
       if (share > 0) {
         parent.career.savingsLocal = Math.max(0, (Number(parent.career.savingsLocal) || 0)
           - Math.round(convertCurrency(share, S.country, parent.residenceCountry || S.country, S.year)));
@@ -1930,11 +2018,15 @@ export function askParentsHousehold(S, p) {
     source = 'from their savings';
   }
   decide(true, amount, '');
-  walletMove(S, amount, `Help from your parents (${names})`, 'family');
-  recordJournal(S, `Your parents gave you ${formatMoney(amount, S.country)} ${source}. Asking either of them gets the same answer.`, 'relationship');
-  const partial = needLocal > 0 && amount < needLocal * 0.9
-    ? ` That is part of the ${formatMoney(needLocal, S.country)} you asked for: it is what they can spare right now, not a refusal.` : '';
-  return { ok: true, amount, msg: `Your parents gave you ${formatMoney(amount, S.country)}.${partial} Asking either parent gets the same answer; you can ask again next month.` };
+  writeAskDeed(S, hh, 'helped_money', amount, purpose, { respect: -1 }, opts.rememberDeed);
+  walletMove(S, amount, `Help from your parents (${hh.parents.map(x => x.firstName).join(' and ')})`, 'family');
+  const msg = band.name === 'small'
+    ? `Your ${who.noun} gave you ${plainAmount(amount)}. It was a small ask and ${who.subject} did not think twice.`
+    : band.name === 'large'
+      ? `Your ${who.noun} gave you ${plainAmount(amount)}. It is a big ask, and ${who.subject} said yes because of how things stand between you.`
+      : `Your ${who.noun} gave you ${plainAmount(amount)}. It was a medium ask, and ${who.subject} said yes because of how things stand between you.`;
+  recordJournal(S, `${msg} The money came ${source}. Asking either parent gets the same answer.`, 'relationship');
+  return { ok: true, amount, askedAmount: amount, band: band.name, standing: hh.standing, msg };
 }
 export function askFortuneParent(S, p) {
   if (!isFortuneParent(S, p)) return null;

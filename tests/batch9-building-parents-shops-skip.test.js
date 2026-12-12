@@ -125,7 +125,7 @@ function parentLife(cls) {
   const a = askParentsHousehold(S, mother);
   ok(a.ok && a.amount > 0, 'ultra-rich mother covers the ask: ' + a.msg);
   const b = askParentsHousehold(S, father);
-  ok(!/refus/i.test(b.msg) && /same answer|already covered/i.test(b.msg),
+  ok(b.alreadyDecided && b.msg === 'Your parents already decided this month. Asking the other one does not change it. You can ask again next month.',
     'father does not refuse the same need: ' + b.msg);
   S.month += 1;
   const c = askParentsHousehold(S, father);
