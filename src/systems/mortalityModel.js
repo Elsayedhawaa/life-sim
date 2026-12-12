@@ -431,7 +431,7 @@ export function runDiseaseTreatment(S, condId, care, opts = {}) {
   const stageTxt = cond.stage ? ` (stage ${cond.stage})` : '';
   /* the bill belongs on the outcome line, not on a second line beside it */
   const bill = cost > 0 ? ` The course cost ${formatMoney(cost, S.country)}.` : '';
-  const chemoWord = isCancer(cond.id) ? 'The chemotherapy course' : 'The treatment course';
+  const chemoWord = isCancer(cond.id) ? 'The cancer medicine treatment course' : 'The treatment course';
   const roll = mortRand(S);
   if (roll < p) {
     if (isCancer(cond.id)) {

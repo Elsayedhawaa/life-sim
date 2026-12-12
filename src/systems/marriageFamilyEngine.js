@@ -406,7 +406,12 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
   couple.money.qaimaSigned = !!(prof.hasQaimaList && signQaima);
   couple.money.qaimaValueLocal = qaimaVal;
   couple.money.prenupSigned = false;
+  couple.money.engagementGoldPaidLocal = quote.goldCash;
+  couple.money.engagementMedicalPaidLocal = medicalFee;
+  couple.money.engagementGoldReturnedLocal = 0;
+  couple.engagementStartedAt = { year: S.year, month: S.month };
   couple.money.regime = prof.propertyRegime || null;
+  if (wali && !S.relations.inLawIds.includes(wali.id)) S.relations.inLawIds.push(wali.id);
   setCoupleStage(S, couple, 'engaged');
   syncCoupleToLegacy(S, couple);
 
@@ -427,8 +432,289 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
   return { ok: true, msg: `Engaged to ${partner.fullName}!` };
 }
 
+/* ============================================================================
+   ENGAGEMENT CONSENT — an engagement is consent that has to survive until the
+   wedding, not a lock the wedding tap can spend however the record reads.
+   Before this, courtship neglect stopped at the engagement door (tickCourtship
+   only runs unengaged) and celebrateWedding charged venue/Mahr/Gehaz for a
+   partner at affection 5, trust 5, resentment 95, four years on.
+
+   GAME DESIGN (mine, unsourced): the standing is read from the record the game
+   already keeps — affection/trust/resentment, the memories and deferrals in
+   the history, traits, the wedding quote against cash, the housing the law
+   and custom of this country expect, the wali/family standing, distance, and
+   how long the engagement has run. A long engagement on its own kills
+   nothing: time only adds weight beside a real strain, and a warm, trusting
+   couple is protected outright. Strain at/above the warning line erodes
+   affection and trust a point a month and is named in the journal once per
+   six months, so the player can repair it (time together, fixing the money
+   or the home) before consent actually collapses. Collapse needs the core
+   gone — affection and trust both low, either one destroyed, or heavy strain
+   on an already-low bond — never a bare random roll.
+   ========================================================================== */
+const ENGAGEMENT_STRAIN_WARN = 6;
+const ENGAGEMENT_NEGATIVE_MEMORIES = new Set(['broke_promise', 'insulted', 'neglected', 'refused_help', 'breakup', 'courtship_ended']);
+
+function engagementMonths(S, couple, eng) {
+  const start = couple?.engagementStartedAt || eng?.engagementStartedAt
+    || (couple?.stage === 'engaged' ? couple.stageSince : null);
+  if (start && Number.isFinite(start.year)) {
+    return Math.max(0, (S.year - start.year) * 12 + (S.month - (start.month || 1)));
+  }
+  if (eng?.startedYear) return Math.max(0, (S.year - eng.startedYear) * 12);
+  return 0;
+}
+
+export function engagementConsentStanding(S) {
+  const eng = S.marriage && S.marriage.engagement;
+  if (!eng) return null;
+  const partner = S.people[eng.partnerId];
+  if (!partner || !partner.alive) return null;
+  const couple = getCoupleForSpouse(S, partner.id);
+  const prof = getMarriageProfile(S.country, S.year);
+  const months = engagementMonths(S, couple, eng);
+  const rel = partner.rel || {};
+  const affection = rel.affection ?? 50, trust = rel.trust ?? 50;
+  const resentment = rel.resentment ?? 0, respect = rel.respect ?? 50;
+  const traits = partner.traits || {};
+  const reasons = [];
+  const add = (id, points, line) => { if (points > 0) reasons.push({ id, points, line }); };
+
+  add('affection', affection <= 30 ? 4 : affection <= 40 ? 3 : affection <= 48 ? 2 : 0,
+    `${partner.firstName}'s affection has fallen to ${Math.round(affection)}`);
+  add('trust', trust <= 30 ? 4 : trust <= 40 ? 3 : trust <= 48 ? 2 : 0,
+    `${partner.firstName}'s trust has fallen to ${Math.round(trust)}`);
+  add('resentment', resentment >= 75 ? 3 : resentment >= 55 ? 2 : resentment >= 40 ? 1 : 0,
+    `resentment between you stands at ${Math.round(resentment)}`);
+  if (respect < 35) add('respect', 1, `${partner.firstName}'s respect has fallen to ${Math.round(respect)}`);
+
+  /* History: what the record remembers, plus plans put off and months apart. */
+  const badMemories = (rel.memories || []).filter(m => ENGAGEMENT_NEGATIVE_MEMORIES.has(m.kind));
+  if (badMemories.length) add('history', Math.min(3, badMemories.length),
+    `the history between you carries ${badMemories.length} hard memor${badMemories.length === 1 ? 'y' : 'ies'}`);
+  const deferrals = partner.courtship?.deferrals || 0;
+  if (deferrals >= 2) add('history', deferrals >= 4 ? 2 : 1, `plans were put off ${deferrals} times before the engagement`);
+  const lastContact = Number.isFinite(rel.lastContactYear) && Number.isFinite(rel.lastContactMonth)
+    ? rel.lastContactYear * 12 + rel.lastContactMonth : null;
+  const monthsApart = lastContact == null ? 0 : Math.max(0, S.year * 12 + S.month - lastContact);
+  if (monthsApart >= 6 && partner.relationLabel !== 'Live-In Partner') {
+    add('distance', 2, `you have not made time for each other in ${monthsApart} months`);
+  }
+  if (partner.residenceCountry && partner.residenceCountry !== S.country) {
+    add('distance', 2, `${partner.firstName} lives in ${getCountry(partner.residenceCountry).name}, not ${getCountry(S.country).name}`);
+  } else if (partner.city && S.city && partner.city !== S.city) {
+    add('distance', 1, `${partner.firstName} lives in ${partner.city}, not ${S.city}`);
+  }
+
+  /* Traits only sharpen a strain that exists; nobody is cancelled for a
+     personality alone. */
+  let traitPoints = 0;
+  if ((traits.warmth ?? 50) < 35) traitPoints += 1;
+  if ((traits.reliability ?? 50) < 35) traitPoints += 1;
+  if ((traits.pride ?? 50) >= 75 && resentment >= 50) traitPoints += 1;
+  if (traitPoints) add('traits', Math.min(2, traitPoints), `${partner.firstName} does not bend easily once hurt`);
+
+  /* Money: the cheapest wedding on the same quote the venue cards print,
+     against the cash and savings actually there. Being short in month one
+     is saving; being short years in, with no work, is a broken promise. */
+  const quote = weddingCostQuote(S);
+  const cheapestCash = quote ? Math.min(...quote.venues.map(v => v.cashNeeded)) : 0;
+  const liquid = (S.money.cash || 0) + Math.max(0, S.money.savings || 0);
+  let moneyPoints = 0;
+  if (S.money.cash < 0) moneyPoints += 2;
+  if (cheapestCash > liquid && months >= 12) moneyPoints += months >= 24 ? 2 : 1;
+  if (!S.career.employed && !S.career.business && months >= 12) moneyPoints += 1;
+  if ((traits.materialism ?? 50) >= 70 && moneyPoints > 0) moneyPoints += 1;
+  if (moneyPoints) add('money', Math.min(4, moneyPoints),
+    S.money.cash < 0 ? 'the money is under water' : 'the wedding still cannot be paid for');
+
+  /* Housing and country law/custom: where the profile expects a marital
+     home before the contract (Mahr, no recognised cohabitation — the same
+     shape celebrateWedding enforces for egy/sau/uae), still living with
+     parents years in is the strain. Where cohabitation is recognised, the
+     same address is ordinary life and counts for nothing. */
+  const homeExpected = !!(prof.hasMahr && !prof.cohabitationAllowedNow);
+  if (S.housing.mode === 'parents' && homeExpected) {
+    add('housing', months >= 12 ? 2 : 1, 'there is still no independent marital home');
+    if ((traits.traditionalism ?? 50) >= 70) add('expectations', 1, `${partner.firstName}'s family expects the home settled before the contract`);
+  }
+  if (partner.relationLabel === 'Live-In Partner' && !prof.cohabitationAllowedNow) {
+    add('law', 2, `living together unmarried is not recognised in ${getCountry(S.country).name} in ${S.year}`);
+  }
+  if (prof.mixedMarriagePermitRequired) {
+    const playerCit = S.legal.citizenships.includes(S.country);
+    const partnerCit = (partner.citizenships || []).includes(S.country);
+    if (playerCit !== partnerCit && (S.legal.criminalRecord
+      || (playerCit ? S.player.age : partner.age) < (prof.mixedMarriageMinCitizenAge || 25))) {
+      add('law', 3, 'the mixed-marriage permit cannot be granted as things stand');
+    }
+  }
+
+  /* Family: the wali who agreed the terms, and a first wife where the law
+     allowed this engagement beside a marriage. */
+  const wali = partner.waliId ? S.people[partner.waliId] : null;
+  if (wali && wali.alive) {
+    const w = wali.rel || {};
+    const worst = Math.min(w.affection ?? 50, w.trust ?? 50, w.respect ?? 50);
+    if (worst < 35) add('family', 2, `${wali.firstName} has turned against the match`);
+    else if (worst < 50) add('family', 1, `${wali.firstName}'s support for the match is thinning`);
+  }
+  const spouses = (S.relations.spouseIds || []).map(id => S.people[id]).filter(p => p && p.alive);
+  if (spouses.length) {
+    add('family', spouses.some(sp => (sp.rel?.resentment ?? 0) >= 60) ? 2 : 1,
+      'this engagement stands beside an existing marriage');
+  }
+
+  /* Time: weight only beside another strain, never on its own. */
+  if (reasons.length && months >= 12) {
+    add('time', months >= 36 ? 3 : months >= 24 ? 2 : 1,
+      `the engagement has run ${months} months without a wedding`);
+  }
+
+  let score = reasons.reduce((n, r) => n + r.points, 0);
+  if (affection >= 70 && trust >= 70) score -= 3;
+  if ((traits.warmth ?? 50) >= 70) score -= 1;
+  if ((traits.reliability ?? 50) >= 70) score -= 1;
+  score = Math.max(0, score);
+  reasons.sort((a, b) => b.points - a.points);
+
+  const collapsed = (affection <= 30 && trust <= 38)
+    || affection <= 18 || trust <= 15
+    || (score >= 12 && affection <= 40 && trust <= 45);
+  return {
+    partner, couple, months, score, reasons,
+    strongest: reasons[0] || null,
+    strained: score >= ENGAGEMENT_STRAIN_WARN,
+    collapsed
+  };
+}
+
+function engagementCancellationLine(S, standing) {
+  const { partner, months, strongest } = standing;
+  const why = strongest ? strongest.line : 'the consent behind it is gone';
+  return `${partner.fullName} called off the wedding${months >= 12 ? ` after a ${months}-month engagement` : ''}: ${why}.`;
+}
+
+export function buildEngagementCancellationScene(S, partnerId, at) {
+  const partner = S.people[partnerId];
+  const couple = (S.marriage.couples || []).find(c => c.partners?.includes(partnerId)
+    && c.stage === 'ended' && c.consentCollapse && c.consentCollapse.at === at);
+  if (!partner || !couple) return null;
+  return {
+    key: `engagement_cancelled_${partnerId}_${at}`, recurring: true,
+    engagementCancellation: { partnerId, at },
+    category: 'relationship', title: `${partner.firstName} Called Off the Wedding`,
+    text: couple.consentCollapse.line,
+    choices: [{ label: 'Read it', effect: (st) => {
+      const c = st.people[partnerId]?.courtship;
+      if (c && c.endedAt === at) c.endingRead = true;
+    } }]
+  };
+}
+export function restoreEngagementCancellationScene(S, saved) {
+  const d = saved?.engagementCancellation;
+  return d ? buildEngagementCancellationScene(S, d.partnerId, d.at) : null;
+}
+
+/* The wedding is cancelled ONCE, from the record: no venue, prompt or
+   deferred Mahr, or Qa'ima is charged (the contract was never signed), a
+   family pledge for this partner lapses unpaid, and the gold/ring the
+   player actually paid at the engagement — the figure recorded then, not a
+   re-priced one — is returned by the partner who withdrew. The screening
+   fee bought a screening; it is not refunded. An old save with no paid
+   figure recorded gets no invented refund. */
+function cancelEngagementConsent(S, standing) {
+  const { partner, couple, months, score, strongest } = standing;
+  const at = S.year * 12 + S.month;
+  const line = engagementCancellationLine(S, standing);
+  const reason = `consent_withdrawn_${strongest?.id || 'consent'}`;
+
+  if (couple) {
+    setCoupleStage(S, couple, 'ended');
+    couple.endedReason = reason;
+    couple.consentCollapse = { at, year: S.year, month: S.month, months, score, reason: strongest?.id || 'consent', line };
+  }
+  S.marriage.engagement = null;
+  if (S.relations.partnerId === partner.id) S.relations.partnerId = null;
+  S.relations.spouseIds = (S.relations.spouseIds || []).filter(id => id !== partner.id);
+  S.relations.exSpouseIds = (S.relations.exSpouseIds || []).filter(id => id !== partner.id);
+  S.marriage.status = (S.relations.spouseIds || []).some(id => S.people[id]?.alive) ? 'married' : 'single';
+
+  partner.role = 'ex_partner';
+  partner.relationLabel = partner.gender === 'f' ? 'Former Fiancée' : 'Former Fiancé';
+  partner.householdWith = partner.id;
+  if (!(partner.spouseIds || []).some(id => S.people[id]?.alive)) partner.maritalStatus = 'single';
+  const courtship = partner.courtship || (partner.courtship = { startedAt: at, lastTimeAt: at, deferrals: 0, history: [], serial: 0 });
+  courtship.endedAt = at;
+  courtship.endedReason = reason;
+  courtship.pending = null;
+  courtship.endingRead = false;
+  (courtship.history ||= []).push({ kind: reason, at });
+
+  /* The partner's father is not family once there is no wedding coming. */
+  if (partner.waliId) S.relations.inLawIds = (S.relations.inLawIds || []).filter(id => id !== partner.waliId);
+  /* No stale card may marry them, charge them, or pay help for them later. */
+  const stale = (scene) => scene && (scene.courtshipDecision?.id === partner.id
+    || (scene.key === 'family_wedding' && S.familyFortune?.weddingOffer?.partnerId === partner.id));
+  S.sceneQueue = (S.sceneQueue || []).filter(scene => !stale(scene));
+  if (stale(S.activeScene)) S.activeScene = null;
+  if (S.familyFortune?.weddingOffer?.partnerId === partner.id) S.familyFortune.weddingOffer = null;
+  if (S.familyFortune?.weddingPledge?.partnerId === partner.id) S.familyFortune.weddingPledge = null;
+
+  const goldPaid = Math.max(0, Math.round(couple?.money?.engagementGoldPaidLocal || 0));
+  const alreadyReturned = Math.max(0, Math.round(couple?.money?.engagementGoldReturnedLocal || 0));
+  const refund = Math.max(0, goldPaid - alreadyReturned);
+  if (refund > 0) {
+    walletMove(S, refund, `Engagement ${(couple?.money?.shabkaGrams || 0) > 0 ? 'Shabka' : 'ring'} returned by ${partner.firstName}`, 'family');
+    if (couple) couple.money.engagementGoldReturnedLocal = alreadyReturned + refund;
+  }
+  const contractBits = [];
+  if ((couple?.money?.mahrPrompt || 0) > 0 || (couple?.money?.mahrDeferred || 0) > 0) contractBits.push('no Mahr was charged');
+  if (couple?.money?.qaimaSigned) contractBits.push("the Qa'ima was never signed into a marriage");
+  const moneyLine = [
+    'No wedding was charged',
+    ...contractBits,
+    refund > 0 ? `the ${formatMoney(refund, S.country)} paid for the engagement gold/ring was returned` : ''
+  ].filter(Boolean).join('; ') + '.';
+
+  rememberDeed(S, partner, 'breakup', `Called off the wedding: ${strongest?.line || 'consent withdrawn'}.`, { weight: 3 });
+  if (!S.cooldowns) S.cooldowns = {};
+  S.cooldowns[`engagement_cancelled_${partner.id}`] = S.turn + (S.pacing === 'monthly' ? 6 : 1);
+  S.player.vitals.happiness = clamp(S.player.vitals.happiness - 8);
+  recordJournal(S, `${line} ${moneyLine}`, 'relationship');
+  queueScene(S, buildEngagementCancellationScene(S, partner.id, at), true);
+  return { cancelled: true, partner, reason, months, score, refund, line };
+}
+
+/* Monthly: strain erodes and warns; collapse cancels. Returns the
+   cancellation, the standing, or null when nobody is engaged. */
+export function tickEngagementConsent(S, { erode = true } = {}) {
+  const standing = engagementConsentStanding(S);
+  if (!standing) return null;
+  if (standing.collapsed) return cancelEngagementConsent(S, standing);
+  if (erode && standing.strained) {
+    const partner = standing.partner;
+    const step = standing.score >= 10 ? 2 : 1;
+    partner.rel.affection = clamp(partner.rel.affection - step);
+    partner.rel.trust = clamp(partner.rel.trust - step);
+    partner.rel.resentment = clamp((partner.rel.resentment || 0) + 1);
+    if (!S.cooldowns) S.cooldowns = {};
+    const key = `engagement_strain_${partner.id}`;
+    if ((S.cooldowns[key] || 0) <= S.turn) {
+      S.cooldowns[key] = S.turn + (S.pacing === 'monthly' ? 6 : 1);
+      recordJournal(S, `${partner.firstName} said the engagement cannot keep drifting: ${standing.strongest.line}.`, 'relationship');
+    }
+    /* The erosion itself may be the month consent goes. */
+    const after = engagementConsentStanding(S);
+    if (after?.collapsed) return cancelEngagementConsent(S, after);
+  }
+  return standing;
+}
+
 export function toggleEngagementPrenup(S) {
   if (!S.marriage.engagement) return { ok: false, msg: 'Must be engaged first.' };
+  const consent = tickEngagementConsent(S, { erode: false });
+  if (consent?.cancelled) return { ok: false, msg: consent.line };
   const prof = getMarriageProfile(S.country, S.year);
   if (prof.hasMahr) return { ok: false, msg: 'In Sharia marriage contracts, financial terms are governed by Mahr & separate-property law rather than Western prenups.' };
 
@@ -568,6 +854,11 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   const partner = S.people[eng.partnerId];
   if (!partner || !partner.alive) return { ok: false, msg: 'Fiancé(e) unavailable.' };
 
+  /* Consent first: a wedding tap cannot spend a collapsed engagement, and
+     cancelling here charges no venue, Mahr or home setup. */
+  const consent = tickEngagementConsent(S, { erode: false });
+  if (consent?.cancelled) return { ok: false, msg: consent.line };
+
   const prof = getMarriageProfile(S.country, S.year);
   const cObj = getCountry(S.country);
 
@@ -684,7 +975,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
       text: `Word of your marriage contract with ${partner.fullName} reaches ${firstWife.fullName} immediately (under personal status notification rules). Furious and heartbroken, she confronts you that evening.`,
       choices: [
         {
-          label: 'Grant the statutory divorce she demands and pay her full contract rights',
+          label: 'Grant the court divorce she demands and pay her full contract rights',
           effect: (st) => {
             initiateDivorce(st, firstWife.id, 'spouse_demanded_over_polygamy');
           }
@@ -693,7 +984,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
           label: `Guarantee ${firstWife.firstName} an independent household & generous monthly allowance`,
           effect: (st) => {
             const monthlyStip = eraLocalCost(cObj.monthlyBasket2026.rentStandard, st.country, st.year);
-            walletMove(st, -monthlyStip * 2, `Separate household settlement for ${firstWife.firstName}`, 'family');
+            walletMove(st, -monthlyStip * 2, `Separate household payment for ${firstWife.firstName}`, 'family');
             firstWife.rel.resentment = clamp(firstWife.rel.resentment - 12);
             recordJournal(st, `${firstWife.firstName} remained married for the household's stability after securing separate living guarantees, though deep distance remained.`, 'relationship');
           }
@@ -707,6 +998,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
 
 /* Monthly Pregnancy, Birth (with Jus Soli vs Jus Sanguinis Citizenship Logic!) & Marital Health */
 export function tickMarriageAndFamilyMonthly(S) {
+  tickEngagementConsent(S);
   tickCourtship(S);
   tickSpouseAutonomy(S);
   for(const c of tickRelationshipProgression(S)){if(S.people[c.spouseId]?.relationshipProgress?.courtCase)delete S.people[c.spouseId].relationshipProgress.courtCase;const result=initiateDivorce(S,c.spouseId,c.mode,c.options);if(!result.ok)recordJournal(S,'Court settlement postponed: '+result.msg,'family');}
@@ -768,7 +1060,7 @@ export function tickMarriageAndFamilyMonthly(S) {
           text: `Years of accumulated resentment come to a head. ${sp.fullName} sits across from you: "We cannot keep pretending everything is fine in this marriage."`,
           choices: [
             {
-              label: 'Commit to counselling, clear grievances & prioritize the household',
+              label: 'Commit to talking help, clear complaints & prioritize the household',
               effect: (st) => {
                 sp.rel.resentment = clamp(sp.rel.resentment - 28);
                 sp.rel.affection = clamp(sp.rel.affection + 14);
@@ -865,8 +1157,8 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   if(options.assetMode==='buyout'&&S.money.cash+S.money.savings<divorceBuyoutRequired(S,targetId))return{ok:false,msg:'Not enough liquid cash for the asset buyout and settlement. Save more or choose sale.'};
   if(!options.confirmed){
     const children=divorceChildren(S,targetId);
-    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce settlement and children',text:'Simplified; not local family law. Without a prenup, post-wedding properties (including foreign homes), cars and liquid gains are split 50/50 after debts; Choose sale, or negotiate keeping home/car titles through a funded buyout. 50/50 is an agreement, not the law everywhere. Recorded premarital assets remain separate. Old marriages without an inventory treat existing property/cars as shared. Legal fees apply. Investment gains, new business equity and funded private-pension growth are split in kind. Company equity follows each mutually accepted agreement, baseline protection by default. Public pension rights are not divided; mixed funds and detailed tax/court orders remain unmodelled. Existing mahr obligations are settled separately. Child support lasts to the age limit in the table for that country (in the UK, past 16 only while the child is in qualifying education), while unpaid arrears remain owed, custody does not delete a parent or child. Infidelity is not a financial penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Contest custody (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' custody':'asset settlement, no minor children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
-    return {ok:true,msg:'Review the settlement and custody choice.'};
+    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:'Simplified; not local family law. Without a prenup, post-wedding properties (including foreign homes), cars and liquid gains are split 50/50 after debts; Choose sale, or negotiate keeping home/car titles through a funded buyout. 50/50 is an agreement, not the law everywhere. Recorded premarital assets remain separate. Old marriages without an inventory treat existing property/cars as shared. Legal fees apply. Investment gains, new business your share and funded private-pension growth are split in kind. Company your share follows each mutually accepted agreement, baseline protection by default. Public pension rights are not divided; mixed funds and detailed tax/court orders remain unmodelled. Existing mahr obligations are settled separately. Child support lasts to the age limit in the table for that country (in the UK, past 16 only while the child is in qualifying education), while unpaid late payments remain owed, where the children live does not delete a parent or child. Infidelity is not a financial penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
+    return {ok:true,msg:'Review the agreement and where the children live.'};
   }
 
   if(options.staged&&!options.courtApproved)return fileFamilyCase(S,targetId,mode,options);
@@ -895,7 +1187,7 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   /* Egyptian / Arab Khula Option (Wife-initiated waiver of financial rights, >= 2000 in Egypt) */
   if (mode === 'khula') {
     if (prof.khulaAvailableFromYear && S.year < prof.khulaAvailableFromYear) {
-      return { ok: false, msg: `Statutory Khula was not enacted in ${countryNameInSentence(prof.country)} until ${prof.khulaAvailableFromYear}.` };
+      return { ok: false, msg: `Set by law Khula was not enacted in ${countryNameInSentence(prof.country)} until ${prof.khulaAvailableFromYear}.` };
     }
     // Khula returns only the prompt mahr actually received/paid, and waives
     // the deferred remainder (which is why mahrDeferredPaid stays as-is).
@@ -920,7 +1212,7 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
       if (couple) couple.money.mahrDeferredPaid = mahrDeferred;
       recordJournal(
         S,
-        `Divorced ${spouse.fullName}. Settled ${formatMoney(owed, S.country)} covering the deferred Mahr remainder${qaimaSigned ? ', Qa\'ima furnishings,' : ''} and statutory maintenance.`,
+        `Divorced ${spouse.fullName}. Settled ${formatMoney(owed, S.country)} covering the deferred Mahr remainder${qaimaSigned ? ', Qa\'ima furnishings,' : ''} and set by law maintenance.`,
         'milestone'
       );
     } else {
@@ -956,7 +1248,7 @@ export function enrollChildInProgram(S, childId, kind, progId) {
     const nurs = (V1_CHILD_NURSERIES || []).find(n => n.id === progId) || V1_CHILD_NURSERIES[0];
     const cost = Math.max(25, Math.round(convertCurrency((nurs?.costEGP || 15000) / 50, 'usa', S.country, S.year)));
     if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${nurs.label}.` };
-    walletMove(S, -cost, `${nurs.label} tuition for ${ch.firstName}`, 'family');
+    walletMove(S, -cost, `${nurs.label} university fees for ${ch.firstName}`, 'family');
     ch.vitals.smarts = clamp(ch.vitals.smarts + 4);
     ch.vitals.happiness = clamp(ch.vitals.happiness + 5);
     ch.rel.affection = clamp(ch.rel.affection + 5);

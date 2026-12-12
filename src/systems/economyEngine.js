@@ -74,7 +74,7 @@ import { tickRemoteBusinesses } from './businessLegacy.js';
 import { tickBusinessPremisesMonth, applyPremisesYearlyDecay } from './businessPremises.js';
 /* v2.15 W1 — landlord: the named tenant pays the rent (or doesn't),
    and the monthly tick runs condition, lease, eviction and damage. */
-import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState, rentLineCurrencyNote } from './propertyLandlord.js';
+import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState, rentLineCurrencyNote, migrateBuildingUnits, syncBuildingTotals, allLettableHomes } from './propertyLandlord.js';
 /* v2.15 W4 — era world events: house prices, salary, business revenue and
    the rate shift on savings, loans and mortgages. */
 import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, payMultiplierFor, payPercentFor, crisisExposureNote } from './worldEvents.js';
@@ -298,7 +298,7 @@ export function redenominateTurkishLiraAt2005(S, prevYear) {
     || Object.values(S.people || {}).some(p => p && (p.residenceCountry || S.country) === 'tur');
   if (!touchesTur) return;
   scaleStoredTurkishLira(S, 1 / 1000000);
-  recordJournal(S, 'Turkey dropped six zeros from the lira (Law No. 5083): 1,000,000 old lira is now 1 new lira. Every Turkish balance, wage, rent and mortgage in your life was divided by a million, exactly as real accounts were. The value is unchanged, only the unit. Older ledger lines still read in old lira.', 'money');
+  recordJournal(S, 'Turkey dropped six zeros from the lira (Law No. 5083): 1,000,000 old lira is now 1 new lira. Every Turkish balance, wage, rent and mortgage in your life was divided by a million, exactly as real accounts were. The value is unchanged, only the unit. Older money lines still read in old lira.', 'money');
 }
 
 /* One import-duty rule for cars (was 1.65 in buyVehicle, 1.75 in the
@@ -417,7 +417,7 @@ export function finalizeCarPurchase(S, car, opts = {}) {
   const fullPrice = Math.round(car.fullPrice || 0);
   const monthlyUpkeep = Math.round(car.monthlyUpkeep || 0);
   if (opts.useAutoLoan) {
-    if (S.year <= S.money.bankruptUntilYear) return { ok: false, msg: 'Auto loans blocked during active bankruptcy.' };
+    if (S.year <= S.money.bankruptUntilYear) return { ok: false, msg: 'Auto loans blocked during active not being able to pay debts.' };
     const down = Math.round(fullPrice * 0.25);
     const paid = purchase(S, down, `25% Auto Down Payment: ${car.name}`, 'cash', { category: 'lifestyle' });
     if (!paid.ok) return { ok: false, msg: `Need 25% auto down payment (${formatMoney(down, S.country)}).` };
@@ -499,7 +499,7 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   const downInPlayer = Math.round(spec.downInPlayerLocal || 0);
   if (plan) {
     if (S.year <= S.money.bankruptUntilYear) {
-      return { ok: false, msg: 'Cannot sign installment/mortgage contracts during active bankruptcy.' };
+      return { ok: false, msg: 'Cannot sign installment/mortgage contracts during active not being able to pay debts.' };
     }
   }
   /* opts.gift: the family hands over a finished asset (the caller journals it and moved the value out of the estate): no player payment. */
@@ -1110,6 +1110,57 @@ function revenueName(biz) {
   return `${name}, ${city}`;
 }
 /* v676q - the settlement's cash rows are tagged (schema.runSettlementLedger); this is the only caller that opens it. */
+/* Standing hardship (going without at the credit limit, a crowded home,
+   repeated eviction, being in the red) is ONE condition counted by several
+   settlement blocks. It bites hard on the way down but it has a floor, the
+   same way the credit-limit health hit stops at 35: people adapt, family
+   covers the basics, and the same poverty must not be charged again every
+   month until happiness is 0 and stress is 100 for good (measured before
+   this: a jobless poor adult reached happiness 0 / stress 100 within
+   36 months in all 18 countries, in 1970, 1990, 2010 and 2026 alike).
+   Events, bereavement and illness can still push past the floor; only the
+   standing-hardship drain stops there. When the hardship lifts, happiness
+   recovers toward a resting 50, mirroring the stress recovery to 40. */
+export const HARDSHIP_HAPPINESS_FLOOR = 25;
+export const HARDSHIP_STRESS_CEILING = 85;
+export const HAPPINESS_RESTING = 50;
+/* The other end of the same adaptation: a high stretch settles. Played
+   before this (18 countries, born 1990, middle family, answering cards):
+   happiness sat at 90+ for 41% of adult months, in runs up to 334 months,
+   because every boost stacked and nothing ever faded. Above 70 happiness
+   now eases 1 a month (2 above 90) back toward 70 — fresh joys still lift
+   it, a wedding or a promotion still shows for a year or more, but no
+   boost is permanent and 100 is a peak, not a resting state. */
+export const HAPPINESS_HIGH_SETTLE = 70;
+/* The resting level is the player's own life, not one number for everyone:
+   a flat 50 left 10 of 17 played lives sitting at exactly 50 at age 70.
+   Work, a close marriage, living children lift it; poor health and a
+   distant marriage lower it. Recovery climbs toward it and the settle
+   line sits 20 above it, so a good life rests higher and keeps its peaks
+   longer, and losing the job or the spouse moves the resting level. */
+export function happinessRestingFor(S) {
+  let resting = HAPPINESS_RESTING;
+  if (S.career?.employed || S.career?.retired) resting += 3;
+  const spouseId = (S.relations?.spouseIds || [])[0] || S.marriage?.spouseId;
+  const spouse = spouseId ? S.people?.[spouseId] : null;
+  if (spouse && spouse.alive !== false) {
+    const aff = Number(spouse.rel?.affection ?? 50);
+    resting += aff >= 70 ? 5 : aff >= 40 ? 2 : -3;
+  }
+  if ((S.relations?.childIds || []).some(id => S.people?.[id]?.alive)) resting += 2;
+  /* Only severe frailty lowers it: the hardship health floor is 35, and
+     poverty must not be charged twice through the resting level. */
+  if ((Number(S.player?.vitals?.health) || 0) < 25) resting -= 5;
+  return Math.max(42, Math.min(62, resting));
+}
+export function hardshipHappinessHit(S, hit, floor = HARDSHIP_HAPPINESS_FLOOR) {
+  const h = Number(S.player.vitals.happiness) || 0;
+  if (h > floor) S.player.vitals.happiness = Math.max(floor, clamp(h - hit));
+}
+export function hardshipStressHit(S, hit) {
+  const s = Number(S.player.vitals.stress) || 0;
+  if (s < HARDSHIP_STRESS_CEILING) S.player.vitals.stress = Math.min(HARDSHIP_STRESS_CEILING, clamp(s + hit));
+}
 export function settleHouseholdMonth(S) { return runSettlementLedger(() => settleHouseholdMonthRows(S)); }
 function settleHouseholdMonthRows(S) {
   reviewPersonalReceivables(S);
@@ -1124,8 +1175,9 @@ function settleHouseholdMonthRows(S) {
   /* P4(a) - THE RENT EACH LET HOME IS CHARGING AS THE MONTH OPENS, taken before this settlement rewrites valueInPlayerMoney from nativeValue
      and the market rent moves with it. A lease from an older save that carries no signed rent is frozen at this figure, so the rent
      the player was being charged last month is the rent the lease holds - not the market figure this month's turn happens to price. */
+  migrateBuildingUnits(S); /* a building from an old save becomes its flats before any rent is read */
   const rentInForceOpen = new Map();
-  for (const p of (S.housing?.properties || [])) {
+  for (const p of allLettableHomes(S)) {
     if (!p || !p.rentedOut || p.tenantMode === 'short_term') continue;
     rentInForceOpen.set(p.id, Math.round(effectiveMonthlyRentNative(S, p)));
   }
@@ -1161,7 +1213,7 @@ function settleHouseholdMonthRows(S) {
   const legallyEmployed = canLegallyEarnSalary(S);
   if (!legallyEmployed && (S.career.employed || S.career.business) && !S.money._salaryWithheldNoted) {
     S.money._salaryWithheldNoted = true;
-    recordJournal(S, `With no valid work authorisation in ${cObj.name}, your employer cannot legally pay you this month. Salary is withheld until your status is regularised.`, 'visa');
+    recordJournal(S, `With no valid work authorisation in ${cObj.name}, your employer cannot legally pay you this month. Salary is kept back until your status is regularised.`, 'visa');
   }
   if (legallyEmployed) S.money._salaryWithheldNoted = false;
   /* v2.47 — the same rule, said plainly for companies: while undocumented
@@ -1207,7 +1259,7 @@ function settleHouseholdMonthRows(S) {
       if (arch && rand(S) > arch.paysOnTimeChance) {
         paidThisMonth = false;
         S.player.vitals.stress = clamp(S.player.vitals.stress + 7);
-        recordJournalCapped(S, 'payroll_delay_again', [`${job.employer} delayed monthly payroll again: HR promised "next week."`, `Payroll at ${job.employer} was late again. HR gave no new date.`, `Another late pay run at ${job.employer}. You waited.`], 'money', 3);
+        recordJournalCapped(S, 'payroll_delay_again', [`${job.employer} delayed monthly wage bill again: HR promised "next week."`, `Wage bill at ${job.employer} was late again. HR gave no new date.`, `Another late pay run at ${job.employer}. You waited.`], 'money', 3);
       }
     }
 
@@ -1234,7 +1286,7 @@ function settleHouseholdMonthRows(S) {
   /* 2. MILITARY CONSCRIPTION STIPEND */
   if (S.legal.military.status === 'active_duty') {
     const stip = eraSalary(cObj.conscription?.monthlyStipend2026 || 2500, S.country, S.year);
-    netDelta += addIncome(stip, 'Military conscription stipend');
+    netDelta += addIncome(stip, 'Army service pay');
   }
 
   /* v2.11 W1 — per-business P&L lines collected here so the apply stage
@@ -1328,12 +1380,12 @@ function settleHouseholdMonthRows(S) {
         const debtFirst=repayBusinessDebtFromMonth(S,biz,summary,netDelta,toHome(toHousehold));netDelta=debtFirst.netDelta;pl.debtRepaid=debtFirst.repaid;
         const distributable=Math.max(0,toHousehold-debtFirst.repaid);pl.distributable=distributable;const retained=Math.round(distributable*(biz.familyRetention||0));if(retained>0){biz.retainedCash=(biz.retainedCash||0)+retained;netDelta-=retained;summary.living+=retained;summary.bizLiving+=retained;pl.familyRetained=retained;}
         const investorPct=biz.tech?.investorShare??biz.enterprise?.investorShare??null;pl.investorDistribution=investorPct==null?Math.round((pl.investorDistribution||0)*(distributable-retained)/Math.max(1,pl.net)):Math.round((distributable-retained)*investorPct/100);
-        const familyPool=distributable-retained;for(const co of biz.familyCoOwners||[]){const distribution=Math.round(familyPool*co.equityPercent/100),person=S.people[co.personId];netDelta-=distribution;summary.living+=distribution;summary.bizLiving+=distribution;if(person){person.career??={};person.career.savingsLocal=(person.career.savingsLocal||0)+convertCurrency(distribution,S.country,person.residenceCountry||S.country,S.year);}recordLedgerEntry(S,-distribution,'Family company dividend','family','business',0);}
+        const familyPool=distributable-retained;for(const co of biz.familyCoOwners||[]){const distribution=Math.round(familyPool*co.equityPercent/100),person=S.people[co.personId];netDelta-=distribution;summary.living+=distribution;summary.bizLiving+=distribution;if(person){person.career??={};person.career.savingsLocal=(person.career.savingsLocal||0)+convertCurrency(distribution,S.country,person.residenceCountry||S.country,S.year);}recordLedgerEntry(S,-distribution,'Family company share of profit paid to owners','family','business',0);}
         const formerShares=(biz.divorceCoOwners||[]).reduce((n,c)=>n+(c.equityPercent||0),0);
         if(formerShares>0){const distribution=Math.round(familyPool*formerShares/100);netDelta-=distribution;summary.living+=distribution;summary.bizLiving+=distribution;for(const co of biz.divorceCoOwners){const person=S.people[co.personId];if(person){person.career??={};person.career.savingsLocal=(person.career.savingsLocal||0)+convertCurrency(distribution*(co.equityPercent/formerShares),S.country,person.residenceCountry||S.country,S.year);}}recordLedgerEntry(S,-distribution,'Divorce business co-owner profit distribution','family','business',0);}
         pl.coOwnerDistribution=Math.round(familyPool*formerShares/100)+(biz.familyCoOwners||[]).reduce((n,c)=>n+Math.round(familyPool*c.equityPercent/100),0);pl.ownerCash=familyPool-pl.coOwnerDistribution-(pl.investorDistribution||0);
         if(pl.investorDistribution>0){netDelta-=pl.investorDistribution;summary.living+=pl.investorDistribution;summary.bizLiving+=pl.investorDistribution;recordLedgerEntry(S,-pl.investorDistribution,`Startup investor profit share. ${biz.name}`,'business','business',0);}
-        addIncome(toHome(pl.revenue), `Business revenue: ${revenueName(biz)}${rateNote(pl.revenue)}`);
+        addIncome(toHome(pl.revenue), `Money taken in by the business: ${revenueName(biz)}${rateNote(pl.revenue)}`);
         /* v225 - THE HOUSEHOLD'S BOOK IS HOME MONEY. This branch added the month's costs in the business's own money while the
            line above it added its revenue converted, so a profitable business abroad charged pounds to an Egyptian household
            and the statement had to invent a balancing line to reach the cash. The losing branch (:1268) always converted;
@@ -1363,7 +1415,7 @@ function settleHouseholdMonthRows(S) {
         biz.monthsLosing = (biz.monthsLosing || 0) + 1;
         const unfunded = Math.max(0, Math.round(-pl.net - (pl.fundingUsed || 0)));
         netDelta += toHome(pl.revenue);
-        addIncome(toHome(pl.revenue), `Business revenue: ${revenueName(biz)}${rateNote(pl.revenue)}`);
+        addIncome(toHome(pl.revenue), `Money taken in by the business: ${revenueName(biz)}${rateNote(pl.revenue)}`);
         /* v624 - THE MONTH IS PAID ONCE. This used to hand every startup P&L to bizSettlePLs, which the month then
            charges to the household as "Business costs" and business tax, while the reserve paid the same loss through
            fundingUsed: a funded startup paid its month twice. A month the reserve paid anything from is the reserve's
@@ -1391,7 +1443,7 @@ function settleHouseholdMonthRows(S) {
           const carriedHome = Math.max(0, Math.min(toHome(unfunded), toHome(pl.costs + pl.tax) - availNow));
           const carried = Math.min(unfunded, Math.round(carriedHome / fxRate));
           if (carriedHome > 0 && carried > 0) {
-            netDelta += addIncome(carriedHome, `Left unpaid and carried as arrears, ${biz.name}${rateNote(carried)}`);
+            netDelta += addIncome(carriedHome, `Left unpaid and carried as late payments, ${biz.name}${rateNote(carried)}`);
             biz.tech.arrears = Math.round((Number(biz.tech.arrears) || 0) + carried);
             pl.carried = carried;
           }
@@ -1412,7 +1464,7 @@ function settleHouseholdMonthRows(S) {
           netDelta += homePosted;
           noteRepatriation(pl.net+(pl.fundingUsed||0), homePosted);
           if(pl.fundingUsed>0)addIncome(toHome(pl.fundingUsed),`Company reserve used, ${biz.name}${rateNote(pl.fundingUsed)}`);
-          addIncome(toHome(pl.revenue), `Business revenue: ${revenueName(biz)}${rateNote(pl.revenue)}`);
+          addIncome(toHome(pl.revenue), `Money taken in by the business: ${revenueName(biz)}${rateNote(pl.revenue)}`);
           summary.living += toHome(pl.costs);
           summary.bizLiving += toHome(pl.costs);
           summary.tax += toHome(pl.tax);
@@ -1449,7 +1501,7 @@ function settleHouseholdMonthRows(S) {
           const debtBefore = Number(biz.debtLocal) || 0;
           biz.debtLocal = Math.round((biz.debtLocal || 0) + Math.max(0,pl.costs-(pl.fundingUsed||0)) + fee);
           netDelta += toHome(pl.revenue);
-          addIncome(toHome(pl.revenue), `Business revenue: ${revenueName(biz)}${rateNote(pl.revenue)}`);
+          addIncome(toHome(pl.revenue), `Money taken in by the business: ${revenueName(biz)}${rateNote(pl.revenue)}`);
           applyUnpaidWagesMorale(biz); /* W2: unpaid wages sink team morale −10 */
           recordLedgerEntry(S, toHome(pl.costs), `Unpaid ${biz.name} costs, added to business debt (miss ${biz.misses})${rateNote(pl.costs)}`, 'debt', 'loan', toHome(debtBefore + Math.max(0, pl.costs - (pl.fundingUsed || 0))));
           recordLedgerEntry(S, toHome(fee), `Late fee on ${biz.name} unpaid costs (miss ${biz.misses})${rateNote(fee)}`, 'debt', 'loan', toHome(biz.debtLocal));
@@ -1464,7 +1516,7 @@ function settleHouseholdMonthRows(S) {
           if (biz.misses === 2 && !warned) {
             biz.fate.closureWarnedStreak = streak;
             debtMissedWarning(S, `missed_biz_${biz.id}`, `Second Missed Business Payment. ${biz.name}`,
-              `${biz.name} has missed two months of its bills (${homeText(biz.debtLocal)} now owed). ${catchUpActive ? 'Your bank\'s catch-up window pauses closure for now, but it ends soon. ' : ''}One more missed month once the pause is over and the business will be closed and sold for salvage. Repay the bills if you have the cash: use the Repay debt button on the business card (Career, Enterprises).`);
+              `${biz.name} has missed two months of its bills (${homeText(biz.debtLocal)} now owed). ${catchUpActive ? 'Your bank\'s catch-up window pauses closure for now, but it ends soon. ' : ''}One more missed month once the pause is over and the business will be closed and sold for parts. Repay the bills if you have the cash: use the Repay debt button on the business card (Career, Enterprises).`);
           } else if (catchUpActive) {
             recordJournal(S, `${biz.name} remains open under its catch-up agreement. Bills and late fees still add to the debt.`, 'money');
           } else if (biz.misses >= 3 && !warned) {
@@ -1472,12 +1524,12 @@ function settleHouseholdMonthRows(S) {
             biz.fate.closureWarnedStreak = streak;
             biz.misses = 2;
             debtMissedWarning(S, `missed_biz_${biz.id}_final_${S.year}_${S.month}`, `Final Warning, ${biz.name}`,
-              `The catch-up window for ${biz.name} has ended and ${homeText(biz.debtLocal)} is still owed. Miss one more month and the business will be closed and sold for salvage. Repay the bills if you have the cash: use the Repay debt button on the business card (Career, Enterprises).`);
+              `The catch-up window for ${biz.name} has ended and ${homeText(biz.debtLocal)} is still owed. Miss one more month and the business will be closed and sold for parts. Repay the bills if you have the cash: use the Repay debt button on the business card (Career, Enterprises).`);
           } else if (biz.misses >= 3) {
             const closed = closeBusiness(S, biz, '3 missed monthly payments', { viaSettlement: true });
             if (closed.ok && closed.salvage > 0) {
               netDelta += closed.salvage;
-              addIncome(closed.salvage, `Salvage sale, ${biz.name} (closed after 3 missed payments)`);
+              addIncome(closed.salvage, `Money from selling parts sale, ${biz.name} (closed after 3 missed payments)`);
             }
             /* Severance already left personal cash inside fireAllStaff:
                count it in the month's net and debt bucket here, and keep
@@ -1534,10 +1586,10 @@ function settleHouseholdMonthRows(S) {
     if (S.career.retired) {
       S.career.unemployment = null;
     } else if (!S.career.employed) {
-      netDelta += addIncome(ub.monthlyBenefit, `Unemployment benefit (${ub.monthsLeft} month(s) left)`);
+      netDelta += addIncome(ub.monthlyBenefit, `Having no job benefit (${ub.monthsLeft} month(s) left)`);
       ub.monthsLeft -= 1;
       if (ub.monthsLeft <= 0) {
-        recordJournalCapped(S, 'benefit_ended', [`Your unemployment benefit has ended. There are no further monthly payments.`, `The benefit payments stopped. This spell of unemployment is no longer covered.`, `Your last benefit payment came in. After this, nothing.`], 'money', 3);
+        recordJournalCapped(S, 'benefit_ended', [`Your having no job benefit has ended. There are no further monthly payments.`, `The benefit payments stopped. This spell of having no job is no longer covered.`, `Your last benefit payment came in. After this, nothing.`], 'money', 3);
         S.career.unemployment = null;
       }
     }
@@ -1613,9 +1665,12 @@ function settleHouseholdMonthRows(S) {
        market value, lease / eviction / damage / tenant search); it
        never moves cash — money it discovers arrives as pendingMoves
        and is posted below through the settlement's own buckets. */
-    tickLandlordMonth(S, prop, rentInForceOpen.get(prop.id));
-    if (prop.rentedOut && prop.id !== S.housing.currentHomeId) {
-      const ll = landlordRentForMonth(S, prop);
+    /* A building settles flat by flat: each unit ticks and pays its own rent;
+       the building record itself never earns rent as one home again. */
+    for (const home of (prop.units?.length ? prop.units : [prop])) {
+    tickLandlordMonth(S, home, rentInForceOpen.get(home.id));
+    if (home.rentedOut && !home.ownerOccupied && home.id !== S.housing.currentHomeId) {
+      const ll = landlordRentForMonth(S, home);
       if (ll) {
         if (ll.amount > 0) netDelta += addIncome(ll.amount, ll.label);
         if (ll.arrearsPaid > 0) netDelta += addIncome(ll.arrearsPaid, ll.arrearsLabel);
@@ -1639,10 +1694,12 @@ function settleHouseholdMonthRows(S) {
           }
         }
       } else {
-        const rentInLocal = rentNetOfManagement(S, prop).net;
-        netDelta += addIncome(rentInLocal, `Rent from ${prop.name}${rentLineCurrencyNote(S, prop, rentInLocal)}`);
+        const rentInLocal = rentNetOfManagement(S, home).net;
+        netDelta += addIncome(rentInLocal, `Rent from ${home.name}${rentLineCurrencyNote(S, home, rentInLocal)}`);
       }
     }
+    }
+    if (prop.units?.length) syncBuildingTotals(S, prop);
     if (prop.monthsLeft > 0 && prop.nativeMonthlyInstallment > 0) {
       if (!Number.isFinite(prop.nativeInstallmentRemaining)) {
         prop.nativeInstallmentRemaining = Number.isFinite(prop.installmentRemaining)
@@ -1797,7 +1854,7 @@ function settleHouseholdMonthRows(S) {
     const row = getHousingFor(p.country || S.country, S.year).find(h => h.id === p.catalogId);
     const svc2026 = Number(row?.monthlyService2026) || 0;
     if (svc2026 <= 0 && Number(p.monthlyServiceNative) > 0) {
-      const svc = Math.round(convertCurrency(Number(p.monthlyServiceNative), p.country || S.country, S.country, S.year));
+      const svc = Math.round(convertCurrency(Number(p.monthlyServiceNative), p.country || S.country, S.country, S.year)) * Math.max(1, p.units?.length || 1); /* per flat owned, not per building */
       if (svc > 0) { netDelta -= svc; summary.service += svc; }
       continue;
     }
@@ -1948,7 +2005,7 @@ function settleHouseholdMonthRows(S) {
       adjustCreditScore(S, -12);
       if (loan.missedMonths === 2) {
         debtMissedWarning(S, `missed_loan_${loan.id}`, `Second Missed Payment, ${loan.label}`,
-          `You have missed two payments on ${loan.label}. One more and the lender moves to repossession / collections.`);
+          `You have missed two payments on ${loan.label}. One more and the lender moves to bank taking it back / collections.`);
       } else if (loan.missedMonths >= 3) {
         if (loan.assetKind === 'car' && loan.carId) {
           const car = S.cars.find(c => c.id === loan.carId);
@@ -2096,6 +2153,7 @@ function settleHouseholdMonthRows(S) {
      accruePensionMonth. */
   if (pensionAccrual) accruePensionMonth(S, pensionAccrual);
 
+  let hardshipThisMonth = false;
   /* GAME DESIGN credit limit (new lives only, S.rules.creditLimit): nobody can borrow without end. Cash may run to 12 months of
      living costs below zero. Past that, creditors stop lending and the player goes without: the excess is not added to the debt,
      and health, happiness and stress take a hit each month it happens. Old saves carry no flag and are unchanged. */
@@ -2110,7 +2168,7 @@ function settleHouseholdMonthRows(S) {
     if ((cap > 0 || creditBlocked) && monthlyLiving > 0 && S.money.cash < -cap) {
       const unpaid = Math.round((-cap - S.money.cash) * 100) / 100;
       walletMove(S, unpaid, 'Credit limit reached: costs you went without are not added to the debt', 'credit_limit');
-      /* GAME DESIGN: the health hit stops at a floor of 35. Below that, the people around you cover the basics so the slide ends, but happiness and stress keep taking the hit. */
+      /* GAME DESIGN: the health hit stops at a floor of 35. Below that, the people around you cover the basics so the slide ends, and happiness and stress stop at the standing-hardship floor/ceiling below, for the same reason. */
       const CREDIT_HEALTH_FLOOR = 35;
       if (S.player.vitals.health > CREDIT_HEALTH_FLOOR) S.player.vitals.health = Math.max(CREDIT_HEALTH_FLOOR, clamp(S.player.vitals.health - 3));
       else if ((S.money.creditHelpNoteTurn ?? -99) + 60 <= S.turn /* v385 REPEAT CAP (design call, mine): once every 5 years (v386), was yearly */ && !(creditBlocked && S.money.reliefHelpNoteSpell === S.money.bankruptUntilYear)) {
@@ -2118,8 +2176,9 @@ function settleHouseholdMonthRows(S) {
         if (creditBlocked) S.money.reliefHelpNoteSpell = S.money.bankruptUntilYear; /* GAME DESIGN: once per relief spell, not every year */
         recordJournalCapped(S, 'credit_limit_help', ['You are still at the limit. Relatives and friends cover the basics, so your health stops falling, but nothing gets better until you earn or sell something.', 'Money is still at its limit. Family and friends are covering the basics and your health holds, but only earning or selling something will change it.', 'The limit has not moved. People close to you keep you fed and housed, and it will stay this way until you bring in money.'], 'money', 3);
       }
-      S.player.vitals.happiness = clamp(S.player.vitals.happiness - 4);
-      S.player.vitals.stress = clamp(S.player.vitals.stress + 5);
+      hardshipThisMonth = true;
+      hardshipHappinessHit(S, 4);
+      hardshipStressHit(S, 5);
       if ((S.money.creditLimitNoteTurn ?? -99) + 60 <= S.turn /* v385 REPEAT CAP (design call, mine) */ && !(creditBlocked && S.money.reliefLimitNoteSpell === S.money.bankruptUntilYear)) {
         S.money.creditLimitNoteTurn = S.turn;
         if (creditBlocked) S.money.reliefLimitNoteSpell = S.money.bankruptUntilYear; /* GAME DESIGN: once per relief spell */
@@ -2164,9 +2223,10 @@ function settleHouseholdMonthRows(S) {
     S.housing.crowdingRooms = rooms; S.housing.crowdingHousehold = household;
     if (crowdTier !== 'none') {
       const hit = crowdTier === 'heavy' ? 2 : 1;
-      S.player.vitals.happiness = clamp(S.player.vitals.happiness - hit);
-      S.player.vitals.stress = clamp(S.player.vitals.stress + hit);
-      if (crowdTier !== prevCrowdTier) recordJournal(S, `${household} of you in ${rooms === 1 ? 'one room' : `${rooms} rooms`}. The crowding is wearing on the household: happiness down ${hit} and stress up ${hit} a month. A bigger place lifts it.`, 'housing');
+      hardshipThisMonth = true;
+      hardshipHappinessHit(S, hit);
+      hardshipStressHit(S, hit);
+      if (crowdTier !== prevCrowdTier) recordJournal(S, `${household} of you in ${rooms === 1 ? 'one room' : `${rooms} rooms`}. The crowding is wearing on the household: happiness down ${hit} and stress up ${hit} a month until the hardship floor. A bigger place lifts it.`, 'housing');
     } else if (prevCrowdTier !== 'none') {
       recordJournal(S, 'Room to breathe, the crowding on the household has lifted.', 'housing');
     }
@@ -2175,7 +2235,8 @@ function settleHouseholdMonthRows(S) {
   /* 15. REAL INSOLVENCY, EVICTION & BANKRUPTCY CONSEQUENCES */
   if (S.money.cash < 0||summary.rentArrearsAdded>0) {
     adjustCreditScore(S, -12);
-    S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
+    hardshipThisMonth = true;
+    hardshipStressHit(S, 6);
 
     // Explicit lease evidence wins over unrelated food/debt insolvency.
     const rentMissed=S.housing.playerLease?.status==='active'?summary.rentArrearsAdded>0:S.money.cash<0;
@@ -2191,7 +2252,7 @@ function settleHouseholdMonthRows(S) {
         S.housing.lastEviction = { year: S.year, month: S.month, from: oldHome, again };
         if (S.country === S.homeCountry) {
           S.housing.mode = 'parents';
-          S.housing.currentHomeName = 'Family Home (After Eviction)';
+          S.housing.currentHomeName = 'Family Home (After Forcing out)';
           S.housing.monthlyRent = 0;
           recordJournalCapped(S, again ? 'evict_again_lease' : 'evict_first_lease', again ? [`Three more months of unpaid rent, and you lost the lease at ${oldHome}. You went back to family again.`, `Another lease gone for unpaid rent. Family took you back in.`, `The rent was missed again and the lease at ${oldHome} ended.`] : [`After 3 months of unpaid rent, your landlord terminated your lease at ${oldHome}. You packed up and moved back in with family.`], 'money', again ? 3 : 99);
         } else {
@@ -2203,10 +2264,13 @@ function settleHouseholdMonthRows(S) {
           S.housing.lastEviction.quiet = !!(repeatSameRoom && S.housing.repeatEvictionNoteYear === S.year);
           if (!S.housing.lastEviction.quiet) {
             if (repeatSameRoom) S.housing.repeatEvictionNoteYear = S.year;
-            recordJournalCapped(S, again ? 'evict_again_room' : 'evict_first_room', again ? [`Evicted again, from ${oldHome}. The arrears piled up before the shared room was paid for, and you took another one at ${formatMoney(sharedRoom, S.country)}/month.`, `Evicted again. Another shared room, ${formatMoney(sharedRoom, S.country)} a month.`, `The arrears caught up with you again at ${oldHome}. You took the cheapest room you could find.`] : [`Evicted from ${oldHome} for rent arrears. You downgraded into a cramped shared room (${formatMoney(sharedRoom, S.country)}/mo).`], 'money', again ? 3 : 99);
+            recordJournalCapped(S, again ? 'evict_again_room' : 'evict_first_room', again ? [`Forced out again, from ${oldHome}. The late payments piled up before the shared room was paid for, and you took another one at ${formatMoney(sharedRoom, S.country)}/month.`, `Forced out again. Another shared room, ${formatMoney(sharedRoom, S.country)} a month.`, `The late payments caught up with you again at ${oldHome}. You took the cheapest room you could find.`] : [`Forced out from ${oldHome} for late rent. You downgraded into a cramped shared room (${formatMoney(sharedRoom, S.country)}/mo).`], 'money', again ? 3 : 99);
           }
         }
-        S.player.vitals.happiness = clamp(S.player.vitals.happiness - 14);
+        /* Losing the home is a real blow the first time; losing the same
+           cheapest room again is the same standing hardship, not a fresh
+           -14 every quarter. Both stop at a floor (lower for the first). */
+        hardshipHappinessHit(S, again ? 5 : 14, again ? HARDSHIP_HAPPINESS_FLOOR : 15);
       }
     }
 
@@ -2228,6 +2292,25 @@ function settleHouseholdMonthRows(S) {
     if (S.month === 12 && S.year > S.money.bankruptUntilYear) {
       adjustCreditScore(S, 8);
     }
+  }
+
+  /* Recovery, the other half of the floor: with no standing hardship this
+     month (not in the red, no arrears, no crowding, not going without),
+     happiness drifts back up 2 a month toward a resting 50, the mirror of
+     stress easing toward 40 above. A loss or a bad year is not permanent
+     just because the player cannot afford to buy the lift back. */
+  const resting = happinessRestingFor(S);
+  if (S.player.age >= 18 && !hardshipThisMonth && S.money.cash >= 0 && !(summary.rentArrearsAdded > 0)
+      && S.player.vitals.happiness < resting) {
+    S.player.vitals.happiness = Math.min(resting, clamp(S.player.vitals.happiness + 2));
+  }
+  /* Settling from above (see HAPPINESS_HIGH_SETTLE): adaptation runs both
+     ways, in hardship months too — a peak fades even while money is tight,
+     it just never fades below the settle line on this rule alone. */
+  const settleLine = resting + (HAPPINESS_HIGH_SETTLE - HAPPINESS_RESTING);
+  if (S.player.age >= 18 && S.player.vitals.happiness > settleLine) {
+    const fade = S.player.vitals.happiness > settleLine + 20 ? 2 : 1;
+    S.player.vitals.happiness = Math.max(settleLine, clamp(S.player.vitals.happiness - fade));
   }
 }
 
@@ -2473,7 +2556,7 @@ export function sellGold21k(S, grams) {
 export function personalLoanGates(S) {
   if (S.player.age < 21) return 'Must be at least 21 for bank credit.';
   if (!hasValidResidenceForBanking(S)) return 'New bank credit requires a valid residence status. Regularise your visa first.';
-  if (S.year <= S.money.bankruptUntilYear) return `Bankruptcy flag blocks new credit until ${S.money.bankruptUntilYear}.`;
+  if (S.year <= S.money.bankruptUntilYear) return `Not being able to pay debts flag blocks new credit until ${S.money.bankruptUntilYear}.`;
   if (creditScore(S) < 560) return `Credit score (${creditScore(S)}) is too low for approval.`;
   if (S.money.loans.length >= 2) return 'Maximum active personal loans reached.';
   return null;
@@ -2529,7 +2612,7 @@ function bookLoanAtRate(S, amount, years, annualRate, label) {
     country: S.country,
     missedMonths: 0
   });
-  walletMove(S, amt, `Loan disbursement (${S.money.bankName || 'Bank'})`, 'bank');
+  walletMove(S, amt, `Loan money paid out (${S.money.bankName || 'Bank'})`, 'bank');
   recordJournal(S, `Took a ${formatMoney(amt, S.country)} bank loan at ${(annualRate * 100).toFixed(1)}% (${formatMoney(monthlyPayment, S.country)}/mo for ${years} years).`, 'money');
   return { ok: true, msg: `Approved for ${formatMoney(amt, S.country)}.` };
 }
@@ -2715,7 +2798,9 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
 }
 
 export function moveIntoOwnedProperty(S, propId) {
+  migrateBuildingUnits(S);
   const prop = S.housing.properties.find(p => p.id === propId);
+  if (prop?.units?.length) return { ok: false, msg: 'That is a building of flats. Open it and move into the flat you want; the others stay yours to let or sell.' };
   if (!prop || prop.country !== S.country) return { ok: false, msg: 'Property is in another country.' };
   /* v2.15 W1 — moving in ends the tenancy: the tenant leaves and the
      deposit is settled against any real damage. */
@@ -2738,7 +2823,9 @@ export function moveIntoOwnedProperty(S, propId) {
 }
 
 export function togglePropertyRental(S, propId) {
+  migrateBuildingUnits(S);
   const prop = S.housing.properties.find(p => p.id === propId);
+  if (prop?.units?.length) return { ok: false, msg: 'That is a building of flats. Let each flat on its own row.' };
   if (!prop) return { ok: false, msg: 'Property not found.' };
   if (prop.id === S.housing.currentHomeId && S.housing.mode === 'owned') {
     return { ok: false, msg: 'Move out first before renting out the home you live in.' };
@@ -2910,7 +2997,7 @@ export function sellVehicle(S, carId) {
   const proceeds = Math.max(1, Math.round(resale.value));
   walletMove(S, proceeds, `Sold ${car.name}`, 'lifestyle');
   const lg = car.ledger; /* v394: the whole ownership in one line, from the record */
-  recordJournal(S, lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, upkeep and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`, 'money');
+  recordJournal(S, lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, running costs and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`, 'money');
   return { ok: true, msg: `Sold ${car.name} for ${formatMoney(proceeds, S.country)}.` };
 }
 
@@ -2939,7 +3026,7 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   /* v2.38 — unemployment insurance is tied to the country that insured the
      job; leaving the country ends the claim (ILOE/ALG/a-kassa all stop or
      lapse when you move abroad, except narrow EU portability we do not model). */
-  if(S.career.unemployment){recordJournal(S,`Moving to ${countryNameInSentence(toCountry)} ends your unemployment benefit claim. The scheme only covers work in its own country.`,'money');S.career.unemployment=null;}
+  if(S.career.unemployment){recordJournal(S,`Moving to ${countryNameInSentence(toCountry)} ends your having no job benefit claim. The scheme only covers work in its own country.`,'money');S.career.unemployment=null;}
   S.career.monthlyPension=Math.max(0,Math.round(convertCurrency(S.career.monthlyPension||0,fromCountry,toCountry,S.year)));
   const pension=S.career.market?.pension;
   if(pension){
