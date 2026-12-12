@@ -327,7 +327,7 @@ console.log('plot spec painted art per type ok');
   assert.ok(!panel.includes('parking undefined')&&!/parking for \d/.test(panel),'no parking line on refused spec');
   assert.ok(!panel.includes('entrance hall'),'no rooms line on refused spec');
   assert.ok(!/undefined|NaN/.test(panel),'no undefined/NaN on refused spec');
-  assert.ok(zoningRefusal('office_building','residential').includes('An office building needs'),'article: An office building');
+  assert.equal(zoningRefusal('office_building','residential'),'This plot is zoned for homes. An office building needs shops and offices or mixed use.','article: An office building');
   /* comparison, not a clamped footprint stated as the spec's: asked vs buildable,
      same numbers as the refusal line below it */
   assert.ok(!/Covers \d+ m² of the plot/.test(panel),'no footprint stated as the spec footprint on refused spec');
