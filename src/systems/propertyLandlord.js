@@ -3176,7 +3176,7 @@ const shopLocal = (S, unit, native) =>
    not change its name on every render and a declined person does not walk
    straight back in. Their income is the board's business-owner pay for
    the country and year, moved by their trade and by who they are
-   (modelled); it is never set from the rent. The most they can pay is
+   (estimate); it is never set from the rent. The most they can pay is
    the lower of what the shell is worth to them and 40% of that income,
    the same line a home tenant is held to. They open below the market
    rent, as people do. */
@@ -3467,7 +3467,11 @@ export function moveIntoUnit(S, unitId) {
   if (building) syncBuildingTotals(S, building);
   const others = (building?.units || []).filter(u => u.id !== unit.id);
   const letCount = others.filter(u => u.rentedOut).length;
-  const msg = `Now living in ${unit.unitLabel}. ${letCount ? `Of the other ${others.length} flats and shops, ${letCount} stay rented out; the rest can be rented out or sold.` : `The other ${others.length} flats and shops can each be rented out or sold.`}`;
+  const otherFlats = others.filter(u => u.kind !== 'shop').length;
+  const otherShops = others.length - otherFlats;
+  const othersWords = [otherFlats ? `${otherFlats} other flat${otherFlats === 1 ? '' : 's'}` : '',
+    otherShops ? `${otherShops} shop${otherShops === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
+  const msg = `Now living in ${unit.unitLabel}. ${othersWords ? (letCount ? `Of the ${othersWords}, ${letCount} stay rented out; the rest can be rented out or sold.` : `The ${othersWords} can each be rented out or sold.`) : 'There are no other flats or shops in this building.'}`;
   recordJournal(S, `Moved into ${unit.name}. The other flats in the building stay yours to let or sell.`, 'life');
   return { ok: true, msg, unit };
 }
@@ -3722,7 +3726,7 @@ export function convertTopFloorToPenthouse(S, propId, { settleTenants = false } 
     ? `Its ${q.topUnits.length} flats (${q.topUnits.map(u => u.unitLabel).join(', ')}) join into one home`
     : `Its one top flat (${q.topUnits[0].unitLabel}) becomes the whole floor's one home`;
   const msg = `Making the top floor of ${prop.name} into a penthouse: permit about ${q.permitMonths} months, then work about ${q.workMonths} months, ${formatMoney(q.totalPlayer, S.country)} in all. ${joined} of ${q.areaM2} m² with a ${q.terraceM2} m² terrace. The top floor stands empty until it is done; the rest of the building stays as it is.`;
-  recordJournal(S, `${msg} When it is finished the building should be worth about ${formatMoney(q.valueAfter, S.country)}, up from ${formatMoney(q.valueBefore, S.country)}, and the penthouse should rent for about ${formatMoney(q.rentAfterLocal, S.country)} a month against about ${formatMoney(q.rentBeforeLocal, S.country)} for the top flats (modelled).`, 'housing');
+  recordJournal(S, `${msg} When it is finished the building should be worth about ${formatMoney(q.valueAfter, S.country)}, up from ${formatMoney(q.valueBefore, S.country)}, and the penthouse should rent for about ${formatMoney(q.rentAfterLocal, S.country)} a month against about ${formatMoney(q.rentBeforeLocal, S.country)} for the top flats (estimate).`, 'housing');
   return { ok: true, msg, quote: q, prop };
 }
 

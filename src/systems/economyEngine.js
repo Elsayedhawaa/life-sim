@@ -2758,6 +2758,17 @@ export function takeStaffLoan(S, amount, years = 3, staffRate) {
 export function resolveCurrentHome(S) {
   if (!S || !S.housing || !S.housing.currentHomeId) return null;
   const owned = (S.housing.properties || []).find(pr => pr.id === S.housing.currentHomeId);
+  /* Living in a flat inside a building you own: the home is the FLAT, with
+     its own area, bedrooms, bathrooms, condition, finishing and furnished
+     rooms — not the whole building. Only when that unit is still owned,
+     still occupied by the player, not a shop, and in the country he lives
+     in. A stale unit id (sold flat, demolished building, moved out) falls
+     through to the building / catalogue behaviour below, never a crash. */
+  if (owned && S.housing.mode === 'owned' && S.housing.currentHomeUnitId && Array.isArray(owned.units)) {
+    const unit = owned.units.find(u => u && u.id === S.housing.currentHomeUnitId);
+    if (unit && unit.kind !== 'shop' && unit.ownerOccupied
+        && (unit.country || owned.country || S.country) === S.country) return unit;
+  }
   if (owned) return owned;
   const item = getHousingFor(S.country, S.year).find(h => h.id === S.housing.currentHomeId);
   if (item) {
