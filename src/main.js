@@ -2554,7 +2554,9 @@ if (typeof document !== 'undefined') {
     if (action === 'land-spec-set') {
       if (uiState.landSpec) {
         const f = btn.dataset.field, v = btn.dataset.value;
-        const cur = uiState.landSpec.spec;
+        const cur = { ...uiState.landSpec.spec };
+        if (f === 'liftCount') delete cur.liftCountAsked;
+        if (f === 'liftRoom') delete cur.liftRoomAsked;
         const patch = f.startsWith('design_') ? { design: { ...(cur.design||{}), [f.slice(7)]: v } } : f === 'amenity' ? { amenities: cur.amenities?.includes(v) ? cur.amenities.filter(x=>x!==v) : [...(cur.amenities||[]), v] }
           : f.startsWith('svc_') ? { services: { ...(cur.services||{}), [f.slice(4)]: ['satellite','insulation','chute','solar','led','threePhase'].includes(f.slice(4)) ? v==='1' : v } }
           : { [f]: ['pool','lobby','doorman','letterboxes','armouredDoor','pitchedRoof','gateMotor','gatePedestrian'].includes(f) ? v==='1' : ['floors', 'coverage', 'bedrooms', 'bathrooms', 'units', 'flatsPerFloor', 'liftCount', 'liftCapacity', 'liftSpeed', 'toiletsPerFloor','shops','shopFrontage','shopDepth','boundaryHeight','ceiling','lobbySize'].includes(f) ? Number(v) : v };

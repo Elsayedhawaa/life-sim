@@ -281,7 +281,13 @@ export function marketMonthlyRentNative(S, prop) {
   const modeMult = prop.tenantMode === 'short_term' ? 1.36 : 1;
   /* A rise the tenant agreed to at renewal is a premium on the market rent, held on the tenancy, not a new stored rent. */
   const premium = 1 + (Number(L.rentPremiumPct) || 0) / 100;
-  return Math.max(1, Math.round(base * conditionRentFactor(prop.conditionPct) * market.rentIndex * modeMult * premium));
+  /* A custom-built home carries what its spec earned - the lift that works, the lobby,
+     the bedrooms - as specRentMult, written at handover from the one quote and moved
+     afterwards only by the building itself (a lift breaking down or being stripped
+     out). It was stored and never read, so a tower with four lifts let for the same
+     as the same tower with none. Homes not custom-built carry no such field: 1. */
+  const specMult = Math.min(1.6, Math.max(0.5, Number(prop.specRentMult) || 1));
+  return Math.max(1, Math.round(base * conditionRentFactor(prop.conditionPct) * market.rentIndex * modeMult * premium * specMult));
 }
 
 /* A let home whose lease carries no signed rent (a save from before leases held one) is FROZEN at the rent it is charging at this
