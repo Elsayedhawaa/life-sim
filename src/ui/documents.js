@@ -955,7 +955,7 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
       <div class="doc-slip-row"><span>${hasShape ? 'Your household' : 'Your household: living basket, tuition, insurance &amp; vehicles'}</span><strong class="figs">${hh > 0 ? '\u2212' : ''}${money(hh)}</strong></div>${shapeRows}${bizRows}
       ${st.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="figs">\u2212${money(st.support)}</strong></div>` : ''}
       ${st.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split instalments</span><strong class="figs">\u2212${money(st.debt)}</strong></div>` : ''}
-      ${st.serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home service charges</span><strong class="figs">\u2212${money(st.serviceCharge)}</strong></div>` : ''}
+      ${st.serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home monthly building costs</span><strong class="figs">\u2212${money(st.serviceCharge)}</strong></div>` : ''}
       ${st.remainder !== 0 ? `<div class="doc-slip-row"><span>Other settled items</span><strong class="figs">${st.remainder > 0 ? '+' : '\u2212'}${money(Math.abs(st.remainder))}</strong></div>` : ''}
       <div class="doc-slip-total">
         <span>Left over this month</span>

@@ -74,7 +74,7 @@ import { tickRemoteBusinesses } from './businessLegacy.js';
 import { tickBusinessPremisesMonth, applyPremisesYearlyDecay } from './businessPremises.js';
 /* v2.15 W1 — landlord: the named tenant pays the rent (or doesn't),
    and the monthly tick runs condition, lease, eviction and damage. */
-import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState, rentLineCurrencyNote } from './propertyLandlord.js';
+import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState, rentLineCurrencyNote, migrateBuildingUnits, syncBuildingTotals, allLettableHomes } from './propertyLandlord.js';
 /* v2.15 W4 — era world events: house prices, salary, business revenue and
    the rate shift on savings, loans and mortgages. */
 import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, payMultiplierFor, payPercentFor, crisisExposureNote } from './worldEvents.js';
@@ -1110,6 +1110,57 @@ function revenueName(biz) {
   return `${name}, ${city}`;
 }
 /* v676q - the settlement's cash rows are tagged (schema.runSettlementLedger); this is the only caller that opens it. */
+/* Standing hardship (going without at the credit limit, a crowded home,
+   repeated eviction, being in the red) is ONE condition counted by several
+   settlement blocks. It bites hard on the way down but it has a floor, the
+   same way the credit-limit health hit stops at 35: people adapt, family
+   covers the basics, and the same poverty must not be charged again every
+   month until happiness is 0 and stress is 100 for good (measured before
+   this: a jobless poor adult reached happiness 0 / stress 100 within
+   36 months in all 18 countries, in 1970, 1990, 2010 and 2026 alike).
+   Events, bereavement and illness can still push past the floor; only the
+   standing-hardship drain stops there. When the hardship lifts, happiness
+   recovers toward a resting 50, mirroring the stress recovery to 40. */
+export const HARDSHIP_HAPPINESS_FLOOR = 25;
+export const HARDSHIP_STRESS_CEILING = 85;
+export const HAPPINESS_RESTING = 50;
+/* The other end of the same adaptation: a high stretch settles. Played
+   before this (18 countries, born 1990, middle family, answering cards):
+   happiness sat at 90+ for 41% of adult months, in runs up to 334 months,
+   because every boost stacked and nothing ever faded. Above 70 happiness
+   now eases 1 a month (2 above 90) back toward 70 — fresh joys still lift
+   it, a wedding or a promotion still shows for a year or more, but no
+   boost is permanent and 100 is a peak, not a resting state. */
+export const HAPPINESS_HIGH_SETTLE = 70;
+/* The resting level is the player's own life, not one number for everyone:
+   a flat 50 left 10 of 17 played lives sitting at exactly 50 at age 70.
+   Work, a close marriage, living children lift it; poor health and a
+   distant marriage lower it. Recovery climbs toward it and the settle
+   line sits 20 above it, so a good life rests higher and keeps its peaks
+   longer, and losing the job or the spouse moves the resting level. */
+export function happinessRestingFor(S) {
+  let resting = HAPPINESS_RESTING;
+  if (S.career?.employed || S.career?.retired) resting += 3;
+  const spouseId = (S.relations?.spouseIds || [])[0] || S.marriage?.spouseId;
+  const spouse = spouseId ? S.people?.[spouseId] : null;
+  if (spouse && spouse.alive !== false) {
+    const aff = Number(spouse.rel?.affection ?? 50);
+    resting += aff >= 70 ? 5 : aff >= 40 ? 2 : -3;
+  }
+  if ((S.relations?.childIds || []).some(id => S.people?.[id]?.alive)) resting += 2;
+  /* Only severe frailty lowers it: the hardship health floor is 35, and
+     poverty must not be charged twice through the resting level. */
+  if ((Number(S.player?.vitals?.health) || 0) < 25) resting -= 5;
+  return Math.max(42, Math.min(62, resting));
+}
+export function hardshipHappinessHit(S, hit, floor = HARDSHIP_HAPPINESS_FLOOR) {
+  const h = Number(S.player.vitals.happiness) || 0;
+  if (h > floor) S.player.vitals.happiness = Math.max(floor, clamp(h - hit));
+}
+export function hardshipStressHit(S, hit) {
+  const s = Number(S.player.vitals.stress) || 0;
+  if (s < HARDSHIP_STRESS_CEILING) S.player.vitals.stress = Math.min(HARDSHIP_STRESS_CEILING, clamp(s + hit));
+}
 export function settleHouseholdMonth(S) { return runSettlementLedger(() => settleHouseholdMonthRows(S)); }
 function settleHouseholdMonthRows(S) {
   reviewPersonalReceivables(S);
@@ -1124,8 +1175,9 @@ function settleHouseholdMonthRows(S) {
   /* P4(a) - THE RENT EACH LET HOME IS CHARGING AS THE MONTH OPENS, taken before this settlement rewrites valueInPlayerMoney from nativeValue
      and the market rent moves with it. A lease from an older save that carries no signed rent is frozen at this figure, so the rent
      the player was being charged last month is the rent the lease holds - not the market figure this month's turn happens to price. */
+  migrateBuildingUnits(S); /* a building from an old save becomes its flats before any rent is read */
   const rentInForceOpen = new Map();
-  for (const p of (S.housing?.properties || [])) {
+  for (const p of allLettableHomes(S)) {
     if (!p || !p.rentedOut || p.tenantMode === 'short_term') continue;
     rentInForceOpen.set(p.id, Math.round(effectiveMonthlyRentNative(S, p)));
   }
@@ -1613,9 +1665,12 @@ function settleHouseholdMonthRows(S) {
        market value, lease / eviction / damage / tenant search); it
        never moves cash — money it discovers arrives as pendingMoves
        and is posted below through the settlement's own buckets. */
-    tickLandlordMonth(S, prop, rentInForceOpen.get(prop.id));
-    if (prop.rentedOut && prop.id !== S.housing.currentHomeId) {
-      const ll = landlordRentForMonth(S, prop);
+    /* A building settles flat by flat: each unit ticks and pays its own rent;
+       the building record itself never earns rent as one home again. */
+    for (const home of (prop.units?.length ? prop.units : [prop])) {
+    tickLandlordMonth(S, home, rentInForceOpen.get(home.id));
+    if (home.rentedOut && !home.ownerOccupied && home.id !== S.housing.currentHomeId) {
+      const ll = landlordRentForMonth(S, home);
       if (ll) {
         if (ll.amount > 0) netDelta += addIncome(ll.amount, ll.label);
         if (ll.arrearsPaid > 0) netDelta += addIncome(ll.arrearsPaid, ll.arrearsLabel);
@@ -1639,10 +1694,12 @@ function settleHouseholdMonthRows(S) {
           }
         }
       } else {
-        const rentInLocal = rentNetOfManagement(S, prop).net;
-        netDelta += addIncome(rentInLocal, `Rent from ${prop.name}${rentLineCurrencyNote(S, prop, rentInLocal)}`);
+        const rentInLocal = rentNetOfManagement(S, home).net;
+        netDelta += addIncome(rentInLocal, `Rent from ${home.name}${rentLineCurrencyNote(S, home, rentInLocal)}`);
       }
     }
+    }
+    if (prop.units?.length) syncBuildingTotals(S, prop);
     if (prop.monthsLeft > 0 && prop.nativeMonthlyInstallment > 0) {
       if (!Number.isFinite(prop.nativeInstallmentRemaining)) {
         prop.nativeInstallmentRemaining = Number.isFinite(prop.installmentRemaining)
@@ -1797,7 +1854,7 @@ function settleHouseholdMonthRows(S) {
     const row = getHousingFor(p.country || S.country, S.year).find(h => h.id === p.catalogId);
     const svc2026 = Number(row?.monthlyService2026) || 0;
     if (svc2026 <= 0 && Number(p.monthlyServiceNative) > 0) {
-      const svc = Math.round(convertCurrency(Number(p.monthlyServiceNative), p.country || S.country, S.country, S.year));
+      const svc = Math.round(convertCurrency(Number(p.monthlyServiceNative), p.country || S.country, S.country, S.year)) * Math.max(1, p.units?.length || 1); /* per flat owned, not per building */
       if (svc > 0) { netDelta -= svc; summary.service += svc; }
       continue;
     }
@@ -2096,6 +2153,7 @@ function settleHouseholdMonthRows(S) {
      accruePensionMonth. */
   if (pensionAccrual) accruePensionMonth(S, pensionAccrual);
 
+  let hardshipThisMonth = false;
   /* GAME DESIGN credit limit (new lives only, S.rules.creditLimit): nobody can borrow without end. Cash may run to 12 months of
      living costs below zero. Past that, creditors stop lending and the player goes without: the excess is not added to the debt,
      and health, happiness and stress take a hit each month it happens. Old saves carry no flag and are unchanged. */
@@ -2110,7 +2168,7 @@ function settleHouseholdMonthRows(S) {
     if ((cap > 0 || creditBlocked) && monthlyLiving > 0 && S.money.cash < -cap) {
       const unpaid = Math.round((-cap - S.money.cash) * 100) / 100;
       walletMove(S, unpaid, 'Credit limit reached: costs you went without are not added to the debt', 'credit_limit');
-      /* GAME DESIGN: the health hit stops at a floor of 35. Below that, the people around you cover the basics so the slide ends, but happiness and stress keep taking the hit. */
+      /* GAME DESIGN: the health hit stops at a floor of 35. Below that, the people around you cover the basics so the slide ends, and happiness and stress stop at the standing-hardship floor/ceiling below, for the same reason. */
       const CREDIT_HEALTH_FLOOR = 35;
       if (S.player.vitals.health > CREDIT_HEALTH_FLOOR) S.player.vitals.health = Math.max(CREDIT_HEALTH_FLOOR, clamp(S.player.vitals.health - 3));
       else if ((S.money.creditHelpNoteTurn ?? -99) + 60 <= S.turn /* v385 REPEAT CAP (design call, mine): once every 5 years (v386), was yearly */ && !(creditBlocked && S.money.reliefHelpNoteSpell === S.money.bankruptUntilYear)) {
@@ -2118,8 +2176,9 @@ function settleHouseholdMonthRows(S) {
         if (creditBlocked) S.money.reliefHelpNoteSpell = S.money.bankruptUntilYear; /* GAME DESIGN: once per relief spell, not every year */
         recordJournalCapped(S, 'credit_limit_help', ['You are still at the limit. Relatives and friends cover the basics, so your health stops falling, but nothing gets better until you earn or sell something.', 'Money is still at its limit. Family and friends are covering the basics and your health holds, but only earning or selling something will change it.', 'The limit has not moved. People close to you keep you fed and housed, and it will stay this way until you bring in money.'], 'money', 3);
       }
-      S.player.vitals.happiness = clamp(S.player.vitals.happiness - 4);
-      S.player.vitals.stress = clamp(S.player.vitals.stress + 5);
+      hardshipThisMonth = true;
+      hardshipHappinessHit(S, 4);
+      hardshipStressHit(S, 5);
       if ((S.money.creditLimitNoteTurn ?? -99) + 60 <= S.turn /* v385 REPEAT CAP (design call, mine) */ && !(creditBlocked && S.money.reliefLimitNoteSpell === S.money.bankruptUntilYear)) {
         S.money.creditLimitNoteTurn = S.turn;
         if (creditBlocked) S.money.reliefLimitNoteSpell = S.money.bankruptUntilYear; /* GAME DESIGN: once per relief spell */
@@ -2164,9 +2223,10 @@ function settleHouseholdMonthRows(S) {
     S.housing.crowdingRooms = rooms; S.housing.crowdingHousehold = household;
     if (crowdTier !== 'none') {
       const hit = crowdTier === 'heavy' ? 2 : 1;
-      S.player.vitals.happiness = clamp(S.player.vitals.happiness - hit);
-      S.player.vitals.stress = clamp(S.player.vitals.stress + hit);
-      if (crowdTier !== prevCrowdTier) recordJournal(S, `${household} of you in ${rooms === 1 ? 'one room' : `${rooms} rooms`}. The crowding is wearing on the household: happiness down ${hit} and stress up ${hit} a month. A bigger place lifts it.`, 'housing');
+      hardshipThisMonth = true;
+      hardshipHappinessHit(S, hit);
+      hardshipStressHit(S, hit);
+      if (crowdTier !== prevCrowdTier) recordJournal(S, `${household} of you in ${rooms === 1 ? 'one room' : `${rooms} rooms`}. The crowding is wearing on the household: happiness down ${hit} and stress up ${hit} a month until the hardship floor. A bigger place lifts it.`, 'housing');
     } else if (prevCrowdTier !== 'none') {
       recordJournal(S, 'Room to breathe, the crowding on the household has lifted.', 'housing');
     }
@@ -2175,7 +2235,8 @@ function settleHouseholdMonthRows(S) {
   /* 15. REAL INSOLVENCY, EVICTION & BANKRUPTCY CONSEQUENCES */
   if (S.money.cash < 0||summary.rentArrearsAdded>0) {
     adjustCreditScore(S, -12);
-    S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
+    hardshipThisMonth = true;
+    hardshipStressHit(S, 6);
 
     // Explicit lease evidence wins over unrelated food/debt insolvency.
     const rentMissed=S.housing.playerLease?.status==='active'?summary.rentArrearsAdded>0:S.money.cash<0;
@@ -2206,7 +2267,10 @@ function settleHouseholdMonthRows(S) {
             recordJournalCapped(S, again ? 'evict_again_room' : 'evict_first_room', again ? [`Evicted again, from ${oldHome}. The arrears piled up before the shared room was paid for, and you took another one at ${formatMoney(sharedRoom, S.country)}/month.`, `Evicted again. Another shared room, ${formatMoney(sharedRoom, S.country)} a month.`, `The arrears caught up with you again at ${oldHome}. You took the cheapest room you could find.`] : [`Evicted from ${oldHome} for rent arrears. You downgraded into a cramped shared room (${formatMoney(sharedRoom, S.country)}/mo).`], 'money', again ? 3 : 99);
           }
         }
-        S.player.vitals.happiness = clamp(S.player.vitals.happiness - 14);
+        /* Losing the home is a real blow the first time; losing the same
+           cheapest room again is the same standing hardship, not a fresh
+           -14 every quarter. Both stop at a floor (lower for the first). */
+        hardshipHappinessHit(S, again ? 5 : 14, again ? HARDSHIP_HAPPINESS_FLOOR : 15);
       }
     }
 
@@ -2228,6 +2292,25 @@ function settleHouseholdMonthRows(S) {
     if (S.month === 12 && S.year > S.money.bankruptUntilYear) {
       adjustCreditScore(S, 8);
     }
+  }
+
+  /* Recovery, the other half of the floor: with no standing hardship this
+     month (not in the red, no arrears, no crowding, not going without),
+     happiness drifts back up 2 a month toward a resting 50, the mirror of
+     stress easing toward 40 above. A loss or a bad year is not permanent
+     just because the player cannot afford to buy the lift back. */
+  const resting = happinessRestingFor(S);
+  if (S.player.age >= 18 && !hardshipThisMonth && S.money.cash >= 0 && !(summary.rentArrearsAdded > 0)
+      && S.player.vitals.happiness < resting) {
+    S.player.vitals.happiness = Math.min(resting, clamp(S.player.vitals.happiness + 2));
+  }
+  /* Settling from above (see HAPPINESS_HIGH_SETTLE): adaptation runs both
+     ways, in hardship months too — a peak fades even while money is tight,
+     it just never fades below the settle line on this rule alone. */
+  const settleLine = resting + (HAPPINESS_HIGH_SETTLE - HAPPINESS_RESTING);
+  if (S.player.age >= 18 && S.player.vitals.happiness > settleLine) {
+    const fade = S.player.vitals.happiness > settleLine + 20 ? 2 : 1;
+    S.player.vitals.happiness = Math.max(settleLine, clamp(S.player.vitals.happiness - fade));
   }
 }
 
@@ -2715,7 +2798,9 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
 }
 
 export function moveIntoOwnedProperty(S, propId) {
+  migrateBuildingUnits(S);
   const prop = S.housing.properties.find(p => p.id === propId);
+  if (prop?.units?.length) return { ok: false, msg: 'That is a building of flats. Open it and move into the flat you want; the others stay yours to let or sell.' };
   if (!prop || prop.country !== S.country) return { ok: false, msg: 'Property is in another country.' };
   /* v2.15 W1 — moving in ends the tenancy: the tenant leaves and the
      deposit is settled against any real damage. */
@@ -2738,7 +2823,9 @@ export function moveIntoOwnedProperty(S, propId) {
 }
 
 export function togglePropertyRental(S, propId) {
+  migrateBuildingUnits(S);
   const prop = S.housing.properties.find(p => p.id === propId);
+  if (prop?.units?.length) return { ok: false, msg: 'That is a building of flats. Let each flat on its own row.' };
   if (!prop) return { ok: false, msg: 'Property not found.' };
   if (prop.id === S.housing.currentHomeId && S.housing.mode === 'owned') {
     return { ok: false, msg: 'Move out first before renting out the home you live in.' };

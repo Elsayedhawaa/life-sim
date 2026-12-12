@@ -97,7 +97,7 @@ import { tickCommute } from './commute.js';
 import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
-import { settleDepositOnSale, homeSaleQuote, effectiveMonthlyRentNative, writeStoredRent } from './propertyLandlord.js';
+import { settleDepositOnSale, homeSaleQuote, effectiveMonthlyRentNative, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale } from './propertyLandlord.js';
 import { FURNISHABLE_KEYS } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates } from './economyEngine.js';
@@ -923,7 +923,9 @@ export function elevatorReplacementQuote(S,prop,elev){
 }
 function elevatorRentFactor(S,prop,factor){
   if(!prop.specRentMult)prop.specRentMult=1;
-  prop.specRentMult*=factor; writeStoredRent(S,prop);
+  prop.specRentMult*=factor;
+  if(prop.units?.length){for(const u of prop.units){u.specRentMult=(u.specRentMult||1)*factor;writeStoredRent(S,u);}syncBuildingTotals(S,prop);}
+  else writeStoredRent(S,prop);
 }
 /* What one lift down costs the rent: the full 8% only where the lift is the way up
    (seven floors or more) and it is the only one. A villa's home lift or one of four
@@ -3119,8 +3121,17 @@ export function renovateProperty(S, propId) {
   }
 
   { const paid = purchase(S, repairCost, `Architectural renovation: ${prop.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
-  prop.conditionPct = 100;
-  const reno = scalePropertyValue(S, prop, 1.055);
+  migrateBuildingUnits(S);
+  let reno;
+  if (prop.units?.length) {
+    const before = prop.valueInPlayerMoney;
+    for (const u of prop.units) { u.conditionPct = 100; u.nativeValue = Math.round((Number(u.nativeValue) || 0) * 1.055); }
+    syncBuildingTotals(S, prop);
+    reno = { before, after: prop.valueInPlayerMoney };
+  } else {
+    prop.conditionPct = 100;
+    reno = scalePropertyValue(S, prop, 1.055);
+  }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
   recordJournal(S, `Completed full MEP, facade & interior restoration on ${prop.name} (${formatMoney(repairCost, S.country)}), condition restored to 100%. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).${sittingTenantRentNote(prop)}`, 'housing');
   return { ok: true, msg: `Restored ${prop.name} to 100% for ${formatMoney(repairCost, S.country)}. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).` };
@@ -3157,6 +3168,7 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
      deposit is settled before the property leaves the books — documented
      damage kept, the rest back to the tenant. Before this fix the deposit
      stayed in the player's cash after a plain sale. */
+  for (const u of (prop.units || [])) settleDepositOnSale(S, u, 'sold');
   const dep = settleDepositOnSale(S, prop, 'sold');
   const depNote = dep.tenantName
     ? `, ${dep.tenantName}'s deposit settled (${formatMoney(dep.kept, S.country)} kept for damage, ${formatMoney(dep.returned, S.country)} returned)`
@@ -3189,9 +3201,10 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
 }
 
 export function togglePropertyTenantMode(S, propId) {
-  ensureExtendedState(S);
+  ensureExtendedState(S); migrateBuildingUnits(S);
   const prop = S.housing.properties.find(p => p.id === propId);
   if (!prop) return { ok: false, msg: 'Property not found.' };
+  if (prop.units?.length) return { ok: false, msg: 'That is a building of flats. Holiday-let each flat on its own row.' };
   if(prop.ruralCabin)return{ok:false,msg:'Personal-use cabin.'};
   if(prop.landlord?.tenant||prop.landlord?.deposit?.held||prop.landlord?.depositSettlement?.status==='pending')return{ok:false,msg:'End the existing tenancy and settle its deposit before changing lease type.'};
   prop.tenantMode = prop.tenantMode === 'short_term' ? 'long_term' : 'short_term';
@@ -3433,6 +3446,8 @@ export function tickMegaSystemsMonthly(S) {
   tickWorkplaceHard(S);
   tickCommute(S);
   tickCarBreakdowns(S);
+  migrateBuildingUnits(S);
+  for(const prop of [...(S.housing.properties||[])])for(const u of [...(prop.units||[])])if(u.salePending&&S.year*12+S.month>=u.salePending.dueAt){const res=completeUnitSale(S,u.id);if(!res.ok){u.salePending.dueAt++;recordJournal(S,'Flat sale delayed: available cash cannot clear the outstanding debt.','housing');}}
   for(const prop of [...(S.housing.properties||[])])if(prop.salePending&&S.year*12+S.month>=prop.salePending.dueAt){const res=sellOwnedProperty(S,prop.id,{complete:true});if(!res.ok){prop.salePending.dueAt++;recordJournal(S,'Property sale delayed: available cash cannot clear the outstanding debt.','housing');}}
 
   ensureExtendedState(S);
@@ -3568,7 +3583,7 @@ export function tickMegaSystemsMonthly(S) {
           plotM2:land.areaM2,
           footprintM2:footprintBuilt,
           gardenM2:Math.max(0,land.areaM2-footprintBuilt),
-          hasGarden:land.areaM2-footprintBuilt>0,poolM2:sp&&sp.pool?30:0,terraceM2:sp&&sp.terrace!=='none'?Math.round(footprintBuilt*0.25):0,shops:sp?sp.shops:0,shopTenure:sp?sp.shopTenure:null,districtStanding:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).standingLabel:null,burglaryMult:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).burglaryMult:1,courtyardM2:0,parkingM2:0,
+          hasGarden:land.areaM2-footprintBuilt>0,poolM2:sp&&sp.pool?30:0,terraceM2:sp&&sp.terrace!=='none'?Math.round(footprintBuilt*0.25):0,shops:sp?sp.shops:0,districtStanding:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).standingLabel:null,burglaryMult:sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).burglaryMult:1,courtyardM2:0,parkingM2:0,
           outdoorAnnualNative:Math.round(finishedNativeVal/Math.max(1,bp.builtArea)*Math.max(0,land.areaM2-footprintBuilt)*.001),
           nativeValue: finishedNativeVal,
           purchaseYear: S.year, purchaseMonth: S.month, boughtYear: S.year, boughtMonth: S.month, valueYear: S.year,
@@ -3586,12 +3601,13 @@ export function tickMegaSystemsMonthly(S) {
           monthsLeft: 0
         };
         if ((fin.rentMult || 0) > 0) writeStoredRent(S, newProp); /* v676aw - one writer for the stored rent */
+        ensureBuildingUnits(S, newProp); /* a block of flats is handed over as flats, each lettable/sellable/liveable on its own */
         S.housing.properties.push(newProp);
         land.buildProject = null;
         S.housing.lands = S.housing.lands.filter(x => x.id !== land.id);
         checkRealEstateResidencyUnlocks(S, newProp);
         const liftNote=newProp.elevators.length?(()=>{const e0=newProp.elevators[0];return `, with ${newProp.elevators.length} ${elevatorModel(e0.model).label.toLowerCase()}${newProp.elevators.length===1?'':'s'} at ${newProp.name} carrying ${e0.capacity} persons, serving ${e0.floors} floors, upkeep in the service charge`;})():'';
-        recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueInPlayerMoney, S.country)} (+${Math.round(28 * qual)}% over the land and what you spent)${liftNote}!`, 'milestone');
+        recordJournal(S, `Construction completed! Handed keys to your custom-built ${newProp.name}, valued at ${formatMoney(newProp.valueInPlayerMoney, S.country)} (+${Math.round(28 * qual)}% over the land and what you spent)${newProp.units?.length?`. It is ${newProp.units.length} flats: open the building to let, holiday-let, sell or move into each flat on its own`:''}${liftNote}!`, 'milestone');
       }
     }
   }

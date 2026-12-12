@@ -324,7 +324,13 @@ export function tickHealthAndMortalityYearly(S) {
   for (const cond of S.medical.conditions) {
     const mult = cond.managed ? 0.35 : 1.0;
     S.player.vitals.health = clamp(S.player.vitals.health - Math.round(cond.annualHealthHit * mult));
-    S.player.vitals.happiness = clamp(S.player.vitals.happiness - Math.round(cond.annualHappinessHit * mult));
+    /* A chronic condition weighs on mood, but the same unchanged condition
+       must not subtract its full hit every year until happiness is 0:
+       people adapt to a stable condition, so this drain stops at 20.
+       A new diagnosis or a worsening still lands through its own scene. */
+    if (S.player.vitals.happiness > 20) {
+      S.player.vitals.happiness = Math.max(20, clamp(S.player.vitals.happiness - Math.round(cond.annualHappinessHit * mult)));
+    }
   }
   /* Gradual disease progression: unmanaged hypertension slowly becomes
      heart disease over years; untreated cancers advance; dementia stages
@@ -424,10 +430,12 @@ export function tickHealthAndMortalityYearly(S) {
         : 'Turning Point After Prolonged Strain';
 
       queueScene(S,buildBurnoutScene(S,{stageId,stageTitle}),true);
-    } else if (S.player.vitals.happiness <= 5 || S.player.vitals.stress >= 95) {
-      S.player.vitals.happiness = Math.max(28, S.player.vitals.happiness);
-      S.player.vitals.stress = clamp(S.player.vitals.stress - 24);
     }
+    /* No silent rescue on cooldown: this used to reset happiness to at
+       least 28 and cut stress 24 with no scene and no journal line, so a
+       pinned-low life bounced for no reason the player could see. Recovery
+       is the settlement's monthly drift and the next intervention scene;
+       both are visible and explained. */
   }
 
   if (S.player.vitals.health <= 14 && !S.gameOver) {
@@ -1499,7 +1507,18 @@ export function restoreCuratedLifeScene(S,saved){
 export function buildBurnoutScene(S,{stageId,stageTitle,fee:originalFee,country:originalCountry}={}){
  if(!stageId||!stageTitle)return null;
  const fee=originalFee??Math.round(eraLocalCost(getCountry(S.country).healthcare.checkup2026*2,S.country,S.year)),country=originalCountry||S.country;
- return{key:stageId,baseId:stageId,maxPerLife:1,category:'health',title:stageTitle,burnoutSnapshot:{stageId,stageTitle,fee,country},text:'High strain. Reset your work pace or pay for a counselling session. Mood changes are not a medical outcome.',choices:[{label:'Reset pace · no fee',effect:st=>{if(st.career.job)st.career.job.workMode='normal';st.player.vitals.stress=clamp(st.player.vitals.stress-42);st.player.vitals.happiness=Math.max(38,clamp(st.player.vitals.happiness+34));recordJournalCapped(st,'work_pace_reset',['You reset your work pace and accepted practical support.','You slowed your work down and took the help offered.','You eased off at work and let people help.','You cut back your hours for a while and said yes to some help.','You stepped back from the pace you were keeping and took the support.'],'health',3);}},{label:'Counselling · '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee,effect:st=>{if(st.country!==country||st.money.cash<fee)return;walletMove(st,-fee,'Counselling session','medical');st.health??={};st.health.counselingSessions??=[];st.health.counselingSessions.push({stageId,year:st.year,month:st.month,fee,country});st.player.vitals.stress=clamp(st.player.vitals.stress-46);st.player.vitals.happiness=Math.max(42,clamp(st.player.vitals.happiness+38));recordJournalCapped(st,'counseling_session',['You paid for a counselling session. It helps, but it is not a cure.','You booked a counselling session. It eased things without fixing them.','A counselling session took some of the weight off. It is support, not a cure.','You sat through a counselling session and came out a little lighter.'],'health',3);}}]};
+ /* Help eases, it does not cure: this used to add +34/+38 happiness with a
+    floor of 38/42 in one click, so a life at 0 was "fixed" by a card, and
+    the free choice said "reset your work pace" even with no job. Now the
+    lift is modest, there is no floor, the label names what the player
+    actually has, and the rest of the way back is the monthly recovery. */
+ const hasJob=!!(S.career?.employed&&S.career?.job);
+ return{key:stageId,baseId:stageId,maxPerLife:1,category:'health',title:stageTitle,burnoutSnapshot:{stageId,stageTitle,fee,country},
+  text:hasJob?'High strain. Reset your work pace or pay for a counselling session. Either eases things; neither fixes them in a day.':'High strain. Accept practical support or pay for a counselling session. Either eases things; neither fixes them in a day.',
+  choices:[
+   {label:hasJob?'Reset pace · no fee':'Accept practical support · no fee',effect:st=>{if(st.career.job)st.career.job.workMode='normal';st.player.vitals.stress=clamp(st.player.vitals.stress-25);st.player.vitals.happiness=clamp(st.player.vitals.happiness+12);recordJournalCapped(st,'work_pace_reset',['You reset your work pace and accepted practical support.','You slowed your work down and took the help offered.','You eased off at work and let people help.','You cut back your hours for a while and said yes to some help.','You stepped back from the pace you were keeping and took the support.'],'health',3);}},
+   {label:'Counselling · '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee,effect:st=>{if(st.country!==country||st.money.cash<fee)return;walletMove(st,-fee,'Counselling session','medical');st.health??={};st.health.counselingSessions??=[];st.health.counselingSessions.push({stageId,year:st.year,month:st.month,fee,country});st.player.vitals.stress=clamp(st.player.vitals.stress-30);st.player.vitals.happiness=clamp(st.player.vitals.happiness+16);recordJournalCapped(st,'counseling_session',['You paid for a counselling session. It helps, but it is not a cure.','You booked a counselling session. It eased things without fixing them.','A counselling session took some of the weight off. It is support, not a cure.','You sat through a counselling session and came out a little lighter.'],'health',3);}}
+  ]};
 }
 export function restoreBurnoutScene(S,saved){return saved?.burnoutSnapshot?buildBurnoutScene(S,saved.burnoutSnapshot):null;}
 

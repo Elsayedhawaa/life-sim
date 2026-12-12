@@ -1,7 +1,7 @@
 /* "a" or "an" before a job title: "an accountant", "a nurse". */
 export function withArticle(word){const w=String(word||'');return(/^(?:[aeio]|u(?![sn]i))/i.test(w)?'an ':'a ')+w;}
 import { MODELLED_MARK } from '../data/provenance.js';
-import{isFortuneParent,askFortuneParent,foldParentAssets}from'./familyFortune.js';
+import{isFortuneParent,askFortuneParent,foldParentAssets,askParentsHousehold}from'./familyFortune.js';
 import{givePersonalMoney}from'./personalReceivables.js';
 import{inheritNpcCompanies}from './companyEstate.js';
 import{personMind,canContactPerson}from './personMind.js';
@@ -290,10 +290,15 @@ export function relationLabelText(S, person) {
   return `${former}, ${employer}`;
 }
 
-export function spawnWorkplaceCast(S, employerName, track, monthlyGross) {
+/* A manager's age is the manager's own, not the player's age plus six
+   forever: played lives had the same boss giving the annual review for
+   47 years, aged 84+, because every boss spawned older than the player
+   and nobody succeeded a retired one. Managers spawn 35-56, so a
+   late-career player's manager is usually younger, as in real work. */
+export function spawnManager(S, employerName, track, monthlyGross) {
   const used = Object.values(S.people).map(p => p.firstName);
   const boss = createPerson(S, {
-    age: Math.max(S.player.age + 6, randInt(S, 33, 54)),
+    age: randInt(S, 35, 56),
     role: 'boss',
     relationLabel: `Manager at ${employerName}`,
     nationality: (S.country === 'sau' || S.country === 'uae') && chance(S, 0.55) ? S.country : S.country,
@@ -311,10 +316,16 @@ export function spawnWorkplaceCast(S, employerName, track, monthlyGross) {
   });
   S.people[boss.id] = boss;
   S.relations.bossId = boss.id;
+  return boss;
+}
+
+export function spawnWorkplaceCast(S, employerName, track, monthlyGross) {
+  const used = Object.values(S.people).map(p => p.firstName);
+  const boss = spawnManager(S, employerName, track, monthlyGross);
   used.push(boss.firstName);
 
   const colleague = createPerson(S, {
-    age: Math.max(21, S.player.age + randInt(S, -2, 5)),
+    age: Math.min(58, Math.max(21, S.player.age + randInt(S, -8, 5))), /* a colleague is working age, not the player's age at 75 */
     role: 'colleague',
     relationLabel: `Colleague at ${employerName}`,
     nationality: S.country,
@@ -1532,6 +1543,17 @@ export function deathSentence(person, roleLabel) {
   return cause ? `${who} died${at}${cause}.` : `${who} died${at}. The cause is not known.`;
 }
 
+/* How hard a death lands, from the record: core family (parent, spouse,
+   partner, child) 14-26 by affection — even an estranged parent is a real
+   loss; kin and friends 4-14; everyone else on the record 1-6, so an
+   acquaintance's death is sad news, not a bereavement. */
+export function griefHitFor(person) {
+  const aff = Math.max(0, Math.min(100, Number(person?.rel?.affection ?? 50) || 0));
+  if (['father', 'mother', 'spouse', 'partner', 'child'].includes(person?.role)) return Math.round(14 + aff * 0.12);
+  if (['sibling', 'grandchild', 'friend', 'in-law', 'uncle', 'aunt', 'cousin'].includes(person?.role)) return Math.round(4 + aff * 0.10);
+  return Math.round(1 + aff * 0.05);
+}
+
 export function handleNpcDeath(S, person) {
   if (!person || !person.alive) return;
   inheritNpcCompanies(S,person);
@@ -1541,8 +1563,15 @@ export function handleNpcDeath(S, person) {
   person.deathCause = npcDeathCause(S, person);
 
   const abroad = person.residenceCountry !== S.country;
-  S.player.vitals.happiness = clamp(S.player.vitals.happiness - (person.role === 'father' || person.role === 'mother' || person.role === 'spouse' || person.role === 'child' ? 24 : 12));
-  S.player.vitals.stress = clamp(S.player.vitals.stress + 16);
+  /* Grief follows the bond, not the roster. Before this every death on the
+     record cost the same flat -12 (parent/spouse/child -24) and +16 stress:
+     a distant colleague, a landlord and a close friend landed identically,
+     and in old age, when deaths cluster in the yearly tick, a handful of
+     acquaintances could take happiness to 0 in one month. Now the hit is
+     scaled by role and by the affection on the record. */
+  const grief = griefHitFor(person);
+  S.player.vitals.happiness = clamp(S.player.vitals.happiness - grief);
+  S.player.vitals.stress = clamp(S.player.vitals.stress + Math.round(grief * 2 / 3));
 
   if (person.role === 'spouse') {
     // ONE widowhood writer (D5): close the couple record; the legacy lists
@@ -1798,7 +1827,9 @@ export function interactWithPerson(S, personId, action, opts = {}) {
 
   if (action === 'ask_for_help') {
     if (S.player.age < 18) return { ok: false, msg: 'Your household already covers your childhood needs.' };
-    if (isFortuneParent(S, p)) { const fr = askFortuneParent(S, p); if (fr) return fr; }
+    /* A parent is one half of one household: asking mother or father reads
+       the same decision, with the same reason. Never opposite answers. */
+    if (p.id === S.relations?.fatherId || p.id === S.relations?.motherId) { spendEnergy(); return askParentsHousehold(S, p); }
     if (p.age < 22) return { ok: false, msg: `${p.firstName} is too young to support you financially.` };
     const theirSavingsInPlayerCurr = convertCurrency(p.career.savingsLocal || 0, p.residenceCountry, S.country, S.year);
     const askTarget = eraLocalCost(cObj.monthlyBasket2026.rentStandard * 1.5, S.country, S.year);

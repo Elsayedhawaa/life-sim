@@ -11,7 +11,7 @@ import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
   landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, tenantSearchFor, tenantCandidateList, tenantPayNeededNative, TENANT_MAX_RENT_SHARE, marketStateFor, voidMonthCostLocal, voidMonthCostPriced, homeSaleQuote, depositAtSigning, tenancyOverLine, rentAffordability,
-  leaseRenewalDeadline, tenantArrearsLocal, tenancyArrearsPaceLocal, arrearsUnaccountedClause, effectiveMonthlyRentLocal } from '../systems/propertyLandlord.js';
+  leaseRenewalDeadline, tenantArrearsLocal, tenancyArrearsPaceLocal, arrearsUnaccountedClause, effectiveMonthlyRentLocal, migrateBuildingUnits, allLettableHomes } from '../systems/propertyLandlord.js';
 import { tenantHireCandidates, tenantShopJob } from '../systems/tenantShopHiring.js';
 
 /* v676aq - NO BARE MULTIPLIER ON A PLAYER'S SCREEN. The card printed "Rents Falling (×0.88)" and the chart labelled its
@@ -176,7 +176,7 @@ function renderTenantCardHtml(S, prop) {
     tenantLine = `
       <div style="margin:6px 0">
         <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100${affordClause ? ` · Affordability: ${esc(affordClause)}` : ''} · Tenancy standing ${esc(relWord)}${t.monthsHere > 0 ? ` (${monthsPaid} of ${t.monthsHere} months paid on time)` : ''}
-        <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(tenantArrearsLocal(S, prop, t), S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${arrearsUnaccountedClause(S, prop, t) ? `, ${esc(arrearsUnaccountedClause(S, prop, t))}` : ''}${(() => { const pace = tenancyArrearsPaceLocal(S, prop, t); if (!pace) return ''; return pace.payingLocal > 0 ? ` · paying <strong class="figs">${esc(formatMoney(pace.payingLocal, S.country))}</strong> a month off it while they work` : (pace.waiting === 'work' ? (pace.capped ? ' · the balance waits until they work again, and has stopped growing at the six-month cap' : (pace.growsLocal > 0 ? ' · the balance grows <strong class="figs">' + esc(formatMoney(pace.growsLocal, S.country)) + '</strong> a month while they are out of work' : ' · the balance waits until they work again')) : ' · the balance waits until the rent comes in'); })()}${t.eviction ? ` · <strong class="text-bad">Eviction running, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${graceWords(S, t)}</span>
+        <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(tenantArrearsLocal(S, prop, t), S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${arrearsUnaccountedClause(S, prop, t) ? `, ${esc(arrearsUnaccountedClause(S, prop, t))}` : ''}${(() => { const pace = tenancyArrearsPaceLocal(S, prop, t); if (!pace) return ''; return pace.payingLocal > 0 ? ` · paying <strong class="figs">${esc(formatMoney(pace.payingLocal, S.country))}</strong> a month off it while they work` : (pace.waiting === 'work' ? (pace.capped ? ' · the balance waits until they work again, and has stopped growing at the six-month cap' : (pace.growsLocal > 0 ? ' · the balance grows <strong class="figs">' + esc(formatMoney(pace.growsLocal, S.country)) + '</strong> a month while they are out of work' : ' · the balance waits until they work again')) : ' · the balance waits until the rent comes in'); })()}${t.eviction ? ` · <strong class="text-bad">Court case to make them leave, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${graceWords(S, t)}</span>
       </div>`;
   } else {
     const afford = rentAffordability(S, prop);
@@ -418,8 +418,9 @@ function graceUntilWords(S, t) {
 }
 
 export function renderLandlordSectionHtml(S) {
-  const props = (S.housing?.properties || []).filter(p =>
-    p && p.rentedOut && p.id !== S.housing?.currentHomeId && p.tenantMode !== 'short_term');
+  migrateBuildingUnits(S);
+  const props = allLettableHomes(S).filter(p =>
+    p && p.rentedOut && !p.ownerOccupied && p.id !== S.housing?.currentHomeId && p.tenantMode !== 'short_term');
   const marketHtml = renderMarketCardHtml(S);
   if (!props.length && !marketHtml) return '';
   if (!props.length) return marketHtml;

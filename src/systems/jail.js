@@ -47,8 +47,11 @@ export function tickJail(S) {
   j.monthsLeft = Math.max(0, j.monthsLeft - 1);
   const v = S.player.vitals;
   v.health = clamp((Number(v.health) || 60) - 2);
-  v.happiness = clamp((Number(v.happiness) || 60) - 3);
-  v.stress = clamp((Number(v.stress) || 30) + 3);
+  /* Standing hardship adapts, prison included: the monthly hit bites on
+     the way down but stops at a floor/ceiling instead of pinning a long
+     sentence at happiness 0 / stress 100 for years. */
+  if ((Number(v.happiness) || 60) > 15) v.happiness = Math.max(15, clamp((Number(v.happiness) || 60) - 3));
+  if ((Number(v.stress) || 30) < 90) v.stress = Math.min(90, clamp((Number(v.stress) || 30) + 3));
   recordJournal(S, `Month ${S.month}, ${S.year}: you were inside for ${j.charge}, so no pay came in.`, 'life');
   if (j.monthsLeft <= 0) {
     const served = j.months;
