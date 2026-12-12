@@ -505,6 +505,12 @@ console.log('plot spec refused render ok');
   assert.ok(elevatorDownFactor({floors:18,elevators:[{},{},{},{}]})>elevatorDownFactor({floors:2,elevators:[{}]}));
   assert.ok(elevatorDownFactor({floors:18,elevators:[{}]})<elevatorDownFactor({floors:2,elevators:[{}]}),'tall and only lift: full loss');
   assert.ok(elevatorGoneFactor({floors:18},0)<elevatorGoneFactor({floors:2},0)&&elevatorGoneFactor({floors:18},2)>elevatorGoneFactor({floors:18},0));
+  // gone is strictly worse than down, every floor count and lift count, same scale
+  for(let floors=1;floors<=18;floors++)for(let total=1;total<=4;total++){
+    const down=elevatorDownFactor({floors,elevators:Array(total).fill({})});
+    const gone=elevatorGoneFactor({floors},total-1);
+    assert.ok(gone<down,`gone worse than down: ${floors} floors, ${total} lifts, gone ${gone} down ${down}`);
+  }
   // scrapping a broken last lift: temporary loss restored, permanent loss on rent and value
   const prop2=ctx.S.housing.properties.find(x=>x.elevators?.length);
   if(prop2){const ex=prop2.elevators[0];ex.state='working';ex.rentFactorApplied=false;prop2.specRentMult=1;
@@ -515,6 +521,6 @@ console.log('plot spec refused render ok');
     for(let i=0;i<3&&prop2.elevators.includes(ex);i++)tick2(ctx.S);
     assert.ok(!prop2.elevators.includes(ex),'scrapped lift gone');
     assert.ok(prop2.nativeValue<val0,'losing the lift cuts the value: '+val0+' -> '+prop2.nativeValue);
-    assert.ok(prop2.specRentMult<1&&prop2.specRentMult>rentDown,'permanent loss smaller than the breakdown loss it replaced');}
+    assert.ok(prop2.specRentMult<rentDown,'permanent loss worse than the breakdown loss it replaced');}
   console.log('plot spec elevators ok');
 }

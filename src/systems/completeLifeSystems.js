@@ -928,16 +928,17 @@ function elevatorRentFactor(S,prop,factor){
 /* What one lift down costs the rent: the full 8% only where the lift is the way up
    (seven floors or more) and it is the only one. A villa's home lift or one of four
    tower lifts is a smaller loss, in proportion. Modelled. */
+const elevatorWeight=prop=>{const floors=prop.floors||prop.spec?.floors||2;
+  return floors>=7?1:floors>=5?0.8:floors>=3?0.55:0.3;};
 export function elevatorDownFactor(prop){
-  const total=Math.max(1,(prop.elevators||[]).length),floors=prop.floors||prop.spec?.floors||2;
-  const weight=floors>=7?1:floors>=5?0.8:floors>=3?0.55:0.3;
-  return 1-0.08*weight/total;
+  const total=Math.max(1,(prop.elevators||[]).length);
+  return 1-0.08*elevatorWeight(prop)/total;
 }
-/* What losing the last lift for good costs rent and value; one of several, much less. */
+/* Losing a lift for good is on the same scale as one down, and strictly worse:
+   half as much again, because broken can be repaired and gone cannot. */
 export function elevatorGoneFactor(prop,remaining){
-  if(remaining>0)return 0.995;
-  const floors=prop.floors||prop.spec?.floors||2;
-  return floors>=5?0.94:floors>=3?0.97:0.99;
+  const total=Math.max(1,(remaining||0)+1);
+  return 1-0.12*elevatorWeight(prop)/total;
 }
 const appliedFactor=e=>typeof e.rentFactorApplied==='number'?e.rentFactorApplied:e.rentFactorApplied?0.92:null;
 export function forceElevatorBreakdown(S,propId,elevatorId){
