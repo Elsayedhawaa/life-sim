@@ -249,3 +249,14 @@ school-waiting-list.test.js
 fixed-cards-batch4-age-gates.test.js
 modelled-fee-labels.test.js
 plot-spec-types.test.js
+engagement-consent-collapse.test.js
+teacher-record-school-review.test.js
+happiness-hardship-floor.test.js
+happiness-full-life.test.js
+fixed-cards-batch6-acute-gates.test.js
+playtest-boss-succession.test.js
+playtest-ordinary-university.test.js
+batch9-building-parents-shops-skip.test.js
+batch10-simple-english.test.js
+batch10-logical-choices.test.js
+batch10-exact-flows.test.js
