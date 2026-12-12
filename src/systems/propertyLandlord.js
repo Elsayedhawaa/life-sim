@@ -2623,11 +2623,114 @@ function addShopUnits(S, prop, shopCount) {
   }
   for (const u of prop.units) { normalizeLandlordState(S, u); writeStoredRent(S, u); }
 }
+
+/* Flats in one building differ by where they sit, fixed by the building:
+   position on the floor decides size (a corner flat has windows on two
+   sides), floor decides value (top with a lift, worst at the top of a
+   walk-up), and rent follows the flat's own value through the same rent
+   path as every home. No randomness: floor and position are the inputs. */
+function flatAreaFactor(flatsPerFloor, onFloor) {
+  if (!flatsPerFloor || flatsPerFloor <= 1) return 1;
+  const end = onFloor === 1 || onFloor === flatsPerFloor;
+  if (flatsPerFloor === 2) return 1.04;
+  if (flatsPerFloor === 3) return end ? 1.06 : 0.96;
+  return end ? 1.08 : 0.95;
+}
+function flatFloorFactor(floor, firstFloor, topFloor, hasLift) {
+  if (topFloor <= firstFloor) return 1;
+  if (floor <= firstFloor) return hasLift ? 0.94 : 0.96;
+  if (floor >= topFloor) return hasLift ? 1.08 : 0.90;
+  return 1;
+}
+function buildingHasLift(prop) {
+  return (Array.isArray(prop.elevators) && prop.elevators.length > 0)
+    || Math.round(Number(prop.spec?.liftCount) || 0) > 0;
+}
+/* Exact integer split by weight (largest remainder, ties by order), so a
+   normalised total is the same figure to the digit before and after. */
+function allocateExact(total, weights) {
+  const t = Math.round(Number(total) || 0);
+  const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  const raw = weights.map(w => t * w / sum);
+  const out = raw.map(x => Math.floor(x));
+  let left = t - out.reduce((a, b) => a + b, 0);
+  const order = raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let k = 0; left > 0 && order.length; k += 1) { out[order[k % order.length][1]] += 1; left -= 1; }
+  return out;
+}
+function flatLayout(prop, households, flatsPerFloor, firstFloor) {
+  const hasLift = buildingHasLift(prop);
+  const floorsOfFlats = flatsPerFloor ? Math.ceil(households / flatsPerFloor) : 1;
+  const topFloor = flatsPerFloor ? firstFloor + floorsOfFlats - 1 : firstFloor;
+  return Array.from({ length: households }, (_, i) => {
+    const floor = flatsPerFloor ? firstFloor + Math.floor(i / flatsPerFloor) : 1;
+    const onFloor = flatsPerFloor ? (i % flatsPerFloor) + 1 : i + 1;
+    const areaFactor = flatAreaFactor(flatsPerFloor, onFloor);
+    const floorFactor = flatsPerFloor ? flatFloorFactor(floor, firstFloor, topFloor, hasLift) : 1;
+    return { floor, onFloor, areaFactor, floorFactor, flatsPerFloor: flatsPerFloor || 0,
+      firstFloor, topFloor, valueWeight: areaFactor * floorFactor };
+  });
+}
+/* One phrase per flat, built from the same floor and position that set the
+   price, so the words and the money cannot disagree. */
+export function flatPhrase(unit, building) {
+  const flats = (building?.units || []).filter(u => u.kind !== 'shop');
+  const firstFloor = Number(unit.firstFloor) || Math.min(...flats.map(u => Number(u.floor) || 1), Number(unit.floor) || 1);
+  const topFloor = Number(unit.topFloor) || Math.max(...flats.map(u => Number(u.floor) || 1), Number(unit.floor) || 1);
+  const perFloor = Number(unit.flatsPerFloor)
+    || flats.filter(u => Number(u.floor) === Number(unit.floor)).length || 1;
+  const floor = Number(unit.floor) || 1;
+  const onFloor = Number(unit.unitNo) || 1;
+  const floorWord = floor >= topFloor && topFloor > firstFloor ? 'Top floor'
+    : floor <= firstFloor ? (floor <= 1 ? 'Ground floor' : `Floor ${floor}`) : 'Middle floor';
+  const end = onFloor === 1 || onFloor === perFloor;
+  const positionWord = perFloor <= 1 ? ''
+    : !end ? 'middle flat'
+    : floor <= firstFloor ? 'street side' : 'corner';
+  return [floorWord, positionWord, `${Math.round(Number(unit.areaM2) || 0)} m²`].filter(Boolean).join(', ');
+}
+/* An existing building of identical flats is re-split once, only while
+   every flat is still owned and vacant. A sold flat (fewer flats than the
+   building was split into) or a let / lived-in / listed flat keeps the
+   split it has: moving a tenant's rent under them is worse. Totals do
+   not move either way; shop units are not touched. */
+function resplitExistingFlats(S, prop) {
+  if (prop.flatVariation === 1) return false;
+  const flats = prop.units.filter(u => u.kind !== 'shop');
+  if (flats.length < 2) return false;
+  const expected = (() => { try { return prop.spec?.typeId ? specHouseholds(prop.spec) : flats.length; } catch (_) { return flats.length; } })();
+  if (flats.length < expected) return false; /* a flat was sold */
+  if (flats.some(u => u.rentedOut || u.ownerOccupied || u.salePending || u.landlord?.tenant)) return false;
+  const perFloor = Math.round(Number(prop.spec?.flatsPerFloor) || 0)
+    || Math.max(...flats.map(u => flats.filter(x => x.floor === u.floor).length));
+  if (!perFloor || perFloor < 1) return false;
+  const firstFloor = Math.min(...flats.map(u => Number(u.floor) || 1));
+  const layout = flatLayout(prop, flats.length, perFloor, firstFloor);
+  const byKey = new Map(layout.map(l => [`${l.floor}:${l.onFloor}`, l]));
+  const rows = flats.map(u => byKey.get(`${Number(u.floor) || 1}:${Number(u.unitNo) || 1}`));
+  if (rows.some(r => !r)) return false;
+  const totalArea = flats.reduce((a, u) => a + (Number(u.areaM2) || 0), 0);
+  const areas = allocateExact(totalArea, rows.map(r => r.areaFactor));
+  const weights = rows.map(r => r.valueWeight);
+  const natives = allocateExact(flats.reduce((a, u) => a + (Number(u.nativeValue) || 0), 0), weights);
+  const players = allocateExact(flats.reduce((a, u) => a + (Number(u.valueInPlayerMoney) || 0), 0), weights);
+  const improvements = allocateExact(flats.reduce((a, u) => a + (Number(u.improvementNative) || 0), 0), weights);
+  flats.forEach((u, i) => {
+    u.areaM2 = areas[i]; u.indoorM2 = areas[i];
+    u.nativeValue = natives[i]; u.valueInPlayerMoney = players[i]; u.improvementNative = improvements[i];
+    u.areaFactor = rows[i].areaFactor; u.floorFactor = rows[i].floorFactor;
+    u.flatsPerFloor = perFloor; u.firstFloor = rows[i].firstFloor; u.topFloor = rows[i].topFloor;
+    writeStoredRent(S, u);
+  });
+  prop.flatVariation = 1;
+  return true;
+}
 export function ensureBuildingUnits(S, prop) {
   if (!prop || typeof prop !== 'object') return null;
   const shopCount = Math.max(0, Math.round(Number(prop.spec?.shops ?? prop.shops) || 0) - Math.round(Number(prop.shopsSold) || 0)); /* sold shops never come back */
   if (Array.isArray(prop.units) && prop.units.length) {
     if (shopCount > 0 && !prop.units.some(u => u.kind === 'shop')) addShopUnits(S, prop, shopCount);
+    resplitExistingFlats(S, prop);
     syncBuildingTotals(S, prop); return prop.units;
   }
   const households = buildingHouseholds(prop);
@@ -2645,13 +2748,12 @@ export function ensureBuildingUnits(S, prop) {
   /* Value split by size, shops worth more per metre: the total is the same
      before and after, so migration never creates or loses money. */
   const shopArea = Math.max(15, Math.round((Number(spec.shopFrontage) || 5) * (Number(spec.shopDepth) || 9)));
-  const weights = [...Array(households).fill(unitArea), ...Array(shopCount).fill(shopArea * 1.6)];
-  const splitWeighted = (total) => {
-    const sum = weights.reduce((a, b) => a + b, 0) || 1;
-    const out = weights.map(w => Math.round((Number(total) || 0) * w / sum));
-    out[out.length - 1] += Math.round(Number(total) || 0) - out.reduce((a, b) => a + b, 0);
-    return out;
-  };
+  const layout = flatLayout(prop, households, flatsPerFloor, firstResidentialFloor);
+  /* Areas normalised to the same total built area as the identical split;
+     value weights are area factor x floor factor, normalised by the split. */
+  const flatAreas = allocateExact(unitArea * households, layout.map(l => l.areaFactor));
+  const weights = [...layout.map(l => unitArea * l.valueWeight), ...Array(shopCount).fill(shopArea * 1.6)];
+  const splitWeighted = (total) => allocateExact(total, weights);
   const nativeShares = splitWeighted(prop.nativeValue);
   const playerShares = splitWeighted(prop.valueInPlayerMoney);
   const improvementShares = splitWeighted(prop.improvementNative || 0);
@@ -2660,15 +2762,16 @@ export function ensureBuildingUnits(S, prop) {
   const livedHere = S?.housing?.currentHomeId === prop.id;
   const units = [];
   for (let i = 0; i < households; i += 1) {
-    const floor = flatsPerFloor ? firstResidentialFloor + Math.floor(i / flatsPerFloor) : 1;
-    const onFloor = flatsPerFloor ? (i % flatsPerFloor) + 1 : i + 1;
+    const { floor, onFloor } = layout[i];
     const label = flatsPerFloor ? `Flat ${floor}${'ABCD'[onFloor - 1] || onFloor}`
       : type?.id === 'twin_house' ? `Half ${i + 1}` : `House ${i + 1}`;
     units.push({
       id: `${prop.id}_u${i + 1}`, buildingId: prop.id, isUnit: true,
       name: `${label}, ${prop.name}`, unitLabel: label, floor, unitNo: onFloor,
       shape: 'apartment', country: prop.country, city: prop.city,
-      areaM2: unitArea, indoorM2: unitArea, rooms: bedrooms + 2, bedrooms, bathrooms,
+      areaM2: flatAreas[i], indoorM2: flatAreas[i], rooms: bedrooms + 2, bedrooms, bathrooms,
+      areaFactor: layout[i].areaFactor, floorFactor: layout[i].floorFactor,
+      flatsPerFloor: layout[i].flatsPerFloor, firstFloor: layout[i].firstFloor, topFloor: layout[i].topFloor,
       finishing: prop.finishing, furnishedRooms: {}, upgrades: [],
       nativeValue: nativeShares[i], valueInPlayerMoney: playerShares[i],
       improvementNative: improvementShares[i], valueYear: prop.valueYear || S.year,
@@ -2717,7 +2820,7 @@ export function ensureBuildingUnits(S, prop) {
       nativeInstallmentRemaining: 0, installmentRemaining: 0, nativeMonthlyInstallment: 0, monthsLeft: 0
     });
   }
-  prop.units = units;
+  prop.units = units; prop.flatVariation = 1;
   prop.landlord = null; normalizeLandlordState(S, prop);
   prop.tenantMode = null;
   for (const u of units) { normalizeLandlordState(S, u); writeStoredRent(S, u); }
