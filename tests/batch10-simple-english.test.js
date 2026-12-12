@@ -7,7 +7,7 @@ const views = read('src/ui/views.js');
 const land = read('src/systems/landSpec.js');
 
 /* Building specs: plain labels, plain row titles, help line for each row. */
-for (const plain of ['Villa on its own', 'Tower of flats', 'Shops and flats building',
+for (const plain of ['Standalone villa', 'Tower of flats', 'Shops and flats building',
   'Cheap contractor', 'Best contractor', 'Gate with a motor', 'helper room with bathroom',
   'stone-chip stairs', 'metal shutter door', 'name board', 'Empty kitchen, fit it later']) {
   assert.ok(land.includes(plain), 'plain building label missing: ' + plain);
