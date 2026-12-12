@@ -325,6 +325,7 @@ import {
   setEstateWillPlan,
   renovateProperty,
   sellOwnedProperty,
+  demolishOwnedProperty,
   togglePropertyTenantMode,
   setWeeklyTimeFocus,
   applyConsularTouristVisa,
@@ -1328,6 +1329,10 @@ if (typeof document !== 'undefined') {
 
     if (action === 'sell-prop') {
       handleActionResult(sellOwnedProperty(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'demolish-prop') {
+      handleActionResult(demolishOwnedProperty(S, btn.dataset.id, { settleTenants: true, payLoan: true }));
       return;
     }
     if (action === 'unit-rent') { handleActionResult(rentOutUnit(S, btn.dataset.id, 'long_term')); return; }
@@ -2595,7 +2600,7 @@ if (typeof document !== 'undefined') {
         if (f === 'liftRoom') delete cur.liftRoomAsked;
         const patch = f.startsWith('design_') ? { design: { ...(cur.design||{}), [f.slice(7)]: v } } : f === 'amenity' ? { amenities: cur.amenities?.includes(v) ? cur.amenities.filter(x=>x!==v) : [...(cur.amenities||[]), v] }
           : f.startsWith('svc_') ? { services: { ...(cur.services||{}), [f.slice(4)]: ['satellite','insulation','chute','solar','led','threePhase'].includes(f.slice(4)) ? v==='1' : v } }
-          : { [f]: ['pool','lobby','doorman','letterboxes','armouredDoor','pitchedRoof','gateMotor','gatePedestrian'].includes(f) ? v==='1' : ['floors', 'coverage', 'bedrooms', 'bathrooms', 'units', 'flatsPerFloor', 'liftCount', 'liftCapacity', 'liftSpeed', 'toiletsPerFloor','shops','shopFrontage','shopDepth','boundaryHeight','ceiling','lobbySize'].includes(f) ? Number(v) : v };
+          : { [f]: ['pool','lobby','doorman','letterboxes','armouredDoor','pitchedRoof','gateMotor','gatePedestrian','stepFreeEntrance','penthouse'].includes(f) ? v==='1' : ['floors', 'coverage', 'bedrooms', 'bathrooms', 'units', 'flatsPerFloor', 'liftCount', 'liftCapacity', 'liftSpeed', 'toiletsPerFloor','shops','shopFrontage','shopDepth','boundaryHeight','ceiling','lobbySize'].includes(f) ? Number(v) : v };
         const _land=S.housing.lands.find(l=>l.id===uiState.landSpec.lid); uiState.landSpec.spec = normaliseSpec({ ...cur, fresh: !_land?.buildProject, ...patch }, { year: S.year, plotM2: _land?.areaM2, dimensions: _land?.dimensions });
       }
       renderApp();
@@ -2605,10 +2610,10 @@ if (typeof document !== 'undefined') {
     if (action === 'elevator-route') { handleActionResult(resolveElevator(S, btn.dataset.pid, btn.dataset.eid, btn.dataset.route)); return; }
     if (action === 'plot-history') { const r=btn.dataset.route; const spec=uiState.landSpec?.lid===btn.dataset.lid?uiState.landSpec.spec:{...defaultSpec(),catalogueYear:S.year,fresh:true}; handleActionResult(r.startsWith('permit_')?applyBuildingPermit(S,btn.dataset.lid,spec,r==='permit_facilitate'?'facilitate':r==='permit_without'?'build_without':'apply'):resolvePlotHistory(S,btn.dataset.lid,r)); return; }
     if (action === 'land-spec-cancel') { uiState.landSpec = null; renderApp(); return; }
-    if (action === 'land-spec-confirm') {
+    if (action === 'land-spec-confirm' || action === 'land-spec-confirm-loan') {
       const ls = uiState.landSpec; if (!ls) return;
       const land = S.housing.lands.find(l => l.id === ls.lid);
-      const res = land && land.buildProject ? respecLandBuild(S, ls.lid, ls.spec) : startCustomConstructionOnLand(S, ls.lid, ls.spec);
+      const res = land && land.buildProject ? respecLandBuild(S, ls.lid, ls.spec) : startCustomConstructionOnLand(S, ls.lid, ls.spec, action === 'land-spec-confirm-loan' ? { loanYears: 15 } : {});
       if (res && res.ok) uiState.landSpec = null;
       handleActionResult(res);
       return;

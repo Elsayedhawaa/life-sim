@@ -264,3 +264,7 @@ batch11-event-card-choices.test.js
 batch11-shop-tenant-negotiation.test.js
 batch11-playtest.test.js
 batch11-gate-reds.test.js
+batch12-wealth-playtest.test.js
+batch12-building-exact.test.js
+batch12-simple-english.test.js
+batch12-logical-choices.test.js

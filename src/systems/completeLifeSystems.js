@@ -97,10 +97,10 @@ import { tickCommute } from './commute.js';
 import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
-import { settleDepositOnSale, homeSaleQuote, effectiveMonthlyRentNative, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale } from './propertyLandlord.js';
+import { settleDepositOnSale, handDepositToNewOwner, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale } from './propertyLandlord.js';
 import { FURNISHABLE_KEYS } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval } from './economyEngine.js';
 import { effectiveResaleLocal, isConsumableItem } from './shopWearOut.js';
 import { startPregnancy } from './marriageFamilyEngine.js';
 import { adjustCreditScore } from './creditScoreScale.js';
@@ -876,10 +876,10 @@ export function resolvePlotHistory(S,landId,route){
     if(hist.oldBuilding.demolished)return{ok:false,msg:'The old building is already down.'};
     if(hist.tenant&&!hist.tenant.resolved)return{ok:false,msg:'The old-law tenant is still in the building. Settle the tenant first.'};
     const d=plotHistoryQuote(S,land,null).demolition;
-    if(!charge(d.netPlayer,`Demolition at ${land.name}, net of money from selling parts`))return{ok:false,msg:'Not enough cash for demolition.'};
+    if(!charge(d.netPlayer,`Pulling down the old building at ${land.name}, after money from selling parts`))return{ok:false,msg:'Not enough cash to pull the old building down.'};
     hist.oldBuilding.demolished=true;land.clearingMonths=d.months;
-    recordJournal(S,`Old building demolished at ${land.name}: ${formatMoney(d.costPlayer,S.country)} less ${formatMoney(d.salvagePlayer,S.country)} money from selling parts, ${d.months} month${d.months===1?'':'s'} clearing.`,'housing');
-    return{ok:true,msg:`Demolition done, net ${formatMoney(d.netPlayer,S.country)} after money from selling parts.`};
+    recordJournal(S,`Old building pulled down at ${land.name}: ${formatMoney(d.costPlayer,S.country)} less ${formatMoney(d.salvagePlayer,S.country)} money from selling parts, ${d.months} month${d.months===1?'':'s'} clearing.`,'housing');
+    return{ok:true,msg:`Old building pulled down, ${formatMoney(d.netPlayer,S.country)} to pay after money from selling parts.`};
   }
   const t=hist.tenant;
   if(!t||t.resolved)return{ok:false,msg:'No old-law tenant to settle.'};
@@ -902,10 +902,10 @@ export function applyBuildingPermit(S,landId,spec,route='apply'){
   if(route==='build_without'){land.permit={state:'without',fineRisk:FINE_MODEL.unpermittedBuildRisk};recordJournal(S,`Building without a permit at ${land.name}: a municipal fine can follow (modelled).`,'housing');return{ok:true,msg:'Building without a permit. A fine can follow.'};}
   const fee=pq.fee+(route==='facilitate'?pq.facilitationFee:0);
   if(S.money.cash<fee)return{ok:false,msg:'Not enough cash for the permit fee.'};
-  walletMove(S,-fee,`Building permit fee at ${land.name}${route==='facilitate'?' with facilitation':''}`,'housing');
+  walletMove(S,-fee,`Building permit fee at ${land.name}${route==='facilitate'?' with extra pay to speed it up':''}`,'housing');
   land.permit={state:'pending',monthsLeft:route==='facilitate'?pq.facilitationMonths:pq.months,fee,facilitated:route==='facilitate'};
   recordJournal(S,`Building permit applied for at ${land.name}: fee ${formatMoney(fee,S.country)}, ${land.permit.monthsLeft} months (modelled).`,'housing');
-  return{ok:true,msg:`Permit pending, ${land.permit.monthsLeft} months.`};
+  return{ok:true,msg:`Waiting for the permit answer, ${land.permit.monthsLeft} months.`};
 }
 
 /* Elevators after handover: age, maintenance in the service charge, breakdowns, routes.
@@ -1045,11 +1045,12 @@ function tickElevatorsMonthly(S,prop){
   }
 }
 export function buildStagesFor(total, months){const pays=stagePayments(total),mos=stageMonths(months);return pays.map((st,i)=>({...st,months:mos[i],monthsLeft:mos[i],paid:i===0,state:i===0?'active':'pending'}));}
-function payBuildStage(S,land,bp,stage){if(stage.paid)return{ok:false,msg:'Stage already paid.'};if(S.money.cash<stage.amount&&S.money.savings>0){const pull=Math.min(S.money.savings,stage.amount-S.money.cash);moveBalance(S,'savings',-pull,'Savings transfer for construction stage','bank');walletMove(S,pull,'Savings transfer for construction stage','bank');}if(S.money.cash<stage.amount)return{ok:false,msg:'Not enough cash for the '+stage.label+' stage.'};walletMove(S,-stage.amount,`Build stage: ${stage.label} at ${land.name}`,'housing');stage.paid=true;bp.remainingDrawPlayer=Math.max(0,(bp.remainingDrawPlayer||0)-stage.amount);recordJournal(S,`Build stage ${stage.label} paid at ${land.name}: ${formatMoney(stage.amount,S.country)}.`,'housing');return{ok:true};}
+function payBuildStage(S,land,bp,stage){if(stage.paid)return{ok:false,msg:'Stage already paid.'};
+if(bp.loan){stage.paid=true;bp.remainingDrawPlayer=Math.max(0,(bp.remainingDrawPlayer||0)-stage.amount);recordJournal(S,`Bank paid build stage ${stage.label} at ${land.name}: ${formatMoney(stage.amount,S.country)} from the construction loan.`,'housing');return{ok:true};}if(S.money.cash<stage.amount&&S.money.savings>0){const pull=Math.min(S.money.savings,stage.amount-S.money.cash);moveBalance(S,'savings',-pull,'Savings transfer for construction stage','bank');walletMove(S,pull,'Savings transfer for construction stage','bank');}if(S.money.cash<stage.amount)return{ok:false,msg:'Not enough cash for the '+stage.label+' stage.'};walletMove(S,-stage.amount,`Build stage: ${stage.label} at ${land.name}`,'housing');stage.paid=true;bp.remainingDrawPlayer=Math.max(0,(bp.remainingDrawPlayer||0)-stage.amount);recordJournal(S,`Build stage ${stage.label} paid at ${land.name}: ${formatMoney(stage.amount,S.country)}.`,'housing');return{ok:true};}
 function rollBuildFailure(S,land,bp,stage){const risk=CONTRACTOR_RISK[bp.spec?.contractorId]||CONTRACTOR_RISK.standard;let kind=null;if(rand(S)<risk.stop)kind='stopped';else if(stage.id==='structure'&&rand(S)<risk.badStructure)kind='bad_structure';else if(rand(S)<risk.late)kind='late';if(!kind)return null;bp.failure={kind,stageId:stage.id,advance:stage.amount,lateMonths:kind==='late'?1+Math.floor(rand(S)*3):0};recordJournal(S,`Build failure at ${land.name}: ${BUILD_FAILURES[kind].label} during ${stage.label}.`,'housing');return bp.failure;}
 export function forceBuildFailure(S,landId,kind){const land=S.housing.lands.find(l=>l.id===landId),bp=land?.buildProject;if(!bp||!BUILD_FAILURES[kind])return{ok:false};const stage=bp.stages[bp.stageIndex];bp.failure={kind,stageId:stage.id,advance:stage.amount,lateMonths:kind==='late'?2:0};recordJournal(S,`Build failure at ${land.name}: ${BUILD_FAILURES[kind].label} during ${stage.label}.`,'housing');return{ok:true};}
 export function resolveBuildFailure(S,landId,route){ensureExtendedState(S);const land=S.housing.lands.find(l=>l.id===landId),bp=land?.buildProject,f=bp?.failure;if(!f)return{ok:false,msg:'No build failure to resolve.'};if(!BUILD_FAILURES[f.kind].routes.includes(route))return{ok:false,msg:'That route does not resolve this failure.'};const stage=bp.stages[bp.stageIndex];const charge=(amount,label)=>{if(S.money.cash<amount)return false;walletMove(S,-amount,label,'housing');return true;};
- if(route==='replace'){const amt=bp.stages[0].amount;if(!charge(amt,`Replacement contractor mobilisation at ${land.name}`))return{ok:false,msg:'Not enough cash.'};bp.monthsLeft+=stage.months;stage.monthsLeft=stage.months;}
+ if(route==='replace'){const amt=bp.stages[0].amount;if(!charge(amt,`New builder starting work at ${land.name}`))return{ok:false,msg:'Not enough cash.'};bp.monthsLeft+=stage.months;stage.monthsLeft=stage.months;}
  else if(route==='top_up'){const amt=Math.round(f.advance*0.25);if(!charge(amt,`Contractor top-up at ${land.name}`))return{ok:false,msg:'Not enough cash.'};if(rand(S)<0.25){recordJournal(S,`The contractor took the top-up at ${land.name} and stopped again.`,'housing');return{ok:true,msg:'He took the money and stopped again.'};}}
  else if(route==='wait'){bp.monthsLeft+=1;stage.monthsLeft+=1;}
  else if(route==='court'){const fee=Math.round(f.advance*0.04);if(!charge(fee,`Lawyer fee: contractor case at ${land.name}`))return{ok:false,msg:'Not enough cash for the lawyer.'};bp.court={monthsLeft:3+Math.floor(rand(S)*4),advance:f.advance,fee,tier:bp.spec?.contractorId||'standard'};recordJournal(S,`Court case opened over the contractor at ${land.name}: lawyer fee ${formatMoney(fee,S.country)}, ${bp.court.monthsLeft} months (modelled).`,'housing');}
@@ -1059,7 +1060,7 @@ export function resolveBuildFailure(S,landId,route){ensureExtendedState(S);const
  else if(route==='redo'){if(!charge(stage.amount,`Redo structure stage at ${land.name}`))return{ok:false,msg:'Not enough cash.'};bp.monthsLeft+=stage.months;stage.monthsLeft=stage.months;}
  else if(route==='accept_defect'){bp.defectAccepted=true;bp.qualityMult=(bp.qualityMult||1)*0.92;}
  bp.failure=null;recordJournal(S,`Build route taken at ${land.name}: ${route}.`,'housing');return{ok:true};}
-export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
+export function startCustomConstructionOnLand(S, ownedLandId, spec = null, opts = {}) {
   ensureExtendedState(S);
   const land = S.housing.lands.find(l => l.id === ownedLandId);
   if (!land) return { ok: false, msg: 'Land plot not found.' };
@@ -1073,20 +1074,36 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null) {
   if (hist && hist.tenant && hist.tenant.resolved === 'court_pending') return { ok: false, msg: 'The tenant forcing out is still in court.' };
   if (hist && !hist.oldBuilding.demolished) return { ok: false, msg: 'The old building still stands. Demolish it first.' };
   if ((land.clearingMonths || 0) > 0) return { ok: false, msg: `The plot is still being cleared, ${land.clearingMonths} month${land.clearingMonths === 1 ? '' : 's'} left.` };
-  if (land.permit && land.permit.state === 'pending') return { ok: false, msg: `The building permit is pending, ${land.permit.monthsLeft} months left.` };
+  if (land.permit && land.permit.state === 'pending') return { ok: false, msg: `You are still waiting for the building permit answer, ${land.permit.monthsLeft} months left.` };
   if (land.permit && land.permit.state === 'refused') return { ok: false, msg: 'The building permit was refused: ' + land.permit.reason };
-  if (hist && !(land.permit && ['granted','without'].includes(land.permit.state))) return { ok: false, msg: 'Apply for the building permit first, or build without one.' };
+  if ((hist || land.redevelopment) && !(land.permit && ['granted','without'].includes(land.permit.state))) return { ok: false, msg: 'Apply for the building permit first, or build without one.' };
   if (S.money.cash < q.upfront) return { ok: false, msg: `Need ${formatMoney(q.upfront, S.country)} (35% to the contractor) to break ground.` };
+  /* Construction loan: you pay the first 35% in cash, the bank pays the
+     rest stage by stage and holds the title until you repay it with
+     interest in monthly instalments after the building is finished.
+     Approval reads income and credit, same as a mortgage. */
+  let loan = null;
+  if (opts.loanYears) {
+    const years = Math.min(30, Math.max(1, Math.round(Number(opts.loanYears) || 15)));
+    const amountLocal = Math.max(0, q.total - q.upfront);
+    const rate = eraLoanRates(land.country, S.year).mortgageRate;
+    const monthlyLocal = loanMonthlyPayment(amountLocal, rate, years);
+    const approval = bankLoanApproval(S, { monthlyLocal, amountLocal });
+    if (!approval.ok) return { ok: false, msg: approval.msg, approval };
+    loan = { kind: 'construction', lender: 'Bank', annualRate: rate, years, months: years * 12,
+      amountLocal, monthlyLocal, titleHeld: true, approvedYear: S.year, approvedMonth: S.month,
+      incomeAtApprovalLocal: approval.incomeLocal, creditAtApproval: approval.creditScore };
+  }
   { const paid = purchase(S, q.upfront, `Broke ground on ${q.type.label} at ${land.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   land.buildProject = {
     typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec,
     builtArea: q.builtArea, monthsLeft: q.months, totalMonths: q.months, monthlyDrawPlayer: q.monthly,
     totalCostPlayer: q.total, remainingDrawPlayer: q.total - q.upfront,
-    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 8, unpermitted: land.permit?.state==='without', fineBasePlayer: q.total, stages: buildStagesFor(q.total,q.months), stageIndex: 0, failure: null, court: null, defectAccepted: false, qualityMult: 1
+    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 8, unpermitted: land.permit?.state==='without', fineBasePlayer: q.total, stages: buildStagesFor(q.total,q.months), stageIndex: 0, failure: null, court: null, defectAccepted: false, qualityMult: 1, loan
   };
   recordJournal(S, `Build stage Mobilisation paid at ${land.name}: ${formatMoney(q.upfront, S.country)}.`,'housing');
-  recordJournal(S, `Tower cranes and excavation started on ${land.name}: building a ${q.builtArea} m² ${q.type.label} (${q.months} months).`, 'milestone');
-  return { ok: true, msg: `Construction started (${q.months} months)!`, quote: q };
+  recordJournal(S, `Tower cranes and excavation started on ${land.name}: building a ${q.builtArea} m² ${q.type.label} (${q.months} months).${loan ? ` Bank construction loan ${formatMoney(loan.amountLocal, S.country)} at ${(loan.annualRate * 100).toFixed(1)}%/yr: the bank pays each stage, you repay ${formatMoney(loan.monthlyLocal, S.country)} a month for ${loan.years} years after it is finished, and the bank holds the title until the last payment.` : ''}`, 'milestone');
+  return { ok: true, msg: `Construction started (${q.months} months)!${loan ? ` Bank loan approved: ${formatMoney(loan.monthlyLocal, S.country)} a month for ${loan.years} years after it is finished.` : ''}`, quote: q, loan };
 }
 /* A build already under way takes its spec here: what is paid stays paid, the rest is re-priced. */
 export function respecLandBuild(S, ownedLandId, spec) {
@@ -1128,6 +1145,12 @@ export function drivingLicenceFee(S) {
   return { fee: Math.round(eraLocalCost(rule.costs.B, S.country, S.year)), renewal };
 }
 
+/* Batch12: the minimum licence age has one owner, so the screen locks
+   the button with the same figure the engine refuses with. */
+export function drivingLicenceAgeMin(S) {
+  return (CAR_LICENCE_RULES[S.country] || {}).ageMin?.B ?? 18;
+}
+
 export function obtainOrRenewDrivingLicence(S) {
   ensureExtendedState(S);
   /* v325 — the catalogue's per-country CAR_LICENCE_RULES (fee, pass rate,
@@ -1136,7 +1159,7 @@ export function obtainOrRenewDrivingLicence(S) {
      for the whole world. Countries without a row fall back to a disclosed
      GAME DESIGN default (300 local-2026 fee, 60% pass, age 18). */
   const rule = CAR_LICENCE_RULES[S.country] || { costs: { B: 300 }, passBase: 0.6, ageMin: { B: 18 }, gameDefault: true };
-  const ageMin = rule.ageMin?.B ?? 18;
+  const ageMin = drivingLicenceAgeMin(S);
   if (S.player.age < ageMin) return { ok: false, msg: `Minimum driving licence age in ${countryNameInSentence(S.country)} is ${ageMin}.` };
   /* A LICENCE THAT IS STILL VALID IS NOT RENEWED, AND NOT CHARGED FOR. The Cars screen used to offer a button on it that
      took the fee again and moved the expiry ten years out from today. */
@@ -1779,6 +1802,17 @@ export function surgeryEligibility(S,surg){
 
 export function fertilityCostLocal(S,ft){return Math.round(convertCurrency((ft.costEGP||0)/55.83,'usa',S.country,S.year));}
 
+/* Batch12: fertility treatment matches the era. The first IVF baby was
+   born in 1978 and ICSI arrived in 1992; clomiphene reached clinics in
+   1967. A 1970 clinic card offered all three. One table; screen and
+   engine read it. */
+export const FERTILITY_FIRST_YEAR = { clomid_course: 1967, ivf_cycle: 1978, icsi_cycle: 1992 };
+export function fertilityEraLock(S, id) {
+  const firstYear = FERTILITY_FIRST_YEAR[id === 'ivf' ? 'ivf_cycle' : id];
+  return firstYear && S.year < firstYear
+    ? `Not in ${S.year}: this treatment reaches clinics from ${firstYear}` : '';
+}
+
 export function undergoSurgeryOrFertility(S, kind, id) {
   ensureExtendedState(S);
   if (kind === 'surgery') {
@@ -1803,6 +1837,8 @@ export function undergoSurgeryOrFertility(S, kind, id) {
 
   if(kind!=='ivf')return {ok:false,msg:'Unknown medical treatment.'};
   if(S.player.age<18)return {ok:false,msg:'Chance of a baby treatment is available to adults.'};
+  const eraLock=fertilityEraLock(S,id);
+  if(eraLock)return {ok:false,msg:eraLock+'.'};
   if(S.marriage.pregnancy)return {ok:false,msg:'Already expecting. No further chance of a baby cycle is needed.'};
   const partner=(S.relations.spouseIds||[]).map(pid=>S.people[pid]).find(p=>p?.alive&&p.residenceCountry===S.country&&p.gender!==S.player.gender);
   if(!partner)return {ok:false,msg:'This chance of a baby route requires a living co-resident spouse of the opposite sex. Donor and surrogate routes are not covered.'};
@@ -3156,12 +3192,24 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
   const prop = S.housing.properties[idx];
   if(!complete){
     if(prop.salePending)return{ok:false,msg:'Sale already listed.'};
+    const coBlock=coOwnerBlocker(prop); if(coBlock)return{ok:false,msg:coBlock};
+    const hadUnits=!!stored?.units?.length;
     migrateBuildingUnits(S);
     const listedUnit=(prop.units||[]).find(u=>u.salePending);
     if(listedUnit)return{ok:false,msg:`${listedUnit.unitLabel} is already listed for sale on its own. Let that sale close first, then list the rest of the building.`};
-    const grossSale = printedQuote ? printedQuote.grossSale : homeSaleQuote(S, prop).grossSale;
+    /* An old save with no units yet was quoted as one empty home. Once it
+       opens into flats, the exact price is the units added together,
+       rented flats and shops about 10% less because their tenants stay. */
+    const grossSale = !hadUnits && prop.units?.length ? homeSaleQuote(S, prop).grossSale
+      : printedQuote ? printedQuote.grossSale : homeSaleQuote(S, prop).grossSale;
+    /* A shop being sold with the building is not also taking a tenant. */
+    for(const u of (prop.units||[])) if(u.landlord?.shopOffer) u.landlord.shopOffer=null;
     prop.salePending={listedAt:S.year*12+S.month,dueAt:S.year*12+S.month+3,grossSale};
-    return{ok:true,msg:'Listed for sale. Estimated completion:3months. Costs and loan payments continue until closing.'};
+    const tenants=(prop.units||[]).filter(u=>u.landlord?.tenant);
+    const tenantNote=tenants.length
+      ? ` ${tenants.length} tenant${tenants.length===1?'':'s'} stay${tenants.length===1?'s':''}: the new owner takes over ${tenants.length===1?'the contract and deposit':'their contracts and deposits'}, so rented flats and shops are priced about 10% less.`
+      : '';
+    return{ok:true,msg:`Listed for sale at ${formatMoney(grossSale,S.country)}. It should close in about 3 months. Rent and loan payments continue until closing.${tenantNote}`};
   }
 
   const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop);
@@ -3170,17 +3218,32 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
     return { ok: false, msg: `Remaining ${instalmentsWord(S.country)} payoff exceeds current market offer.` };
   }
 
-  /* v2.15 (coordinator merge fix): a sale ends the tenancy, so a held
-     deposit is settled before the property leaves the books — documented
-     damage kept, the rest back to the tenant. Before this fix the deposit
-     stayed in the player's cash after a plain sale. */
-  for (const u of (prop.units || [])) settleDepositOnSale(S, u, 'sold');
-  const dep = settleDepositOnSale(S, prop, 'sold');
-  const depNote = dep.tenantName
-    ? `, ${dep.tenantName}'s deposit settled (${formatMoney(dep.kept, S.country)} kept for damage, ${formatMoney(dep.returned, S.country)} returned)`
-    : '';
+  /* A building sale is its units sold together: a sitting tenant stays
+     and their deposit goes to the new owner, exactly as a single flat
+     sale. Only a tenancy that has already ended is settled here
+     (documented damage kept, the rest back). A single home sold plain
+     still ends its tenancy, as before. */
+  const stayingTenants=[]; let depositHanded=0;
+  for (const u of (prop.units || [])) {
+    if (u.landlord?.tenant) { stayingTenants.push(u.landlord.tenant.name); depositHanded += handDepositToNewOwner(S, u); }
+    else settleDepositOnSale(S, u, 'sold');
+  }
+  let depNote='';
+  if (prop.units?.length && prop.landlord?.tenant) {
+    stayingTenants.push(prop.landlord.tenant.name);
+    depositHanded += handDepositToNewOwner(S, prop);
+  } else {
+    const dep = settleDepositOnSale(S, prop, 'sold');
+    depNote = dep.tenantName
+      ? `, ${dep.tenantName}'s deposit settled (${formatMoney(dep.kept, S.country)} kept for damage, ${formatMoney(dep.returned, S.country)} returned)`
+      : '';
+  }
+  if (stayingTenants.length) {
+    depNote += `. ${stayingTenants.join(', ')} stay${stayingTenants.length===1?'s':''} there under the new owner${depositHanded>0?`, and ${formatMoney(depositHanded,S.country)} in deposits was handed to the new owner`:''}`;
+  }
 
   S.housing.properties.splice(idx, 1);
+  if ((prop.units||[]).some(u=>u.id===S.housing.currentHomeUnitId)) S.housing.currentHomeUnitId=null;
   if (S.housing.currentHomeId === prop.id) {
     const fallback = S.housing.properties.find(p => p.country === S.country);
     if (fallback) {
@@ -3204,6 +3267,131 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
     'milestone'
   );
   return { ok: true, msg: `Sold ${prop.name}! Netted ${formatMoney(netProceeds, S.country)}.` };
+}
+
+
+/* ============================================================================
+   REDEVELOPMENT: pull your own villa or building down and build again on
+   the same plot - a villa lived in for years becomes a tower covering
+   80-90% of the plot. The plot, the permit and the build are the same
+   records a bought plot uses: demolition is priced by country and year
+   (eraBuildCostPerM2 through demolitionQuoteFor, salvage sold against
+   it), clearing takes months, a permit is needed for the new building,
+   then startCustomConstructionOnLand builds it and the finished tower
+   arrives as flats and shops. Tenants and loans block it unless they
+   are settled first, at a price named before anything is pulled down.
+   Tenant settlement is modelled: deposit back (less documented damage)
+   plus up to six months of the rent left on the lease, so a tenant near
+   the end of a lease costs little and a fresh lease costs real money.
+   ========================================================================== */
+export function redevelopmentQuote(S, propId) {
+  ensureExtendedState(S); migrateBuildingUnits(S);
+  const prop = (S.housing.properties || []).find(p => p && p.id === propId) || null;
+  if (!prop) return { ok: false, blockers: ['That home is not yours.'], msg: 'That home is not yours.' };
+  const areas = propertyAreas(prop);
+  const plotM2 = Math.round(Number(areas.plotM2) || 0);
+  const blockers = [];
+  if (!plotM2) blockers.push('You own this flat, not the land under it, so you cannot pull the building down.');
+  if (prop.ruralCabin) blockers.push('This is a cabin, not a building plot.');
+  const coBlock = coOwnerBlocker(prop); if (coBlock) blockers.push(coBlock);
+  if (prop.salePending) blockers.push(`${prop.name} is listed for sale. Let that sale close, or call it off, before pulling it down.`);
+  const listedUnit = (prop.units || []).find(u => u.salePending);
+  if (listedUnit) blockers.push(`${listedUnit.unitLabel} is listed for sale on its own. Let that sale close first.`);
+  const biz = [...(S.career?.businesses || []), S.career?.business].filter(Boolean)
+    .find(b => b.premises && (b.premises.unitId === `prop:${prop.id}` || (prop.units || []).some(u => b.premises.unitId === `prop:${u.id}`)));
+  if (biz) blockers.push(`Your business ${biz.name || ''} uses this building. Move the business out first.`);
+  /* every tenant in the building, flat and shop alike */
+  const homes = prop.units?.length ? prop.units : [prop];
+  const tenants = [];
+  for (const h of homes) {
+    const t = h.landlord?.tenant;
+    if (!t) continue;
+    const rentLocal = Math.max(0, Math.round(effectiveMonthlyRentLocal(S, h)));
+    const monthsLeft = Math.max(0, Math.round(Number(h.landlord.lease?.monthsLeft) || 0));
+    const compensation = rentLocal * Math.min(6, monthsLeft);
+    const depositHeld = h.landlord.deposit?.held ? Math.max(0, Math.round(Number(h.landlord.deposit.amountLocal) || 0)) : 0;
+    tenants.push({ home: h, name: t.name, label: h.unitLabel || prop.name, rentLocal, monthsLeft, compensation, depositHeld });
+  }
+  if (prop.units?.length && prop.landlord?.tenant && !tenants.some(x => x.name === prop.landlord.tenant.name)) {
+    tenants.push({ home: prop, name: prop.landlord.tenant.name, label: prop.name, rentLocal: 0, monthsLeft: 0, compensation: 0,
+      depositHeld: prop.landlord.deposit?.held ? Math.round(Number(prop.landlord.deposit.amountLocal) || 0) : 0 });
+  }
+  const tenantCost = tenants.reduce((n, x) => n + x.compensation + x.depositHeld, 0);
+  const loanPayoff = Math.max(0, Math.round(prop.installmentRemaining || 0))
+    + (prop.units || []).reduce((n, u) => n + Math.max(0, Math.round(u.installmentRemaining || 0)), 0)
+    + (S.money.loans || []).filter(l => l.propertyId === prop.id).reduce((n, l) => n + Math.max(0, Math.round(l.balance || 0)), 0);
+  const country = prop.country || S.country;
+  const perM2 = eraBuildCostPerM2(country, S.year);
+  const footprintM2 = Math.max(1, Math.round(areas.footprintM2 || prop.footprintM2 || plotM2 * 0.4));
+  const floors = Math.max(1, Math.round(Number(prop.floors || prop.spec?.floors) || (prop.units?.length ? 4 : 2)));
+  const demo = demolitionQuoteFor({ areaM2: footprintM2, floors }, perM2);
+  const toP = n => Math.round(convertCurrency(n, country, S.country, S.year));
+  const demolition = { ...demo, footprintM2, floors, costPlayer: toP(demo.cost), salvagePlayer: toP(demo.salvage), netPlayer: toP(demo.net) };
+  const totalToClear = demolition.netPlayer + tenantCost + loanPayoff;
+  return { ok: blockers.length === 0, prop, plotM2, footprintM2, floors, blockers, tenants, tenantCost,
+    loanPayoff, demolition, totalToClear,
+    livesHere: S.housing.currentHomeId === prop.id || (prop.units || []).some(u => u.id === S.housing.currentHomeUnitId) };
+}
+export function demolishOwnedProperty(S, propId, { settleTenants = false, payLoan = false } = {}) {
+  const q = redevelopmentQuote(S, propId);
+  if (!q.prop) return { ok: false, msg: q.msg };
+  if (q.blockers.length) return { ok: false, msg: q.blockers[0], quote: q };
+  const prop = q.prop;
+  if (q.tenants.length && !settleTenants) {
+    const names = q.tenants.map(x => `${x.name} (${x.label}, ${x.monthsLeft} month${x.monthsLeft === 1 ? '' : 's'} left)`).join(', ');
+    return { ok: false, quote: q, msg: `${q.tenants.length} tenant${q.tenants.length === 1 ? '' : 's'} still live${q.tenants.length === 1 ? 's' : ''} there: ${names}. Settling ${q.tenants.length === 1 ? 'them' : 'them all'} costs about ${formatMoney(q.tenantCost, S.country)} (deposits back, plus up to six months of rent left). Nothing was pulled down.` };
+  }
+  if (q.loanPayoff > 0 && !payLoan) {
+    return { ok: false, quote: q, msg: `You still owe ${formatMoney(q.loanPayoff, S.country)} on ${prop.name}. Pay it off first, then pull the building down. Nothing was pulled down.` };
+  }
+  if (S.money.cash < q.totalToClear) {
+    return { ok: false, quote: q, msg: `Pulling ${prop.name} down and clearing the plot costs ${formatMoney(q.totalToClear, S.country)} in all (${formatMoney(q.demolition.netPlayer, S.country)} demolition after selling parts${q.tenantCost ? `, ${formatMoney(q.tenantCost, S.country)} to settle tenants` : ''}${q.loanPayoff ? `, ${formatMoney(q.loanPayoff, S.country)} loan payoff` : ''}). You have ${formatMoney(Math.round(S.money.cash), S.country)}. Nothing was pulled down.` };
+  }
+  /* settle in the open: loan, tenants, then demolition */
+  if (q.loanPayoff > 0) {
+    walletMove(S, -q.loanPayoff, `Loan paid off before demolition: ${prop.name}`, 'housing');
+    prop.installmentRemaining = 0; prop.nativeInstallmentRemaining = 0; prop.monthsLeft = 0;
+    for (const u of (prop.units || [])) { u.installmentRemaining = 0; u.nativeInstallmentRemaining = 0; }
+    S.money.loans = (S.money.loans || []).filter(l => l.propertyId !== prop.id);
+    recordJournal(S, `Paid off the ${formatMoney(q.loanPayoff, S.country)} still owed on ${prop.name}, so the plot is clear to build on.`, 'money');
+  }
+  for (const x of q.tenants) {
+    if (x.compensation > 0) walletMove(S, -x.compensation, `Tenant settlement: ${x.name} leaves ${x.label}`, 'housing');
+    const dep = settleDepositOnSale(S, x.home, 'demolished for redevelopment');
+    recordJournal(S, `${x.name} left ${x.label} before demolition: ${formatMoney(x.compensation, S.country)} settlement${dep.returned ? ` and ${formatMoney(dep.returned, S.country)} deposit back` : ''}${dep.kept ? `, ${formatMoney(dep.kept, S.country)} kept for damage` : ''}.`, 'housing');
+  }
+  walletMove(S, -q.demolition.netPlayer, `Demolition at ${prop.name}, net of money from selling parts`, 'housing');
+  const land = {
+    id: nextId(S, 'land'), catalogId: null,
+    name: `Plot at ${prop.name} (${q.plotM2} m²)`,
+    country: prop.country || S.country, city: prop.city || S.city, district: prop.district || prop.city || null,
+    areaM2: q.plotM2, dimensions: prop.dimensions || null, zoning: null,
+    nativeValue: 0, valueInPlayerMoney: 0, buildProject: null,
+    clearingMonths: q.demolition.months, permit: null,
+    redevelopment: { fromPropId: prop.id, fromName: prop.name, demolishedYear: S.year, demolishedMonth: S.month,
+      footprintM2: q.footprintM2, floors: q.floors, salvagePlayer: q.demolition.salvagePlayer }
+  };
+  S.housing.properties = S.housing.properties.filter(p => p.id !== prop.id);
+  S.housing.lands.push(land);
+  setLandValueLocal(S, land);
+  let homeNote = '';
+  if (q.livesHere) {
+    const fallback = S.housing.properties.find(p => p.country === S.country && p.canLive !== false);
+    S.housing.currentHomeUnitId = null;
+    if (fallback) {
+      S.housing.mode = 'owned'; S.housing.currentHomeId = fallback.id;
+      S.housing.currentHomeName = fallback.name; S.housing.currentShape = fallback.shape || 'apartment';
+      S.housing.monthlyRent = 0; homeNote = ` You moved into ${fallback.name}.`;
+    } else {
+      S.housing.mode = 'rent'; S.housing.currentHomeId = null;
+      S.housing.currentHomeName = `${S.city} Leased Apartment`; S.housing.currentShape = 'apartment';
+      S.housing.monthlyRent = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year);
+      homeNote = ` You rent a flat in ${S.city} while the new building goes up.`;
+    }
+  }
+  recordJournal(S, `Pulled down ${prop.name} on its ${q.plotM2} m² plot: demolition ${formatMoney(q.demolition.costPlayer, S.country)} less ${formatMoney(q.demolition.salvagePlayer, S.country)} from selling steel, doors and rubble, ${q.demolition.months} month${q.demolition.months === 1 ? '' : 's'} clearing the plot. The empty plot is yours to build on again - a tower, building or office can cover 80-90% of it. You need a building permit for the new building.${homeNote}`, 'milestone');
+  return { ok: true, land, quote: q,
+    msg: `${prop.name} is down. The ${q.plotM2} m² plot is yours, clearing for ${q.demolition.months} month${q.demolition.months === 1 ? '' : 's'}. Apply for a permit, then choose the new building - a tower, building or office can cover 80-90% of the plot.${homeNote}` };
 }
 
 export function togglePropertyTenantMode(S, propId) {
@@ -3252,11 +3440,11 @@ export function manageBusinessOperation(S, opKind, bizId) {
    ========================================================================== */
 
 export const FACADE_PALETTE_OPTIONS = [
-  { id: 'limestone_classic',        label: 'Cairo Cream Limestone' },
-  { id: 'najdi_sandstone',          label: 'Riyadh Salmani Sandstone' },
-  { id: 'mediterranean_terracotta', label: 'Mediterranean Terracotta' },
-  { id: 'modern_travertine_glass',  label: 'Modern Anthracite & Travertine' },
-  { id: 'georgian_heritage_brick',  label: 'Kensington Heritage Brick' }
+  { id: 'limestone_classic',        label: 'Cream stone' },
+  { id: 'najdi_sandstone',          label: 'Sand-coloured stone' },
+  { id: 'mediterranean_terracotta', label: 'Red-brown tiles' },
+  { id: 'modern_travertine_glass',  label: 'Dark stone and glass' },
+  { id: 'georgian_heritage_brick',  label: 'Old red brick' }
 ];
 
 export const ROOM_SPECIALTY_REMODELS = [
@@ -3311,7 +3499,7 @@ export function expandPropertyFootprint(S, propId) {
   const found = ownedPropertyOrRefusal(S, propId, 'Own a property first.');
   if (!found.ok) return found;
   const prop = found.prop;
-  if (prop.hasExtension) return { ok: false, msg: `${prop.name} already has its maximum municipal +45 m² wing extension.` };
+  if (prop.hasExtension) return { ok: false, msg: `${prop.name} already has the biggest allowed +45 m² extra wing.` };
 
   const areas=propertyAreas(prop);
   if(['apartment','studio','penthouse','duplex','family_duplex','commercial','land'].includes(prop.shape))return {ok:false,msg:'A ground wing extension needs a private-house plot, not this unit type.'};
@@ -3319,7 +3507,7 @@ export function expandPropertyFootprint(S, propId) {
   /* v2.45: priced as construction (45 m2 x era build cost per m2), never as a share of the home's market value. */
   const cost = Math.max(1500, Math.round(45 * eraBuildCostPerM2(S.country, S.year)));
   if (S.money.cash < cost) {
-    return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for municipal permit & +45 m² structural extension.` };
+    return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for the building permit and the +45 m² extra wing.` };
   }
   { const paid = purchase(S, cost, `+45 m² architectural wing extension (${prop.name})`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   const ppm=(prop.nativeValue||1)/Math.max(1,pricedPropertyArea(prop));
@@ -3331,7 +3519,7 @@ export function expandPropertyFootprint(S, propId) {
   prop.indoorM2=prop.areaM2;
   prop.rooms = (prop.rooms || 3) + 1;
   const ext = scalePropertyValue(S, prop, 1.19);
-  recordJournal(S, `Approved municipal permit and built a +45 m² architectural wing onto ${prop.name} (now ${prop.areaM2} m²). It is now worth ${formatMoney(ext.after, S.country)}, up from ${formatMoney(ext.before, S.country)} (+19%).${sittingTenantRentNote(prop)}`, 'milestone');
+  recordJournal(S, `Got the building permit and built a +45 m² extra wing onto ${prop.name} (now ${prop.areaM2} m²). It is now worth ${formatMoney(ext.after, S.country)}, up from ${formatMoney(ext.before, S.country)} (+19%).${sittingTenantRentNote(prop)}`, 'milestone');
   return { ok: true, msg: `Expanded ${prop.name} to ${prop.areaM2} m² (+19% value)!` };
 }
 
@@ -3453,8 +3641,8 @@ export function tickMegaSystemsMonthly(S) {
   tickCommute(S);
   tickCarBreakdowns(S);
   migrateBuildingUnits(S);
-  for(const prop of [...(S.housing.properties||[])])for(const u of [...(prop.units||[])])if(u.salePending&&S.year*12+S.month>=u.salePending.dueAt){const res=completeUnitSale(S,u.id);if(!res.ok){u.salePending.dueAt++;recordJournal(S,'Flat sale delayed: available cash cannot clear the outstanding debt.','housing');}}
-  for(const prop of [...(S.housing.properties||[])])if(prop.salePending&&S.year*12+S.month>=prop.salePending.dueAt){const res=sellOwnedProperty(S,prop.id,{complete:true});if(!res.ok){prop.salePending.dueAt++;recordJournal(S,'Property sale delayed: available cash cannot clear the outstanding debt.','housing');}}
+  for(const prop of [...(S.housing.properties||[])])for(const u of [...(prop.units||[])])if(u.salePending&&S.year*12+S.month>=u.salePending.dueAt){const res=completeUnitSale(S,u.id);if(!res.ok){u.salePending.dueAt++;recordJournal(S,`Sale of ${u.unitLabel} delayed: ${res.msg}`,'housing');}}
+  for(const prop of [...(S.housing.properties||[])])if(prop.salePending&&S.year*12+S.month>=prop.salePending.dueAt){const res=sellOwnedProperty(S,prop.id,{complete:true});if(!res.ok){prop.salePending.dueAt++;recordJournal(S,`Sale of ${prop.name} delayed: ${res.msg}`,'housing');}}
 
   ensureExtendedState(S);
   S.money._lastGoldUnitPrice = goldPricePerGram(S.country, S.year, 21);
@@ -3601,10 +3789,11 @@ export function tickMegaSystemsMonthly(S) {
           serviceHouseholds: sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).households:1, buildingStaff: sp ? (()=>{const q=specQuote(sp, land.areaM2, specRates(S, land, sp));const out=[];if(q.guardWageNative)out.push({roleKey:'security',name:'Gate Guard (Bawab)',monthlyCostNative:q.guardWageNative});if(q.doormanWageNative)out.push({roleKey:'security',name:'Man at the door (Bawab)',monthlyCostNative:q.doormanWageNative});return out;})() : [],
           specRentMult: sp ? (specQuote(sp, land.areaM2, specRates(S, land, sp)).rentMult / Math.max(0.0001, fin.rentMult || 1)) : 1, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
           rentedOut: land.country !== S.country,
-          nativeInstallmentRemaining: 0,
-          installmentRemaining: 0,
-          nativeMonthlyInstallment: 0,
-          monthsLeft: 0
+          nativeInstallmentRemaining: bp.loan ? Math.round(convertCurrency(bp.loan.monthlyLocal * bp.loan.months, S.country, land.country, S.year)) : 0,
+          installmentRemaining: bp.loan ? bp.loan.monthlyLocal * bp.loan.months : 0,
+          nativeMonthlyInstallment: bp.loan ? Math.round(convertCurrency(bp.loan.monthlyLocal, S.country, land.country, S.year)) : 0,
+          monthsLeft: bp.loan ? bp.loan.months : 0,
+          bankLoan: bp.loan ? { ...bp.loan, monthlyNative: Math.round(convertCurrency(bp.loan.monthlyLocal, S.country, land.country, S.year)) } : null
         };
         if ((fin.rentMult || 0) > 0) writeStoredRent(S, newProp); /* v676aw - one writer for the stored rent */
         ensureBuildingUnits(S, newProp); /* a block of flats is handed over as flats, each lettable/sellable/liveable on its own */
