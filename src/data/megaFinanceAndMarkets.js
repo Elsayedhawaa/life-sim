@@ -2115,7 +2115,7 @@ export const V1_LOAN_PRODUCTS = {
     },
     {
       "id": "home_finance_expat",
-      "name": "Residential Home Mortgage Finance",
+      "name": "Housing Home Mortgage Finance",
       "purpose": "mortgage",
       "minAmount": 250000,
       "maxAmount": 10000000,
@@ -2159,7 +2159,7 @@ export const V1_LOAN_PRODUCTS = {
     },
     {
       "id": "residential_mortgage_uk",
-      "name": "5-Year Fixed Rate Residential Mortgage",
+      "name": "5-Year Fixed Rate Housing Mortgage",
       "purpose": "mortgage",
       "minAmount": 50000,
       "maxAmount": 1000000,
@@ -3551,7 +3551,7 @@ export const V1_INVESTMENT_PRODUCTS = {
     },
     {
       "id": "beltone_growth",
-      "name": "Beltone Growth Equity Fund (estimated)",
+      "name": "Beltone Growth Your share Fund (estimated)",
       "provider": "Beltone",
       "expectedReturn": 0.25,
       "volatility": 0.3,
@@ -3581,7 +3581,7 @@ export const V1_INVESTMENT_PRODUCTS = {
     },
     {
       "id": "azimut_equity",
-      "name": "Azimut Egypt Equity Fund (estimated)",
+      "name": "Azimut Egypt Your share Fund (estimated)",
       "provider": "Azimut Egypt",
       "expectedReturn": 0.24,
       "volatility": 0.26,
@@ -3691,7 +3691,7 @@ export const V1_INVESTMENT_PRODUCTS = {
     },
     {
       "id": "b_saudi_equity",
-      "name": "Saudi Equity Growth Fund",
+      "name": "Saudi Your share Growth Fund",
       "provider": "Al Rajhi",
       "expectedReturn": 0.1,
       "volatility": 0.18,
@@ -3722,7 +3722,7 @@ export const V1_INVESTMENT_PRODUCTS = {
     },
     {
       "id": "global_equity",
-      "name": "Global Equity Fund",
+      "name": "Global Your share Fund",
       "provider": "Mashreq",
       "expectedReturn": 0.09,
       "volatility": 0.15,
@@ -3742,7 +3742,7 @@ export const V1_INVESTMENT_PRODUCTS = {
     },
     {
       "id": "lifestrategy_60",
-      "name": "Vanguard LifeStrategy 60% Equity",
+      "name": "Vanguard LifeStrategy 60% Your share",
       "provider": "Vanguard UK",
       "expectedReturn": 0.065,
       "volatility": 0.1,
@@ -5446,7 +5446,7 @@ export const GLOBAL_MARKET_ASSETS = [
   },
   {
     "id": "stk_aramco",
-    "name": "Saudi Aramco Equity (2222.SR)",
+    "name": "Saudi Aramco Your share (2222.SR)",
     "kind": "equity",
     "country": "sau",
     "meanReturn": 0.078,
@@ -5469,7 +5469,7 @@ export const GLOBAL_MARKET_ASSETS = [
   },
   {
     "id": "idx_dfm_emaar",
-    "name": "DFM / ADX UAE Dividend Leaders (Emaar)",
+    "name": "DFM / ADX UAE Share of profit paid to owners Leaders (Emaar)",
     "kind": "equity",
     "country": "uae",
     "meanReturn": 0.098,
@@ -5477,7 +5477,7 @@ export const GLOBAL_MARKET_ASSETS = [
     "dividendPct": 0.048,
     "shariaCompliant": true,
     "availableFrom": 2000,
-    "eraNames": [[2017, "DFM / ADX UAE Dividend Leaders (Emaar/ADNOC)"]]
+    "eraNames": [[2017, "DFM / ADX UAE Share of profit paid to owners Leaders (Emaar/ADNOC)"]]
   },
   {
     "id": "sukuk_sovereign",
@@ -5525,7 +5525,7 @@ export const GLOBAL_MARKET_ASSETS = [
   },
   {
     "id": "idx_ftse100",
-    "name": "FTSE 100 UK Dividend Index",
+    "name": "FTSE 100 UK Share of profit paid to owners Index",
     "kind": "etf",
     "country": "gbr",
     "meanReturn": 0.076,
@@ -5581,7 +5581,7 @@ export const GLOBAL_MARKET_ASSETS = [
   },
   {
     "id": "cry_eth",
-    "name": "Ethereum (ETH) Network Stake",
+    "name": "Ethereum (ETH) Network Share",
     "kind": "crypto",
     "country": "usa",
     "meanReturn": 0.24,

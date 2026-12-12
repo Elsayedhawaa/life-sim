@@ -19,7 +19,7 @@ export const GULF_SPONSOR_ARCHETYPES = {
     grantsTransferNocChance: 0.94,
     grantsExitReentryChance: 0.99,
     withholdsPassport: false,
-    desc: 'Global HR compliance, medical insurance for dependents, and clean mobility.'
+    desc: 'Global HR following the rules, medical insurance for dependents, and clean mobility.'
   },
   generous: {
     id: 'generous',
