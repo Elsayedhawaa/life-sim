@@ -84,10 +84,10 @@ const afterEvictionParent = {
     return {
       key: 'ev_major_after_eviction_parent', category: 'family',
       title: `${n} Wants to Know the Plan`,
-      text: `You have been back at the family home since the eviction. ${n} is not angry, but would like to know how long this is for and what you plan to do next.`,
+      text: `You have been back at the family home since the forcing out. ${n} is not angry, but would like to know how long this is for and what you plan to do next.`,
       choices: [
-        { label: 'Explain a clear plan to get back on your feet', effect: (st) => { if (p) { noteSocialContact(st, p); rememberDeed(st, p, 'kept_promise', 'Explained a plan after the eviction.', { affection: 4, trust: 6 }); } recordJournal(st, `You told ${n} your plan for getting out of the family home again.`, 'family'); } },
-        { label: 'Say you do not know yet', effect: (st) => { if (p) rememberDeed(st, p, 'neglected', 'Had no plan after the eviction.', { trust: -3, resentment: 3 }); st.player.vitals.stress = clamp(st.player.vitals.stress + 3); recordJournal(st, `You told ${n} you did not yet know your next step after the eviction.`, 'family'); } },
+        { label: 'Explain a clear plan to get back on your feet', effect: (st) => { if (p) { noteSocialContact(st, p); rememberDeed(st, p, 'kept_promise', 'Explained a plan after the forcing out.', { affection: 4, trust: 6 }); } recordJournal(st, `You told ${n} your plan for getting out of the family home again.`, 'family'); } },
+        { label: 'Say you do not know yet', effect: (st) => { if (p) rememberDeed(st, p, 'neglected', 'Had no plan after the forcing out.', { trust: -3, resentment: 3 }); st.player.vitals.stress = clamp(st.player.vitals.stress + 3); recordJournal(st, `You told ${n} you did not yet know your next step after the forcing out.`, 'family'); } },
       ],
     };
   },
@@ -104,7 +104,7 @@ const afterAffair = {
       text: `You know about the affair, and ${n} does not yet know that you know.`,
       choices: [
         { label: 'Confront them directly', effect: (st) => relationshipAction(st, p.id, 'discuss') },
-        { label: 'Propose couple counselling first', effect: (st) => relationshipAction(st, p.id, 'counsel') },
+        { label: 'Suggest talking help for couples first', effect: (st) => relationshipAction(st, p.id, 'counsel') },
         { label: 'Say nothing yet', effect: (st) => { rememberDeed(st, p, 'neglected', 'Kept the affair to themselves.', { resentment: 6 }); st.player.vitals.stress = clamp(st.player.vitals.stress + 4); recordJournal(st, `You kept what you knew about ${n}'s affair to yourself for now.`, 'family'); } },
       ],
     };

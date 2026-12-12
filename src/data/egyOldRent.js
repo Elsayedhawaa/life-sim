@@ -75,13 +75,13 @@ export function applyOldRentTenancy(S) {
     h.oldRent.rebased = true;
     h.oldRent.rebasedYear = S.year;
     h.oldRent.steppedYear = S.year;
-    return `The old tenancy is re-based under Law 164 of 2025: ${before} to ${h.monthlyRent} a month (middle-area rule, ten times the old rent, floor 400). It rises 15% a year from here, and the contract ends seven years after the law.`;
+    return `The old rental contract is re-based under Law 164 of 2025: ${before} to ${h.monthlyRent} a month (middle-area rule, ten times the old rent, floor 400). It rises 15% a year from here, and the contract ends seven years after the law.`;
   }
   if (h.oldRent.rebased && S.month === 1 && h.oldRent.steppedYear !== S.year) {
     const before = Math.round(Number(h.monthlyRent) || 0);
     h.monthlyRent = Math.round(before * (1 + EGY_OLD_RENT.annualPct / 100));
     h.oldRent.steppedYear = S.year;
-    return `Old tenancy: the annual 15% rise takes the rent from ${before} to ${h.monthlyRent} a month.`;
+    return `Old rental contract: the annual 15% rise takes the rent from ${before} to ${h.monthlyRent} a month.`;
   }
   return null;
 }
