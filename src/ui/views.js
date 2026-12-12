@@ -5163,7 +5163,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
     'Wall or fence around the plot': 'What goes around your land. A strong wall is safer and more private.',
     'Height of the wall or fence': 'How tall the wall is.',
     'Gate': 'The gate cars come through.',
-    'Gate with a motor': 'The gate opens by itself. No need to get out of the car.',
+    'Motorised gate, with power run to it': 'The gate opens by itself. No need to get out of the car.',
     'Small door for people': 'A small door next to the gate, for people on foot.',
     'Shops': 'Empty shop rooms on the ground floor. You rent the empty room out or sell it. The tenant chooses the business.',
     'Shop width on the street': 'How wide each shop is where it meets the street. Wider shops rent for more.',
@@ -5173,10 +5173,10 @@ function landSpecScreenHtml(S, uiState, lnd) {
     'Stair': 'The shape of the stairs.',
     'Stair finish': 'What the stair steps are made of.',
     'Kitchen': 'Empty kitchen, or a kitchen already fitted for you.',
-    'Cooker top': 'Gas or electric rings for cooking.',
+    'Hob': 'Gas or electric rings for cooking.',
     'Pipes and wiring': 'Water pipes and electric wires inside the walls. Better ones leak less.',
-    'Roof cover against rain': 'The layer on the roof that stops rain coming in.',
-    'Lift motor': 'Where the lift motor sits.',
+    'Roof waterproofing': 'The layer on the roof that stops rain coming in.',
+    'Elevator machinery': 'Where the lift motor sits.',
     'Terrace': 'An open space to sit outside.',
     'Balconies': 'Balconies for each flat.',
     'Wardrobes': 'Cupboards for clothes, built into the wall.',
@@ -5185,19 +5185,19 @@ function landSpecScreenHtml(S, uiState, lnd) {
     'Entrance': 'How the front door looks.',
     'Outside finish': 'What the outside walls look like.',
     'Ironwork': 'Iron bars on windows and balconies. Stronger bars are safer.',
-    'Top edge line': 'The line at the very top of the building. It is only for looks.',
-    'Lines on the walls': 'Lines across the outside walls. They are only for looks.',
-    'Building corner': 'The shape of the building corners. It is only for looks.',
+    'Cornice': 'The line at the very top of the building. It is only for looks.',
+    'Bands on the walls': 'Lines across the outside walls. They are only for looks.',
+    'Corner': 'The shape of the building corners. It is only for looks.',
     'Parking': 'Where cars park. Underground costs a lot but saves garden space.',
     'Garden': 'How much work you do on the garden.',
     'Pool': 'A swimming pool. It costs money every month to keep clean.',
     'Air conditioning': 'Cooling for the rooms.',
-    'Door phone': 'Talk to the person at the front door without going down.',
+    'Intercom': 'Talk to the person at the front door without going down.',
     'Gas': 'Gas bottles, or a gas pipe from the street where the street has one.',
-    'Window glass': 'Plain glass, dark glass, or two layers to keep heat and noise out.',
+    'Glass in the windows': 'Plain glass, dark glass, or two layers to keep heat and noise out.',
     'Phone and internet': 'Phone line, or internet cable.',
     'Other services': 'Extra things in the walls and roof. Tap to add or take away.',
-    'Shared things': 'Things everyone in the building can use. They cost money each month.',
+    'Amenities': 'Things everyone in the building can use. They cost money each month.',
   };
   const row = (title, chips) => chips ? `<div style="margin:6px 0"><div class="muted" style="font-size:.8rem">${esc(title)}</div>${HELP[title] ? `<div class="muted" style="font-size:.75rem">${esc(HELP[title])}</div>` : ''}<div class="ui-cluster ui-cluster-tight">${chips}</div></div>` : '';
   const f = x => esc(formatMoney(x, S.country));
@@ -5207,9 +5207,9 @@ function landSpecScreenHtml(S, uiState, lnd) {
   return `<div class="card" style="margin:8px 0;border:1px solid var(--line-soft)" data-panel="land-spec">
     ${plotSpecArtHtml(S, uiState, spec, t)}
     <strong>${inProgress ? 'Change what you are building' : 'Choose what you are building'}</strong>
-    ${q.refusal&&q.askedFootprintM2!=null&&q.geometry?.buildableM2!=null?`<p class="muted" style="margin:6px 0">You asked for a building covering ${q.askedFootprintM2} m² · the space you must leave around it leaves room for ${q.geometry.buildableM2} m²</p>`:''}
+    ${q.refusal&&q.askedFootprintM2!=null&&q.geometry?.buildableM2!=null?`<p class="muted" style="margin:6px 0">You asked for a building covering ${q.askedFootprintM2} m² · the gaps you must leave around it leave room for ${q.geometry.buildableM2} m²</p>`:''}
     ${q.refusal?`<p style="margin:6px 0"><strong>${esc(q.refusal)}</strong></p>`:`<p style="margin:6px 0"><strong>Total ${f(q.total)}</strong> for ${esc(q.totalLine)}.</p>`}
-    ${locked.length ? `<p class="muted" style="margin:3px 0">You cannot change the floors or how much land it sits on now: the building is already going up.</p>` : ''}
+    ${locked.length ? `<p class="muted" style="margin:3px 0">You cannot change the floors or how much of the plot it covers now: the building is already going up.</p>` : ''}
     ${row('Building type', offered.map(x => chip('typeId', x.id, x.label, spec.typeId === x.id)).join(''))}
     ${refused.length ? `<div style="margin:10px 0;padding:8px 10px;border:1px solid var(--line-soft)"><div class="muted" style="font-size:.8rem">Not on this plot</div>${refused.map(x => `<p class="muted" style="margin:2px 0">${esc(zoningRefusal(x.id, zoning))}</p>`).join('')}</div>` : ''}
     ${row('Floors', t.floors.map(n => chip('floors', n, n, spec.floors === n, locked.includes('floors'))).join(''))}
@@ -5218,44 +5218,44 @@ function landSpecScreenHtml(S, uiState, lnd) {
     <p class="muted" style="margin:2px 0">This is ${esc(t.unitLabel)}.</p>
     ${t.bedrooms.length ? row('Bedrooms', bedroomOptions(spec, lnd.areaM2, lnd.dimensions).map(n => chip('bedrooms', n, n, spec.bedrooms === n)).join('')) + row('Bathrooms', t.bathrooms.map(n => chip('bathrooms', n, n, spec.bathrooms === n)).join('')) : row('Toilets per floor', [1,2,3,4].map(n => chip('toiletsPerFloor', n, n, spec.toiletsPerFloor === n)).join(''))}
     ${row('Elevators', range0(maxElevatorsFor(t.id, spec.floors)).map(n => chip('liftCount', n, n, (spec.liftCountAsked ?? spec.liftCount) === n)).join(''))}
-    ${spec.liftCount && maxElevatorsFor(t.id, spec.floors) ? row('Elevator model', optionsForYear(ELEVATOR_MODELS, spec.catalogueYear).map(m => chip('elevatorModel', m.id, m.label, spec.elevatorModel === m.id)).join('')) + row('Elevator capacity (persons)', (t.id === 'detached_villa' ? [4] : ELEVATOR_CAPACITIES).map(n => chip('liftCapacity', n, n, spec.liftCapacity === n)).join('')) + row('Elevator car finish', optionsForYear(ELEVATOR_FINISHES, spec.catalogueYear).map(x => chip('elevatorFinish', x.id, x.label, spec.elevatorFinish === x.id)).join('')) + (q.elevator && !q.refusal ? `<p class="muted" style="margin:2px 0">Elevators ${f(q.elevatorTotal)} in the total, shaft for ${spec.floors} floors, running cost ${f(q.elevatorMonthly)} a month for the building, shared in the monthly building cost. Rent and value about ${q.elevatorRentFactor >= 1 ? '+' : ''}${Math.round((q.elevatorRentFactor - 1) * 100)}%. It breaks down about ${Math.round(q.elevator.breakdownYearly*100)}% a year when new (estimate).</p>` : '') : (!spec.liftCount && spec.floors >= 5 && !q.refusal ? `<p class="muted" style="margin:2px 0">No lift in a ${spec.floors}-floor building: rent and value about ${Math.round((q.elevatorRentFactor - 1) * 100)}% because people must walk up (estimate).</p>` : '')}
+    ${spec.liftCount && maxElevatorsFor(t.id, spec.floors) ? row('Elevator model', optionsForYear(ELEVATOR_MODELS, spec.catalogueYear).map(m => chip('elevatorModel', m.id, m.label, spec.elevatorModel === m.id)).join('')) + row('Elevator capacity (persons)', (t.id === 'detached_villa' ? [4] : ELEVATOR_CAPACITIES).map(n => chip('liftCapacity', n, n, spec.liftCapacity === n)).join('')) + row('Elevator car finish', optionsForYear(ELEVATOR_FINISHES, spec.catalogueYear).map(x => chip('elevatorFinish', x.id, x.label, spec.elevatorFinish === x.id)).join('')) + (q.elevator && !q.refusal ? `<p class="muted" style="margin:2px 0">Elevators ${f(q.elevatorTotal)} in the total, shaft for ${spec.floors} floors, upkeep ${f(q.elevatorMonthly)} a month for the building, split in the service charge, rent and value about ${q.elevatorRentFactor >= 1 ? '+' : ''}${Math.round((q.elevatorRentFactor - 1) * 100)}%, breakdown chance about ${Math.round(q.elevator.breakdownYearly*100)}% a year when new (modelled).</p>` : '') : (!spec.liftCount && spec.floors >= 5 && !q.refusal ? `<p class="muted" style="margin:2px 0">No elevator in a ${spec.floors}-floor building: rent and value about ${Math.round((q.elevatorRentFactor - 1) * 100)}% for the walk up (modelled).</p>` : '')}
     ${t.flatsPerFloor || spec.liftCount ? boolRow('Lobby', 'lobby', spec.lobby) + (spec.lobby ? row('Lobby size', LOBBY_SIZES.map(x=>chip('lobbySize',x.id,x.label,spec.lobbySize===x.id)).join('')) + row('Lobby finish', optionsForYear(LOBBY_FINISHES,spec.catalogueYear).map(x=>chip('lobbyFinish',x.id,x.label,spec.lobbyFinish===x.id)).join('')) : '') + boolRow('Doorman', 'doorman', spec.doorman) + (t.flatsPerFloor ? boolRow('Letterboxes', 'letterboxes', spec.letterboxes) : '') : ''}
     ${row('Style', optionsForYear(DESIGN_STYLES,spec.catalogueYear).map(x=>chip('styleId',x.id,x.label,spec.styleId===x.id)).join(''))}
     ${row('Wall or fence around the plot', optionsForYear(BOUNDARIES,spec.catalogueYear).map(x=>chip('boundary',x.id,x.label,spec.boundary===x.id)).join(''))}
-    ${spec.boundary!=='none'?row('Height of the wall or fence',BOUNDARY_HEIGHTS.map(h=>chip('boundaryHeight',h.id,h.label,spec.boundaryHeight===h.id)).join(''))+row('Gate',optionsForYear(GATE_TYPES,spec.catalogueYear).map(x=>chip('gateType',x.id,x.label,spec.gateType===x.id)).join(''))+(optionsForYear([GATE_MOTOR],spec.catalogueYear).length?boolRow('Gate with a motor','gateMotor',spec.gateMotor):'')+boolRow('Small door for people','gatePedestrian',spec.gatePedestrian):''}
+    ${spec.boundary!=='none'?row('Height of the wall or fence',BOUNDARY_HEIGHTS.map(h=>chip('boundaryHeight',h.id,h.label,spec.boundaryHeight===h.id)).join(''))+row('Gate',optionsForYear(GATE_TYPES,spec.catalogueYear).map(x=>chip('gateType',x.id,x.label,spec.gateType===x.id)).join(''))+(optionsForYear([GATE_MOTOR],spec.catalogueYear).length?boolRow('Motorised gate, with power run to it','gateMotor',spec.gateMotor):'')+boolRow('Small door for people','gatePedestrian',spec.gatePedestrian):''}
     ${SHOP_TYPES.includes(t.id)?row('Shops',range0(4).map(n=>chip('shops',n,n,spec.shops===n)).join('')):''}
     ${spec.shops&&!q.refusal?row('Shop width on the street',[3,5,8].map(n=>chip('shopFrontage',n,n+' m',spec.shopFrontage===n)).join(''))+row('Shop depth',[8,9,10].map(n=>chip('shopDepth',n,n+' m',spec.shopDepth===n)).join(''))+`<p class="muted" style="margin:2px 0">You do not choose the business. Each shop is an empty room: after the building is ready, rent it out and the tenant chooses their business, or sell the shop. Rent for all the shops together is about ${f(q.shopRentMonthly)} a month (estimate).</p>`:''}
     ${row('Structure',optionsForYear(STRUCTURES,spec.catalogueYear).map(x=>chip('structure',x.id,x.label,spec.structure===x.id)).join(''))}
     ${row('Ceiling height',CEILINGS.map(x=>chip('ceiling',x.id,x.label,spec.ceiling===x.id)).join(''))}
     ${row('Stair',STAIRS.filter(x=>!x.villaOnly||t.shape==='villa').map(x=>chip('stair',x.id,x.label,spec.stair===x.id)).join(''))}
     ${row('Stair finish',STAIR_FINISH.map(x=>chip('stairFinish',x.id,x.label,spec.stairFinish===x.id)).join(''))}
-    ${t.bedrooms.length?row('Kitchen',KITCHENS.map(x=>chip('kitchen',x.id,x.label,spec.kitchen===x.id)).join(''))+row('Cooker top',HOBS.map(x=>chip('hob',x.id,x.label,spec.hob===x.id)).join('')):''}
+    ${t.bedrooms.length?row('Kitchen',KITCHENS.map(x=>chip('kitchen',x.id,x.label,spec.kitchen===x.id)).join(''))+row('Hob',HOBS.map(x=>chip('hob',x.id,x.label,spec.hob===x.id)).join('')):''}
     ${row('Pipes and wiring',optionsForYear(PIPES,spec.catalogueYear).map(x=>chip('pipes',x.id,x.label,spec.pipes===x.id)).join(''))}
-    ${row('Roof cover against rain',optionsForYear(ROOF_WP,spec.catalogueYear).map(x=>chip('roofWp',x.id,x.label,spec.roofWp===x.id)).join(''))}
-    ${spec.liftCount?row('Lift motor',optionsForYear(LIFT_ROOMS,spec.catalogueYear).map(x=>chip('liftRoom',x.id,x.label,spec.liftRoom===x.id)).join('')):''}
+    ${row('Roof waterproofing',optionsForYear(ROOF_WP,spec.catalogueYear).map(x=>chip('roofWp',x.id,x.label,spec.roofWp===x.id)).join(''))}
+    ${spec.liftCount?row('Elevator machinery',optionsForYear(LIFT_ROOMS,spec.catalogueYear).map(x=>chip('liftRoom',x.id,x.label,spec.liftRoom===x.id)).join('')):''}
     ${row('Terrace',TERRACES.map(x=>chip('terrace',x.id,x.label,spec.terrace===x.id)).join(''))}
     ${t.bedrooms.length?row('Balconies',BALCONIES.map(x=>chip('balcony',x.id,x.label,spec.balcony===x.id)).join(''))+row('Wardrobes',WARDROBES.map(x=>chip('wardrobes',x.id,x.label,spec.wardrobes===x.id)).join('')):''}
     ${row('Roof room',ROOF_ROOMS.map(x=>chip('roofRoom',x.id,x.label,spec.roofRoom===x.id)).join(''))}
-    ${Object.entries(DESIGN_CHOICES).map(([field,list])=>row({windowShape:'Window shape',entrance:'Entrance',render:'Outside finish',ironwork:'Ironwork',cornice:'Top edge line',bands:'Lines on the walls',corner:'Building corner'}[field]||field,optionsForYear(list,spec.catalogueYear).map(x=>chip('design_'+field,x.id,x.label,spec.design[field]===x.id)).join(''))).join('')}
+    ${Object.entries(DESIGN_CHOICES).map(([field,list])=>row({windowShape:'Window shape',entrance:'Entrance',render:'Outside finish',ironwork:'Ironwork',cornice:'Cornice',bands:'Bands on the walls',corner:'Corner'}[field]||field,optionsForYear(list,spec.catalogueYear).map(x=>chip('design_'+field,x.id,x.label,spec.design[field]===x.id)).join(''))).join('')}
     ${row('Parking', PARKING.filter(x=>x.id!=='basement2'||['residential_tower','office_building'].includes(t.id)).map(x => chip('parking', x.id, x.label, spec.parking === x.id)).join(''))}
     ${t.garden ? row('Garden', optionsForYear(GARDEN_LEVELS,spec.catalogueYear).map(x => chip('garden', x.id, x.label, spec.garden === x.id)).join('')) : ''}
     ${t.pool ? row('Pool', POOL_SIZES.map(x => chip('poolSize', x.id, x.label, spec.poolSize === x.id)).join('')) : ''}
-    ${['ac','intercom','gas','glazing','fibre'].map(field=>row({ac:'Air conditioning',intercom:'Door phone',gas:'Gas',glazing:'Window glass',fibre:'Phone and internet'}[field]||field,
+    ${['ac','intercom','gas','glazing','fibre'].map(field=>row({ac:'Air conditioning',intercom:'Intercom',gas:'Gas',glazing:'Glass in the windows',fibre:'Phone and internet'}[field]||field,
       optionsForYear(SERVICE_OPTIONS.filter(o=>o.field===field&&(!o.needsGas||q.spec.services.gas==='mains'||spec.catalogueYear>=1982)),spec.catalogueYear)
       .map(o=>chip('svc_'+field,o.value,o.label,spec.services[field]===o.value)).join(''))).join('')}
     ${row('Other services', optionsForYear(SERVICE_OPTIONS.filter(o=>o.value===true&&t.id!=='office_building'||o.id==='three_phase'),spec.catalogueYear)
       .map(o=>chip('svc_'+o.field,spec.services[o.field]?'0':'1',o.label,!!spec.services[o.field])).join(''))}
-    ${t.amenities.length?row('Shared things',optionsForYear(AMENITY_OPTIONS.filter(o=>t.amenities.includes(o.id)),spec.catalogueYear)
+    ${t.amenities.length?row('Amenities',optionsForYear(AMENITY_OPTIONS.filter(o=>t.amenities.includes(o.id)),spec.catalogueYear)
       .map(o=>chip('amenity',o.id,o.label,spec.amenities.includes(o.id))).join('')):''}
     ${q.refusal?'':`<p class="muted" style="margin:2px 0">${[
-      q.footprintM2!=null?`Sits on ${q.footprintM2} m² of your land`:null,
-      q.far!=null&&q.farCap!=null?`all floors together are ${q.far} times your land (limit ${q.farCap})`:(q.farCap!=null?`limit: all floors together ${q.farCap} times your land`:null),
+      q.footprintM2!=null?`Covers ${q.footprintM2} m² of the plot`:null,
+      q.far!=null&&q.farCap!=null?`floor area ${q.far} times the plot, limit ${q.farCap}`:(q.farCap!=null?`floor area limit ${q.farCap} times the plot`:null),
       q.gardenM2!=null?`garden ${q.gardenM2} m²`:null,
       q.usableGardenM2!=null?`${q.usableGardenM2} m² of it usable`:null,
-      q.geometry?`plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (worked out from the land size)':''}`:null,
-      q.geometry?.buildableM2!=null?`you may build on ${q.geometry.buildableM2} m² of it`:null,
+      q.geometry?`plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (worked out from its area)':''}`:null,
+      q.geometry?.buildableM2!=null?`room to build on ${q.geometry.buildableM2} m²`:null,
       q.parkingSpaces!=null?`parking for ${q.parkingSpaces} ${q.parkingSpaces===1?'car':'cars'}`:null,
-      q.serviceMonthly!=null?`monthly building cost ${f(q.serviceMonthly)} for each home`:null,
+      q.serviceMonthly!=null?`service charge ${f(q.serviceMonthly)} a month for each home`:null,
     ].filter(Boolean).join(' · ')}</p>`}
     ${Array.isArray(q.rooms)&&q.rooms.length?`<p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>`:''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
