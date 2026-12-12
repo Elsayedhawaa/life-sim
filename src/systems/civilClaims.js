@@ -10,7 +10,7 @@ export function civilClaimQuote(S,suitId){
  const kind={sue_scam_broker:'broker_fraud',sue_employer_wages:'unpaid_wages',sue_wrongful_dismissal:'wrongful_dismissal',sue_landlord_deposit:'deposit'}[suitId];
  const loss=(S.legal.civilLosses||[]).find(x=>x.kind===kind&&x.status==='open');
  const recoverable=loss?.defendant&&loss.defendant.country===loss.country?Math.max(0,Math.min(Number(loss.amount)||0,Number(loss.defendant.frozenLocal)||0)):0;
- return{loss,available:!!loss,reason:loss?'Documented loss':'No dispute on file',collectionAvailable:recoverable>0,recoverableLocal:loss?Math.floor(convertCurrency(recoverable,loss.country,S.country,S.year)):0,collectionNote:recoverable>0?'Simulation · Traced funds frozen · Hearing 3 mo · Recovery capped at frozen funds.':'No identified defendant assets in this record. Paid review cannot recover cash in the current model.',amount:loss?Math.round(convertCurrency(loss.amount,loss.country,S.country,S.year)):0};
+ return{loss,available:!!loss,reason:loss?'Documented loss':'No dispute on file',collectionAvailable:recoverable>0,recoverableLocal:loss?Math.floor(convertCurrency(recoverable,loss.country,S.country,S.year)):0,collectionNote:recoverable>0?'Simulation · Traced funds frozen · Hearing 3 mo · Recovery capped at frozen funds.':'No identified person being sued assets in this record. Paid review cannot recover cash in the current model.',amount:loss?Math.round(convertCurrency(loss.amount,loss.country,S.country,S.year)):0};
 }
 export function fileCivilClaim(S,suit){
  const q=civilClaimQuote(S,suit.id);if(!q.available)return{ok:false,msg:'No dispute on file. Nothing charged.'};
@@ -24,6 +24,6 @@ export function tickCivilClaims(S){
  const frozen=loss.defendant?.country===loss.country?Math.max(0,Math.min(Number(loss.amount)||0,Number(loss.defendant.frozenLocal)||0)):0;
  if(frozen>0){const recovered=Math.floor(convertCurrency(frozen,loss.country,S.country,S.year));walletMove(S,recovered,'Civil claim: released frozen funds','legal');loss.recovered=frozen;loss.recoveredCountry=loss.country;loss.paidLocal=recovered;loss.paidCountry=S.country;loss.defendant.frozenLocal=0;loss.status='settled';recordJournal(S,`Court released traced funds from the recorded loss. Recovered ${recovered} in current currency; counsel fee remains paid.`,'legal');continue;}
  loss.status='reviewed';loss.recovered=0;
- recordJournal(S,`Counsel reviewed the recorded loss. No identified defendant assets; collection unavailable. No cash recovered.`,'legal');
+ recordJournal(S,`Counsel reviewed the recorded loss. No identified person being sued assets; collection unavailable. No cash recovered.`,'legal');
  }
 }

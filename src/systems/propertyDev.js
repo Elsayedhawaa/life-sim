@@ -159,8 +159,8 @@ export function buildKindBlocker(districtName, kindId, floors, country = missing
   const cityName = cityHint || cityForDistrict(districtName, country, era) || null;
   const useWord = kindId === 'offices' ? 'an office' : kindId === 'supermarket' ? 'a supermarket' : kindId === 'mall' ? 'a mall' : kindId === 'shops' ? 'a shop' : 'flats';
   const cost = buildKindCost(districtName, kindId, country, era);
-  if (kindId === 'gym') return 'A gym is mostly equipment. The only dated figure is a supplier\'s range, EGP 1.5M-3M of equipment for a 300 m² mid-market gym (Union Sport, 25 Jun 2026, unionsport.store/blogs/news/buying-commercial-gym-equipment-in-egypt-a-buyers-guide-for-gym-owners), and the sheet has no dated membership income to set it against, so no margin or yield is shown. It is not priced here rather than guessed.';
-  if (!cost) return `No dated Egyptian construction cost for a ${kind.label.toLowerCase()} yet, so it cannot be priced and the company will not borrow the residential figure for it.`;
+  if (kindId === 'gym') return 'A gym is mostly equipment. The only dated figure is a supplier\'s range, EGP 1.5M-3M of equipment for a 300 m² mid-market gym (Union Sport, 25 Jun 2026, unionsport.store/blogs/news/buying-commercial-gym-equipment-in-egypt-a-buyers-guide-for-gym-owners), and the sheet has no dated membership income to set it against, so no profit left or yield is shown. It is not priced here rather than guessed.';
+  if (!cost) return `No dated Egyptian construction cost for a ${kind.label.toLowerCase()} yet, so it cannot be priced and the company will not borrow the housing figure for it.`;
   /* A plot bought before the district sheet existed carries no district, so there is no district rule to check. The
      check is a district rule (land against what flats repay), not a city one, so it is skipped rather than guessed. */
   if ((kindId === 'apartments' || kindId === 'mixed') && districtName) {
@@ -192,7 +192,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = missing
        being refused as a villa street. */
     const plotAnchor = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) / (eraFactor(country, era) || 1) : (ordinary ? landPriceOf(ordinary) : null);
     if (ordinary && pairableLandRow(districtName) && plotAnchor != null && plotAnchor > landPriceOf(ordinary) * 2) {
-      return `This plot's land is one seller's asking figure, not what ordinary land in ${where} goes for, while flats there sell at ${sale.perSqm.toLocaleString('en-US')} a m² across the district's own listings. Those are two markets, so a flat margin on this plot would be made up rather than sourced. Build offices or shops on it, or buy a plot at the district's ordinary land price.`;
+      return `This plot's land is one seller's asking figure, not what ordinary land in ${where} goes for, while flats there sell at ${sale.perSqm.toLocaleString('en-US')} a m² across the district's own listings. Those are two markets, so a flat profit left on this plot would be made up rather than sourced. Build offices or shops on it, or buy a plot at the district's ordinary land price.`;
     }
     /* The margin on this plot's own land, at the floors being built: a site that cannot repay its build is refused in
        numbers instead of being offered as a choice. */
@@ -202,7 +202,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = missing
     const cityNote = land && land.cityFallback ? ` The land figure is ${land.cityName}'s asking median, not ${districtName}'s own.` : '';
     if (m && m.marginPct == null && m.reason) return `Apartments do not work on ${districtName}: ${m.reason}. ${bothRows(where, land, sale)}`;
     if (m && m.marginPct != null && m.marginPct <= 0) {
-      return `The flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay the build on this land at ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: the margin is ${m.marginPct}%. Nothing is put up on a site that loses money before it starts. ${bothRows(where, land, sale)}`;
+      return `The flats at ${Number(floors) || 1} floor${(Number(floors) || 1) === 1 ? '' : 's'} do not repay the build on this land at ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: the profit left is ${m.marginPct}%. Nothing is put up on a site that loses money before it starts. ${bothRows(where, land, sale)}`;
     }
   }
 
@@ -220,7 +220,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = missing
     const typical = typicalLandForCity(city, country, era);
     const plotLand = Number(landPerPlotSqm) > 0 ? Number(landPerPlotSqm) : null;
     if (typical && plotLand != null && (plotLand > typical.median * 2 || plotLand < typical.median / 2)) {
-      return `The ${city} ${kindId === 'offices' ? 'office' : 'shop'} sale is a city-wide figure, and this plot's land is ${Math.round(plotLand).toLocaleString('en-US')} a plot m² against a typical ${city} land row of ${typical.median.toLocaleString('en-US')}: a different market, so no margin is shown for ${kindId === 'offices' ? 'an office' : 'a shop'} here.`;
+      return `The ${city} ${kindId === 'offices' ? 'office' : 'shop'} sale is a city-wide figure, and this plot's land is ${Math.round(plotLand).toLocaleString('en-US')} a plot m² against a typical ${city} land row of ${typical.median.toLocaleString('en-US')}: a different market, so no profit left is shown for ${kindId === 'offices' ? 'an office' : 'a shop'} here.`;
     }
   }
   /* v498 A SUPERMARKET IS A RENT ASSET, NOT A SALE. Its foot is judged on the rent the floor earns against what it costs
@@ -246,7 +246,7 @@ export function buildKindBlocker(districtName, kindId, floors, country = missing
      figure no developer reports. The gate is now the developer-comparable margin against the FY2024 band of the four listed
      developers, with the all-in margin shown beside it on the card. */
   if (gate && gate.devMarginPct != null && gate.devMarginPct > DEVELOPER_GROSS_MARGIN_BAND.highPct) {
-    return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m²${gate.whole ? ' (' + gate.saleLabel + ')' : ''} against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives a developer margin of ${gate.devMarginPct}%, above the ${DEVELOPER_GROSS_MARGIN_BAND.lowPct} to ${DEVELOPER_GROSS_MARGIN_BAND.highPct}% band the four listed developers reported for FY2024, so none is shown for ${useWord} here.`;
+    return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m²${gate.whole ? ' (' + gate.saleLabel + ')' : ''} against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives a developer profit left of ${gate.devMarginPct}%, above the ${DEVELOPER_GROSS_MARGIN_BAND.lowPct} to ${DEVELOPER_GROSS_MARGIN_BAND.highPct}% band the four listed developers reported for FY2024, so none is shown for ${useWord} here.`;
   }
   if (gate && gate.marginPct != null && gate.marginPct <= 0) {
     return `The sale side here is ${Math.round(gate.salePerSqm).toLocaleString('en-US')} a m² against this plot's land of ${Math.round(plotLand).toLocaleString('en-US')} a plot m²: that gives ${gate.marginPct}%, so ${useWord} lose money on this plot and none is put up.`;
@@ -365,26 +365,26 @@ export function siteFigures(plot, market, kindId = 'apartments') {
    -40% is shown as a number, however thin; anything under it refuses by name in the player's words. */
 export const MARGIN_FLOOR_PCT = -40;
 
-/* v903 - THE DEVELOPER'S OWN BAND. The 40% ceiling gated the game's all-in margin, which carries 8% soft costs and 22% a
+/* v903 - THE DEVELOPER'S OWN BAND. The 40% ceiling gated the game's all-in margin, which carries 8% fees and papers and 22% a
    year finance over 30 months; a listed developer's reported gross margin carries neither, so gating one against the other
    compared two different numbers. The gate is now the developer-comparable margin - revenue after net-to-gross, less land
-   and build, before soft costs and finance - against the band four listed Egyptian developers reported for FY2024:
+   and build, before fees and papers and finance - against the band four listed Egyptian developers reported for FY2024:
    Palm Hills 34.3% (revenue 27,167m, gross profit 9,330m), TMG Holding 35.9% (42.6bn, 15.3bn), Emaar Misr 49.9%
    (19,003m, 9,480m), SODIC 55% (stated gross margin, 5.41bn gross profit). The all-in margin is shown beside it, labelled. */
 export const DEVELOPER_GROSS_MARGIN_BAND = {
   lowPct: 34,
   highPct: 55,
-  basis: 'gross margin reported for FY2024 by four listed Egyptian developers',
+  basis: 'gross profit left reported for FY2024 by four listed Egyptian developers',
   sources: [
-    'Palm Hills Developments (PHDC), FY2024: revenue 27,167m, gross profit 9,330m, 34.3%',
-    'Talaat Moustafa Group Holding (TMG), FY2024: revenue 42.6bn, gross profit 15.3bn, 35.9%',
-    'Emaar Misr (EMFD), FY2024: revenue 19,003m, gross profit 9,480m, 49.9%',
-    'SODIC (OCDI), FY2024: gross profit 5.41bn at a stated 55% gross margin'
+    'Palm Hills Developments (PHDC), FY2024: money taken in 27,167m, gross profit 9,330m, 34.3%',
+    'Talaat Moustafa Group Holding (TMG), FY2024: money taken in 42.6bn, gross profit 15.3bn, 35.9%',
+    'Emaar Misr (EMFD), FY2024: money taken in 19,003m, gross profit 9,480m, 49.9%',
+    'SODIC (OCDI), FY2024: gross profit 5.41bn at a stated 55% gross profit left'
   ]
 };
 const villaLandRefusal = 'the land there is priced for villas, not for flats';
 
-/* The margin the same three figures produce, on the framework's own assumptions (soft costs and finance), so the card
+/* The margin the same three figures produce, on the framework's own assumptions (fees and papers and finance), so the card
    cannot print a margin that its own land, build and sale do not support. Null when the sale side is missing. */
 export function siteMargin(plot, market, floors, kindId = 'apartments') {
   const fig = siteFigures(plot, market, kindId);
@@ -402,7 +402,7 @@ export function siteMargin(plot, market, floors, kindId = 'apartments') {
     if (v && (kindId === 'apartments' || v.shops > 0)) {
       const gross = plotSqm * n;
       const revenuePerGrossV = v.saleValue / gross;
-      /* v903 - the developer-comparable margin, before soft costs and finance, is what the FY2024 developer band gates */
+      /* v903 - the developer-comparable margin, before fees and papers and finance, is what the FY2024 developer band gates */
       const devMarginPctV = revenuePerGrossV > 0 ? Math.round(((revenuePerGrossV - fig.buildPerSqm - landPerBuildable) / revenuePerGrossV) * 1000) / 10 : null;
       return {
         ...fig, floors: n, landPerBuildable: Math.round(landPerBuildable), revenuePerGross: Math.round(v.saleValue / gross), soft: Math.round(v.soft / gross), finance: Math.round(v.finance / gross),
@@ -582,7 +582,7 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
     /* India's only land figure is a Ready Reckoner floor, a government valuation, so it would show a margin that is
        not real; the market exists but is deliberately left refusing until a market price lands. */
     let msg;
-    if (country === 'ind') msg = 'No matched land and new-build price for India in ' + era + ' yet: the only land figure is a government valuation floor, and it would show a margin that is not real.';
+    if (country === 'ind') msg = 'No matched land and new-build price for India in ' + era + ' yet: the only land figure is a government value floor, and it would show a profit left that is not real.';
     /* an era other than the anchor has no land price, because land is not scaled off the house price index */
     else if (landIndexFor(country, era) == null && market.fromIndex) msg = 'No land price for ' + era + ': there is no sourced land price index, so land cannot be carried back from 2026. Building here refuses rather than guess.';
     else msg = 'No land price for this city yet, so a project cannot be priced here.';
@@ -902,7 +902,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
   if (!constructionFor(market)) return { ok: false, msg: 'No construction cost for this city, so the build cannot be priced.' };
   const kindRow = buildKind ? BUILD_KINDS.find(k => k.id === buildKind) : null;
   if (kindRow && kindRow.value === 'commercial' && !commercialValuesFor(market, kindRow.id)) {
-    return { ok: false, msg: 'No sourced ' + (kindRow.id === 'offices' ? 'office' : 'shop') + ' sale and rent per sqm for ' + (plot.city || plot.country) + ' yet, so a ' + kindRow.label.toLowerCase() + ' build cannot be valued here. It refuses rather than price it off the residential figures.' };
+    return { ok: false, msg: 'No sourced ' + (kindRow.id === 'offices' ? 'office' : 'shop') + ' sale and rent per sqm for ' + (plot.city || plot.country) + ' yet, so a ' + kindRow.label.toLowerCase() + ' build cannot be valued here. It refuses rather than price it off the housing figures.' };
   }
   const unitType = UNIT_TYPES.find(u => u.id === unitTypeId) || UNIT_TYPES[0];
   /* a supermarket trades one floor at a time, so its unit is the whole floor plate rather than a 90 m2 retail bay */
@@ -961,7 +961,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
     if (crew) { crew.projectId = project.id; project.crewId = crew.id; project.crewName = crew.name; }
     project.companyPaid = upfront;
   }
-  /* v500 — a developer pays the soft costs and the finance as well as the builder, and the card's margin has always counted
+  /* v500 — a developer pays the fees and papers and the finance as well as the builder, and the card's margin has always counted
      both. They are charged here, from the same figures the card showed, so the margin a player is shown is the margin the
      building pays: finance is interest on the drawn land and build, charged with each month's instalment, and the soft
      costs are paid at handover. A kind the card gives no margin for carries neither. */
@@ -988,10 +988,10 @@ export function projectIndex(S, p) {
 }
 
 /* v529 — WHAT A BUILD IS EXPECTED TO RETURN IN NOMINAL MONEY. The card's margin is at today's prices. A build that
-   crosses a year boundary pays its later instalments, finance and soft costs, and sells its flats, in a later year's
+   crosses a year boundary pays its later instalments, finance and fees and papers, and sells its flats, in a later year's
    money, all by the one price index (projectIndex). This walks the same months the project walks, with the same
    rounding, from the card's own lines (marginDerivation): the land and the 10% on start in the start month's money,
-   each month's instalment and finance at that month's year index, the soft costs at handover, the flats at the handover
+   each month's instalment and finance at that month's year index, the fees and papers at handover, the flats at the handover
    year's index. */
 export function nominalProjection(S, x, startYear = null, startMonth = null) {
   if (!x || !(x.revenue > 0)) return null;
@@ -1047,7 +1047,7 @@ export function suspendedLine(S, p) {
      company takes the site over and pays what is owed (reassignBuild), or he walks away and the site is written off
      (abandonBuild). Nothing is taken from his cash and nothing is written off on its own. */
   if (company.dead) {
-    return `${company.name} has closed${company.deadYear ? ` (${MONTH_NAMES_SHORT[(company.deadMonth || 1) - 1]} ${company.deadYear})` : ''}, so this build stays stopped and nothing is lost. ${formatMoney(inBook, book)} is owed for ${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'}. Another of your property companies can take the site over and pay it, or you can walk away and write the site off; neither happens until you choose.`;
+    return `${company.name} has closed${company.deadYear ? ` (${MONTH_NAMES_SHORT[(company.deadMonth || 1) - 1]} ${company.deadYear})` : ''}, so this build stays stopped and nothing is lost. ${formatMoney(inBook, book)} is owed for ${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'}. Another of your property companies can take the site over and pay it, or you can walk away and give up the site; neither happens until you choose.`;
   }
   return `Suspended ${cost.months} month${cost.months === 1 ? '' : 's'}. Resuming costs ${formatMoney(inBook, book)} (${cost.missed.length} missed instalment${cost.missed.length === 1 ? '' : 's'}) and the ${company.name} account holds ${formatMoney(accountBalance(company), book)}.`;
 }
@@ -1058,7 +1058,7 @@ export function handoverLine(S, p) {
   if (!st || st.code !== 'handover' || !company) return '';
   const book = companyBookCurrency(S, company);
   const held = accountBalance(company);
-  return `Built, waiting on the soft costs of ${formatMoney(st.amountDue, book)}. The ${company.name} account holds ${formatMoney(held, book)}${held < st.amountDue ? `, still short by ${formatMoney(st.amountDue - held, book)}` : ''}. Nothing was taken; they are paid at the next month's turn once the account holds them, and then the units land.`;
+  return `Built, waiting on the fees and papers of ${formatMoney(st.amountDue, book)}. The ${company.name} account holds ${formatMoney(held, book)}${held < st.amountDue ? `, still short by ${formatMoney(st.amountDue - held, book)}` : ''}. Nothing was taken; they are paid at the next month's turn once the account holds them, and then the units land.`;
 }
 function suspendedMonth(S, p, r) {
   const sus = p.suspended;
@@ -1102,7 +1102,7 @@ export function reassignBuild(S, p, newCompanyId) {
   return { ok: true };
 }
 export function abandonBuild(S, p) {
-  if (!p || p.done || p.abandoned) return { ok: false, msg: 'Nothing to write off.' };
+  if (!p || p.done || p.abandoned) return { ok: false, msg: 'Nothing to give up on.' };
   p.abandoned = { year: S.year, month: S.month, paid: Math.round(Number(p.paidSoFar) || 0) };
   p.stalled = null;
   recordJournal(S, `You wrote off ${p.name || 'the build'}. ${formatMoney(p.abandoned.paid, S.country)} already paid is not recovered.`, 'career');
@@ -1173,12 +1173,12 @@ export function advancePropertyDevelopment(S) {
       }
     }
     /* ONE INDEX FOR BOTH SIDES. The instalments are fixed in the money of the year the build started; the sale is priced
-       in the money of the year it finishes. So every instalment, the finance and the soft costs are charged at the same
+       in the money of the year it finishes. So every instalment, the finance and the fees and papers are charged at the same
        year index the sale uses, and a build that crosses a year boundary pays 2027 money for what it spends in 2027.
        v586: the figures come from nextBuildInstalment, the same helper the company runway divides by. */
     const { draw, drawCash, finDue, finCash, awaitingSoft, index: r } = nextBuildInstalment(S, p);
     if (awaitingSoft) {
-      /* the build is paid and handed over once the soft costs are paid, below */
+      /* the build is paid and handed over once the fees and papers are paid, below */
     } else if (!p.ownerPays && finDue > 0 && S.money.cash < drawCash + finCash) {
       p.stalled = { month: p.monthsLeft, amountDue: drawCash + finCash, shortfall: Math.round(drawCash + finCash - S.money.cash), reason: `Not enough cash for this month: the instalment ${Math.round(draw).toLocaleString('en-US')} plus ${Math.round(finDue).toLocaleString('en-US')} of finance interest` };
     } else if (p.companyId) {
@@ -1222,13 +1222,13 @@ export function advancePropertyDevelopment(S) {
       const softCash = Math.round(p.softTotal * r);
       const softCo = p.ownerPays ? companyById(S, p.companyId) : null;
       if (p.ownerPays ? (softCo && accountBalance(softCo) >= softCash) : S.money.cash >= softCash) {
-        if (softCo) { ensureConstruction(S, softCo).treasury.balance = accountBalance(softCo) - softCash; recordJournal(S, `${softCo.name}: soft costs at handover, ${softCash.toLocaleString('en-US')}, paid from the company account, not your cash.`, 'career'); }
-        else walletMove(S, -softCash, `${p.name || 'The build'}: soft costs at handover`, 'housing');
+        if (softCo) { ensureConstruction(S, softCo).treasury.balance = accountBalance(softCo) - softCash; recordJournal(S, `${softCo.name}: fees and papers at handover, ${softCash.toLocaleString('en-US')}, paid from the company account, not your cash.`, 'career'); }
+        else walletMove(S, -softCash, `${p.name || 'The build'}: fees and papers at handover`, 'housing');
         p.cashOut = (p.cashOut || 0) + softCash;
         p.softCash = softCash;
         p.softPaid = true; p.stalled = null;
       } else {
-        p.stalled = { month: 0, code: 'handover', amountDue: softCash, shortfall: Math.round(softCash - (p.ownerPays && softCo ? accountBalance(softCo) : S.money.cash)), reason: p.ownerPays ? `Built, but the soft costs of ${softCash.toLocaleString('en-US')} are due before hand-over and the company account holds ${(softCo ? accountBalance(softCo) : 0).toLocaleString('en-US')}. Move money in; nothing was taken.` : `Built, but the soft costs of ${Math.round(p.softTotal).toLocaleString('en-US')} are due before hand-over and the cash is short` };
+        p.stalled = { month: 0, code: 'handover', amountDue: softCash, shortfall: Math.round(softCash - (p.ownerPays && softCo ? accountBalance(softCo) : S.money.cash)), reason: p.ownerPays ? `Built, but the fees and papers of ${softCash.toLocaleString('en-US')} are due before hand-over and the company account holds ${(softCo ? accountBalance(softCo) : 0).toLocaleString('en-US')}. Move money in; nothing was taken.` : `Built, but the fees and papers of ${Math.round(p.softTotal).toLocaleString('en-US')} are due before hand-over and the cash is short` };
         continue;
       }
     }
@@ -1282,7 +1282,7 @@ export function rentUnit(S, unitId) {
   const u = dev.units.find(x => x.id === unitId);
   if (!u) return { ok: false, msg: 'Unit not found.' };
   if (u.sold) return { ok: false, msg: 'That unit is sold.' };
-  if (u.businessId) return { ok: false, msg: 'You run this floor yourself. Running it and letting it are alternatives: stop running it first.' };
+  if (u.businessId) return { ok: false, msg: 'You run this floor yourself. Running it and renting it out are alternatives: stop running it first.' };
   { const h = unitHeldBy(S, u); if (h) return { ok: false, msg: heldMsg(h, 'let') }; }
   if (u.rented) return { ok: false, msg: 'Already rented.' };
   const rentNow = unitRentNow(S, u);
@@ -1315,7 +1315,7 @@ export function vacantUnitsIn(S, projectName) {
 export function rentVacantIn(S, projectName, dry = false) {
   const list = vacantUnitsIn(S, projectName);
   const monthly = list.reduce((n, u) => n + unitRentNow(S, u), 0);
-  if (!list.length) return { ok: false, msg: 'No vacant unit with a sourced rent in that building.' };
+  if (!list.length) return { ok: false, msg: 'No empty unit with a sourced rent in that building.' };
   if (dry) return { ok: true, count: list.length, monthlyRent: monthly };
   for (const u of list) u.rented = true;
   return { ok: true, count: list.length, monthlyRent: monthly, msg: `Let ${list.length} unit${list.length === 1 ? '' : 's'} for ${monthly} a month.` };
@@ -1325,7 +1325,7 @@ export function sellVacantIn(S, projectName, dry = false) {
   const list = vacantUnitsIn(S, projectName);
   /* v517 — the sale speaks the played year's money, the same figure the card shows, not the year the price was minted. */
   const total = list.reduce((n, u) => n + unitSaleNow(S, u), 0);
-  if (!list.length) return { ok: false, msg: 'No vacant unit with a sourced sale price in that building.' };
+  if (!list.length) return { ok: false, msg: 'No empty unit with a sourced sale price in that building.' };
   if (dry) return { ok: true, count: list.length, total };
   /* one sale, one line: the card sells a building's vacant units in one press, so the record names the
      count and the money once rather than one line per flat. */

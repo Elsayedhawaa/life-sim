@@ -19,10 +19,10 @@ export const UNIT_TYPES = [
   { id: 'apartment', label: 'Apartment', sizeSqm: 120 },
   { id: 'studio', label: 'Studio', sizeSqm: 45 },
   { id: 'duplex', label: 'Duplex', sizeSqm: 210 },
-  { id: 'penthouse', label: 'Penthouse floor', sizeSqm: 260 },
+  { id: 'penthouse', label: 'Top floor', sizeSqm: 260 },
   { id: 'villa', label: 'Villa', sizeSqm: 320 },
   { id: 'townhouse', label: 'Townhouse', sizeSqm: 180 },
-  { id: 'house', label: 'Standalone house', sizeSqm: 240 },
+  { id: 'house', label: 'On its own house', sizeSqm: 240 },
   { id: 'office', label: 'Office unit', sizeSqm: 200 },
   { id: 'retail_ground', label: 'Retail unit (ground floor)', sizeSqm: 90 }
 ];
@@ -87,7 +87,7 @@ export const PROPERTY_MARKET = {
            because the two describe different districts: 30,300 is the standard-district new build, 38,462 the
            resale average, and Smouha's new build is 45,200. */
         constructionCostPerSqm: 9850, constructionRange: { low: 8200, high: 11500 },
-        constructionSource: 'varnda.com, 26 Nov 2026: all-in mid residential 8,200-11,500 a gross sqm (structure 3,500-5,500 plus mid finishing 4,700-6,000), midpoint 9,850; elemaneg.com, 30 Oct 2026, structure plus medium finish 8,000-12,000. Egypt-wide: no city figure is published',
+        constructionSource: 'varnda.com, 26 Nov 2026: all-in mid housing 8,200-11,500 a gross sqm (structure 3,500-5,500 plus mid finishing 4,700-6,000), midpoint 9,850; elemaneg.com, 30 Oct 2026, structure plus medium finish 8,000-12,000. Egypt-wide: no city figure is published',
         resalePricePerSqm: 38462, rentalYieldPct: 4.73,
         yieldOnNewBuildPct: 6.01, verifiedRent: true,
         referenceUnit: { sizeSqm: 150, rentPerMonth: 22750 },
@@ -105,7 +105,7 @@ export const PROPERTY_MARKET = {
       new_cairo: {
         landPricePerSqm: 20176, landRange: { low: 20176, high: 33500 }, newBuildPricePerSqm: 35100,
         constructionCostPerSqm: 9850, constructionRange: { low: 8200, high: 11500 },
-        constructionSource: 'varnda.com, 26 Nov 2026: all-in mid residential 8,200-11,500 a gross sqm (structure 3,500-5,500 plus mid finishing 4,700-6,000), midpoint 9,850; elemaneg.com, 30 Oct 2026, structure plus medium finish 8,000-12,000. Egypt-wide: no city figure is published',
+        constructionSource: 'varnda.com, 26 Nov 2026: all-in mid housing 8,200-11,500 a gross sqm (structure 3,500-5,500 plus mid finishing 4,700-6,000), midpoint 9,850; elemaneg.com, 30 Oct 2026, structure plus medium finish 8,000-12,000. Egypt-wide: no city figure is published',
         resalePricePerSqm: null, rentalYieldPct: null, yieldOnNewBuildPct: null,
         /* the 20,176 land figure is the New Cairo listing median, and 35,100 is the Fifth Settlement street new-build ask (the 67,600 compound average is gone); the rent is the
            Cairo-derived figure, unverified, and is carried here because the sheet measures no New Cairo rent */
@@ -120,7 +120,7 @@ export const PROPERTY_MARKET = {
       cairo: {
         landPricePerSqm: 20176, landRange: { low: 20176, high: 33500 }, newBuildPricePerSqm: 35100,
         constructionCostPerSqm: 9850, constructionRange: { low: 8200, high: 11500 },
-        constructionSource: 'varnda.com, 26 Nov 2026: all-in mid residential 8,200-11,500 a gross sqm (structure 3,500-5,500 plus mid finishing 4,700-6,000), midpoint 9,850; elemaneg.com, 30 Oct 2026, structure plus medium finish 8,000-12,000. Egypt-wide: no city figure is published',
+        constructionSource: 'varnda.com, 26 Nov 2026: all-in mid housing 8,200-11,500 a gross sqm (structure 3,500-5,500 plus mid finishing 4,700-6,000), midpoint 9,850; elemaneg.com, 30 Oct 2026, structure plus medium finish 8,000-12,000. Egypt-wide: no city figure is published',
         resalePricePerSqm: 26667, rentalYieldPct: 7.99, yieldOnNewBuildPct: 6.08, verifiedRent: false,
         referenceUnit: { sizeSqm: 150, rentPerMonth: 26656 },
         officeSalePerSqm: 158100, officeRentPerSqm: 1200,
@@ -166,7 +166,7 @@ export const PROPERTY_MARKET = {
     cities: {
       tokyo: {
         landPricePerSqm: 780000, landRange: { low: 387500, high: 3631400 },
-        landNote: 'Tokyo 23 wards residential land, 2026 official land price survey, median; Katsushika 387,500 to Chiyoda 3,631,400',
+        landNote: 'Tokyo 23 wards housing land, 2026 official land price survey, median; Katsushika 387,500 to Chiyoda 3,631,400',
         constructionCostPerSqm: 391434, constructionRange: { low: 340000, high: 450000 },
         constructionSource: 'reviewer: Japan apartment construction 391,434 per sqm (jpn_cc), carried on the city because the sheet measures no city separately',
         newBuildPricePerSqm: 1770817, resalePricePerSqm: null,
@@ -465,7 +465,7 @@ for (const [countryId, country] of Object.entries(COUNTRIES)) {
       city: slug,
       land: 'no district land row for this country; estimated yield row only',
       yield: { kind: 'estimate', pct: anchor2026.pct, low: null, high: null, basis: 'modelled',
-        source: `estimate: ${city} takes the country's 2026 residential yield (${anchor2026.pct}%, RESIDENTIAL_YIELD_ANCHORS.${countryId} 2026, kind ${anchor2026.kind}); no measured district yield for this city` },
+        source: `estimate: ${city} takes the country's 2026 housing yield (${anchor2026.pct}%, RESIDENTIAL_YIELD_ANCHORS.${countryId} 2026, kind ${anchor2026.kind}); no measured district yield for this city` },
     };
   }
   modelledDistricts[countryId + '_2026'] = sheet;
@@ -490,7 +490,7 @@ export const DISTRICTS = {
     smouha: {
       city: 'alexandria',
       land: 'see landFor(district): the sourced sheet is the only land price',
-      yield: { kind: 'old', pct: null, low: 4.6, high: 7.3, basis: 'classified', source: 'reviewer: old districts 4.6-7.3%; Smouha is established residential, not a business district' }
+      yield: { kind: 'old', pct: null, low: 4.6, high: 7.3, basis: 'classified', source: 'reviewer: old districts 4.6-7.3%; Smouha is established housing, not a business district' }
     },
     alexandria: {
       city: 'alexandria',

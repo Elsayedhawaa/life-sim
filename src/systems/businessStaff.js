@@ -318,7 +318,7 @@ export function roleWageLocal(S, role, countryId, biz = null) {
 /* ------------------------------------------------------------------ */
 export function ensureStaffArray(S, biz) {
   if (!biz) return [];
-  if(Array.isArray(biz.staff)){for(const emp of [...biz.staff]){if(emp.personId&&S.people?.[emp.personId]?.alive===false){biz.staff.splice(biz.staff.indexOf(emp),1);recordJournal(S,`${emp.name} died. Their position at ${biz.name} is vacant.`,'career');}else employeePerson(S,biz,emp);}if(biz.employees!==biz.staff.length)stampMonthEffects(S,biz);biz.employees=biz.staff.length;return biz.staff;}
+  if(Array.isArray(biz.staff)){for(const emp of [...biz.staff]){if(emp.personId&&S.people?.[emp.personId]?.alive===false){biz.staff.splice(biz.staff.indexOf(emp),1);recordJournal(S,`${emp.name} died. Their position at ${biz.name} is empty.`,'career');}else employeePerson(S,biz,emp);}if(biz.employees!==biz.staff.length)stampMonthEffects(S,biz);biz.employees=biz.staff.length;return biz.staff;}
   const count = Math.max(0, Math.round(Number(biz.employees) || 0));
   const roles = staffRolesForType(biz);
   const staff = [];
@@ -552,7 +552,7 @@ export function hireBusinessEmployee(S, biz, roleId, tierId) {
   const floorCountry = biz.country || S.country;
   if (wageFloorFor(floorCountry).status === 'missing') {
     const cname = getCountry(floorCountry)?.name || floorCountry;
-    return { ok: false, msg: `No statutory minimum wage has been sourced for ${cname} yet, so ${biz.name} cannot take on staff until one is.` };
+    return { ok: false, msg: `No minimum wage set by law has been sourced for ${cname} yet, so ${biz.name} cannot take on staff until one is.` };
   }
   /* A floor with a bigger rota than a small venture (the supermarket the player runs) carries its own cap. */
   const home = biz.premises && biz.premises.kind === 'home';
@@ -617,7 +617,7 @@ export function fireConfirmPrompt(S, biz, staffId) {
   const emp = ensureStaffArray(S, biz).find(e => e.id === staffId);
   if (!emp) return null;
   const sev = severanceFor(S, biz, emp);
-  return `Fire ${emp.name}? Severance ${formatMoney(sev.amount, S.country)} comes out of your cash. Tap Fire again within 10 seconds to confirm.`;
+  return `Fire ${emp.name}? Leaving pay ${formatMoney(sev.amount, S.country)} comes out of your cash. Tap Fire again within 10 seconds to confirm.`;
 }
 
 export function fireBusinessEmployee(S, biz, staffId) {
@@ -629,18 +629,18 @@ export function fireBusinessEmployee(S, biz, staffId) {
   const sev = severanceFor(S, biz, emp);
   const charge=Math.round(convertCurrency(sev.amount,biz.figuresCurrency||biz.country||S.country,S.country,S.year));
   if ((Number(S.money.cash) || 0) < charge) {
-    return { ok: false, msg: `Severance for ${emp.name} is ${formatMoney(charge,S.country)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${countryNameInSentence(biz.country || S.country)} law), not enough cash to let them go properly.` };
+    return { ok: false, msg: `Leaving pay for ${emp.name} is ${formatMoney(charge,S.country)} (${sev.months} month${sev.months === 1 ? '' : 's'} under ${countryNameInSentence(biz.country || S.country)} law), not enough cash to let them go properly.` };
   }
   staff.splice(idx,1);
   const p=employeePerson(S,biz,emp);if(emp.familyHire){p.rel.trust=Math.max(0,(p.rel.trust||50)-10);p.rel.affection=Math.max(0,(p.rel.affection||50)-5);}p.career.employed=false;p.career.employer=null;p.career.monthlyIncomeNative=0;p.career.businessEmployeeId=null;
   biz.employees = staff.length;
   /* Verdant finding: severance comes out of PERSONAL cash as its own
      ledger line — never buried inside the business P&L. */
-  walletMove(S, -charge, `Severance, ${emp.name}`, 'business');
+  walletMove(S, -charge, `Leaving pay, ${emp.name}`, 'business');
   for (const other of staff) other.morale = clamp((Number(other.morale) || 0) - 8, 5, 100);
-  recordJournal(S, `Let ${emp.name} (${emp.role}) go from ${biz.name}. Severance ${formatMoney(charge,S.country)} came out of your own pocket; the remaining team is shaken (morale −8).`, 'career');
+  recordJournal(S, `Let ${emp.name} (${emp.role}) go from ${biz.name}. Leaving pay ${formatMoney(charge,S.country)} came out of your own pocket; the remaining team is shaken (morale −8).`, 'career');
   stampMonthEffects(S, biz);
-  return { ok: true, msg: `Fired ${emp.name}. Severance ${formatMoney(charge,S.country)} paid from your cash.`, severance: charge, severanceMonths: sev.months };
+  return { ok: true, msg: `Fired ${emp.name}. Leaving pay ${formatMoney(charge,S.country)} paid from your cash.`, severance: charge, severanceMonths: sev.months };
 }
 
 /* Close-down helper (W4 / failure chain): every employee is let go with
@@ -658,17 +658,17 @@ export function fireAllStaff(S, biz, reason = 'closed') {
     sev.amount=Math.round(convertCurrency(sev.amount,biz.figuresCurrency||biz.country||S.country,S.country,S.year));
     const cash = Math.max(0,Number(S.money.cash) || 0);
     const paid = Math.min(cash, sev.amount);
-    if (paid > 0) walletMove(S, -paid, `Severance, ${emp.name}`, 'business');
+    if (paid > 0) walletMove(S, -paid, `Leaving pay, ${emp.name}`, 'business');
     if (paid < sev.amount) unpaid += sev.amount - paid;
     totalSeverance += sev.amount;
   }
   if(unpaid>0){
-    S.money.loans.push({id:nextId(S,'loan'),label:`Unpaid employee severance: ${biz.name}`,balance:unpaid,monthlyPayment:Math.max(1,Math.ceil(unpaid/12)),annualRate:0,flatMarkup:true,remainingMonths:12,country:S.country,missedMonths:0,purpose:'employee_severance'});
+    S.money.loans.push({id:nextId(S,'loan'),label:`Unpaid employee leaving pay: ${biz.name}`,balance:unpaid,monthlyPayment:Math.max(1,Math.ceil(unpaid/12)),annualRate:0,flatMarkup:true,remainingMonths:12,country:S.country,missedMonths:0,purpose:'employee_severance'});
   }
   biz.staff = [];
   biz.employees = 0;
   stampMonthEffects(S, biz);
-  recordJournal(S, `${biz.name} ${reason}, ${leaving.length} employee${leaving.length === 1 ? '' : 's'} lost ${leaving.length === 1 ? 'their' : 'their'} job${leaving.length === 1 ? '' : 's'}. Severance paid ${formatMoney(totalSeverance - unpaid,S.country)}${unpaid > 0 ? `; ${formatMoney(unpaid,S.country)} of severance could not be paid and is still owed` : ''}.`, 'career');
+  recordJournal(S, `${biz.name} ${reason}, ${leaving.length} employee${leaving.length === 1 ? '' : 's'} lost ${leaving.length === 1 ? 'their' : 'their'} job${leaving.length === 1 ? '' : 's'}. Leaving pay paid ${formatMoney(totalSeverance - unpaid,S.country)}${unpaid > 0 ? `; ${formatMoney(unpaid,S.country)} of leaving pay could not be paid and is still owed` : ''}.`, 'career');
   return { ok: true, fired: leaving.length, totalSeverance, unpaid };
 }
 
@@ -698,7 +698,7 @@ export function monthlyStaffTick(S, biz) {
   tickFamilyApprentices(S,biz);
   const quitters = [];
   for (const emp of [...staff]) {
-    if(emp.personId&&S.people[emp.personId]?.alive===false){staff.splice(staff.indexOf(emp),1);recordJournal(S,`${emp.name} died. Their position at ${biz.name} is vacant.`,'career');continue;}
+    if(emp.personId&&S.people[emp.personId]?.alive===false){staff.splice(staff.indexOf(emp),1);recordJournal(S,`${emp.name} died. Their position at ${biz.name} is empty.`,'career');continue;}
     /* v674 - THE QUIT LINE CLOSES THE ASK. A staff request left pending when the person walked out made the diary's
        "is still waiting on the answer" entry read as if they were still on the roster a month later. The ask is read
        before the tick clears it with the job, then named on the line that ends the job. */
@@ -769,9 +769,9 @@ export function renderBusinessStaffSection(S, biz) {
   return `
   <div class="biz-staff-section" style="margin-top:10px;">
     <h4>Staff, ${staff.length} employee${staff.length === 1 ? '' : 's'}</h4>
-    <div class="muted" style="margin-bottom:6px;">Payroll ${formatMoney(wages, countryId)}/month${avg === null ? '' : ` · team morale ${Math.round(avg)} (revenue ×${factor.toFixed(2)})`}</div>
+    <div class="muted" style="margin-bottom:6px;">Wage bill ${formatMoney(wages, countryId)}/month${avg === null ? '' : ` · team morale ${Math.round(avg)} (money taken in ×${factor.toFixed(2)})`}</div>
     ${rows}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${hireBtns}</div>
-    <div class="muted" style="font-size:12px;margin-top:4px;">Hiring costs one month's wage to onboard. Firing costs severance under ${escHtml(countryNameInSentence(countryId))} law, paid from your own cash. And shakes the team (morale −8). Unhappy staff (morale under 25) may quit on their own.</div>
+    <div class="muted" style="font-size:12px;margin-top:4px;">Hiring costs one month's wage to start them. Firing costs leaving pay under ${escHtml(countryNameInSentence(countryId))} law, paid from your own cash. And shakes the team (morale −8). Unhappy staff (morale under 25) may quit on their own.</div>
   </div>`;
 }

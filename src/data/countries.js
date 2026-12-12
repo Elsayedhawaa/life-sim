@@ -110,7 +110,7 @@ export const COUNTRIES = {
       2017: 'Expat dependent levy (Murafiqeen fee) begins reshaping expat family budgets across the Kingdom.',
       2018: 'Women take the wheel and cinemas reopen across Riyadh and Jeddah for the first time since 1983.',
       2020: 'COVID-19 lockdowns and VAT hike to 15% test household budgets.',
-      2022: 'Personal Status Law codifies marriage, mahr, custody, and guardian rules nationwide.'
+      2022: 'Personal Status Law codifies marriage, mahr, who the children live with, and guardian rules nationwide.'
     }
   },
 
@@ -161,10 +161,10 @@ export const COUNTRIES = {
     historicalHeadlines: {
       1971: 'The seven Emirates unite to form the UAE; ports and cities rise along the Gulf.',
       1999: 'Burj Al Arab opens as Dubai cements its status as a global trade and tourism hub.',
-      2002: 'Dubai opens freehold property ownership to foreigners, igniting a massive real-estate boom.',
+      2002: 'Dubai lets foreigners own land and buildings, igniting a massive real-estate boom.',
       2009: 'Global credit crunch hits Dubai construction before Abu Dhabi support and Burj Khalifa opening.',
       2019: 'UAE introduces the 10-year Golden Visa for investors, doctors, engineers, and top talent.',
-      2020: 'Expo preparations pause for COVID-19 before rapid vaccination reopens Dubai to the world.',
+      2020: 'Expo preparations pause for COVID-19 before rapid vaccines reopens Dubai to the world.',
       2022: 'UAE shifts to a Monday–Friday workweek and overhauls residency and civil family laws.'
     }
   },
@@ -498,7 +498,7 @@ export const COUNTRIES = {
     defaultReligion: 'hindu',
     passportValidityYears: 10,
     cities: ['Bengaluru', 'Mumbai', 'Delhi NCR', 'Hyderabad', 'Pune'],
-    examSystem: { name: 'CBSE Class XII + JEE/NEET', code: 'cbse', tutoringLabel: 'Coaching Institute', tutoringMonthly2026: 8500, placementName: 'JoSAA / University Counselling' },
+    examSystem: { name: 'CBSE Class XII + JEE/NEET', code: 'cbse', tutoringLabel: 'Coaching Institute', tutoringMonthly2026: 8500, placementName: 'JoSAA / University talking help' },
     conscription: { enabled: false },
     healthcare: { publicCoveragePct: 0.40, publicQuality: 54, privateQuality: 89, checkup2026: 3500 },
     monthlyBasket2026: { foodAdult: 9500, foodChild: 5500, utilities: 4200, transport: 3800, phoneInternet: 900, rentModest: 15000, rentStandard: 32000, rentUpscale: 75000 },

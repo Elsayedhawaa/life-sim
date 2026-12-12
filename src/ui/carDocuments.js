@@ -256,7 +256,7 @@ export function renderLicenceRenewalHtml(S) {
       <div style="${FIELD};margin-top:6px">
         <div style="${LINE}"><span>Service fee</span><strong class="figs" style="white-space:nowrap">${esc(money(sch.serviceFee))}</strong></div>
         ${sch.taxes != null ? `<div style="${LINE}"><span>Taxes</span><strong class="figs" style="white-space:nowrap">${esc(money(sch.taxes))}</strong></div>` : ''}
-        <div style="${LINE};border-top:1px solid #E3DACA;margin-top:3px;padding-top:4px"><span><strong>Counter total</strong></span><strong class="figs" style="white-space:nowrap">${esc(money(total))}</strong></div>
+        <div style="${LINE};border-top:1px solid #E3DACA;margin-top:3px;padding-top:4px"><span><strong>Total at the counter</strong></span><strong class="figs" style="white-space:nowrap">${esc(money(total))}</strong></div>
       </div>
       ${sch.medicalLastPublished != null ? `<div style="${FIELD};margin-top:6px">Medical exam ${esc(money(sch.medicalLastPublished))}, last published price. Not in the total.</div>` : `<div style="${FIELD};margin-top:6px">The medical exam is charged as its own line and no price is published for this year, so none is shown. It is not inside the total.</div>`}
       ${whyPanel([

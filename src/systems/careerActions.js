@@ -593,7 +593,7 @@ export function buildCareerMobilityScene(S,snapshot){
  const q=snapshot||{employer:job.employer,title:job.title,track:job.track,country:S.country,year:S.year};
  const valid=st=>st.career.employed&&st.career.job?.employer===q.employer&&st.career.job?.title===q.title&&st.career.job?.track===q.track&&st.country===q.country;
  if(!valid(S))return null;
- return{key:'transfer_'+q.year,baseId:'job_transfer',category:'career',careerMobilitySnapshot:q,title:'Look for Sponsored Work Abroad',text:'A new-employer search, not an internal transfer from '+q.employer+'. Passport eligibility, fees and relocation checks apply. A match may require a household and business move decision.',choices:TRANSFER_DESTINATIONS.filter(d=>d!==q.country).map(d=>({label:getCountry(d).name+' · search',available:valid,effect:st=>{if(valid(st))doTransfer(st,d);}})).concat([{label:'Stay where I am',effect:st=>recordJournal(st,'Kept the current job and location.','career')}])};
+ return{key:'transfer_'+q.year,baseId:'job_transfer',category:'career',careerMobilitySnapshot:q,title:'Look for work abroad with a visa sponsor',text:'A new-employer search, not an internal transfer from '+q.employer+'. Passport eligibility, fees and relocation checks apply. A match may require a household and business move decision.',choices:TRANSFER_DESTINATIONS.filter(d=>d!==q.country).map(d=>({label:getCountry(d).name+' · search',available:valid,effect:st=>{if(valid(st))doTransfer(st,d);}})).concat([{label:'Stay where I am',effect:st=>recordJournal(st,'Kept the current job and location.','career')}])};
 }
 export function restoreCareerMobilityScene(S,saved){return saved?.careerMobilitySnapshot?buildCareerMobilityScene(S,saved.careerMobilitySnapshot):null;}
 
@@ -1071,12 +1071,12 @@ export function dismissForCause(S) {
   S.career.lastReference = { kind: 'poor', from: boss ? boss.fullName : 'Management', note: 'Dismissed after three warnings.' };
   (S.career.dismissedFrom ||= []).push({ employer, year: S.year });
   if (severance > 0) {
-    walletMove(S, severance, `Severance after dismissal, ${employer}`, 'career');
+    walletMove(S, severance, `Leaving pay after being fired, ${employer}`, 'career');
   }
   if (noticePay > 0) {
-    walletMove(S, noticePay, `Notice pay in lieu after dismissal. ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
+    walletMove(S, noticePay, `Notice pay in lieu after being fired. ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   }
-  recordJournal(S, `Dismissed from ${employer} after three formal warnings, ${[severance > 0 ? `${formatMoney(severance, S.country)} severance` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'usual practice'}). Your reference will say you were dismissed.`, 'career');
+  recordJournal(S, `Dismissed from ${employer} after three formal warnings, ${[severance > 0 ? `${formatMoney(severance, S.country)} leaving pay` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no leaving pay or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'usual practice'}). Your reference will say you were dismissed.`, 'career');
 }
 
 /* ------------------------------------------------------------------ */
@@ -1300,7 +1300,7 @@ export function buildCareerWarningScene(S,snapshot){
     recurring: true, /* played defect: the anti-spam caps silently dropped the third warning, and later warnings in any later job */
     title: `A formal warning from ${boss.firstName}`,
     category: 'career',
-    text: `${boss.firstName} calls you in. “Your performance has been under 45% for three months now. This is formal warning ${st.warnings} of 3. ${st.warnings >= 3 ? 'That is the last warning. The next step is dismissal.' : st.warnings >= 2 ? 'You are now on a performance plan. Improve, or the next step is dismissal.' : 'Two more warnings and you are on a performance plan. After that, dismissal.'}” What do you do?`,
+    text: `${boss.firstName} calls you in. “Your performance has been under 45% for three months now. This is formal warning ${st.warnings} of 3. ${st.warnings >= 3 ? 'That is the last warning. The next step is being fired.' : st.warnings >= 2 ? 'You are now on a performance plan. Improve, or the next step is being fired.' : 'Two more warnings and you are on a performance plan. After that, being fired.'}” What do you do?`,
     careerWarningSnapshot:snapshot,
     choices: [
       {

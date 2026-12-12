@@ -147,7 +147,7 @@ export const PROPERTY_UNITS = [
   },
   {
     "id": "triplex",
-    "name": "Triplex Penthouse",
+    "name": "Home on three floors at the top",
     "area": 320,
     "rooms": 5,
     "priceMult": 1.3,
@@ -210,7 +210,7 @@ export const PROPERTY_UNITS = [
   },
   {
     "id": "standalone_s",
-    "name": "Standalone Villa (Medium)",
+    "name": "On its own Villa (Medium)",
     "area": 380,
     "rooms": 5,
     "priceMult": 1.35,
@@ -246,7 +246,7 @@ export const PROPERTY_UNITS = [
   },
   {
     "id": "penthouse_duplex",
-    "name": "Duplex penthouse",
+    "name": "Duplex top-floor flat",
     "area": 340,
     "rooms": 4,
     "priceMult": 1.55,
@@ -579,7 +579,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "security",
         "smart_home"
       ],
-      "tag": "First integrated residential district in the New Capital."
+      "tag": "First integrated housing district in the New Capital."
     },
     {
       "id": "egy_rehab",
@@ -660,7 +660,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "landscaped_streets",
         "security"
       ],
-      "tag": "Early West Cairo residential development. 1994-era prices are estimated; plot servicing, utilities and delivery vary by phase."
+      "tag": "Early West Cairo housing development. 1994-era prices are estimated; plot servicing, utilities and delivery vary by phase."
     },
     {
       "id": "egy_virginia_beach",
@@ -697,7 +697,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "low_density_residential",
         "local_services"
       ],
-      "tag": "Early east-Cairo suburban residential project; prices, utility connections and delivery timing are estimated."
+      "tag": "Early east-Cairo suburban housing project; prices, utility connections and delivery timing are estimated."
     },
     {
       "id": "egy_marassi",
@@ -781,7 +781,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "security",
         "pool"
       ],
-      "tag": "Emaar Misr's newest residential landmark in New Cairo."
+      "tag": "Emaar Misr's newest housing landmark in New Cairo."
     },
     {
       "id": "egy_katameya_heights",
@@ -969,7 +969,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "pool",
         "security"
       ],
-      "tag": "SODIC's newest west Cairo boutique residential development."
+      "tag": "SODIC's newest west Cairo boutique housing development."
     },
     {
       "id": "egy_karmell",
@@ -1436,7 +1436,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "security",
         "mosque"
       ],
-      "tag": "City Edge's New Capital residential district."
+      "tag": "City Edge's New Capital housing district."
     },
     {
       "id": "egy_mazarine",
@@ -1538,7 +1538,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "security",
         "concierge"
       ],
-      "tag": "Mixed-use business and residential plaza."
+      "tag": "Mixed-use business and housing plaza."
     },
     {
       "id": "egy_il_monte_galala",
@@ -1663,7 +1663,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "schools",
         "security"
       ],
-      "tag": "La Vista's first residential city community."
+      "tag": "La Vista's first housing city community."
     },
     {
       "id": "egy_cairo_festival",
@@ -1808,7 +1808,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "medical_city",
         "malls"
       ],
-      "tag": "Alexandria's premier planned modern residential district."
+      "tag": "Alexandria's premier planned modern housing district."
     },
     {
       "id": "egy_x2-comp-ashgar-city",
@@ -2103,7 +2103,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "parks",
         "clubhouse"
       ],
-      "tag": "Prime R7 residential district w/ 10-year installments.",
+      "tag": "Prime R7 housing district w/ 10-year installments.",
       "program": "ready"
     },
     {
@@ -2245,7 +2245,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "smart_infrastructure",
         "commercial"
       ],
-      "tag": "First smart residential city with co-branded designer villas."
+      "tag": "First smart housing city with co-branded designer villas."
     },
     {
       "id": "sau_emaar_riyadh_gate",
@@ -2271,7 +2271,7 @@ export const COMPOUNDS_BY_COUNTRY = {
     {
       "id": "sau_nhc_riyadh_residential",
       "rawId": "nhc_riyadh_residential",
-      "name": "NHC Residential District",
+      "name": "NHC Housing District",
       "developer": "NHC",
       "city": "Riyadh",
       "ppm2026": 5200,
@@ -2374,7 +2374,7 @@ export const COMPOUNDS_BY_COUNTRY = {
     {
       "id": "sau_riyadh_kafd",
       "rawId": "riyadh_kafd",
-      "name": "KAFD Residential",
+      "name": "KAFD Housing",
       "developer": "KAFD",
       "city": "Riyadh",
       "ppm2026": 12000,
@@ -2390,7 +2390,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "pool",
         "concierge"
       ],
-      "tag": "Riyadh's financial heart residential district."
+      "tag": "Riyadh's financial heart housing district."
     },
     {
       "id": "sau_x2-comp-nesaj-town",
@@ -2690,7 +2690,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "gym",
         "concierge"
       ],
-      "tag": "Abu Dhabi's business island residential district."
+      "tag": "Abu Dhabi's business island housing district."
     },
     {
       "id": "uae_sobha_hartland",
@@ -3106,7 +3106,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "gym",
         "mandarin_oriental"
       ],
-      "tag": "The world's most expensive residential address."
+      "tag": "The world's most expensive housing address."
     },
     {
       "id": "gbr_battersea_power",
@@ -3147,7 +3147,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "gym",
         "concierge"
       ],
-      "tag": "Thames-side park residential."
+      "tag": "Thames-side park housing."
     },
     {
       "id": "gbr_chelsea_barracks",
@@ -3168,7 +3168,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "gym",
         "private_club"
       ],
-      "tag": "Belgravia's most exclusive new residential quarter."
+      "tag": "Belgravia's most exclusive new housing quarter."
     },
     {
       "id": "gbr_southbank_place",
@@ -3209,7 +3209,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "concierge",
         "parks"
       ],
-      "tag": "Manchester's tallest residential towers."
+      "tag": "Manchester's tallest housing towers."
     },
     {
       "id": "gbr_elizabeth_tower",
@@ -3248,7 +3248,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "gym",
         "concierge"
       ],
-      "tag": "Edinburgh's most successful new residential quarter."
+      "tag": "Edinburgh's most successful new housing quarter."
     },
     {
       "id": "gbr_x2-comp-barking-riverside",
@@ -3542,7 +3542,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "pool",
         "club"
       ],
-      "tag": "Austin skyline icon, tallest residential tower."
+      "tag": "Austin skyline icon, tallest housing tower."
     },
     {
       "id": "usa_44_east_ave",
@@ -3602,7 +3602,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "pool",
         "concierge"
       ],
-      "tag": "Iconic San Francisco skyline residential tower."
+      "tag": "Iconic San Francisco skyline housing tower."
     },
     {
       "id": "usa_the_pierce",
@@ -3702,7 +3702,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "concierge",
         "dining"
       ],
-      "tag": "New Uptown Dallas luxury residential."
+      "tag": "New Uptown Dallas luxury housing."
     },
     {
       "id": "usa_the_coloradan",
@@ -3938,7 +3938,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "concierge",
         "sky_garden"
       ],
-      "tag": "Frankfurt's tallest residential skyscraper."
+      "tag": "Frankfurt's tallest housing skyscraper."
     },
     {
       "id": "deu_bavaria_park",
@@ -4060,7 +4060,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "pool",
         "spa"
       ],
-      "tag": "Canada's tallest residential tower in Yorkville."
+      "tag": "Canada's tallest housing tower in Yorkville."
     },
     {
       "id": "can_vancouver_house",
@@ -4311,7 +4311,7 @@ export const COMPOUNDS_BY_COUNTRY = {
         "parks",
         "clubhouse"
       ],
-      "tag": "Singapore's iconic integrated MRT-linked residential hub.",
+      "tag": "Singapore's iconic integrated MRT-linked housing hub.",
       "program": "ready"
     },
     {
@@ -5691,7 +5691,7 @@ export const NEIGHBORHOODS_BY_COUNTRY = {
 export const LAND_PLOTS = [
   {
     "id": "land_nc_5th",
-    "name": "5th Settlement Plot",
+    "name": "5th Agreement Plot",
     "country": "egy",
     "city": "New Cairo",
     "district": "New Cairo",
@@ -5895,7 +5895,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_smouha_alex",
-    "name": "Smouha Residential Plot",
+    "name": "Smouha Housing Plot",
     "country": "egy",
     "city": "Alexandria / Smouha",
     "ppm2026": 45144,
@@ -5928,7 +5928,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_fl_plot",
-    "name": "Florida Residential Plot",
+    "name": "Florida Housing Plot",
     "country": "usa",
     "city": "Florida",
     "ppm2026": 600,
@@ -6181,7 +6181,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_egy_capital-gardens",
-    "name": "Capital Gardens Residential Plot",
+    "name": "Capital Gardens Housing Plot",
     "country": "egy",
     "city": "Capital Gardens",
     "ppm2026": 3100,
@@ -6192,7 +6192,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_egy_katameya-eastern-cairo",
-    "name": "Katameya / Eastern Cairo Residential Plot",
+    "name": "Katameya / Eastern Cairo Housing Plot",
     "country": "egy",
     "city": "Katameya / Eastern Cairo",
     "ppm2026": 14363,
@@ -6203,7 +6203,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_egy_red-sea",
-    "name": "Red Sea Residential Plot",
+    "name": "Red Sea Housing Plot",
     "country": "egy",
     "city": "Red Sea",
     "ppm2026": 10850,
@@ -6214,7 +6214,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_egy_new-zayed",
-    "name": "New Zayed Residential Plot",
+    "name": "New Zayed Housing Plot",
     "country": "egy",
     "city": "New Zayed",
     "ppm2026": 4547,
@@ -6225,7 +6225,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_egy_new-heliopolis",
-    "name": "New Heliopolis Residential Plot",
+    "name": "New Heliopolis Housing Plot",
     "country": "egy",
     "city": "New Heliopolis",
     "ppm2026": 2687,
@@ -6236,7 +6236,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_miami",
-    "name": "Miami Residential Plot",
+    "name": "Miami Housing Plot",
     "country": "usa",
     "city": "Miami",
     "ppm2026": 2575,
@@ -6247,7 +6247,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_seattle",
-    "name": "Seattle Residential Plot",
+    "name": "Seattle Housing Plot",
     "country": "usa",
     "city": "Seattle",
     "ppm2026": 2575,
@@ -6258,7 +6258,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_chicago",
-    "name": "Chicago Residential Plot",
+    "name": "Chicago Housing Plot",
     "country": "usa",
     "city": "Chicago",
     "ppm2026": 824,
@@ -6269,7 +6269,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_los-angeles",
-    "name": "Los Angeles Residential Plot",
+    "name": "Los Angeles Housing Plot",
     "country": "usa",
     "city": "Los Angeles",
     "ppm2026": 2060,
@@ -6280,7 +6280,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_san-francisco",
-    "name": "San Francisco Residential Plot",
+    "name": "San Francisco Housing Plot",
     "country": "usa",
     "city": "San Francisco",
     "ppm2026": 1854,
@@ -6291,7 +6291,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_boston",
-    "name": "Boston Residential Plot",
+    "name": "Boston Housing Plot",
     "country": "usa",
     "city": "Boston",
     "ppm2026": 2575,
@@ -6302,7 +6302,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_houston",
-    "name": "Houston Residential Plot",
+    "name": "Houston Housing Plot",
     "country": "usa",
     "city": "Houston",
     "ppm2026": 927,
@@ -6313,7 +6313,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_scottsdale",
-    "name": "Scottsdale Residential Plot",
+    "name": "Scottsdale Housing Plot",
     "country": "usa",
     "city": "Scottsdale",
     "ppm2026": 670,
@@ -6324,7 +6324,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_atlanta",
-    "name": "Atlanta Residential Plot",
+    "name": "Atlanta Housing Plot",
     "country": "usa",
     "city": "Atlanta",
     "ppm2026": 824,
@@ -6335,7 +6335,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_dallas",
-    "name": "Dallas Residential Plot",
+    "name": "Dallas Housing Plot",
     "country": "usa",
     "city": "Dallas",
     "ppm2026": 773,
@@ -6346,7 +6346,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_denver",
-    "name": "Denver Residential Plot",
+    "name": "Denver Housing Plot",
     "country": "usa",
     "city": "Denver",
     "ppm2026": 927,
@@ -6357,7 +6357,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_south-jordan",
-    "name": "South Jordan Residential Plot",
+    "name": "South Jordan Housing Plot",
     "country": "usa",
     "city": "South Jordan",
     "ppm2026": 464,
@@ -6368,7 +6368,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_cypress",
-    "name": "Cypress Residential Plot",
+    "name": "Cypress Housing Plot",
     "country": "usa",
     "city": "Cypress",
     "ppm2026": 515,
@@ -6379,7 +6379,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_las-vegas",
-    "name": "Las Vegas Residential Plot",
+    "name": "Las Vegas Housing Plot",
     "country": "usa",
     "city": "Las Vegas",
     "ppm2026": 5500,
@@ -6390,7 +6390,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_usa_kissimmee",
-    "name": "Kissimmee Residential Plot",
+    "name": "Kissimmee Housing Plot",
     "country": "usa",
     "city": "Kissimmee",
     "ppm2026": 515,
@@ -6401,7 +6401,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_sau_neom",
-    "name": "NEOM Residential Plot",
+    "name": "NEOM Housing Plot",
     "country": "sau",
     "city": "NEOM",
     "ppm2026": 3605,
@@ -6412,7 +6412,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_sau_amaala",
-    "name": "AMAALA Residential Plot",
+    "name": "AMAALA Housing Plot",
     "country": "sau",
     "city": "AMAALA",
     "ppm2026": 2884,
@@ -6423,7 +6423,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_deu_berlin",
-    "name": "Berlin Residential Plot",
+    "name": "Berlin Housing Plot",
     "country": "deu",
     "city": "Berlin",
     "ppm2026": 1133,
@@ -6434,7 +6434,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_deu_frankfurt",
-    "name": "Frankfurt Residential Plot",
+    "name": "Frankfurt Housing Plot",
     "country": "deu",
     "city": "Frankfurt",
     "ppm2026": 1339,
@@ -6445,7 +6445,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_deu_munich",
-    "name": "Munich Residential Plot",
+    "name": "Munich Housing Plot",
     "country": "deu",
     "city": "Munich",
     "ppm2026": 1442,
@@ -6456,7 +6456,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_deu_hamburg",
-    "name": "Hamburg Residential Plot",
+    "name": "Hamburg Housing Plot",
     "country": "deu",
     "city": "Hamburg",
     "ppm2026": 2575,
@@ -6467,7 +6467,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_can_toronto",
-    "name": "Toronto Residential Plot",
+    "name": "Toronto Housing Plot",
     "country": "can",
     "city": "Toronto",
     "ppm2026": 1648,
@@ -6478,7 +6478,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_can_vancouver",
-    "name": "Vancouver Residential Plot",
+    "name": "Vancouver Housing Plot",
     "country": "can",
     "city": "Vancouver",
     "ppm2026": 1524,
@@ -6489,7 +6489,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_hs_can_montreal",
-    "name": "Montreal Residential Plot",
+    "name": "Montreal Housing Plot",
     "country": "can",
     "city": "Montreal",
     "ppm2026": 824,
@@ -6500,7 +6500,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_uae_exp_0",
-    "name": "UAE Suburban Residential Plot",
+    "name": "UAE Suburban Housing Plot",
     "country": "uae",
     "city": "",
     "ppm2026": 3938,
@@ -6544,7 +6544,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_gbr_exp_0",
-    "name": "GBR Suburban Residential Plot",
+    "name": "GBR Suburban Housing Plot",
     "country": "gbr",
     "city": "",
     "ppm2026": 1827,
@@ -6588,7 +6588,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_can_exp_0",
-    "name": "CAN Suburban Residential Plot",
+    "name": "CAN Suburban Housing Plot",
     "country": "can",
     "city": "",
     "ppm2026": 2142,
@@ -6632,7 +6632,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_aus_exp_0",
-    "name": "AUS Suburban Residential Plot",
+    "name": "AUS Suburban Housing Plot",
     "country": "aus",
     "city": "",
     "ppm2026": 2457,
@@ -6676,7 +6676,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_nld_exp_0",
-    "name": "NLD Suburban Residential Plot",
+    "name": "NLD Suburban Housing Plot",
     "country": "nld",
     "city": "",
     "ppm2026": 1953,
@@ -6720,7 +6720,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_fra_exp_0",
-    "name": "FRA Suburban Residential Plot",
+    "name": "FRA Suburban Housing Plot",
     "country": "fra",
     "city": "",
     "ppm2026": 2048,
@@ -6764,7 +6764,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_jpn_exp_0",
-    "name": "JPN Suburban Residential Plot",
+    "name": "JPN Suburban Housing Plot",
     "country": "jpn",
     "city": "",
     "ppm2026": 299250,
@@ -6808,7 +6808,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_ita_exp_0",
-    "name": "ITA Suburban Residential Plot",
+    "name": "ITA Suburban Housing Plot",
     "country": "ita",
     "city": "",
     "ppm2026": 1323,
@@ -6852,7 +6852,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_sgp_exp_0",
-    "name": "SGP Suburban Residential Plot",
+    "name": "SGP Suburban Housing Plot",
     "country": "sgp",
     "city": "",
     "ppm2026": 4252,
@@ -6896,7 +6896,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_bra_exp_0",
-    "name": "BRA Suburban Residential Plot",
+    "name": "BRA Suburban Housing Plot",
     "country": "bra",
     "city": "",
     "ppm2026": 3087,
@@ -6940,7 +6940,7 @@ export const LAND_PLOTS = [
   },
   {
     "id": "land_ind_exp_0",
-    "name": "IND Suburban Residential Plot",
+    "name": "IND Suburban Housing Plot",
     "country": "ind",
     "city": "",
     "ppm2026": 26775,
@@ -6984,7 +6984,7 @@ export const LAND_PLOTS = [
   },
     {
       "id": "land_che_exp_0",
-      "name": "CHE Suburban Residential Plot",
+      "name": "CHE Suburban Housing Plot",
       "country": "che",
       "city": "",
       "ppm2026": 4000,
@@ -7028,7 +7028,7 @@ export const LAND_PLOTS = [
     },
     {
       "id": "land_swe_exp_0",
-      "name": "SWE Suburban Residential Plot",
+      "name": "SWE Suburban Housing Plot",
       "country": "swe",
       "city": "",
       "ppm2026": 8000,
@@ -7072,7 +7072,7 @@ export const LAND_PLOTS = [
     },
     {
       "id": "land_tur_exp_0",
-      "name": "TUR Suburban Residential Plot",
+      "name": "TUR Suburban Housing Plot",
       "country": "tur",
       "city": "",
       "ppm2026": 80000,
@@ -7355,7 +7355,7 @@ export const PAYMENT_PLANS = [
   },
   {
     "id": "gbr_residential_mortgage_25",
-    "label": "UK residential mortgage (25-year estimated repayment; 10% down)",
+    "label": "UK housing mortgage (25-year estimated repayment; 10% down)",
     "downPct": 0.1,
     "years": 25,
     "totalMarkup": 1,
@@ -7379,7 +7379,7 @@ export const PAYMENT_PLANS = [
   },
   {
     "id": "deu_annuity_mortgage_25",
-    "label": "German annuity mortgage (25-year estimated repayment; 20% down)",
+    "label": "German monthly pay for life mortgage (25-year estimated repayment; 20% down)",
     "downPct": 0.2,
     "years": 25,
     "totalMarkup": 1,
@@ -7403,7 +7403,7 @@ export const PAYMENT_PLANS = [
   },
   {
     "id": "nld_annuity_mortgage_25",
-    "label": "Dutch annuity mortgage (25-year estimated repayment; 10% down)",
+    "label": "Dutch monthly pay for life mortgage (25-year estimated repayment; 10% down)",
     "downPct": 0.1,
     "years": 25,
     "totalMarkup": 1,
@@ -7463,7 +7463,7 @@ export const PAYMENT_PLANS = [
   },
   {
     "id": "sau_home_finance_20",
-    "label": "Saudi residential home-finance plan (20-year estimated total cost; 20% down)",
+    "label": "Saudi housing home-finance plan (20-year estimated total cost; 20% down)",
     "downPct": 0.2,
     "years": 20,
     "totalMarkup": 1,
@@ -7475,7 +7475,7 @@ export const PAYMENT_PLANS = [
   },
   {
     "id": "uae_home_finance_25",
-    "label": "UAE residential home-finance plan (25-year estimated total cost; 20% down)",
+    "label": "UAE housing home-finance plan (25-year estimated total cost; 20% down)",
     "downPct": 0.2,
     "years": 25,
     "totalMarkup": 1,
@@ -8586,7 +8586,7 @@ export const ROOM_FURNITURE_CATALOG = {
           "usa": 1500,
           "sau": 3500
         },
-        "desc": "Sub-Zero & Wolf professional appliances, marble counters, butler pantry."
+        "desc": "Sub-Zero & Wolf professional appliances, marble counters, butler small food room."
       },
       {
         "id": "f_kit_4",
@@ -8608,7 +8608,7 @@ export const ROOM_FURNITURE_CATALOG = {
           "usa": 3000,
           "sau": 7000
         },
-        "desc": "Restaurant-grade equipment, La Cornue range, two islands, walk-in pantry."
+        "desc": "Restaurant-grade equipment, La Cornue range, two islands, walk-in small food room."
       }
     ]
   },
@@ -9773,7 +9773,7 @@ export const PROPERTY_DEV_SPECS = {
       "unitsPerFloor": 1,
       "footprint": 0.35,
       "buildMonths": 11,
-      "desc": "Larger private villa with garden setbacks."
+      "desc": "Larger private villa with garden space you must leave around the building."
     },
     {
       "id": "townhouse",
@@ -9823,7 +9823,7 @@ export const PROPERTY_DEV_SPECS = {
       "unitsPerFloor": 2,
       "footprint": 0.65,
       "buildMonths": 18,
-      "desc": "Compact urban apartment block. Street width, setbacks, zoning and the actual permit determine how many floors are legal."
+      "desc": "Compact urban apartment block. Street width, space you must leave around the building, zoning and the actual permit determine how many floors are legal."
     },
     {
       "id": "mid_rise",
@@ -9837,7 +9837,7 @@ export const PROPERTY_DEV_SPECS = {
     },
     {
       "id": "tower",
-      "label": "Residential tower",
+      "label": "Tower of flats",
       "minPlot": 500,
       "maxFloors": 20,
       "unitsPerFloor": 4,
@@ -9863,7 +9863,7 @@ export const PROPERTY_DEV_SPECS = {
       "unitsPerFloor": 3,
       "footprint": 0.6,
       "buildMonths": 18,
-      "desc": "Ground-floor commercial + residential above, higher yield potential."
+      "desc": "Ground-floor commercial + housing above, higher yield potential."
     }
   ],
   "MATERIALS": [
@@ -10123,7 +10123,7 @@ export const PROPERTY_DEV_SPECS = {
     },
     {
       "id": "lobby",
-      "label": "Finished lobby",
+      "label": "Finished entrance hall",
       "add": 0.03,
       "fromYear": 1985
     },
@@ -10175,7 +10175,7 @@ export const PROPERTY_DEV_SPECS = {
     },
     {
       "id": "premium",
-      "label": "Premium contractor",
+      "label": "Best contractor",
       "mult": 1.22,
       "overrunRisk": 0.06,
       "delayRisk": 0.05,
@@ -10221,7 +10221,7 @@ export const PROPERTY_DEV_SPECS = {
       "parkingPerUnit": 1,
       "elevatorFromYear": 1960,
       "earthquakeCodeFrom": 1975,
-      "note": "Zoning + building permit. Parking and setbacks enforced by municipality."
+      "note": "Zoning + building permit. Parking and space you must leave around the building enforced by municipality."
     },
     "uk": {
       "maxFloorsDefault": 6,
@@ -10275,7 +10275,7 @@ export const PROPERTY_DEV_SPECS = {
       "parkingPerUnit": 0.8,
       "elevatorFromYear": 1970,
       "earthquakeCodeFrom": 1989,
-      "note": "Baubewilligung (cantonal building permit). Strict zoning; Minergie energy standards."
+      "note": "Baubewilligung (cantonal building permit). Strict building rules; Minergie energy standards."
     },
     "swe": {
       "maxFloorsDefault": 8,

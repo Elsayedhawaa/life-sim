@@ -457,7 +457,7 @@ function grant(S, progress, id) {
     if (!today) return true; /* a past or unknown event is earned without a journal line in this year */
   }
   try {
-    recordJournal(S, `Milestone, ${def.label}: ${achievementDescFor(S, id)}`, 'milestone');
+    recordJournal(S, `Big moment, ${def.label}: ${achievementDescFor(S, id)}`, 'milestone');
   } catch (_) {}
   return true;
 }

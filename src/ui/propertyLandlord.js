@@ -175,7 +175,7 @@ function renderTenantCardHtml(S, prop) {
        late payments prints only above 0 (a jobless tenant's arrears are not late payments, the engine books them apart). */
     tenantLine = `
       <div style="margin:6px 0">
-        <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100${affordClause ? ` · Affordability: ${esc(affordClause)}` : ''} · Tenancy standing ${esc(relWord)}${t.monthsHere > 0 ? ` (${monthsPaid} of ${t.monthsHere} months paid on time)` : ''}
+        <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100${affordClause ? ` · Affordability: ${esc(affordClause)}` : ''} · Rental contract standing ${esc(relWord)}${t.monthsHere > 0 ? ` (${monthsPaid} of ${t.monthsHere} months paid on time)` : ''}
         <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(tenantArrearsLocal(S, prop, t), S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${arrearsUnaccountedClause(S, prop, t) ? `, ${esc(arrearsUnaccountedClause(S, prop, t))}` : ''}${(() => { const pace = tenancyArrearsPaceLocal(S, prop, t); if (!pace) return ''; return pace.payingLocal > 0 ? ` · paying <strong class="figs">${esc(formatMoney(pace.payingLocal, S.country))}</strong> a month off it while they work` : (pace.waiting === 'work' ? (pace.capped ? ' · the balance waits until they work again, and has stopped growing at the six-month cap' : (pace.growsLocal > 0 ? ' · the balance grows <strong class="figs">' + esc(formatMoney(pace.growsLocal, S.country)) + '</strong> a month while they are out of work' : ' · the balance waits until they work again')) : ' · the balance waits until the rent comes in'); })()}${t.eviction ? ` · <strong class="text-bad">Court case to make them leave, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${graceWords(S, t)}</span>
       </div>`;
   } else {
@@ -247,7 +247,7 @@ function renderTenantCardHtml(S, prop) {
     : `, ${esc(monthsCountWord(depMonthsRaw || 1))} taken against a rent that was never recorded; the ${esc(emptyWord(prop))} stands at ${esc(formatMoney(rentNowLocal, S.country))} a month now`;
   const depositLine = sum.deposit.held ? `
     <div style="margin:6px 0"><strong>Deposit held: ${esc(formatMoney(sum.deposit.amountLocal, S.country))}</strong><span class="muted">${signingWords}</span></div>`
-    : (st ? `<div style="margin:6px 0"><strong>Deposit dispute waiting:</strong> <span class="muted">${esc(st.tenantName)} left, damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`
+    : (st ? `<div style="margin:6px 0"><strong>Deposit argument waiting:</strong> <span class="muted">${esc(st.tenantName)} left, damage ${esc(formatMoney(st.totalLocal, S.country))} against a ${esc(formatMoney(st.depositLocal, S.country))} deposit. Decide below.</span></div>`
     : `<div style="margin:6px 0"><span class="muted">No deposit held on this property.</span></div>`);
 
   /* P4(c) - "0 months left" was printed for months while a renewal sat unanswered. A lease waiting on the player says so. */
@@ -332,7 +332,7 @@ function renderTenantCardHtml(S, prop) {
       actions.push(`<button class="btn btn-sm" data-action="tenant-hire-at-shop" data-id="${esc(prop.id)}" data-biz="${esc(c.biz.id)}">Hire them at ${esc(c.biz.name)} (${esc(formatMoney(wageLocal, S.country))} a month)</button>`);
     }
     actions.push(`<button class="btn btn-sm" data-action="landlord-give-time" data-id="${esc(prop.id)}">Give them 3 months to find work</button>`);
-    actions.push(`<button class="btn btn-sm" data-action="landlord-evict" data-id="${esc(prop.id)}">Start eviction (${esc(formatMoney(Math.round(sum.rentLocal * law.costRentMonths), S.country))}, ${law.noticeMonths + law.courtMonths} months)</button>`);
+    actions.push(`<button class="btn btn-sm" data-action="landlord-evict" data-id="${esc(prop.id)}">Start forcing out (${esc(formatMoney(Math.round(sum.rentLocal * law.costRentMonths), S.country))}, ${law.noticeMonths + law.courtMonths} months)</button>`);
   }
   if (t && sum.lease.monthsLeft <= 0) {
     /* v676au - THE CARD OFFERS WHAT THE RENEWAL WILL ACTUALLY SIGN. A renewal is a new tenancy, so the same 40% line the
@@ -342,12 +342,12 @@ function renderTenantCardHtml(S, prop) {
     const over = renewLine;
     if (over.over || !(over.payLocal > 0)) {
       if (!(over.payLocal > 0)) {
-        actions.push(`<span class="muted">No pay to renew on: give them three months to find work, or end the tenancy.</span>`);
+        actions.push(`<span class="muted">No pay to renew on: give them three months to find work, or end the rental contract.</span>`);
       } else if (over.maxRentLocal > 0) {
         actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="carry">Renew at ${esc(formatMoney(over.maxRentLocal, S.country))}/mo, the most ${esc(t.name)} can carry</button>`);
         actions.push(`<span class="muted">Their pay does not carry ${esc(formatMoney(over.rentLocal, S.country))}/mo: 40% of it is ${esc(formatMoney(over.maxRentLocal, S.country))}.</span>`);
       } else {
-        actions.push(`<span class="muted">${esc(t.name)}'s pay carries no rent at all, so this tenancy cannot be renewed.</span>`);
+        actions.push(`<span class="muted">${esc(t.name)}'s pay carries no rent at all, so this rental contract cannot be renewed.</span>`);
       }
     } else {
       actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="same">Renew, same rent (${esc(formatMoney(sum.rentLocal, S.country))}/mo)</button>`);
@@ -356,7 +356,7 @@ function renderTenantCardHtml(S, prop) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="sell">Sell with tenant in place · pays about ${esc(formatMoney(homeSaleQuote(S, prop, { withTenant: true }).netProceeds, S.country))} after fees</button>`);
   }
   if (t) {
-    actions.push(`<button class="btn btn-sm" data-action="landlord-end-tenancy" data-id="${esc(prop.id)}">End tenancy</button>`);
+    actions.push(`<button class="btn btn-sm" data-action="landlord-end-tenancy" data-id="${esc(prop.id)}">End the rental contract</button>`);
   }
   if ((prop.conditionPct ?? 100) < 98) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-maintain" data-id="${esc(prop.id)}">Maintain (${esc(formatMoney(maintainCost, S.country))}, condition +10)</button>`);
@@ -381,7 +381,7 @@ function renderTenantCardHtml(S, prop) {
 
 /* The landlord section on the Real Estate tab: one card per rented-out
    long-term property, plus the market card. Properties the player
-   lives in, holiday lets and empty owned homes are not landlord
+   lives in, rent to holiday guestss and empty owned homes are not landlord
    properties — they have no tenant to show. */
 /* v676ck - THE CLOCK THE PLAYER STARTED IS ON THE CARD. "You gave them 3 months to find work" said how much time there was and
    never when it ran out, so a landlord had no way to see the countdown he had just paid for. The line names the month it ends. */

@@ -21,7 +21,7 @@ export function closePlayerLease(S,{disputed=false}={}){
  for(const d of damages)d.status='settled';
  const damageRemainder=Math.max(0,damageTotal-damageDeduction);
  if(damageRemainder>0)lease.rentArrears=(lease.rentArrears||0)+damageRemainder;
- if(lease.rentArrears>0){S.money.loans.push({id:'rentarrears_'+lease.id,label:'Rental liability after deposit',balance:lease.rentArrears,monthlyPayment:Math.max(1,Math.ceil(lease.rentArrears/12)),annualRate:0,remainingMonths:12,country:S.country,missedMonths:0});lease.rentArrears=0;}
+ if(lease.rentArrears>0){S.money.loans.push({id:'rentarrears_'+lease.id,label:'Rental money still owed after the deposit',balance:lease.rentArrears,monthlyPayment:Math.max(1,Math.ceil(lease.rentArrears/12)),annualRate:0,remainingMonths:12,country:S.country,missedMonths:0});lease.rentArrears=0;}
  S.housing.leaseHistory??=[];S.housing.leaseHistory.push({...lease});S.housing.playerLease=null;return{ok:true,msg:disputed?'The deposit is now under dispute.':'Rental deposit returned.'};
 }
 export function reconcilePlayerLease(S){const l=S.housing?.playerLease;if(l?.status==='active'&&(S.housing.mode!=='rent'||S.housing.currentHomeId!==l.homeId||S.country!==l.country))closePlayerLease(S);}
@@ -36,6 +36,6 @@ export function payPlayerRentArrears(S){
  const l=S.housing?.playerLease;const amount=Math.max(0,Math.ceil(Number(l?.rentArrears)||0));
  if(!l||l.status!=='active'||amount<=0)return{ok:false,msg:'No unpaid rent on file.'};
  if(!Number.isSafeInteger(amount)||!Number.isFinite(S.money.cash)||S.money.cash<amount)return{ok:false,msg:'Not enough cash to clear unpaid rent.'};
- moneyEvent(S,-amount,{line:m=>`You paid ${m} of unpaid rent to clear the arrears.`,label:'Payment of rental arrears',category:'housing'});l.rentArrears=0;l.arrearsPayments??=[];l.arrearsPayments.push({year:S.year,month:S.month,amount,country:S.country});S.money.missedRentMonths=0;
+ moneyEvent(S,-amount,{line:m=>`You paid ${m} of unpaid rent to pay what is late.`,label:'Paying late rent',category:'housing'});l.rentArrears=0;l.arrearsPayments??=[];l.arrearsPayments.push({year:S.year,month:S.month,amount,country:S.country});S.money.missedRentMonths=0;
  return{ok:true,msg:'The unpaid rent is cleared. Your deposit stays refundable.'};
 }

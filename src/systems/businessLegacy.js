@@ -373,13 +373,13 @@ export function keepBusinessRemote(S, biz) {
   biz.remoteSinceYear = S.year;
   biz.remoteSinceMonth = S.month;
   if (!Array.isArray(biz.history)) biz.history = [];
-  biz.history.push({ year: S.year, month: S.month, event: 'kept_remote', note: `Kept after moving abroad; revenue x0.7, manager ${formatMoney(biz.remoteManagerWageLocal, origin)}/mo.` });
+  biz.history.push({ year: S.year, month: S.month, event: 'kept_remote', note: `Kept after moving abroad; money taken in x0.7, manager ${formatMoney(biz.remoteManagerWageLocal, origin)}/mo.` });
   recordJournal(
     S,
-    `Kept ${biz.name} in ${countryNameInSentence(origin)} and will manage it from abroad. Revenue runs at 70% under remote management, with a local manager costing ${formatMoney(biz.remoteManagerWageLocal, origin)} a month.`,
+    `Kept ${biz.name} in ${countryNameInSentence(origin)} and will manage it from abroad. Money taken in runs at 70% under remote management, with a local manager costing ${formatMoney(biz.remoteManagerWageLocal, origin)} a month.`,
     'money'
   );
-  return { ok: true, msg: `Keeping ${biz.name}, managed from abroad at 70% revenue.` };
+  return { ok: true, msg: `Keeping ${biz.name}, managed from abroad at 70% money taken in.` };
 }
 
 /* Coming home to a remote business's country ends remote management:
@@ -392,8 +392,8 @@ export function restoreBusinessLocal(S, biz) {
   biz.remoteSinceYear = null;
   biz.remoteSinceMonth = null;
   if (!Array.isArray(biz.history)) biz.history = [];
-  biz.history.push({ year: S.year, month: S.month, event: 'returned_local', note: 'Owner back in country, full revenue restored.' });
-  recordJournal(S, `Back in ${countryNameInSentence(biz.country)}, you are running ${biz.name} yourself again at full revenue.`, 'money');
+  biz.history.push({ year: S.year, month: S.month, event: 'returned_local', note: 'Owner back in country, full sales restored.' });
+  recordJournal(S, `Back in ${countryNameInSentence(biz.country)}, you are running ${biz.name} yourself again at full money taken in.`, 'money');
   return { ok: true, msg: `Running ${biz.name} yourself again.` };
 }
 
@@ -624,7 +624,7 @@ export function renderBusinessWillSection(S, biz) {
       <div class="muted" style="margin-bottom:6px"><strong>Will &amp; heir:</strong> ${heirLine}</div>${biz.estateTrust?'<p class="muted">Inherited trust: operations paused until age 18. No free trustee or child work.</p>':''}
       ${renderTrustPlan(S,biz)}<div style="display:flex;flex-wrap:wrap;gap:6px">
         ${buttons}
-      </div><details><summary>Estate model rules</summary><p class="muted">Named company value joins the estate charge base. Its heir pays an allocated share from cash or a zero-interest 24-month note. Minority shares, unpaid business bills and company assets stay attached. Under-18 direct holdings pause unless a funded paid company trust plan was set. No child labour or free trustee. Other heirs keep their company records.</p></details>
+      </div><details><summary>Rules for what you leave behind</summary><p class="muted">The company value counts in what you leave behind. The person who inherits it pays their share in cash, or over 24 months with no interest. Small shares, unpaid business bills and company things stay with the company. A child under 18 cannot hold it directly unless a paid trust plan was set up. No child work and no free trustee. Other people who inherit keep their company records.</p></details>
     </div>`;
 }
 
@@ -655,16 +655,18 @@ function willSharesHtml(S) {
         <div class="muted">These are the same shares the death card prints.</div>`;
 }
 
-/* extraHtml is printed under the heir buttons and above the "Estate model rules" disclosure: the
+/* extraHtml is printed under the heir buttons and above the "Rules for what you leave behind" disclosure: the
    custody line belongs with the heir list, not inside a rules disclosure the player has to open. */
 export function renderWillHeirSection(S, extraHtml = '') {
   ensureExtendedState(S);
   const primaryId = S.willPlan ? S.willPlan.primaryHeirId : null;
   const primary = primaryId && S.people ? S.people[primaryId] : null;
   const eligible = listEligibleHeirs(S);
+  const hasBiz = (S.career?.businesses || []).some(b => b && !b.dead && !b.isBranch);
   const heirLine = (primary && primary.alive)
-    ? `Primary heir: <strong>${esc(primary.fullName || primary.firstName)}</strong>, your businesses pass to them when you die (unless a business names its own heir).`
-    : `<strong>No primary heir named</strong>, your businesses will be sold and the money will go to your estate.`;
+    ? `Primary heir: <strong>${esc(primary.fullName || primary.firstName)}</strong>${hasBiz ? ', your businesses pass to them when you die (unless a business names its own heir)' : ', named first for what you leave'}.`
+    : hasBiz ? `<strong>No primary heir named</strong>, your businesses will be sold and the money will go to your estate.`
+    : `<strong>No primary heir named</strong>. You have no business yet; naming someone now still records who comes first.`;
   const buttons = eligible.length > 0
     ? eligible.map(e => `
       <button class="btn btn-sm ${primary && primary.id === e.person.id ? 'btn-navy' : ''}" data-action="biz-set-heir" data-person="${esc(e.person.id)}">
@@ -678,6 +680,6 @@ export function renderWillHeirSection(S, extraHtml = '') {
       <div class="muted" style="margin-bottom:6px"><strong>Primary heir:</strong> ${heirLine}</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">
         ${buttons}
-      </div>${extraHtml}<details><summary>Estate model rules</summary><p class="muted">Named company value joins the estate charge base. Its heir pays an allocated share from cash or a zero-interest 24-month note. Minority shares, unpaid business bills and company assets stay attached. Under-18 direct holdings pause unless a funded paid company trust plan was set. No child labour or free trustee. Other heirs keep their company records.</p></details>
+      </div>${extraHtml}<details><summary>Rules for what you leave behind</summary><p class="muted">The company value counts in what you leave behind. The person who inherits it pays their share in cash, or over 24 months with no interest. Small shares, unpaid business bills and company things stay with the company. A child under 18 cannot hold it directly unless a paid trust plan was set up. No child work and no free trustee. Other people who inherit keep their company records.</p></details>
     </div>`;
 }

@@ -285,11 +285,11 @@ export function makeRedundant(S, opts = {}) {
   /* v2.45.x — the family company post is never cut by the generic crisis
      redundancy roll; the family has its own dismissal scene (familyFortune.js)
      where a parent does it in plain words. */
-  if (job.id === 'family_company_post') return { ok: false, msg: 'The family company post is handled by the family, not a crisis redundancy.' };
+  if (job.id === 'family_company_post') return { ok: false, msg: 'The family company post is handled by the family, not a crisis losing your job.' };
   const info = crisisInfo(S);
   const p = redundancyChance(S, info);
-  if (!opts.force && p <= 0) return { ok: false, msg: 'No redundancy risk right now. No crisis, or no warning yet.' };
-  if (!opts.force && !ccChance(S, p)) return { ok: false, msg: 'No redundancy this month.' };
+  if (!opts.force && p <= 0) return { ok: false, msg: 'No losing your job risk right now. No crisis, or no warning yet.' };
+  if (!opts.force && !ccChance(S, p)) return { ok: false, msg: 'No losing your job this month.' };
   const employer = job.employer;
   const title = job.title;
   const gross = Number(job.monthlyGross) || 0;
@@ -306,7 +306,7 @@ export function makeRedundant(S, opts = {}) {
   S.career.employed = false;
   S.career.job = null;
   S.career.unemployedMonths = 0;
-  if (severance > 0) walletMove(S, severance, `Severance after redundancy, ${employer} (${severanceMonths} months' pay, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
+  if (severance > 0) walletMove(S, severance, `Leaving pay after losing your job, ${employer} (${severanceMonths} months' pay, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   if (noticePay > 0) walletMove(S, noticePay, `Notice pay in lieu. ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   /* v2.38 — unemployment insurance starts after an involuntary loss with
      >=12 months in the role (see UNEMPLOYMENT_BENEFIT in data/economy.js).
@@ -321,11 +321,11 @@ export function makeRedundant(S, opts = {}) {
     const monthlyBenefit = Math.max(0, Math.min(base, cap));
     if (monthlyBenefit > 0) {
       S.career.unemployment = { monthlyBenefit, monthsLeft: ubRule.months, startedYear: S.year, startedMonth: S.month, lastEmployer: employer };
-      recordJournal(S, `Your unemployment insurance starts: ${formatMoney(monthlyBenefit, S.country)}/month for up to ${ubRule.months} months while you are out of work.`, 'career');
+      recordJournal(S, `Your having no job insurance starts: ${formatMoney(monthlyBenefit, S.country)}/month for up to ${ubRule.months} months while you are out of work.`, 'career');
     }
   }
   shiftVitals(S, { stress: 10, happiness: -8 });
-  recordJournal(S, `Made redundant from ${employer} (${title}) in the crisis, ${[severance > 0 ? `${formatMoney(severance, S.country)} severance (${severanceMonths} months' pay)` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no severance or notice pay is owed under local rules'} paid.${redundancyBurdens(S)}`, 'career');
+  recordJournal(S, `Made redundant from ${employer} (${title}) in the crisis, ${[severance > 0 ? `${formatMoney(severance, S.country)} leaving pay (${severanceMonths} months' pay)` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no leaving pay or notice pay is owed under local rules'} paid.${redundancyBurdens(S)}`, 'career');
   const scene=buildRedundancyScene(S,{employer,title,severance,severanceMonths,noticePay,noticeMonths,country:S.country,year:S.year,month:S.month});
   /* Same employer, same year, second redundancy: the scene has a
      fixed title ("Made Redundant at X"), so a second queue would
@@ -338,7 +338,7 @@ export function makeRedundant(S, opts = {}) {
     queueScene(S, scene, true);
     S.career._redundantEmployerYear[redKey] = true;
   } else {
-    recordJournal(S, `Made redundant from ${employer} again this year. The second time in ${S.year}. The severance and the journal above are the record; there is no second redundancy scene.`, 'career');
+    recordJournal(S, `Made redundant from ${employer} again this year. The second time in ${S.year}. The leaving pay and the journal above are the record; there is no second losing your job scene.`, 'career');
   }
   return { ok: true, msg: `Made redundant from ${employer}.`, severance, employer, title };
 }
@@ -684,7 +684,7 @@ export function buildRedundancyScene(S,q){
     maxPerLife: 3,
     category: 'career',
     title: `Made Redundant at ${employer}`,
-    text: `${employer} called you in today. The crisis has cut their work, and your role is gone, ${title}, finished at the end of the month. ${[severance > 0 ? `They pay ${formatMoney(severance, country)} severance (${severanceMonths} months' pay).` : '', noticePay > 0 ? `${severance > 0 ? 'Plus' : 'They pay'} ${formatMoney(noticePay, country)} notice pay in lieu (${noticeMonths || 0} month${noticeMonths === 1 ? '' : 's'}).` : ''].filter(Boolean).join(' ') || 'There is no severance under local rules.'} The pay cheques stop now, but the mortgage, the family and the visa do not.`,
+    text: `${employer} called you in today. The crisis has cut their work, and your role is gone, ${title}, finished at the end of the month. ${[severance > 0 ? `They pay ${formatMoney(severance, country)} leaving pay (${severanceMonths} months' pay).` : '', noticePay > 0 ? `${severance > 0 ? 'Plus' : 'They pay'} ${formatMoney(noticePay, country)} notice pay in lieu (${noticeMonths || 0} month${noticeMonths === 1 ? '' : 's'}).` : ''].filter(Boolean).join(' ') || 'There is no leaving pay under local rules.'} The pay cheques stop now, but the mortgage, the family and the visa do not.`,
     redundancySnapshot:q,
     choices: [
       {

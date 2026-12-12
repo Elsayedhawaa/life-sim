@@ -1599,7 +1599,7 @@ export function handleNpcDeath(S, person) {
     const livingSibs = S.relations.siblingIds.map(id => S.people[id]).filter(x => x && x.alive);
     const profCountry = person.nationality || S.homeCountry;
     let playerSharePct = 0.5;
-    let lawLabel = 'Civil Probate Equal Division';
+    let lawLabel = 'Civil Court paper after a death Equal Division';
     let netEstatePlayerLocal = estateInPlayerLocal;
 
     if (['egy', 'sau', 'uae'].includes(profCountry)) {
@@ -1614,7 +1614,7 @@ export function handleNpcDeath(S, person) {
         const nilBand = Math.round(convertCurrency(eraLocalCost(325000, 'gbr', S.year), 'gbr', S.country, S.year));
         if (netEstatePlayerLocal > nilBand) {
           netEstatePlayerLocal -= Math.round((netEstatePlayerLocal - nilBand) * 0.40);
-          lawLabel = 'UK Probate (after 40% HM Treasury IHT above £325k)';
+          lawLabel = 'UK Court paper after a death (after 40% HM Treasury IHT above £325k)';
         }
       }
       const spouseTake = (otherParent && otherParent.alive) ? 0.5 : 0;
@@ -2156,7 +2156,9 @@ export function openAskHelpScene(S, personId, rebuild = false) {
     text: `You need ${p.firstName}'s help. ${ctxLead(S, p)}What do you ask for?`,
     choices: [
       {
-        label: 'Ask for money from their savings',
+        label: (p.id === S.relations?.fatherId || p.id === S.relations?.motherId)
+          ? 'Ask your parents for money (mother and father decide together)'
+          : 'Ask for money from their savings',
         effect: (st) => {
           /* v2.15 W3 — the asking costs 4 social energy and is a real
              contact; the inner call is already charged, so it must not
@@ -2165,6 +2167,7 @@ export function openAskHelpScene(S, personId, rebuild = false) {
           noteSocialContact(st, p);
           const r = interactWithPerson(st, personId, 'ask_for_help', { energyCharged: true });
           if (!r.ok) recordJournal(st, `${p.firstName} could not help with money: ${r.msg}`, 'relationship');
+          else if (r.alreadyDecided) recordJournal(st, r.msg, 'relationship'); /* asking the other parent shows the same answer, never silence */
         }
       },
       {

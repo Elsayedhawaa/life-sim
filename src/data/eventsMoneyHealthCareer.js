@@ -90,7 +90,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const applyRent = (st, rent, note) => {
         st.housing.monthlyRent = rent;
         st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
-        recordJournal(st, `${note} Monthly rent is now ${formatMoney(rent, st.country)}. It will be charged in the next monthly settlement, not again today.`, 'housing');
+        recordJournal(st, `${note} Monthly rent is now ${formatMoney(rent, st.country)}. It will be charged in the next monthly money count, not again today.`, 'housing');
       };
       return {
         key: 'ev_money_rent_rise', category: 'money', title: 'The Renewal Offer',
@@ -607,7 +607,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 22, "hasJob": true},
     build: (S, ctx) => {
       const tax=S.money.lastMonthSummary?.tax;if(!(tax>0))return null;
-      return{key:'ev_money_tax_refund',category:'money',title:'Your Payroll Tax Statement',text:`Your last settled month's payroll tax was ${formatMoney(tax,S.country)}. Your record shows no overpayment or yearly adjustment, so this is a statement, not a refund. Nothing will be paid to you.`,choices:[{label:'Keep the statement for your records',effect:st=>{st.money.taxStatementReviewed={year:st.year,month:st.month,tax};}},{label:'Review later in Finance',effect:st=>{}}]};
+      return{key:'ev_money_tax_refund',category:'money',title:'Your wage tax statement',text:`Your last settled month's tax on wages was ${formatMoney(tax,S.country)}. Your record shows no overpayment or yearly adjustment, so this is a statement, not a refund. Nothing will be paid to you.`,choices:[{label:'Keep the statement for your records',effect:st=>{st.money.taxStatementReviewed={year:st.year,month:st.month,tax};}},{label:'Review later in Finance',effect:st=>{}}]};
     },
   },
   {
@@ -1236,7 +1236,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_deposit_dispute',
         category: 'money',
         title: "The Old Landlord Keeps the Deposit",
-        text: `Your recorded tenancy dispute is for ${formatMoney(A, S.country)} deposit. Any settlement is limited to traced funds. A paid court claim is separate.`,
+        text: `Your recorded rental contract dispute is for ${formatMoney(A, S.country)} deposit. Any settlement is limited to traced funds. A paid court claim is separate.`,
         choices: [
           {
             label: "Keep the dispute open for court",
@@ -1252,7 +1252,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             available: ()=>B>0,
             effect: (st) => {
               if(!current(st)||B<=0)return;
-              walletMove(st, +B, 'Deposit dispute settlement', 'money');loss.status='settled';loss.recovered=B;loss.paidLocal=B;loss.paidCountry=st.country;loss.defendant.frozenLocal=0;
+              walletMove(st, +B, 'Deposit argument payment', 'money');loss.status='settled';loss.recovered=B;loss.paidLocal=B;loss.paidCountry=st.country;loss.defendant.frozenLocal=0;
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
               recordJournal(st, `You accepted half the deposit back, ${formatMoney(B, S.country)}, and walked away from the argument.`, 'money');
             },
@@ -3094,7 +3094,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
               if (!(st.medical.conditions || []).some((c) => c && c.id === 'migraine')) {
                 st.medical.conditions = st.medical.conditions || [];
-                st.medical.conditions.push({ id: 'migraine', label: 'Chronic Migraine', severity: 'mild', chronic: false, sinceYear: st.year, managed: true, treatmentStatus: 'treated', ageAtDiagnosis: st.player.age, annualHealthHit: 1, annualHappinessHit: 5, deathRiskPerYear: 0 });
+                st.medical.conditions.push({ id: 'migraine', label: 'Long-lasting Migraine', severity: 'mild', chronic: false, sinceYear: st.year, managed: true, treatmentStatus: 'treated', ageAtDiagnosis: st.player.age, annualHealthHit: 1, annualHappinessHit: 5, deathRiskPerYear: 0 });
               }
               recordJournal(st, `You took migraine medicine, ${formatMoney(A, S.country)}, and the pain eased within the hour.`, 'health');
             },
@@ -4286,15 +4286,15 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       return {
         key: 'ev_health_vaccination',
         category: 'health',
-        title: "Vaccination Day",
-        text: `The clinic sends the reminder: a vaccination is due. It is quick, it stings for a second, and it protects you for years. The nurse has a sticker ready, whatever your age.`,
+        title: "Vaccine shot Day",
+        text: `The clinic sends the reminder: a vaccine shot is due. It is quick, it stings for a second, and it protects you for years. The nurse has a sticker ready, whatever your age.`,
         choices: [
           {
-            label: "Get the vaccination",
+            label: "Get the vaccine shot",
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (+3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
-              recordJournal(st, `You got the vaccination on time. The sting lasted a second.`, 'health');
+              recordJournal(st, `You got the vaccine shot on time. The sting lasted a second.`, 'health');
             },
           },
           {
@@ -4302,7 +4302,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-1));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
-              recordJournal(st, `You delayed the vaccination by a month, then forgot about it for two.`, 'health');
+              recordJournal(st, `You delayed the vaccine shot by a month, then forgot about it for two.`, 'health');
             },
           },
           {
@@ -4310,7 +4310,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
-              recordJournal(st, `You skipped the vaccination. Nothing happened, this time.`, 'health');
+              recordJournal(st, `You skipped the vaccine shot. Nothing happened, this time.`, 'health');
             },
           },
         ],
@@ -6957,7 +6957,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const A = Math.max(0,Math.round(Number(S.career.job?.monthlyGross)||0));
       const employer = S.career.job?.employer || S.career.job?.company || 'former employer';
       const jobId = S.career.job?.id;
-      const depart=(st,claim=false)=>{if(!st.career.employed||!st.career.job||st.career.job.id!==jobId)return false;st.career.job=null;st.career.employed=false;st.career.unemployedMonths=0;if(claim)recordCivilLoss(st,'unpaid_wages',A,employer,{frozenLocal:A,defendantName:employer});else walletMove(st,A,'Redundancy package','career');return true;};
+      const depart=(st,claim=false)=>{if(!st.career.employed||!st.career.job||st.career.job.id!==jobId)return false;st.career.job=null;st.career.employed=false;st.career.unemployedMonths=0;if(claim)recordCivilLoss(st,'unpaid_wages',A,employer,{frozenLocal:A,defendantName:employer});else walletMove(st,A,'Losing your job package','career');return true;};
       return {
         key: 'ev_career_fired',
         category: 'career',
@@ -9551,11 +9551,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Ask them to supervise your thesis",
+            label: "Ask them to supervise your long final paper",
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+4));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+3));
-              recordJournal(st, `You asked the professor to supervise your thesis. They agreed.`, 'school');
+              recordJournal(st, `You asked the professor to supervise your long final paper. They agreed.`, 'school');
             },
           },
           {
@@ -9638,7 +9638,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_scholarship_apply',
         category: 'school',
         title: "A Scholarship Opens for Applications",
-        text: `A named scholarship opens: full tuition for a year, for students with top grades and a real story. The application needs an essay, references, and a deadline in two weeks.`,
+        text: `A named scholarship opens: full university fees for a year, for students with top grades and a real story. The application needs an essay, references, and a deadline in two weeks.`,
         choices: [
           {
             label: "Apply with everything you have",
@@ -9685,7 +9685,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_scholarship_win',
         category: 'school',
         title: "You Win the Scholarship",
-        text: `The letter arrives: you have won the scholarship. A year of tuition, paid, ${formatMoney(A, S.country)} you will never have to find. Your parents cry. You try not to.`,
+        text: `The letter arrives: you have won the scholarship. A year of university fees, paid, ${formatMoney(A, S.country)} you will never have to find. Your parents cry. You try not to.`,
         choices: [
           {
             label: "Celebrate with your family",
@@ -9693,7 +9693,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, +A, 'Celebrate with your family', 'school');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+7));
               if (ctx.mom) rememberDeed(st, ctx.mom, 'event', 'Celebrate with your family', { affection: (+5) });
-              recordJournal(st, `You won the scholarship, ${formatMoney(A, S.country)} of tuition paid, and celebrated with your family.`, 'school');
+              recordJournal(st, `You won the scholarship, ${formatMoney(A, S.country)} of university fees paid, and celebrated with your family.`, 'school');
             },
           },
           {
@@ -9709,7 +9709,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+5));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
-              recordJournal(st, `With the scholarship covering tuition, you worked less and studied more.`, 'school');
+              recordJournal(st, `With the scholarship covering university fees, you worked less and studied more.`, 'school');
             },
           },
         ],
@@ -9774,7 +9774,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       if(!S.education.university||S.money.loans.some(l=>l.narrativeKind==='student'))return null;
       const A=eraUsdCost(15000, S.country, S.year),B=eraUsdCost(7000, S.country, S.year);
-      return{key:'ev_uni_student_loan',category:'school',title:'The Student Loan Decision',text:`One tuition-support disbursement, not an annual grant: ${formatMoney(A,S.country)} or ${formatMoney(B,S.country)}. 6% annual interest over 60 monthly payments. Payments and interest wait while enrolled, then start the first monthly turn after leaving university. Tuition remains a separate bill.`,choices:[{label:'Take the larger student loan',effect:st=>bookNarrativeLoan(st,'student',A)},{label:'Take the smaller student loan',effect:st=>bookNarrativeLoan(st,'student',B)},{label:'Refuse the loan',effect:st=>{}}]};
+      return{key:'ev_uni_student_loan',category:'school',title:'The Student Loan Decision',text:`One help with university fees, paid out, not an annual grant: ${formatMoney(A,S.country)} or ${formatMoney(B,S.country)}. 6% annual interest over 60 monthly payments. Payments and interest wait while enrolled, then start the first monthly turn after leaving university. University fees remains a separate bill.`,choices:[{label:'Take the larger student loan',effect:st=>bookNarrativeLoan(st,'student',A)},{label:'Take the smaller student loan',effect:st=>bookNarrativeLoan(st,'student',B)},{label:'Refuse the loan',effect:st=>{}}]};
     },
   },
   {
@@ -9794,7 +9794,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_thesis',
         category: 'school',
         title: "The Thesis Deadline",
-        text: `The thesis is due in a month, and you have written half of it. The library closes at midnight, your supervisor wants a draft this week, and the words will not come.`,
+        text: `The long final paper is due in a month, and you have written half of it. The library closes at midnight, your supervisor wants a draft this week, and the words will not come.`,
         choices: [
           {
             label: "Write every day, no excuses",
@@ -9802,7 +9802,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.education.academicSkill = clamp(st.education.academicSkill + (+6));
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + (+3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
-              recordJournal(st, `You wrote your thesis every day for a month, and submitted it on time.`, 'school');
+              recordJournal(st, `You wrote your long final paper every day for a month, and submitted it on time.`, 'school');
             },
           },
           {
@@ -9810,7 +9810,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.education.academicSkill = clamp(st.education.academicSkill + (+3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You asked for a thesis extension, and got two more weeks. It saved the work.`, 'school');
+              recordJournal(st, `You asked for a long final paper extension, and got two more weeks. It saved the work.`, 'school');
             },
           },
           {
@@ -9819,7 +9819,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.education.academicSkill = clamp(st.education.academicSkill + (-2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+8));
               st.player.vitals.health = clamp(st.player.vitals.health + (-3));
-              recordJournal(st, `You rushed the thesis in the last week. It was submitted, barely.`, 'school');
+              recordJournal(st, `You rushed the long final paper in the last week. It was submitted, barely.`, 'school');
             },
           },
         ],
@@ -9844,17 +9844,17 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       return {
         key: 'ev_uni_exchange',
         category: 'school',
-        title: "A Semester Abroad",
-        text: `The university offers a semester abroad. A partner university, a new country, a term that counts toward your degree. It costs ${formatMoney(A, S.country)}, and it would change how you see the world.`,
+        title: "A Term Abroad",
+        text: `The university offers a term abroad. A partner university, a new country, a term that counts toward your degree. It costs ${formatMoney(A, S.country)}, and it would change how you see the world.`,
         choices: [
           {
-            label: "Go abroad for the semester",
+            label: "Go abroad for the term",
             effect: (st) => {
-              walletMove(st, -A, 'Go abroad for the semester', 'school');
+              walletMove(st, -A, 'Go abroad for the term', 'school');
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + (+5));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+6));
               if (st.skills) st.skills.charisma = clamp(st.skills.charisma + (+3));
-              recordJournal(st, `You spent a semester abroad for ${formatMoney(A, S.country)}, and came back a different person.`, 'school');
+              recordJournal(st, `You spent a term abroad for ${formatMoney(A, S.country)}, and came back a different person.`, 'school');
             },
           },
           {
@@ -9862,7 +9862,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -B, 'Apply for funding first', 'school');
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + (+3));
-              recordJournal(st, `You applied for funding for the semester abroad, and went for ${formatMoney(B, S.country)} instead.`, 'school');
+              recordJournal(st, `You applied for funding for the term abroad, and went for ${formatMoney(B, S.country)} instead.`, 'school');
             },
           },
           {
@@ -9870,7 +9870,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-1));
-              recordJournal(st, `You stayed home instead of the semester abroad. ${formatMoney(A, S.country)} was too much.`, 'school');
+              recordJournal(st, `You stayed home instead of the term abroad. ${formatMoney(A, S.country)} was too much.`, 'school');
             },
           },
         ],
@@ -10001,17 +10001,17 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       return {
         key: 'ev_uni_internship',
         category: 'school',
-        title: "An Internship Offer",
-        text: `A company offers you an internship. Three months, real work, ${formatMoney(A, S.country)} a month, and a foot in the door of the career you want. It clashes with your summer plans.`,
+        title: "A training job offer",
+        text: `A company offers you an training job. Three months, real work, ${formatMoney(A, S.country)} a month, and a foot in the door of the career you want. It clashes with your summer plans.`,
         choices: [
           {
-            label: "Take the internship",
+            label: "Take the training job",
             effect: (st) => {
-              walletMove(st, +A, 'Take the internship', 'school');
+              walletMove(st, +A, 'Take the training job', 'school');
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (+4));
               st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+3));
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + (+2));
-              recordJournal(st, `You took the internship for ${formatMoney(A, S.country)} a month, and it became the first line on your CV.`, 'school');
+              recordJournal(st, `You took the training job for ${formatMoney(A, S.country)} a month, and it became the first line on your CV.`, 'school');
             },
           },
           {
@@ -10019,7 +10019,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, +B, 'Take it, but negotiate the hours', 'school');
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (+2));
-              recordJournal(st, `You negotiated the internship hours down and took it for ${formatMoney(B, S.country)} a month.`, 'school');
+              recordJournal(st, `You negotiated the training job hours down and took it for ${formatMoney(B, S.country)} a month.`, 'school');
             },
           },
           {
@@ -10027,7 +10027,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
-              recordJournal(st, `You turned down the internship for the summer. The rest was worth it, you decided.`, 'school');
+              recordJournal(st, `You turned down the training job for the summer. The rest was worth it, you decided.`, 'school');
             },
           },
         ],
@@ -10343,16 +10343,16 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       return {
         key: 'ev_uni_mental_health',
         category: 'school',
-        title: "University Counselling",
-        text: `The pressure has built for months. Deadlines, money, being far from home. And the university offers free counselling. The first session is just talking, but the waiting list is long.`,
+        title: "University talking help",
+        text: `The pressure has built for months. Deadlines, money, being far from home. And the university offers free talking help. The first session is just talking, but the waiting list is long.`,
         choices: [
           {
-            label: "Book the counselling",
+            label: "Book the talking help",
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-6));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+3));
-              recordJournal(st, `You booked university counselling, and the talking helped more than you expected.`, 'school');
+              recordJournal(st, `You booked university talking help, and the talking helped more than you expected.`, 'school');
             },
           },
           {
@@ -10544,7 +10544,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_final_year_panic',
         category: 'school',
         title: "Final Year Panic",
-        text: `Final year, and suddenly everything counts: the dissertation, the exams, the job market, the future. Everyone around you seems to have a plan. You do not, not yet.`,
+        text: `Final year, and suddenly everything counts: the long final paper, the exams, the job market, the future. Everyone around you seems to have a plan. You do not, not yet.`,
         choices: [
           {
             label: "Make a plan and follow it",
@@ -10777,7 +10777,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 22, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
       const q=permitRenewalQuote(S);if(!q.ok)return null;
-      return{key:'ev_gulf_iqama_renewal',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and enrollment checks still apply; a refusal can start grace.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}}]};
+      return{key:'ev_gulf_iqama_renewal',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and signing up checks still apply; a refusal can start grace.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}}]};
     },
   },
   {
@@ -11077,7 +11077,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 24, "abroad": true},
     build:(S,ctx)=>{
       const q=permitRenewalQuote(S);if(!q.ok)return null;
-      return{key:'ev_gulf_visa_renewal_abroad',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and enrollment checks still apply; a refusal can start grace.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}}]};
+      return{key:'ev_gulf_visa_renewal_abroad',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and signing up checks still apply; a refusal can start grace.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}}]};
     },
   },
   {
@@ -11098,7 +11098,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 30, "hasJob": true, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
       const q=premiumResidencyQuote(S);if(!q.ok)return null;
-      return{key:'ev_gulf_golden_visa',category:'life',title:'Self-Sponsored Residency',text:`Route: ${S.country==='sau'?'permanent premium residency':'10-year investor residency'}. Fee ${formatMoney(q.fee,S.country)}.${q.capital?` Required liquid capital after fee: ${formatMoney(q.capital,S.country)}.`:''} ${q.eligible?'Current balances qualify.':'Current balances do not qualify.'} No salary-based entitlement or employer funding is assumed.`,choices:[{label:q.eligible?'Apply through Passport rules':'Application unavailable with current balances',effect:st=>applyPremiumOrGoldenResidency(st,st.country)},{label:'Keep current residency',effect:st=>{}}]};
+      return{key:'ev_gulf_golden_visa',category:'life',title:'Residence you pay for yourself',text:`Route: ${S.country==='sau'?'permanent premium residency':'10-year investor residency'}. Fee ${formatMoney(q.fee,S.country)}.${q.capital?` Required liquid capital after fee: ${formatMoney(q.capital,S.country)}.`:''} ${q.eligible?'Current balances qualify.':'Current balances do not qualify.'} No salary-based entitlement or employer funding is assumed.`,choices:[{label:q.eligible?'Apply through Passport rules':'Application unavailable with current balances',effect:st=>applyPremiumOrGoldenResidency(st,st.country)},{label:'Keep current residency',effect:st=>{}}]};
     },
   },
   {
@@ -11129,7 +11129,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: { requiredPeople: ['friend'],"minAge": 26, "abroad": true, "countries": ["sau", "uae"], people: { friend: { minAge: 18, maxAge: 65, sameCountry: true } } },
     build:(S,ctx)=>{
       const friend=ctx.friend;if(!friend?.alive)return null;const amount=eraUsdCost(2000, S.country, S.year);
-      return{key:'ev_gulf_friend_deported',category:'life',title:'Support a Friend Abroad',text:`${friend.firstName} could use ${formatMoney(amount,S.country)}. Giving transfers your cash to their recorded savings in ${countryNameInSentence(friend.residenceCountry||S.country)}. No deportation or relocation is claimed without a legal record.`,choices:[{label:`Give ${formatMoney(amount,S.country)}`,effect:st=>givePersonalMoney(st,friend.id,amount)},{label:'Keep your cash',effect:st=>{}}]};
+      return{key:'ev_gulf_friend_deported',category:'life',title:'Support a Friend Abroad',text:`${friend.firstName} could use ${formatMoney(amount,S.country)}. Giving transfers your cash to their recorded savings in ${countryNameInSentence(friend.residenceCountry||S.country)}. No being sent out of the country or relocation is claimed without a legal record.`,choices:[{label:`Give ${formatMoney(amount,S.country)}`,effect:st=>givePersonalMoney(st,friend.id,amount)},{label:'Keep your cash',effect:st=>{}}]};
     },
   },
   {
@@ -11161,7 +11161,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const cars=CARS_MEGA_CATALOG.filter(c=>carSoldInCountry(c,S.country)&&S.year>=c.yearFrom&&S.year<=c.yearTo&&carOnShowroomFloor(c,S.year)).sort((a,b)=>a.priceUsd2026-b.priceUsd2026);if(!cars.length)return null;
       const q=showroomCarQuote(S,cars[0].id),car=q.car;
-      return{key:'ev_gulf_car_abroad',category:'money',title:'A Real Car Quote',text:`${car.brandName} ${car.model} · Base. Cash ${formatMoney(q.fullPrice,S.country)}. Finance: ${formatMoney(q.down,S.country)} down; ${formatMoney(q.balance,S.country)} debt after 24% flat markup, 48 payments around ${formatMoney(q.monthlyPayment,S.country)}. Upkeep ${formatMoney(q.monthlyUpkeep,S.country)}/month. Needs valid driving licence or hired driver; normal purchase gates apply.`,choices:[{label:`Buy for ${formatMoney(q.fullPrice,S.country)} cash`,effect:st=>buyShowroomCar(st,car.id)},{label:`Finance · ${formatMoney(q.down,S.country)} down`,effect:st=>buyShowroomCar(st,car.id,'base',0,true)},{label:'Keep current transport',effect:st=>{}}]};
+      return{key:'ev_gulf_car_abroad',category:'money',title:'A Real Car Quote',text:`${car.brandName} ${car.model} · Base. Cash ${formatMoney(q.fullPrice,S.country)}. Finance: ${formatMoney(q.down,S.country)} down; ${formatMoney(q.balance,S.country)} debt after 24% flat markup, 48 payments around ${formatMoney(q.monthlyPayment,S.country)}. Running costs ${formatMoney(q.monthlyUpkeep,S.country)}/month. Needs valid driving licence or hired driver; normal purchase gates apply.`,choices:[{label:`Buy for ${formatMoney(q.fullPrice,S.country)} cash`,effect:st=>buyShowroomCar(st,car.id)},{label:`Finance · ${formatMoney(q.down,S.country)} down`,effect:st=>buyShowroomCar(st,car.id,'base',0,true)},{label:'Keep current transport',effect:st=>{}}]};
     },
   },
   {

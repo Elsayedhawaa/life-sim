@@ -55,17 +55,17 @@ export const PENSION_SCHEMES = {
   },
   uae: {
     scheme: 'UAE pension (GPSSA for Emiratis)',
-    note: 'Emiratis pay into GPSSA. As an expat you pay no pension here. The end-of-service gratuity is the expat payout instead.',
+    note: 'Emiratis pay into GPSSA. As an expat you pay no pension here. The end-of-service money is the expat payout instead.',
     canOptOut: false
   },
   gbr: {
-    scheme: 'UK workplace pension (auto-enrolment)',
+    scheme: 'UK workplace pension (you are signed up automatically)',
     note: '5% of your pay from you, 3% on top from your employer. The legal minimum. You can opt out, but the employer 3% stops too.',
     canOptOut: true
   },
   usa: {
     scheme: 'US 401(k) + Social Security',
-    note: '6% of your pay goes into your 401(k) before you see it, your employer matches 3%, and your Social Security share of payroll tax is in the pot too. You can opt out of the 401(k); Social Security you cannot.',
+    note: '6% of your pay goes into your 401(k) before you see it, your employer matches 3%, and your Social Security share of tax on wages is in the pot too. You can opt out of the 401(k); Social Security you cannot.',
     canOptOut: true
   },
   deu: {
@@ -75,7 +75,7 @@ export const PENSION_SCHEMES = {
   },
   can: {
     scheme: 'Canada Pension Plan',
-    note: 'From the pension share of your payroll deductions, already taken from your pay. No opt-out.',
+    note: 'From the pension share of your pay, already taken before you see it. No opt-out.',
     canOptOut: false
   },
   aus: {
@@ -85,7 +85,7 @@ export const PENSION_SCHEMES = {
   },
   nld: {
     scheme: 'Dutch state + occupational pension',
-    note: 'From the pension share of your payroll deductions, already taken from your pay. No opt-out.',
+    note: 'From the pension share of your pay, already taken before you see it. No opt-out.',
     canOptOut: false
   },
   fra: {
@@ -125,7 +125,7 @@ export const PENSION_SCHEMES = {
   },
   swe: {
     scheme: 'Swedish state + occupational pension',
-    note: 'From the pension share of your payroll deductions, already taken from your pay. No opt-out.',
+    note: 'From the pension share of your pay, already taken before you see it. No opt-out.',
     canOptOut: false
   },
   tur: {

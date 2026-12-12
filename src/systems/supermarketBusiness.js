@@ -46,7 +46,7 @@ export function openSupermarketBusiness(S, unit) {
   if (unit.sold) return { ok: false, msg: 'That floor is sold.' };
   if (unit.businessId) return { ok: false, msg: 'You already run this floor.' };
   if (unitHeldBy(S, unit)) return { ok: false, msg: 'A business of yours trades from this unit, so it is not run as a supermarket.' };
-  if (unit.rented) return { ok: false, msg: 'This floor is let. Running it yourself and letting it are alternatives, and a lease cannot be ended here, so this one stays let.' };
+  if (unit.rented) return { ok: false, msg: 'This floor is rented out. Running it yourself and letting it are alternatives, and a lease cannot be ended here, so this one stays rented out.' };
   if (!(Number(unit.sizeSqm) > 0)) return { ok: false, msg: 'This floor has no area on the save, so it cannot be staffed.' };
   const level = levelForArea(unit.sizeSqm);
   const biz = {
@@ -71,8 +71,8 @@ export function openSupermarketBusiness(S, unit) {
   unit.business = biz;
   unit.businessId = biz.id;
   const cov = supermarketCoverage(biz);
-  recordJournal(S, `You took the ${unit.sizeSqm} m² supermarket floor at ${unit.projectName || 'your building'} to run yourself. It needs ${cov.staffNeeded} people on the rota; you have ${cov.staffHave}.`, 'career');
-  return { ok: true, msg: `You run ${biz.name} now. It needs ${cov.staffNeeded} people on the rota. Nothing trades until they are hired.`, business: biz };
+  recordJournal(S, `You took the ${unit.sizeSqm} m² supermarket floor at ${unit.projectName || 'your building'} to run yourself. It needs ${cov.staffNeeded} people on the work schedule; you have ${cov.staffHave}.`, 'career');
+  return { ok: true, msg: `You run ${biz.name} now. It needs ${cov.staffNeeded} people on the work schedule. Nothing trades until they are hired.`, business: biz };
 }
 
 export function hireSupermarketStaff(S, unit, roleId) {
@@ -110,8 +110,8 @@ export function stopRunningSupermarket(S, unit) {
   const severance = Math.round(Number(out.totalSeverance) || 0);
   unit.business = null;
   unit.businessId = null;
-  recordJournal(S, `You stopped running ${biz.name} and let the floor go. Severance ${severance.toLocaleString('en-US')} came out of your own cash.`, 'career');
-  return { ok: true, msg: `You stopped running ${biz.name}. Severance ${severance.toLocaleString('en-US')} paid from your own cash. The floor is vacant again.`, severance };
+  recordJournal(S, `You stopped running ${biz.name} and let the floor go. Leaving pay ${severance.toLocaleString('en-US')} came out of your own cash.`, 'career');
+  return { ok: true, msg: `You stopped running ${biz.name}. Leaving pay ${severance.toLocaleString('en-US')} paid from your own cash. The floor is empty again.`, severance };
 }
 
 /* v521 - what a worn or failed piece of gear is costing this month: the same monthly run with the working gear and with all
@@ -260,7 +260,7 @@ export function settleAdsMonth(S, unit, biz, cov) {
   if (!biz.ads || biz.ads.levelId === 'off') return null;
   const m = adsProjection(S, unit, biz, biz.ads.levelId);
   const net = Math.round(m.net);
-  if (net !== 0) walletMove(S, net, `${biz.name}: advertising, spend against the extra margin it brought`, 'business');
+  if (net !== 0) walletMove(S, net, `${biz.name}: advertising, spend against the extra profit left it brought`, 'business');
   biz.ads.last = { year: S.year, month: S.month, spend: Math.round(m.spend), extraMargin: Math.round(m.extraMargin), net, uplift: m.uplift };
   return biz.ads.last;
 }
@@ -303,7 +303,7 @@ export function addScoLane(S, unit) {
   walletMove(S, -cost, `${biz.name}: self-checkout lane ${lanes + 1}`, 'business');
   biz.sco = { lanes: lanes + 1, paid: (biz.sco?.paid || 0) + cost };
   recordJournal(S, `${biz.name} put in self-checkout lane ${lanes + 1} for ${cost}.`, 'career');
-  return { ok: true, msg: `Lane ${lanes + 1} is in for ${cost.toLocaleString('en-US')}. One attendant watches four lanes, so the cashier posts drop; the rota on the card has changed.`, cost };
+  return { ok: true, msg: `Lane ${lanes + 1} is in for ${cost.toLocaleString('en-US')}. One attendant watches four lanes, so the cashier posts drop; the work schedule on the card has changed.`, cost };
 }
 export function settleScoMonth(S, unit, biz, cov) {
   if (!biz.sco || !biz.sco.lanes) return null;
@@ -369,7 +369,7 @@ export function growFloor(S, unit, neighbourId) {
   const biz = supermarketBusiness(unit);
   if (!biz) return { ok: false, msg: 'You do not run this floor.' };
   const nb = growCandidates(S, unit).find(u => u.id === neighbourId);
-  if (!nb) return { ok: false, msg: 'That unit is not vacant any more, so it cannot be taken in.' };
+  if (!nb) return { ok: false, msg: 'That unit is not empty any more, so it cannot be taken in.' };
   const pv = growPreview(S, unit, nb);
   /* a floor opened before the gear ledger existed gets its lots now, for the area it has, before the new area is added */
   if (!biz.equipment) { biz.gearBase = biz.gearBase || Math.round(monthlyMidSalary(S, biz.country) || 0); seedSupermarketGear(S, biz, biz.gearBase); }
@@ -387,8 +387,8 @@ export function growFloor(S, unit, neighbourId) {
   dev.units = dev.units.filter(u => u.id !== nb.id);
   biz.floorSqm = pv.area; biz.level = pv.level;
   biz.staffCap = pv.staffNeeded;
-  recordJournal(S, `${biz.name} took unit ${nb.number} in. It is now a ${pv.area} m² floor and needs ${pv.staffNeeded} people on the rota.`, 'career');
-  return { ok: true, msg: `${biz.name} is now ${pv.area} m². The rota needs ${pv.staffNeeded} people, gear for the new area cost ${pv.gearCost.toLocaleString('en-US')}.`, ...pv };
+  recordJournal(S, `${biz.name} took unit ${nb.number} in. It is now a ${pv.area} m² floor and needs ${pv.staffNeeded} people on the work schedule.`, 'career');
+  return { ok: true, msg: `${biz.name} is now ${pv.area} m². The work schedule needs ${pv.staffNeeded} people, gear for the new area cost ${pv.gearCost.toLocaleString('en-US')}.`, ...pv };
 }
 
 /* v526 A NEW FLOOR BUILT ONTO THE BUILDING. Same plate as the floor, built at the sourced supermarket build band per m² in
@@ -468,7 +468,7 @@ export function floorHoldBack(S, unit, biz) {
     causes.push({ kind: 'hire', lostMonthly: Math.max(0, gain), costMonthly: Math.round(wages), people, unfillable: reach.unfillable, text: tills > 0 ? `${tills} till${tills === 1 ? ' is' : 's are'} shut for want of cashiers` : `${people} post${people === 1 ? ' is' : 's are'} empty` });
   }
   const g = gearLoss(S, unit, biz);
-  if (g && g.lost > 0) causes.push({ kind: 'gear', lostMonthly: g.lost, text: 'gear is down' });
+  if (g && g.lost > 0) causes.push({ kind: 'gear', lostMonthly: g.lost, text: 'equipment is down' });
   /* THE FLOOR'S SHARE. Takings are the district's supermarket spend times the share this floor wins against the competing
      floor area, so a small floor in a big district is held back by its size, not by its tills. The fix is priced by running the
      same calculation again on the bigger floor: full rota both sides, rent given up for the added area, the added wages. */

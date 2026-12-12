@@ -104,7 +104,7 @@ export function businessNetLine(S, biz) {
   const r = businessLastMonthNet(S, biz);
   if (!r.hasPL) return `${r.name || 'Your business'}, no month settled yet.`;
   const when = r.month ? `${r.month}/${r.year}` : '';
-  return `${r.name}, last month ${when ? `(${when}) ` : ''}net ${bookMoneyText(S, r.net, r.book)} (revenue ${bookMoneyText(S, r.revenue, r.book)} − costs ${bookMoneyText(S, r.costs, r.book)} − tax ${bookMoneyText(S, r.tax, r.book)})`;
+  return `${r.name}, last month ${when ? `(${when}) ` : ''}net ${bookMoneyText(S, r.net, r.book)} (money taken in ${bookMoneyText(S, r.revenue, r.book)} − costs ${bookMoneyText(S, r.costs, r.book)} − tax ${bookMoneyText(S, r.tax, r.book)})`;
 }
 
 /* ------------------------------------------------------------------ */

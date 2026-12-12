@@ -125,7 +125,7 @@ export function takeBusinessLoan(S, biz, amountLocal, opts = {}) {
   if (S.player.age < 21) return { ok: false, msg: 'Must be at least 21 for bank credit.' };
   if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'New bank credit requires a valid residence status. Regularise your visa first.' };
   if (S.year <= S.money.bankruptUntilYear) {
-    return { ok: false, msg: `Bankruptcy flag blocks new credit until ${S.money.bankruptUntilYear}.` };
+    return { ok: false, msg: `Not being able to pay debts flag blocks new credit until ${S.money.bankruptUntilYear}.` };
   }
   if ((S.money.loans || []).length >= MAX_ACTIVE_LOANS) {
     return { ok: false, msg: 'Maximum active loans reached (2), clear one first.' };
@@ -166,7 +166,7 @@ export function takeBusinessLoan(S, biz, amountLocal, opts = {}) {
     biz.loanId = loan.id;
     loan.businessId = biz.id;
   }
-  walletMove(S, amt, `Business loan disbursement, ${bizName}`, 'bank');
+  walletMove(S, amt, `Business loan money paid out, ${bizName}`, 'bank');
   recordJournal(S, `Took a ${formatMoney(amt, S.country)} business loan for ${bizName} at ${(terms.annualRate * 100).toFixed(1)}% (${formatMoney(terms.monthlyPayment, S.country)}/mo for ${terms.termYears} years). The payments run through your normal debts. Miss one and the usual fee, warning, then collections follow.`, 'money');
   return { ok: true, msg: `Business loan approved: ${formatMoney(amt, S.country)} at ${(terms.annualRate * 100).toFixed(1)}%.`, loan, terms };
 }

@@ -291,7 +291,7 @@ export function createNewLifeState(opts = {}) {
       mode: 'parents',      // parents | rent | owned | employer_provided
       currentHomeId: null,
       currentHomeName: (familyTierId === 'wealthy' || familyTierId === 'very_wealthy') ? (familyTierId === 'very_wealthy' ? 'Heritage Family Estate' : 'Family Villa')
-        : familyTierId === 'upper_middle' ? 'Family Duplex'
+        : familyTierId === 'upper_middle' ? 'Family home on two floors'
         : familyTierId === 'struggling' ? 'Modest Family Flat'
         : 'Family Apartment',
       currentShape: (familyTierId === 'wealthy' || familyTierId === 'very_wealthy') ? 'villa'
@@ -645,7 +645,7 @@ export function ambitionProgress(S,rankPct=null){
  /* A REACHED GOAL IS ONE THE SAVE STILL HOLDS, not a tick stamped once. The rule lives in goalFacts; this asks it, so
     the balanced ambition cannot read 4/4 on a life that no longer holds the home or the work it counted. */
  const ids=['g_grad','g_income','g_home','g_family'],done=ids.filter(id=>{const g=(S.goals||[]).find(x=>x.id===id);return !!g&&goalIsComplete(S,g);}).length;
- return{pct:done*25,complete:done===4,reason:`${done}/4 goals reached: education, work, home and a trusted circle. These milestones do not measure fulfilment.`};
+ return{pct:done*25,complete:done===4,reason:`${done}/4 goals reached: education, work, home and a trusted circle. These big moments do not measure a full life.`};
  }
  const target=Math.max(1,eraSalary(getCountry(S.country).annualSalaryTiers2026.mid,S.country,S.year)*6),worth=computeNetWorthLocal(S);
  const worthPct=Math.max(0,Math.min(100,Math.round(worth/target*100)));
@@ -683,9 +683,9 @@ export function buildStarterGoals(S) {
     ];
   return [
     {
-      id: 'g_grad', label: 'Complete Secondary Exams & Earn a Qualification', done: false,
+      id: 'g_grad', label: 'Complete Secondary Exams & Earn a Certificate', done: false,
       stages: [
-        { id: 's1', label: 'Earn a qualification', check: 'has_degree' }
+        { id: 's1', label: 'Earn a certificate', check: 'has_degree' }
       ]
     },
     {
@@ -978,7 +978,7 @@ export function backfillBusinessRemittances(S) {
       ? (Array.isArray(biz.history) ? biz.history.find(h => h && Number(h.year) === year && Number(h.month) === month) : null)
       : null;
     if (!biz || !homeCur || !bookCur || home === null || book === null || !Number.isFinite(fx) || !record || record.remittance) {
-      out.unmatched.push({ text, why: !biz ? 'no shop by that name' : !record ? 'no month on that branch' : record.remittance ? 'month already carries a remittance' : 'line did not parse' });
+      out.unmatched.push({ text, why: !biz ? 'no shop by that name' : !record ? 'no month on that branch' : record.remittance ? 'month already carries a money sent home' : 'line did not parse' });
       continue;
     }
     record.remittance = { home, book, bookCur, homeCur, fx };
@@ -1260,7 +1260,7 @@ export function archiveLedgerEntries(S, entries) {
     const cur = String(e.currency || '');
     const t = slot.byCurrency[cur] || (slot.byCurrency[cur] = { in: 0, out: 0, bizRevenue: 0 });
     const d = Number(e.delta) || 0;
-    if (d > 0) { t.in += d; if (typeof e.label === 'string' && e.label.startsWith('Business revenue: ')) t.bizRevenue += d; } else t.out += Math.abs(d);
+    if (d > 0) { t.in += d; if (typeof e.label === 'string' && e.label.startsWith('Money taken in by the business: ')) t.bizRevenue += d; } else t.out += Math.abs(d);
   }
 }
 
@@ -1427,7 +1427,7 @@ export function netWorthLines(S) {
   const put = (id, label, amount) => { const v = Math.round(Number(amount) || 0); if (v !== 0) lines.push({ id, label, value: v }); };
   put('cash', 'Cash', Number(S.money.cash) || 0);
   put('savings', 'Savings', Number(S.money.savings) || 0);
-  put('deposit', 'Tenancy deposit held', playerDepositValue(S));
+  put('deposit', 'Rental contract deposit held', playerDepositValue(S));
   put('rentArrears', 'Rent you owe', -Math.max(0,Number(S.housing?.playerLease?.rentArrears)||0));
   /* P4 - A FORMER TENANT'S RENT DEBT IS COUNTED UP TO WHAT THEY ACTUALLY HOLD. Collection is already capped by the borrower's own
      savings (settlePersonalReceivable pays no more than they have), so counting the full face value put money in net worth that
