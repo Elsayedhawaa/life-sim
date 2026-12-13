@@ -117,11 +117,16 @@ export function maxElevatorsFor(typeId,floors){
 }
 export function specHouseholds(s){
   const t=specType(s.typeId);
-  if(!t.flatsPerFloor)return s.units||1;
-  const floors=t.id==='mixed_use_building'?Math.max(1,s.floors-1):s.floors;
+  if(!t.flatsPerFloor)return Math.max(1,Math.round(Number(s.units)||1));
+  /* A save from before flatsPerFloor was stored still describes a block
+     of flats: default two a floor (the normaliseSpec default) and the
+     type's smallest floor count, never NaN - NaN here hid every flat. */
+  const perFloor=Math.max(1,Math.round(Number(s.flatsPerFloor)||2));
+  const allFloors=Math.max(1,Math.round(Number(s.floors)||t.floors[0]||1));
+  const floors=t.id==='mixed_use_building'?Math.max(1,allFloors-1):allFloors;
   /* the penthouse takes the whole top floor: one home instead of that floor's flats */
   return s.penthouse&&PENTHOUSE_TYPES.includes(t.id)
-    ? s.flatsPerFloor*(floors-1)+1 : s.flatsPerFloor*floors;
+    ? perFloor*(floors-1)+1 : perFloor*floors;
 }
 /* How many lifts the building's people actually need before the rent stops noticing:
    one per 24 flats, one per six office floors, one for a villa. Modelled. */
