@@ -250,12 +250,41 @@ export function prescriptionDeskRows(S) {
     .sort((a, b) => (a.status === b.status ? String(a.record.label).localeCompare(String(b.record.label)) : a.status === 'lapsed' ? -1 : 1));
 }
 
+/* Batch12: a screening menu must match the record and the era. The
+   catalogue rows carry no first year and only two age floors, so a
+   10-year-old was offered semen analysis and a 1970 patient a brain MRI.
+   One gate table here; the screen locks with these words and the engine
+   refuses with them. First years are when the test reached ordinary
+   clinics, not the laboratory: CT mid-1970s, MRI early 1980s, HbA1c
+   late 1970s, H. pylori testing after the 1982 discovery, DEXA late
+   1980s. Invasive or fertility tests are adult bookings. */
+export const MED_TEST_FIRST_YEAR = {
+  hba1c: 1978, echo: 1975, ct_chest: 1975, ct_brain: 1975, ct_abdomen: 1975,
+  mri_brain: 1983, h_pylori: 1985, dexa: 1987
+};
+export const MED_TEST_MIN_AGE = {
+  semen_analysis: 18, hsg: 18, laparoscopy: 18, colonoscopy: 18,
+  endoscopy: 18, stress: 18, bone_marrow: 18
+};
+export function diagnosticLock(S, item) {
+  if (!item) return 'Medical option unavailable.';
+  if (item.forGender && S.player.gender !== item.forGender)
+    return item.forGender === 'f' ? 'For women, does not apply to you' : 'For men, does not apply to you';
+  const firstYear = MED_TEST_FIRST_YEAR[item.id];
+  if (firstYear && S.year < firstYear)
+    return `Not in ${S.year}: ${item.label} reaches clinics from ${firstYear}`;
+  const minAge = Math.max(item.minAge || 0, MED_TEST_MIN_AGE[item.id] || 0);
+  if (minAge && S.player.age < minAge)
+    return `Starts at age ${minAge}, you are ${S.player.age}`;
+  return '';
+}
+
 export function runDiagnosticTestOrMed(S, kind, id) {
   if(!['test','med'].includes(kind))return {ok:false,msg:'Medical action unavailable.'};
   const item=(kind==='test'?V1_MED_TESTS:V1_MED_MEDICATIONS).find(x=>x.id===id);
   if(!item)return {ok:false,msg:'Medical option unavailable.'};
-  if(item.forGender&&S.player.gender!==item.forGender)return {ok:false,msg:'That screening does not apply to you.'};
-  if(item.minAge&&S.player.age<item.minAge)return {ok:false,msg:`That screening starts at age ${item.minAge}.`};
+  const lock=diagnosticLock(S,item);
+  if(lock)return {ok:false,msg:lock+'.'};
   const period=S.year*12+S.month;
   const history=S.medical.servicePeriods||{};
   const key=`${kind}_${id}`;

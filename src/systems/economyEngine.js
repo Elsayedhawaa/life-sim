@@ -9,7 +9,7 @@ import { creditScore } from './familyName.js';
 import { stampRecordCountry, householdAmount, recordAmount } from './recordCountry.js';
 import { recordRepaidLoan } from './deedRecords.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
-import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep } from './familyFortune.js';
+import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep, familyAllowanceMonthly } from './familyFortune.js';
 import {closePlayerLease,reconcilePlayerLease,recordPlayerRentDue,tickPlayerRentalDamage} from './playerTenancy.js';
 import { repairExitDebtLabels } from './businessLoans.js';
 import { listPhrase } from '../core/listPhrase.js';
@@ -74,7 +74,7 @@ import { tickRemoteBusinesses } from './businessLegacy.js';
 import { tickBusinessPremisesMonth, applyPremisesYearlyDecay } from './businessPremises.js';
 /* v2.15 W1 — landlord: the named tenant pays the rent (or doesn't),
    and the monthly tick runs condition, lease, eviction and damage. */
-import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState, rentLineCurrencyNote, migrateBuildingUnits, syncBuildingTotals, allLettableHomes } from './propertyLandlord.js';
+import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState, rentLineCurrencyNote, migrateBuildingUnits, syncBuildingTotals, allLettableHomes, propertyChargesForMonth, normalizePropertyInsurance, HOME_COVER } from './propertyLandlord.js';
 /* v2.15 W4 — era world events: house prices, salary, business revenue and
    the rate shift on savings, loans and mortgages. */
 import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, payMultiplierFor, payPercentFor, crisisExposureNote } from './worldEvents.js';
@@ -495,6 +495,37 @@ export function finalizeCarPurchase(S, car, opts = {}) {
    way, then finish here — down payment / cash, record, move-in, journal.
    `spec` carries the already-priced fields; `plan` is null (cash) or
    { months, nativeRemaining, nativeMonthlyInst, planKind }. */
+/* Bank approval for a mortgage or construction loan, in plain numbers.
+   Income is pay, spouse pay, creator income and rent coming in, in the
+   player's money. The bank lends only if the new payment plus payments
+   already owed stay at or under 40% of that income (modelled, the same
+   line a tenant is held to), the credit score is 560 or more, residence
+   is valid for banking, and there is no debt-relief block. */
+export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0 } = {}) {
+  const incomeLocal = Math.round(
+    (Number(S.career?.job?.monthlyGross) || 0)
+    + (S.relations?.spouseIds || []).reduce((n, id) => n + (Number(S.people?.[id]?.career?.monthlyIncomeNative) || 0), 0)
+    + (Number(S.creatorChannel?.monthlyIncomeLocal) || 0)
+    + (S.housing?.properties || []).reduce((n, pr) => n + (pr.rentedOut
+      ? Math.round(convertCurrency(Number(pr.nativeMonthlyRent) || 0, pr.country || S.country, S.country, S.year)) : 0), 0));
+  const alreadyLocal = Math.round(
+    (S.money.loans || []).reduce((n, l) => n + (Number(l.monthlyPayment) || 0), 0)
+    + (S.housing?.properties || []).reduce((n, pr) => n + (pr.monthsLeft > 0
+      ? Math.round(convertCurrency(Number(pr.nativeMonthlyInstallment) || 0, pr.country || S.country, S.country, S.year)) : 0), 0));
+  const score = creditScore(S);
+  const maxMonthlyLocal = Math.max(0, Math.floor(incomeLocal * 0.4) - alreadyLocal);
+  const base = { incomeLocal, alreadyLocal, creditScore: score, maxMonthlyLocal,
+    monthlyLocal: Math.round(monthlyLocal), amountLocal: Math.round(amountLocal) };
+  if (S.player.age < 18) return { ...base, ok: false, msg: 'The bank does not lend to under-18s.' };
+  if (!hasValidResidenceForBanking(S)) return { ...base, ok: false, msg: 'The bank needs a valid residence status first. Regularise your visa, then ask again.' };
+  if (S.year <= S.money.bankruptUntilYear) return { ...base, ok: false, msg: `The bank will not lend until ${S.money.bankruptUntilYear}, while the debt-relief block stands.` };
+  if (score < 560) return { ...base, ok: false, msg: `The bank said no: credit score ${score} is under 560. Pay debts on time and ask again.` };
+  if (!(monthlyLocal > 0) || monthlyLocal > maxMonthlyLocal) {
+    return { ...base, ok: false, msg: `The bank said no: ${formatMoney(Math.round(monthlyLocal), S.country)} a month is too much on income of ${formatMoney(incomeLocal, S.country)} a month${alreadyLocal ? ` with ${formatMoney(alreadyLocal, S.country)} a month already owed` : ''}. The most the bank allows is ${formatMoney(maxMonthlyLocal, S.country)} a month. Pay more down, borrow less, or take more years.` };
+  }
+  return { ...base, ok: true, msg: `The bank approved it: ${formatMoney(Math.round(monthlyLocal), S.country)} a month on income of ${formatMoney(incomeLocal, S.country)} a month, credit score ${score}.` };
+}
+
 export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   const downInPlayer = Math.round(spec.downInPlayerLocal || 0);
   if (plan) {
@@ -535,7 +566,16 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     nativeMonthlyInstallment: plan ? plan.nativeMonthlyInst : 0,
     installmentMarkupShare: plan && plan.markupShare > 0 ? plan.markupShare : 0,
     monthsLeft: plan ? plan.months : 0,
-    missedMonths: 0
+    missedMonths: 0,
+    /* The bank record: who lent, at what rate, on what approval, and the
+       title held until the last payment. Billing reads the instalment
+       fields above, one record, never billed twice. */
+    bankLoan: plan ? { kind: plan.bankKind || 'mortgage', lender: plan.lender || 'Bank',
+      annualRate: plan.annualRate ?? null, months: plan.months,
+      monthlyNative: plan.nativeMonthlyInst, titleHeld: true,
+      approvedYear: S.year, approvedMonth: S.month,
+      incomeAtApprovalLocal: plan.approval?.incomeLocal ?? null,
+      creditAtApproval: plan.approval?.creditScore ?? null } : null
   };
   S.housing.properties.push(prop);
   if (opts.moveIn !== false && spec.country === S.country) {
@@ -552,7 +592,7 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   }
   if (opts.gift) return { ok: true, msg: `Received ${prop.name}.`, prop };
   if (plan) {
-    recordJournal(S, `Signed a ${plan.planKind} on ${prop.name}: ${formatMoney(downInPlayer, S.country)} down, ${formatMoney(Math.round(convertCurrency(plan.nativeMonthlyInst, spec.country, S.country, S.year)), S.country)}/mo.`, 'milestone');
+    recordJournal(S, `Signed a ${plan.planKind} on ${prop.name}: ${formatMoney(downInPlayer, S.country)} down, ${formatMoney(Math.round(convertCurrency(plan.nativeMonthlyInst, spec.country, S.country, S.year)), S.country)}/mo for ${plan.months} months. The bank holds the title until the last payment. Miss payments and there is a late fee, your credit score falls, and after three missed payments the bank can take and auction the home.`, 'milestone');
     return { ok: true, msg: `Signed ${plan.planKind} for ${prop.name}!`, prop };
   }
   recordJournal(S, `Purchased ${prop.name} outright for ${formatMoney(downInPlayer, S.country)}.`, 'milestone');
@@ -915,7 +955,11 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
   const cBasket = getCountry(S.country).monthlyBasket2026;
   let insTotal = 0;
   if (S.insurance?.health) insTotal += eraLocalCost(cBasket.foodAdult * 0.22, S.country, S.year);
-  if (S.insurance?.home) insTotal += eraLocalCost(cBasket.utilities * 0.28, S.country, S.year);
+  /* Batch13: once the player owns a home, home cover is per home
+     (prop.insurance, charged in the settlement below) and this old
+     flat line stops, so the same cover is never paid for twice. It
+     remains only for a player who owns no home (contents cover). */
+  if (S.insurance?.home && !(S.housing.properties || []).length) insTotal += eraLocalCost(cBasket.utilities * 0.28, S.country, S.year);
   if (insTotal > 0 && avail() >= insTotal) {
     summary.living += insTotal;
     d -= insTotal;
@@ -1188,7 +1232,7 @@ function settleHouseholdMonthRows(S) {
   }
 
   const cObj = getCountry(S.country);
-  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0, carFuel: 0, bizLiving: 0 };
+  const summary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0, carFuel: 0, bizLiving: 0, propTax: 0, propIns: 0 };
   let netDelta = 0;
   /* v2.15 W2 — this month's pension amounts, captured in §1 from the
      pay that actually landed and accrued into the pot at the end of
@@ -1733,7 +1777,8 @@ function settleHouseholdMonthRows(S) {
           prop.monthsLeft = 0;
           prop.nativeInstallmentRemaining = 0;
           prop.installmentRemaining = 0;
-          recordJournal(S, `Paid off the final installment on ${prop.name}! You now hold clear 100% title.`, 'milestone');
+          if (prop.bankLoan) prop.bankLoan.titleHeld = false;
+          recordJournal(S, `Paid off the final installment on ${prop.name}! The bank released the title. You now hold clear 100% title.`, 'milestone');
         } else {
           prop.monthsLeft = Math.max(1,prop.monthsLeft);
         }
@@ -1867,6 +1912,47 @@ function settleHouseholdMonthRows(S) {
     const svc = Math.round(convertCurrency(eraLocalCost(svc2026, p.country || S.country, S.year), p.country || S.country, S.country, S.year));
     if (svc <= 0) continue;
     netDelta -= svc; summary.service += svc;
+  }
+
+  /* Batch13 — property tax and building insurance, monthly, on every
+     home or unit the player owns (owner-occupied, tenanted or empty:
+     the owner pays). A building pays per unit, never for the building
+     record as well. Rural cabins carry their own tax/insurance block
+     above and are skipped. Sold or pulled-down homes are no longer in
+     the list, so their charges stop. Tax is owed whether cash covers
+     it or not (like rent and service charges); a premium the month
+     cannot cover lapses that month, like car insurance, and the
+     player is told once. Rates are estimates, labelled as such. */
+  {
+    const monthIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+    for (const prop of S.housing.properties || []) {
+      if (!prop || prop.ruralCabin) continue;
+      for (const home of (prop.units?.length ? prop.units : [prop])) {
+        const ins = normalizePropertyInsurance(S, home);
+        if (ins.lastChargedIdx === monthIdx) continue; /* never twice in one month */
+        ins.lastChargedIdx = monthIdx;
+        if (ins.migratedFromFlat) {
+          ins.migratedFromFlat = false;
+          recordJournal(S, `Your old home insurance is now basic cover on ${home.name}, charged monthly on the home itself. Change or cancel it on the Real Estate tab.`, 'housing');
+        }
+        const q = propertyChargesForMonth(S, home);
+        if (q.taxLocal > 0) { netDelta -= q.taxLocal; summary.propTax += q.taxLocal; }
+        if (q.premiumLocal > 0) {
+          if ((Number(S.money.cash) || 0) + netDelta >= q.premiumLocal) {
+            netDelta -= q.premiumLocal; summary.propIns += q.premiumLocal;
+            ins.premiumsPaidLocal = (Number(ins.premiumsPaidLocal) || 0) + q.premiumLocal;
+            ins.paidThroughIdx = monthIdx;
+            if (ins.lapsed) {
+              ins.lapsed = false;
+              recordJournal(S, `Insurance on ${home.name} is paid again. Cover is back on.`, 'housing');
+            }
+          } else if (!ins.lapsed) {
+            ins.lapsed = true;
+            recordJournal(S, `You could not pay the ${formatMoney(q.premiumLocal, S.country)} insurance on ${home.name} this month, so the cover has lapsed. Damage there is your bill until it is paid again.`, 'housing');
+          }
+        }
+      }
+    }
   }
 
   /* 11. HOUSEHOLD LIVING BASKET (Food, Utilities, Transport/Car, Kids, Lifestyle) */
@@ -2116,6 +2202,8 @@ function settleHouseholdMonthRows(S) {
   if (summary.depositHeld) for (const d of (summary.depositLines || [])) walletMove(S, Math.round(Number(d.amount) || 0), `${d.label} (${S.month}/${S.year})`, 'tenant_deposit'); /* P4 - its own category: a held deposit is the tenant's money, not housing spending */
   if (summary.housing) walletMove(S, -summary.housing, `Monthly housing (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.service) walletMove(S, -summary.service, `Home service charges (${S.month}/${S.year})`, 'monthly_settlement');
+  if (summary.propTax) walletMove(S, -summary.propTax, `Property tax on homes you own, estimate (${S.month}/${S.year})`, 'monthly_settlement');
+  if (summary.propIns) walletMove(S, -summary.propIns, `Insurance on homes you own (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.autoIns) { const _t = CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)]; walletMove(S, -summary.autoIns, S.autoInsFined ? `Car insurance + uninsured-driving fine (${S.month}/${S.year})` : `Car insurance, ${_t ? _t.label : 'No insurance'} on ${S.cars.length} car${S.cars.length > 1 ? 's' : ''} (${S.month}/${S.year})`, 'monthly_settlement'); S.autoInsFined = false; }
   if (summary.carFuel) walletMove(S, -summary.carFuel, `Car fuel (${S.month}/${S.year})`, 'monthly_settlement');
   const ccSettle = S.money._childcareSettle; S.money._childcareSettle = null;
@@ -2343,6 +2431,10 @@ export function childPocketMoneyMonthly(S) {
   const dad = S.relations?.fatherId ? S.people[S.relations.fatherId] : null;
   const mom = S.relations?.motherId ? S.people[S.relations.motherId] : null;
   if (!((dad && dad.alive) || (mom && mom.alive))) return 0;
+  /* A fortune family pays its allowance from the fund, so the amount shown
+     is that allowance, not the smaller basket share below. One amount,
+     shown and paid. */
+  if (hasFortune(S)) return familyAllowanceMonthly(S) || 0;
   const share = CHILD_POCKET_SHARE[S.familyTier] ?? 0.18;
   return eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult * share, S.country, S.year);
 }
@@ -2673,11 +2765,10 @@ export function resolveCurrentHome(S) {
   const owned = (S.housing.properties || []).find(pr => pr.id === S.housing.currentHomeId);
   /* Living in a flat inside a building you own: the home is the FLAT, with
      its own area, bedrooms, bathrooms, condition, finishing and furnished
-     rooms, not the whole building. Only while that unit is still owned,
-     occupied by the player, not a shop, and in his country. A stale unit
-     id (sold flat, demolished building, moved out) falls through to the
-     building behaviour below and never crashes. */
-  if (owned && S.housing.mode === 'owned' && S.housing.currentHomeUnitId && Array.isArray(owned.units)) {
+     rooms — not the whole building. Only when that unit is still owned,
+     still occupied by the player, not a shop, and in the country he lives
+     in. A stale unit id (sold flat, demolished building, moved out) falls
+     through to the building / catalogue behaviour below, never a crash. */  if (owned && S.housing.mode === 'owned' && S.housing.currentHomeUnitId && Array.isArray(owned.units)) {
     const unit = owned.units.find(u => u && u.id === S.housing.currentHomeUnitId);
     if (unit && unit.kind !== 'shop' && unit.ownerOccupied
         && (unit.country || owned.country || S.country) === S.country) return unit;
@@ -2787,16 +2878,23 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
   let nativeRemaining;
   let nativeMonthlyInst;
   let planKind;
+  let annualRate = null;
   if (item.offPlanAvailable) {
     nativeRemaining = Math.round((nativePrice - nativeDown) * 1.18);
     nativeMonthlyInst = Math.round(nativeRemaining / months);
     planKind = `${years}-year developer Aqsat`;
   } else {
     const loanRates = eraLoanRates(targetCountry, S.year);
+    annualRate = loanRates.mortgageRate;
     nativeMonthlyInst = monthlyMortgagePayment(nativePrice - nativeDown, years, loanRates.mortgageRate);
     nativeRemaining = Math.round(nativeMonthlyInst * months);
     planKind = `${years}-year mortgage at ${(loanRates.mortgageRate * 100).toFixed(1)}%/yr`;
   }
+  /* No cash-only wall and no free credit either: the bank checks income
+     and credit before a mortgage is signed. */
+  const monthlyLocal = Math.round(convertCurrency(nativeMonthlyInst, targetCountry, S.country, S.year));
+  const approval = bankLoanApproval(S, { monthlyLocal, amountLocal: Math.round(convertCurrency(nativePrice - nativeDown, targetCountry, S.country, S.year)) });
+  if (!approval.ok) return { ok: false, msg: approval.msg, approval };
   return finalizePropertyPurchase(S, {
     catalogId: item.id,
     name: item.name,
@@ -2810,7 +2908,7 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
     nativeMonthlyRent: nativeRentYield,
     downInPlayerLocal,
     happinessBoost: item.happinessBoost + 4
-  }, { months, nativeRemaining, nativeMonthlyInst, planKind }, { moveIn });
+  }, { months, nativeRemaining, nativeMonthlyInst, planKind, annualRate, approval, bankKind: item.offPlanAvailable ? 'developer' : 'mortgage', lender: item.offPlanAvailable ? 'Developer' : 'Bank' }, { moveIn });
 }
 
 export function moveIntoOwnedProperty(S, propId) {
