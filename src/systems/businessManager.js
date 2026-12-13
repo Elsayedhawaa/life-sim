@@ -51,7 +51,7 @@ import{convertCurrency}from '../data/economy.js';
 
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { noticeAndSeveranceFor } from '../data/economy.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { monthlyMidSalary, monthlyEntrySalary, SHOP_WAGE_TYPES } from './businessStaff.js';
@@ -383,7 +383,7 @@ export function hireManager(S, biz, candidate) {
      but nobody hires one by accident any more. */
   const wageWarning = managerWageVsLastNet(S, biz, wage);
   const wageWarningText = wageWarning
-    ? ` Warning: ${candidate.name} asks ${formatMoney(wageWarning.wage, biz.figuresCurrency || biz.country || S.country)}/month but ${biz.name} netted ${formatMoney(wageWarning.lastNet, biz.figuresCurrency || biz.country || S.country)} last month, you will pay about ${formatMoney(wageWarning.topUp, biz.figuresCurrency || biz.country || S.country)}/month from your salary until it earns more.`
+    ? ` Warning: ${candidate.name} asks ${formatMoney(wageWarning.wage, biz.figuresCurrency || biz.country || S.country)}/month but ${biz.name} netted ${formatMoney(wageWarning.lastNet, biz.figuresCurrency || biz.country || S.country)} last month, you will pay about ${aboutMoney(wageWarning.topUp, biz.figuresCurrency || biz.country || S.country)}/month from your salary until it earns more.`
     : '';
   walletMove(S, -charge, `Onboarding, ${candidate.name} (manager, ${biz.name})`, 'business');
   biz.manager = {
@@ -416,7 +416,7 @@ export function hireManager(S, biz, candidate) {
       absorbedNote = ` ${leaver.name}, who minded the stall day to day, moves on now that ${candidate.name} runs it.`;
     }
   }
-  recordJournal(S, `Hired ${candidate.name} to manage ${biz.name} (${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month, skill ${biz.manager.skill}, loyalty ${biz.manager.loyalty}). ${candidate.line || ''} You no longer spend your own hours running it.${absorbedNote}${wageWarning ? ` ${candidate.name} asks ${formatMoney(wageWarning.wage, biz.figuresCurrency || biz.country || S.country)}/month but ${biz.name} netted ${formatMoney(wageWarning.lastNet, biz.figuresCurrency || biz.country || S.country)} last month, about ${formatMoney(wageWarning.topUp, biz.figuresCurrency || biz.country || S.country)}/month comes from your salary until it earns more.` : ''}`, 'career');
+  recordJournal(S, `Hired ${candidate.name} to manage ${biz.name} (${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month, skill ${biz.manager.skill}, loyalty ${biz.manager.loyalty}). ${candidate.line || ''} You no longer spend your own hours running it.${absorbedNote}${wageWarning ? ` ${candidate.name} asks ${formatMoney(wageWarning.wage, biz.figuresCurrency || biz.country || S.country)}/month but ${biz.name} netted ${formatMoney(wageWarning.lastNet, biz.figuresCurrency || biz.country || S.country)} last month, about ${aboutMoney(wageWarning.topUp, biz.figuresCurrency || biz.country || S.country)}/month comes from your salary until it earns more.` : ''}`, 'career');
   return { ok: true, msg: `${candidate.name} now manages ${biz.name} for ${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month.${wageWarningText}`, manager: biz.manager, hiringFee: wage, wageWarning };
 }
 
@@ -879,7 +879,7 @@ export function promoteStaffToManager(S, biz, staffId) {
   biz.unmanagedMonths = 0;
   biz.unmanagedSince = null;
   normalizeManagerState(S,biz);
-  recordJournal(S, `Promoted ${emp.name} from ${emp.role} to manager of ${biz.name}. No hiring fee, ${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month (cheaper than hiring outside, about ${formatMoney(outsideWage, biz.figuresCurrency || biz.country || S.country)}/month for this skill). They start loyal (75) but less skilled as a manager than on the tools (skill ${mgrSkill}, was ${skill}).`, 'career');
+  recordJournal(S, `Promoted ${emp.name} from ${emp.role} to manager of ${biz.name}. No hiring fee, ${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month (cheaper than hiring outside, about ${aboutMoney(outsideWage, biz.figuresCurrency || biz.country || S.country)}/month for this skill). They start loyal (75) but less skilled as a manager than on the tools (skill ${mgrSkill}, was ${skill}).`, 'career');
   return {
     ok: true,
     msg: `${emp.name} is now manager of ${biz.name}, ${formatMoney(wage, biz.figuresCurrency || biz.country || S.country)}/month, loyalty 75, skill ${mgrSkill}.`,
@@ -920,7 +920,7 @@ export function tickManagerMonth(S, biz) {
   const going = goingRateForSkill(S, biz, mgr.skill);
   if (mgr.wage < going * 0.9) {
     drift -= 2;
-    notes.push(`underpaid (wage ${formatMoney(mgr.wage, biz.figuresCurrency || biz.country || S.country)} vs going rate ${formatMoney(going, biz.figuresCurrency || biz.country || S.country)})`);
+    notes.push(`underpaid (wage ${formatMoney(mgr.wage, biz.figuresCurrency || biz.country || S.country)} vs going rate about ${aboutMoney(going, biz.figuresCurrency || biz.country || S.country)})`);
   } else if (mgr.wage >= going) {
     drift += 1;
     notes.push('paid at the going rate');
@@ -1007,11 +1007,11 @@ export function renderManagerSectionHtml(S, biz) {
        plain-words warning on any candidate whose ask is more than the
        business netted last month. */
     const range = managerWageRangeForBusiness(S, biz);
-    const rangeLine = `<div class="muted" style="margin-top:6px;">Managers for a ${esc(range.tier)} business like this ask about ${formatMoney(range.low, countryId)}–${formatMoney(range.high, countryId)}/month (skill ${range.lowSkill}–${range.highSkill}).</div>`;
+    const rangeLine = `<div class="muted" style="margin-top:6px;">Managers for a ${esc(range.tier)} business like this ask about ${aboutMoney(range.low, countryId)}–${aboutMoney(range.high, countryId)}/month (skill ${range.lowSkill}–${range.highSkill}).</div>`;
     const cands = shortlist.map(c => {
       const warn = managerWageVsLastNet(S, biz, c.wage);
       const warnLine = warn
-        ? `<div style="font-size:12px;color:var(--brand-crimson)">⚠ ${esc(c.name.split(' ')[0])} asks ${formatMoney(warn.wage, countryId)}/month but ${esc(biz.name)} netted ${formatMoney(warn.lastNet, countryId)} last month. You will pay about ${formatMoney(warn.topUp, countryId)}/month from your salary.</div>`
+        ? `<div style="font-size:12px;color:var(--brand-crimson)">⚠ ${esc(c.name.split(' ')[0])} asks ${formatMoney(warn.wage, countryId)}/month but ${esc(biz.name)} netted ${formatMoney(warn.lastNet, countryId)} last month. You will pay about ${aboutMoney(warn.topUp, countryId)}/month from your salary.</div>`
         : '';
       return `
       <div style="padding:6px 0;border-bottom:1px solid var(--hatch-widget-border, #ddd);">

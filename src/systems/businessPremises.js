@@ -32,7 +32,7 @@ import{facilityBackOfficeRent}from '../data/facilityBackOfficeRents.js';
 
 import { nextId, recordJournal, walletMove, ensureExtendedState } from '../core/schema.js';
 import { ownerRotaMinutes } from './businessCapacity.js';
-import { getCountry, countryNameInSentence, formatMoney, COUNTRIES, unknownCountryStrict } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, COUNTRIES, unknownCountryStrict, aboutMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict, commercialFor, eraFactor, shopRentFor } from '../data/propertyMarket.js';
@@ -2606,11 +2606,11 @@ export function renderBusinessPremisesSection(S, biz) {
   const rentLine = pv ? 'Rent: ' + money(pv.curRent) + ' a month now, ' + money(pv.newRent) + ' a month there.' : '';
   /* with no district picked the door there is not priced: a number here would be a guess dressed as an estimate */
   const takeLine = pv ? (pv.district
-    ? 'Takings, an estimate: ' + money(pv.takingsNow) + ' last month here, ' + money(pv.takingsThere) + ' a month there' + (pv.visitsThere ? ' (' + pv.visitsThere + ' visits a day against ' + pv.visitsNow + ' now).' : '.')
+    ? 'Takings, an estimate: ' + money(pv.takingsNow) + ' last month here, about ' + esc(aboutMoney(pv.takingsThere, biz.figuresCurrency || biz.country || S.country)) + ' a month there' + (pv.visitsThere ? ' (' + pv.visitsThere + ' visits a day against ' + pv.visitsNow + ' now).' : '.')
     : 'Takings, an estimate: ' + money(pv.takingsNow) + ' last month here.' + (pv.districtRows.length ? ' The door there is not priced until you pick the district below.' : '')) : '';
   const afterLine = pv ? 'Wage bill he already pays: ' + money(pv.payroll) + ' a month.' + (pv.district
-    ? ' A month after the rent and the wage bill: ' + money(pv.curAfter) + ' here, ' + money(pv.newAfter) + ' there.'
-    : ' Here, after the rent and the wage bill: ' + money(pv.curAfter) + '. At the rent there, on the same takings: ' + money(pv.hereAtNewRent) + '.') : '';
+    ? ' A month after the rent and the wage bill: ' + money(pv.curAfter) + ' here, about ' + esc(aboutMoney(pv.newAfter, biz.figuresCurrency || biz.country || S.country)) + ' there (estimate).'
+    : ' Here, after the rent and the wage bill: ' + money(pv.curAfter) + '. At the rent there, on the same takings: about ' + esc(aboutMoney(pv.hereAtNewRent, biz.figuresCurrency || biz.country || S.country)) + ' (estimate).') : '';
   /* A MOVE INTO A CITY THAT HAS DISTRICTS NEEDS ONE: the panel asks him to pick, so the button that moves is off until he has. */
   const noDistrict = !!(pv && pv.ok && !pv.district);
   const needsPick = noDistrict && pv.districtRows.length > 0;
@@ -2626,9 +2626,9 @@ export function renderBusinessPremisesSection(S, biz) {
           : `This venture's door is not set by a district: its trade comes from its own customers, so there is no street to pick here.`}</div>` : ''}
         ${!pv.ceilingKnown ? `<div class="muted" style="margin:4px 0">This venture has no district ceiling: the model declines to price one, so no ceiling is shown rather than a zero.</div>` : ''}
         ${pv.districtRows.length ? `<div class="muted" style="margin:6px 0 2px">Where it trades sets the door and the rent.</div>
-        ${pv.districtRows.map(r => `<button class="btn btn-sm ${pv.district === r.district ? 'btn-navy' : ''}" data-action="biz-premises-move-district" data-biz="${esc(biz.id)}" data-unit="${esc(pend.unitId)}" data-district="${esc(r.district)}" style="display:block;width:100%;text-align:left;margin:3px 0;white-space:normal">${esc(r.district)}: would take ${money(r.takings)}, rent ${money(r.rent)}, and a month after the rent and the wage bill ${r.after < 0 ? '−' : '+'}${money(Math.abs(r.after))}</button>`).join('')}` : ''}
+        ${pv.districtRows.map(r => `<button class="btn btn-sm ${pv.district === r.district ? 'btn-navy' : ''}" data-action="biz-premises-move-district" data-biz="${esc(biz.id)}" data-unit="${esc(pend.unitId)}" data-district="${esc(r.district)}" style="display:block;width:100%;text-align:left;margin:3px 0;white-space:normal">${esc(r.district)}: would take about ${esc(aboutMoney(r.takings, biz.figuresCurrency || biz.country || S.country))}, rent ${money(r.rent)}, and a month after the rent and the wage bill ${r.after < 0 ? '−' : '+'}about ${esc(aboutMoney(Math.abs(r.after), biz.figuresCurrency || biz.country || S.country))} (estimate)</button>`).join('')}` : ''}
         ${needsPick ? `<div class="muted" style="margin:4px 0">Pick the district above to move.</div>` : ''}
-        ${pv.fittedOut && pv.district ? `<div class="muted" style="margin:4px 0">The month it is fitted out trades nothing: about ${money(pv.fittedOutCost)} of takings, with the rent and the wages still running.</div>` : ''}
+        ${pv.fittedOut && pv.district ? `<div class="muted" style="margin:4px 0">The month it is fitted out trades nothing: about ${esc(aboutMoney(pv.fittedOutCost, biz.figuresCurrency || biz.country || S.country))} of takings, with the rent and the wages still running.</div>` : ''}
         ${pv.stockShort ? `<div class="muted" style="margin:4px 0">That door needs a shelf of about ${stockUnits(pv.stockNeeded)} units a month. You carry ${stockUnits(pv.shelfHeld)}, about ${pv.stockWeeks} weeks of your old trade, so the first month there sells out.</div>` : ''}
         <div class="muted" style="margin:4px 0">Your stock, your staff and your manager move with the shop.</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">

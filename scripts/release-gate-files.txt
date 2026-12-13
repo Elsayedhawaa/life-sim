@@ -18,6 +18,23 @@ batch13-penthouse-conversion.test.js
 batch14-entry-ban-plain-words.test.js
 batch14-playtest-english-logic.test.js
 batch15-my-home-exact.test.js
+batch16-bedbath-spec.test.js
+batch16-insurance-accidents.test.js
+batch17-estate-audit.test.js
+batch17-playtest.test.js
+batch18-money-truth.test.js
+batch18-simple-logical.test.js
+batch18-tabs-menus.test.js
+batch19-licences-era.test.js
+batch19-simple-logic.test.js
+batch19-tabs-menus.test.js
+batch20-licensing.test.js
+batch20-long-text.test.js
+batch20-playtest.test.js
+batch21-gate.test.js
+batch21-long-text.test.js
+batch21-menus-insurance.test.js
+batch21-playtest.test.js
 batch9-building-parents-shops-skip.test.js
 block-competitor-slice-two.test.js
 building-flats-live.test.js
@@ -29,6 +46,7 @@ business-variance.test.js
 catalogue-grouping.test.js
 ceiling-water-record.test.js
 child-support-country-tables.test.js
+commercial-units.test.js
 company-activities.test.js
 company-branches.test.js
 company-catalog-integration.test.js
@@ -72,6 +90,7 @@ happiness-hardship-floor.test.js
 hire-is-bounded-by-the-door.test.js
 household-initiative.test.js
 household-scene-staff.test.js
+household-staff-per-home.test.js
 housing-who-lives.test.js
 job-start-never-from-load-year.test.js
 journal-line-census.test.js
@@ -98,6 +117,7 @@ playtest-boss-succession.test.js
 playtest-ordinary-university.test.js
 plot-spec-types.test.js
 prescription-lapse-record.test.js
+realistic-sale-logic.test.js
 record-drawn-asks.test.js
 remodel-education-scholarships.test.js
 remodel-logic-plumbing.test.js

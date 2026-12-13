@@ -32,7 +32,7 @@
 
 import { rand, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, ensureExtendedState, companyStakeWorth } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { settleBusinessExitDebt, businessValuation, computeBusinessTax, normalizeBusiness, resolveBusiness, syncBusinessMirror, monthsInBusiness, consecutiveProfitableMonths } from './businessEngine.js';
 
 /* ------------------------------------------------------------------ *
@@ -187,7 +187,7 @@ export function tradeSaleOffer(S, bizRef, opts = {}) {
   const offerRec = {
     kind: 'trade', buyer, offer, valuation, factor: Number(factor.toFixed(3)),
     above, counter: null, negotiated: false,
-    reason: `${buyer} offers ${money(S, offer)}, ${above ? 'above' : 'below'} the ${money(S, valuation)} value, because ${reasons.join(', ')}.`
+    reason: `${buyer} offers about ${aboutMoney(offer, S.country)}, ${above ? 'above' : 'below'} the value of about ${aboutMoney(valuation, S.country)}, because ${reasons.join(', ')}.`
   };
   biz.exitOffer = offerRec;
   return {
@@ -254,7 +254,7 @@ export function acceptTradeSale(S, bizRef, offerArg) {
   removeFromPortfolio(S, biz);
   walletMove(S, exit.proceeds, `Trade sale, ${biz.name} sold to ${buyer}`, 'business');
   recordExit(S, biz, 'trade_sale', { buyer, amount, valuation, boughtBy: { type: 'trade', name: buyer } });
-  recordJournal(S, `Sold ${biz.name} to ${buyer} for ${money(S, amount)} (value ${money(S, valuation)}). ${exit.debtPaid > 0 ? `${money(S, exit.debtPaid)} went to its unpaid bills and ` : ''}${money(S, exit.proceeds)} reached you.${staffCount === 0 ? '' : staffCount === 1 ? ' Your one employee kept their job under the new owner. Morale up 5, they were relieved not to be let go.' : ` All ${staffCount} employees kept their jobs under the new owner. Morale up 5, they were relieved not to be let go.`}`, 'milestone');
+  recordJournal(S, `Sold ${biz.name} to ${buyer} for ${money(S, amount)} (value about ${aboutMoney(valuation, S.country)}). ${exit.debtPaid > 0 ? `${money(S, exit.debtPaid)} went to its unpaid bills and ` : ''}${money(S, exit.proceeds)} reached you.${staffCount === 0 ? '' : staffCount === 1 ? ' Your one employee kept their job under the new owner. Morale up 5, they were relieved not to be let go.' : ` All ${staffCount} employees kept their jobs under the new owner. Morale up 5, they were relieved not to be let go.`}`, 'milestone');
   return {
     ok: true, amount: exit.proceeds, grossAmount: amount, debtPaid: exit.debtPaid, shortfall: exit.shortfall, buyer, valuation, staffTransferred: staffCount,
     msg: `Sold ${biz.name} to ${buyer}: ${money(S, exit.proceeds)} after unpaid bills, ${money(S, exit.shortfall)} still owed. Your ${staffCount} employee${staffCount === 1 ? '' : 's'} keep their jobs under the new owner.`
@@ -299,7 +299,7 @@ export function managementBuyout(S, bizRef, opts = {}) {
     const shortfall = price - aff.affordable;
     return {
       ok: false, price, valuation, savings: aff.savings, maxLoan: aff.maxLoan, shortfall,
-      msg: `${mgr.name} cannot afford ${biz.name}: the buyout price is ${money(S, price)} (85% of the ${money(S, valuation)} value), but ${mgr.name} has only ${money(S, aff.savings)} saved after ${aff.yearsManaged.toFixed(1)} years managing it and the bank will lend at most ${money(S, aff.maxLoan)}, short by ${money(S, shortfall)}.`
+      msg: `${mgr.name} cannot afford ${biz.name}: the buyout price is ${money(S, price)} (85% of the value of about ${aboutMoney(valuation, S.country)}), but ${mgr.name} has only ${money(S, aff.savings)} saved after ${aff.yearsManaged.toFixed(1)} years managing it and the bank will lend at most ${money(S, aff.maxLoan)}, short by ${money(S, shortfall)}.`
     };
   }
   let loan = null;
@@ -331,7 +331,7 @@ export function managementBuyout(S, bizRef, opts = {}) {
   const termsText = method === 'outright'
     ? `${mgr.name} paid ${money(S, price)} outright from ${money(S, aff.savings)} of savings`
     : `${mgr.name} paid ${money(S, price)} with ${money(S, aff.savings)} of savings plus a ${money(S, loan.amount)} bank loan at ${(MBO_LOAN_ANNUAL_RATE * 100).toFixed(0)}% over ${MBO_LOAN_MONTHS} months (${money(S, loan.monthlyPayment)}/month)`;
-  recordJournal(S, `${mgr.name} bought ${biz.name} from you for ${money(S, price)}, 85% of the ${money(S, valuation)} value. ${money(S, exit.proceeds)} reached you after unpaid bills. ${termsText}. ${mgr.name} now owns the business outright and stays in your world as its owner; the ${staffCount} employee${staffCount === 1 ? '' : 's'} keep their jobs under them.`, 'milestone');
+  recordJournal(S, `${mgr.name} bought ${biz.name} from you for ${money(S, price)}, 85% of the value of about ${aboutMoney(valuation, S.country)}. ${money(S, exit.proceeds)} reached you after unpaid bills. ${termsText}. ${mgr.name} now owns the business outright and stays in your world as its owner; the ${staffCount} employee${staffCount === 1 ? '' : 's'} keep their jobs under them.`, 'milestone');
   return {
     ok: true, price, proceeds: exit.proceeds, debtPaid: exit.debtPaid, shortfall: exit.shortfall, valuation, method, loan, savingsUsed: Math.min(aff.savings, price),
     manager: mgr.name, personId: mgr.personId || null, staffTransferred: staffCount,
@@ -392,7 +392,7 @@ export function ipoBusiness(S, bizRef, opts = {}) {
   const stage1 = Math.round(totalCost / 2);
   const stage2 = totalCost - stage1;
   if ((Number(S.money.cash) || 0) < totalCost) {
-    return { ok: false, threshold: th, msg: `An IPO costs ${money(S, totalCost)} in checking and legal fees (5% of the ${money(S, valuation)} value), starting with ${money(S, stage1)} at filing. Keep the full fee available before starting; you do not have the total in cash.` };
+    return { ok: false, threshold: th, msg: `An IPO costs ${money(S, totalCost)} in checking and legal fees (5% of the value of about ${aboutMoney(valuation, S.country)}), starting with ${money(S, stage1)} at filing. Keep the full fee available before starting; you do not have the total in cash.` };
   }
   const chance = ipoSuccessChance(S, biz);
   walletMove(S, -stage1, `IPO filing, ${biz.name} (legal fees, stage 1 of 2)`, 'business');
@@ -415,7 +415,7 @@ export function ipoBusiness(S, bizRef, opts = {}) {
   biz.equityOwned = Math.max(0, (biz.equityOwned ?? 100) - IPO_FLOAT_PCT);
   biz.publicFloat = IPO_FLOAT_PCT;
   biz.ipo = { stage: 'listed', year: S.year, month: S.month, costsPaid: totalCost, totalCost, payout, chance: Number(chance.toFixed(2)) };
-  recordJournal(S, `${biz.name} listed on the stock market, ${IPO_FLOAT_PCT}% sold to the public for ${money(S, payout)} (costs ${money(S, totalCost)} in checking and legal fees). You still run the business, now with ${IPO_FLOAT_PCT}% of it owned by public part-owners. Your stake is ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, 'milestone');
+  recordJournal(S, `${biz.name} listed on the stock market, ${IPO_FLOAT_PCT}% sold to the public for ${money(S, payout)} (costs ${money(S, totalCost)} in checking and legal fees). You still run the business, now with ${IPO_FLOAT_PCT}% of it owned by public part-owners. Your stake is ${Math.round(biz.equityOwned)}%, worth about ${aboutMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, 'milestone');
   return {
     ok: true, outcome: 'listed', success: true, chance: Number(chance.toFixed(2)),
     costsPaid: totalCost, totalCost, payout, publicFloat: IPO_FLOAT_PCT,
@@ -651,9 +651,9 @@ export function renderExitsHtml(S, biz) {
   return `
   <div class="biz-exits-section" style="margin-top:10px;">
     <h4>Exits, sell the business, list it, or sell the right to use the brand</h4>
-    <div class="muted" style="margin-bottom:6px;">Value: <strong>${money(S, valuation)}</strong> (your ownership share of 0.7× capital + 2.8× annual net profit + retained cash; unpaid bills settle on exit).</div>
+    <div class="muted" style="margin-bottom:6px;">Value: about <strong>${aboutMoney(valuation, S.country)}</strong> (your ownership share of 0.7× capital + 2.8× annual net profit + retained cash; unpaid bills settle on exit).</div>
     <div style="margin-bottom:8px;">
-      <strong>Trade sale.</strong> ${offer ? esc(offer.reason) + (offer.negotiated ? ` Counter: <strong>${money(S, offer.counter)}</strong>.` : '') : 'A buyer will offer above or below the value, depending on the business\'s health and the market.'}
+      <strong>Trade sale.</strong> ${offer ? esc(offer.reason) + (offer.negotiated ? ` Counter: about <strong>${aboutMoney(offer.counter, S.country)}</strong>.` : '') : 'A buyer will offer above or below the value, depending on the business\'s health and the market.'}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
         <button class="btn btn-sm" data-action="biz-trade-offer" data-biz="${esc(b.id)}">Get a trade-sale offer</button>
         ${offer && !offer.negotiated ? `<button class="btn btn-sm" data-action="biz-trade-negotiate" data-biz="${esc(b.id)}">Negotiate (one round)</button>` : ''}

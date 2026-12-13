@@ -87,7 +87,7 @@ import{fulfillEmployeeRequest}from './businessPeople.js';
 
 import { rand, clamp } from '../core/rng.js';
 import { ensureExtendedState, nextId, recordJournal, walletMove } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney, COUNTRY_IDS } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, COUNTRY_IDS, aboutMoney } from '../data/countries.js';
 import {
   industryForBusiness, businessMonthIndex, computeBusinessTax, expandBusiness, businessValuation
 ,
@@ -588,11 +588,11 @@ export function spendMarketing(S, biz, channelId) {
   const revenueAdd = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.revFrac * factor));
   walletMove(S, -cost, `${ch.label}, ${biz.name}`, 'business');
   biz.opsMarketing.counts[channelId] = n + 1;
-  addMonthEffect(biz, { revenueAdd, notes: [`${ch.label}, ${fmt(S, revenueAdd)} more money taken in next month (spend #${n + 1} on this channel this month${n > 0 ? ', worth less than the first' : ''}).`] });
+  addMonthEffect(biz, { revenueAdd, notes: [`${ch.label}, about ${aboutMoney(revenueAdd, getBookCurrency() || S.country)} more money taken in next month (estimate) (spend #${n + 1} on this channel this month${n > 0 ? ', worth less than the first' : ''}).`] });
   logOps(S, biz, `Spent ${fmt(S, cost)} on ${ch.label} for ${biz.name}, ${fmt(S, revenueAdd)} more money taken in next month (spend #${n + 1} on this channel this month).`);
   return {
     ok: true, channelId, channel: ch.label, cost, revenueAdd, spendNumber: n + 1, factor,
-    promised: `${ch.label} costs ${fmt(S, cost)} now and brings ${fmt(S, revenueAdd)} more money taken in next month. This is spend #${n + 1} on this channel this month${n === 0 ? ', a second spend on the same channel is worth half as much' : ', diminishing returns, each spend on the same channel is worth less than the one before'}.`,
+    promised: `${ch.label} costs ${fmt(S, cost)} now and brings about ${aboutMoney(revenueAdd, getBookCurrency() || S.country)} more money taken in next month (estimate). This is spend #${n + 1} on this channel this month${n === 0 ? ', a second spend on the same channel is worth half as much' : ', diminishing returns, each spend on the same channel is worth less than the one before'}.`,
     promisedNumbers: { cost, revenueAdd, spendNumber: n + 1, factor },
     msg: `Spent ${fmt(S, cost)} on ${ch.label}, ${fmt(S, revenueAdd)} more money taken in next month.`
   };
@@ -929,7 +929,7 @@ export function renderStockSectionHtml(S, biz) {
   }).join('');
   return `
   <details class="biz-ops-stock" style="margin:6px 0;">
-    <summary><strong>Stock</strong>, <span class="muted">${Math.round(Number(biz.stockLevel) || 0)} units on hand · usually sells ${demand} a month · costs ${fmt(S, unitCost)} a unit to buy (sells for ~${fmt(S, ticket)})</span></summary>
+    <summary><strong>Stock</strong>, <span class="muted">${Math.round(Number(biz.stockLevel) || 0)} units on hand · usually sells ${demand} a month · costs ${fmt(S, unitCost)} a unit to buy (sells for about ${aboutMoney(ticket, getBookCurrency() || S.country)})</span></summary>
     <div class="muted" style="margin:4px 0;">${demand} units × ${fmt(S, ticket)} selling price = ${fmt(S, capacity)} of potential takings a month. Stock is paid for when it arrives, in next month's costs. Empty shelves lose sales; buying more than the month sells wastes money.${pending ? ` <strong>On its way:</strong> ${escHtml(pending)}.` : ''}</div>
     ${packs}
   </details>`;
@@ -1193,6 +1193,6 @@ export function renderCashSectionHtml(S, biz, extras = {}) {
     ${extras.loanHtml || ''}
     ${extras.exitsHtml || ''}
     ${extras.groupCashHtml || ''}
-    <div style="margin-top:8px;"><button class="btn btn-sm" data-action="sell-business" data-biz="${escHtml(biz.id)}">Sell ${escHtml(biz.name)} now (${fmt(S, Math.max(0, valuation - (Number(biz.debtLocal) || 0)))} after unpaid bills)</button></div>
+    <div style="margin-top:8px;"><button class="btn btn-sm" data-action="sell-business" data-biz="${escHtml(biz.id)}">Sell ${escHtml(biz.name)} now (about ${aboutMoney(Math.max(0, valuation - (Number(biz.debtLocal) || 0)), getBookCurrency() || S.country)} after unpaid bills)</button></div>
   </details>`;
 }
