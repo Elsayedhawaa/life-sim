@@ -75,5 +75,5 @@ export function regularsFor(S, biz) {
 /* The sentence the card prints beside them: the rate it is a reading of, in plain words. */
 export function regularsNote(rate) {
   const pct = Math.round(Math.max(0, Math.min(1, Number(rate))) * 100);
-  return `These are the faces behind the ${pct} per cent of your trade that comes back. Their names are the shop's own; the figure they stand for is the repeat rate the month prices, so nothing here is a second number.`;
+  return `The faces behind the ${pct} per cent of your trade that comes back. Their names are the shop's own; nothing here is a second number.`;
 }

@@ -10,7 +10,7 @@ import { egyptHouseholdFor } from '../data/economy.js';
    ========================================================================== */
 
 import { getLadderForJob } from '../systems/careerEducationEngine.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
 import { computePayslip } from '../data/economy.js';
 import {
   getPerformanceDashboard,
@@ -93,7 +93,7 @@ function renderOfferHtml(S) {
         <div><strong>${esc(offer.recruiterName)}</strong>, a recruiter, wants you for <strong>${esc(offer.title)}</strong> at <strong>${esc(offer.employer)}</strong>.</div>
         ${offer.achievementLabel ? `<div style="margin-top:4px">They called because of your <strong>${esc(offer.achievementLabel)}</strong>, visible work brings the calls.</div>` : ''}
         <div style="margin-top:4px">Pay: gross <strong class="figs">${esc(formatMoney(offer.monthlyGross, S.country))}</strong>/mo (${raise > 0 ? `+${esc(formatMoney(raise, S.country))}/mo over your ${esc(formatMoney(job.monthlyGross, S.country))}` : 'no raise'}), net <strong class="figs text-good">${esc(formatMoney(slip.net, S.country))}</strong>/mo after tax and social insurance${currentSlip ? ` (you take home ${esc(formatMoney(currentSlip.net, S.country))} now)` : ''}.</div>
-        ${(() => { /* v396: say why the offer can differ from the listing card for the same title. The offer is built from YOUR pay (the rung step plus a 12 to 30% premium for changing employer); the card shows the market rate for the rung. */ const l = getLadderForJob(S), r = l && l.next && l.next.title === offer.title ? l.next : null; return r && Number.isFinite(r.pay) && Math.round(r.pay) !== Math.round(offer.monthlyGross) ? `<div class="muted" style="margin-top:4px">How this was priced: your pay now, the step up to ${esc(offer.title)}, and a premium for changing employer. The job market lists that title at about ${esc(formatMoney(r.pay, S.country))}/mo gross, so the two can differ.</div>` : ''; })()}
+        ${(() => { /* v396: say why the offer can differ from the listing card for the same title. The offer is built from YOUR pay (the rung step plus a 12 to 30% premium for changing employer); the card shows the market rate for the rung. */ const l = getLadderForJob(S), r = l && l.next && l.next.title === offer.title ? l.next : null; return r && Number.isFinite(r.pay) && Math.round(r.pay) !== Math.round(offer.monthlyGross) ? `<div class="muted" style="margin-top:4px">How this was priced: your pay now, the step up to ${esc(offer.title)}, and a premium for changing employer. The job market lists that title at about ${esc(aboutMoney(r.pay, S.country))}/mo gross, so the two can differ.</div>` : ''; })()}
         <div style="margin-top:4px">The trade-offs, stated plainly:</div>
         ${offer.tradeoffs.map(t => `<div class="muted" style="margin-left:12px">• ${esc(t.text)}</div>`).join('')}
       </div>
@@ -126,7 +126,7 @@ function renderPensionHtml(S) {
     <div style="margin-top:12px">
       <strong>Pension, ${esc(scheme.scheme)}</strong>
       <div style="margin-top:6px;font-size:0.86rem">
-        <div>Your pot: <strong class="figs">${esc(formatMoney(pen.pot, S.country))}</strong> <span class="muted">You put in ${esc(formatMoney(pen.employeeTotal, S.country))} so far, your employer put in ${esc(formatMoney(pen.employerTotal, S.country))}, investment growth added ${esc(formatMoney(pen.growthTotal, S.country))} (${pen.monthsContributed} month(s) of contributions). At retirement this pot pays about <strong>${esc(formatMoney(preview.monthlyTopUp, S.country))}/mo</strong> on top of your state pension.</span></div>
+        <div>Your pot: <strong class="figs">${esc(formatMoney(pen.pot, S.country))}</strong> <span class="muted">You put in ${esc(formatMoney(pen.employeeTotal, S.country))} so far, your employer put in ${esc(formatMoney(pen.employerTotal, S.country))}, investment growth added ${esc(formatMoney(pen.growthTotal, S.country))} (${pen.monthsContributed} month${pen.monthsContributed === 1 ? '' : 's'} of contributions). At retirement this pot pays about <strong>${esc(aboutMoney(preview.monthlyTopUp, S.country))}/mo</strong> on top of your state pension.</span></div>
         <div style="margin-top:4px">This month: you <strong class="figs">${esc(formatMoney(preview.employee, S.country))}</strong>${preview.cashOut > 0 ? ` (of which ${esc(formatMoney(preview.cashOut, S.country))} is your 401(k), taken from your account before you see it)` : ''} + employer <strong class="figs">${esc(formatMoney(preview.employer, S.country))}</strong>${pen.optedOut ? ', you opted out, so only the part the law requires still goes in.' : ''}</div>
         ${pen.paidOut ? `<div style="margin-top:4px">Paid out at retirement: your pot of <strong>${esc(formatMoney(pen.paidOut.pot, S.country))}</strong> became <strong>${esc(formatMoney(pen.paidOut.monthlyTopUp, S.country))}/mo</strong> on top of your state pension.</div>` : ''}
         <div class="muted" style="margin-top:4px">${historyLine}</div>
@@ -145,7 +145,7 @@ function renderMentorRivalHtml(S) {
     const mentor = S.people[m.mentor.personId];
     if (mentor && mentor.alive) {
       mentorHtml = `
-        <div style="margin-top:6px"><strong>Your mentor: ${esc(mentor.fullName)}</strong> <span class="muted">Since ${m.mentor.sinceYear}, ${m.mentor.introductions} introduction(s) so far. Their word is worth +12 in a promotion interview and +6 at the yearly review.</span>
+        <div style="margin-top:6px"><strong>Your mentor: ${esc(mentor.fullName)}</strong> <span class="muted">Since ${m.mentor.sinceYear}, ${m.mentor.introductions} introduction${m.mentor.introductions === 1 ? '' : 's'} so far. Their word is worth +12 in a promotion interview and +6 at the yearly review.</span>
           <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
             <button class="btn btn-sm" data-action="cm-mentor-advice">Ask for advice</button>
             <button class="btn btn-sm" data-action="cm-mentor-intro">Ask for an introduction</button>

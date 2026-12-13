@@ -14,8 +14,9 @@ import {chargeFamilyEducation} from './educationFunding.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { buildSettleScene } from './commute.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, createPerson, getCoupleForSpouse, ensureExtendedState } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney, unknownCountryStrict, warnUnknownCountryOnce } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, unknownCountryStrict, warnUnknownCountryOnce, aboutMoney } from '../data/countries.js';
 import { convertCurrency, eraSalary, eraLocalCost } from '../data/economy.js';
+import { licenceById, licenceLabel, licenceLock, uaeTier1Exempt } from './professionalLicences.js';
 import { getUniversitiesFor, CAREER_TRACKS } from '../data/institutions.js';
 import {
   GULF_SPONSOR_ARCHETYPES,
@@ -369,8 +370,8 @@ function buildRelocationBusinessScene(S, choice) {
   const remaining = pending.remaining.length;
   const total = Object.keys(pending.decided).length + remaining;
   const profitLine = choice.monthlyProfit >= 0
-    ? `It makes about ${formatMoney(choice.monthlyProfit, choice.currency)} a month after costs.`
-    : `It currently LOSES about ${formatMoney(-choice.monthlyProfit, choice.currency)} a month.`;
+    ? `It makes about ${aboutMoney(choice.monthlyProfit, choice.currency)} a month after costs.`
+    : `It currently LOSES about ${aboutMoney(-choice.monthlyProfit, choice.currency)} a month.`;
   return {
     key: `biz_relocate_${choice.bizId}_${S.year}_${S.month}`,
     baseId: `biz_relocate_${choice.bizId}`,
@@ -385,7 +386,7 @@ function buildRelocationBusinessScene(S, choice) {
         effect: (st) => { recordRelocationBusinessDecision(st, choice.bizId, 'keep'); }
       },
       {
-        label: `Sell ${choice.name} for about ${formatMoney(choice.valuation, choice.currency)}`,
+        label: `Sell ${choice.name} for about ${aboutMoney(choice.valuation, choice.currency)}`,
         effect: (st) => { recordRelocationBusinessDecision(st, choice.bizId, 'sell'); }
       },
       {
@@ -710,13 +711,17 @@ export function gulfChannelLock(S, destCountry, channelId) {
   if ((S.career.yearsExperience || 0) < (ch.minExpYears || 0)) {
     return `Requires ${ch.minExpYears}+ years of work experience. You have ${S.career.yearsExperience || 0}.`;
   }
-  /* Medical board clearance (2018+), before any fee is taken. */
-  if (S.education.degrees[0] === 'medicine' && S.year >= 2018) {
-    if (destCountry === 'sau' && !(S.credentials?.licenses || []).includes('lic_sau_scfhs')) {
-      return 'Saudi hospitals require SCFHS SMLE & DataFlow clearance first. Sit it on the Education tab (Languages & Licensing Boards)!';
-    }
-    if (destCountry === 'uae' && !['lic_uae_dha', 'lic_uk_plab', 'lic_us_usmle'].some(l => (S.credentials?.licenses || []).includes(l))) {
-      return 'UAE hospitals require DHA/MOHAP license (or UK GMC / US USMLE Tier-1 exemption) first!';
+  /* A doctor needs the destination licence before any fee is taken,
+     named as it was called in this year. The UAE accepts a UK or US
+     licence instead only from 2014. */
+  if (S.education.degrees[0] === 'medicine') {
+    const id = destCountry === 'sau' ? 'lic_sau_scfhs' : 'lic_uae_dha';
+    const held = (S.credentials?.licenses || []).includes(id)
+      || (id === 'lic_uae_dha' && uaeTier1Exempt(S));
+    if (!held) {
+      const lic = licenceById(id);
+      const lock = licenceLock(S, lic);
+      return `Hospitals there need ${licenceLabel(lic, S)} first. ${lock || 'Sit it on the Education tab under Languages & professional licences.'}`;
     }
   }
   const feeLocal = Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year));
@@ -856,14 +861,12 @@ export function skilledVisaLock(S, destCountry) {
   const track = CAREER_TRACKS[trackId];
   if (trackId === 'medicine') {
     const lics = S.credentials?.licenses || [];
-    if (destCountry === 'gbr' && !lics.includes('lic_uk_plab')) {
-      return 'UK NHS sponsorship requires passing GMC PLAB / UKMLA first. Sit it on the Education tab (Languages & Licensing Boards)!';
-    }
-    if (destCountry === 'usa' && !lics.includes('lic_us_usmle')) {
-      return 'US hospital residency/sponsorship requires passing USMLE Steps 1–3 first!';
-    }
-    if (destCountry === 'deu' && !lics.includes('lic_deu_approbation')) {
-      return 'German hospital sponsorship requires Fachsprachprüfung C1 + Approbation first!';
+    const byCountry = { gbr: 'lic_uk_plab', usa: 'lic_us_usmle', deu: 'lic_deu_approbation' };
+    const id = byCountry[destCountry];
+    if (id && !lics.includes(id)) {
+      const lic = licenceById(id);
+      const lock = licenceLock(S, lic);
+      return `Hospital sponsorship there needs ${licenceLabel(lic, S)} first. ${lock || 'Sit it on the Education tab under Languages & professional licences.'}`;
     }
   }
   /* UK April 2024 / July 2025 Skilled Worker salary threshold. */
@@ -1381,7 +1384,7 @@ export function consularTripFunds(S, spec) {
 /* What a sponsor's letter has to say, so a refusal reads as the applicant's fault and not the game's. */
 export function sponsorLetterAsk(spec) {
   if (!SPONSOR_ROUTES.has(spec.id)) return null;
-  return 'a sponsor letter naming who they are, how they are related to you, that they will put you up and cover your costs, and their own income or bank statement';
+  return 'a sponsor letter: who they are, how you know them, that you can stay with them and they cover your costs, plus their pay or bank statement';
 }
 
 /* v670 - THE SPONSOR IS A RECORD, NOT AN INFERENCE. A long-route visa needs a named person's letter, and a refusal has to

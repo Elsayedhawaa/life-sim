@@ -14,7 +14,7 @@ export const ABROAD_SUBJECTS=['cs','engineering','business','psychology','law','
 const annualUsd={egy:7000,sau:12000,uae:22000,gbr:32000,usa:42000,deu:6000,can:26000,aus:30000,nld:17000,fra:12000,jpn:12000,ita:9000,sgp:28000,bra:9000,ind:6000,che:12000,swe:16000,tur:8000};
 const livingUsd={egy:5000,sau:9000,uae:15000,gbr:17000,usa:19000,deu:13000,can:16000,aus:18000,nld:15000,fra:13000,jpn:12000,ita:11000,sgp:18000,bra:7000,ind:5000,che:24000,swe:14000,tur:7000};
 export function abroadUniversities(S,dest){return getUniversitiesFor(dest,S.year);}
-export function abroadLanguageReady(S){return ['gbr','usa','can','aus'].includes(S.homeCountry)||hasCurrentLanguage(S,/English.*(Fluent|IELTS|TOEFL|C1|C2|B2)/i);}
+export function abroadLanguageReady(S){return ['gbr','usa','can','aus'].includes(S.homeCountry)||hasCurrentLanguage(S,/English.*(Fluent|IELTS|TOEFL|C1|C2|B2|advanced)/i);}
 export function studyAwardKey(S,dest,level){return `${S.year}:${dest}:${level}`;}
 export function studyAbroadQuote(S,dest,opts={}){
  const level=opts.level||'bachelor',majorId=opts.majorId||'cs',funding=opts.funding||'self';

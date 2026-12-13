@@ -11,7 +11,7 @@ import{buildWaterDamageScene}from'./homeWaterDamage.js';
 
 import { chance, clamp, pick, randInt } from '../core/rng.js';
 import { recordJournal, noteRepair, ambitionProgress, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, LIFE_AMBITIONS } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
 import { rememberDeed, introduceNpcPartner, npcPartnerRecordOf, firstGrandchildOf, recordFirstGrandchild } from './soulEngine.js';
 import { getAutoInsuranceTier } from './economyEngine.js';
@@ -538,7 +538,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
           text: `Your annual tax assessment is due. Itemising deductions takes an evening and may return more; the standard form takes minutes.`,
           choices: [
             {
-              label: `Itemize every legal deduction carefully (about ${formatMoney(rebate, S.country)} back)`,
+              label: `Itemize every legal deduction carefully (about ${aboutMoney(rebate, S.country)} back)`,
               effect: (st) => {
                 walletMove(st, rebate, 'Annual income tax refund', 'money');
                 st.skills.financialIq = clamp(st.skills.financialIq + 6);
