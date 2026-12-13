@@ -38,13 +38,14 @@ function cairoLife() {
   const shops = units.filter(u => u.kind === 'shop');
   ok(flats.length === 6, `6 flats listed (got ${flats.length})`);
   ok(shops.length === 2, '2 shop rooms listed');
-  /* Concrete pin, not a copy of the band formula: these flats are
-     120 m2 each, so each one is 3 bedrooms. If the bands change,
-     this number must be changed deliberately, not follow along. */
-  ok(flats.every(u => u.floor >= 2 && u.areaM2 === 120 && u.bedrooms === 3 && u.nativeValue > 0 && u.conditionPct === 96),
+  /* Concrete pin, not a copy of the band formula: street flats are
+     125 m2 and rear flats 115 m2, so each one is 3 bedrooms. If the
+     bands or position factors change, these numbers must be changed
+     deliberately, not follow along. */
+  ok(flats.every(u => u.floor >= 2 && u.areaM2 === (u.positionLabel === 'street side' ? 125 : 115) && u.bedrooms === 3 && u.nativeValue > 0 && u.conditionPct === 96),
     'each flat has floor, area, rooms, value, condition');
   /* The building spec count describes the building mix, not each flat:
-     the same building specced at 4 bedrooms still makes 120 m2 flats
+     the same building specced at 4 bedrooms still makes 125/115 m2 flats
      with 3 bedrooms, so the flats do not all carry the building count. */
   {
     const other = cairoLife();
