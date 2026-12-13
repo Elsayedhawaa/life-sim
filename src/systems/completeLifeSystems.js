@@ -1089,14 +1089,9 @@ export function staffHome(S,homeId){
 }
 function staffPersonName(S,role,home){
  const pool=NAME_POOLS[home?.country||S.country]||NAME_POOLS.usa;
- /* FNV with a final mix: the old multiply-by-31 hash landed roles of
-    similar length on the same person, so one name was offered as cleaner,
-    guard and driver at once. */
- let seed=2166136261;
- for(const c of `${S.seed||''}|${home?.id||'home'}|${role}|${S.year}`)seed=Math.imul(seed^c.charCodeAt(0),16777619);
- seed^=seed>>>15;seed=Math.imul(seed,2246822519);seed^=seed>>>13;
+ const seed=[...`${S.seed||''}|${home?.id||'home'}|${role}|${S.year}`].reduce((a,c)=>a*31+c.charCodeAt(0),7);
  const firsts=[...(pool.female||[]),...(pool.male||[])];
- return `${firsts[(seed>>>0)%firsts.length]} ${pool.family[((seed>>>8)>>>0)%pool.family.length]}`;
+ return `${firsts[Math.abs(seed)%firsts.length]} ${pool.family[Math.abs(seed>>3)%pool.family.length]}`;
 }
 export function householdStaffQuote(S,roleKey,homeId){
  roleKey=staffRoleKey(roleKey);const spec=HOUSEHOLD_STAFF_ROLES[roleKey];
