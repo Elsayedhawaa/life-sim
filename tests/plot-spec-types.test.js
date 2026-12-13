@@ -67,16 +67,14 @@ assert.ok(!optionsForYear(SERVICE_OPTIONS,1960).some(o=>o.id.startsWith('ac_')&&
   const direct=specQuote(spec,ctx.land.areaM2,{perM2:eraBuildCostPerM2('egy',1998),convert:n=>n,year:1998,district:ctx.land.city});
   assert.equal(q.total,direct.total,'1998 catalogue prices in 1999');
 }
-// FAR: apartment 6x60 refused, 6x40 accepted (setbacks: derived dims, buildable check separate)
-assert.ok(specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:6,coverage:60},400,r98).refusal?.includes('2.4'));
+// FAR: apartment cap 5.4 (coverage to 90%): 6x60 accepted, cap printed 5.4
+assert.equal(specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:6,coverage:60},400,r98).farCap,5.4);
 assert.equal(specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:6,coverage:40},400,{...r98,dimensions:{width:20,depth:20}}).refusal,null);
 // setbacks: 20x20 refuses 50%
 {
   const q=specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:3,coverage:50},400,{...r98,dimensions:{width:20,depth:20}});
-  assert.ok(q.refusal&&q.geometry.buildableM2===168,q.refusal+' '+q.geometry.buildableM2);
-  // suggested coverage snaps down to the type's own set: 42% buildable -> 40% chip, never 42%
-  assert.ok(q.refusal.endsWith('Try covering 40% of the plot.'),q.refusal);
-  assert.ok(!q.refusal.includes('covering 42%'),q.refusal);
+  // batch12 setbacks (front 1, side 0, rear 1): 20x20 leaves 360 m² buildable, 50% fits
+  assert.ok(!q.refusal&&q.geometry.buildableM2===360,(q.refusal||'fits')+' '+q.geometry.buildableM2);
 }
 // usable garden is the rear strip at any depth: 3m rear setback counts, front/side do not
 {
@@ -149,7 +147,7 @@ console.log('plot spec part two ok');
   assert.equal(office2.terrace,'none');assert.equal(office2.balcony,'none');assert.equal(office2.wardrobes,'none');
   assert.equal(norm2({typeId:'chalet',fresh:true,roofRoom:'permitted'}).roofRoom,'none');
   // permitted roof room FAR refusal; unpermitted fine risk, no refusal
-  assert.ok(qAt({typeId:'apartment_building',floors:6,coverage:40,roofRoom:'permitted'}).refusal?.includes('roof room'));
+  assert.ok(qAt({typeId:'apartment_building',floors:6,coverage:90,roofRoom:'permitted'}).refusal?.includes('roof room'));
   const unp=qAt({typeId:'apartment_building',floors:6,coverage:40,roofRoom:'unpermitted'});
   assert.ok(!unp.refusal?.includes('roof room')&&unp.fineRisk>0);
   // no double count: shared terrace drops roof garden amenity; private terrace + roof room counted once
@@ -200,9 +198,9 @@ import { bedroomOptions, buildingStaffWageNative, LOBBY_SIZES, LOBBY_FINISHES } 
 {
   const refused=qAt({typeId:'apartment_building',floors:4,coverage:50},1998);
   // qAt plot 400 derived dims: use explicit 20x20 for the named case
-  const r20=specQuote({typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:4,coverage:50},400,{...r98,dimensions:{width:20,depth:20}});
+  const r20=specQuote({typeId:'detached_villa',fresh:true,catalogueYear:1998,floors:2,coverage:50},400,{...r98,dimensions:{width:20,depth:20}});
   assert.ok(r20.refusal); assert.equal(r20.total,null); assert.equal(r20.upfront,null); assert.equal(r20.monthly,null);
-  assert.ok(r20.footprintM2<=168&&r20.askedFootprintM2===200,'footprint clamped to buildable');
+  assert.ok(r20.footprintM2<=208&&r20.askedFootprintM2===180,'footprint clamped to buildable');
   assert.equal(r20.geometry.frontM2+r20.geometry.sideM2+r20.geometry.rearM2,r20.gardenM2,'garden strips sum');
   assert.equal(r20.gardenM2,400-r20.footprintM2);
   // 60 m2 flat never offered 4 bedrooms: tower plate 120 / 2 flats
@@ -232,7 +230,7 @@ import { bedroomOptions, buildingStaffWageNative, LOBBY_SIZES, LOBBY_FINISHES } 
   const metrics=q=>[q.total,q.months,+q.rentMult.toFixed(6),+q.valueMult.toFixed(6),q.serviceMonthly,q.shopRentMonthly,q.shopSaleProceeds].join('|');
   const baseQ=specQuote(base,900,rates08); assert.equal(baseQ.refusal,null,baseQ.refusal);
   const patches={
-    type:{typeId:'mixed_use_building'},floors:{floors:4},coverage:{coverage:45},flatsPerFloor:{flatsPerFloor:3},
+    type:{typeId:'mixed_use_building',coverage:50},floors:{floors:4},coverage:{coverage:45},flatsPerFloor:{flatsPerFloor:3},
     bedrooms:{bedrooms:4},bathrooms:{bathrooms:3},liftCount:{liftCount:2},liftCapacity:{liftCapacity:8},elevatorModel:{elevatorModel:'premium'},
     elevatorFinish:{elevatorFinish:'wood'},lobby:{lobby:false},lobbySize:{lobbySize:40},lobbyFinish:{lobbyFinish:'marble'},doorman:{doorman:true},
     letterboxes:{letterboxes:true},style:{styleId:'baladi'},boundary:{boundary:'none'},boundaryHeight:{boundaryHeight:2.5},
@@ -316,7 +314,7 @@ console.log('plot spec painted art per type ok');
   const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
   const ctx=lifeWith('residential'); assert.ok(ctx,'residential plot');
   ctx.S.year=1998; ctx.land.areaM2=400; delete ctx.land.dimensions;
-  const ui={reSub:'lands',propMarket:'local',landSpec:{lid:ctx.land.id,spec:{typeId:'apartment_building',floors:4,coverage:50,catalogueYear:1998}}};
+  const ui={reSub:'lands',propMarket:'local',landSpec:{lid:ctx.land.id,spec:{typeId:'detached_villa',floors:2,coverage:50,catalogueYear:1998}}};
   const html=renderRealEstateTabHtml(ctx.S,ui); // must not throw
   const panel=html.slice(html.indexOf('data-panel="land-spec"'));
   assert.ok(/gaps you must leave|most floor area this plot allows/.test(panel),'refusal text present');
@@ -327,18 +325,17 @@ console.log('plot spec painted art per type ok');
   assert.ok(!panel.includes('parking undefined')&&!/parking for \d/.test(panel),'no parking line on refused spec');
   assert.ok(!panel.includes('entrance hall'),'no rooms line on refused spec');
   assert.ok(!/undefined|NaN/.test(panel),'no undefined/NaN on refused spec');
-  assert.equal(zoningRefusal('office_building','residential'),'This plot is zoned for homes. An office building needs shops and offices or mixed use.','article: An office building');
+  assert.equal(zoningRefusal('office_building','residential'),'This plot is zoned for homes. An office building needs shops and offices or shops and homes together.','article: An office building');
   /* comparison, not a clamped footprint stated as the spec's: asked vs buildable,
      same numbers as the refusal line below it */
   assert.ok(!/Covers \d+ m² of the plot/.test(panel),'no footprint stated as the spec footprint on refused spec');
   assert.ok(!/garden \d+ m²/.test(panel),'no clamped garden line on refused spec');
   const cmp=panel.match(/You asked for a building covering (\d+) m² · the gaps you must leave around it leave room for (\d+) m²/);
   assert.ok(cmp,'asked-vs-buildable comparison line present');
-  const ref=panel.match(/leave room for (\d+) m² \(\d+% of the plot\); covering \d+% would need (\d+) m²/);
-  assert.ok(ref,'setback refusal with numbers present');
-  assert.equal(cmp[1],ref[2],'asked footprint matches refusal');
-  assert.equal(cmp[2],ref[1],'buildable matches refusal');
-  assert.ok(panel.indexOf(cmp[0])<panel.indexOf(ref[0]),'comparison line sits above the refusal');
+  assert.ok(/can cover 25-45% of this 400 m² plot/.test(panel),'coverage refusal with numbers present');
+  assert.equal(cmp[1],'180','asked footprint matches refusal');
+  assert.equal(cmp[2],'212','buildable matches refusal');
+  assert.ok(panel.indexOf(cmp[0])<panel.indexOf('can cover 25-45%'),'comparison line sits above the refusal');
 }
 console.log('plot spec refused render ok');
 
@@ -393,7 +390,7 @@ console.log('plot spec refused render ok');
   assert.equal(resolvePlotHistory(S,land.id,'demolish').ok,true);
   assert.ok(land.clearingMonths>=1,'clearing takes months');
   // permit refusal uses the same spec check
-  const bad=applyBuildingPermit(S,land.id,{typeId:'apartment_building',fresh:true,catalogueYear:1998,floors:6,coverage:60});
+  const bad=applyBuildingPermit(S,land.id,{typeId:'detached_villa',fresh:true,catalogueYear:1998,floors:2,coverage:50});
   assert.equal(bad.ok,false); assert.equal(land.permit.state,'refused');
   const applied=applyBuildingPermit(S,land.id,hspec,'facilitate');
   assert.equal(applied.ok,true,applied.msg); assert.ok(land.permit.monthsLeft<hq.permit.months,'facilitation cuts months');
@@ -407,7 +404,7 @@ console.log('plot spec refused render ok');
   assert.ok(JSON.stringify(S.journal).includes('Municipal fine'));
   const {renderRealEstateTabHtml}=await import('../src/ui/views.js');
   const html=renderRealEstateTabHtml(S,{reSub:'lands',propMarket:'local'});
-  assert.match(html,/Old building|Building permit: granted/);
+  assert.match(html,/Old building|Building permit: yes/);
   console.log('plot spec job b ok');
 }
 

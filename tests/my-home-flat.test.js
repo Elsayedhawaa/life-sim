@@ -81,7 +81,7 @@ function setup() {
     `plan rooms are the flat's own (${planRoomsDrawn.map(r => r.name).join(', ')})`);
   ok(Math.round(planRoomsDrawn.reduce((n, r) => n + r.m2, 0) * 10) === a.areaM2 * 10,
     `plan areas sum to the flat area (${a.areaM2} m²)`);
-  ok(!/study|guest|hallway|reception/i.test(html.slice(html.indexOf('Floor Plan'), html.indexOf('Furnish the rooms')).replace(/<!--[\s\S]*?-->/g, '')),
+  ok(!/study|guest|hallway|reception/i.test(html.slice(html.indexOf('Floor Plan'), html.indexOf('Furnish your rooms')).replace(/<!--[\s\S]*?-->/g, '')),
     'no study, guest toilet, hallway or second reception in the flat plan');
   ok(html.includes('Furnished rooms: <strong>0 of 5</strong>'), 'counter denominator is the five rooms the flat has');
   const rooms = furnishablePlanRooms(a.shape, a.country, a.rooms, a.furnishedRooms, a);

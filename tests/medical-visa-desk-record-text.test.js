@@ -69,9 +69,9 @@ assert.equal(v.money.cash, vCash);
 /* permit expiry + renewal window on the passport desk */
 v.legal.residency = { kind: 'work_visa', country: 'egy', permitName: 'Work Permit', expiresYear: 2027, expiresMonth: 3, yearsInCountryLegally: 3 };
 html = renderWorldTabHtml(v, {});
-assert.match(html, /Entry ban, .*no re-entry until 2031 \(deportation after a failed appeal\)/);
+assert.match(html, /Entry ban, .*you cannot come back until 2031 \(deportation after a failed appeal\)/);
 assert.match(html, /expires March 2027/);
-assert.match(html, /Renewal opens January 2027, two months before expiry/);
+assert.match(html, /Renewal opens January 2027, two months before it ends/);
 assert.match(html, /ENTRY BAN → 2031/);
 assert.match(html, /Entry ban until 2031/);
 
