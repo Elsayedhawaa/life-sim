@@ -2750,7 +2750,10 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
    district standing, era, season and a sitting tenant all move demand.
    Fees/tax plain: 2.5% closing fee covers agent, transfer and seller
    taxes where the seller pays them; debt payoff is separate. */
-export function roundSaleMoney(n){const v=Math.max(0,Number(n)||0);const step=v>=1000000?50000:v>=100000?5000:v>=10000?1000:v>=1000?100:10;return Math.round(v/step)*step;}
+function saleMoneyStep(v){return v>=1000000?50000:v>=100000?5000:v>=10000?1000:v>=1000?100:10;}
+export function roundSaleMoney(n){const v=Math.max(0,Number(n)||0);const step=saleMoneyStep(v);return Math.round(v/step)*step;}
+function roundSaleMoneyDown(n){const v=Math.max(0,Number(n)||0);const step=saleMoneyStep(v);return Math.floor(v/step)*step;}
+function roundSaleMoneyUp(n){const v=Math.max(0,Number(n)||0);const step=saleMoneyStep(v);return Math.ceil(v/step)*step;}
 export function saleEstimate(S,prop,printedGross){
   const tenant=!!prop.landlord?.tenant||(prop.units||[]).some(u=>u.landlord?.tenant);
   const q=homeSaleQuote(S,prop,{withTenant:tenant&&!prop.units?.length});
@@ -2760,10 +2763,15 @@ export function saleEstimate(S,prop,printedGross){
   const season=[3,4,5,6,7,8].includes(S.month)?1.03:[11,12,1].includes(S.month)?0.97:1;
   const era=S.year<1980?0.92:S.year<2000?0.97:1;
   const demand=(0.82+(cond/100)*0.18)*standing.index*season*era*(tenant?0.9:1);
-  const spread=cond<60?0.14:cond<85?0.1:0.07;
-  const low=roundSaleMoney(market*(1-spread)), high=roundSaleMoney(market*(1+spread));
+  /* The printed range is the range buyer offers actually land in: the
+     same factors generate the offer in tickSaleOffers, so the card can
+     never name a floor and then print an offer under it. Tenant and
+     poor condition pull the low end down; 1.04 is the offer cap. */
+  const offerLowFactor=(tenant?0.85:0.88)-(cond<60?0.03:cond<85?0.015:0);
+  const offerHighFactor=1.04;
+  const low=roundSaleMoneyDown(market*offerLowFactor), high=roundSaleMoneyUp(market*offerHighFactor);
   const feeAt=n=>Math.round(n*0.025);
-  return {market,low,high,demand,standing:standing.label,tenant,conditionPct:Math.round(cond),
+  return {market,low,high,offerLowFactor,offerHighFactor,demand,standing:standing.label,tenant,conditionPct:Math.round(cond),
     feeLow:feeAt(low),feeHigh:feeAt(high),debtPayoff:q.debtPayoff,
     netLow:low-feeAt(low)-q.debtPayoff,netHigh:high-feeAt(high)-q.debtPayoff,
     factors:[`condition ${Math.round(cond)}%`,`${standing.label} area`,tenant?'tenant stays, about 10% less':'empty, buyers can move in',
@@ -2787,14 +2795,15 @@ export function tickSaleOffers(S){
     const L=prop.salePending; if(!L||L.accepted||L.grossSale>0)continue;
     if(L.asking==null){L.asking=roundSaleMoney(L.grossSale||saleEstimate(S,prop).market);L.offers=L.offers||[];}
     L.monthsListed=(L.monthsListed||0)+1;
-    const est=saleEstimate(S,prop); const ratio=L.asking/Math.max(1,est.market);
+    const est=saleEstimate(S,prop,L.printedGrossSale||L.marketAtListing); const ratio=L.asking/Math.max(1,est.market);
     let p=ratio<=0.95?0.85:ratio<=1?0.62:ratio<=1.05?0.42:ratio<=1.1?0.24:ratio<=1.2?0.1:0.04;
     p*=Math.min(1.25,Math.max(0.55,est.demand));
     if(L.monthsListed>4)p*=0.8; /* stale listing */
     if(rand(S)>p){recordJournal(S,`No buyer offer for ${prop.name||prop.unitLabel} this month. Asking about ${formatMoney(L.asking,S.country)}; homes like it sell for ${saleRangeWords(S,est)}. ${ratio>1.05?'The asking price is above the market, so buyers are waiting.':'Buyers are looking, none has offered yet.'}`,'housing');continue;}
-    const strength=0.88+rand(S)*0.14+(ratio<0.97?0.03:0)-(est.tenant?0.03:0);
-    let offer=roundSaleMoney(est.market*Math.min(1.04,strength));
-    if(ratio<=1)offer=Math.min(offer,roundSaleMoney(L.asking*1.02));
+    const strength=est.offerLowFactor+rand(S)*0.14+(ratio<0.97?0.03:0);
+    let offer=roundSaleMoney(est.market*Math.min(est.offerHighFactor,strength));
+    if(ratio<=1)offer=Math.min(offer,Math.max(est.low,roundSaleMoney(L.asking*1.02)));
+    offer=Math.max(est.low,Math.min(est.high,offer));
     const buyer=`${pickFirstName(S.country,rand(S)<0.5?'male':'female',()=>rand(S),[])} ${pickFamilyName(S.country,()=>rand(S))}`;
     L.bestOffer={amount:offer,buyer,at:S.year*12+S.month};
     L.offers=[...(L.offers||[]),L.bestOffer].slice(-6);
@@ -2820,7 +2829,7 @@ export function counterSaleOffer(S,id){
     const msg=`${L.bestOffer.buyer} accepted your counter of about ${formatMoney(counter,S.country)} for ${prop.name||prop.unitLabel}. It closes next month, less the 2.5% closing fee and seller taxes.`;
     recordJournal(S,msg,'housing');return{ok:true,msg};
   }
-  if(rand(S)<0.55){L.bestOffer={...L.bestOffer,amount:roundSaleMoney((L.bestOffer.amount+counter)/2)};
+  if(rand(S)<0.55){const est=saleEstimate(S,prop,L.printedGrossSale||L.marketAtListing);L.bestOffer={...L.bestOffer,amount:Math.min(est.high,roundSaleMoney((L.bestOffer.amount+counter)/2))};
     const msg=`${L.bestOffer.buyer} would not meet about ${formatMoney(counter,S.country)}, but raised the offer to about ${formatMoney(L.bestOffer.amount,S.country)}. Accept it, ask again, or wait.`;
     recordJournal(S,msg,'housing');return{ok:true,msg};}
   const buyer=L.bestOffer.buyer;L.bestOffer=null;
@@ -2838,7 +2847,7 @@ export function setSaleAsking(S,id,asking){
   const prop=findSaleTarget(S,id); const L=prop?.salePending;
   if(!prop||!L||L.accepted)return{ok:false,msg:'That sale cannot be repriced now.'};
   L.asking=roundSaleMoney(asking);L.monthsListed=0;
-  const est=saleEstimate(S,prop);
+  const est=saleEstimate(S,prop,L.printedGrossSale||L.marketAtListing);
   const msg=`Asking price for ${prop.name||prop.unitLabel} is now about ${formatMoney(L.asking,S.country)}. Homes like it sell for ${saleRangeWords(S,est)}.`;
   recordJournal(S,msg,'housing');return{ok:true,msg};
 }

@@ -67,4 +67,26 @@ function offersInMonths(askingMult, seeds = 40) {
   const reprice = setSaleAsking(S, 'h1', est.market * 0.9);
   ok(!reprice.ok, 'accepted sale cannot be repriced');
 }
+{ /* The card range is the range offers land in, never a floor an
+     offer then goes under: sweep condition, tenant and asking price. */
+  const S0 = life(); const est0 = saleEstimate(S0, S0.housing.properties[0], 100000);
+  ok(est0.low === 88000 && est0.high === 105000, `100,000 market range is 88,000 to 105,000, so a 91,000 offer is inside it (${est0.low}-${est0.high})`);
+  let checked = 0;
+  for (const cond of [40, 70, 90]) for (const tenant of [false, true]) for (const mult of [0.8, 0.95, 1, 1.07, 1.18]) {
+    for (let seed = 1; seed <= 20; seed++) {
+      const S = life(seed); const prop = S.housing.properties[0];
+      prop.conditionPct = cond; if (tenant) prop.landlord = { tenant: { name: 'Mona' } };
+      const est = saleEstimate(S, prop);
+      const res = sellOwnedProperty(S, 'h1', { asking: est.market * mult });
+      if (!res.ok) continue;
+      for (let m = 0; m < 24 && !prop.salePending.bestOffer; m++) { S.month = (S.month % 12) + 1; tickSaleOffers(S); }
+      const o = prop.salePending.bestOffer;
+      if (!o) continue;
+      checked++;
+      assert.ok(o.amount >= est.low && o.amount <= est.high,
+        `offer ${o.amount} inside printed range ${est.low}-${est.high} (cond ${cond}, tenant ${tenant}, asking x${mult}, seed ${seed})`);
+    }
+  }
+  ok(checked > 100, `every one of ${checked} swept offers landed inside its printed range`);
+}
 console.log('realistic-sale-logic: all assertions passed');

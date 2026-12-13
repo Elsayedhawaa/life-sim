@@ -3599,7 +3599,7 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
      quote is taken from the home as the screen shows it, before the repair; the listing stores that figure and the completion
      reads the stored figure, so the cash that lands is the figure printed at listing. */
   const stored = ((S && S.housing && S.housing.properties) || []).find(p => p && p.id === propId) || null;
-  const printedQuote = stored ? homeSaleQuote(S, stored) : null;
+  const printedQuote = stored ? homeSaleQuote(S, stored, { withTenant: !!stored.landlord?.tenant && !stored.units?.length }) : null; /* same tenant discount the sale card's range uses, so listing range and offers share one market */
   ensureExtendedState(S);
   const idx = S.housing.properties.findIndex(p => p.id === propId);
   if (idx < 0) return { ok: false, msg: 'Property not found.' };
