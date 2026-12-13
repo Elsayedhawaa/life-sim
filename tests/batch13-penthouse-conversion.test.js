@@ -155,8 +155,8 @@ const topFlats = b => {
   ok(convertTopFloorToPenthouse(S, b.id).ok, 'single top flat conversion starts');
   for (let i = 0; i < 12 && b.penthouseConversion; i++) tickPenthouseConversions(S);
   const pent = b.units.find(u => u.isPenthouse);
-  ok(!!pent && pent.areaM2 === 120 && pent.terraceM2 === 30 && pent.bedrooms === 3 && pent.bathrooms === 2,
-    'single flat became a 120 m² penthouse with 30 m² terrace');
+  ok(!!pent && pent.areaM2 === 125 && pent.terraceM2 === 31 && pent.bedrooms === 3 && pent.bathrooms === 2,
+    'single street-side flat became a 125 m² penthouse with 31 m² terrace');
 }
 
 /* refusals, plain words with numbers */

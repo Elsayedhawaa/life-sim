@@ -184,6 +184,14 @@ export function layoutRoomsForHome(prop, country = '', year = null) {
     : kind === 'flat' ? `on floor ${floor || 1} of the building`
     : String(n).startsWith('3') ? 'on the roof floor' : String(n).startsWith('2') ? 'upstairs' : 'on the ground floor';
   const homeWords = kind === 'penthouse' ? `this ${area} m² penthouse` : kind === 'flat' ? `this ${area} m² flat` : kind === 'villa' ? `this ${area} m² villa` : `this ${area} m² home`;
+  /* The plan says where the flat sits, in the same words as its card and
+     record: street side faces the street, rear side is quieter over the
+     garden, a corner has windows on two sides. */
+  const positionWords = kind !== 'flat' || !prop.positionLabel ? ''
+    : prop.corner ? ` This is the ${prop.positionLabel} flat, with windows on two sides.`
+    : prop.side === 'street' ? ' This flat faces the street.'
+    : prop.side === 'rear' ? ' This flat faces the rear, away from the street, so it is quieter.'
+    : prop.side === 'middle' ? ' This is the middle flat on its floor.' : '';
   const eraWords = built ? ` The home was built in ${built}.` : '';
   /* [no, key, name, share of area, use words] */
   let rows;
@@ -229,7 +237,7 @@ export function layoutRoomsForHome(prop, country = '', year = null) {
   return rows.map(([no, key, name, share, use]) => {
     const roomArea = name === 'Terrace' ? terrace : Math.max(4, Math.round(area * share / shareTotal * 0.82));
     return { no, key, name, areaM2: roomArea,
-      desc: `${roomArea} m² ${floorWords(no)}, in ${homeWords} (${bedrooms} bed, ${bathrooms} bath, ${finish}). ${use}${eraWords}`,
+      desc: `${roomArea} m² ${floorWords(no)}, in ${homeWords} (${bedrooms} bed, ${bathrooms} bath, ${finish}). ${use}${key === 'living' ? positionWords : ''}${eraWords}`,
       slotKeys: slotKeysFor(key, roomArea, kind, name) };
   });
 }
