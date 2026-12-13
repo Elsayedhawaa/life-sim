@@ -68,7 +68,9 @@ function building(S) {
   /* simple English on the My Home screen */
   const html = renderRealEstateTabHtml(S, {});
   ok(html.includes('Flat 2A, My building in Nasr City, your home'), 'heading names the flat');
-  ok(html.includes('78 m², 2 bed, 1 bath, condition 80%'), 'flat size and rooms shown plainly');
+  const flatLine=(html.match(/Your flat:[^<]*/) || [''])[0];
+  ok(flatLine.includes('78 m²') && flatLine.includes('2 bedrooms') && flatLine.includes('1 bathroom') && flatLine.includes('condition 80%'), 'flat size and rooms shown plainly: ' + flatLine);
+  ok(!flatLine.includes('2 bed, 1 bath') && !flatLine.includes('1 bathrooms'), 'flat line not duplicated or pluralised: ' + flatLine);
   ok(html.includes('monthly building cost') && html.includes('entrance hall'),
     'shared things named in plain words');
   /* Mobilisation/Envelope build-stage labels stay: judge tests pin them. */
