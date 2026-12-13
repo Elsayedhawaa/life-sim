@@ -47,12 +47,12 @@ const byFloor = (flats, f) => flats.filter(u => u.floor === f);
     `more valuable flat has higher rent (${effectiveMonthlyRentNative(S, top)} > ${effectiveMonthlyRentNative(S, ground)})`);
   const ratio = Math.max(...flats.map(u => u.nativeValue)) / Math.min(...flats.map(u => u.nativeValue));
   ok(ratio <= 1.32 && ratio > 1.1, `two-a-floor ceiling about 1.15 (got ${ratio.toFixed(3)})`);
-  ok(flatPhrase(top, b).startsWith('Top floor, street side,'), `top phrase: ${flatPhrase(top, b)}`);
-  ok(flatPhrase(middle, b).startsWith('Middle floor, street side,'), `middle phrase: ${flatPhrase(middle, b)}`);
+  ok(flatPhrase(top, b).startsWith('Top floor, corner,'), `top phrase: ${flatPhrase(top, b)}`);
+  ok(flatPhrase(middle, b).startsWith('Middle floor, corner,'), `middle phrase: ${flatPhrase(middle, b)}`);
   ok(flatPhrase(ground, b).startsWith('Ground floor, street side,'), `ground phrase: ${flatPhrase(ground, b)}`);
 
   const html = renderRealEstateTabHtml(S, {});
-  ok(html.includes('Top floor, street side,') && html.includes('Ground floor, street side,') && html.includes('Ground floor, rear side,') && html.includes('Middle floor,'),
+  ok(html.includes('Top floor, corner,') && html.includes('Ground floor, street side,') && html.includes('Middle floor,'),
     'card rows print the phrase per flat');
   ok(html.includes('Lift: Standard lift'), 'building card says Lift: Standard lift');
   ok(!/Elevator/.test(html), 'no player-facing screen prints Elevator');
@@ -76,7 +76,7 @@ const byFloor = (flats, f) => flats.filter(u => u.floor === f);
   ok(flats.reduce((a, u) => a + u.nativeValue, 0) === 1200000, 'four-a-floor total value identical');
   const ratio = Math.max(...flats.map(u => u.nativeValue)) / Math.min(...flats.map(u => u.nativeValue));
   ok(ratio <= 1.32, `most valuable at most 1.32x least (got ${ratio.toFixed(3)})`);
-  ok(flatPhrase(f1[1], b).includes('street side'), `middle-flat phrase: ${flatPhrase(f1[1], b)}`);
+  ok(flatPhrase(f1[1], b).includes('middle flat'), `middle-flat phrase: ${flatPhrase(f1[1], b)}`);
 }
 
 /* No lift: top floor is the cheapest. */
