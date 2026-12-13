@@ -654,7 +654,15 @@ export function tickAssetsAnnually(S) {
     const newValue = Math.round(Number(prop.valueInPlayerMoney) || 0);
     if (oldValue > 0 && newValue !== oldValue) {
       const pct = x => `${x >= 0 ? '+' : '-'}${Math.abs(x * 100).toFixed(1)}%`;
-      const reasons = [`${getCountry(pCountry).name} house prices ${hInf >= 0 ? 'rose' : 'fell'} ${Math.abs(hInf * 100).toFixed(1)}% in ${S.year}`];
+      /* Batch29: the line read "Egypt house prices rose 0.0% in 2026"
+         beside a value up 14.1%. The reason read the market cycle while
+         the value itself rides housePriceFactor (propertyValue.js), two
+         series for one move. The reason now reads the series the value
+         moved on, and a flat year says flat. No figure changes. */
+      const vInf = housePriceFactor(pCountry, S.year) / Math.max(1e-9, housePriceFactor(pCountry, S.year - 1)) - 1;
+      const reasons = [Math.abs(vInf * 100) < 0.05
+        ? `${getCountry(pCountry).name} house prices were flat in ${S.year}`
+        : `${getCountry(pCountry).name} house prices ${vInf > 0 ? 'rose' : 'fell'} ${Math.abs(vInf * 100).toFixed(1)}% in ${S.year}`];
       if (Math.abs(fxMove) >= 0.0005) reasons.push(`the exchange rate moved ${pct(fxMove)}`);
       recordJournal(S, `${prop.name} is now worth ${formatMoney(newValue, S.country)}, ${newValue > oldValue ? 'up' : 'down'} from ${formatMoney(oldValue, S.country)} (${pct(newValue / oldValue - 1)}): ${reasons.join(', ')}.`, 'money');
     }

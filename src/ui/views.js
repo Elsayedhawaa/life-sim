@@ -1006,11 +1006,8 @@ function renderChapterShelfHtml(S, chapter) {
 
   const currentIdx = Math.max(0, LIFE_CHAPTERS.findIndex(c => c.id === chapter.id));
   return `
-    <div class="card card-elevated shelf-card">
-      <div class="section-head">
-        <h2>${icon('life', 18)} Your life so far</h2>
-        <span class="muted mono">Chapter ${currentIdx + 1} of ${LIFE_CHAPTERS.length}</span>
-      </div>
+    <details class="card card-elevated shelf-card tap-section" data-panel="life-so-far">
+      <summary><span>${icon('life', 18)} Your life so far</span><span class="hud-pill">${esc(chapter.name)} · chapter ${currentIdx + 1} of ${LIFE_CHAPTERS.length}</span></summary>
       <div class="shelf-row" aria-label="The chapters of this life">
         ${LIFE_CHAPTERS.map((c, i) => {
           const state = i < currentIdx ? 'past' : i === currentIdx ? 'current' : 'future';
@@ -1041,7 +1038,7 @@ function renderChapterShelfHtml(S, chapter) {
             : '<div class="muted" style="padding:6px 0">This chapter has just opened. Its first page is still being written.</div>'}
         </div>
       </div>
-    </div>
+    </details>
   `;
 }
 
@@ -1080,8 +1077,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
       <div class="ui-cluster">
         ${quickActs.map(a => `
           <button type="button" class="btn btn-sm habit-btn" data-action="do-activity" data-id="${esc(a.id)}" ${activityAvailability(S, a).ok ? '' : 'disabled'}>
-            ${esc(a.id === 'jog' && S.player.age < 10 ? 'Play outside' : (a.label || a.name))}${activityAvailability(S, a).ok ? '' : lockReason(activityAvailability(S, a).reason, '')}
-            <span class="muted"> · ${activityCostLocal(S, a) > 0 ? esc(formatMoney(activityCostLocal(S, a), S.country)) : 'Free'}</span>
+            ${esc(a.id === 'jog' && S.player.age < 10 ? 'Play outside' : (a.label || a.name))}${activityAvailability(S, a).ok ? '' : lockReason(activityAvailability(S, a).reason, '')}${activityAvailability(S, a).ok ? `<span class="muted"> · ${activityCostLocal(S, a) > 0 ? esc(formatMoney(activityCostLocal(S, a), S.country)) : 'Free'}</span>` : ''}
           </button>
         `).join('')}
       </div>
@@ -1239,17 +1235,18 @@ export function renderLifeTabHtml(S, uiState = {}) {
       </div>`;
     };
     const pct = (v) => `${Math.round(v)}`;
+    /* Batch29: four charts printed straight made the Life page long for
+       every adult. History folds; the head carries the ages and what you
+       are worth now, about, and the charts stay inside. */
     trajectoryHtml = `
-      <div class="card traj">
-        <div class="section-head">
-          <h3>Your life by age (${hist[0].age} to ${hist[n - 1].age})</h3>
-        </div>
+      <details class="card tap-section traj" data-panel="life-by-age">
+        <summary><span>Your life by age (${hist[0].age} to ${hist[n - 1].age})</span><span class="hud-pill">Worth about ${esc(aboutMoney(nwVals[nwVals.length - 1], S.country))} now</span></summary>
         ${row('Health', 'var(--chart-green)', hist.map(h => Number(h.vitality) || 0), 0, 100, pct, false, true)}
         ${row('Smarts', 'var(--chart-navy)', hist.map(h => Number(h.intellect) || 0), 0, 100, pct, false, true)}
         ${row('Family & friends', 'var(--chart-terracotta)', hist.map(h => Number(h.kinship) || 0), 0, 100, pct, false, true)}
         ${row('Net worth', 'var(--chart-gold)', nwVals, nwMin, nwMax, (v) => formatMoney(v, S.country), true, false, nwSrc)}
         <div class="muted traj-note">Age along the bottom, one point a year. The figures beside each name are the first and last year recorded.</div>
-      </div>
+      </details>
     `;
   }
 
@@ -1374,9 +1371,10 @@ export function renderLifeTabHtml(S, uiState = {}) {
   const castHtml = !S.gameOver ? (() => {
     const cast = castMembers(S);
     if (cast.length < 2) return '';
+    /* Batch29: the cast chips repeat the People tab; tap card, count on head. */
     return `
-    <div class="card world-cast">
-      <div class="section-head"><h2>${icon('people', 18)} Your world</h2></div>
+    <details class="card tap-section world-cast" data-panel="life-world">
+      <summary><span>${icon('people', 18)} Your world</span><span class="hud-pill">${cast.length} in your life · tap to open</span></summary>
       <div class="cast-row">
         ${cast.map(c => {
           /* v619 - THE CHIP READS THE AGE THE PEOPLE CARD READS. worldRoster built its own age by subtracting the birth year
@@ -1399,7 +1397,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
           </button>`;
         }).join('')}
       </div>
-    </div>`;
+    </details>`;
   })() : '';
 
   /* v3 S5a — "Your numbers": every vital chip answers what caused it,
@@ -1428,11 +1426,11 @@ export function renderLifeTabHtml(S, uiState = {}) {
     const { threads, hasRecords } = computeLifeReflection(S);
     if (!hasRecords || !threads.length) return '';
     return `
-    <div class="card life-reflection">
-      <div class="section-head"><h2>${icon('life', 18)} Looking back</h2><span class="muted mono">Age ${S.player.age}</span></div>
+    <details class="card tap-section life-reflection" data-panel="life-looking-back">
+      <summary><span>${icon('life', 18)} Looking back</span><span class="hud-pill">Age ${S.player.age} · ${threads.length} thread${threads.length === 1 ? '' : 's'} · tap to open</span></summary>
       ${threads.map(t => `<div class="story-line"><strong>${esc(t.title)}</strong> <span class="muted">${esc(t.detail)}</span></div>`).join('')}
       <p class="muted ui-note-xs">Read from your recorded history only. What happened, not a judgement of your life.</p>
-    </div>`;
+    </details>`;
   })() : '';
   return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${S.gameOver ? '' : renderChapterShelfHtml(S, chapter)}${journalHtml}`;
 }
@@ -1976,14 +1974,12 @@ export function renderMemorialGardenHtml(S, departedPeople) {
         </figcaption>
       </figure>`;
   }).join('');
+  /* Batch29: tap card, remembered count on the head, stones inside. */
   return `
-    <div class="card mg-garden">
-      <div class="section-head">
-        <h3>${icon('people', 18)} People who have died</h3>
-        <span class="muted">${departedPeople.length} remembered</span>
-      </div>
+    <details class="card tap-section mg-garden" data-panel="people-died">
+      <summary><span>${icon('people', 18)} People who have died</span><span class="hud-pill">${departedPeople.length} remembered · tap to open</span></summary>
       <div class="mg-grid">${stones}</div>
-    </div>`;
+    </details>`;
 }
 
 /* The people who rent one of the player's homes. They are real person records; People lists them here, with the pay the Career board gives their job. */
@@ -2146,6 +2142,10 @@ export function renderPeopleTabHtml(S, uiState = {}) {
      heading with "Catch up with them" and the count went with it; w452 pins the count to the
      cards actually drawn, so the cards are built once, here, and the heading reads their length. */
   const personCards = livingPeople.map(p => renderNpcCardHtml(S, p)).filter(Boolean);
+  /* Batch29: the drawn closeness map printed straight above the cards
+     and repeated every name the cards carry; it is a tap card now. */
+  const constellationSvg = renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' });
+  const constellationHtml = constellationSvg ? `<details class="tap-section" data-panel="people-closeness"><summary><span>How close you are, drawn</span><span class="hud-pill">${personCards.length} people · tap to open</span></summary>${constellationSvg}</details>` : '';
 
   return `
     ${renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'circle'), `${getCountry(S.country).name} · People`)}
@@ -2163,7 +2163,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
       ${livingPeople.filter(p=>p.role!=='spouse'&&p.mind?.pending).map(p=>`<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('')}
       ${renderTenantsCardHtml(S)}
       ${renderFormerTenantsHtml(S)}
-      ${renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' })}
+      ${constellationHtml}
       <div class="npc-grid">
         ${personCards.join('')}
       </div>
@@ -2667,6 +2667,13 @@ function renderPersonRequest(S,p){const m=personMind(S,p);if(!canContactPerson(S
 let personSpendPending = null;
 export function setPersonSpendPending(v) { personSpendPending = v; }
 
+/* Batch29 playtest: a home kind is a record id (compound_apt), never
+   player words on the parents-home list. */
+function homeKindWords(kind) {
+  return { compound_apt: 'Flat in a compound', apartment: 'Flat', villa: 'Villa' }[kind]
+    || String(kind || 'Home').replace(/_/g, ' ');
+}
+
 function renderNpcCardHtml(S, p) {
   const quote = generateContextualLine(S, p);
   const mind=personMind(S,p);
@@ -2721,7 +2728,7 @@ function renderNpcCardHtml(S, p) {
           const gq = parentsHomeGiftOptions(S);
           if (!gq.ok || gq.keeperId !== p.id) return '';
           const shown = gq.options.slice(0, 8);
-          return `<details class="cause-block"${personSpendPending && personSpendPending.startsWith('home:') ? ' open' : ''}><summary>Buy your parents a home with cash, in their names</summary><p class="muted">You pay the full price in cash, and the home is theirs, in their names. They pay its running cost from their savings (0.5% of its value a year). If one parent dies, the other keeps the home. When both are gone, its value goes into what they leave behind, before that is shared out.${gq.currentHome ? ' The value of their home now goes back into their savings.' : ''} Cash only: a home you are still paying for in instalments would be yours, not theirs.</p>${shown.map(o => `<div class="item-row"><div class="item-row-main"><strong>${esc(o.name)}</strong><span>${esc(o.kind)} · ${o.rooms} rooms · ${o.areaM2} m², ${esc(formatMoney(o.pricePlayer, S.country))}</span></div>${personSpendPending === `home:${o.id}`
+          return `<details class="cause-block"${personSpendPending && personSpendPending.startsWith('home:') ? ' open' : ''}><summary>Buy your parents a home with cash, in their names</summary><p class="muted">You pay the full price in cash, and the home is theirs, in their names. They pay its running cost from their savings (0.5% of its value a year). If one parent dies, the other keeps the home. When both are gone, its value goes into what they leave behind, before that is shared out.${gq.currentHome ? ' The value of their home now goes back into their savings.' : ''} Cash only: a home you are still paying for in instalments would be yours, not theirs.</p>${shown.map(o => `<div class="item-row"><div class="item-row-main"><strong>${esc(o.name)}</strong><span>${o.name.toLowerCase().endsWith(homeKindWords(o.kind).toLowerCase()) ? '' : esc(homeKindWords(o.kind)) + ' · '}${o.rooms} room${o.rooms === 1 ? '' : 's'} · ${o.areaM2} m², ${esc(formatMoney(o.pricePlayer, S.country))}</span></div>${personSpendPending === `home:${o.id}`
                 ? `<button class="btn btn-sm btn-primary" data-action="buy-parents-home-confirm" data-id="${o.id}">Confirm ${esc(formatMoney(o.pricePlayer, S.country))}</button> <button class="btn btn-sm" data-action="buy-parents-home-cancel">Cancel</button>`
                 : `<button class="btn btn-sm ${S.money.cash >= o.pricePlayer ? 'btn-primary' : ''}" data-action="buy-parents-home" data-id="${o.id}" ${S.money.cash >= o.pricePlayer ? '' : 'disabled'}>Buy for ${esc(formatMoney(o.pricePlayer, S.country))}</button>`}</div>`).join('')}${gq.options.length > shown.length ? `<p class="muted">Showing the ${shown.length} cheapest of ${gq.options.length} homes.</p>` : ''}</details>`;
         })()}
@@ -5049,6 +5056,13 @@ function programWord(dev, marketCountry) {
   }
 }
 
+/* Batch29 playtest: one builder, one name. The catalogue calls the same
+   firm TMG on some places and Talaat Moustafa Group on others, so the
+   page listed it as two builders. Display name only; data untouched. */
+function developerWords(name) {
+  return String(name || '') === 'TMG' ? 'Talaat Moustafa Group' : String(name || '');
+}
+
 function renderCompoundsSubtabHtml(S, uiState) {
   const propMarket = (uiState.propMarket === 'home' && S.country !== S.homeCountry) ? S.homeCountry : S.country;
   const mktCountryObj = getCountry(propMarket);
@@ -5157,7 +5171,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
             <div style="display:flex;align-items:center;gap:10px">
               ${renderHomeTypeArt(selUnit.shape, propMarket, 88, selUnit.styleId || selUnit.id)}
               <div class="item-row-main">
-                <strong>${esc(dev.name)} ${dev.developer && dev.developer !== dev.name ? `· ${esc(dev.developer)}` : ''} (${esc(mktCountryObj.name)})</strong>
+                <strong>${esc(dev.name)} ${dev.developer && dev.developer !== dev.name ? `· ${esc(developerWords(dev.developer))}` : ''} (${esc(mktCountryObj.name)})</strong>
                 <span>Total: <strong class="figs">${esc(formatMoney(fullPlayer, S.country, true))}</strong> · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : 'Full Cash'} ${programWord(dev, propMarket) ? `· ${esc(programWord(dev, propMarket))}` : ''}</span>
                 ${(() => { const up = Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)); return `<span>${esc(outdoorAreaSummary(selUnit))}${up > 0 ? ` · Garden running cost ${esc(formatMoney(up,S.country))}/yr` : ''}</span>`; })()}
                 ${saving ? `<span class="text-good">Saving for this, see Life Goals on the Timeline tab.</span>` : ''}
@@ -7709,12 +7723,23 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
       cur.count++; cur.end = idx;
       cur.lo = Math.min(cur.lo, tripPrice.get(v));
     });
+    /* Batch29: a region of 21 split 20 + 1, and the one-place section
+       read "1 destinations". The split balances instead: the last
+       section of a region never holds one place alone (19 + 2), still
+       inside the 20 cap, every destination still on the page. */
+    for (let i = 1; i < tripGroups.length; i++) {
+      const g = tripGroups[i], prev = tripGroups[i - 1];
+      if (g.count === 1 && prev.key === g.key && prev.count > 2) {
+        prev.count--; prev.end--; g.start--; g.count++;
+        g.lo = tripPrice.get(leisure[g.start]);
+      }
+    }
   }
   const tripGroupHead = (idx) => {
     const g = tripGroups.find(x => x.start === idx);
     if (!g) return '';
     const label = g.key === 'home' ? 'At home' : (REGION_WORDS[g.key] || 'Elsewhere');
-    return `<details class="catalogue-group" data-catalogue-group="travel"${idx === 0 ? ' open' : ''}><summary>${esc(label)} · ${g.count} destinations · from ${esc(formatMoney(g.lo, S.country))}</summary>`;
+    return `<details class="catalogue-group" data-catalogue-group="travel"${idx === 0 ? ' open' : ''}><summary>${esc(label)} · ${g.count} destination${g.count === 1 ? '' : 's'} · from ${esc(formatMoney(g.lo, S.country))}</summary>`;
   };
   const tripGroupFoot = (idx) => tripGroups.some(x => x.end === idx) ? '</details>' : '';
   const destImgFor = (v) => v.pilgrimage ? 'pilgrimage_travel.jpg'
@@ -7755,7 +7780,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${S.year >= NUSUK_YEAR ? 'Official Nusuk Hajj & Umrah Pilgrimages' : 'Hajj & Umrah'}</h2>
-        <span class="hud-pill">${S.credentials.hajjCompleted ? '✓ Hajj Completed' : 'Hajj Unfulfilled'} · Umrah: ${S.credentials.umrahCount || 0}</span>
+        <span class="hud-pill">${S.credentials.hajjCompleted ? '✓ Hajj Completed' : 'Hajj not done yet'} · Umrah: ${S.credentials.umrahCount || 0}</span>
       </div>
       ${pilg.map(v => {
         const cost = v.pilgrimage === 'hajj'
@@ -7792,7 +7817,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
     <div class="card">
       <div class="section-head">
         <h3>Where to go</h3>
-        <span class="muted">${leisure.length} destination${leisure.length === 1 ? '' : 's'} · calendar days spent travelling are limited each month</span>
+        <span class="muted">${leisure.length} destination${leisure.length === 1 ? '' : 's'} · you can only travel so many days a month</span>
       </div>
       <div class="catalog-filter-bar">
         <input type="search" class="filter-input" data-filter="vacQuery" placeholder="Search Alps, Maldives, Tokyo..." value="${esc(uiState.vacQuery || '')}">
@@ -8038,7 +8063,7 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
       </div>
       ${(S.legal.cases||[]).map(c=>`<p class="muted">Case · ${esc(c.charge)} · ${c.year} · ${c.outcome==='dropped'?'Dropped':c.outcome==='convicted'?'Convicted'+(c.lawyer?' (with a lawyer)':''):'Charged, waiting on your decision'}</p>`).join('')}
       ${(S.legal.civilLosses||[]).filter(x=>x.status!=='open').map(x=>`<p>Claim · ${x.status==='filed'?'Hearing pending · '+Math.max(0,x.dueAt-S.year*12-S.month)+' mo':x.status==='settled'?'Recovered '+esc(formatMoney(x.paidLocal,x.paidCountry)):x.status==='waived'?'Waived':'Reviewed · Collection unavailable'}</p>`).join('')}
-      ${(() => { const none = CIVIL_LAWSUITS.filter(su => !civilClaimQuote(S, su.id).available); return none.length === CIVIL_LAWSUITS.length ? '<p class="muted">No dispute is on file. A claim appears here when you lose money to a breach you can prove.</p>' : ''; })()}
+      ${(() => { const none = CIVIL_LAWSUITS.filter(su => !civilClaimQuote(S, su.id).available); return none.length === CIVIL_LAWSUITS.length ? '<p class="muted">No dispute is on file. A case shows here when someone broke a deal and you can prove the loss.</p>' : ''; })()}
       ${CIVIL_LAWSUITS.map(su => {
         const fee = Math.round(convertCurrency(su.lawyerFeeUsd, 'usa', S.country, S.year));
         const claim=civilClaimQuote(S,su.id);

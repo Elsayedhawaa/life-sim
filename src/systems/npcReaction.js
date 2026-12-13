@@ -77,7 +77,7 @@ const VOICE_CLAUSES = {
   ],
   thrifty: [
     'I hate owing anyone anything.',
-    'Every pound of it would go where I said.',
+    'Every bit of it would go where I said.',
     'I would not ask if I had another way.',
   ],
   independent: [

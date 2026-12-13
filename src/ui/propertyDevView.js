@@ -660,9 +660,9 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
       <p class="muted">Buy land, choose what goes on it, then rent or sell what you built. ${districts.length
         ? (land ? 'Land and prices are the sourced figures for ' + esc(cityLabel(city)) + ' in ' + esc(S.year) + '.'
           : '')
-        : 'No plot is offered in ' + esc(cityLabel(city)) + ' for ' + esc(S.year) + ': the card below says what is missing.'}</p>
+        : ''}</p>
     </div>
     ${buy}${plotList}${buildingList}${unitList}
-    ${!plots.length && !building.length && !units.length ? '<div class="card"><p class="muted">Nothing built yet. Buy a plot above to start.</p></div>' : ''}
+    ${!plots.length && !building.length && !units.length ? `<div class="card"><p class="muted">Nothing built yet.${districts.length || (market && land != null && !market.buildRefused) ? ' Buy a plot above to start.' : ''}</p></div>` : ''}
   `;
 }

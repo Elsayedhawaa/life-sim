@@ -462,7 +462,12 @@ export function renderChargesCardHtml(S) {
         <span class="muted">Monthly · tax is an estimate</span>
       </div>
       <div data-insurance-total style="position:sticky;top:0;z-index:2;background:var(--card,#fff);padding:6px 0;border-bottom:1px solid var(--line-soft)"><strong>Total ${esc(formatMoney(taxTotal + premiumTotal, S.country))}/mo</strong> <span class="muted">· Tax ${esc(formatMoney(taxTotal, S.country))}/mo · Insurance ${esc(formatMoney(premiumTotal, S.country))}/mo · ${homes.length} ${homes.length === 1 ? 'home' : 'homes'}${noCover ? ` · ${noCover} with no cover` : ''} · Tap a home to change cover. Stops when you sell.</span></div>
+      ${/* Batch29: one row per home printed straight under the sticky
+           total; the rows fold, and damage waiting or stopped cover
+           opens the fold so the fix buttons stay in sight. */''}
+      <details class="tap-section" data-panel="home-tax-list"${homes.some(p => (p.landlord?.damage || []).some(d => d.status === 'open') || p.insurance?.lapsed) ? ' open' : ''}><summary><span>Each home, tax and cover</span><span class="hud-pill">${homes.length} ${homes.length === 1 ? 'home' : 'homes'} · tap to open</span></summary>
       ${groupsHtml}
+      </details>
     </div>`;
 }
 

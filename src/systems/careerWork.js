@@ -796,8 +796,8 @@ export function renderCareerWorkHtml(S) {
         <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
           ${work.choices.map((c) => `
           <button type="button" class="choice-btn" data-action="career-work" data-choice="${esc(c.id)}" style="text-align:left">
-            <span style="display:block;font-size:0.82rem">${esc(c.tradeoff)}</span>
             <strong>${esc(c.label)}</strong>
+            <span style="display:block;font-size:0.82rem">${esc(c.tradeoff)}</span>
           </button>`).join('')}
         </div>` : `
         <div class="muted">No open piece of work right now. The next one arrives with the new month.</div>`}

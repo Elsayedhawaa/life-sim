@@ -225,7 +225,7 @@ export function companyStatusLabel(health) {
    tab: every input that moved health this month, in plain words. */
 export function companyCauseRows(S, c) {
   const rows = [];
-  rows.push({ label: 'The firm itself', detail: `${/^[aeiou]/i.test(String(c.sector)) ? 'An' : 'A'} ${c.sector} employer. Left alone, it would carry on at its usual footing.` });
+  rows.push({ label: 'The firm itself', detail: `${/^[aeiou]/i.test(sectorWords(c.sector)) ? 'An' : 'A'} ${sectorWords(c.sector)} employer. Left alone, it would carry on at its usual footing.` });
   const wEff = worldEventEffects(S, c.country);
   const active = (wEff.activeNames || []);
   if (active.length && Math.abs((wEff.businessRevenue || 1) - 1) > 0.001) {
@@ -304,6 +304,14 @@ export function tickCompaniesMonthly(S) {
   }
 }
 
+/* Batch29 playtest: the sector is a record id (emerging_pc_support),
+   never player words. Print it plain, in both places it shows. */
+export function sectorWords(sector) {
+  const words = String(sector || 'business').replace(/^(emerging|legacy)_/, '').replace(/_/g, ' ')
+    .replace(/\bpc\b/g, 'computer').replace(/\bai\b/g, 'AI').replace(/\bev\b/g, 'electric car');
+  return words || 'business';
+}
+
 /* Career-tab block: the employer as a real firm, with the cause chain behind
    the standing number one tap away. */
 export function renderEmployerCompanyHtml(S) {
@@ -315,7 +323,7 @@ export function renderEmployerCompanyHtml(S) {
   const rows = companyCauseRows(S, c);
   return `<div class="item-row employer-company">
     <div class="item-row-main">
-      <span><strong>${esc(c.name)}</strong> · ${esc(c.sector)}</span>
+      <span><strong>${esc(c.name)}</strong> · ${esc(sectorWords(c.sector))}</span>
       <details class="company-cause"><summary>What is behind this</summary>
         ${rows.map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}
         <p class="muted">The firm's standing is an estimate: seeded per firm, moved by the same world events that move your pay and any business you own. Not a real company's finances.</p>
