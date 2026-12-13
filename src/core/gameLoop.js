@@ -834,8 +834,17 @@ export function fastForwardTurns(S, maxSteps = 12) {
     return { stepsRun: 0, pausedForScene: true, stopReason: 'scene', stopTitle: S.activeScene.title || 'a decision' };
   }
   if (S.player.age < 18) {
+    /* A plain notice is answered first, like the adult run: otherwise the
+       turn only ticks the world, the child's year never moves, and the
+       skip still claimed a year. */
+    while (S.activeScene && sceneIsSkippableDuringFastForward(S.activeScene)) {
+      const r = resolveActiveSceneChoice(S, 0);
+      if (!r.ok) break;
+    }
+    if (S.activeScene) return { stepsRun: 0, pausedForScene: true, stopReason: 'scene', stopTitle: S.activeScene.title || 'a decision' };
+    const yearBefore = S.year;
     advanceSingleTurn(S);
-    return { stepsRun: 1, pausedForScene: !!S.activeScene, stopReason: S.activeScene ? 'scene' : 'child', stopTitle: S.activeScene?.title || null };
+    return { stepsRun: Math.max(0, S.year - yearBefore), pausedForScene: !!S.activeScene, stopReason: S.activeScene ? 'scene' : 'child', stopTitle: S.activeScene?.title || null };
   }
   let stepsRun = 0;
   for (let i = 0; i < maxSteps; i++) {

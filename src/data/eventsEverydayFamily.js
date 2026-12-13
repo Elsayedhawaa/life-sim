@@ -7067,11 +7067,11 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${frName}'s Car Breaks Down`,
         text: `${frName} calls you from the side of the road: their car has died, smoke coming from under the bonnet, and they are stranded miles from home. You are the first person they thought to call.`,
         choices: [
-          { label: 'Drive out and help them sort it', effect: (st) => {
-              walletMove(st, -cost(st, 50), 'Fuel to rescue a stranded friend', 'money');
-              if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Drove out to rescue them when their car died.', { affection: 10, trust: 10 });
+          { label: (S.cars || []).length ? 'Drive out and help them sort it' : 'Go out to them and help them sort it', effect: (st) => {
+              walletMove(st, -cost(st, 50), (S.cars || []).length ? 'Fuel to rescue a stranded friend' : 'Travel to rescue a stranded friend', 'money');
+              if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Went out to rescue them when their car died.', { affection: 10, trust: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
-              recordJournal(st, `${frName}'s car broke down miles from home; you drove out and helped them sort it.`, 'friends');
+              recordJournal(st, `${frName}'s car broke down miles from home; you went out and helped them sort it.`, 'friends');
           } },
           { label: 'Talk them through calling a tow truck', effect: (st) => {
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Talked them through calling a tow truck.', { affection: 4, trust: 4 });
@@ -8328,14 +8328,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'The Empty Room',
         text: `${chName} has moved out. Their old room is available. You could invite them over, call, or use the space differently.`,
         choices: [
-          { label: `Invite them for dinner (${formatMoney(dinner, S.country)})`, available:()=>S.money.cash>=dinner&&checkSocialEnergy(S,2).ok, effect: (st) => {
+          { label: `Invite them for dinner (${formatMoney(dinner, S.country)})`, available:()=>S.money.cash>=dinner&&checkSocialEnergy(S,2).ok, lockReason:()=>S.money.cash<dinner?`You need ${formatMoney(dinner, S.country)} in cash. You have ${formatMoney(S.money.cash, S.country)}`:'You have no energy left for people this month', effect: (st) => {
               if(st.money.cash<dinner||!checkSocialEnergy(st,2).ok)return;spendSocialEnergy(st,2);if(child)noteSocialContact(st,child);
               walletMove(st, -dinner, `Dinner with ${chName}`, 'money');
               if (child) { child.rel.affection = clamp(child.rel.affection + 10); child.rel.trust = clamp(child.rel.trust + 6); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `You invited ${chName} for dinner after the move. No recurring dinner or cost was scheduled.`, 'children');
           } },
-          { label: 'Call to catch up', available:()=>checkSocialEnergy(S,1).ok, effect: (st) => {
+          { label: 'Call to catch up', available:()=>checkSocialEnergy(S,1).ok, lockReason:'You have no energy left for people this month', effect: (st) => {
               if(!checkSocialEnergy(st,1).ok)return;spendSocialEnergy(st,1);if(child)noteSocialContact(st,child);
               if (child) { child.rel.affection = clamp(child.rel.affection + 8); child.rel.trust = clamp(child.rel.trust + 6); }
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);

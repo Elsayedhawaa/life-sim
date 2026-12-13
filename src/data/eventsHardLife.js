@@ -125,18 +125,18 @@ export const EVENTS_HARD_LIFE = [
             addTimer(st, { kind: 'report_letter', what: 'break-in' });
             recordJournalCapped(st, 'hard_burglary', [`Your home was broken into and ${formatMoney(loss, st.country)} was taken. You reported it. The report is on file and nothing has come back.`, `A second break-in. ${formatMoney(loss, st.country)} gone. You reported it again.`], 'life', 2); recordJournalCapped(st, 'hard_reason_burglary', [exposureReason(st, 'burglary')], 'life', 2);
           } },
-          { label: `Fit a better lock (${formatMoney(cost, S.country)})`, available: () => S.money.cash >= cost + loss, effect(st) {
+          { label: `Fit a better lock (${formatMoney(cost, S.country)})`, available: () => S.money.cash >= cost + loss, lockReason: () => `You need ${formatMoney(cost + loss, S.country)} in cash: the stolen cash and the new lock. You have ${formatMoney(S.money.cash, S.country)}`, effect(st) {
             walletMove(st, -loss, 'Burglary: cash taken', 'general'); walletMove(st, -cost, 'New door lock', 'general');
             st.safety ??= {}; st.safety.locksUpgradedAt = st.year; hurt(st, 'stress', 5);
             recordJournalCapped(st, 'hard_burglary', [`Your home was broken into and ${formatMoney(loss, st.country)} was taken. You paid ${formatMoney(cost, st.country)} for a better lock.`, `Another break-in. ${formatMoney(loss, st.country)} gone. You changed the lock again.`], 'life', 2); recordJournalCapped(st, 'hard_reason_burglary', [exposureReason(st, 'burglary')], 'life', 2);
           } },
-          { label: 'Ask the landlord to pay for the lock', available: () => renting, effect(st) {
+          ...(renting ? [{ label: 'Ask the landlord to pay for the lock', effect(st) {
             walletMove(st, -loss, 'Burglary: cash taken', 'general');
             const arrears = Math.max(0, Number(st.housing?.playerLease?.rentArrears) || 0);
             if (arrears > 0) { hurt(st, 'stress', 10); recordJournalCapped(st, 'hard_burglary', [`Your home was broken into and ${formatMoney(loss, st.country)} was taken. You asked the landlord to pay for the lock. He answered by bringing up the rent you owe.`, `Another break-in. The landlord did not budge.`], 'life', 2); }
             else { st.safety ??= {}; st.safety.locksUpgradedAt = st.year; hurt(st, 'stress', 4); recordJournalCapped(st, 'hard_burglary', [`Your home was broken into and ${formatMoney(loss, st.country)} was taken. Your rent is paid up, so the landlord fitted a better lock at his own cost.`, `Another break-in. The landlord changed the lock again.`], 'life', 2); }
             recordJournalCapped(st, 'hard_reason_burglary', [exposureReason(st, 'burglary')], 'life', 2);
-          } },
+          } }] : []),
           { label: 'Say nothing and tidy up', effect(st) {
             walletMove(st, -loss, 'Burglary: cash taken', 'general'); hurt(st, 'stress', 12); hurt(st, 'happiness', -4);
             addTimer(st, { kind: 'fear_tail', months: 6 });
@@ -164,12 +164,12 @@ export const EVENTS_HARD_LIFE = [
         key: 'ev_hard_mugging', category: 'life', title: 'Stopped on the Street',
         text: `${opening} They take ${formatMoney(loss, S.country)} from your pockets and leave you shaken and bruised. It takes a few minutes for your hands to stop shaking.`,
         choices: [
-          { label: 'Report it and get checked over', available: () => S.money.cash >= bill + loss, effect(st) {
+          { label: 'Report it and get checked over', available: () => S.money.cash >= bill + loss, lockReason: () => `You need ${formatMoney(bill + loss, S.country)} in cash: the stolen cash and the check-up. You have ${formatMoney(S.money.cash, S.country)}`, effect(st) {
             walletMove(st, -loss, 'Street robbery: cash taken', 'general'); walletMove(st, -bill, 'Check-up after the attack', 'medical');
             hurt(st, 'health', -4); hurt(st, 'stress', 10); addTimer(st, { kind: 'report_letter', what: 'street robbery' });
             recordJournalCapped(st, 'hard_mugging', [`You were robbed on the street and lost ${formatMoney(loss, st.country)}. You reported it and had the bruises looked at.`, `Robbed again. You reported it and had yourself checked over.`], 'life', 2); recordJournalCapped(st, 'hard_reason_mugging', [exposureReason(st, 'mugging')], 'life', 2);
           } },
-          { label: `See a counsellor (${formatMoney(fee, S.country)})`, available: () => S.money.cash >= fee + loss, effect(st) {
+          { label: `See a counsellor (${formatMoney(fee, S.country)})`, available: () => S.money.cash >= fee + loss, lockReason: () => `You need ${formatMoney(fee + loss, S.country)} in cash: the stolen cash and the session. You have ${formatMoney(S.money.cash, S.country)}`, effect(st) {
             walletMove(st, -loss, 'Street robbery: cash taken', 'general'); walletMove(st, -fee, 'Talking help session', 'medical');
             st.health ??= {}; st.health.counselingSessions ??= []; st.health.counselingSessions.push({ stageId: 'street_robbery', year: st.year, month: st.month, fee, country: st.country });
             hurt(st, 'health', -3); hurt(st, 'stress', 3); addTimer(st, { kind: 'counseling_eases' });
