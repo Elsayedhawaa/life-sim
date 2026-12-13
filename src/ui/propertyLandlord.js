@@ -118,7 +118,6 @@ export function renderMarketCardHtml(S) {
     <div class="card">
       <div class="section-head">
         <h3>Rental Market</h3>
-        <span class="muted">Rising, stable or falling rents, by country, by era</span>
       </div>
       ${cards}
     </div>`;

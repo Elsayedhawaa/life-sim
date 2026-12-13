@@ -8,6 +8,7 @@ import {STUDY_ABROAD_PIPELINES} from '../data/visasAndMarriage.js';
 import {uniSupportsMajor,tansikCutoffFor} from './careerEducationEngine.js';
 import {familyEducationFunds} from './educationFunding.js';
 import {hasFortune,fortuneEducationRoom} from './familyFortune.js';
+import {countryNameInSentence} from '../data/countries.js';
 export const ABROAD_LEVELS=[{id:'bachelor',label:'Bachelor'},{id:'masters',label:"Master's"},{id:'phd',label:'PhD'}];
 export const ABROAD_SUBJECTS=['cs','engineering','business','psychology','law','media','architecture','education'];
 // USD-equivalent illustrative international tuition budgets, not fee quotes.
@@ -28,12 +29,20 @@ export function studyAbroadQuote(S,dest,opts={}){
  else if(S.education.university||S.postgrad?.active)reason='Finish or withdraw from your current course first.';
  else if(S.pendingRelocation)reason='Finish your pending move first.';
  else if(dest===S.country)reason='Choose a different country.';
+ /* The departure gates applyStudyAbroad refuses on (checkCanCrossBorder)
+    belong in the quote the screen locks its button with, in the same
+    words: an expired passport left "Pay and move to study" looking
+    open, and the tap then refused. Read from the record here because
+    the visa engine imports this quote, not the other way round. */
+ else if(!(S.legal?.passports||[]).some(p=>(S.legal?.citizenships||[]).includes(p.country)&&p.expiresYear>S.year))reason='Your passport is expired. Renew it on the Passport & World screen first.';
+ else if(S.legal?.military&&!S.legal.military.travelPermitted)reason='Military travel clearance is blocked while on active duty.';
+ else if(S.legal?.travelBanInCountry===S.country)reason=`Court debt travel ban in ${countryNameInSentence(S.country)} blocks airport departure until late payments are cleared.`;
  else if(level!=='bachelor'&&!S.education.degrees.length)reason="Complete a bachelor's degree first.";
  else if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))reason="Complete a master's degree before PhD study.";
- else if(level!=='bachelor'&&S.postgrad?.completed?.some(p=>p.tier===(level==='phd'?'fellowship_phd':'masters_mba')))reason='You already hold this after your first degree qualification.';
- else if(level==='bachelor'&&S.education.degrees.includes(majorId))reason='You already hold this first-degree qualification.';
- else if(!abroadLanguageReady(S))reason='These routes use English. Obtain a recorded English certificate or fluent English first.';
- else if(level==='bachelor'&&(S.education.highSchoolScore??0)<tansikCutoffFor(dest,uni,majorId,S.year).cutoff)reason='Your secondary score is below this admission index.';
+ else if(level!=='bachelor'&&S.postgrad?.completed?.some(p=>p.tier===(level==='phd'?'fellowship_phd':'masters_mba')))reason='You already have this qualification.';
+ else if(level==='bachelor'&&S.education.degrees.includes(majorId))reason='You already have a first degree in this subject.';
+ else if(!abroadLanguageReady(S))reason='These courses are taught in English. You need an English certificate on your record, or fluent English, first.';
+ else if(level==='bachelor'&&(S.education.highSchoolScore??0)<tansikCutoffFor(dest,uni,majorId,S.year).cutoff)reason='Your secondary score is below what this course asks for.';
  const years=level==='bachelor'?(degreeProgramFor(dest,majorId,uni,S.year)?.years||3):level==='masters'?2:3;
  const citizen=!!S.legal?.citizenships?.includes(dest);
  const annualDest=citizen&&uni?annualUniversityBudget({...S,country:dest},uni,majorId):uni?annualInternationalBudget(S,uni,majorId):0;

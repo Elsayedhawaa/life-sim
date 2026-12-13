@@ -297,7 +297,7 @@ export function renderBusinessesScreen(S, listed, totals) {
         ${tile('Tax', cost(S, sum.tax))}
       </div>
       ${foreignRates.length ? `<p class="muted">A business abroad keeps its own books. Its month is converted to ${code(S.country)} at ${foreignRates.map(c => `${convertCurrency(1, c, S.country, S.year).toFixed(4)} ${code(S.country)} to the ${code(c)}`).join(', ')} before it is counted here.</p>` : ''}
-    </div>` : `<div class="bd-empty">No month settled yet</div>`;
+    </div>` : figures.length ? `<div class="bd-empty">No month settled yet</div>` : '';
 
   /* v576 - A WARNING HE HAS TO OPEN A BUSINESS TO FIND IS A WARNING HE MISSES, and then a business closes and it looks like it
      came out of nowhere. Any business on its first or second funding warning is named here, on the list, with what it loses a

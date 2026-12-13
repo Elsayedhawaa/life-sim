@@ -1146,6 +1146,14 @@ export function renderLifeTabHtml(S, uiState = {}) {
         <h2>${icon('life', 18)} Life Journal</h2>
         <span class="muted mono">${journalFiltered ? `${filteredJournal.length} of ${journalTotal} moments shown` : (journalTotal >= JOURNAL_KEEP ? `The latest ${JOURNAL_KEEP} moments` : `${journalTotal} moments recorded`)}</span>
       </div>
+      ${/* A long life prints hundreds of moments and a reaction button on
+           each: the journal is a tap card, not the rest of the page. Every
+           entry stays in the card (the counts still agree), a search or
+           filter opens it, and a short journal stays open. Short is read
+           in words, not only in moments: a child with 33 long entries
+           opened at about 1,286 visible words, most of it journal. */
+        `<details class="journal-fold"${journalFiltered || (journalTotal <= 40
+          && filteredJournal.reduce((n, e) => n + String(e.text || '').split(/\s+/).filter(Boolean).length, 0) <= 250) ? ' open' : ''}><summary>Open your journal</summary>`}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px" role="group" aria-label="Filter journal by type">
         ${JOURNAL_FILTER_TYPES.map(f => `
           <button type="button" class="btn btn-sm ${jType === f.id ? 'btn-navy' : ''}" data-action="set-journal-filter" data-filter="${f.id}">
@@ -1184,6 +1192,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
           `).join('')}
         </section>
       `).join('')}
+      </details>
     </div>
   `;
 
@@ -1929,9 +1938,14 @@ export function renderPortraitWallHtml(S, livingPeople) {
   /* v223 - THE WALL CARRIES NO HEADING OF ITS OWN. The People tab list below it already reads
      "People in Your Life (N)" with the count; a second heading on the wall printed the same fact twice.
      The wall is the frames, nothing more. */
+  /* Batch28: the wall repeats every name and role the cards above already
+     print, so the frames fold into one tap card. No count on the head:
+     the list heading owns the count (v223). Bond and last-seen stay inside. */
   return `
     <div class="card pw-wall">
+      <details class="tap-section" data-panel="portrait-wall"><summary><span>Portraits of your people</span><span class="hud-pill">Tap to open</span></summary>
       <div class="pw-grid">${frames}</div>
+      </details>
     </div>`;
 }
 
@@ -2160,7 +2174,10 @@ export function renderPeopleTabHtml(S, uiState = {}) {
         <h3>${icon('people', 18)} Family and friends (${personCards.length})</h3>
       </div>
       ${/* v2.15 W3, the social-energy budget, stated on the screen. */ renderSocialEnergyHtml(S)}
-      ${livingPeople.filter(p=>p.role!=='spouse'&&p.mind?.pending).map(p=>`<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('')}
+      ${/* Batch28 reapplied on main: slice C removed these ask cards because
+           the stacked tree prints each ask on the person's own card; main's
+           cards do not, so removing them here would lose the ask entirely.
+           Keep them until the person-card ask lands. */ livingPeople.filter(p=>p.role!=='spouse'&&p.mind?.pending).map(p=>`<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('')}
       ${renderTenantsCardHtml(S)}
       ${renderFormerTenantsHtml(S)}
       ${renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' })}
@@ -2186,28 +2203,30 @@ export function renderFamilyLedgerCardHtml(S) {
     const cls = WEALTH_CLASSES[tr.cls];
     const m = (n) => esc(formatMoney(Math.round(n), S.country));
     const payouts = (tr.payouts || []).map(x => `at ${x.age}: ${m(x.amountLocal)} (${x.year})`).join(' · ');
-    return `<div class="card" id="family-ledger"><div class="section-head"><h3>Parents' money</h3><span class="muted mono">${esc(cls.label)}</span></div>
+    /* Parents' money prints on two Finance pages; straight, it was
+       most of both. It folds with the trust state on the head. */
+    return `<details class="card tap-section" id="family-ledger" data-panel="fin-parents"><summary><span>Parents' money</span><span class="hud-pill">${esc(cls.label)} · ${tr.kind === 'none' ? 'no trust fund' : tr.fundedLocal > 0 ? `trust fund ${m(tr.fundedLocal)} set aside` : payouts ? 'trust fund paid out in full' : 'trust fund: nothing set aside yet'}</span></summary>
       <div class="muted" style="font-size:0.88rem">${esc(cls.note)}</div>
       <div class="muted" style="font-size:0.88rem;margin-top:4px">${tr.kind === 'none' ? esc(tr.conditions)
         : tr.fundedLocal > 0 ? `Your trust fund: ${m(tr.fundedLocal)} still set aside for you. ${esc(tr.conditions)}${payouts ? ` Paid so far: ${esc(payouts)}.` : ''}`
         : payouts ? `Your trust fund has paid out in full. Paid so far: ${esc(payouts)}. Conditions: ${esc(tr.conditions)}`
         : `Your trust fund: nothing set aside yet. ${esc(tr.conditions)}`}</div>
-      <div class="muted" style="font-size:0.88rem;margin-top:4px">Asking your mother or your father gets the same answer. They are one household with one pot of money.</div></div>`;
+      <div class="muted" style="font-size:0.88rem;margin-top:4px">Mother or father: same answer, one pot of money.</div></details>`;
   }
   const { f } = lv;
   const m = (n) => esc(formatMoney(Math.round(n), S.country));
   const row = (label, n) => `<tr><td>${label}</td><td class="figs">${m(n)}</td></tr>`;
+  const rowAbout = (label, n) => `<tr><td>${label}</td><td class="figs">about ${esc(aboutMoney(n, S.country))}</td></tr>`;
   const age = S.player.age;
   /* THE STAKE ON THIS CARD IS THE NET-WORTH LINE, not a second valuation: the same 'familyStake' figure the header sums, so the card and the net-worth list cannot drift apart. */
   const stakeLine = netWorthLines(S).find(l => l.id === 'familyStake');
   const tr = f.trust, rel = tr.released;
   const schedule = [[18, 'at18', 0.25], [21, 'at21', 0.25], [25, 'at25', 0.5]].map(([a, k, sh]) => `${a}: ${rel[k] ? 'paid' : 'due'}`).join(' · ');
   const recent = (f.grants || []).slice(-5).reverse().map(g => `<div class="muted" style="font-size:0.82rem;display:flex;gap:6px;align-items:baseline"><span class="ui-nowrap">${g.year} · ${esc(g.kind)} · ${m(g.amountLocal)}</span>${g.note ? `<span class="ui-shrink">${esc(g.note)}</span>` : ''}</div>`).join('');
-  return `<div class="card" id="family-ledger">
-    <div class="section-head"><h3>Parents' money</h3><span class="muted mono">${esc(WEALTH_CLASSES[wealthClassOf(S)]?.label || '')}</span></div>
+  return `<details class="card tap-section" id="family-ledger" data-panel="fin-parents"><summary><span>Parents' money</span><span class="hud-pill">${esc(WEALTH_CLASSES[wealthClassOf(S)]?.label || '')} · parents hold about ${esc(aboutMoney(parentsHoldLocal(S), S.country))}${age < 18 && lv.allowance > 0 ? ` · pocket money ${m(lv.allowance)} a month` : tr.fundedLocal > 0 ? ` · trust fund ${m(tr.fundedLocal)} set aside` : (tr.payouts || []).length ? ' · trust fund paid out in full' : ''}</span></summary>
     ${f.company?.sold ? `<div class="muted" style="font-size:0.88rem">The family company, ${esc(f.company.name)}, was sold${f.company.soldYear ? ' in ' + f.company.soldYear : ''}. No shares, dividends or company income remain.</div>` : f.company ? `<div class="muted" style="font-size:0.88rem">The family company: ${esc(f.company.name)}, ${esc(f.company.sector)}${f.company.sites.length > 1 ? `, ${f.company.sites.length} sites in ${[...new Set(f.company.sites.map(s => getCountry(s.country).name))].join(', ')}` : ''}.</div>` : ''}
     <table style="width:100%;margin:8px 0;font-size:0.9rem"><tbody>
-      ${row('Your net worth (as in the header)', computeNetWorthLocal(S))}${row('Family net worth (the company, the cash fund and the rest of the estate)', (Number(f.netWorthLocal) || 0) + Math.max(0, parentsHoldLocal(S) - (Number(f.fundLocal) || 0)))}${row('Your parents hold (the family cash fund, split between them)', parentsHoldLocal(S))}${f.company?.sold ? '' : row('Yearly inflow', f.yearlyInflowLocal)}${row('Gifts to you this year (cash help, car)', Math.max(0, f.yearGifts - (f.yearEducation || 0)))}${(() => { const h = (f.grants || []).filter(g => g.kind === 'home' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return h > 0 ? row('Home put in your name (from the estate)', h) : ''; })()}${(() => { const t = (f.grants || []).filter(g => g.kind === 'trust' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return t > 0 ? row('Trust released to you this year', t) : ''; })()}${(f.yearEducation || 0) > 0 ? row('Fees the family paid this year', f.yearEducation) : ''}${f.shares && !f.company?.sold ? `<tr><td>Your stake in ${esc(f.company.name)}</td><td class="figs" colspan="1">${Math.round((Number(f.own?.player) || Number(f.shares.pct) || 0) * 100) / 100} percent${stakeLine ? ', ' + esc(formatMoney(stakeLine.value, S.country)) : ''}${(f.yearDividend || 0) > 0 ? ' · share of profit paid to owners this year ' + m(f.yearDividend) : ''}</td></tr>` : ''}${(f.yearUpkeep || 0) > 0 ? row('Car running costs the family paid', f.yearUpkeep) : ''}
+      ${row('Your net worth (as in the header)', computeNetWorthLocal(S))}${rowAbout('Family net worth (the company, the cash fund and the rest of the estate)', (Number(f.netWorthLocal) || 0) + Math.max(0, parentsHoldLocal(S) - (Number(f.fundLocal) || 0)))}${row('Your parents hold (the family cash fund, split between them)', parentsHoldLocal(S))}${f.company?.sold ? '' : rowAbout('Money coming in each year', f.yearlyInflowLocal)}${row('Gifts to you this year (cash help, car)', Math.max(0, f.yearGifts - (f.yearEducation || 0)))}${(() => { const h = (f.grants || []).filter(g => g.kind === 'home' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return h > 0 ? row('Home put in your name (from the estate)', h) : ''; })()}${(() => { const t = (f.grants || []).filter(g => g.kind === 'trust' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return t > 0 ? row('Trust released to you this year', t) : ''; })()}${(f.yearEducation || 0) > 0 ? row('Fees the family paid this year', f.yearEducation) : ''}${f.shares && !f.company?.sold ? `<tr><td>Your stake in ${esc(f.company.name)}</td><td class="figs" colspan="1">${Math.round((Number(f.own?.player) || Number(f.shares.pct) || 0) * 100) / 100} percent${stakeLine ? ', worth about ' + esc(aboutMoney(stakeLine.value, S.country)) : ''}${(f.yearDividend || 0) > 0 ? ' · share of profit paid to owners this year ' + m(f.yearDividend) : ''}</td></tr>` : ''}${(f.yearUpkeep || 0) > 0 ? row('Car running costs the family paid', f.yearUpkeep) : ''}
     </tbody></table>
     ${f.yearState && f.yearState.year === S.year ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">${f.yearState.kind === 'record' ? esc(f.company.name) + ' had a record year: ' + (f.yearState.outcome === 'allowance' && lv.allowance > 0 ? 'the allowance is higher.' : (f.yearState.outcome === 'allowance' || f.yearState.outcome === 'fund') ? 'the family fund is fuller.' : f.yearState.outcome === 'gift' ? 'a one-time gift was sent.' : 'profit went into family property.') : esc(f.company.name) + (f.tier === 'very_wealthy' ? ' had a tight year: your allowance and asks do not change, the fortune is far more than a fair ask.' : lv.allowance > 0 ? ' had a tight year: allowance cut, asks capped at half, planned gifts waiting.' : ' had a tight year: asks capped at half, planned gifts waiting.')}</div>` : ''}
     ${f.inherited ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">Your parents' estate has been settled. Family allowance, asks, car and home gifts have ended: what you inherited replaces them. ${f.company && !f.company.sold ? esc(f.company.name) + ' still pays dividends from its own profit to the children who own shares.' : ''}</div>` : ''}
@@ -2217,7 +2236,7 @@ export function renderFamilyLedgerCardHtml(S) {
       : (tr.payouts || []).length ? 'Your trust fund has paid out in full.'
       : 'Your trust fund: nothing set aside yet.'} ${esc(tr.conditions || 'No other condition: it is yours at those ages.')}${(tr.payouts || []).length ? ' Paid so far: ' + esc(tr.payouts.map(x => `at ${x.age}: ${formatMoney(x.amountLocal, S.country)} (${x.year})`).join(' · ')) + '.' : ''}${age < 18 ? ' Pocket money: ' + m(lv.allowance) + ' a month.' : ''} Asking your mother or your father gets the same answer.</div>`}
     ${recent ? `<div class="ui-mt-2"><strong class="ui-note">Recent gifts and help</strong>${recent}</div>` : ''}
-  </div>`;
+  </details>`;
 }
 
 function renderMarriageSubtabHtml(S) {
@@ -2580,7 +2599,11 @@ function renderChildrenSubtabHtml(S) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('people', 18)} Children</h2>
-        ${S.medical?.fertilityScore != null ? `<span class="hud-pill">Chance of a baby ${Math.round(S.medical.fertilityScore)} of 100</span>` : `<span class="hud-pill">Chance of a baby not measured</span>`}
+        ${/* With no child yet the readiness list below states this score
+             in its chain (spouse, switch, score, age, IVF); the pill said
+             it a second time, above "you are single". One owner: the
+             list when childless, the pill once there is a child. */
+          kids.length ? (S.medical?.fertilityScore != null ? `<span class="hud-pill">Chance of a baby ${Math.round(S.medical.fertilityScore)} of 100</span>` : `<span class="hud-pill">Chance of a baby not measured</span>`) : ''}
       </div>
       ${kids.length === 0 ? renderChildrenReadinessHtml(S) : ''}
       ${kids.map(ch => `
@@ -3159,7 +3182,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       <article class="edu-university">
         <div class="item-row-main">
           <div class="edu-overline">${esc(universitySectorLabel(u))}</div><strong class="edu-university-name">${esc(u.name)}</strong>
-          <span>${tuit > 0 ? `${esc(formatMoney(range.min, S.country))}${range.min!==range.max?` to ${esc(formatMoney(range.max,S.country))}`:''}/yr budget${S.country==='gbr'?' · eligible-local cap model':''}` : 'No university fees on this pathway'}</span>
+          <span>${tuit > 0 ? `${esc(formatMoney(range.min, S.country))}${range.min!==range.max?` to ${esc(formatMoney(range.max,S.country))}`:''}/yr budget${S.country==='gbr'?' · local fee limit, estimated':''}` : 'No university fees on this pathway'}</span>
 
         </div>
         <details class="university-programmes"><summary>Programmes <span>${(() => { const n = programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).length; return `${n} programme${n === 1 ? "" : "s"}`; })()}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${majorsHtml}</div><details class="edu-fee-note"><summary>Budget details</summary><p>${esc(u.feeBasis || "Budget, not a fee quote.")}</p></details></details>
@@ -3207,13 +3230,18 @@ export function renderEducationTabHtml(S, uiState = {}) {
   return `
     <div class="education-screen">
     ${banner}
-    ${schoolYearNote}
+    ${/* The school-year shape is a child's fact. A 27-year-old graduate
+         read when the next intake is and that a child joins then, above
+         a school file and teacher reviews from a decade ago, all
+         straight. The note is for school age; the file and reviews
+         fold once school is over, with stage and exam on the head. */
+      age < 18 ? schoolYearNote : ''}
     ${renderCredentialsWallHtml(S)}
-    ${renderSchoolFileHtml(S)}
-    ${renderSchoolReviewHtml(S)}
+    ${inSchool || age < 18 ? `${renderSchoolFileHtml(S)}${renderSchoolReviewHtml(S)}`
+      : `<details class="card tap-section" data-panel="edu-school-file"><summary><span>Your school file and reviews</span><span class="hud-pill">${esc(edu.stage === 'completed' ? 'Studies completed' : edu.stage === 'university' ? 'At university' : 'School over')}${score != null ? ` · secondary exam ${score}/100` : ''}</span></summary>${renderSchoolFileHtml(S)}${renderSchoolReviewHtml(S)}</details>`}
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>${icon('graduation', 18)} ${esc(S.postgrad?.active ? 'After your first degree student' : (edu.stage === 'completed' && edu.degrees.length ? 'Studies finished' : ({graduated_high:'Ready for university',high:'Secondary school',middle:'Middle school',primary:'Primary school',infancy:'Early years',completed:'Studies finished',university:'At university'})[edu.stage]||edu.stage))}</h2>
+        <h2>${icon('graduation', 18)} ${esc(S.postgrad?.active ? 'Studying after your first degree' : (edu.stage === 'completed' && edu.degrees.length ? 'Studies finished' : ({graduated_high:'Ready for university',high:'Secondary school',middle:'Middle school',primary:'Primary school',infancy:(age>=18?'No degree yet':'Early years'),completed:'Studies finished',university:'At university'})[edu.stage]||edu.stage))}</h2>
       </div>
       <div class="item-row">
         <div class="item-row-main">
@@ -3222,7 +3250,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
             : edu.degrees.length > 0
             ? ''
             : `${esc(edu.schoolName || 'School')} · Effort: ${esc(({ low: 'light', normal: 'normal', high: 'heavy' })[edu.studyEffort] || edu.studyEffort)}`}</span>
-          ${edu.university?`<span class="muted">Funding: ${esc(edu.university.fundingSource==='scholarship_ended'?'scholarship ended':(edu.university.fundingSource||'legacy contract'))}${edu.university.fundingSource==='family'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition),S.country))} a year, paid by your parents · ${edu.university.familyMonthsRemaining||0} prepaid months`:edu.university.fundingSource==='self'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition/12),S.country))}/month`:edu.university.fundingSource==='scholarship'?(edu.university.probation?' · on trial period at work: results under 60%, one more weak year ends it':' · renewal rule: results must stay at 60% each year'):edu.university.fundingSource==='loan'?' · student loan':edu.university.fundingSource==='scholarship_ended'?' · choose how to pay':edu.university.scholarshipLost?' · scholarship ended on results':``}</span>`:''}
+          ${edu.university?`<span class="muted">Funding: ${esc(edu.university.fundingSource==='scholarship_ended'?'scholarship ended':(edu.university.fundingSource||'an older agreement'))}${edu.university.fundingSource==='family'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition),S.country))} a year, paid by your parents · ${edu.university.familyMonthsRemaining||0} prepaid months`:edu.university.fundingSource==='self'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition/12),S.country))}/month`:edu.university.fundingSource==='scholarship'?(edu.university.probation?' · your fees award is at risk: results under 60%, one more weak year ends it':' · renewal rule: results must stay at 60% each year'):edu.university.fundingSource==='loan'?' · student loan':edu.university.fundingSource==='scholarship_ended'?' · choose how to pay':edu.university.scholarshipLost?' · scholarship ended on results':``}</span>`:''}
           <span class="muted">${esc(edu.languages.join(' · '))}${inSchool&&currentTrack?` · ${esc(currentTrack.label)}`:''}</span>
         </div>
       </div>
@@ -3238,7 +3266,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
         <span class="muted">Score ${score}/100</span>
       </div>
       <p class="muted">${canApplyNote(age, edu)}</p>
-<details class="edu-model-note"><summary>About these courses</summary><p>${esc(tansikFootnote)} Fees are budgets, not quotes. Clinical coverage is limited to checked examples; other clinical courses are not yet covered.</p></details>
+<details class="edu-model-note"><summary>About these courses</summary><p>${esc(tansikFootnote)} Fees are budgets, not quotes.</p></details>
       ${affordPaths.length ? `<details class="edu-model-note"><summary>Need funding?</summary><p>${esc(affordPaths.join(' '))}</p><button class="btn btn-sm" data-action="switch-tab" data-tab="finance" data-sub="banks">Bank loans</button></details>` : ''}
       ${edu.university ? `<p class="muted">You are currently enrolled at ${esc(edu.university.name)}, ${esc(edu.university.majorLabel)}.</p>` : ''}
       ${uniRows}
@@ -3277,7 +3305,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
 
 
     ${age>=17?`    <details class="card edu-section" ><summary>Scholarships</summary>
-      <p class="muted">${edu.degrees.length?'After your first degree awards pay the master’s or doctorate fee in full.':'University fees awards pay university university fees in full.'}</p>
+      <p class="muted">${edu.degrees.length?'Awards after your first degree pay the master’s or doctorate fee in full.':'These awards pay university fees in full.'}</p>
       ${scholarshipRows||'<p class="muted">No scholarship route is covered in this country yet.</p>'}
     </details>`:''}
 
@@ -3286,7 +3314,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       ${internshipRows}
     </details>`:''}
 
-    <details class="card edu-section" ${edu.degrees.length?'open':''}><summary>${edu.degrees.length?'After your first degree study, languages &amp; licences':'Languages &amp; professional licences'}</summary>${renderEduAndLicensingHtml(S)}</details>
+    <details class="card edu-section" ${edu.degrees.length?'open':''}><summary>${edu.degrees.length?'Study after your first degree, languages &amp; licences':'Languages &amp; professional licences'}</summary>${renderEduAndLicensingHtml(S)}</details>
     </div>
   `;
 }
@@ -3917,7 +3945,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
            gives each job its own: pension follows the salary and annual leave rises with
            years on the track. Each card's BENEFITS chips print the real figures, so the
            header line goes. */ ''}
-      ${jailed ? '<p class="muted">No listings while you are inside.</p>' : filteredJobs.map(j => renderMarketListingHtml(S, j)).join('')}
+      ${jailed ? '<p class="muted">No listings while you are inside.</p>' : `<details class="tap-section" data-panel="jobs-hiring"${uiState.jobQuery ? ' open' : ''}><summary><span>See the ${filteredJobs.length} job${filteredJobs.length === 1 ? '' : 's'} listed</span><span class="hud-pill">${showAll ? `${allJobs.length} roles in all` : `${openJobs.length} you can apply for today`}</span></summary>${filteredJobs.map(j => renderMarketListingHtml(S, j)).join('')}</details>`}
     </div>
   `;
 }
@@ -4298,7 +4326,7 @@ export function renderDeedBoxHtml(S) {
         <span class="db-seal">${icon('realestate', 16)}</span>
         <figcaption>
           <span class="db-name">${esc(homeFlat.name)}</span>
-          ${[homeFlat.city, homeFlat.country ? getCountry(homeFlat.country).name : ''].filter(Boolean).join(', ') ? `<span class="db-place">${esc([homeFlat.city, homeFlat.country ? getCountry(homeFlat.country).name : ''].filter(Boolean).join(', '))}</span>` : ''}
+          ${(() => { const cn = homeFlat.country ? getCountry(homeFlat.country).name : ''; const pl = [homeFlat.city && homeFlat.city !== cn ? homeFlat.city : '', cn].filter(Boolean).join(', '); return pl ? `<span class="db-place">${esc(pl)}</span>` : ''; })()}
           <span class="db-specs">${esc([homeFlat.areaM2 ? `${homeFlat.areaM2} m\u00b2` : '', homeFlat.bedrooms ? `${homeFlat.bedrooms} bedroom${Number(homeFlat.bedrooms) === 1 ? '' : 's'}` : 'studio', homeFlat.bathrooms ? `${homeFlat.bathrooms} bathroom${Number(homeFlat.bathrooms) === 1 ? '' : 's'}` : ''].filter(Boolean).join(' \u00b7 '))}</span>
           <span class="db-meta">Home</span>
         </figcaption>
@@ -4309,7 +4337,8 @@ export function renderDeedBoxHtml(S) {
       && /purchased|signed|inherit|received|gift|bought|in your name/i.test(e.text));
     const year = pr.boughtYear || (entry && entry.year) || '';
     const line = entry ? countryLevelNarrative(entry.text, S) : '';
-    const place = [pr.city, pr.country ? getCountry(pr.country).name : ''].filter(Boolean).join(', ');
+    const countryName = pr.country ? getCountry(pr.country).name : '';
+    const place = [pr.city && pr.city !== countryName ? pr.city : '', countryName].filter(Boolean).join(', ');
     /* v531 — a custom build carries the spec it was built to: the floors, the bedrooms and bathrooms, the finish and the
        contractor, all recorded on the property at hand-over. For a block of
        flats the spec counts are per flat and each flat carries its own, so
@@ -6338,11 +6367,12 @@ function renderBanksSubtabHtml(S, cObj) {
         <h3>Deposits &amp; Certificates</h3>
         <span class="hud-pill mono">Credit Score: ${creditScore(S)}</span>
       </div>
+      <details class="tap-section" data-panel="fin-bank-list"><summary><span>Your bank</span><span class="hud-pill">${esc(S.money.bankName || 'none picked')} · ${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(2)}% a year · tap to switch</span></summary>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
         ${banksHere.slice(0, 6).map(b => `
           <button class="btn btn-sm ${S.money.bankName === b.name ? 'btn-navy' : ''}" data-action="switch-bank" data-name="${esc(b.name)}">${esc(b.name)} · ${(bankEffectiveSavingsRate(S, b) * 100).toFixed(2)}%</button>
         `).join('')}
-      </div>
+      </div></details>
 ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate and loan rows were plain item-rows; they are
        now cream paper cards in the same language as the job and listing cards. Every figure, rate, fee and sentence below is the
        engine's own, moved into the card layout unchanged. Chips are status from real state: EARNING/EMPTY from the savings
@@ -6350,8 +6380,8 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
     ${examCardHtml({
       title: 'Savings Account',
       facts: `at ${esc(S.money.bankName || 'your bank')} · used first if a bill would leave your cash short`,
-      figs: [['APY', `${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(2)}%`], ['BALANCE', esc(formatMoney(S.money.savings, S.country))]],
-      chip: S.money.savings > 0 ? ['#2F6B4F', 'EARNING'] : ['#8A857A', 'EMPTY'],
+      figs: [['INTEREST A YEAR', `${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(2)}%`], ['SAVED', esc(formatMoney(S.money.savings, S.country))]],
+      chip: S.money.savings > 0 ? ['#2F6B4F', 'MONEY SAVED'] : ['#8A857A', 'EMPTY'],
       note: `<details class="bank-cause"><summary>What this rate is made of</summary>${savingsRateCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}</details>
       ${(() => {
         const dep = Number(S.money.savingsDepositsTotal) || 0;
@@ -6393,13 +6423,12 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
 
     ${S.player.age >= 18 ? `
       <div class="card">
-        <div class="section-head">
-          <h3>Personal loans (3 sizes)</h3>
-          <span class="muted">${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}</span>
-        </div>
+        <p class="muted ui-note-sm" style="margin-top:0">${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}${S.money.loans.length ? '' : '. No house or car held against a personal loan.'}</p>
         ${repairExitDebtLabels(S) && S.money.loans.map(l => `
           <div class="muted ui-mb-2">• <strong>${esc(l.label)}</strong>: ${esc(formatMoney(l.balance, S.country))} remaining (${esc(formatMoney(l.monthlyPayment, S.country))}/mo · ${l.deferredEducation&&S.education.university?'deferred while enrolled, no interest':l.inCollections ? loanCollectionsWord(l) : `${l.remainingMonths}m left`})</div>
         `).join('')}
+        <details class="tap-section" data-panel="fin-loans"><summary><span>Personal loans (3 sizes)</span><span class="hud-pill">${(personalLoanRate(S) * 100).toFixed(1)}% a year · paid back over 36 months</span></summary>
+        <p class="muted ui-note-sm">No house or car held against it.</p>
         ${[3, 8, 18].map((mult, idx) => {
           const amt = eraLocalCost(cObj.monthlyBasket2026.rentStandard * mult, S.country, S.year);
           const prodName = `${mult === 3 ? 'Small' : mult === 8 ? 'Standard' : 'Large'} unsecured personal loan`;
@@ -6429,6 +6458,7 @@ ${examCardHtml({
             })}
           `;
         })() : ''}
+        </details>
       </div>
     ` : ''}
     </div>
@@ -6489,11 +6519,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
       ` : ''}
     </div>
 
-    <div class="card">
-      <div class="section-head">
-        <h3>Credit cards you can apply for (${catalogCards.length})</h3>
-        <span class="muted">${catalogCards.length ? esc(cardTierHeader(catalogCards)) : 'No credit cards are issued in your country yet'}</span>
-      </div>
+    <details class="card tap-section" data-panel="fin-card-list"><summary><span>Credit cards you can apply for (${catalogCards.length})</span><span class="hud-pill">${catalogCards.length ? esc(cardTierHeader(catalogCards)) : 'No credit cards are issued in your country yet'}</span></summary>
       ${catalogCards.map(spec => {
         const held = S.creditCards.some(c => c.catalogId === spec.id);
         const tooYoung = S.player.age < 21;
@@ -6528,7 +6554,7 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
           })}
         `;
       }).join('')}
-    </div>
+    </details>
   `;
 }
 
@@ -6877,9 +6903,9 @@ export function renderCarInsuranceHtml(S) {
     ${historyLine && cars.length ? `<div style="font-size:0.74rem;${sub};margin-top:3px">${esc(historyLine)}</div>` : ''}
     ${law.mandatory && tier === 'none' && cars.length ? `<div style="font-size:0.8rem;color:#8C2F39;margin-top:4px">${esc(carInsuranceLawSentence(S.country))} Driving uninsured is illegal here.</div>` : ''}
     ${loadNote}
-    ${cars.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+    ${cars.length ? `<details class="tap-section" data-panel="car-cover-choices" style="margin-top:8px"><summary><span>Change your cover</span><span class="hud-pill">${esc(CAR_INSURANCE_TIERS[tier]?.label || 'No insurance')}</span></summary><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
       ${Object.entries(CAR_INSURANCE_TIERS).map(([key, t]) => `<button class="btn btn-sm ${tier === key ? 'btn-navy' : ''}" data-action="set-auto-insurance" data-tier="${key}" ${tier === key ? 'disabled' : ''}>${esc(t.label)}${t.mult ? ` · ${(t.mult * 100).toFixed(1)}%/yr` : ''}</button>`).join('')}
-    </div>` : '<div style="font-size:0.82rem;color:#524C43;margin-top:4px">No car, so no car insurance to choose. This opens when you own a car.</div>'}
+    </div></details>` : '<div style="font-size:0.82rem;color:#524C43;margin-top:4px">No car, so no car insurance to choose. This opens when you own a car.</div>'}
   </div>`;
 }
 
@@ -7199,7 +7225,7 @@ function renderAppearanceStudioSubtabHtml(S) {
           ` : ''}
 
           <div>
-            <strong class="ui-note-xs ui-block ui-mb-1">5. Glasses and clothes:</strong>
+            <strong class="ui-note-xs ui-block ui-mb-1">${p.gender === 'm' && p.age >= 18 ? '5' : '4'}. Glasses and clothes:</strong>
             <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">
               ${EYEWEAR_STYLES.map(ew => `
                 <button type="button" class="btn btn-sm ${(app.eyewearIdx ?? (app.glasses ? 1 : 0)) === ew.id ? 'btn-navy' : ''}" data-action="edit-appearance" data-field="eyewearIdx" data-val="${ew.id}">${esc(ew.label)}</button>
@@ -7352,12 +7378,20 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       ${!licValid && !drivingLicenceFee(S).renewal ? '<p class="muted" style="margin:0 0 10px;font-size:0.8rem">Covers forms, medical, tax and insurance.</p>' : ''}
 
       ${renderLicenceCardHtml(S)}
-      ${renderGettingAroundHtml(S)}
-      ${renderCarInsuranceHtml(S)}
+      ${/* Licence, getting around, insurance, preview and garage all
+           printed straight (about 524 visible words). Getting around
+           and the garage fold with their fact on the head; insurance
+           folds too, unless driving uninsured is illegal right now,
+           when the choice waiting on the player stays open. */
+        `<details class="tap-section" data-panel="cars-getting-around"><summary><span>Getting around</span><span class="hud-pill">You live in ${esc(settlementPhrase(S))}</span></summary>${renderGettingAroundHtml(S)}</details>`}
+      ${(() => { const urgent = (S.cars || []).length > 0 && getAutoInsuranceTier(S) === 'none' && carInsuranceLaw(S.country, S.year).mandatory;
+        const tierLabel = CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)]?.label || 'No insurance';
+        const prem = monthlyAutoInsurancePremium(S);
+        return `<details class="tap-section" data-panel="cars-insurance"${urgent ? ' open' : ''}><summary><span>Car insurance</span><span class="hud-pill">${esc(tierLabel)}${(S.cars || []).length && prem > 0 ? ` · ${esc(formatMoney(Math.round(prem), S.country))}/mo` : urgent ? ' · illegal here' : (S.cars || []).length ? '' : ' · no car yet'}</span></summary>${renderCarInsuranceHtml(S)}</details>`; })()}
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>
-          <div class="muted">Paint for your car: <strong>${esc(selColor.label)}</strong>. ${S.country === 'egy' ? '' : `Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. `}${previewCar.hp} horsepower${previewCar.seats ? `, ${previewCar.seats} seats` : ''}.</div>
+          <div class="muted">Paint colour: <strong>${esc(selColor.label)}</strong>. ${S.country === 'egy' ? '' : `Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. `}${previewCar.hp} horsepower${previewCar.seats ? `, ${previewCar.seats} seats` : ''}.</div>
           <div class="color-swatch-row" role="group" aria-label="Paint Color">
             ${CAR_COLORS.slice(0, 14).map((col, idx) => `
               <button type="button" class="color-swatch-btn ${idx === colorIdx ? 'active' : ''}" style="background:${col.hex}" title="${esc(col.label)}" data-action="pick-car-color" data-idx="${idx}"></button>
@@ -7369,7 +7403,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
         </div>
       </div>
 
-      ${renderGarageHtml(S)}
+      ${(S.cars || []).length ? `<details class="tap-section" data-panel="cars-garage"><summary><span>The Garage</span><span class="hud-pill">${S.cars.length} car${S.cars.length === 1 ? '' : 's'} · ${esc(S.cars[0].name)}</span></summary>${renderGarageHtml(S)}</details>` : ''}
 
       ${renderUsedCarsHtml(S)}
 
@@ -7713,7 +7747,12 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
   const tripGroupHead = (idx) => {
     const g = tripGroups.find(x => x.start === idx);
     if (!g) return '';
-    const label = g.key === 'home' ? 'At home' : (REGION_WORDS[g.key] || 'Elsewhere');
+    const base = g.key === 'home' ? 'At home' : (REGION_WORDS[g.key] || 'Elsewhere');
+    /* A region over the 20-to-a-section cap split into two heads with
+       the same name ("Europe · 20" then "Europe · 11"), which reads as
+       two Europes. The second part says it is more of the same place. */
+    const more = tripGroups.some(x => x.key === g.key && x.start < g.start);
+    const label = more ? `${base}, more places` : base;
     return `<details class="catalogue-group" data-catalogue-group="travel"${idx === 0 ? ' open' : ''}><summary>${esc(label)} · ${g.count} destinations · from ${esc(formatMoney(g.lo, S.country))}</summary>`;
   };
   const tripGroupFoot = (idx) => tripGroups.some(x => x.end === idx) ? '</details>' : '';
@@ -8157,7 +8196,8 @@ export function renderWorldTabHtml(S, uiState = {}) {
           <h3>Tourist and business visas (${S.year >= 2008 ? 'fingerprints and checks' : 'interview and visa sticker'})</h3>
           <span class="muted">${S.year >= 2008 ? 'Evaluates bank solvency, employment/property ties &amp; clean record' : 'Evaluates the trip, your ties here and a sponsor where the route needs one'}</span>
         </div>
-        ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above; every desk below is paused until then, including travel on visas already stamped.</p>` : ''}
+        ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above. Visas and travel wait until then.</p>` : ''}
+        <details class="tap-section" data-panel="tourist-visas"><summary><span>See the ${consularVisasForYear(S.year).length} visas</span><span class="hud-pill">${!passOk ? 'Passport expired' : 'Tap to open'}</span></summary>
         ${consularVisasForYear(S.year).map(vs => {
           /* v670 - the fee, the validity and the rule code are the year's (see VISA_ERA in visaMigrationEngine): a 1997 US
              application is $45 and a 1997 UK visit visa is GBP 33. Where a fee is a game figure rather than a published one,
@@ -8203,6 +8243,7 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
             })}
           `;
         }).join('')}
+        </details>
       </div>
     ` : ''}
   `;
@@ -8224,7 +8265,7 @@ function renderGulfMigrationSubtabHtml(S, uiState) {
       </div>
       ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above; the channels below are paused until then.</p>` : ''}
       ${GULF_ENTRY_CHANNELS.map(ch => {
-        const fee = ch.upfrontFeeUsd2026 > 0 ? formatMoney(Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year)), S.country) : 'No Fee';
+        const fee = ch.upfrontFeeUsd2026 > 0 ? formatMoney(Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year)), S.country) : 'No fee';
         const lock = gulfChannelLock(S, gulfTarget, ch.id); /* Batch12: same lock the engine refuses with */
         return `
 ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, salary multiplier and scam risk are the catalog's own;
@@ -8232,7 +8273,7 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
           ${examCardHtml({
             title: ch.label,
             facts: `→ ${gulfTarget === 'sau' ? 'Riyadh / Jeddah' : 'Dubai / Abu Dhabi'}${ch.scamRisk > 0 ? ` · ⚠ ${Math.round(ch.scamRisk * 100)}% Scam Risk` : ''}`,
-            figs: [['UPFRONT', esc(fee)], ['PAY MULT', ch.salaryMult > 0 ? `${ch.salaryMult}×` : 'Freelance Hustle']],
+            figs: [['FEE TO START', esc(fee)], ['PAY', ch.salaryMult > 0 ? `${ch.salaryMult}× the usual` : 'Freelance work']],
             chip: S.country === gulfTarget ? ['#8A857A', 'YOU LIVE HERE'] : !passOk ? ['#B03A2E', 'PASSPORT EXPIRED'] : lock ? ['#8A5A00', 'LOCKED'] : ['#2F6B4F', 'OPEN'],
             btn: `<button class="btn btn-primary btn-sm" data-action="apply-gulf" data-dest="${gulfTarget}" data-channel="${ch.id}" ${lock ? 'disabled' : ''}>Apply</button>
             ${lock ? lockReason(lock) : ''}`,
@@ -8248,7 +8289,15 @@ ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, s
 function renderStudyAbroadHtml(S,uiState){
  const dest=uiState.studyDest&&uiState.studyDest!==S.country?uiState.studyDest:COUNTRY_IDS.find(c=>c!==S.country);
  const unis=abroadUniversities(S,dest),uniId=unis.some(u=>u.id===uiState.studyUni)?uiState.studyUni:unis[0]?.id;
- const level=uiState.studyLevel||'bachelor',majorId=uiState.studyMajor||'cs',funding=uiState.studyFunding||'self';
+ /* The page opens on a course this life can take: a graduate defaulted
+    to a bachelor's in the subject she already holds, so the first
+    screen was a dead button. Level and subject follow the record
+    until the player picks her own. */
+ const level=uiState.studyLevel||((S.education.degrees||[]).length
+   ? ((S.postgrad?.completed||[]).some(p=>p.tier==='masters_mba')&&!(S.postgrad?.completed||[]).some(p=>p.tier==='fellowship_phd')?'phd':'masters')
+   : 'bachelor');
+ const majorId=uiState.studyMajor||ABROAD_SUBJECTS.find(id=>level!=='bachelor'||!(S.education.degrees||[]).includes(id))||'cs';
+ const funding=uiState.studyFunding||'self';
  const q=studyAbroadQuote(S,dest,{uniId,level,majorId,funding});
  const field=(title,key,value,options)=>`<label style="display:grid;gap:5px;font-size:.84rem">${title}<select class="filter-select" data-filter="${key}" style="width:100%;max-width:100%">${options.map(o=>`<option value="${esc(o.id)}" ${o.id===value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
  return `<div class="card"><h3>Study abroad</h3><p class="muted"><span title="Estimated university fees and permit rules; no guaranteed admission or residency." aria-label="Information">ⓘ</span></p>
@@ -8285,6 +8334,7 @@ function renderGlobalMigrationSubtabHtml(S,uiState={}) {
            grid; a lock that closes one route sits under that button. */
         const common = locks.every(l => l && l === locks[0]) ? locks[0] : '';
         return `${common ? `<p class="muted" style="margin:0 0 8px">${esc(common)}</p>` : ''}
+      <details class="tap-section" data-panel="work-abroad"><summary><span>See the ${globalTargets.length} countries</span><span class="hud-pill">${common ? 'None open yet' : 'Tap to open'}</span></summary>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px">
         ${globalTargets.map((cid, i) => {
           const co = getCountry(cid);
@@ -8298,7 +8348,7 @@ function renderGlobalMigrationSubtabHtml(S,uiState={}) {
             ${lock && lock !== common ? lockReason(lock) : ''}
           </div>`;
         }).join('')}
-      </div>`; })()}
+      </div></details>`; })()}
     </div>
   `;
 }

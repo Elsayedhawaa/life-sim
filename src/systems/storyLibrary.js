@@ -976,9 +976,14 @@ function chapterBeats(S, id) {
   if (id === 'school') {
     done(`In school${S.education?.schoolName ? ` at ${S.education.schoolName}` : ''}`);
     if (score != null) done(`Secondary exams taken, scored ${score}%`);
+    /* The first open beat is the Life page's "Next:", so it must be
+       next for this age: an 11-year-old was told to take secondary
+       exams, years away, then earn a certificate after school. */
+    else if (age < 14) open('Keep learning at school');
+    else if (age < 17) open('Get ready for your secondary exams');
     else open('Take your secondary exams');
     if (hasDegree) done('A degree already earned');
-    else open('Earn a certificate after school');
+    else if (age >= 17) open('Earn a certificate after school');
     if (closeCircle >= 1) done(`${closeCircle} close ${closeCircle === 1 ? 'bond' : 'bonds'}`);
     else open('Make a close friend');
     return beats;
