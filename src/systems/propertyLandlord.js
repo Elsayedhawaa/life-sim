@@ -2728,7 +2728,8 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
   const conditionPct = prop.conditionPct ?? 100;
   const condFactor = 0.72 + (conditionPct / 100) * 0.28;
   /* the price a buyer agreed when the home was listed is the price that closes */
-  const locked = !withTenant && prop.salePending && Number(prop.salePending.grossSale) > 0 ? Math.round(prop.salePending.grossSale) : 0;
+  const locked = !withTenant && prop.salePending && Number(prop.salePending.grossSale) > 0 ? Math.round(prop.salePending.grossSale)
+    : !withTenant && prop.salePending && Number(prop.salePending.printedGrossSale) > 0 ? Math.round(prop.salePending.printedGrossSale) : 0;
   /* A building is its units: the whole-building price is the flats and
      shops added together, and a rented flat or shop is worth about 10%
      less because its tenant stays. One rented flat does not cut 10% off
@@ -2750,10 +2751,10 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
    Fees/tax plain: 2.5% closing fee covers agent, transfer and seller
    taxes where the seller pays them; debt payoff is separate. */
 export function roundSaleMoney(n){const v=Math.max(0,Number(n)||0);const step=v>=1000000?50000:v>=100000?5000:v>=10000?1000:v>=1000?100:10;return Math.round(v/step)*step;}
-export function saleEstimate(S,prop){
+export function saleEstimate(S,prop,printedGross){
   const tenant=!!prop.landlord?.tenant||(prop.units||[]).some(u=>u.landlord?.tenant);
   const q=homeSaleQuote(S,prop,{withTenant:tenant&&!prop.units?.length});
-  const market=q.grossSale;
+  const market=Number(printedGross)>0?Math.round(printedGross):q.grossSale;
   const cond=prop.conditionPct??100;
   const standing=districtStanding(prop.district||prop.city,S.year);
   const season=[3,4,5,6,7,8].includes(S.month)?1.03:[11,12,1].includes(S.month)?0.97:1;
@@ -2770,11 +2771,15 @@ export function saleEstimate(S,prop){
       S.year<1980?'older era, thinner buyer pool':'modern buyer pool']};
 }
 export function saleRangeWords(S,est){return `about ${formatMoney(est.low,S.country)} to ${formatMoney(est.high,S.country)}`;}
-export function makeSaleListing(S,prop,asking){
-  const est=saleEstimate(S,prop);
+export function makeSaleListing(S,prop,asking,printedGross){
+  /* The market the card printed is the market the listing uses. Recomputing
+     after a load repair revalued one home from 11,282,044 gross on the card
+     to an 815,000 asking price; the printed figure is carried instead. An
+     accepted buyer offer later replaces it as the agreed price. */
+  const est=saleEstimate(S,prop,printedGross);
   const ask=roundSaleMoney(Number(asking)>0?Number(asking):est.market);
   return {listedAt:S.year*12+S.month,dueAt:S.year*12+S.month+999,asking:ask,estimateLow:est.low,estimateHigh:est.high,
-    marketAtListing:est.market,offers:[],bestOffer:null,accepted:false,grossSale:0,monthsListed:0};
+    marketAtListing:est.market,printedGrossSale:est.market,offers:[],bestOffer:null,accepted:false,grossSale:0,monthsListed:0};
 }
 function saleTargets(S){const out=[];for(const pr of S.housing?.properties||[]){if(pr.salePending)out.push(pr);for(const u of pr.units||[])if(u.salePending)out.push(u);}return out;}
 export function tickSaleOffers(S){
@@ -3930,7 +3935,7 @@ export function listUnitForSale(S, unitId, {asking}={}) {
   const q = homeSaleQuote(S, unit, { withTenant: !!tenant });
   const cancelledOffer = unit.landlord?.shopOffer || null;
   if (cancelledOffer) unit.landlord.shopOffer = null; /* a shell listed for sale is not also being offered */
-  unit.salePending = makeSaleListing(S, unit, asking);
+  unit.salePending = makeSaleListing(S, unit, asking, q.grossSale);
   if (building) syncBuildingTotals(S, building);
   const tenantNote = tenant
     ? ` ${tenant.name} stays in ${unit.unitLabel}: the new owner takes over the rental contract, so the price is about 10% less than an empty sale.`
@@ -3938,7 +3943,7 @@ export function listUnitForSale(S, unitId, {asking}={}) {
       ? ' Holiday guests keep paying until the sale closes, then the holiday rent stops.'
       : '';
   const offerNote = cancelledOffer ? ` ${cancelledOffer.fullName} wanted to rent it and open a ${String(cancelledOffer.tradeLabel || 'business').toLowerCase()}; that offer is ended, nothing was signed.` : '';
-  const est = saleEstimate(S, unit); const msg = `${unit.unitLabel} listed for sale, asking about ${formatMoney(unit.salePending.asking, S.country)}. Flats like it sell for ${saleRangeWords(S, est)}; after the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow), S.country)} to ${formatMoney(roundSaleMoney(est.netHigh), S.country)}. Buyers offer over the coming months; you accept, ask for more, or wait.${tenantNote}${offerNote} The rest of the building stays yours.`;
+  const est = saleEstimate(S, unit, q.grossSale); const msg = `${unit.unitLabel} listed for sale, asking about ${formatMoney(unit.salePending.asking, S.country)}. Flats like it sell for ${saleRangeWords(S, est)}; after the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow), S.country)} to ${formatMoney(roundSaleMoney(est.netHigh), S.country)}. Buyers offer over the coming months; you accept, ask for more, or wait.${tenantNote}${offerNote} The rest of the building stays yours.`;
   recordJournal(S, msg, 'housing');
   return { ok: true, msg, unit, quote: q };
 }

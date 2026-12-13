@@ -287,3 +287,4 @@ household-staff-per-home.test.js
 realistic-sale-logic.test.js
 batch16-bedbath-spec.test.js
 batch16-insurance-accidents.test.js
+w492-property-slice.test.js

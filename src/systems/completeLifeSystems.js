@@ -3620,13 +3620,13 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
     /* A shop being sold with the building is not also taking a tenant. */
     const cancelledOffers=(prop.units||[]).filter(u=>u.landlord?.shopOffer).map(u=>({label:u.unitLabel,name:u.landlord.shopOffer.fullName,trade:String(u.landlord.shopOffer.tradeLabel||'business').toLowerCase()}));
     for(const u of (prop.units||[])) if(u.landlord?.shopOffer) u.landlord.shopOffer=null;
-    prop.salePending=makeSaleListing(S,prop,asking);
+    prop.salePending=makeSaleListing(S,prop,asking,grossSale);
     const tenants=(prop.units||[]).filter(u=>u.landlord?.tenant);
     const tenantNote=tenants.length
       ? ` ${tenants.length} tenant${tenants.length===1?'':'s'} stay${tenants.length===1?'s':''}: the new owner takes over ${tenants.length===1?'the contract and deposit':'their contracts and deposits'}, so rented flats and shops are priced about 10% less.`
       : '';
     const offerNote=cancelledOffers.length?` ${cancelledOffers.map(o=>`${o.name} wanted to rent ${o.label} and open a ${o.trade}`).join('; ')}; ${cancelledOffers.length===1?'that offer is':'those offers are'} ended, nothing was signed.`:'';
-    const est=saleEstimate(S,prop);return{ok:true,msg:`Listed for sale, asking about ${formatMoney(prop.salePending.asking,S.country)}. Homes like it sell for ${saleRangeWords(S,est)} (${est.factors.join(', ')}). After the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow),S.country)} to ${formatMoney(roundSaleMoney(est.netHigh),S.country)}. Buyers offer over the coming months; asking above the market slows them. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
+    const est=saleEstimate(S,prop,grossSale);return{ok:true,msg:`Listed for sale, asking about ${formatMoney(prop.salePending.asking,S.country)}. Homes like it sell for ${saleRangeWords(S,est)} (${est.factors.join(', ')}). After the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow),S.country)} to ${formatMoney(roundSaleMoney(est.netHigh),S.country)}. Buyers offer over the coming months; asking above the market slows them. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
   }
 
   const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop);
