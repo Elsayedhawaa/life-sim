@@ -38,7 +38,7 @@ function cairoLife() {
   const shops = units.filter(u => u.kind === 'shop');
   ok(flats.length === 6, `6 flats listed (got ${flats.length})`);
   ok(shops.length === 2, '2 shop rooms listed');
-  ok(flats.every(u => u.floor >= 2 && u.areaM2 > 0 && u.bedrooms === 3 && u.nativeValue > 0 && u.conditionPct === 96),
+  ok(flats.every(u => u.floor >= 2 && u.areaM2 > 0 && u.bedrooms === (u.areaM2 < 35 ? 0 : u.areaM2 < 70 ? 1 : u.areaM2 < 100 ? 2 : u.areaM2 < 130 ? 3 : 4) && u.nativeValue > 0 && u.conditionPct === 96),
     'each flat has floor, area, rooms, value, condition');
   ok(Math.abs(units.reduce((a, u) => a + u.nativeValue, 0) - 1200000) <= 2, 'unit values add up to the building value');
   ok(Math.abs(building.nativeValue - 1200000) <= 2, 'building value is the units added together');

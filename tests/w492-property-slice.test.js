@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { getMarket } from '../src/data/propertyMarket.js';
+import { flatBedsFor } from '../src/systems/landSpec.js';
 import { landPricePerSqm, plotPrice, buildMonths, buildCostTotal, buyPlot, startProject, advancePropertyDevelopment, rentUnit, sellUnit, propertyDevSummary, bedsFor, renameProject, planUnits } from '../src/systems/propertyDev.js';
 import { unitSizeFor, constructionFor, cityId, shopRentFor, shopSaleFor } from '../src/data/propertyMarket.js';
 const egy = getMarket('egy', 2026, 'alexandria');
@@ -264,7 +265,7 @@ for (const label of ['Sheikh Zayed', 'Mansoura', 'Assiut']) {
     assert.ok(highUnit.monthlyRent / highUnit.sizeSqm > lowUnit.monthlyRent / lowUnit.sizeSqm, 'and rents for more per sqm higher up');
   }
   /* bedroom count follows the area bands */
-  for (const x of us.filter(y => !y.commercial)) assert.equal(x.beds, bedsFor(x.sizeSqm), 'beds follow the size bands');
+  for (const x of us.filter(y => !y.commercial)) assert.equal(x.beds, flatBedsFor(x.sizeSqm), 'flat beds follow the flat size bands');
   /* deterministic from the seed, and different between buildings */
   const again = planUnits(pr, getMarket('egy', 2026, 'Alexandria')).map(x => x.sizeSqm + ':' + x.beds).join('|');
   const first = us.map(x => x.sizeSqm + ':' + x.beds).join('|');
