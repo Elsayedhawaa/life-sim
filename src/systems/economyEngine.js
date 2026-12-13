@@ -1644,10 +1644,10 @@ function settleHouseholdMonthRows(S) {
     if (S.career.retired) {
       S.career.unemployment = null;
     } else if (!S.career.employed) {
-      netDelta += addIncome(ub.monthlyBenefit, `Having no job benefit (${ub.monthsLeft} month(s) left)`);
+      netDelta += addIncome(ub.monthlyBenefit, `Pay while you have no job (${ub.monthsLeft} month${ub.monthsLeft === 1 ? '' : 's'} left)`);
       ub.monthsLeft -= 1;
       if (ub.monthsLeft <= 0) {
-        recordJournalCapped(S, 'benefit_ended', [`Your having no job benefit has ended. There are no further monthly payments.`, `The benefit payments stopped. This spell of having no job is no longer covered.`, `Your last benefit payment came in. After this, nothing.`], 'money', 3);
+        recordJournalCapped(S, 'benefit_ended', [`Your pay while you have no job has ended. There are no further monthly payments.`, `The benefit payments stopped. This time with no job is no longer covered.`, `Your last benefit payment came in. After this, nothing.`], 'money', 3);
         S.career.unemployment = null;
       }
     }
@@ -3149,7 +3149,7 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   /* v2.38 — unemployment insurance is tied to the country that insured the
      job; leaving the country ends the claim (ILOE/ALG/a-kassa all stop or
      lapse when you move abroad, except narrow EU portability we do not model). */
-  if(S.career.unemployment){recordJournal(S,`Moving to ${countryNameInSentence(toCountry)} ends your having no job benefit claim. The scheme only covers work in its own country.`,'money');S.career.unemployment=null;}
+  if(S.career.unemployment){recordJournal(S,`Moving to ${countryNameInSentence(toCountry)} ends your pay while you have no job. It only covers work in its own country.`,'money');S.career.unemployment=null;}
   S.career.monthlyPension=Math.max(0,Math.round(convertCurrency(S.career.monthlyPension||0,fromCountry,toCountry,S.year)));
   const pension=S.career.market?.pension;
   if(pension){

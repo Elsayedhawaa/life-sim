@@ -809,12 +809,12 @@ export const V1_CAREER_TRACKS = [
       },
       {
         "level": 4,
-        "title": "Head Psychiatrist",
+        "title": "Chief Psychologist",
         "baseSalaryEGP": 500000,
         "requirements": {
           "years": 14
         },
-        "desc": "Chief mental health."
+        "desc": "Chief psychologist."
       }
     ]
   },
@@ -21337,7 +21337,7 @@ export const EXTRA_MODERN_TRACKS = [
   },
   {
     "id": "sovereign_pe",
-    "label": "Sovereign Wealth & Private Your share",
+    "label": "Sovereign Wealth & Private Equity",
     "reqDegrees": [
       "business"
     ],
@@ -21605,7 +21605,7 @@ export const EXTRA_MODERN_TRACKS = [
   },
   {
     "id": "sports_medicine",
-    "label": "Orthopedic & Pro Sports Recovery help",
+    "label": "Orthopedic & Pro Sports Recovery",
     "reqDegrees": [
       "medicine"
     ],

@@ -1061,7 +1061,7 @@ export function sponsorFamilyReunification(S) {
   const alreadyPaid = plan ? plan.feeCharged : false;
   if (!alreadyPaid) {
     if (S.money.cash < visaCost) return { ok: false, msg: `Need ${formatMoney(visaCost, S.country)} for dependent visas & flights. ${MODELLED_MARK}` };
-    walletMove(S, -visaCost, 'Family reunification visas & flights', 'visa');
+    walletMove(S, -visaCost, 'Visas and flights to bring your family', 'visa');
   }
   if (plan) {
     plan.feeCharged = true;

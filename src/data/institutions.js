@@ -10,7 +10,7 @@ export const MAJORS = [
   { id: "engineering", label: "Civil, Electrical & Mechanical Engineering", years: 5, minExam: 84, rigor: 8, tracks: ["engineering"] },
   { id: "architecture", label: "Architecture & Urban Design", years: 5, minExam: 82, rigor: 8, tracks: ["architecture", "engineering"] },
   { id: "cs", label: "Computer Science, AI & Cybersecurity", years: 4, minExam: 80, rigor: 8, tracks: ["software", "data"] },
-  { id: "physiotherapy", label: "Physical Therapy & Recovery help", years: 5, minExam: 78, rigor: 7, tracks: ["physiotherapy"] },
+  { id: "physiotherapy", label: "Physical Therapy & Recovery", years: 5, minExam: 78, rigor: 7, tracks: ["physiotherapy"] },
   { id: "veterinary", label: "Veterinary Medicine", years: 5, minExam: 75, rigor: 7, tracks: ["veterinary"] },
   { id: "nursing", label: "Nursing & Critical Care (BSN)", years: 4, minExam: 72, rigor: 7, tracks: ["nursing"] },
   { id: "psychology", label: "Clinical Psychology & Behavioral Science", years: 4, minExam: 68, rigor: 6, tracks: ["psychology"] },

@@ -27,6 +27,7 @@ company-software-sites.test.js
 company-space.test.js
 company-specialty.test.js
 egy-housing-era.test.js
+family-spacing-recovery.test.js
 household-scene-staff.test.js
 housing-who-lives.test.js
 p4-staff-hire-line.test.js
@@ -289,3 +290,4 @@ batch16-bedbath-spec.test.js
 batch16-insurance-accidents.test.js
 w492-property-slice.test.js
 flat-twins.test.js
+batch24-playtest.test.js
