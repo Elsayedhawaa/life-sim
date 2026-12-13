@@ -85,7 +85,7 @@ export function renderWorldMarketPanelHtml(S) {
         <div class="item-row-main">
           <strong>House prices: ${esc(stateWord)}</strong>
           <span>World events: house prices ${pct(st.housePriceMult)} vs their era price · businesses ${pct(st.businessRevenueMult)} · pay ${pct(st.salaryMult)}</span>
-          <span class="muted" style="display:block;margin-top:2px">This is the world's push on house prices. Rents move on their own cycle, which the Rental Market card on Real Estate shows.</span>
+          <span class="muted" style="display:block;margin-top:2px">House prices only. Rents move on their own cycle, which the Rental Market card on Real Estate shows.</span>
           <span class="muted" style="display:block;margin-top:2px">Central bank rate: <strong class="figs">${(st.policyRate * 100).toFixed(1)}%</strong> · A mortgage here now costs about <strong class="figs">${(st.mortgageRate * 100).toFixed(1)}%/yr</strong> · Savings earn <strong class="figs">${(playerSavingsRate(S) * 100).toFixed(2)}%/yr</strong>${st.rateShift ? ` · World events are moving rates by ${st.rateShift > 0 ? '+' : ''}${(st.rateShift * 100).toFixed(0)} points right now` : ''}</span>
         </div>
       </div>

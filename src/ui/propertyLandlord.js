@@ -6,13 +6,13 @@
    the player commits, and no button here moves money on render.
    ========================================================================== */
 
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
   landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, tenantSearchFor, tenantCandidateList, tenantPayNeededNative, TENANT_MAX_RENT_SHARE, marketStateFor, voidMonthCostLocal, voidMonthCostPriced, homeSaleQuote, depositAtSigning, tenancyOverLine, rentAffordability,
   leaseRenewalDeadline, tenantArrearsLocal, tenancyArrearsPaceLocal, arrearsUnaccountedClause, effectiveMonthlyRentLocal, migrateBuildingUnits, allLettableHomes,
-  propertyChargesForMonth, normalizePropertyInsurance, insuranceClaimFor, HOME_COVER } from '../systems/propertyLandlord.js';
+  propertyChargesForMonth, normalizePropertyInsurance, insuranceClaimFor, insuranceClaimBreakdown, insuranceClaimWords, HOME_COVER, isShopOrOffice } from '../systems/propertyLandlord.js';
 import { tenantHireCandidates, tenantShopJob } from '../systems/tenantShopHiring.js';
 
 /* v676aq - NO BARE MULTIPLIER ON A PLAYER'S SCREEN. The card printed "Rents Falling (×0.88)" and the chart labelled its
@@ -23,7 +23,7 @@ function rentCycleEffectWords(state, rentIndex) {
   const pct = Math.round((Number(rentIndex) - 1) * 100);
   const move = state === 'falling' ? 'falling' : state === 'rising' ? 'rising' : 'steady';
   if (move === 'steady' || !Number.isFinite(pct) || pct === 0) return 'Rents steady';
-  return `Rents ${move}: ${Math.abs(pct)}% ${pct < 0 ? 'below' : 'above'} the baseline`;
+  return `Rents ${move}: ${Math.abs(pct)}% ${pct < 0 ? 'lower' : 'higher'} than usual`;
 }
 function rentCyclePct(rentIndex) {
   const pct = Math.round((Number(rentIndex) - 1) * 100);
@@ -176,8 +176,8 @@ function renderTenantCardHtml(S, prop) {
        late payments prints only above 0 (a jobless tenant's arrears are not late payments, the engine books them apart). */
     tenantLine = `
       <div style="margin:6px 0">
-        <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))}/mo</strong>`} · Reliability ${t.reliability}/100${affordClause ? ` · Affordability: ${esc(affordClause)}` : ''} · Rental contract standing ${esc(relWord)}${t.monthsHere > 0 ? ` (${monthsPaid} of ${t.monthsHere} months paid on time)` : ''}
-        <br><span class="muted">In the property ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(tenantArrearsLocal(S, prop, t), S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${arrearsUnaccountedClause(S, prop, t) ? `, ${esc(arrearsUnaccountedClause(S, prop, t))}` : ''}${(() => { const pace = tenancyArrearsPaceLocal(S, prop, t); if (!pace) return ''; return pace.payingLocal > 0 ? ` · paying <strong class="figs">${esc(formatMoney(pace.payingLocal, S.country))}</strong> a month off it while they work` : (pace.waiting === 'work' ? (pace.capped ? ' · the balance waits until they work again, and has stopped growing at the six-month cap' : (pace.growsLocal > 0 ? ' · the balance grows <strong class="figs">' + esc(formatMoney(pace.growsLocal, S.country)) + '</strong> a month while they are out of work' : ' · the balance waits until they work again')) : ' · the balance waits until the rent comes in'); })()}${t.eviction ? ` · <strong class="text-bad">Court case to make them leave, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${graceWords(S, t)}</span>
+        <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was a ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))} a month</strong>`}${affordClause ? ` · ${esc(affordClause)}` : ''} · Pays on time: ${esc(relWord === 'strained' ? 'often late' : relWord)}${t.monthsHere > 0 ? ` (${monthsPaid} of ${t.monthsHere} months paid on time)` : ''}
+        <br><span class="muted">Here ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(tenantArrearsLocal(S, prop, t), S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${arrearsUnaccountedClause(S, prop, t) ? `, ${esc(arrearsUnaccountedClause(S, prop, t))}` : ''}${(() => { const pace = tenancyArrearsPaceLocal(S, prop, t); if (!pace) return ''; return pace.payingLocal > 0 ? ` · paying <strong class="figs">${esc(formatMoney(pace.payingLocal, S.country))}</strong> a month off it while they work` : (pace.waiting === 'work' ? (pace.capped ? ' · what they owe waits until they work again, and stops growing after six months' : (pace.growsLocal > 0 ? ' · what they owe grows <strong class="figs">' + esc(formatMoney(pace.growsLocal, S.country)) + '</strong> a month while they are out of work' : ' · what they owe waits until they work again')) : ' · what they owe waits until rent comes in'); })()}${t.eviction ? ` · <strong class="text-bad">Court case to make them leave, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${graceWords(S, t)}</span>
       </div>`;
   } else {
     const afford = rentAffordability(S, prop);
@@ -302,7 +302,7 @@ function renderTenantCardHtml(S, prop) {
         <div class="item-row" style="padding:6px 0">
           <div class="item-row-main">
             <strong>${esc(d.label)}</strong>
-            <span>${d.status === 'cheap-fixed' ? 'Cheap fix, may break again · ' : ''}Proper fix: <strong class="figs">${esc(formatMoney(d.costLocal, S.country))}</strong> · Cheap fix: <strong class="figs">${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))}</strong>${d.tenantCaused ? ' · Tenant-caused, comes out of the deposit at the end' : (() => { const c = insuranceClaimFor(S, prop, d); return c > 0 ? ` · Insurance pays <strong class="figs">${esc(formatMoney(c, S.country))}</strong> of a proper fix` : ''; })()}</span>
+            <span>${d.status === 'cheap-fixed' ? 'Cheap fix, may break again · ' : ''}Proper fix: <strong class="figs">${esc(formatMoney(d.costLocal, S.country))}</strong> · Cheap fix: <strong class="figs">${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))}</strong>${d.tenantCaused ? ' · Tenant-caused, comes out of the deposit at the end, not insurance' : (() => { const w = insuranceClaimWords(S, prop, d); return w ? ` · ${esc(w)}` : ' · No cover pays for this'; })()}</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:5px">
             <button class="btn btn-sm" data-action="landlord-fix-damage" data-id="${esc(prop.id)}" data-damage="${esc(d.id)}" data-mode="full">Fix properly (${esc(formatMoney(d.costLocal, S.country))})</button>
@@ -333,7 +333,7 @@ function renderTenantCardHtml(S, prop) {
       actions.push(`<button class="btn btn-sm" data-action="tenant-hire-at-shop" data-id="${esc(prop.id)}" data-biz="${esc(c.biz.id)}">Hire them at ${esc(c.biz.name)} (${esc(formatMoney(wageLocal, S.country))} a month)</button>`);
     }
     actions.push(`<button class="btn btn-sm" data-action="landlord-give-time" data-id="${esc(prop.id)}">Give them 3 months to find work</button>`);
-    actions.push(`<button class="btn btn-sm" data-action="landlord-evict" data-id="${esc(prop.id)}">Start forcing out (${esc(formatMoney(Math.round(sum.rentLocal * law.costRentMonths), S.country))}, ${law.noticeMonths + law.courtMonths} months)</button>`);
+    actions.push(`<button class="btn btn-sm" data-action="landlord-evict" data-id="${esc(prop.id)}">Go to court to make them leave (${esc(formatMoney(Math.round(sum.rentLocal * law.costRentMonths), S.country))}, about ${law.noticeMonths + law.courtMonths} months)</button>`);
   }
   if (t && sum.lease.monthsLeft <= 0) {
     /* v676au - THE CARD OFFERS WHAT THE RENEWAL WILL ACTUALLY SIGN. A renewal is a new tenancy, so the same 40% line the
@@ -343,35 +343,35 @@ function renderTenantCardHtml(S, prop) {
     const over = renewLine;
     if (over.over || !(over.payLocal > 0)) {
       if (!(over.payLocal > 0)) {
-        actions.push(`<span class="muted">No pay to renew on: give them three months to find work, or end the rental contract.</span>`);
+        actions.push(`<span class="muted">No pay to renew on. Give them three months to find work, or end the contract.</span>`);
       } else if (over.maxRentLocal > 0) {
-        actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="carry">Renew at ${esc(formatMoney(over.maxRentLocal, S.country))}/mo, the most ${esc(t.name)} can carry</button>`);
-        actions.push(`<span class="muted">Their pay does not carry ${esc(formatMoney(over.rentLocal, S.country))}/mo: 40% of it is ${esc(formatMoney(over.maxRentLocal, S.country))}.</span>`);
+        actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="carry">Renew at ${esc(formatMoney(over.maxRentLocal, S.country))} a month, the most ${esc(t.name)} can pay</button>`);
+        actions.push(`<span class="muted">Their pay cannot cover ${esc(formatMoney(over.rentLocal, S.country))} a month. 40% of their pay is ${esc(formatMoney(over.maxRentLocal, S.country))}.</span>`);
       } else {
-        actions.push(`<span class="muted">${esc(t.name)}'s pay carries no rent at all, so this rental contract cannot be renewed.</span>`);
+        actions.push(`<span class="muted">${esc(t.name)} has no pay for rent, so this contract cannot be renewed.</span>`);
       }
     } else {
-      actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="same">Renew, same rent (${esc(formatMoney(sum.rentLocal, S.country))}/mo)</button>`);
+      actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="same">Renew, same rent (${esc(formatMoney(sum.rentLocal, S.country))} a month)</button>`);
       actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="raise">Raise rent 5% (they may refuse)</button>`);
     }
-    actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="sell">Sell with tenant in place · pays about ${esc(formatMoney(homeSaleQuote(S, prop, { withTenant: true }).netProceeds, S.country))} after fees</button>`);
+    actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="sell">Sell with the tenant in it · you keep about ${esc(aboutMoney(homeSaleQuote(S, prop, { withTenant: true }).netProceeds, S.country))} after fees</button>`);
   }
   if (t) {
-    actions.push(`<button class="btn btn-sm" data-action="landlord-end-tenancy" data-id="${esc(prop.id)}">End the rental contract</button>`);
+    actions.push(`<button class="btn btn-sm" data-action="landlord-end-tenancy" data-id="${esc(prop.id)}">End the contract</button>`);
   }
   if ((prop.conditionPct ?? 100) < 98) {
-    actions.push(`<button class="btn btn-sm" data-action="landlord-maintain" data-id="${esc(prop.id)}">Maintain (${esc(formatMoney(maintainCost, S.country))}, condition +10)</button>`);
+    actions.push(`<button class="btn btn-sm" data-action="landlord-maintain" data-id="${esc(prop.id)}">Keep it in good shape · ${esc(formatMoney(maintainCost, S.country))} (condition +10)</button>`);
   }
   if (st && st.status === 'pending') {
     actions.push(`<button class="btn btn-sm" data-action="landlord-deposit" data-id="${esc(prop.id)}" data-choice="keep">Keep ${esc(formatMoney(st.totalLocal, S.country))} for damage</button>`);
     actions.push(`<button class="btn btn-sm" data-action="landlord-deposit" data-id="${esc(prop.id)}" data-choice="return">Return full deposit (${esc(formatMoney(st.depositLocal, S.country))})</button>`);
-    actions.push('<span class="muted" title="No evidence or collection process is covered. No filing fee charged.">Court review unavailable ⓘ</span>');
+    actions.push('<span class="muted">No court choice here. No fee is charged.</span>');
   }
 
   return `
     <div style="border-top:1px solid var(--line-soft);padding-top:10px;margin-top:10px">
       <strong>${esc(prop.name)}${prop.country !== S.country ? ` (${esc(getCountry(prop.country).name)})` : ''}</strong>
-      <span class="muted"> · Condition <strong>${Math.round(sum.conditionPct)}%</strong> · Rent <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.gross, S.country))}/mo</strong>, agent fee <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.fee, S.country))}</strong>, you receive <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.net, S.country))}</strong> · ${esc(rentCycleEffectWords(sum.market.state, sum.market.rentIndex))}</span>
+      <span class="muted"> · Condition <strong>${Math.round(sum.conditionPct)}%</strong> · Rent <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.gross, S.country))} a month</strong>, agent fee <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.fee, S.country))}</strong>, you receive <strong class="figs" style="white-space:nowrap">${esc(formatMoney(sum.rentNet.net, S.country))}</strong> · ${esc(rentCycleEffectWords(sum.market.state, sum.market.rentIndex))}</span>
       ${tenantLine}
       ${depositLine}
       ${leaseLine}
@@ -418,39 +418,81 @@ function graceUntilWords(S, t) {
   return `, at most until ${MONTH_NAMES[m - 1] || ''} ${y}`;
 }
 
-/* Batch13: tax and insurance on every home the player owns, lived in,
-   tenanted or empty. One row per home or unit, the monthly figures the
-   settlement will charge, and the cover choice with its price. */
-function renderChargesCardHtml(S) {
-  const homes = allLettableHomes(S).filter(p => p && !p.ruralCabin);
+/* Batch13/16: tax and insurance, grouped by property. Compact card
+   per home: tap to open the cover choices. Totals stay at the top. */
+export function renderChargesCardHtml(S) {
+  const groups = (S.housing?.properties || []).filter(Boolean).map(prop => ({
+    title: prop.name,
+    homes: (Array.isArray(prop.units) && prop.units.length ? prop.units : [prop]).filter(p => p && !p.ruralCabin)
+  })).filter(g => g.homes.length);
+  const homes = groups.flatMap(g => g.homes);
   if (!homes.length) return '';
-  const rows = homes.map(p => {
+  let taxTotal = 0, premiumTotal = 0, noCover = 0;
+  const homeCard = (p) => {
     const ins = normalizePropertyInsurance(S, p);
     const q = propertyChargesForMonth(S, p);
-    const coverBtns = Object.keys(HOME_COVER).map(key => {
+    taxTotal += q.taxLocal; premiumTotal += q.premiumLocal;
+    const commercial = isShopOrOffice(p);
+    if (!commercial && (ins.cover === 'none' || ins.lapsed)) noCover += 1;
+    const coverBtns = commercial ? '' : Object.keys(HOME_COVER).map(key => {
       const price = key === 'none' ? 0
         : propertyChargesForMonth(S, { ...p, insurance: { ...ins, cover: key } }).premiumLocal;
-      const label = key === 'none' ? 'No insurance' : `${HOME_COVER[key].label} (${formatMoney(price, S.country)}/mo)`;
+      const label = key === 'none' ? 'No insurance'
+        : `${HOME_COVER[key].label} · ${formatMoney(price, S.country)}/mo · pays ${Math.round(HOME_COVER[key].paysShare * 100)}%`;
       return `<button class="btn btn-sm${ins.cover === key ? ' btn-navy' : ''}" data-action="prop-insurance" data-id="${esc(p.id)}" data-cover="${key}"${ins.cover === key ? ' disabled' : ''}>${esc(label)}</button>`;
     }).join('');
-    const claims = (ins.claims || []).length
-      ? ` · Insurance has paid ${esc(formatMoney(ins.claims.reduce((n, c) => n + (Number(c.paidLocal) || 0), 0), S.country))} in claims`
-      : '';
+    const claimsPaid = (ins.claims || []).reduce((n, c) => n + (Number(c.paidLocal) || 0), 0);
+    const lastClaim = (ins.claims || [])[(ins.claims || []).length - 1] || null;
+    const openDamage = (p.landlord?.damage || []).filter(d => d.status === 'open');
+    /* Batch21: a claim waiting is on the closed card line, not hidden
+       inside the tap — the player who paid the monthly cover can see
+       what it will pay back before he opens anything. */
+    const waitingClaim = openDamage.reduce((n, d) => n + insuranceClaimFor(S, p, d), 0);
+    const note = commercial ? 'Tax only. Home insurance does not cover a shop or office, so you pay nothing for cover here.'
+      : ins.lapsed ? 'Cover stopped. The last monthly payment was not paid, so damage now is your bill in full.'
+      : ins.cover === 'none' ? 'No cover. Damage here is your bill in full.'
+      : `Pays ${Math.round(HOME_COVER[ins.cover].paysShare * 100)}% of a proper repair, after the first part you pay yourself (the excess). Damage your tenant caused comes from the deposit, not insurance.`;
+    const damageRows = openDamage.map(d => {
+      const b = insuranceClaimBreakdown(S, p, d);
+      const claimLine = d.tenantCaused
+        ? 'Tenant-caused: it comes out of the deposit at the end, not insurance.'
+        : b.claimLocal > 0 ? insuranceClaimWords(S, p, d)
+        : 'No cover pays for this. A proper fix is your bill in full.';
+      /* A tenanted home already carries these fix buttons on its
+         landlord card above; a home you live in, an empty home and a
+         holiday let had none once the scene was gone, so the buttons
+         live here for those and only there. */
+      const onLandlordCard = p.rentedOut && !p.ownerOccupied
+        && p.id !== S.housing?.currentHomeId && p.tenantMode !== 'short_term';
+      return `<div class="item-row" style="padding:6px 0" data-open-damage="${esc(d.id)}">
+          <div class="item-row-main"><strong>${esc(d.label)}</strong>
+          <span>Proper fix ${esc(formatMoney(d.costLocal, S.country))} · cheap fix ${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))} (no insurance, may break again). ${esc(claimLine)}${onLandlordCard ? ' Fix it from the landlord card above.' : ''}</span></div>
+          ${onLandlordCard ? '' : `<div style="display:flex;flex-wrap:wrap;gap:5px">
+            <button class="btn btn-sm" data-action="landlord-fix-damage" data-id="${esc(p.id)}" data-damage="${esc(d.id)}" data-mode="full">Fix properly (${esc(formatMoney(d.costLocal, S.country))}${b.claimLocal > 0 ? `, insurance pays ${esc(formatMoney(b.claimLocal, S.country))} back` : ''})</button>
+            <button class="btn btn-sm" data-action="landlord-fix-damage" data-id="${esc(p.id)}" data-damage="${esc(d.id)}" data-mode="cheap">Fix cheaply (${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))})</button>
+            <button class="btn btn-sm" data-action="landlord-fix-damage" data-id="${esc(p.id)}" data-damage="${esc(d.id)}" data-mode="ignore">Leave it for now</button>
+          </div>`}
+        </div>`;
+    }).join('');
     return `
-      <div style="border-top:1px solid var(--line-soft);padding-top:8px;margin-top:8px">
-        <strong>${esc(p.name)}</strong>
-        <span class="muted"> · Property tax <strong class="figs">${esc(formatMoney(q.taxLocal, S.country))}/mo</strong> (estimate) · Insurance: <strong>${esc(HOME_COVER[ins.cover].label)}</strong>${ins.cover !== 'none' ? ` <strong class="figs">${esc(formatMoney(q.premiumLocal, S.country))}/mo</strong>, pays ${Math.round(HOME_COVER[ins.cover].paysShare * 100)}% of a proper repair when something breaks` : ', damage there is your bill alone'}${ins.lapsed ? ' · <strong class="text-bad">cover lapsed, last premium not paid</strong>' : ''}${claims}</span>
-        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${coverBtns}</div>
-      </div>`;
-  }).join('');
+      <details data-insurance-home="${esc(p.id)}" style="border-top:1px solid var(--line-soft);padding:6px 0"${ins.lapsed || openDamage.length ? ' open' : ''}>
+        <summary style="cursor:pointer"><strong>${esc(p.name)}</strong> <span class="muted">· ${commercial ? 'Tax only' : esc(HOME_COVER[ins.cover].label)}${!commercial && ins.cover !== 'none' ? ` ${esc(formatMoney(q.premiumLocal, S.country))}/mo` : ''} · Tax ${esc(formatMoney(q.taxLocal, S.country))}/mo${!commercial && ins.lapsed ? ' · <strong class="text-bad">cover stopped</strong>' : ''}${openDamage.length ? ` · <strong>Damage waiting: ${esc(openDamage.map(d => d.label).join(', '))}${waitingClaim > 0 ? ` — insurance pays ${esc(formatMoney(waitingClaim, S.country))} back on a proper fix` : ' — no insurance pays for it'}</strong>` : ''}</span></summary>
+        <div class="muted" style="margin:4px 0">${esc(note)}${claimsPaid > 0 ? ` Insurance has paid out ${esc(formatMoney(claimsPaid, S.country))} so far${lastClaim ? `; last claim ${esc(lastClaim.label)} in ${lastClaim.month}/${lastClaim.year}: paid ${esc(formatMoney(lastClaim.paidLocal, S.country))} of a ${esc(formatMoney(lastClaim.costLocal, S.country))} repair, you paid ${esc(formatMoney(Number(lastClaim.yourShareLocal) || Math.max(0, (Number(lastClaim.costLocal) || 0) - (Number(lastClaim.paidLocal) || 0)), S.country))}` : ''}.` : ''}</div>
+        ${damageRows}
+        <div style="display:flex;flex-wrap:wrap;gap:5px">${coverBtns}</div>
+      </details>`;
+  };
+  const groupsHtml = groups.map(g => g.homes.length === 1 && g.homes[0].name === g.title
+    ? homeCard(g.homes[0])
+    : `<div style="margin-top:8px"><strong>${esc(g.title)}</strong> <span class="muted">· ${g.homes.length} ${g.homes.length===1?'unit':'units'}, cover chosen per home</span>${g.homes.map(homeCard).join('')}</div>`).join('');
   return `
     <div class="card">
       <div class="section-head">
         <h3>Tax and insurance on homes you own</h3>
-        <span class="muted">Charged monthly · tax is an estimate</span>
+        <span class="muted">Paid monthly · tax is an estimate</span>
       </div>
-      <div class="muted">You pay these whether you live there, a tenant lives there, or the home stands empty. They stop when you sell.</div>
-      ${rows}
+      <div data-insurance-total style="position:sticky;top:0;z-index:2;background:var(--card,#fff);padding:6px 0;border-bottom:1px solid var(--line-soft)"><strong>Total ${esc(formatMoney(taxTotal + premiumTotal, S.country))}/mo</strong> <span class="muted">· Tax ${esc(formatMoney(taxTotal, S.country))}/mo · Insurance ${esc(formatMoney(premiumTotal, S.country))}/mo · ${homes.length} ${homes.length === 1 ? 'unit' : 'units'}${noCover ? ` · ${noCover} with no cover` : ''} (${homes.filter(p=>!isShopOrOffice(p)).length} ${homes.filter(p=>!isShopOrOffice(p)).length === 1 ? 'home' : 'homes'} can have cover) · Tap one to change its cover. Tax and cover stop when you sell.</span></div>
+      ${groupsHtml}
     </div>`;
 }
 
@@ -466,7 +508,7 @@ export function renderLandlordSectionHtml(S) {
     <div class="card">
       <div class="section-head">
         <h3>Being a Landlord</h3>
-        <span class="muted">Rent · Deposits · Damage</span>
+        <span class="muted">Rent, deposits and damage</span>
       </div>
       ${props.map(p => renderTenantCardHtml(S, p)).join('')}
     </div>
