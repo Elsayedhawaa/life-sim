@@ -56,8 +56,9 @@ function setup() {
     `building totals identical before/after moving in (${totalsBefore} -> ${totalsAfter})`);
   const html = renderRealEstateTabHtml(S, {});
   ok(html.includes(`${a.name}, your home`), 'My Home header names the flat');
-  ok(html.includes(`Your flat: ${a.areaM2} m² · ${a.bedrooms} bedrooms · ${a.bathrooms} bathroom`),
-    'My Home prints the flat area, bedrooms and bathrooms');
+  ok(html.includes(`Your flat: ${a.areaM2} m² · ${a.bedrooms} bedrooms · ${a.bathrooms} bathroom · condition`),
+    'My Home prints each flat fact once, singular bathroom');
+  ok(!html.includes('1 bathrooms') && !html.includes('1 bedrooms'), 'no plural after one anywhere on the screen');
   ok(!html.includes('480 m²</span>'), 'My Home does not print the building floor area as the home');
   ok(html.includes('6 flats') && html.includes('Flat 1B') && html.includes('Flat 3B'),
     'building card still lists every unit');
@@ -170,5 +171,17 @@ function setup() {
   const html = renderRealEstateTabHtml(S, {});
   ok(html.includes('My villa, your home') && html.includes('400 m²'), 'house My Home unchanged');
   ok(!html.includes('Your flat:'), 'no flat line for a house');
+}
+
+/* Build stage line: the type label already says Building, no doubling. */
+{
+  const S = life();
+  S.housing.lands = [{ id: 'l1', name: 'Plot in Nasr City', country: 'egy', city: 'Cairo', areaM2: 400,
+    nativeValue: 1000000, valueInPlayerMoney: 1000000,
+    buildProject: { typeId: 'apartment_building', label: 'Building of flats', shape: 'apartment',
+      stages: [{ label: 'Foundations', monthsLeft: 3 }], stageIndex: 0, monthsLeft: 3, progressPct: 20 } }];
+  const html = renderRealEstateTabHtml(S, { reSub: 'lands' });
+  ok(html.includes('Building of flats: Foundations stage'), 'stage line names the type once');
+  ok(!html.includes('Building Building'), 'no Building Building doubling');
 }
 console.log('my-home-flat: all assertions passed');

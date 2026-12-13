@@ -3867,7 +3867,7 @@ function finishPenthouseConversion(S, prop) {
   writeStoredRent(S, penthouse);
   syncBuildingTotals(S, prop);
   const rentLocal = effectiveMonthlyRentLocal(S, penthouse);
-  recordJournal(S, `The penthouse at ${prop.name} is finished: the whole of floor ${penthouse.floor}, ${areaM2} m² with a ${penthouse.terraceM2} m² terrace, ${bedrooms} bedrooms and ${bathrooms} bathrooms. It is worth ${formatMoney(penthouse.valueInPlayerMoney, S.country)} and would rent for about ${formatMoney(rentLocal, S.country)} a month. Rent it out, live in it, or sell it on its own - the rest of the building stays yours.`, 'milestone');
+  recordJournal(S, `The penthouse at ${prop.name} is finished: the whole of floor ${penthouse.floor}, ${areaM2} m² with a ${penthouse.terraceM2} m² terrace, ${bedrooms} bedroom${bedrooms===1?'':'s'} and ${bathrooms} bathroom${bathrooms===1?'':'s'}. It is worth ${formatMoney(penthouse.valueInPlayerMoney, S.country)} and would rent for about ${formatMoney(rentLocal, S.country)} a month. Rent it out, live in it, or sell it on its own - the rest of the building stays yours.`, 'milestone');
   return penthouse;
 }
 
