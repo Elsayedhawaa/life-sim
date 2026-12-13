@@ -14,7 +14,7 @@
    - supplier terms (price index, delivery reliability) are a GAME MODEL, not market quotes. They move the
      materials price around the sourced cost; they never replace it. */
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
-import { formatMoney, missingCountry } from '../data/countries.js';
+import { formatMoney, missingCountry, aboutMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { getMarket, constructionFor } from '../data/propertyMarket.js';
 import { roleWageLocal, makeEmployee, severanceFor } from './businessStaff.js';
@@ -1182,7 +1182,7 @@ export function yearAhead(S, b) {
   return {
     income, costs, net, trading, instalments, bills, materialsToCome, cash, endCash,
     short: `${money(income)} in · ${money(costs)} out · ${endWords}`,
-    line: `A guess from the work on the books today: about ${money(income)} in, about ${money(costs)} out over the next twelve months. It counts the ${money(instalments)} still to come on jobs you have won, this month's trading of ${money(trading)} repeated, ${money(bills)} of wages and bills a month, and ${money(materialsToCome)} of materials those jobs still need. The account holds ${money(cash)} today, so the year would end with ${endCash >= 0 ? money(endCash) : `${money(-endCash)} short`}. New work, a tender you have not won and anything you buy are not in it.`
+    line: `A guess from the work on the books today: about ${aboutMoney(income, book)} in, about ${aboutMoney(costs, book)} out over the next twelve months. It counts the ${money(instalments)} still to come on jobs you have won, this month's trading of ${money(trading)} repeated, ${money(bills)} of wages and bills a month, and ${money(materialsToCome)} of materials those jobs still need. The account holds ${money(cash)} today, so the year would end with ${endCash >= 0 ? money(endCash) : `${money(-endCash)} short`}. New work, a tender you have not won and anything you buy are not in it.`
   };
 }
 
@@ -1609,7 +1609,7 @@ export function recoveryOptions(S, b) {
     out.push({
       code: 'cut',
       short: `Saves ${money(Math.round(payroll * 0.1))} a month · morale falls`,
-      text: `Cut every wage 10%: about ${money(Math.round(payroll * 0.1))} a month saved, and morale falls across the team.`,
+      text: `Cut every wage 10%: about ${aboutMoney(Math.round(payroll * 0.1), book)} a month saved, and morale falls across the team.`,
       label: 'Cut wages 10%', action: 'cc-cut-wages'
     });
   }

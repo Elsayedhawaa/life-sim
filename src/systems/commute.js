@@ -78,7 +78,7 @@ export function buildCommuteScene(S) {
   };
   return {
     key: 'commute_choice', baseId: 'commute_choice', maxPerLife: 12, category: 'career', title: 'Getting to Work',
-    text: `You live ${where}, and the job is not next door. Every morning and evening, the way you get there takes a slice of your day. The times below are rough. They hold until you change jobs or move, and you will feel them in how tired you are.`,
+    text: `You live ${where}; the job is not next door. Getting there takes part of every day. Times below are rough, hold until you change jobs or move, and add to how tired you are.`,
     choices: modes.map(m => ({ label: line(m)[0].toUpperCase() + line(m).slice(1), effect: choose(m) })),
   };
 }

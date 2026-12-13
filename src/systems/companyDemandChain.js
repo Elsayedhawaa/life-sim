@@ -16,7 +16,7 @@ export const FOOTFALL = { sharePerDay: 0.01, basis: 'Estimate: 1 in 100 district
    door; this takes the bottom of that range, 15 in 100, before price and quality move it. The earlier 10 in 100 was
    abandoned because it left wages at 8 percent of takings, and that was true of the prices of the time, not of the
    conversion: with the menu priced in the played year's money the ratio is nothing like it was. */
-export const CONVERSION = { base: 0.05, pricePower: 2, max: 0.15, basis: 'Estimate: five in 100 of the people who walk past a street-facing shop come in, and the best-run shop on the street takes fifteen in 100. A width on the street that converts more than about one walker in seven is a queue on the pavement, not a shop, so the ceiling sits at fifteen. Before v611 this read 15 in 100 with a ceiling of 30 in 100, which credited a 45 square metre counter with a third of everyone who walked past it.' };
+export const CONVERSION = { base: 0.05, pricePower: 2, max: 0.15, basis: 'Estimate: five in 100 people who walk past a street shop come in; the best-run shop takes fifteen in 100. More than about one walker in seven is a queue on the pavement, not a shop, so fifteen is the ceiling.' };
 export const TICKET = { unitsPerVisit: 1.4, basis: 'Estimate: the average visit buys 1.4 items.' };
 export const HOME_POP = { pop: 60000, basis: 'Estimate: a home kitchen with no district trades as if 60,000 people lived around it.' };
 /* v554 — NO SHOPFRONT, LESS TRAFFIC. A business trading from home sees three in ten of the people a shop on the
