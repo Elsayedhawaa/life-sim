@@ -1444,9 +1444,28 @@ html.nl-open, html.nl-open body { overflow: hidden; }
    fixed 4:3 frame (the drawings are 1792x1344) and the image sits inside
    it with object-fit: contain — never cropped, never stretched, never
    cut off, at desktop width and at phone width. */
+/* Compact furnish: sticky summary + search, closed room cards first,
+   styles only inside the room you tap open. */
+.furnish-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px;
+  margin-bottom: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  font-size: 0.8rem;
+}
+.furnish-search { flex: 1 1 140px; min-width: 0; }
+.furnish-show { flex: 0 1 auto; }
 .furnish-room {
-  margin-bottom: 12px;
-  padding: 10px;
+  margin-bottom: 8px;
+  padding: 0 10px;
   background: var(--bg-canvas);
   border: 1px solid var(--line-soft);
   border-radius: 10px;
@@ -1454,11 +1473,16 @@ html.nl-open, html.nl-open body { overflow: hidden; }
 .furnish-room-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 4px 10px;
-  margin-bottom: 8px;
+  min-height: 44px;
+  padding: 6px 0;
+  cursor: pointer;
 }
+.furnish-room[open] { padding-bottom: 10px; }
+.furnish-more summary { cursor: pointer; min-height: 32px; font-size: 0.76rem; font-weight: 700; }
+.furnish-more .furnish-art { border-radius: 8px; margin: 4px 0; }
 .furnish-styles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
