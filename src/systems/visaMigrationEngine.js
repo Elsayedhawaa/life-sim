@@ -94,16 +94,26 @@ export function renewPassport(S, countryId = null) {
   return { ok: true, msg: `Passport renewed until ${S.year + validYrs}!` };
 }
 
-export function checkCanCrossBorder(S) {
-  if(S.pendingRelocation)return {ok:false,reason:'Finish the existing business relocation decisions before starting another departure.'};
-  if (S.player.age < 18) return { ok: false, reason: 'Minors cannot migrate independently until age 18.' };
-  if (!hasValidPassport(S)) return { ok: false, reason: 'Your passport is expired. Renew it on the Passport & World screen first.' };
+/* Batch12: the deterministic half of the border check, with no dice in
+   it, so a screen can lock a departure button with the same words the
+   engine refuses with. The kafeel stall below stays a departure-time
+   roll and is never a render lock. */
+export function borderLock(S) {
+  if(S.pendingRelocation)return 'Finish the existing business relocation decisions before starting another departure.';
+  if (S.player.age < 18) return `Minors cannot migrate independently until age 18. You are ${S.player.age}.`;
+  if (!hasValidPassport(S)) return 'Your passport is expired. Renew it on the Passport & World screen first.';
   if (!S.legal.military.travelPermitted) {
-    return { ok: false, reason: 'Military travel clearance is blocked while on active duty.' };
+    return 'Military travel clearance is blocked while on active duty.';
   }
   if (S.legal.travelBanInCountry === S.country) {
-    return { ok: false, reason: `Court debt travel ban in ${countryNameInSentence(S.country)} blocks airport departure until late payments are cleared.` };
+    return `Court debt travel ban in ${countryNameInSentence(S.country)} blocks airport departure until late payments are cleared.`;
   }
+  return '';
+}
+
+export function checkCanCrossBorder(S) {
+  const lock = borderLock(S);
+  if (lock) return { ok: false, reason: lock };
   if (
     S.country === 'sau' &&
     S.legal.residency.kind === 'gulf_iqama' &&
@@ -614,16 +624,29 @@ export function grantGameGraduatePermit(S,level='bachelor',majorId='cs'){
  transitionResidency(S,'post_study_work',{permitName:pipe?.postStudyVisaName||'Post-study work permit',expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,force:true});
  recordJournal(S,'Your post-study work permit has started. Check the rules on who can take it up and what work it allows.','visa');
 }
-export function applyOverseasScholarship(S,dest,level='bachelor'){
-  if(!['bachelor','masters','phd'].includes(level))return {ok:false,msg:'Choose a study level.'};
+/* Batch12: one lock owner per migration desk. The screen disables the
+   button with these words and figures; the engine refuses with the same
+   words, so a choice never looks open when the record closes it. */
+export function overseasScholarshipLock(S,dest,level='bachelor'){
+  if(!['bachelor','masters','phd'].includes(level))return 'Choose a study level.';
   const q=studyAbroadQuote(S,dest,{level});
-  if(!q.uni||dest===S.country||S.player.age<18||!['graduated_high','completed'].includes(S.education.stage)||S.education.university||S.postgrad?.active)return {ok:false,msg:'Finish your current school/course and choose a different destination first.'};
-  if(level!=='bachelor'&&!S.education.degrees.length)return {ok:false,msg:'A first degree is required.'};
-  if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'A master’s qualification is required.'};
-  if(!abroadLanguageReady(S))return {ok:false,msg:'A recorded English certificate is required.'};
-  if((S.education.highSchoolScore??0)<85||S.player.vitals.smarts<75)return {ok:false,msg:'Award requires85+secondary marks and75+smarts.'};
+  if(dest===S.country)return 'Choose a different destination first.';
+  if(!q.uni)return 'No university is listed for that destination in this year.';
+  if(S.player.age<18)return `This award opens at 18. You are ${S.player.age}.`;
+  if(S.education.university||S.postgrad?.active)return 'Finish your current course first.';
+  if(!['graduated_high','completed'].includes(S.education.stage))return 'Finish school first: the award reads your secondary marks.';
+  if(level!=='bachelor'&&!S.education.degrees.length)return 'A first degree is required for this level.';
+  if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))return 'A master’s qualification is required for a doctorate award.';
+  if(!abroadLanguageReady(S))return 'A recorded English certificate is required.';
+  const marks=S.education.highSchoolScore??0, smarts=Math.round(S.player.vitals.smarts||0);
+  if(marks<85||smarts<75)return `Award requires 85+ secondary marks (yours ${marks}) and 75+ smarts (yours ${smarts}).`;
+  if(S.education.studyAwards?.[studyAwardKey(S,dest,level)])return 'Already reviewed this country/level award this year.';
+  return '';
+}
+export function applyOverseasScholarship(S,dest,level='bachelor'){
+  const lock=overseasScholarshipLock(S,dest,level);
+  if(lock)return {ok:false,msg:lock};
   const key=studyAwardKey(S,dest,level);S.education.studyAwards??={};
-  if(S.education.studyAwards[key])return {ok:false,msg:'Already reviewed this country/level award this year.'};
   const awarded=chance(S,.35);S.education.studyAwards[key]={awarded,year:S.year,dest,level};
   recordJournal(S,`Overseas university fees award (${dest}, ${level}): ${awarded?'awarded':'not awarded'}. Living costs and travel are not covered.`,'education');
   return {ok:awarded,msg:awarded?'Full university fees award won for this destination and level this year. Travel and living costs remain yours.':'Not awarded. You can try again next year or fund the course yourself.'};
@@ -671,44 +694,47 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
 /* ============================================================================
    2. GULF KAFALA / SPONSORSHIP WORK MIGRATION (SAUDI & UAE)
    ========================================================================== */
-export function applyGulfWorkChannel(S, destCountry, channelId) {
-  const border = checkCanCrossBorder(S);
-  if (!border.ok) return { ok: false, msg: border.reason };
-  if (!['sau', 'uae'].includes(destCountry)) return { ok: false, msg: 'Invalid Gulf destination.' };
-  if (destCountry === S.country) return { ok: false, msg: 'You are already in this country.' };
-
+export function gulfChannelLock(S, destCountry, channelId) {
+  const border = borderLock(S);
+  if (border) return border;
+  if (!['sau', 'uae'].includes(destCountry)) return 'Invalid Gulf destination.';
+  if (destCountry === S.country) return 'You already live here. Pick the other Gulf country above.';
   const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
-  if (!ch) return { ok: false, msg: 'Channel not found.' };
-
+  if (!ch) return 'Channel not found.';
   if (ch.reqDegree && S.education.degrees.length === 0) {
-    return { ok: false, msg: `${ch.label} requires a university degree.` };
+    return `${ch.label} requires a university degree. You have none yet.`;
   }
   if (ch.reqEmployed && !S.career.employed) {
-    return { ok: false, msg: `${ch.label} requires active employment.` };
+    return `${ch.label} requires active employment. You have no job right now.`;
   }
   if ((S.career.yearsExperience || 0) < (ch.minExpYears || 0)) {
-    return { ok: false, msg: `Requires ${ch.minExpYears}+ years of work experience.` };
+    return `Requires ${ch.minExpYears}+ years of work experience. You have ${S.career.yearsExperience || 0}.`;
   }
-
-  /* Deterministic licence refusal comes BEFORE any fee is taken: it used
-     to sit after the commission and the success roll, so a doctor without
-     clearance paid for a contract the desk then refused on sight. */
-  /* Medical / Engineering Board Check for Direct Specialist Gulf Hiring (2018+) */
-  const degCheck = S.education.degrees[0];
-  if (degCheck === 'medicine' && S.year >= 2018) {
+  /* Medical board clearance (2018+), before any fee is taken. */
+  if (S.education.degrees[0] === 'medicine' && S.year >= 2018) {
     if (destCountry === 'sau' && !(S.credentials?.licenses || []).includes('lic_sau_scfhs')) {
-      return { ok: false, msg: 'Saudi hospitals require SCFHS SMLE & DataFlow clearance first. Sit it on the Education tab (Languages & Licensing Boards)!' };
+      return 'Saudi hospitals require SCFHS SMLE & DataFlow clearance first. Sit it on the Education tab (Languages & Licensing Boards)!';
     }
     if (destCountry === 'uae' && !['lic_uae_dha', 'lic_uk_plab', 'lic_us_usmle'].some(l => (S.credentials?.licenses || []).includes(l))) {
-      return { ok: false, msg: 'UAE hospitals require DHA/MOHAP license (or UK GMC / US USMLE Tier-1 exemption) first!' };
+      return 'UAE hospitals require DHA/MOHAP license (or UK GMC / US USMLE Tier-1 exemption) first!';
     }
   }
-
   const feeLocal = Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year));
   const flightLocal = Math.round(convertCurrency(480, 'usa', S.country, S.year));
   if (S.money.cash < feeLocal + flightLocal) {
-    return { ok: false, msg: `Need ${formatMoney(feeLocal + flightLocal, S.country)} for ${feeLocal > 0 ? 'commission + ' : ''}travel. ${MODELLED_MARK}` };
+    return `Need ${formatMoney(feeLocal + flightLocal, S.country)} for ${feeLocal > 0 ? 'commission + ' : ''}travel, ${formatMoney(Math.round(feeLocal + flightLocal - S.money.cash), S.country)} more than your cash. ${MODELLED_MARK}`;
   }
+  return '';
+}
+
+export function applyGulfWorkChannel(S, destCountry, channelId) {
+  const border = checkCanCrossBorder(S);
+  if (!border.ok) return { ok: false, msg: border.reason };
+  const lock = gulfChannelLock(S, destCountry, channelId);
+  if (lock) return { ok: false, msg: lock };
+  const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
+  const feeLocal = Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year));
+  const flightLocal = Math.round(convertCurrency(480, 'usa', S.country, S.year));
 
   if (feeLocal > 0) {
     walletMove(S, -feeLocal, `${ch.label} fee (${getCountry(destCountry).name})`, 'visa');
@@ -811,58 +837,63 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
 /* ============================================================================
    3. DIRECT SKILLED WORK VISA TO WESTERN / GLOBAL HUBS & RETURN HOME
    ========================================================================== */
-export function applyDirectSkilledVisa(S, destCountry) {
-  const border = checkCanCrossBorder(S);
-  if (!border.ok) return { ok: false, msg: border.reason };
-  if (destCountry === S.country) return { ok: false, msg: 'Already residing here.' };
-  if (['sau', 'uae'].includes(destCountry)) {
-    return applyGulfWorkChannel(S, destCountry, 'direct_portal');
-  }
-  if (!SKILLED_MIGRATION_RULES[destCountry]) return { ok: false, msg: 'No skilled route is recorded for that destination.' };
-
+export function skilledVisaLock(S, destCountry) {
+  const border = borderLock(S);
+  if (border) return border;
+  if (destCountry === S.country) return 'Already residing here.';
+  if (['sau', 'uae'].includes(destCountry)) return gulfChannelLock(S, destCountry, 'direct_portal');
+  if (!SKILLED_MIGRATION_RULES[destCountry]) return 'No skilled route is recorded for that destination.';
   if (S.education.degrees.length === 0 || (S.career.yearsExperience || 0) < 2) {
-    return { ok: false, msg: `Overseas skilled sponsorship to ${countryNameInSentence(destCountry)} requires a university degree + at least 2 years experience.` };
+    return `Overseas skilled sponsorship requires a university degree + at least 2 years experience. You have ${S.education.degrees.length ? 'a degree' : 'no degree'} and ${S.career.yearsExperience || 0} years.`;
   }
-
   const feePlayer = Math.round(convertCurrency(1400, 'usa', S.country, S.year));
   const relocationReserve = Math.round(convertCurrency(3500, 'usa', S.country, S.year));
   if (S.money.cash < feePlayer + relocationReserve) {
-    return { ok: false, msg: `Need ${formatMoney(feePlayer + relocationReserve, S.country)} for visa fees, flight & initial deposit. ${MODELLED_MARK}` };
+    return `Need ${formatMoney(feePlayer + relocationReserve, S.country)} for visa fees, flight & initial deposit, ${formatMoney(Math.round(feePlayer + relocationReserve - S.money.cash), S.country)} more than your cash. ${MODELLED_MARK}`;
   }
-
   const deg = S.education.degrees[0];
   const trackId = deg === 'medicine' ? 'medicine' : deg === 'engineering' ? 'engineering' : deg === 'cs' ? 'software' : deg === 'business' ? 'finance' : 'pharma';
   const track = CAREER_TRACKS[trackId];
-
-  /* Authentic Foreign Medical Board Gate before Direct Hospital Sponsorship */
   if (trackId === 'medicine') {
     const lics = S.credentials?.licenses || [];
     if (destCountry === 'gbr' && !lics.includes('lic_uk_plab')) {
-      return { ok: false, msg: 'UK NHS sponsorship requires passing GMC PLAB / UKMLA first. Sit it on the Education tab (Languages & Licensing Boards)!' };
+      return 'UK NHS sponsorship requires passing GMC PLAB / UKMLA first. Sit it on the Education tab (Languages & Licensing Boards)!';
     }
     if (destCountry === 'usa' && !lics.includes('lic_us_usmle')) {
-      return { ok: false, msg: 'US hospital residency/sponsorship requires passing USMLE Steps 1–3 first!' };
+      return 'US hospital residency/sponsorship requires passing USMLE Steps 1–3 first!';
     }
     if (destCountry === 'deu' && !lics.includes('lic_deu_approbation')) {
-      return { ok: false, msg: 'German hospital sponsorship requires Fachsprachprüfung C1 + Approbation first!' };
+      return 'German hospital sponsorship requires Fachsprachprüfung C1 + Approbation first!';
     }
   }
-
-  /* Enforce UK April 2024 / July 2025 £38,700 -> £41,700 Skilled Worker Threshold! */
-  const destObjPre = getCountry(destCountry);
-  const expLvlPre = Math.min(2, Math.floor((S.career.yearsExperience || 0) / 3));
-  const rungPre = track.rungs[expLvlPre] || track.rungs[0];
-  const estAnnualDest = eraSalary(destObjPre.annualSalaryTiers2026.entry, destCountry, S.year) * payShape(destCountry, trackId, track.payMult, rungPre.mult);
+  /* UK April 2024 / July 2025 Skilled Worker salary threshold. */
   if (destCountry === 'gbr' && S.year >= 2024) {
+    const destObjPre = getCountry(destCountry);
+    const expLvlPre = Math.min(2, Math.floor((S.career.yearsExperience || 0) / 3));
+    const rungPre = track.rungs[expLvlPre] || track.rungs[0];
+    const estAnnualDest = eraSalary(destObjPre.annualSalaryTiers2026.entry, destCountry, S.year) * payShape(destCountry, trackId, track.payMult, rungPre.mult);
     const discounted = S.player.age < 26 || ['medicine', 'pharma'].includes(trackId);
     const minGbp = eraSalary(discounted ? 30960 : (S.year >= 2025 ? 41700 : 38700), 'gbr', S.year);
     if (estAnnualDest < minGbp) {
-      return {
-        ok: false,
-        msg: `UK Home Office Skilled Worker rule (${S.year}) requires >= ${formatMoney(minGbp, 'gbr')}/yr${discounted ? ' (New Entrant/NHS scale)' : ''}, build more seniority first!`
-      };
+      return `UK Home Office Skilled Worker rule (${S.year}) requires >= ${formatMoney(minGbp, 'gbr')}/yr${discounted ? ' (New Entrant/NHS scale)' : ''}, build more seniority first!`;
     }
   }
+  return '';
+}
+
+export function applyDirectSkilledVisa(S, destCountry) {
+  const border = checkCanCrossBorder(S);
+  if (!border.ok) return { ok: false, msg: border.reason };
+  if (['sau', 'uae'].includes(destCountry)) {
+    return applyGulfWorkChannel(S, destCountry, 'direct_portal');
+  }
+  const lock = skilledVisaLock(S, destCountry);
+  if (lock) return { ok: false, msg: lock };
+  const feePlayer = Math.round(convertCurrency(1400, 'usa', S.country, S.year));
+  const relocationReserve = Math.round(convertCurrency(3500, 'usa', S.country, S.year));
+  const deg = S.education.degrees[0];
+  const trackId = deg === 'medicine' ? 'medicine' : deg === 'engineering' ? 'engineering' : deg === 'cs' ? 'software' : deg === 'business' ? 'finance' : 'pharma';
+  const track = CAREER_TRACKS[trackId];
 
   const successProb = Math.min(0.78, 0.18 + track.visaDemand * 0.35 + Math.min(0.2, S.career.yearsExperience * 0.03));
 
