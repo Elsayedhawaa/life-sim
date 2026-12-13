@@ -4315,8 +4315,8 @@ export function renderDeedBoxHtml(S) {
     const sp = pr.spec || null;
     const spLine = sp
       ? [sp.floors ? `${sp.floors} floor${Number(sp.floors) === 1 ? '' : 's'}` : '',
-         sp.bedrooms ? `${sp.bedrooms} bedrooms` : '',
-         sp.bathrooms ? `${sp.bathrooms} bathrooms` : '',
+         sp.bedrooms ? `${sp.bedrooms} bedroom${Number(sp.bedrooms)===1?'':'s'}` : '',
+         sp.bathrooms ? `${sp.bathrooms} bathroom${Number(sp.bathrooms)===1?'':'s'}` : '',
          SPEC_FINISH_LABELS[sp.finishId] || '',
          (CONTRACTORS.find(c => c.id === sp.contractorId) || {}).label || ''].filter(Boolean).join(' \u00b7 ')
       : '';
@@ -4544,7 +4544,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
         <h2>${icon('cube3d', 18)} ${esc(curProp.name)}, your home</h2>
         <span class="hud-pill">${curProp.areaM2 || 140} m²</span>
       </div>
-      ${curFlat ? `<p class="muted" style="font-size:0.85rem;line-height:1.55;margin:6px 0">Your flat: ${curFlat.areaM2} m² · ${curFlat.bedrooms} bedrooms · ${curFlat.bathrooms} bathrooms · ${curFlat.areaM2} m², ${curFlat.bedrooms} bed, ${curFlat.bathrooms} bath, condition ${Math.round(curFlat.conditionPct ?? 100)}%. A flat this size has fewer rooms than a house, so only its own rooms are listed below. The lift, entrance hall, man at the door, garden, roof and monthly building cost belong to the whole building, and the other flats stay yours to rent out or sell on the building card below. Living in your own flat costs no rent.</p>` : ''}
+      ${curFlat ? `<p class="muted" style="font-size:0.85rem;line-height:1.55;margin:6px 0">Your flat: ${curFlat.areaM2} m² · ${curFlat.bedrooms} bedroom${Number(curFlat.bedrooms)===1?'':'s'} · ${curFlat.bathrooms} bathroom${Number(curFlat.bathrooms)===1?'':'s'} · condition ${Math.round(curFlat.conditionPct ?? 100)}%. A flat this size has fewer rooms than a house, so only its own rooms are listed below. The lift, entrance hall, man at the door, garden, roof and monthly building cost belong to the whole building, and the other flats stay yours to rent out or sell on the building card below. Living in your own flat costs no rent.</p>` : ''}
       ${renderHome3dAndFloorplanHtml(stageModel, {
         viewMode: uiState.archViewMode || (uiState.vis3dCutaway ? 'cutaway' : 'elevation'),
         timeOfDay: uiState.solarTime || (uiState.vis3dNight ? 'night' : 'noon'),
@@ -5425,7 +5425,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
                 const co=cb?`<div class="muted" style="width:100%">${esc(cb)}</div><div class="ui-cluster"><button class="btn btn-sm" data-action="coowner-ask" data-id="${lnd.id}" data-ask="build">Ask co-owners to build</button><button class="btn btn-sm" data-action="coowner-buyout" data-id="${lnd.id}">Buy their shares</button></div>`:'';
                 return `<div class="muted" style="margin:4px 0">${nbLine}</div>${pend}${co}`;})()}
               ${lnd.buildProject ? `
-                <span class="hud-pill" style="background:#FEF7E6;color:#B67D1E">Building ${esc(lnd.buildProject.label)}: ${esc(lnd.buildProject.stages?.[lnd.buildProject.stageIndex]?.label||'Construction')} stage, ${lnd.buildProject.stages?.[lnd.buildProject.stageIndex]?.monthsLeft??lnd.buildProject.monthsLeft} months left in this stage (${lnd.buildProject.progressPct}% done)${lnd.buildProject.court?` · Court case running, ${lnd.buildProject.court.monthsLeft} months left`:''}${lnd.buildProject.failure?` · ${esc(BUILD_FAILURES[lnd.buildProject.failure.kind]?.label||lnd.buildProject.failure.kind)}`:''}</span>
+                <span class="hud-pill" style="background:#FEF7E6;color:#B67D1E">${esc(lnd.buildProject.label)}: ${esc(lnd.buildProject.stages?.[lnd.buildProject.stageIndex]?.label||'Construction')} stage, ${lnd.buildProject.stages?.[lnd.buildProject.stageIndex]?.monthsLeft??lnd.buildProject.monthsLeft} months left in this stage (${lnd.buildProject.progressPct}% done)${lnd.buildProject.court?` · Court case running, ${lnd.buildProject.court.monthsLeft} months left`:''}${lnd.buildProject.failure?` · ${esc(BUILD_FAILURES[lnd.buildProject.failure.kind]?.label||lnd.buildProject.failure.kind)}`:''}</span>
                 ${lnd.buildProject.failure?['replace','top_up','wait','court','accept_delay','penalty','extra_crews','redo','accept_defect'].filter(r=>({stopped:['replace','top_up','wait','court'],late:['accept_delay','penalty','extra_crews'],bad_structure:['redo','accept_defect']}[lnd.buildProject.failure.kind]||[]).includes(r)).map(r=>`<button class="btn btn-sm" data-action="build-route" data-lid="${lnd.id}" data-route="${r}">${esc(BUILD_ROUTES[r]||r)}</button>`).join(''):''}
                 <button class="btn btn-primary btn-sm" data-action="open-land-spec" data-lid="${lnd.id}">${lnd.buildProject.spec ? 'Change what you are building' : 'Choose what you are building'}</button>
               ` : `
