@@ -1089,9 +1089,24 @@ export function staffHome(S,homeId){
 }
 function staffPersonName(S,role,home){
  const pool=NAME_POOLS[home?.country||S.country]||NAME_POOLS.usa;
- const seed=[...`${S.seed||''}|${home?.id||'home'}|${role}|${S.year}`].reduce((a,c)=>a*31+c.charCodeAt(0),7);
  const firsts=[...(pool.female||[]),...(pool.male||[])];
- return `${firsts[Math.abs(seed)%firsts.length]} ${pool.family[Math.abs(seed>>3)%pool.family.length]}`;
+ const candidate=(r,salt=0)=>{
+  const seed=[...`${S.seed||''}|${home?.id||'home'}|${r}|${S.year}|${salt}`].reduce((a,c)=>Math.imul(a,31)+c.charCodeAt(0)|0,7);
+  return `${firsts[Math.abs(seed)%firsts.length]} ${pool.family[Math.abs(seed>>3)%pool.family.length]}`;
+ };
+ /* New hires only: existing staff keep stored names; a fresh quote
+    must not collide with anyone employed at this home or with the
+    person another role at this home would be offered. */
+ const taken=new Set((S.housing?.staff||[])
+  .filter(x=>(x.homeId||null)===(home?.id||null)&&staffRoleKey(x.roleKey)!==role)
+  .map(x=>x.personName).filter(Boolean));
+ /* Assign in fixed role order so every role's offered person is
+    distinct, whichever order they are hired in. */
+ for(const r of Object.keys(HOUSEHOLD_STAFF_ROLES)){
+  for(let salt=0;;salt++){const name=candidate(r,salt);if(taken.has(name))continue;
+   if(r===role)return name;taken.add(name);break;}
+ }
+ for(let salt=0;;salt++){const name=candidate(role,salt);if(!taken.has(name))return name;}
 }
 export function householdStaffQuote(S,roleKey,homeId){
  roleKey=staffRoleKey(roleKey);const spec=HOUSEHOLD_STAFF_ROLES[roleKey];
