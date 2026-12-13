@@ -43,7 +43,7 @@ import{businessIllustration}from '../ui/businessVisuals.js';
 
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, recordJournal, noteRepair, walletMove, ensureExtendedState } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import {
   businessValuation, normalizeBusiness, migrateBusinesses, syncBusinessMirror,
@@ -610,7 +610,7 @@ export function renderForSaleHtml(S) {
       <div class="section-head"><div class="biz-card-title">${businessIllustration({typeId:l.typeId,name:l.typeLabel})}<h4>${escHtml(l.name)}</h4></div><span class="muted">${escHtml(l.typeLabel)} · ${escHtml(l.city)}</span></div>
       <strong class="biz-ask">${formatMoney(l.ask,S.country)}<small>Asking price</small></strong><details data-panel="acquisition_${escHtml(l.id)}"><summary>Look at the business and buy it</summary>
       <div>Trading ${l.ageYears} year${l.ageYears === 1 ? '' : 's'} · repeat customers ${Math.round((Number(l.repeatRate ?? 0.5)) * 100)}% · seller: ${escHtml(l.sellerName)}</div>
-      <div>Seller says it makes <strong>${formatMoney(l.statedAnnualProfit, S.country)}/year</strong> · Value <strong>${formatMoney(l.valuation, S.country)}</strong> · Ask <strong>${formatMoney(l.ask, S.country)}</strong>, ${askNote}</div>
+      <div>Seller says it makes about <strong>${aboutMoney(l.statedAnnualProfit, S.country)}/year</strong> · Value about <strong>${aboutMoney(l.valuation, S.country)}</strong> · Ask <strong>${formatMoney(l.ask, S.country)}</strong>, ${askNote}</div>
       <div class="muted" style="font-size:12px;">Staff who come with it: ${staffNames || 'none'} · Place: ${escHtml(l.premises?.label || 'its own place')}${l.premises?.monthlyRentLocal ? ` (${formatMoney(l.premises.monthlyRentLocal, S.country)}/mo rent)` : ''}</div>
       ${diligenceBlock}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">

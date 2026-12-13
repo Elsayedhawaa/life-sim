@@ -35,7 +35,7 @@ const CATALOG_ALIAS = { roastery_chain: 'cafe' };
    the alias lives in one place and retail_shop reaches its catalogue. */
 export function catalogVentureId(typeId) { return CATALOG_ALIAS[typeId] || stockCatalogIdFor(typeId) || typeId; }
 const getVentureCatalog = id => { const v = catalogVentureId(id); return WIRED_CATALOG_VENTURE_IDS.includes(v) ? getCatalogData(v) : null; };
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, aboutMoney } from '../data/countries.js';
 import { BAD_BATCH } from '../data/shopMishaps.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
@@ -1065,7 +1065,7 @@ export function catalogCardHtml(S, biz, opts = {}) {
   /* v572 - AN EMPTY SHELF IS A FIGURE, NOT A SENTENCE: what the month sells and what that costs in takings. */
   const emptyShelf = emptyShelfMonth(S, biz);
   const emptyFigure = !readOnly && emptyShelf.empty
-    ? `<div class="biz-alert"><strong>0 units</strong> · about ${money(emptyShelf.worth)} of takings lost this month while the shelf is empty</div>`
+    ? `<div class="biz-alert"><strong>0 units</strong> · about ${esc(aboutMoney(emptyShelf.worth, S.country))} of takings lost this month while the shelf is empty</div>`
     : '';
   return `<section class="prod-card">${supplierLineHtml(biz)}<h4>Products &amp; services</h4>${emptyFigure}${chainLines}${decisionLines}${monthLines}<p class="muted">${readOnly ? 'What this business sells. The month is settled from what comes through the door, so these are shown and not set.' : 'Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.'}</p>${lines}${rows}${total}</section>`;}
 
@@ -1160,7 +1160,7 @@ function supportRoleLine(biz, pl, role, n) {
    so the fee would be about 2,034 against his 470. A driver on the payroll removes the fee and the wage takes its place. */
 export const COURIER = {
   share: 0.40,
-  basis: 'Estimate: a third-party courier keeps about 40% of what a delivery brings in. Delivery platforms in Egypt charge restaurants a commission in the high teens to low thirties per cent, and a per-drop courier costs more than a platform commission, so the fee sits at the top of that range. No single published rate exists for a per-drop courier.'
+  basis: 'Estimate: a courier keeps about 40% of what a delivery brings in. Egyptian delivery platforms charge restaurants high-teens to low-thirties per cent, and a per-drop courier costs more, so this sits at the top of that range. No single published per-drop rate exists.'
 };
 export function courierFeeFor(biz) {
   if (!biz) return 0;

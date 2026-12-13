@@ -147,7 +147,7 @@ export const PROPERTY_MARKET = {
        Land, construction and sale price therefore do not describe the same thing, so building refuses. A house has
        no common areas either, so the 0.82 net-to-gross allowance would not apply to it. Kept for the day the game
        builds houses rather than blocks. */
-    buildRefused: 'Building in the USA refuses: the land, construction and sale price do not describe the same product. The only matched US pair is a single-family home, while the construction cost is an urban mid-rise figure, and there is no US land price for an apartment block.',
+    buildRefused: 'No building in the USA: land, building and sale prices do not describe the same product.',
     country: {
       constructionCostPerSqm: 2882, constructionRange: { low: 2400, high: 3600 },
       countryUnitSizeSqm: 105.4,
