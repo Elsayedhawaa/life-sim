@@ -63,7 +63,7 @@ for (const [country, era, city] of [['ind', 2026, null], ['gbr', 2010, 'london']
   assert.equal(r.ok, false, country + ' ' + era + ' refuses without a land price');
   assert.ok(/no sourced prices|land/i.test(r.msg), country + ' ' + era + ' explains the missing price: ' + r.msg);
   assert.ok(String(era).length === 4 && r.msg.includes(String(era)), country + ' ' + era + ' names the year it cannot price');
-  if (country === 'ind') assert.ok(/valuation floor/i.test(r.msg), 'India says why it refuses, not just that it refuses');
+  if (country === 'ind') assert.ok(/(government value floor|valuation floor)/i.test(r.msg), 'India says why it refuses, not just that it refuses');
 }
 /* the reviewer's case: 1,000 sqm plot, five floors, Alexandria, 27 units at 0.82 */
 {
