@@ -73,6 +73,13 @@ export function familyCoversUniversity(S,annualTuition,country=S.country){
  if(hasFortune(S)&&S.player.age>=17&&fortuneEducationRoom(S)>=annualTuition)return true; /* the family fund also pays admitted study abroad or private */
  return country===S.homeCountry&&country===S.country&&familyEducationFunds(S)>=annualTuition;
 }
+/* The charge below, asked without charging: a screen locks a button the
+   parents cannot pay for instead of refusing after the tap. */
+export function familyCanCover(S,amount){
+ if(amount<=0)return true;
+ if(hasFortune(S)&&fortuneEducationRoom(S)>=amount)return true;
+ return familyEducationFunds(S)+.01>=amount;
+}
 export function chargeFamilyEducation(S,amount){
  if(amount<=0)return true;
  if(hasFortune(S)&&fortuneChargeEducation(S,amount))return true;
@@ -93,7 +100,7 @@ const u=S.education?.university;if(!u||u.fundingSource!=='scholarship_ended')ret
  const canLoan=!(S.money.loans||[]).some(l=>l.narrativeKind==='student')&&S.player.age>=18;
  const choices=[];
  if(canFamily)choices.push({label:`Ask your parents to pay the next year (${formatMoney(annual,S.country)})`,effect:(st)=>{const x=st.education.university;if(x&&chargeFamilyEducation(st,annual)){x.fundingSource='family';x.familyMonthsRemaining=12;x.familyPaidTotal=(x.familyPaidTotal||0)+annual;recordJournal(st,'Your parents agreed to pay another year of university fees.','money');}else if(x){x.fundingSource='self';recordJournal(st,'Your parents could not cover it after all. You pay university fees monthly yourself.','money');}}});
- if(canLoan)choices.push({label:`Student loan for the remaining ${yearsLeft} year(s): ${formatMoney(annual*yearsLeft,S.country)} at 6%, 60 payments after you finish`,effect:(st)=>{const x=st.education.university;if(!x)return;const q=narrativeLoanQuote(st,'student',annual*yearsLeft);if(!q)return;st.money.loans.push({...q,id:nextId(st,'narrloan'),label:'Student loan, 6% annual',country:st.country,narrativeKind:'student',missedMonths:0});x.fundingSource='loan';recordJournal(st,'You took a student loan to cover the rest of your degree. Payments start after you finish.','money');}});
+ if(canLoan)choices.push({label:`Student loan for the remaining ${yearsLeft} year${yearsLeft===1?'':'s'}: ${formatMoney(annual*yearsLeft,S.country)} at 6%, 60 payments after you finish`,effect:(st)=>{const x=st.education.university;if(!x)return;const q=narrativeLoanQuote(st,'student',annual*yearsLeft);if(!q)return;st.money.loans.push({...q,id:nextId(st,'narrloan'),label:'Student loan, 6% annual',country:st.country,narrativeKind:'student',missedMonths:0});x.fundingSource='loan';recordJournal(st,'You took a student loan to cover the rest of your degree. Payments start after you finish.','money');}});
  choices.push({label:`Pay university fees myself, ${formatMoney(Math.round(annual/12),S.country)} a month`,effect:(st)=>{const x=st.education.university;if(x)x.fundingSource='self';}});
 return({key:`scholarship_lost_${u.name}_${el}`,category:'school',title:'Your scholarship has ended',text:`Your results stayed under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing for two years running, so the award at ${u.name} ends. (Renewal on results is simplified, not any real scheme's policy.) University fees are ${formatMoney(annual,S.country)} a year. How will you pay for the rest of the degree?`,choices});
 }
@@ -202,11 +209,11 @@ export function enrollChildSchoolYear(S,childId,tier='standard'){
     mid-term is told the date to come back rather than refused without a reason. */
  if(!schoolPlaceOpensNow(S)){const n=nextIntake(S);return{ok:false,msg:'School places are arranged for the '+n.monthName+' intake, and the next one is '+n.monthsUntil+' months away. A child joins at the intake, not mid-term.'};}
  if(ch.schoolEnrollment?.until>q.from)return{ok:false,msg:'This school year is already paid; no extra charge.'};
- if(S.money.cash<q.cost)return{ok:false,msg:'Not enough cash for the prepaid school year.'};
+ if(S.money.cash<q.cost)return{ok:false,msg:'Not enough cash to pay the school year ahead.'};
  walletMove(S,-q.cost,'Prepaid '+tier+' school year for '+ch.firstName,'education');
  ch.schoolEnrollment={...q,paidLocal:q.cost,paymentCountry:S.country,status:'prepaid',label:tier==='international'?'International school':'Local school'};
  ch.schoolHistory??=[];ch.schoolHistory.push({...ch.schoolEnrollment});
  delete ch.schoolWaitingList;
  recordJournal(S,'Prepaid 12 months at '+ch.schoolEnrollment.label+' for '+ch.firstName+' from the '+q.intakeMonth+' '+q.intakeYear+' intake. No employer subsidy or automatic renewal.','family');
- return{ok:true,msg:'School year prepaid.'};
+ return{ok:true,msg:'School year paid ahead.'};
 }

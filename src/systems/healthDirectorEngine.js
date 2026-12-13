@@ -13,7 +13,7 @@ import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
 import { estateSettlement } from './estateShares.js';
 import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy, MONTH_NAMES, nextId } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { scalePropertyValue } from './propertyValue.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
 import { consultationFeeLocal, publicConsultationFeeLocal } from '../data/consultationFees.js';
@@ -40,6 +40,20 @@ import { adjustCreditScore } from './creditScoreScale.js';
    1. HEALTH, HOSPITALS, EXTREME-STAT CRISES & MORTALITY
    ========================================================================== */
 
+/* Batch18: one owner for the visit price, so the Medical button can print
+   it and lock when cash is short instead of refusing after the tap. The
+   formula is the v670 one below, moved unchanged. */
+export function hospitalVisitCost(S, sector = 'public') {
+  if (S.player.age < 18) return 0;
+  const cObj = getCountry(S.country);
+  const consultFee = consultationFeeLocal(S.country, S.year);
+  const publicFee = publicConsultationFeeLocal(S.country, S.year);
+  const baseFee = consultFee != null ? consultFee : eraLocalCost(cObj.healthcare.checkup2026, S.country, S.year);
+  return sector === 'public'
+    ? (publicFee != null ? Math.round(publicFee) : Math.round(baseFee * (1 - cObj.healthcare.publicCoveragePct)))
+    : (consultFee != null ? Math.round(baseFee) : Math.round(baseFee * 1.65));
+}
+
 export function visitHospitalCheckup(S, sector = 'public') {
   if(!['public','private'].includes(sector))return {ok:false,msg:'Care type unavailable.'};
   const period=S.year*12+S.month;
@@ -54,17 +68,8 @@ export function visitHospitalCheckup(S, sector = 'public') {
      against a real 10-15, and a 2026 one 2,970 against a real 500-1,000. The tests are their own line items in the
      panel, so the visit that decides whether you need them is now priced from the sourced consultation anchors in
      src/data/consultationFees.js. A country with no anchors keeps the old path exactly. */
-  const consultFee = consultationFeeLocal(S.country, S.year);
-  const publicFee = publicConsultationFeeLocal(S.country, S.year);
-  const baseFee = consultFee != null ? consultFee : eraLocalCost(cObj.healthcare.checkup2026, S.country, S.year);
-  /* v670 - A PUBLIC FEE IS NOT A PERCENTAGE OF A PRIVATE ONE. The state's ticket has its own sourced anchors (1 EGP
-     in 1997, 15 in 2024); applying the coverage percentage to a private fee produced 275 where a state hospital
-     charged 15. Where no public anchor exists the old coverage formula stays, untouched. */
-  const cost = isMinor
-    ? 0
-    : (sector === 'public'
-      ? (publicFee != null ? Math.round(publicFee) : Math.round(baseFee * (1 - cObj.healthcare.publicCoveragePct)))
-      : (consultFee != null ? Math.round(baseFee) : Math.round(baseFee * 1.65)));
+  /* v670 - A PUBLIC FEE IS NOT A PERCENTAGE OF A PRIVATE ONE (see hospitalVisitCost). */
+  const cost = hospitalVisitCost(S, sector);
 
   if (!isMinor && S.money.cash < cost) {
     return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${hosp.name}.` };
@@ -1209,7 +1214,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               label: 'Use the offer calmly to negotiate a counter-offer where you are',
               effect: (st) => {
                 if (st.career.job) st.career.job.monthlyGross = Math.round(curGross * 1.14);
-                recordJournal(st, `Leveraged a competing offer into an immediate 14% keeping people counter-offer.`, 'career');
+                recordJournal(st, `You used the rival offer to get a 14% pay rise where you are.`, 'career');
               }
             }
           ]
@@ -1438,7 +1443,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               effect: (st) => {
                 offPlanProp.finishing = 'super_lux';
                 const up = scalePropertyValue(st, offPlanProp, 1.09);
-                recordJournal(st, `Negotiated a free upgrade to the top finish on ${offPlanProp.name} in lieu of handover delay penalties. It is now worth ${formatMoney(up.after, st.country)}, up from ${formatMoney(up.before, st.country)} (+9%).`, 'money');
+                recordJournal(st, `Negotiated a free upgrade to the top finish on ${offPlanProp.name} in lieu of handover delay penalties. It is now worth about ${aboutMoney(up.after, st.country)}, up from about ${aboutMoney(up.before, st.country)} (+9%).`, 'money');
               }
             }
           ]
@@ -1571,8 +1576,8 @@ export function buildDiagnosisScene(S,snapshot){
  moneyEvent(st,-q.costs[care],{line:m=>'Completed '+care+' care for '+c.label+': '+m+'.',label:'Treatment: '+c.label+' at '+q.hospitals[care],category:'medical',journalCategory:'health'});c.lastTreatmentPeriod=st.year*12+st.month;
  if(c.chronic||care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}
  record(st);}}));
- choices.push({label:'Leave care unchanged for now',effect:st=>{if(answered(st))return;record(st);recordJournal(st,'Deferred what the doctor found-scene care. Current condition and treatment records remain.','health');}});
- return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical What the doctor found: '+picked.label,category:'health',title:'Medical What the doctor found: '+picked.label,diagnosisSnapshot:q,text:q.text||('Recorded '+picked.label+(entry.stage?' · stage '+entry.stage:'')+'. Review Health for ongoing treatment; no family or university cover is assumed.'),choices};
+ choices.push({label:'Leave it for now',effect:st=>{if(answered(st))return;record(st);recordJournal(st,'You left the '+picked.label.toLowerCase()+' untreated for now. It stays on your medical record.','health');}});
+ return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical What the doctor found: '+picked.label,category:'health',title:'What the doctor found: '+picked.label,diagnosisSnapshot:q,text:q.text||('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+entry.stage+')':'')+'. Pay for treatment now, or leave it and use the Medical tab later. Your family and your university do not pay for this.'),choices};
 }
 export function restoreDiagnosisScene(S,saved){
  if(saved?.diagnosisSnapshot)return buildDiagnosisScene(S,saved.diagnosisSnapshot);

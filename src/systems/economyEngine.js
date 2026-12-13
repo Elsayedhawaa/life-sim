@@ -259,11 +259,44 @@ export function scaleStoredTurkishLira(S, f) {
     prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining || 0, prop.country || S.country, S.country, S.year));
   }
   for (const p of Object.values(S.people || {})) {
-    if (!p || !p.career || (p.residenceCountry || S.country) !== 'tur') continue;
+    if (!p) continue;
+    /* A recorded home/car keeps the unit it was bought in; a Turkish one
+       changes unit with every other lira amount, wherever its owner lives.
+       Left out, a 2001 home price was inherited in 2029 as billions of new
+       lira (batch21 playtest). */
+    for (const a of [p.assets?.home, p.assets?.car])
+      if (a && (a.country || p.residenceCountry || S.country) === 'tur' && Number.isFinite(a.price)) a.price = r(a.price);
+    for (const b of p.ownedBusinesses || [])
+      if ((b.figuresCurrency || b.country || S.country) === 'tur') { b.debtLocal = r(b.debtLocal); b.retainedCash = r(b.retainedCash); }
+    if (!p.career || (p.residenceCountry || S.country) !== 'tur') continue;
     p.career.monthlyIncomeNative = r(p.career.monthlyIncomeNative);
     p.career.savingsLocal = r(p.career.savingsLocal);
+    /* Holdings income is lira too. Left in old lira it kept crediting the
+       parent's savings in old lira every year after 2005, and a middle-class
+       Turkish mother left a 37-billion-lira estate (batch21 playtest). */
+    if (Number.isFinite(p.career.holdingsIncomeLocal)) p.career.holdingsIncomeLocal = r(p.career.holdingsIncomeLocal);
+    if (Number.isFinite(p.estateDebtLocal)) p.estateDebtLocal = r(p.estateDebtLocal);
     if (Number.isFinite(p.career.previousIncomeLocal)) p.career.previousIncomeLocal = r(p.career.previousIncomeLocal);
   }
+  if (inTur) {
+    /* The family fortune, trust and education reserve are lira containers
+       like the wallet; unscaled, an ultra-rich Turkish life held
+       quadrillions by old age (batch21 playtest). */
+    const f = S.familyFortune;
+    if (f) for (const key of ['netWorthLocal', 'fundLocal', 'otherLocal', 'companyLocal', 'yearlyInflowLocal', 'baseInflowLocal', 'yearDividend', 'yearGifts', 'yearEducation', 'yearUpkeep', 'dividendsPaid'])
+      if (Number.isFinite(f[key])) f[key] = r(f[key]);
+    for (const t of [f?.trust, S.familyTrust]) if (t) {
+      if (Number.isFinite(t.fundedLocal)) t.fundedLocal = r(t.fundedLocal);
+      if (Number.isFinite(t.totalLocal)) t.totalLocal = r(t.totalLocal);
+      if (Number.isFinite(t.releasedTotal)) t.releasedTotal = r(t.releasedTotal);
+    }
+    for (const inv of S.investments || []) if (Number.isFinite(inv.valueLocal)) inv.valueLocal = r(inv.valueLocal);
+    for (const cc of S.creditCards || []) { cc.limit = r(cc.limit); cc.balance = r(cc.balance); }
+    for (const b of S.career?.businesses || [])
+      if ((b.figuresCurrency || b.country || S.country) === 'tur') { b.debtLocal = r(b.debtLocal); b.retainedCash = r(b.retainedCash); }
+  }
+  const reserve = S.education?.familyReserve;
+  if (reserve && (reserve.country || S.country) === 'tur' && Number.isFinite(reserve.local)) reserve.local = r(reserve.local);
 }
 
 /* Load-time migration: saves written before this model stored pre-2005
@@ -656,7 +689,7 @@ export function tickAssetsAnnually(S) {
       const pct = x => `${x >= 0 ? '+' : '-'}${Math.abs(x * 100).toFixed(1)}%`;
       const reasons = [`${getCountry(pCountry).name} house prices ${hInf >= 0 ? 'rose' : 'fell'} ${Math.abs(hInf * 100).toFixed(1)}% in ${S.year}`];
       if (Math.abs(fxMove) >= 0.0005) reasons.push(`the exchange rate moved ${pct(fxMove)}`);
-      recordJournal(S, `${prop.name} is now worth ${formatMoney(newValue, S.country)}, ${newValue > oldValue ? 'up' : 'down'} from ${formatMoney(oldValue, S.country)} (${pct(newValue / oldValue - 1)}): ${reasons.join(', ')}.`, 'money');
+      recordJournal(S, `${prop.name} is now worth about ${aboutMoney(newValue, S.country)}, ${newValue > oldValue ? 'up' : 'down'} from about ${aboutMoney(oldValue, S.country)} (${pct(newValue / oldValue - 1)}): ${reasons.join(', ')}.`, 'money');
     }
   }
 
@@ -858,11 +891,25 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     d += nafisTopUp;
   }
 
-  /* Household staff wages */
+  /* Household staff wages. Staff belong to a named home: when that
+     home is sold or pulled down, the job ends and the wage stops. */
+  if (S.housing.staff.length > 0) {
+    const homeIds = new Set((S.housing.properties || []).flatMap(pr => [pr.id, ...(pr.units || []).map(u => u.id)]));
+    S.housing.staff = S.housing.staff.filter(st => !st.homeId || homeIds.has(st.homeId));
+  }
   if (S.housing.staff.length > 0) {
     const staffBill = S.housing.staff.reduce((sum, st) => sum + (st.monthlyCostLocal || 0), 0);
     summary.housing += staffBill;
     d -= staffBill;
+    for (const st of S.housing.staff) {
+      const home=(S.housing.properties||[]).find(pr=>pr.id===st.homeId)||(S.housing.properties||[]).flatMap(pr=>pr.units||[]).find(u=>u.id===st.homeId);
+      const here=!st.homeId||st.homeId===S.housing.currentHomeId||st.homeId===S.housing.currentHomeUnitId;
+      if(st.roleKey==='cleaner'||st.roleKey==='maid'){if(home)home.conditionPct=Math.min(100,(home.conditionPct??100)+0.4);if(here)S.player.vitals.stress=clamp(S.player.vitals.stress-1);}
+      if(st.roleKey==='cook'||st.roleKey==='chef'){if(here){S.player.vitals.health=clamp(S.player.vitals.health+0.4);S.player.vitals.happiness=clamp(S.player.vitals.happiness+0.6);S.player.vitals.stress=clamp(S.player.vitals.stress-1);}}
+      if(st.roleKey==='gardener'){if(home)home.conditionPct=Math.min(100,(home.conditionPct??100)+0.2);if(here)S.player.vitals.happiness=clamp(S.player.vitals.happiness+0.4);}
+      if(st.roleKey==='assistant'||st.roleKey==='personal_assistant'){if(here)S.player.vitals.stress=clamp(S.player.vitals.stress-2);}
+      if((st.roleKey==='guard'||st.roleKey==='security')&&here)S.player.vitals.stress=clamp(S.player.vitals.stress-0.5);
+    }
   }
 
   /* Solar rooftop savings — v2.9: resolve through resolveCurrentHome so a
@@ -944,7 +991,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Private clinic income', amount: clinicIncome });
     d += clinicIncome;
   }
-  if (S.syndicate?.registered && S.career.retired) {
+  if (S.country === 'egy' && S.syndicate?.registered && S.career.retired) {
     const synPen = eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult * 0.45, S.country, S.year);
     summary.income += synPen;
     if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Syndicate pension', amount: synPen });
@@ -1635,7 +1682,7 @@ function settleHouseholdMonthRows(S) {
     if (S.career.retired) {
       S.career.unemployment = null;
     } else if (!S.career.employed) {
-      netDelta += addIncome(ub.monthlyBenefit, `Having no job benefit (${ub.monthsLeft} month(s) left)`);
+      netDelta += addIncome(ub.monthlyBenefit, `Having no job benefit (${ub.monthsLeft} month${ub.monthsLeft === 1 ? '' : 's'} left)`);
       ub.monthsLeft -= 1;
       if (ub.monthsLeft <= 0) {
         recordJournalCapped(S, 'benefit_ended', [`Your having no job benefit has ended. There are no further monthly payments.`, `The benefit payments stopped. This spell of having no job is no longer covered.`, `Your last benefit payment came in. After this, nothing.`], 'money', 3);

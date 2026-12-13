@@ -170,7 +170,11 @@ export function marriageSteadyStanding(S) {
 export function marriageMilitaryStanding(S) {
   const mil = S.legal.military || {};
   const relevant = S.country === 'egy' && !!mil.applicable;
-  const status = studentDefermentLapsed(S) ? (mil.exemptionReason ? 'exempt' : 'liable') : mil.status;
+  /* Batch18: "deferred as a minor" cannot be true of a man past 18; on load he
+     reads liable, like the lapsed student deferment. At 18 itself the family
+     still asks for it settled first (w372). Stored state untouched. */
+  const minorLapsed = mil.status === 'deferred_minor' && (S.player?.age || 0) > 18;
+  const status = (studentDefermentLapsed(S) || minorLapsed) ? (mil.exemptionReason ? 'exempt' : 'liable') : mil.status;
   return {
     relevant,
     ok: !['deferred_minor', 'active_duty'].includes(status),
@@ -196,25 +200,25 @@ export function marriageReadinessChecks(S, prof) {
   const steadyFrom = {
     job: `Your post as ${S.career.job?.title || 'an employee'}`,
     business: 'Your own business',
-    deed: 'A home deed in your name',
-    cash: 'Savings above the bar'
+    deed: 'A home in your name',
+    cash: 'Enough cash saved'
   }[steady.from];
   checks.push({
     id: 'steady',
-    label: 'Steady work, a business, or a home deed',
+    label: 'Steady work, a business, or a home in your name',
     ok: steady.ok,
     detail: steady.ok
       ? steadyFrom
-      : `None yet, the family falls back on cash, and the bar is ${formatMoney(steady.bar, S.country)}`
+      : `None yet. The family then looks at your cash, and the bar is ${formatMoney(steady.bar, S.country)} in cash`
   });
 
   const military = marriageMilitaryStanding(S);
   if (military.relevant) {
     const label = {
-      deferred_minor: 'Deferred as a minor',
-      deferred_student: 'Deferred as a student',
+      deferred_minor: 'Put off while you are under 18',
+      deferred_student: 'Put off while you study',
       liable: 'Liable for service, not yet called up',
-      active_duty: `Serving now, ${military.monthsRemaining} month(s) left`,
+      active_duty: `Serving now, ${military.monthsRemaining} month${military.monthsRemaining === 1 ? '' : 's'} left`,
       completed: 'Service completed',
       exempt: 'Exempt'
     }[military.status] || military.status;
@@ -231,7 +235,7 @@ export function marriageReadinessChecks(S, prof) {
     id: 'integrity',
     label: 'How the neighbourhood talks about you',
     ok: integrity.ok,
-    detail: `Integrity ${integrity.value} of 100`
+    detail: `Good name ${integrity.value} of 100`
   });
 
   return checks;
@@ -1157,7 +1161,7 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   if(options.assetMode==='buyout'&&S.money.cash+S.money.savings<divorceBuyoutRequired(S,targetId))return{ok:false,msg:'Not enough liquid cash for the asset buyout and settlement. Save more or choose sale.'};
   if(!options.confirmed){
     const children=divorceChildren(S,targetId);
-    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:'Simplified; not local family law. Without a prenup, post-wedding properties (including foreign homes), cars and liquid gains are split 50/50 after debts; Choose sale, or negotiate keeping home/car titles through a funded buyout. 50/50 is an agreement, not the law everywhere. Recorded premarital assets remain separate. Old marriages without an inventory treat existing property/cars as shared. Legal fees apply. Investment gains, new business your share and funded private-pension growth are split in kind. Company your share follows each mutually accepted agreement, baseline protection by default. Public pension rights are not divided; mixed funds and detailed tax/court orders remain unmodelled. Existing mahr obligations are settled separately. Child support lasts to the age limit in the table for that country (in the UK, past 16 only while the child is in qualifying education), while unpaid late payments remain owed, where the children live does not delete a parent or child. Infidelity is not a financial penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
+    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:'Simplified, not local family law. No prenup: homes bought after the wedding (even abroad), cars and cash gains split 50/50 after debts. Sell, or agree a paid buyout to keep a home or car. 50/50 is this agreement, not law everywhere. Things owned before the wedding stay separate; old marriages with no list count homes and cars as shared. Legal fees apply. Investment gains, your share of a new business and paid-in private pension growth split as they are. Your company share follows any agreement you both accepted, baseline protection if none. State pension is not split. Mahr still owed is settled on its own. Child support runs to the age limit for that country (UK: past 16 only in qualifying education); late payments stay owed. Cheating adds no money penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
     return {ok:true,msg:'Review the agreement and where the children live.'};
   }
 
