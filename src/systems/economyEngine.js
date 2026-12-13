@@ -863,6 +863,15 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     const staffBill = S.housing.staff.reduce((sum, st) => sum + (st.monthlyCostLocal || 0), 0);
     summary.housing += staffBill;
     d -= staffBill;
+    for (const st of S.housing.staff) {
+      const home=(S.housing.properties||[]).find(pr=>pr.id===st.homeId)||(S.housing.properties||[]).flatMap(pr=>pr.units||[]).find(u=>u.id===st.homeId);
+      const here=!st.homeId||st.homeId===S.housing.currentHomeId||st.homeId===S.housing.currentHomeUnitId;
+      if(st.roleKey==='cleaner'||st.roleKey==='maid'){if(home)home.conditionPct=Math.min(100,(home.conditionPct??100)+0.4);if(here)S.player.vitals.stress=clamp(S.player.vitals.stress-1);}
+      if(st.roleKey==='cook'||st.roleKey==='chef'){if(here){S.player.vitals.health=clamp(S.player.vitals.health+0.4);S.player.vitals.happiness=clamp(S.player.vitals.happiness+0.6);S.player.vitals.stress=clamp(S.player.vitals.stress-1);}}
+      if(st.roleKey==='gardener'){if(home)home.conditionPct=Math.min(100,(home.conditionPct??100)+0.2);if(here)S.player.vitals.happiness=clamp(S.player.vitals.happiness+0.4);}
+      if(st.roleKey==='assistant'||st.roleKey==='personal_assistant'){if(here)S.player.vitals.stress=clamp(S.player.vitals.stress-2);}
+      if((st.roleKey==='guard'||st.roleKey==='security')&&here)S.player.vitals.stress=clamp(S.player.vitals.stress-0.5);
+    }
   }
 
   /* Solar rooftop savings — v2.9: resolve through resolveCurrentHome so a

@@ -36,6 +36,7 @@ import { getCountry, countryNameInSentence, formatMoney, instalmentsWord, saving
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
 import { setPropertyValueLocal, addPropertyGrowthNative, propertyValueLocal, scalePropertyValue } from './propertyValue.js';
+import { NAME_POOLS } from '../data/names.js';
 import { ONLINE_BIKE } from '../data/supermarketOnline.js';
 import { findVentureRow, ventureRepriced } from './businessEngine.js';
 import { usedListings } from './usedCars.js';
@@ -97,7 +98,7 @@ import { tickCommute } from './commute.js';
 import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
-import { settleDepositOnSale, handDepositToNewOwner, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit } from './propertyLandlord.js';
+import { settleDepositOnSale, handDepositToNewOwner, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, makeSaleListing, tickSaleOffers, roundSaleMoney } from './propertyLandlord.js';
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
@@ -1081,43 +1082,58 @@ export function installPropertyUpgrade(S, propId, upgKey) {
   return { ok: true, msg: `Installed ${spec.label}!` };
 }
 
-export function householdStaffQuote(S,roleKey){
- roleKey=roleKey==='chauffeur'?'driver':roleKey;const cat=HOUSEHOLD_STAFF_CATALOG[roleKey==='driver'?'chauffeur':roleKey];if(!cat)return{ok:false,msg:'Unknown household role.'};
- const variant=cat.variants?.[0]; const base2026=variant?.cost?.[S.country]??convertCurrency(variant?.cost?.usa||280,'usa',S.country,2026);
- const monthlyLocal=eraLocalCost(Math.round(base2026),S.country,S.year);
- return{ok:true,roleKey,label:cat.variants?.[0]?.name||cat.label,catalogLabel:cat.label||cat.variants?.[0]?.name||roleKey,monthlyLocal};
+export const HOUSEHOLD_STAFF_ROLES={cleaner:{catalog:'maid',label:'Cleaner',does:'keeps the home clean and slows wear'},cook:{catalog:'chef',label:'Cook',does:'cooks at home, better food and less stress'},guard:{catalog:'security',label:'Guard',does:'watches the door, far fewer break-ins'},driver:{catalog:'chauffeur',label:'Driver',does:'drives you, no licence needed'},gardener:{catalog:'gardener',label:'Gardener',does:'keeps the garden alive and the home looking cared for'},assistant:{catalog:'personal_assistant',label:'Assistant',does:'books, bills and errands handled, less stress'}};
+const staffRoleKey=r=>({maid:'cleaner',chef:'cook',security:'guard',chauffeur:'driver',personal_assistant:'assistant'}[r]||r);
+export function staffHome(S,homeId){
+ const props=S.housing?.properties||[];
+ if(homeId){for(const pr of props){if(pr.id===homeId)return pr;const u=(pr.units||[]).find(x=>x.id===homeId);if(u)return{...u,name:`${u.unitLabel||'Flat'}, ${pr.name}`,country:u.country||pr.country,_unit:u,_building:pr};}return null;}
+ return props.find(pr=>pr.id===S.housing?.currentHomeId)||props[0]||null;
 }
-export function hireHouseholdStaff(S,roles){
- ensureExtendedState(S);const unique=[...new Set(roles.map(role=>role==='chauffeur'?'driver':role))];if(!unique.length)return{ok:false};
- /* Childcare needs a young child in the home to care for. */
- const fresh=unique.filter(role=>!S.housing.staff.some(x=>x.roleKey===role));
+function staffPersonName(S,role,home){
+ const pool=NAME_POOLS[home?.country||S.country]||NAME_POOLS.usa;
+ const seed=[...`${S.seed||''}|${home?.id||'home'}|${role}|${S.year}`].reduce((a,c)=>a*31+c.charCodeAt(0),7);
+ const firsts=[...(pool.female||[]),...(pool.male||[])];
+ return `${firsts[Math.abs(seed)%firsts.length]} ${pool.family[Math.abs(seed>>3)%pool.family.length]}`;
+}
+export function householdStaffQuote(S,roleKey,homeId){
+ roleKey=staffRoleKey(roleKey);const spec=HOUSEHOLD_STAFF_ROLES[roleKey];
+ const legacy=!spec&&HOUSEHOLD_STAFF_CATALOG[roleKey];
+ if(!spec&&!legacy)return{ok:false,msg:'Unknown household role.'};
+ const home=staffHome(S,homeId),country=home?.country||S.country;
+ const cat=HOUSEHOLD_STAFF_CATALOG[spec?spec.catalog:roleKey],variant=cat.variants?.[0];
+ const base2026=variant?.cost?.[country]??convertCurrency(variant?.cost?.usa||280,'usa',country,2026);
+ const area=Number(home?.areaM2)||100,garden=Number(home?.gardenM2)||0;
+ const sizeFactor=roleKey==='gardener'?Math.min(2.2,Math.max(.7,Math.sqrt((garden||area*.3)/60))):Math.min(2.2,Math.max(.7,Math.sqrt(area/100)));
+ const monthlyNative=eraLocalCost(Math.round(base2026*sizeFactor),country,S.year);
+ const monthlyLocal=Math.round(convertCurrency(monthlyNative,country,S.country,S.year));
+ return{ok:true,roleKey,label:spec?spec.label:(variant?.name||cat.label),catalogLabel:spec?spec.label:cat.label,does:spec?.does||'',homeId:home?.id||null,homeName:home?.name||'your home',personName:staffPersonName(S,roleKey,home),monthlyLocal,monthlyNative,country,sizeFactor};
+}
+export function hireHouseholdStaff(S,roles,homeId){
+ ensureExtendedState(S);const unique=[...new Set(roles.map(staffRoleKey))];if(!unique.length)return{ok:false};
+ const home=staffHome(S,homeId);
+ const fresh=unique.filter(role=>!S.housing.staff.some(x=>staffRoleKey(x.roleKey)===role&&(x.homeId||null)===(home?.id||null)));
  if(fresh.includes('nanny')&&!(S.relations.childIds||[]).some(id=>S.people[id]?.alive&&S.people[id].age<12))return{ok:false,msg:'Childcare needs a child under 12 in your home. You have none.'};
- const quotes=unique.filter(role=>!S.housing.staff.some(x=>x.roleKey===role)).map(role=>householdStaffQuote(S,role));
+ const quotes=fresh.map(role=>householdStaffQuote(S,role,home?.id));
  if(quotes.some(q=>!q.ok))return{ok:false,msg:'Unknown household role.'};
  const total=quotes.reduce((sum,q)=>sum+q.monthlyLocal,0);
  if(S.money.cash<total)return{ok:false,msg:'Not enough cash to cover one month of the added wages.'};
- for(const q of quotes)S.housing.staff.push({id:nextId(S,'stf'),roleKey:q.roleKey,name:q.label,monthlyCostLocal:q.monthlyLocal});
+ for(const q of quotes)S.housing.staff.push({id:nextId(S,'stf'),roleKey:q.roleKey,name:q.label,personName:q.personName,homeId:q.homeId,homeName:q.homeName,monthlyCostLocal:q.monthlyLocal,hiredYear:S.year,hiredMonth:S.month});
  if(quotes.length){
-   S.player.vitals.stress=clamp(S.player.vitals.stress-6);
-   /* P4 item 8 - THE HIRE LINE NAMES THE ROLE, THE WAGE, AND A PLACE THAT EXISTS. It said "Hired household help" with no role and no
-      money, and pointed at "Real Estate > Staff", which is not a label anywhere in the game: the section is the Household Staff card
-      inside the Real Estate tab, and a role is ended with its own button there, the one that reads the role's name and its monthly
-      wage. The labels below are the ones the buttons print. */
-   const hired=quotes.map(q=>`${q.catalogLabel||q.label} at ${formatMoney(q.monthlyLocal,S.country)} a month`);
-   const list=hired.length===1?hired[0]:hired.slice(0,-1).join(', ')+' and '+hired[hired.length-1];
-   recordJournal(S,`You hired ${list}. ${hired.length===1?'The wage joins':'The wages join'} the monthly household bill; ${hired.length===1?'the role\u2019s own button':'each role\u2019s own button'} under Household Staff, in the Real Estate tab, ends ${hired.length===1?'it':'them'}.`,'life');
+   const hired=quotes.map(q=>`${q.personName} as ${q.label} at ${q.homeName} for ${formatMoney(q.monthlyLocal,S.country)} a month`);
+   recordJournal(S,`You hired ${hired.join(' and ')}. The wage joins the monthly household bill; the role's own button under Household Staff, in the Real Estate tab, and on that home's card ends it.`,'life');
  }
- return{ok:true,totalMonthlyAdded:total,msg:quotes.length?'Household roles hired; monthly wages start at next settlement.':'Already hired.'};
+ return{ok:true,totalMonthlyAdded:total,msg:quotes.length?quotes.map(q=>`${q.personName} now works as ${q.label} at ${q.homeName}.`).join(' '):'Already hired for that home.'};
 }
-export function toggleHouseholdStaff(S,roleKey){
- ensureExtendedState(S);roleKey=roleKey==='chauffeur'?'driver':roleKey;if(!householdStaffQuote(S,roleKey).ok)return{ok:false,msg:'Unknown household role.'};
- const idx=S.housing.staff.findIndex(x=>x.roleKey===roleKey);
+export function toggleHouseholdStaff(S,roleKey,homeId){
+ ensureExtendedState(S);roleKey=staffRoleKey(roleKey);const home=staffHome(S,homeId);
+ if(!householdStaffQuote(S,roleKey,home?.id).ok)return{ok:false,msg:'Unknown household role.'};
+ const idx=S.housing.staff.findIndex(x=>staffRoleKey(x.roleKey)===roleKey&&(x.homeId||null)===(home?.id||null));
  if(idx>=0){const[removed]=S.housing.staff.splice(idx,1);
-  /* the same fault on the way out: the role and the wage that stops are named, so the player can tie the bill to the decision. */
-  recordJournal(S,`You ended the ${removed.name} role, and its ${formatMoney(Number(removed.monthlyCostLocal)||0,S.country)} a month wage stops from next month.`,'money');
+  recordJournal(S,`You ended the ${removed.name} role${removed.personName?' ('+removed.personName+')':''} at ${removed.homeName||home?.name||'your home'}, and its ${formatMoney(Number(removed.monthlyCostLocal)||0,S.country)} a month wage stops from next month.`,'money');
   return{ok:true,msg:'Household role dismissed.'};}
- return hireHouseholdStaff(S,[roleKey]);
+ return hireHouseholdStaff(S,[roleKey],home?.id);
 }
+export function householdStaffForHome(S,homeId){return (S.housing?.staff||[]).filter(x=>(x.homeId||null)===(homeId||null));}
 
 /* Buy Land Plot & Custom-Build Your Own Villa / Apartment Block Month-by-Month! */
 export function purchaseLandPlot(S, landId) {
@@ -3574,7 +3590,7 @@ export function renovateProperty(S, propId) {
   return { ok: true, msg: `Restored ${prop.name} to 100% for ${formatMoney(repairCost, S.country)}. It is now worth ${formatMoney(reno.after, S.country)}, up from ${formatMoney(reno.before, S.country)} (+5.5%).` };
 }
 
-export function sellOwnedProperty(S, propId, {complete=false}={}) {
+export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
   /* v519b - THE PRICE THE CARD PRINTED IS THE PRICE THE BUYER PAYS. The card prints homeSaleQuote(S, prop) from the home as the
      save holds it. ensureExtendedState below is a load repair: it re-derives every home's valueInPlayerMoney from its stored
      nativeValue, so a home whose stored value and nativeValue disagree is revalued the moment this action runs. Quoting after
@@ -3583,7 +3599,7 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
      quote is taken from the home as the screen shows it, before the repair; the listing stores that figure and the completion
      reads the stored figure, so the cash that lands is the figure printed at listing. */
   const stored = ((S && S.housing && S.housing.properties) || []).find(p => p && p.id === propId) || null;
-  const printedQuote = stored ? homeSaleQuote(S, stored) : null;
+  const printedQuote = stored ? homeSaleQuote(S, stored, { withTenant: !!stored.landlord?.tenant && !stored.units?.length }) : null; /* same tenant discount the sale card's range uses, so listing range and offers share one market */
   ensureExtendedState(S);
   const idx = S.housing.properties.findIndex(p => p.id === propId);
   if (idx < 0) return { ok: false, msg: 'Property not found.' };
@@ -3604,13 +3620,13 @@ export function sellOwnedProperty(S, propId, {complete=false}={}) {
     /* A shop being sold with the building is not also taking a tenant. */
     const cancelledOffers=(prop.units||[]).filter(u=>u.landlord?.shopOffer).map(u=>({label:u.unitLabel,name:u.landlord.shopOffer.fullName,trade:String(u.landlord.shopOffer.tradeLabel||'business').toLowerCase()}));
     for(const u of (prop.units||[])) if(u.landlord?.shopOffer) u.landlord.shopOffer=null;
-    prop.salePending={listedAt:S.year*12+S.month,dueAt:S.year*12+S.month+3,grossSale};
+    prop.salePending=makeSaleListing(S,prop,asking,grossSale);
     const tenants=(prop.units||[]).filter(u=>u.landlord?.tenant);
     const tenantNote=tenants.length
       ? ` ${tenants.length} tenant${tenants.length===1?'':'s'} stay${tenants.length===1?'s':''}: the new owner takes over ${tenants.length===1?'the contract and deposit':'their contracts and deposits'}, so rented flats and shops are priced about 10% less.`
       : '';
     const offerNote=cancelledOffers.length?` ${cancelledOffers.map(o=>`${o.name} wanted to rent ${o.label} and open a ${o.trade}`).join('; ')}; ${cancelledOffers.length===1?'that offer is':'those offers are'} ended, nothing was signed.`:'';
-    return{ok:true,msg:`Listed for sale at ${formatMoney(grossSale,S.country)}. It should close in about 3 months. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
+    const est=saleEstimate(S,prop,grossSale);return{ok:true,msg:`Listed for sale, asking about ${formatMoney(prop.salePending.asking,S.country)}. Homes like it sell for ${saleRangeWords(S,est)} (${est.factors.join(', ')}). After the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow),S.country)} to ${formatMoney(roundSaleMoney(est.netHigh),S.country)}. Buyers offer over the coming months; asking above the market slows them. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
   }
 
   const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop);
@@ -3809,7 +3825,7 @@ export function togglePropertyTenantMode(S, propId) {
   ensureExtendedState(S); migrateBuildingUnits(S);
   const prop = S.housing.properties.find(p => p.id === propId);
   if (!prop) return { ok: false, msg: 'Property not found.' };
-  if (prop.units?.length) return { ok: false, msg: 'That is a building of flats. Holiday-let each flat on its own row.' };
+  if (prop.units?.length) return { ok: false, msg: 'That is a building of flats. Rent each flat to holiday guests on its own row.' };
   if(prop.ruralCabin)return{ok:false,msg:'Personal-use cabin.'};
   if(prop.landlord?.tenant||prop.landlord?.deposit?.held||prop.landlord?.depositSettlement?.status==='pending')return{ok:false,msg:'End the existing rental contract and settle its deposit before changing lease type.'};
   prop.tenantMode = prop.tenantMode === 'short_term' ? 'long_term' : 'short_term';
@@ -3817,7 +3833,7 @@ export function togglePropertyTenantMode(S, propId) {
   writeStoredRent(S, prop); /* v676aw - one writer for the stored rent (the short-let premium is inside it) */
   return {
     ok: true,
-    msg: `${prop.name}: ${prop.tenantMode === 'short_term' ? 'Short-Term Holiday / Executive Let (+36% Yield)' : 'Long-Term Family Lease (Low Wear)'}`
+    msg: `${prop.name}: ${prop.tenantMode === 'short_term' ? 'Rent to holiday guests. Short stays, like Airbnb: more money when booked, but empty months, cleaning and wear.' : 'Long-term rent (less wear)'}`
   };
 }
 
@@ -4055,6 +4071,7 @@ export function tickMegaSystemsMonthly(S) {
   tickCommute(S);
   tickCarBreakdowns(S);
   migrateBuildingUnits(S);
+  tickSaleOffers(S);
   for(const prop of [...(S.housing.properties||[])])for(const u of [...(prop.units||[])])if(u.salePending&&S.year*12+S.month>=u.salePending.dueAt){const res=completeUnitSale(S,u.id);if(!res.ok){u.salePending.dueAt++;recordJournal(S,`Sale of ${u.unitLabel} delayed: ${res.msg}`,'housing');}}
   for(const prop of [...(S.housing.properties||[])])if(prop.salePending&&S.year*12+S.month>=prop.salePending.dueAt){const res=sellOwnedProperty(S,prop.id,{complete:true});if(!res.ok){prop.salePending.dueAt++;recordJournal(S,`Sale of ${prop.name} delayed: ${res.msg}`,'housing');}}
 
@@ -4188,7 +4205,9 @@ export function tickMegaSystemsMonthly(S) {
           upgrades: [],
           country: land.country,
           city: land.city,
-          rooms: sp ? sp.bedrooms + 2 : (bp.shape === 'apartment' ? 8 : 5), spec: sp, bedrooms: sp ? sp.bedrooms : undefined, bathrooms: sp ? sp.bathrooms : undefined, floors: sp ? sp.floors : undefined,
+          /* A villa/chalet keeps the spec's bedrooms and bathrooms exactly;
+             rooms counts both, plus living room and kitchen. */
+          rooms: sp && sp.bedrooms ? sp.bedrooms + (sp.bathrooms || 0) + 2 : (bp.shape === 'apartment' ? 8 : 5), spec: sp, bedrooms: sp ? sp.bedrooms : undefined, bathrooms: sp ? sp.bathrooms : undefined, floors: sp ? sp.floors : undefined,
           areaM2: bp.builtArea,
           indoorM2:bp.builtArea,
           plotM2:land.areaM2,

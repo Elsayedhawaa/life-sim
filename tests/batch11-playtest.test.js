@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { ensureBuildingUnits, migrateBuildingUnits, rentOutUnit, moveIntoUnit,
-  listUnitForSale, completeUnitSale, tenantShopTrade, homeSaleQuote, acceptShopOffer } from '../src/systems/propertyLandlord.js';
+  listUnitForSale, acceptSaleOffer, completeUnitSale, tenantShopTrade, homeSaleQuote, acceptShopOffer } from '../src/systems/propertyLandlord.js';
 import { askParentsHousehold, askPreview, familyTrustRecord,
   tickFamilyFortuneMonthly, tickMiddleTrust } from '../src/systems/familyFortune.js';
 import { advanceSingleTurn, fastForwardTurns } from '../src/core/gameLoop.js';
@@ -49,7 +49,7 @@ for (const [country, birth, year, city, val] of [
   const rs = rentOutUnit(S, shops[0].id);
   ok(rs.ok && !/koshk/i.test(rs.msg), `${country}: shop tenant chooses, no koshk abroad: ${rs.msg}`);
   ok(listUnitForSale(S, flats[1].id).ok, `${country}: list one flat`);
-  for (let i = 0; i < 5; i++) { S.activeScene = null; advanceSingleTurn(S); }
+  for (let i = 0; i < 24 && b.units.length > 7; i++) { S.activeScene = null; advanceSingleTurn(S); if (flats[1].salePending?.bestOffer && !flats[1].salePending.accepted) acceptSaleOffer(S, flats[1].id); }
   ok(b.units.length === 7, `${country}: flat sale closed in ticks, rest of building kept`);
   ok(moveIntoUnit(S, flats[2].id).ok, `${country}: move into one flat`);
   ok(!rentOutUnit(S, flats[2].id).ok && !listUnitForSale(S, flats[2].id).ok,

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState, wealthClassOf } from '../src/core/schema.js';
 import { ensureBuildingUnits, migrateBuildingUnits, rentOutUnit, acceptShopOffer, stopUnitLease,
-  moveIntoUnit, listUnitForSale } from '../src/systems/propertyLandlord.js';
+  moveIntoUnit, listUnitForSale, acceptSaleOffer } from '../src/systems/propertyLandlord.js';
 import { sellOwnedProperty } from '../src/systems/completeLifeSystems.js';
 import { askParentsHousehold, familyTrustRecord, tickFamilyFortuneMonthly } from '../src/systems/familyFortune.js';
 import { openAskHelpScene } from '../src/systems/soulEngine.js';
@@ -49,7 +49,7 @@ function cairo(spec) {
   const whole = sellOwnedProperty(S, b.id);
   ok(!whole.ok && /already listed/.test(whole.msg), 'whole building cannot also be listed (no double sale): ' + whole.msg);
   const cash0 = S.money.cash;
-  for (let i = 0; i < 4; i++) { S.activeScene = null; advanceSingleTurn(S); }
+  for (let i = 0; i < 24 && b.units.length > 6; i++) { S.activeScene = null; advanceSingleTurn(S); for (const u of [...b.units]) if (u.salePending?.bestOffer && !u.salePending.accepted) acceptSaleOffer(S, u.id); }
   ok(b.units.length === 6, `both unit sales closed in ticks, 6 units left (got ${b.units.length})`);
   ok(S.money.cash > cash0 + 200000, `sale money + rent landed (cash ${Math.round(S.money.cash)})`);
   ok(b.units.find(x => x.id === flats[0].id).landlord?.tenant, 'rented flat tenant survives other sales');

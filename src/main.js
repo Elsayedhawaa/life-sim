@@ -268,7 +268,7 @@ import {
   declineShopOffer,
   stopUnitLease,
   moveIntoUnit,
-  listUnitForSale,
+  listUnitForSale, acceptSaleOffer, counterSaleOffer, waitSaleOffer, setSaleAsking,
   convertTopFloorToPenthouse,
   askCoOwners,
   buyOutCoOwners
@@ -699,7 +699,28 @@ if (typeof document !== 'undefined') {
   };
   window.addEventListener('pagehide', flushNewLifeDraft);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNewLifeDraft(); });
+  const applyUnitFilter = (buildingId) => {
+    const q = (document.querySelector(`[data-unit-search="${buildingId}"]`)?.value || '').toLowerCase();
+    const f = document.querySelector(`[data-unit-filter="${buildingId}"]`)?.value || 'all';
+    document.querySelectorAll(`[data-unit-row="${buildingId}"]`).forEach(row => {
+      const okQ = !q || (row.dataset.search || '').includes(q);
+      const okF = f === 'all' || row.dataset.status === f || row.dataset.kind === f;
+      row.style.display = okQ && okF ? '' : 'none';
+    });
+  };
+  const applyOwnedFilter = () => {
+    const q = (document.querySelector('[data-owned-search]')?.value || '').toLowerCase();
+    const f = document.querySelector('[data-owned-filter]')?.value || 'all';
+    document.querySelectorAll('[data-owned-row]').forEach(row => {
+      const okQ = !q || (row.dataset.search || '').includes(q);
+      const okF = f === 'all' || row.dataset.status === f || row.dataset.kind === f;
+      row.style.display = okQ && okF ? '' : 'none';
+    });
+  };
+  document.addEventListener('change', (e) => { if (e.target?.dataset?.unitFilter) applyUnitFilter(e.target.dataset.unitFilter); if (e.target?.dataset && 'ownedFilter' in e.target.dataset) applyOwnedFilter(); });
   document.addEventListener('input', (e) => {
+    if (e.target?.dataset?.unitSearch) { applyUnitFilter(e.target.dataset.unitSearch); return; }
+    if (e.target?.dataset && 'ownedSearch' in e.target.dataset) { applyOwnedFilter(); return; }
     if (syncNewLifeDraft(e.target)) return;
     const el = e.target;
     /* the plot form: keep what was typed on the save and re-quote the price for it, without a re-render that would
@@ -1341,7 +1362,7 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'sell-prop') {
-      handleActionResult(sellOwnedProperty(S, btn.dataset.id));
+      handleActionResult(sellOwnedProperty(S, btn.dataset.id, {asking:Number(btn.dataset.asking)||undefined}));
       return;
     }
     if (action === 'demolish-prop') {
@@ -1358,7 +1379,11 @@ if (typeof document !== 'undefined') {
     if (action === 'unit-holiday') { handleActionResult(rentOutUnit(S, btn.dataset.id, 'short_term')); return; }
     if (action === 'unit-stop-lease') { handleActionResult(stopUnitLease(S, btn.dataset.id)); return; }
     if (action === 'unit-move-in') { handleActionResult(moveIntoUnit(S, btn.dataset.id)); return; }
-    if (action === 'unit-sell') { handleActionResult(listUnitForSale(S, btn.dataset.id)); return; }
+    if (action === 'unit-sell') { handleActionResult(listUnitForSale(S, btn.dataset.id, {asking:Number(btn.dataset.asking)||undefined})); return; }
+    if (action === 'sale-accept') { handleActionResult(acceptSaleOffer(S, btn.dataset.id)); return; }
+    if (action === 'sale-counter') { handleActionResult(counterSaleOffer(S, btn.dataset.id)); return; }
+    if (action === 'sale-wait') { handleActionResult(waitSaleOffer(S, btn.dataset.id)); return; }
+    if (action === 'sale-reprice') { handleActionResult(setSaleAsking(S, btn.dataset.id, Number(btn.dataset.asking)||0)); return; }
     if (action === 'penthouse-convert') { handleActionResult(convertTopFloorToPenthouse(S, btn.dataset.id, { settleTenants: true })); return; }
 
     if (action === 'toggle-tenant-mode') {
@@ -2365,7 +2390,7 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'toggle-staff') {
-      handleActionResult(toggleHouseholdStaff(S, btn.dataset.role));
+      handleActionResult(toggleHouseholdStaff(S, btn.dataset.role, btn.dataset.home||null));
       return;
     }
 

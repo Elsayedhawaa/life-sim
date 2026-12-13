@@ -26,7 +26,7 @@ const html = render();
 b = btns(html);
 assert.equal(S.housing.staff.length, 2, 'two on the books');
 assert.equal(b.filter(x => x.text.startsWith('✓')).length, 2, 'two rows tick, the same two the header counts');
-const driver = b.find(x => x.role === 'chauffeur');
+const driver = b.find(x => x.role === 'driver');
 assert.ok(driver.text.startsWith('✓'), 'the driver row ticks once the driver is hired');
 const total = S.housing.staff.reduce((t, x) => t + x.monthlyCostLocal, 0);
 assert.equal(head(html), `2 Active · ${num(total)} EGP/mo`, 'the header totals the active wages');

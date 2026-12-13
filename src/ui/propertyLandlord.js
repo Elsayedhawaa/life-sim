@@ -418,39 +418,51 @@ function graceUntilWords(S, t) {
   return `, at most until ${MONTH_NAMES[m - 1] || ''} ${y}`;
 }
 
-/* Batch13: tax and insurance on every home the player owns, lived in,
-   tenanted or empty. One row per home or unit, the monthly figures the
-   settlement will charge, and the cover choice with its price. */
-function renderChargesCardHtml(S) {
-  const homes = allLettableHomes(S).filter(p => p && !p.ruralCabin);
+/* Batch13/16: tax and insurance, grouped by property. Compact card
+   per home: tap to open the cover choices. Totals stay at the top. */
+export function renderChargesCardHtml(S) {
+  const groups = (S.housing?.properties || []).filter(Boolean).map(prop => ({
+    title: prop.name,
+    homes: (Array.isArray(prop.units) && prop.units.length ? prop.units : [prop]).filter(p => p && !p.ruralCabin)
+  })).filter(g => g.homes.length);
+  const homes = groups.flatMap(g => g.homes);
   if (!homes.length) return '';
-  const rows = homes.map(p => {
+  let taxTotal = 0, premiumTotal = 0, noCover = 0;
+  const homeCard = (p) => {
     const ins = normalizePropertyInsurance(S, p);
     const q = propertyChargesForMonth(S, p);
+    taxTotal += q.taxLocal; premiumTotal += q.premiumLocal;
+    if (ins.cover === 'none' || ins.lapsed) noCover += 1;
     const coverBtns = Object.keys(HOME_COVER).map(key => {
       const price = key === 'none' ? 0
         : propertyChargesForMonth(S, { ...p, insurance: { ...ins, cover: key } }).premiumLocal;
-      const label = key === 'none' ? 'No insurance' : `${HOME_COVER[key].label} (${formatMoney(price, S.country)}/mo)`;
+      const label = key === 'none' ? 'No insurance'
+        : `${HOME_COVER[key].label} · ${formatMoney(price, S.country)}/mo · pays ${Math.round(HOME_COVER[key].paysShare * 100)}%`;
       return `<button class="btn btn-sm${ins.cover === key ? ' btn-navy' : ''}" data-action="prop-insurance" data-id="${esc(p.id)}" data-cover="${key}"${ins.cover === key ? ' disabled' : ''}>${esc(label)}</button>`;
     }).join('');
-    const claims = (ins.claims || []).length
-      ? ` · Insurance has paid ${esc(formatMoney(ins.claims.reduce((n, c) => n + (Number(c.paidLocal) || 0), 0), S.country))} in claims`
-      : '';
+    const claimsPaid = (ins.claims || []).reduce((n, c) => n + (Number(c.paidLocal) || 0), 0);
+    const openDamage = (p.landlord?.damage || []).filter(d => d.status === 'open');
+    const note = ins.lapsed ? 'Cover lapsed. Last premium was not paid.'
+      : ins.cover === 'none' ? 'No cover. Damage here is your bill in full.'
+      : `Pays ${Math.round(HOME_COVER[ins.cover].paysShare * 100)}% of a proper repair. Tenant damage comes from the deposit.`;
     return `
-      <div style="border-top:1px solid var(--line-soft);padding-top:8px;margin-top:8px">
-        <strong>${esc(p.name)}</strong>
-        <span class="muted"> · Property tax <strong class="figs">${esc(formatMoney(q.taxLocal, S.country))}/mo</strong> (estimate) · Insurance: <strong>${esc(HOME_COVER[ins.cover].label)}</strong>${ins.cover !== 'none' ? ` <strong class="figs">${esc(formatMoney(q.premiumLocal, S.country))}/mo</strong>, pays ${Math.round(HOME_COVER[ins.cover].paysShare * 100)}% of a proper repair when something breaks` : ', damage there is your bill alone'}${ins.lapsed ? ' · <strong class="text-bad">cover lapsed, last premium not paid</strong>' : ''}${claims}</span>
-        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${coverBtns}</div>
-      </div>`;
-  }).join('');
+      <details data-insurance-home="${esc(p.id)}" style="border-top:1px solid var(--line-soft);padding:6px 0"${ins.lapsed ? ' open' : ''}>
+        <summary style="cursor:pointer"><strong>${esc(p.name)}</strong> <span class="muted">· ${esc(HOME_COVER[ins.cover].label)}${ins.cover !== 'none' ? ` ${esc(formatMoney(q.premiumLocal, S.country))}/mo` : ''} · Tax ${esc(formatMoney(q.taxLocal, S.country))}/mo${ins.lapsed ? ' · <strong class="text-bad">lapsed</strong>' : ''}</span></summary>
+        <div class="muted" style="margin:4px 0">${esc(note)}${claimsPaid > 0 ? ` Paid out so far: ${esc(formatMoney(claimsPaid, S.country))}.` : ''}${openDamage.length ? ` Open damage: ${openDamage.map(d => `${esc(d.label)} (${esc(formatMoney(d.costLocal, S.country))})`).join(', ')}.` : ''}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px">${coverBtns}</div>
+      </details>`;
+  };
+  const groupsHtml = groups.map(g => g.homes.length === 1 && g.homes[0].name === g.title
+    ? homeCard(g.homes[0])
+    : `<div style="margin-top:8px"><strong>${esc(g.title)}</strong> <span class="muted">· ${g.homes.length} units, cover chosen per unit</span>${g.homes.map(homeCard).join('')}</div>`).join('');
   return `
     <div class="card">
       <div class="section-head">
         <h3>Tax and insurance on homes you own</h3>
-        <span class="muted">Charged monthly · tax is an estimate</span>
+        <span class="muted">Monthly · tax is an estimate</span>
       </div>
-      <div class="muted">You pay these whether you live there, a tenant lives there, or the home stands empty. They stop when you sell.</div>
-      ${rows}
+      <div data-insurance-total style="position:sticky;top:0;z-index:2;background:var(--card,#fff);padding:6px 0;border-bottom:1px solid var(--line-soft)"><strong>Total ${esc(formatMoney(taxTotal + premiumTotal, S.country))}/mo</strong> <span class="muted">· Tax ${esc(formatMoney(taxTotal, S.country))}/mo · Insurance ${esc(formatMoney(premiumTotal, S.country))}/mo · ${homes.length} ${homes.length === 1 ? 'home' : 'homes'}${noCover ? ` · ${noCover} with no cover` : ''} · Tap a home to change cover. Stops when you sell.</span></div>
+      ${groupsHtml}
     </div>`;
 }
 

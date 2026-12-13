@@ -47,6 +47,7 @@ export function exposureFor(S, kind) {
   const w = kind === 'burglary' ? BURGLARY_W : MUGGING_W, e = exposureOf(S);
   let sum = 0, top = null, topv = -1;
   for (const [k, wt] of Object.entries(w)) { const v = e[k] * wt; sum += v; if (v > topv) { topv = v; top = k; } }
+  if(kind==='burglary'&&(S.housing?.staff||[]).some(x=>['guard','security'].includes(x.roleKey)&&(!x.homeId||x.homeId===S.housing.currentHomeId||x.homeId===S.housing.currentHomeUnitId)))sum*=0.45;
   return { score: sum, top };
 }
 export const EXPOSURE_MIN = { burglary: 0.2, mugging: 0.6 }; /* tuning, v391: burglary loosened and the family home counts, robbery tightened so the two are not 20-to-1 */
