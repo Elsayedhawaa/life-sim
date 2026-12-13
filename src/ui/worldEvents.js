@@ -72,14 +72,9 @@ export function renderWorldMarketPanelHtml(S) {
       `).join('')}</div>`;
 
   return `
-    <div class="card" data-world-market-panel="1">
-      <div class="section-head">
-        <h3>The World &amp; Your Money (${esc(cObj.name)}, ${S.year})</h3>
-        ${/* v223 - THE STATE PRINTS ONCE. The header pill read "Property market: Stable" directly above the
-             row that reads "Property market: Stable, nothing in the world is pushing house prices either
-             way": the same state twice. The row keeps the state and carries the sentence and the figures;
-             the pill goes. */ ''}
-      </div>
+    <details class="card tap-section" data-panel="fin-world" data-world-market-panel="1">
+      ${/* Batch25: a tap card. The state still prints once, inside. */''}
+      <summary><span>The World &amp; Your Money (${esc(cObj.name)}, ${S.year})</span><span class="hud-pill">Tap to open</span></summary>
       ${/* v380 - DESIGN CALL (mine, parent-approved): in a quiet world the summary sentence only repeats the badge, the headline and the rate row below, so it is dropped; with an active event it stays because it names the event. */''}${st.activeEvents.length ? `<p class="muted" style="margin-bottom:8px">${esc(worldSummaryLine(S, S.country))}</p>` : ''}
       <div class="item-row">
         <div class="item-row-main">
@@ -94,7 +89,7 @@ export function renderWorldMarketPanelHtml(S) {
         <strong style="font-size:0.9rem">World events you have lived through</strong>
         <div style="margin-top:6px">${historyHtml}</div>
       </div>
-    </div>
+    </details>
   `;
 }
 

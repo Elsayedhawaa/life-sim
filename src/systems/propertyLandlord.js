@@ -2779,6 +2779,17 @@ export function saleEstimate(S,prop,printedGross){
       S.year<1980?'older era, thinner buyer pool':'modern buyer pool']};
 }
 export function saleRangeWords(S,est){return `about ${formatMoney(est.low,S.country)} to ${formatMoney(est.high,S.country)}`;}
+/* What this sale is compared with, in its own words: a shop is not a
+   flat and an office building is not a home. */
+export function saleLikeWords(prop){
+  const kind=prop?.kind||prop?.shape;
+  if(kind==='shop')return 'Shops like it';
+  if(kind==='office')return 'Offices like it';
+  if(prop?.isUnit)return 'Flats like it';
+  const units=prop?.units||[];
+  if(units.length&&units.every(u=>u.kind==='shop'||u.kind==='office'))return 'Buildings like it';
+  return 'Homes like it';
+}
 export function makeSaleListing(S,prop,asking,printedGross){
   /* The market the card printed is the market the listing uses. Recomputing
      after a load repair revalued one home from 11,282,044 gross on the card
@@ -2799,7 +2810,7 @@ export function tickSaleOffers(S){
     let p=ratio<=0.95?0.85:ratio<=1?0.62:ratio<=1.05?0.42:ratio<=1.1?0.24:ratio<=1.2?0.1:0.04;
     p*=Math.min(1.25,Math.max(0.55,est.demand));
     if(L.monthsListed>4)p*=0.8; /* stale listing */
-    if(rand(S)>p){recordJournal(S,`No buyer offer for ${prop.name||prop.unitLabel} this month. Asking about ${formatMoney(L.asking,S.country)}; homes like it sell for ${saleRangeWords(S,est)}. ${ratio>1.05?'The asking price is above the market, so buyers are waiting.':'Buyers are looking, none has offered yet.'}`,'housing');continue;}
+    if(rand(S)>p){recordJournal(S,`No buyer offer for ${prop.name||prop.unitLabel} this month. Asking about ${formatMoney(L.asking,S.country)}; ${saleLikeWords(prop).toLowerCase()} sell for ${saleRangeWords(S,est)}. ${ratio>1.05?'The asking price is above the market, so buyers are waiting.':'Buyers are looking, none has offered yet.'}`,'housing');continue;}
     const strength=est.offerLowFactor+rand(S)*0.14+(ratio<0.97?0.03:0);
     let offer=roundSaleMoney(est.market*Math.min(est.offerHighFactor,strength));
     if(ratio<=1)offer=Math.min(offer,Math.max(est.low,roundSaleMoney(L.asking*1.02)));
@@ -2811,8 +2822,17 @@ export function tickSaleOffers(S){
   }
 }
 function findSaleTarget(S,id){return saleTargets(S).find(p=>p.id===id)||null;}
+/* Once a deal is agreed it is agreed: accepting again must not push the
+   closing month back, asking for more must not reopen it, and waiting
+   must not turn the agreed buyer down. */
+function acceptedSaleRefusal(S,prop,L){
+  if(!L?.accepted)return null;
+  const buyer=L.bestOffer?.buyer;
+  return{ok:false,msg:`${prop.name||prop.unitLabel} is already sold${buyer?` to ${buyer}`:''} for about ${aboutMoney(L.grossSale||L.bestOffer?.amount||0,S.country)}. It closes next month. Nothing was changed.`};
+}
 export function acceptSaleOffer(S,id){
   const prop=findSaleTarget(S,id); const L=prop?.salePending;
+  const agreed=prop&&acceptedSaleRefusal(S,prop,L); if(agreed)return agreed;
   if(!prop||!L?.bestOffer)return{ok:false,msg:'There is no buyer offer to accept yet. Wait for a buyer, or lower the asking price.'};
   L.accepted=true;L.grossSale=L.bestOffer.amount;L.dueAt=S.year*12+S.month+1;
   const fee=Math.round(L.grossSale*0.025);
@@ -2821,6 +2841,7 @@ export function acceptSaleOffer(S,id){
 }
 export function counterSaleOffer(S,id){
   const prop=findSaleTarget(S,id); const L=prop?.salePending;
+  const agreed=prop&&acceptedSaleRefusal(S,prop,L); if(agreed)return agreed;
   if(!prop||!L?.bestOffer)return{ok:false,msg:'There is no buyer offer to answer yet.'};
   const counter=roundSaleMoney((L.bestOffer.amount+L.asking)/2);
   const gap=(counter-L.bestOffer.amount)/Math.max(1,L.bestOffer.amount);
@@ -2838,6 +2859,7 @@ export function counterSaleOffer(S,id){
 }
 export function waitSaleOffer(S,id){
   const prop=findSaleTarget(S,id); const L=prop?.salePending;
+  const agreed=prop&&acceptedSaleRefusal(S,prop,L); if(agreed)return agreed;
   if(!prop||!L)return{ok:false,msg:'That home is not listed for sale.'};
   const had=L.bestOffer;L.bestOffer=null;
   const msg=had?`You turned down about ${formatMoney(had.amount,S.country)} and keep waiting. Asking stays about ${formatMoney(L.asking,S.country)}; a better buyer may come, or may not.`:`Still waiting for a buyer at about ${formatMoney(L.asking,S.country)}.`;
@@ -2848,7 +2870,7 @@ export function setSaleAsking(S,id,asking){
   if(!prop||!L||L.accepted)return{ok:false,msg:'That sale cannot be repriced now.'};
   L.asking=roundSaleMoney(asking);L.monthsListed=0;
   const est=saleEstimate(S,prop,L.printedGrossSale||L.marketAtListing);
-  const msg=`Asking price for ${prop.name||prop.unitLabel} is now about ${formatMoney(L.asking,S.country)}. Homes like it sell for ${saleRangeWords(S,est)}.`;
+  const msg=`Asking price for ${prop.name||prop.unitLabel} is now about ${formatMoney(L.asking,S.country)}. ${saleLikeWords(prop)} sell for ${saleRangeWords(S,est)}.`;
   recordJournal(S,msg,'housing');return{ok:true,msg};
 }
 
@@ -3994,7 +4016,7 @@ export function listUnitForSale(S, unitId, {asking}={}) {
       ? ' Holiday guests keep paying until the sale closes, then the holiday rent stops.'
       : '';
   const offerNote = cancelledOffer ? ` ${cancelledOffer.fullName} wanted to rent it and open a ${String(cancelledOffer.tradeLabel || 'business').toLowerCase()}; that offer is ended, nothing was signed.` : '';
-  const est = saleEstimate(S, unit, q.grossSale); const msg = `${unit.unitLabel} listed for sale, asking about ${formatMoney(unit.salePending.asking, S.country)}. Flats like it sell for ${saleRangeWords(S, est)}; after the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow), S.country)} to ${formatMoney(roundSaleMoney(est.netHigh), S.country)}. Buyers offer over the coming months; you accept, ask for more, or wait.${tenantNote}${offerNote} The rest of the building stays yours.`;
+  const est = saleEstimate(S, unit, q.grossSale); const msg = `${unit.unitLabel} listed for sale, asking about ${formatMoney(unit.salePending.asking, S.country)}. ${saleLikeWords(unit)} sell for ${saleRangeWords(S, est)}; after the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow), S.country)} to ${formatMoney(roundSaleMoney(est.netHigh), S.country)}. Buyers offer over the coming months; you accept, ask for more, or wait.${tenantNote}${offerNote} The rest of the building stays yours.`;
   recordJournal(S, msg, 'housing');
   return { ok: true, msg, unit, quote: q };
 }

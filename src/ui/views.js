@@ -1457,11 +1457,11 @@ function renderProgressPanelHtml(S) {
      this panel only reads it via getProgress(). */
   const prog = getProgress(S);
   const barPct = prog.total > 0 ? Math.round(100 * prog.earned.length / prog.total) : 0;
+  /* Batch25: progress is a tap card — the count and the next milestone
+     on the head, the earned list inside. */
   return `
-    <div class="card card-elevated">
-      <div class="section-head">
-        <h3>${icon('life', 17)} Your Progress</h3>
-      </div>
+    <details class="card tap-section" data-panel="life-progress">
+      <summary><span>${icon('life', 17)} Your Progress</span><span class="hud-pill">${prog.earned.length} of ${prog.total} milestones earned</span></summary>
       <div class="ui-note ui-mb-1"><strong>${prog.earned.length} of ${prog.total} milestones earned</strong></div>
       <div class="ui-progress"><div class="ui-progress-fill" style="width:${barPct}%"></div></div>
       ${prog.next ? `
@@ -1480,7 +1480,7 @@ function renderProgressPanelHtml(S) {
              goals card owns the pill and the reasons now; this panel
              keeps the milestone ladder only. */''}
 
-    </div>
+    </details>
   `;
 }
 
@@ -1544,12 +1544,11 @@ function renderGoalsCardHtml(S) {
      Its ending (achieved or failed, with the reason) is journalled once. */
   const amb = ambitionStatus(S);
   noteAmbitionOutcome(S, amb);
+  /* Batch25: goals are a tap card — done count and score on the head,
+     every goal card and the score reasons inside. */
   return `
-    <div class="card card-elevated">
-      <div class="section-head">
-        <h3>${icon('life', 17)} Life Goals (${doneCount}/${S.goals.length} done)</h3>
-        <span class="hud-pill mono">Legacy Score: ${score}/100</span>
-      </div>
+    <details class="card tap-section" data-panel="life-goals">
+      <summary><span>${icon('life', 17)} Life Goals (${doneCount}/${S.goals.length} done)</span><span class="hud-pill mono">Legacy Score: ${score}/100</span></summary>
       <div class="muted ui-note-sm ui-mb-2">Your goals, tracked live, and your Legacy Score as it stands today, not only at the end of your life.</div>
       ${S.goals.some(g => g.label === amb.label) ? '' : `<div style="margin-bottom:10px;padding:10px 12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413">
         <div class="ui-note"><strong>Your ambition: ${esc(amb.label)}</strong>, ${amb.state === 'achieved' ? 'Achieved' : amb.state === 'failed' ? 'Ended' : 'In progress'} (${amb.pct}%)</div>
@@ -1581,7 +1580,7 @@ function renderGoalsCardHtml(S) {
           <div style="font-size:0.82rem;padding:1px 0">${r.points > 0 ? `+${r.points}` : '0'}, ${esc(r.text)}${r.open && !(r.points > 0) ? ' (still open)' : ''}</div>
         `).join('')}
       </div>
-    </div>
+    </details>
   `;
 }
 
@@ -2197,6 +2196,7 @@ export function renderFamilyLedgerCardHtml(S) {
   const { f } = lv;
   const m = (n) => esc(formatMoney(Math.round(n), S.country));
   const row = (label, n) => `<tr><td>${label}</td><td class="figs">${m(n)}</td></tr>`;
+  const rowAbout = (label, n) => `<tr><td>${label}</td><td class="figs">about ${esc(aboutMoney(n, S.country))}</td></tr>`;
   const age = S.player.age;
   /* THE STAKE ON THIS CARD IS THE NET-WORTH LINE, not a second valuation: the same 'familyStake' figure the header sums, so the card and the net-worth list cannot drift apart. */
   const stakeLine = netWorthLines(S).find(l => l.id === 'familyStake');
@@ -2207,7 +2207,7 @@ export function renderFamilyLedgerCardHtml(S) {
     <div class="section-head"><h3>Parents' money</h3><span class="muted mono">${esc(WEALTH_CLASSES[wealthClassOf(S)]?.label || '')}</span></div>
     ${f.company?.sold ? `<div class="muted" style="font-size:0.88rem">The family company, ${esc(f.company.name)}, was sold${f.company.soldYear ? ' in ' + f.company.soldYear : ''}. No shares, dividends or company income remain.</div>` : f.company ? `<div class="muted" style="font-size:0.88rem">The family company: ${esc(f.company.name)}, ${esc(f.company.sector)}${f.company.sites.length > 1 ? `, ${f.company.sites.length} sites in ${[...new Set(f.company.sites.map(s => getCountry(s.country).name))].join(', ')}` : ''}.</div>` : ''}
     <table style="width:100%;margin:8px 0;font-size:0.9rem"><tbody>
-      ${row('Your net worth (as in the header)', computeNetWorthLocal(S))}${row('Family net worth (the company, the cash fund and the rest of the estate)', (Number(f.netWorthLocal) || 0) + Math.max(0, parentsHoldLocal(S) - (Number(f.fundLocal) || 0)))}${row('Your parents hold (the family cash fund, split between them)', parentsHoldLocal(S))}${f.company?.sold ? '' : row('Yearly inflow', f.yearlyInflowLocal)}${row('Gifts to you this year (cash help, car)', Math.max(0, f.yearGifts - (f.yearEducation || 0)))}${(() => { const h = (f.grants || []).filter(g => g.kind === 'home' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return h > 0 ? row('Home put in your name (from the estate)', h) : ''; })()}${(() => { const t = (f.grants || []).filter(g => g.kind === 'trust' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return t > 0 ? row('Trust released to you this year', t) : ''; })()}${(f.yearEducation || 0) > 0 ? row('Fees the family paid this year', f.yearEducation) : ''}${f.shares && !f.company?.sold ? `<tr><td>Your stake in ${esc(f.company.name)}</td><td class="figs" colspan="1">${Math.round((Number(f.own?.player) || Number(f.shares.pct) || 0) * 100) / 100} percent${stakeLine ? ', ' + esc(formatMoney(stakeLine.value, S.country)) : ''}${(f.yearDividend || 0) > 0 ? ' · share of profit paid to owners this year ' + m(f.yearDividend) : ''}</td></tr>` : ''}${(f.yearUpkeep || 0) > 0 ? row('Car running costs the family paid', f.yearUpkeep) : ''}
+      ${row('Your net worth (as in the header)', computeNetWorthLocal(S))}${row('Family net worth (the company, the cash fund and the rest of the estate)', (Number(f.netWorthLocal) || 0) + Math.max(0, parentsHoldLocal(S) - (Number(f.fundLocal) || 0)))}${row('Your parents hold (the family cash fund, split between them)', parentsHoldLocal(S))}${f.company?.sold ? '' : rowAbout('Money coming in each year', f.yearlyInflowLocal)}${row('Gifts to you this year (cash help, car)', Math.max(0, f.yearGifts - (f.yearEducation || 0)))}${(() => { const h = (f.grants || []).filter(g => g.kind === 'home' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return h > 0 ? row('Home put in your name (from the estate)', h) : ''; })()}${(() => { const t = (f.grants || []).filter(g => g.kind === 'trust' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return t > 0 ? row('Trust released to you this year', t) : ''; })()}${(f.yearEducation || 0) > 0 ? row('Fees the family paid this year', f.yearEducation) : ''}${f.shares && !f.company?.sold ? `<tr><td>Your stake in ${esc(f.company.name)}</td><td class="figs" colspan="1">${Math.round((Number(f.own?.player) || Number(f.shares.pct) || 0) * 100) / 100} percent${stakeLine ? ', worth about ' + esc(aboutMoney(stakeLine.value, S.country)) : ''}${(f.yearDividend || 0) > 0 ? ' · share of profit paid to owners this year ' + m(f.yearDividend) : ''}</td></tr>` : ''}${(f.yearUpkeep || 0) > 0 ? row('Car running costs the family paid', f.yearUpkeep) : ''}
     </tbody></table>
     ${f.yearState && f.yearState.year === S.year ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">${f.yearState.kind === 'record' ? esc(f.company.name) + ' had a record year: ' + (f.yearState.outcome === 'allowance' && lv.allowance > 0 ? 'the allowance is higher.' : (f.yearState.outcome === 'allowance' || f.yearState.outcome === 'fund') ? 'the family fund is fuller.' : f.yearState.outcome === 'gift' ? 'a one-time gift was sent.' : 'profit went into family property.') : esc(f.company.name) + (f.tier === 'very_wealthy' ? ' had a tight year: your allowance and asks do not change, the fortune is far more than a fair ask.' : lv.allowance > 0 ? ' had a tight year: allowance cut, asks capped at half, planned gifts waiting.' : ' had a tight year: asks capped at half, planned gifts waiting.')}</div>` : ''}
     ${f.inherited ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">Your parents' estate has been settled. Family allowance, asks, car and home gifts have ended: what you inherited replaces them. ${f.company && !f.company.sold ? esc(f.company.name) + ' still pays dividends from its own profit to the children who own shares.' : ''}</div>` : ''}
@@ -4245,16 +4245,15 @@ function renderSideGigsSubtabHtml(S) {
         </div>
       </div>
     ` : ''}
-    <div class="card">
-      <div class="section-head">
-        <h3>Part-time work (${ptCount} in ${S.year})</h3>
-        <span class="muted">One gig at a time, for the month · ${workedThisMonth ? 'You already worked a gig this month' : 'No gig worked yet this month'}</span>
-      </div>
+    ${/* Batch25: the part-time list folds — 33 cards straight was the page. */''}
+    <details class="card tap-section" data-panel="gigs-parttime">
+      <summary><span>Part-time work (${ptCount} in ${S.year})</span><span class="hud-pill">${ptEvs.filter(ev => ev.available).length} open to you</span></summary>
+      <p class="muted">One gig at a time, for the month · ${workedThisMonth ? 'You already worked a gig this month' : 'No gig worked yet this month'}</p>
       ${onStudentVisa ? `<p class="muted">Student work limit: 20 h/week · Cash gigs unavailable</p>` : ''}
       ${groupedRisksHtml(ptEvs)}
       ${ageNote(ptEvs)}
       ${ptEvs.map((ev) => gigRow(ev, 'parttime', ptShared)).join('')}
-    </div>
+    </details>
     <div class="card">
       <div class="section-head">
         <h3>Cash-in-hand work (${cashCount} in ${S.year})</h3>
@@ -4848,6 +4847,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
           ${S.housing.playerLease?.status==='active'&&S.housing.playerLease.rentArrears>0?'<div style="margin:8px 0"><button class="btn btn-sm" data-action="pay-player-rent-arrears">Clear unpaid rent · '+esc(formatMoney(S.housing.playerLease.rentArrears,S.country))+' cash</button></div>':''}
           ${(S.housing.playerLease?.damage||[]).filter(d=>d.status==='open').map(d=>'<div class="item-row"><span>Damage · '+esc(d.label)+' · '+esc(formatMoney(d.cost,S.country))+'</span><button class="btn btn-sm" data-action="repair-player-rental" data-id="'+esc(d.id)+'">Repair before inspection</button></div>').join('')}
           <strong class="ui-note-sm">Quick Rental Apartments in ${esc(countryNameInSentence(S.country))}:</strong>
+          ${rentalUnits.length ? `<p class="muted ui-note-sm" style="margin:4px 0 8px">Pay to sign: one month setup fee (not back) plus one month deposit (back when you move out), and keep one month rent in cash: ${esc(formatMoney(Math.min(...rentalUnits.map(h => rentalMoveInQuote(S, h).cashRequired)), S.country))} to ${esc(formatMoney(Math.max(...rentalUnits.map(h => rentalMoveInQuote(S, h).cashRequired)), S.country))} in all, by home. Each card says its own total.</p>` : ''}
           ${rentalUnits.map(h => {
             const quote = rentalMoveInQuote(S, h);
             const rCost = quote.monthlyRent;
@@ -4862,7 +4862,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               facts: 'Billed from the next monthly turn.',
               figs: [['RENT / MO', `<span class="figs ui-ink">${esc(formatMoney(rCost, S.country))}</span>`], ['DUE AT SIGNING', `<span class="figs ui-ink">${esc(formatMoney(quote.dueOnSigning, S.country))}</span>`]],
               reqs: [], chip: enough ? ['#2F6B4F', 'CASH OK'] : ['#8A5E12', 'NEED CASH'],
-              note: `${esc(whoLivesHere(h, getHousingFor(S.country, S.year)))} Deposit refunded when you move out. Cash needed: ${esc(formatMoney(quote.cashRequired, S.country))}, the ${esc(formatMoney(quote.dueOnSigning, S.country))} due at signing plus the first month's rent.`,
+              note: `Cash to have in all: ${esc(formatMoney(quote.cashRequired, S.country))}.<details><summary>About this home</summary>${esc(whoLivesHere(h, getHousingFor(S.country, S.year)))}</details>`,
               btn: `<button class="btn btn-sm" data-action="rent-home" data-id="${h.id}">Sign Lease</button>`,
             });
           }).join('')}
@@ -5088,6 +5088,28 @@ function renderCompoundsSubtabHtml(S, uiState) {
      catalogue order they already had (Array#sort is stable), so two listings at the same deposit never swap between renders. */
   shownDevs = [...shownDevs].sort((a, b) => priceOf(a).downPlayer - priceOf(b).downPlayer);
 
+  /* Batch25: a long place list folds by builder (districts with no builder
+     under one head), cheapest first inside and between heads, like the
+     shop shelves. Every place stays on the page; a search is not folded,
+     so what was asked for is in sight. */
+  const foldPlaces = !q && shownDevs.length > 25;
+  const placeGroups = [];
+  if (foldPlaces) {
+    for (const dev of shownDevs) {
+      const label = dev.developer && dev.developer !== dev.name ? dev.developer : 'Streets and districts';
+      let g = placeGroups.find(x => x.label === label);
+      if (!g) { g = { label, devs: [], lo: Infinity }; placeGroups.push(g); }
+      g.devs.push(dev);
+      g.lo = Math.min(g.lo, priceOf(dev).downPlayer);
+    }
+    placeGroups.sort((a, b) => a.lo - b.lo);
+  }
+  const orderedDevs = foldPlaces ? placeGroups.flatMap(g => g.devs) : shownDevs;
+  const placeHeadOf = new Map(placeGroups.map(g => [g.devs[0], g]));
+  const placeTailOf = new Set(placeGroups.map(g => g.devs[g.devs.length - 1]));
+  const placeHeadHtml = (dev) => { const g = placeHeadOf.get(dev); return g
+    ? `<details class="tap-section" data-panel="places-by-builder"><summary><span>${esc(g.label)}</span><span class="hud-pill">${g.devs.length} place${g.devs.length === 1 ? '' : 's'} · ${selPlan.years > 0 ? 'pay first from about' : 'from about'} ${esc(aboutMoney(g.lo, S.country))}</span></summary>` : ''; };
+
   return `
     ${renderEditorialBannerHtml(selUnit.shape === 'chalet' ? 'coastal_summer_chalet_ink.jpg' : pickDynamicBanner(S, 'realestate', 'compounds'), 'Homes to rent or buy')}
     ${propMarket==='usa'?`<div class="card"><img decoding="async" src="assets/homes/usa-woodland-cabin.jpg" alt="Woodland Cabin exterior" style="width:100%;max-height:260px;object-fit:contain"><h3>Woodland Cabin <span title="Pennsylvania example; prices and costs are estimates." aria-label="Information">ⓘ</span></h3><p>109 m² · 2 bedrooms · Rural getaway</p><strong>${esc(formatMoney(eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),S.country))}</strong><p>Tax ${esc(formatMoney(eraLocalCost(576,'usa',S.year),'usa'))}/yr · Insurance ${esc(formatMoney(eraLocalCost(420,'usa',S.year),'usa'))}/yr<br>Maintenance 3%/yr · Personal use</p><button class="btn" data-action="buy-rural-cabin" ${S.country==='usa'&&S.money.cash>=eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year)?'':'disabled'}>Buy cabin</button></div>`:''}
@@ -5144,7 +5166,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
       ${/* v676k - THE LIST PRINTS EVERY DEPOSIT THE HEADER COUNTS (play tester, 5 Dec 2026). The line above read "N of 103
             deposits within funding range" and the list stopped at 28, so the count named deposits that were not on the page
             and 75 of them could not be reached at all. Every listing is printed now, so the count and the cards are one list. */''}
-      ${shownDevs.map(dev => {
+      ${orderedDevs.map(dev => {
         const { fullPlayer, downPlayer, monthlyPlayer } = priceOf(dev);
         const programBlock = compoundProgramBlock(S, dev, propMarket); /* v676m - the same predicate the engine refuses with */
         const canSign = S.player.age >= 18 && S.money.cash >= downPlayer && !programBlock;
@@ -5152,7 +5174,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
         const inCompare = compareKeys.includes(compareKey);
         const saving = (S.goals || []).some(g => g.kind === 'save_property' && g.saveKind === 'compound' && g.saveRef === dev.id && !g.done);
 
-        return `
+        return placeHeadHtml(dev) + `
           <div class="item-row">
             <div style="display:flex;align-items:center;gap:10px">
               ${renderHomeTypeArt(selUnit.shape, propMarket, 88, selUnit.styleId || selUnit.id)}
@@ -5174,7 +5196,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
               <button class="btn btn-sm ${inCompare ? 'btn-navy' : ''}" data-action="compare-listing" data-kind="compound" data-ref="${dev.id}">${inCompare ? '✓ Comparing' : 'Compare'}</button>
             </div>
           </div>
-        `;
+        ` + (placeTailOf.has(dev) ? '</details>' : '');
       }).join('')}
     </div>
   `;
@@ -5407,6 +5429,27 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
   /* v676k - the same order rule as the deposits list above: cheapest deed first, ties keep their catalogue order. */
   shownPlots = [...shownPlots].sort((a, b) => priceOf(a).costPlayer - priceOf(b).costPlayer);
 
+  /* Batch25: a long plot list folds by size, cheapest first inside each
+     band. Every plot stays on the page; a search is not folded. */
+  const foldPlots = !landQ && shownPlots.length > 12;
+  const plotBands = [
+    { label: 'Small plots (under 250 m²)', test: a => a < 250, plots: [], lo: Infinity },
+    { label: 'Medium plots (250 to 499 m²)', test: a => a >= 250 && a < 500, plots: [], lo: Infinity },
+    { label: 'Large plots (500 m² and more)', test: a => a >= 500, plots: [], lo: Infinity },
+  ];
+  if (foldPlots) {
+    for (const pl of shownPlots) {
+      const band = plotBands.find(b => b.test(priceOf(pl).areaM2)) || plotBands[2];
+      band.plots.push(pl);
+      band.lo = Math.min(band.lo, priceOf(pl).costPlayer);
+    }
+  }
+  const orderedPlots = foldPlots ? plotBands.flatMap(b => b.plots) : shownPlots;
+  const plotHeadOf = new Map(plotBands.filter(b => b.plots.length).map(b => [b.plots[0], b]));
+  const plotTailOf = new Set(plotBands.filter(b => b.plots.length).map(b => b.plots[b.plots.length - 1]));
+  const plotHeadHtml = (pl) => { const b = plotHeadOf.get(pl); return b
+    ? `<details class="tap-section" data-panel="plots-by-size"><summary><span>${esc(b.label)}</span><span class="hud-pill">${b.plots.length} plot${b.plots.length === 1 ? '' : 's'} · from about ${esc(aboutMoney(b.lo, S.country))}</span></summary>` : ''; };
+
   return `
     ${S.housing.lands.length > 0 ? `
       <div class="card card-elevated">
@@ -5465,7 +5508,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
       ${cheapestNote ? `<p class="muted ui-note">${esc(cheapestNote)}</p>` : ''}
       ${/* v676k - same fault as the deposits list above: the header counted every plot and the list stopped at 24, which
             left five of Egypt's twenty-nine plots unreachable. */''}
-      ${shownPlots.map(pl => {
+      ${orderedPlots.map(pl => {
         const { costPlayer, areaM2: area } = priceOf(pl);
         const compareKey = `land:${pl.id}`;
         const inCompare = compareKeys.includes(compareKey);
@@ -5474,7 +5517,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
            a deed price figure, a chip (CAN BUY or NEED CASH or UNDER 18), the saving note, then the same five buttons and the same lock chip. Prices,
            words, rules and buttons are the engine's, unchanged. */
         const canBuyLand = S.player.age >= 18 && S.money.cash >= costPlayer;
-        return examCardHtml({
+        return plotHeadHtml(pl) + examCardHtml({
           icon: renderBitlifePropertyShapeSvg('land', 40, '#C84B31', pl.id || pl.name),
           title: `${pl.name} (${area} m²)`,
           facts: `Land is for: ${esc(zoningWord(pl.zoning))}`,
@@ -5485,7 +5528,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
               ${canBuyLand ? '' : lockReason(S.player.age < 18 ? `You must be 18 to buy (you are ${S.player.age})` : `${formatMoney(costPlayer - S.money.cash, S.country)} short of the ${formatMoney(costPlayer, S.country)} deed price`, '')}
               <button class="btn btn-sm" data-action="save-for-listing" data-kind="land" data-ref="${pl.id}" data-name="${esc(pl.name)}" data-full="${costPlayer}" data-down="${costPlayer}">Save for this plot</button>
               <button class="btn btn-sm ${inCompare ? 'btn-navy' : ''}" data-action="compare-listing" data-kind="land" data-ref="${pl.id}">${inCompare ? '✓ Comparing' : 'Compare'}</button>`,
-        });
+        }) + (plotTailOf.has(pl) ? '</details>' : '');
       }).join('')}
     </div>
   `;
@@ -5862,11 +5905,8 @@ function renderFinanceChartsHtml(S) {
       ['Business income', 'once a business pays out']
     ];
     return `
-    <div class="card">
-      <div class="section-head">
-        <h3>Money History</h3>
-        <span class="hud-pill mono">${ledgerCount} transaction${ledgerCount === 1 ? '' : 's'} recorded</span>
-      </div>
+    <details class="card tap-section" data-panel="fin-history">
+      <summary><span>Money History</span><span class="hud-pill mono">${ledgerCount} transaction${ledgerCount === 1 ? '' : 's'} recorded</span></summary>
       <div class="money-empty">
         <div class="money-empty-kicker">Monthly household statement</div>
         <p class="money-empty-lead">Nothing to chart yet. No money has moved in this life. More history needed: each month you play writes its own line here.</p>
@@ -5875,7 +5915,7 @@ function renderFinanceChartsHtml(S) {
         </div>
         <p class="muted" style="font-size:0.82rem;margin:10px 0 0">Your net worth now is <strong class="figs">${esc(formatMoney(currentNW, S.country))}</strong>. It is recorded from ${esc(String(S.year))}, earlier years were not recorded, and a new point is added each year you play.</p>
       </div>
-    </div>
+    </details>
   `;
   }
 
@@ -5888,18 +5928,17 @@ function renderFinanceChartsHtml(S) {
       <h4 style="font-family:var(--font-editorial);font-size:1rem;margin:16px 0 6px">Cash Balance Over Time (cash, not net worth)</h4>
       ${cashHtml}`;
 
+  /* Batch25: history charts are a tap card; the statement above is the
+     page, the charts are detail inside. */
   return `
-    <div class="card">
-      <div class="section-head">
-        <h3>Money History</h3>
-        <span class="hud-pill mono">${ledgerCount} transaction${ledgerCount === 1 ? '' : 's'} recorded</span>
-      </div>
+    <details class="card tap-section" data-panel="fin-history">
+      <summary><span>Money History</span><span class="hud-pill mono">${ledgerCount} transaction${ledgerCount === 1 ? '' : 's'} recorded</span></summary>
       ${cashSlots}
       <h4 style="font-family:var(--font-editorial);font-size:1rem;margin:16px 0 6px">Net Worth Over Time</h4>
       ${nwHtml}
       <h4 style="font-family:var(--font-editorial);font-size:1rem;margin:16px 0 6px">Business Income Over Time</h4>
       ${bizHtml}
-    </div>
+    </details>
   `;
 }
 
@@ -5912,12 +5951,11 @@ function renderLedgerHistoryHtml(S, uiState = {}) {
     if (filter === 'out') return e.category !== 'fx' && (Number(e.delta) || 0) < 0;
     return ledgerGroupOf(e) === filter;
   }).slice(0, 40);
+  /* Batch25: money moves fold; a picked filter opens them, and with no
+     moves yet the fourteen filter chips are not the page. */
   return `
-    <div class="card">
-      <div class="section-head">
-        <h3>Money moves</h3>
-        <span class="hud-pill mono">Cash: ${esc(formatMoney(S.money.cash, S.country))} · Savings: ${esc(formatMoney(S.money.savings, S.country))}</span>
-      </div>
+    <details class="card tap-section" data-panel="fin-moves"${filter !== 'all' ? ' open' : ''}>
+      <summary><span>Money moves</span><span class="hud-pill mono">Cash: ${esc(formatMoney(S.money.cash, S.country))} · Savings: ${esc(formatMoney(S.money.savings, S.country))}</span></summary>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
         ${LEDGER_FILTERS.map(f => `
           <button class="btn btn-sm ${filter === f.id ? 'btn-navy' : ''}" data-action="set-ledger-filter" data-filter="${f.id}">${f.label}</button>
@@ -5944,7 +5982,7 @@ function renderLedgerHistoryHtml(S, uiState = {}) {
           `;
         }).join('')}
       `}
-    </div>
+    </details>
   `;
 }
 
@@ -6397,6 +6435,7 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
           <h3>Personal loans (3 sizes)</h3>
           <span class="muted">${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}</span>
         </div>
+        <p class="muted ui-note-sm">No house or car held against it.</p>
         ${repairExitDebtLabels(S) && S.money.loans.map(l => `
           <div class="muted ui-mb-2">• <strong>${esc(l.label)}</strong>: ${esc(formatMoney(l.balance, S.country))} remaining (${esc(formatMoney(l.monthlyPayment, S.country))}/mo · ${l.deferredEducation&&S.education.university?'deferred while enrolled, no interest':l.inCollections ? loanCollectionsWord(l) : `${l.remainingMonths}m left`})</div>
         `).join('')}
@@ -6406,7 +6445,7 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
           return `
 ${examCardHtml({
               title: prodName,
-              facts: `unsecured · 36-Month Term · ${(personalLoanRate(S) * 100).toFixed(1)}% a year`,
+              facts: `36-Month Term · ${(personalLoanRate(S) * 100).toFixed(1)}% a year`,
               figs: [['PRINCIPAL', esc(formatMoney(amt, S.country))], ['MONTHLY', esc(formatMoney(loanMonthlyPayment(amt, personalLoanRate(S), 3), S.country))]],
               chip: personalLoanGates(S) ? ['#B03A2E', 'LOCKED'] : ['#2F6B4F', 'OPEN'],
               btn: `<button class="btn btn-sm" data-action="take-loan" data-amt="${amt}" ${(!personalLoanGates(S)) ? '' : 'disabled'}>Borrow</button>
@@ -6570,7 +6609,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
   return `
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>Gold (${goldWord === 'gold' ? 'Spot' : '21K Spot'}: ${esc(formatMoney(goldG, S.country))}/g)</h2>
+        <h2>Gold (${goldWord}, today's price ${esc(formatMoney(goldG, S.country))} a gram)</h2>
       </div>
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
         <div><strong class="figs">${S.money.goldGrams21k}g</strong> <span class="muted">of ${goldWord} held</span></div>
@@ -6611,7 +6650,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
         <div class="item-row">
           <div class="item-row-main">
             <strong>${esc(marketAssetName(a, S.year))} ${a.shariaCompliant ? '· ✓ Sharia' : ''}</strong>
-            <span>Avg Return: ~${(a.meanReturn * 100).toFixed(1)}%/yr${((a.dividendPct || 0) * 100).toFixed(1) === (a.meanReturn * 100).toFixed(1) ? '' : ` · Yield: ${((a.dividendPct || 0) * 100).toFixed(1)}%`} · Risk: ${a.volatility > 0.25 ? 'High' : a.volatility > 0.12 ? 'Moderate' : 'Low'}</span>
+            <span>Usual gain: about ${(a.meanReturn * 100).toFixed(1)}% a year${((a.dividendPct || 0) * 100).toFixed(1) === (a.meanReturn * 100).toFixed(1) ? '' : ` · Pays out ${((a.dividendPct || 0) * 100).toFixed(1)}% a year`} · Risk: ${a.volatility > 0.25 ? 'High' : a.volatility > 0.12 ? 'Medium' : 'Low'}</span>
           </div>
           <button class="btn btn-sm btn-primary" data-action="buy-asset" data-id="${a.id}" data-amt="${investTicket}" ${(S.player.age >= 18 && S.money.cash >= investTicket) ? '' : 'disabled'}>
             Invest ${esc(formatMoney(investTicket, S.country, true))}
@@ -6625,13 +6664,13 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
       <div class="card">
         <div class="section-head">
           <h3>${isArabMarket(S.country) ? 'Send money abroad' : 'Sending money home'}</h3>
-          <span class="muted">Wire ${esc(formatMoney(remitTicket, S.country))} to ${esc(remit.recipient.parent.firstName || 'your parent')} in ${esc(countryNameInSentence(remit.recipient.country) || remit.recipient.country)}</span>
+          <span class="muted">Send ${esc(formatMoney(remitTicket, S.country))} to ${esc(remit.recipient.parent.firstName || 'your parent')} in ${esc(countryNameInSentence(remit.recipient.country) || remit.recipient.country)}</span>
         </div>
         ${remit.channels.map(ch => `
           <div class="item-row">
             <div class="item-row-main">
               <strong>${esc(ch.label)}</strong>
-              <span>Fee: ${(ch.feePct * 100).toFixed(1)}% ${ch.fxBonusPct > 0 ? `· Better exchange rate: +${Math.round(ch.fxBonusPct * 100)}%` : ''} ${ch.scamRisk > 0 ? `· ⚠ ${Math.round(ch.scamRisk * 100)}% broker scam risk` : '· Regulated'}</span>
+              <span>Fee: ${(ch.feePct * 100).toFixed(1)}% ${ch.fxBonusPct > 0 ? `· Better exchange rate: +${Math.round(ch.fxBonusPct * 100)}%` : ''} ${ch.scamRisk > 0 ? `· ⚠ ${Math.round(ch.scamRisk * 100)}% chance this broker steals it` : '· Licensed'}</span>
             </div>
             <button class="btn btn-sm" data-action="send-remittance" data-ch="${ch.id}" data-amt="${remitTicket}" ${S.money.cash >= remitTicket ? '' : 'disabled'}>Send</button>
             ${S.money.cash < remitTicket ? lockReason('Not enough cash to send this', `Need ${esc(formatMoney(Math.round(remitTicket - S.money.cash), S.country))} more`) : ''}
@@ -6894,8 +6933,10 @@ export function renderUsedCarsHtml(S) {
   if (!lot.length) return '';
   const riders = householdRidingSize(S);
   const ink = 'color:#141413', sub = 'color:#524C43';
-  return `<div class="used-lot" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden">
-    <div style="font-weight:800;${ink}">Used cars this month</div>
+  /* Batch25: the used lot is one tap card; each car's exact cash price
+     stays inside its own card, the head and rows read about. */
+  const cheapestUsed = Math.min(...lot.map(li => li.priceLocal));
+  return `<details class="used-lot tap-section" data-panel="used-cars" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden">
     <div style="font-size:0.78rem;${sub};margin:2px 0 10px">Cheaper than the showroom, with miles on the clock. Condition is what the breakdown odds read: a worn car fails more often. The lot changes month to month.</div>
     ${lot.map(li => {
       const seats = Number(li.car.seats) || null;
@@ -6914,7 +6955,7 @@ export function renderUsedCarsHtml(S) {
         </div>
       </div>`;
     }).join('')}
-  </div>`;
+  </details>`;
 }
 
 export function renderGarageHtml(S) {
@@ -7325,7 +7366,53 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
   const selTrim = S.country === 'egy' ? CAR_TRIMS[0] : (CAR_TRIMS.find(t => t.id === uiState.carTrimId) || CAR_TRIMS[0]); /* c34: the percent trims are not Egyptian list trims, so Egypt shows none */
   const previewCar = filtered[0] || eraCars[0] || CARS_MEGA_CATALOG[0];
   const licValid = S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year;
-
+  /* Batch25: the showroom printed the first 26 cars and stopped, with no
+     count — every other car was unreachable except by search, and a class
+     pick still cut at 26 in silence. Every car the filter chose is on the
+     page now, folded by brand when the list is long (cheapest brand
+     first, cheapest car first inside), like the shop shelves. A short
+     list, a search result, is not folded. */
+  const carPriceLocal = (car) => {
+    const egyEgp = S.country === 'egy' ? egyPriceEgp(egyPriceForYear(car.id, S.year)) : null;
+    return egyEgp != null ? egyEgp : Math.round(convertCurrency(car.priceUsd2026 * selTrim.mult, 'usa', S.country, S.year));
+  };
+  const foldCars = filtered.length > 26;
+  const CAR_CLASS_WORDS = { econ: 'Small cars', compact: 'Compact cars', mid: 'Family cars', suv: 'SUVs', exec: 'Executive cars', lux: 'Luxury cars', sport: 'Sports cars', hyper: 'Supercars', ev: 'Electric cars', truck: 'Trucks', minivan: 'Family vans', van: 'Vans', full: 'Big family cars', premium: 'Premium cars', luxury: 'Luxury cars' };
+  const carClassGroups = [];
+  if (foldCars) {
+    for (const cl of Object.keys(CAR_CLASS_WORDS)) {
+      const inClass = filtered.filter(c => c.class === cl);
+      if (!inClass.length) continue;
+      const brands = [];
+      for (const car of inClass) {
+        let g = brands.find(x => x.label === car.brandName);
+        if (!g) { g = { label: car.brandName, cars: [], lo: Infinity }; brands.push(g); }
+        g.cars.push(car);
+        g.lo = Math.min(g.lo, carPriceLocal(car));
+      }
+      for (const g of brands) g.cars.sort((a, b) => carPriceLocal(a) - carPriceLocal(b));
+      brands.sort((a, b) => a.lo - b.lo);
+      carClassGroups.push({ label: CAR_CLASS_WORDS[cl], brands,
+        count: inClass.length, lo: Math.min(...brands.map(g => g.lo)) });
+    }
+    /* a class the words do not name still shows, under its own code */
+    const named = new Set(Object.keys(CAR_CLASS_WORDS));
+    const rest = filtered.filter(c => !named.has(c.class));
+    if (rest.length) carClassGroups.push({ label: 'Other cars', count: rest.length,
+      lo: Math.min(...rest.map(carPriceLocal)),
+      brands: [{ label: 'All makes', cars: [...rest].sort((a, b) => carPriceLocal(a) - carPriceLocal(b)), lo: Math.min(...rest.map(carPriceLocal)) }] });
+  }
+  const orderedCars = foldCars ? carClassGroups.flatMap(g => g.brands.flatMap(b => b.cars)) : filtered;
+  const carClassHeadOf = new Map(carClassGroups.map(g => [g.brands[0].cars[0], g]));
+  const carBrandHeadOf = new Map(carClassGroups.flatMap(g => g.brands.map(b => [b.cars[0], b])));
+  const carBrandTailOf = new Set(carClassGroups.flatMap(g => g.brands.map(b => b.cars[b.cars.length - 1])));
+  const carClassTailOf = new Set(carClassGroups.map(g => { const b = g.brands[g.brands.length - 1]; return b.cars[b.cars.length - 1]; }));
+  const carHeadHtml = (car) => {
+    const cg = carClassHeadOf.get(car), bg = carBrandHeadOf.get(car);
+    return (cg ? `<details class="tap-section" data-panel="cars-by-class"><summary><span>${esc(cg.label)}</span><span class="hud-pill">${cg.count} car${cg.count === 1 ? '' : 's'} · from ${esc(formatMoney(cg.lo, S.country, true))}</span></summary>` : '')
+      + (bg ? `<details class="tap-section" data-panel="cars-by-brand"><summary><span>${esc(bg.label)}</span><span class="hud-pill">${bg.cars.length} car${bg.cars.length === 1 ? '' : 's'} · from ${esc(formatMoney(bg.lo, S.country, true))}</span></summary>` : '');
+  };
+  const carTailHtml = (car) => (carBrandTailOf.has(car) ? '</details>' : '') + (carClassTailOf.has(car) ? '</details>' : '');
   return `
     ${renderEditorialBannerHtml(pickDynamicBanner(S, 'lifestyle', 'cars'), `The cars on sale in ${S.year}`)}
     <div class="card card-elevated">
@@ -7377,21 +7464,21 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
         <input type="search" class="filter-input" data-filter="carQuery" placeholder="Search car or brand" value="${esc(uiState.carQuery || '')}">
         <select class="filter-select" data-filter="carClass" aria-label="Vehicle Class">
           <option value="all" ${clsFilter === 'all' ? 'selected' : ''}>All Classes</option>
-          ${['econ', 'compact', 'mid', 'suv', 'exec', 'lux', 'sport', 'hyper', 'ev', 'truck'].map(cl => `<option value="${cl}" ${clsFilter === cl ? 'selected' : ''}>${cl.toUpperCase()}</option>`).join('')}
+          ${Object.entries(CAR_CLASS_WORDS).map(([cl, word]) => `<option value="${cl}" ${clsFilter === cl ? 'selected' : ''}>${word}</option>`).join('')}
         </select>
       </div>`}
 
       ${S.country === 'egy' && S.year >= 1996 && S.year <= 2000 && filtered.length ? `<details style="margin:4px 0 8px"><summary style="font-size:0.78rem;cursor:pointer">How this was priced</summary><p class="muted ui-note-xs">These are Egyptian list prices from the Akhbar El Sayarat new-car price guide. The guide that survives is the 1998 one (the BMW is its 1997 model), the nearest to ${S.year}, so it is used for 1996 to 2000 only.</p></details>` : ''}
       ${S.country === 'egy' && S.year > 2000 && S.year < EGY_CURRENT_LIST_YEAR && filtered.length ? `<details style="margin:4px 0 8px"><summary style="font-size:0.78rem;cursor:pointer">How this was priced</summary><p class="muted ui-note-xs">These are Egyptian prices from a price list printed in Egypt near ${S.year}. Each car says which list year its price is from. A list is used for its own year and at most two years either side, and never across a devaluation, so a car the lists did not name is not shown.</p></details>` : ''}
-      ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${q ? 'No car matches that search.' : `${S.country === 'egy' && !q ? `The record has no Egyptian new-car price list for ${S.year}, so this showroom has no car it can price. No price is made up to fill the gap. The used lot above is open.` : `No ${clsFilter === 'all' ? '' : clsFilter.toUpperCase() + ' '}car is on sale in ${S.year}.`}`}</p>` : ''}
-      ${filtered.slice(0, 26).map(car => {
+      ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${q ? 'No car matches that search.' : `${S.country === 'egy' && !q ? `The record has no Egyptian new-car price list for ${S.year}, so this showroom has no car it can price. No price is made up to fill the gap. The used lot above is open.` : `No ${clsFilter === 'all' ? '' : (CAR_CLASS_WORDS[clsFilter] || clsFilter).replace(/ cars$/, '').toLowerCase() + ' '}car is on sale in ${S.year}.`}`}</p>` : ''}
+      ${filtered.length ? `<div class="muted ui-note-sm" style="margin:0 0 8px"><strong>New cars (${filtered.length})</strong>${foldCars ? ' · tap a kind, then a brand' : ''}</div>` : ''}
+      ${orderedCars.map(car => {
         /* v494: in Egypt the distributor's own price is the price. Where we have none, the row is a converted figure and says
            so on the row. The class-based customs multiplier is gone and is not replaced by another one. */
         const egyRow = S.country === 'egy' ? egyPriceForYear(car.id, S.year) : null;
-        const egyEgp = egyPriceEgp(egyRow);
-        const pLocal = egyEgp != null ? egyEgp : Math.round(convertCurrency(car.priceUsd2026 * selTrim.mult, 'usa', S.country, S.year));
+        const pLocal = carPriceLocal(car);
         const down25 = Math.round(pLocal * 0.25);
-        return `
+        return carHeadHtml(car) + `
           <div class="item-row">
             <div class="car-row-flex">
               <div class="item-row-main">
@@ -7418,7 +7505,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
               ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < down25 ? lockReason('Not enough cash for the 25% down payment', `Need ${esc(formatMoney(Math.round(down25 - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : ''}
             </div>
           </div>
-        `;
+        ` + carTailHtml(car);
       }).join('')}
     </div>
   `;
@@ -8258,9 +8345,9 @@ function renderStudyAbroadHtml(S,uiState){
  ${field('Level','studyLevel',level,ABROAD_LEVELS)}
  ${field('Subject','studyMajor',majorId,MAJORS.filter(m=>ABROAD_SUBJECTS.includes(m.id)).map(m=>({id:m.id,label:m.label})))}
  ${field('Funding','studyFunding',funding,[{id:'self',label:'My cash + savings'},{id:'parents',label:'My parents’ savings'},{id:'scholarship',label:'Help with university fees given'}])}</div>
- <p><strong>${q.years} years</strong> · ${esc(formatMoney(q.annualDest,dest))}/year · ${esc(q.feeStatus)}</p><p class="muted">${q.visaRequired?'Student permit required.':'You hold destination citizenship: no student visa or living-cost money held aside.'} </p>
+ <p><strong>${q.years} years</strong> · ${esc(formatMoney(q.annualDest,dest))}/year · ${esc(q.feeStatus)}</p><p class="muted">${q.visaRequired?'You need a student permit.':'You are a citizen there: no student visa, and no living-cost money held aside.'} </p>
  <p class="muted">${level==='bachelor'?'First year prepaid; later university fees billed monthly or renewed by parents.':'Full course university fees prepaid; no further monthly university fees.'} Living costs billed monthly · No money to live on</p>
- <div style="background:#f7f3e7;padding:12px;border-radius:10px;font-size:.84rem;line-height:1.8">University fees due now: ${esc(formatMoney(q.tuitionDest,dest))}<br>Maintenance money held safely aside: ${esc(formatMoney(q.blockedDest,dest))}${q.blockedDest?' (released over 12 months)':''}<br>Travel and permit budget: ${esc(formatMoney(q.costsDest,dest))}<br><strong>Debit now: ${esc(formatMoney(q.totalPlayer,S.country))}</strong><br>Required liquid funds incl. first-year living buffer: ${esc(formatMoney(Math.max(q.totalPlayer,q.proofPlayer),S.country))}<br>Selected source holds: ${esc(formatMoney(q.available,S.country))}</div>
+ <div style="background:#f7f3e7;padding:12px;border-radius:10px;font-size:.84rem;line-height:1.8">University fees due now: ${esc(formatMoney(q.tuitionDest,dest))}<br>Maintenance money held safely aside: ${esc(formatMoney(q.blockedDest,dest))}${q.blockedDest?' (released over 12 months)':''}<br>Travel and permit budget: ${esc(formatMoney(q.costsDest,dest))}<br><strong>Debit now: about ${esc(aboutMoney(q.totalPlayer,S.country))}</strong><br>Required liquid funds incl. first-year living buffer: about ${esc(aboutMoney(Math.max(q.totalPlayer,q.proofPlayer),S.country))}<br>Selected source holds: ${esc(formatMoney(q.available,S.country))}</div>
 
  ${!q.ok?`<p class="text-bad">${esc(q.reason)}</p>`:''}
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-action="apply-study-abroad" data-dest="${dest}" data-uni="${uniId||''}" data-major="${majorId}" data-level="${level}" data-funding="${funding}" ${q.ok?'':'disabled'}>Pay and move to study</button>${q.ok?'':lockReason(q.reason)}
@@ -8269,7 +8356,7 @@ function renderStudyAbroadHtml(S,uiState){
 }
 
 function renderGlobalMigrationSubtabHtml(S,uiState={}) {
-  if (S.player.age < 18) return `<div class="card"><p class="muted">Study-abroad and skilled visas unlock at age 18.</p></div>`;
+  if (S.player.age < 18) return `<div class="card"><p class="muted">Studying and working abroad open at age 18.</p></div>`;
   const globalTargets = ['gbr', 'deu', 'can', 'usa', 'aus', 'nld', 'fra', 'sgp', 'jpn', 'ita'].filter(c => c !== S.country);
 
   return `
@@ -8277,8 +8364,8 @@ function renderGlobalMigrationSubtabHtml(S,uiState={}) {
 
     <div class="card">
       <div class="section-head">
-        <h3>${icon('world', 18)} Skilled worker sponsorship (${globalTargets.length} countries)</h3>
-        <span class="muted">Enforces the destination's own sponsorship, salary floor and medical boards</span>
+        <h3>${icon('world', 18)} Work abroad with a job offer (${globalTargets.length} countries)</h3>
+        <span class="muted">Each country sets its own lowest pay and health checks</span>
       </div>
       ${(() => { const locks = globalTargets.map(cid => skilledVisaLock(S, cid));
         /* Batch12: a lock that closes every route is said once, above the
@@ -8292,7 +8379,7 @@ function renderGlobalMigrationSubtabHtml(S,uiState={}) {
           const lock = locks[i];
           return `<div>
             <button class="btn" style="justify-content:space-between;width:100%" data-action="apply-skilled-abroad" data-dest="${cid}" ${lock ? 'disabled' : ''}>
-              <span>${esc(co.flagCode)} ${esc(co.name)} (${rl.prYears || 5}y PR)</span>
+              <span>${esc(co.flagCode)} ${esc(co.name)} (stay for good after ${rl.prYears || 5} years)</span>
               <span>→</span>
             </button>
             ${lock && lock !== common ? lockReason(lock) : ''}

@@ -98,7 +98,7 @@ import { tickCommute } from './commute.js';
 import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
-import { settleDepositOnSale, handDepositToNewOwner, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, makeSaleListing, tickSaleOffers, roundSaleMoney } from './propertyLandlord.js';
+import { settleDepositOnSale, handDepositToNewOwner, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, saleLikeWords, makeSaleListing, tickSaleOffers, roundSaleMoney } from './propertyLandlord.js';
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
@@ -682,8 +682,25 @@ export function furnishingOptions(S, prop, roomKey) {
 }
 
 /* Furnish a specific room -> Updates 3D Floorplan Blueprint AND builds Gehaz / Qa'ima value! */
+/* A shop or office is not a home to furnish with a bedroom: the tenant
+   fits out their own business. Plain refusal, no internal id shown. */
+function commercialFurnishRefusal(S, propId) {
+  for (const pr of S.housing?.properties || []) {
+    const rec = pr.id === propId ? pr : (pr.units || []).find(u => u.id === propId);
+    if (!rec) continue;
+    const kind = rec.kind || rec.shape;
+    if (kind === 'shop' || kind === 'office') {
+      const name = rec.unitLabel || rec.name || 'That place';
+      return { ok: false, msg: `${name} is ${kind === 'office' ? 'an office' : 'a shop'}, not a home. Its tenant fits it out for their business, so there are no home rooms to furnish there. Nothing was charged.` };
+    }
+    return null;
+  }
+  return null;
+}
 export function furnishPropertyRoom(S, propId, roomKey, quality = 'standard', opts = {}) {
   ensureExtendedState(S);
+  const commercial = commercialFurnishRefusal(S, propId);
+  if (commercial) return commercial;
   const found = ownedPropertyOrRefusal(S, propId, 'Own a home first to furnish rooms permanently.');
   if (!found.ok) return found;
   const prop = found.prop;
@@ -927,6 +944,8 @@ export function seedRoomItemsFromStyle(S, prop, roomKey, roomKind, styleKey, tot
    worth, said in the message with both figures. */
 export function buyRoomItem(S, propId, roomKey, roomKind, slotKey, catalogId) {
   ensureExtendedState(S);
+  const commercial = commercialFurnishRefusal(S, propId);
+  if (commercial) return commercial;
   const found = ownedPropertyOrRefusal(S, propId, 'Own a home first to put things in its rooms.');
   if (!found.ok) return found;
   const prop = found.prop;
@@ -3626,7 +3645,7 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
       ? ` ${tenants.length} tenant${tenants.length===1?'':'s'} stay${tenants.length===1?'s':''}: the new owner takes over ${tenants.length===1?'the contract and deposit':'their contracts and deposits'}, so rented flats and shops are priced about 10% less.`
       : '';
     const offerNote=cancelledOffers.length?` ${cancelledOffers.map(o=>`${o.name} wanted to rent ${o.label} and open a ${o.trade}`).join('; ')}; ${cancelledOffers.length===1?'that offer is':'those offers are'} ended, nothing was signed.`:'';
-    const est=saleEstimate(S,prop,grossSale);return{ok:true,msg:`Listed for sale, asking about ${formatMoney(prop.salePending.asking,S.country)}. Homes like it sell for ${saleRangeWords(S,est)} (${est.factors.join(', ')}). After the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow),S.country)} to ${formatMoney(roundSaleMoney(est.netHigh),S.country)}. Buyers offer over the coming months; asking above the market slows them. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
+    const est=saleEstimate(S,prop,grossSale);return{ok:true,msg:`Listed for sale, asking about ${formatMoney(prop.salePending.asking,S.country)}. ${saleLikeWords(prop)} sell for ${saleRangeWords(S,est)} (${est.factors.join(', ')}). After the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow),S.country)} to ${formatMoney(roundSaleMoney(est.netHigh),S.country)}. Buyers offer over the coming months; asking above the market slows them. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
   }
 
   const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop);

@@ -673,7 +673,7 @@ export function buildStarterGoals(S) {
     : S.ambition==='balanced' ? [
       {id:'s1',label:'Education and work goals',check:'balanced_work'},
       {id:'s2',label:'Home goal',check:'balanced_home'},
-      {id:'s3',label:'Trusted circle goal',check:'balanced_circle'}
+      {id:'s3',label:'Close people goal',check:'balanced_circle'}
     ] : S.ambition==='career_wealth' ? [
       { id: 's1', label: 'Reach the top rung of your career track', check: 'top_of_career_track' },
       { id: 's2', label: 'Reach 6× the national annual salary in net worth', check: 'worth_6x_salary' }
@@ -683,25 +683,25 @@ export function buildStarterGoals(S) {
     ];
   return [
     {
-      id: 'g_grad', label: 'Complete Secondary Exams & Earn a Certificate', done: false,
+      id: 'g_grad', label: 'Finish school and get your certificate', done: false,
       stages: [
         { id: 's1', label: 'Earn a certificate', check: 'has_degree' }
       ]
     },
     {
-      id: 'g_income', label: 'Achieve Self-Sustaining Monthly Career or Business Income', done: false,
+      id: 'g_income', label: 'Earn your own monthly income', done: false,
       stages: [
         { id: 's1', label: 'Earn a monthly income from work or a business', check: 'earning_income' }
       ]
     },
     {
-      id: 'g_home', label: 'Secure Your Own Independent Home (Owned or Compound)', done: false,
+      id: 'g_home', label: 'Get a home of your own', done: false,
       stages: [
         { id: 's1', label: 'Own a home', check: 'owns_home' }
       ]
     },
     {
-      id: 'g_family', label: 'Build a Trusted Inner Circle or Household', done: false,
+      id: 'g_family', label: 'Build close people around you', done: false,
       stages: [
         { id: 's1', label: 'Marry, or build three close bonds', check: 'family_circle' }
       ]
@@ -709,12 +709,12 @@ export function buildStarterGoals(S) {
     {
       id: 'g_ambition',
       label: S.ambition === 'global_passport'
-        ? 'Establish Legal Residency or Second Passport Abroad'
+        ? 'Get the right to live abroad, or a second passport'
         : S.ambition === 'entrepreneur'
-        ? 'Launch a Profitable Company Employing a Team'
+        ? 'Start a company that makes money and employs people'
         : S.ambition === 'family_dynasty'
-        ? 'Raise Thriving Children & Build Generational Estate Assets'
-        : S.ambition==='balanced'?'Reach Education, Work, Home & Trusted Circle Goals':S.ambition==='career_wealth'?'Reach the Top of Your Field & 6× Salary Net Worth':'Accumulate 6× Annual National Salary in Net Worth',
+        ? 'Raise your children well and build family wealth'
+        : S.ambition==='balanced'?'Finish the school, work, home and close-people goals':S.ambition==='career_wealth'?'Reach the top of your field and save 6× a yearly salary':'Save 6× a yearly salary',
       done: false,
       stages: ambitionStages
     }

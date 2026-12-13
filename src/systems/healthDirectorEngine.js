@@ -905,7 +905,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
         category: 'career',
         speakerId: friend.id,
         title: 'Whispered Answers in the Exam Hall',
-        text: `Halfway through a tough math paper at ${S.education.schoolName || 'school'}, ${friend.firstName} taps their shoe twice and gestures helplessly toward question four while the invigilator turns away.`,
+        text: `Halfway through a tough math paper at ${S.education.schoolName || 'school'}, ${friend.firstName} taps their shoe twice and gestures helplessly toward question four while the exam watcher turns away.`,
         choices: [
           {
             label: `Angle your sheet slightly to help ${friend.firstName} (Risk getting caught)`,
@@ -913,7 +913,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               if (chance(st, 0.30)) {
                 st.education.academicSkill = clamp(st.education.academicSkill - 4);
                 rememberDeed(st, friend, 'supported_crisis', 'Took heat together in an exam.', { affection: 10, trust: 8 });
-                recordJournal(st, `The invigilator caught you signaling ${friend.firstName} and docked your paper, though ${friend.firstName} never forgot your loyalty.`, 'career');
+                recordJournal(st, `The exam watcher caught you signaling ${friend.firstName} and docked your paper, though ${friend.firstName} never forgot your loyalty.`, 'career');
               } else {
                 rememberDeed(st, friend, 'supported_crisis', 'Saved them on a brutal math paper.', { affection: 12, trust: 10 });
                 recordJournal(st, `You quietly helped ${friend.firstName} scrape through question four without getting caught.`, 'relationship');

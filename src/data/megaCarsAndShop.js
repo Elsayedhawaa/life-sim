@@ -1505,7 +1505,7 @@ export const CAR_INSURANCE_TIERS = {
     "illegal": true
   },
   "tp": {
-    "label": "Third-party (mandatory)",
+    "label": "Third-party only (required by law)",
     "mult": 0.03,
     "desc": "Covers damage to others only"
   },
