@@ -15,6 +15,10 @@ assert(q.netProceeds < prop.valueInPlayerMoney * 0.9, 'net is below the gross Va
 assert.equal(q.grossSale, Math.round(12469103 * (0.72 + 0.66 * 0.28)));
 // list, let the condition wear, then close: the price printed at listing is the price paid
 assert(sellOwnedProperty(s, prop.id).ok);
+/* the listing carries the printed market, not the load-repaired value:
+   asking is the rounded printed gross, never 815,000 from the repair */
+assert.equal(prop.salePending.printedGrossSale, 11282044);
+assert.equal(prop.salePending.asking, 11300000);
 prop.conditionPct = 60;
 const cash0 = s.money.cash;
 assert(sellOwnedProperty(s, prop.id, { complete: true }).ok);

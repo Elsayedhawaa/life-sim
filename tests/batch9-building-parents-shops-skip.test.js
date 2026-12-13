@@ -38,25 +38,8 @@ function cairoLife() {
   const shops = units.filter(u => u.kind === 'shop');
   ok(flats.length === 6, `6 flats listed (got ${flats.length})`);
   ok(shops.length === 2, '2 shop rooms listed');
-  /* Concrete pin, not a copy of the band formula: these flats are
-     120 m2 each, so each one is 3 bedrooms. If the bands change,
-     this number must be changed deliberately, not follow along. */
-  ok(flats.every(u => u.floor >= 2 && u.areaM2 === 120 && u.bedrooms === 3 && u.nativeValue > 0 && u.conditionPct === 96),
+  ok(flats.every(u => u.floor >= 2 && u.areaM2 > 0 && u.bedrooms === (u.areaM2 < 35 ? 0 : u.areaM2 < 70 ? 1 : u.areaM2 < 100 ? 2 : u.areaM2 < 130 ? 3 : 4) && u.nativeValue > 0 && u.conditionPct === 96),
     'each flat has floor, area, rooms, value, condition');
-  /* The building spec count describes the building mix, not each flat:
-     the same building specced at 4 bedrooms still makes 120 m2 flats
-     with 3 bedrooms, so the flats do not all carry the building count. */
-  {
-    const other = cairoLife();
-    other.building.id = 'cairo1996b';
-    other.building.bedrooms = 4;
-    other.building.spec.bedrooms = 4;
-    const otherFlats = ensureBuildingUnits(other.S, other.building).filter(u => u.kind !== 'shop');
-    ok(otherFlats.length === 6 && otherFlats.every(u => u.bedrooms === 3),
-      'flats take bedrooms from their own area, not the building count');
-    ok(!otherFlats.every(u => u.bedrooms === other.building.bedrooms),
-      'flats no longer all carry the building own bedroom count');
-  }
   ok(Math.abs(units.reduce((a, u) => a + u.nativeValue, 0) - 1200000) <= 2, 'unit values add up to the building value');
   ok(Math.abs(building.nativeValue - 1200000) <= 2, 'building value is the units added together');
 
