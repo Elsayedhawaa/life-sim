@@ -6747,7 +6747,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         return {
           key: 'ev_friend_business_invest_l2', category: 'friends',
           title: `${frName}'s Business Is Working`,
-          text: `${frName} shows you the books over coffee: the business is working. The customers who were waiting stayed, and more came. Your ${formatMoney(amount, S.country)} share is worth ${formatMoney(buyout, S.country)} now, and ${frName} can buy you out, or you can stay in for the next year.`,
+          text: `${frName} shows you the books over coffee: the business is working. The customers who were waiting stayed, and more came. Your ${formatMoney(amount, S.country)} share is worth about ${aboutMoney(buyout, S.country)} now, and ${frName} can buy you out, or you can stay in for the next year.`,
           choices: [
             { label: `Take the buyout, ${formatMoney(buyout, S.country)}`, effect: (st) => {
                 walletMove(st, buyout, `Buyout of the stake in ${frName}'s business`, 'money');

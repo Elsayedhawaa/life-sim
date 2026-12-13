@@ -23,7 +23,7 @@
 
 import { chance, clamp, randInt } from '../core/rng.js';
 import { recordJournal, walletMove } from '../core/schema.js';
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, aboutMoney } from '../data/countries.js';
 import {
   operatingBusinessesOf as businessesOf, bizStaffList, bizStaffCount, bizAgeMonths,
 } from '../systems/businessPremises.js';
@@ -163,25 +163,25 @@ export const BUSINESS_EVENTS = [
       return {
         key: 'ev_biz_big_client', category: 'business',
         title: `A Big Client Comes to ${name}`,
-        text: `A large customer has been watching ${name} for months. Now they want a standing order. It would add about ${money(offer.signTakings)} a month to what ${name} takes in, for ${BIG_CLIENT.termMonths} months. They are also talking to two other firms.`,
+        text: `A large customer has been watching ${name} for months. Now they want a standing order. It would add about ${aboutMoney(offer.signTakings, S.country)} a month to what ${name} takes in, for ${BIG_CLIENT.termMonths} months. They are also talking to two other firms.`,
         choices: [
           {
-            label: `Sign them, take the volume (about ${money(offer.signTakings)} a month for ${BIG_CLIENT.termMonths} months)`,
+            label: `Sign them, take the volume (about ${aboutMoney(offer.signTakings, S.country)} a month for ${BIG_CLIENT.termMonths} months)`,
             effect: (st) => {
               const b = pick(st); if (!b) return;
               standing(st, b, BIG_CLIENT.signMult); shiftRepeatRate(b, 0.05);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
-              recordJournal(st, `${b.name} signed a big standing client for ${BIG_CLIENT.termMonths} months, about ${money(offer.signTakings)} a month more in takings, and more customers come back. The extra work is relentless.`, 'business');
+              recordJournal(st, `${b.name} signed a big standing client for ${BIG_CLIENT.termMonths} months, about ${aboutMoney(offer.signTakings, S.country)} a month more in takings, and more customers come back. The extra work is relentless.`, 'business');
             },
           },
           {
-            label: `Negotiate hard: ${money(offer.fee)} up front, about ${money(offer.negotiateTakings)} a month for ${BIG_CLIENT.termMonths} months, if they agree`,
+            label: `Negotiate hard: ${money(offer.fee)} up front, about ${aboutMoney(offer.negotiateTakings, S.country)} a month for ${BIG_CLIENT.termMonths} months, if they agree`,
             effect: (st) => {
               const b = pick(st); if (!b) return;
               if (chance(st, BIG_CLIENT.negotiateOdds)) {
                 walletMove(st, offer.fee, `Signing fee from a big client: ${b.name}`, 'business');
                 standing(st, b, BIG_CLIENT.negotiateMult); shiftRepeatRate(b, 0.04);
-                recordJournal(st, `You held out and the big client paid a ${money(offer.fee)} signing fee to ${b.name}, and takings are up about ${money(offer.negotiateTakings)} a month for ${BIG_CLIENT.termMonths} months.`, 'business');
+                recordJournal(st, `You held out and the big client paid a ${money(offer.fee)} signing fee to ${b.name}, and takings are up about ${aboutMoney(offer.negotiateTakings, S.country)} a month for ${BIG_CLIENT.termMonths} months.`, 'business');
               } else {
                 shiftRepeatRate(b, -0.03);
                 st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
@@ -518,7 +518,7 @@ export const BUSINESS_EVENTS = [
       return {
         key: 'ev_biz_fire_flood', category: 'business',
         title: `Fire at ${biz.name}`,
-        text: `A fire broke out at ${biz.name} overnight, faulty wiring, the fire crew says. The stock is soaked, the fittings are blackened, and the place will not trade properly until it is fixed. You lost about ${formatMoney(loss, S.country)} of stock in the night.`,
+        text: `A fire broke out at ${biz.name} overnight, faulty wiring, the fire crew says. The stock is soaked, the fittings are blackened, and the place will not trade properly until it is fixed. You lost about ${aboutMoney(loss, S.country)} of stock in the night.`,
         choices: [
           {
             label: `Pay ${formatMoney(repair, S.country)} and repair it properly`,
@@ -792,14 +792,14 @@ export const BUSINESS_EVENTS = [
         text: `A big local festival is coming to ${S.city} this week. Crowds, visitors, and money to be made, right past the door of ${biz.name}. Everyone else on the street is staying open late. The question is whether you can handle the rush.`,
         choices: [
           {
-            label: `Open extra hours and take the rush, about ${formatMoney(takings, S.country)} extra`,
+            label: `Open extra hours and take the rush, about ${aboutMoney(takings, S.country)} extra`,
             effect: (st) => {
               const b = firstBiz(st); if (!b) return;
               const amt = Math.round(revOf(b) * 1.5);
               walletMove(st, amt, `Festival week takings, ${b.name}`, 'business');
               st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
               shiftRepeatRate(b, 0.03);
-              recordJournal(st, `You opened extra hours for the festival and ${b.name} took about ${formatMoney(amt, st.country)} extra. Exhausting, and worth it.`, 'business');
+              recordJournal(st, `You opened extra hours for the festival and ${b.name} took about ${aboutMoney(amt, st.country)} extra. Exhausting, and worth it.`, 'business');
             },
           },
           {
@@ -846,7 +846,7 @@ export const BUSINESS_EVENTS = [
       return {
         key: 'ev_biz_break_in', category: 'business',
         title: `A Break-In at ${biz.name}`,
-        text: `You arrived at ${biz.name} to find the back door forced and the place turned over. About ${formatMoney(loss, S.country)} of stock and cash is gone, and the place itself is damaged. The police took a statement and left.`,
+        text: `You arrived at ${biz.name} to find the back door forced and the place turned over. About ${aboutMoney(loss, S.country)} of stock and cash is gone, and the place itself is damaged. The police took a statement and left.`,
         choices: [
           {
             label: 'Report it properly and claim what you can',
@@ -856,7 +856,7 @@ export const BUSINESS_EVENTS = [
               walletMove(st, -amt, `Stock and cash stolen in a break-in: ${b.name}`, 'business');
               b.premises.conditionPct = Math.max(5, Math.round(Number(b.premises.conditionPct ?? 90) - 10));
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
-              recordJournal(st, `A break-in at ${b.name} ${amt > 0 ? `cost about ${formatMoney(amt, st.country)} in stock and cash, and` : 'took little, but it'} left the place damaged. The police have a report number and nothing else.`, 'business');
+              recordJournal(st, `A break-in at ${b.name} ${amt > 0 ? `cost about ${aboutMoney(amt, st.country)} in stock and cash, and` : 'took little, but it'} left the place damaged. The police have a report number and nothing else.`, 'business');
             },
           },
           {

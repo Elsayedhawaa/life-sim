@@ -645,7 +645,7 @@ export function ambitionProgress(S,rankPct=null){
  /* A REACHED GOAL IS ONE THE SAVE STILL HOLDS, not a tick stamped once. The rule lives in goalFacts; this asks it, so
     the balanced ambition cannot read 4/4 on a life that no longer holds the home or the work it counted. */
  const ids=['g_grad','g_income','g_home','g_family'],done=ids.filter(id=>{const g=(S.goals||[]).find(x=>x.id===id);return !!g&&goalIsComplete(S,g);}).length;
- return{pct:done*25,complete:done===4,reason:`${done}/4 goals reached: education, work, home and a trusted circle. These big moments do not measure a full life.`};
+ return{pct:done*25,complete:done===4,reason:`${done}/4 goals: education, work, home, close people.`};
  }
  const target=Math.max(1,eraSalary(getCountry(S.country).annualSalaryTiers2026.mid,S.country,S.year)*6),worth=computeNetWorthLocal(S);
  const worthPct=Math.max(0,Math.min(100,Math.round(worth/target*100)));
