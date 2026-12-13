@@ -281,3 +281,4 @@ furnish-compact-rooms.test.js
 room-items-custom.test.js
 room-layout-names.test.js
 building-flats-live.test.js
+flat-room-counts.test.js

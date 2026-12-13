@@ -5,6 +5,31 @@
 import { FINISHING_TIERS, HOUSEHOLD_STAFF_CATALOG } from '../data/megaRealEstate.js';
 import { eraLocalCost, convertCurrency } from '../data/economy.js';
 
+
+/* A flat's own rooms come from its own size, in the settled flat bands.
+   The building spec's bedroom count is the building's mix, never each
+   flat's count. These bands are for flats only; whole homes keep the
+   propertyDev studio band. */
+export function flatBedsFor(areaM2){
+  const a=Number(areaM2)||0;
+  if(!(a>0))return null;
+  if(a<35)return 0;
+  if(a<70)return 1;
+  if(a<100)return 2;
+  if(a<130)return 3;
+  return 4;
+}
+export function flatBathsFor(areaM2,bedrooms){
+  const b=Number(bedrooms);
+  const beds=Number.isFinite(b)?b:(flatBedsFor(areaM2)??1);
+  return beds>=3?2:1;
+}
+export function flatRoomCounts(areaM2){
+  const bedrooms=flatBedsFor(areaM2)??1;
+  const bathrooms=flatBathsFor(areaM2,bedrooms);
+  return {bedrooms,bathrooms,rooms:bedrooms+bathrooms+2};
+}
+
 const range=(a,b,s=1)=>{const o=[];for(let n=a;n<=b;n+=s)o.push(n);return o;};
 export const ZONING_LABELS={residential:'homes',single_family:'homes',rural:'homes',residential_villas:'villa land',villa:'villa land',apartment_block:'buildings of flats',commercial:'shops and offices',mixed_use:'shops and homes together',resort_chalet:'resort land'};
 const HOMES=['residential','single_family','rural'],VILLA=['residential_villas','villa'],APT=['apartment_block'],SHOP=['commercial'],MIX=['mixed_use'];

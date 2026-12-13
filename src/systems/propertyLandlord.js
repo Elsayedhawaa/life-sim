@@ -53,7 +53,7 @@ import { pickFirstName, pickFamilyName } from '../data/names.js';
 import { TITLE_TO_BOARD, boardWageFor, boardWageForRung } from './personIncome.js';
 /* v676ci - a tenant who works at one of his shops: the job ends when the tenancy does. */
 import { releaseTenantShopJob } from './tenantShopHiring.js';
-import { specType, specHouseholds, SHOP_TRADES, districtStanding, PERMIT_MODEL } from './landSpec.js';
+import { specType, specHouseholds, SHOP_TRADES, districtStanding, PERMIT_MODEL, flatRoomCounts } from './landSpec.js';
 import { setPropertyValueLocal } from './propertyValue.js';
 import { closePlayerLease } from './playerTenancy.js';
 import {
@@ -3031,6 +3031,18 @@ export function flatPhrase(unit, building) {
    building was split into) or a let / lived-in / listed flat keeps the
    split it has: moving a tenant's rent under them is worse. Totals do
    not move either way; shop units are not touched. */
+/* Flat counts are derived only when a flat is created. A flat that
+   already carries bedrooms/bathrooms keeps them exactly; only a missing
+   count is filled, so existing saves never have their numbers rewritten. */
+function fillMissingFlatRoomCounts(prop) {
+  for (const u of (prop.units || [])) {
+    if (u.kind === 'shop') continue;
+    const counts = flatRoomCounts(u.areaM2);
+    if (!Number.isFinite(Number(u.bedrooms)) || u.bedrooms == null) u.bedrooms = counts.bedrooms;
+    if (!Number.isFinite(Number(u.bathrooms)) || u.bathrooms == null) u.bathrooms = counts.bathrooms;
+    if (!Number.isFinite(Number(u.rooms)) || u.rooms == null) u.rooms = Number(u.bedrooms) + Number(u.bathrooms) + 2;
+  }
+}
 function resplitExistingFlats(S, prop) {
   if (prop.flatVariation === 1) return false;
   const flats = prop.units.filter(u => u.kind !== 'shop');
@@ -3067,7 +3079,7 @@ export function ensureBuildingUnits(S, prop) {
   const shopCount = Math.max(0, Math.round(Number(prop.spec?.shops ?? prop.shops) || 0) - Math.round(Number(prop.shopsSold) || 0)); /* sold shops never come back */
   if (Array.isArray(prop.units) && prop.units.length) {
     if (shopCount > 0 && !prop.units.some(u => u.kind === 'shop')) addShopUnits(S, prop, shopCount);
-    resplitExistingFlats(S, prop);    /* An old save can hold the tenant on the building and flats under it.
+    resplitExistingFlats(S, prop); fillMissingFlatRoomCounts(prop);    /* An old save can hold the tenant on the building and flats under it.
        The tenant, lease and deposit move onto the first empty flat, so
        rent and the deposit are never stranded on the building record. */
     const old = prop.landlord;
@@ -3108,8 +3120,6 @@ export function ensureBuildingUnits(S, prop) {
   const nativeShares = splitWeighted(prop.nativeValue);
   const playerShares = splitWeighted(prop.valueInPlayerMoney);
   const improvementShares = splitWeighted(prop.improvementNative || 0);
-  const bedrooms = Number(spec.bedrooms || prop.bedrooms) || 2;
-  const bathrooms = Number(spec.bathrooms || prop.bathrooms) || 1;
   const livedHere = S?.housing?.currentHomeId === prop.id;
   const units = [];
   for (let i = 0; i < households; i += 1) {
@@ -3127,8 +3137,7 @@ export function ensureBuildingUnits(S, prop) {
       name: `${label}, ${prop.name}`, unitLabel: label, floor, unitNo: isPenthouse ? 1 : onFloor,
       shape: 'apartment', country: prop.country, city: prop.city,
       areaM2: isPenthouse ? thisArea : flatAreas[i], indoorM2: isPenthouse ? thisArea : flatAreas[i],
-      rooms: bedrooms + 2 + (isPenthouse ? 1 : 0),
-      bedrooms: bedrooms + (isPenthouse ? 1 : 0), bathrooms: bathrooms + (isPenthouse ? 1 : 0),
+      ...flatRoomCounts(isPenthouse ? thisArea : flatAreas[i]),
       areaFactor: layout[i].areaFactor, floorFactor: layout[i].floorFactor,
       flatsPerFloor: layout[i].flatsPerFloor, firstFloor: layout[i].firstFloor, topFloor: layout[i].topFloor,
       finishing: prop.finishing, furnishedRooms: {}, upgrades: [],
@@ -3848,15 +3857,14 @@ function finishPenthouseConversion(S, prop) {
   const nativeBefore = topUnits.reduce((n, u) => n + (Number(u.nativeValue) || 0), 0);
   /* one bedroom and bathroom more than a top flat had, as a built
      penthouse has; the rest of the joined space is living room and terrace */
-  const bedrooms = Math.min(6, Math.max(...topUnits.map(u => Number(u.bedrooms) || 1)) + 1);
-  const bathrooms = Math.min(4, Math.max(...topUnits.map(u => Number(u.bathrooms) || 1)) + 1);
+  const { bedrooms, bathrooms } = flatRoomCounts(areaM2);
   const penthouse = {
     ...base,
     kind: 'penthouse', isPenthouse: true, convertingToPenthouse: undefined,
     name: `Penthouse, ${prop.name}`, unitLabel: 'Penthouse',
     floor: conv.topFloor, unitNo: 1,
     areaM2, indoorM2: areaM2, terraceM2: conv.terraceM2 || Math.round(areaM2 * 0.25),
-    bedrooms, bathrooms, rooms: bedrooms + bathrooms + 1,
+    bedrooms, bathrooms, rooms: bedrooms + bathrooms + 2,
     nativeValue: Math.round(nativeBefore * (1 + PENTHOUSE_VALUE_UPLIFT)),
     improvementNative: topUnits.reduce((n, u) => n + (Number(u.improvementNative) || 0), 0),
     conditionPct: 98,

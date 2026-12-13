@@ -68,13 +68,14 @@ export function roomBelongsToHome(room, shape, totalRooms, furnishedRooms = {}) 
    a bedroom, whatever the area. A room already furnished stays listed, so
    nothing paid for disappears. */
 export function flatPlanRooms(flat, furnishedRooms = {}) {
-  const bedrooms = Math.max(1, Math.round(Number(flat?.bedrooms) || 1));
+  const bedrooms = Math.max(0, Math.round(Number(flat?.bedrooms) || 0));
   const bathrooms = Math.max(1, Math.round(Number(flat?.bathrooms) || 1));
   const area = Number(flat?.areaM2) || 0;
   const rooms = [
     { no: '104', key: 'living', name: 'Living room' },
     { no: '105', key: 'kitchen', name: 'Kitchen' },
-    { no: '106', key: 'bedroom', name: 'Main bedroom' },
+    ...(bedrooms >= 1 || furnishedRooms['106'] || furnishedRooms.bedroom
+      ? [{ no: '106', key: 'bedroom', name: 'Main bedroom' }] : []),
     { no: '107', key: 'bathroom', name: 'Bathroom' }
   ];
   let next = 110;

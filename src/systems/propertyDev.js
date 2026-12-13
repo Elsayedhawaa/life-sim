@@ -11,6 +11,7 @@ import { nextId, walletMove, recordJournal, recordJournalCapped, moneyEvent } fr
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract, accountBalance, companyBookCurrency } from './companyConstruction.js';
 import { settleSupermarketMonth } from './supermarketBusiness.js';
+import { flatBedsFor } from './landSpec.js';
 
 /* v500 — A CITY IS PRINTED AS A NAME. A city id such as "cairo" or "new cairo" is a key; anything a player reads gets its
    capitals, whichever record the word was stored on. */
@@ -617,7 +618,8 @@ function ensureConstructionAccount(S, company, amount) {
   return creditCompanyContract(S, company, amount);
 }
 
-/* Bedrooms come from the size, in plain bands: studio under 60 sqm, then one to four bedrooms. */
+/* Whole-home bedrooms come from the size, in plain bands: studio under
+   60 sqm, then one to four bedrooms. Flats use flatBedsFor instead. */
 export function bedsFor(sizeSqm) {
   if (!(sizeSqm > 0)) return null;
   if (sizeSqm < 60) return 0;
@@ -745,7 +747,7 @@ export function planUnits(project, market) {
       commercial: unitCommercial,
       kind: unitKind,
       sizeSqm,
-      beds: unitKind === 'flat' ? bedsFor(sizeSqm) : null,
+      beds: unitKind === 'flat' ? flatBedsFor(sizeSqm) : null,
       /* A ground-floor shop inside a residential build is let and sold at the district's own sourced retail pair. Where
          the district has no retail row of its own the publisher's city pair stands in and the unit says "city pair", so
          a city figure is never passed off as a district one. A district with neither keeps the refusal line. */
