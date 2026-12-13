@@ -2681,7 +2681,10 @@ export function buildingHouseholds(prop) {
   if (!prop || typeof prop !== 'object') return 1;
   if (Array.isArray(prop.units) && prop.units.length) return prop.units.length;
   if (prop.spec && prop.spec.typeId) {
-    try { return Math.max(1, specHouseholds(prop.spec)); } catch (_) { /* fall through */ }
+    try {
+      const n = specHouseholds({ ...prop.spec, floors: prop.spec.floors || prop.floors });
+      if (Number.isFinite(n) && n > 1) return Math.round(n);
+    } catch (_) { /* fall through */ }
   }
   if (Number(prop.serviceHouseholds) > 1) return Math.round(Number(prop.serviceHouseholds));
   /* A building from before the spec (or bought/inherited as a whole block):
@@ -2696,9 +2699,14 @@ export function buildingHouseholds(prop) {
      several floors of flats. */
   const singleHome = /penthouse|\bflat\b|studio|duplex|maisonette/i.test(String(prop.name || ''));
   const floors = Math.round(Number(prop.floors) || 0);
+  /* A custom-built block on a small plot (150 m2 in Cairo, whole-building
+     buttons in play) is named for what it is: that name is building
+     evidence on its own, whatever the area threshold says. */
+  const customBlock = /^custom-built\b/i.test(String(prop.name || '')) && namedBlock;
   if (prop.shape === 'apartment' && !singleHome
-    && ((namedBlock && area >= 240) || (floors >= 2 && area >= 350))) {
+    && (customBlock || (namedBlock && area >= 240) || (floors >= 2 && area >= 350))) {
     const byArea = Math.max(2, Math.round(area / 110) || 2);
+    if (customBlock && floors >= 2) return Math.max(2, Math.min(24, floors * 2));
     return Math.max(2, Math.min(24, floors >= 2 ? Math.min(byArea, floors * 2) : byArea));
   }
   return 1;

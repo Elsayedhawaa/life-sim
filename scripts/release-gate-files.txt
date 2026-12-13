@@ -280,3 +280,4 @@ batch15-my-home-exact.test.js
 furnish-compact-rooms.test.js
 room-items-custom.test.js
 room-layout-names.test.js
+building-flats-live.test.js
