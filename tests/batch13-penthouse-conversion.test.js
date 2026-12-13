@@ -73,8 +73,8 @@ const topFlats = b => {
   for (let i = 0; i < 10 && b.penthouseConversion; i++) { S.activeScene = null; advanceSingleTurn(S); }
   const pent = b.units.find(u => u.isPenthouse);
   ok(!b.penthouseConversion && !!pent && pent.unitLabel === 'Penthouse' && pent.floor === 4
-    && pent.areaM2 === 240 && pent.terraceM2 === 60 && pent.bedrooms === 4 && pent.bathrooms === 3,
-    `finished: whole floor 4, 240 m², 60 m² terrace, 4 bed, 3 bath`);
+    && pent.areaM2 === 240 && pent.terraceM2 === 60 && pent.bedrooms === 4 && pent.bathrooms === 2,
+    `finished: whole floor 4, 240 m², 60 m² terrace, 4 bed, 2 bath`);
   ok(b.units.length === 7 && b.units.filter(u => u.kind === 'shop').length === 2,
     'two top flats became one penthouse; 4 flats and 2 shops stay');
   ok(pent.nativeValue === Math.round(topNative * 1.25) && b.spec.penthouse === true,
@@ -155,7 +155,7 @@ const topFlats = b => {
   ok(convertTopFloorToPenthouse(S, b.id).ok, 'single top flat conversion starts');
   for (let i = 0; i < 12 && b.penthouseConversion; i++) tickPenthouseConversions(S);
   const pent = b.units.find(u => u.isPenthouse);
-  ok(!!pent && pent.areaM2 === 120 && pent.terraceM2 === 30 && pent.bedrooms === 3,
+  ok(!!pent && pent.areaM2 === 120 && pent.terraceM2 === 30 && pent.bedrooms === 3 && pent.bathrooms === 2,
     'single flat became a 120 m² penthouse with 30 m² terrace');
 }
 
