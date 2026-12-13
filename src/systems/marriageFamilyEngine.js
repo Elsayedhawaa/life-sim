@@ -214,7 +214,7 @@ export function marriageReadinessChecks(S, prof) {
       deferred_minor: 'Deferred as a minor',
       deferred_student: 'Deferred as a student',
       liable: 'Liable for service, not yet called up',
-      active_duty: `Serving now, ${military.monthsRemaining} month(s) left`,
+      active_duty: `Serving now, ${military.monthsRemaining} month${military.monthsRemaining === 1 ? '' : 's'} left`,
       completed: 'Service completed',
       exempt: 'Exempt'
     }[military.status] || military.status;

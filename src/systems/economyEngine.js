@@ -953,7 +953,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Private clinic income', amount: clinicIncome });
     d += clinicIncome;
   }
-  if (S.syndicate?.registered && S.career.retired) {
+  if (S.country === 'egy' && S.syndicate?.registered && S.career.retired) {
     const synPen = eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult * 0.45, S.country, S.year);
     summary.income += synPen;
     if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Syndicate pension', amount: synPen });
@@ -1644,7 +1644,7 @@ function settleHouseholdMonthRows(S) {
     if (S.career.retired) {
       S.career.unemployment = null;
     } else if (!S.career.employed) {
-      netDelta += addIncome(ub.monthlyBenefit, `Having no job benefit (${ub.monthsLeft} month(s) left)`);
+      netDelta += addIncome(ub.monthlyBenefit, `Having no job benefit (${ub.monthsLeft} month${ub.monthsLeft === 1 ? '' : 's'} left)`);
       ub.monthsLeft -= 1;
       if (ub.monthsLeft <= 0) {
         recordJournalCapped(S, 'benefit_ended', [`Your having no job benefit has ended. There are no further monthly payments.`, `The benefit payments stopped. This spell of having no job is no longer covered.`, `Your last benefit payment came in. After this, nothing.`], 'money', 3);
