@@ -50,6 +50,15 @@ import { listCommercialPremises, rentBusinessPremises, familyOfUnitId } from './
    instead of claiming the owner runs it. No cycle: businessCapacity.js
    never imports this file. */
 import { ownerHoursForBusiness, hoursNeededForMode } from './businessCapacity.js';
+/* Batch12: the branch row hires for real. It used to emit a signpost
+   button (biz-branch-hire-manager) that no handler answered; the fix-up
+   that was meant to swap in the shortlist sat uncalled in views.js while
+   businessScreens rendered this HTML raw, so the button was dead in
+   play. The row now renders the branch's own manager shortlist here, at
+   the source, with the same biz-hire-manager buttons as the branch card.
+   No cycle: businessManager never imports this file. */
+import { managerShortlist } from './businessManager.js';
+import { lockReason } from '../ui/lockReason.js';
 
 export const BRANCH_SETUP_SHARE = 0.55; /* of the parent's capital invested */
 export const BRANCH_NEW_CITY_SETUP_MULT = 1.5; /* no presence there: costs more */
@@ -512,7 +521,13 @@ export function renderBranchesHtml(S, biz) {
           ${b.international?`<details data-panel="subsidiary_${escHtml(b.id)}"><summary>Manage company owned by another company team &amp; products</summary>${renderStaffListHtml(S,b)}${renderPricingSectionHtml(S,b)}</details>`:''}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
-          ${!b.manager ? `<button class="btn btn-sm" data-action="biz-branch-hire-manager" data-biz="${escHtml(b.id)}">Hire a manager</button>` : ''}
+          ${!b.manager ? managerShortlist(S, b).map(c => {
+            /* Hiring costs one month's wage (hireManager); a button the
+               cash cannot cover is locked with the figure, not tap-and-refuse. */
+            const charge = Math.round(convertCurrency(c.wage, bookOf(b), S.country, S.year));
+            const short = charge - (Number(S.money?.cash) || 0);
+            return `<button class="btn btn-sm" data-action="biz-hire-manager" data-biz="${escHtml(b.id)}" data-person="${escHtml(c.personId || '')}" data-name="${escHtml(c.name)}" data-skill="${c.skill}" data-wage="${c.wage}" data-loyalty="${c.loyalty}" ${short > 0 ? 'disabled' : ''} title="Hire ${escHtml(c.name)} to manage ${escHtml(b.name)}, ${escHtml(formatMoney(c.wage, bookOf(b)))}/month">Hire ${escHtml(String(c.name).split(' ')[0])}, ${escHtml(c.tier)} · skill ${c.skill} · ${escHtml(formatMoney(c.wage, bookOf(b)))}/mo</button>${short > 0 ? lockReason('Not enough cash to start a manager', `Need ${formatMoney(short, S.country)} more`) : ''}`;
+          }).join('') : ''}
           <button class="btn btn-sm" data-action="biz-branch-sell" data-biz="${escHtml(b.id)}">Sell (value ${formatMoney(businessValuation(b,S), bookOf(b))})</button>
           <button class="btn btn-sm" data-action="biz-branch-close" data-biz="${escHtml(b.id)}">Close (money from selling parts ${formatMoney(Math.round((b.capitalInvested || 0) * 0.5), bookOf(b))})</button>
         </div>

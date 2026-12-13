@@ -360,7 +360,7 @@ export function diligenceQuote(S, listingId) {
     cost: listing.diligenceCost,
     costLabel: formatMoney(listing.diligenceCost, S.country),
     months: DUE_DILIGENCE_MONTHS,
-    msg: `Due diligence on ${listing.name} costs ${formatMoney(listing.diligenceCost, S.country)} and takes ${DUE_DILIGENCE_MONTHS} month. An accountant goes through the books, talks to the staff and reads the lease. The purchase cannot complete in the same month diligence starts.`
+    msg: `Checking ${listing.name} first costs ${formatMoney(listing.diligenceCost, S.country)} and takes ${DUE_DILIGENCE_MONTHS} month. An accountant goes through the books, talks to the staff and reads the lease. You cannot finish buying it in the same month the checking starts.`
   };
 }
 
@@ -401,7 +401,7 @@ export function buyBusinessDueDiligence(S, listingId) {
   if (listing.diligence && listing.diligence.done) {
     return {
       ok: true,
-      msg: `Due diligence on ${listing.name} was already done. The report is below, no second fee.`,
+      msg: `Checking ${listing.name} first was already done. The report is below, no second fee.`,
       cost: 0,
       months: DUE_DILIGENCE_MONTHS,
       readyYear: listing.diligence.readyYear,
@@ -413,9 +413,9 @@ export function buyBusinessDueDiligence(S, listingId) {
   }
   const cost = listing.diligenceCost;
   if ((Number(S.money?.cash) || 0) < cost) {
-    return { ok: false, msg: `Due diligence on ${listing.name} costs ${formatMoney(cost, S.country)} and takes ${DUE_DILIGENCE_MONTHS} month. You have ${formatMoney(S.money?.cash || 0, S.country)}. You can still buy blind, but you would be buying without knowing what is hidden.` };
+    return { ok: false, msg: `Checking ${listing.name} first costs ${formatMoney(cost, S.country)} and takes ${DUE_DILIGENCE_MONTHS} month. You have ${formatMoney(S.money?.cash || 0, S.country)}. You can still buy without checking, but you would not know what is hidden.` };
   }
-  walletMove(S, -cost, `Due diligence, ${listing.name}`, 'business');
+  walletMove(S, -cost, `Checking the business first, ${listing.name}`, 'business');
   const ready = nextMonth(S.year, S.month);
   listing.diligence = {
     done: true,
@@ -425,10 +425,10 @@ export function buyBusinessDueDiligence(S, listingId) {
     readyMonth: ready.month
   };
   const findings = diligenceFindingsText(S, listing);
-  recordJournal(S, `You paid ${formatMoney(cost, S.country)} for due diligence on ${listing.name} (${listing.typeLabel} in ${listing.city}). The report is in: ${findings.join(' ')} The purchase cannot complete until ${monthLabel(ready.year, ready.month)}.`, 'money');
+  recordJournal(S, `You paid ${formatMoney(cost, S.country)} to check ${listing.name} first (${listing.typeLabel} in ${listing.city}). The report is in: ${findings.join(' ')} You cannot finish buying it until ${monthLabel(ready.year, ready.month)}.`, 'money');
   return {
     ok: true,
-    msg: `Due diligence on ${listing.name} is done (${formatMoney(cost, S.country)}, ${DUE_DILIGENCE_MONTHS} month). The purchase cannot complete until ${monthLabel(ready.year, ready.month)}. The sale paperwork takes that long.`,
+    msg: `Checking ${listing.name} first is done (${formatMoney(cost, S.country)}, ${DUE_DILIGENCE_MONTHS} month). You cannot finish buying it until ${monthLabel(ready.year, ready.month)}. The sale papers take that long.`,
     cost,
     months: DUE_DILIGENCE_MONTHS,
     readyYear: ready.year,
@@ -463,7 +463,7 @@ export function buyBusiness(S, listingId, opts = {}) {
   if (diligent && !diligenceReady(S, listing)) {
     return {
       ok: false,
-      msg: `Due diligence on ${listing.name} started this month. The purchase cannot complete until ${monthLabel(listing.diligence.readyYear, listing.diligence.readyMonth)}. Come back then; the report is already yours.`,
+      msg: `Checking ${listing.name} first started this month. You cannot finish buying it until ${monthLabel(listing.diligence.readyYear, listing.diligence.readyMonth)}. Come back then; the report is already yours.`,
       waitingUntil: monthLabel(listing.diligence.readyYear, listing.diligence.readyMonth)
     };
   }
@@ -554,7 +554,7 @@ export function buyBusiness(S, listingId, opts = {}) {
   S.career.forSaleListings = (S.career.forSaleListings || []).filter(l => l.id !== listing.id);
 
   const blindWarning = !diligent
-    ? `You bought ${listing.name} BLIND. No due diligence was done. The seller said it makes ${formatMoney(listing.statedAnnualProfit, S.country)} a year; if it is hiding debts, unhappy staff or a lease about to end, those are yours now.`
+    ? `You bought ${listing.name} without checking it first. The seller said it makes ${formatMoney(listing.statedAnnualProfit, S.country)} a year; if it is hiding debts, unhappy staff or a lease about to end, those are yours now.`
     : null;
   const hoursNote = manager
     ? `${manager.name || 'Your manager'} runs it, it does not take your hours (manager salary applies, §2).`
@@ -602,19 +602,19 @@ export function renderForSaleHtml(S) {
         : 'Ask matches its value';
     const d = l.diligence;
     const diligenceBlock = d && d.done
-      ? `<div style="margin-top:6px;"><strong>Due diligence done</strong>, report in hand. Purchase can complete from ${escHtml(monthLabel(d.readyYear, d.readyMonth))}.<div class="muted" style="font-size:12px;">${diligenceFindingsText(S, l).map(escHtml).join('<br>')}</div></div>`
-      : `<div class="muted" style="font-size:12px;margin-top:4px;">Due diligence costs ${formatMoney(l.diligenceCost, S.country)} and takes 1 month.</div>`;
+      ? `<div style="margin-top:6px;"><strong>Checking done</strong>, report in hand. You can finish buying from ${escHtml(monthLabel(d.readyYear, d.readyMonth))}.<div class="muted" style="font-size:12px;">${diligenceFindingsText(S, l).map(escHtml).join('<br>')}</div></div>`
+      : `<div class="muted" style="font-size:12px;margin-top:4px;">Checking it first costs ${formatMoney(l.diligenceCost, S.country)} and takes 1 month.</div>`;
     const staffNames = (l.staff || []).map(e => `${escHtml(e.name)} (${escHtml(e.role)})`).join(', ');
     return `
     <div class="card biz-acquisition-card" style="margin-top:8px;">
       <div class="section-head"><div class="biz-card-title">${businessIllustration({typeId:l.typeId,name:l.typeLabel})}<h4>${escHtml(l.name)}</h4></div><span class="muted">${escHtml(l.typeLabel)} · ${escHtml(l.city)}</span></div>
-      <strong class="biz-ask">${formatMoney(l.ask,S.country)}<small>Asking price</small></strong><details data-panel="acquisition_${escHtml(l.id)}"><summary>Review business &amp; purchase</summary>
+      <strong class="biz-ask">${formatMoney(l.ask,S.country)}<small>Asking price</small></strong><details data-panel="acquisition_${escHtml(l.id)}"><summary>Look at the business and buy it</summary>
       <div>Trading ${l.ageYears} year${l.ageYears === 1 ? '' : 's'} · repeat customers ${Math.round((Number(l.repeatRate ?? 0.5)) * 100)}% · seller: ${escHtml(l.sellerName)}</div>
       <div>Seller says it makes <strong>${formatMoney(l.statedAnnualProfit, S.country)}/year</strong> · Value <strong>${formatMoney(l.valuation, S.country)}</strong> · Ask <strong>${formatMoney(l.ask, S.country)}</strong>, ${askNote}</div>
       <div class="muted" style="font-size:12px;">Staff who come with it: ${staffNames || 'none'} · Place: ${escHtml(l.premises?.label || 'its own place')}${l.premises?.monthlyRentLocal ? ` (${formatMoney(l.premises.monthlyRentLocal, S.country)}/mo rent)` : ''}</div>
       ${diligenceBlock}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-        ${!(d && d.done) ? `<button class="btn btn-sm" data-action="biz-buy-diligence" data-listing="${escHtml(l.id)}">Due diligence (${formatMoney(l.diligenceCost, S.country)}, 1 month)</button>` : ''}
+        ${!(d && d.done) ? `<button class="btn btn-sm" data-action="biz-buy-diligence" data-listing="${escHtml(l.id)}">Check it first (${formatMoney(l.diligenceCost, S.country)}, 1 month)</button>` : ''}
         <button class="btn btn-primary btn-sm" data-action="biz-buy" data-listing="${escHtml(l.id)}">Buy for ${formatMoney(l.ask, S.country)}${!(d && d.done) ? ': BLIND, no inspection done' : ''}</button>
       </div>
       </details>
@@ -623,7 +623,7 @@ export function renderForSaleHtml(S) {
   return `
   <div class="biz-for-sale-section" style="margin-top:10px;">
     <h4>Businesses for sale, ${escHtml(getCountry(S.country).name || S.country)}</h4>
-    <div class="muted" style="font-size:12px;">Value: 0.7× capital + 2.8× annual profit <span title="Hidden debt is possible. Due diligence takes one month." aria-label="Information">ⓘ</span></div>
+    <div class="muted" style="font-size:12px;">Value: 0.7× money in the business + 2.8× yearly profit <span title="Hidden debt is possible. Checking first takes one month." aria-label="Information">ⓘ</span></div>
     ${cards}
   </div>`;
 }

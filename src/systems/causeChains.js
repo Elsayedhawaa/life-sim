@@ -162,7 +162,7 @@ export function relationshipCauseRows(S, p) {
      last contact); the drift gap still decides whether the row shows at all. */
   const lastY = Number(p.rel.lastContactYear);
   const span = gap >= 24 && Number.isFinite(lastY) && lastY > 0 && S.year - lastY >= 2 ? `about ${S.year - lastY} years` : quietSpan(gap);
-  if (gap >= 6) rows.push({ label: 'Time apart', detail: `You have not really been in touch for ${span}, bonds cool with silence.` });
+  if (gap >= 6) rows.push({ label: 'Time apart', detail: `You have not really been in touch for ${span}, and the bond gets weaker when you do not talk.` });
   else if (gap <= 2) rows.push({ label: 'In touch', detail: 'You have been in touch recently. Contact keeps the bond warm.' });
   const aff = p.rel.affection ?? 50;
   rows.push({ label: 'The bond', detail: aff >= 70 ? `${p.firstName} is one of your closest people (${Math.round(aff)}% affection).` : aff >= 40 ? `The bond with ${p.firstName} is steady (${Math.round(aff)}% affection).` : `The bond with ${p.firstName} has worn thin (${Math.round(aff)}% affection).` });

@@ -557,7 +557,7 @@ function rawRivalScene(S, biz) {
     text: `A copycat has opened two streets away from ${biz.name}, same look, same prices, undercutting you by a little on everything. Your regulars have noticed, and so have you. What do you do?`,
     choices: [
       {
-        label: 'Cut prices to hold your customers (−8% money taken in, +3% repeat customers)',
+        label: 'Cut prices to keep your customers',
         effect: (st) => {
           biz.monthlyRev = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * 0.92));
           biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) + 0.03, 0, 1);
@@ -565,7 +565,7 @@ function rawRivalScene(S, biz) {
         },
       },
       {
-        label: 'Hold your prices, your regulars will stay (−4% repeat customers)',
+        label: 'Hold your prices and trust your regulars to stay',
         effect: (st) => {
           biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) - 0.04, 0, 1);
           recordJournal(st, `Held prices at ${biz.name} while the copycat undercuts you. The profit left stays, but some regulars drift to the cheaper shop.`, 'business');
