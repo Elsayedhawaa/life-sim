@@ -17626,125 +17626,231 @@ export const V1_SCHOLARSHIPS = [
     "requiresGPA": 3.7,
     "reqUni": "auc",
     "acceptanceRate": 0.05,
-    "desc": "Full ride to AUC/UChicago for outstanding Egyptian students."
+    "desc": "Pays all fees at AUC or UChicago for outstanding Egyptian students."
   }
 ];
+/* Batch19 slice C: country, era and requirements are data, read by
+   src/systems/professionalLicences.js. eraLabels name the route as it
+   was called then, so no modern licence appears in an old life.
+   feeUsd is a modelled 2026 amount, priced in the save's year by the
+   helper; it is not an official quote. */
 export const PROFESSIONAL_LICENSES = [
   {
     "id": "lic_egy_syndicate_med",
-    "label": "Egyptian Medical Syndicate + Takleef License",
+    "label": "Egyptian Medical Syndicate registration",
     "country": "egy",
+    "scope": "country",
+    "availableFrom": 1940,
     "reqDegree": "medicine",
+    "sitCountry": "egy",
     "feeUsd": 60,
+    "feeKind": "local",
     "minSmarts": 55,
     "passBase": 0.96,
     "unlocksTrack": "medicine"
   },
   {
     "id": "lic_uk_plab",
-    "label": "UK PLAB 1 & 2 / UKMLA + GMC Registration",
+    "label": "UK PLAB and GMC registration",
+    "eraLabels": [
+      { "from": 1960, "label": "UK GMC registration for overseas doctors" },
+      { "from": 1975, "label": "UK PLAB and GMC registration" },
+      { "from": 2024, "label": "UK PLAB (UKMLA standard) and GMC registration" }
+    ],
     "country": "gbr",
+    "scope": "country",
+    "availableFrom": 1960,
     "reqDegree": "medicine",
+    "degreeFrom": "foreign",
     "feeUsd": 1950,
     "minSmarts": 72,
     "passBase": 0.68,
-    "exemptsUaeDha": true,
-    "desc": "Required for IMG doctors practicing in NHS UK; also grants Tier-1 exemption for UAE DHA!"
+    "renewalYears": 1,
+    "renewalFeeUsd": 600,
+    "exemptsUaeDha": true
   },
   {
     "id": "lic_us_usmle",
-    "label": "USMLE Step 1 & Step 2 CK (ECFMG Certified)",
+    "label": "USMLE Step 1 and Step 2 CK + ECFMG certificate",
+    "eraLabels": [
+      { "from": 1960, "label": "US ECFMG certificate for foreign doctors" },
+      { "from": 1992, "label": "USMLE Step 1 and Step 2 + ECFMG certificate" },
+      { "from": 2004, "label": "USMLE Step 1 and Step 2 CK + ECFMG certificate" }
+    ],
     "country": "usa",
+    "scope": "country",
+    "availableFrom": 1960,
     "reqDegree": "medicine",
+    "degreeFrom": "foreign",
     "feeUsd": 2650,
     "minSmarts": 78,
     "passBase": 0.58,
-    "exemptsUaeDha": true,
-    "desc": "Gold-standard US medical board certification for residency & top global hospitals."
+    "exemptsUaeDha": true
   },
   {
     "id": "lic_deu_approbation",
-    "label": "German Fachsprachpr\u00fcfung (C1) + Approbation",
+    "label": "German medical language exam (C1) + Approbation",
+    "eraLabels": [
+      { "from": 1960, "label": "German Approbation (medical licence)" },
+      { "from": 2014, "label": "German medical language exam (C1) + Approbation" }
+    ],
     "country": "deu",
+    "scope": "country",
+    "availableFrom": 1960,
     "reqDegree": "medicine",
+    "degreeFrom": "foreign",
     "feeUsd": 1100,
     "minSmarts": 70,
     "passBase": 0.64,
     "reqLang": "German B2",
-    "desc": "Full German medical license issued at Bundesland level."
+    "reqLangFrom": 2001
   },
   {
     "id": "lic_sau_scfhs",
-    "label": "Saudi SCFHS SMLE Prometric + DataFlow PSV",
+    "label": "Saudi SCFHS doctor classification",
+    "eraLabels": [
+      { "from": 1960, "label": "Saudi Ministry of Health doctor licence" },
+      { "from": 1992, "label": "Saudi SCFHS doctor classification" },
+      { "from": 2019, "label": "Saudi SCFHS classification (Mumaris Plus)" }
+    ],
     "country": "sau",
+    "scope": "country",
+    "availableFrom": 1960,
     "reqDegree": "medicine",
+    "reqExperienceYears": 2,
     "feeUsd": 680,
     "minSmarts": 66,
     "passBase": 0.74,
-    "desc": "Mandatory Mumaris Plus classification for doctors in Saudi Arabia."
+    "renewalYears": 2,
+    "renewalFeeUsd": 200
   },
   {
     "id": "lic_uae_dha",
-    "label": "UAE DHA / DOH Sheryan Medical License",
+    "label": "UAE DHA or Department of Health doctor licence",
+    "eraLabels": [
+      { "from": 1960, "label": "Dubai or Abu Dhabi health department doctor licence" },
+      { "from": 1972, "label": "UAE Ministry of Health doctor licence" },
+      { "from": 2007, "label": "UAE DHA or HAAD doctor licence" },
+      { "from": 2018, "label": "UAE DHA or Department of Health doctor licence" }
+    ],
     "country": "uae",
+    "scope": "country",
+    "availableFrom": 1960,
     "reqDegree": "medicine",
+    "reqExperienceYears": 2,
     "feeUsd": 620,
     "minSmarts": 66,
     "passBase": 0.76,
-    "desc": "Mandatory license for Dubai & Abu Dhabi hospitals (auto-passed if holding GMC/USMLE!)."
+    "renewalYears": 1,
+    "renewalFeeUsd": 300
   },
   {
     "id": "lic_sau_sce",
-    "label": "Saudi Council of Engineers (SCE) Official approval",
+    "label": "Saudi Council of Engineers (SCE) registration",
     "country": "sau",
+    "scope": "country",
+    "availableFrom": 2002,
     "reqDegree": "engineering",
     "feeUsd": 280,
     "minSmarts": 60,
     "passBase": 0.88,
-    "desc": "Required for Engineering Iqama issuance & renewal in Saudi Arabia."
+    "renewalYears": 3,
+    "renewalFeeUsd": 333
   },
   {
     "id": "lic_pe_chartered",
-    "label": "Chartered / Professional Engineer (PE / CEng)",
+    "label": "UK Chartered Engineer (CEng)",
     "country": "gbr",
+    "scope": "country",
+    "availableFrom": 1967,
     "reqDegree": "engineering",
+    "reqExperienceYears": 4,
     "feeUsd": 550,
     "minSmarts": 72,
     "passBase": 0.72,
-    "desc": "+18% engineering pay & global visa boost."
+    "renewalYears": 1,
+    "renewalFeeUsd": 250
+  },
+  {
+    "id": "lic_us_pe",
+    "label": "US Professional Engineer (PE) licence",
+    "country": "usa",
+    "scope": "country",
+    "availableFrom": 1960,
+    "reqDegree": "engineering",
+    "reqExperienceYears": 4,
+    "feeUsd": 550,
+    "minSmarts": 72,
+    "passBase": 0.72,
+    "renewalYears": 2,
+    "renewalFeeUsd": 200
   },
   {
     "id": "lic_cfa_cpa",
-    "label": "CFA Charter / CPA Public Accounting License",
+    "label": "CFA charter",
     "country": "usa",
+    "scope": "global",
+    "availableFrom": 1963,
     "reqDegree": "business",
-    "feeUsd": 1400,
+    "experienceForPayYears": 3,
+    "feeUsd": 3600,
     "minSmarts": 74,
     "passBase": 0.62,
-    "desc": "+22% finance & banking compensation."
+    "renewalYears": 1,
+    "renewalFeeUsd": 350
+  },
+  {
+    "id": "lic_us_cpa",
+    "label": "US CPA licence",
+    "country": "usa",
+    "scope": "country",
+    "availableFrom": 1960,
+    "reqDegree": "business",
+    "experienceForPayYears": 1,
+    "feeUsd": 1200,
+    "minSmarts": 72,
+    "passBase": 0.66,
+    "renewalYears": 2,
+    "renewalFeeUsd": 250
   },
   {
     "id": "lic_bar_exam",
-    "label": "National Bar Admission / Legal Practice Roll",
+    "label": "Lawyer admission in {country}",
     "country": "local",
+    "scope": "local",
+    "availableFrom": 1960,
     "reqDegree": "law",
+    "degreeFrom": "local",
+    "reqExperienceYears": 1,
     "feeUsd": 650,
+    "feeKind": "local",
     "minSmarts": 70,
     "passBase": 0.7,
-    "desc": "Required to practice as senior legal counsel or partner."
+    "renewalYears": 1,
+    "renewalFeeUsd": 150
   }
 ];
 export const LANGUAGE_EXAMS = [
   {
     "id": "ielts_academic",
-    "label": "IELTS Academic / UKVI",
+    "availableFrom": 1989,
+    "label": "IELTS Academic",
+    "eraLabels": [
+      { "from": 1989, "label": "IELTS Academic" },
+      { "from": 2015, "label": "IELTS Academic / for UKVI" }
+    ],
     "lang": "English (C1)",
+    "eraLangs": [
+      { "from": 1989, "lang": "English (advanced)" },
+      { "from": 2001, "lang": "English (C1)" }
+    ],
     "feeUsd": 245,
     "validityYears": 2,
     "minSmartsForBand7": 68
   },
   {
     "id": "toefl_ibt",
+    "availableFrom": 2005,
     "label": "TOEFL iBT",
     "lang": "English (C1)",
     "feeUsd": 235,
@@ -17753,7 +17859,8 @@ export const LANGUAGE_EXAMS = [
   },
   {
     "id": "goethe_b2",
-    "label": "Goethe-Zertifikat B2 / TestDaF",
+    "availableFrom": 2001,
+    "label": "Goethe-Zertifikat B2 or TestDaF",
     "lang": "German B2",
     "feeUsd": 260,
     "validityYears": 99,
@@ -17761,16 +17868,35 @@ export const LANGUAGE_EXAMS = [
   },
   {
     "id": "tcf_canada",
-    "label": "TCF / TEF French Proficiency",
+    "availableFrom": 1998,
+    "label": "TEF French test",
+    "eraLabels": [
+      { "from": 1998, "label": "TEF French test" },
+      { "from": 2001, "label": "TCF or TEF French test" },
+      { "from": 2018, "label": "TCF Canada or TEF Canada" }
+    ],
     "lang": "French B2",
+    "eraLangs": [
+      { "from": 1998, "lang": "French (advanced)" },
+      { "from": 2001, "lang": "French B2" }
+    ],
     "feeUsd": 280,
     "validityYears": 2,
     "minSmartsForBand7": 72
   },
   {
     "id": "jlpt_n2",
-    "label": "JLPT N2 Japanese Business Proficiency",
+    "availableFrom": 1984,
+    "label": "JLPT Level 2 Japanese test",
+    "eraLabels": [
+      { "from": 1984, "label": "JLPT Level 2 Japanese test" },
+      { "from": 2010, "label": "JLPT N2 Japanese test" }
+    ],
     "lang": "Japanese N2",
+    "eraLangs": [
+      { "from": 1984, "lang": "Japanese Level 2" },
+      { "from": 2010, "lang": "Japanese N2" }
+    ],
     "feeUsd": 120,
     "validityYears": 99,
     "minSmartsForBand7": 74
