@@ -427,7 +427,7 @@ export function renderChargesCardHtml(S) {
   })).filter(g => g.homes.length);
   const homes = groups.flatMap(g => g.homes);
   if (!homes.length) return '';
-  let taxTotal = 0, premiumTotal = 0, noCover = 0;
+  let taxTotal = 0, premiumTotal = 0, noCover = 0, waitingTotal = 0; const waitingLabels = [];
   const homeCard = (p) => {
     const ins = normalizePropertyInsurance(S, p);
     const q = propertyChargesForMonth(S, p);
@@ -442,6 +442,10 @@ export function renderChargesCardHtml(S) {
     }).join('');
     const claimsPaid = (ins.claims || []).reduce((n, c) => n + (Number(c.paidLocal) || 0), 0);
     const openDamage = (p.landlord?.damage || []).filter(d => d.status === 'open');
+    /* Batch30 integrated: the waiting claim stays on the card's
+       always-visible line, not only inside a home's tap. */
+    waitingTotal += openDamage.reduce((n, d) => n + insuranceClaimFor(S, p, d), 0);
+    openDamage.forEach(d => waitingLabels.push(d.label));
     const note = ins.lapsed ? 'Cover lapsed. Last premium was not paid.'
       : ins.cover === 'none' ? 'No cover. Damage here is your bill in full.'
       : `Pays ${Math.round(HOME_COVER[ins.cover].paysShare * 100)}% of a proper repair. Tenant damage comes from the deposit.`;
@@ -461,7 +465,7 @@ export function renderChargesCardHtml(S) {
         <h3>Tax and insurance on homes you own</h3>
         <span class="muted">Monthly · tax is an estimate</span>
       </div>
-      <div data-insurance-total style="position:sticky;top:0;z-index:2;background:var(--card,#fff);padding:6px 0;border-bottom:1px solid var(--line-soft)"><strong>Total ${esc(formatMoney(taxTotal + premiumTotal, S.country))}/mo</strong> <span class="muted">· Tax ${esc(formatMoney(taxTotal, S.country))}/mo · Insurance ${esc(formatMoney(premiumTotal, S.country))}/mo · ${homes.length} ${homes.length === 1 ? 'home' : 'homes'}${noCover ? ` · ${noCover} with no cover` : ''} · Tap a home to change cover. Stops when you sell.</span></div>
+      <div data-insurance-total style="position:sticky;top:0;z-index:2;background:var(--card,#fff);padding:6px 0;border-bottom:1px solid var(--line-soft)"><strong>Total ${esc(formatMoney(taxTotal + premiumTotal, S.country))}/mo</strong> <span class="muted">· Tax ${esc(formatMoney(taxTotal, S.country))}/mo · Insurance ${esc(formatMoney(premiumTotal, S.country))}/mo · ${homes.length} ${homes.length === 1 ? 'home' : 'homes'}${noCover ? ` · ${noCover} with no cover` : ''}${waitingLabels.length ? ` · <strong>Damage waiting: ${esc(waitingLabels.join(', '))}${waitingTotal > 0 ? ` — insurance pays ${esc(formatMoney(waitingTotal, S.country))} back on a proper fix` : ' — no insurance pays for it'}</strong>` : ''} · Tap a home to change cover. Stops when you sell.</span></div>
       ${groupsHtml}
     </div>`;
 }

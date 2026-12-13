@@ -3941,7 +3941,7 @@ function renderEduAndLicensingHtml(S) {
         <div class="item-row">
           <div class="item-row-main">
             <strong>National Military Service</strong>
-            <span>Status: ${esc(studentDefermentLapsed(S) ? (edu.degrees.length > 0 ? 'student deferment ended with your degree' : 'student deferment ended at 28') : mil.status.replace('_', ' '))}${mil.exemptionReason ? ` (${esc(mil.exemptionReason)})` : ''}${mil.monthsRemaining > 0 ? ` · ${mil.monthsRemaining} months remaining` : ''}</span>
+            <span>Status: ${esc(studentDefermentLapsed(S) ? (edu.degrees.length > 0 ? 'student deferment ended with your degree' : 'student deferment ended at 28') : mil.status.replace(/_/g, ' '))}${mil.exemptionReason ? ` (${esc(mil.exemptionReason === 'pre_law_cohort' ? 'born before the service law' : mil.exemptionReason)})` : ''}${mil.monthsRemaining > 0 ? ` · ${mil.monthsRemaining} month${mil.monthsRemaining === 1 ? '' : 's'} remaining` : ''}</span>
           </div>
           <span class="hud-pill">${mil.travelPermitted ? 'Travel Cleared' : 'Travel Restricted'}</span>
         </div>
@@ -4614,7 +4614,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               <details class="furnish-room"${open}>
                 <summary class="furnish-room-head">
                   <strong class="ui-note-sm">Room ${esc(rm.no)}, ${esc(rm.name)}</strong>
-                  <span class="muted" style="font-size:0.74rem">${done ? `✓ Done, ${esc(label)}` : `Empty · styles from ${esc(formatMoney(cheapest, S.country))} · tap to open`}</span>
+                  <span class="muted" style="font-size:0.74rem">${done ? `✓ Done, ${esc(label)}` : `Empty · styles from about ${esc(aboutMoney(cheapest, S.country))} · tap to open`}</span>
                 </summary>
                 ${rm.desc ? `<p class="muted ui-note-xs" style="margin:4px 0 8px">${esc(rm.desc)}</p>` : ''}
                 <div class="furnish-styles">
@@ -4624,7 +4624,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
                     <div class="furnish-card">
                       <div class="furnish-body">
                         <div class="furnish-name">${esc(o.styleName)}</div>
-                        <div class="furnish-line">Happiness +${o.moodBonus} · ${valueTxt} · ${esc(formatMoney(Math.round(o.maintenancePerYear), S.country))} a year to keep</div>
+                        <div class="furnish-line">Happiness +${o.moodBonus} · ${valueTxt} · about ${esc(aboutMoney(o.maintenancePerYear, S.country))} a year to keep</div>
                         <details class="furnish-more"><summary>What you get</summary>
                           <div class="furnish-art"><img decoding="async" src="${esc(o.drawing)}" alt="${esc(o.styleName)} style for the ${esc(rm.name)}" loading="lazy"></div>
                           <p class="furnish-desc">${esc(o.description)}</p>
@@ -4648,8 +4648,14 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
                   const slots = roomItemSlots(rm.key).filter(slot => !rm.slotKeys || rm.slotKeys.includes(slot.key) || owned[slot.key]);
                   if (!slots.length) return '';
                   const condWord = c => c >= 81 ? 'Like new' : c >= 51 ? 'Good' : c >= 26 ? 'Worn' : c >= 1 ? 'Failing' : 'Worn out';
+                  /* Batch30 audit: the open room printed every thing's head
+                     straight under its styles. The things fold as one card with
+                     the count on the head; a failing thing keeps the fold open,
+                     so its repair button stays in sight. */
+                  const hereCount = slots.filter(slot => owned[slot.key]).length;
+                  const failing = slots.some(slot => owned[slot.key] && roomItemCondition(S, owned[slot.key]) <= 25);
                   return `<div class="furnish-things">
-                    <strong class="ui-note-sm">Things in this room</strong>
+                    <details class="tap-section" data-panel="room-things-${esc(curProp.id)}-${esc(rm.no)}"${failing ? ' open' : ''}><summary><span>Things in this room (${slots.length})</span><span class="hud-pill">${hereCount ? `${hereCount} here` : 'none yet'} · tap to open</span></summary>
                     ${slots.map(slot => {
                       const rec = owned[slot.key];
                       const opts = roomItemOptions(S, rm.key, slot.key);
@@ -4659,7 +4665,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
                       const run = rec ? roomItemRunningLocal(S, rm.key, rec) : 0;
                       const head = rec
                         ? `${esc(slot.label)}: ${esc(rec.brand)} ${esc(rec.name)} · ${cond}% ${condWord(cond)} · ${ageY} years old`
-                        : `${esc(slot.label)}: none yet${opts.length ? ` · from ${esc(formatMoney(opts[0].priceLocal, S.country))}` : ' · not sold here in ' + S.year}`;
+                        : `${esc(slot.label)}: none yet${opts.length ? ` · from about ${esc(aboutMoney(opts[0].priceLocal, S.country))}` : ' · not sold here in ' + S.year}`;
                       return `<details class="furnish-thing"${rec && cond <= 25 ? ' open' : ''}>
                         <summary class="furnish-room-head"><span class="ui-note-sm">${head}</span><span class="muted" style="font-size:0.74rem">tap</span></summary>
                         ${rec ? `<div class="furnish-line">Bought ${esc(monthNameOf(rec.boughtMonth))} ${rec.boughtYear} for ${esc(formatMoney(rec.priceLocal, S.country))} · worth now ${esc(formatMoney(roomItemResaleLocal(S, rec), S.country))}${run ? ` · runs about ${esc(formatMoney(run, S.country))} a month (estimate)` : ''}${cond <= 0 ? ' · stopped working' : cond <= 25 ? ' · failing, costs more to run' : ''}</div>
@@ -4672,6 +4678,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
                         <div class="furnish-line muted">Same item, same price as Shopping.</div>` : ''}
                       </details>`;
                     }).join('')}
+                    </details>
                   </div>`;
                 })()}
               </details>`;
@@ -6043,7 +6050,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('finance', 18)} Monthly statement and inflation (${esc(cObj.name)})</h2>
-        <span class="hud-pill mono">CPI Inflation: ${infPct.toFixed(1)}%/yr</span>
+        <span class="hud-pill mono">${infPct < -0.05 ? `Prices falling ${Math.abs(infPct).toFixed(1)}% a year` : infPct <= 0.05 ? 'Prices flat this year' : `CPI Inflation: ${infPct.toFixed(1)}%/yr`}</span>
       </div>
       ${renderStatementWithHistoryHtml(S, uiState)}
       ${pastMonth ? '' : (() => {
@@ -7351,7 +7358,11 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       </div>
       ${!licValid && !drivingLicenceFee(S).renewal ? '<p class="muted" style="margin:0 0 10px;font-size:0.8rem">Covers forms, medical, tax and insurance.</p>' : ''}
 
-      ${renderLicenceCardHtml(S)}
+      ${/* Batch30 audit: the licence card printed straight on the cars
+           page, repeating the fee on the button above it. It folds with
+           its state on the head; an expired licence stays open, because
+           renewing it is the choice waiting on the player. */
+        `<details class="tap-section" data-panel="cars-licence-card"${S.drivingLicence?.valid && S.drivingLicence.expiresYear <= S.year ? ' open' : ''}><summary><span>Your licence card</span><span class="hud-pill">${licValid ? `Valid to ${S.drivingLicence.expiresYear}` : S.drivingLicence?.valid ? 'Expired · renew inside' : 'No licence yet'}</span></summary>${renderLicenceCardHtml(S)}</details>`}
       ${renderGettingAroundHtml(S)}
       ${renderCarInsuranceHtml(S)}
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
@@ -7714,7 +7725,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
     const g = tripGroups.find(x => x.start === idx);
     if (!g) return '';
     const label = g.key === 'home' ? 'At home' : (REGION_WORDS[g.key] || 'Elsewhere');
-    return `<details class="catalogue-group" data-catalogue-group="travel"${idx === 0 ? ' open' : ''}><summary>${esc(label)} · ${g.count} destinations · from ${esc(formatMoney(g.lo, S.country))}</summary>`;
+    return `<details class="catalogue-group" data-catalogue-group="travel"${idx === 0 ? ' open' : ''}><summary>${esc(label)} · ${g.count} destinations · from about ${esc(aboutMoney(g.lo, S.country))}</summary>`;
   };
   const tripGroupFoot = (idx) => tripGroups.some(x => x.end === idx) ? '</details>' : '';
   const destImgFor = (v) => v.pilgrimage ? 'pilgrimage_travel.jpg'
