@@ -1147,7 +1147,6 @@ export function renderLifeTabHtml(S, uiState = {}) {
         <h2>${icon('life', 18)} Life Journal</h2>
         <span class="muted mono">${journalFiltered ? `${filteredJournal.length} of ${journalTotal} moments shown` : (journalTotal >= JOURNAL_KEEP ? `The latest ${JOURNAL_KEEP} moments` : `${journalTotal} moments recorded`)}</span>
       </div>
-      ${`<details class="journal-fold"${journalFiltered || journalTotal <= 40 ? ' open' : ''}><summary>Open your journal</summary>`}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px" role="group" aria-label="Filter journal by type">
         ${JOURNAL_FILTER_TYPES.map(f => `
           <button type="button" class="btn btn-sm ${jType === f.id ? 'btn-navy' : ''}" data-action="set-journal-filter" data-filter="${f.id}">
@@ -1186,7 +1185,6 @@ export function renderLifeTabHtml(S, uiState = {}) {
           `).join('')}
         </section>
       `).join('')}
-      </details>
     </div>
   `;
 
@@ -6857,7 +6855,7 @@ export function renderGettingAroundHtml(S) {
     const ins = monthlyAutoInsurancePremium(S);
     const dep = cars.reduce((t, c) => t + (Number(c.valueLocal) || 0) * carDepreciationPct(c) / 100, 0);
     const total = fuel + upkeep + ins;
-    right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">YOUR ${cars.length > 1 ? 'CARS' : 'CAR'} · ${unit}</div>${row('Fuel', num(fuel))}${row('Running costs', num(upkeep))}${row('Insurance', ins > 0 ? num(ins) : 'none taken', ins <= 0)}${row('Monthly total', num(total))}<div style="font-size:0.78rem;${sub};margin-top:6px">It loses about ${esc(aboutMoney(dep, S.country).replace(/ [A-Z]{3}$/, ''))} in value a year, not counted above.</div></div>`;
+    right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">YOUR ${cars.length > 1 ? 'CARS' : 'CAR'} · ${unit}</div>${row('Fuel', num(fuel))}${row('Running costs', num(upkeep))}${row('Insurance', ins > 0 ? num(ins) : 'none taken', ins <= 0)}${row('Monthly total', num(total))}<div style="font-size:0.78rem;${sub};margin-top:6px">It loses about ${num(dep)} in value a year, not counted above.</div></div>`;
   } else {
     right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WITH A CAR</div><div style="font-size:0.82rem;${sub};padding-top:4px">You do not own one. Once you buy one, its fuel, running cost and insurance show here next to the cost of going without.</div></div>`;
   }
