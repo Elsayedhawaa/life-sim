@@ -3255,12 +3255,44 @@ function addShopUnits(S, prop, shopCount) {
    sides), floor decides value (top with a lift, worst at the top of a
    walk-up), and rent follows the flat's own value through the same rent
    path as every home. No randomness: floor and position are the inputs. */
+/* Every flat on a floor has its own place on that floor. Two flats cannot
+   both be the street-side corner: one faces the street, the other the rear
+   (garden) side, and the rear flat is a little smaller and quieter. Ends
+   are corners with windows on two sides and carry a bit more area. The
+   position is stored on the unit at creation, so the card label, the unit
+   record and the flat's plan all read the same words, and area, value and
+   rent (which follows value) differ by a real amount, not by rounding. */
+export function flatPosition(flatsPerFloor, onFloor) {
+  const n = Math.round(Number(flatsPerFloor) || 0);
+  const i = Math.round(Number(onFloor) || 1);
+  if (n <= 1) return { position: 'whole_floor', positionLabel: 'whole floor', side: 'whole', corner: false, areaFactor: 1 };
+  const table = {
+    2: [['street_side', 'street side', 'street', false, 1.06],
+        ['rear_side', 'rear side', 'rear', false, 0.98]],
+    3: [['street_corner', 'street corner', 'street', true, 1.08],
+        ['middle', 'middle flat', 'middle', false, 0.96],
+        ['rear_corner', 'rear corner', 'rear', true, 1.04]],
+    4: [['street_corner', 'street corner', 'street', true, 1.10],
+        ['street_side', 'street side', 'street', false, 1.00],
+        ['rear_side', 'rear side', 'rear', false, 0.96],
+        ['rear_corner', 'rear corner', 'rear', true, 1.05]]
+  };
+  if (table[n]) {
+    const [position, positionLabel, side, corner, areaFactor] = table[n][Math.min(n, Math.max(1, i)) - 1];
+    return { position, positionLabel, side, corner, areaFactor };
+  }
+  const end = i === 1 || i === n;
+  const front = i <= n / 2;
+  const centre = n % 2 === 1 && i === Math.ceil(n / 2);
+  const position = end ? (front ? 'street_corner' : 'rear_corner')
+    : centre ? 'middle' : front ? 'street_side' : 'rear_side';
+  const positionLabel = position.replace('_', ' ') + (position === 'middle' ? ' flat' : '');
+  const areaFactor = (end ? 1.08 : centre ? 0.96 : 0.99) + (front ? 0.02 : -0.02)
+    + (Math.ceil(n / 2) - i) * 0.005;
+  return { position, positionLabel, side: centre ? 'middle' : front ? 'street' : 'rear', corner: end, areaFactor };
+}
 function flatAreaFactor(flatsPerFloor, onFloor) {
-  if (!flatsPerFloor || flatsPerFloor <= 1) return 1;
-  const end = onFloor === 1 || onFloor === flatsPerFloor;
-  if (flatsPerFloor === 2) return 1.04;
-  if (flatsPerFloor === 3) return end ? 1.06 : 0.96;
-  return end ? 1.08 : 0.95;
+  return flatPosition(flatsPerFloor, onFloor).areaFactor;
 }
 function flatFloorFactor(floor, firstFloor, topFloor, hasLift) {
   if (topFloor <= firstFloor) return 1;
@@ -3291,9 +3323,11 @@ function flatLayout(prop, households, flatsPerFloor, firstFloor) {
   return Array.from({ length: households }, (_, i) => {
     const floor = flatsPerFloor ? firstFloor + Math.floor(i / flatsPerFloor) : 1;
     const onFloor = flatsPerFloor ? (i % flatsPerFloor) + 1 : i + 1;
-    const areaFactor = flatAreaFactor(flatsPerFloor, onFloor);
+    const pos = flatPosition(flatsPerFloor, onFloor);
+    const areaFactor = pos.areaFactor;
     const floorFactor = flatsPerFloor ? flatFloorFactor(floor, firstFloor, topFloor, hasLift) : 1;
     return { floor, onFloor, areaFactor, floorFactor, flatsPerFloor: flatsPerFloor || 0,
+      position: pos.position, positionLabel: pos.positionLabel, side: pos.side, corner: pos.corner,
       firstFloor, topFloor, valueWeight: areaFactor * floorFactor };
   });
 }
@@ -3309,10 +3343,13 @@ export function flatPhrase(unit, building) {
   const onFloor = Number(unit.unitNo) || 1;
   const floorWord = floor >= topFloor && topFloor > firstFloor ? 'Top floor'
     : floor <= firstFloor ? (floor <= 1 ? 'Ground floor' : `Floor ${floor}`) : 'Middle floor';
-  const end = onFloor === 1 || onFloor === perFloor;
-  const positionWord = perFloor <= 1 ? ''
-    : !end ? 'middle flat'
-    : floor <= firstFloor ? 'street side' : 'corner';
+  /* Stored position wins, so the words match the record and the plan.
+     A legacy flat with no stored position keeps the old words until it is
+     re-split vacant; a let or lived-in flat is never rewritten. */
+  const positionWord = unit.positionLabel
+    || (perFloor <= 1 ? ''
+      : !(onFloor === 1 || onFloor === perFloor) ? 'middle flat'
+      : floor <= firstFloor ? 'street side' : 'corner');
   return [floorWord, positionWord, `${Math.round(Number(unit.areaM2) || 0)} m²`].filter(Boolean).join(', ');
 }
 /* An existing building of identical flats is re-split once, only while
@@ -3340,7 +3377,7 @@ function fillMissingFlatRoomCounts(prop) {
   }
 }
 function resplitExistingFlats(S, prop) {
-  if (prop.flatVariation === 1) return false;
+  if (prop.flatVariation >= 2) return false;
   const flats = prop.units.filter(u => u.kind !== 'shop' && u.kind !== 'office');
   if (flats.length < 2) return false;
   const expected = (() => { try { return prop.spec?.typeId ? specHouseholds(prop.spec) : flats.length; } catch (_) { return flats.length; } })();
@@ -3364,10 +3401,12 @@ function resplitExistingFlats(S, prop) {
     u.areaM2 = areas[i]; u.indoorM2 = areas[i];
     u.nativeValue = natives[i]; u.valueInPlayerMoney = players[i]; u.improvementNative = improvements[i];
     u.areaFactor = rows[i].areaFactor; u.floorFactor = rows[i].floorFactor;
+    u.position = rows[i].position; u.positionLabel = rows[i].positionLabel;
+    u.side = rows[i].side; u.corner = rows[i].corner;
     u.flatsPerFloor = perFloor; u.firstFloor = rows[i].firstFloor; u.topFloor = rows[i].topFloor;
     writeStoredRent(S, u);
   });
-  prop.flatVariation = 1;
+  prop.flatVariation = 2;
   return true;
 }
 /* Old saves can hold every unit on the ground floor, and an office
@@ -3477,6 +3516,9 @@ export function ensureBuildingUnits(S, prop) {
         : isPenthouse ? flatRoomCounts(thisArea)
         : specUnitRoomCounts(spec, flatAreas[i])),
       areaFactor: layout[i].areaFactor, floorFactor: layout[i].floorFactor,
+      position: isPenthouse ? 'whole_floor' : layout[i].position,
+      positionLabel: isPenthouse ? 'whole floor' : layout[i].positionLabel,
+      side: isPenthouse ? 'whole' : layout[i].side, corner: isPenthouse ? false : layout[i].corner,
       flatsPerFloor: layout[i].flatsPerFloor, firstFloor: layout[i].firstFloor, topFloor: layout[i].topFloor,
       finishing: prop.finishing, furnishedRooms: {}, upgrades: [],
       nativeValue: nativeShares[i], valueInPlayerMoney: playerShares[i],
@@ -3526,7 +3568,7 @@ export function ensureBuildingUnits(S, prop) {
       nativeInstallmentRemaining: 0, installmentRemaining: 0, nativeMonthlyInstallment: 0, monthsLeft: 0
     });
   }
-  prop.units = units; prop.flatVariation = 1;
+  prop.units = units; prop.flatVariation = 2;
   prop.landlord = null; normalizeLandlordState(S, prop);
   prop.tenantMode = null;
   for (const u of units) { normalizeLandlordState(S, u); writeStoredRent(S, u); }
@@ -4203,6 +4245,7 @@ function finishPenthouseConversion(S, prop) {
     kind: 'penthouse', isPenthouse: true, convertingToPenthouse: undefined,
     name: `Penthouse, ${prop.name}`, unitLabel: 'Penthouse',
     floor: conv.topFloor, unitNo: 1,
+    position: 'whole_floor', positionLabel: 'whole floor', side: 'whole', corner: false,
     areaM2, indoorM2: areaM2, terraceM2: conv.terraceM2 || Math.round(areaM2 * 0.25),
     bedrooms, bathrooms, rooms: bedrooms + bathrooms + 2,
     nativeValue: Math.round(nativeBefore * (1 + PENTHOUSE_VALUE_UPLIFT)),
