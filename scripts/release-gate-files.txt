@@ -282,4 +282,8 @@ room-items-custom.test.js
 room-layout-names.test.js
 building-flats-live.test.js
 flat-room-counts.test.js
-w492-property-slice.test.js
+commercial-units.test.js
+household-staff-per-home.test.js
+realistic-sale-logic.test.js
+batch16-bedbath-spec.test.js
+batch16-insurance-accidents.test.js

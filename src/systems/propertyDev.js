@@ -11,7 +11,7 @@ import { nextId, walletMove, recordJournal, recordJournalCapped, moneyEvent } fr
 import { purchase } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract, accountBalance, companyBookCurrency } from './companyConstruction.js';
 import { settleSupermarketMonth } from './supermarketBusiness.js';
-import { flatBedsFor } from './landSpec.js';
+import { flatBedsFor, flatBathsFor } from './landSpec.js';
 
 /* v500 — A CITY IS PRINTED AS A NAME. A city id such as "cairo" or "new cairo" is a key; anything a player reads gets its
    capitals, whichever record the word was stored on. */
@@ -747,7 +747,10 @@ export function planUnits(project, market) {
       commercial: unitCommercial,
       kind: unitKind,
       sizeSqm,
+      /* A flat's beds/baths come from its own size bands; a shop, office
+         or supermarket floor has no bedrooms at all. */
       beds: unitKind === 'flat' ? flatBedsFor(sizeSqm) : null,
+      baths: unitKind === 'flat' ? flatBathsFor(sizeSqm, flatBedsFor(sizeSqm)) : null,
       /* A ground-floor shop inside a residential build is let and sold at the district's own sourced retail pair. Where
          the district has no retail row of its own the publisher's city pair stands in and the unit says "city pair", so
          a city figure is never passed off as a district one. A district with neither keeps the refusal line. */
@@ -1249,7 +1252,7 @@ export function advancePropertyDevelopment(S) {
       for (const u of planUnits(p, market)) {
         dev.units.push({
           id: nextId(S, 'unit'), projectId: p.id, country: p.country, era: p.era, city: p.city, cityId: p.cityId,
-          projectName: p.name, district: p.district || null, number: u.number, floor: u.floor, beds: u.beds, kind: u.kind, corner: u.corner,
+          projectName: p.name, district: p.district || null, number: u.number, floor: u.floor, beds: u.beds, baths: u.baths, kind: u.kind, corner: u.corner,
           commercial: u.commercial, sizeSqm: u.sizeSqm,
           shopRentFallback: u.shopRentFallback || false, shopSaleFallback: u.shopSaleFallback || false,
           monthlyRent: unitRentNow(S, { ...u, moneyYear: planYear }), salePrice: unitSaleNow(S, { ...u, moneyYear: planYear }),

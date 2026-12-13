@@ -142,6 +142,7 @@ export function maxElevatorsFor(typeId,floors){
 }
 export function specHouseholds(s){
   const t=specType(s.typeId);
+  if(t.id==='office_building')return Math.max(1,Math.round(Number(s.floors)||t.floors[0]||1)); /* one office a floor */
   if(!t.flatsPerFloor)return Math.max(1,Math.round(Number(s.units)||1));
   /* A save from before flatsPerFloor was stored still describes a block
      of flats: default two a floor (the normaliseSpec default) and the
@@ -284,12 +285,75 @@ export function buildingStaffWageNative(country='egy',year=null){
   return Math.round(eraLocalCost(base,country,year||2026));
 }
 export const maxBedroomsForArea=m2=>m2<45?1:m2<75?2:m2<110?3:m2<160?4:m2<240?5:6;
-export function bedroomOptions(spec,plotM2,dimensions){
-  const t=specType(spec.typeId); if(!t.bedrooms.length||!plotM2)return t.bedrooms;
+/* The size of one home in the spec: one flat's share of the floor plate,
+   or one whole home's share of all the floors. Bedrooms and bathrooms are
+   chosen per home, so this is the size they have to fit. */
+export function specUnitAreaM2(spec,plotM2,dimensions){
+  const t=specType(spec?.typeId); if(!plotM2)return null;
   const geo=gardenGeometry(spec,plotM2,dimensions);
-  const perUnit=t.flatsPerFloor?geo.footprintM2/Math.max(1,spec.flatsPerFloor||2):geo.footprintM2*(spec.floors||1)/Math.max(1,spec.units||1);
-  const cap=maxBedroomsForArea(perUnit);
+  return t.flatsPerFloor?geo.footprintM2/Math.max(1,Math.round(Number(spec.flatsPerFloor))||2)
+    :geo.footprintM2*(spec.floors||1)/Math.max(1,Math.round(Number(spec.units))||1);
+}
+/* Bedroom choices that fit one home. A flat's ceiling is its settled size
+   band (a flat under 35 m² is a studio, 0 bedrooms); a whole home's is
+   what its floor area can hold. Fewer bedrooms than the ceiling is a real
+   layout choice - bigger rooms - and is offered and honoured. */
+export function bedroomOptions(spec,plotM2,dimensions){
+  const t=specType(spec?.typeId); if(!t.bedrooms.length)return [];
+  if(!plotM2)return t.bedrooms;
+  const perUnit=specUnitAreaM2(spec,plotM2,dimensions);
+  const cap=t.flatsPerFloor?flatBedsFor(perUnit):maxBedroomsForArea(perUnit);
+  if(cap===0)return [0];
   const opts=t.bedrooms.filter(n=>n<=cap); return opts.length?opts:[t.bedrooms[0]];
+}
+/* How many bathrooms fit: by the bedrooms chosen and by the home's size -
+   a second bathroom needs a family home, a third a big one.
+   A whole home with three or more bedrooms can have every bathroom its
+   type offers (a villa's fourth bathroom is a real choice, not a chip
+   that snaps back). */
+const flatBathAreaCap=areaM2=>areaM2<70?1:areaM2<130?2:3;
+const homeBathAreaCap=areaM2=>areaM2<70?1:areaM2<130?2:areaM2<240?3:4;
+function bathCapFor(t,bedrooms,perUnitAreaM2){
+  if(!t.bathrooms.length)return 0;
+  const typeMax=t.bathrooms[t.bathrooms.length-1];
+  const byBedrooms=bedrooms<=1?1:bedrooms===2?2:(t.flatsPerFloor?3:typeMax);
+  const byArea=perUnitAreaM2>0?(t.flatsPerFloor?flatBathAreaCap(perUnitAreaM2):homeBathAreaCap(perUnitAreaM2)):Infinity;
+  return Math.min(typeMax,byBedrooms,byArea);
+}
+export function bathroomOptions(spec,plotM2,dimensions){
+  const t=specType(spec?.typeId); if(!t.bathrooms.length)return [];
+  const perUnit=plotM2?specUnitAreaM2(spec,plotM2,dimensions):null;
+  const cap=bathCapFor(t,Math.round(Number(spec?.bedrooms))||0,perUnit);
+  const opts=t.bathrooms.filter(n=>n<=cap); return opts.length?opts:[t.bathrooms[0]];
+}
+/* The bedrooms/bathrooms one created unit is handed over with, from the
+   spec the player chose and that unit's own size. A flat never gets more
+   bedrooms than its settled band, whatever the spec says; a smaller
+   per-flat choice that fits is honoured, and bathrooms follow the same
+   fit. A twin half or townhouse keeps the spec's counts where they fit
+   its floor area. No spec (an old block) derives from size alone.
+   Offices and shops have no bedrooms; a penthouse is not a per-flat
+   choice and keeps its own band counts at its creation site. */
+export function specUnitRoomCounts(spec,areaM2){
+  const area=Number(areaM2)||0;
+  if(!spec?.typeId)return flatRoomCounts(area);
+  const t=specType(spec.typeId);
+  if(!t.bedrooms.length)return{bedrooms:0,bathrooms:1,rooms:Math.max(1,Math.ceil(area/25))};
+  const specBed=spec.bedrooms==null||!Number.isFinite(Number(spec.bedrooms))?null:Math.round(Number(spec.bedrooms));
+  const specBath=spec.bathrooms==null||!Number.isFinite(Number(spec.bathrooms))?null:Math.round(Number(spec.bathrooms));
+  if(t.flatsPerFloor){
+    const band=flatRoomCounts(area);
+    const bedrooms=specBed==null?band.bedrooms:Math.max(0,Math.min(specBed,band.bedrooms));
+    const bathrooms=specBath==null?band.bathrooms:Math.max(1,Math.min(specBath,bathCapFor(t,bedrooms,area)));
+    return{bedrooms,bathrooms,rooms:bedrooms+bathrooms+2};
+  }
+  const typeMax=t.bedrooms[t.bedrooms.length-1];
+  const fitCap=Math.min(typeMax,Math.max(t.bedrooms[0],maxBedroomsForArea(area)));
+  const bedrooms=specBed==null?fitCap:Math.max(1,Math.min(specBed,fitCap));
+  const bathCap=bathCapFor(t,bedrooms,area);
+  const bathrooms=specBath==null?Math.min(bathCap,Math.max(t.bathrooms[0],bedrooms>=3?2:1))
+    :Math.max(1,Math.min(specBath,bathCap));
+  return{bedrooms,bathrooms,rooms:bedrooms+bathrooms+2};
 }
 /* Part three: outdoor rooms + design choices. */
 export const TERRACES=[R('none','No open sitting area',0),R('ground','Open sitting area by the garden',0.006,{rent:1.02}),R('roof_private','Your own open roof area',0.010,{rent:1.03}),R('roof_shared','Open roof area for everyone',0.008,{rent:1.015,upkeep:0.0008})];
@@ -357,13 +421,31 @@ export function normaliseSpec(spec,ctx={}){
   s.floorsAsked=spec?.floorsAsked!=null?Math.round(Number(spec.floorsAsked)||0):spec?.floors==null?null:Math.round(Number(spec.floors)||0);
   if(fresh){s.floors=snap(t.floors,s.floors,2);s.coverage=snap(t.coverages,s.coverage,40);}
   else{s.floors=Math.min(18,Math.max(1,Math.round(Number(s.floors)||2)));s.coverage=COVERAGES.includes(Number(s.coverage))||t.coverages.includes(Number(s.coverage))?Number(s.coverage):40;}
-  if(t.bedrooms.length){s.bedrooms=fresh?snap(t.bedrooms,s.bedrooms,3):Math.min(6,Math.max(1,Math.round(Number(s.bedrooms)||3)));
-    if(fresh&&ctx.plotM2){const opts=bedroomOptions(s,ctx.plotM2,ctx.dimensions);if(!opts.includes(s.bedrooms))s.bedrooms=opts[opts.length-1];}
-    const bathCap=Math.min(t.bathrooms[t.bathrooms.length-1],s.bedrooms<=1?1:s.bedrooms===2?2:3);
-    s.bathrooms=fresh?Math.min(bathCap,snap(t.bathrooms,s.bathrooms,2)):Math.min(4,Math.max(1,Math.round(Number(s.bathrooms)||2)));}
-  else{s.bedrooms=0;s.bathrooms=0;s.toiletsPerFloor=Math.min(4,Math.max(1,Math.round(Number(s.toiletsPerFloor)||2)));}
+  /* Units first: how many homes share the building decides how big one
+     home is, and the bedroom/bathroom choices have to fit that home. */
   s.units=t.flatsPerFloor?undefined:snap(t.units,s.units,t.units[0]);
   if(t.flatsPerFloor)s.flatsPerFloor=snap(t.flatsPerFloor,s.flatsPerFloor,2);
+  if(t.bedrooms.length){
+    if(fresh){
+      /* A fresh spec only carries choices that fit one home: an
+         out-of-range count (the villa default carried into a block of
+         small flats) settles on the biggest choice that fits, which for
+         a flat is its size band - never a copied mix. */
+      const bedOpts=ctx.plotM2?bedroomOptions(s,ctx.plotM2,ctx.dimensions):t.bedrooms;
+      const rawBed=Number(s.bedrooms);
+      s.bedrooms=bedOpts.includes(rawBed)?rawBed
+        :Math.min(bedOpts[bedOpts.length-1],Math.max(bedOpts[0],Number.isFinite(rawBed)?Math.round(rawBed):bedOpts[bedOpts.length-1]));
+      const bathOpts=bathroomOptions(s,ctx.plotM2,ctx.dimensions);
+      s.bathrooms=bathOpts.includes(Number(s.bathrooms))?Number(s.bathrooms)
+        :Math.min(bathOpts[bathOpts.length-1],Math.max(bathOpts[0],Math.round(Number(s.bathrooms))||bathOpts[0]));
+    }else{
+      /* A spec under way keeps its counts (a studio flat's 0 included);
+         unit creation still caps them to each unit's own size. */
+      const bed=Number(s.bedrooms),bath=Number(s.bathrooms);
+      s.bedrooms=Math.min(6,Math.max(t.flatsPerFloor?0:1,Number.isFinite(bed)?Math.round(bed):3));
+      s.bathrooms=Math.min(4,Math.max(1,Number.isFinite(bath)?Math.round(bath):2));
+    }}
+  else{s.bedrooms=0;s.bathrooms=0;s.toiletsPerFloor=Math.min(4,Math.max(1,Math.round(Number(s.toiletsPerFloor)||2)));}
   s.shopFrontage=[3,5,8].includes(Number(s.shopFrontage))?Number(s.shopFrontage):5;
   s.shopDepth=Math.min(10,Math.max(8,Math.round(Number(s.shopDepth)||9)));
   /* Shops are empty shells. The owner does not choose the business: the
