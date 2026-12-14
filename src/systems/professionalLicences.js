@@ -14,7 +14,7 @@
    from the modern amount; they are not official quotes. */
 import { PROFESSIONAL_LICENSES, LANGUAGE_EXAMS } from '../data/megaCareerEduMedical.js';
 import { convertCurrency, eraUsdCost, priceFactor } from '../data/economy.js';
-import { countryNameInSentence, cashHoldWords } from '../data/countries.js';
+import { countryNameInSentence } from '../data/countries.js';
 import { hasCurrentLanguage } from '../data/languageQualifications.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
 
@@ -268,7 +268,7 @@ export function associationQuote(S) {
       lock: `Not in ${S.year}. The ${row.name} starts in ${row.from}.` };
   }
   if ((S.money?.cash || 0) < fee) {
-    return { ok: false, name: row.name, fee, lock: `Need ${fee.toLocaleString('en-US')} EGP to join. ${cashHoldWords(S.money?.cash || 0, 'egy', true)}.` };
+    return { ok: false, name: row.name, fee, lock: `Need ${fee.toLocaleString('en-US')} EGP to join. You hold ${(S.money?.cash || 0).toLocaleString('en-US')} EGP.` };
   }
   return { ok: true, name: row.name, fee, lock: null };
 }

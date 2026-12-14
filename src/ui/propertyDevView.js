@@ -663,6 +663,6 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
         : 'No plot is offered in ' + esc(cityLabel(city)) + ' for ' + esc(S.year) + ': the card below says what is missing.'}</p>
     </div>
     ${buy}${plotList}${buildingList}${unitList}
-    ${!plots.length && !building.length && !units.length ? '<div class="card"><p class="muted">Nothing built yet.</p></div>' : ''}
+    ${!plots.length && !building.length && !units.length ? '<div class="card"><p class="muted">Nothing built yet. Buy a plot above to start.</p></div>' : ''}
   `;
 }

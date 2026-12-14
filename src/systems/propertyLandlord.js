@@ -584,7 +584,7 @@ export function holidayGuestsQuote(S, prop, longMonthlyNative) {
   return { tourist, occupancy, bookedNights, emptyNights: 30 - bookedNights, nightlyNative,
     grossNative, platformNative, platformPct, cleaningNative, taxNative, taxPct, wearNative,
     netNative, longMonthlyNative, ruleNote, furnishedRooms,
-    line: `About ${bookedNights}/30 nights booked, ${30 - bookedNights} empty · net about ${Math.round(netNative/100)*100}/month after costs and tax, against about ${Math.round(longMonthlyNative/100)*100} long rent (estimate).` };
+    line: `About ${bookedNights}/30 nights booked, ${30 - bookedNights} empty · net about ${aboutMoney(netNative, country)}/month after costs and tax, against about ${aboutMoney(longMonthlyNative, country)} long rent (estimate).` };
 }
 
 export function marketMonthlyRentNative(S, prop) {
