@@ -52,7 +52,7 @@ const SB=(front,side,rear)=>({front,side,rear});
 export const SPEC_TYPES=[
  {id:'detached_villa',label:'Standalone villa',shape:'villa',typeMult:1.0,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(1,3),coverages:range(25,45,5),units:[1],unitLabel:'one home',bedrooms:range(3,6),bathrooms:range(2,4),lift:'optional3',garden:true,pool:true,roof:true,setbacks:SB(4,2,3),rooms:['guest sitting room','family sitting room','dining room','kitchen','helper room with bathroom','storage under the stairs','roof room'],amenities:['guard_gate']}, {id:'twin_house',label:'Twin house',shape:'villa',typeMult:1.0,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(2,3),coverages:range(35,50,5),units:[2],unitLabel:'two halves sharing a wall, with half the garden each',bedrooms:range(3,5),bathrooms:range(2,3),lift:'none',garden:true,pool:true,roof:true,setbacks:SB(4,2,3),rooms:['sitting room','family sitting room','dining room','kitchen','helper room with bathroom','storage under the stairs'],amenities:['guard_gate']},
  {id:'townhouse_row',label:'Row of attached homes',shape:'villa',typeMult:1.05,rentable:true,canSell:true,zoning:[...HOMES,...VILLA],floors:range(2,3),coverages:range(45,60,5),units:range(3,6),unitLabel:'attached homes, each with its own door and strip of garden',bedrooms:range(2,4),bathrooms:range(2,3),lift:'none',garden:true,pool:false,roof:true,setbacks:SB(4,2,3),rooms:['sitting room','family sitting room','kitchen','helper room with bathroom','storage under the stairs'],amenities:['guard_gate']},
- {id:'apartment_building',label:'Building of flats',shape:'apartment',typeMult:950/780,rentable:true,canSell:true,zoning:[...HOMES,...APT,...MIX],floors:range(3,6),coverages:range(40,90,5),flatsPerFloor:range(2,4),unitLabel:'flats on each floor around one stair',bedrooms:range(1,4),bathrooms:range(1,3),lift:'apartment',garden:true,pool:true,setbacks:SB(1,0,1),rooms:['living room','kitchen','balcony','entrance hall','post boxes','stone-chip stairs'],amenities:['guard_gate']},
+ {id:'apartment_building',label:'Building of flats',shape:'apartment',typeMult:950/780,rentable:true,canSell:true,zoning:[...HOMES,...APT,...MIX],floors:range(3,6),coverages:range(40,90,5),flatsPerFloor:range(2,4),unitLabel:'flats on each floor around one stair',bedrooms:range(1,4),bathrooms:range(1,3),lift:'apartment',garden:true,pool:true,setbacks:SB(1,0,1),rooms:['living room','kitchen','balcony','entrance hall','post boxes','stone-chip stairs'],amenities:['shared_pool','gym','playground','roof_garden','guard_gate','generator','community_room','laundry']},
  {id:'residential_tower',label:'Tower of flats',shape:'apartment',typeMult:1.45,rentable:true,canSell:true,zoning:[...HOMES,...APT,...MIX],floors:range(7,18),coverages:range(25,90,5),flatsPerFloor:range(2,4),unitLabel:'flats on each floor',bedrooms:range(1,4),bathrooms:range(1,3),lift:'tower',lobby:true,doorman:true,threePhase:true,garden:true,pool:true,setbacks:SB(1,0,1),rooms:['living room','kitchen','balcony','second balcony','storage','marble entrance hall','man at the door desk','guard room'],amenities:['shared_pool','gym','roof_garden','playground','guard_gate','generator','community_room','laundry']},
  {id:'office_building',label:'Office building',shape:'apartment',typeMult:950/780,rentable:true,canSell:true,zoning:[...SHOP,...MIX],floors:range(3,12),coverages:range(40,90,5),units:[1],unitLabel:'one office on each floor, open floor with toilets on every floor',bedrooms:[],bathrooms:[],lift:'office',livable:false,garden:false,pool:false,curtain:true,setbacks:SB(1,0,1),rooms:['front desk room','open offices and separate rooms','meeting room','small food room','computer room','toilets per floor','name board'],amenities:[]},
  {id:'mixed_use_building',label:'Shops and flats building',shape:'apartment',typeMult:1.25,rentable:true,canSell:true,zoning:[...MIX,...SHOP,...APT],floors:range(3,8),coverages:range(50,90,5),flatsPerFloor:range(2,4),unitLabel:'shops on the ground floor, with flats above and their own entrance',bedrooms:range(1,3),bathrooms:range(1,2),lift:'mixed',garden:false,pool:false,setbacks:SB(1,0,1),rooms:['shop front','metal shutter door','display window','storage room','living room','kitchen','balcony'],amenities:['guard_gate','generator','gym','playground']},
@@ -75,6 +75,97 @@ export const CONTRACTORS=[
  {id:'budget',label:'Cheap contractor',cost:0.88,time:1.2,quality:0.94},
  {id:'standard',label:'Normal contractor',cost:1.0,time:1.0,quality:1.0},
  {id:'premium',label:'Best contractor',cost:1.12,time:0.8,quality:1.06}];
+/* Doors: one list. Priced as a share of the finish cost per door,
+   approximate: wood cheapest, steel security middle, fire-rated highest. */
+export const DOORS=[
+ {id:'wood',label:'Wood doors',finishSharePerDoor:0.0015,burglary:1},
+ {id:'steel_security',label:'Steel security doors',finishSharePerDoor:0.004,burglary:0.75,from:1980},
+ {id:'fire_rated',label:'Fire-rated doors for stairs and offices',finishSharePerDoor:0.007,burglary:0.9}];
+export function doorsForType(typeId){
+  const t=specType(typeId);
+  if(t.id==='office_building')return DOORS.filter(d=>d.id!=='wood');
+  if(['apartment_building','residential_tower','mixed_use_building'].includes(t.id))return DOORS;
+  return DOORS.filter(d=>d.id!=='fire_rated');
+}
+export function finishesForType(typeId,penthouse=false){
+  const t=specType(typeId);
+  if(t.id==='detached_villa'||t.id==='residential_tower')return [...SPEC_FINISH_IDS];
+  if(['apartment_building','mixed_use_building'].includes(t.id))
+    return penthouse?[...SPEC_FINISH_IDS]:['core_shell','semi_finished','standard'];
+  if(t.id==='office_building')return ['core_shell','semi_finished','standard'];
+  return ['semi_finished','standard'];
+}
+export function contractorsForType(typeId,floors=1){
+  const t=specType(typeId),f=Math.max(1,Math.round(Number(floors)||1));
+  if(t.id==='detached_villa')return CONTRACTORS.map(c=>c.id);
+  const ids=[];
+  if(f<4)ids.push('budget');
+  ids.push('standard');
+  if(['residential_tower','office_building'].includes(t.id)&&f>8)ids.push('premium');
+  return ids;
+}
+/* Lifts the building needs by height: none up to three floors for homes,
+   one from four floors in flats/offices/mixed, a tower two plus a service
+   lift. One lift serves about four to six flats a floor. A villa lift is
+   optional. Choosing fewer stays allowed; rent and value carry the walk. */
+export function liftsRequiredFor(typeId,floors,flatsPerFloor=2){
+  const t=specType(typeId),f=Math.max(1,Math.round(Number(floors)||1));
+  if(t.lift==='none')return 0;
+  if(t.id==='detached_villa')return 0;
+  if(t.id==='residential_tower')return 3;
+  if(f>=4)return Math.min(2,Math.max(1,Math.ceil((flatsPerFloor||2)/6)));
+  return 0;
+}
+export function fireSafetyRequired(typeId,floors){
+  const t=specType(typeId),f=Math.max(1,Math.round(Number(floors)||1));
+  return t.id==='residential_tower'||t.id==='mixed_use_building'||(t.id==='office_building'&&f>=4)||(t.id==='apartment_building'&&f>=5);
+}
+export function lobbySizesForType(typeId){
+  return specType(typeId).id==='residential_tower'?LOBBY_SIZES.filter(x=>x.id>=15):LOBBY_SIZES;
+}
+const SHARED_ENTRANCE=['apartment_building','residential_tower','office_building','mixed_use_building'];
+export function specRowVisible(row,typeId,floors=1){
+  const t=specType(typeId),f=Math.max(1,Math.round(Number(floors)||1)),id=t.id;
+  const homes=['detached_villa','twin_house','townhouse_row','chalet'].includes(id);
+  switch(row){
+    case 'lobby':case 'lobbySize':case 'lobbyFinish':return LOBBY_TYPES.includes(id)||id==='mixed_use_building';
+    case 'doorman':return SHARED_ENTRANCE.includes(id);
+    case 'letterboxes':return !!t.flatsPerFloor;
+    case 'penthouse':return PENTHOUSE_TYPES.includes(id);
+    case 'boundary':case 'gate':return !['office_building','residential_tower'].includes(id);
+    case 'structure':case 'ceiling':case 'stairFinish':case 'pipes':case 'roofWp':case 'windows':case 'facade':return true;
+    case 'stairs':return true;
+    case 'kitchen':case 'hob':return !!t.bedrooms.length;
+    case 'terrace':return id!=='office_building'&&id!=='mixed_use_building';
+    case 'balcony':case 'wardrobes':return !!t.bedrooms.length&&id!=='chalet';
+    case 'roofRoom':return ['detached_villa','twin_house','townhouse_row'].includes(id);
+    case 'fireSafety':return SHARED_ENTRANCE.includes(id);
+    case 'garden':return !!t.garden;
+    case 'pool':return !!t.pool;
+    case 'style':return true;
+    case 'design_entrance':return homes||!!t.flatsPerFloor;
+    case 'design_ironwork':return id!=='office_building';
+    case 'design_cornice':case 'design_bands':case 'design_corner':return id!=='office_building'&&id!=='chalet';
+    case 'design_windowShape':case 'design_render':return true;
+    default:return true;
+  }
+}
+export function stylesForType(typeId){
+  const id=specType(typeId).id;
+  if(id==='office_building')return ['modern_1950s','concrete_tile','stone_compound'];
+  if(id==='chalet')return ['mediterranean','baladi','modern_1950s','stone_compound'];
+  if(id==='residential_tower'||id==='mixed_use_building')return ['modern_1950s','baladi','concrete_tile','stone_compound','neo_islamic'];
+  return DESIGN_STYLES.map(x=>x.id);
+}
+export function serviceVisible(field,typeId){
+  const t=specType(typeId),id=t.id;
+  if(field==='intercom')return SHARED_ENTRANCE.includes(id);
+  if(field==='gas')return !!t.bedrooms.length;
+  if(field==='chute')return SHARED_ENTRANCE.includes(id)&&id!=='office_building';
+  if(field==='threePhase')return ['residential_tower','office_building','mixed_use_building'].includes(id);
+  if(field==='satellite'||field==='solar')return !!t.bedrooms.length;
+  return true;
+}
 export const MOBILISATION=0.35;
 export const BUILD_STAGES=[{id:'mobilisation',label:'Mobilisation',share:0.35},{id:'structure',label:'Structure',share:0.30},{id:'envelope',label:'Envelope',share:0.20},{id:'finish',label:'Finish',share:0.15}];
 export function stagePayments(total){let left=Math.round(total);return BUILD_STAGES.map((st,i)=>{const amount=i===BUILD_STAGES.length-1?left:Math.round(total*st.share);left-=amount;return{...st,amount};});}
@@ -96,11 +187,13 @@ export const LIFT_MAKES=[
    premium drive and the mirror car are later catalogue options, and a machine-room-less
    lift (LIFT_ROOMS) arrives in 2000. */
 export const ELEVATOR_MODELS=[
- {id:'basic',label:'Basic lift',priceMult:0.75,serviceMult:0.7,breakdownYearly:0.12,lifeYears:15,from:1960},
+ {id:'basic',label:'Economy lift',priceMult:0.75,serviceMult:0.7,breakdownYearly:0.12,lifeYears:15,from:1960},
  {id:'standard',label:'Standard lift',priceMult:1.0,serviceMult:1.0,breakdownYearly:0.05,lifeYears:20,from:1960},
  {id:'premium',label:'Premium lift',priceMult:1.35,serviceMult:1.5,breakdownYearly:0.015,lifeYears:25,from:1985}];
-export const ELEVATOR_CAPACITIES=[4,6,8];
-export const ELEVATOR_CAR_M2={4:32,6:40,8:52};
+export const ELEVATOR_CAPACITIES=[4,6,8,10,13];
+/* Capacity tiers as multiples of the base (standard) lift, approximate. */
+export const ELEVATOR_CAPACITY_TIERS={4:{label:'Small lift, 4 people',mult:0.85},6:{label:'Standard lift, 6 people',mult:1.0},8:{label:'Large lift, 8 people',mult:1.18},10:{label:'Large lift, 10 people',mult:1.32},13:{label:'Service lift, 13 people',mult:1.5}};
+export const ELEVATOR_CAR_M2={4:32,6:40,8:52,10:64,13:80};
 export const ELEVATOR_FINISHES=[
  {id:'plain',label:'Plain car',carRatio:0,rent:1.0,from:1960},
  {id:'mirror',label:'Mirror car',carRatio:0.08,rent:1.005,from:1980},
@@ -114,7 +207,8 @@ export function elevatorQuote(spec,perM2){
   const model=elevatorModel(spec.elevatorModel),fin=ELEVATOR_FINISHES.find(f=>f.id===spec.elevatorFinish)||ELEVATOR_FINISHES[0];
   const shaftM2=18+7*floors; /* longer shaft, bigger engine: rises with every floor */
   const carM2=ELEVATOR_CAR_M2[spec.liftCapacity]||40;
-  const shaftNative=perM2*shaftM2*model.priceMult;
+  const capMult=ELEVATOR_CAPACITY_TIERS[spec.liftCapacity]?.mult||1;
+  const shaftNative=perM2*shaftM2*model.priceMult*capMult;
   const carNative=perM2*carM2*model.priceMult*(1+fin.carRatio);
   const eachNative=Math.round(shaftNative+carNative);
   const totalNative=eachNative*count;
@@ -384,7 +478,7 @@ export function defaultSpec(){return{typeId:'detached_villa',floors:2,coverage:4
   boundary:'rendered_brick',boundaryHeight:1.8,gateType:'double_swing',gateMotor:false,gatePedestrian:true,
   shops:0,shopFrontage:5,shopDepth:9,
   structure:'frame',ceiling:2.8,stair:'dogleg',stairFinish:'terrazzo',kitchen:'fitted',hob:'gas',pipes:'pvc_copper',roofWp:'bitumen',liftRoom:'roof_room',
-  elevatorModel:'standard',elevatorFinish:'plain',terrace:'none',balcony:'one',roofRoom:'none',wardrobes:'none',styleId:null,lobby:false,lobbySize:15,lobbyFinish:'terrazzo',letterboxes:false,
+  elevatorModel:'standard',elevatorFinish:'plain',door:'wood',terrace:'none',balcony:'one',roofRoom:'none',wardrobes:'none',styleId:null,lobby:false,lobbySize:15,lobbyFinish:'terrazzo',letterboxes:false,
   fireSafety:'basic',stepFreeEntrance:false,penthouse:false,workHours:'day',
   design:{windowShape:'square',entrance:'plain',render:'smooth',ironwork:'plain',cornice:'none',bands:'none',corner:'sharp'},
   services:{ac:'none',intercom:'none',gas:'cylinder',glazing:'clear',fibre:'phone'},amenities:[],fitOut:{windows:null,facade:null,balconies:null,roof:null,gardenPlanting:null,lobbyFinish:null,style:null}};}
@@ -460,7 +554,7 @@ export function normaliseSpec(spec,ctx={}){
      clamped one, the way askedFootprintM2 is, so specRefusal can refuse with the
      player's own number instead of silently building a different building. */
   const maxLift=maxElevatorsFor(t.id,s.floors);
-  const defaultLift=t.lift==='tower'?2:(t.flatsPerFloor||t.id==='office_building')?1:0;
+  const defaultLift=t.lift==='tower'?3:(t.flatsPerFloor||t.id==='office_building')?1:0;
   s.liftCountAsked=spec?.liftCount==null&&spec?.liftCountAsked==null?null:Math.max(0,Math.round(Number(spec.liftCount)||0),Math.round(Number(spec.liftCountAsked)||0));
   s.liftCount=Math.min(maxLift,Math.max(0,Math.round(Number(s.liftCount??defaultLift)||0)));
   s.liftCapacity=snap(ELEVATOR_CAPACITIES,s.liftCapacity??6,6);
@@ -469,7 +563,7 @@ export function normaliseSpec(spec,ctx={}){
     s.elevatorModel=s.liftMake==='local'?'basic':['otis','schindler'].includes(s.liftMake)?'premium':'standard';
   if(!ELEVATOR_FINISHES.some(f=>f.id===s.elevatorFinish))s.elevatorFinish='plain';
   s.liftMake={basic:'local',standard:'hitachi',premium:'otis'}[s.elevatorModel];
-  s.lobby=LOBBY_TYPES.includes(t.id)&&(! !t.lobby||!!s.lobby); s.doorman=!!t.doorman||(!!s.doorman&&s.lobby);
+  s.lobby=(LOBBY_TYPES.includes(t.id)||t.id==='mixed_use_building')&&(! !t.lobby||!!s.lobby); s.doorman=!!t.doorman||(!!s.doorman&&s.lobby);
   s.penthouseAsked=spec?.penthouse==null?null:!!spec.penthouse;
   s.penthouse=!!s.penthouse&&PENTHOUSE_TYPES.includes(t.id);
   s.lobbySize=snap(LOBBY_SIZES.map(x=>x.id),s.lobbySize??(t.id==='residential_tower'?25:15),15);
@@ -514,7 +608,7 @@ export function normaliseSpec(spec,ctx={}){
   }
   const bounds=BOUNDARIES.filter(x=>(!fresh||inYear(x,year))&&(!fresh||style.boundaries.includes(x.id)||x.id==='none'));
   if(!bounds.some(x=>x.id===s.boundary))s.boundary=bounds.find(x=>x.id===style.boundaries[0])?.id||bounds[0]?.id||'none';
-  if(!t.garden&&t.id==='office_building')s.boundary='none';
+  if(['office_building','residential_tower'].includes(t.id)&&fresh)s.boundary='none';
   s.boundaryHeight=snap(BOUNDARY_HEIGHTS.map(h=>h.id),s.boundaryHeight??1.8,1.8);
   const gates=GATE_TYPES.filter(x=>(!fresh||inYear(x,year))&&(!fresh||style.gates.includes(x.id)||['single_swing','double_swing'].includes(x.id)));
   if(!gates.some(x=>x.id===s.gateType))s.gateType=gates[0]?.id||'single_swing';
@@ -538,15 +632,15 @@ export function normaliseSpec(spec,ctx={}){
   s.liftRoomAsked=spec?.liftRoomAsked||spec?.liftRoom||null;
   if(!lrs.some(x=>x.id===s.liftRoom))s.liftRoom='roof_room';
   /* part three outdoor + design */
-  const terraceOk=t.shape==='villa'?['none','ground','roof_private']:t.flatsPerFloor?['none','roof_private','roof_shared']:['none'];
+  const terraceOk=t.shape==='villa'?['none','ground','roof_private']:['apartment_building','residential_tower'].includes(t.id)?['none','roof_shared']:['none'];
   if(!TERRACES.some(x=>x.id===s.terrace&&terraceOk.includes(x.id)))s.terrace='none';
-  const balconyOk=t.bedrooms.length?BALCONIES.map(b=>b.id):['none'];
+  const balconyOk=t.bedrooms.length&&t.id!=='chalet'?BALCONIES.map(b=>b.id):['none'];
   if(!balconyOk.includes(s.balcony))s.balcony=t.flatsPerFloor?'one':'none';
-  const roofRoomOk=['detached_villa','townhouse_row','apartment_building','residential_tower','mixed_use_building'].includes(t.id);
+  const roofRoomOk=['detached_villa','twin_house','townhouse_row','apartment_building','residential_tower','mixed_use_building'].includes(t.id); /* screen hides it where the type list says no roof room; a spec already carrying one still prices and refuses honestly */
   if(!roofRoomOk||!ROOF_ROOMS.some(x=>x.id===s.roofRoom))s.roofRoom='none';
   if(s.terrace==='roof_shared')s.amenities=s.amenities.filter(id=>id!=='roof_garden'); /* no double count shared roof */
   if(s.terrace==='roof_private'&&s.roofRoom!=='none')s.terrace='none'; /* private roof counted once */
-  if(!WARDROBES.some(x=>x.id===s.wardrobes)||!t.bedrooms.length)s.wardrobes='none';
+  if(!WARDROBES.some(x=>x.id===s.wardrobes)||!t.bedrooms.length||t.id==='chalet')s.wardrobes='none';
   s.design={...d.design,...(s.design||{})};
   const styleKeys={windowShape:'shapes',render:'renders',ironwork:'ironwork',cornice:'cornices',bands:'bands',corner:'corners'};
   for(const [field,list] of Object.entries(DESIGN_CHOICES)){
@@ -556,7 +650,12 @@ export function normaliseSpec(spec,ctx={}){
   s.fitOut={...d.fitOut,...(s.fitOut||{})};
   s.fitOut.style=s.styleId; s.fitOut.balconies=s.balcony; s.fitOut.lobbyFinish=s.lobby?s.lobbyFinish:null;
   if(!SPEC_FINISH_IDS.includes(s.finishId))s.finishId=d.finishId;
+  if(fresh&&!finishesForType(t.id,s.penthouse).includes(s.finishId))s.finishId='standard';
   if(!CONTRACTORS.some(c=>c.id===s.contractorId))s.contractorId=d.contractorId;
+  if(fresh&&!contractorsForType(t.id,s.floors).includes(s.contractorId))s.contractorId='standard';
+  if(!doorsForType(t.id).some(x=>x.id===s.door))s.door=t.id==='office_building'?'fire_rated':'wood';
+  if(fresh&&s.door==='steel_security'&&year!=null&&year<1980)s.door='wood';
+  if(fresh&&fireSafetyRequired(t.id,s.floors)&&s.fireSafety==='none'&&t.id==='apartment_building')s.fireSafety='basic';
   return s;
 }
 export function liftM2Equivalent(s){const q=elevatorQuote(s,1);return q.shaftM2*s.liftCount+q.carM2*s.liftCount;}
@@ -678,10 +777,15 @@ export function specQuote(spec,plotM2,rates){
   if(s.letterboxes)ratio+=0.002;
   let designBurglary=1,privacy=(bound?.privacy||0)+(bHeight?.privacy||0);
   for(const [field,list] of Object.entries(DESIGN_CHOICES)){const o=list.find(x=>x.id===s.design[field]);ratio+=o?.ratio||0;if(o?.burglary)designBurglary*=o.burglary;privacy+=o?.privacy||0;}
-  let extrasNative=structureNative*ratio;
+  const doorRow=DOORS.find(x=>x.id===s.door)||DOORS[0];
+  const doorCount=t.bedrooms.length?units*(Math.max(1,s.bedrooms)+2):s.floors*4;
+  /* Wood doors are in the finish price; steel and fire-rated doors add
+     their share of the finish cost per door above that baseline. */
+  const doorExtraNative=structureNative*Math.max(0,doorRow.finishSharePerDoor-DOORS[0].finishSharePerDoor)*doorCount;
+  let extrasNative=structureNative*ratio+doorExtraNative;
   const elevator=elevatorQuote(s,perM2Base);extrasNative+=elevator.totalNative;
   if(pool.m2)extrasNative+=perM2Base*pool.m2;
-    let upkeepRatio=(gard.upkeep||0)+(bound?.upkeep||0)+(terrace?.upkeep||0)+(s.gateMotor?GATE_MOTOR.upkeep:0),amenityValue=(style.value||1)*(ceil?.value||1),burglaryMult=(s.armouredDoor?0.7:1)*(bound?.burglary||1)*(gate?.burglary||1)*(s.gateMotor?GATE_MOTOR.burglary:1)*designBurglary;
+    let upkeepRatio=(gard.upkeep||0)+(bound?.upkeep||0)+(terrace?.upkeep||0)+(s.gateMotor?GATE_MOTOR.upkeep:0),amenityValue=(style.value||1)*(ceil?.value||1),burglaryMult=(s.armouredDoor?0.7:1)*(doorRow.id==='steel_security'?0.85:1)*(bound?.burglary||1)*(gate?.burglary||1)*(s.gateMotor?GATE_MOTOR.burglary:1)*designBurglary;
   for(const o of SERVICE_OPTIONS)if(s.services[o.field]===o.value)extrasNative+=structureNative*steppedRatio(o,year);
   for(const id of s.amenities){const o=AMENITY_OPTIONS.find(a=>a.id===id);
     extrasNative+=structureNative*(o.ratio||0)+perM2Base*(o.m2||0);
@@ -749,7 +853,7 @@ export function specQuote(spec,plotM2,rates){
     shopFloorPenalty,maxShops:maxShopsFit(s,plotM2,rates?.dimensions),
     fineRisk:roofRoom?.fineRisk||0,leakRisk:PIPES.find(x=>x.id===s.pipes)?.leakRisk||0,
     outdoorM2:(s.terrace!=='none'?Math.round(footprintM2*0.25):0)+(s.roofRoom!=='none'?25:0),
-    liftBreakdown:elevator.breakdownYearly,elevator,elevatorRentFactor,elevatorsNeeded:liftsNeeded,maxElevators:maxElevatorsFor(t.id,s.floors),elevatorMonthlyNative:elevator.monthlyMaintenanceNative,elevatorTotal:Math.round(convert(elevator.totalNative)),elevatorMonthly:Math.round(convert(elevator.monthlyMaintenanceNative)),
+    liftBreakdown:elevator.breakdownYearly,elevator,elevatorRentFactor,elevatorsNeeded:liftsNeeded,maxElevators:maxElevatorsFor(t.id,s.floors),elevatorMonthlyNative:elevator.monthlyMaintenanceNative,elevatorTotal:Math.round(convert(elevator.totalNative)),elevatorShareOfConstruction:structureNative?+(elevator.totalNative/structureNative).toFixed(4):0,door:doorRow.id,doorCount,doorExtraNative:Math.round(doorExtraNative),liftsRequired:liftsRequiredFor(t.id,s.floors,s.flatsPerFloor),elevatorMonthly:Math.round(convert(elevator.monthlyMaintenanceNative)),
     serviceMonthly:Math.round(convert(serviceMonthlyNative)),serviceMonthlyNative,servicePerHouseholdNative:serviceMonthlyNative,
     serviceBuildingMonthlyNative,serviceBuildingMonthly:Math.round(convert(serviceBuildingMonthlyNative)),households,
     guardWageNative,doormanWageNative,staffWageNative,flatAreaM2:t.flatsPerFloor?Math.round(footprintM2/Math.max(1,s.flatsPerFloor)):null,
