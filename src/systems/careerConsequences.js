@@ -321,7 +321,7 @@ export function makeRedundant(S, opts = {}) {
     const monthlyBenefit = Math.max(0, Math.min(base, cap));
     if (monthlyBenefit > 0) {
       S.career.unemployment = { monthlyBenefit, monthsLeft: ubRule.months, startedYear: S.year, startedMonth: S.month, lastEmployer: employer };
-      recordJournal(S, `Your having no job insurance starts: ${formatMoney(monthlyBenefit, S.country)}/month for up to ${ubRule.months} months while you are out of work.`, 'career');
+      recordJournal(S, `Pay while you have no job starts: ${formatMoney(monthlyBenefit, S.country)}/month for up to ${ubRule.months} months while you are out of work.`, 'career');
     }
   }
   shiftVitals(S, { stress: 10, happiness: -8 });

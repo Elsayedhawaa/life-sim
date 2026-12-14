@@ -12,7 +12,7 @@ import { MONTH_NAMES } from '../core/schema.js';
 import {
   landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, tenantSearchFor, tenantCandidateList, tenantPayNeededNative, TENANT_MAX_RENT_SHARE, marketStateFor, voidMonthCostLocal, voidMonthCostPriced, homeSaleQuote, depositAtSigning, tenancyOverLine, rentAffordability,
   leaseRenewalDeadline, tenantArrearsLocal, tenancyArrearsPaceLocal, arrearsUnaccountedClause, effectiveMonthlyRentLocal, migrateBuildingUnits, allLettableHomes,
-  propertyChargesForMonth, normalizePropertyInsurance, insuranceClaimFor, HOME_COVER } from '../systems/propertyLandlord.js';
+  propertyChargesForMonth, normalizePropertyInsurance, insuranceClaimFor, insuranceClaimBreakdown, insuranceClaimWords, HOME_COVER } from '../systems/propertyLandlord.js';
 import { tenantHireCandidates, tenantShopJob } from '../systems/tenantShopHiring.js';
 
 /* v676aq - NO BARE MULTIPLIER ON A PLAYER'S SCREEN. The card printed "Rents Falling (×0.88)" and the chart labelled its
@@ -302,7 +302,7 @@ function renderTenantCardHtml(S, prop) {
         <div class="item-row" style="padding:6px 0">
           <div class="item-row-main">
             <strong>${esc(d.label)}</strong>
-            <span>${d.status === 'cheap-fixed' ? 'Cheap fix, may break again · ' : ''}Proper fix: <strong class="figs">${esc(formatMoney(d.costLocal, S.country))}</strong> · Cheap fix: <strong class="figs">${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))}</strong>${d.tenantCaused ? ' · Tenant-caused, comes out of the deposit at the end' : (() => { const c = insuranceClaimFor(S, prop, d); return c > 0 ? ` · Insurance pays <strong class="figs">${esc(formatMoney(c, S.country))}</strong> of a proper fix` : ''; })()}</span>
+            <span>${d.status === 'cheap-fixed' ? 'Cheap fix, may break again · ' : ''}Proper fix: <strong class="figs">${esc(formatMoney(d.costLocal, S.country))}</strong> · Cheap fix: <strong class="figs">${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))}</strong>${d.tenantCaused ? ' · Tenant-caused, comes out of the deposit at the end, not insurance' : (() => { const w = insuranceClaimWords(S, prop, d); return w ? ` · ${esc(w)}` : ' · No cover pays for this'; })()}</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:5px">
             <button class="btn btn-sm" data-action="landlord-fix-damage" data-id="${esc(prop.id)}" data-damage="${esc(d.id)}" data-mode="full">Fix properly (${esc(formatMoney(d.costLocal, S.country))})</button>
@@ -429,6 +429,7 @@ export function renderChargesCardHtml(S) {
   if (!homes.length) return '';
   let taxTotal = 0, premiumTotal = 0, noCover = 0, waitingTotal = 0; const waitingLabels = [];
   const homeCard = (p) => {
+    const commercial = p.kind === 'shop' || p.kind === 'office' || p.shape === 'shop' || p.shape === 'office';
     const ins = normalizePropertyInsurance(S, p);
     const q = propertyChargesForMonth(S, p);
     taxTotal += q.taxLocal; premiumTotal += q.premiumLocal;
@@ -441,18 +442,43 @@ export function renderChargesCardHtml(S) {
       return `<button class="btn btn-sm${ins.cover === key ? ' btn-navy' : ''}" data-action="prop-insurance" data-id="${esc(p.id)}" data-cover="${key}"${ins.cover === key ? ' disabled' : ''}>${esc(label)}</button>`;
     }).join('');
     const claimsPaid = (ins.claims || []).reduce((n, c) => n + (Number(c.paidLocal) || 0), 0);
+    const lastClaim = (ins.claims || [])[(ins.claims || []).length - 1] || null;
     const openDamage = (p.landlord?.damage || []).filter(d => d.status === 'open');
-    /* Batch30 integrated: the waiting claim stays on the card's
-       always-visible line, not only inside a home's tap. */
-    waitingTotal += openDamage.reduce((n, d) => n + insuranceClaimFor(S, p, d), 0);
-    openDamage.forEach(d => waitingLabels.push(d.label));
-    const note = ins.lapsed ? 'Cover lapsed. Last premium was not paid.'
+    /* Batch21: a claim waiting is on the closed card line, not hidden
+       inside the tap — the player who paid the monthly cover can see
+       what it will pay back before he opens anything. */
+    const waitingClaim = openDamage.reduce((n, d) => n + insuranceClaimFor(S, p, d), 0);
+    const note = commercial ? 'Tax only. Home insurance does not cover a shop or office, so you pay nothing for cover here.'
+      : ins.lapsed ? 'Cover stopped. The last monthly payment was not paid, so damage now is your bill in full.'
       : ins.cover === 'none' ? 'No cover. Damage here is your bill in full.'
-      : `Pays ${Math.round(HOME_COVER[ins.cover].paysShare * 100)}% of a proper repair. Tenant damage comes from the deposit.`;
+      : `Pays ${Math.round(HOME_COVER[ins.cover].paysShare * 100)}% of a proper repair, after the first part you pay yourself (the excess). Damage your tenant caused comes from the deposit, not insurance.`;
+    const damageRows = openDamage.map(d => {
+      const b = insuranceClaimBreakdown(S, p, d);
+      const claimLine = d.tenantCaused
+        ? 'Tenant-caused: it comes out of the deposit at the end, not insurance.'
+        : b.claimLocal > 0 ? insuranceClaimWords(S, p, d)
+        : 'No cover pays for this. A proper fix is your bill in full.';
+      /* A tenanted home already carries these fix buttons on its
+         landlord card above; a home you live in, an empty home and a
+         holiday let had none once the scene was gone, so the buttons
+         live here for those and only there. */
+      const onLandlordCard = p.rentedOut && !p.ownerOccupied
+        && p.id !== S.housing?.currentHomeId && p.tenantMode !== 'short_term';
+      return `<div class="item-row" style="padding:6px 0" data-open-damage="${esc(d.id)}">
+          <div class="item-row-main"><strong>${esc(d.label)}</strong>
+          <span>Proper fix ${esc(formatMoney(d.costLocal, S.country))} · cheap fix ${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))} (no insurance, may break again). ${esc(claimLine)}${onLandlordCard ? ' Fix it from the landlord card above.' : ''}</span></div>
+          ${onLandlordCard ? '' : `<div style="display:flex;flex-wrap:wrap;gap:5px">
+            <button class="btn btn-sm" data-action="landlord-fix-damage" data-id="${esc(p.id)}" data-damage="${esc(d.id)}" data-mode="full">Fix properly (${esc(formatMoney(d.costLocal, S.country))}${b.claimLocal > 0 ? `, insurance pays ${esc(formatMoney(b.claimLocal, S.country))} back` : ''})</button>
+            <button class="btn btn-sm" data-action="landlord-fix-damage" data-id="${esc(p.id)}" data-damage="${esc(d.id)}" data-mode="cheap">Fix cheaply (${esc(formatMoney(Math.round(d.costLocal * 0.4), S.country))})</button>
+            <button class="btn btn-sm" data-action="landlord-fix-damage" data-id="${esc(p.id)}" data-damage="${esc(d.id)}" data-mode="ignore">Leave it for now</button>
+          </div>`}
+        </div>`;
+    }).join('');
     return `
-      <details data-insurance-home="${esc(p.id)}" style="border-top:1px solid var(--line-soft);padding:6px 0"${ins.lapsed ? ' open' : ''}>
-        <summary style="cursor:pointer"><strong>${esc(p.name)}</strong> <span class="muted">· ${esc(HOME_COVER[ins.cover].label)}${ins.cover !== 'none' ? ` ${esc(formatMoney(q.premiumLocal, S.country))}/mo` : ''} · Tax ${esc(formatMoney(q.taxLocal, S.country))}/mo${ins.lapsed ? ' · <strong class="text-bad">lapsed</strong>' : ''}</span></summary>
-        <div class="muted" style="margin:4px 0">${esc(note)}${claimsPaid > 0 ? ` Paid out so far: ${esc(formatMoney(claimsPaid, S.country))}.` : ''}${openDamage.length ? ` Open damage: ${openDamage.map(d => `${esc(d.label)} (${esc(formatMoney(d.costLocal, S.country))})`).join(', ')}.` : ''}</div>
+      <details data-insurance-home="${esc(p.id)}" style="border-top:1px solid var(--line-soft);padding:6px 0"${ins.lapsed || openDamage.length ? ' open' : ''}>
+        <summary style="cursor:pointer"><strong>${esc(p.name)}</strong> <span class="muted">· ${commercial ? 'Tax only' : esc(HOME_COVER[ins.cover].label)}${!commercial && ins.cover !== 'none' ? ` ${esc(formatMoney(q.premiumLocal, S.country))}/mo` : ''} · Tax ${esc(formatMoney(q.taxLocal, S.country))}/mo${!commercial && ins.lapsed ? ' · <strong class="text-bad">cover stopped</strong>' : ''}${openDamage.length ? ` · <strong>Damage waiting: ${esc(openDamage.map(d => d.label).join(', '))}${waitingClaim > 0 ? ` — insurance pays ${esc(formatMoney(waitingClaim, S.country))} back on a proper fix` : ' — no insurance pays for it'}</strong>` : ''}</span></summary>
+        <div class="muted" style="margin:4px 0">${esc(note)}${claimsPaid > 0 ? ` Insurance has paid out ${esc(formatMoney(claimsPaid, S.country))} so far${lastClaim ? `; last claim ${esc(lastClaim.label)} in ${lastClaim.month}/${lastClaim.year}: paid ${esc(formatMoney(lastClaim.paidLocal, S.country))} of a ${esc(formatMoney(lastClaim.costLocal, S.country))} repair, you paid ${esc(formatMoney(Number(lastClaim.yourShareLocal) || Math.max(0, (Number(lastClaim.costLocal) || 0) - (Number(lastClaim.paidLocal) || 0)), S.country))}` : ''}.` : ''}</div>
+        ${damageRows}
         <div style="display:flex;flex-wrap:wrap;gap:5px">${coverBtns}</div>
       </details>`;
   };

@@ -10,7 +10,7 @@ import { egyptHouseholdFor } from '../data/economy.js';
    ========================================================================== */
 
 import { getLadderForJob } from '../systems/careerEducationEngine.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { aboutMoney, getCountry, formatMoney } from '../data/countries.js';
 import { computePayslip } from '../data/economy.js';
 import {
   getPerformanceDashboard,
@@ -126,7 +126,7 @@ function renderPensionHtml(S) {
     <div style="margin-top:12px">
       <strong>Pension, ${esc(scheme.scheme)}</strong>
       <div style="margin-top:6px;font-size:0.86rem">
-        <div>Your pot: <strong class="figs">${esc(formatMoney(pen.pot, S.country))}</strong> <span class="muted">You put in ${esc(formatMoney(pen.employeeTotal, S.country))} so far, your employer put in ${esc(formatMoney(pen.employerTotal, S.country))}, investment growth added ${esc(formatMoney(pen.growthTotal, S.country))} (${pen.monthsContributed} month(s) of contributions). At retirement this pot pays about <strong>${esc(formatMoney(preview.monthlyTopUp, S.country))}/mo</strong> on top of your state pension.</span></div>
+        <div>Your pot: <strong class="figs">${esc(formatMoney(pen.pot, S.country))}</strong> <span class="muted">You put in ${esc(formatMoney(pen.employeeTotal, S.country))} so far, your employer put in ${esc(formatMoney(pen.employerTotal, S.country))}, investment growth added ${esc(formatMoney(pen.growthTotal, S.country))} (${pen.monthsContributed} month${pen.monthsContributed === 1 ? '' : 's'} of contributions). At retirement this pot pays about <strong>${esc(aboutMoney(preview.monthlyTopUp, S.country))}/mo</strong> on top of your state pension.</span></div>
         <div style="margin-top:4px">This month: you <strong class="figs">${esc(formatMoney(preview.employee, S.country))}</strong>${preview.cashOut > 0 ? ` (of which ${esc(formatMoney(preview.cashOut, S.country))} is your 401(k), taken from your account before you see it)` : ''} + employer <strong class="figs">${esc(formatMoney(preview.employer, S.country))}</strong>${pen.optedOut ? ', you opted out, so only the part the law requires still goes in.' : ''}</div>
         ${pen.paidOut ? `<div style="margin-top:4px">Paid out at retirement: your pot of <strong>${esc(formatMoney(pen.paidOut.pot, S.country))}</strong> became <strong>${esc(formatMoney(pen.paidOut.monthlyTopUp, S.country))}/mo</strong> on top of your state pension.</div>` : ''}
         <div class="muted" style="margin-top:4px">${historyLine}</div>

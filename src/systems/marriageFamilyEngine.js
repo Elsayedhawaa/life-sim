@@ -214,7 +214,7 @@ export function marriageReadinessChecks(S, prof) {
       deferred_minor: 'Deferred as a minor',
       deferred_student: 'Deferred as a student',
       liable: 'Liable for service, not yet called up',
-      active_duty: `Serving now, ${military.monthsRemaining} month(s) left`,
+      active_duty: `Serving now, ${military.monthsRemaining} month${military.monthsRemaining === 1 ? '' : 's'} left`,
       completed: 'Service completed',
       exempt: 'Exempt'
     }[military.status] || military.status;
@@ -741,23 +741,101 @@ export function toggleEngagementPrenup(S) {
   }
 }
 
+/* ---- FAMILY SPACING (batch24) ----
+   A birth used to cost the mother nothing in time: trying switched off at
+   delivery, but one tap the next month put the full monthly chance back, so
+   babies could arrive about ten months apart, again and again. One record
+   now says when each mother last gave birth, and every route that can start
+   a pregnancy reads it: the switch, the monthly chance, the clinic, and
+   startPregnancy itself. GAME DESIGN (mine, modelled, not medical advice):
+   no new pregnancy in the first 6 months after a birth, half the usual
+   chance from 6 to 11 months, the usual chance from 12 months. A couple may
+   still turn trying on during recovery; the chance simply waits, and the
+   screens say how long. Recovery is the mother's, not the household's: in a
+   polygamous home one wife recovering does not block another.
+   An old save has no record, so the youngest child's own birth year and
+   month stand in for it — nothing is invented, and a child with no birth
+   month on record blocks nothing. */
+export function monthsSinceLastBirth(S, motherId) {
+  const now = S.year * 12 + S.month;
+  const recorded = S.marriage?.lastBirthByMother?.[motherId];
+  if (Number.isFinite(recorded)) return Math.max(0, now - recorded);
+  let youngest = null;
+  for (const id of S.relations?.childIds || []) {
+    const ch = S.people[id];
+    if (!ch || !Number.isFinite(ch.birthYear) || !Number.isFinite(ch.birthMonth)) continue;
+    if (Array.isArray(ch.parentIds) && ch.parentIds.length && !ch.parentIds.includes(motherId)) continue;
+    const bornAt = ch.birthYear * 12 + ch.birthMonth;
+    if (bornAt > now) continue;
+    if (youngest === null || bornAt > youngest) youngest = bornAt;
+  }
+  return youngest === null ? null : now - youngest;
+}
+export function motherRecoveryMonthsLeft(S, motherId) {
+  const since = monthsSinceLastBirth(S, motherId);
+  return since === null ? 0 : Math.max(0, 6 - since);
+}
+/* The one monthly chance, in one place. The mother's age sets the base (the
+   bands the Children tab already prints); her health, the father's age and
+   spacing since the last birth each lower it, and none of them raises it.
+   The household score is a multiplier around 85, as before. Modelled. */
+export function conceptionChanceMonthly(S, mother, father) {
+  if (!mother || mother.age < 18 || mother.age >= 46) return 0;
+  const since = monthsSinceLastBirth(S, mother.id || 'player');
+  if (since !== null && since < 6) return 0;
+  const base = mother.age < 32 ? 0.18 : mother.age < 38 ? 0.11 : mother.age < 42 ? 0.05 : 0.02;
+  const spacing = since !== null && since < 12 ? 0.5 : 1;
+  const health = mother.vitals?.health ?? 85;
+  const healthFactor = health >= 50 ? 1 : health >= 35 ? 0.75 : health >= 20 ? 0.5 : 0.25;
+  const fatherAge = father?.age ?? 30;
+  const fatherFactor = fatherAge < 50 ? 1 : fatherAge < 60 ? 0.8 : fatherAge < 70 ? 0.6 : 0.4;
+  const score = Number.isFinite(S.medical?.fertilityScore) ? S.medical.fertilityScore : 85;
+  return base * spacing * healthFactor * fatherFactor * (score / 85);
+}
+function motherOfCouple(S, spouse) {
+  return S.player.gender === 'f'
+    ? { id: 'player', person: S.player, father: spouse }
+    : { id: spouse.id, person: spouse, father: S.player };
+}
+
 /* Household settings the UI used to write directly — now engine functions. */
 export function setTryingForBaby(S, value) {
-  if(value){const sp=S.relations.spouseIds.map(id=>S.people[id]).find(p=>p?.alive&&p.relationshipProgress?.stage!=='separated'&&p.residenceCountry===S.country&&p.gender!==S.player.gender&&p.age>=18);if(!sp)return{ok:false,msg:'No partner ready for family planning.'};if(!spouseMind(S,sp).wantsChildren)return{ok:false,msg:sp.firstName+' does not want children.'};}
-  S.marriage.tryingForBaby = !!value;
-  return { ok: true, msg: S.marriage.tryingForBaby ? 'Now trying for a baby!' : 'Paused family planning.' };
+  if (value) {
+    if (S.marriage.pregnancy) return { ok: false, msg: 'Already expecting a baby.' };
+    if (S.player.age < 18) return { ok: false, msg: 'Trying for a baby opens at 18.' };
+    const sp = S.relations.spouseIds.map(id => S.people[id]).find(p => p?.alive && p.relationshipProgress?.stage !== 'separated' && p.residenceCountry === S.country && p.gender !== S.player.gender && p.age >= 18);
+    if (!sp) return { ok: false, msg: 'No partner ready for family planning.' };
+    if (!spouseMind(S, sp).wantsChildren) return { ok: false, msg: sp.firstName + ' does not want children.' };
+    const mother = motherOfCouple(S, sp);
+    if (mother.person.age >= 46) return { ok: false, msg: 'From 46, no baby with her own eggs. The switch stays off.' };
+    S.marriage.tryingForBaby = true;
+    const left = motherRecoveryMonthsLeft(S, mother.id);
+    if (left > 0) {
+      const who = mother.id === 'player' ? 'You are' : `${sp.firstName} is`;
+      return { ok: true, msg: `Trying is on. ${who} still recovering from the last birth, so the chance starts again in ${left} month${left === 1 ? '' : 's'}.` };
+    }
+    return { ok: true, msg: 'Now trying for a baby!' };
+  }
+  S.marriage.tryingForBaby = false;
+  return { ok: true, msg: 'Paused family planning.' };
 }
 
 export function cycleHouseholdSplit(S) {
   const order = ['traditional_provider', 'shared_50_50', 'proportional'];
   S.marriage.householdSplit = order[(order.indexOf(S.marriage.householdSplit) + 1) % order.length];
-  return { ok: true, msg: `Household split: ${S.marriage.householdSplit.replaceAll('_', ' ')}.` };
+  return { ok: true, msg: `Home money: ${{ traditional_provider: 'one pays for all', shared_50_50: 'shared 50/50', proportional: 'share by income' }[S.marriage.householdSplit]}.` };
 }
 
 /* THE one pregnancy writer (D4): the monthly tick and the IVF clinic both
    open a pregnancy through here, so there is exactly one record and one shape. */
 export function startPregnancy(S, motherId, opts = {}) {
   if (S.marriage.pregnancy) return { ok: false, msg: 'Already expecting.' };
+  const mother = motherId === 'player' ? S.player : S.people[motherId];
+  if (!mother || mother.alive === false || mother.gender !== 'f') return { ok: false, msg: 'No mother ready for a pregnancy.' };
+  if (mother.age < 18) return { ok: false, msg: 'A pregnancy opens at 18.' };
+  if (mother.age >= 46) return { ok: false, msg: 'From 46, no baby with her own eggs.' };
+  const left = motherRecoveryMonthsLeft(S, motherId);
+  if (left > 0) return { ok: false, msg: `Still recovering from the last birth. The chance starts again in ${left} month${left === 1 ? '' : 's'}.` };
   const familyPartner=motherId&&motherId!=='player'?S.people[motherId]:S.relations.spouseIds.map(id=>S.people[id]).find(p=>p?.alive&&p.gender!==S.player.gender);
   if(familyPartner&&!spouseMind(S,familyPartner).wantsChildren)return{ok:false,msg:familyPartner.firstName+' does not want children.'};
   const couple = opts.coupleId
@@ -767,7 +845,10 @@ export function startPregnancy(S, motherId, opts = {}) {
     motherId,
     conceptionTurn: S.turn,
     dueMonths: 9,
-    babyCount: opts.babyCount || 1,
+    /* Twins were recorded on the pregnancy and then ignored at delivery.
+       Modelled: about 15 in 1,000 natural pregnancies; the clinic passes
+       its own higher chance. */
+    babyCount: opts.babyCount || (chance(S, opts.twinChance ?? 0.015) ? 2 : 1),
     coupleId: couple ? couple.id : null
   };
   return { ok: true };
@@ -1013,20 +1094,25 @@ export function tickMarriageAndFamilyMonthly(S) {
   if (S.marriage.pregnancy) {
     S.marriage.pregnancy.dueMonths -= 1;
     if (S.marriage.pregnancy.dueMonths <= 0) {
-      const motherSpouse = S.marriage.pregnancy.motherId==='player'?S.player:S.people[S.marriage.pregnancy.motherId];
+      const preg = S.marriage.pregnancy;
       S.marriage.pregnancy = null;
       S.marriage.tryingForBaby = false;
-      deliverNewbornChild(S, motherSpouse);
+      /* The other parent is the spouse, never the mother twice: a female
+         player's baby used to record parentIds ['player', 'player']. */
+      const otherParent = preg.motherId === 'player'
+        ? livingSpouses.find(sp => sp.gender !== S.player.gender) || livingSpouses[0] || null
+        : S.people[preg.motherId];
+      deliverNewbornChild(S, otherParent, preg.babyCount || 1, preg.motherId);
     }
   } else if (S.marriage.tryingForBaby && livingSpouses.length > 0) {
     const coResSpouse = livingSpouses.find(sp => sp.residenceCountry === S.country && sp.relationshipProgress?.stage!=='separated' && sp.gender!==S.player.gender && sp.age>=18&&spouseMind(S,sp).wantsChildren);
     if (coResSpouse && S.player.age>=18) {
-      const femAge = S.player.gender === 'f' ? S.player.age : coResSpouse.age;
-      if (femAge < 46) {
-        const baseFert = femAge < 32 ? 0.18 : femAge < 38 ? 0.11 : femAge < 42 ? 0.05 : 0.02;
-        if (chance(S, baseFert * (S.medical.fertilityScore / 85))) {
-          startPregnancy(S, S.player.gender === 'f' ? 'player' : coResSpouse.id);
-          recordJournal(S, `Wonderful news, you and ${coResSpouse.firstName} are expecting a baby in 9 months!`, 'milestone');
+      const mother = motherOfCouple(S, coResSpouse);
+      const monthlyChance = conceptionChanceMonthly(S, mother.person, mother.father);
+      if (monthlyChance > 0 && chance(S, monthlyChance)) {
+        const started = startPregnancy(S, mother.id);
+        if (started.ok) {
+          recordJournal(S, `Wonderful news, you and ${coResSpouse.firstName} are expecting ${S.marriage.pregnancy.babyCount === 2 ? 'twins' : 'a baby'} in 9 months!`, 'milestone');
         }
       }
     }
@@ -1081,15 +1167,12 @@ export function tickMarriageAndFamilyMonthly(S) {
   }
 }
 
-function deliverNewbornChild(S, otherParent) {
+function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null) {
   const cObj = getCountry(S.country);
-  const gender = chance(S, 0.5) ? 'm' : 'f';
   /* Culturally accurate surname: father's surname in Arab/Western tradition */
   const childSurname = S.player.gender === 'm'
     ? S.player.familyName
     : (otherParent && otherParent.id !== 'player' ? otherParent.familyName : S.player.familyName);
-
-  const used = Object.values(S.people).map(p => p.firstName);
 
   /* Authentic Citizenship Law at Birth!
      - USA & Canada grant Jus Soli birthright citizenship automatically!
@@ -1108,42 +1191,69 @@ function deliverNewbornChild(S, otherParent) {
     babyCitizenships.add(S.country);
   }
 
-  const baby = createPerson(S, {
-    gender,
-    familyName: childSurname,
-    age: 0,
-    birthYear: S.year,
-    birthMonth: S.month,
-    role: 'child',
-    relationLabel: gender === 'f' ? 'Daughter' : 'Son',
-    nationality: [...babyCitizenships][0] || S.homeCountry,
-    citizenships: [...babyCitizenships],
-    residenceCountry: S.country,
-    city: S.city,
-    skinToneIdx: S.player.appearance.skinToneIdx,
-    affection: 88,
-    trust: 85,
-    respect: 75
-  });
+  /* The pregnancy record's babyCount is honoured: twins are two children,
+     each with both parents recorded once, never the same name twice. */
+  const count = Math.max(1, Math.min(3, Math.round(babyCount) || 1));
+  const babies = [];
+  for (let i = 0; i < count; i++) {
+    let baby = null;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const gender = chance(S, 0.5) ? 'm' : 'f';
+      baby = createPerson(S, {
+        gender,
+        familyName: childSurname,
+        age: 0,
+        birthYear: S.year,
+        birthMonth: S.month,
+        role: 'child',
+        relationLabel: gender === 'f' ? 'Daughter' : 'Son',
+        nationality: [...babyCitizenships][0] || S.homeCountry,
+        citizenships: [...babyCitizenships],
+        residenceCountry: S.country,
+        city: S.city,
+        skinToneIdx: S.player.appearance.skinToneIdx,
+        affection: 88,
+        trust: 85,
+        respect: 75
+      });
+      if (!babies.some(b => b.firstName === baby.firstName)) break;
+    }
+    baby.parentIds = [...new Set(['player', otherParent?.id].filter(Boolean))];
+    S.people[baby.id] = baby;
+    S.relations.childIds.push(baby.id);
+    babies.push(baby);
+  }
+  const baby = babies[0];
 
   const privDeliveryCost = Math.round(eraLocalCost(cObj.healthcare.checkup2026 * 5, S.country, S.year) * (1 - cObj.healthcare.publicCoveragePct * 0.6));
   if (S.money.cash >= privDeliveryCost) {
-    walletMove(S, -privDeliveryCost, `Maternity & hospital delivery for ${baby.firstName}`, 'medical');
+    walletMove(S, -privDeliveryCost, `Maternity & hospital delivery for ${babies.map(b => b.firstName).join(' and ')}`, 'medical');
   }
 
-  baby.parentIds=['player',otherParent?.id].filter(Boolean);
-  S.people[baby.id] = baby;
-  S.relations.childIds.push(baby.id);
+  /* The spacing record, and a body that has just given birth. Modelled:
+     a small health and stress cost for the mother, whoever she is. */
+  const motherKey = motherId || (S.player.gender === 'f' ? 'player' : otherParent?.id);
+  if (motherKey) {
+    S.marriage.lastBirthByMother = S.marriage.lastBirthByMother || {};
+    S.marriage.lastBirthByMother[motherKey] = S.year * 12 + S.month;
+    const mother = motherKey === 'player' ? S.player : S.people[motherKey];
+    if (mother?.vitals) {
+      mother.vitals.health = clamp(mother.vitals.health - 4);
+      mother.vitals.stress = clamp((mother.vitals.stress || 0) + 6);
+    }
+  }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 18);
-  emitFact(S, 'NEW_BABY', { childName: baby.fullName });
+  for (const b of babies) emitFact(S, 'NEW_BABY', { childName: b.fullName });
 
   const jusSoliNote = (S.country === 'usa' || S.country === 'can') && !S.legal.citizenships.includes(S.country)
-    ? ` Born in ${cObj.name}, ${baby.firstName} automatically acquired birthright ${cObj.adjective} citizenship!`
+    ? ` Born in ${cObj.name}, ${babies.map(b => b.firstName).join(' and ')} automatically acquired birthright ${cObj.adjective} citizenship!`
     : '';
 
   recordJournal(
     S,
-    `Your ${baby.relationLabel.toLowerCase()} ${baby.fullName} was born healthy in ${S.city}!${jusSoliNote}`,
+    count === 1
+      ? `Your ${baby.relationLabel.toLowerCase()} ${baby.fullName} was born healthy in ${S.city}!${jusSoliNote}`
+      : `Your twins ${babies.map(b => b.fullName).join(' and ')} were born healthy in ${S.city}!${jusSoliNote}`,
     'milestone'
   );
   return baby;

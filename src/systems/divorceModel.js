@@ -50,7 +50,7 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
   }
   const protectedLiquid=baseline?convertCurrency(baseline.liquid,baseline.country,S.country,S.year):0;
   const divisible=prenup?0:Math.max(0,S.money.cash+S.money.savings-protectedLiquid);
-  const spouseAward=Math.round((divisible+buyoutEquity)*.5);payCost(S,spouseAward,`Divorce asset award to ${spouse.firstName}`);
+  const spouseAward=Math.round((divisible+buyoutEquity)*.5);payCost(S,spouseAward,`Divorce share paid to ${spouse.firstName}`);
   if(spouse.career)spouse.career.savingsLocal=(spouse.career.savingsLocal||0)+convertCurrency(spouseAward,S.country,spouse.residenceCountry||S.country,S.year);
   if(!prenup){
     for(const inv of S.investments||[]){const base=convertCurrency(baseline?.investments?.find(x=>x.assetId===inv.assetId)?.valueLocal||0,baseline?.country||S.country,S.country,S.year);const transfer=Math.max(0,(inv.valueLocal||0)-base)*.5;if(transfer>0){const old=inv.valueLocal;inv.valueLocal-=transfer;inv.costBasisLocal=(inv.costBasisLocal||0)*(inv.valueLocal/old);spouse.divorceInvestments??=[];spouse.divorceInvestments.push({assetId:inv.assetId,value:transfer,country:S.country});financialTransfers.push({kind:'investment',name:inv.name||inv.assetId,value:transfer});}}

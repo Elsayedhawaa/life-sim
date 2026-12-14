@@ -38,7 +38,6 @@ import {
 } from '../data/institutions.js';
 import { SCHOLARSHIPS, scholarshipName, INTERNSHIPS, CLUBS, clubInYear, SCHOOL_TRACKS, EGY_TANSIK_REAL, EGY_TANSIK_UNI_DELTA, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
 import {
-  PROFESSIONAL_LICENSES,
   V1_CAREER_TRACKS,
   EXTRA_MODERN_TRACKS,
   V1_COMPANIES_BY_COUNTRY,
@@ -46,6 +45,7 @@ import {
 } from '../data/megaCareerEduMedical.js';
 import { emitFact, spawnUniversityPeer, spawnWorkplaceCast, rememberDeed } from './soulEngine.js';
 import { payFreezeSentence } from './moneyTruth.js';
+import { licenceById, licenceLabel, licenceLock, licencePayBoost, licenceRenewalLapsed, licencesForTrackHere, recordLicenceEarned, degreeCountryFor, uaeTier1Exempt, egyptSyndicateFor, practiceLicenceFor, recognitionState, licenceCountsHere } from './professionalLicences.js';
 import { ensureTeacherRecord, writeSchoolReview, closeTeacherRecord, schoolReviewJournalLine } from './schoolReview.js';
 /* v2.18 W1 (§1) — real work inside the job: one piece of work a month,
    resolved by the player's choice. The ONLY call the engine makes in. */
@@ -178,9 +178,12 @@ function schoolForStage(S, stage) {
   if (current && fits(current)) return current;
   const candidates = pool.filter(fits);
   const tier = edu.schoolTier || current?.tier || null;
+  /* The tier the family pays for outranks the city: a state pupil must not
+     land in a paid international school at the next stage just because it
+     is the one in his city. */
   return candidates.find(sc => String(sc.city || '').toLowerCase() === city && (!tier || sc.tier === tier))
-    || candidates.find(sc => String(sc.city || '').toLowerCase() === city)
     || candidates.find(sc => !tier || sc.tier === tier)
+    || candidates.find(sc => String(sc.city || '').toLowerCase() === city)
     || candidates[0]
     || current;
 }
@@ -723,7 +726,7 @@ function hasCertifiedLanguage(S, re) {
    'English (Fluent)'. Either counts. Exported: the gig system reads the
    same rule (one source of truth, not a second English check). */
 export function hasCertifiedEnglish(S) {
-  return hasCertifiedLanguage(S, /English \(C1\)|English \(Fluent\)|IELTS/);
+  return hasCertifiedLanguage(S, /English \(C1\)|English \(advanced\)|English \(Fluent\)|IELTS/);
 }
 
 /* Why this scholarship cannot be applied for yet — null when it can.
@@ -746,7 +749,7 @@ export function scholarshipLockReason(S, sch) {
   if (sch.requiresGerman && !hasCertifiedLanguage(S, /German/)) return 'Needs German (Goethe B2)';
   if (sch.requiresFrench && !hasCertifiedLanguage(S, /French/)) return 'Needs French (TEF/DELF)';
   if (sch.requiresWork && (S.career.yearsExperience || 0) < sch.requiresWork) {
-    return `Needs ${sch.requiresWork} years of work`;
+    return `Needs ${sch.requiresWork} year${sch.requiresWork === 1 ? '' : 's'} of work`;
   }
   if (sch.requiresLeadership && !edu.clubs.some(c => ['student_union', 'enactus'].includes(c))) {
     return 'Needs a leadership role (Student Union or Enactus)';
@@ -1539,6 +1542,17 @@ const EXTRA_TRACK_RANKS = {
   media_film: ['Production Assistant', 'Assistant Producer', 'Producer', 'Executive Producer'],
   hospitality_luxury: ['Guest Relations Associate', 'Front Office Supervisor', 'Rooms Division Manager', 'General Manager'],
   renewable_solar: ['Solar Installation Technician', 'Solar Crew Lead', 'Solar Project Supervisor', 'Solar Operations Manager'],
+  /* Batch24 playtest: the same glue, found in lives - "Principal
+     International School system Specialist", "Director of Diagnostic",
+     "Junior International Commercial Arbitration (DIFC/LCIA)
+     Specialist". These tracks name an occupation too. */
+  edtech_curriculum: ['Curriculum Coordinator', 'Head of Curriculum', 'Academic Director', 'Director of Education'],
+  clinical_psych: ['Assistant Psychologist', 'Clinical Psychologist', 'Senior Clinical Psychologist', 'Consultant Clinical Psychologist'],
+  international_arb: ['Junior Associate, Arbitration', 'Associate, Arbitration', 'Counsel, Arbitration', 'Partner, Arbitration'],
+  radiology_imaging: ['Radiology Resident', 'Consultant Radiologist', 'Senior Consultant Radiologist', 'Head of Radiology'],
+  cardiology_surg: ['Cardiology Resident', 'Consultant Cardiologist', 'Senior Consultant Cardiologist', 'Head of Cardiology'],
+  sovereign_pe: ['Investment Analyst', 'Investment Manager', 'Investment Director', 'Chief Investment Officer'],
+  sports_medicine: ['Sports Physiotherapist', 'Senior Sports Physiotherapist', 'Head of Sports Recovery', 'Director of Sports Medicine'],
 };
 export function extraTrackField(label) { return String(label || '').split('&')[0].split(',')[0].trim(); }
 export function extraTrackTitles(et) {
@@ -1818,36 +1832,49 @@ function pickRealCompanyForTrack(country,year,trackId,industry,S){
 
 export function getRequiredForeignBoardForJob(S, trackId, reqDegrees = []) {
   ensureExtendedState(S);
-  const isMedical = trackId === 'medicine' || reqDegrees.includes('medicine') || reqDegrees.includes('dentistry');
-  const isEng = trackId === 'engineering' || reqDegrees.includes('engineering');
-  const degCountry = S.education.degreeCountries?.[reqDegrees[0]] || S.homeCountry;
-  const foreignEducated = degCountry !== S.country; // Nationality does not convert a foreign qualification into a local one.
-
-  if (isMedical && foreignEducated) {
-    if (S.country === 'sau' && !S.credentials.licenses.includes('lic_sau_scfhs')) {
-      return { id: 'lic_sau_scfhs', label: 'Saudi SCFHS SMLE & DataFlow License' };
-    }
-    if (S.country === 'uae' && !S.credentials.licenses.includes('lic_uae_dha') && !S.credentials.licenses.includes('lic_uk_plab') && !S.credentials.licenses.includes('lic_us_usmle')) {
-      return { id: 'lic_uae_dha', label: 'UAE DHA / MOHAP Medical License (or UK GMC / US USMLE Tier-1 Exemption)' };
-    }
-    if (S.country === 'gbr' && !S.credentials.licenses.includes('lic_uk_plab')) {
-      return { id: 'lic_uk_plab', label: 'UK GMC PLAB / UKMLA Registration' };
-    }
-    if (S.country === 'usa' && !S.credentials.licenses.includes('lic_us_usmle')) {
-      return { id: 'lic_us_usmle', label: 'USMLE Steps 1–3 & ECFMG Certification' };
-    }
-    if (S.country === 'deu' && !S.credentials.licenses.includes('lic_deu_approbation')) {
-      return { id: 'lic_deu_approbation', label: 'German Fachsprachprüfung C1 + Approbation' };
+  const held = S.credentials.licenses || [];
+  const missing = lic => ({
+    id: lic.id, label: licenceLabel(lic, S),
+    /* The reason is the next step on the record: papers, exam,
+       supervised months left, or renewal — never a bare "no". */
+    reason: licenceRenewalLapsed(S, lic)
+      ? `Your ${licenceLabel(lic, S)} renewal has lapsed. Renew it on the Education tab. You cannot practise on a lapsed licence.`
+      : (recognitionState(S, lic).record ? recognitionState(S, lic).lock : null)
+        || licenceLock(S, lic)
+        || recognitionState(S, lic).lock,
+  });
+  /* Batch20: regulated work needs the licence of the country of
+     practice. A degree earned here is the home route; a foreign
+     degree needs recognition (papers, exam, supervised practice)
+     in every country, named licence where one exists, generic
+     where none does. Only tracks whose one required degree is the
+     regulated degree are gated, so a software post that also
+     accepts engineering is not blocked by an engineer licence. */
+  const REGULATED = ['medicine', 'dentistry', 'pharmacy', 'nursing', 'veterinary', 'physiotherapy', 'law'];
+  const degree = reqDegrees.length === 1 && REGULATED.includes(reqDegrees[0]) ? reqDegrees[0] : null;
+  if (degree && (S.education.degrees || []).includes(degree)
+      && degreeCountryFor(S, degree) !== S.country) {
+    if (!(degree === 'medicine' && S.country === 'uae' && uaeTier1Exempt(S))) {
+      const lic = practiceLicenceFor(S.country, degree);
+      if (lic && !licenceCountsHere(S, lic)) return missing(lic);
     }
   }
-  if (isEng && foreignEducated && S.country === 'sau' && S.year >= 2018 && !S.credentials.licenses.includes('lic_sau_sce')) {
-    return { id: 'lic_sau_sce', label: 'Saudi Council of Engineers (SCE) Official approval' };
+  /* A lapsed renewal stops practice even for a home-trained doctor. */
+  if (degree && (S.education.degrees || []).includes(degree)) {
+    const lic = practiceLicenceFor(S.country, degree);
+    if (lic && held.includes(lic.id) && licenceRenewalLapsed(S, lic)) return missing(lic);
+  }
+  const isEng = trackId === 'engineering' || reqDegrees.includes('engineering');
+  if (isEng && S.country === 'sau' && S.year >= 2018
+      && degreeCountryFor(S, 'engineering') !== 'sau'
+      && !held.includes('lic_sau_sce')) {
+    return missing(licenceById('lic_sau_sce'));
   }
   return null;
 }
 
 export function matchingLicensePayBoost(S,reqDegrees=[]){
-  return PROFESSIONAL_LICENSES.some(l=>reqDegrees.includes(l.reqDegree)&&(S.credentials?.licenses||[]).includes(l.id))?1.14:1;
+  return licencePayBoost(S, reqDegrees);
 }
 
 /* The market line for a rung with no licence or postgraduate boost: the country's entry salary tier, that year's wage index, the track's pay multiplier and the rung's. Used to price posts that are written as US-dollar amounts so they sit on the same line as every other job in the country. */
@@ -2153,7 +2180,7 @@ export function getLadderForJob(S) {
       const held = track.reqDegrees.some(d => degrees.includes(d));
       reqs.push({ label: `Degree in ${degreeList(track.reqDegrees)}`, met: held, detail: held ? `you hold ${degreeList(degrees, ', ')}` : 'not held yet' });
     }
-    if (board) reqs.push({ label: board.label, met: false, detail: 'not held yet, sit it on the Education tab' });
+    if (board) reqs.push({ label: board.label, met: false, detail: board.reason || 'not held yet, sit it on the Education tab' });
     reqs.push({ label: 'Performance 72% or better', met: (job.performance ?? 0) >= 72, detail: `yours is ${Math.round(job.performance ?? 0)}%` });
     if (job.track === 'aviation' && r.minExp > 0) {
       reqs.push({ label: `About ${r.minExp * 750} flying hours`, met: trackExp >= r.minExp, detail: `about ${trackExp * 750} so far`, modelled: true });
@@ -2272,7 +2299,7 @@ export function checkJobApplication(S, jobOffer, opts = {}) {
   const minExp = rung?.minExp || 0;
   const trackExp = S.career.trackExperience?.[jobOffer.track] || 0;
   if (trackExp < minExp) {
-    return { ok: false, msg: `Needs ${minExp} years on this track. You have ${trackExp}.` };
+    return { ok: false, msg: `Needs ${minExp} year${minExp === 1 ? '' : 's'} on this track. You have ${trackExp}.` };
   }
   const skillGate = SKILL_GATED_TRACKS[jobOffer.track];
   if (skillGate && !skillGate.degrees.some(d => heldDegrees.includes(d))
@@ -2287,7 +2314,7 @@ export function checkJobApplication(S, jobOffer, opts = {}) {
   }
   const missingBoard = getRequiredForeignBoardForJob(S, jobOffer.track, reqDegrees);
   if (missingBoard) {
-    return { ok: false, msg: `Foreign certificate requires ${missingBoard.label}, sit it on the Education tab (Languages & Licensing Boards)!` };
+    return { ok: false, msg: `This job needs ${missingBoard.label}. ${missingBoard.reason || 'Sit it on the Education tab under Languages & professional licences.'}` };
   }
   return { ok: true, workAuth };
 }
@@ -2573,7 +2600,7 @@ export function describeJobRequirements(S, job) {
       rows.push({
         label: 'Licence / board',
         met: !missingBoard,
-        reason: missingBoard ? `Needs ${missingBoard.label}` : 'Licence held (or none needed here)'
+        reason: missingBoard ? `Needs ${missingBoard.label}${missingBoard.reason ? '. ' + missingBoard.reason : ''}` : 'Licence held (or none needed here)'
       });
     }
   } else {
@@ -2598,7 +2625,7 @@ export function describeJobRequirements(S, job) {
   rows.push({
     label: 'Experience on this track',
     met: trackExp >= (job.minExp || 0),
-    reason: `Needs ${job.minExp || 0} years on this track. You have ${trackExp}`
+    reason: (job.minExp || 0) === 0 ? 'No time on this track needed' : `Needs ${job.minExp} year${job.minExp === 1 ? '' : 's'} on this track. You have ${trackExp}`
   });
   rows.push({
     label: 'Age 18+',
@@ -3025,7 +3052,7 @@ export function tickCareerMonthly(S) {
     const rivalRec = S.career.market?.rival;
     const rivalBlocks = !!rivalRec && (rivalRec.performance ?? 0) > job.performance;
     const check=job.actionState?.licence||{};
-    const overdue=(check.medicalDueYear!=null&&check.medicalDueYear<S.year)||(check.simDueYear!=null&&check.simDueYear<S.year)||PROFESSIONAL_LICENSES.some(l=>(track?.reqDegrees||[]).includes(l.reqDegree)&&(S.credentials.licenses||[]).includes(l.id)&&(S.credentials.licenceRenewals?.[l.id]?.validUntilYear??Infinity)<S.year);
+    const overdue=(check.medicalDueYear!=null&&check.medicalDueYear<S.year)||(check.simDueYear!=null&&check.simDueYear<S.year)||licencesForTrackHere(S,track?.reqDegrees||[]).some(l=>(S.credentials.licenses||[]).includes(l.id)&&licenceRenewalLapsed(S,l));
     const wouldPromote = nextRung && trackExp >= nextRung.minExp && job.performance + mentorBoost >= 72 && !payFrozen && !overdue;
     if(overdue&&nextRung&&trackExp>=nextRung.minExp){const as=job.actionState||(job.actionState={});const fresh=as.promoPauseSeenYear==null||as.promoPauseSeenYear<S.year-1;as.promoPauseSeenYear=S.year;if(fresh)as.promoPauseSinceYear=S.year;/* v385 - REPEAT CAP (design call, mine): the hold is noted when it starts, then once every 5 years, not every year. */if((fresh||S.year-(as.promoPauseNotedYear??-1e9)>=5)&&(S.career.promoHoldNoteYear??-1e9)+5<=S.year&&(S.career.promoHoldNotes||0)<3/* max 3 lines per life; v385 REPEAT CAP (design call, mine): also across jobs */){S.career.promoHoldNoteYear=S.year;S.career.promoHoldNotes=(S.career.promoHoldNotes||0)+1;as.promoPauseNotedYear=S.year;const held=S.year-(as.promoPauseSinceYear??S.year);recordJournal(S,held>=1?`Promotion still on hold: your licence check has been overdue for ${held} year${held===1?'':'s'} and you have met the bar for the next rung. Nothing moves until you renew it under Train & Licences.`:'Promotion on hold: your licence check is overdue. Renew it under Train & Licences.','career');}}
     /* GAME DESIGN (not a real-world figure): the two senior rungs (level 3 and
@@ -3285,21 +3312,35 @@ export function setBusinessMode(S, bizId, mode) {
 
 export function buildHealthcareGraduateScene(S,q){
  const valid=st=>st.country===q.country&&q.country==='egy'&&(st.education.degrees||[]).includes(q.majorId)&&!st.career.employed&&!st.career.job&&st.legal.military.status!=='active_duty';
- if(!valid(S))return null;const takleefPay=q.pay;const scene={
+ if(!valid(S))return null;const takleefPay=q.pay;
+ /* Batch19: Takleef is the assignment law from 1974; before that it is
+    a Ministry assignment. The syndicate is the real one for the degree
+    and only from the year it exists (nursing, 1976). */
+ const syndicate=egyptSyndicateFor(q.majorId,q.year);
+ const assignment=q.year>=1974?'Ministry Takleef assignment':'Ministry assignment';
+ const register=st=>{
+   if(!syndicate)return;
+   st.syndicate={registered:true,name:syndicate.name,joinedYear:st.year};
+   if(q.majorId==='medicine'&&!st.credentials.licenses.includes('lic_egy_syndicate_med')){
+     st.credentials.licenses.push('lic_egy_syndicate_med');
+     recordLicenceEarned(st,licenceById('lic_egy_syndicate_med'));
+   }
+ };
+ const scene={
           key: `egy_takleef_${q.year}`,
           category: 'career',
-          title: `Syndicate Registration & Ministry Takleef Assignment`,
-          text: `You completed academic study at ${q.uniName}. This route now offers a Ministry role; real clinical training job and licensing requirements are not simulated. Proposed pay: (${formatMoney(takleefPay, 'egy')}/mo) alongside Syndicate (Niqaba) registration.`,
+          title: syndicate?`${syndicate.name} and ${assignment}`:assignment,
+          text: `You finished your degree at ${q.uniName}. The Ministry of Health offers you a first job at ${formatMoney(takleefPay, 'egy')} a month.${syndicate?` You can also register with the ${syndicate.name}.`:''}`,
           choices: [
             {
-              label: `Register at the Syndicate & accept Ministry Takleef (${formatMoney(takleefPay, 'egy')}/mo + clinical experience)`,
+              label: syndicate?`Register with the ${syndicate.name} and accept the ${assignment} (${formatMoney(takleefPay, 'egy')}/mo)`:`Accept the ${assignment} (${formatMoney(takleefPay, 'egy')}/mo)`,
               effect: (st) => {
                 ensureExtendedState(st);
-                st.syndicate = { registered: true, name: `Egyptian ${q.majorId === 'medicine' ? 'Medical' : q.majorId === 'dentistry' ? 'Dental' : q.majorId === 'nursing'?'Nursing':'Pharmacists'} Syndicate`, joinedYear: st.year };
+                register(st);
                 st.career.employed = true;
                 st.career.job = {
                   employer: 'Ministry of Health / Kasr Al-Ainy',
-                  title: q.majorId === 'medicine' ? 'Resident Physician (Takleef)' : 'Clinical Specialist (Takleef)',
+                  title: q.majorId === 'medicine' ? (q.year>=1974?'Resident Physician (Takleef)':'Resident Physician') : (q.year>=1974?'Clinical Specialist (Takleef)':'Clinical Specialist'),
                   track: q.majorId === 'pharmacy' ? 'pharma' : q.majorId,
                   level: 0,
                   monthlyGross: takleefPay,
@@ -3312,22 +3353,22 @@ export function buildHealthcareGraduateScene(S,q){
                 recordJobStart(st, st.career.job);
                 getJobContract(st);
                 syncEmployerBenefits(st);
-                recordJournal(st, `Registered at ${st.syndicate.name} and reported for Ministry of Health Takleef clinical duty.`, 'career');
+                recordJournal(st, `${syndicate?`Registered with the ${syndicate.name} and reported`:'Reported'} for the ${assignment}.`, 'career');
               }
             },
             {
-              label: 'Register at the Syndicate only & waive Takleef to prepare for PLAB / USMLE / Gulf boards',
+              label: syndicate?`Register with the ${syndicate.name} only, and turn down the Ministry job`:'Turn down the Ministry job',
               effect: (st) => {
                 ensureExtendedState(st);
-                st.syndicate = { registered: true, name: `Egyptian ${q.majorId === 'medicine' ? 'Medical' : 'Healthcare'} Syndicate`, joinedYear: st.year };
+                register(st);
                 st.player.vitals.smarts = clamp(st.player.vitals.smarts + 3);
-                recordJournal(st, `Recorded Syndicate registration and declined the Ministry job. No foreign board or real practising licence was granted.`, 'career');
+                recordJournal(st, `${syndicate?`Registered with the ${syndicate.name} and turned`:'Turned'} down the Ministry job.`, 'career');
               }
             }
           ]
         };
  scene.healthcareGraduateSnapshot=q;
  /* An offer that has gone stale must still be answerable: with every option unavailable the card could never be closed (found in a played hosted life). */
- scene.choices=scene.choices.map(c=>({...c,available:()=>true,effect:st=>{if(!valid(st)){recordJournal(st,'The Ministry Takleef assignment lapsed because your circumstances changed.','career');return;}st.education.healthcareGraduateReplies??={};const key=q.majorId+'_'+q.year;if(st.education.healthcareGraduateReplies[key])return;c.effect(st);st.education.healthcareGraduateReplies[key]=true;}}));return scene;
+ scene.choices=scene.choices.map(c=>({...c,available:()=>true,effect:st=>{if(!valid(st)){recordJournal(st,`The ${assignment} offer lapsed because your circumstances changed.`,'career');return;}st.education.healthcareGraduateReplies??={};const key=q.majorId+'_'+q.year;if(st.education.healthcareGraduateReplies[key])return;c.effect(st);st.education.healthcareGraduateReplies[key]=true;}}));return scene;
 }
 export function restoreHealthcareGraduateScene(S,saved){return saved?.healthcareGraduateSnapshot?buildHealthcareGraduateScene(S,saved.healthcareGraduateSnapshot):null;}

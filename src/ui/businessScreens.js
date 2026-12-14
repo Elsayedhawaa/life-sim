@@ -31,7 +31,7 @@ import { renderSiteTabHtml, crewRosterHtml } from './companyConstructionView.js'
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
 import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET, openingRampShare, OPENING_RAMP } from '../systems/companyDemandChain.js';
-import { getCountry, countryNameInSentence } from '../data/countries.js';
+import { aboutMoney, getCountry, countryNameInSentence } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures, SHOP_STANDING_ORDER_DAYS } from '../systems/businessCatalog.js';
 import { launchDistrictQuote, launchRotaCapacity, launchUnitFor, unitStreet, defaultLaunchStreet, steadyMonthForLaunch } from '../systems/businessPremises.js';
@@ -2008,7 +2008,7 @@ function brandDeskHtml(S, biz) {
   const value = Number.isFinite(brand) ? brand : 1000;
   const growth = renderBrandHtml(S, biz);
   return [
-    row('Brand value', money(S, value, country)),
+    row('Brand value', 'about ' + aboutMoney(value, country)),
     unwrapDetails(renderMarketingSectionHtml(S, biz)),
     brandConditionsHtml(growth) ? sectionHead('Breaking out') + brandConditionsHtml(growth) : ''
   ].join('');

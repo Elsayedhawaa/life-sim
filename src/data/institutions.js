@@ -10,7 +10,7 @@ export const MAJORS = [
   { id: "engineering", label: "Civil, Electrical & Mechanical Engineering", years: 5, minExam: 84, rigor: 8, tracks: ["engineering"] },
   { id: "architecture", label: "Architecture & Urban Design", years: 5, minExam: 82, rigor: 8, tracks: ["architecture", "engineering"] },
   { id: "cs", label: "Computer Science, AI & Cybersecurity", years: 4, minExam: 80, rigor: 8, tracks: ["software", "data"] },
-  { id: "physiotherapy", label: "Physical Therapy & Recovery help", years: 5, minExam: 78, rigor: 7, tracks: ["physiotherapy"] },
+  { id: "physiotherapy", label: "Physical Therapy & Recovery", years: 5, minExam: 78, rigor: 7, tracks: ["physiotherapy"] },
   { id: "veterinary", label: "Veterinary Medicine", years: 5, minExam: 75, rigor: 7, tracks: ["veterinary"] },
   { id: "nursing", label: "Nursing & Critical Care (BSN)", years: 4, minExam: 72, rigor: 7, tracks: ["nursing"] },
   { id: "psychology", label: "Clinical Psychology & Behavioral Science", years: 4, minExam: 68, rigor: 6, tracks: ["psychology"] },
@@ -4371,6 +4371,16 @@ export const SCHOOLS = {
   ],
   "sau": [
     {
+      "id": "sau_state_sch",
+      "name": "Saudi Arabia Public School",
+      "country": "sau",
+      "city": "",
+      "tier": "state",
+      "annualTuition2026": 0,
+      "academicBoost": 1.05,
+      "founded": 1900
+    },
+    {
       "id": "x-sch-sau-dhahran-ahliyya",
       "name": "Dhahran Ahliyya Schools",
       "country": "sau",
@@ -4422,6 +4432,16 @@ export const SCHOOLS = {
     }
   ],
   "uae": [
+    {
+      "id": "uae_state_sch",
+      "name": "United Arab Emirates Public School",
+      "country": "uae",
+      "city": "",
+      "tier": "state",
+      "annualTuition2026": 0,
+      "academicBoost": 1.05,
+      "founded": 1900
+    },
     {
       "id": "x-sch-uae-dubai-college",
       "name": "Dubai College",
@@ -5219,6 +5239,16 @@ export const SCHOOLS = {
   ],
   "che": [
     {
+      "id": "che_state_sch",
+      "name": "Switzerland Public School",
+      "country": "che",
+      "city": "",
+      "tier": "state",
+      "annualTuition2026": 0,
+      "academicBoost": 1.05,
+      "founded": 1900
+    },
+    {
       "id": "che_isg",
       "name": "International School of Geneva",
       "country": "che",
@@ -5251,6 +5281,16 @@ export const SCHOOLS = {
   ],
   "swe": [
     {
+      "id": "swe_state_sch",
+      "name": "Sweden Public School",
+      "country": "swe",
+      "city": "",
+      "tier": "state",
+      "annualTuition2026": 0,
+      "academicBoost": 1.05,
+      "founded": 1900
+    },
+    {
       "id": "swe_sis",
       "name": "Stockholm International School",
       "country": "swe",
@@ -5282,6 +5322,16 @@ export const SCHOOLS = {
     }
   ],
   "tur": [
+    {
+      "id": "tur_state_sch",
+      "name": "Turkey Public School",
+      "country": "tur",
+      "city": "",
+      "tier": "state",
+      "annualTuition2026": 0,
+      "academicBoost": 1.05,
+      "founded": 1900
+    },
     {
       "id": "tur_robert",
       "name": "Robert College",

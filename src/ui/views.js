@@ -50,7 +50,12 @@ import{businessSector,businessIllustration,businessHistoryChart}from './business
 import{shopCategoryIcon}from './shopVisuals.js';
 /* v224: ONE LABEL FOR A SHOP CATEGORY. The filter select printed the id upper-cased, the chips printed the raw id and CSS capitalised it,
    so one category read "TV" in one place and "Tv" in the next. Every place asks here; ids stay lower-case for the data. */
-const SHOP_CATEGORY_WORDS = { all: 'All', tv: 'TV', tvs: 'TVs' };
+/* Batch24: a shelf of many things is named in the plural, the same way
+   every time: Phones and Watches beside Furniture and Appliances, never
+   Phone / Watch / Laptop / Tablet / Desktop / TV as if one were sold. */
+const SHOP_CATEGORY_WORDS = { all: 'All', tv: 'TVs', tvs: 'TVs', phone: 'Phones',
+  watch: 'Watches', laptop: 'Laptops', tablet: 'Tablets', desktop: 'Desktops',
+  appliance: 'Appliances' };
 const selCatOf = (uiState) => String((uiState && uiState.shopCat) || 'all');
 export function shopCategoryLabel(id) { const k = String(id ?? ''); return SHOP_CATEGORY_WORDS[k] || (k.charAt(0).toUpperCase() + k.slice(1)); }
 import{civilClaimQuote}from '../systems/civilClaims.js';
@@ -170,8 +175,9 @@ import { countryInSentence, generateContextualLine, visitTripCostLocal, giftable
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, syncEmployerBenefits, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
-import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding } from '../systems/marriageFamilyEngine.js';
+import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
+import { licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, overseasScholarshipLock, skilledVisaLock } from '../systems/visaMigrationEngine.js';
 import { medicalPeriodLabel, diagnosticLock, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
@@ -207,7 +213,7 @@ import { businessUsingProperty, renderBusinessPremisesSection, businessLevelCap 
 /* v2.15 W1 — landlord cards (named tenants, deposits, leases, damage,
    market) on the Real Estate tab. */
 import { renderLandlordSectionHtml } from './propertyLandlord.js';
-import { homeSaleQuote, saleEstimate, saleRangeWords, roundSaleMoney, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArrearsReceivable, migrateBuildingUnits, buildingMonthlyIncomeLocal, effectiveMonthlyRentLocal, effectiveMonthlyRentNative, holidayGuestsQuote, flatPhrase, shopOfferFor, propertyChargesForMonth, allLettableHomes, penthouseConversionQuote, coOwnerBlocker, coOwnerConsentQuote } from '../systems/propertyLandlord.js';/* v2.15 W3 — social energy meter + drift warnings on the People tab. */
+import { homeSaleQuote, saleEstimate, saleRangeWords, roundSaleMoney, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArrearsReceivable, migrateBuildingUnits, buildingMonthlyIncomeLocal, effectiveMonthlyRentLocal, effectiveMonthlyRentNative, holidayGuestsQuote, flatPhrase, shopOfferFor, propertyChargesForMonth, allLettableHomes, insuranceClaimFor, normalizePropertyInsurance, penthouseConversionQuote, coOwnerBlocker, coOwnerConsentQuote } from '../systems/propertyLandlord.js';/* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock } from '../systems/completeLifeSystems.js';
@@ -2255,6 +2261,12 @@ function renderMarriageSubtabHtml(S) {
   const homeSpouse = spouses.find(sp => sp.relationshipProgress?.stage !== 'separated' && sp.residenceCountry === S.country && sp.gender !== S.player.gender && sp.age >= 18) || null;
   const homeMind = homeSpouse ? spouseMind(S, homeSpouse) : null;
   const babySwitchRefused = !S.marriage.tryingForBaby && !!homeSpouse && !homeMind.wantsChildren;
+  /* Recovery after a birth waits beside the switch too, so "Trying" never
+     reads as a monthly chance that is not being rolled yet. */
+  const recoveryLeft = homeSpouse && !S.marriage.pregnancy ? motherRecoveryMonthsLeft(S, S.player.gender === 'f' ? 'player' : homeSpouse.id) : 0;
+  const recoveryLine = recoveryLeft > 0
+    ? `${S.player.gender === 'f' ? 'You are' : `${homeSpouse.firstName} is`} still recovering from the last birth, so the chance starts again in ${recoveryLeft} month${recoveryLeft === 1 ? '' : 's'}`
+    : '';
   const gehazCredit = gehazCreditLocal(S);
 
   return `
@@ -2429,8 +2441,9 @@ function renderMarriageSubtabHtml(S) {
             : `<button class="btn btn-primary btn-sm" data-action="toggle-baby" ${spouses.every(sp=>sp.relationshipProgress?.stage==='separated')?'disabled':''}>${S.marriage.tryingForBaby ? '✓ Trying for Baby (Pause)' : 'Try for a Baby'}</button>`
           }
           ${babySwitchRefused ? `<span class="muted" style="font-size:0.82rem;align-self:center">${esc(homeSpouse.firstName)} does not want children, so this switch will not turn on</span>` : ''}
-          <button class="btn btn-sm" data-action="cycle-split">Finances: ${S.marriage.householdSplit === 'traditional_provider' ? 'Provider' : S.marriage.householdSplit === 'shared_50_50' ? 'Shared 50/50' : 'Proportional'}</button>
-          ${spouses.some(sp => sp.residenceCountry !== S.country) ? `<button class="btn btn-navy btn-sm" data-action="reunify-family">Sponsor Family Reunification to ${esc(countryNameInSentence(S.country))}</button>` : ''}
+          ${recoveryLine ? `<span class="muted" style="font-size:0.82rem;align-self:center">${esc(recoveryLine)}</span>` : ''}
+          <button class="btn btn-sm" data-action="cycle-split">Finances: ${S.marriage.householdSplit === 'traditional_provider' ? 'One pays for all' : S.marriage.householdSplit === 'shared_50_50' ? 'Shared 50/50' : 'Share by income'}</button>
+          ${spouses.some(sp => sp.residenceCountry !== S.country) ? `<button class="btn btn-navy btn-sm" data-action="reunify-family">Bring your family to live in ${esc(countryNameInSentence(S.country))}</button>` : ''}
           <button class="btn btn-sm" data-action="divorce" data-mode="standard">Divorce and sell what you own together</button><button class="btn btn-sm" data-action="divorce" data-mode="standard" data-assets="buyout">Talk about keeping the home and car (pay cash for their share)</button>
           ${(S.player.gender === 'f' && prof.hasMahr) ? `<button class="btn btn-sm" data-action="divorce" data-mode="khula">Ask for khula divorce</button>` : ''}
         </div>
@@ -2460,16 +2473,16 @@ function divorceSummaryHtml(S){
     const row=(label,value)=>`<div class="settle-row"><span>${esc(label)}</span><strong>${value}</strong></div>`;
     const mainRows=[
       row('Support', `${money(o.monthlySupport*kids/Math.max(1,o.childIds.length))} a month`),
-      row('Arrears', money(o.arrears)),
+      row('Support still owed', money(o.arrears)),
       row('Who the children live with', esc(`${o.custody==='spouse'?'Other parent':o.custody==='player'?'With you':'Shared'} · ${kids} ${kids===1?'child':'children'}`)),
       row('Paid by', esc(o.payer==='player'?'You':'Other parent'))
     ].join('');
     const detailRows=[
       row('Legal fees', money(o.legalFees)),
-      row('Asset award', money(o.spouseAward)),
+      row('Share paid to former spouse', money(o.spouseAward)),
       row('Sold', esc((o.soldAssets||[]).map(p=>p.name).join(', ')||'None')),
       row('Kept', esc((o.keptAssets||[]).map(p=>p.name).join(', ')||'None')),
-      row('Transfers', esc((o.financialTransfers||[]).map(a=>a.kind+' '+(a.percent!=null?a.percent+'%':money(a.value))).join(', ')||'None'))
+      row('Also given to former spouse', esc((o.financialTransfers||[]).map(a=>{const what=a.name||({investment:'Investments','business-equity':'A share of the business','private-pension':'Private pension'}[a.kind]||'Money');return what+' '+(a.percent!=null?a.percent+'%':money(a.value));}).join(', ')||'None'))
     ].join('');
     return `<div class="card settle-card">
       <div class="section-head">
@@ -2480,7 +2493,7 @@ function divorceSummaryHtml(S){
       <div class="settle-list">${mainRows}</div>
       <button class="btn btn-sm" data-action="support-review" data-id="${o.id}" ${o.reviewPending?'disabled':''}>${o.reviewPending?'Review pending':'Review support'}</button>
       <details class="settle-details"><summary>Agreement details</summary><div class="settle-list">${detailRows}</div></details>
-      <p class="settle-note">${esc(o.supportBasisLabel?`Simplified; real rules vary by country. Support basis: ${o.supportBasisLabel}, ${supportDurationText(o)}.`:'Simplified; real rules vary by country.')}</p>
+      <p class="settle-note">${esc(o.supportBasisLabel?`Simplified; real rules vary by country. How the support was worked out: ${o.supportBasisLabel}, ${supportDurationText(o)}.`:'Simplified; real rules vary by country.')}</p>
     </div>`;
   }).join('');
 }
@@ -2528,11 +2541,17 @@ function renderChildrenReadinessHtml(S) {
      children the switch refuses every tap, so "Off, switch it on under
      Relationships & Marriage" was an instruction that could not be followed. */
   const babySwitchRefused = !S.marriage.tryingForBaby && !!atHome && !!mind && !mind.wantsChildren;
+  const recoveryLeft = atHome ? motherRecoveryMonthsLeft(S, S.player.gender === 'f' ? 'player' : atHome.id) : 0;
+  const recovering = recoveryLeft > 0
+    ? `${S.player.gender === 'f' ? 'you are' : `${atHome.firstName} is`} still recovering from the last birth, so the chance starts again in ${recoveryLeft} month${recoveryLeft === 1 ? '' : 's'}`
+    : '';
   rows.push({
     state: S.marriage.tryingForBaby ? 'ok' : 'open',
     label: 'Try for a Baby',
-    detail: S.marriage.tryingForBaby ? 'On, the monthly chance is rolled'
+    detail: S.marriage.tryingForBaby && recovering ? `On, waiting: ${recovering}`
+      : S.marriage.tryingForBaby ? 'On, the monthly chance is rolled'
       : babySwitchRefused ? `Off, ${atHome.firstName} does not want children, so the switch will not turn on`
+      : recovering ? `Off, and ${recovering}`
       : atHome ? 'Off, switch it on under Relationships & Marriage' : 'Opens after the wedding'
   });
 
@@ -2583,6 +2602,7 @@ function renderChildrenSubtabHtml(S) {
         ${S.medical?.fertilityScore != null ? `<span class="hud-pill">Chance of a baby ${Math.round(S.medical.fertilityScore)} of 100</span>` : `<span class="hud-pill">Chance of a baby not measured</span>`}
       </div>
       ${kids.length === 0 ? renderChildrenReadinessHtml(S) : ''}
+      ${(() => { const sp = S.relations.spouseIds.map(id => S.people[id]).find(p => p?.alive && p.gender !== S.player.gender); const left = sp && !S.marriage.pregnancy ? motherRecoveryMonthsLeft(S, S.player.gender === 'f' ? 'player' : sp.id) : 0; return left > 0 ? `<p class="muted">${esc(S.player.gender === 'f' ? 'You are' : `${sp.firstName} is`)} still recovering from the last birth, so the chance starts again in ${left} month${left === 1 ? '' : 's'}.</p>` : ''; })()}
       ${kids.map(ch => `
         <div class="npc-card ui-mb-2">
           <div class="npc-top">
@@ -2721,9 +2741,9 @@ function renderNpcCardHtml(S, p) {
           const gq = parentsHomeGiftOptions(S);
           if (!gq.ok || gq.keeperId !== p.id) return '';
           const shown = gq.options.slice(0, 8);
-          return `<details class="cause-block"${personSpendPending && personSpendPending.startsWith('home:') ? ' open' : ''}><summary>Buy your parents a home with cash, in their names</summary><p class="muted">You pay the full price in cash, and the home is theirs, in their names. They pay its running cost from their savings (0.5% of its value a year). If one parent dies, the other keeps the home. When both are gone, its value goes into what they leave behind, before that is shared out.${gq.currentHome ? ' The value of their home now goes back into their savings.' : ''} Cash only: a home you are still paying for in instalments would be yours, not theirs.</p>${shown.map(o => `<div class="item-row"><div class="item-row-main"><strong>${esc(o.name)}</strong><span>${esc(o.kind)} · ${o.rooms} rooms · ${o.areaM2} m², ${esc(formatMoney(o.pricePlayer, S.country))}</span></div>${personSpendPending === `home:${o.id}`
+          return `<details class="cause-block"${personSpendPending && personSpendPending.startsWith('home:') ? ' open' : ''}><summary>Buy your parents a home with cash, in their names</summary><p class="muted">You pay the full price in cash, and the home is theirs, in their names. They pay its running cost from their savings (0.5% of its value a year). If one parent dies, the other keeps the home. When both are gone, its value goes into what they leave behind, before that is shared out.${gq.currentHome ? ' The value of their home now goes back into their savings.' : ''} Cash only: a home you are still paying for in instalments would be yours, not theirs.</p>${shown.map(o => `<div class="item-row"><div class="item-row-main"><strong>${esc(o.name)}</strong><span>${esc(o.kind)} · ${o.rooms} rooms · ${o.areaM2} m²</span></div>${personSpendPending === `home:${o.id}`
                 ? `<button class="btn btn-sm btn-primary" data-action="buy-parents-home-confirm" data-id="${o.id}">Confirm ${esc(formatMoney(o.pricePlayer, S.country))}</button> <button class="btn btn-sm" data-action="buy-parents-home-cancel">Cancel</button>`
-                : `<button class="btn btn-sm ${S.money.cash >= o.pricePlayer ? 'btn-primary' : ''}" data-action="buy-parents-home" data-id="${o.id}" ${S.money.cash >= o.pricePlayer ? '' : 'disabled'}>Buy for ${esc(formatMoney(o.pricePlayer, S.country))}</button>`}</div>`).join('')}${gq.options.length > shown.length ? `<p class="muted">Showing the ${shown.length} cheapest of ${gq.options.length} homes.</p>` : ''}</details>`;
+                : `<button class="btn btn-sm ${S.money.cash >= o.pricePlayer ? 'btn-primary' : ''}" data-action="buy-parents-home" data-id="${o.id}" ${S.money.cash >= o.pricePlayer ? '' : 'disabled'}>Buy for about ${esc(aboutMoney(o.pricePlayer, S.country))}</button>`}</div>`).join('')}${gq.options.length > shown.length ? `<p class="muted">Showing the ${shown.length} cheapest of ${gq.options.length} homes.</p>` : ''}</details>`;
         })()}
       ${/* v336 W105, funded parent retirement: the pledge (48% pension
            top-up, the mirror of the model's own 52% pension rule), its
@@ -3367,13 +3387,13 @@ function renderJobActionsHtml(S, job) {
       </div>`).join('')}
     ${act.reference ? `<div class="muted ui-mt-1">Reference on file: <strong>${esc(act.reference.fromName)}</strong> (strength ${act.reference.strength}%), it helps your next promotion interview and job application.</div>` : '<div class="muted ui-mt-1">No reference on file yet. Ask someone who respects and trusts you (65% respect, 60% trust).</div>'}
 
-    <div class="ui-mt-3"><strong>Your standing</strong> <span class="muted">Warnings: ${sec.warnings} of 3${sec.performancePlan ? ' · you are on a performance plan' : ''}${sec.noticeServing ? ` · notice being served (${Math.max(0, sec.noticeServing.untilTurn - S.turn)} month${Math.max(0, sec.noticeServing.untilTurn - S.turn) === 1 ? '' : 's'} left)` : ''}. Being fired only follows warnings, never out of nowhere. If you were dismissed today, leaving pay would be ${esc(formatMoney(sec.severanceAmount, S.country))} (${sec.severanceMonths} months’ pay, ${sec.severanceSource === 'law' ? 'by law' : 'usual practice'}).</span></div>
+    <div class="ui-mt-3"><strong>Your standing</strong> <span class="muted">Warnings: ${sec.warnings} of 3${sec.performancePlan ? ' · you are on a performance plan' : ''}${sec.noticeServing ? ` · notice being served (${Math.max(0, sec.noticeServing.untilTurn - S.turn)} month${Math.max(0, sec.noticeServing.untilTurn - S.turn) === 1 ? '' : 's'} left)` : ''}. Being fired only follows warnings, never out of nowhere. If you were dismissed today, leaving pay would be ${esc(formatMoney(sec.severanceAmount, S.country))} (${sec.severanceMonths} month${sec.severanceMonths === 1 ? '’s' : 's’'} pay, ${sec.severanceSource === 'law' ? 'by law' : 'usual practice'}).</span></div>
     <div class="ui-cluster ui-cluster-loose ui-mt-2">
       <button class="btn btn-sm" data-action="job-resign-notice">Resign (Serve ${sec.noticeMonths}-Month Notice)</button>
       <button class="btn btn-sm" data-action="job-walkout">Walk Out Now (No Notice, Poor Reference)</button>
       ${S.player.age >= statutoryRetirementAge(S.country, S.player.gender) ? `<button class="btn btn-sm" data-action="retire" ${S.career.retired?'disabled':''}>${S.career.retired?'Already retired':'Retire with Pension'}</button>` : ''}
     </div>
-    ${['sau', 'uae', 'egy'].includes(S.country) && job.monthsInRole >= 24 ? `<div class="muted ui-mt-1">End-of-service accrual settles when notice ends. A strict sponsor can withhold payment; any kept back amount is recorded as a dispute.</div>` : ''}
+    ${['sau', 'uae', 'egy'].includes(S.country) && job.monthsInRole >= 24 ? `<div class="muted ui-mt-1">End-of-service pay is paid when your notice ends. A strict sponsor can keep some back; any amount kept back is recorded as a dispute.</div>` : ''}
   `;
   /* v398 JOB ACTIONS AS CARDS. DESIGN CALL (mine): each action group (pace, step up, train, ask for more, leave, people, standing) is its own cream
      paper card with an ink heading, so the block reads as separate decisions instead of one long list. Buttons, previews and every word are
@@ -3979,21 +3999,23 @@ function renderEduAndLicensingHtml(S) {
           <span class="muted">Opens embassy visa standing &amp; medical boards</span>
         </div>
         ${LANGUAGE_EXAMS.map(ex => {
-          const fee = Math.round(convertCurrency(ex.feeUsd, 'usa', S.country, S.year));
-          const held=hasCurrentLanguage(S,new RegExp(ex.lang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+          const fee = languageExamFeeLocal(ex, S);
+          const label = languageExamLabel(ex, S.year);
+          const lang = languageExamLang(ex, S.year);
+          const held=hasCurrentLanguage(S,new RegExp(lang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
           const attempted=S.credentials.examAttempts?.[`language_${ex.id}`]===S.year*12+S.month;
-          /* v2.7 — same rule as scholarships: no live button that leads to a
-             refusal; a fee the player cannot pay says so. */
-          const lock = held ? null : attempted?'Already sat this exam this month':(S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}` : null;
+          /* Era name, level and fee from professionalLicences.js; no
+             live button that leads to a refusal. */
+          const eraLock = languageExamLock(S, ex);
+          const lock = held ? null
+            : eraLock ? `Not in ${S.year}. This exam starts in ${ex.availableFrom}`
+            : attempted?'Already sat this exam this month':(S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}` : null;
           return examCardHtml({
-            title: ex.label, facts: `Certifies ${esc(ex.lang)}`,
+            title: label, facts: `Certifies ${esc(lang)}`,
             figs: [...(held || lock ? [['FEE', `<span class="figs ui-ink">${esc(formatMoney(fee, S.country))}</span>`]] : []), ['VALID FOR', ex.validityYears >= 50 ? 'Never ends' : `${ex.validityYears} yrs`]],
-            /* v223 - THE FEE ROW DOES NOT PRINT THE WALLET. The same cash balance printed on every exam and
-               board card on the tab; the fee is the card's own FEE figure, and the lock line says what is
-               missing when the player is short. The row states the requirement, nothing more. */
             reqs: held ? [] : [{ met: (S.money.cash || 0) >= fee, text: 'Fee in cash' }, { met: !attempted, text: attempted ? 'Already sat this month' : 'Not sat this month' }],
             held, heldText: 'CERTIFIED', lock,
-            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit ${esc(ex.label)} <span class="ui-nowrap">· ${esc(formatMoney(fee, S.country))}</span></button>`,
+            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit ${esc(label)} <span class="ui-nowrap">· ${esc(formatMoney(fee, S.country))}</span></button>`,
           });
         }).join('')}
       </div>
@@ -4003,32 +4025,46 @@ function renderEduAndLicensingHtml(S) {
           <h3>Medical, engineering and money licences around the world</h3>
           <span class="muted">Required for overseas doctors/engineers + boosts pay +18%</span>
         </div>
-        ${PROFESSIONAL_LICENSES.map(lic => {
-          const fee = Math.round(convertCurrency(lic.feeUsd, 'usa', S.country, S.year));
+        ${(() => {
+          /* Batch20: named licences plus the generic recognition
+             licence for a foreign degree in this country, where no
+             named row exists. The card shows the step the player is
+             on — papers, exam, supervised practice — and the fee
+             for that step, the same record the engine reads. */
+          const generic = ['medicine','dentistry','pharmacy','nursing','veterinary','physiotherapy','law']
+            .map(d => practiceLicenceFor(S.country, d))
+            .filter(lic => lic && lic.generic && (S.education.degrees || []).includes(lic.reqDegree)
+              && (recognitionState(S, lic).needed || S.credentials.licenses.includes(lic.id)));
+          const rows = [...PROFESSIONAL_LICENSES.filter(lic => !lic.availableFrom || S.year >= lic.availableFrom), ...generic];
+          return rows.map(lic => {
+          const label = licenceLabel(lic, S);
           const held = S.credentials.licenses.includes(lic.id);
-          const tier1 = lic.id === 'lic_uae_dha' && (S.credentials.licenses.includes('lic_uk_plab') || S.credentials.licenses.includes('lic_us_usmle'));
-          /* v2.7 — a board that needs a degree or a language says so instead
-             of offering a live button that refuses after the click. */
+          const tier1 = lic.id === 'lic_uae_dha' && uaeTier1Exempt(S);
+          const recog = held ? { needed: false, stage: 'done', lock: null } : recognitionState(S, lic);
+          const examFee = licenceFeeLocal(lic, S);
+          const fee = recog.needed && recog.stage === 'none' ? recognitionPapersFeeLocal(S, lic) : examFee;
+          const stepWord = recog.needed && recog.stage === 'none' ? 'Start papers check'
+            : recog.needed && recog.stage === 'supervised' ? 'Supervised practice'
+            : recog.needed && recog.stage === 'papers' ? 'Papers check running' : 'Sit';
+          const engineLock = held ? null : licenceLock(S, lic);
           const lock = held ? null
-            : lic.reqDegree && !holdsDegree(S, lic.reqDegree) ? `Needs ${withArticle(degreeLabel(lic.reqDegree))} degree`
-            : lic.reqLang && !hasCurrentLanguage(S,new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))) ? `Needs current ${lic.reqLang}`
-            : S.credentials.examAttempts?.[`board_${lic.id}`]===S.year*12+S.month?'Already sat this board this month'
+            : engineLock ? engineLock
+            : recog.lock && recog.stage !== 'none' ? recog.lock
+            : S.credentials.examAttempts?.[`board_${lic.id}`]===S.year*12+S.month && recog.stage !== 'none' ? 'Already sat this licence this month'
             : (S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}`
             : null;
-          const degOk = !lic.reqDegree || holdsDegree(S, lic.reqDegree);
-          const langOk = !lic.reqLang || hasCurrentLanguage(S, new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
           const reqs = held ? [] : [
-            ...(lic.reqDegree ? [{ met: degOk, text: `${degreeLabel(lic.reqDegree).replace(/^./, c => c.toUpperCase())} degree` }] : []),
-            ...(lic.reqLang ? [{ met: langOk, text: `Current ${lic.reqLang}` }] : []),
+            { met: !engineLock, text: engineLock || (recog.needed ? recog.lock : 'You meet the rules') },
             { met: (S.money.cash || 0) >= fee, text: 'Fee in cash' },
           ];
           return examCardHtml({
-            title: lic.label, facts: `${lic.reqDegree || lic.reqLang ? 'Needs ' + [lic.reqDegree ? `${withArticle(degreeLabel(lic.reqDegree))} degree` : '', lic.reqLang ? `current ${lic.reqLang}` : ''].filter(Boolean).join(' and ') : 'Open to anyone'}${tier1 ? ' · Tier-1 UK or US licence: exam exempt' : ''}`,
+            title: label, facts: `${esc(licenceNeedText(S, lic))}${tier1 ? ' Your UK or US licence means no exam here.' : ''}`,
             figs: held || lock ? [['FEE', `<span class="figs ui-ink">${esc(formatMoney(fee, S.country))}</span>`]] : [],
             reqs, held, heldText: 'LICENSED', lock,
-            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">Sit ${esc(lic.label)} <span class="ui-nowrap">· ${esc(formatMoney(fee, S.country))}</span></button>`,
+            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">${stepWord} ${esc(label)} <span class="ui-nowrap">· ${esc(formatMoney(fee, S.country))}</span></button>`,
           });
-        }).join('')}
+          }).join('');
+        })()}
       </div>
     ` : ''}
   `;
@@ -6026,7 +6062,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
     { id: 'banks', label: 'Banks, deposits and loans' },
     { id: 'cards', label: `${bnplExists(S) ? 'Credit cards and instalments' : 'Credit Cards'} (${S.creditCards.length})` },
     /* v2.28 GAME DESIGN (mine, unsourced): Hawala wording only in Arab markets */
-    { id: 'markets', label: isArabMarket(S.country) ? 'Gold, stocks & hawala' : 'Gold, stocks & remittances' }
+    { id: 'markets', label: isArabMarket(S.country) ? 'Gold, stocks & hawala' : 'Gold, stocks & money sent home' }
   ]), sub);
 
   const cObj = getCountry(S.country);
@@ -6248,8 +6284,20 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           </div>`; })()}
           ${/* Batch13: home cover is per home now, on the Real Estate tab; no flat toggle beside it. */
             (S.housing.properties || []).length
-              ? (() => { const prem = allLettableHomes(S).filter(p => p && !p.ruralCabin).reduce((n, p) => n + propertyChargesForMonth(S, p).premiumLocal, 0);
-                  return `<div class="ui-mb-2"><strong>Home insurance:</strong> ${prem > 0 ? `<strong class="figs">${esc(formatMoney(prem, S.country))}</strong>/mo on homes you own` : 'none on homes you own'}. <span class="muted">Choose cover for each home on the Real Estate tab, under Tax and insurance on homes you own.</span></div>`; })()
+              ? (() => { const homes = allLettableHomes(S).filter(p => p && !p.ruralCabin);
+                  const prem = homes.reduce((n, p) => n + propertyChargesForMonth(S, p).premiumLocal, 0);
+                  /* Batch21: the money side of a claim is on Finance too —
+                     what is waiting to be paid back on open damage, and
+                     what insurance has paid out so far, in plain words. */
+                  const waiting = homes.flatMap(p => (p.landlord?.damage || [])
+                    .filter(d => d.status === 'open')
+                    .map(d => ({ home: p, d, claim: insuranceClaimFor(S, p, d) })))
+                    .filter(x => x.claim > 0);
+                  const waitingTotal = waiting.reduce((n, x) => n + x.claim, 0);
+                  const paidOut = homes.reduce((n, p) => n
+                    + (normalizePropertyInsurance(S, p).claims || [])
+                      .reduce((m, c) => m + (Number(c.paidLocal) || 0), 0), 0);
+                  return `<div class="ui-mb-2"><strong>Home insurance:</strong> ${prem > 0 ? `<strong class="figs">${esc(formatMoney(prem, S.country))}</strong>/mo on homes you own` : 'none on homes you own'}.${waitingTotal > 0 ? ` <strong>Claim waiting: insurance pays ${esc(formatMoney(waitingTotal, S.country))} back</strong> when you fix ${esc(waiting.map(x => `${x.d.label.toLowerCase()} at ${x.home.name}`).join(', '))} properly.` : ''}${paidOut > 0 ? ` Insurance has paid out ${esc(formatMoney(paidOut, S.country))} so far.` : ''} <span class="muted">Choose cover for each home on the Real Estate tab, under Tax and insurance on homes you own.</span></div>`; })()
               : `<button class="btn btn-sm ${S.insurance?.home ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="home">
             ${S.insurance?.home ? '✓ Home & Plumbing Insurance' : '+ Home & Plumbing Insurance'} (${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.utilities * 0.28, S.country, S.year), S.country))}/mo)
           </button>`}
@@ -7522,14 +7570,39 @@ function renderShoppingMallSubtabHtml(S, uiState) {
       cur.hi = Math.max(cur.hi, shopPrice.get(it));
     });
   }
+  /* Batch24: the fold itself was the long page. Egypt 2026, All: 82 shelf
+     heads to scroll past (Furniture alone 21 of them), about 930 visible
+     words before a tap. On the plain All shelf the shelves of one
+     category fold under that category, so the page opens as a short menu
+     of categories (15 heads in that life) and a tap opens its shelves. Every card,
+     count and price stays; a chosen category, a search or the new/last
+     year filter is not folded again, so what was asked for is in sight.
+     New this year keeps its own shelf at the top, open, as before. */
+  const shopCatFolds = [];
+  if (selCat === 'all' && !q && eraSel === 'all') {
+    for (const g of shopGroups) {
+      if (g.label === 'New this year') continue;
+      const last = shopCatFolds[shopCatFolds.length - 1];
+      if (last && last.label === g.label && last.end === g.start - 1) {
+        last.end = g.end; last.count += g.count;
+        last.lo = Math.min(last.lo, g.lo); last.hi = Math.max(last.hi, g.hi);
+      } else shopCatFolds.push({ label: g.label, start: g.start, end: g.end,
+        count: g.count, lo: g.lo, hi: g.hi });
+    }
+  }
+  const moneyRange = (lo, hi) => lo === hi ? esc(formatMoney(lo, S.country))
+    : `${esc(formatMoney(lo, S.country))}–${esc(formatMoney(hi, S.country))}`;
   const shopGroupHead = (idx) => {
     const g = shopGroups.find(x => x.start === idx);
     if (!g) return '';
-    const range = g.lo === g.hi ? esc(formatMoney(g.lo, S.country))
-      : `${esc(formatMoney(g.lo, S.country))}–${esc(formatMoney(g.hi, S.country))}`;
-    return `<details class="catalogue-group" data-catalogue-group="shop"${idx === 0 ? ' open' : ''}><summary>${esc(g.label)} · ${g.count} items · ${range}</summary>`;
+    const fold = shopCatFolds.find(x => x.start === idx);
+    const foldHead = fold
+      ? `<details class="tap-section" data-panel="shop-cat-fold"${fold === shopCatFolds[0] && idx === 0 ? ' open' : ''}><summary><span>${esc(fold.label)}</span><span class="hud-pill">${fold.count} items · ${moneyRange(fold.lo, fold.hi)}</span></summary>`
+      : '';
+    return `${foldHead}<details class="catalogue-group" data-catalogue-group="shop"${idx === 0 ? ' open' : ''}><summary>${esc(g.label)} · ${g.count} items · ${moneyRange(g.lo, g.hi)}</summary>`;
   };
-  const shopGroupFoot = (idx) => shopGroups.some(x => x.end === idx) ? '</details>' : '';
+  const shopGroupFoot = (idx) => (shopGroups.some(x => x.end === idx) ? '</details>' : '')
+    + (shopCatFolds.some(x => x.end === idx) ? '</details>' : '');
 
   return `
     <div class="card card-elevated">
@@ -7955,7 +8028,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
   syncEmployerBenefits(S);
   /* The engine refuses a fertility cycle for anyone without a living spouse of the opposite sex who lives in the country, so
      the clinic buttons are disabled and say why instead of taking the press and refusing it. Same test as undergoSurgeryOrFertility. */
-  const ivfPartner = (S.relations.spouseIds || []).map(pid => S.people[pid]).find(p => p?.alive && p.residenceCountry === S.country && p.gender !== S.player.gender);
+  const ivfPartner = (S.relations.spouseIds || []).map(pid => S.people[pid]).find(p => p?.alive && p.residenceCountry === S.country && p.gender !== S.player.gender && p.age >= 18 && p.relationshipProgress?.stage !== 'separated');
   const hospitals = getHospitalsFor(S.country, S.year);
   return `
     <div class="card card-elevated">
@@ -8004,9 +8077,11 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
         <p class="muted">One cycle a month. ${ivfPartner ? '' : 'Treatment needs a spouse of the opposite sex who lives in the country with you, and you have none who qualifies.'}</p>
         ${V1_FERTILITY_TREATMENTS.map(ft=>{ const eraLock=fertilityEraLock(S,ft.id);
           const maternalAge=ivfPartner?(S.player.gender==='f'?S.player.age:ivfPartner.age):null;
+          const recoveryLeft=ivfPartner?motherRecoveryMonthsLeft(S,S.player.gender==='f'?'player':ivfPartner.id):0;
           const lock=eraLock || (S.player.age<18?`Chance of a baby treatment opens at 18, you are ${S.player.age}`:'')
             || (S.marriage.pregnancy?'Already expecting. No further cycle is needed':'')
-            || (maternalAge>=46?'Own-egg cycles are covered only below age 46':'');
+            || (maternalAge>=46?'Own-egg cycles are covered only below age 46':'')
+            || (recoveryLeft>0?`Still recovering from the last birth. A cycle can start again in ${recoveryLeft} month${recoveryLeft===1?'':'s'}`:'');
           return `<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${!lock && S.money.cash>=fertilityCostLocal(S,ft) && ivfPartner ? '':'disabled'}>${esc(ft.label)} · ${esc(formatMoney(fertilityCostLocal(S,ft),S.country))}</button>${lock?lockReason(lock):!ivfPartner ? '' : S.money.cash<fertilityCostLocal(S,ft)?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fertilityCostLocal(S,ft)-S.money.cash,S.country)} more`):""}<div class="muted">${ft.successPct>0?`${Math.round(ft.successPct*100)}% conception chance per cycle; no guarantee.`:'Assessment only, no conception attempt.'}</div></div>`;}).join('')}
       </div>
       ${(() => {
