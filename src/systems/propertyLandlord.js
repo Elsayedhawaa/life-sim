@@ -46,7 +46,7 @@
 import { residentialGrossYield } from '../data/residentialYields.js';
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState, computeNetWorthLocal, noteRepair, MONTH_NAMES } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney, missingCountry } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, missingCountry, aboutMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor, eraBuildCostPerM2 } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
