@@ -248,7 +248,6 @@ for (const [c, birth, age, pacing] of [['egy', 1986, 40, 'monthly'], ['usa', 196
     && householdStaffEligible(family, 'cleaner', null).ok,
     'no gardener at a family flat with no garden; cleaner still fine');
   const html = strip(renderRealEstateTabHtml(family, { reSub: 'myhome' }));
-  const html = strip(renderRealEstateTabHtml(family, { reSub: 'myhome' }));
   ok(!/Hire Gardener/.test(html) && /Hire Cleaner/.test(html),
     'family flat card offers no gardener button');
   const S3 = life();
