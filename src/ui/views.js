@@ -7693,9 +7693,9 @@ function renderShoppingMallSubtabHtml(S, uiState) {
     if (!g) return '';
     const fold = shopCatFolds.find(x => x.start === idx);
     const foldHead = fold
-      ? `<details class="tap-section" data-panel="shop-cat-fold-${esc(fold.label)}"${fold === shopCatFolds[0] && idx === 0 ? ' open' : ''}><summary><span>${esc(fold.label)}</span><span class="hud-pill">${fold.count} items · ${moneyRange(fold.lo, fold.hi)}</span></summary>`
+      ? `<details class="tap-section" data-panel="shop-cat-fold-${esc(fold.label)}"${fold === shopCatFolds[0] && idx === 0 ? ' open' : ''}><summary><span>${esc(fold.label)}</span><span class="hud-pill">${fold.count} item${fold.count === 1 ? '' : 's'} · ${moneyRange(fold.lo, fold.hi)}</span></summary>`
       : '';
-    return `${foldHead}<details class="catalogue-group" data-catalogue-group="shop"${idx === 0 ? ' open' : ''}><summary>${esc(g.label)} · ${g.count} items · ${moneyRange(g.lo, g.hi)}</summary>`;
+    return `${foldHead}<details class="catalogue-group" data-catalogue-group="shop"${idx === 0 ? ' open' : ''}><summary>${esc(g.label)} · ${g.count} item${g.count === 1 ? '' : 's'} · ${moneyRange(g.lo, g.hi)}</summary>`;
   };
   const shopGroupFoot = (idx) => (shopGroups.some(x => x.end === idx) ? '</details>' : '')
     + (shopCatFolds.some(x => x.end === idx) ? '</details>' : '');
@@ -7704,7 +7704,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>Shop</h2>
-        <span class="hud-pill">${filtered.length} items · ${S.year}${filtered.filter(i => shopLaunchedIn(i, S.year)).length ? ` · ${filtered.filter(i => shopLaunchedIn(i, S.year)).length} new` : ''}</span>
+        <span class="hud-pill">${filtered.length} item${filtered.length === 1 ? '' : 's'} · ${S.year}${filtered.filter(i => shopLaunchedIn(i, S.year)).length ? ` · ${filtered.filter(i => shopLaunchedIn(i, S.year)).length} new` : ''}</span>
       </div>
 
       <div class="shop-balance">Cash <strong>${esc(formatMoney(S.money.cash,S.country))}</strong></div>
