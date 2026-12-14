@@ -521,7 +521,7 @@ function rawBiggerLoanScene(S, biz) {
     maxPerLife: 1,
     category: 'money',
     title: `The Bank Offers ${biz.name} a Bigger Loan`,
-    text: `${biz.name} is trading well, and the bank has noticed. They offer ${formatMoney(amount, S.country)} to grow, ${terms.source}, ${formatMoney(terms.monthlyPayment, S.country)} a month for ${terms.termYears} years. The money lands in your account the moment you sign.`,
+    text: `${biz.name} is trading well, and the bank has noticed. They offer ${formatMoney(amount, S.country)} to grow, ${terms.source}, ${formatMoney(terms.monthlyPayment, S.country)} a month for ${terms.termYears} year${terms.termYears === 1 ? '' : 's'}. The money lands in your account the moment you sign.`,
     choices: [
       {
         label: `Take it, ${formatMoney(amount, S.country)} at ${formatMoney(terms.monthlyPayment, S.country)}/mo`,

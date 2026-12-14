@@ -300,3 +300,4 @@ batch25-playtest.test.js
 batch25-simple-menus.test.js
 batch34-playtest.test.js
 batch34-audit.test.js
+batch36-playtest.test.js

@@ -2719,7 +2719,7 @@ function bookLoanAtRate(S, amount, years, annualRate, label) {
     missedMonths: 0
   });
   walletMove(S, amt, `Loan money paid out (${S.money.bankName || 'Bank'})`, 'bank');
-  recordJournal(S, `Took a ${formatMoney(amt, S.country)} bank loan at ${(annualRate * 100).toFixed(1)}% (${formatMoney(monthlyPayment, S.country)}/mo for ${years} years).`, 'money');
+  recordJournal(S, `Took a ${formatMoney(amt, S.country)} bank loan at ${(annualRate * 100).toFixed(1)}% (${formatMoney(monthlyPayment, S.country)}/mo for ${years} year${years === 1 ? '' : 's'}).`, 'money');
   return { ok: true, msg: `Approved for ${formatMoney(amt, S.country)}.` };
 }
 

@@ -167,7 +167,7 @@ export function takeBusinessLoan(S, biz, amountLocal, opts = {}) {
     loan.businessId = biz.id;
   }
   walletMove(S, amt, `Business loan money paid out, ${bizName}`, 'bank');
-  recordJournal(S, `Took a ${formatMoney(amt, S.country)} business loan for ${bizName} at ${(terms.annualRate * 100).toFixed(1)}% (${formatMoney(terms.monthlyPayment, S.country)}/mo for ${terms.termYears} years). The payments run through your normal debts. Miss one and the usual fee, warning, then collections follow.`, 'money');
+  recordJournal(S, `Took a ${formatMoney(amt, S.country)} business loan for ${bizName} at ${(terms.annualRate * 100).toFixed(1)}% (${formatMoney(terms.monthlyPayment, S.country)}/mo for ${terms.termYears} year${terms.termYears === 1 ? '' : 's'}). The payments run through your normal debts. Miss one and the usual fee, warning, then collections follow.`, 'money');
   return { ok: true, msg: `Business loan approved: ${formatMoney(amt, S.country)} at ${(terms.annualRate * 100).toFixed(1)}%.`, loan, terms };
 }
 
