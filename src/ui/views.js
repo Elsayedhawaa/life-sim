@@ -1011,12 +1011,11 @@ function renderChapterShelfHtml(S, chapter) {
     : (startYear == null ? null : Math.max(0, startYear - Number((S.player && S.player.birthYear) || S.birthYear || startYear)));
 
   const currentIdx = Math.max(0, LIFE_CHAPTERS.findIndex(c => c.id === chapter.id));
+  /* Batch29: the chapter shelf folds; the chapter you are in and its
+     place in the book stay on the head, the spines stay inside. */
   return `
-    <div class="card card-elevated shelf-card">
-      <div class="section-head">
-        <h2>${icon('life', 18)} Your life so far</h2>
-        <span class="muted mono">Chapter ${currentIdx + 1} of ${LIFE_CHAPTERS.length}</span>
-      </div>
+    <details class="card card-elevated shelf-card tap-section" data-panel="life-so-far">
+      <summary><span>${icon('life', 18)} Your life so far</span><span class="hud-pill">${esc(chapter.name)} · chapter ${currentIdx + 1} of ${LIFE_CHAPTERS.length}</span></summary>
       <div class="shelf-row" aria-label="The chapters of this life">
         ${LIFE_CHAPTERS.map((c, i) => {
           const state = i < currentIdx ? 'past' : i === currentIdx ? 'current' : 'future';
@@ -1047,7 +1046,7 @@ function renderChapterShelfHtml(S, chapter) {
             : '<div class="muted" style="padding:6px 0">This chapter has just opened. Its first page is still being written.</div>'}
         </div>
       </div>
-    </div>
+    </details>
   `;
 }
 
@@ -1152,6 +1151,13 @@ export function renderLifeTabHtml(S, uiState = {}) {
         <h2>${icon('life', 18)} Life Journal</h2>
         <span class="muted mono">${journalFiltered ? `${filteredJournal.length} of ${journalTotal} moments shown` : (journalTotal >= JOURNAL_KEEP ? `The latest ${JOURNAL_KEEP} moments` : `${journalTotal} moments recorded`)}</span>
       </div>
+      ${/* Batch28: a long journal is a tap card, not the rest of the page.
+           Every entry stays in the card (the counts still agree), a search
+           or filter opens it, and a short journal stays open. Short is read
+           in words, not only in moments: a child with 30 long entries
+           opened at about 1,231 visible words, most of it journal. */
+        `<details class="journal-fold" data-panel="life-journal"${journalFiltered || (journalTotal <= 40
+          && filteredJournal.reduce((n, e) => n + String(e.text || '').split(/\s+/).filter(Boolean).length, 0) <= 250) ? ' open' : ''}><summary>Open your journal</summary>`}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px" role="group" aria-label="Filter journal by type">
         ${JOURNAL_FILTER_TYPES.map(f => `
           <button type="button" class="btn btn-sm ${jType === f.id ? 'btn-navy' : ''}" data-action="set-journal-filter" data-filter="${f.id}">
@@ -1190,6 +1196,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
           `).join('')}
         </section>
       `).join('')}
+      </details>
     </div>
   `;
 
@@ -1245,17 +1252,18 @@ export function renderLifeTabHtml(S, uiState = {}) {
       </div>`;
     };
     const pct = (v) => `${Math.round(v)}`;
+    /* Batch29: four charts printed straight made the Life page long for
+       every adult. History folds; the head carries the ages and what you
+       are worth now, about, and the charts (exact figures) stay inside. */
     trajectoryHtml = `
-      <div class="card traj">
-        <div class="section-head">
-          <h3>Your life by age (${hist[0].age} to ${hist[n - 1].age})</h3>
-        </div>
+      <details class="card tap-section traj" data-panel="life-by-age">
+        <summary><span>Your life by age (${hist[0].age} to ${hist[n - 1].age})</span><span class="hud-pill">Worth about ${esc(aboutMoney(nwVals[nwVals.length - 1], S.country))} now</span></summary>
         ${row('Health', 'var(--chart-green)', hist.map(h => Number(h.vitality) || 0), 0, 100, pct, false, true)}
         ${row('Smarts', 'var(--chart-navy)', hist.map(h => Number(h.intellect) || 0), 0, 100, pct, false, true)}
         ${row('Family & friends', 'var(--chart-terracotta)', hist.map(h => Number(h.kinship) || 0), 0, 100, pct, false, true)}
         ${row('Net worth', 'var(--chart-gold)', nwVals, nwMin, nwMax, (v) => formatMoney(v, S.country), true, false, nwSrc)}
         <div class="muted traj-note">Age along the bottom, one point a year. The figures beside each name are the first and last year recorded.</div>
-      </div>
+      </details>
     `;
   }
 
@@ -1380,9 +1388,10 @@ export function renderLifeTabHtml(S, uiState = {}) {
   const castHtml = !S.gameOver ? (() => {
     const cast = castMembers(S);
     if (cast.length < 2) return '';
+    /* Batch29: the cast chips repeat the People tab; tap card, count on head. */
     return `
-    <div class="card world-cast">
-      <div class="section-head"><h2>${icon('people', 18)} Your world</h2></div>
+    <details class="card tap-section world-cast" data-panel="life-world">
+      <summary><span>${icon('people', 18)} Your world</span><span class="hud-pill">${cast.length} in your life · tap to open</span></summary>
       <div class="cast-row">
         ${cast.map(c => {
           /* v619 - THE CHIP READS THE AGE THE PEOPLE CARD READS. worldRoster built its own age by subtracting the birth year
@@ -1405,7 +1414,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
           </button>`;
         }).join('')}
       </div>
-    </div>`;
+    </details>`;
   })() : '';
 
   /* v3 S5a — "Your numbers": every vital chip answers what caused it,
@@ -2194,7 +2203,9 @@ export function renderFamilyLedgerCardHtml(S) {
     const cls = WEALTH_CLASSES[tr.cls];
     const m = (n) => esc(formatMoney(Math.round(n), S.country));
     const payouts = (tr.payouts || []).map(x => `at ${x.age}: ${m(x.amountLocal)} (${x.year})`).join(' · ');
-    return `<details class="card tap-section" data-panel="fin-parents" id="family-ledger"><summary><span>Parents' money</span><span class="muted mono">${esc(cls.label)}</span></summary>
+    /* Batch28: parents' money prints on two Finance pages; straight, it
+       was most of both. It folds with the trust state on the head. */
+    return `<details class="card tap-section" data-panel="fin-parents" id="family-ledger"><summary><span>Parents' money</span><span class="hud-pill">${esc(cls.label)} · ${tr.kind === 'none' ? 'no trust fund' : tr.fundedLocal > 0 ? `trust fund ${m(tr.fundedLocal)} set aside` : payouts ? 'trust fund paid out in full' : 'trust fund: nothing set aside yet'}</span></summary>
       <div class="muted" style="font-size:0.88rem">${esc(cls.note)}</div>
       <div class="muted" style="font-size:0.88rem;margin-top:4px">${tr.kind === 'none' ? esc(tr.conditions)
         : tr.fundedLocal > 0 ? `Your trust fund: ${m(tr.fundedLocal)} still set aside for you. ${esc(tr.conditions)}${payouts ? ` Paid so far: ${esc(payouts)}.` : ''}`
@@ -2212,8 +2223,7 @@ export function renderFamilyLedgerCardHtml(S) {
   const tr = f.trust, rel = tr.released;
   const schedule = [[18, 'at18', 0.25], [21, 'at21', 0.25], [25, 'at25', 0.5]].map(([a, k, sh]) => `${a}: ${rel[k] ? 'paid' : 'due'}`).join(' · ');
   const recent = (f.grants || []).slice(-5).reverse().map(g => `<div class="muted" style="font-size:0.82rem;display:flex;gap:6px;align-items:baseline"><span class="ui-nowrap">${g.year} · ${esc(g.kind)} · ${m(g.amountLocal)}</span>${g.note ? `<span class="ui-shrink">${esc(g.note)}</span>` : ''}</div>`).join('');
-  return `<details class="card tap-section" data-panel="fin-parents" id="family-ledger">
-    <summary><span>Parents' money</span><span class="muted mono">${esc(WEALTH_CLASSES[wealthClassOf(S)]?.label || '')}</span></summary>
+  return `<details class="card tap-section" data-panel="fin-parents" id="family-ledger"><summary><span>Parents' money</span><span class="hud-pill">${esc(WEALTH_CLASSES[wealthClassOf(S)]?.label || '')} · parents hold about ${esc(aboutMoney(parentsHoldLocal(S), S.country))}${age < 18 && lv.allowance > 0 ? ` · pocket money ${m(lv.allowance)} a month` : tr.fundedLocal > 0 ? ` · trust fund ${m(tr.fundedLocal)} set aside` : (tr.payouts || []).length ? ' · trust fund paid out in full' : ''}</span></summary>
     ${f.company?.sold ? `<div class="muted" style="font-size:0.88rem">The family company, ${esc(f.company.name)}, was sold${f.company.soldYear ? ' in ' + f.company.soldYear : ''}. No shares, dividends or company income remain.</div>` : f.company ? `<div class="muted" style="font-size:0.88rem">The family company: ${esc(f.company.name)}, ${esc(f.company.sector)}${f.company.sites.length > 1 ? `, ${f.company.sites.length} sites in ${[...new Set(f.company.sites.map(s => getCountry(s.country).name))].join(', ')}` : ''}.</div>` : ''}
     <table style="width:100%;margin:8px 0;font-size:0.9rem"><tbody>
       ${row('Your net worth (as in the header)', computeNetWorthLocal(S))}${row('Family net worth (the company, the cash fund and the rest of the estate)', (Number(f.netWorthLocal) || 0) + Math.max(0, parentsHoldLocal(S) - (Number(f.fundLocal) || 0)))}${row('Your parents hold (the family cash fund, split between them)', parentsHoldLocal(S))}${f.company?.sold ? '' : rowAbout('Money coming in each year', f.yearlyInflowLocal)}${row('Gifts to you this year (cash help, car)', Math.max(0, f.yearGifts - (f.yearEducation || 0)))}${(() => { const h = (f.grants || []).filter(g => g.kind === 'home' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return h > 0 ? row('Home put in your name (from the estate)', h) : ''; })()}${(() => { const t = (f.grants || []).filter(g => g.kind === 'trust' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return t > 0 ? row('Trust released to you this year', t) : ''; })()}${(f.yearEducation || 0) > 0 ? row('Fees the family paid this year', f.yearEducation) : ''}${f.shares && !f.company?.sold ? `<tr><td>Your stake in ${esc(f.company.name)}</td><td class="figs" colspan="1">${Math.round((Number(f.own?.player) || Number(f.shares.pct) || 0) * 100) / 100} percent${stakeLine ? ', worth about ' + esc(aboutMoney(stakeLine.value, S.country)) : ''}${(f.yearDividend || 0) > 0 ? ' · share of profit paid to owners this year ' + m(f.yearDividend) : ''}</td></tr>` : ''}${(f.yearUpkeep || 0) > 0 ? row('Car running costs the family paid', f.yearUpkeep) : ''}
@@ -6447,11 +6457,12 @@ function renderBanksSubtabHtml(S, cObj) {
         <h3>Deposits &amp; Certificates</h3>
         <span class="hud-pill mono">Credit Score: ${creditScore(S)}</span>
       </div>
+      <details class="tap-section" data-panel="fin-bank-list"><summary><span>Your bank</span><span class="hud-pill">${esc(S.money.bankName || 'none picked')} · ${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(2)}% a year · tap to switch</span></summary>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
         ${banksHere.slice(0, 6).map(b => `
           <button class="btn btn-sm ${S.money.bankName === b.name ? 'btn-navy' : ''}" data-action="switch-bank" data-name="${esc(b.name)}">${esc(b.name)} · ${(bankEffectiveSavingsRate(S, b) * 100).toFixed(2)}%</button>
         `).join('')}
-      </div>
+      </div></details>
 ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate and loan rows were plain item-rows; they are
        now cream paper cards in the same language as the job and listing cards. Every figure, rate, fee and sentence below is the
        engine's own, moved into the card layout unchanged. Chips are status from real state: EARNING/EMPTY from the savings
@@ -6502,14 +6513,12 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
 
     ${S.player.age >= 18 ? `
       <div class="card">
-        <div class="section-head">
-          <h3>Personal loans (3 sizes)</h3>
-          <span class="muted">${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}</span>
-        </div>
-        <p class="muted ui-note-sm">No house or car held against it.</p>
+        <p class="muted ui-note-sm" style="margin-top:0">${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}${S.money.loans.length ? '' : '. No house or car held against a personal loan.'}</p>
         ${repairExitDebtLabels(S) && S.money.loans.map(l => `
           <div class="muted ui-mb-2">• <strong>${esc(l.label)}</strong>: ${esc(formatMoney(l.balance, S.country))} remaining (${esc(formatMoney(l.monthlyPayment, S.country))}/mo · ${l.deferredEducation&&S.education.university?'paused while you study, no interest':l.inCollections ? loanCollectionsWord(l) : `${l.remainingMonths} month${l.remainingMonths === 1 ? '' : 's'} left`})</div>
         `).join('')}
+        <details class="tap-section" data-panel="fin-loans"><summary><span>Personal loans (3 sizes)</span><span class="hud-pill">${(personalLoanRate(S) * 100).toFixed(1)}% a year · paid back over 36 months</span></summary>
+        <p class="muted ui-note-sm">No house or car held against it.</p>
         ${[3, 8, 18].map((mult, idx) => {
           const amt = eraLocalCost(cObj.monthlyBasket2026.rentStandard * mult, S.country, S.year);
           const prodName = `${mult === 3 ? 'Small' : mult === 8 ? 'Standard' : 'Large'} unsecured personal loan`;
@@ -6539,6 +6548,7 @@ ${examCardHtml({
             })}
           `;
         })() : ''}
+        </details>
       </div>
     ` : ''}
     </div>
@@ -6599,11 +6609,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
       ` : ''}
     </div>
 
-    <div class="card">
-      <div class="section-head">
-        <h3>Credit cards you can apply for (${catalogCards.length})</h3>
-        <span class="muted">${catalogCards.length ? esc(cardTierHeader(catalogCards)) : 'No credit cards are issued in your country yet'}</span>
-      </div>
+    <details class="card tap-section" data-panel="fin-card-list"><summary><span>Credit cards you can apply for (${catalogCards.length})</span><span class="hud-pill">${catalogCards.length ? esc(cardTierHeader(catalogCards)) : 'No credit cards are issued in your country yet'}</span></summary>
       ${catalogCards.map(spec => {
         const held = S.creditCards.some(c => c.catalogId === spec.id);
         const tooYoung = S.player.age < 21;
@@ -6638,7 +6644,7 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
           })}
         `;
       }).join('')}
-    </div>
+    </details>
   `;
 }
 
