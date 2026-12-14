@@ -584,7 +584,7 @@ export function holidayGuestsQuote(S, prop, longMonthlyNative) {
   return { tourist, occupancy, bookedNights, emptyNights: 30 - bookedNights, nightlyNative,
     grossNative, platformNative, platformPct, cleaningNative, taxNative, taxPct, wearNative,
     netNative, longMonthlyNative, ruleNote, furnishedRooms,
-    line: `About ${bookedNights}/30 nights booked, ${30 - bookedNights} empty · net about ${Math.round(netNative/100)*100}/month after costs and tax, against about ${Math.round(longMonthlyNative/100)*100} long rent (estimate).` };
+    line: `About ${bookedNights}/30 nights booked, ${30 - bookedNights} empty · net about ${aboutMoney(netNative, prop.country || S.country)}/month after costs and tax, against about ${aboutMoney(longMonthlyNative, prop.country || S.country)} long rent (estimate).` };
 }
 
 export function marketMonthlyRentNative(S, prop) {
@@ -3861,7 +3861,7 @@ function signShopTenant(S, unit, offer, rentNative) {
   writeRentInForce(S, unit, Math.round(rentNative));
   walletMove(S, depositLocal, `Deposit from ${person.fullName}, ${unit.name} (2 months' rent, held)`, 'housing');
   const years = Math.round(offer.termMonths / 12);
-  recordJournal(S, `${person.fullName} rented ${unit.unitLabel} in ${building?.name || 'your building'} and chose to open a ${trade.label.toLowerCase()} there - their business, their choice. Rent ${formatMoney(rentLocal, S.country)} a month for ${years} years, deposit ${formatMoney(depositLocal, S.country)} held.`, 'money');
+  recordJournal(S, `${person.fullName} rented ${unit.unitLabel} in ${building?.name || 'your building'} and chose to open a ${trade.label.toLowerCase()} there - their business, their choice. Rent ${formatMoney(rentLocal, S.country)} a month for ${years} year${years === 1 ? '' : 's'}, deposit ${formatMoney(depositLocal, S.country)} held.`, 'money');
   if (building) syncBuildingTotals(S, building);
   return { ok: true, msg: `${unit.unitLabel} rented to ${person.fullName}. They will open a ${trade.label.toLowerCase()} - they choose the business. Rent ${formatMoney(rentLocal, S.country)} a month, deposit ${formatMoney(depositLocal, S.country)} held.`, unit, person };
 }
@@ -3917,7 +3917,7 @@ export function counterShopOffer(S, unitId, counterNative) {
     offer.offerNative = offer.maxRentNative;
     offer.status = 'countered';
     offer.history.push({ who: 'tenant', rentNative: offer.offerNative });
-    const msg = `${offer.fullName} cannot pay ${formatMoney(shopLocal(S, unit, ask), S.country)} a month. Their top rent is ${formatMoney(shopLocal(S, unit, offer.offerNative), S.country)} a month for ${Math.round(offer.termMonths / 12)} years. Accept it or say no. Nothing is signed yet.`;
+    const msg = `${offer.fullName} cannot pay ${formatMoney(shopLocal(S, unit, ask), S.country)} a month. Their top rent is ${formatMoney(shopLocal(S, unit, offer.offerNative), S.country)} a month for ${Math.round(offer.termMonths / 12)} year${Math.round(offer.termMonths / 12) === 1 ? '' : 's'}. Accept it or say no. Nothing is signed yet.`;
     return { ok: true, msg, offer };
   }
   closeShopOffer(S, unit, offer, 'rent asked was too high');
