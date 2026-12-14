@@ -7597,7 +7597,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
     if (!g) return '';
     const fold = shopCatFolds.find(x => x.start === idx);
     const foldHead = fold
-      ? `<details class="tap-section" data-panel="shop-cat-fold"${fold === shopCatFolds[0] && idx === 0 ? ' open' : ''}><summary><span>${esc(fold.label)}</span><span class="hud-pill">${fold.count} items · ${moneyRange(fold.lo, fold.hi)}</span></summary>`
+      ? `<details class="tap-section" data-panel="shop-cat-fold-${esc(fold.label)}"${fold === shopCatFolds[0] && idx === 0 ? ' open' : ''}><summary><span>${esc(fold.label)}</span><span class="hud-pill">${fold.count} items · ${moneyRange(fold.lo, fold.hi)}</span></summary>`
       : '';
     return `${foldHead}<details class="catalogue-group" data-catalogue-group="shop"${idx === 0 ? ' open' : ''}><summary>${esc(g.label)} · ${g.count} items · ${moneyRange(g.lo, g.hi)}</summary>`;
   };
