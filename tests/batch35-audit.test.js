@@ -198,5 +198,6 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   ok(carsHeaded > 0 && carsHeaded === carsDrawn
     && carsText.includes('tap a type, then a brand')
     && !carsText.includes('tap a kind'),
-    `cars plain word: head says ${carsHeaded}, page draws ${carsDrawn}, ${visibleWords(cars)} visible words`);}
+    `cars plain word: head says ${carsHeaded}, page draws ${carsDrawn}, ${visibleWords(cars)} visible words`);
+}
 console.log('batch35 audit ok');
