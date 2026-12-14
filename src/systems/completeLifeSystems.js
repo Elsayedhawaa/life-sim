@@ -96,7 +96,7 @@ import { tickCommute } from './commute.js';
 import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
-import { settleDepositOnSale, handDepositToNewOwner, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, makeSaleListing, tickSaleOffers, roundSaleMoney } from './propertyLandlord.js';
+import { settleDepositOnSale, handDepositToNewOwner, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, saleLikeWords, makeSaleListing, tickSaleOffers, roundSaleMoney } from './propertyLandlord.js';
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
@@ -680,8 +680,25 @@ export function furnishingOptions(S, prop, roomKey) {
 }
 
 /* Furnish a specific room -> Updates 3D Floorplan Blueprint AND builds Gehaz / Qa'ima value! */
+/* A shop or office is not a home to furnish with a bedroom: the tenant
+   fits out their own business. Plain refusal, no internal id shown. */
+function commercialFurnishRefusal(S, propId) {
+  for (const pr of S.housing?.properties || []) {
+    const rec = pr.id === propId ? pr : (pr.units || []).find(u => u.id === propId);
+    if (!rec) continue;
+    const kind = rec.kind || rec.shape;
+    if (kind === 'shop' || kind === 'office') {
+      const name = rec.unitLabel || rec.name || 'That place';
+      return { ok: false, msg: `${name} is ${kind === 'office' ? 'an office' : 'a shop'}, not a home. Its tenant fits it out for their business, so there are no home rooms to furnish there. Nothing was charged.` };
+    }
+    return null;
+  }
+  return null;
+}
 export function furnishPropertyRoom(S, propId, roomKey, quality = 'standard', opts = {}) {
   ensureExtendedState(S);
+  const commercial = commercialFurnishRefusal(S, propId);
+  if (commercial) return commercial;
   const found = ownedPropertyOrRefusal(S, propId, 'Own a home first to furnish rooms permanently.');
   if (!found.ok) return found;
   const prop = found.prop;
@@ -925,6 +942,8 @@ export function seedRoomItemsFromStyle(S, prop, roomKey, roomKind, styleKey, tot
    worth, said in the message with both figures. */
 export function buyRoomItem(S, propId, roomKey, roomKind, slotKey, catalogId) {
   ensureExtendedState(S);
+  const commercial = commercialFurnishRefusal(S, propId);
+  if (commercial) return commercial;
   const found = ownedPropertyOrRefusal(S, propId, 'Own a home first to put things in its rooms.');
   if (!found.ok) return found;
   const prop = found.prop;
@@ -1108,10 +1127,36 @@ function staffPersonName(S,role,home){
  }
  for(let salt=0;;salt++){const name=candidate(role,salt);if(!taken.has(name))return name;}
 }
+export function householdStaffEligible(S,roleKey,homeId){
+ roleKey=staffRoleKey(roleKey);
+ if(roleKey==='nanny'&&!(S.relations?.childIds||[]).some(id=>S.people?.[id]?.alive&&S.people[id].age<12))
+  return{ok:false,msg:'Childcare needs a child under 12 in your home. You have none.'};
+ if(!HOUSEHOLD_STAFF_ROLES[roleKey])return{ok:true};
+ const home=staffHome(S,homeId);
+ if(homeId&&!home&&homeId!==S.housing?.currentHomeId)return{ok:false,msg:'That home is not yours any more, so nobody can be hired there.'};
+ if(!home)return roleKey==='gardener'
+  ?{ok:false,msg:'Your home has no garden for a gardener to keep.'}:{ok:true};
+ const building=home._building||home, unit=home._unit||null;
+ if(unit&&(unit.kind==='shop'||unit.kind==='office'||unit.shape==='shop'||unit.shape==='office'))
+  return{ok:false,msg:`${home.name} is an ${unit.kind||unit.shape}. Household staff work in a home, not there.`};
+ if(!unit&&(building.spec?.typeId==='office_building'||building.canLive===false||building.shape==='shop'||building.shape==='office'||((building.units||[]).length&&(building.units||[]).every(u=>u.kind==='shop'||u.kind==='office'))))
+  return{ok:false,msg:`${building.name} is not a home you live in. Household staff are hired on a home card.`};
+ const rented=unit?unit.rentedOut:building.rentedOut&&!(building.units||[]).some(u=>u.ownerOccupied);
+ if(rented)return{ok:false,msg:`${home.name} is rented out. Staff there would work for the tenant, not you.`};
+ if(roleKey==='gardener'&&!(Number(home.gardenM2)>0||Number(building.gardenM2)>0))
+  return{ok:false,msg:`${home.name} has no garden for a gardener to keep.`};
+ if(['cook','driver','assistant'].includes(roleKey)){
+  const here=S.housing?.currentHomeId===building.id||(unit&&S.housing?.currentHomeUnitId===unit.id)
+   ||(building.units||[]).some(u=>u.ownerOccupied);
+  if(!here)return{ok:false,msg:`A ${HOUSEHOLD_STAFF_ROLES[roleKey].label.toLowerCase()} works where you live. Hire one on your own home card.`};
+ }
+ return{ok:true};
+}
 export function householdStaffQuote(S,roleKey,homeId){
  roleKey=staffRoleKey(roleKey);const spec=HOUSEHOLD_STAFF_ROLES[roleKey];
  const legacy=!spec&&HOUSEHOLD_STAFF_CATALOG[roleKey];
  if(!spec&&!legacy)return{ok:false,msg:'Unknown household role.'};
+ const elig=householdStaffEligible(S,roleKey,homeId);if(!elig.ok)return elig;
  const home=staffHome(S,homeId),country=home?.country||S.country;
  const cat=HOUSEHOLD_STAFF_CATALOG[spec?spec.catalog:roleKey],variant=cat.variants?.[0];
  const base2026=variant?.cost?.[country]??convertCurrency(variant?.cost?.usa||280,'usa',country,2026);
@@ -1127,7 +1172,7 @@ export function hireHouseholdStaff(S,roles,homeId){
  const fresh=unique.filter(role=>!S.housing.staff.some(x=>staffRoleKey(x.roleKey)===role&&(x.homeId||null)===(home?.id||null)));
  if(fresh.includes('nanny')&&!(S.relations.childIds||[]).some(id=>S.people[id]?.alive&&S.people[id].age<12))return{ok:false,msg:'Childcare needs a child under 12 in your home. You have none.'};
  const quotes=fresh.map(role=>householdStaffQuote(S,role,home?.id));
- if(quotes.some(q=>!q.ok))return{ok:false,msg:'Unknown household role.'};
+ const bad=quotes.find(q=>!q.ok);if(bad)return{ok:false,msg:bad.msg||'Unknown household role.'};
  const total=quotes.reduce((sum,q)=>sum+q.monthlyLocal,0);
  if(S.money.cash<total)return{ok:false,msg:'Not enough cash to cover one month of the added wages.'};
  for(const q of quotes)S.housing.staff.push({id:nextId(S,'stf'),roleKey:q.roleKey,name:q.label,personName:q.personName,homeId:q.homeId,homeName:q.homeName,monthlyCostLocal:q.monthlyLocal,hiredYear:S.year,hiredMonth:S.month});
@@ -1139,6 +1184,7 @@ export function hireHouseholdStaff(S,roles,homeId){
 }
 export function toggleHouseholdStaff(S,roleKey,homeId){
  ensureExtendedState(S);roleKey=staffRoleKey(roleKey);const home=staffHome(S,homeId);
+ const elig=householdStaffEligible(S,roleKey,homeId);if(!elig.ok)return elig;
  if(!householdStaffQuote(S,roleKey,home?.id).ok)return{ok:false,msg:'Unknown household role.'};
  const idx=S.housing.staff.findIndex(x=>staffRoleKey(x.roleKey)===roleKey&&(x.homeId||null)===(home?.id||null));
  if(idx>=0){const[removed]=S.housing.staff.splice(idx,1);
@@ -3682,7 +3728,7 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
       ? ` ${tenants.length} tenant${tenants.length===1?'':'s'} stay${tenants.length===1?'s':''}: the new owner takes over ${tenants.length===1?'the contract and deposit':'their contracts and deposits'}, so rented flats and shops are priced about 10% less.`
       : '';
     const offerNote=cancelledOffers.length?` ${cancelledOffers.map(o=>`${o.name} wanted to rent ${o.label} and open a ${o.trade}`).join('; ')}; ${cancelledOffers.length===1?'that offer is':'those offers are'} ended, nothing was signed.`:'';
-    const est=saleEstimate(S,prop,grossSale);return{ok:true,msg:`Listed for sale, asking about ${formatMoney(prop.salePending.asking,S.country)}. Homes like it sell for ${saleRangeWords(S,est)} (${est.factors.join(', ')}). After the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow),S.country)} to ${formatMoney(roundSaleMoney(est.netHigh),S.country)}. Buyers offer over the coming months; asking above the market slows them. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
+    const est=saleEstimate(S,prop,grossSale);return{ok:true,msg:`Listed for sale, asking about ${formatMoney(prop.salePending.asking,S.country)}. ${saleLikeWords(prop)} sell for ${saleRangeWords(S,est)} (${est.factors.join(', ')}). After the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow),S.country)} to ${formatMoney(roundSaleMoney(est.netHigh),S.country)}. Buyers offer over the coming months; asking above the market slows them. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
   }
 
   const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop);

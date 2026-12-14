@@ -16639,7 +16639,7 @@ export const V1_PARTTIME_JOBS = [
   },
   {
     "id": "exam_invigilator",
-    "label": "Exam invigilator",
+    "label": "Exam watcher",
     "monthlyEGP": 5000,
     "hoursPerWeek": 12,
     "requiresCar": false,
@@ -16660,7 +16660,7 @@ export const V1_PARTTIME_JOBS = [
   },
   {
     "id": "survey_enumerator",
-    "label": "Survey enumerator",
+    "label": "Survey taker",
     "monthlyEGP": 4500,
     "hoursPerWeek": 20,
     "requiresCar": false,

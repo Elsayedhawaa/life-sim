@@ -114,8 +114,8 @@ for (const [name, html] of screens) {
 /* Fold heads read about; the tap inside still names the exact price. */
 {
   const cars = screens[4][1], vis = strip(visibleHtml(cars)), txt = strip(cars);
-  ok(!/cars-by-(class|brand)-/.test(cars),
-    'main has no car kind/brand folds for batch30 to rename');
+  ok(/cars-by-class-/.test(cars) && /cars-by-brand-/.test(cars),
+    'car kind/brand folds each carry their own name (batch25)');
   ok(txt.includes('Your licence card') && vis.includes('Your licence card No licence yet')
     && !vis.includes('DRIVING LICENCE') && txt.includes('DRIVING LICENCE'),
     'licence card folds with its state on the head, card inside');
