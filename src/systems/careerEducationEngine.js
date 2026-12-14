@@ -136,8 +136,8 @@ export function schoolGrowthCauseRows(S) {
     ? `${school.tier === 'state' ? 'State' : school.tier === 'private' ? 'Private' : 'International'} school in ${school.city || 'your city'}, teaching quality ×${Number(school.academicBoost) || 1}. That is +${schoolYearlyBoost(S, school)} a year on its own.`
     : `Tier baseline only: +${schoolYearlyBoost(S, null)} a year.` });
   rows.push({ label: 'Your effort', detail: edu.studyEffort === 'hard' ? 'Hard study: +3.5 a year, and it trains your mind (+stress too).' : edu.studyEffort === 'normal' ? 'Normal effort: +1.5 a year.' : 'Coasting: −1.0 a year.' });
-  rows.push({ label: 'Tutoring', detail: edu.privateTutoring ? '+2.2 a year while it is paid for.' : 'None this year.' });
-  rows.push({ label: 'Your natural ability', detail: `Smarts ${Math.round(S.player.vitals.smarts)}/100 adjust growth by ${(((S.player.vitals.smarts) - 55) * 0.06).toFixed(2)} a year.` });
+  rows.push({ label: 'Tutoring', detail: edu.privateTutoring ? '+2.2 a year while it is paid for.' : 'No tutoring this year.' });
+  rows.push({ label: 'Your natural ability', detail: `Smarts ${Math.round(S.player.vitals.smarts)}/100 moves growth by ${(((S.player.vitals.smarts) - 55) * 0.06).toFixed(2)} a year.` });
   rows.push({ label: 'Where it lands', detail: `Projected leaving-exam score today: ${examProjection(S)}/100 (68% studies, 26% ability, plus effort and tutoring at exam time).` });
   return rows;
 }

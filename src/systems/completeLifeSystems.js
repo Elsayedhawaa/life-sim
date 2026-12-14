@@ -1131,7 +1131,10 @@ export function householdStaffEligible(S,roleKey,homeId){
  roleKey=staffRoleKey(roleKey);
  if(roleKey==='nanny'&&!(S.relations?.childIds||[]).some(id=>S.people?.[id]?.alive&&S.people[id].age<12))
   return{ok:false,msg:'Childcare needs a child under 12 in your home. You have none.'};
- if(!HOUSEHOLD_STAFF_ROLES[roleKey])return{ok:true};
+ /* Batch36: legacy catalogue roles (butler, nanny) skipped every home
+    check below, so a Household Manager could be hired into a tenant's
+    flat. The home checks are for every role; only the gardener and
+    cook/driver/assistant lines further down are role-specific. */
  const home=staffHome(S,homeId);
  if(homeId&&!home&&homeId!==S.housing?.currentHomeId)return{ok:false,msg:'That home is not yours any more, so nobody can be hired there.'};
  if(!home)return roleKey==='gardener'
@@ -1206,7 +1209,7 @@ export function toggleHouseholdStaff(S,roleKey,homeId){
   return{ok:true,msg:'Household role dismissed.'};}
  return hireHouseholdStaff(S,[roleKey],home?.id);
 }
-export function householdStaffForHome(S,homeId){return (S.housing?.staff||[]).filter(x=>(x.homeId||null)===(homeId||null));}
+export function householdStaffForHome(S,homeId){const h=staffHome(S,homeId);const id=h?._building?.id||homeId||null;return (S.housing?.staff||[]).filter(x=>(x.homeId||null)===id);}
 
 /* Buy Land Plot & Custom-Build Your Own Villa / Apartment Block Month-by-Month! */
 export function purchaseLandPlot(S, landId) {
@@ -1582,9 +1585,9 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null, opts 
     totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 8, unpermitted: land.permit?.state==='without', fineBasePlayer: q.total, stages: buildStagesFor(q.total,q.months), stageIndex: 0, failure: null, court: null, defectAccepted: false, qualityMult: 1, loan
   };
   recordJournal(S, `Build stage Mobilisation paid at ${land.name}: ${formatMoney(q.upfront, S.country)}.`,'housing');
-  recordJournal(S, `Tower cranes and excavation started on ${land.name}: building a ${q.builtArea} m² ${q.type.label} (${q.months} months).${loan ? ` Bank construction loan ${formatMoney(loan.amountLocal, S.country)} at ${(loan.annualRate * 100).toFixed(1)}%/yr: the bank pays each stage, you repay ${formatMoney(loan.monthlyLocal, S.country)} a month for ${loan.years} years after it is finished, and the bank holds the title until the last payment.` : ''}${q.neighbours ? ` Neighbours ${q.neighbours.neighbours.map(n => n.name).join(' and ')} hear noise and dust for about ${q.months} months, ${q.neighbours.hours === 'long' ? 'long hours' : 'day hours only'}.` : ''}`, 'milestone');
+  recordJournal(S, `Tower cranes and excavation started on ${land.name}: building a ${q.builtArea} m² ${q.type.label} (${q.months} months).${loan ? ` Bank construction loan ${formatMoney(loan.amountLocal, S.country)} at ${(loan.annualRate * 100).toFixed(1)}%/yr: the bank pays each stage, you repay ${formatMoney(loan.monthlyLocal, S.country)} a month for ${loan.years} year${loan.years === 1 ? '' : 's'} after it is finished, and the bank holds the title until the last payment.` : ''}${q.neighbours ? ` Neighbours ${q.neighbours.neighbours.map(n => n.name).join(' and ')} hear noise and dust for about ${q.months} months, ${q.neighbours.hours === 'long' ? 'long hours' : 'day hours only'}.` : ''}`, 'milestone');
   if (q.neighbours) startNeighbourWorks(S, land, q.neighbours, { journal: false });
-  return { ok: true, msg: `Construction started (${q.months} months)!${loan ? ` Bank loan approved: ${formatMoney(loan.monthlyLocal, S.country)} a month for ${loan.years} years after it is finished.` : ''}${q.neighbours ? ' ' + q.neighbours.line : ''}`, quote: q, loan };
+  return { ok: true, msg: `Construction started (${q.months} months)!${loan ? ` Bank loan approved: ${formatMoney(loan.monthlyLocal, S.country)} a month for ${loan.years} year${loan.years === 1 ? '' : 's'} after it is finished.` : ''}${q.neighbours ? ' ' + q.neighbours.line : ''}`, quote: q, loan };
 }
 /* A build already under way takes its spec here: what is paid stays paid, the rest is re-priced. */
 export function respecLandBuild(S, ownedLandId, spec) {

@@ -649,7 +649,7 @@ function willSharesHtml(S) {
   const charity = st.charity > 0
     ? `<div class="muted">Your will leaves ${esc(String(st.charityPct))}% of ${owed > 0 ? 'that' : 'it'} (${esc(money(st.charity))}) to charity, so ${esc(money(st.distributable))} is divided.</div>`
     : '';
-  return `<div class="muted" style="margin-bottom:6px"><strong>If you died today:</strong> the estate is ${esc(money(st.estate.total))} (${parts}).</div>
+  return `<div class="muted" style="margin-bottom:6px"><strong>If you died today:</strong> the estate is ${esc(money(st.estate.total))}${parts ? ` (${parts})` : ''}.</div>
         ${mahrRow}${charity}
         <ul class="trc-lines">${st.lines.map(l => `<li><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)</span><span class="figs">${esc(money(l.amount))}</span></li>`).join('')}</ul>
         <div class="muted">These are the same shares the death card prints.</div>`;

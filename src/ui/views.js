@@ -3815,7 +3815,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
           ${renderTheDeskHtml(S) /* v2.18 W2 §2, redrawn W135: the desk's nameplate now carries the role and the firm this heading used to print. */}
           <div class="item-row">
             <div class="item-row-main">
-              <span>${esc(cObj.name)} · ${S.career.yearsExperience} year${S.career.yearsExperience === 1 ? '' : 's'} of work</span>
+              <span>${esc(cObj.name)} · ${S.career.yearsExperience ? `${S.career.yearsExperience} year${S.career.yearsExperience === 1 ? '' : 's'} of work` : 'no years of work yet'}</span>
             </div>
           </div>
           ${renderEmployerCompanyHtml(S) /* v2.47 — the employer as a real firm, with the cause chain behind its standing */}
@@ -3922,7 +3922,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
     <div class="card">
       <div class="section-head">
         <h3>${jailed ? `Local Job Market, ${esc(cObj.name)}` : `Who is hiring in ${esc(cObj.name)}`}</h3>
-        <span class="muted">${jailed ? 'Closed to you' : (showAll ? `${allJobs.length} roles` : `${openJobs.length} you can apply for today`)}</span>
+        <span class="muted">${jailed ? 'Closed to you' : (showAll ? (allJobs.length ? `${allJobs.length} role${allJobs.length === 1 ? '' : 's'}` : 'No roles listed') : (openJobs.length ? `${openJobs.length} you can apply for today` : 'None you can apply for today'))}</span>
       </div>
       ${S.career.retired && !jailed ? `<p class="muted">You are retired: this board takes nobody back full-time. If you take a post, your pension stops while you work.</p>` : ''}
       ${(() => {
@@ -3946,7 +3946,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
            gives each job its own: pension follows the salary and annual leave rises with
            years on the track. Each card's BENEFITS chips print the real figures, so the
            header line goes. */ ''}
-      ${jailed ? '<p class="muted">No listings while you are inside.</p>' : filteredJobs.map(j => renderMarketListingHtml(S, j, !!String(uiState.jobQuery || '').trim())).join('')}
+      ${jailed ? '<p class="muted">No listings while you are inside.</p>' : !filteredJobs.length ? (uiState.jobQuery ? '<p class="muted">No jobs listed for that search.</p>' : '') : uiState.jobQuery ? filteredJobs.map(j => renderMarketListingHtml(S, j, true)).join('') : `<details class="tap-section" data-panel="jobs-hiring"><summary><span>See the ${filteredJobs.length} job${filteredJobs.length === 1 ? '' : 's'} listed</span><span class="hud-pill">tap to open</span></summary>${filteredJobs.map(j => renderMarketListingHtml(S, j)).join('')}</details>`}
     </div>
   `;
 }
@@ -4840,8 +4840,8 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
                   : u.ownerOccupied ? 'You live here'
                   : u.rentedOut && u.tenantMode === 'short_term' ? `Rent to holiday guests, about ${formatMoney(effectiveMonthlyRentLocal(S, u), S.country)}/mo`
                   : tenant ? `${u.kind === 'shop' ? `Rented to ${tenant.name}, who chose to open a ${String(tenant.tradeLabel || 'shop').toLowerCase()}` : `Rented to ${tenant.name}`}, ${formatMoney(effectiveMonthlyRentLocal(S, u), S.country)} a month, ${leaseLeft} month${leaseLeft === 1 ? '' : 's'} left${dep?.held ? `, deposit held ${formatMoney(dep.amountLocal, S.country)}` : ''}`
-                  : shopOffer ? `${shopOffer.fullName} wants to open a ${String(shopOffer.tradeLabel).toLowerCase()} here - their business, their choice. They offer ${shopLocal(shopOffer.offerNative)} a month for ${Math.round(shopOffer.termMonths / 12)} years. Shops like this here let for about ${shopLocal(shopOffer.marketNative)} a month. Nothing is signed yet.`
-                  : u.rentedOut ? `Listed for a tenant at about ${formatMoney(effectiveMonthlyRentLocal(S, u), S.country)}/mo`
+                  : shopOffer ? `${shopOffer.fullName} wants to open a ${String(shopOffer.tradeLabel).toLowerCase()} here - their business, their choice. They offer ${shopLocal(shopOffer.offerNative)} a month for ${Math.round(shopOffer.termMonths / 12)} year${Math.round(shopOffer.termMonths / 12) === 1 ? '' : 's'}. Shops like this here let for about ${esc(aboutMoney(Math.round(convertCurrency(Math.round(shopOffer.marketNative), u.country || S.country, S.country, S.year)), S.country))} a month. Nothing is signed yet.`
+                  : u.rentedOut ? `Listed for a tenant at about ${aboutMoney(effectiveMonthlyRentLocal(S, u), S.country)} a month`
                   : u.kind === 'shop' ? `Empty shop room. Rent it out and the tenant chooses the business, or sell it.`
                   : u.kind === 'office' ? `Empty office. Rent it to a business, or sell it.`
                   : `Empty, would rent for about ${formatMoney(effectiveMonthlyRentLocal(S, u), S.country)} a month`;
@@ -5242,8 +5242,8 @@ function renderCompoundsSubtabHtml(S, uiState) {
               <div class="item-row-main">
                 <strong>${esc(dev.name)} ${dev.developer && dev.developer !== dev.name ? `· ${esc(dev.developer)}` : ''} (${esc(mktCountryObj.name)})</strong>
                 <span>Total: <strong class="figs">${esc(formatMoney(fullPlayer, S.country, true))}</strong> · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : 'Full Cash'} ${programWord(dev, propMarket) ? `· ${esc(programWord(dev, propMarket))}` : ''}</span>
-                ${(() => { const up = Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)); return `<span>${esc(outdoorAreaSummary(selUnit))}${up > 0 ? ` · Garden running cost ${esc(formatMoney(up,S.country))}/yr` : ''}</span>`; })()}
-                ${saving ? `<span class="text-good">Saving for this, see Life Goals on the Timeline tab.</span>` : ''}
+                ${(() => { const up = Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)); return `<span>${esc(outdoorAreaSummary(selUnit))}${up > 0 ? ` · Garden cost about ${esc(aboutMoney(up,S.country))} a year` : ''}</span>`; })()}
+                ${saving ? `<span class="text-good">You are saving for this. See Life Goals on the Timeline tab.</span>` : ''}
                 ${propertyPaymentBudgetHtml(S,monthlyPlayer)}
               </div>
             </div>

@@ -303,3 +303,4 @@ batch34-audit.test.js
 batch35-gate.test.js
 batch35-playtest.test.js
 batch35-audit.test.js
+batch36-playtest.test.js
