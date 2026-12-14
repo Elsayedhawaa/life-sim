@@ -27,7 +27,7 @@ import { familyCoversUniversity,chargeFamilyEducation } from './educationFunding
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
 import { isInJail } from './jail.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, cashHoldWords } from '../data/countries.js';
 import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, statutoryWeekFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
 import {
   MAJORS,
@@ -848,7 +848,7 @@ export function universityAffordability(S, uni,majorId=null) {
   }
   return {
     annualTuition, status: 'cannot', short: 'you cannot afford it yet',
-    line: `Your family cannot cover the ${formatMoney(annualTuition, S.country)} a year, and you hold only ${formatMoney(cash, S.country)} in cash.`,
+    line: `Your family cannot cover the ${formatMoney(annualTuition, S.country)} a year, and ${cash < 0 ? cashHoldWords(cash, S.country) : `you hold only ${formatMoney(cash, S.country)} in cash`}.`,
     paths
   };
 }
@@ -1160,7 +1160,7 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
     const total = annualTuition * major.years;
     return {
       ok: false,
-      msg: `${uni.name} costs ${formatMoney(annualTuition, S.country)} a year, ${formatMoney(total, S.country)} over the ${major.years}-year ${major.label} degree. You hold ${formatMoney(S.money.cash, S.country)} in cash and need at least ${formatMoney(annualTuition, S.country)} in hand to start. ${aff.paths.join(' ')}`
+      msg: `${uni.name} costs ${formatMoney(annualTuition, S.country)} a year, ${formatMoney(total, S.country)} over the ${major.years}-year ${major.label} degree. ${cashHoldWords(S.money.cash, S.country, true)} in cash and need at least ${formatMoney(annualTuition, S.country)} in hand to start. ${aff.paths.join(' ')}`
     };
   }
   const scholarshipPays=hasFullScholarship&&!['self','family'].includes(funding);

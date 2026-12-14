@@ -32,7 +32,7 @@ import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, co
 import { sendToPrison } from './jail.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
 import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceCountsHere, recordLicenceEarned, uaeTier1Exempt, languageExamById, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, associationQuote, recognitionState, recognitionPapersFeeLocal, tickRecognitionMonthly, launchLicenceQuote } from './professionalLicences.js';
-import { getCountry, countryNameInSentence, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord, aboutMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, cashHoldWords, instalmentsWord, savingsCircleTierName, savingsCircleWord, aboutMoney } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
 import { setPropertyValueLocal, addPropertyGrowthNative, propertyValueLocal, scalePropertyValue } from './propertyValue.js';
@@ -2360,8 +2360,10 @@ export function undergoSurgeryOrFertility(S, kind, id) {
     }
     if (surg.looksBoost||surg.cosmetic) S.player.vitals.looks = clamp(S.player.vitals.looks + (surg.looksBoost||5));
     S.player.vitals.health = clamp(S.player.vitals.health + (surg.healthBoost || 6));
-    recordJournal(S, `Underwent ${surg.label} (${formatMoney(cost, S.country)}), ${surg.partial?'condition managed, not a guaranteed cure':'procedure completed'}. Recovery: ${surg.recoveryMonths||0} months.`, 'health');
-    return { ok: true, msg: `Completed ${surg.label}. ${surg.partial?'Condition remains under ongoing care. ':''}Recovery: ${surg.recoveryMonths||0} months.` };
+    const recMonths = Number(surg.recoveryMonths) || 0;
+    const recWords = recMonths === 0 ? 'no recovery time' : recMonths === 0.5 ? 'half a month' : `${recMonths} month${recMonths === 1 ? '' : 's'}`;
+    recordJournal(S, `Underwent ${surg.label} (${formatMoney(cost, S.country)}), ${surg.partial?'condition managed, not a guaranteed cure':'procedure completed'}. Recovery: ${recWords}.`, 'health');
+    return { ok: true, msg: `Completed ${surg.label}. ${surg.partial?'Condition remains under ongoing care. ':''}Recovery: ${recWords}.` };
   }
 
   if(kind!=='ivf')return {ok:false,msg:'Unknown medical treatment.'};
@@ -3543,7 +3545,7 @@ export function feedPet(S, petId) {
   if (!pt) return { ok: false, msg: 'Pet not found.' };
   petStats(pt);
   const cost = petFeedCostLocal(S, pt);
-  if (S.money.cash < cost) return { ok: false, msg: `Feeding ${pt.name} costs ${formatMoney(cost, S.country)}. You hold ${formatMoney(S.money.cash, S.country)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `Feeding ${pt.name} costs ${formatMoney(cost, S.country)}. ${cashHoldWords(S.money.cash, S.country, true)}.` };
   walletMove(S, -cost, `Fed ${pt.name} (${pt.species})`, 'lifestyle');
   pt.health = clamp(pt.health + 6);
   pt.happiness = clamp(pt.happiness + 4);
@@ -3587,7 +3589,7 @@ export function takePetToVet(S, petId) {
   petStats(pt);
   if (pt.health >= 95) return { ok: false, msg: `${pt.name} is in perfect health. No vet visit needed.` };
   const cost = petVetCostLocal(S, pt);
-  if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)}. You hold ${formatMoney(S.money.cash, S.country)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)}. ${cashHoldWords(S.money.cash, S.country, true)}.` };
   walletMove(S, -cost, `Vet visit for ${pt.name} (${pt.species})`, 'health');
   pt.health = clamp(pt.health + 20);
   pt.happiness = clamp(pt.happiness + 3);
