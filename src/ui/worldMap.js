@@ -178,7 +178,9 @@ export function renderWorldMapHtml(S) {
   const legendRow = (st) => {
     const ids = byStatus[st];
     if (st === 'none') {
-      return `<div style="display:flex;gap:6px;align-items:baseline"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${MAP_STATUS[st].color};border:1px solid rgba(20,20,19,0.45);flex-shrink:0;transform:translateY(1px)"></span><span><strong>${esc(MAP_STATUS[st].label)}</strong>, ${ids.length} ${ids.length === 1 ? 'country' : 'countries'}: <span class="muted">${esc(nameList(ids))}</span></span></div>`;
+      /* Batch25: the not-visited names fold — the count is the fact on
+         the page, the seventeen names are detail inside. */
+      return `<div style="display:flex;gap:6px;align-items:baseline"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${MAP_STATUS[st].color};border:1px solid rgba(20,20,19,0.45);flex-shrink:0;transform:translateY(1px)"></span><details><summary><strong>${esc(MAP_STATUS[st].label)}</strong>, ${ids.length} ${ids.length === 1 ? 'country' : 'countries'}</summary><span class="muted">${esc(nameList(ids))}</span></details></div>`;
     }
     return `<div style="display:flex;gap:6px;align-items:baseline"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${MAP_STATUS[st].color};flex-shrink:0;transform:translateY(1px)"></span><span><strong>${esc(MAP_STATUS[st].label)}</strong>${ids.length ? `, ${esc(nameList(ids))}` : ', none yet'}</span></div>`;
   };
