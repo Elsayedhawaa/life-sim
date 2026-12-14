@@ -32,7 +32,7 @@ import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, co
 import { sendToPrison } from './jail.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
 import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceCountsHere, recordLicenceEarned, uaeTier1Exempt, languageExamById, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, associationQuote, recognitionState, recognitionPapersFeeLocal, tickRecognitionMonthly, launchLicenceQuote } from './professionalLicences.js';
-import { getCountry, countryNameInSentence, formatMoney, cashHoldWords, instalmentsWord, savingsCircleTierName, savingsCircleWord, aboutMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord, aboutMoney } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
 import { setPropertyValueLocal, addPropertyGrowthNative, propertyValueLocal, scalePropertyValue } from './propertyValue.js';
@@ -1164,12 +1164,26 @@ export function householdStaffQuote(S,roleKey,homeId){
  const sizeFactor=roleKey==='gardener'?Math.min(2.2,Math.max(.7,Math.sqrt((garden||area*.3)/60))):Math.min(2.2,Math.max(.7,Math.sqrt(area/100)));
  const monthlyNative=eraLocalCost(Math.round(base2026*sizeFactor),country,S.year);
  const monthlyLocal=Math.round(convertCurrency(monthlyNative,country,S.country,S.year));
- return{ok:true,roleKey,label:spec?spec.label:(variant?.name||cat.label),catalogLabel:spec?spec.label:cat.label,does:spec?.does||'',homeId:home?.id||null,homeName:home?.name||'your home',personName:staffPersonName(S,roleKey,home),monthlyLocal,monthlyNative,country,sizeFactor};
+ /* Batch32: staff belong to the home card the player sees. A flat's
+    staff are the building's staff — one set for one home — so the
+    record carries the building id, never the flat id the card
+    cannot find again. Batch35: a cook, driver or assistant works
+    where you live, so hiring one from another flat's card names the
+    flat you live in, not the empty flat the tap came from. */
+ return{ok:true,roleKey,label:spec?spec.label:(variant?.name||cat.label),catalogLabel:spec?spec.label:cat.label,does:spec?.does||'',homeId:home?._building?.id||home?.id||null,homeName:(()=>{const b=home?._building;const lived=b?.units?.find(u=>u.ownerOccupied||u.id===S.housing?.currentHomeUnitId);return ['cook','driver','assistant'].includes(roleKey)&&lived?`${lived.unitLabel}, ${b.name}`:(home?.name||'your home');})(),personName:staffPersonName(S,roleKey,home),monthlyLocal,monthlyNative,country,sizeFactor};
+}
+/* Can this role be hired now? The hire buttons lock on this, so a wage
+   the cash cannot cover is never a live button refused after the tap. */
+export function householdStaffHireGate(S,roleKey,homeId){
+ const q=householdStaffQuote(S,roleKey,homeId);if(!q.ok)return q;
+ if((S.money?.cash??0)<q.monthlyLocal)
+  return{ok:false,locked:'money',msg:`Not enough cash: one month of this wage is ${formatMoney(q.monthlyLocal,S.country)}. You have ${formatMoney(Math.round(S.money?.cash??0),S.country)}.`};
+ return{ok:true,quote:q};
 }
 export function hireHouseholdStaff(S,roles,homeId){
  ensureExtendedState(S);const unique=[...new Set(roles.map(staffRoleKey))];if(!unique.length)return{ok:false};
  const home=staffHome(S,homeId);
- const fresh=unique.filter(role=>!S.housing.staff.some(x=>staffRoleKey(x.roleKey)===role&&(x.homeId||null)===(home?.id||null)));
+ const staffHomeId=home?._building?.id||home?.id||null;const fresh=unique.filter(role=>!S.housing.staff.some(x=>staffRoleKey(x.roleKey)===role&&(x.homeId||null)===staffHomeId));
  if(fresh.includes('nanny')&&!(S.relations.childIds||[]).some(id=>S.people[id]?.alive&&S.people[id].age<12))return{ok:false,msg:'Childcare needs a child under 12 in your home. You have none.'};
  const quotes=fresh.map(role=>householdStaffQuote(S,role,home?.id));
  const bad=quotes.find(q=>!q.ok);if(bad)return{ok:false,msg:bad.msg||'Unknown household role.'};
@@ -1186,7 +1200,7 @@ export function toggleHouseholdStaff(S,roleKey,homeId){
  ensureExtendedState(S);roleKey=staffRoleKey(roleKey);const home=staffHome(S,homeId);
  const elig=householdStaffEligible(S,roleKey,homeId);if(!elig.ok)return elig;
  if(!householdStaffQuote(S,roleKey,home?.id).ok)return{ok:false,msg:'Unknown household role.'};
- const idx=S.housing.staff.findIndex(x=>staffRoleKey(x.roleKey)===roleKey&&(x.homeId||null)===(home?.id||null));
+ const idx=S.housing.staff.findIndex(x=>staffRoleKey(x.roleKey)===roleKey&&(x.homeId||null)===(home?._building?.id||home?.id||null));
  if(idx>=0){const[removed]=S.housing.staff.splice(idx,1);
   recordJournal(S,`You ended the ${removed.name} role${removed.personName?' ('+removed.personName+')':''} at ${removed.homeName||home?.name||'your home'}, and its ${formatMoney(Number(removed.monthlyCostLocal)||0,S.country)} a month wage stops from next month.`,'money');
   return{ok:true,msg:'Household role dismissed.'};}
@@ -2346,10 +2360,8 @@ export function undergoSurgeryOrFertility(S, kind, id) {
     }
     if (surg.looksBoost||surg.cosmetic) S.player.vitals.looks = clamp(S.player.vitals.looks + (surg.looksBoost||5));
     S.player.vitals.health = clamp(S.player.vitals.health + (surg.healthBoost || 6));
-    const recMonths = Number(surg.recoveryMonths) || 0;
-    const recWords = recMonths === 0 ? 'no recovery time' : recMonths === 0.5 ? 'half a month' : `${recMonths} month${recMonths === 1 ? '' : 's'}`;
-    recordJournal(S, `Underwent ${surg.label} (${formatMoney(cost, S.country)}), ${surg.partial?'condition managed, not a guaranteed cure':'procedure completed'}. Recovery: ${recWords}.`, 'health');
-    return { ok: true, msg: `Completed ${surg.label}. ${surg.partial?'Condition remains under ongoing care. ':''}Recovery: ${recWords}.` };
+    recordJournal(S, `Underwent ${surg.label} (${formatMoney(cost, S.country)}), ${surg.partial?'condition managed, not a guaranteed cure':'procedure completed'}. Recovery: ${surg.recoveryMonths||0} months.`, 'health');
+    return { ok: true, msg: `Completed ${surg.label}. ${surg.partial?'Condition remains under ongoing care. ':''}Recovery: ${surg.recoveryMonths||0} months.` };
   }
 
   if(kind!=='ivf')return {ok:false,msg:'Unknown medical treatment.'};
@@ -3531,7 +3543,7 @@ export function feedPet(S, petId) {
   if (!pt) return { ok: false, msg: 'Pet not found.' };
   petStats(pt);
   const cost = petFeedCostLocal(S, pt);
-  if (S.money.cash < cost) return { ok: false, msg: `Feeding ${pt.name} costs ${formatMoney(cost, S.country)}. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `Feeding ${pt.name} costs ${formatMoney(cost, S.country)}. You hold ${formatMoney(S.money.cash, S.country)}.` };
   walletMove(S, -cost, `Fed ${pt.name} (${pt.species})`, 'lifestyle');
   pt.health = clamp(pt.health + 6);
   pt.happiness = clamp(pt.happiness + 4);
@@ -3575,7 +3587,7 @@ export function takePetToVet(S, petId) {
   petStats(pt);
   if (pt.health >= 95) return { ok: false, msg: `${pt.name} is in perfect health. No vet visit needed.` };
   const cost = petVetCostLocal(S, pt);
-  if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)}. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)}. You hold ${formatMoney(S.money.cash, S.country)}.` };
   walletMove(S, -cost, `Vet visit for ${pt.name} (${pt.species})`, 'health');
   pt.health = clamp(pt.health + 20);
   pt.happiness = clamp(pt.happiness + 3);

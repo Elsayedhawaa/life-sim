@@ -298,5 +298,6 @@ batch30-playtest.test.js
 batch30-audit.test.js
 batch25-playtest.test.js
 batch25-simple-menus.test.js
-batch34-playtest.test.js
-batch34-audit.test.js
+batch35-gate.test.js
+batch35-playtest.test.js
+batch35-audit.test.js

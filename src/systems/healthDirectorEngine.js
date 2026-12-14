@@ -266,13 +266,21 @@ export const MED_TEST_MIN_AGE = {
   semen_analysis: 18, hsg: 18, laparoscopy: 18, colonoscopy: 18,
   endoscopy: 18, stress: 18, bone_marrow: 18
 };
+/* The era half of the lock, on its own: a test that does not exist yet
+   carries no price (batch34), while a test that exists but is not for
+   this player yet (age floor, sex-specific) keeps its price or its
+   Free under 18 label beside the lock reason. */
+export function diagnosticEraLock(S, item) {
+  const firstYear = item && MED_TEST_FIRST_YEAR[item.id];
+  return firstYear && S.year < firstYear
+    ? `Not in ${S.year}: ${item.label} reaches clinics from ${firstYear}` : '';
+}
 export function diagnosticLock(S, item) {
   if (!item) return 'Medical option unavailable.';
   if (item.forGender && S.player.gender !== item.forGender)
     return item.forGender === 'f' ? 'For women, does not apply to you' : 'For men, does not apply to you';
-  const firstYear = MED_TEST_FIRST_YEAR[item.id];
-  if (firstYear && S.year < firstYear)
-    return `Not in ${S.year}: ${item.label} reaches clinics from ${firstYear}`;
+  const eraLock = diagnosticEraLock(S, item);
+  if (eraLock) return eraLock;
   const minAge = Math.max(item.minAge || 0, MED_TEST_MIN_AGE[item.id] || 0);
   if (minAge && S.player.age < minAge)
     return `Starts at age ${minAge}, you are ${S.player.age}`;

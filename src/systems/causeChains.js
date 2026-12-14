@@ -86,7 +86,10 @@ export function vitalCauseRows(S, key) {
   if (key === 'smarts') {
     const edu = p.education?.degree || S.education?.degree;
     if (edu) rows.push({ label: 'Your education', detail: `${edu}, formal study built the base.` });
-    else if ((p.age ?? 99) < 18 && S.education?.schoolName) rows.push({ label: 'Your education', detail: `You are still at school (${S.education.schoolName}). This is where smarts grow fastest.` });
+    /* Batch35: a school name can carry its own brackets ("United Kingdom
+       International School (IB/IGCSE)"), so the name follows a colon,
+       never a second pair of brackets around it. */
+    else if ((p.age ?? 99) < 18 && S.education?.schoolName) rows.push({ label: 'Your education', detail: `You are still at school: ${S.education.schoolName}. This is where smarts grow fastest.` });
     else rows.push({ label: 'Your education', detail: 'No finished degree, smarts grow slowly from books, courses and work.' });
     rows.push({ label: 'Your habits', detail: 'Reading and evening courses grow it; it rarely falls.' });
   }
