@@ -88,7 +88,7 @@ function life(country, birthYear, tier, gender, seed, age, cash) {
   const pill = Number((html.match(/hud-pill">(\d+) items/) || [])[1]);
   const ids = [...html.matchAll(/data-shop-item="([^"]+)"/g)].map(m => m[1]);
   const shelves = [...html.matchAll(/data-catalogue-group="shop"( open)?><summary>([^<]+)/g)];
-  const folds = [...html.matchAll(/data-panel="shop-cat-fold"( open)?><summary><span>([^<]+)<\/span><span class="hud-pill">(\d+) items/g)];
+  const folds = [...html.matchAll(/data-panel="shop-cat-fold[^"]*"( open)?><summary><span>([^<]+)<\/span><span class="hud-pill">(\d+) items/g)];
   ok(pill > 500 && ids.length === pill && new Set(ids).size === ids.length,
     `every counted shop item is still on the page (${pill})`);
   ok(folds.length >= 10 && folds.length * 3 <= shelves.length,
@@ -102,10 +102,10 @@ function life(country, birthYear, tier, gender, seed, age, cash) {
     'shelf names plural, one Appliances shelf');
   /* A chosen category and a search are not folded again. */
   const furn = renderLifestyleTabHtml(S, { lifeSub: 'shop', shopCat: 'furniture', shopQuery: '' });
-  ok(!furn.includes('data-panel="shop-cat-fold"') && furn.includes('data-catalogue-group="shop"'),
+  ok(!furn.includes('data-panel="shop-cat-fold') && furn.includes('data-catalogue-group="shop"'),
     'one chosen category keeps its shelves, no second fold');
   const found = renderLifestyleTabHtml(S, { lifeSub: 'shop', shopCat: 'all', shopQuery: 'vacuum' });
-  ok(!found.includes('data-panel="shop-cat-fold"') && /Dyson/.test(found),
+  ok(!found.includes('data-panel="shop-cat-fold') && /Dyson/.test(found),
     'a search shows its matches, not a folded menu');
 }
 {
