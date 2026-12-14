@@ -2600,7 +2600,6 @@ function renderChildrenSubtabHtml(S) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('people', 18)} Children</h2>
-        ${S.medical?.fertilityScore != null ? `<span class="hud-pill">Chance of a baby ${Math.round(S.medical.fertilityScore)} of 100</span>` : `<span class="hud-pill">Chance of a baby not measured</span>`}
       </div>
       ${kids.length === 0 ? renderChildrenReadinessHtml(S) : ''}
       ${(() => { const sp = S.relations.spouseIds.map(id => S.people[id]).find(p => p?.alive && p.gender !== S.player.gender); const left = sp && !S.marriage.pregnancy ? motherRecoveryMonthsLeft(S, S.player.gender === 'f' ? 'player' : sp.id) : 0; return left > 0 ? `<p class="muted">${esc(S.player.gender === 'f' ? 'You are' : `${sp.firstName} is`)} still recovering from the last birth, so the chance starts again in ${left} month${left === 1 ? '' : 's'}.</p>` : ''; })()}
@@ -4869,7 +4868,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               return `<details class="sell-menu" style="width:100%"><summary><strong>List for sale</strong> <span class="muted">sells for ${esc(saleRangeWords(S,est))}</span></summary><div><button class="btn btn-sm" data-action="sell-prop" data-id="${pr.id}" data-asking="${roundSaleMoney(est.market*0.95)}">Sell quick, ask about ${fm(est.market*0.95)}</button><button class="btn btn-sm" data-action="sell-prop" data-id="${pr.id}" data-asking="${roundSaleMoney(est.market)}">List at market, about ${fm(est.market)}</button><button class="btn btn-sm" data-action="sell-prop" data-id="${pr.id}" data-asking="${roundSaleMoney(est.market*1.07)}">Try high, ask about ${fm(est.market*1.07)}</button><div class="muted">Buyers offer over months. High asking slows offers, low asking speeds them.</div></div></details>`;})()}              ${pr.bankLoan&&pr.monthsLeft>0?`<div class="muted" style="width:100%">${esc(pr.bankLoan.lender||'Bank')} ${pr.bankLoan.kind==='construction'?'construction loan':'mortgage'}${pr.bankLoan.annualRate!=null?` at ${(pr.bankLoan.annualRate*100).toFixed(1)}%/yr`:''}: ${pr.monthsLeft} monthly payments left, ${esc(formatMoney(pr.installmentRemaining||0,S.country))} still owed in all. The bank holds the title until the last payment.</div>`:''}
               ${(()=>{const cb=coOwnerBlocker(pr,'sell')||coOwnerBlocker(pr,'demolish');if(!cb)return '';const cq=coOwnerConsentQuote(S,pr,'sell');return `<div class="muted" style="width:100%">${esc(cb)} ${esc(cq.line)}</div><button class="btn btn-sm" data-action="coowner-ask" data-id="${pr.id}" data-ask="sell">Ask co-owners to sell</button><button class="btn btn-sm" data-action="coowner-ask" data-id="${pr.id}" data-ask="demolish">Ask co-owners to pull it down</button><button class="btn btn-sm" data-action="coowner-buyout" data-id="${pr.id}">Buy their shares · ${esc(formatMoney(cq.fairTotalPlayer,S.country))}</button>`;})()}
               ${(()=>{const rq=redevelopmentQuote(S,pr.id);if(!rq.plotM2)return '';const bits=[`demolition ${esc(formatMoney(rq.demolition.netPlayer,S.country))} after ${esc(formatMoney(rq.demolition.salvagePlayer,S.country))} from selling parts`,rq.tenants.length?`${rq.tenants.length} tenant${rq.tenants.length===1?'':'s'} to settle for ${esc(formatMoney(rq.tenantCost,S.country))}`:null,rq.loanPayoff?`loan payoff ${esc(formatMoney(rq.loanPayoff,S.country))}`:null].filter(Boolean).join(' · ');
-              if(rq.blockers.length)return `<div class="muted" style="width:100%">Pull it down and build again on this ${rq.plotM2} m² plot: ${esc(rq.blockers[0])}</div>`;
+              if(rq.blockers.length)return `<details class="demolish-menu" style="width:100%"><summary><strong>Demolish</strong> <span class="muted">Pull it down and build again · ${rq.plotM2} m² plot stays yours</span></summary><div class="muted">Pull it down and build again on this ${rq.plotM2} m² plot: ${esc(rq.blockers[0])}</div></details>`;
               const planRow=(plan,label,complaint)=>{const q=redevelopmentQuote(S,pr.id,{neighbourPlan:plan});return `<div><button class="btn btn-sm" data-action="demolish-prop" data-id="${pr.id}"${plan!=='normal'?` data-plan="${plan}"`:''}>${label}</button> <span class="muted">${esc(formatMoney(q.totalToClear,S.country))} in all · ${q.demolition.months} month${q.demolition.months===1?'':'s'} clearing · ${complaint}</span></div>`;};
               return `<details class="demolish-menu" style="width:100%"><summary><strong>Demolish</strong> <span class="muted">Pull it down and build again · ${rq.plotM2} m² plot stays yours · a tower, building or office can cover 80-90% of the plot</span></summary>${planRow('normal','Normal','day hours, neighbours told')}${planRow('careful','Careful','neighbours told first, screens up, fewest complaints')}${planRow('rushed','Rushed','long hours, sooner, neighbours may complain')}${rq.livesHere?'<div class="muted">You live here, so you move out first.</div>':''}</details>`;})()}
               ${(()=>{if(!pr.units?.length)return '';const pq=penthouseConversionQuote(S,pr.id);const fm=n=>esc(formatMoney(n,S.country));
@@ -8332,6 +8331,7 @@ export function renderWorldTabHtml(S, uiState = {}) {
             with its state on the head; renewing stays in sight. */''}
       <details class="tap-section" data-panel="passport-booklet"><summary><span>Your passport booklet</span><span class="hud-pill">${S.legal.passports.some(p => p.expiresYear > S.year) ? `Valid to ${Math.max(...S.legal.passports.filter(p => p.expiresYear > S.year).map(p => p.expiresYear))}` : 'Expired · renew below'} · tap to open</span></summary>
       ${renderPassportDocumentHtml(S)}
+      </details>
       <div class="ui-cluster ui-cluster-loose">
         ${(S.player?.age ?? 0) < 18 ? '<span class="muted">Your parents handle your passport until you are 18.</span>' : '<button class="btn btn-navy btn-sm" data-action="renew-passport">Renew ' + (S.year >= 2008 ? 'new ' : '') + 'passport</button>'}
         ${S.country !== S.homeCountry ? `<button class="btn btn-sm" data-action="return-home">Move back for good to ${esc(countryNameInSentence(S.homeCountry))}</button>` : ''}
@@ -8352,7 +8352,8 @@ export function renderWorldTabHtml(S, uiState = {}) {
           <h3>Tourist and business visas</h3>
           <span class="muted">${S.year >= 2008 ? 'They check your bank money, your job and home here, and a clean record' : 'They check the trip, your ties here, and a sponsor where the route needs one'}</span>
         </div>
-        ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above; every desk below is paused until then, including travel on visas already stamped.</p>` : ''}
+        ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above. Visas and travel wait until then.</p>` : ''}
+        <details class="tap-section" data-panel="tourist-visas"><summary><span>See the ${consularVisasForYear(S.year).length} visas</span>${!passOk ? '<span class="hud-pill">Passport expired</span>' : ''}</summary>
         ${consularVisasForYear(S.year).map(vs => {
           /* v670 - the fee, the validity and the rule code are the year's (see VISA_ERA in visaMigrationEngine): a 1997 US
              application is $45 and a 1997 UK visit visa is GBP 33. Where a fee is a game figure rather than a published one,
@@ -8398,6 +8399,7 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
             })}
           `;
         }).join('')}
+        </details>
       </div>
     ` : ''}
   `;
