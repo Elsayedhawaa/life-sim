@@ -847,6 +847,19 @@ export function formatMoney(amount, countryIdOrCurrency, compact = false) {
   return `${sign}${shown} ${code}`;
 }
 
+/* Batch34 playtest: seeded lives ended with cash below zero and the
+   screens said "You hold -73,404 EGP" - nobody holds a negative
+   amount. One wording for the cash in hand, read by every lock,
+   refusal and list head that names it: held when it is there,
+   below zero by the amount when it is not. The figure never changes. */
+export function cashHoldWords(cash, countryId, capital = false) {
+  const n = Number(cash) || 0;
+  const words = n < 0
+    ? `your cash is below zero by ${formatMoney(-n, countryId)}`
+    : `you hold ${formatMoney(n, countryId)}`;
+  return capital ? words.charAt(0).toUpperCase() + words.slice(1) : words;
+}
+
 /* v730 - A UNIT PRICE KEEPS ITS PIASTRES WHATEVER ITS SIZE. formatMoney rounds anything at or over 100 to whole
    units, which is right for a total and wrong for a price a player multiplies: a rent of 1,488.50 a unit printed
    1,489 and the sum under it did not add up. A per-unit figure prints two decimals whenever it has them. */

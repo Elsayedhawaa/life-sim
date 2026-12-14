@@ -96,7 +96,7 @@ export function estateValue(S, deceasedId) {
     const total = Math.max(0, Math.round(computeNetWorthLocal(S)));
     const named = parts.reduce((n, p) => n + p.amount, 0);
     const rest = total - named;
-    if (rest > 0) parts.push({ label: 'the rest of what you own (cars, the home, gold, pension, business stakes)', amount: rest });
+    if (rest > 0) parts.push({ label: 'the rest of what you own: cars, the home, gold, pension, business stakes', amount: rest });
     else if (rest < 0 && parts.length) parts[parts.length - 1].amount += rest;
     return { total: parts.reduce((n, p) => n + p.amount, 0), parts, country: d.residenceCountry || S.country };
   }

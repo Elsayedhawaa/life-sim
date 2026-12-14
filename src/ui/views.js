@@ -82,7 +82,7 @@ import {renderHomeTypeArt} from './homeTypeArt.js';
 import { computeLifeReflection } from '../systems/lifeReflection.js';
 import { JOURNAL_KEEP, MONTH_NAMES, FAMILY_TIERS, WEALTH_CLASSES, WEALTH_CLASS_OF_TIER, wealthClassOf, LIFE_AMBITIONS, computeNetWorthLocal, netWorthChangeBreakdown, netWorthLines, receivableCountedLocal, ensureExtendedState, liquidFundsLocal, JOURNAL_REACTIONS, hasHonoredParents, studentDefermentLapsed, isRepairEntry } from '../core/schema.js';
 import { fitBannerToCountry, MED_PLACES } from './countryArt.js';
-import { COUNTRIES, COUNTRY_IDS, getCountry, countryNameInSentence, formatMoney, aboutMoney, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel, missingCountry } from '../data/countries.js';
+import { COUNTRIES, COUNTRY_IDS, getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel, missingCountry } from '../data/countries.js';
 import { supportEligible, supportDurationText } from '../data/childSupportTables.js';
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
 import { renderSiteTabHtml, renderPropertyCompaniesHtml } from './companyConstructionView.js';
@@ -2574,7 +2574,9 @@ function renderChildrenReadinessHtml(S) {
   rows.push({
     state: 'info',
     label: 'IVF, if it does not happen on its own',
-    detail: ivf
+    detail: ivf && fertilityEraLock(S, 'ivf_cycle')
+      ? `${fertilityEraLock(S, 'ivf_cycle')}.`
+      : ivf
       ? `Also needs a spouse at home · ${ivf.label} ${formatMoney(ivfCost, S.country)} · ${Math.round(ivf.successPct * 100)} in 100 a cycle`
       : 'Booked at Doctors & hospitals'
   });
@@ -2663,7 +2665,7 @@ function renderChildrenSubtabHtml(S) {
                 ${ch.age < 4
                   ? `<span class="hud-pill">Outings from age 4</span>`
                   : S.money.cash < outingCost
-                  ? `<span class="hud-pill">A day out costs ${esc(formatMoney(outingCost, S.country))}. You hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
+                  ? `<span class="hud-pill">A day out costs ${esc(formatMoney(outingCost, S.country))}. ${esc(cashHoldWords(S.money.cash, S.country, true))}</span>`
                   : `<button class="btn btn-sm" data-action="child-outing" data-cid="${ch.id}">${ch.age>=18?'Go out together':'Take Out'} (${esc(formatMoney(outingCost, S.country))})</button>`}
                 ${ch.age >= 18 ? '' : ch.age < 6
                   ? `<span class="hud-pill">Not in school yet, homework help starts at 6</span>`
@@ -2805,7 +2807,7 @@ function renderNpcCardHtml(S, p) {
                abroad call. I did not invent a phone bill to justify the second label; that would be a
                price change, not a wording fix, and it belongs in its own item. */ ''}${p.residenceCountry === S.country ? 'Call' : 'Long Call Abroad'}${/* v2.15 W3 */ socialEnergyCostLabel(S, p, 'call')}</button>`}
         ${trip.cost > 0 && S.money.cash < trip.cost
-          ? `<span class="hud-pill">Visit costs ${esc(formatMoney(trip.cost, S.country))} for the trip. You hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
+          ? `<span class="hud-pill">Visit costs ${esc(formatMoney(trip.cost, S.country))} for the trip. ${esc(cashHoldWords(S.money.cash, S.country, true))}</span>`
           : `<button class="btn btn-sm" data-action="npc-visit" data-id="${p.id}">${trip.cost > 0 ? `Visit${socialEnergyCostLabel(S, p, 'visit')} · ${esc(formatMoney(trip.cost, S.country))} trip ${esc(MODELLED_MARK)}` : `Visit${socialEnergyCostLabel(S, p, 'visit')}`}</button>`}
         ${S.player.age < 16
           ? `<span class="hud-pill">Gifts from 16</span>`
@@ -3056,7 +3058,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
           const aff = schoolAffordability(S, sc);
           const fee = aff.fee;
           const sysLabel = (TRACK_SYSTEM_INFO[schoolSystemFor(sc, S.country)] || TRACK_SYSTEM_INFO.national).label;
-          const payerLine = fee <= 0 ? 'No fees' : aff.familyPays ? 'Your family covers the fees' : aff.youCanPay ? 'You would pay the first year yourself' : `Your family can't cover ${esc(formatMoney(fee, S.country))}/yr and you hold ${esc(formatMoney(S.money.cash || 0, S.country))}`;
+          const payerLine = fee <= 0 ? 'No fees' : aff.familyPays ? 'Your family covers the fees' : aff.youCanPay ? 'You would pay the first year yourself' : `Your family can't cover ${esc(formatMoney(fee, S.country))}/yr and ${esc(cashHoldWords(S.money.cash, S.country))}`;
           const isCurrent = sc.id === edu.schoolId;
           const canChange = age >= 6 && age <= 17 && inSchool && !isCurrent;
           const canChoose = age < 6 && !isCurrent;
@@ -3156,7 +3158,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
     });
   }).join('');
 
-  const uniRows = unis.map(u => {
+  const uniRowList = unis.map(u => {
     const tuit = annualUniversityBudget(S,u);
     const range=universityBudgetRange(S,u,programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)));
     const aff = universityAffordability(S, u);
@@ -3179,13 +3181,19 @@ export function renderEducationTabHtml(S, uiState = {}) {
       <article class="edu-university">
         <div class="item-row-main">
           <div class="edu-overline">${esc(universitySectorLabel(u))}</div><strong class="edu-university-name">${esc(u.name)}</strong>
-          <span>${tuit > 0 ? `${esc(formatMoney(range.min, S.country))}${range.min!==range.max?` to ${esc(formatMoney(range.max,S.country))}`:''}/yr budget${S.country==='gbr'?' · eligible-local cap model':''}` : 'No university fees on this pathway'}</span>
+          <span>${tuit > 0 ? `about ${esc(aboutMoney(range.min, S.country))}${range.min!==range.max?` to about ${esc(aboutMoney(range.max,S.country))}`:''}/yr budget${S.country==='gbr'?' · eligible-local cap model':''}` : 'No university fees on this pathway'}</span>
 
         </div>
         <details class="university-programmes"><summary>Programmes <span>${(() => { const n = programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).length; return `${n} programme${n === 1 ? "" : "s"}`; })()}</span></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${majorsHtml}</div><details class="edu-fee-note"><summary>Budget details</summary><p>${esc(u.feeBasis || "Budget, not a fee quote.")}</p></details></details>
       </article>
     `;
-  }).join('');
+  });
+  /* Batch34 audit: 18 university heads printed straight (309 visible
+     words for a graduate). The first ten stay in sight; the rest fold
+     under one More universities head, every university still inside. */
+  const uniRows = uniRowList.length > 12
+    ? uniRowList.slice(0, 10).join('') + `<details class="tap-section" data-panel="edu-more-universities"><summary><span>More universities (${uniRowList.length - 10})</span><span class="hud-pill">tap to open</span></summary>` + uniRowList.slice(10).join('') + '</details>'
+    : uniRowList.join('');
 
   /* v2.18 W3 — the "what to do if you cannot afford it" paths are the
      same for every university (same cheapest public option, same
@@ -3241,8 +3249,8 @@ export function renderEducationTabHtml(S, uiState = {}) {
             ? `Enrolled: ${esc(edu.university.name)}, ${esc(edu.university.majorLabel)} (Year ${edu.university.yearInProgram}/${edu.university.totalYears})`
             : edu.degrees.length > 0
             ? ''
-            : `${esc(edu.schoolName || 'School')} · Effort: ${esc(({ low: 'light', normal: 'normal', high: 'heavy' })[edu.studyEffort] || edu.studyEffort)}`}</span>
-          ${edu.university?`<span class="muted">Funding: ${esc(edu.university.fundingSource==='scholarship_ended'?'scholarship ended':(edu.university.fundingSource||'legacy contract'))}${edu.university.fundingSource==='family'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition),S.country))} a year, paid by your parents · ${edu.university.familyMonthsRemaining||0} prepaid months`:edu.university.fundingSource==='self'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition/12),S.country))}/month`:edu.university.fundingSource==='scholarship'?(edu.university.probation?' · on trial period at work: results under 60%, one more weak year ends it':' · renewal rule: results must stay at 60% each year'):edu.university.fundingSource==='loan'?' · student loan':edu.university.fundingSource==='scholarship_ended'?' · choose how to pay':edu.university.scholarshipLost?' · scholarship ended on results':``}</span>`:''}
+            : inSchool ? `${esc(edu.schoolName || 'School')} · Effort: ${esc(({ low: 'light', normal: 'normal', high: 'heavy' })[edu.studyEffort] || edu.studyEffort)}` : ''}</span>
+          ${edu.university?`<span class="muted">Funding: ${esc(edu.university.fundingSource==='scholarship_ended'?'scholarship ended':(edu.university.fundingSource||'legacy contract'))}${edu.university.fundingSource==='family'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition),S.country))} a year, paid by your parents · ${edu.university.familyMonthsRemaining||0} prepaid months`:edu.university.fundingSource==='self'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition/12),S.country))}/month`:edu.university.fundingSource==='scholarship'?(edu.university.probation?' · your fees award is at risk: results under 60%, one more weak year ends it':' · renewal rule: results must stay at 60% each year'):edu.university.fundingSource==='loan'?' · student loan':edu.university.fundingSource==='scholarship_ended'?' · choose how to pay':edu.university.scholarshipLost?' · scholarship ended on results':``}</span>`:''}
           <span class="muted">${esc(edu.languages.join(' · '))}${inSchool&&currentTrack?` · ${esc(currentTrack.label)}`:''}</span>
         </div>
       </div>
@@ -3269,7 +3277,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
         <span class="muted">Exam at 18</span>
       </div>
       <p>If you took the exam today, you would score about ${projection}%. Keep studying to raise it.</p>
-      <p class="muted">Your final score arrives at 18 and opens university applications. Study hard to improve it; coasting lowers it.</p>
+      <p class="muted">Real score at 18; it opens university.</p>
     </div>` : '')}
 
     ${age<18?`    <details class="card edu-section"><summary>Schools</summary>
@@ -4010,7 +4018,7 @@ function renderEduAndLicensingHtml(S) {
           const eraLock = languageExamLock(S, ex);
           const lock = held ? null
             : eraLock ? `Not in ${S.year}. This exam starts in ${ex.availableFrom}`
-            : attempted?'Already sat this exam this month':(S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}` : null;
+            : attempted?'Already sat this exam this month':(S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, ${cashHoldWords(S.money.cash, S.country)}` : null;
           return examCardHtml({
             title: label, facts: `Certifies ${esc(lang)}`,
             figs: [...(held || lock ? [['FEE', `<span class="figs ui-ink">${esc(formatMoney(fee, S.country))}</span>`]] : []), ['VALID FOR', ex.validityYears >= 50 ? 'Never ends' : `${ex.validityYears} yrs`]],
@@ -4052,7 +4060,7 @@ function renderEduAndLicensingHtml(S) {
             : engineLock ? engineLock
             : recog.lock && recog.stage !== 'none' ? recog.lock
             : S.credentials.examAttempts?.[`board_${lic.id}`]===S.year*12+S.month && recog.stage !== 'none' ? 'Already sat this licence this month'
-            : (S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}`
+            : (S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, ${cashHoldWords(S.money.cash, S.country)}`
             : null;
           const reqs = held ? [] : [
             { met: !engineLock, text: engineLock || (recog.needed ? recog.lock : 'You meet the rules') },
@@ -5174,7 +5182,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
         ` : `<span class="hud-pill">${allDevs.length} places</span>`}
       </div>
 
-      ${LOCAL_PROPERTY_STYLES.some(p=>p.country===propMarket)?`<details class="tap-section" data-panel="home-styles" style="margin:12px 0"><summary><span>Home styles here</span><span class="muted">Picked: ${esc(selUnit.name)}</span></summary><p class="muted" style="font-size:.83rem">Pick a style. Prices below are for that home.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">${LOCAL_PROPERTY_STYLES.filter(p=>p.country===propMarket).map(p=>`<button type="button" class="btn local-style-btn" data-action="choose-property-style" data-unit="${p.id}" style="display:flex;flex-direction:column;align-items:stretch;text-align:left;white-space:normal;padding:8px;background:#faf5e9;border:${selUnit.id===p.id?'2px solid #9a523c':'1px solid #d4c7ae'}"><img decoding="async" src="assets/homes/${p.art}" alt="${esc(p.name)}" style="width:100%;height:145px;object-fit:contain"><strong style="font-size:.85rem">${esc(p.name)}</strong><span class="muted" style="font-size:.76rem">${p.area} m² indoor${outdoorAreaSummary(p)?` · ${outdoorAreaSummary(p)}`:''} · ${p.rooms===1?'Studio':`${p.rooms-1} bedroom${p.rooms>2?'s':''}`}</span></button>`).join('')}</div></details>`:''}
+      ${LOCAL_PROPERTY_STYLES.some(p=>p.country===propMarket)?`<details class="tap-section" data-panel="home-styles" style="margin:12px 0"><summary><span>Home styles here</span><span class="muted">tap to open</span></summary><p class="muted" style="font-size:.83rem">Pick a style. Prices below are for that home.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">${LOCAL_PROPERTY_STYLES.filter(p=>p.country===propMarket).map(p=>`<button type="button" class="btn local-style-btn" data-action="choose-property-style" data-unit="${p.id}" style="display:flex;flex-direction:column;align-items:stretch;text-align:left;white-space:normal;padding:8px;background:#faf5e9;border:${selUnit.id===p.id?'2px solid #9a523c':'1px solid #d4c7ae'}"><img decoding="async" src="assets/homes/${p.art}" alt="${esc(p.name)}" style="width:100%;height:145px;object-fit:contain"><strong style="font-size:.85rem">${esc(p.name)}</strong><span class="muted" style="font-size:.76rem">${p.area} m² indoor${outdoorAreaSummary(p)?` · ${outdoorAreaSummary(p)}`:''} · ${p.rooms===1?'Studio':`${p.rooms-1} bedroom${p.rooms>2?'s':''}`}</span></button>`).join('')}</div></details>`:''}
       <div class="catalog-filter-bar">
         <select class="filter-select" data-filter="reUnitId" aria-label="Unit Type">
           ${getPropertyUnits(propMarket).filter(homeUnitOnMarket).map(u => `<option value="${u.id}" ${u.id === selUnit.id ? 'selected' : ''}>${esc(u.name)} (${u.area} m²)</option>`).join('')}
@@ -5208,7 +5216,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
         ${/* v676db - A COUNT OF NOTHING IS NOT A COUNT. With the filter on and nothing in reach, the line read "0 of 24 deposits
               within reach" above a card that is not one of the 24 - a count describing something that is not on the screen, and the
               fallback card below already says what it is. The line carries the cash alone in that case (parent ruling, 6 Dec 2026). */''}
-        <span class="muted ui-note-sm">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}${(affordableOnly && cashDevs.length === 0) ? '.' : `, ${cashDevs.length} of ${filteredDevs.length} deposits within reach with cash today. This does not check monthly affordability.`}</span>
+        <span class="muted ui-note-sm">${esc(cashHoldWords(S.money.cash, S.country, true))}${loanCap > 0 ? `${S.money.cash < 0 ? ', with' : ' +'} up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}${(affordableOnly && cashDevs.length === 0) ? '.' : `, ${cashDevs.length} of ${filteredDevs.length} deposits within reach with cash today. This does not check monthly affordability.`}</span>
       </div>
       ${renderCompareTableHtml(S, uiState, compareKeys)}
       ${cheapestNote ? `<p class="muted ui-note">${esc(cheapestNote)}</p>` : ''}
@@ -5554,7 +5562,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px">
         <button class="btn btn-sm ${affordableOnly ? 'btn-navy' : ''}" data-action="toggle-affordable-only">${affordableOnly ? '✓ What cash buys today' : 'Filter to what cash buys today'}</button>
         ${/* v676db - the same ruling on the land list: a zero count over the fallback plot is dropped, and the line keeps the cash. */''}
-        <span class="muted ui-note-sm">You hold ${esc(formatMoney(S.money.cash, S.country))}${loanCap > 0 ? ` + up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}${(affordableOnly && cashPlots.length === 0) ? '.' : `, ${cashPlots.length} of ${plots.length} prices within reach with cash today. Building costs extra.`}</span>
+        <span class="muted ui-note-sm">${esc(cashHoldWords(S.money.cash, S.country, true))}${loanCap > 0 ? `${S.money.cash < 0 ? ', with' : ' +'} up to ${esc(formatMoney(loanCap, S.country))} in bank credit` : ''}${(affordableOnly && cashPlots.length === 0) ? '.' : `, ${cashPlots.length} of ${plots.length} prices within reach with cash today. Building costs extra.`}</span>
       </div>
       ${renderCompareTableHtml(S, uiState, compareKeys)}
       ${cheapestNote ? `<p class="muted ui-note">${esc(cheapestNote)}</p>` : ''}
@@ -5573,7 +5581,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
           icon: renderBitlifePropertyShapeSvg('land', 40, '#C84B31', pl.id || pl.name),
           title: `${pl.name} (${area} m²)`,
           facts: `Land is for: ${esc(zoningWord(pl.zoning))}`,
-          figs: [['DEED PRICE', `<span class="figs ui-ink">${esc(formatMoney(costPlayer, S.country, true))}</span>`], ['YOU HOLD', `<span class="figs ui-ink">${esc(formatMoney(S.money.cash, S.country, true))}</span>`]],
+          figs: [['DEED PRICE', `<span class="figs ui-ink">${esc(formatMoney(costPlayer, S.country, true))}</span>`], [S.money.cash < 0 ? 'CASH BELOW ZERO' : 'YOU HOLD', `<span class="figs ui-ink">${esc(formatMoney(Math.abs(S.money.cash), S.country, true))}</span>`]],
           reqs: [], chip: canBuyLand ? ['#2F6B4F', 'CAN BUY'] : S.player.age < 18 ? ['#B03A2E', 'UNDER 18'] : ['#8A5E12', 'NEED CASH'],
           note: `The price is for all this land. Garden and building size are set when you build.${saving ? ' <span class="text-good">Saving for this, see Life Goals on the Timeline tab.</span>' : ''}`,
           actions: `<button class="btn btn-sm ${S.money.cash >= costPlayer ? 'btn-primary' : ''}" data-action="buy-land" data-id="${pl.id}" ${canBuyLand ? '' : 'disabled'}>Buy Plot</button>
@@ -6264,7 +6272,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
       ${/* v2.26, the Zakat card itself is Muslim-only, not only its amounts */ ['muslim','islam'].includes(String(S.player.religion || '').toLowerCase()) ? `
       <details class="card tap-section" data-panel="fin-zakat">
         <summary><span>Zakat</span>
-          <span class="hud-pill mono">Nisab: ${esc(formatMoney(zakat.nisabLocal, S.country, true))}</span>
+          <span class="hud-pill mono">Nisab: about ${esc(aboutMoney(zakat.nisabLocal, S.country))}</span>
         </summary>
         <div class="item-row">
           <div class="item-row-main">
@@ -6378,7 +6386,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
 export function renderBankPassbookHeaderHtml(S) {
   const certTotal = (S?.money?.certificates || []).reduce((a, c) => a + (Number(c.principal) || 0), 0);
   const rows = [
-    { label: 'Cash in hand', value: S?.money?.cash || 0 },
+    { label: (S?.money?.cash || 0) < 0 ? 'Cash below zero' : 'Cash in hand', value: Math.abs(S?.money?.cash || 0) },
     /* v223 the savings balance prints on the savings card and the loan figure under Loans; the passbook keeps what neither
        shows: cash, certificates and the movements. A figure printed twice on one screen is the repeat we cut. */
     { label: `Bank certificates (${(S?.money?.certificates || []).length})`, value: certTotal }
@@ -6447,10 +6455,10 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
        balance, CAN LOCK/NEED CASH from cash versus the lock amount, OPEN/LOCKED from personalLoanGates. */''}
     ${examCardHtml({
       title: 'Savings Account',
-      facts: `at ${esc(S.money.bankName || 'your bank')} · used first if a bill would leave your cash short`,
+      facts: 'used first if a bill would leave your cash short',
       figs: [['APY', `${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(2)}%`], ['BALANCE', esc(formatMoney(S.money.savings, S.country))]],
       chip: S.money.savings > 0 ? ['#2F6B4F', 'EARNING'] : ['#8A857A', 'EMPTY'],
-      note: `<details class="bank-cause"><summary>What this rate is made of</summary>${savingsRateCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}</details>
+      note: `<details class="bank-cause"><summary>Why this rate</summary>${savingsRateCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}</details>
       ${(() => {
         const dep = Number(S.money.savingsDepositsTotal) || 0;
         const wd = Number(S.money.savingsWithdrawalsTotal) || 0;
@@ -6472,14 +6480,14 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
       })()}
       ${/* v223 - the plain sentence now sits in the card's facts line; a second copy here said it twice. */ ''}`,
       actions: `<button class="btn btn-sm" data-action="bank-deposit" data-pct="0.5" ${halfDepositAmount(S) >= 1 ? '' : 'disabled'}>Deposit 50% of cash (${esc(formatMoney(halfDepositAmount(S), S.country))} → savings)</button>
-        ${halfDepositAmount(S) < 1 ? lockReason('Not enough cash to deposit', `You hold ${esc(formatMoney(S.money.cash, S.country))}, half of that is under ${esc(formatMoney(1, S.country))}, so there is nothing to deposit`) : ''}
+        ${halfDepositAmount(S) < 1 ? lockReason('Not enough cash to deposit', `${esc(cashHoldWords(S.money.cash, S.country, true))}, half of that is under ${esc(formatMoney(1, S.country))}, so there is nothing to deposit`) : ''}
         <button class="btn btn-sm" data-action="bank-withdraw" ${S.money.savings > 0 ? '' : 'disabled'}>Withdraw All</button>
         ${S.money.savings <= 0 ? lockReason('Nothing in savings to withdraw', 'Deposit cash first') : ''}`,
       reqs: []
     })}
     ${examCardHtml({
       title: 'Bank certificate that pays high interest',
-      facts: `1-year certificate at ${esc(S.money.bankName || 'your bank')}`, /* v404 review fix: Lock books a 1-year certificate at the player's own bank
+      facts: 'Locked away for 1 year', /* v404 review fix: Lock books a 1-year certificate at the player's own bank (named on the Your bank head above, batch34: not named again here)
           (buy-cd -> buyBankCertificate(S, amt, 1)); the card used to name cdsHere[0], a catalog product Lock never books. */
       figs: [['APY', `${(bankEffectiveCdRate(S, 1) * 100).toFixed(1)}%`]],
       chip: S.money.cash >= eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year) ? ['#2F6B4F', 'CAN LOCK'] : ['#8A5A00', 'NEED CASH'],
@@ -6546,7 +6554,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
   return `
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>${bnplExists(S) ? `Credit cards and instalments (${esc(bnpl.name)})` : 'Credit cards'}</h2>
+        <h2>${bnplExists(S) ? 'Credit cards and instalments' : 'Credit cards'}</h2>
         <span class="hud-pill mono">Score: ${creditScore(S)}</span>
       </div>
       ${S.creditCards.length > 0 ? `
@@ -6672,7 +6680,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
         <h2>Gold (${goldWord}, today's price ${esc(formatMoney(goldG, S.country))} a gram)</h2>
       </div>
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
-        <div><strong class="figs">${S.money.goldGrams21k}g</strong> <span class="muted">of ${goldWord} held</span></div>
+        ${S.money.goldGrams21k > 0 ? `<div><strong class="figs">${S.money.goldGrams21k}g</strong> <span class="muted">of ${goldWord} held</span></div>` : ''}
         <div>
           <div class="muted ui-mb-2">Your gold is worth: <strong class="figs">${esc(formatMoney(Math.round(S.money.goldGrams21k * goldG), S.country))}</strong></div>
           <div class="ui-cluster">
@@ -6698,7 +6706,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
           ${S.investments.map(pos => `
             <div class="item-row">
               <div class="item-row-main">
-                <strong>${esc(marketPositionName(S, pos))} ${pos.shariaCompliant ? '· [Sharia/Halal]' : ''}</strong>
+                <strong>${esc(marketPositionName(S, pos))} ${pos.shariaCompliant ? '· ✓ Sharia' : ''}</strong>
                 <span>Market Value: <strong class="figs">${esc(formatMoney(pos.valueLocal, S.country))}</strong> (Cost Basis: ${esc(formatMoney(pos.costBasisLocal, S.country))})</span>
               </div>
               <button class="btn btn-sm" data-action="sell-asset" data-id="${pos.assetId}">Sell this investment</button>
@@ -7144,14 +7152,14 @@ export function renderPetCornerHtml(S) {
               ${line ? `<span class="pcr-line">${esc(line)}</span>` : ''}
               <span class="pcr-actions">
                 ${S.money.cash < feedCost
-                  ? `<span class="hud-pill">Feeding costs ${esc(formatMoney(feedCost, S.country))}, you hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
+                  ? `<span class="hud-pill">Feeding costs ${esc(formatMoney(feedCost, S.country))}, ${esc(cashHoldWords(S.money.cash, S.country))}</span>`
                   : `<button class="btn btn-sm" data-action="pet-feed" data-id="${pt.id}">Feed (${esc(formatMoney(feedCost, S.country))})</button>`}
                 <button class="btn btn-sm" data-action="pet-play" data-id="${pt.id}">Play</button>
                 <button class="btn btn-sm" data-action="pet-train" data-id="${pt.id}">Train</button>
                 ${st.health >= 95
                   ? `<span class="hud-pill">${esc(pt.name)} is in perfect health. No vet visit needed</span>`
                   : S.money.cash < vetCost
-                  ? `<span class="hud-pill">A vet visit costs ${esc(formatMoney(vetCost, S.country))}. You hold ${esc(formatMoney(S.money.cash, S.country))}</span>`
+                  ? `<span class="hud-pill">A vet visit costs ${esc(formatMoney(vetCost, S.country))}. ${esc(cashHoldWords(S.money.cash, S.country, true))}</span>`
                   : `<button class="btn btn-sm" data-action="pet-vet" data-id="${pt.id}">Take to the Vet (${esc(formatMoney(vetCost, S.country))})</button>`}
               </span>
             </figcaption>
@@ -7683,8 +7691,11 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         count: g.count, lo: g.lo, hi: g.hi });
     }
   }
-  const moneyRange = (lo, hi) => lo === hi ? esc(formatMoney(lo, S.country))
-    : `${esc(formatMoney(lo, S.country))}–${esc(formatMoney(hi, S.country))}`;
+  /* Batch34 audit: a shelf head is a summary of many prices, so its
+     range reads about and rounded; each card inside keeps the exact
+     price its Buy button charges. */
+  const moneyRange = (lo, hi) => lo === hi ? `about ${esc(aboutMoney(lo, S.country))}`
+    : `about ${esc(aboutMoney(lo, S.country))}–${esc(aboutMoney(hi, S.country))}`;
   const shopGroupHead = (idx) => {
     const g = shopGroups.find(x => x.start === idx);
     if (!g) return '';
@@ -7778,7 +7789,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
             <div class="shop-product-head"><div class="shop-item-art shop-tone-${esc(it.category)}">${shopCategoryIcon(it.category,62)}</div><div><div class="shop-brand">${esc(it.brand)} · ${esc(shopCategoryLabel(it.category))}</div><h3>${esc(it.name)}</h3><div class="shop-price">${esc(formatMoney(pLocal,S.country))}</div>${it.appreciates?'<span class="shop-collectible">Collectible</span>':''}${shopLaunchedIn(it,S.year)?'<span class="shop-era">New this year</span>':''}${S.year===it.yearTo?'<span class="shop-era shop-era-final">Final year · clearance</span>':''}</div></div>
             <div class="shop-primary-actions"><button class="btn btn-primary" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" ${affordCash?'':'disabled'}>Buy · ${esc(formatMoney(pLocal,S.country))}</button><button class="btn shop-save" data-action="save-shop-item" data-id="${it.id}" ${wished?'disabled':''}>${wished?'✓ Saved':'♡ Save'}</button></div>
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more</div>`:''}
-            <details class="shop-options"><summary>Ways to pay, compared</summary><div class="shop-more-actions">
+            <details class="shop-options"><summary>More choices</summary><div class="shop-more-actions">
               <span>Cash · paid now</span>
               ${S.creditCards.length?S.creditCards.map(cc=>`<div class="shop-credit-option"><span>${esc(cc.name)} · ${esc(formatMoney(Math.max(0,cc.limit-cc.balance),S.country))} available · ${cc.apr != null ? `${(cc.apr * 100).toFixed(1)}% APR` : 'APR not set'}</span><button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="card" data-card-id="${cc.id}" ${(cc.limit-cc.balance)<pLocal||S.player.age<18?'disabled':''}>Use credit card</button></div>`).join(''):'<div>No credit card yet <button class="btn btn-sm" data-action="shop-finance" data-sub="cards">Cards</button></div>'}
               <button class="btn btn-sm" data-action="shop-finance" data-sub="banks">Bank loan</button><span class="muted">Apply in Finance, then buy with cash.</span>
@@ -8150,13 +8161,19 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
              locked screening says why instead of taking the press and
              refusing it: sex-specific tests, age floors, a result still
              with the lab, then this month's repeat, then cash. */
-          const reason=diagnosticLock(S,x)
+          const diagLock=diagnosticLock(S,x);
+          const reason=diagLock
             || (pending?`Result pending, expected ${medicalPeriodLabel(pending.duePeriod)}`
             :used?'Completed this month':S.money.cash<fee?`Not enough cash, need ${formatMoney(Math.round(fee-S.money.cash),S.country)} more`:'');
           /* A zero fee here is the under-18 rule (the engine charges a
              minor nothing for a test or a prescription), not insurance
-             cover, so the button says which one it is. */
-          return `<div><button class="btn btn-sm" data-action="med-diag" data-kind="${x.kind}" data-id="${x.id}" ${reason?'disabled':''}>${x.kind==='med'?'Rx: ':''}${esc(x.label)} · ${S.player.age<18?'Free under 18':esc(formatMoney(fee,S.country))}</button>${reason?lockReason(reason):''}</div>`;
+             cover, so the button says which one it is. The minor label
+             takes precedence on every lab button, locked ones included;
+             the lock reason beside it still says honestly why that test
+             cannot be booked (era, age floor or sex). An adult's locked
+             test carries no price: care that does not exist yet, or does
+             not apply, is never priced. */
+          return `<div><button class="btn btn-sm" data-action="med-diag" data-kind="${x.kind}" data-id="${x.id}" ${reason?'disabled':''}>${x.kind==='med'?'Rx: ':''}${esc(x.label)}${diagLock&&S.player.age>=18?'':` · ${S.player.age<18?'Free under 18':esc(formatMoney(fee,S.country))}`}</button>${reason?lockReason(reason):''}</div>`;
         }).join('')}
       </div></details>
     </div>
@@ -8175,7 +8192,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
             || (S.marriage.pregnancy?'Already expecting. No further cycle is needed':'')
             || (maternalAge>=46?'Own-egg cycles are covered only below age 46':'')
             || (recoveryLeft>0?`Still recovering from the last birth. A cycle can start again in ${recoveryLeft} month${recoveryLeft===1?'':'s'}`:'');
-          return `<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${!lock && S.money.cash>=fertilityCostLocal(S,ft) && ivfPartner ? '':'disabled'}>${esc(ft.label)} · ${esc(formatMoney(fertilityCostLocal(S,ft),S.country))}</button>${lock?lockReason(lock):!ivfPartner ? '' : S.money.cash<fertilityCostLocal(S,ft)?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fertilityCostLocal(S,ft)-S.money.cash,S.country)} more`):""}<div class="muted">${ft.successPct>0?`${Math.round(ft.successPct*100)}% conception chance per cycle; no guarantee.`:'Assessment only, no conception attempt.'}</div></div>`;}).join('')}
+          return `<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${!lock && S.money.cash>=fertilityCostLocal(S,ft) && ivfPartner ? '':'disabled'}>${esc(ft.label)}${eraLock?'':` · ${esc(formatMoney(fertilityCostLocal(S,ft),S.country))}`}</button>${lock?lockReason(lock):!ivfPartner ? '' : S.money.cash<fertilityCostLocal(S,ft)?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fertilityCostLocal(S,ft)-S.money.cash,S.country)} more`):""}${eraLock?'':`<div class="muted">${ft.successPct>0?`${Math.round(ft.successPct*100)}% conception chance per cycle; no guarantee.`:'Assessment only, no conception attempt.'}</div>`}</div>`;}).join('')}
       </div>
       ${(() => {
         /* c21: one row per operation. The catalogue carries second names for the same operation at another price, and two later ones; those are not shown. */
