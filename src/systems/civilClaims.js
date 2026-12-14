@@ -10,7 +10,7 @@ export function civilClaimQuote(S,suitId){
  const kind={sue_scam_broker:'broker_fraud',sue_employer_wages:'unpaid_wages',sue_wrongful_dismissal:'wrongful_dismissal',sue_landlord_deposit:'deposit'}[suitId];
  const loss=(S.legal.civilLosses||[]).find(x=>x.kind===kind&&x.status==='open');
  const recoverable=loss?.defendant&&loss.defendant.country===loss.country?Math.max(0,Math.min(Number(loss.amount)||0,Number(loss.defendant.frozenLocal)||0)):0;
- return{loss,available:!!loss,reason:loss?'Documented loss':'No dispute on file',collectionAvailable:recoverable>0,recoverableLocal:loss?Math.floor(convertCurrency(recoverable,loss.country,S.country,S.year)):0,collectionNote:recoverable>0?'Simulation · Traced funds frozen · Hearing 3 mo · Recovery capped at frozen funds.':'No identified person being sued assets in this record. Paid review cannot recover cash in the current model.',amount:loss?Math.round(convertCurrency(loss.amount,loss.country,S.country,S.year)):0};
+ return{loss,available:!!loss,reason:loss?'Documented loss':'No dispute on file',collectionAvailable:recoverable>0,recoverableLocal:loss?Math.floor(convertCurrency(recoverable,loss.country,S.country,S.year)):0,collectionNote:recoverable>0?'Their money is held back. A hearing in 3 months can pay you up to the held money.':'None of their money is held back in this record. A paid review cannot recover cash here.',amount:loss?Math.round(convertCurrency(loss.amount,loss.country,S.country,S.year)):0};
 }
 export function fileCivilClaim(S,suit){
  const q=civilClaimQuote(S,suit.id);if(!q.available)return{ok:false,msg:'No dispute on file. Nothing charged.'};

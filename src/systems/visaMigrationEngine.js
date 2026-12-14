@@ -849,7 +849,7 @@ export function skilledVisaLock(S, destCountry) {
   if (['sau', 'uae'].includes(destCountry)) return gulfChannelLock(S, destCountry, 'direct_portal');
   if (!SKILLED_MIGRATION_RULES[destCountry]) return 'No skilled route is recorded for that destination.';
   if (S.education.degrees.length === 0 || (S.career.yearsExperience || 0) < 2) {
-    return `Overseas skilled sponsorship requires a university degree + at least 2 years experience. You have ${S.education.degrees.length ? 'a degree' : 'no degree'} and ${S.career.yearsExperience || 0} years.`;
+    return `Overseas skilled sponsorship requires a university degree + at least 2 years experience. You have ${S.education.degrees.length ? 'a degree' : 'no degree'} and ${S.career.yearsExperience || 0} year${(S.career.yearsExperience || 0) === 1 ? '' : 's'}.`;
   }
   const feePlayer = Math.round(convertCurrency(1400, 'usa', S.country, S.year));
   const relocationReserve = Math.round(convertCurrency(3500, 'usa', S.country, S.year));
