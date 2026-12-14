@@ -10,7 +10,7 @@ import { egyptHouseholdFor } from '../data/economy.js';
    ========================================================================== */
 
 import { getLadderForJob } from '../systems/careerEducationEngine.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { aboutMoney, getCountry, formatMoney } from '../data/countries.js';
 import { computePayslip } from '../data/economy.js';
 import {
   getPerformanceDashboard,
