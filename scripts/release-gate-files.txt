@@ -309,3 +309,4 @@ fold-pages.test.js
 fold-home-shop.test.js
 sweep-playtest.test.js
 spec-types.test.js
+people-fold.test.js
