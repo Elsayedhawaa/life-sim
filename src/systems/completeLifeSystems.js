@@ -1256,7 +1256,7 @@ const specRates = (S, land, spec) => {
   const country = (land && land.country) || S.country;
   const year = Number(spec?.catalogueYear) || S.year;
   const perM2 = eraBuildCostPerM2(country, year);
-  return { perM2, year, country, district: land?.district || land?.city, city: land?.city, dimensions: land?.dimensions,
+  return { perM2, year, country, moneyCountry: S.country, district: land?.district || land?.city, city: land?.city, dimensions: land?.dimensions,
     convert: n => (country === S.country ? n : convertCurrency(n, country, S.country, year)) };
 };
 export function landZoning(land){return land?.zoning || (LAND_PLOTS.find(l=>l.id===land?.catalogId)||{}).zoning || null;}
