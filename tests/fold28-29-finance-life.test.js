@@ -1,0 +1,111 @@
+/* fold28-29: finance page and Life page folds only, carried from
+   batch28-menus, batch28-playtest-audit, batch29-menus, batch29-playtest.
+   Cars/education/people/jobs/visas assertions stay on their branches. */
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { fastForwardTurns, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+import { renderLifeTabHtml, renderFinanceTabHtml } from '../src/ui/views.js';
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
+const strip = h => String(h).replace(/<select[\s\S]*?<\/select>/g, ' ')
+  .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+function visibleHtml(h) {
+  const tokens = h.split(/(<details\b[^>]*>|<\/details>|<summary\b[^>]*>|<\/summary>)/g);
+  let out = ''; const stack = [];
+  const hidden = () => stack.some(d => !d.open && !d.inSummary);
+  for (const t of tokens) {
+    if (/^<details/.test(t)) { const open = /\sopen[\s>]/.test(t); if (!hidden()) out += t; stack.push({ open, inSummary: false }); }
+    else if (t === '</details>') { stack.pop(); if (!hidden()) out += t; }
+    else if (/^<summary/.test(t)) { if (stack.length) stack[stack.length - 1].inSummary = true; if (!hidden()) out += t; }
+    else if (t === '</summary>') { if (!hidden()) out += t; if (stack.length) stack[stack.length - 1].inSummary = false; }
+    else if (!hidden()) out += t;
+  }
+  return out;
+}
+const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean).length;
+function play(country, birth, tier, seed, stopYear) {
+  const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm' });
+  ensureExtendedState(S); S.pacing = 'yearly';
+  for (let i = 0; i < 90 && !S.gameOver && S.year < stopYear; i++) {
+    if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
+    fastForwardTurns(S, 12);
+  }
+  S.activeScene = null; S.sceneQueue = [];
+  return S;
+}
+const panelCount = (h, p) => (h.match(new RegExp(`data-panel="${p}"`, 'g')) || []).length;
+function uniquePanels(h, label) {
+  const names = [...h.matchAll(/data-panel="([^"]+)"/g)].map(m => m[1]);
+  const dupes = names.filter((n, i) => names.indexOf(n) !== i);
+  ok(dupes.length === 0, `${label}: every data-panel unique (${names.length} panels${dupes.length ? ', dupes ' + dupes : ''})`);
+}
+
+/* Child Life: 30-entry journal folds, search reopens, Next fits age. */
+{
+  const S = play('egy', 2013, 'middle', 13, 2025);
+  const html = renderLifeTabHtml(S, {});
+  ok(/<details class="journal-fold" data-panel="life-journal"><summary>Open your journal<\/summary>/.test(html),
+    'a 30-entry journal folds shut');
+  ok(visibleWords(html) < 350,
+    `child Life tab opens short: ${visibleWords(html)} visible words (was about 1,211)`);
+  ok(strip(html).includes('moments recorded') && strip(html).includes('Born in Egypt'),
+    'journal count and entries still on the page inside the fold');
+  const searched = renderLifeTabHtml(S, { journalQuery: 'Born' });
+  ok(/<details class="journal-fold" data-panel="life-journal" open>/.test(searched), 'a search still opens the journal');
+  uniquePanels(html, 'child Life');
+}
+{
+  const S = play('egy', 2015, 'middle', 11, 2026);
+  const vis = strip(visibleHtml(renderLifeTabHtml(S, {})));
+  ok(S.player.age === 11 && vis.includes('Next: Keep learning at school')
+    && !vis.includes('Take your secondary exams'),
+    'an 11-year-old is told to keep learning, not take secondary exams');
+}
+
+/* Finance: parents, banks, loans and cards fold; choices stay open. */
+{
+  const S = play('egy', 1986, 'rich', 3, 2026);
+  const banks = renderFinanceTabHtml(S, { finSub: 'banks' });
+  const cashflow = renderFinanceTabHtml(S, { finSub: 'cashflow' });
+  const cards = renderFinanceTabHtml(S, { finSub: 'cards' });
+  for (const [html, panel] of [[banks, 'fin-loans'], [banks, 'fin-parents'],
+    [cashflow, 'fin-parents'], [cards, 'fin-card-list']]) {
+    ok(panelCount(html, panel) === 1, `${panel} appears exactly once`);
+  }
+  ok(visibleWords(banks) < 250 && visibleWords(cashflow) < 320 && visibleWords(cards) < 90,
+    `finance opens short: banks ${visibleWords(banks)}, cashflow ${visibleWords(cashflow)}, cards ${visibleWords(cards)}`);
+  const bvis = strip(visibleHtml(banks)), btxt = strip(banks);
+  ok(bvis.includes("Parents' money") && bvis.includes('trust fund paid out')
+    && bvis.includes('Personal loans (3 sizes)'),
+    'fold heads carry the fact: parents, trust state, loan sizes');
+  ok(btxt.includes('Recent gifts and help') && /Large .*personal loan/.test(btxt),
+    'gift history and loan cards still inside the folds');
+  ok(/Family net worth \(the company, the cash fund and the rest of the estate\) [\d,]+ EGP/.test(btxt)
+    && /Your net worth \(as in the header\) [\d,]+ EGP/.test(btxt),
+    'net worth rows keep full book figures inside the fold');
+  const ctxt = strip(cards), cvis = strip(visibleHtml(cards));
+  ok(/Credit cards you can apply for \(\d+\)/.test(cvis) && ctxt.includes('REQ SCORE'),
+    'card count on the head, every card still inside the fold');
+  uniquePanels(banks, 'banks'); uniquePanels(cashflow, 'cashflow'); uniquePanels(cards, 'cards');
+}
+
+/* Adult Life: charts, shelf and cast fold, heads carry facts. */
+{
+  const S = play('egy', 1986, 'rich', 3, 2026);
+  const html = renderLifeTabHtml(S, {});
+  const vis = strip(visibleHtml(html)), txt = strip(html);
+  for (const panel of ['life-by-age', 'life-so-far', 'life-world']) {
+    ok(panelCount(html, panel) === 1, `${panel} appears exactly once`);
+  }
+  ok(/Your life by age \(\d+ to \d+\).*Worth about .* now/.test(vis),
+    'life charts fold, age span and net worth about today on the head');
+  ok(/Your life so far .*chapter \d+ of \d+/.test(vis), 'chapter on the shelf head');
+  ok(/Your world.*\d+ in your life/.test(vis), 'cast folds with its count on the head');
+  ok(!vis.includes('Age along the bottom') && txt.includes('Age along the bottom'),
+    'chart rows inside the fold, still on the page');
+  ok(visibleWords(html) < 420,
+    `adult Life opens short: ${visibleWords(html)} visible words`);
+  ok(visibleWords(html) < 500, 'adult Life under the menus check too');
+  uniquePanels(html, 'adult Life');
+}
+console.log('fold28-29 finance+life ok');
