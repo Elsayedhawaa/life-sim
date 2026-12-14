@@ -399,7 +399,8 @@ export function createNewLifeState(opts = {}) {
                             // by syncCoupleToLegacy() for older UI/tests — never written directly.
       householdSplit: 'traditional_provider', // traditional_provider | shared_50_50 | proportional
       tryingForBaby: false,
-      pregnancy: null       // { motherId, conceptionTurn, dueMonths, babyCount }
+      pregnancy: null,      // { motherId, conceptionTurn, dueMonths, babyCount }
+      lastBirthByMother: {} // motherId -> year*12+month of her last birth; spacing/recovery reads this
     },
 
     medical: {
@@ -1937,6 +1938,7 @@ export function migratePropertyShapes(S) {
 
 export function migrateMarriageToCouples(S) {
   if (!S || !S.marriage) return;
+  if (!S.marriage.lastBirthByMother || typeof S.marriage.lastBirthByMother !== 'object') S.marriage.lastBirthByMother = {};
   if (!Array.isArray(S.marriage.couples)) S.marriage.couples = [];
   if (!Array.isArray(S.marriage.contracts)) S.marriage.contracts = [];
   if (!Array.isArray(S.relations.widowedSpouseIds)) S.relations.widowedSpouseIds = [];

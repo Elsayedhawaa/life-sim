@@ -292,3 +292,5 @@ flat-twins.test.js
 batch19-licences-era.test.js
 batch20-licensing.test.js
 batch21-menus-insurance.test.js
+batch24-playtest.test.js
+family-spacing-recovery.test.js

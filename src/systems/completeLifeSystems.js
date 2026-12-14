@@ -102,7 +102,7 @@ import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval } from './economyEngine.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
-import { startPregnancy } from './marriageFamilyEngine.js';
+import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
 import { adjustCreditScore } from './creditScoreScale.js';
 
 /* ============================================================================
@@ -2309,11 +2309,15 @@ export function undergoSurgeryOrFertility(S, kind, id) {
   const eraLock=fertilityEraLock(S,id);
   if(eraLock)return {ok:false,msg:eraLock+'.'};
   if(S.marriage.pregnancy)return {ok:false,msg:'Already expecting. No further chance of a baby cycle is needed.'};
-  const partner=(S.relations.spouseIds||[]).map(pid=>S.people[pid]).find(p=>p?.alive&&p.residenceCountry===S.country&&p.gender!==S.player.gender);
+  const partner=(S.relations.spouseIds||[]).map(pid=>S.people[pid]).find(p=>p?.alive&&p.residenceCountry===S.country&&p.gender!==S.player.gender&&p.age>=18&&p.relationshipProgress?.stage!=='separated');
   if(!partner)return {ok:false,msg:'This chance of a baby route requires a living co-resident spouse of the opposite sex. Donor and surrogate routes are not covered.'};
   if(!personMind(S,partner).wantsChildren)return{ok:false,msg:partner.firstName+' does not want children.'};
   const maternalAge=S.player.gender==='f'?S.player.age:partner.age;
   if(maternalAge>=46)return {ok:false,msg:'Own-egg chance of a baby cycles are covered only below age 46. Donor-egg routes are not covered.'};
+  /* The clinic waits for the same recovery as trying at home, and says so
+     before any money moves. */
+  const recoveryLeft=motherRecoveryMonthsLeft(S,S.player.gender==='f'?'player':partner.id);
+  if(recoveryLeft>0)return {ok:false,msg:`Still recovering from the last birth. A cycle can start again in ${recoveryLeft} month${recoveryLeft===1?'':'s'}.`};
   if(S.medical.lastFertilityCycleYear===S.year&&S.medical.lastFertilityCycleMonth===S.month)return {ok:false,msg:'Wait until next month before another chance of a baby cycle.'};
   if(id!=='ivf'&&!V1_FERTILITY_TREATMENTS.some(f=>f.id===id))return {ok:false,msg:'Unknown chance of a baby treatment.'};
   /* IVF / ICSI Fertility Treatment */
@@ -2324,12 +2328,16 @@ export function undergoSurgeryOrFertility(S, kind, id) {
 
   S.medical.lastFertilityCycleYear=S.year;S.medical.lastFertilityCycleMonth=S.month;
   walletMove(S, -cost, `Clinic for help having a baby cycle: ${ft?.label || 'IVF / ICSI'}`, 'medical');
-  S.medical.fertilityScore = clamp(S.medical.fertilityScore + (ft.successPct>0?28:0), 10, 98);
+  /* A cycle used to add 28 to the household score for good, so paying for
+     treatment permanently raised the chance of a baby at home too. The
+     score is the couple's own; the cycle's chance is the cycle's. */
   if (!S.marriage.pregnancy && ft.successPct>0 && chance(S, ft.successPct)) {
     const spId = partner.id;
-    startPregnancy(S, S.player.gender === 'f' ? 'player' : spId, { dueMonths: 9 });
-    recordJournal(S, `Joyful news from the chance of a baby clinic. The IVF/ICSI embryo transfer succeeded! Baby due in 9 months!`, 'milestone');
-    return { ok: true, msg: 'IVF Succeeded: Expecting in 9 months!' };
+    const started = startPregnancy(S, S.player.gender === 'f' ? 'player' : spId, { twinChance: 0.08 });
+    if (started.ok) {
+      recordJournal(S, `Joyful news from the chance of a baby clinic. The IVF/ICSI embryo transfer succeeded! ${S.marriage.pregnancy.babyCount===2?'Twins due':'Baby due'} in 9 months!`, 'milestone');
+      return { ok: true, msg: 'IVF Succeeded: Expecting in 9 months!' };
+    }
   }
   recordJournal(S, ft.successPct>0?`Completed ${ft.label}; no pregnancy this cycle.`:`Completed ${ft.label}; assessment only, no procedure performed.`, 'health');
   return { ok: true, msg: ft.successPct>0?'Chance of a baby cycle completed. No pregnancy this cycle.':'Chance of a baby consultation completed. No procedure was performed.' };

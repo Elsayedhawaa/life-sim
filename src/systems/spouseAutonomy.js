@@ -31,7 +31,12 @@ export function tickSpouseAutonomy(S){
   if(m.ambition>65&&!m.careerActed&&sp.age>=22&&sp.age<63&&sp.residenceCountry&&!(sp.career.monthlyIncomeNative>0))options.push('career');
   const femaleAge=sp.gender==='f'?sp.age:S.player.age;
   const youngest=Math.min(...(S.relations.childIds||[]).map(id=>S.people[id]?.age??99),99);
-  if(m.wantsChildren&&m.family>55&&femaleAge>=18&&femaleAge<43&&S.player.age>=18&&sp.age>=18&&youngest>=2&&sp.gender!==S.player.gender&&sp.residenceCountry===S.country&&!S.marriage.pregnancy&&!S.marriage.tryingForBaby)options.push('kids');
+  /* Wanting children is not wanting them without end: she asks until the
+     family size her family-mindedness points to, then stops asking. The
+     player can still turn trying on together after that. Modelled. */
+  const livingKids=(S.relations.childIds||[]).filter(id=>S.people[id]?.alive).length;
+  const wantedKids=m.family>70?4:m.family>55?3:2;
+  if(m.wantsChildren&&m.family>55&&livingKids<wantedKids&&femaleAge>=18&&femaleAge<43&&S.player.age>=18&&sp.age>=18&&youngest>=2&&sp.gender!==S.player.gender&&sp.residenceCountry===S.country&&!S.marriage.pregnancy&&!S.marriage.tryingForBaby)options.push('kids');
   if(m.thrift>65&&S.money.lifestyleMode!=='frugal')options.push('budget');
   const target=(S.housing.properties||[]).find(p=>p.id!==S.housing.currentHomeId&&p.country===S.country&&!p.pendingSale&&!p.rentedOut);
   if(m.adventure>65&&target)options.push('move');

@@ -6,7 +6,7 @@
    v494 — the card is a card, not a document. Every figure is ONE short line: the number, what it is, and the action
    beside it. Anything that explains, justifies, sources or warns lives behind a tap (the .cc-why details), so it is
    still there and still honest, and it is not standing between the player and the next move. */
-import { formatMoney, getCountry, missingCountry } from '../data/countries.js';
+import { formatMoney, getCountry, missingCountry, aboutMoney } from '../data/countries.js';
 import { companyBase } from '../systems/companyLifecycle.js';
 import {
   ensureConstruction, siteBase, BASE_LABELS, BASE_CREWS, gearCoverage, accountBalance, companyBookCurrency, freeStaff,
@@ -211,13 +211,13 @@ function exitCard(S, biz) {
   return `<div class="card">
     <h3>Selling and closing</h3>
     ${row('Value (an estimate)', money(S, biz, v.value))}
-    ${row('Sold for parts', money(S, biz, v.liquidation))}
+    ${row('Sold for parts', 'about ' + aboutMoney(v.liquidation, companyBookCurrency(S, biz)))}
     ${sale
       ? (sale.buyer
         ? `<p>${esc(sale.buyer.name)} offers ${esc(money(S, biz, companyOfferNow(S, biz, sale.buyer)))}.</p>
            <button class="btn btn-sm btn-primary" data-action="cc-sell-company" data-biz="${esc(biz.id)}">Sell to ${esc(sale.buyer.name)}</button>`
         : `<p class="muted">For sale at ${esc(money(S, biz, sale.ask))} since ${esc(monthName(sale.listedMonth))} ${esc(String(sale.listedYear))}. No buyer yet.</p>`)
-      : `<button class="btn btn-sm" data-action="cc-list-sale" data-biz="${esc(biz.id)}">Put it up for sale at ${esc(money(S, biz, v.value))}</button>`}
+      : `<button class="btn btn-sm" data-action="cc-list-sale" data-biz="${esc(biz.id)}">Put it up for sale at about ${esc(aboutMoney(v.value, companyBookCurrency(S, biz)))}</button>`}
     ${closing ? `<div style="margin-top:10px"><button class="btn btn-sm" data-action="cc-close" data-biz="${esc(biz.id)}">${esc(closing.label)}</button></div>` : ''}
   </div>`;
 }

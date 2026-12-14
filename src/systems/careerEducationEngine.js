@@ -1542,6 +1542,17 @@ const EXTRA_TRACK_RANKS = {
   media_film: ['Production Assistant', 'Assistant Producer', 'Producer', 'Executive Producer'],
   hospitality_luxury: ['Guest Relations Associate', 'Front Office Supervisor', 'Rooms Division Manager', 'General Manager'],
   renewable_solar: ['Solar Installation Technician', 'Solar Crew Lead', 'Solar Project Supervisor', 'Solar Operations Manager'],
+  /* Batch24 playtest: the same glue, found in lives - "Principal
+     International School system Specialist", "Director of Diagnostic",
+     "Junior International Commercial Arbitration (DIFC/LCIA)
+     Specialist". These tracks name an occupation too. */
+  edtech_curriculum: ['Curriculum Coordinator', 'Head of Curriculum', 'Academic Director', 'Director of Education'],
+  clinical_psych: ['Assistant Psychologist', 'Clinical Psychologist', 'Senior Clinical Psychologist', 'Consultant Clinical Psychologist'],
+  international_arb: ['Junior Associate, Arbitration', 'Associate, Arbitration', 'Counsel, Arbitration', 'Partner, Arbitration'],
+  radiology_imaging: ['Radiology Resident', 'Consultant Radiologist', 'Senior Consultant Radiologist', 'Head of Radiology'],
+  cardiology_surg: ['Cardiology Resident', 'Consultant Cardiologist', 'Senior Consultant Cardiologist', 'Head of Cardiology'],
+  sovereign_pe: ['Investment Analyst', 'Investment Manager', 'Investment Director', 'Chief Investment Officer'],
+  sports_medicine: ['Sports Physiotherapist', 'Senior Sports Physiotherapist', 'Head of Sports Recovery', 'Director of Sports Medicine'],
 };
 export function extraTrackField(label) { return String(label || '').split('&')[0].split(',')[0].trim(); }
 export function extraTrackTitles(et) {

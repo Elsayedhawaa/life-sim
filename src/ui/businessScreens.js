@@ -2008,7 +2008,7 @@ function brandDeskHtml(S, biz) {
   const value = Number.isFinite(brand) ? brand : 1000;
   const growth = renderBrandHtml(S, biz);
   return [
-    row('Brand value', money(S, value, country)),
+    row('Brand value', 'about ' + aboutMoney(value, country)),
     unwrapDetails(renderMarketingSectionHtml(S, biz)),
     brandConditionsHtml(growth) ? sectionHead('Breaking out') + brandConditionsHtml(growth) : ''
   ].join('');
