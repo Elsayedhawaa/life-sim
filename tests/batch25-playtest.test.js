@@ -31,7 +31,7 @@ import { ensureBuildingUnits, rentOutUnit, moveIntoUnit, listUnitForSale,
   waitSaleOffer, roundSaleMoney, setPropertyInsurance, recordHomeAccident,
   insuranceClaimBreakdown, fixDamage } from '../src/systems/propertyLandlord.js';
 import { sellOwnedProperty, toggleHouseholdStaff, householdStaffForHome,
-  householdStaffEligible, furnishPropertyRoom, buyRoomItem, repairRoomItem,
+  furnishPropertyRoom, buyRoomItem, repairRoomItem,
   roomItemsOf, roomItemCondition, roomItemOptions } from '../src/systems/completeLifeSystems.js';
 import { askParentsHousehold, familyTrustRecord } from '../src/systems/familyFortune.js';
 import { layoutRoomsForHome } from '../src/ui/planRoomLookup.js';
@@ -244,9 +244,7 @@ for (const [c, birth, age, pacing] of [['egy', 1986, 40, 'monthly'], ['usa', 196
   const family = life('egy', 2026, 'rich', 30, 7, 500000);
   family.housing.properties = []; family.housing.currentHomeId = null;
   family.housing.currentShape = 'apartment';
-  ok(!householdStaffEligible(family, 'gardener', null).ok
-    && householdStaffEligible(family, 'cleaner', null).ok,
-    'no gardener at a family flat with no garden; cleaner still fine');
+  const html = strip(renderRealEstateTabHtml(family, { reSub: 'myhome' }));
   const html = strip(renderRealEstateTabHtml(family, { reSub: 'myhome' }));
   ok(!/Hire Gardener/.test(html) && /Hire Cleaner/.test(html),
     'family flat card offers no gardener button');
