@@ -31,7 +31,7 @@ import { renderSiteTabHtml, crewRosterHtml } from './companyConstructionView.js'
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
 import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET, openingRampShare, OPENING_RAMP } from '../systems/companyDemandChain.js';
-import { getCountry, countryNameInSentence } from '../data/countries.js';
+import { aboutMoney, getCountry, countryNameInSentence } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures, SHOP_STANDING_ORDER_DAYS } from '../systems/businessCatalog.js';
 import { launchDistrictQuote, launchRotaCapacity, launchUnitFor, unitStreet, defaultLaunchStreet, steadyMonthForLaunch } from '../systems/businessPremises.js';
