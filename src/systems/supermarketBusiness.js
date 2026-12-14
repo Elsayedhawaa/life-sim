@@ -1,4 +1,4 @@
-import { missingCountry } from '../data/countries.js';
+import { missingCountry, cashHoldWords } from '../data/countries.js';
 /* v498 THE SUPERMARKET AS A BUSINESS — the floor the player built, staffed from real staff records and run for himself.
    ----------------------------------------------------------------------------
    The unit carries `businessId`, and the business record sits on the unit (`unit.business`) so it travels with the floor
@@ -206,7 +206,7 @@ export function launchOnline(S, unit) {
   if (onlineShareFor(S.year) == null) return { ok: false, msg: 'No source puts a figure on online grocery before 2025, so there is no ordering app in ' + S.year + '.' };
   const tier = ONLINE_APP.tiers.find(t => t.fits);
   const cost = Math.round(tier.cost * onlineMoneyFactor(S, unit));
-  if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for the ordering app: it costs ${cost.toLocaleString('en-US')} and you hold ${Math.round(Number(S.money.cash) || 0).toLocaleString('en-US')}.` };
+  if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for the ordering app: it costs ${cost.toLocaleString('en-US')} and ${cashHoldWords(Math.round(Number(S.money.cash) || 0), S.country)}.` };
   walletMove(S, -cost, `${biz.name}: ordering app built`, 'business');
   biz.online = { tierId: tier.id, year: S.year, month: S.month, couriers: 0, monthsLive: 0, paid: cost };
   recordJournal(S, `${biz.name} put its ordering app live. The app cost ${cost}; couriers and bikes are bought as orders come in.`, 'career');
@@ -299,7 +299,7 @@ export function addScoLane(S, unit) {
   const lanes = biz.sco?.lanes || 0;
   if (lanes >= cov.tillsTotal - 1) return { ok: false, msg: `The floor has ${cov.tillsTotal} tills and keeps one manned, so ${lanes} lanes is the most.` };
   const cost = scoLanePrice(S, unit);
-  if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for a self-checkout lane: it costs ${cost.toLocaleString('en-US')} and you hold ${Math.round(Number(S.money.cash) || 0).toLocaleString('en-US')}.` };
+  if ((Number(S.money.cash) || 0) < cost) return { ok: false, msg: `Not enough cash for a self-checkout lane: it costs ${cost.toLocaleString('en-US')} and ${cashHoldWords(Math.round(Number(S.money.cash) || 0), S.country)}.` };
   walletMove(S, -cost, `${biz.name}: self-checkout lane ${lanes + 1}`, 'business');
   biz.sco = { lanes: lanes + 1, paid: (biz.sco?.paid || 0) + cost };
   recordJournal(S, `${biz.name} put in self-checkout lane ${lanes + 1} for ${cost}.`, 'career');
@@ -373,7 +373,7 @@ export function growFloor(S, unit, neighbourId) {
   const pv = growPreview(S, unit, nb);
   /* a floor opened before the gear ledger existed gets its lots now, for the area it has, before the new area is added */
   if (!biz.equipment) { biz.gearBase = biz.gearBase || Math.round(monthlyMidSalary(S, biz.country) || 0); seedSupermarketGear(S, biz, biz.gearBase); }
-  if ((Number(S.money.cash) || 0) < pv.gearCost) return { ok: false, msg: `Not enough cash for the gear the extra ${nb.sizeSqm} m² needs: ${pv.gearCost.toLocaleString('en-US')}, and you hold ${Math.round(Number(S.money.cash) || 0).toLocaleString('en-US')}.` };
+  if ((Number(S.money.cash) || 0) < pv.gearCost) return { ok: false, msg: `Not enough cash for the gear the extra ${nb.sizeSqm} m² needs: ${pv.gearCost.toLocaleString('en-US')}, and ${cashHoldWords(Math.round(Number(S.money.cash) || 0), S.country)}.` };
   const g = gearForGrowth(S, biz, pv.level, pv.area);
   if (pv.gearCost > 0) walletMove(S, -pv.gearCost, `${biz.name}: gear for the ${nb.sizeSqm} m² taken in`, 'business');
   biz.equipment.lots.push(...g.lots);
@@ -414,7 +414,7 @@ export function buildNewFloor(S, unit) {
   if (!biz) return { ok: false, msg: 'You do not run this floor.' };
   const pv = newFloorPreview(S, unit);
   if (!pv.ok) return { ok: false, msg: pv.refusal };
-  if ((Number(S.money.cash) || 0) < pv.total) return { ok: false, msg: `Not enough cash for the new floor: ${pv.total.toLocaleString('en-US')} (build ${pv.buildCost.toLocaleString('en-US')} + gear ${pv.gearCost.toLocaleString('en-US')}), and you hold ${Math.round(Number(S.money.cash) || 0).toLocaleString('en-US')}.` };
+  if ((Number(S.money.cash) || 0) < pv.total) return { ok: false, msg: `Not enough cash for the new floor: ${pv.total.toLocaleString('en-US')} (build ${pv.buildCost.toLocaleString('en-US')} + gear ${pv.gearCost.toLocaleString('en-US')}), and ${cashHoldWords(Math.round(Number(S.money.cash) || 0), S.country)}.` };
   const dev = ensurePropertyDev(S);
   const nb = { ...pv.nb, id: nextId(S, 'unit'), number: 'new', projectId: unit.projectId, projectName: unit.projectName, kind: 'supermarket', era: unit.era, city: unit.city, cityId: unit.cityId, floor: 99, rented: false, sold: false, built: { year: S.year, month: S.month, cost: pv.buildCost } };
   walletMove(S, -pv.buildCost, `${biz.name}: new ${pv.plate} m² floor built`, 'business');

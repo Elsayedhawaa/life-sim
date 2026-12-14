@@ -14,7 +14,7 @@ import{personMind,canContactPerson}from './personMind.js';
 import { rand, randInt, pick, chance, clamp, hashSeed } from '../core/rng.js';
 import { estateSettlement } from './estateShares.js';
 import { createPerson, nextId, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney, COUNTRY_IDS } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, cashHoldWords, COUNTRY_IDS } from '../data/countries.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { SHOP_MEGA_CATALOG, shopAvailableIn } from '../data/megaCarsAndShop.js';
 import { indexNpcIncome } from './npcIncomeIndex.js';
@@ -2018,7 +2018,7 @@ export function visitPerson(S, personId) {
   const trip = visitTripCostLocal(S, p);
   if (trip.cost > 0 && S.money.cash < trip.cost) {
     S.cooldowns[`visit_${p.id}`] = S.turn; // don't burn the month's visit on a failed trip
-    return { ok: false, msg: `Visiting ${p.firstName} in ${p.city} costs ${formatMoney(trip.cost, S.country)} for the trip. You hold ${formatMoney(S.money.cash, S.country)}.` };
+    return { ok: false, msg: `Visiting ${p.firstName} in ${p.city} costs ${formatMoney(trip.cost, S.country)} for the trip. ${cashHoldWords(S.money.cash, S.country, true)}.` };
   }
   /* A visit that ends a silence is the same act as answering the drift notice,
      in person: same deed, same numbers, visit words. Read the silence before
