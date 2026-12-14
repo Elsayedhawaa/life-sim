@@ -1412,6 +1412,11 @@ export function renderReadableFloorplanHtml(shape = 'apartment', furnishedRooms 
     ${idx===0&&outdoorFeatures.areas?`<p style="font-size:.78rem;line-height:1.6"><strong>${outdoorFeatures.areas.indoorM2} m² indoor floor area</strong>${outdoorFeatures.areas.plotM2?` · ${outdoorFeatures.areas.plotM2} m² plot (building footprint ${outdoorFeatures.areas.footprintM2} m²)`:``}<br>${outdoorAreaSummary(outdoorFeatures.areas)}</p>`:''}
     <button class="btn btn-sm" data-action="zoom-floorplan">Enlarge plan · pinch or scroll</button>
     <span title="Illustrated furniture is a preview. Furnish rooms below to buy." aria-label="Furniture preview">ⓘ</span>
+    ${/* Fold-home-shop: room buttons repeat every label the plan draws;
+         they fold with count and area on the head. Panel name carries
+         the home and floor so no two plans share a name. */''}
+    <details class="tap-section" data-panel="plan-rooms-${escAttr(propertyId || shape)}-${idx}" style="margin-top:10px">
+      <summary><span>Rooms in this plan (${plan.rooms.length})</span><span class="hud-pill">${Math.round(plan.rooms.reduce((sum, r) => sum + (r.m2 || 0), 0) * 10) / 10} m² in all · tap to open</span></summary>
     <div style="margin-top:10px;display:grid;gap:6px">
       ${plan.rooms.map(rm => `<button type="button" ${attrs(rm)} style="display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-height:48px;padding:10px;border:1px solid #d8d1c5;border-radius:8px;background:#fffdf8;color:#292524;white-space:normal">
         <span style="font-weight:800;color:#a6442f">${escAttr(rm.no)}</span>
@@ -1420,6 +1425,7 @@ export function renderReadableFloorplanHtml(shape = 'apartment', furnishedRooms 
       </button>`).join('')}
     </div>
     <p style="font-size:0.74rem;margin:10px 0 0;color:#625b50">${Math.round(plan.rooms.reduce((sum, r) => sum + (r.m2 || 0), 0) * 10) / 10} m² across listed rooms. Use the furnishing controls below to furnish a room.</p>
+    </details>
   </section>`;
 }
 

@@ -448,6 +448,10 @@ export function renderChargesCardHtml(S) {
        inside the tap — the player who paid the monthly cover can see
        what it will pay back before he opens anything. */
     const waitingClaim = openDamage.reduce((n, d) => n + insuranceClaimFor(S, p, d), 0);
+    if (openDamage.length) {
+      waitingLabels.push(...openDamage.map(d => d.label));
+      waitingTotal += waitingClaim;
+    }
     const note = commercial ? 'Tax only. Home insurance does not cover a shop or office, so you pay nothing for cover here.'
       : ins.lapsed ? 'Cover stopped. The last monthly payment was not paid, so damage now is your bill in full.'
       : ins.cover === 'none' ? 'No cover. Damage here is your bill in full.'
@@ -491,8 +495,15 @@ export function renderChargesCardHtml(S) {
         <h3>Tax and insurance on homes you own</h3>
         <span class="muted">Monthly · tax is an estimate</span>
       </div>
-      <div data-insurance-total style="position:sticky;top:0;z-index:2;background:var(--card,#fff);padding:6px 0;border-bottom:1px solid var(--line-soft)"><strong>Total ${esc(formatMoney(taxTotal + premiumTotal, S.country))}/mo</strong> <span class="muted">· Tax ${esc(formatMoney(taxTotal, S.country))}/mo · Insurance ${esc(formatMoney(premiumTotal, S.country))}/mo · ${homes.length} ${homes.length === 1 ? 'home' : 'homes'}${noCover ? ` · ${noCover} with no cover` : ''}${waitingLabels.length ? ` · <strong>Damage waiting: ${esc(waitingLabels.join(', '))}${waitingTotal > 0 ? ` — insurance pays ${esc(formatMoney(waitingTotal, S.country))} back on a proper fix` : ' — no insurance pays for it'}</strong>` : ''} · Tap a home to change cover. Stops when you sell.</span></div>
+      <div data-insurance-total style="position:sticky;top:0;z-index:2;background:var(--card,#fff);padding:6px 0;border-bottom:1px solid var(--line-soft)"><strong>Total ${esc(formatMoney(taxTotal + premiumTotal, S.country))}/mo</strong> <span class="muted">· Tax ${esc(formatMoney(taxTotal, S.country))}/mo · Insurance ${esc(formatMoney(premiumTotal, S.country))}/mo · ${homes.length} ${homes.length === 1 ? 'home' : 'homes'}${noCover ? ` · ${noCover} with no cover` : ''} · Tap a home to change cover. Stops when you sell.</span></div>
+      ${/* Fold-home-shop: one tax row per home printed straight under
+           the sticky total; rows fold, and damage waiting or stopped
+           cover opens the fold so fix buttons stay in sight. The
+           waiting claim stays on the fold's own head line, in plain
+           words, before any tap (batch21). */''}
+      <details class="tap-section" data-panel="home-tax-list"${homes.some(p => (p.landlord?.damage || []).some(d => d.status === 'open') || p.insurance?.lapsed) ? ' open' : ''}><summary><span>Each home, tax and cover${waitingLabels.length ? ` · <strong>Damage waiting: ${esc(waitingLabels.join(', '))}${waitingTotal > 0 ? ` — insurance pays ${esc(formatMoney(waitingTotal, S.country))} back on a proper fix` : ' — no insurance pays for it'}</strong>` : ''}</span><span class="hud-pill">${homes.length} ${homes.length === 1 ? 'home' : 'homes'} · tap to open</span></summary>
       ${groupsHtml}
+      </details>
     </div>`;
 }
 

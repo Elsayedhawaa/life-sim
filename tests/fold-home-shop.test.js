@@ -1,0 +1,102 @@
+/* Fold-home-shop: my home folds and the shop catalog filter bar.
+   Plain Egypt life (egy, born 1986, rich, seed 3, played to 2026):
+   my home was about 1,255 visible words / 62 buttons on main c56acb8d.
+   Plan room buttons fold with their count on the head; the tax list
+   folds under the sticky total and opens on its own only when damage
+   is waiting or cover has stopped, so fix buttons stay in sight;
+   finish, improvements, outside, room use, wing, staff and rentals
+   fold with facts on their heads. Total and the no-cover count stay
+   on the open page. Shop keeps its catalog filter bar with
+   data-filter="shopQuery". Every panel name on both pages is unique. */
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { fastForwardTurns, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+import { renderRealEstateTabHtml, renderLifestyleTabHtml } from '../src/ui/views.js';
+
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
+const strip = h => String(h).replace(/<select[\s\S]*?<\/select>/g, ' ')
+  .replace(/<script[\s\S]*?<\/script>/g, ' ')
+  .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+function visibleHtml(h) {
+  const tokens = h.split(/(<details\b[^>]*>|<\/details>|<summary\b[^>]*>|<\/summary>)/g);
+  let out = ''; const stack = [];
+  const hidden = () => stack.some(d => !d.open && !d.inSummary);
+  for (const t of tokens) {
+    if (/^<details/.test(t)) { const open = /\sopen[\s>]/.test(t); if (!hidden()) out += t; stack.push({ open, inSummary: false }); }
+    else if (t === '</details>') { stack.pop(); if (!hidden()) out += t; }
+    else if (/^<summary/.test(t)) { if (stack.length) stack[stack.length - 1].inSummary = true; if (!hidden()) out += t; }
+    else if (t === '</summary>') { if (!hidden()) out += t; if (stack.length) stack[stack.length - 1].inSummary = false; }
+    else if (!hidden()) out += t;
+  }
+  return out;
+}
+const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean).length;
+const visibleButtons = h => (visibleHtml(h).match(/<button/g) || []).length;
+function uniquePanels(html, page) {
+  const names = [...html.matchAll(/data-panel="([^"]+)"/g)].map(m => m[1]);
+  const dupes = names.filter((n, i) => names.indexOf(n) !== i);
+  ok(dupes.length === 0, `${page}: ${names.length} panels, every name unique${dupes.length ? ' (dupes: ' + dupes.join(', ') + ')' : ''}`);
+  return names;
+}
+function play(country, birth, tier, seed, stopYear) {
+  const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm' });
+  ensureExtendedState(S); S.pacing = 'yearly';
+  for (let i = 0; i < 90 && !S.gameOver && S.year < stopYear; i++) {
+    if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
+    fastForwardTurns(S, 12);
+  }
+  S.activeScene = null; S.sceneQueue = [];
+  return S;
+}
+
+/* My home: plan rooms and tax rows fold; damage opens tax. */
+{
+  const S = play('egy', 1986, 'rich', 3, 2026);
+  const html = renderRealEstateTabHtml(S, { reSub: 'myhome' });
+  const vis = strip(visibleHtml(html)), txt = strip(html);
+  ok(/data-panel="plan-rooms-[^"]+"/.test(html) && /Rooms in this plan \(\d+\)/.test(vis),
+    'plan room buttons fold with count on the head');
+  ok(!vis.includes('across listed rooms') && txt.includes('across listed rooms')
+    && html.includes('data-action="room-info"'),
+    'room buttons inside the fold, still wired');
+  ok(/data-panel="home-tax-list" open/.test(html) && vis.includes('Damage waiting')
+    && vis.includes('Fix properly'),
+    'damage waiting opens the tax fold, fix buttons in sight');
+  ok(vis.includes('Total') && /\d+ with no cover/.test(vis),
+    'sticky tax total and no-cover count stay on the open page');
+  for (const head of ['1. How finished the inside is', '3. Improvements to the house',
+    '4. Outside walls and stone', '5. Change what a room is for',
+    '6. Build an extra wing', 'Staff for this home', 'Rental leases']) {
+    ok(vis.includes(head), `fold head on the open page: ${head}`);
+  }
+  ok(visibleWords(html) < 990 && visibleButtons(html) < 28,
+    `my home opens shorter: ${visibleWords(html)} visible words, ${visibleButtons(html)} buttons (was about 1,255 and 62)`);
+  uniquePanels(html, 'my home');
+  ok(!/\b1 (destinations|homes|rooms|items)\b/.test(vis), 'no singular-count slips on my home');
+  /* No damage, no stopped cover: the tax rows fold shut. */
+  for (const p of S.housing.properties) {
+    if (p.landlord) p.landlord.damage = [];
+    if (p.insurance) p.insurance.lapsed = false;
+    for (const u of p.units || []) {
+      if (u.landlord) u.landlord.damage = [];
+      if (u.insurance) u.insurance.lapsed = false;
+    }
+  }
+  const calm = renderRealEstateTabHtml(S, { reSub: 'myhome' });
+  ok(/data-panel="home-tax-list">/.test(calm)
+    && !strip(visibleHtml(calm)).includes('Basic cover')
+    && strip(calm).includes('Basic cover'),
+    'with nothing waiting, cover choices fold under the total');
+  ok(strip(visibleHtml(calm)).includes('Total'), 'calm page still shows the tax total');
+}
+
+/* Shop: catalog filter bar with its search input. */
+{
+  const S = play('egy', 1986, 'rich', 3, 2026);
+  const html = renderLifestyleTabHtml(S, { lifeSub: 'shop' });
+  ok(html.includes('catalog-filter-bar tap-bar') && html.includes('data-filter="shopQuery"'),
+    'shop list keeps its catalog filter bar and search');
+  uniquePanels(html, 'shop');
+}
+console.log('fold-home-shop ok');
