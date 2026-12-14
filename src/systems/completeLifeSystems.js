@@ -10,7 +10,6 @@ import{careerHours}from'./careerSchedule.js';
 import{recordCivilLoss,fileCivilClaim,tickCivilClaims}from './civilClaims.js';
 import{personMind}from './personMind.js';
 import {chargeFamilyEducation as chargeLivingParents,familyCoversUniversity as familyCoversTuition} from './educationFunding.js';
-import {hasCurrentLanguage} from '../data/languageQualifications.js';
 import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/propertyAreas.js';
 /* ============================================================================
    World Life Complete Edition — Deep Systems & Causal Chain Wiring
@@ -32,7 +31,8 @@ import { narrativeLoanQuote } from './narrativeLoans.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene } from '../core/schema.js';
 import { sendToPrison } from './jail.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
-import { getCountry, countryNameInSentence, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord } from '../data/countries.js';
+import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceCountsHere, recordLicenceEarned, uaeTier1Exempt, languageExamById, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, associationQuote, recognitionState, recognitionPapersFeeLocal, tickRecognitionMonthly, launchLicenceQuote } from './professionalLicences.js';
+import { getCountry, countryNameInSentence, formatMoney, instalmentsWord, savingsCircleTierName, savingsCircleWord, aboutMoney } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
 import { setPropertyValueLocal, addPropertyGrowthNative, propertyValueLocal, scalePropertyValue } from './propertyValue.js';
@@ -77,8 +77,6 @@ import {
   REMITTANCE_CHANNELS
 } from '../data/megaFinanceAndMarkets.js';
 import {
-  PROFESSIONAL_LICENSES,
-  LANGUAGE_EXAMS,
   ALL_SURGERIES,
   V1_FERTILITY_TREATMENTS,
   ALL_VACATIONS,
@@ -1091,9 +1089,24 @@ export function staffHome(S,homeId){
 }
 function staffPersonName(S,role,home){
  const pool=NAME_POOLS[home?.country||S.country]||NAME_POOLS.usa;
- const seed=[...`${S.seed||''}|${home?.id||'home'}|${role}|${S.year}`].reduce((a,c)=>a*31+c.charCodeAt(0),7);
  const firsts=[...(pool.female||[]),...(pool.male||[])];
- return `${firsts[Math.abs(seed)%firsts.length]} ${pool.family[Math.abs(seed>>3)%pool.family.length]}`;
+ const candidate=(r,salt=0)=>{
+  const seed=[...`${S.seed||''}|${home?.id||'home'}|${r}|${S.year}|${salt}`].reduce((a,c)=>Math.imul(a,31)+c.charCodeAt(0)|0,7);
+  return `${firsts[Math.abs(seed)%firsts.length]} ${pool.family[Math.abs(seed>>3)%pool.family.length]}`;
+ };
+ /* New hires only: existing staff keep stored names; a fresh quote
+    must not collide with anyone employed at this home or with the
+    person another role at this home would be offered. */
+ const taken=new Set((S.housing?.staff||[])
+  .filter(x=>(x.homeId||null)===(home?.id||null)&&staffRoleKey(x.roleKey)!==role)
+  .map(x=>x.personName).filter(Boolean));
+ /* Assign in fixed role order so every role's offered person is
+    distinct, whichever order they are hired in. */
+ for(const r of Object.keys(HOUSEHOLD_STAFF_ROLES)){
+  for(let salt=0;;salt++){const name=candidate(r,salt);if(taken.has(name))continue;
+   if(r===role)return name;taken.add(name);break;}
+ }
+ for(let salt=0;;salt++){const name=candidate(role,salt);if(!taken.has(name))return name;}
 }
 export function householdStaffQuote(S,roleKey,homeId){
  roleKey=staffRoleKey(roleKey);const spec=HOUSEHOLD_STAFF_ROLES[roleKey];
@@ -2076,60 +2089,108 @@ export function sitExamOrLicensingBoard(S, kind, examId) {
   const examKey=`${kind}_${examId}`;
   if(S.credentials.examAttempts?.[examKey]===examPeriod)return {ok:false,msg:'Already sat this exam this month.'};
   if (kind === 'language') {
-    const ex = LANGUAGE_EXAMS.find(l => l.id === examId);
+    const ex = languageExamById(examId);
     if (!ex) return { ok: false, msg: 'Exam not found.' };
-    const fee = Math.round(convertCurrency(ex.feeUsd, 'usa', S.country, S.year));
+    /* Batch19: name, language level and fee are the save's era, from
+       professionalLicences.js. Screen locks the same way. */
+    const lock = languageExamLock(S, ex);
+    if (lock) return { ok: false, msg: lock };
+    const label = languageExamLabel(ex, S.year);
+    const lang = languageExamLang(ex, S.year);
+    const fee = languageExamFeeLocal(ex, S);
     if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} exam fee.` };
     S.credentials.examAttempts={...S.credentials.examAttempts,[examKey]:examPeriod};
-    walletMove(S, -fee, `Sat ${ex.label}`, 'career');
+    walletMove(S, -fee, `Sat ${label}`, 'career');
 
     const passed = S.player.vitals.smarts >= ex.minSmartsForBand7 || chance(S, 0.72);
     if (!passed) {
-      recordJournal(S, `Fell half a band short on ${ex.label}, study harder and retake.`, 'career');
-      return { ok: false, msg: `Missed target score on ${ex.label}.` };
+      recordJournal(S, `Fell half a band short on ${label}, study harder and retake.`, 'career');
+      return { ok: false, msg: `Missed target score on ${label}.` };
     }
     S.credentials.languageCerts = S.credentials.languageCerts.filter(c => c.id !== ex.id);
-    S.credentials.languageCerts.push({ id: ex.id, label: ex.label, lang: ex.lang, expiresYear: S.year + ex.validityYears });
-    if (!S.education.languages.includes(ex.lang)) S.education.languages.push(ex.lang);
-    recordJournal(S, `Passed ${ex.label} with top marks (${ex.lang} certified)!`, 'milestone');
-    return { ok: true, msg: `Certified in ${ex.lang}!` };
+    S.credentials.languageCerts.push({ id: ex.id, label, lang, expiresYear: S.year + ex.validityYears });
+    if (!S.education.languages.includes(lang)) S.education.languages.push(lang);
+    recordJournal(S, `Passed ${label}. Your ${lang} is now on record.`, 'milestone');
+    return { ok: true, msg: `You passed. Your ${lang} is now on record.` };
   }
 
-  /* Professional Board License (PLAB, USMLE, Approbation, SCFHS, DHA, SCE, CFA, Bar) */
-  const lic = PROFESSIONAL_LICENSES.find(l => l.id === examId);
-  if (!lic) return { ok: false, msg: 'Board not found.' };
-  if (S.credentials.licenses.includes(lic.id)) return { ok: false, msg: 'Already licensed!' };
-  if (lic.reqDegree && !holdsDegree(S, lic.reqDegree)) { /* v223: the same qualification match the Education tab uses to offer the button */
-    return { ok: false, msg: `Requires a completed ${degreeLabel(lic.reqDegree)} degree.` };
-  }
-  if (lic.reqLang && !hasCurrentLanguage(S,new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')))) {
-    return { ok: false, msg: `Requires ${lic.reqLang} language certification first!` };
-  }
+  /* Professional licence: era, country and requirements from
+     professionalLicences.js, the same lock the Education tab shows. */
+  const lic = licenceById(examId);
+  if (!lic) return { ok: false, msg: 'Licence not found.' };
+  const label = licenceLabel(lic, S);
+  if (S.credentials.licenses.includes(lic.id)) return { ok: false, msg: `You already hold ${label}.` };
+  const lock = licenceLock(S, lic);
+  if (lock) return { ok: false, msg: lock };
 
-  /* Real UAE DHA Tier-1 Exemption if doctor already passed UK GMC/PLAB or US USMLE! */
-  const tier1Exempt = lic.id === 'lic_uae_dha' && (S.credentials.licenses.includes('lic_uk_plab') || S.credentials.licenses.includes('lic_us_usmle'));
-  const fee = Math.round(convertCurrency(lic.feeUsd, 'usa', S.country, S.year));
-  if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for board & DataFlow fees.` };
+  /* Batch20: a foreign degree is recognised in steps, not in one
+     click. Papers check first (fee, months), then the exam below,
+     then supervised practice in that country. The licence itself is
+     granted only at the end (tickRecognitionMonthly), so the player
+     cannot practise on the foreign degree alone in between. */
+  const recog = recognitionState(S, lic);
+  if (recog.needed && recog.stage === 'none') {
+    const papersFee = recognitionPapersFeeLocal(S, lic);
+    if (S.money.cash < papersFee) return { ok: false, msg: `Need ${formatMoney(papersFee, S.country)} for the papers check for ${label}.` };
+    walletMove(S, -papersFee, `Papers check for ${label}`, 'career');
+    if (!S.credentials.recognition) S.credentials.recognition = {};
+    S.credentials.recognition[lic.id] = {
+      licenceId: lic.id, country: recog.route.country, degree: recog.route.degree,
+      degreeCountry: recog.route.degreeCountry, stage: 'papers',
+      startedYear: S.year, startedMonth: S.month,
+      papersReadyAt: S.year * 12 + S.month + recog.route.papersMonths,
+      supervisedMonthsDone: 0, supervisedMonthsNeeded: recog.route.supervisedMonths,
+      papersFeeLocal: papersFee,
+    };
+    recordJournal(S, `Sent your papers for ${label}. The check takes ${recog.route.papersMonths} months. The exam comes after that.`, 'career');
+    return { ok: true, stage: 'papers', feePaid: papersFee,
+      msg: `Papers sent for ${label}. Check takes ${recog.route.papersMonths} months, then the exam${recog.route.supervisedMonths ? `, then ${recog.route.supervisedMonths} months supervised practice` : ''}.` };
+  }
+  if (recog.needed && recog.lock) return { ok: false, msg: recog.lock };
+
+  /* UAE: a UK or US licence replaces the local exam only from 2014. */
+  const tier1Exempt = lic.id === 'lic_uae_dha' && uaeTier1Exempt(S);
+  const fee = licenceFeeLocal(lic, S);
+  if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for the ${label} fee.` };
 
   S.credentials.examAttempts={...S.credentials.examAttempts,[examKey]:examPeriod};
-  walletMove(S, -fee, `${lic.label} registration & exam`, 'career');
+  walletMove(S, -fee, `${label} fee`, 'career');
   const passProb = tier1Exempt ? 1.0 : Math.min(0.95, lic.passBase + (S.player.vitals.smarts - lic.minSmarts) * 0.01);
   if (!chance(S, passProb)) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 8);
-    recordJournal(S, `Did not clear ${lic.label} on this sitting (${formatMoney(fee, S.country)} spent).`, 'career');
-    return { ok: false, msg: `Did not pass ${lic.label} this sitting.` };
+    recordJournal(S, `Did not pass ${label} this time (${formatMoney(fee, S.country)} spent).`, 'career');
+    return { ok: false, msg: `Did not pass ${label} this time.` };
   }
 
+  /* Exam passed is not licensed yet when supervised practice is
+     still owed: the record moves to that stage and the licence is
+     granted by the monthly tick when the months are done here. */
+  if (recog.needed && recog.route.supervisedMonths > 0) {
+    const rec = S.credentials.recognition[lic.id];
+    rec.stage = 'supervised';
+    rec.examPassedYear = S.year; rec.examPassedMonth = S.month;
+    rec.supervisedMonthsDone = 0;
+    recordJournal(S, `Passed the ${label} exam. Now ${recog.route.supervisedMonths} months supervised practice in ${countryNameInSentence(recog.route.country)} before you can practise alone.`, 'milestone');
+    return { ok: true, stage: 'supervised', feePaid: fee,
+      msg: `Exam passed. ${recog.route.supervisedMonths} months supervised practice in ${countryNameInSentence(recog.route.country)} still to do. Not licensed yet.` };
+  }
+  if (recog.needed && S.credentials.recognition?.[lic.id]) {
+    S.credentials.recognition[lic.id].stage = 'done';
+  }
   S.credentials.licenses.push(lic.id);
-  if (S.career.job && lic.reqDegree && sameQualification(S.career.job.track, lic.reqDegree)) { /* v223: the same match the gate above uses, not a second strict compare */
+  recordLicenceEarned(S, lic);
+  /* The pay rise lands only where the licence counts: its own country
+     (or anywhere for the CFA charter), on a matching job. */
+  if (S.career.job && lic.reqDegree && sameQualification(S.career.job.track, lic.reqDegree)
+      && licenceCountsHere(S, lic)) {
     S.career.job.monthlyGross = Math.round(S.career.job.monthlyGross * 1.18);
   }
   recordJournal(
     S,
-    `Passed ${lic.label}${tier1Exempt ? ' via Tier-1 UK/US Board Exemption' : ''}! International specialist practice unlocked.`,
+    `Passed ${label}${tier1Exempt ? ' on your UK or US licence, no local exam needed' : ''}.`,
     'milestone'
   );
-  return { ok: true, msg: `Earned ${lic.label}!` };
+  return { ok: true, stage: 'licensed', feePaid: fee, msg: `Earned ${label}!` };
 }
 
 /* Germany Chancenkarte (Opportunity Card — Official 6-Point System from 2024+!) */
@@ -2369,7 +2430,7 @@ export function planTrip(S, destId) {
     const annualDays = job.leave?.year===S.year?job.leave.annualDays:vacationEntitlementDays(S.country, yearsService);
     const used = (job.leave && job.leave.year === S.year) ? (job.leave.usedDays || 0) : 0;
     const left = Math.max(0, annualDays - used);
-    papers.push(`${days} days of leave. You have ${left} paid days left this year${left < days ? `, so ${days - left} day(s) would be unpaid (${formatMoney(tripLeaveImpact(S,dest).lostPay,S.country)} lost pay)` : ''}.`);
+    papers.push(`${days} days of leave. You have ${left} paid days left this year${left < days ? `, so ${days - left} day${days - left === 1 ? '' : 's'} would be unpaid (${formatMoney(tripLeaveImpact(S,dest).lostPay,S.country)} lost pay)` : ''}.`);
   } else {
     papers.push(`${days} days, no job leave to use, you travel on your own time.`);
   }
@@ -2490,7 +2551,7 @@ export function takeVacationOrPilgrimage(S, destId) {
     if(lostPay>0)walletMove(S,-lostPay,`Unpaid vacation days (${newUnpaid})`,'career');
     const left = Math.max(0, job.leave.annualDays - job.leave.usedDays);
     leaveNote = job.leave.usedDays > job.leave.annualDays
-      ? ` This used ${tripDays} days of leave, ${newUnpaid} unpaid day(s), reducing pay by ${formatMoney(lostPay,S.country)}.`
+      ? ` This used ${tripDays} days of leave, ${newUnpaid} unpaid day${newUnpaid === 1 ? '' : 's'}, reducing pay by ${formatMoney(lostPay,S.country)}.`
       : ` This used ${tripDays} days of your paid leave (${left} left this year).`;
   }
   const staffNote = staffTravelApplied ? ' Staff travel covered 90% of the flight.' : '';
@@ -3214,31 +3275,18 @@ export function joinGamiyaCircle(S, tier = 'standard', slotType = 'early') {
   return { ok: true, msg: `Joined ${circleName} (Payout Month ${slotMonth}: ${formatMoney(potTotal, S.country)})!` };
 }
 
-/* Professional Syndicate Registration (Niqaba / Chartered Order) */
+/* Professional association: the Egyptian syndicate for the degree,
+   in Egypt, from the year it exists. One quote owner with the screen.
+   Membership is not a licence to work. */
 export function registerProfessionalSyndicate(S) {
   ensureExtendedState(S);
-  if (S.syndicate.registered) return { ok: false, msg: `Already registered in ${S.syndicate.name}.` };
-  if (S.education.degrees.length === 0) return { ok: false, msg: 'Requires an accredited university degree.' };
-
-  const deg = S.education.degrees[0];
-  const titles = {
-    medicine: 'Medical Syndicate (Doctors Order)',
-    dentistry: 'Dental Syndicate',
-    pharmacy: 'Pharmacists Syndicate',
-    engineering: 'Engineers Syndicate',
-    architecture: 'Society of Architects & Engineers',
-    law: 'Bar & Advocates Syndicate',
-    business: 'Commerce & Chartered Accountants Syndicate'
-  };
-  const synName = `${getCountry(S.country).adjective} ${deg==='medicine'?'Medical':deg==='engineering'?'Engineering':'Professional'} Association (membership)`;
-  const fee = Math.round(eraUsdCost(185, S.country, S.year));
-  if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for professional-association membership.` };
-
-  walletMove(S, -fee, `Syndicate registration: ${synName}`, 'career');
-  S.syndicate = { registered: true, name: synName, joinedYear: S.year };
+  const quote = associationQuote(S);
+  if (!quote.ok) return { ok: false, msg: quote.lock };
+  walletMove(S, -quote.fee, `Syndicate registration: ${quote.name}`, 'career');
+  S.syndicate = { registered: true, name: quote.name, joinedYear: S.year };
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
-  recordJournal(S, `Joined ${synName}. This membership grants a healthcare discount and retirement supplement; it is not a professional licence.`, 'milestone');
-  return { ok: true, msg: `Registered in ${synName}!` };
+  recordJournal(S, `Joined ${quote.name}. Membership helps with health cover and pays a retirement supplement. It is not a licence to work.`, 'milestone');
+  return { ok: true, msg: `Registered in ${quote.name}!` };
 }
 
 /* Postgraduate Degrees: 2-Yr MSc/MBA & 3-Yr Clinical Fellowship / PhD */
@@ -4065,6 +4113,24 @@ export function buyOutfit(S, styleId) {
    6. MONTHLY & ANNUAL MEGA-SYSTEMS TICK (Called from gameLoop.js!)
    ========================================================================== */
 export function tickMegaSystemsMonthly(S) {
+  /* Batch20: supervised practice months count here; finishing grants
+     the licence and is journalled once, at the deed. */
+  for (const done of tickRecognitionMonthly(S)) {
+    recordJournal(S, `Supervised practice done. You now hold ${done.label} and can practise in ${countryNameInSentence(S.country)}.`, 'milestone');
+  }
+  /* Batch20: a clinic or law firm premises licence runs three
+     years. Renewal is charged when it runs out, on the business
+     record, so an open practice is never trading unlicensed. */
+  for (const biz of S.career?.businesses || []) {
+    const pl = biz && !biz.dead && biz.premisesLicence;
+    if (!pl || pl.validUntilYear >= S.year) continue;
+    const quote = launchLicenceQuote(S, biz.typeId, biz.country || S.country);
+    const fee = quote?.premisesFeeLocal || pl.feeLocal || 0;
+    if (fee > 0) walletMove(S, -fee, `${pl.label} renewal for ${biz.name}`, 'business');
+    pl.feeLocal = fee; pl.issuedYear = S.year; pl.issuedMonth = S.month;
+    pl.validUntilYear = S.year + 3;
+    recordJournal(S, `${pl.label} for ${biz.name} renewed for ${formatMoney(fee, S.country)}, current until ${pl.validUntilYear}.`, 'business');
+  }
   tickCivilClaims(S);
   tickHardLife(S);
   tickWorkplaceHard(S);

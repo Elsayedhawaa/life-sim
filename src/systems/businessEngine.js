@@ -56,6 +56,7 @@ import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedica
 import { openingRampShare } from './companyDemandChain.js';
 import { fireAllStaff, teamMoraleFactor, applyStaffBonus, seedStartingStaff, isOwnerOperated, ensureStaffArray,staffRolesForType, roleWageLocal, splitWagesFromCostLump, otherCostsFloor, repriceStaffWagesOnce, hireBusinessEmployee } from './businessStaff.js';
 import { businessOverheads } from './businessOverheads.js';
+import { launchLicenceQuote } from './professionalLicences.js';
 /* v2.14 §1 owns businessCapacity.js. It is imported here so launch
    gating can state the real constraint (your free hours vs a manager's
    salary), workload can skip managed businesses, the monthly tick can
@@ -659,6 +660,17 @@ function evaluateBusinessLaunchUncached(S, bp, mode = null) {
   if ((S.money?.cash || 0) < capitalLocal) {
     locks.push(`Needs ${formatMoney(capitalLocal, S.country)} startup capital (you have ${formatMoney(S.money?.cash || 0, S.country)} in cash).`);
   }
+  /* Batch20: a clinic or law firm needs the owner licensed to
+     practise here and a premises licence for the place itself.
+     The refusal names the missing licence and the next step; the
+     premises fee is part of the bill the card quotes (the press
+     charges it in createBusiness, so the dry run shows it). */
+  const launchLicence = launchLicenceQuote(S, bp.id, launchCountry);
+  if (launchLicence?.lock) locks.push(launchLicence.lock);
+  if (launchLicence?.premisesFeeLocal > 0 && (S.money?.cash || 0) >= capitalLocal
+      && (S.money?.cash || 0) < capitalLocal + launchLicence.premisesFeeLocal) {
+    locks.push(`Needs ${formatMoney(launchLicence.premisesFeeLocal, S.country)} more for the ${launchLicence.premisesLabel.toLowerCase()} on top of the startup capital.`);
+  }
   /* No number cap any more (v2.14 §1): the limit is management
      capacity — your free hours, or a manager's salary. The launch is
      never refused for hours alone here (a launch the player insists
@@ -740,6 +752,8 @@ function evaluateBusinessLaunchUncached(S, bp, mode = null) {
     ok: locks.length === 0,
     locks,
     capitalLocal, revLocal, costLocal,
+    premisesLicenceFeeLocal: launchLicence?.premisesFeeLocal || 0,
+    premisesLicenceLabel: launchLicence?.premisesLabel || '',
     ventureScale: pricing.scale, /* v2.18 W4 — the per-country wage-level scale applied above (1 in Egypt) */
     wageEstimateLocal, rentEstimateLocal, trueMonthlyCostLocal,
     monthlyCostManagerRunHome,
@@ -2244,11 +2258,17 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v780 - the onboarding bill is the wage the hires will actually be paid, sourced shop wage included */
   const launchStaffLike = { typeId: bp.id, country: launchCountryFor(S, bp, opts), figuresCurrency: launchCountryFor(S, bp, opts), shopPayrollV780: !!launchPlan.shop };
   const staffUpfront = hireRoles.reduce((n, r) => n + Math.round(Number(roleWageLocal(S, r, launchCountryFor(S, bp, opts), launchStaffLike)) || 0), 0);
-  const openBill = ev.capitalLocal + stockCost + rentUpfront + staffUpfront;
-  if (!preview && !opts.__dryRun && openBill > (Number(S.money?.cash) || 0) && (stockCost > 0 || rentUpfront > 0)) {
-    return { ok: false, msg: `Opening this needs ${formatMoney(ev.capitalLocal, S.country)} of startup capital${stockCost ? `, ${formatMoney(stockCost, S.country)} of first stock` : ''}${rentUpfront ? `, ${formatMoney(rentUpfront, S.country)} of first month's rent` : ''}${staffUpfront ? ` and ${formatMoney(staffUpfront, S.country)} to hire the staff it takes` : ''}, ${formatMoney(openBill, S.country)} together, and you have ${formatMoney(S.money?.cash || 0, S.country)} in cash.` };
+  const premisesLicenceFee = Math.max(0, Math.round(Number(ev.premisesLicenceFeeLocal) || 0));
+  const openBill = ev.capitalLocal + stockCost + rentUpfront + staffUpfront + premisesLicenceFee;
+  if (!preview && !opts.__dryRun && openBill > (Number(S.money?.cash) || 0) && (stockCost > 0 || rentUpfront > 0 || premisesLicenceFee > 0)) {
+    return { ok: false, msg: `Opening this needs ${formatMoney(ev.capitalLocal, S.country)} of startup capital${premisesLicenceFee ? `, ${formatMoney(premisesLicenceFee, S.country)} for the ${String(ev.premisesLicenceLabel || 'premises licence').toLowerCase()}` : ''}${stockCost ? `, ${formatMoney(stockCost, S.country)} of first stock` : ''}${rentUpfront ? `, ${formatMoney(rentUpfront, S.country)} of first month's rent` : ''}${staffUpfront ? ` and ${formatMoney(staffUpfront, S.country)} to hire the staff it takes` : ''}, ${formatMoney(openBill, S.country)} together, and you have ${formatMoney(S.money?.cash || 0, S.country)} in cash.` };
   }
-  walletMove(S, -ev.capitalLocal, `Startup capital for ${name}`, 'business');
+  /* One charge, named in full: a second wallet move here would
+     shift the save's dice and reprice every hire after it. */
+  walletMove(S, -(ev.capitalLocal + premisesLicenceFee),
+    premisesLicenceFee > 0
+      ? `Startup capital for ${name}, including ${formatMoney(premisesLicenceFee, S.country)} ${String(ev.premisesLicenceLabel).toLowerCase()}`
+      : `Startup capital for ${name}`, 'business');
   const biz = normalizeBusiness(S, {
     id: nextId(S, 'biz'),
     typeId: bp.id,
@@ -2316,7 +2336,13 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
        giving a law firm the customers rule cut its brand-driven takings (egy law year-1 pre-tax 19.5% against the 22-36% band). */
     brandCustomersV664: FOOTFALL_TRADES.has(String(bp.id)),
     /* v657 - a shop LAUNCHED NOW sells less when its recipes are diluted (companyDemandChain.js recipeFactor); shops already open keep selling at full takings */
-    recipeDemandV657: true
+    recipeDemandV657: true,
+    /* Batch20: the premises licence on the business record, three
+       years from opening, the fee the press charged. */
+    premisesLicence: premisesLicenceFee > 0 ? {
+      label: ev.premisesLicenceLabel, country: S.country, feeLocal: premisesLicenceFee,
+      issuedYear: S.year, issuedMonth: S.month, validUntilYear: S.year + 3,
+    } : null
   });
   /* v561 - A LAUNCH TRADES FROM A UNIT. If the card named a unit, the block below opens it there and charges the first
      month. If it named none, the trade takes the smallest real unit in its own city at that unit's own rent, and a city

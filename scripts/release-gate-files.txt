@@ -289,3 +289,6 @@ batch16-bedbath-spec.test.js
 batch16-insurance-accidents.test.js
 w492-property-slice.test.js
 flat-twins.test.js
+batch19-licences-era.test.js
+batch20-licensing.test.js
+batch21-menus-insurance.test.js

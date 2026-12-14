@@ -1571,8 +1571,8 @@ export function buildDiagnosisScene(S,snapshot){
  moneyEvent(st,-q.costs[care],{line:m=>'Completed '+care+' care for '+c.label+': '+m+'.',label:'Treatment: '+c.label+' at '+q.hospitals[care],category:'medical',journalCategory:'health'});c.lastTreatmentPeriod=st.year*12+st.month;
  if(c.chronic||care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}
  record(st);}}));
- choices.push({label:'Leave care unchanged for now',effect:st=>{if(answered(st))return;record(st);recordJournal(st,'Deferred what the doctor found-scene care. Current condition and treatment records remain.','health');}});
- return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical What the doctor found: '+picked.label,category:'health',title:'Medical What the doctor found: '+picked.label,diagnosisSnapshot:q,text:q.text||('Recorded '+picked.label+(entry.stage?' · stage '+entry.stage:'')+'. Review Health for ongoing treatment; no family or university cover is assumed.'),choices};
+ choices.push({label:'Leave it for now',effect:st=>{if(answered(st))return;record(st);recordJournal(st,'You left the '+picked.label.toLowerCase()+' untreated for now. It stays on your medical record.','health');}});
+ return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical What the doctor found: '+picked.label,category:'health',title:'What the doctor found: '+picked.label,diagnosisSnapshot:q,text:q.text||('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+entry.stage+')':'')+'. Pay for treatment now, or leave it and use the Medical tab later. Your family and your university do not pay for this.'),choices};
 }
 export function restoreDiagnosisScene(S,saved){
  if(saved?.diagnosisSnapshot)return buildDiagnosisScene(S,saved.diagnosisSnapshot);

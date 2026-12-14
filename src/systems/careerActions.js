@@ -20,7 +20,6 @@ import { rand, randInt, chance, clamp } from '../core/rng.js';
 import { recordJournal, recordJournalCapped, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import {
-  convertCurrency,
   eraUsdCost,
   computeMonthlyNetPay,
   computeOvertimePay,
@@ -41,7 +40,7 @@ import {
 import { applyDirectSkilledVisa } from './visaMigrationEngine.js';
 import { rememberDeed, spawnManager } from './soulEngine.js';
 import { sitExamOrLicensingBoard } from './completeLifeSystems.js';
-import { PROFESSIONAL_LICENSES } from '../data/megaCareerEduMedical.js';
+import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceRenewalFeeLocal, licenceRenewalLapsed, licencesForTrackHere, recordLicenceEarned, recognitionState, recognitionPapersFeeLocal } from './professionalLicences.js';
 
 /* ------------------------------------------------------------------ */
 /* Job action state — lazy, so saves made before v2.8 keep working.   */
@@ -340,14 +339,8 @@ export function licenceStatus(S) {
   /* NOTE: getRequiredForeignBoardForJob returns the MISSING board, or null
      when nothing is missing — so a non-null return means "not held". */
   const required = getRequiredForeignBoardForJob(S, job.track, track.reqDegrees || []);
-  const heldCert = (PROFESSIONAL_LICENSES || []).find(l =>
-    (l.country===S.country||l.country==='local') && (track.reqDegrees || []).includes(l.reqDegree) && (S.credentials.licenses || []).includes(l.id));
-  const renewals = licenceRenewals(S);
-  let renewalLapsed = false;
-  if (heldCert) {
-    const rec = renewals[heldCert.id];
-    if (rec && rec.validUntilYear < S.year) renewalLapsed = true;
-  }
+  const renewalLapsed = licencesForTrackHere(S, track.reqDegrees || [])
+    .some(l => (S.credentials.licenses || []).includes(l.id) && licenceRenewalLapsed(S, l));
   const medicalOverdue = st.licence.medicalDueYear != null && st.licence.medicalDueYear < S.year;
   const simOverdue = st.licence.simDueYear != null && st.licence.simDueYear < S.year;
   return {
@@ -373,24 +366,31 @@ export function trainOptions(S) {
     preview: `Costs ${formatMoney(courseFee, S.country)} and a month of evenings. One course per month. +3 performance, +2 manager respect. Counts toward your next rung.`
   });
   const track = (getMergedCareerTracks(S.year)[job.track] || {});
-  const cert = (PROFESSIONAL_LICENSES || []).find(l => (l.country===S.country||l.country==='local') && (track.reqDegrees || []).includes(l.reqDegree));
-  if (cert) {
+  /* Every licence for work in this country on this track, era-named.
+     A held licence with no renewal (Approbation, ECFMG) offers no
+     invented renewal; a held licence with one offers it when due. */
+  for (const cert of licencesForTrackHere(S, track.reqDegrees || [])) {
+    const label = licenceLabel(cert, S);
     const held = (S.credentials.licenses || []).includes(cert.id);
-    const renewals = licenceRenewals(S);
-    const rec = renewals[cert.id];
     if (held) {
-      const renewFee = Math.round(convertCurrency(Math.max(60, cert.feeUsd * 0.2), 'usa', S.country, S.year));
+      if (!cert.renewalYears) continue;
+      const rec = licenceRenewals(S)[cert.id];
+      const renewFee = licenceRenewalFeeLocal(cert, S);
       opts.push({
         kind: 'certification', id: cert.id,
-        label: `Renew ${cert.label}`,
-        preview: `You hold this licence${rec ? ` (current until ${rec.validUntilYear})` : ' (renewal not yet tracked)'}. Renewal costs ${formatMoney(renewFee, S.country)} and keeps it current for 5 years. The same licence the Education tab shows.`
+        label: `Renew ${label}`,
+        preview: `You hold this licence${rec ? ` (current until ${rec.validUntilYear})` : ''}. Renewal costs ${formatMoney(renewFee, S.country)} and keeps it current for ${cert.renewalYears} year${cert.renewalYears === 1 ? '' : 's'}.`
       });
     } else {
-      const fee = Math.round(convertCurrency(cert.feeUsd, 'usa', S.country, S.year));
+      const recog = recognitionState(S, cert);
+      const fee = recog.needed && recog.stage === 'none' ? recognitionPapersFeeLocal(S, cert) : licenceFeeLocal(cert, S);
+      const lock = licenceLock(S, cert) || (recog.stage !== 'none' ? recog.lock : null);
       opts.push({
         kind: 'certification', id: cert.id,
-        label: `Sit ${cert.label}`,
-        preview: `Costs ${formatMoney(fee, S.country)} to sit. Passing it is the same board exam the Education tab shows. And it unlocks the next rung.`
+        label: recog.needed && recog.stage === 'none' ? `Start papers check: ${label}` : `Sit ${label}`,
+        preview: lock || (recog.needed
+          ? `${recog.lock} Papers check costs ${formatMoney(fee, S.country)}.`
+          : `Costs ${formatMoney(fee, S.country)} to sit. This is the same licence the Education tab shows.`)
       });
     }
   }
@@ -419,7 +419,7 @@ export function trainingLock(S,kind,id=null){
  if(kind==='course'&&(st.training||[]).some(t=>t.kind==='course'&&t.year===S.year&&t.month===S.month))return 'One short course per month.';
  if(kind==='medical'&&st.licence.medicalDueYear>S.year)return 'Fitness check current until '+st.licence.medicalDueYear+'.';
  if(kind==='sim'&&st.licence.simDueYear>S.year)return 'Simulator check current until '+st.licence.simDueYear+'.';
- if(kind==='certification'&&id&&S.credentials.licenses.includes(id)&&licenceRenewals(S)[id]?.validUntilYear>S.year)return 'Licence current until '+licenceRenewals(S)[id].validUntilYear+'.';
+ if(kind==='certification'&&id){const cert=licenceById(id);if(!cert)return 'Licence not found.';const track=(getMergedCareerTracks(S.year)[S.career.job.track]||{});if(!licencesForTrackHere(S,track.reqDegrees||[]).some(l=>l.id===id))return licenceLabel(cert,S)+' is not a licence for work in this country. Sit it on the Education tab.';if(S.credentials.licenses.includes(id)){if(!cert.renewalYears)return 'You already hold '+licenceLabel(cert,S)+'. It does not need renewal.';const rec=licenceRenewals(S)[id];if(rec&&rec.validUntilYear>S.year)return 'Licence current until '+rec.validUntilYear+'.';}else{const lock=licenceLock(S,cert);if(lock)return lock;const recog=recognitionState(S,cert);if(recog.needed&&recog.stage!=='none'&&recog.lock)return recog.lock;}}
  return null;
 }
 
@@ -443,23 +443,27 @@ export function trainQualify(S, kind, licId = null) {
   }
 
   if (kind === 'certification' && licId) {
-    const cert = PROFESSIONAL_LICENSES.find(l => l.id === licId);
+    const cert = licenceById(licId);
     if (!cert) return { ok: false, msg: 'Licence not found.' };
+    const label = licenceLabel(cert, S);
     if ((S.credentials.licenses || []).includes(licId)) {
-      /* Renewal of a licence already held — same id, same record. */
-      const fee = Math.round(convertCurrency(Math.max(60, cert.feeUsd * 0.2), 'usa', S.country, S.year));
+      /* Renewal of a licence already held — same id, same record,
+         for the period that licence actually runs. */
+      if (!cert.renewalYears) return { ok: false, msg: `You already hold ${label}. It does not need renewal.` };
+      const fee = licenceRenewalFeeLocal(cert, S);
       if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for the renewal fee.` };
-      walletMove(S, -fee, `${cert.label} renewal`, 'career');
-      licenceRenewals(S)[licId] = { lastRenewedYear: S.year, validUntilYear: S.year + 5 };
-      st.training.push({ kind, label: `Renewed ${cert.label}`, year: S.year, cost: fee });
-      recordJournal(S, `Renewed ${cert.label} (${formatMoney(fee, S.country)}), current until ${S.year + 5}.`, 'career');
-      return { ok: true, msg: `${cert.label} renewed until ${S.year + 5}.` };
+      walletMove(S, -fee, `${label} renewal`, 'career');
+      licenceRenewals(S)[licId] = { lastRenewedYear: S.year, validUntilYear: S.year + cert.renewalYears };
+      st.training.push({ kind, label: `Renewed ${label}`, year: S.year, cost: fee });
+      recordJournal(S, `Renewed ${label} (${formatMoney(fee, S.country)}), current until ${S.year + cert.renewalYears}.`, 'career');
+      return { ok: true, msg: `${label} renewed until ${S.year + cert.renewalYears}.` };
     }
-    /* First sitting — the real board exam, same as the Education tab. */
+    /* First sitting — the real licence, same as the Education tab. */
+    const fee = licenceFeeLocal(cert, S);
     const res = sitExamOrLicensingBoard(S, 'board', licId);
     if (res.ok) {
-      licenceRenewals(S)[licId] = { lastRenewedYear: S.year, validUntilYear: S.year + 5 };
-      st.training.push({ kind, label: `Passed ${cert.label}`, year: S.year, cost: Math.round(convertCurrency(cert.feeUsd, 'usa', S.country, S.year)) });
+      recordLicenceEarned(S, cert);
+      st.training.push({ kind, label: res.stage === 'licensed' ? `Passed ${label}` : `${label}: ${res.stage}`, year: S.year, cost: res.feePaid ?? fee });
     }
     return res;
   }
@@ -781,7 +785,7 @@ function buildPromotionInterviewScene(S, nextRung) {
     baseId: 'promotion_interview',
     title: `Promotion interview, ${nextRung.title}`,
     category: 'career',
-    text: `${bossName} sits you down about the ${nextRung.title} opening. “We have one seat and three names on the list. Yours is on it, but I need to hear why it should be you.” Your performance is ${Math.round(job.performance)}%, you have ${st.steppedUp.length} time(s) on record stepping up for the team, and ${boss ? `${boss.firstName}’s respect for you is ${Math.round(boss.rel.respect)}%` : 'management is watching'}. What do you say?`,
+    text: `${bossName} sits you down about the ${nextRung.title} opening. “We have one seat and three names on the list. Yours is on it, but I need to hear why it should be you.” Your performance is ${Math.round(job.performance)}%, you have ${st.steppedUp.length} time${st.steppedUp.length === 1 ? '' : 's'} on record stepping up for the team, and ${boss ? `${boss.firstName}’s respect for you is ${Math.round(boss.rel.respect)}%` : 'management is watching'}. What do you say?`,
     choices: [
       {
         label: 'Talk through the numbers, what you delivered this year',
@@ -1019,13 +1023,13 @@ export function requestResign(S) {
   const st = ensureJobActionState(S);
   if (st.noticeServing) {
     const left = Math.max(0, st.noticeServing.untilTurn - S.turn);
-    return { ok: false, msg: `Your notice is already being served, ${left} month(s) left. Walking out now is still possible, but it costs you the reference.` };
+    return { ok: false, msg: `Your notice is already being served, ${left} month${left === 1 ? '' : 's'} left. Walking out now is still possible, but it costs you the reference.` };
   }
   const { noticeMonths } = noticeAndSeveranceFor(S.country, yearsService(S));
   const months = Math.max(1, Math.ceil(noticeMonths));
   st.noticeServing = { untilTurn: S.turn + months, months };
-  recordJournal(S, `You handed in your notice at ${S.career.job.employer}, ${months} month(s) to work before you leave. Your reference depends on how you leave: work the notice well and it is a good one.`, 'career');
-  return { ok: true, msg: `Notice handed in, ${months} month(s) to serve. You keep working (and being paid) until then.` };
+  recordJournal(S, `You handed in your notice at ${S.career.job.employer}, ${months} month${months === 1 ? '' : 's'} to work before you leave. Your reference depends on how you leave: work the notice well and it is a good one.`, 'career');
+  return { ok: true, msg: `Notice handed in, ${months} month${months === 1 ? '' : 's'} to serve. You keep working (and being paid) until then.` };
 }
 
 export function walkOut(S) {

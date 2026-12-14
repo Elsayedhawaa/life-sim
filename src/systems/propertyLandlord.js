@@ -191,17 +191,37 @@ export function setPropertyInsurance(S, propId, cover) {
    player's money. Tenant-caused damage comes out of the deposit,
    never the policy, so the same bill is never paid twice. Cover
    must have been paid for in the month the damage happened. */
-export function insuranceClaimFor(S, prop, dmg) {
+/* Batch21: one breakdown behind every claim figure the player sees,
+   so the Real Estate card, Finance, the journal, the scene and the
+   ledger can never name different amounts. The excess is the first
+   part of the bill the player always pays; the cover then pays its
+   share (basic 70%, full 90%) of what is left. */
+export function insuranceClaimBreakdown(S, prop, dmg) {
   const ins = normalizePropertyInsurance(S, prop);
   const cover = HOME_COVER[ins.cover];
-  if (!cover.paysShare || !dmg || dmg.tenantCaused) return 0;
+  const costLocal = Math.max(0, Number(dmg?.costLocal) || 0);
+  const none = { claimLocal: 0, excessLocal: 0, sharePct: 0,
+    yourShareLocal: costLocal, cover: ins.cover, coverLabel: cover.label };
+  if (!cover.paysShare || !dmg || dmg.tenantCaused) return none;
   const dmgIdx = (Number(dmg.year) || 0) * 12 + (Number(dmg.month) || 0);
   const sinceIdx = (Number(ins.sinceYear) || 0) * 12 + (Number(ins.sinceMonth) || 0);
-  if (dmgIdx > 0 && sinceIdx > dmgIdx) return 0; /* cover started after the damage */
-  if (ins.lapsed && Number(ins.paidThroughIdx) < dmgIdx) return 0; /* premium not paid for that month */
-  const excess = Math.round((Number(prop.valueInPlayerMoney) || 0) * (ins.cover === 'full' ? 0.0005 : 0.001));
-  return Math.max(0, Math.min(Number(dmg.costLocal) || 0,
-    Math.round(((Number(dmg.costLocal) || 0) - excess) * cover.paysShare)));
+  if (dmgIdx > 0 && sinceIdx > dmgIdx) return none; /* cover started after the damage */
+  if (ins.lapsed && Number(ins.paidThroughIdx) < dmgIdx) return none; /* premium not paid for that month */
+  const excessLocal = Math.round((Number(prop.valueInPlayerMoney) || 0) * (ins.cover === 'full' ? 0.0005 : 0.001));
+  const claimLocal = Math.max(0, Math.min(costLocal,
+    Math.round((costLocal - excessLocal) * cover.paysShare)));
+  return { claimLocal, excessLocal, sharePct: Math.round(cover.paysShare * 100),
+    yourShareLocal: costLocal - claimLocal, cover: ins.cover, coverLabel: cover.label };
+}
+export function insuranceClaimFor(S, prop, dmg) {
+  return insuranceClaimBreakdown(S, prop, dmg).claimLocal;
+}
+/* The claim in plain words, one owner for every screen: what the
+   cover pays, its share, the excess, and the player's share. */
+export function insuranceClaimWords(S, prop, dmg) {
+  const b = insuranceClaimBreakdown(S, prop, dmg);
+  if (!(b.claimLocal > 0)) return '';
+  return `${b.coverLabel} pays ${b.sharePct}% after the first ${formatMoney(b.excessLocal, S.country)} you pay yourself (the excess): insurance pays ${formatMoney(b.claimLocal, S.country)}, you pay ${formatMoney(b.yourShareLocal, S.country)}.`;
 }
 
 /* ------------------------------------------------------------------ *
@@ -306,7 +326,7 @@ export function recordHomeAccident(S, prop, key) {
   const coverNote = spec.tenantCaused
     ? 'Tenant damage: it comes from the deposit, not insurance.'
     : claim > 0
-      ? `Insurance pays ${formatMoney(claim, S.country)} of a proper repair. You pay ${formatMoney(costLocal - claim, S.country)}.`
+      ? insuranceClaimWords(S, prop, dmg)
       : 'No cover pays for this. A proper repair is your bill in full.';
   recordJournal(S, `${spec.label} at ${prop.name}. Proper repair ${formatMoney(costLocal, S.country)}. ${coverNote}`, 'housing');
   const cheap = Math.round(costLocal * 0.4);
@@ -1459,15 +1479,18 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     L.damage.push(dmg);
     prop.conditionPct = Math.max(25, (prop.conditionPct ?? 100) - spec.condHit);
     const claimNow = insuranceClaimFor(S, prop, dmg);
-    const coverNote = claimNow > 0 ? ` Your insurance pays ${formatMoney(claimNow, S.country)} of a proper fix.` : '';
+    const coverNote = claimNow > 0 ? ` ${insuranceClaimWords(S, prop, dmg)}` : '';
     recordJournal(S, `Something broke at ${prop.name}: ${spec.label.toLowerCase()}. A proper fix costs ${formatMoney(costLocal, S.country)}.${coverNote} Fix it now, fix it cheaply and risk it breaking again, or ignore it and risk losing ${t.name}.`, 'housing');
     queueScene(S, decorateLandlordScene(S, {
       key: `damage_${prop.id}_${dmg.id}`,
       category: 'money',
       title: `Something broke, ${prop.name}`,
-      text: `${spec.label} at ${prop.name}. A proper fix costs ${formatMoney(costLocal, S.country)}. A cheap fix costs ${formatMoney(Math.round(costLocal * 0.4), S.country)} but may break again. Ignoring it drops the condition and ${t.name} will not stay in a ${homeNoun(prop)} that is falling apart.`,
+      text: `${spec.label} at ${prop.name}. A proper fix costs ${formatMoney(costLocal, S.country)}.${coverNote} A cheap fix costs ${formatMoney(Math.round(costLocal * 0.4), S.country)} but may break again. Ignoring it drops the condition and ${t.name} will not stay in a ${homeNoun(prop)} that is falling apart.`,
       choices: [
-        { label: `Fix it properly now (${formatMoney(costLocal, S.country)})`, effect: () => fixDamage(S, prop.id, dmg.id, 'full') },
+        { label: claimNow > 0
+            ? `Fix it properly now (${formatMoney(costLocal, S.country)}, insurance pays ${formatMoney(claimNow, S.country)} back)`
+            : `Fix it properly now (${formatMoney(costLocal, S.country)})`,
+          effect: () => fixDamage(S, prop.id, dmg.id, 'full') },
         { label: `Fix it cheaply (${formatMoney(Math.round(costLocal * 0.4), S.country)}, may break again)`, effect: () => fixDamage(S, prop.id, dmg.id, 'cheap') },
         { label: 'Ignore it for now (condition falls, tenant unhappy)', effect: () => fixDamage(S, prop.id, dmg.id, 'ignore') }
       ]
@@ -2479,8 +2502,11 @@ export function fixDamage(S, propId, damageId, mode) {
     if (claim > 0) {
       walletMove(S, claim, `Insurance paid toward repair: ${d.label} at ${prop.name}`, 'housing');
       const ins = normalizePropertyInsurance(S, prop);
-      ins.claims.push({ year: S.year, month: S.month, label: d.label, costLocal: d.costLocal, paidLocal: claim });
-      recordJournal(S, `Your ${HOME_COVER[ins.cover].label.toLowerCase()} on ${prop.name} paid ${formatMoney(claim, S.country)} of the ${formatMoney(d.costLocal, S.country)} repair. Your share was ${formatMoney(d.costLocal - claim, S.country)}.`, 'housing');
+      const b = insuranceClaimBreakdown(S, prop, d);
+      ins.claims.push({ year: S.year, month: S.month, label: d.label, costLocal: d.costLocal,
+        paidLocal: claim, excessLocal: b.excessLocal, yourShareLocal: b.yourShareLocal,
+        sharePct: b.sharePct, cover: b.cover });
+      recordJournal(S, `Insurance claim paid: your ${HOME_COVER[ins.cover].label.toLowerCase()} on ${prop.name} paid ${formatMoney(claim, S.country)} of the ${formatMoney(d.costLocal, S.country)} repair (${b.sharePct}% after the first ${formatMoney(b.excessLocal, S.country)} you pay yourself, the excess). Your share was ${formatMoney(b.yourShareLocal, S.country)}.`, 'housing');
     }
     d.status = 'fixed';
     prop.conditionPct = clamp((prop.conditionPct ?? 100) + 2, 0, 100);
@@ -2489,7 +2515,7 @@ export function fixDamage(S, propId, damageId, mode) {
        repair log, where it can be read, and it is not a page with Cherish, Proud and Regret under it. */
     noteRepair(S, `Fixed ${d.label.toLowerCase()} at ${prop.name} properly (${formatMoney(d.costLocal, S.country)}).`, 'fixed-properly:' + prop.name);
     return { ok: true, msg: claim > 0
-      ? `Fixed properly for ${formatMoney(d.costLocal, S.country)}. Insurance paid ${formatMoney(claim, S.country)} of it back.`
+      ? `Fixed properly for ${formatMoney(d.costLocal, S.country)}. Insurance paid ${formatMoney(claim, S.country)} of it back, so you paid ${formatMoney(d.costLocal - claim, S.country)}.`
       : `Fixed properly for ${formatMoney(d.costLocal, S.country)}.` };
   }
   if (mode === 'cheap') {
