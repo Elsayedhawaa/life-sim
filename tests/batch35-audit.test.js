@@ -191,13 +191,12 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   ok(strip(visibleHtml(app)).includes('Looks & clothes Pets Your look Looks: 51% · People skills: 45')
     && !strip(visibleHtml(app)).includes('Looks and clothes'),
     `appearance heading once: ${visibleWords(app)} visible words (was 66)`);
+  const cars = renderLifestyleTabHtml(S, { lifeSub: 'cars' });
   const carsText = strip(visibleHtml(cars));
   const carsHeaded = Number((carsText.match(/New cars \((\d+)\)/) || [])[1]);
   const carsDrawn = (cars.match(/data-panel="car-/g) || []).length;
   ok(carsHeaded > 0 && carsHeaded === carsDrawn
     && carsText.includes('tap a type, then a brand')
     && !carsText.includes('tap a kind'),
-    `cars plain word: head says ${carsHeaded}, page draws ${carsDrawn}, ${visibleWords(cars)} visible words`);    && !strip(visibleHtml(cars)).includes('tap a kind'),
-    `cars plain word: ${visibleWords(cars)} visible words (was 185)`);
-}
+    `cars plain word: head says ${carsHeaded}, page draws ${carsDrawn}, ${visibleWords(cars)} visible words`);}
 console.log('batch35 audit ok');
