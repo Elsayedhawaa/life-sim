@@ -148,7 +148,7 @@ for (const tier of ['poor', 'middle', 'rich', 'ultra_rich']) {
   ok(/trust fund/i.test(fin) && !/Your trust fund/.test(people),
     `${tier}: trust fund in Finance, not People`);
   const rec = familyTrustRecord(S);
-  ok(tier === 'poor' ? rec.kind === 'none' : /Pays 25% at 18/.test(rec.conditions),
+  ok(tier === 'poor' ? rec.kind === 'none' : /25% (?:releases )?at 18, 25% at 21, the rest at 25/.test(rec.conditions),
     `${tier}: ${rec.conditions}`);
 }
 
