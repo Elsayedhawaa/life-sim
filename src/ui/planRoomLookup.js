@@ -172,7 +172,13 @@ export function layoutRoomsForHome(prop, country = '', year = null) {
   const kind = homeKindOf(prop);
   const cc = String(country || prop.country || '').toLowerCase();
   const area = Math.max(20, Number(prop.areaM2) || (kind === 'villa' ? 300 : kind === 'penthouse' ? 220 : 90));
-  const bedrooms = Math.max(1, Math.round(Number(prop.bedrooms) || (kind === 'villa' ? 4 : kind === 'penthouse' ? 3 : 2)));
+  /* 0 bedrooms is a studio, not a missing number: the old `|| 2` turned
+     every 30 m² studio into a two-bedroom flat with a second bedroom. */
+  const rawBedrooms = prop.bedrooms == null ? null : Number(prop.bedrooms);
+  let bedrooms = rawBedrooms == null || !Number.isFinite(rawBedrooms)
+    ? (kind === 'villa' ? 4 : kind === 'penthouse' ? 3 : 2)
+    : Math.max(0, Math.round(rawBedrooms));
+  if (bedrooms < 1 && kind !== 'flat' && kind !== 'studio' && kind !== 'apartment') bedrooms = 1;
   const bathrooms = Math.max(1, Math.round(Number(prop.bathrooms) || (kind === 'flat' ? 1 : 2)));
   const floor = Number(prop.floor) || 0;
   const terrace = Number(prop.terraceM2) || (kind === 'penthouse' ? Math.round(area * 0.25) : 0);
@@ -195,7 +201,17 @@ export function layoutRoomsForHome(prop, country = '', year = null) {
   const eraWords = built ? ` The home was built in ${built}.` : '';
   /* [no, key, name, share of area, use words] */
   let rows;
-  if (kind === 'flat' || kind === 'studio' || kind === 'apartment') {
+  if ((kind === 'flat' || kind === 'studio' || kind === 'apartment') && bedrooms < 1) {
+    /* A studio is one home in a few rooms: living room, a sleeping
+       corner (room 106, so furniture already bought for it stays),
+       small kitchen, bathroom. No main bedroom, no second bedroom. */
+    rows = [
+      ['104', 'living', 'Living room', 0.38, 'The one big room of the studio: sitting and eating happen here.'],
+      ['105', 'kitchen', 'Small kitchen', 0.14, 'Small, so only the things that fit are listed.'],
+      ['106', 'bedroom', 'Sleeping corner', 0.28, 'Where the bed goes. A studio has no separate bedroom.'],
+      ['107', 'bathroom', 'Bathroom', 0.10, 'The only bathroom in the studio, with the washing machine.']
+    ];
+  } else if (kind === 'flat' || kind === 'studio' || kind === 'apartment') {
     rows = [
       ['104', 'living', reception ? 'Reception and dining room' : 'Living and dining room', 0.30, bedrooms >= 3 ? 'Where guests sit and the family eats.' : 'The one big room: sitting and eating happen here.'],
       ['105', 'kitchen', area < 70 ? 'Small kitchen' : 'Kitchen', 0.12, area < 70 ? 'Small, so only the things that fit are listed.' : 'Cooking and food storage, next to the reception room.'],
@@ -237,7 +253,7 @@ export function layoutRoomsForHome(prop, country = '', year = null) {
   return rows.map(([no, key, name, share, use]) => {
     const roomArea = name === 'Terrace' ? terrace : Math.max(4, Math.round(area * share / shareTotal * 0.82));
     return { no, key, name, areaM2: roomArea,
-      desc: `${roomArea} m² ${floorWords(no)}, in ${homeWords} (${bedrooms} bed, ${bathrooms} bath, ${finish}). ${use}${key === 'living' ? positionWords : ''}${eraWords}`,
+      desc: `${roomArea} m² ${floorWords(no)}, in ${homeWords} (${bedrooms < 1 ? 'studio' : `${bedrooms} bed`}, ${bathrooms} bath, ${finish}). ${use}${key === 'living' ? positionWords : ''}${eraWords}`,
       slotKeys: slotKeysFor(key, roomArea, kind, name) };
   });
 }
