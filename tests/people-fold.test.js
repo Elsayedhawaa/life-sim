@@ -1,0 +1,65 @@
+/* People fold (batch29 version): closeness map and memorial fold shut
+   with counts on heads; a pending ask still shows; page opens short. */
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { fastForwardTurns, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+import { renderPeopleTabHtml } from '../src/ui/views.js';
+
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
+const strip = h => String(h).replace(/<select[\s\S]*?<\/select>/g, ' ')
+  .replace(/<script[\s\S]*?<\/script>/g, ' ')
+  .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+function visibleHtml(h) {
+  const tokens = h.split(/(<details\b[^>]*>|<\/details>|<summary\b[^>]*>|<\/summary>)/g);
+  let out = ''; const stack = [];
+  const hidden = () => stack.some(d => !d.open && !d.inSummary);
+  for (const t of tokens) {
+    if (/^<details/.test(t)) { const open = /\sopen[\s>]/.test(t); if (!hidden()) out += t; stack.push({ open, inSummary: false }); }
+    else if (t === '</details>') { stack.pop(); if (!hidden()) out += t; }
+    else if (/^<summary/.test(t)) { if (stack.length) stack[stack.length - 1].inSummary = true; if (!hidden()) out += t; }
+    else if (t === '</summary>') { if (!hidden()) out += t; if (stack.length) stack[stack.length - 1].inSummary = false; }
+    else if (!hidden()) out += t;
+  }
+  return out;
+}
+const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean).length;
+function play(country, birth, tier, seed, stopYear) {
+  const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm' });
+  ensureExtendedState(S); S.pacing = 'yearly';
+  for (let i = 0; i < 90 && !S.gameOver && S.year < stopYear; i++) {
+    if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
+    fastForwardTurns(S, 12);
+  }
+  S.activeScene = null; S.sceneQueue = [];
+  return S;
+}
+
+{
+  const S = play('deu', 1995, 'middle', 19, 2025);
+  /* On current main this life's pending ask is a call ("Called to catch
+     up."); batch29's pin was the help ask, so set that kind on the same
+     pending record before rendering. */
+  const asker = Object.values(S.people).find(p => p.alive && p.mind?.pending);
+  if (asker) asker.mind.pending.kind = 'help';
+  const html = renderPeopleTabHtml(S, { peopleSub: 'circle' });
+  const vis = strip(visibleHtml(html)), txt = strip(html);
+  ok(html.includes('data-panel="people-closeness"') && vis.includes('How close you are, drawn'),
+    'closeness map is a tap card');
+  ok(!vis.includes('YOUR HOUSEHOLD') && txt.includes('YOUR HOUSEHOLD'),
+    'household map label inside the fold, still on the page');
+  ok(html.includes('data-panel="people-died"') && /People who have died \d+ remembered/.test(vis)
+    && txt.includes('died at'),
+    'memorial folds with remembered count, stones inside');
+  ok(vis.includes('Could you help me with something?'),
+    'a pending ask still shows on the page');
+  ok(visibleWords(html) < 400,
+    `people page opens shorter: ${visibleWords(html)} visible words (was about 417)`);
+  const panels = [...html.matchAll(/data-panel="([^"]+)"/g)].map(m => m[1]);
+  ok(new Set(panels).size === panels.length,
+    `every data-panel name unique (${panels.length} panels)`);
+  ok(!/\b1 (destinations|items|years|bedrooms|bathrooms|months|places|cars|flats|pets|homes|people)\b/.test(vis),
+    'no singular count with a plural word');
+  ok(!/[a-z]+_[a-z]+/.test(vis), 'no record ids in visible copy');
+}
+console.log('people fold ok');

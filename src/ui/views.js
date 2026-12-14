@@ -1993,14 +1993,12 @@ export function renderMemorialGardenHtml(S, departedPeople) {
         </figcaption>
       </figure>`;
   }).join('');
+  /* Batch29: tap card, remembered count on the head, stones inside. */
   return `
-    <div class="card mg-garden">
-      <div class="section-head">
-        <h3>${icon('people', 18)} People who have died</h3>
-        <span class="muted">${departedPeople.length} remembered</span>
-      </div>
+    <details class="card tap-section mg-garden" data-panel="people-died">
+      <summary><span>${icon('people', 18)} People who have died</span><span class="hud-pill">${departedPeople.length} remembered · tap to open</span></summary>
       <div class="mg-grid">${stones}</div>
-    </div>`;
+    </details>`;
 }
 
 /* The people who rent one of the player's homes. They are real person records; People lists them here, with the pay the Career board gives their job. */
@@ -2162,7 +2160,19 @@ export function renderPeopleTabHtml(S, uiState = {}) {
      number of people below it. It read "People in Your Life (N)" until bcf5a159 replaced the
      heading with "Catch up with them" and the count went with it; w452 pins the count to the
      cards actually drawn, so the cards are built once, here, and the heading reads their length. */
-  const personCards = livingPeople.map(p => renderNpcCardHtml(S, p)).filter(Boolean);
+  /* Each person card folds shut with name, age and relation on the
+     head; a pending ask opens its person's card so the ask stays in
+     sight. Without this the page opens over a thousand words on main. */
+  const personCards = livingPeople.map(p => {
+    const card = renderNpcCardHtml(S, p);
+    if (!card) return '';
+    const waiting = !!(p.mind?.pending && p.role !== 'spouse');
+    return `<details class="tap-section" data-panel="person-${esc(p.id)}"${waiting ? ' open' : ''}><summary><span>${esc(p.fullName)} · Age ${p.age}</span><span class="hud-pill">${esc(relationLabelText(S, p))}${waiting ? ' · waiting on you' : ''}</span></summary>${card}</details>`;
+  }).filter(Boolean);
+  /* Batch29: the drawn closeness map printed straight above the cards
+     and repeated every name the cards carry; it is a tap card now. */
+  const constellationSvg = renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' });
+  const constellationHtml = constellationSvg ? `<details class="tap-section" data-panel="people-closeness"><summary><span>How close you are, drawn</span><span class="hud-pill">${personCards.length} people · tap to open</span></summary>${constellationSvg}</details>` : '';
 
   return `
     ${renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'circle'), `${getCountry(S.country).name} · People`)}
@@ -2180,7 +2190,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
       ${livingPeople.filter(p=>p.role!=='spouse'&&p.mind?.pending).map(p=>`<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('')}
       ${renderTenantsCardHtml(S)}
       ${renderFormerTenantsHtml(S)}
-      ${renderSocialConstellationSvg(S, { dark: getSavedTheme() === 'dark' })}
+      ${constellationHtml}
       <div class="npc-grid">
         ${personCards.join('')}
       </div>
