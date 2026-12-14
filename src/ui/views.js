@@ -179,7 +179,7 @@ import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engage
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, overseasScholarshipLock, skilledVisaLock } from '../systems/visaMigrationEngine.js';
-import { medicalPeriodLabel, diagnosticLock, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows } from '../systems/healthDirectorEngine.js';
+import { medicalPeriodLabel, diagnosticLock, diagnosticEraLock, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome, LIFE_CHAPTERS } from '../systems/storyLibrary.js';
@@ -1809,7 +1809,10 @@ export function renderLegacyScreenHtml(S) {
           ${heirs}
           ${lifeRow}
           ${widowRow}
-          <div class="lp-line"><span><strong>${st.charity > 0 ? 'Divided among the heirs' : 'Total to the heirs'}</strong></span><span class="figs"><strong>${esc(money(st.distributable))}</strong></span></div>
+          ${/* Batch35 audit: with nothing taken out first, this total
+               repeated the Estate line above it to the pound. It prints
+               only when it is a different sum from the estate. */''}
+          ${st.distributable === st.estate.total ? '' : `<div class="lp-line"><span><strong>${st.charity > 0 ? 'Divided among the heirs' : 'Total to the heirs'}</strong></span><span class="figs"><strong>${esc(money(st.distributable))}</strong></span></div>`}
           ${check === st.estate.total ? '' : `<div class="lp-line"><span class="muted">Rounding</span><span class="figs">${esc(money(st.estate.total - check))}</span></div>`}
         </div>`;
       })()}
@@ -2273,7 +2276,7 @@ function renderMarriageSubtabHtml(S) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('ring', 18)} Relationships & Marriage (${esc(getCountry(S.country).name)})</h2>
-        <span class="hud-pill">${esc(S.marriage.status.toUpperCase())}</span>
+        <span class="hud-pill">${esc(String(S.marriage.status || '').replace(/_/g, ' ').replace(/^./, ch => ch.toUpperCase()))}</span>
       </div>
 
       ${/* v2.13 Worker 2, spouse portrait(s): the same deterministic ink
@@ -2313,9 +2316,7 @@ function renderMarriageSubtabHtml(S) {
       })() : ''}
 
       ${(!partner && (spouses.length === 0 || canPolygamy)) ? `
-        <p class="muted ui-mb-2">
-      ${spouses.length > 0 ? `You are already married to ${esc(spousePath.firstSpouse?.fullName || 'your spouse')}. These meetings are for a second wife: personal status law here permits a second marriage if financially capable. But your first wife will learn of it, and she can ask for a divorce.` : (S.career.employed ? 'Meet someone through work or friends, or ask family for a traditional Salonat match.' : 'Meet someone through friends, or ask family for a traditional Salonat match.')}
-        </p>
+        ${spouses.length > 0 ? `<p class="muted ui-mb-2">You are already married to ${esc(spousePath.firstSpouse?.fullName || 'your spouse')}. These meetings are for a second wife. The law here allows it if you can afford it, but your first wife will learn of it and can ask for a divorce.</p>` : ''}
         <div class="ui-cluster ui-cluster-loose">
           <button class="btn btn-primary" data-action="meet-partner" data-channel="social">${spouses.length > 0 ? (S.career.employed ? 'Meet a second wife, through work or friends' : 'Meet a second wife, through friends') : (S.career.employed ? 'Meet through work or friends' : 'Meet through friends')}</button>
           <button class="btn" data-action="meet-partner" data-channel="family_intro">${spouses.length > 0 ? 'Meet a second wife, traditional family / Salonat match' : 'Traditional Family / Salonat Match'}</button>
@@ -2582,7 +2583,7 @@ function renderChildrenReadinessHtml(S) {
   });
 
   return `
-    <p class="ready-lead">No children in this household yet.</p>
+    <p class="ready-lead">No children yet.</p>
     <div class="ready-list">
       <div class="ready-kicker">Before there is a child here</div>
       ${rows.map(r => `<div class="ready-row is-${r.state}"><span class="ready-mark" aria-hidden="true">${r.state === 'ok' ? '✓' : r.state === 'open' ? '○' : '•'}</span><span class="ready-main"><strong>${esc(r.label)}</strong><span>${esc(r.detail)}</span></span></div>`).join('')}
@@ -2601,7 +2602,6 @@ function renderChildrenSubtabHtml(S) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('people', 18)} Children</h2>
-        ${S.medical?.fertilityScore != null ? `<span class="hud-pill">Chance of a baby ${Math.round(S.medical.fertilityScore)} of 100</span>` : `<span class="hud-pill">Chance of a baby not measured</span>`}
       </div>
       ${kids.length === 0 ? renderChildrenReadinessHtml(S) : ''}
       ${(() => { const sp = S.relations.spouseIds.map(id => S.people[id]).find(p => p?.alive && p.gender !== S.player.gender); const left = sp && !S.marriage.pregnancy ? motherRecoveryMonthsLeft(S, S.player.gender === 'f' ? 'player' : sp.id) : 0; return left > 0 ? `<p class="muted">${esc(S.player.gender === 'f' ? 'You are' : `${sp.firstName} is`)} still recovering from the last birth, so the chance starts again in ${left} month${left === 1 ? '' : 's'}.</p>` : ''; })()}
@@ -3970,7 +3970,10 @@ function renderEduAndLicensingHtml(S) {
         <div class="item-row">
           <div class="item-row-main">
             <strong>National Military Service</strong>
-            <span>Status: ${esc(studentDefermentLapsed(S) ? (edu.degrees.length > 0 ? 'student deferment ended with your degree' : 'student deferment ended at 28') : mil.status.replace(/_/g, ' '))}${mil.exemptionReason ? ` (${esc(mil.exemptionReason === 'pre_law_cohort' ? 'born before the service law' : mil.exemptionReason)})` : ''}${mil.monthsRemaining > 0 ? ` · ${mil.monthsRemaining} month${mil.monthsRemaining === 1 ? '' : 's'} remaining` : ''}</span>
+            <span>Status: ${esc(studentDefermentLapsed(S) ? (edu.degrees.length > 0 ? 'put off while you studied, that ended with your degree' : 'put off while you studied, that ended at 28')
+              : ({ deferred_minor: S.player.age > 18 ? 'your name is on the list, not yet called up' : 'put off while you are under 18',
+                   deferred_student: 'put off while you study', liable: 'your name is on the list, not yet called up',
+                   active_duty: 'serving now', completed: 'service finished', exempt: (mil.exemptionReason === 'pre_law_cohort' || S.country === 'uae') ? 'exempt' : 'free of service, excused' })[mil.status] || mil.status.replace(/_/g, ' '))}${mil.exemptionReason ? (() => { const r = mil.exemptionReason === 'pre_law_cohort' ? 'born before the service law' : mil.exemptionReason; return r.includes('(') ? `: ${esc(r)}` : ` (${esc(r)})`; })() : ''}${mil.monthsRemaining > 0 ? ` · ${mil.monthsRemaining} month${mil.monthsRemaining === 1 ? '' : 's'} left` : ''}</span>
           </div>
           <span class="hud-pill">${mil.travelPermitted ? 'Travel Cleared' : 'Travel Restricted'}</span>
         </div>
@@ -4873,7 +4876,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               return `<details class="sell-menu" style="width:100%"><summary><strong>List for sale</strong> <span class="muted">sells for ${esc(saleRangeWords(S,est))}</span></summary><div><button class="btn btn-sm" data-action="sell-prop" data-id="${pr.id}" data-asking="${roundSaleMoney(est.market*0.95)}">Sell quick, ask about ${fm(est.market*0.95)}</button><button class="btn btn-sm" data-action="sell-prop" data-id="${pr.id}" data-asking="${roundSaleMoney(est.market)}">List at market, about ${fm(est.market)}</button><button class="btn btn-sm" data-action="sell-prop" data-id="${pr.id}" data-asking="${roundSaleMoney(est.market*1.07)}">Try high, ask about ${fm(est.market*1.07)}</button><div class="muted">Buyers offer over months. High asking slows offers, low asking speeds them.</div></div></details>`;})()}              ${pr.bankLoan&&pr.monthsLeft>0?`<div class="muted" style="width:100%">${esc(pr.bankLoan.lender||'Bank')} ${pr.bankLoan.kind==='construction'?'construction loan':'mortgage'}${pr.bankLoan.annualRate!=null?` at ${(pr.bankLoan.annualRate*100).toFixed(1)}%/yr`:''}: ${pr.monthsLeft} monthly payments left, ${esc(formatMoney(pr.installmentRemaining||0,S.country))} still owed in all. The bank holds the title until the last payment.</div>`:''}
               ${(()=>{const cb=coOwnerBlocker(pr,'sell')||coOwnerBlocker(pr,'demolish');if(!cb)return '';const cq=coOwnerConsentQuote(S,pr,'sell');return `<div class="muted" style="width:100%">${esc(cb)} ${esc(cq.line)}</div><button class="btn btn-sm" data-action="coowner-ask" data-id="${pr.id}" data-ask="sell">Ask co-owners to sell</button><button class="btn btn-sm" data-action="coowner-ask" data-id="${pr.id}" data-ask="demolish">Ask co-owners to pull it down</button><button class="btn btn-sm" data-action="coowner-buyout" data-id="${pr.id}">Buy their shares · ${esc(formatMoney(cq.fairTotalPlayer,S.country))}</button>`;})()}
               ${(()=>{const rq=redevelopmentQuote(S,pr.id);if(!rq.plotM2)return '';const bits=[`demolition ${esc(formatMoney(rq.demolition.netPlayer,S.country))} after ${esc(formatMoney(rq.demolition.salvagePlayer,S.country))} from selling parts`,rq.tenants.length?`${rq.tenants.length} tenant${rq.tenants.length===1?'':'s'} to settle for ${esc(formatMoney(rq.tenantCost,S.country))}`:null,rq.loanPayoff?`loan payoff ${esc(formatMoney(rq.loanPayoff,S.country))}`:null].filter(Boolean).join(' · ');
-              if(rq.blockers.length)return `<div class="muted" style="width:100%">Pull it down and build again on this ${rq.plotM2} m² plot: ${esc(rq.blockers[0])}</div>`;
+              if(rq.blockers.length)return `<details class="demolish-menu" style="width:100%"><summary><strong>Demolish</strong> <span class="muted">Pull it down and build again · ${rq.plotM2} m² plot stays yours</span></summary><div class="muted">Pull it down and build again on this ${rq.plotM2} m² plot: ${esc(rq.blockers[0])}</div></details>`;
               const planRow=(plan,label,complaint)=>{const q=redevelopmentQuote(S,pr.id,{neighbourPlan:plan});return `<div><button class="btn btn-sm" data-action="demolish-prop" data-id="${pr.id}"${plan!=='normal'?` data-plan="${plan}"`:''}>${label}</button> <span class="muted">${esc(formatMoney(q.totalToClear,S.country))} in all · ${q.demolition.months} month${q.demolition.months===1?'':'s'} clearing · ${complaint}</span></div>`;};
               return `<details class="demolish-menu" style="width:100%"><summary><strong>Demolish</strong> <span class="muted">Pull it down and build again · ${rq.plotM2} m² plot stays yours · a tower, building or office can cover 80-90% of the plot</span></summary>${planRow('normal','Normal','day hours, neighbours told')}${planRow('careful','Careful','neighbours told first, screens up, fewest complaints')}${planRow('rushed','Rushed','long hours, sooner, neighbours may complain')}${rq.livesHere?'<div class="muted">You live here, so you move out first.</div>':''}</details>`;})()}
               ${(()=>{if(!pr.units?.length)return '';const pq=penthouseConversionQuote(S,pr.id);const fm=n=>esc(formatMoney(n,S.country));
@@ -6389,7 +6392,7 @@ export function renderBankPassbookHeaderHtml(S) {
     { label: (S?.money?.cash || 0) < 0 ? 'Cash below zero' : 'Cash in hand', value: Math.abs(S?.money?.cash || 0) },
     /* v223 the savings balance prints on the savings card and the loan figure under Loans; the passbook keeps what neither
        shows: cash, certificates and the movements. A figure printed twice on one screen is the repeat we cut. */
-    { label: `Bank certificates (${(S?.money?.certificates || []).length})`, value: certTotal }
+    ...((S?.money?.certificates || []).length ? [{ label: `Bank certificates (${S.money.certificates.length})`, value: certTotal }] : [])
   ];
   const dep = Number(S?.money?.savingsDepositsTotal) || 0;
   const wd = Number(S?.money?.savingsWithdrawalsTotal) || 0;
@@ -6408,7 +6411,7 @@ export function renderBankPassbookHeaderHtml(S) {
     ? posted.join(' · ')
     : (S?.money?.savings > 0
       ? 'No movements posted since this record began. The savings balance was already here.'
-      : 'No movements posted yet. Nothing has been deposited into this account.');
+      : 'No movements posted yet.');
   return `
     <div class="pbk-book">
       <div class="pbk-cover">
@@ -6505,7 +6508,7 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
         </div>
         <p class="muted ui-note-sm">No house or car held against it.</p>
         ${repairExitDebtLabels(S) && S.money.loans.map(l => `
-          <div class="muted ui-mb-2">• <strong>${esc(l.label)}</strong>: ${esc(formatMoney(l.balance, S.country))} remaining (${esc(formatMoney(l.monthlyPayment, S.country))}/mo · ${l.deferredEducation&&S.education.university?'deferred while enrolled, no interest':l.inCollections ? loanCollectionsWord(l) : `${l.remainingMonths}m left`})</div>
+          <div class="muted ui-mb-2">• <strong>${esc(l.label)}</strong>: ${esc(formatMoney(l.balance, S.country))} remaining (${esc(formatMoney(l.monthlyPayment, S.country))}/mo · ${l.deferredEducation&&S.education.university?'paused while you study, no interest':l.inCollections ? loanCollectionsWord(l) : `${l.remainingMonths} month${l.remainingMonths === 1 ? '' : 's'} left`})</div>
         `).join('')}
         ${[3, 8, 18].map((mult, idx) => {
           const amt = eraLocalCost(cObj.monthlyBasket2026.rentStandard * mult, S.country, S.year);
@@ -7219,7 +7222,7 @@ function renderAppearanceStudioSubtabHtml(S) {
   return `
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>Looks, grooming and clothes</h2>
+        <h2>Your look</h2>
         <span class="hud-pill">Looks: ${Math.round(p.vitals.looks || 65)}% · People skills: ${Math.round(S.skills?.charisma || 45)}</span>
       </div>
 
@@ -7544,7 +7547,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       ${S.country === 'egy' && S.year >= 1996 && S.year <= 2000 && filtered.length ? `<details style="margin:4px 0 8px"><summary style="font-size:0.78rem;cursor:pointer">How this was priced</summary><p class="muted ui-note-xs">These are Egyptian list prices from the Akhbar El Sayarat new-car price guide. The guide that survives is the 1998 one (the BMW is its 1997 model), the nearest to ${S.year}, so it is used for 1996 to 2000 only.</p></details>` : ''}
       ${S.country === 'egy' && S.year > 2000 && S.year < EGY_CURRENT_LIST_YEAR && filtered.length ? `<details style="margin:4px 0 8px"><summary style="font-size:0.78rem;cursor:pointer">How this was priced</summary><p class="muted ui-note-xs">These are Egyptian prices from a price list printed in Egypt near ${S.year}. Each car says which list year its price is from. A list is used for its own year and at most two years either side, and never across a devaluation, so a car the lists did not name is not shown.</p></details>` : ''}
       ${filtered.length === 0 ? `<p class="muted" style="padding:6px 0">${q ? 'No car matches that search.' : `${S.country === 'egy' && !q ? `The record has no Egyptian new-car price list for ${S.year}, so this showroom has no car it can price. No price is made up to fill the gap. The used lot above is open.` : `No ${clsFilter === 'all' ? '' : (CAR_CLASS_WORDS[clsFilter] || clsFilter).replace(/ cars$/, '').toLowerCase() + ' '}car is on sale in ${S.year}.`}`}</p>` : ''}
-      ${filtered.length ? `<div class="muted ui-note-sm" style="margin:0 0 8px"><strong>New cars (${filtered.length})</strong>${foldCars ? ' · tap a kind, then a brand' : ''}</div>` : ''}
+      ${filtered.length ? `<div class="muted ui-note-sm" style="margin:0 0 8px"><strong>New cars (${filtered.length})</strong>${foldCars ? ' · tap a type, then a brand' : ''}</div>` : ''}
       ${orderedCars.map(car => {
         /* v494: in Egypt the distributor's own price is the price. Where we have none, the row is a converted figure and says
            so on the row. The class-based customs multiplier is gone and is not replaced by another one. */
@@ -7701,9 +7704,9 @@ function renderShoppingMallSubtabHtml(S, uiState) {
     if (!g) return '';
     const fold = shopCatFolds.find(x => x.start === idx);
     const foldHead = fold
-      ? `<details class="tap-section" data-panel="shop-cat-fold-${esc(fold.label)}"${fold === shopCatFolds[0] && idx === 0 ? ' open' : ''}><summary><span>${esc(fold.label)}</span><span class="hud-pill">${fold.count} item${fold.count===1?'':'s'} · ${moneyRange(fold.lo, fold.hi)}</span></summary>`
+      ? `<details class="tap-section" data-panel="shop-cat-fold-${esc(fold.label)}"${fold === shopCatFolds[0] && idx === 0 ? ' open' : ''}><summary><span>${esc(fold.label)}</span><span class="hud-pill">${fold.count} item${fold.count === 1 ? '' : 's'} · ${moneyRange(fold.lo, fold.hi)}</span></summary>`
       : '';
-    return `${foldHead}<details class="catalogue-group" data-catalogue-group="shop"${idx === 0 ? ' open' : ''}><summary>${esc(g.label)} · ${g.count} item${g.count===1?'':'s'} · ${moneyRange(g.lo, g.hi)}</summary>`;
+    return `${foldHead}<details class="catalogue-group" data-catalogue-group="shop"${idx === 0 ? ' open' : ''}><summary>${esc(g.label)} · ${g.count} item${g.count === 1 ? '' : 's'} · ${moneyRange(g.lo, g.hi)}</summary>`;
   };
   const shopGroupFoot = (idx) => (shopGroups.some(x => x.end === idx) ? '</details>' : '')
     + (shopCatFolds.some(x => x.end === idx) ? '</details>' : '');
@@ -7712,7 +7715,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>Shop</h2>
-        <span class="hud-pill">${filtered.length} item${filtered.length===1?'':'s'} · ${S.year}${filtered.filter(i => shopLaunchedIn(i, S.year)).length ? ` · ${filtered.filter(i => shopLaunchedIn(i, S.year)).length} new` : ''}</span>
+        <span class="hud-pill">${filtered.length} item${filtered.length === 1 ? '' : 's'} · ${S.year}${filtered.filter(i => shopLaunchedIn(i, S.year)).length ? ` · ${filtered.filter(i => shopLaunchedIn(i, S.year)).length} new` : ''}</span>
       </div>
 
       <div class="shop-balance">Cash <strong>${esc(formatMoney(S.money.cash,S.country))}</strong></div>
@@ -8134,6 +8137,11 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
      the clinic buttons are disabled and say why instead of taking the press and refusing it. Same test as undergoSurgeryOrFertility. */
   const ivfPartner = (S.relations.spouseIds || []).map(pid => S.people[pid]).find(p => p?.alive && p.residenceCountry === S.country && p.gender !== S.player.gender && p.age >= 18 && p.relationshipProgress?.stage !== 'separated');
   const hospitals = getHospitalsFor(S.country, S.year);
+  /* Batch35 audit: the fold head counted every medicine in the book
+     (30) while inside only medicines for an illness on record show,
+     so the head promised choices the page did not hold. The head
+     counts what is inside; the line above it repeated the head. */
+  const medsShown = (V1_MED_MEDICATIONS || []).filter(m => (S.medical.conditions || []).some(c => (m.treats || []).includes(c.id)));
   return `
     <div class="card card-elevated">
       <div class="section-head">
@@ -8151,9 +8159,9 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
       </div>
 
       ${(S.medical.pendingResults||[]).map(r=>`<div class="muted ui-note-xs ui-mb-2">Awaiting result: <strong>${esc(r.label)}</strong>, sample taken ${esc(medicalPeriodLabel(r.takenPeriod))}, result expected <strong>${esc(medicalPeriodLabel(r.duePeriod))}</strong>. Nothing to do until it lands; booking it again would only pay twice.</div>`).join('')}
-      <p>Checkups · Screenings · Prescriptions <span title="Estimated effects, not medical advice." aria-label="Information">ⓘ</span></p><details><summary>Diagnostic Lab Screenings (${V1_MED_TESTS.length} Tests) & Pharmacy (${V1_MED_MEDICATIONS.length} Meds):</summary>
+      <details><summary>Tests (${V1_MED_TESTS.length}) and medicines for your illness (${medsShown.length}) <span title="Estimated effects, not medical advice." aria-label="Information">ⓘ</span></summary>
       <div class="ui-cluster">
-        ${[...(V1_MED_TESTS||[]).map(x=>({...x,kind:'test'})),...(V1_MED_MEDICATIONS||[]).filter(m=>(S.medical.conditions||[]).some(c=>(m.treats||[]).includes(c.id))).map(x=>({...x,kind:'med'}))].map(x=>{
+        ${[...(V1_MED_TESTS||[]).map(x=>({...x,kind:'test'})),...medsShown.map(x=>({...x,kind:'med'}))].map(x=>{
           const fee=S.player.age<18?0:Math.max(x.kind==='test'?8:5,Math.round(convertCurrency(((x.kind==='test'?x.costEGP:x.monthlyEGP)||450)/50,'usa',S.country,S.year)));
           const used=S.medical.servicePeriods?.[`${x.kind}_${x.id}`]===S.year*12+S.month;
           const pending=x.kind==='test'?(S.medical.pendingResults||[]).find(r=>r.id===x.id):null;
@@ -8167,13 +8175,10 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
             :used?'Completed this month':S.money.cash<fee?`Not enough cash, need ${formatMoney(Math.round(fee-S.money.cash),S.country)} more`:'');
           /* A zero fee here is the under-18 rule (the engine charges a
              minor nothing for a test or a prescription), not insurance
-             cover, so the button says which one it is. The minor label
-             takes precedence on every lab button, locked ones included;
-             the lock reason beside it still says honestly why that test
-             cannot be booked (era, age floor or sex). An adult's locked
-             test carries no price: care that does not exist yet, or does
-             not apply, is never priced. */
-          return `<div><button class="btn btn-sm" data-action="med-diag" data-kind="${x.kind}" data-id="${x.id}" ${reason?'disabled':''}>${x.kind==='med'?'Rx: ':''}${esc(x.label)}${diagLock&&S.player.age>=18?'':` · ${S.player.age<18?'Free under 18':esc(formatMoney(fee,S.country))}`}</button>${reason?lockReason(reason):''}</div>`;
+             cover, so the button says which one it is. Only a test that
+             does not exist yet in this era drops its price; an age or
+             sex lock keeps the price or Free under 18 beside its reason. */
+          return `<div><button class="btn btn-sm" data-action="med-diag" data-kind="${x.kind}" data-id="${x.id}" ${reason?'disabled':''}>${x.kind==='med'?'Medicine: ':''}${esc(x.label)}${diagnosticEraLock(S,x)?'':` · ${S.player.age<18?'Free under 18':esc(formatMoney(fee,S.country))}`}</button>${reason?lockReason(reason):''}</div>`;
         }).join('')}
       </div></details>
     </div>
@@ -8230,11 +8235,11 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('gavel', 18)} Courts and the law</h2>
-        <span class="hud-pill">${S.legal.criminalRecord ? '⚠ Criminal Record on File' : (S.legal.cases || []).some(c => c.status === 'charged') ? 'Charged · no record yet' : 'Clean Record'}</span>
+        <span class="hud-pill">${S.legal.criminalRecord ? '⚠ Criminal record' : (S.legal.cases || []).some(c => c.status === 'charged') ? 'Charged · no record yet' : 'No court record'}</span>
       </div>
       ${(S.legal.cases||[]).map(c=>`<p class="muted">Case · ${esc(c.charge)} · ${c.year} · ${c.outcome==='dropped'?'Dropped':c.outcome==='convicted'?'Convicted'+(c.lawyer?' (with a lawyer)':''):'Charged, waiting on your decision'}</p>`).join('')}
-      ${(S.legal.civilLosses||[]).filter(x=>x.status!=='open').map(x=>`<p>Claim · ${x.status==='filed'?'Hearing pending · '+Math.max(0,x.dueAt-S.year*12-S.month)+' mo':x.status==='settled'?'Recovered '+esc(formatMoney(x.paidLocal,x.paidCountry)):x.status==='waived'?'Waived':'Reviewed · Collection unavailable'}</p>`).join('')}
-      ${(() => { const none = CIVIL_LAWSUITS.filter(su => !civilClaimQuote(S, su.id).available); return none.length === CIVIL_LAWSUITS.length ? '<p class="muted">No dispute is on file. A claim appears here when you lose money to a breach you can prove.</p>' : ''; })()}
+      ${(S.legal.civilLosses||[]).filter(x=>x.status!=='open').map(x=>`<p>Claim · ${x.status==='filed'?'Waiting for the hearing · '+Math.max(0,x.dueAt-S.year*12-S.month)+' month'+(Math.max(0,x.dueAt-S.year*12-S.month)===1?'':'s'):x.status==='settled'?'Recovered '+esc(formatMoney(x.paidLocal,x.paidCountry)):x.status==='waived'?'You let it go':'Looked at · the money cannot be collected'}</p>`).join('')}
+      ${(() => { const none = CIVIL_LAWSUITS.filter(su => !civilClaimQuote(S, su.id).available); return none.length === CIVIL_LAWSUITS.length ? '<p class="muted">No dispute is on file. A case shows here when someone broke a deal and you can prove the loss.</p>' : ''; })()}
       ${CIVIL_LAWSUITS.map(su => {
         const fee = Math.round(convertCurrency(su.lawyerFeeUsd, 'usa', S.country, S.year));
         const claim=civilClaimQuote(S,su.id);
@@ -8256,8 +8261,8 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
         `;
         }
         return actionRowHtml({ title: su.label,
-          detailHtml: `<span>Counsel Retainer: <strong class="figs">${esc(formatMoney(fee, S.country))}</strong> · Review 3 mo · Loss ${esc(formatMoney(claim.amount, S.country))}</span><span style="display:block" class="text-bad">${esc(claim.collectionNote)}${claim.collectionAvailable ? ' · Frozen ' + esc(formatMoney(claim.recoverableLocal, S.country)) : ''}</span>` + (fee > maxRecovery ? '<span style="display:block" class="text-bad">Counsel costs more than this claim could recover.</span>' : ''),
-          action: 'file-lawsuit', id: su.id, label: claim.collectionAvailable ? 'File traced-funds claim' : 'Pay for review',
+          detailHtml: `<span>Counsel Retainer: <strong class="figs">${esc(formatMoney(fee, S.country))}</strong> · Review 3 mo · Loss ${esc(formatMoney(claim.amount, S.country))}</span><span style="display:block" class="text-bad">${esc(claim.collectionNote)}${claim.collectionAvailable ? ' · Held for you: ' + esc(formatMoney(claim.recoverableLocal, S.country)) : ''}</span>` + (fee > maxRecovery ? '<span style="display:block" class="text-bad">Counsel costs more than this claim could recover.</span>' : ''),
+          action: 'file-lawsuit', id: su.id, label: claim.collectionAvailable ? 'Claim the held money' : 'Pay for review',
           primary: true, disabled: S.money.cash < fee,
           lockHtml: S.money.cash < fee ? lockReason('Not enough cash for the retainer', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`) : '' });
       }).join('')}
@@ -8329,19 +8334,25 @@ export function renderWorldTabHtml(S, uiState = {}) {
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('passport', 18)} ${S.year >= 2008 ? 'Your passport and visas' : 'Your passport and visas'}</h2>
-        ${S.legal.travelBanInCountry ? `<span class="hud-pill text-bad">TRAVEL BAN (${esc(getCountry(S.legal.travelBanInCountry).name)})</span>` : `<span class="hud-pill">${validBooklets} valid booklet${validBooklets === 1 ? '' : 's'}</span>`}
+        ${S.legal.travelBanInCountry ? `<span class="hud-pill text-bad">TRAVEL BAN (${esc(getCountry(S.legal.travelBanInCountry).name)})</span>` : `<span class="hud-pill">${validBooklets} valid passport${validBooklets === 1 ? '' : 's'}</span>`}
       </div>
-      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(countryNameInSentence(S.country))}</strong><br>Citizenship: ${esc(S.legal.citizenships.map(c=>countryNameInSentence(c)).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}<br>${esc(S.legal.residency.permitName||'')}${S.legal.residency.expiresYear?` · expires ${esc(monthNameOf(S.legal.residency.expiresMonth||12))} ${S.legal.residency.expiresYear}`:''}${(()=>{const r=S.legal.residency;if(!r.expiresYear||!['work_visa','student_visa','gulf_iqama','golden_visa'].includes(r.kind))return '';const monthsLeft=(r.expiresYear*12+(r.expiresMonth||12))-(S.year*12+S.month);if(monthsLeft>2){const opens=r.expiresYear*12+(r.expiresMonth||12)-2;return `<br>Renewal opens ${esc(monthNameOf(((opens-1)%12)+1))} ${Math.floor((opens-1)/12)}, two months before it ends. You cannot renew earlier; letting it end puts you in the 60 days extra time.`;}const q=permitRenewalQuote(S);return q.ok?`<br><strong>Renewal is open now</strong>: ${esc(formatMoney(q.fee,S.country))} ${esc(MODELLED_MARK)} for ${q.years} more year${q.years===1?'':'s'}. If it ends without renewal you get 60 days extra time.`:`<br>This permit is ending now. If it ends without renewal you get 60 days extra time.`;})()}${activeEntryBans(S).map(b=>`<br><strong>Entry ban, ${esc(countryNameInSentence(b.country))}:</strong> you cannot come back until ${b.untilYear}${b.reason?` (${esc(b.reason)})`:''}. Visa desks for ${esc(countryNameInSentence(b.country))} will refuse you until then.`).join('')}<br>Moving does not give you a new nationality or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid university fees are not refunded.</strong>':''}</div>
+      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(countryNameInSentence(S.country))}</strong><br>${S.legal.residency.kind === 'citizen' && S.legal.citizenships.includes(S.country) ? `You are a citizen of ${esc(countryNameInSentence(S.country))}.` : `Citizenship: ${esc(S.legal.citizenships.map(c=>countryNameInSentence(c)).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}`}${S.legal.residency.kind === 'citizen' ? '' : `<br>${esc(S.legal.residency.permitName||'')}`}${S.legal.residency.expiresYear?` · expires ${esc(monthNameOf(S.legal.residency.expiresMonth||12))} ${S.legal.residency.expiresYear}`:''}${(()=>{const r=S.legal.residency;if(!r.expiresYear||!['work_visa','student_visa','gulf_iqama','golden_visa'].includes(r.kind))return '';const monthsLeft=(r.expiresYear*12+(r.expiresMonth||12))-(S.year*12+S.month);if(monthsLeft>2){const opens=r.expiresYear*12+(r.expiresMonth||12)-2;return `<br>Renewal opens ${esc(monthNameOf(((opens-1)%12)+1))} ${Math.floor((opens-1)/12)}, two months before it ends. You cannot renew earlier; letting it end puts you in the 60 days extra time.`;}const q=permitRenewalQuote(S);return q.ok?`<br><strong>Renewal is open now</strong>: ${esc(formatMoney(q.fee,S.country))} ${esc(MODELLED_MARK)} for ${q.years} more year${q.years===1?'':'s'}. If it ends without renewal you get 60 days extra time.`:`<br>This permit is ending now. If it ends without renewal you get 60 days extra time.`;})()}${activeEntryBans(S).map(b=>`<br><strong>Entry ban, ${esc(countryNameInSentence(b.country))}:</strong> you cannot come back until ${b.untilYear}${b.reason?` (${esc(b.reason)})`:''}. Visa desks for ${esc(countryNameInSentence(b.country))} will refuse you until then.`).join('')}<br>Moving does not give you a new citizenship or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid university fees are not refunded.</strong>':''}</div>
+      ${/* Batch31 audit: the passport booklet printed open, both pages,
+            about 90 words between the status line and the renew button —
+            the choice waiting when it has expired. The booklet folds
+            with its state on the head; renewing stays in sight. */''}
+      <details class="tap-section" data-panel="passport-booklet"><summary><span>Your passport booklet</span><span class="hud-pill">${S.legal.passports.some(p => p.expiresYear > S.year) ? `Valid to ${Math.max(...S.legal.passports.filter(p => p.expiresYear > S.year).map(p => p.expiresYear))}` : 'Expired · renew below'} · tap to open</span></summary>
       ${renderPassportDocumentHtml(S)}
+      </details>
       <div class="ui-cluster ui-cluster-loose">
         ${(S.player?.age ?? 0) < 18 ? '<span class="muted">Your parents handle your passport until you are 18.</span>' : '<button class="btn btn-navy btn-sm" data-action="renew-passport">Renew ' + (S.year >= 2008 ? 'new ' : '') + 'passport</button>'}
         ${S.country !== S.homeCountry ? `<button class="btn btn-sm" data-action="return-home">Move back for good to ${esc(countryNameInSentence(S.homeCountry))}</button>` : ''}
       </div>
       ${(!S.legal.citizenships.includes(S.country)) ? `
         <div class="muted" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft)">
-          Years living here legally in ${esc(countryNameInSentence(S.country))}: <strong class="figs">${S.legal.residency.yearsInCountryLegally || 0} yr(s)</strong> ·
+          Years living here legally in ${esc(countryNameInSentence(S.country))}: <strong class="figs">${S.legal.residency.yearsInCountryLegally || 0} year${(S.legal.residency.yearsInCountryLegally || 0) === 1 ? '' : 's'}</strong>.
           ${rulesHere?.prYears
-            ? `Permanent stay after: ${rulesHere.prYears} yrs · Citizenship after: ${rulesHere.citizenshipYears} yrs`
+            ? `You can stay for good after ${rulesHere.prYears} year${rulesHere.prYears === 1 ? '' : 's'} · Citizenship after ${rulesHere.citizenshipYears} year${rulesHere.citizenshipYears === 1 ? '' : 's'}.`
             : `Gulf law: a work Iqama, or a golden visa you pay for yourself (living here for years does not make you a citizen).`}
         </div>
       ` : ''}
@@ -8350,10 +8361,11 @@ export function renderWorldTabHtml(S, uiState = {}) {
     ${S.player.age >= 18 ? `
       <div class="card">
         <div class="section-head">
-          <h3>Tourist and business visas (${S.year >= 2008 ? 'fingerprints and checks' : 'interview and visa sticker'})</h3>
-          <span class="muted">${S.year >= 2008 ? 'Evaluates bank solvency, employment/property ties &amp; clean record' : 'Evaluates the trip, your ties here and a sponsor where the route needs one'}</span>
+          <h3>Tourist and business visas</h3>
+          <span class="muted">${S.year >= 2008 ? 'They check your bank money, your job and home here, and a clean record' : 'They check the trip, your ties here, and a sponsor where the route needs one'}</span>
         </div>
-        ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above; every desk below is paused until then, including travel on visas already stamped.</p>` : ''}
+        ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above. Visas and travel wait until then.</p>` : ''}
+        <details class="tap-section" data-panel="tourist-visas"><summary><span>See the ${consularVisasForYear(S.year).length} visas</span>${!passOk ? '<span class="hud-pill">Passport expired</span>' : ''}</summary>
         ${consularVisasForYear(S.year).map(vs => {
           /* v670 - the fee, the validity and the rule code are the year's (see VISA_ERA in visaMigrationEngine): a 1997 US
              application is $45 and a 1997 UK visit visa is GBP 33. Where a fee is a game figure rather than a published one,
@@ -8399,6 +8411,7 @@ ${/* v405 VISA CARDS (mine, disclosed): consular visa rows become cream cards. F
             })}
           `;
         }).join('')}
+        </details>
       </div>
     ` : ''}
   `;

@@ -786,12 +786,12 @@ export function renderCareerWorkHtml(S) {
   return `
       ${renderStaffBadgeHtml(S)}
       <div class="card">
-        <div class="section-head"><h3>Current Work</h3><span class="hud-pill">${S.career.workCompletions || 0} piece${(S.career.workCompletions || 0) === 1 ? '' : 's'} of work done</span></div>
+        <div class="section-head"><h3>Current Work</h3>${(S.career.workCompletions || 0) > 0 ? `<span class="hud-pill">${S.career.workCompletions} piece${S.career.workCompletions === 1 ? '' : 's'} of work done</span>` : ''}</div>
         ${work ? `
         <div class="item-row"><div class="item-row-main">
           <strong>${esc(work.title)}</strong>
           <span>${esc(work.detail)}</span>
-          <span>Deadline: ${work.overdue ? 'overdue, your boss is waiting on this' : `${work.monthsLeft} month${work.monthsLeft === 1 ? '' : 's'} left`} · Skill: ${esc(skillLabel)} (${skillLevel}%) · ${esc(job.title)} at ${esc(job.employer)}</span>
+          <span>Deadline: ${work.overdue ? 'overdue, your boss is waiting on this' : `${work.monthsLeft} month${work.monthsLeft === 1 ? '' : 's'} left`} · Skill: ${esc(skillLabel)} (${skillLevel}%)</span>
         </div></div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
           ${work.choices.map((c) => `
@@ -802,7 +802,7 @@ export function renderCareerWorkHtml(S) {
         </div>` : `
         <div class="muted">No open piece of work right now. The next one arrives with the new month.</div>`}
         ${last && last.status === 'done' ? `<div class="muted" style="margin-top:6px">Last finished: ${esc(last.title)}, ${esc(last.outcome)}.</div>` : ''}
-        ${achievements.length ? `<div style="margin-top:8px"><strong>Visible wins (${S.career.workAchievementCount}):</strong> ${achievements.map((a) => `<div class="muted">· ${esc(a.label)} (${a.year})</div>`).join('')}</div>` : ''}
+        ${achievements.length ? `<div style="margin-top:8px"><strong>Wins at work (${S.career.workAchievementCount}):</strong> ${achievements.map((a) => `<div class="muted">· ${esc(a.label)} (${a.year})</div>`).join('')}</div>` : ''}
         ${skills.length ? `<div class="muted" style="margin-top:6px">Skills that grow by doing: ${skills.map((s) => `${esc(s.label)} ${s.level}%`).join(' · ')}, a skill you never use falls a little every month.</div>` : ''}
       </div>`;
 }

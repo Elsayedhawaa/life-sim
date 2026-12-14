@@ -1167,12 +1167,26 @@ export function householdStaffQuote(S,roleKey,homeId){
  const sizeFactor=roleKey==='gardener'?Math.min(2.2,Math.max(.7,Math.sqrt((garden||area*.3)/60))):Math.min(2.2,Math.max(.7,Math.sqrt(area/100)));
  const monthlyNative=eraLocalCost(Math.round(base2026*sizeFactor),country,S.year);
  const monthlyLocal=Math.round(convertCurrency(monthlyNative,country,S.country,S.year));
- return{ok:true,roleKey,label:spec?spec.label:(variant?.name||cat.label),catalogLabel:spec?spec.label:cat.label,does:spec?.does||'',homeId:home?._building?.id||home?.id||null,homeName:home?.name||'your home',personName:staffPersonName(S,roleKey,home),monthlyLocal,monthlyNative,country,sizeFactor};
+ /* Batch32: staff belong to the home card the player sees. A flat's
+    staff are the building's staff — one set for one home — so the
+    record carries the building id, never the flat id the card
+    cannot find again. Batch35: a cook, driver or assistant works
+    where you live, so hiring one from another flat's card names the
+    flat you live in, not the empty flat the tap came from. */
+ return{ok:true,roleKey,label:spec?spec.label:(variant?.name||cat.label),catalogLabel:spec?spec.label:cat.label,does:spec?.does||'',homeId:home?._building?.id||home?.id||null,homeName:(()=>{const b=home?._building;const lived=b?.units?.find(u=>u.ownerOccupied||u.id===S.housing?.currentHomeUnitId);return ['cook','driver','assistant'].includes(roleKey)&&lived?`${lived.unitLabel}, ${b.name}`:(home?.name||'your home');})(),personName:staffPersonName(S,roleKey,home),monthlyLocal,monthlyNative,country,sizeFactor};
+}
+/* Can this role be hired now? The hire buttons lock on this, so a wage
+   the cash cannot cover is never a live button refused after the tap. */
+export function householdStaffHireGate(S,roleKey,homeId){
+ const q=householdStaffQuote(S,roleKey,homeId);if(!q.ok)return q;
+ if((S.money?.cash??0)<q.monthlyLocal)
+  return{ok:false,locked:'money',msg:`Not enough cash: one month of this wage is ${formatMoney(q.monthlyLocal,S.country)}. You have ${formatMoney(Math.round(S.money?.cash??0),S.country)}.`};
+ return{ok:true,quote:q};
 }
 export function hireHouseholdStaff(S,roles,homeId){
  ensureExtendedState(S);const unique=[...new Set(roles.map(staffRoleKey))];if(!unique.length)return{ok:false};
  const home=staffHome(S,homeId);
- const fresh=unique.filter(role=>!S.housing.staff.some(x=>staffRoleKey(x.roleKey)===role&&(x.homeId||null)===(home?._building?.id||home?.id||null)));
+ const staffHomeId=home?._building?.id||home?.id||null;const fresh=unique.filter(role=>!S.housing.staff.some(x=>staffRoleKey(x.roleKey)===role&&(x.homeId||null)===staffHomeId));
  if(fresh.includes('nanny')&&!(S.relations.childIds||[]).some(id=>S.people[id]?.alive&&S.people[id].age<12))return{ok:false,msg:'Childcare needs a child under 12 in your home. You have none.'};
  const quotes=fresh.map(role=>householdStaffQuote(S,role,home?.id));
  const bad=quotes.find(q=>!q.ok);if(bad)return{ok:false,msg:bad.msg||'Unknown household role.'};
