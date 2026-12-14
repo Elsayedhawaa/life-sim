@@ -20,7 +20,7 @@ function life(country, year) {
   return S;
 }
 const groups = (html, kind) => [...html.matchAll(new RegExp(`data-catalogue-group="${kind}"( open)?><summary>([^<]+)`, 'g'))]
-  .map(m => ({ open: !!m[1], summary: m[2], count: Number((m[2].match(/· (\d+) (?:items|destinations)/) || [])[1]) }));
+  .map(m => ({ open: !!m[1], summary: m[2], count: Number((m[2].match(/· (\d+) (?:items?|destinations?)/) || [])[1]) }));
 
 /* Shop, Egypt 2026: every counted item is still on the page, folded. */
 {
@@ -78,7 +78,7 @@ const groups = (html, kind) => [...html.matchAll(new RegExp(`data-catalogue-grou
 {
   const S = life('egy', 2026);
   const html = renderLifestyleTabHtml(S, { lifeSub: 'travel', vacQuery: '' });
-  const total = Number((html.match(/(\d+) destinations/) || [])[1]);
+  const total = Number((html.match(/(\d+) destinations?/) || [])[1]);
   const rows = (html.match(/data-action="take-trip"/g) || []).length;
   assert.ok(total > 100, `travel is over a hundred destinations (${total})`);
   assert.equal(rows, total, 'every destination is still reachable on the page');
