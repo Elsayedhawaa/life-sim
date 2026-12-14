@@ -315,7 +315,7 @@ export function renderEmployerCompanyHtml(S) {
   const rows = companyCauseRows(S, c);
   return `<div class="item-row employer-company">
     <div class="item-row-main">
-      <span><strong>${esc(c.name)}</strong> · ${esc(c.sector)}</span>
+      <span><strong>${esc(c.name)}</strong> · ${esc(String(c.sector || '').replace(/_/g, ' '))}</span>
       <details class="company-cause"><summary>What is behind this</summary>
         ${rows.map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}
         <p class="muted">The firm's standing is an estimate: seeded per firm, moved by the same world events that move your pay and any business you own. Not a real company's finances.</p>

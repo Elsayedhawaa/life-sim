@@ -3245,10 +3245,9 @@ export function renderEducationTabHtml(S, uiState = {}) {
   return `
     <div class="education-screen">
     ${banner}
-    ${schoolYearNote}
+    ${inSchool || age < 18 ? schoolYearNote : ''}
     ${renderCredentialsWallHtml(S)}
-    ${renderSchoolFileHtml(S)}
-    ${renderSchoolReviewHtml(S)}
+    ${inSchool ? `${renderSchoolFileHtml(S)}${renderSchoolReviewHtml(S)}` : `<details class="card tap-section" data-panel="edu-school-file"><summary><span>Your school file and reviews</span><span class="hud-pill">${age} years old · ${S.year} · ${esc(edu.stage === 'completed' ? 'Studies completed' : edu.stage === 'university' ? 'At university' : 'Finished school')}${score != null ? ` · secondary exam ${score}/100` : ''}</span></summary>${renderSchoolFileHtml(S)}${renderSchoolReviewHtml(S)}</details>`}
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('graduation', 18)} ${esc(S.postgrad?.active ? 'After your first degree student' : (edu.stage === 'completed' && edu.degrees.length ? 'Studies finished' : ({graduated_high:'Ready for university',high:'Secondary school',middle:'Middle school',primary:'Primary school',infancy:'Early years',completed:'Studies finished',university:'At university'})[edu.stage]||edu.stage))}</h2>
@@ -3324,7 +3323,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       ${internshipRows}
     </details>`:''}
 
-    <details class="card edu-section" ${edu.degrees.length?'open':''}><summary>${edu.degrees.length?'After your first degree study, languages &amp; licences':'Languages &amp; professional licences'}</summary>${renderEduAndLicensingHtml(S)}</details>
+    <details class="card edu-section tap-section" data-panel="edu-licences"><summary><span>${edu.degrees.length?'After your first degree study, languages &amp; licences':'Languages &amp; professional licences'}</span><span class="hud-pill">tap to open</span></summary>${renderEduAndLicensingHtml(S)}</details>
     </div>
   `;
 }
@@ -3831,6 +3830,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
           ${renderEmployerCompanyHtml(S) /* v2.47 — the employer as a real firm, with the cause chain behind its standing */}
           ${renderCareerWorkHtml(S)}
         </section>
+        <details class="tap-section" data-panel="jobs-current"><summary><span>My Job · pay, contract, promotion and actions</span><span class="hud-pill">${esc(job.title)} · ${esc(job.employer)} · ${esc(formatMoney(Math.round(job.monthlyGross || 0), S.country))} gross a month</span></summary>
         <section data-desk="pay">
           <div class="ui-mt-3"><h3 class="ui-m0">Pay</h3></div>
           ${renderPayslipHtml(S, job, cObj, isCit)}
@@ -3856,6 +3856,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
           <div class="ui-mt-3"><h3 class="ui-m0">What You Can Do</h3></div>
           ${renderJobActionsHtml(S, job)}
         </section>
+        </details>
       </div>
     `;
   }
@@ -3956,7 +3957,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
            gives each job its own: pension follows the salary and annual leave rises with
            years on the track. Each card's BENEFITS chips print the real figures, so the
            header line goes. */ ''}
-      ${jailed ? '<p class="muted">No listings while you are inside.</p>' : !filteredJobs.length ? (uiState.jobQuery ? '<p class="muted">No jobs listed for that search.</p>' : '') : uiState.jobQuery ? filteredJobs.map(j => renderMarketListingHtml(S, j, true)).join('') : `<details class="tap-section" data-panel="jobs-hiring"><summary><span>See the ${filteredJobs.length} job${filteredJobs.length === 1 ? '' : 's'} listed</span><span class="hud-pill">tap to open</span></summary>${filteredJobs.map(j => renderMarketListingHtml(S, j)).join('')}</details>`}
+      ${jailed ? '<p class="muted">No listings while you are inside.</p>' : !filteredJobs.length ? (uiState.jobQuery ? '<p class="muted">No jobs listed for that search.</p>' : '') : uiState.jobQuery ? `<details class="tap-section" data-panel="jobs-hiring" open><summary><span>See the ${filteredJobs.length} job${filteredJobs.length === 1 ? '' : 's'} listed</span><span class="hud-pill">tap to open</span></summary>${filteredJobs.map(j => renderMarketListingHtml(S, j, true)).join('')}</details>` : `<details class="tap-section" data-panel="jobs-hiring"><summary><span>See the ${filteredJobs.length} job${filteredJobs.length === 1 ? '' : 's'} listed</span><span class="hud-pill">tap to open</span></summary>${filteredJobs.map(j => renderMarketListingHtml(S, j)).join('')}</details>`}
     </div>
   `;
 }
@@ -7521,12 +7522,15 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
            its state on the head; an expired licence stays open, because
            renewing it is the choice waiting on the player. */
         `<details class="tap-section" data-panel="cars-licence-card"${S.drivingLicence?.valid && S.drivingLicence.expiresYear <= S.year ? ' open' : ''}><summary><span>Your licence card</span><span class="hud-pill">${licValid ? `Valid to ${S.drivingLicence.expiresYear}` : S.drivingLicence?.valid ? 'Expired · renew inside' : 'No licence yet'}</span></summary>${renderLicenceCardHtml(S)}</details>`}
-      ${renderGettingAroundHtml(S)}
-      ${renderCarInsuranceHtml(S)}
+      ${/* Fold-pages: getting around and the garage fold with their
+           counts on the head; insurance stays open because the cover
+           choice has to stay visible. */''}
+      <details class="tap-section" data-panel="cars-getting-around"><summary><span>Getting around</span><span class="hud-pill">${(S.cars || []).length} car${(S.cars || []).length === 1 ? '' : 's'} · You live in ${esc(settlementPhrase(S))}</span></summary>${renderGettingAroundHtml(S)}</details>
+      <details class="tap-section" data-panel="cars-insurance" open><summary><span>Car insurance</span><span class="hud-pill">${esc(CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)]?.label || 'No insurance')}${(S.cars || []).length && getAutoInsuranceTier(S) === 'none' && carInsuranceLaw(S.country, S.year).mandatory ? ' · illegal here' : ''}</span></summary>${renderCarInsuranceHtml(S)}</details>
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>
-          <div class="muted">Paint for your car: <strong>${esc(selColor.label)}</strong>. ${S.country === 'egy' ? '' : `Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. `}${previewCar.hp} horsepower${previewCar.seats ? `, ${previewCar.seats} seats` : ''}.</div>
+          <div class="muted">Paint colour: <strong>${esc(selColor.label)}</strong>. ${S.country === 'egy' ? '' : `Trim: <strong>${esc(selTrim.label)}</strong>${selTrim.mult > 1 ? `, which adds about ${Math.round((selTrim.mult - 1) * 100)}% to the price` : ', the standard equipment'}. `}${previewCar.hp} horsepower${previewCar.seats ? `, ${previewCar.seats} seats` : ''}.</div>
           <div class="color-swatch-row" role="group" aria-label="Paint Color">
             ${CAR_COLORS.slice(0, 14).map((col, idx) => `
               <button type="button" class="color-swatch-btn ${idx === colorIdx ? 'active' : ''}" style="background:${col.hex}" title="${esc(col.label)}" data-action="pick-car-color" data-idx="${idx}"></button>
@@ -7538,7 +7542,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
         </div>
       </div>
 
-      ${renderGarageHtml(S)}
+      ${(S.cars || []).length ? `<details class="tap-section" data-panel="cars-garage"><summary><span>The Garage</span><span class="hud-pill">${S.cars.length} car${S.cars.length === 1 ? '' : 's'} · ${esc(S.cars[0].name)}</span></summary>${renderGarageHtml(S)}</details>` : ''}
 
       ${renderUsedCarsHtml(S)}
 
