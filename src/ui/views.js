@@ -4626,7 +4626,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
 
       ${curProp ? `
         <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft)">
-          <strong style="font-size:0.84rem;display:block;margin-bottom:6px">1. How finished the inside is:</strong>
+          <details class="tap-section" data-panel="home-finish-${esc(curProp.id)}"><summary><span>1. How finished the inside is</span><span class="hud-pill">${esc(finishWord(curProp.finishing))} · tap to open</span></summary>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
             ${FINISHING_TIERS.map(ft => `
               <button type="button" class="btn btn-sm ${curProp.finishing === ft.id ? 'btn-navy' : ''}" data-action="upgrade-finish" data-pid="${curProp.id}" data-fid="${ft.id}" ${curProp.finishing === ft.id ? 'disabled' : ''}>
@@ -4635,6 +4635,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               ${curProp.finishing === ft.id ? lockReason('Already your finish', 'Choose a different finish to change it') : ''}
             `).join('')}
           </div>
+          </details>
 
           <strong style="font-size:0.84rem;display:block;margin-bottom:6px">2. Furnish your rooms, one room at a time:</strong>
           ${(() => {
@@ -4750,7 +4751,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
           })()}
 
           ${curFlat ? `<p class="muted" style="font-size:0.85rem;line-height:1.55;margin:6px 0">Shared building things (lift, entrance hall, garden, roof, monthly building cost) are handled on the building card below, not inside ${esc(curFlat.unitLabel)}.</p>` : `
-          <strong style="font-size:0.84rem;display:block;margin-bottom:6px">3. Improvements to the house:</strong>
+          <details class="tap-section" data-panel="home-improvements-${esc(curProp.id)}"><summary><span>3. Improvements to the house</span><span class="hud-pill">${(curProp.upgrades || []).length} added · tap to open</span></summary>
           <div class="ui-cluster">
             ${[
               { k: 'solar', l: '☀ Rooftop Solar (−40% Bills)' },
@@ -4763,8 +4764,9 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               return `<button class="btn btn-sm ${has ? 'btn-navy' : ''}" data-action="install-upgrade" data-pid="${curProp.id}" data-upg="${u.k}" ${has ? 'disabled' : ''}>${has ? '✓ ' : ''}${esc(u.l)}</button>`;
             }).join('')}
           </div>
+          </details>
 
-          <strong style="font-size:0.84rem;display:block;margin:12px 0 6px">4. Outside walls and stone:</strong>
+          <details class="tap-section" data-panel="home-outside-${esc(curProp.id)}"><summary><span>4. Outside walls and stone</span><span class="hud-pill">tap to open</span></summary>
           ${curProp.isUnit ? `<p class="muted ui-note-xs">The outside walls belong to the whole building, not to this flat alone.</p>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
             ${(curProp.isUnit ? [] : FACADE_PALETTE_OPTIONS).map(fp => `
@@ -4773,9 +4775,9 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               </button>
             `).join('')}
           </div>
-
+          </details>
           `}
-          <strong style="font-size:0.84rem;display:block;margin-bottom:6px">5. Change what a room is for:</strong>
+          <details class="tap-section" data-panel="home-room-use-${esc(curProp.id)}"><summary><span>5. Change what a room is for</span><span class="hud-pill">${(curProp.remodeledRooms || []).length} changed · tap to open</span></summary>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;margin-bottom:12px">
             ${ROOM_SPECIALTY_REMODELS.map(rm => {
               const built = (curProp.remodeledRooms || []).includes(rm.id);
@@ -4793,15 +4795,16 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               `;
             }).join('')}
           </div>
+          </details>
 
-          ${curFlat ? '' : `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px dashed var(--line-soft)">
+          ${curFlat ? '' : `<details class="tap-section" data-panel="home-wing-${esc(curProp.id)}"><summary><span>6. Build an extra wing (+45 m²)</span><span class="hud-pill">${curProp.hasExtension ? 'built' : 'tap to open'}</span></summary><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px dashed var(--line-soft)">
             <div class="muted ui-note-xs">
               <strong>6. Build an extra wing (+45 m²):</strong> ${curProp.isUnit ? 'A flat inside a building cannot grow a wing. The building and its plot stay as they are.' : "Adds a suite and raises the home's value"}
             </div>
             ${curProp.isUnit ? '' : `<button type="button" class="btn btn-sm ${curProp.hasExtension ? 'btn-navy' : 'btn-primary'}" data-action="expand-prop" data-pid="${curProp.id}" ${curProp.hasExtension ? 'disabled' : ''}>
               ${curProp.hasExtension ? '✓ +45 m² Wing Added' : `Build +45 m² Wing (${esc(formatMoney(Math.max(1500, Math.round(45 * eraBuildCostPerM2(S.country, S.year))), S.country, true))})`}
             </button>`}
-          </div>`}
+          </div></details>`}
         </div>
       ` : ''}
       ` : `
@@ -4911,9 +4914,12 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
           <h3>Household Staff (${S.housing.staff.length} Active${S.housing.staff.length ? ` · ${esc(formatMoney(S.housing.staff.reduce((t, x) => t + (Number(x.monthlyCostLocal) || 0), 0), S.country))}/mo` : ''}) & Rental Leases</h3>
           ${/* v223 C2 - the chauffeur line is only true with no chauffeur on the books and no valid licence; a hired one is named as the driver. */ S.housing.staff.some(x => x.roleKey === 'driver') ? '<span class="muted">Your driver drives you.</span>' : ((S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year) ? '' : '<span class="muted">Hire a driver on the card for your home and they drive you without a licence.</span>')}
         </div>
+        <details class="tap-section" data-panel="home-staff"${S.housing.staff.length ? ' open' : ''}><summary><span>Staff for this home</span><span class="hud-pill">${S.housing.staff.length} hired · tap to open</span></summary>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
           ${Object.entries(HOUSEHOLD_STAFF_ROLES).filter(([rk])=>{const hid=S.housing.currentHomeId||S.housing.properties[0]?.id||null;return householdStaffForHome(S,hid).find(x=>x.roleKey===rk)||householdStaffQuote(S,rk,hid).ok;}).map(([rk,rv])=>{const homeId=S.housing.currentHomeId||S.housing.properties[0]?.id||null;const on=householdStaffForHome(S,homeId).find(x=>x.roleKey===rk);const q=householdStaffQuote(S,rk,homeId);const price=on?Number(on.monthlyCostLocal)||0:q.monthlyLocal;return `<button class="btn btn-sm ${on?'btn-navy':''}" data-action="toggle-staff" data-role="${rk}" data-home="${homeId||''}">${on?`✓ End role: ${rv.label} (${esc(on.personName||'')})`:`+ Hire ${rv.label} (${esc(q.personName)})`} · ${esc(formatMoney(price,S.country))}/mo</button>`;}).join('')}
         </div>
+        </details>
+        <details class="tap-section" data-panel="home-rentals"${(S.housing.playerLease?.rentArrears > 0 || (S.housing.playerLease?.damage || []).some(d => d.status === 'open')) ? ' open' : ''}><summary><span>Rental leases</span><span class="hud-pill">${rentalUnits.length} to rent · tap to open</span></summary>
         <div style="border-top:1px solid var(--line-soft);padding-top:8px">
           ${S.housing.playerLease?.status==='active'?'<p>Paid rental deposit · '+esc(formatMoney(S.housing.playerLease.deposit,S.housing.playerLease.country))+' · Unpaid rent '+esc(formatMoney(S.housing.playerLease.rentArrears||0,S.country))+' · Deposit covers recorded unpaid rent, then inspected player damage; balance returned on moving or disputed after forcing out.</p>':''}
           ${S.housing.playerLease?.status==='active'&&S.housing.playerLease.rentArrears>0?'<div style="margin:8px 0"><button class="btn btn-sm" data-action="pay-player-rent-arrears">Clear unpaid rent · '+esc(formatMoney(S.housing.playerLease.rentArrears,S.country))+' cash</button></div>':''}
@@ -4939,6 +4945,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
             });
           }).join('')}
         </div>
+        </details>
       </div>
     ` : ''}
   `;
@@ -7755,7 +7762,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         </div>
       ` : ''}
 
-      <div class="catalog-filter-bar">
+      <div class="catalog-filter-bar tap-bar">
         <input type="search" class="filter-input" data-filter="shopQuery" placeholder="Find an item" value="${esc(uiState.shopQuery || '')}">
         <select class="filter-select" data-filter="shopCat" aria-label="Shop Category">
           ${cats.map(ct => `<option value="${ct}" ${ct === selCat ? 'selected' : ''}>${esc(shopCategoryLabel(ct))}</option>`).join('')}

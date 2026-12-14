@@ -306,3 +306,4 @@ batch35-audit.test.js
 batch36-playtest.test.js
 fold28-29-finance-life.test.js
 fold-pages.test.js
+fold-home-shop.test.js
