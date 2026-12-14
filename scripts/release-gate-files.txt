@@ -308,3 +308,4 @@ fold28-29-finance-life.test.js
 fold-pages.test.js
 fold-home-shop.test.js
 sweep-playtest.test.js
+spec-types.test.js
