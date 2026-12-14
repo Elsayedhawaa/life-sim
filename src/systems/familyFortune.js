@@ -1654,7 +1654,7 @@ export function resolveKeys(S, how) {
   };
   S.cars.push(owned);
   addGrant(f, S, 'car', price, owned.name);
-  recordJournal(S, `Your family gave you the keys to a ${owned.colorName} ${owned.name} (${formatMoney(price, S.country)}). ${covered ? 'The family also covers its running costs while you keep it.' : 'Running costs are yours.'}`, 'family');
+  recordJournal(S, `Your family gave you the keys to ${/^[aeiou]/i.test(owned.colorName) ? 'an' : 'a'} ${owned.colorName} ${owned.name} (${formatMoney(price, S.country)}). ${covered ? 'The family also covers its running costs while you keep it.' : 'Running costs are yours.'}`, 'family');
   return { how, owned, agreed: how === 'ask' };
 }
 

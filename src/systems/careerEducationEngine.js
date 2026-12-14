@@ -481,7 +481,7 @@ export function presentPostHighSchoolCrossroads(S) {
     const range=universityBudgetRange(S,uni,majors);
     const aff = universityAffordability(S, uni);
     return {
-      label: `${uni.name}, ${universitySectorLabel(uni)} · ${formatMoney(range.min, S.country)}${range.max!==range.min?` to ${formatMoney(range.max,S.country)}`:''}/yr budget · ${majors.length} major${majors.length === 1 ? '' : 's'} open to you (score ${score}%) · ${aff.short}`,
+      label: `${uni.name}, ${universitySectorLabel(uni)}${range.max > 0 ? ` · ${formatMoney(range.min, S.country)}${range.max!==range.min?` to ${formatMoney(range.max,S.country)}`:''}/yr budget` : ''} · ${majors.length} major${majors.length === 1 ? '' : 's'} open to you (score ${score}%) · ${aff.short}`,
       available: st => eligibleMajorsFor(st, uni, score).length > 0,
       lockReason: `No majors meet your current admission score at ${uni.name}.`,
       effect: (st) => {
@@ -1276,7 +1276,7 @@ export function conscriptionExemptionFor(S) {
   const mil = S.legal?.military;
   if (!mil || !mil.applicable) return null;
   const cObj = getCountry(S.homeCountry);
-  if (cObj.conscription?.startYear && S.year < cObj.conscription.startYear) return { reason: 'pre_law_cohort' };
+  if (cObj.conscription?.startYear && S.year < cObj.conscription.startYear) return { reason: 'born before the service law' };
   if (S.homeCountry === 'egy') {
     const hasBrother = S.relations.siblingIds.map(id => S.people[id]).some(sb => sb && sb.alive && sb.gender === 'm');
     if (!hasBrother) return { reason: 'Only Son (Waheed Family Exemption)' };
@@ -1290,7 +1290,7 @@ function applyConscriptionExemption(S, reason) {
   const mil = S.legal.military;
   mil.status = 'exempt';
   mil.exemptionReason = reason;
-  if (reason === 'pre_law_cohort') return;
+  if (reason === 'born before the service law' || reason === 'pre_law_cohort') return; /* old saves stored the record id */
   mil.travelPermitted = true;
   recordJournal(
     S,

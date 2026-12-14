@@ -180,8 +180,8 @@ export function shelfOrder(S, biz, itemId, days) {
   if ((Number(S.money.cash) || 0) < q.cost) return { ok: false, msg: `The order costs ${q.cost} and the household holds ${Math.round(S.money.cash || 0)}.` };
   walletMove(S, -q.cost, `${biz.name}: ${days} days of stock`, 'business');
   shelfAddStock(S, biz, itemId, q.units, q.unitCost);
-  recordJournal(S, `${biz.name}: ordered ${q.units} units of stock for ${q.cost} EGP, ${q.days} days of cover.`, 'money');
-  return { ok: true, msg: `Ordered ${q.units} units for ${q.cost} EGP. ${q.days} days of cover.` };
+  recordJournal(S, `${biz.name}: ordered ${q.units} units of stock for ${formatMoney(q.cost, S.country)}, ${q.days} days of cover.`, 'money');
+  return { ok: true, msg: `Ordered ${q.units} units for ${formatMoney(q.cost, S.country)}. ${q.days} days of cover.` };
 }
 /* v574 - A SHOP BUYS ITS OWN STOCK. A shop that sells coffee and never buys beans is a missing feature, not a mechanic:
    the month sells only what is on the shelf, and the only order path was the player buying days of cover by hand, so a
@@ -882,10 +882,10 @@ export function hireFigures(biz, role, wage) {
   if (driverRole) {
     const perMonth = Math.ceil((Number(wage) || 0) / COURIER.share);
     why = fee > 0
-      ? `Delivery is on: this driver saves the ${n(fee)} EGP courier fee.`
+      ? `Delivery is on: this driver saves the ${formatMoney(fee, biz.figuresCurrency || biz.country)} courier fee.`
       : driverOnPayroll
         ? 'Delivery is on and a driver is already on the wage bill: a second one saves nothing.'
-        : `Delivery is off. On, a driver saves ${Math.round(COURIER.share * 100)}% of delivery takings: above ${n(perMonth)} EGP a month he pays for himself.`;
+        : `Delivery is off. On, a driver saves ${Math.round(COURIER.share * 100)}% of delivery takings: above ${formatMoney(perMonth, biz.figuresCurrency || biz.country)} a month he pays for himself.`;
   } else if (adds === 0) {
     if (!floorRole) {
       why = r0 === 'cleaner'
@@ -1176,7 +1176,7 @@ export function courierFeeFor(biz) {
 function robberySentence(biz, pl) {
   const n = v => Math.round(Number(v) || 0).toLocaleString('en-US');
   const r = robberyRisk(biz, Number(pl && pl.revenue) || 0);
-  return `safety ${n(r.safety)} out of 100. A robbery happens about once in ${n(r.monthsBetween)} months and takes about ${n(r.loss)} EGP of a month's takings, so it costs about ${n(r.expected)} EGP a month on average`;
+  return `safety ${n(r.safety)} out of 100. A robbery happens about once in ${n(r.monthsBetween)} months and takes about ${formatMoney(r.loss, biz.figuresCurrency || biz.country)} of a month's takings, so it costs about ${formatMoney(r.expected, biz.figuresCurrency || biz.country)} a month on average`;
 }
 
 /* v657 - the shop's recipe factor: each item's recipeValueFactor weighted by its share of the mix. Shops with no input ledger read 1. */

@@ -1614,7 +1614,7 @@ export function showroomCarQuote(S,carId,trimId='base'){
  return{ok:true,car,trim,fullPrice,down,balance,monthlyPayment:Math.round(principal*1.24/48),monthlyUpkeep};
 }
 export function buyShowroomCar(S,carId,trimId='base',colorIdx=0,useAutoLoan=false){
- ensureExtendedState(S);if(S.player.age<18)return{ok:false,msg:'Must be18+ to register a vehicle.'};
+ ensureExtendedState(S);if(S.player.age<18)return{ok:false,msg:'Must be 18+ to register a vehicle.'};
  const q=showroomCarQuote(S,carId,trimId);if(!q.ok)return q;
  const{car,trim,fullPrice,monthlyUpkeep}=q;
  const colorObj=CAR_COLORS[colorIdx%CAR_COLORS.length]||{name:'Midnight Blue',hex:'#1D3557'};
@@ -1636,7 +1636,7 @@ export function buyShowroomCar(S,carId,trimId='base',colorIdx=0,useAutoLoan=fals
     happinessBoost: car.hap + trim.hap + 2
   }, { useAutoLoan });
   if (!res.ok) return res;
-  recordJournal(S, `Drove out of the showroom in a ${res.car.colorName} ${res.car.name} (${formatMoney(fullPrice, S.country)}).`, 'lifestyle');
+  recordJournal(S, `Drove out of the showroom in ${/^[aeiou]/i.test(res.car.colorName) ? 'an' : 'a'} ${res.car.colorName} ${res.car.name} (${formatMoney(fullPrice, S.country)}).`, 'lifestyle');
   return { ok: true, msg: `Bought ${res.car.colorName} ${res.car.name}!`, car: res.car };
 }
 

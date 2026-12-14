@@ -838,7 +838,7 @@ export const CAR_COLORS = [
   },
   {
     "id": "british_green",
-    "label": "British Racing Gr.",
+    "label": "British Racing Green",
     "hex": "#004225",
     "costUSD": 2000
   },

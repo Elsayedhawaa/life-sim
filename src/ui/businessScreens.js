@@ -606,7 +606,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
        the house as the reason for the cap. The cap is real and stays; the house does not get a name on the screen. */
     const rows = [`This shop runs with ${num(staff)} on the wage bill. A home carries ${HOME_STAFF_CAP}.`];
     if (visits !== null) rows.push(perVisit > 0
-      ? `${num(visits)} customers a day out of ${num(passed)} who pass, ${perVisit.toFixed(2)} EGP a visit: ${cash(took)} last month.`
+      ? `${num(visits)} customers a day out of ${num(passed)} who pass, ${perVisit.toFixed(2)} ${code(biz.figuresCurrency || S.country)} a visit: ${cash(took)} last month.`
       : `${num(visits)} customers a day out of ${num(passed)} who pass.`);
     rows.push('Sign a lease on Places to trade from a street.');
     return rows.map(x => `<div class="bd-note">${esc(x)}</div>`).join('');

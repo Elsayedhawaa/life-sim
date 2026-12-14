@@ -294,3 +294,5 @@ batch20-licensing.test.js
 batch21-menus-insurance.test.js
 batch24-playtest.test.js
 family-spacing-recovery.test.js
+batch30-playtest.test.js
+batch30-audit.test.js

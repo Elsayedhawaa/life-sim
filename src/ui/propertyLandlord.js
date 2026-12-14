@@ -427,7 +427,7 @@ export function renderChargesCardHtml(S) {
   })).filter(g => g.homes.length);
   const homes = groups.flatMap(g => g.homes);
   if (!homes.length) return '';
-  let taxTotal = 0, premiumTotal = 0, noCover = 0;
+  let taxTotal = 0, premiumTotal = 0, noCover = 0, waitingTotal = 0; const waitingLabels = [];
   const homeCard = (p) => {
     const commercial = p.kind === 'shop' || p.kind === 'office' || p.shape === 'shop' || p.shape === 'office';
     const ins = normalizePropertyInsurance(S, p);
@@ -491,7 +491,7 @@ export function renderChargesCardHtml(S) {
         <h3>Tax and insurance on homes you own</h3>
         <span class="muted">Monthly · tax is an estimate</span>
       </div>
-      <div data-insurance-total style="position:sticky;top:0;z-index:2;background:var(--card,#fff);padding:6px 0;border-bottom:1px solid var(--line-soft)"><strong>Total ${esc(formatMoney(taxTotal + premiumTotal, S.country))}/mo</strong> <span class="muted">· Tax ${esc(formatMoney(taxTotal, S.country))}/mo · Insurance ${esc(formatMoney(premiumTotal, S.country))}/mo · ${homes.length} ${homes.length === 1 ? 'home' : 'homes'}${noCover ? ` · ${noCover} with no cover` : ''} · Tap a home to change cover. Stops when you sell.</span></div>
+      <div data-insurance-total style="position:sticky;top:0;z-index:2;background:var(--card,#fff);padding:6px 0;border-bottom:1px solid var(--line-soft)"><strong>Total ${esc(formatMoney(taxTotal + premiumTotal, S.country))}/mo</strong> <span class="muted">· Tax ${esc(formatMoney(taxTotal, S.country))}/mo · Insurance ${esc(formatMoney(premiumTotal, S.country))}/mo · ${homes.length} ${homes.length === 1 ? 'home' : 'homes'}${noCover ? ` · ${noCover} with no cover` : ''}${waitingLabels.length ? ` · <strong>Damage waiting: ${esc(waitingLabels.join(', '))}${waitingTotal > 0 ? ` — insurance pays ${esc(formatMoney(waitingTotal, S.country))} back on a proper fix` : ' — no insurance pays for it'}</strong>` : ''} · Tap a home to change cover. Stops when you sell.</span></div>
       ${groupsHtml}
     </div>`;
 }
