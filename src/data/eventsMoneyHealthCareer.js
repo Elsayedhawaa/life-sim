@@ -11109,7 +11109,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const r=S.legal.residency;if(S.career.employed||!['grace_period','overstay'].includes(r.kind))return null;
       const fee=Math.round(convertCurrency(450,'usa',S.country,S.year));
-      return{key:'ev_gulf_job_loss_grace',category:'life',title:'Your Grace Period',text:`Status: ${r.kind}. Grace remaining: ${r.graceMonthsLeft||0} month(s). No job or sponsor is created by this scene. Returning home uses the Passport relocation route: ${formatMoney(fee,S.country)} flight if affordable, otherwise explicit repatriation aid. Travel bans still apply.`,choices:[{label:'Return home through Passport route',effect:st=>returnToHomeCountry(st)},{label:'Stay and handle work/permit in Passport',effect:st=>{}}]};
+      return{key:'ev_gulf_job_loss_grace',category:'life',title:'Your Grace Period',text:`Your status: ${r.kind}. You have ${r.graceMonthsLeft||0} month${(r.graceMonthsLeft||0)===1?'':'s'} of grace left. This card does not give you a job or a sponsor. To go home, use the Passport tab: the flight is ${formatMoney(fee,S.country)} if you can pay it, and there is help to get home if you cannot. An entry ban still counts.`,choices:[{label:'Return home through Passport route',effect:st=>returnToHomeCountry(st)},{label:'Stay and handle work/permit in Passport',effect:st=>{}}]};
     },
   },
   {

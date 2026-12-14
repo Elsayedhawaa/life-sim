@@ -177,6 +177,7 @@ import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, syncEmployerBenefits, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
+import { licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, overseasScholarshipLock, skilledVisaLock } from '../systems/visaMigrationEngine.js';
 import { medicalPeriodLabel, diagnosticLock, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
@@ -212,7 +213,7 @@ import { businessUsingProperty, renderBusinessPremisesSection, businessLevelCap 
 /* v2.15 W1 — landlord cards (named tenants, deposits, leases, damage,
    market) on the Real Estate tab. */
 import { renderLandlordSectionHtml } from './propertyLandlord.js';
-import { homeSaleQuote, saleEstimate, saleRangeWords, roundSaleMoney, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArrearsReceivable, migrateBuildingUnits, buildingMonthlyIncomeLocal, effectiveMonthlyRentLocal, effectiveMonthlyRentNative, holidayGuestsQuote, flatPhrase, shopOfferFor, propertyChargesForMonth, allLettableHomes, penthouseConversionQuote, coOwnerBlocker, coOwnerConsentQuote } from '../systems/propertyLandlord.js';/* v2.15 W3 — social energy meter + drift warnings on the People tab. */
+import { homeSaleQuote, saleEstimate, saleRangeWords, roundSaleMoney, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArrearsReceivable, migrateBuildingUnits, buildingMonthlyIncomeLocal, effectiveMonthlyRentLocal, effectiveMonthlyRentNative, holidayGuestsQuote, flatPhrase, shopOfferFor, propertyChargesForMonth, allLettableHomes, insuranceClaimFor, normalizePropertyInsurance, penthouseConversionQuote, coOwnerBlocker, coOwnerConsentQuote } from '../systems/propertyLandlord.js';/* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock } from '../systems/completeLifeSystems.js';
@@ -3998,21 +3999,23 @@ function renderEduAndLicensingHtml(S) {
           <span class="muted">Opens embassy visa standing &amp; medical boards</span>
         </div>
         ${LANGUAGE_EXAMS.map(ex => {
-          const fee = Math.round(convertCurrency(ex.feeUsd, 'usa', S.country, S.year));
-          const held=hasCurrentLanguage(S,new RegExp(ex.lang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+          const fee = languageExamFeeLocal(ex, S);
+          const label = languageExamLabel(ex, S.year);
+          const lang = languageExamLang(ex, S.year);
+          const held=hasCurrentLanguage(S,new RegExp(lang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
           const attempted=S.credentials.examAttempts?.[`language_${ex.id}`]===S.year*12+S.month;
-          /* v2.7 — same rule as scholarships: no live button that leads to a
-             refusal; a fee the player cannot pay says so. */
-          const lock = held ? null : attempted?'Already sat this exam this month':(S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}` : null;
+          /* Era name, level and fee from professionalLicences.js; no
+             live button that leads to a refusal. */
+          const eraLock = languageExamLock(S, ex);
+          const lock = held ? null
+            : eraLock ? `Not in ${S.year}. This exam starts in ${ex.availableFrom}`
+            : attempted?'Already sat this exam this month':(S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}` : null;
           return examCardHtml({
-            title: ex.label, facts: `Certifies ${esc(ex.lang)}`,
+            title: label, facts: `Certifies ${esc(lang)}`,
             figs: [...(held || lock ? [['FEE', `<span class="figs ui-ink">${esc(formatMoney(fee, S.country))}</span>`]] : []), ['VALID FOR', ex.validityYears >= 50 ? 'Never ends' : `${ex.validityYears} yrs`]],
-            /* v223 - THE FEE ROW DOES NOT PRINT THE WALLET. The same cash balance printed on every exam and
-               board card on the tab; the fee is the card's own FEE figure, and the lock line says what is
-               missing when the player is short. The row states the requirement, nothing more. */
             reqs: held ? [] : [{ met: (S.money.cash || 0) >= fee, text: 'Fee in cash' }, { met: !attempted, text: attempted ? 'Already sat this month' : 'Not sat this month' }],
             held, heldText: 'CERTIFIED', lock,
-            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit ${esc(ex.label)} <span class="ui-nowrap">· ${esc(formatMoney(fee, S.country))}</span></button>`,
+            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit ${esc(label)} <span class="ui-nowrap">· ${esc(formatMoney(fee, S.country))}</span></button>`,
           });
         }).join('')}
       </div>
@@ -4022,32 +4025,46 @@ function renderEduAndLicensingHtml(S) {
           <h3>Medical, engineering and money licences around the world</h3>
           <span class="muted">Required for overseas doctors/engineers + boosts pay +18%</span>
         </div>
-        ${PROFESSIONAL_LICENSES.map(lic => {
-          const fee = Math.round(convertCurrency(lic.feeUsd, 'usa', S.country, S.year));
+        ${(() => {
+          /* Batch20: named licences plus the generic recognition
+             licence for a foreign degree in this country, where no
+             named row exists. The card shows the step the player is
+             on — papers, exam, supervised practice — and the fee
+             for that step, the same record the engine reads. */
+          const generic = ['medicine','dentistry','pharmacy','nursing','veterinary','physiotherapy','law']
+            .map(d => practiceLicenceFor(S.country, d))
+            .filter(lic => lic && lic.generic && (S.education.degrees || []).includes(lic.reqDegree)
+              && (recognitionState(S, lic).needed || S.credentials.licenses.includes(lic.id)));
+          const rows = [...PROFESSIONAL_LICENSES.filter(lic => !lic.availableFrom || S.year >= lic.availableFrom), ...generic];
+          return rows.map(lic => {
+          const label = licenceLabel(lic, S);
           const held = S.credentials.licenses.includes(lic.id);
-          const tier1 = lic.id === 'lic_uae_dha' && (S.credentials.licenses.includes('lic_uk_plab') || S.credentials.licenses.includes('lic_us_usmle'));
-          /* v2.7 — a board that needs a degree or a language says so instead
-             of offering a live button that refuses after the click. */
+          const tier1 = lic.id === 'lic_uae_dha' && uaeTier1Exempt(S);
+          const recog = held ? { needed: false, stage: 'done', lock: null } : recognitionState(S, lic);
+          const examFee = licenceFeeLocal(lic, S);
+          const fee = recog.needed && recog.stage === 'none' ? recognitionPapersFeeLocal(S, lic) : examFee;
+          const stepWord = recog.needed && recog.stage === 'none' ? 'Start papers check'
+            : recog.needed && recog.stage === 'supervised' ? 'Supervised practice'
+            : recog.needed && recog.stage === 'papers' ? 'Papers check running' : 'Sit';
+          const engineLock = held ? null : licenceLock(S, lic);
           const lock = held ? null
-            : lic.reqDegree && !holdsDegree(S, lic.reqDegree) ? `Needs ${withArticle(degreeLabel(lic.reqDegree))} degree`
-            : lic.reqLang && !hasCurrentLanguage(S,new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))) ? `Needs current ${lic.reqLang}`
-            : S.credentials.examAttempts?.[`board_${lic.id}`]===S.year*12+S.month?'Already sat this board this month'
+            : engineLock ? engineLock
+            : recog.lock && recog.stage !== 'none' ? recog.lock
+            : S.credentials.examAttempts?.[`board_${lic.id}`]===S.year*12+S.month && recog.stage !== 'none' ? 'Already sat this licence this month'
             : (S.money.cash || 0) < fee ? `Needs ${formatMoney(fee, S.country)}, you hold ${formatMoney(S.money.cash || 0, S.country)}`
             : null;
-          const degOk = !lic.reqDegree || holdsDegree(S, lic.reqDegree);
-          const langOk = !lic.reqLang || hasCurrentLanguage(S, new RegExp(lic.reqLang.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
           const reqs = held ? [] : [
-            ...(lic.reqDegree ? [{ met: degOk, text: `${degreeLabel(lic.reqDegree).replace(/^./, c => c.toUpperCase())} degree` }] : []),
-            ...(lic.reqLang ? [{ met: langOk, text: `Current ${lic.reqLang}` }] : []),
+            { met: !engineLock, text: engineLock || (recog.needed ? recog.lock : 'You meet the rules') },
             { met: (S.money.cash || 0) >= fee, text: 'Fee in cash' },
           ];
           return examCardHtml({
-            title: lic.label, facts: `${lic.reqDegree || lic.reqLang ? 'Needs ' + [lic.reqDegree ? `${withArticle(degreeLabel(lic.reqDegree))} degree` : '', lic.reqLang ? `current ${lic.reqLang}` : ''].filter(Boolean).join(' and ') : 'Open to anyone'}${tier1 ? ' · Tier-1 UK or US licence: exam exempt' : ''}`,
+            title: label, facts: `${esc(licenceNeedText(S, lic))}${tier1 ? ' Your UK or US licence means no exam here.' : ''}`,
             figs: held || lock ? [['FEE', `<span class="figs ui-ink">${esc(formatMoney(fee, S.country))}</span>`]] : [],
             reqs, held, heldText: 'LICENSED', lock,
-            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">Sit ${esc(lic.label)} <span class="ui-nowrap">· ${esc(formatMoney(fee, S.country))}</span></button>`,
+            btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="board" data-id="${lic.id}">${stepWord} ${esc(label)} <span class="ui-nowrap">· ${esc(formatMoney(fee, S.country))}</span></button>`,
           });
-        }).join('')}
+          }).join('');
+        })()}
       </div>
     ` : ''}
   `;
@@ -6260,8 +6277,20 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           </div>`; })()}
           ${/* Batch13: home cover is per home now, on the Real Estate tab; no flat toggle beside it. */
             (S.housing.properties || []).length
-              ? (() => { const prem = allLettableHomes(S).filter(p => p && !p.ruralCabin).reduce((n, p) => n + propertyChargesForMonth(S, p).premiumLocal, 0);
-                  return `<div class="ui-mb-2"><strong>Home insurance:</strong> ${prem > 0 ? `<strong class="figs">${esc(formatMoney(prem, S.country))}</strong>/mo on homes you own` : 'none on homes you own'}. <span class="muted">Choose cover for each home on the Real Estate tab, under Tax and insurance on homes you own.</span></div>`; })()
+              ? (() => { const homes = allLettableHomes(S).filter(p => p && !p.ruralCabin);
+                  const prem = homes.reduce((n, p) => n + propertyChargesForMonth(S, p).premiumLocal, 0);
+                  /* Batch21: the money side of a claim is on Finance too —
+                     what is waiting to be paid back on open damage, and
+                     what insurance has paid out so far, in plain words. */
+                  const waiting = homes.flatMap(p => (p.landlord?.damage || [])
+                    .filter(d => d.status === 'open')
+                    .map(d => ({ home: p, d, claim: insuranceClaimFor(S, p, d) })))
+                    .filter(x => x.claim > 0);
+                  const waitingTotal = waiting.reduce((n, x) => n + x.claim, 0);
+                  const paidOut = homes.reduce((n, p) => n
+                    + (normalizePropertyInsurance(S, p).claims || [])
+                      .reduce((m, c) => m + (Number(c.paidLocal) || 0), 0), 0);
+                  return `<div class="ui-mb-2"><strong>Home insurance:</strong> ${prem > 0 ? `<strong class="figs">${esc(formatMoney(prem, S.country))}</strong>/mo on homes you own` : 'none on homes you own'}.${waitingTotal > 0 ? ` <strong>Claim waiting: insurance pays ${esc(formatMoney(waitingTotal, S.country))} back</strong> when you fix ${esc(waiting.map(x => `${x.d.label.toLowerCase()} at ${x.home.name}`).join(', '))} properly.` : ''}${paidOut > 0 ? ` Insurance has paid out ${esc(formatMoney(paidOut, S.country))} so far.` : ''} <span class="muted">Choose cover for each home on the Real Estate tab, under Tax and insurance on homes you own.</span></div>`; })()
               : `<button class="btn btn-sm ${S.insurance?.home ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="home">
             ${S.insurance?.home ? '✓ Home & Plumbing Insurance' : '+ Home & Plumbing Insurance'} (${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.utilities * 0.28, S.country, S.year), S.country))}/mo)
           </button>`}

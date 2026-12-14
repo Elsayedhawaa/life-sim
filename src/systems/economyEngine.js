@@ -953,7 +953,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Private clinic income', amount: clinicIncome });
     d += clinicIncome;
   }
-  if (S.syndicate?.registered && S.career.retired) {
+  if (S.country === 'egy' && S.syndicate?.registered && S.career.retired) {
     const synPen = eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult * 0.45, S.country, S.year);
     summary.income += synPen;
     if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Syndicate pension', amount: synPen });
