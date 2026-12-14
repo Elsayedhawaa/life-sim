@@ -186,9 +186,9 @@ export function renderWorldMapHtml(S) {
   };
 
   return `
-    <div class="wl-world-map-wrap" style="margin-bottom:14px" data-map="world">
+    <details class="tap-section wl-world-map-wrap" style="margin-bottom:14px" data-map="world" data-panel="world-map">
+      <summary><span>Where you have been, drawn map</span><span class="hud-pill">${byStatus.visited.length} visited · ${byStatus.none.length} not yet · tap to open</span></summary>
       <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:6px">
-        <h3 style="margin:0;font-size:0.95rem">Where you have been, drawn map</h3>
         <span class="muted" style="font-size:0.72rem">Drawn diagram, not a photograph. Each dot sits where that country's capital city really is.</span>
       </div>
       <svg class="wl-world-map" viewBox="0 0 ${MAP_WIDTH} ${MAP_HEIGHT}" width="100%" role="img" aria-label="Drawn world map showing the countries you have been to, hold citizenship of, or hold a valid visa for" style="display:block;background:#EDF2F5;border:1px solid rgba(20,20,19,0.18);border-radius:10px">
@@ -202,6 +202,6 @@ export function renderWorldMapHtml(S) {
         ${legendRow('visa')}
         ${legendRow('none')}
       </div>
-    </div>
+    </details>
   `;
 }
