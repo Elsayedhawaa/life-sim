@@ -174,7 +174,7 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   const S = life('egy', 2026, 40, 2000, 'poor', 'm');
   const html = renderFinanceTabHtml(S, { finSub: 'banks' });
   const vis = strip(visibleHtml(html));
-  ok(vis.includes('Cash in hand 2,000 EGP No movements posted yet. Savings and bank certificates')
+  ok(vis.includes('Cash in hand 2,000 EGP No movements posted yet. Deposits & Certificates')
     && !vis.includes('Bank certificates (0)') && !vis.includes('Nothing has been deposited'),
     `passbook facts once: ${visibleWords(html)} visible words (was 186)`);
   S.money.loans = [{ label: 'Personal loan', balance: 10000, monthlyPayment: 500, remainingMonths: 1 }];
@@ -191,9 +191,13 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   ok(strip(visibleHtml(app)).includes('Looks & clothes Pets Your look Looks: 51% · People skills: 45')
     && !strip(visibleHtml(app)).includes('Looks and clothes'),
     `appearance heading once: ${visibleWords(app)} visible words (was 66)`);
-  const cars = renderLifestyleTabHtml(S, { lifeSub: 'cars' });
-  ok(strip(visibleHtml(cars)).includes('New cars (167) · tap a type, then a brand')
-    && !strip(visibleHtml(cars)).includes('tap a kind'),
+  const carsText = strip(visibleHtml(cars));
+  const carsHeaded = Number((carsText.match(/New cars \((\d+)\)/) || [])[1]);
+  const carsDrawn = (cars.match(/data-panel="car-/g) || []).length;
+  ok(carsHeaded > 0 && carsHeaded === carsDrawn
+    && carsText.includes('tap a type, then a brand')
+    && !carsText.includes('tap a kind'),
+    `cars plain word: head says ${carsHeaded}, page draws ${carsDrawn}, ${visibleWords(cars)} visible words`);    && !strip(visibleHtml(cars)).includes('tap a kind'),
     `cars plain word: ${visibleWords(cars)} visible words (was 185)`);
 }
 console.log('batch35 audit ok');
