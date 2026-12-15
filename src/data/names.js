@@ -135,9 +135,15 @@ export function pickFirstName(countryId, gender, rngFn, exclude = []) {
   return src[Math.floor(rngFn() * src.length)];
 }
 
-export function pickFamilyName(countryId, rngFn) {
+/* The family-name pick takes the same exclude list as the first-name pick,
+   so a caller can keep a generated surname off a name already in the life
+   (a first name, a full name already taken). With no exclude the draw is
+   exactly the old one. */
+export function pickFamilyName(countryId, rngFn, exclude = []) {
   const poolObj = NAME_POOLS[countryId] || NAME_POOLS[missingCountry()];
-  return poolObj.family[Math.floor(rngFn() * poolObj.family.length)];
+  const filtered = poolObj.family.filter(n => !exclude.includes(n));
+  const src = filtered.length ? filtered : poolObj.family;
+  return src[Math.floor(rngFn() * src.length)];
 }
 
 /* Wider first-name pools so a long life does not repeat a name among the people around the player. Added to the lists above; same cultural pools, no duplicates. */
@@ -165,4 +171,12 @@ for (const [cid, g] of Object.entries(MORE_FIRST_NAMES)) {
   const pool = NAME_POOLS[cid];
   if (!pool) continue;
   for (const sex of ['male', 'female']) for (const n of g[sex]) if (!pool[sex].includes(n)) pool[sex].push(n);
+}
+
+/* A full name never repeats itself: no Mitchell Mitchell. */
+export function pickFullName(countryId, gender, rngFn) {
+  const first = pickFirstName(countryId, gender, rngFn);
+  let family = pickFamilyName(countryId, rngFn);
+  if (family.toLowerCase() === first.toLowerCase()) family = pickFamilyName(countryId, rngFn, [first]);
+  return `${first} ${family}`;
 }

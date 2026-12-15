@@ -137,7 +137,8 @@ import {
   applyPremiumOrGoldenResidency,
   sponsorFamilyReunification,
   returnToHomeCountry,
-  recordRelocationBusinessDecision
+  recordRelocationBusinessDecision,
+  askEmployerSponsorship
 } from './systems/visaMigrationEngine.js';
 import {
   setBusinessHeir,
@@ -268,7 +269,7 @@ import {
   declineShopOffer,
   stopUnitLease,
   moveIntoUnit,
-  listUnitForSale, acceptSaleOffer, counterSaleOffer, waitSaleOffer, setSaleAsking,
+  listUnitForSale, acceptSaleOffer, counterSaleOffer, waitSaleOffer, setSaleAsking, withdrawSaleListing,
   convertTopFloorToPenthouse,
   askCoOwners,
   buyOutCoOwners
@@ -278,8 +279,10 @@ import { resolveNeighbourComplaint } from './systems/plotNeighbours.js';
 import { hireTenantAtShop, letTenantGoFromShop } from './systems/tenantShopHiring.js';
 import {
   buyCompoundOrDistrictUnit,
+  checkRealEstateResidencyUnlocks,
   upgradePropertyFinishing,
   furnishPropertyRoom,
+  askTenantWorkConsent, fitOutCommercialUnit,
   buyRoomItem, repairRoomItem, sellRoomItem,
   furnishingOptions,
   furnishingStyleKey,
@@ -418,7 +421,7 @@ if (typeof document !== 'undefined') document.addEventListener('error', event =>
   if (banner) banner.classList.add('art-unavailable');
 }, true);
 
-import { normaliseSpec, defaultSpec, SPEC_TYPE_DEFAULTS } from './systems/landSpec.js';
+import { normaliseSpec, defaultSpec } from './systems/landSpec.js';
 import { backupCurrent, getSaveStatus } from './core/saveSafety.js';
 import { initSaveUi, renderSaveNotice } from './ui/saveUi.js';
 let S = loadGameFromStorage();
@@ -445,7 +448,7 @@ ensureExtendedState(S); migrateBuildingUnits(S); /* an old save's building becom
 /* New-life form draft: what the player has picked so far survives any
    re-render (theme toggle, toast) and a page reload, until a life starts. */
 const NL_DRAFT_KEY = 'world_life_newlife_draft_v1';
-const NL_DRAFT_FIELDS = ['country', 'birthYear', 'gender', 'familyTier', 'firstName', 'familyName', 'ambition'];
+const NL_DRAFT_FIELDS = ['country', 'birthYear', 'gender', 'familyTier', 'firstName', 'familyName', 'ambition', 'city', 'familyStructure', 'randomizeAll'];
 function loadNewLifeDraft() {
   try { const d = JSON.parse(localStorage.getItem(NL_DRAFT_KEY) || '{}'); return d && typeof d === 'object' ? d : {}; } catch (_) { return {}; }
 }
@@ -491,6 +494,8 @@ const uiState = {
   roomDetail: null,
   jobQuery: '',
   jobShowAll: false,
+  gigQuery: '',
+  landQuery: '',
   ledgerFilter: 'all',
   journalType: 'all',
   journalQuery: '',
@@ -706,6 +711,9 @@ if (typeof document !== 'undefined') {
       const okQ = !q || (row.dataset.search || '').includes(q);
       const okF = f === 'all' || row.dataset.status === f || row.dataset.kind === f;
       row.style.display = okQ && okF ? '' : 'none';
+      /* Floor groups start closed (compact menu); a search or filter
+         opens the floors holding a match, so results are never hidden. */
+      if (okQ && okF && (q || f !== 'all')) { const g = row.closest('.unit-floor-group'); if (g) g.open = true; }
     });
   };
   const applyOwnedFilter = () => {
@@ -738,7 +746,7 @@ if (typeof document !== 'undefined') {
         const dd = document.getElementById('dev-derivation'); if (dd) dd.innerHTML = devDerivationHtml(S, district, size, floors);
         if (df && district) df.innerHTML = (dvq && dvq.blocker) ? '' : districtFactsHtml(S, district, size, 'land', null, 'Supermarket floor in ' + district); }
       const bb = document.getElementById('dev-buy-btn');
-      if (bb && district) { const dqq = developDistrictQuote(S, district, size, floors); bb.disabled = !!(dqq && dqq.blocker); const bl = document.getElementById('dev-build-line'); if (bl) bl.style.display = (dqq && dqq.blocker) ? 'none' : ''; }
+      if (bb && district) { const dqq = developDistrictQuote(S, district, size, floors); bb.disabled = !!(dqq && dqq.blocker); const bl = document.getElementById('dev-build-line'); if (bl) bl.style.display = (dqq && dqq.blocker) ? 'none' : ''; const bk = document.getElementById('dev-blocker'); if (bk) { bk.style.display = (dqq && dqq.blocker) ? '' : 'none'; bk.textContent = 'You cannot build flats in ' + district + ' at this size. Pick another district, or change the floors.'; } }
       return;
     }
     if(el?.dataset?.resource){const panel=el.closest('.custom-cloud'),values=['cpu','storage','bandwidth'].map(key=>panel.querySelector('[data-resource='+key+']').value),q=customCloudQuote(Number(panel.dataset.base),...values);panel.querySelector('[data-cloud-quote]').textContent=q?formatMoney(q.monthly,panel.dataset.currency):'Enter valid whole units';return;}
@@ -1384,6 +1392,7 @@ if (typeof document !== 'undefined') {
     if (action === 'sale-counter') { handleActionResult(counterSaleOffer(S, btn.dataset.id)); return; }
     if (action === 'sale-wait') { handleActionResult(waitSaleOffer(S, btn.dataset.id)); return; }
     if (action === 'sale-reprice') { handleActionResult(setSaleAsking(S, btn.dataset.id, Number(btn.dataset.asking)||0)); return; }
+    if (action === 'sale-withdraw') { handleActionResult(withdrawSaleListing(S, btn.dataset.id)); return; }
     if (action === 'penthouse-convert') { handleActionResult(convertTopFloorToPenthouse(S, btn.dataset.id, { settleTenants: true })); return; }
 
     if (action === 'toggle-tenant-mode') {
@@ -2086,6 +2095,10 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'ask-sponsorship') {
+      handleActionResult(askEmployerSponsorship(S));
+      return;
+    }
     if (action === 'job-transfer') {
       handleActionResult(requestTransfer(S));
       return;
@@ -2239,6 +2252,31 @@ if (typeof document !== 'undefined') {
         finishId: uiState.reFinishId || 'standard',
         planId: uiState.rePlanId || 'cash'
       }));
+      return;
+    }
+
+    if (action === 'open-furnish-home') {
+      /* Open the compact furnish menu on that home's card, in place.
+         A sold or stale id opens nothing and crashes nothing. */
+      uiState.furnishHomeId = uiState.furnishHomeId === btn.dataset.id ? null : btn.dataset.id;
+      renderApp();
+      return;
+    }
+
+    if (action === 'open-consent-home') {
+      /* Open the ask menu on that place's card, in place. */
+      uiState.consentHomeId = uiState.consentHomeId === btn.dataset.id ? null : btn.dataset.id;
+      renderApp();
+      return;
+    }
+
+    if (action === 'ask-tenant-consent') {
+      handleActionResult(askTenantWorkConsent(S, btn.dataset.id, btn.dataset.work, btn.dataset.offer));
+      return;
+    }
+
+    if (action === 'fit-out-unit') {
+      handleActionResult(fitOutCommercialUnit(S, btn.dataset.id));
       return;
     }
 
@@ -2654,11 +2692,10 @@ if (typeof document !== 'undefined') {
         const cur = { ...uiState.landSpec.spec };
         if (f === 'liftCount') delete cur.liftCountAsked;
         if (f === 'liftRoom') delete cur.liftRoomAsked;
-        const typePatch = f === 'typeId' && SPEC_TYPE_DEFAULTS[v] ? { ...SPEC_TYPE_DEFAULTS[v] } : {};
         const patch = f.startsWith('design_') ? { design: { ...(cur.design||{}), [f.slice(7)]: v } } : f === 'amenity' ? { amenities: cur.amenities?.includes(v) ? cur.amenities.filter(x=>x!==v) : [...(cur.amenities||[]), v] }
           : f.startsWith('svc_') ? { services: { ...(cur.services||{}), [f.slice(4)]: ['satellite','insulation','chute','solar','led','threePhase'].includes(f.slice(4)) ? v==='1' : v } }
           : { [f]: ['pool','lobby','doorman','letterboxes','armouredDoor','pitchedRoof','gateMotor','gatePedestrian','stepFreeEntrance','penthouse'].includes(f) ? v==='1' : ['floors', 'coverage', 'bedrooms', 'bathrooms', 'units', 'flatsPerFloor', 'liftCount', 'liftCapacity', 'liftSpeed', 'toiletsPerFloor','shops','shopFrontage','shopDepth','boundaryHeight','ceiling','lobbySize'].includes(f) ? Number(v) : v };
-        const _land=S.housing.lands.find(l=>l.id===uiState.landSpec.lid); uiState.landSpec.spec = normaliseSpec({ ...cur, fresh: !_land?.buildProject, ...patch, ...typePatch }, { year: S.year, plotM2: _land?.areaM2, dimensions: _land?.dimensions });
+        const _land=S.housing.lands.find(l=>l.id===uiState.landSpec.lid); uiState.landSpec.spec = normaliseSpec({ ...cur, fresh: !_land?.buildProject, ...patch }, { year: S.year, plotM2: _land?.areaM2, dimensions: _land?.dimensions });
       }
       renderApp();
       return;
@@ -2747,7 +2784,9 @@ if (typeof document !== 'undefined') {
     if (action === 'buy-prop') {
       const useInst = btn.dataset.inst === '1';
       const mktCountry = btn.dataset.country || S.country;
-      handleActionResult(buyProperty(S, btn.dataset.id, mktCountry, useInst, mktCountry === S.country));
+      const res = buyProperty(S, btn.dataset.id, mktCountry, useInst, mktCountry === S.country);
+      if (res.ok && res.prop) checkRealEstateResidencyUnlocks(S, res.prop);
+      handleActionResult(res);
       return;
     }
 
@@ -3151,6 +3190,9 @@ if (typeof document !== 'undefined') {
       const firstName = String(fd.get('firstName') || '').trim();
       const familyName = String(fd.get('familyName') || '').trim();
       const ambition = String(fd.get('ambition') || 'global_passport');
+      const city = String(fd.get('city') || '').trim();
+      const familyStructure = String(fd.get('familyStructure') || '').trim();
+      const randomizeAll = String(fd.get('randomizeAll') || '') === '1';
 
       // The seed itself comes from one OS-entropy draw (crypto), then the
       // whole life runs on the seeded RNG from that seed — the only
@@ -3168,7 +3210,10 @@ if (typeof document !== 'undefined') {
         familyTier,
         firstName: firstName || undefined,
         familyName: familyName || undefined,
-        ambition
+        ambition,
+        city: city || undefined,
+        familyStructure: familyStructure || undefined,
+        randomizeAll
       });
       ensureExtendedState(S);
       uiState.showNewLifeModal = false;

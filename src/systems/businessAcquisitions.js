@@ -43,7 +43,7 @@ import{businessIllustration}from '../ui/businessVisuals.js';
 
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, recordJournal, noteRepair, walletMove, ensureExtendedState } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
 import {
   businessValuation, normalizeBusiness, migrateBusinesses, syncBusinessMirror,
@@ -596,26 +596,27 @@ export function renderForSaleHtml(S) {
     const h = l.hidden || {};
     const askDiff = l.ask - l.valuation;
     const askNote = askDiff > 0
-      ? `Ask is ${formatMoney(askDiff, S.country)} ABOVE its value`
+      ? `about ${aboutMoney(askDiff, S.country)} above its value`
       : askDiff < 0
-        ? `Ask is ${formatMoney(-askDiff, S.country)} BELOW its value`
-        : 'Ask matches its value';
+        ? `about ${aboutMoney(-askDiff, S.country)} below its value`
+        : 'the asking price matches its value';
     const d = l.diligence;
     const diligenceBlock = d && d.done
       ? `<div style="margin-top:6px;"><strong>Checking done</strong>, report in hand. You can finish buying from ${escHtml(monthLabel(d.readyYear, d.readyMonth))}.<div class="muted" style="font-size:12px;">${diligenceFindingsText(S, l).map(escHtml).join('<br>')}</div></div>`
       : `<div class="muted" style="font-size:12px;margin-top:4px;">Checking it first costs ${formatMoney(l.diligenceCost, S.country)} and takes 1 month.</div>`;
     const staffNames = (l.staff || []).map(e => `${escHtml(e.name)} (${escHtml(e.role)})`).join(', ');
+    const subLine = String(l.name || '').toLowerCase().includes(String(l.typeLabel || '').toLowerCase()) ? escHtml(l.city) : `${escHtml(l.typeLabel)} · ${escHtml(l.city)}`;
     return `
     <div class="card biz-acquisition-card" style="margin-top:8px;">
-      <div class="section-head"><div class="biz-card-title">${businessIllustration({typeId:l.typeId,name:l.typeLabel})}<h4>${escHtml(l.name)}</h4></div><span class="muted">${escHtml(l.typeLabel)} · ${escHtml(l.city)}</span></div>
+      <div class="section-head"><div class="biz-card-title">${businessIllustration({typeId:l.typeId,name:l.typeLabel})}<h4>${escHtml(l.name)}</h4></div><span class="muted">${subLine}</span></div>
       <strong class="biz-ask">${formatMoney(l.ask,S.country)}<small>Asking price</small></strong><details data-panel="acquisition_${escHtml(l.id)}"><summary>Look at the business and buy it</summary>
       <div>Trading ${l.ageYears} year${l.ageYears === 1 ? '' : 's'} · repeat customers ${Math.round((Number(l.repeatRate ?? 0.5)) * 100)}% · seller: ${escHtml(l.sellerName)}</div>
-      <div>Seller says it makes <strong>${formatMoney(l.statedAnnualProfit, S.country)}/year</strong> · Value <strong>${formatMoney(l.valuation, S.country)}</strong> · Ask <strong>${formatMoney(l.ask, S.country)}</strong>, ${askNote}</div>
+      <div>Seller says it makes about <strong>${aboutMoney(l.statedAnnualProfit, S.country)}/year</strong> · Value about <strong>${aboutMoney(l.valuation, S.country)}</strong>, ${askNote}</div>
       <div class="muted" style="font-size:12px;">Staff who come with it: ${staffNames || 'none'} · Place: ${escHtml(l.premises?.label || 'its own place')}${l.premises?.monthlyRentLocal ? ` (${formatMoney(l.premises.monthlyRentLocal, S.country)}/mo rent)` : ''}</div>
       ${diligenceBlock}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
         ${!(d && d.done) ? `<button class="btn btn-sm" data-action="biz-buy-diligence" data-listing="${escHtml(l.id)}">Check it first (${formatMoney(l.diligenceCost, S.country)}, 1 month)</button>` : ''}
-        <button class="btn btn-primary btn-sm" data-action="biz-buy" data-listing="${escHtml(l.id)}">Buy for ${formatMoney(l.ask, S.country)}${!(d && d.done) ? ': BLIND, no inspection done' : ''}</button>
+        <button class="btn btn-primary btn-sm" data-action="biz-buy" data-listing="${escHtml(l.id)}">Buy for ${formatMoney(l.ask, S.country)}${!(d && d.done) ? ', without checking first' : ''}</button>
       </div>
       </details>
     </div>`;
@@ -623,7 +624,7 @@ export function renderForSaleHtml(S) {
   return `
   <div class="biz-for-sale-section" style="margin-top:10px;">
     <h4>Businesses for sale, ${escHtml(getCountry(S.country).name || S.country)}</h4>
-    <div class="muted" style="font-size:12px;">Value: 0.7× money in the business + 2.8× yearly profit <span title="Hidden debt is possible. Checking first takes one month." aria-label="Information">ⓘ</span></div>
+    <div class="muted" style="font-size:12px;">Value is worked out from the money in the business and its yearly profit. Hidden debt is possible; checking first takes one month.</div>
     ${cards}
   </div>`;
 }

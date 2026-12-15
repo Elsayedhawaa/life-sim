@@ -83,6 +83,13 @@ export const GULF_SPONSOR_ARCHETYPES = {
   }
 };
 
+/* Batch33 playtest: a 1982 Gulf card offered a "Direct Online
+   Application". Before home internet, the same direct route was by
+   post; one label function so card, lock, fee and journal agree. */
+export function gulfChannelLabel(ch, year) {
+  if (ch?.id === 'direct_portal' && Number(year) < 2000) return 'Direct Application by Post';
+  return ch?.label || '';
+}
 export const GULF_ENTRY_CHANNELS = [
   {
     id: 'headhunt',

@@ -39,10 +39,12 @@ export const CAFE_CAP = {
   censusUrl: 'https://www.citypopulation.de/en/egypt/admin/'
 };
 
-/* Trades with no honest demand figure, and why, in the player's words. They stay on the old basis. */
+/* Trades with no honest demand figure, and why, in the player's words. They stay on the old basis.
+   Batch57 audit: the refusal read as survey mechanics (empty lines, household counts) on the
+   Premises page; it now says the plain fact and keeps the no-guess rule. Sources stay in the URLs. */
 export const SHOP_REFUSED = {
-  bakery: 'The 2021/22 household survey prints bread and cakes as an empty line and keeps bread only inside one total with rice, pasta and flour, and nothing found splits what goes to subsidised bakeries from what a bakery like yours sells. No district figure is shown rather than a guess.',
-  mobile_shop: 'The 2021/22 household survey has a telephone equipment line, but only 396 of 12,463 households report any spend on it, at a mean of 363 EGP, which cannot be a handset market. No share of sales through shops was found for a district. No district figure is shown rather than a guess.'
+  bakery: 'The survey does not split out what a bakery like yours sells, so no district figure is shown rather than a guess.',
+  mobile_shop: 'The survey does not give a true figure for phone sales through shops, so no district figure is shown rather than a guess.'
 };
 export const SHOP_REFUSED_URLS = {
   bakery: 'https://erfdataportal.com/index.php/catalog/309/variable/F11/V1531?name=CEREXP',

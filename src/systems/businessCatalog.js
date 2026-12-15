@@ -35,7 +35,7 @@ const CATALOG_ALIAS = { roastery_chain: 'cafe' };
    the alias lives in one place and retail_shop reaches its catalogue. */
 export function catalogVentureId(typeId) { return CATALOG_ALIAS[typeId] || stockCatalogIdFor(typeId) || typeId; }
 const getVentureCatalog = id => { const v = catalogVentureId(id); return WIRED_CATALOG_VENTURE_IDS.includes(v) ? getCatalogData(v) : null; };
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, aboutMoney } from '../data/countries.js';
 import { BAD_BATCH } from '../data/shopMishaps.js';
 import { eraUsdCost, eraUsdPrice, convertCurrency } from '../data/economy.js';
 import { settleItemLedger } from './companyItemLedger.js';
@@ -905,7 +905,13 @@ export function hireFigures(biz, role, wage) {
          names the answer: when the door is what binds, the shop already sells everything the street brings and one more
          person is their wage and nothing else. Muse's ruling, 11 Dec 2026: the waste has to be the player's choice to make,
          so the row says what it costs him before he makes it. */
-      why = `The door already feeds everything this shop can serve: another person adds ${n(wage)} a month of wage and no trade.`;
+      /* Batch56 audit: the wage figure is already on the hire row, and
+         putting it in this sentence made the same shop fact print once
+         per floor post (three times on a settled cafe) because no two
+         copies matched. Without the figure the copies match, the Team
+         page prints the sentence once, and each row still carries its
+         own wage beside its Hire button. */
+      why = 'The door already feeds everything this shop can serve: another person adds a wage a month and no trade.';
     } else {
       why = `The door brings ${n(ch.doorUnits)} items a month and the team serves ${n(ch.rushUnits)}. More trade first.`;
     }
@@ -963,7 +969,13 @@ function supplierLineHtml(biz) {
       </div>`;
     }).join('');
     const label = inputId === 'beans' ? 'Beans' : inputId;
-    return `<div class="prod-suppliers" style="margin:4px 0 8px;"><div><strong>Suppliers</strong>, <span class="muted">${esc(label)} from ${esc(now.name)}</span></div>${rows}</div>`;
+    /* Batch53 audit: every supplier printed flat above the products
+       (six rows on a cafe), so the Products page ran past 650
+       visible words. The list folds under its head, which still
+       names who the shop buys from now and how many there are;
+       every supplier and Choose button stays inside. */
+    const count = supplierOptions(inputId).length;
+    return `<details class="tap-section prod-suppliers" data-panel="prod-suppliers-${esc(inputId)}" style="margin:4px 0 8px;"><summary><span>Suppliers · ${esc(label)} from ${esc(now.name)}</span><span class="hud-pill">${count} supplier${count === 1 ? '' : 's'} · tap to open</span></summary>${rows}</details>`;
   }).join('');
 }
 
@@ -984,12 +996,14 @@ export function catalogCardHtml(S, biz, opts = {}) {
      141" with no money named anywhere, so the player could not tell a pound from a piastre. Unit figures keep their
      decimals and now carry the code the business books in. */
   const curCode = formatMoney(0, biz.figuresCurrency || biz.country || S.country).replace(/^0\s*/, '');
-  const rows = c.items.map(i => {
+  const itemPrices = [];
+  const rowList = c.items.map(i => {
     const m = itemPriceMult(biz, i.id);
     /* v558 - THE PRICE PRINTED IS THE PRICE CHARGED, and the cost printed is the cost charged, to the piastre.
        settleItemLedger keeps the piastres (a coffee's goods cost 0.89 in 1997 Cairo, not 1), so the card keeps them
        too: rounding either side to the pound printed a margin the month does not run. Totals stay whole. */
     const price = Math.max(0.01, Math.round(localPrice0(S, i.priceUsd2026, biz.typeId, biz) * m * 100) / 100);
+    itemPrices.push(price);
     const cost = Math.max(0.01, Math.round(localPrice0(S, unitCostOf(i, biz), biz.typeId, biz) * 100) / 100);
     const margin = price > 0 ? Math.round((price - cost) / price * 100) : 0;
     const sold = last ? last.items.find(x => x.id === i.id) : null;
@@ -1006,10 +1020,18 @@ export function catalogCardHtml(S, biz, opts = {}) {
     const expired = sold ? Number(sold.expired) || 0 : 0;
     const cover = soldUnits > 0 ? onShelf / soldUnits : null;
     /* the cover printed is the cover the shelf gives him now, after any order has landed, and it says so */
-    const coverWords = cover === null ? '' : cover >= 1 ? `about ${Math.round(cover * 10) / 10} month${cover >= 1.95 ? 's' : ''} of cover at last month's trade` : `less than a month of cover at last month's trade`;
-    const coverDays = cover === null ? null : Math.round((onShelf / (soldUnits / 30.4)) * 10) / 10;
+    /* Batch57 audit: stock left is an estimate from last month's
+       trade, so it reads in whole days, never "about 38.1 days",
+       and one day is singular. An empty shelf says no stock left,
+       not about 0 days; under a day says so in words. */
+    const coverDaysRaw = cover === null ? null : onShelf / (soldUnits / 30.4);
+    const coverDays = coverDaysRaw === null ? null : Math.round(coverDaysRaw);
+    const coverWords = coverDaysRaw === null ? ''
+      : onShelf <= 0 ? ` · no stock left at last month's trade`
+      : coverDaysRaw < 1 ? ` · less than a day of stock left at last month's trade`
+      : ` · about ${coverDays} day${coverDays === 1 ? '' : 's'} of stock left at last month's trade`;
     const shelfLine0 = (onShelf > 0 || expired > 0 || soldUnits > 0)
-      ? `<span>On the shelf <b>${esc(onShelf.toLocaleString('en-US'))}</b>${coverDays !== null ? ` · about ${esc(String(coverDays))} days of cover at last month's trade` : ''}${expired > 0 ? ` · <b>${esc(String(expired))}</b> spoiled last month` : ''}</span>`
+      ? `<span>On the shelf <b>${esc(onShelf.toLocaleString('en-US'))}</b>${coverWords}${expired > 0 ? ` · <b>${esc(String(expired))}</b> spoiled last month` : ''}</span>`
       : '';
     const shelfLine = shelfLine0;
     /* v566 - AN ORDER HE CAN PLACE, priced before he commits: what it costs and the cover it buys. */
@@ -1029,7 +1051,19 @@ export function catalogCardHtml(S, biz, opts = {}) {
       ${orderBtns ? `<div class="prod-order" style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px">${orderBtns}</div>` : ''}
       ${readOnly ? '' : `<div class="prod-price"><label>Price ${esc(curCode)}<input type="number" inputmode="decimal" step="any" min="0" value="${esc(priceStr)}" data-catalog-price="${esc(i.id)}" aria-label="${esc(i.label)} price"></label><button class="btn btn-sm" data-action="biz-catalog-price" data-biz="${esc(biz.id)}" data-item="${esc(i.id)}">Set</button></div>`}
     </div>`;
-  }).join('');
+  });
+  /* Batch53 audit folded product cards after five; batch57 audit
+     counted the settled page again at 417-459 visible words,
+     because each card is big (cost, shelf, two order buttons and
+     a price box, about 55 words). Three cards stay in sight; the
+     rest fold under one More products head with their count and
+     cheapest price, every card and button inside. Folding one
+     card alone is not worth its head, so a list of four or fewer
+     stays flat. */
+  const rows = rowList.length >= 5
+    ? rowList.slice(0, 3).join('')
+      + `<details class="tap-section" data-panel="prod-more-items"><summary><span>More products (${rowList.length - 3})</span><span class="hud-pill">from ${money(Math.min(...itemPrices.slice(3)))} · tap to open</span></summary>${rowList.slice(3).join('')}</details>`
+    : rowList.join('');
   const lines = last && Array.isArray(last.capacity) ? last.capacity.map(x => `<div class="biz-alert">${esc(biz.mode === 'part_time' && Number(last.profit) < 0 ? String(x.line).replace(/, so hire an? [^.]*\.$/, ', but this month is already losing money, so fix the month before you hire.') : x.line)}</div>`).join('') : '';
   const total = last ? `<p class="muted prod-total">Sales last month ${money(last.revenue)}, the sum of the items above. Profit before tax ${last.profit < 0 ? '-' : ''}${money(Math.abs(last.profit))} after all costs, goods included.</p>`
     : legacy ? `<p class="muted prod-total prod-legacy">Sales last month ${money(Number(biz.lastPL.revenue) || 0)}. That month was settled before the shop kept an item record, so its items are not stored.</p>`
@@ -1065,9 +1099,9 @@ export function catalogCardHtml(S, biz, opts = {}) {
   /* v572 - AN EMPTY SHELF IS A FIGURE, NOT A SENTENCE: what the month sells and what that costs in takings. */
   const emptyShelf = emptyShelfMonth(S, biz);
   const emptyFigure = !readOnly && emptyShelf.empty
-    ? `<div class="biz-alert"><strong>0 units</strong> · about ${money(emptyShelf.worth)} of takings lost this month while the shelf is empty</div>`
+    ? `<div class="biz-alert"><strong>0 units</strong> · about ${esc(aboutMoney(emptyShelf.worth, S.country))} of takings lost this month while the shelf is empty</div>`
     : '';
-  return `<section class="prod-card">${supplierLineHtml(biz)}<h4>Products &amp; services</h4>${emptyFigure}${chainLines}${decisionLines}${monthLines}<p class="muted">${readOnly ? 'What this business sells. The month is settled from what comes through the door, so these are shown and not set.' : 'Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Margins are on goods cost only, before wages and rent.'}</p>${lines}${rows}${total}</section>`;}
+  return `<section class="prod-card">${supplierLineHtml(biz)}<h4>Products &amp; services</h4>${emptyFigure}${chainLines}${decisionLines}${monthLines}<p class="muted">${readOnly ? 'What this business sells. The month is settled from what comes through the door, so these are shown and not set.' : 'Cost is what one unit costs you. Price moves change how many customers buy: dearer sells fewer, cheaper sells more. Profit left is on goods cost only, before wages and rent.'}</p>${lines}${rows}${total}</section>`;}
 
 /* ---------------------------------------------------------------- *
    One price system. Cafe and software studio used to carry the older three-item price list (biz.prices, Coffee / Tea /
@@ -1160,7 +1194,7 @@ function supportRoleLine(biz, pl, role, n) {
    so the fee would be about 2,034 against his 470. A driver on the payroll removes the fee and the wage takes its place. */
 export const COURIER = {
   share: 0.40,
-  basis: 'Estimate: a third-party courier keeps about 40% of what a delivery brings in. Delivery platforms in Egypt charge restaurants a commission in the high teens to low thirties per cent, and a per-drop courier costs more than a platform commission, so the fee sits at the top of that range. No single published rate exists for a per-drop courier.'
+  basis: 'Estimate: a courier keeps about 40% of what a delivery brings in. Egyptian delivery platforms charge restaurants high-teens to low-thirties per cent, and a per-drop courier costs more, so this sits at the top of that range. No single published per-drop rate exists.'
 };
 export function courierFeeFor(biz) {
   if (!biz) return 0;
@@ -1176,7 +1210,7 @@ export function courierFeeFor(biz) {
 function robberySentence(biz, pl) {
   const n = v => Math.round(Number(v) || 0).toLocaleString('en-US');
   const r = robberyRisk(biz, Number(pl && pl.revenue) || 0);
-  return `safety ${n(r.safety)} out of 100. A robbery happens about once in ${n(r.monthsBetween)} months and takes about ${formatMoney(r.loss, biz.figuresCurrency || biz.country)} of a month's takings, so it costs about ${formatMoney(r.expected, biz.figuresCurrency || biz.country)} a month on average`;
+  return `safety ${n(r.safety)} out of 100. A robbery happens about once in ${n(r.monthsBetween)} months and takes about ${aboutMoney(r.loss, biz.figuresCurrency || biz.country)} of a month's takings, so it costs about ${aboutMoney(r.expected, biz.figuresCurrency || biz.country)} a month on average`;
 }
 
 /* v657 - the shop's recipe factor: each item's recipeValueFactor weighted by its share of the mix. Shops with no input ledger read 1. */
