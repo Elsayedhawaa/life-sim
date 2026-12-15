@@ -78,8 +78,8 @@ import { lastSettledNet } from './settledMonths.js'; /* v624 - the last settled 
 
 import { rand, clamp, hashSeed } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, recordLedgerEntry, ensureExtendedState, queueScene } from '../core/schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
-import { pickFirstName, pickFamilyName } from '../data/names.js';
+import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
+import { pickFirstName, pickFamilyName, pickFullName } from '../data/names.js';
 import { monthsInBusiness, consecutiveProfitableMonths, averageStaffSkill, businessMonthIndex, settleBusinessExitDebt, ventureWageScale, ventureEraFactor } from './businessEngine.js';
 import { convertCurrency } from '../data/economy.js';
 import { fireAllStaff, monthlyMidSalary } from './businessStaff.js';
@@ -316,7 +316,7 @@ export function brandDamage(S, biz, amount, reason = 'a scandal') {
   if (hit <= 0) return { ok: false, msg: 'No brand damage.' };
   const before = Number(biz.brandValue ?? BRAND_START_VALUE);
   biz.brandValue = Math.max(0, before - hit);
-  recordJournal(S, `${biz.name} took a hit to its name, ${reason}, and its brand value fell from ${formatMoney(before, S.country)} to ${formatMoney(biz.brandValue, S.country)}.`, 'money');
+  recordJournal(S, `${biz.name} took a hit to its name, ${reason}, and its brand value fell from about ${aboutMoney(before, S.country)} to about ${aboutMoney(biz.brandValue, S.country)}.`, 'money');
   return { ok: true, before, after: biz.brandValue, hit };
 }
 
@@ -335,7 +335,7 @@ export function breakoutCheck(S, biz) {
   if (profitable < BREAKOUT_MIN_PROFITABLE_MONTHS) missing.push(`only ${profitable} profitable month${profitable === 1 ? '' : 's'} in a row, breaking out needs ${BREAKOUT_MIN_PROFITABLE_MONTHS}`);
   if (repeatRate < BREAKOUT_MIN_REPEAT_RATE) missing.push(`only ${Math.round(repeatRate * 100)}% repeat customers, breaking out needs ${Math.round(BREAKOUT_MIN_REPEAT_RATE * 100)}%`);
   if (staffSkill < BREAKOUT_MIN_STAFF_SKILL) missing.push(`the team's average skill is ${Math.round(staffSkill)}, breaking out needs ${BREAKOUT_MIN_STAFF_SKILL}`);
-  if (brandValue < BREAKOUT_MIN_BRAND_VALUE) missing.push(`brand value ${formatMoney(brandValue, S.country)}, breaking out needs ${formatMoney(BREAKOUT_MIN_BRAND_VALUE, S.country)}`);
+  if (brandValue < BREAKOUT_MIN_BRAND_VALUE) missing.push(`brand value about ${aboutMoney(brandValue, S.country)}, breaking out needs ${formatMoney(BREAKOUT_MIN_BRAND_VALUE, S.country)}`);
   return {
     ok: missing.length === 0,
     level, profitableMonths: profitable, repeatRate, staffSkill, brandValue,
@@ -361,7 +361,7 @@ export function formGroup(S, biz) {
   }
   const countryId = biz.country || S.country;
   const gender = rand(S) < 0.5 ? 'f' : 'm';
-  const rmName = `${pickFirstName(countryId, gender, () => rand(S))} ${pickFamilyName(countryId, () => rand(S))}`;
+  const rmName = pickFullName(countryId, gender, () => rand(S));
   const rmSkill = 65 + Math.floor(rand(S) * 21); /* 65–85 */
   const rmWage = Math.round(monthlyMidSalary(S, countryId) * REGIONAL_MANAGER_WAGE_MULT);
   const members = groupMembers(S, biz);
@@ -882,12 +882,12 @@ export function renderBrandHtml(S, biz) {
     [`Brand value ${formatMoney(brand, S.country)} (needs ${formatMoney(BREAKOUT_MIN_BRAND_VALUE, S.country)})`, brand >= BREAKOUT_MIN_BRAND_VALUE]
   ].map(([label, met]) => `<div>${met ? '✓' : '·'} ${escText(label)}</div>`).join('');
   const groupNote = biz.group
-    ? `<div class="muted">Part of the ${escText(biz.name)} group. The brand that moves money taken in is the whole group's (${formatMoney(groupBrandValue(S, biz), S.country)}).</div>`
+    ? `<div class="muted">Part of the ${escText(biz.name)} group. The brand that moves money taken in is the whole group's (about ${aboutMoney(groupBrandValue(S, biz), S.country)}).</div>`
     : '';
   return `
   <div class="biz-brand-section" style="margin-top:10px;">
     <h4>Brand, ${escText(biz.name)}</h4>
-    <div>Brand value: <strong>${escText(formatMoney(brand, S.country))}</strong>${escText(deltaText)}, worth <strong>${pct > 0 ? `+${pct}% money taken in` : 'nothing extra yet'}</strong>${pct > 0 ? ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% per ${formatMoney(1000, S.country)}, up to +50%)` : ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% money taken in per ${formatMoney(1000, S.country)})`}.</div>
+    <div>Brand value: about <strong>${escText(aboutMoney(brand, S.country))}</strong>${escText(deltaText)}, worth <strong>${pct > 0 ? `+${pct}% money taken in` : 'nothing extra yet'}</strong>${pct > 0 ? ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% per ${formatMoney(1000, S.country)}, up to +50%)` : ` (brand above ${formatMoney(BRAND_START_VALUE, S.country)} pays +1% money taken in per ${formatMoney(1000, S.country)})`}.</div>
     <div class="muted" style="font-size:12px;">A profitable month grows the brand (+${formatMoney(BRAND_PROFIT_BASE, S.country)} + 2% of the profit); a losing month shrinks it.</div>
     ${groupNote}
     <div style="margin-top:6px;"><strong>Breaking out, what it takes:</strong></div>
@@ -917,7 +917,7 @@ export function renderGroupHtml(S, biz) {
     <div>Head office in ${escText(g.headOffice?.city || biz.city || '')}: <strong>${escText(formatMoney(g.headOffice?.monthlyCostLocal || headOfficeCost(S, biz), S.country))}/month</strong> · ${g.headOffice?.staff ?? HEAD_OFFICE_STAFF} staff (an office manager and an admin).</div>
     <div>Regional manager: <strong>${escText(rm.name || '—')}</strong> (skill ${rm.skill ?? '?'}), ${escText(formatMoney(rm.wage || 0, S.country))}/month. Every branch earns <strong>+${rmPct}% money taken in</strong> under them.</div>
     <div>Supply chain: buying in bulk cuts what every branch pays for stock by <strong>${Math.round(discount * 100)}%</strong> (${branches.length} ${branches.length === 1 ? 'branch' : 'branches'}${branches.some(b => b.branchType === 'warehouse') ? `, including ${branches.filter(b => b.branchType === 'warehouse').length} warehouse${branches.filter(b => b.branchType === 'warehouse').length === 1 ? '' : 's'}` : ''}).</div>
-    <div>Group brand value: <strong>${escText(formatMoney(groupBrandValue(S, biz), S.country))}</strong>, worth <strong>+${Math.round((brandRevenueMult(S, biz) - 1) * 100)}% money taken in</strong> across the group.</div>
+    <div>Group brand value: about <strong>${escText(aboutMoney(groupBrandValue(S, biz), S.country))}</strong>, worth <strong>+${Math.round((brandRevenueMult(S, biz) - 1) * 100)}% money taken in</strong> across the group.</div>
     <div style="margin-top:4px;">${rows || '<div class="muted">No branches yet, open one and it joins the group.</div>'}</div>
   </div>`;
 }
