@@ -4,7 +4,7 @@ import { eraLocalHouseCost, convertCurrency } from './economy.js';
 import { landFor } from './propertyMarket.js';
 /* ============================================================================
    World Life Complete Edition — 100% v1 Real Estate + 50% Web Expansion
-   Includes 230+ Compounds, 40 Unit Types, 111 Land Plots, 38 Payment Plans,
+   Includes 230+ Compounds, 40 Unit Types, 133 Land Plots, 38 Payment Plans,
    6 Finishing Tiers, 27 Upgrades, 15 Room Furniture Catalogs, 14 Staff Roles,
    Custom Land-to-Building Development, Bait Al-Watan, Sakan, Sakani & SZHP.
    ========================================================================== */
@@ -6157,6 +6157,10 @@ export const LAND_PLOTS = [
     "zoning": "residential",
     "launchYear": 1994
   },
+  { "id": "land_egy_com_cairo", "name": "Cairo Commercial Strip Plot", "country": "egy", "city": "Cairo", "ppm2026": 12627, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1994 },
+  { "id": "land_egy_com_newcairo", "name": "New Cairo Commercial Strip Plot", "country": "egy", "city": "New Cairo", "ppm2026": 59176, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1994 },
+  { "id": "land_egy_com_alex", "name": "Alexandria Commercial Strip Plot", "country": "egy", "city": "Alexandria", "ppm2026": 12424, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1975 },
+  { "id": "land_egy_com_oct", "name": "6th of October Commercial Strip Plot", "country": "egy", "city": "6th of October", "ppm2026": 26482, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1975 },
   {
     "id": "land_brooklyn_williamsburg",
     "name": "Williamsburg Development Lot",
@@ -7115,6 +7119,10 @@ export const LAND_PLOTS = [
       "launchYear": 1965
     }
 ];
+
+export function landPlotsOnMarket(country, year) {
+  return LAND_PLOTS.filter(l => l.country === country && (!l.launchYear || l.launchYear <= year) && !(year < 2000 && /Ras El Hekma/.test(l.name || ''))); /* c37: Ras El Hekma was a remote beach in 1997, with no plots on sale */
+}
 
 /* v531 — WHAT A PLOT IS WORTH IN THE YEAR THE PLAYER IS IN. A deed stored its price once, on the day it was bought, and
    nothing re-priced it, so a card could show a decade-old figure while the build and the spec priced in the current year.
