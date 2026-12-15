@@ -320,7 +320,7 @@ console.log('plot spec painted art per type ok');
   assert.ok(/gaps you must leave|most floor area this plot allows/.test(panel),'refusal text present');
   assert.ok(panel.includes('Choose what you are building'),'plain heading');
   assert.ok(!/ground is broken|Break ground|Asked footprint/.test(panel),'no idiom or variable wording');
-  assert.ok(!panel.includes('Total '),'no total on refused spec');
+  assert.ok(/Total [\d,]+ EGP<\/strong> for the nearest standalone villa this plot allows/.test(panel),'nearest total on refused spec');
   assert.ok(!panel.includes('Start building'),'no start button on refused spec');
   assert.ok(!panel.includes('parking undefined')&&!/parking for \d/.test(panel),'no parking line on refused spec');
   assert.ok(!panel.includes('entrance hall'),'no rooms line on refused spec');
