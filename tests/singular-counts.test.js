@@ -1,0 +1,74 @@
+/* Singular counts on tonight's fold heads. The closeness head read
+   "1 people" on a save with one person; every count put on a fold
+   head in the fold batches is audited here at 1: closeness (person),
+   memorial (remembered, a verb form, left), rooms in a plan, jobs,
+   cars, education (years old), passports (visited / not yet, verb
+   forms, left; visas agree), home tax (home). The household ring
+   carries no count. A one-room plan is not reachable through the
+   plan templates (the smallest draws five rooms), so that head's
+   singular is pinned at its builder line and its plural rendered. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { fastForwardTurns, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+import { renderPeopleTabHtml, renderEducationTabHtml, renderWorkTabHtml,
+  renderRealEstateTabHtml, renderLifestyleTabHtml, renderWorldTabHtml } from '../src/ui/views.js';
+import { renderReadableFloorplanHtml } from '../src/ui/visualEngine3d.js';
+
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
+const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+
+const S = createNewLifeState({ country: 'egy', birthYear: 1986, seed: 3, familyTier: 'rich', gender: 'm' });
+ensureExtendedState(S); S.pacing = 'yearly';
+for (let i = 0; i < 100 && !S.gameOver && S.year < 2026; i++) {
+  if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
+  fastForwardTurns(S, 12);
+}
+S.activeScene = null; S.sceneQueue = [];
+const many = strip(renderPeopleTabHtml(S, { peopleSub: 'circle' }));
+ok(/\d+ people · tap to open/.test(many) && !many.includes('1 people'),
+  'many in the circle still reads people');
+
+const mother = S.people[S.relations.motherId];
+mother.alive = false; mother.deathYear = S.year - 1;
+S.relations.siblingIds = []; S.relations.friendIds = [];
+S.relations.colleagueIds = []; S.relations.bossId = null;
+S.relations.inLawIds = []; S.relations.extendedKinIds = [];
+S.cars = S.cars.slice(0, 1);
+S.housing.properties = S.housing.properties.slice(0, 1);
+const pr = S.housing.properties[0];
+pr.rooms = 1;
+pr.units = [{ id: 'one_u1', buildingId: pr.id, isUnit: true,
+  name: 'Flat 1, ' + pr.name, unitLabel: 'Flat 1', floor: 1, unitNo: 1,
+  shape: 'apartment', country: 'egy', city: 'Cairo', areaM2: 80,
+  bedrooms: 2, bathrooms: 1, rooms: 5, nativeValue: 500000,
+  valueInPlayerMoney: 500000, conditionPct: 100, canLive: true,
+  rentedOut: false, ownerOccupied: false, landlord: null,
+  nativeMonthlyRent: 0, salePending: null, furnishedRooms: {}, upgrades: [] }];
+
+const people = strip(renderPeopleTabHtml(S, { peopleSub: 'circle' }));
+ok(people.includes('How close you are, drawn 1 person · tap to open')
+  && people.includes('People who have died 1 remembered · tap to open'),
+  'closeness 1 person, memorial 1 remembered');
+const home = strip(renderRealEstateTabHtml(S, { reSub: 'myhome' }));
+ok(home.includes('1 home · tap to open') && home.includes('1 flat')
+  && home.includes('1 unit') && home.includes('1 room')
+  && !/\b1 (homes|flats|units|rooms)\b/.test(home),
+  'home tax 1 home, one flat, one unit, one room');
+const cars = strip(renderLifestyleTabHtml(S, { lifeSub: 'cars' }));
+ok(cars.includes('Getting around 1 car') && cars.includes('The Garage 1 car'),
+  'cars heads 1 car');
+const jobs = strip(renderWorkTabHtml(S, { workSub: 'jobs', jobQuery: 'teacher' }));
+ok(jobs.includes('See the 1 job listed'), 'jobs head 1 job listed');
+const edu = strip(renderEducationTabHtml(S, {}));
+ok(!/\b1 years old\b/.test(edu), 'education head years agree');
+const pass = strip(renderWorldTabHtml(S, { worldSub: 'passports' }));
+ok(/\d+ visited · \d+ not yet · tap to open/.test(pass)
+  && !/\b1 visas\b/.test(pass), 'passports visited/not yet, visas agree');
+const plan = strip(renderReadableFloorplanHtml('apartment', {}, 0, 'x', 'egy', 80, 5));
+const builder = readFileSync(new URL('../src/ui/visualEngine3d.js', import.meta.url), 'utf8');
+ok(/Rooms in this plan \(\d+\)/.test(plan)
+  && builder.includes("${plan.rooms.length === 1 ? 'Room' : 'Rooms'} in this plan"),
+  'plan rooms plural rendered, singular at its builder');
+console.log('singular counts: all ok');

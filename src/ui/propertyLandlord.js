@@ -488,7 +488,7 @@ export function renderChargesCardHtml(S) {
   };
   const groupsHtml = groups.map(g => g.homes.length === 1 && g.homes[0].name === g.title
     ? homeCard(g.homes[0])
-    : `<div style="margin-top:8px"><strong>${esc(g.title)}</strong> <span class="muted">· ${g.homes.length} units, cover chosen per unit</span>${g.homes.map(homeCard).join('')}</div>`).join('');
+    : `<div style="margin-top:8px"><strong>${esc(g.title)}</strong> <span class="muted">· ${g.homes.length} unit${g.homes.length === 1 ? '' : 's'}, cover chosen per unit</span>${g.homes.map(homeCard).join('')}</div>`).join('');
   return `
     <div class="card">
       <div class="section-head">
