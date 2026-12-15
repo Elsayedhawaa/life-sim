@@ -6,7 +6,15 @@
    - undefined, NaN, Infinity or [object in visible copy
    - singular counts with a plural word ("1 destinations", "1 items",
      "1 years", "1 bedrooms", "1 bathrooms", "1 months", "1 places",
-     "1 cars", "1 flats", "1 pets", "1 homes")
+     "1 cars", "1 flats", "1 pets", "1 homes", "1 people", "1 rooms",
+     "1 jobs", "1 units", "1 visas", "1 shops", "1 offices")
+   The six seeded lives all carry many people, rooms and homes, so a
+   count of 1 never appeared for those words and the closeness fold
+   head shipped reading "1 people". A seventh, one-of-each life
+   below trims a played life to one person in the circle, one who
+   has died, one room, one home with one flat, one car, and searches
+   that list one job and one item, so the singular path is exercised.
+   ("1 person" is the correct singular and is not in the bad list.)
    Shape from batch29/reapplied tests/batch29-playtest.test.js.
    Found on main 252f4fb5 and fixed, copy only:
    - Jobs (egy, ind lives): the employer's sector printed as the
@@ -51,6 +59,13 @@ ok(sectorWords('emerging_pc_support') === 'computer support'
   && sectorWords('') === 'business',
   'sector ids read plain, empty sector is business');
 
+const SINGULAR_BAD = /\b1 (destinations|items|years|bedrooms|bathrooms|months|places|cars|flats|pets|homes|people|rooms|jobs|units|visas|shops|offices)\b/;
+const singularFault = txt => (txt.match(SINGULAR_BAD) || [])[0] || null;
+ok(singularFault('1 people \u00b7 tap to open') === '1 people'
+  && singularFault('1 rooms') === '1 rooms' && singularFault('1 jobs') === '1 jobs'
+  && !singularFault('1 person \u00b7 tap to open') && !singularFault('2 people'),
+  'singular check goes red on the old "1 people" head, green on "1 person"');
+
 const lives = [
   ['egy', 1986, 'rich', 3, 2026, 'm'], ['usa', 1960, 'poor', 5, 2020, 'f'],
   ['gbr', 1975, 'middle', 9, 2026, 'm'], ['sau', 1990, 'middle', 4, 2026, 'f'],
@@ -92,9 +107,53 @@ for (const [c, birth, tier, seed, stop, gender] of lives) {
       `${c} ${name} clean tokens: ${(txt.match(/\bundefined\b|\bNaN\b|Infinity|\[object/) || [])[0]}`);
     assert.ok(!/\b[a-z]+_[a-z_]+\b/.test(txt),
       `${c} ${name} no record ids: ${(txt.match(/\b[a-z]+_[a-z_]+\b/) || [])[0]}`);
-    assert.ok(!/\b1 (destinations|items|years|bedrooms|bathrooms|months|places|cars|flats|pets|homes)\b/.test(txt),
-      `${c} ${name} singular counts: ${(txt.match(/\b1 (destinations|items|years|bedrooms|bathrooms|months|places|cars|flats|pets|homes)\b/) || [])[0]}`);
+    assert.ok(!singularFault(txt),
+      `${c} ${name} singular counts: ${singularFault(txt)}`);
   }
   ok(true, `${c} life (${tier}, ${gender}, seed ${seed}): every tab and subtab clean`);
+}
+/* One of each: the singular path the six lives never reach. */
+{
+  const S = play('egy', 1986, 'rich', 3, 2026, 'm');
+  const mother = S.people[S.relations.motherId];
+  mother.alive = false; mother.deathYear = S.year - 1;
+  S.relations.siblingIds = []; S.relations.friendIds = [];
+  S.relations.colleagueIds = []; S.relations.bossId = null;
+  S.relations.inLawIds = []; S.relations.extendedKinIds = [];
+  S.cars = S.cars.slice(0, 1);
+  S.housing.properties = S.housing.properties.slice(0, 1);
+  const pr = S.housing.properties[0];
+  pr.rooms = 1;
+  pr.units = [{ id: 'one_u1', buildingId: pr.id, isUnit: true,
+    name: 'Flat 1, ' + pr.name, unitLabel: 'Flat 1', floor: 1, unitNo: 1,
+    shape: 'apartment', country: 'egy', city: 'Cairo', areaM2: 80,
+    bedrooms: 2, bathrooms: 1, rooms: 5, nativeValue: 500000,
+    valueInPlayerMoney: 500000, conditionPct: 100, canLive: true,
+    rentedOut: false, ownerOccupied: false, landlord: null,
+    nativeMonthlyRent: 0, salePending: null, furnishedRooms: {}, upgrades: [] }];
+  const onePages = [...pages(S),
+    ['work/jobs searched', renderWorkTabHtml(S, { workSub: 'jobs', jobQuery: 'teacher' })],
+    ['lifestyle/shop searched', renderLifestyleTabHtml(S, { lifeSub: 'shop', shopQuery: 'rice' })]];
+  const seen = {};
+  for (const [name, html] of onePages) {
+    const txt = strip(html); seen[name] = txt;
+    assert.ok(!/\bundefined\b|\bNaN\b|Infinity|\[object/.test(txt),
+      `one-of-each ${name} clean tokens`);
+    assert.ok(!/\b[a-z]+_[a-z_]+\b/.test(txt),
+      `one-of-each ${name} no record ids: ${(txt.match(/\b[a-z]+_[a-z_]+\b/) || [])[0]}`);
+    assert.ok(!singularFault(txt),
+      `one-of-each ${name} singular counts: ${singularFault(txt)}`);
+  }
+  ok(seen['people/circle'].includes('1 person \u00b7 tap to open')
+    && seen['people/circle'].includes('1 remembered'),
+    'one person in the circle, one remembered, heads agree');
+  ok(seen['lifestyle/cars'].includes('1 car')
+    && seen['realestate/myhome'].includes('1 room')
+    && seen['realestate/myhome'].includes('1 flat')
+    && seen['realestate/myhome'].includes('1 home \u00b7 tap to open'),
+    'one car, one room, one flat, one home, heads agree');
+  ok(seen['work/jobs searched'].includes('See the 1 job listed')
+    && seen['lifestyle/shop searched'].includes('1 item'),
+    'one job and one item listed, heads agree');
 }
 console.log('sweep playtest: all ok');

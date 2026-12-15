@@ -311,3 +311,4 @@ sweep-playtest.test.js
 spec-types.test.js
 people-fold.test.js
 leftovers-copy.test.js
+singular-counts.test.js
