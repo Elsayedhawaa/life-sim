@@ -1889,3 +1889,18 @@ export function carSoldInCountry(car, countryId) {
   if (/\b(Suburban|Tahoe)\b/i.test(String(car.model || car.name || ''))) return ['usa', 'can', 'sau', 'uae'].includes(countryId);
   return true;
 }
+
+/* A MODEL NAME DOES NOT REPEAT ITS BRAND. Eleven car rows and twenty shop
+   rows carried the brand inside the model/name ("Genesis GV80" under brand
+   Genesis, "Nokia 3310" under Nokia), and every screen that prints
+   brand + model read "Genesis Genesis GV80". The brand is stripped from
+   the model/name once, here, so every present and future screen is right.
+   Egypt showroom keys were moved to the stripped model in the same change. */
+for (const c of CARS_MEGA_CATALOG) {
+  if (c.brandName && String(c.model || '').toLowerCase().startsWith(c.brandName.toLowerCase() + ' '))
+    c.model = String(c.model).slice(c.brandName.length + 1);
+}
+for (const i of SHOP_MEGA_CATALOG) {
+  if (i.brand && String(i.name || '').toLowerCase().startsWith(String(i.brand).toLowerCase() + ' '))
+    i.name = String(i.name).slice(String(i.brand).length + 1);
+}
