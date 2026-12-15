@@ -1443,11 +1443,11 @@ export function renderLifeTabHtml(S, uiState = {}) {
     const { threads, hasRecords } = computeLifeReflection(S);
     if (!hasRecords || !threads.length) return '';
     return `
-    <div class="card life-reflection">
-      <div class="section-head"><h2>${icon('life', 18)} Looking back</h2><span class="muted mono">Age ${S.player.age}</span></div>
+    <details class="card tap-section life-reflection" data-panel="life-looking-back">
+      <summary><span>${icon('life', 18)} Looking back</span><span class="hud-pill">Age ${S.player.age} · ${threads.length} thread${threads.length === 1 ? '' : 's'} · tap to open</span></summary>
       ${threads.map(t => `<div class="story-line"><strong>${esc(t.title)}</strong> <span class="muted">${esc(t.detail)}</span></div>`).join('')}
       <p class="muted ui-note-xs">Read from your recorded history only. What happened, not a judgement of your life.</p>
-    </div>`;
+    </details>`;
   })() : '';
   return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${S.gameOver ? '' : renderChapterShelfHtml(S, chapter)}${journalHtml}`;
 }
@@ -5486,7 +5486,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
       q.geometry?`plot ${Math.round(q.geometry.width)}×${Math.round(q.geometry.depth)} m${q.geometry.derived?' (worked out from the land size)':''}`:null,
       q.geometry?.buildableM2!=null?`you may build on ${q.geometry.buildableM2} m² of it`:null,
       q.parkingSpaces!=null?`parking for ${q.parkingSpaces} ${q.parkingSpaces===1?'car':'cars'}`:null,
-      q.serviceMonthly!=null?`service charge ${f(q.serviceMonthly)} a month for each home`:null,
+      q.serviceMonthly!=null?(t.id==='office_building'?`service charge ${f(q.serviceMonthly)} a month for the whole building`:t.flatsPerFloor?`service charge ${f(q.serviceMonthly)} a month for each flat`:q.units===1?`service charge ${f(q.serviceMonthly)} a month for the home`:`service charge ${f(q.serviceMonthly)} a month for each home`):null,
     ].filter(Boolean).join(' · ')}</p>`}
     ${!q.refusal&&Array.isArray(q.rooms)&&q.rooms.length?`<p class="muted" style="margin:2px 0">${esc(q.rooms.join(' · '))}</p>`:''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">

@@ -4,6 +4,7 @@
    spec empty. A spec under way (no fresh flag) keeps legacy values; only new quotes validate. */
 import { FINISHING_TIERS, HOUSEHOLD_STAFF_CATALOG } from '../data/megaRealEstate.js';
 import { eraLocalCost, convertCurrency } from '../data/economy.js';
+import { formatMoney, aboutMoney } from '../data/countries.js';
 
 
 /* A flat's own rooms come from its own size, in the settled flat bands.
@@ -840,7 +841,17 @@ export function specQuote(spec,plotM2,rates){
      +guardWageNative+doormanWageNative+elevator.monthlyMaintenanceNative+(t.resortCharge?perM2Base*builtArea*0.01/12:0));
   const households=Math.max(1,units);
   const serviceMonthlyNative=Math.round(serviceBuildingMonthlyNative/households);
-  const unitWords=t.flatsPerFloor?`${units} flats`:units===1?'one home':`${units} homes`;
+  const unitWords=t.id==='office_building'?`${s.floors} offices, one on each floor`:t.flatsPerFloor?`${units} flats`:units===1?'one home':`${units} homes`;
+  /* Money in the summary line reads as money: unit and period, the
+     same formatter the screen uses. convert() already carries the
+     figure into the player's currency, so the code is the player's
+     country (rates.moneyCountry), falling back to the plot's. */
+  const moneyCountry=rates?.moneyCountry||rates?.country||'egy';
+  const serviceWords=t.id==='office_building'
+    ?`monthly building cost ${formatMoney(convert(serviceBuildingMonthlyNative),moneyCountry)} a month for the whole building`
+    :t.flatsPerFloor?`monthly building cost ${formatMoney(convert(serviceMonthlyNative),moneyCountry)} a month for each flat`
+    :units===1?`monthly building cost ${formatMoney(convert(serviceMonthlyNative),moneyCountry)} a month for the home`
+    :`monthly building cost ${formatMoney(convert(serviceMonthlyNative),moneyCountry)} a month for each home`;
   return{spec:s,type:t,finish,contractor:con,plotM2,footprintM2,builtArea,gardenM2,units,far:+far.toFixed(2),farCap:farCap(t.id),
     geometry:geo,usableGardenM2:geo.usableGardenM2,parkingSpaces:spaces,waterTable:!!water&&park.id.startsWith('basement'),
     basementLeakChance:water&&park.id.startsWith('basement')?0.03:0,
@@ -858,7 +869,7 @@ export function specQuote(spec,plotM2,rates){
     serviceBuildingMonthlyNative,serviceBuildingMonthly:Math.round(convert(serviceBuildingMonthlyNative)),households,
     guardWageNative,doormanWageNative,staffWageNative,flatAreaM2:t.flatsPerFloor?Math.round(footprintM2/Math.max(1,s.flatsPerFloor)):null,
     resortAnnualChargeNative:t.resortCharge?Math.round(perM2Base*builtArea*0.01):0,
-    totalLine:`${builtArea} m² of building, ${unitWords}, on ${plotM2} m² of land, with ${gardenM2} m² of garden (${geo.usableGardenM2} m² of it you can use), parking for ${spaces} ${spaces===1?'car':'cars'}, monthly building cost ${Math.round(convert(serviceMonthlyNative))} for each home${s.shops?`, ${s.shops} empty shop ${s.shops===1?'room':'rooms'} on the ground floor (rent each one out or sell it later; the tenant chooses the business, about ${Math.round(convert(shopRentMonthlyNative))} a month rent in total, estimate)`:''}, in a ${standing.label} area, taking ${months} months to build`};
+    totalLine:`${builtArea} m² of building, ${unitWords}, on ${plotM2} m² of land, with ${gardenM2} m² of garden (${geo.usableGardenM2} m² of it you can use), parking for ${spaces} ${spaces===1?'car':'cars'}, ${serviceWords}${s.shops?`, ${s.shops} empty shop ${s.shops===1?'room':'rooms'} on the ground floor (rent each one out or sell it later; the tenant chooses the business, about ${aboutMoney(convert(shopRentMonthlyNative),moneyCountry)} a month rent in total, estimate)`:''}, in a ${standing.label} area, taking ${months} months to build`};
 }
 /* Job B, modelled: plot history, old-law tenant, building permit, municipal fine.
    One fine mechanism serves building without a permit and an unpermitted roof room. */
