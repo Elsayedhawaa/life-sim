@@ -251,7 +251,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_phone_screen',
         category: 'money',
         title: "The Phone Screen Shatters",
-        text: `Your ${phone.name} slips out of your hand on the pavement and lands face down. The screen is a spiderweb of cracks. Repairing it costs ${formatMoney(A, S.country)}; replacing the phone costs about ${formatMoney(B, S.country)}.`,
+        text: `Your ${phone.name} slips out of your hand on the pavement and lands face down. The screen is a spiderweb of cracks. Repairing it costs ${formatMoney(A, S.country)}; replacing the phone costs about ${aboutMoney(B, S.country)}.`,
         choices: [
           {
             label: "Repair it properly",
@@ -1108,7 +1108,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 25},
     build: (S, ctx) => {
       if(String(S.player?.religion||'').toLowerCase()!=='muslim')return null;const q=computeZakatDueLocal(S);if(!q.eligible||q.due<=0||S.credentials.zakatLastYearPaid===S.year)return null;
-      return{key:'ev_money_zakat_due',category:'money',title:'Review Your Annual Giving',text:`Your Finance estimate is ${formatMoney(q.due,S.country)}, using the same 85g-gold threshold and 2.5% calculation. This is not a personal religious ruling or a verified holding-period calculation. Payment records this year's fulfillment in Finance, so it cannot be charged twice.`,choices:[{label:`Pay the estimated ${formatMoney(q.due,S.country)}`,effect:st=>payAnnualZakat(st)},{label:'Review later in Finance',effect:st=>{}}]};
+      return{key:'ev_money_zakat_due',category:'money',title:'Review Your Annual Giving',text:`Your Finance estimate is about ${aboutMoney(q.due, S.country)}, using the same 85g-gold threshold and 2.5% calculation. This is not a personal religious ruling or a verified holding-period calculation. Payment records this year's fulfillment in Finance, so it cannot be charged twice.`,choices:[{label:`Pay the estimated ${formatMoney(q.due,S.country)}`,effect:st=>payAnnualZakat(st)},{label:'Review later in Finance',effect:st=>{}}]};
     },
   },
   {
@@ -2544,7 +2544,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
          money and then refuses it on the tap. The offer is capped at the headroom the bank has,
          and a player with none gets no offer at all. */
       const amount=Math.min(eraUsdCost(20000, S.country, S.year), personalLoanHeadroomLocal(S));if(!(amount>0))return null;const rate=Number((eraDepositRates(S.country,S.year).cd1Yr+.055+worldEventEffects(S,S.country).rateShift).toFixed(4)),r=rate/12,pay=Math.ceil(amount*r/(1-Math.pow(1+r,-12)));
-      return{key:'ev_money_loan_offer',category:'money',title:'A Bank Loan Offer',text:`Consider ${formatMoney(amount,S.country)} over one year at ${(rate*100).toFixed(1)}% annual, approximately ${formatMoney(pay,S.country)}/month for the full amount. The bank uses the same current rate, credit checks and monthly repayment schedule as the Bank tab. This is not free income.`,choices:[{label:'Borrow the offered amount',effect:st=>takePersonalLoan(st,amount,1)},{label:'Borrow half',effect:st=>takePersonalLoan(st,Math.floor(amount/2),1)},{label:'Refuse the loan',effect:st=>{}}]};
+      return{key:'ev_money_loan_offer',category:'money',title:'A Bank Loan Offer',text:`Consider ${formatMoney(amount,S.country)} over one year at ${(rate*100).toFixed(1)}% annual, approximately ${aboutMoney(pay, S.country)}/month for the full amount. The bank uses the same current rate, credit checks and monthly repayment schedule as the Bank tab. This is not free income.`,choices:[{label:'Borrow the offered amount',effect:st=>takePersonalLoan(st,amount,1)},{label:'Borrow half',effect:st=>takePersonalLoan(st,Math.floor(amount/2),1)},{label:'Refuse the loan',effect:st=>{}}]};
     },
   },
   {
@@ -6515,7 +6515,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_career_retirement_plan',
         category: 'career',
         title: "Planning for Retirement",
-        text: `The pension adviser suggests a one-off ${formatMoney(A,S.country)} transfer from savings to your private pot. It stays invested until retirement. This does not change state-pension eligibility or promise an income.`,
+        text: `The pension adviser suggests a one-off ${formatMoney(A,S.country)} transfer from savings to your private pot. It stays invested until retirement. This does not change your state pension, and it does not promise an income.`,
         choices: [
           {
             label: `Move ${formatMoney(A, S.country)} from savings to your pension`,
@@ -7647,7 +7647,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const job=S.career.job;if(!S.career.employed||!job)return null;
       const amount=Math.max(0,Math.round(job.monthlyGross||0))*6,negotiated=Math.round(amount*1.25),id=job.id;
       const leave=(st,pay)=>{if(!st.career.employed||st.career.job?.id!==id)return;moneyEvent(st,pay,{line:m=>`You accepted ${m} as the exit package and left the job. No automatic pension was created; existing private savings remain yours.`,label:'Employer exit package',category:'career'});st.career.job=null;st.career.employed=false;st.career.unemployedMonths=0;};
-      return{key:'ev_career_early_retirement',category:'career',title:'An Employer Exit Package',text:`Your employer offers six months of current gross pay, ${formatMoney(amount,S.country)}, to leave this job. A negotiated offer is ${formatMoney(negotiated,S.country)}. Either payment ends the role. This is not a pension: normal retirement eligibility and your recorded private savings remain separate.`,choices:[{label:'Accept package and leave',effect:st=>leave(st,amount)},{label:'Keep working in this job',effect:st=>{}},{label:'Accept negotiated package and leave',effect:st=>leave(st,negotiated)}]};
+      return{key:'ev_career_early_retirement',category:'career',title:'An Employer Exit Package',text:`Your employer offers six months of current gross pay, ${formatMoney(amount,S.country)}, to leave this job. A negotiated offer is ${formatMoney(negotiated,S.country)}. Either payment ends the role. This is not a pension: your normal retirement age and your private savings stay as they are.`,choices:[{label:'Accept package and leave',effect:st=>leave(st,amount)},{label:'Keep working in this job',effect:st=>{}},{label:'Accept negotiated package and leave',effect:st=>leave(st,negotiated)}]};
     },
   },
   {
@@ -8330,7 +8330,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Wear the old one one more term",
+            label: "Wear the old one for one more term",
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
@@ -10910,7 +10910,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       const job=S.career.job,eos=computeEndOfService(S);if(!S.career.employed||!job||!eos.eligible)return null;
       const id=job.id;
-      return{key:'ev_gulf_end_service',category:'life',title:'Leave This Job?',text:`${job.employer}: ${eos.yrsServed} completed years. Modeled end-of-service estimate: ${formatMoney(eos.amount,S.country)}. Leaving uses the Career resignation route, ends salary and can start visa grace. A strict sponsor may withhold the payment. This estimate is simplified, not a country-specific legal entitlement.`,choices:[{label:'Resign using Career terms',effect:st=>{if(st.career.employed&&st.career.job?.id===id)resignCurrentJob(st);}},{label:'Keep this job',effect:st=>{}}]};
+      return{key:'ev_gulf_end_service',category:'life',title:'Leave This Job?',text:`${job.employer}: ${eos.yrsServed} completed years. Modeled end-of-service estimate: about ${aboutMoney(eos.amount, S.country)}. Leaving uses the Career resignation route, ends salary and can start visa grace. A strict sponsor may withhold the payment. This estimate is simplified, not a country-specific legal entitlement.`,choices:[{label:'Resign using Career terms',effect:st=>{if(st.career.employed&&st.career.job?.id===id)resignCurrentJob(st);}},{label:'Keep this job',effect:st=>{}}]};
     },
   },
   {
@@ -11150,7 +11150,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const dest=ALL_VACATIONS.find(v=>v.pilgrimage==='umrah');if(!dest)return null;
       const quote=tripExecutionQuote(S,dest),cost=tripCostLocal(S,dest);
-      return{key:'ev_gulf_umrah_trip',category:'life',title:'Plan Your Umrah Trip',text:`${dest.name}: ${dest.days_typical||5} calendar days. Package ${formatMoney(cost,S.country)}; total including estimated unpaid leave ${formatMoney(quote.total,S.country)}. ${quote.ok?'Calendar and cash available.':quote.reason} Passport, travel-ban and other trip checks still apply. This quote covers the player only, not unrecorded family tickets.`,choices:[{label:`Take the trip · ${formatMoney(quote.total,S.country)}`,effect:st=>takeVacationOrPilgrimage(st,dest.id)},{label:'Keep the trip for later',effect:st=>{}}]};
+      return{key:'ev_gulf_umrah_trip',category:'life',title:'Plan Your Umrah Trip',text:`${dest.name}: ${dest.days_typical||5} calendar days. Package ${formatMoney(cost,S.country)}; total including estimated unpaid leave about ${aboutMoney(quote.total, S.country)}. ${quote.ok?'Calendar and cash available.':quote.reason} Passport, travel-ban and other trip checks still apply. This quote covers the player only, not unrecorded family tickets.`,choices:[{label:`Take the trip · ${formatMoney(quote.total,S.country)}`,effect:st=>takeVacationOrPilgrimage(st,dest.id)},{label:'Keep the trip for later',effect:st=>{}}]};
     },
   },
   {
@@ -11161,7 +11161,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const cars=CARS_MEGA_CATALOG.filter(c=>carSoldInCountry(c,S.country)&&S.year>=c.yearFrom&&S.year<=c.yearTo&&carOnShowroomFloor(c,S.year)).sort((a,b)=>a.priceUsd2026-b.priceUsd2026);if(!cars.length)return null;
       const q=showroomCarQuote(S,cars[0].id),car=q.car;
-      return{key:'ev_gulf_car_abroad',category:'money',title:'A Real Car Quote',text:`${car.brandName} ${car.model} · Base. Cash ${formatMoney(q.fullPrice,S.country)}. Finance: ${formatMoney(q.down,S.country)} down; ${formatMoney(q.balance,S.country)} debt after 24% flat markup, 48 payments around ${formatMoney(q.monthlyPayment,S.country)}. Running costs ${formatMoney(q.monthlyUpkeep,S.country)}/month. Needs valid driving licence or hired driver; normal purchase gates apply.`,choices:[{label:`Buy for ${formatMoney(q.fullPrice,S.country)} cash`,effect:st=>buyShowroomCar(st,car.id)},{label:`Finance · ${formatMoney(q.down,S.country)} down`,effect:st=>buyShowroomCar(st,car.id,'base',0,true)},{label:'Keep current transport',effect:st=>{}}]};
+      return{key:'ev_gulf_car_abroad',category:'money',title:'A Real Car Quote',text:`${car.brandName} ${car.model} · Base. Cash ${formatMoney(q.fullPrice,S.country)}. Finance: ${formatMoney(q.down,S.country)} down; ${formatMoney(q.balance,S.country)} debt after 24% flat markup, 48 payments around ${aboutMoney(q.monthlyPayment, S.country)}. Running costs ${formatMoney(q.monthlyUpkeep,S.country)}/month. Needs valid driving licence or hired driver; normal purchase gates apply.`,choices:[{label:`Buy for ${formatMoney(q.fullPrice,S.country)} cash`,effect:st=>buyShowroomCar(st,car.id)},{label:`Finance · ${formatMoney(q.down,S.country)} down`,effect:st=>buyShowroomCar(st,car.id,'base',0,true)},{label:'Keep current transport',effect:st=>{}}]};
     },
   },
   {
