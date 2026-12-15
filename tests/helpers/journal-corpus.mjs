@@ -53,6 +53,16 @@ export const PAIRS = POLICIES.flatMap((policy) => COUNTRIES.map((country, index)
    disjoint and together are the twenty-four pairs once each. */
 export const SHARDS = [0, 1, 2].map((shard) => PAIRS.filter((_, position) => position % 3 === shard));
 
+/* ONE DELIBERATE DIFFERENCE FROM THE OLD FILES. There, rs lived at module
+   scope and was never reset, so the twelve rnd lives drew from one
+   continuous stream in order. One stream shared across twenty-four lives
+   cannot survive being split into shards without running every earlier
+   life first, so each rnd life now owns its stream, seeded from its
+   position in PAIRS: rs starts at 12345 + position * 1000003, then the
+   same generator runs (rs = (rs * 1103515245 + 12345) & 0x7fffffff).
+   No two lives share a stream, and a shard boundary cannot change a
+   life's choices. The fix lives never call the generator and are
+   untouched by this. */
 let rs = 12345; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };
 
 /* A record's identity is not always its words with the digits taken out: a school fee is
@@ -69,10 +79,11 @@ export const keyOf = (t) => {
    so reading it at the end would hide repeats). Returns the per-life line
    counts and the merged worst-case map across those lives. */
 export function runPairs(pairs) {
-  rs = 12345;
   const counts = [];
   const worst = new Map();
-  for (const { policy: POL, country: c, index: i } of pairs) {
+  for (const pair of pairs) {
+    const { policy: POL, country: c, index: i } = pair;
+    if (POL === 'rnd') rs = 12345 + PAIRS.indexOf(pair) * 1000003;
     const S = createNewLifeState({ seed: (POL === 'rnd' ? 9500 : 9000) + i, country: c, birthYear: 1990, gender: i % 2 ? 'f' : 'm' });
     ensureExtendedState(S); S.pacing = 'monthly';
     const per = new Map(); let lastId = null;
