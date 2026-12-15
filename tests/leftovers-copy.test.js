@@ -71,14 +71,14 @@ assert.equal(studyAbroadQuote(studyBase(), 'gbr').ok, true, 'open route stays op
    right per type, shop rent formatted too, no bare number. */
 const rates = { perM2: eraBuildCostPerM2('egy', 2026), convert: n => n, year: 2026, district: 'Cairo', country: 'egy', moneyCountry: 'egy' };
 const serviceTail = {
-  detached_villa: /monthly building cost [\d,]+ EGP a month for the home/,
-  twin_house: /monthly building cost [\d,]+ EGP a month for each home/,
-  townhouse_row: /monthly building cost [\d,]+ EGP a month for each home/,
-  apartment_building: /monthly building cost [\d,]+ EGP a month for each flat/,
-  residential_tower: /monthly building cost [\d,]+ EGP a month for each flat/,
-  office_building: /monthly building cost [\d,]+ EGP a month for the whole building/,
-  mixed_use_building: /monthly building cost [\d,]+ EGP a month for each flat/,
-  chalet: /monthly building cost [\d,]+ EGP a month for the home/,
+  detached_villa: /building service cost [\d,]+ EGP a month for the home/,
+  twin_house: /building service cost [\d,]+ EGP a month for each home/,
+  townhouse_row: /building service cost [\d,]+ EGP a month for each home/,
+  apartment_building: /building service cost [\d,]+ EGP a month for each flat/,
+  residential_tower: /building service cost [\d,]+ EGP a month for each flat/,
+  office_building: /building service cost [\d,]+ EGP a month for the whole building/,
+  mixed_use_building: /building service cost [\d,]+ EGP a month for each flat/,
+  chalet: /building service cost [\d,]+ EGP a month for the home/,
 };
 for (const t of SPEC_TYPES) {
   const q = specQuote({
@@ -88,7 +88,7 @@ for (const t of SPEC_TYPES) {
   }, 400, rates);
   assert.equal(q.refusal, null, t.id + ' quote: ' + q.refusal);
   assert.match(q.totalLine, serviceTail[t.id], t.id + ' service money: ' + q.totalLine);
-  assert.ok(!/monthly building cost \d+ for/.test(q.totalLine), t.id + ' no bare service number');
+  assert.ok(!/building service cost \d+ for/.test(q.totalLine), t.id + ' no bare service number');
   assert.ok(!/about [\d,]+ a month rent/.test(q.totalLine), t.id + ' no bare shop rent');
   if (t.id === 'office_building') {
     assert.match(q.totalLine, /\d+ offices, one on each floor/, 'office units named as offices');
@@ -110,7 +110,7 @@ for (const t of SPEC_TYPES) {
   const screen = html.slice(start);
   const panels = [...screen.matchAll(/data-panel="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(panels).size, panels.length, t.id + ' spec panels unique');
-  assert.ok(!/monthly building cost \d+ for/.test(screen), t.id + ' screen no bare service number');
+  assert.ok(!/building service cost \d+ for/.test(screen), t.id + ' screen no bare service number');
   assert.ok(!/service charge [\d,]+ EGP a month for each home/.test(screen) || ['twin_house', 'townhouse_row'].includes(t.id),
     t.id + ' service-charge neighbour not "for each home"');
 }

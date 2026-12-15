@@ -483,6 +483,11 @@ export function defaultSpec(){return{typeId:'detached_villa',floors:2,coverage:4
   fireSafety:'basic',stepFreeEntrance:false,penthouse:false,workHours:'day',
   design:{windowShape:'square',entrance:'plain',render:'smooth',ironwork:'plain',cornice:'none',bands:'none',corner:'sharp'},
   services:{ac:'none',intercom:'none',gas:'cylinder',glazing:'clear',fibre:'phone'},amenities:[],fitOut:{windows:null,facade:null,balconies:null,roof:null,gardenPlanting:null,lobbyFinish:null,style:null}};}
+/* Per-type opening floors/coverage: changing type resets to these, each
+   inside its type range and floor-area cap, so no type opens refused. */
+export const SPEC_TYPE_DEFAULTS={detached_villa:{floors:2,coverage:40},twin_house:{floors:2,coverage:40},
+  townhouse_row:{floors:2,coverage:50},chalet:{floors:1,coverage:25},apartment_building:{floors:4,coverage:50},
+  office_building:{floors:4,coverage:50},residential_tower:{floors:7,coverage:40},mixed_use_building:{floors:3,coverage:60}};
 export const SHOP_TYPES=['mixed_use_building','apartment_building','residential_tower'];
 export function maxShopsFit(spec,plotM2,dimensions){
   const t=specType(spec.typeId); if(!SHOP_TYPES.includes(t.id))return 0;
@@ -847,11 +852,12 @@ export function specQuote(spec,plotM2,rates){
      figure into the player's currency, so the code is the player's
      country (rates.moneyCountry), falling back to the plot's. */
   const moneyCountry=rates?.moneyCountry||rates?.country||'egy';
-  const serviceWords=t.id==='office_building'
-    ?`monthly building cost ${formatMoney(convert(serviceBuildingMonthlyNative),moneyCountry)} a month for the whole building`
-    :t.flatsPerFloor?`monthly building cost ${formatMoney(convert(serviceMonthlyNative),moneyCountry)} a month for each flat`
-    :units===1?`monthly building cost ${formatMoney(convert(serviceMonthlyNative),moneyCountry)} a month for the home`
-    :`monthly building cost ${formatMoney(convert(serviceMonthlyNative),moneyCountry)} a month for each home`;
+  const serviceFigure=Math.round(convert(t.id==='office_building'?serviceBuildingMonthlyNative:serviceMonthlyNative));
+  const serviceWords=serviceFigure<20?''
+    :t.id==='office_building'?`building service cost ${formatMoney(serviceFigure,moneyCountry)} a month for the whole building`
+    :t.flatsPerFloor?`building service cost ${formatMoney(serviceFigure,moneyCountry)} a month for each flat`
+    :units===1?`building service cost ${formatMoney(serviceFigure,moneyCountry)} a month for the home`
+    :`building service cost ${formatMoney(serviceFigure,moneyCountry)} a month for each home`;
   return{spec:s,type:t,finish,contractor:con,plotM2,footprintM2,builtArea,gardenM2,units,far:+far.toFixed(2),farCap:farCap(t.id),
     geometry:geo,usableGardenM2:geo.usableGardenM2,parkingSpaces:spaces,waterTable:!!water&&park.id.startsWith('basement'),
     basementLeakChance:water&&park.id.startsWith('basement')?0.03:0,
@@ -869,7 +875,7 @@ export function specQuote(spec,plotM2,rates){
     serviceBuildingMonthlyNative,serviceBuildingMonthly:Math.round(convert(serviceBuildingMonthlyNative)),households,
     guardWageNative,doormanWageNative,staffWageNative,flatAreaM2:t.flatsPerFloor?Math.round(footprintM2/Math.max(1,s.flatsPerFloor)):null,
     resortAnnualChargeNative:t.resortCharge?Math.round(perM2Base*builtArea*0.01):0,
-    totalLine:`${builtArea} m² of building, ${unitWords}, on ${plotM2} m² of land, with ${gardenM2} m² of garden (${geo.usableGardenM2} m² of it you can use), parking for ${spaces} ${spaces===1?'car':'cars'}, ${serviceWords}${s.shops?`, ${s.shops} empty shop ${s.shops===1?'room':'rooms'} on the ground floor (rent each one out or sell it later; the tenant chooses the business, about ${aboutMoney(convert(shopRentMonthlyNative),moneyCountry)} a month rent in total, estimate)`:''}, in a ${standing.label} area, taking ${months} months to build`};
+    totalLine:`${builtArea} m² of building, ${unitWords}, on ${plotM2} m² of land, with ${gardenM2} m² of garden (${geo.usableGardenM2} m² of it you can use), parking for ${spaces} ${spaces===1?'car':'cars'}${serviceWords?', '+serviceWords:''}${s.shops?`, ${s.shops} empty shop ${s.shops===1?'room':'rooms'} on the ground floor (rent each one out or sell it later; the tenant chooses the business, about ${aboutMoney(convert(shopRentMonthlyNative),moneyCountry)} a month rent in total, estimate)`:''}, in a ${standing.label} area, taking ${months} months to build`};
 }
 /* Job B, modelled: plot history, old-law tenant, building permit, municipal fine.
    One fine mechanism serves building without a permit and an unpermitted roof room. */
