@@ -3834,7 +3834,7 @@ export const UNIVERSITIES = {
       "cutoff": 90,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Rounded local subsidised-course budget. University fees Grant eligibility, programme-specific fees and service bonds are not included.",
+      "feeBasis": "Rounded local subsidised-course budget. University fees. Who can get a grant, course fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
     },
     {
@@ -3846,7 +3846,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Rounded local subsidised-course budget. University fees Grant eligibility, programme-specific fees and service bonds are not included.",
+      "feeBasis": "Rounded local subsidised-course budget. University fees. Who can get a grant, course fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
     },
     {
@@ -3858,7 +3858,7 @@ export const UNIVERSITIES = {
       "cutoff": 85,
       "prestige": 9,
       "founded": 1950,
-      "feeBasis": "Rounded local subsidised-course budget. University fees Grant eligibility, programme-specific fees and service bonds are not included.",
+      "feeBasis": "Rounded local subsidised-course budget. University fees. Who can get a grant, course fees and service bonds are not included.",
       "sectorLabel": "Autonomous university"
     }
   ],
@@ -4043,7 +4043,7 @@ export const UNIVERSITIES = {
       "cutoff": 78,
       "prestige": 9,
       "founded": 1477,
-      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and who counts as living here are not included."
     },
     {
       "id": "swe_lund",
@@ -4054,7 +4054,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 9,
       "founded": 1666,
-      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and who counts as living here are not included."
     },
     {
       "id": "swe_stockholm",
@@ -4065,7 +4065,7 @@ export const UNIVERSITIES = {
       "cutoff": 76,
       "prestige": 8,
       "founded": 1878,
-      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and who counts as living here are not included."
     },
     {
       "id": "swe_kth",
@@ -4076,7 +4076,7 @@ export const UNIVERSITIES = {
       "cutoff": 82,
       "prestige": 9,
       "founded": 1827,
-      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and who counts as living here are not included."
     },
     {
       "id": "swe_karolinska",
@@ -4087,7 +4087,7 @@ export const UNIVERSITIES = {
       "cutoff": 88,
       "prestige": 10,
       "founded": 1810,
-      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and who counts as living here are not included."
     },
     {
       "id": "swe_gothenburg",
@@ -4098,7 +4098,7 @@ export const UNIVERSITIES = {
       "cutoff": 74,
       "prestige": 8,
       "founded": 1891,
-      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included."
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and who counts as living here are not included."
     },
     {
       "id": "swe_chalmers",
@@ -4109,7 +4109,7 @@ export const UNIVERSITIES = {
       "cutoff": 80,
       "prestige": 8,
       "founded": 1829,
-      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and residence-based eligibility are not included.",
+      "feeBasis": "No university fees in the domestic/EU pathway. Non-EU university fees, exceptions and who counts as living here are not included.",
       "sectorLabel": "Foundation university"
     }
   ],
@@ -4617,6 +4617,16 @@ export const SCHOOLS = {
   ],
   "usa": [
     {
+      "id": "usa_state_sch",
+      "name": "United States Public School",
+      "country": "usa",
+      "city": "",
+      "tier": "state",
+      "annualTuition2026": 0,
+      "academicBoost": 1.05,
+      "founded": 1900
+    },
+    {
       "id": "x-sch-usa-bronx-science",
       "name": "The Bronx High School of Science",
       "country": "usa",
@@ -4719,6 +4729,16 @@ export const SCHOOLS = {
   ],
   "deu": [
     {
+      "id": "deu_state_sch",
+      "name": "Germany Public School",
+      "country": "deu",
+      "city": "",
+      "tier": "state",
+      "annualTuition2026": 0,
+      "academicBoost": 1.05,
+      "founded": 1900
+    },
+    {
       "id": "x-sch-deu-wilhelms",
       "name": "Wilhelmsgymnasium M\u00fcnchen",
       "country": "deu",
@@ -4810,6 +4830,16 @@ export const SCHOOLS = {
     }
   ],
   "can": [
+    {
+      "id": "can_state_sch",
+      "name": "Canada Public School",
+      "country": "can",
+      "city": "",
+      "tier": "state",
+      "annualTuition2026": 0,
+      "academicBoost": 1.05,
+      "founded": 1900
+    },
     {
       "id": "x-sch-can-earl-haig",
       "name": "Earl Haig Secondary School",
@@ -4956,6 +4986,16 @@ export const SCHOOLS = {
     }
   ],
   "fra": [
+    {
+      "id": "fra_state_sch",
+      "name": "France Public School",
+      "country": "fra",
+      "city": "",
+      "tier": "state",
+      "annualTuition2026": 0,
+      "academicBoost": 1.05,
+      "founded": 1900
+    },
     {
       "id": "x-sch-fra-louis-le-grand",
       "name": "Lyc\u00e9e Louis-le-Grand",
