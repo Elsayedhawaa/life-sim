@@ -14,7 +14,7 @@ import { repairForSaleListingPremises } from '../systems/businessAcquisitions.js
 import { backfillIdentityRecords } from '../systems/identityRecords.js';
 import{restoreLandlordScene,reconcileLeaseRenewalScenes}from'../systems/propertyLandlord.js';
 import{restoreInformationScene}from'../systems/completeLifeSystems.js';
-import{restoreRelocationBusinessScene,restoreMonthlyResidencyScene,restoreDeportationScene}from'../systems/visaMigrationEngine.js';
+import{restoreRelocationBusinessScene,restoreMonthlyResidencyScene,restoreDeportationScene,restoreMoveHomeScene,restoreGulfOfferScene,restoreSponsorExitScene}from'../systems/visaMigrationEngine.js';
 import{restoreCareerMobilityScene,restoreCareerReviewScene,restoreCareerWarningScene,restorePromotionInterviewScene}from'../systems/careerActions.js';
 import{restoreDiagnosisScene,restoreBurnoutScene,restoreCriticalAdmissionScene}from'../systems/healthDirectorEngine.js';
 import{restoreDebtWarningScene,buildInsolvencyScene}from'../systems/economyEngine.js';
@@ -37,7 +37,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency, hasHousePriceSeries } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION, FINISHING_TIERS, setLandValueLocal } from '../data/megaRealEstate.js';
 import { getHousingFor } from '../data/institutions.js';
-import { countryInSentence, restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene } from '../systems/soulEngine.js';
+import { countryInSentence, restorePeopleDecision, ensureSocialCast, tickNpcAutonomyYearly, maybePickDominoSoulScene, tickPendingEstates } from '../systems/soulEngine.js';
 import { restoreKeysScene, restoreHomeScene, districtPpmFor } from '../systems/familyFortune.js';
 import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jobRecordRepair.js';
 import { tickFamilyFortuneYearly, tickFamilyFortuneMonthly } from '../systems/familyFortune.js';
@@ -57,7 +57,7 @@ import {
 } from '../systems/careerEducationEngine.js';
 import { tickVisaAndLegalMonthly } from '../systems/visaMigrationEngine.js';
 import { tickCareerActionsMonthly } from '../systems/careerActions.js';
-import { tickMarriageAndFamilyMonthly,restoreDivorceDecision,restoreEngagementCancellationScene } from '../systems/marriageFamilyEngine.js';
+import { tickMarriageAndFamilyMonthly,restoreDivorceDecision,restoreEngagementCancellationScene,restoreBabyNamingScene,restoreAdultChildDisagreementScene } from '../systems/marriageFamilyEngine.js';
 import { tickHealthAndMortalityYearly, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses } from '../systems/healthDirectorEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly } from '../systems/completeLifeSystems.js';
@@ -503,7 +503,7 @@ export function loadGameFromStorage() {
         if (!scene.eventId && scene.key === 'settle_choice') return buildSettleScene(parsed);
         if (!scene.eventId && scene.key === 'commute_choice') return parsed.career?.job && !parsed.career.job.commute ? buildCommuteScene(parsed) : null; /* v393: a saved commute question is rebuilt from the life, like the other keyed scenes */
         if (!scene.eventId&&scene.key==='st_upstairs_pipe_leak')return buildWaterDamageScene(parsed);
-        if (!scene.eventId) return restoreChildhoodScene(parsed,scene) || restoreKeysScene(parsed,scene) || restoreBusinessMoveScene(parsed,scene) || restoreHomeScene(parsed,scene) || restoreJobRecordRepairScene(parsed,scene) || restoreScholarshipEndedScene(parsed,scene) || restoreAgingSignScene(parsed,scene) || restorePromotionInterviewScene(parsed,scene) || restoreMajorScene(parsed,scene) || restoreSpouseConversation(parsed,scene) || restoreCourtshipScene(parsed,scene) || restoreEngagementCancellationScene(parsed,scene) || restoreBusinessFateScene(parsed,scene) || restoreLandlordScene(parsed,scene) || restoreHomeLandlordScene(parsed,scene) || restoreInformationScene(parsed,scene) || restoreHealthcareGraduateScene(parsed,scene) || restoreRelocationBusinessScene(parsed,scene) || restoreMonthlyResidencyScene(parsed,scene) || restoreDeportationScene(parsed,scene) || restoreDebtWarningScene(parsed,scene) || restoreCareerMobilityScene(parsed,scene) || restoreDiagnosisScene(parsed,scene) || restoreJobLossReactionScene(parsed,scene) || restoreRedundancyScene(parsed,scene) || restorePromiseConfrontationScene(parsed,scene) || restoreNpcFamilyTransitionScene(parsed,scene) || restoreNpcBirthScene(parsed,scene) || restoreGrownChildGiftScene(parsed,scene) || restoreParentCareSupportScene(parsed,scene) || restoreBereavementScene(parsed,scene) || restoreCareerWarningScene(parsed,scene) || restoreCareerReviewScene(parsed,scene) || restoreFamilyBackingScene(parsed,scene) || restoreCriticalAdmissionScene(parsed,scene) || restoreBurnoutScene(parsed,scene) || restoreCrisisWarningScene(parsed,scene) || restoreNpcWeddingScene(parsed,scene) || restoreRecruitmentScene(parsed,scene) || restoreWorldNewsScene(parsed,scene) || restoreCuratedLifeScene(parsed,scene) || restoreDivorceDecision(parsed,scene) || restoreEducationDecision(parsed, scene) || restoreDriftNoticeScene(parsed, scene) || restorePeopleDecision(parsed, scene) || restoreShopWearScene(parsed, scene) || (scene.choices?.every(choice => typeof choice.effect === 'function') ? scene : null);
+        if (!scene.eventId) return restoreChildhoodScene(parsed,scene) || restoreKeysScene(parsed,scene) || restoreBusinessMoveScene(parsed,scene) || restoreHomeScene(parsed,scene) || restoreJobRecordRepairScene(parsed,scene) || restoreScholarshipEndedScene(parsed,scene) || restoreAgingSignScene(parsed,scene) || restorePromotionInterviewScene(parsed,scene) || restoreMajorScene(parsed,scene) || restoreSpouseConversation(parsed,scene) || restoreCourtshipScene(parsed,scene) || restoreEngagementCancellationScene(parsed,scene) || restoreAdultChildDisagreementScene(parsed,scene) || restoreBusinessFateScene(parsed,scene) || restoreLandlordScene(parsed,scene) || restoreHomeLandlordScene(parsed,scene) || restoreInformationScene(parsed,scene) || restoreHealthcareGraduateScene(parsed,scene) || restoreRelocationBusinessScene(parsed,scene) || restoreMonthlyResidencyScene(parsed,scene) || restoreBabyNamingScene(parsed,scene) || restoreDeportationScene(parsed,scene) || restoreMoveHomeScene(parsed,scene) || restoreGulfOfferScene(parsed,scene) || restoreSponsorExitScene(parsed,scene) || restoreDebtWarningScene(parsed,scene) || restoreCareerMobilityScene(parsed,scene) || restoreDiagnosisScene(parsed,scene) || restoreJobLossReactionScene(parsed,scene) || restoreRedundancyScene(parsed,scene) || restorePromiseConfrontationScene(parsed,scene) || restoreNpcFamilyTransitionScene(parsed,scene) || restoreNpcBirthScene(parsed,scene) || restoreGrownChildGiftScene(parsed,scene) || restoreParentCareSupportScene(parsed,scene) || restoreBereavementScene(parsed,scene) || restoreCareerWarningScene(parsed,scene) || restoreCareerReviewScene(parsed,scene) || restoreFamilyBackingScene(parsed,scene) || restoreCriticalAdmissionScene(parsed,scene) || restoreBurnoutScene(parsed,scene) || restoreCrisisWarningScene(parsed,scene) || restoreNpcWeddingScene(parsed,scene) || restoreRecruitmentScene(parsed,scene) || restoreWorldNewsScene(parsed,scene) || restoreCuratedLifeScene(parsed,scene) || restoreDivorceDecision(parsed,scene) || restoreEducationDecision(parsed, scene) || restoreDriftNoticeScene(parsed, scene) || restorePeopleDecision(parsed, scene) || restoreShopWearScene(parsed, scene) || (scene.choices?.every(choice => typeof choice.effect === 'function') ? scene : null);
         return restoreRandomLifeScene(parsed, scene);
       };
       migrateV245HouseRebase(parsed);
@@ -570,6 +570,7 @@ export function recordFinanceHistorySnapshot(S) {
 /* Evaluate starter & ambition goals cleanly on every turn */
 
 function emitHistoricalHeadlineIfAny(S) {
+  if ((S.player?.age || 0) < 10) return; /* no world news written to a baby */
   const cObj = getCountry(S.country);
   const line = cObj.historicalHeadlines?.[S.year];
   if (line && !S.cooldowns[`hist_${S.country}_${S.year}`]) {
@@ -668,6 +669,7 @@ export function advanceSingleTurn(S) {
        now (news scene, prices move). */
     tickWorldEvents(S);
     ensureSocialCast(S);
+    tickPendingEstates(S); /* probate due in a childhood year pays then */
     tickNpcAutonomyYearly(S);
     tickPeopleAutonomy(S);
     refillSocialEnergy(S); /* v2.15 W3 — one year-turn is one refill (see import note above). */
@@ -744,6 +746,7 @@ export function advanceSingleTurn(S) {
       tickCareerMarketMonth(S); /* v2.15 W2 — headhunters, rivals, pension growth */
       tickCareerActionsMonthly(S); // v2.8 §3: review, warnings, licence lapse, notice
       tickVisaAndLegalMonthly(S);
+      tickPendingEstates(S); /* probate pays the printed shares when the wait ends */
       deliverPendingMedicalResults(S); /* lab results due this month land in the journal */
       offerJobRecordRepair(S); /* old placeholder job record: the player decides, nothing is rewritten for them */
       tickFamilyFortuneMonthly(S); /* v2.21 — seeds the fortune the first time, releases the trust at 18/21/25 */

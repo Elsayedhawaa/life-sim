@@ -94,7 +94,7 @@ export const SCHOOL_TRACKS = {
     { id: 'sgp_poly', label: 'Polytechnic Diploma', desc: 'Applied diploma route instead of A-Levels.' }
   ],
   bra: [
-    { id: 'bra_general', label: 'Ensino Médio: General', desc: 'General secondary aiming at the ENEM exam.' },
+    { id: 'bra_general', label: 'Ensino Médio: General', desc: 'Secondary school aiming at the ENEM exam.' },
     { id: 'bra_tecnico', label: 'Ensino Técnico', desc: 'Technical secondary (integrated with a trade certificate).' }
   ],
   ind: [
@@ -114,7 +114,7 @@ export const SCHOOL_TRACKS = {
     { id: 'swe_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' }
   ],
   tur: [
-    { id: 'tur_science', label: 'Fen Lisesi: Science', desc: 'Science high school track, aiming at the YKS exam for medicine and engineering.' },
+    { id: 'tur_science', label: 'Fen Lisesi: Science', desc: 'High school track aiming at the YKS exam for medicine and engineering.' },
     { id: 'tur_anadolu', label: 'Anadolu Lisesi: General', desc: 'Anatolian high school, general academic track with a foreign language.' },
     { id: 'tur_social', label: 'Sosyal Bilimler Lisesi', desc: 'Social sciences high school, history, literature and languages.' },
     { id: 'tur_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
@@ -199,7 +199,7 @@ export const SCHOLARSHIPS = [
   { id: 'rhodes', availableFrom: 1902, name: 'Rhodes Scholarship (Oxford)', country: 'gbr', coverage: 'full', level: 'postgrad', requiresGPA: 3.8, minScore: 95, requiresLeadership: true, acceptanceRate: 0.03, desc: 'Oxford full scholarship with a leadership focus.' },
   { id: 'eiffel', availableFrom: 1999, name: 'Eiffel Excellence (France)', country: 'fra', coverage: 'full', level: 'postgrad', requiresGPA: 3.5, minScore: 88, requiresFrench: 3, acceptanceRate: 0.10, desc: 'French government scholarship for master’s and PhD study.' },
   { id: 'vanier', availableFrom: 2008, name: 'Vanier Canada Graduate Scholarship', country: 'can', coverage: 'full', level: 'postgrad', requiresGPA: 3.5, minScore: 88, acceptanceRate: 0.10, desc: 'Canadian PhD scholarship.' },
-  { id: 'sawiris', availableFrom: 2001, name: 'Sawiris Foundation Scholarship', country: 'egy', coverage: 'full', level: 'undergrad', requiresGPA: 3.7, minScore: 93, reqUni: 'auc', acceptanceRate: 0.05, desc: 'Full ride to the American University in Cairo (or a top US university) for outstanding Egyptian students.' },
+  { id: 'sawiris', availableFrom: 2001, name: 'Sawiris Foundation Scholarship', country: 'egy', coverage: 'full', level: 'undergrad', requiresGPA: 3.7, minScore: 93, reqUni: 'auc', acceptanceRate: 0.05, desc: 'Pays all fees at the American University in Cairo (or a top US university) for outstanding Egyptian students.' },
   { id: 'australia_awards', availableFrom: 2011, name: 'Australia Awards Scholarship', country: 'aus', coverage: 'full', level: 'any', requiresGPA: 3.0, minScore: 75, requiresIELTS: 6.5, acceptanceRate: 0.12, modelled: true, desc: 'Australian government scholarship. Full university fees, living costs and airfare. Bars are estimates.' },
   { id: 'turkiye_burslari', availableFrom: 2012, name: 'Türkiye Burslari Scholarship', country: 'tur', coverage: 'full', level: 'any', requiresGPA: 3.0, minScore: 75, acceptanceRate: 0.15, modelled: true, desc: 'Turkish government scholarship. Full university fees, money to live on, housing and a free year of Turkish language. Bars are estimates.' },
   { id: 'questbridge', availableFrom: 1994, name: 'QuestBridge National College Match', country: 'usa', coverage: 'full', level: 'undergrad', requiresGPA: 3.7, minScore: 93, acceptanceRate: 0.08, modelled: true, desc: 'Full four-year scholarship at a partner college for high-achieving low-income students. Bars are estimates.' },
