@@ -125,6 +125,7 @@ import {
   COMPOUNDS_BY_COUNTRY,
   NEIGHBORHOODS_BY_COUNTRY,
   LAND_PLOTS,
+  landPlotsOnMarket,
   PAYMENT_PLANS,
   paymentPlanOnMarket,
   planDownPct,
@@ -5507,7 +5508,7 @@ function landSpecScreenHtml(S, uiState, lnd) {
 function renderLandAndBuildSubtabHtml(S, uiState) {
   const propMarket = (uiState.propMarket === 'home' && S.country !== S.homeCountry) ? S.homeCountry : S.country;
   const ownedPlotIds = new Set((S.housing.lands || []).map(l => l && l.catalogId).filter(Boolean)); /* a deed you hold is not for sale to you again */
-  const plots = LAND_PLOTS.filter(l => l.country === propMarket && !ownedPlotIds.has(l.id) && (!l.launchYear || l.launchYear <= S.year) && !(S.year < 2000 && /Ras El Hekma/.test(l.name || ''))); /* c37: Ras El Hekma was a remote beach in 1997, with no plots on sale */
+  const plots = landPlotsOnMarket(propMarket, S.year).filter(l => !ownedPlotIds.has(l.id));
   const pTypes = (PROPERTY_DEV_SPECS?.PROJECT_TYPES || []).slice(0, 5);
   /* v2.12 item 1 — same actions as Compounds: view cheaper filters on
      what the player could put toward a plot today (cash + savings +
