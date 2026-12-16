@@ -35,8 +35,8 @@ import{renderPricingSectionHtml}from './businessOperations.js';
 
 import { rand, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, ensureExtendedState } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
-import { pickFirstName, pickFamilyName } from '../data/names.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
+import { pickFirstName, pickFamilyName, pickFullName } from '../data/names.js';
 import { convertCurrency } from '../data/economy.js';
 import {
   businessValuation, normalizeBusiness, migrateBusinesses, syncBusinessMirror,
@@ -307,7 +307,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     const gender = rand(S) < 0.5 ? 'f' : 'm';
     franchisee = {
       id: nextId(S, 'fran'),
-      name: `${pickFirstName(countryId, gender, () => rand(S))} ${pickFamilyName(countryId, () => rand(S))}`,
+      name: pickFullName(countryId, gender, () => rand(S)),
       status: 'good', fee: franchiseFee, monthlyRoyalty,
       sinceYear: S.year, sinceMonth: S.month
     };
@@ -528,7 +528,7 @@ export function renderBranchesHtml(S, biz) {
             const short = charge - (Number(S.money?.cash) || 0);
             return `<button class="btn btn-sm" data-action="biz-hire-manager" data-biz="${escHtml(b.id)}" data-person="${escHtml(c.personId || '')}" data-name="${escHtml(c.name)}" data-skill="${c.skill}" data-wage="${c.wage}" data-loyalty="${c.loyalty}" ${short > 0 ? 'disabled' : ''} title="Hire ${escHtml(c.name)} to manage ${escHtml(b.name)}, ${escHtml(formatMoney(c.wage, bookOf(b)))}/month">Hire ${escHtml(String(c.name).split(' ')[0])}, ${escHtml(c.tier)} · skill ${c.skill} · ${escHtml(formatMoney(c.wage, bookOf(b)))}/mo</button>${short > 0 ? lockReason('Not enough cash to start a manager', `Need ${formatMoney(short, S.country)} more`) : ''}`;
           }).join('') : ''}
-          <button class="btn btn-sm" data-action="biz-branch-sell" data-biz="${escHtml(b.id)}">Sell (value ${formatMoney(businessValuation(b,S), bookOf(b))})</button>
+          <button class="btn btn-sm" data-action="biz-branch-sell" data-biz="${escHtml(b.id)}">Sell (worth about ${aboutMoney(businessValuation(b,S), bookOf(b))})</button>
           <button class="btn btn-sm" data-action="biz-branch-close" data-biz="${escHtml(b.id)}">Close (money from selling parts ${formatMoney(Math.round((b.capitalInvested || 0) * 0.5), bookOf(b))})</button>
         </div>
       </div>`;
@@ -553,13 +553,20 @@ export function renderBranchesHtml(S, biz) {
         : formatMoney(costing.setupCost, bookOf(parent));
       return `<button class="btn btn-sm" data-action="biz-branch-open" data-biz="${escHtml(parent.id)}" data-city="${escHtml(c)}" data-branch-type="${escHtml(t.id)}" title="${escHtml(costing.reason)} ${escHtml(t.desc)}">${escHtml(t.label)} in ${escHtml(c)} (${escHtml(price)})</button>`;
     }).join(' ');
-    return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">${typeBtns}</div>`;
+    /* Batch54 audit: every city printed its four opening buttons flat,
+       so the Premises page ran past 500 visible words before the
+       player had chosen a city. Each city is one tap card in the
+       page — pick the city, then the kind of branch — and every
+       button, price and title stays inside it. */
+    const ways = Object.values(BRANCH_TYPES).length;
+    const slug = String(c).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return `<details class="tap-section" data-panel="branch-city-${escHtml(slug)}" style="flex:1 1 100%"><summary><span>${escHtml(c)}</span><span class="hud-pill">${ways} way${ways === 1 ? '' : 's'} to open · tap to open</span></summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">${typeBtns}</div></details>`;
   }).join('');
   return `
   <div class="biz-branches-section" style="margin-top:10px;">
     <h4>Branches, ${escHtml(parent.name)} (${branches.length})</h4>
     ${rows}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${openBtns}</div>
-    <div class="muted" style="font-size:12px;margin-top:4px;">Each branch is a real second location: its own place and rent, its own staff, its own repeat customers and its own monthly P&amp;L. A kiosk is cheap and small; a warehouse earns little itself but cuts what every branch pays for stock by 5%; a brand shop is funded by its person who bought the brand shop, who pays you 5% of its money taken in every month. Sell or close a branch on its own. The parent keeps trading.</div>
+    <div class="muted" style="font-size:12px;margin-top:4px;">A kiosk is cheap and small; a warehouse earns little itself but cuts what every branch pays for stock by 5%; a brand shop is funded by its person who bought the brand shop, who pays you 5% of its money taken in every month. Sell or close a branch on its own. The parent keeps trading.</div>
   </div>`;
 }

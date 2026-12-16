@@ -114,10 +114,10 @@ import { businessBookCurrency, setBookCurrency, getBookCurrency } from '../core/
 import { rand, clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove, companyStakeWorth, ensureExtendedState } from '../core/schema.js';
 import { computeBusinessMonthFull } from './businessMonthly.js';
-import { formatMoney, getCountry } from '../data/countries.js';
+import { formatMoney, getCountry, aboutMoney } from '../data/countries.js';
 import { settlesFromCatalog } from './businessCatalog.js';
 import { demandChain, CONVERSION } from './companyDemandChain.js';
-import { pickFirstName, pickFamilyName } from '../data/names.js';
+import { pickFirstName, pickFamilyName, pickFullName } from '../data/names.js';
 import { industryForBusiness, businessMonthIndex, computeBusinessTax } from './businessEngine.js';
 import { monthlyMidSalary, averageMorale, hireBusinessEmployee, staffRolesForType, roleWageLocal } from './businessStaff.js';
 import { closeBusiness } from './businessEngine.js';
@@ -409,7 +409,7 @@ export function starRoleFor(biz) {
 function personName(S, biz) {
   const countryId = biz?.country || S.country;
   const gender = rand(S) < 0.5 ? 'm' : 'f';
-  return `${pickFirstName(countryId, gender, () => rand(S))} ${pickFamilyName(countryId, () => rand(S))}`;
+  return pickFullName(countryId, gender, () => rand(S));
 }
 
 /* ------------------------------------------------------------------ *
@@ -900,8 +900,8 @@ const DEFS = [
       if (fee > 0) walletMove(S, -fee, `${biz.name}, ${round.label} legal fees`, 'business');
       markUsed(S, biz, id);
       addSlice(S, biz, id, round.label, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.10), monthlyRepeat: 0.03 });
-      const promised = `${fmt(S, raise)} cash in, your share now ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}, +${fmt(S, pct(rev(S, biz), 0.10))} money taken in a month for 6 months, repeat customers +3%.`;
-      logDecision(S, biz, id, round.label, `Raised a ${round.label} for ${biz.name}: ${fmt(S, raise)} in, ${round.dilution}% of the company given away. You now own ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}. Legal fees ${fmt(S, fee)}.`);
+      const promised = `${fmt(S, raise)} cash in, your share now ${Math.round(biz.equityOwned)}%, worth about ${aboutMoney(Math.round(companyStakeWorth(S, biz)), S.country)}, +${fmt(S, pct(rev(S, biz), 0.10))} money taken in a month for 6 months, repeat customers +3%.`;
+      logDecision(S, biz, id, round.label, `Raised a ${round.label} for ${biz.name}: ${fmt(S, raise)} in, ${round.dilution}% of the company given away. You now own ${Math.round(biz.equityOwned)}%, worth about ${aboutMoney(Math.round(companyStakeWorth(S, biz)), S.country)}. Legal fees ${fmt(S, fee)}.`);
       return { ok: true, msg: `${round.label} closed for ${biz.name}. ${promised}`, promised, promisedNumbers: { cashIn: raise, legalFee: fee, equityOwned: biz.equityOwned, dilution: round.dilution, revenueDelta: pct(rev(S, biz), 0.10), months: 6 } };
     }
   })),
@@ -921,8 +921,8 @@ const DEFS = [
       biz.cofounder = { id: nextId(S, 'cof'), name, equityPct: 20, skill: 55 + Math.floor(rand(S) * 35), joinedYear: S.year, joinedMonth: S.month };
       biz.equityOwned = Math.max(0, Math.round((biz.equityOwned ?? 100) - 20));
       markUsed(S, biz, 'tech_add_cofounder');
-      logDecision(S, biz, 'tech_add_cofounder', 'Bring in a co-founder', `${name} joined ${biz.name} as co-founder with 20% of the company. You now own ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}. The agreement cost ${fmt(S, c)}.`);
-      return { ok: true, msg: `${name} is now your co-founder at ${biz.name} (20% share). You own ${Math.round(biz.equityOwned)}%, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, promised: `${name} holds 20% and works beside you; they may disagree with you, and that will be a real decision.`, promisedNumbers: { equityOwned: biz.equityOwned, cofounderEquity: 20 } };
+      logDecision(S, biz, 'tech_add_cofounder', 'Bring in a co-founder', `${name} joined ${biz.name} as co-founder with 20% of the company. You now own ${Math.round(biz.equityOwned)}%, worth about ${aboutMoney(Math.round(companyStakeWorth(S, biz)), S.country)}. The agreement cost ${fmt(S, c)}.`);
+      return { ok: true, msg: `${name} is now your co-founder at ${biz.name} (20% share). You own ${Math.round(biz.equityOwned)}%, worth about ${aboutMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, promised: `${name} holds 20% and works beside you; they may disagree with you, and that will be a real decision.`, promisedNumbers: { equityOwned: biz.equityOwned, cofounderEquity: 20 } };
     }
   },
   {
@@ -990,34 +990,34 @@ const DEFS = [
      A consultancy is not a startup: no MVP stages, no funding rounds.
      It wins retainer clients and hires senior developers. */
   {
-    id: 'consult_win_retainer', group: 'tech', label: () => 'Win a retainer client',
+    id: 'consult_win_retainer', group: 'tech', label: () => 'Win a client who pays every month',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `One named client on a 6-month retainer: +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months. The risk is real. When the retainer ends there is a 30% chance they leave, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months and repeat customers −4%.`,
+    effectText: (S, biz) => `One client pays every month for 6 months: +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months. At the end, a 30% chance they leave. Losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months and repeat customers −4%.`,
     available: (S, biz) => {
-      if (biz.bigClient) return { ok: false, reason: `You already serve a retainer client (${biz.bigClient.org}). One at a time.` };
+      if (biz.bigClient) return { ok: false, reason: `You already have a monthly client (${biz.bigClient.org}). One at a time.` };
       const cd = cooldownLeft(S, biz, 'consult_win_retainer', 3);
-      if (cd > 0) return { ok: false, reason: `A retainer client just left, available again in ${cd} month${cd > 1 ? 's' : ''}.` };
+      if (cd > 0) return { ok: false, reason: `A monthly client just left. Try again in ${cd} month${cd > 1 ? 's' : ''}.` };
       return { ok: true };
     },
     apply(S, biz, opts = {}) {
       const c = this.cost(S, biz);
-      const ch = chargeCost(S, biz, c, 'Win a retainer client'); if (!ch.ok) return ch;
+      const ch = chargeCost(S, biz, c, 'Win a monthly client'); if (!ch.ok) return ch;
       const org = `${pickFamilyName(biz.country || S.country, () => rand(S))} Group`;
       const contact = personName(S, biz);
       const termEnd = nowIdx(S) + 6;
       biz.bigClient = { org, contact, termEndMonth: termEnd };
       markUsed(S, biz, 'consult_win_retainer');
-      const eff = addSlice(S, biz, 'consult_win_retainer', `Retainer client, ${org}`, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.30) });
+      const eff = addSlice(S, biz, 'consult_win_retainer', `Monthly client, ${org}`, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.30) });
       eff.kind = 'client'; eff.termEndMonth = termEnd; eff.data = { org, contact, force: opts.force || null };
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months from ${org}. At the end of the retainer, a 30% chance they leave (−${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months, repeat customers −4%).`;
-      logDecision(S, biz, 'consult_win_retainer', 'Win a retainer client', `Won ${org} (contact ${contact}) as a retainer client at ${biz.name} for ${fmt(S, c)}, ${promised}`);
-      return { ok: true, msg: `${org} is now a retainer client of ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: 0, repeatRateDelta: 0, months: 6, leaveChance: 0.30, leaveRevenue: -pct(rev(S, biz), 0.15) } };
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months from ${org}. At the end, a 30% chance they leave (−${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months, repeat customers −4%).`;
+      logDecision(S, biz, 'consult_win_retainer', 'Win a monthly client', `Won ${org} (contact ${contact}) as a monthly client at ${biz.name} for ${fmt(S, c)}, ${promised}`);
+      return { ok: true, msg: `${org} now pays ${biz.name} every month. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: 0, repeatRateDelta: 0, months: 6, leaveChance: 0.30, leaveRevenue: -pct(rev(S, biz), 0.15) } };
     }
   },
   {
     id: 'consult_hire_senior', group: 'tech', label: () => 'Hire a senior developer',
     cost: (S, biz) => Math.round(monthlyMidSalary(S, biz.country || S.country) * 1.2),
-    effectText(S, biz) { return `A senior developer joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, onboarding costs one month's wage, like any hire). They ship real work: +${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 6 months, repeat customers +4%.`; },
+    effectText(S, biz) { return `A senior developer joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, starting cost one month's wage, like any hire). They do real work: +${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 6 months, repeat customers +4%.`; },
     available: (S, biz) => {
       if ((biz.staff || []).length >= 12) return { ok: false, reason: 'The team is already at the maximum of 12.' };
       const cd = cooldownLeft(S, biz, 'consult_hire_senior', 6);
@@ -1026,7 +1026,7 @@ const DEFS = [
     },
     apply(S, biz) {
       const wage = this.cost(S, biz);
-      const ch = chargeCost(S, biz, wage, 'Hire a senior developer (onboarding)'); if (!ch.ok) return ch;
+      const ch = chargeCost(S, biz, wage, 'Hire a senior developer (starting cost)'); if (!ch.ok) return ch;
       const name = personName(S, biz);
       const star = { id: nextId(S, 'bstaff'), name, role: 'developer', wageLocal: wage, morale: 75, skill: 85 + Math.floor(rand(S) * 11), hiredYear: S.year, hiredMonth: S.month, fit: 'good', star: true };
       biz.staff.push(star);
@@ -1034,7 +1034,7 @@ const DEFS = [
       markUsed(S, biz, 'consult_hire_senior');
       addSlice(S, biz, 'consult_hire_senior', 'Senior developer', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.15), monthlyRepeat: 0.04 });
       const promised = `${name} ships real work: +${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 6 months, repeat customers +4%. Their wage (${fmt(S, wage)}/month) is in the monthly wage bill from now on.`;
-      logDecision(S, biz, 'consult_hire_senior', 'Hire a senior developer', `Hired ${name}, a senior developer, at ${biz.name} for ${fmt(S, wage)}/month (onboarding ${fmt(S, wage)}). ${promised}`);
+      logDecision(S, biz, 'consult_hire_senior', 'Hire a senior developer', `Hired ${name}, a senior developer, at ${biz.name} for ${fmt(S, wage)}/month (starting cost ${fmt(S, wage)}). ${promised}`);
       return { ok: true, msg: `${name} (senior developer) joined ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.15), costDelta: 0, repeatRateDelta: 0.04, months: 6, starWage: wage, starName: name } };
     }
   },
@@ -1128,7 +1128,7 @@ const DEFS = [
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.03)),
     effectText(S, biz) {
       const what = biz?.typeId === 'textile_workshop' ? 'fabric lot' : biz?.typeId === 'video_rental' ? 'tape' : 'item';
-      return `Pay the appraiser ${fmt(S, this.cost(S, biz))}. Half the time the ${what} is genuine: you buy it on the spot for ${fmt(S, pct(rev(S, biz), 0.40))} and sell it next month for +${fmt(S, pct(rev(S, biz), 0.80))} money taken in. Half the time it is a fake: you lose only the appraisal fee, and repeat customers −2% for trying to sell it.`;
+      return `Pay an expert ${fmt(S, this.cost(S, biz))} to check it is real. Half the time the ${what} is real: you buy it on the spot for ${fmt(S, pct(rev(S, biz), 0.40))} and sell it next month for +${fmt(S, pct(rev(S, biz), 0.80))} money taken in. Half the time it is fake: you lose only the checking fee, and repeat customers −2% for trying to sell it.`;
     },
     available: (S, biz) => {
       const cd = cooldownLeft(S, biz, 'retail_appraise_rare', 6);
@@ -1148,14 +1148,14 @@ const DEFS = [
            fold only applies decision slices/effects, and this branch
            creates neither). */
         biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) - 0.02, 0, 1);
-        biz.lastRareItem = { genuine: false, year: S.year, month: S.month, text: 'The "rare" item was a fake. The appraiser shook his head, and word got around, repeat customers −2%.' };
-        logDecision(S, biz, 'retail_appraise_rare', this.label(S, biz), `The rare item at ${biz.name} was a FAKE. Lost the ${fmt(S, fee)} appraisal fee, repeat customers −2%.`);
-        return { ok: true, msg: `Fake. You lost only the ${fmt(S, fee)} appraisal fee, repeat customers −2%.`, promised: 'Nothing more, the fee is gone and repeat customers fell 2%.', promisedNumbers: { outcome: 'fake', repeatRateDelta: -0.02 } };
+        biz.lastRareItem = { genuine: false, year: S.year, month: S.month, text: 'The "rare" item was fake. The expert shook his head, and word got around, repeat customers −2%.' };
+        logDecision(S, biz, 'retail_appraise_rare', this.label(S, biz), `The rare item at ${biz.name} was a FAKE. Lost the ${fmt(S, fee)} checking fee, repeat customers −2%.`);
+        return { ok: true, msg: `Fake. You lost only the ${fmt(S, fee)} checking fee, repeat customers −2%.`, promised: 'Nothing more, the fee is gone and repeat customers fell 2%.', promisedNumbers: { outcome: 'fake', repeatRateDelta: -0.02 } };
       }
       const buyPrice = pct(rev(S, biz), 0.40);
       if ((Number(S.money?.cash) || 0) < buyPrice) {
         logDecision(S, biz, 'retail_appraise_rare', this.label(S, biz), `The rare item at ${biz.name} was GENUINE, but you could not afford the ${fmt(S, buyPrice)} asking price. It went to someone else.`);
-        return { ok: true, msg: `Genuine, but you could not afford the ${fmt(S, buyPrice)} asking price, so it went to someone else. You lost only the appraisal fee.`, promised: 'Nothing more, you could not afford to buy it.', promisedNumbers: { outcome: 'genuine-unaffordable', buyPrice } };
+        return { ok: true, msg: `Genuine, but you could not afford the ${fmt(S, buyPrice)} asking price, so it went to someone else. You lost only the checking fee.`, promised: 'Nothing more, you could not afford to buy it.', promisedNumbers: { outcome: 'genuine-unaffordable', buyPrice } };
       }
       walletMove(S, -buyPrice, `${biz.name}: Bought a rare item to resell`, 'business');
       addSlice(S, biz, 'retail_appraise_rare', 'Rare item resale', { months: 1, monthlyRevenue: pct(rev(S, biz), 0.80) });
@@ -1259,7 +1259,7 @@ const DEFS = [
   {
     id: 'svc_hire_star', group: 'services', label: () => 'Hire a star specialist',
     cost: (S, biz) => Math.round(monthlyMidSalary(S, biz.country || S.country) * 1.2),
-    effectText(S, biz) { return `A specialist joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, onboarding costs one month's wage, like any hire). They bring clients: +${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 6 months, repeat customers +4%.`; },
+    effectText(S, biz) { return `A specialist joins the team (skill 85–95, wage ${fmt(S, this.cost(S, biz))}/month, starting cost one month's wage, like any hire). They bring clients: +${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 6 months, repeat customers +4%.`; },
     available: (S, biz) => {
       if ((biz.staff || []).length >= 12) return { ok: false, reason: 'The team is already at the maximum of 12.' };
       const cd = cooldownLeft(S, biz, 'svc_hire_star', 6);
@@ -1268,7 +1268,7 @@ const DEFS = [
     },
     apply(S, biz) {
       const wage = this.cost(S, biz);
-      const ch = chargeCost(S, biz, wage, 'Hire a star specialist (onboarding)'); if (!ch.ok) return ch;
+      const ch = chargeCost(S, biz, wage, 'Hire a star specialist (starting cost)'); if (!ch.ok) return ch;
       const name = personName(S, biz);
       const role = starRoleFor(biz);
       const star = { id: nextId(S, 'bstaff'), name, role, wageLocal: wage, morale: 75, skill: 85 + Math.floor(rand(S) * 11), hiredYear: S.year, hiredMonth: S.month, fit: 'good', star: true };
@@ -1277,7 +1277,7 @@ const DEFS = [
       markUsed(S, biz, 'svc_hire_star');
       addSlice(S, biz, 'svc_hire_star', 'Star specialist', { months: 6, monthlyRevenue: pct(rev(S, biz), 0.15), monthlyRepeat: 0.04 });
       const promised = `${name} brings clients: +${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 6 months, repeat customers +4%. Their wage (${fmt(S, wage)}/month) is in the monthly wage bill from now on.`;
-      logDecision(S, biz, 'svc_hire_star', 'Hire a star specialist', `Hired ${name}, a star ${role}, at ${biz.name} for ${fmt(S, wage)}/month (onboarding ${fmt(S, wage)}). ${promised}`);
+      logDecision(S, biz, 'svc_hire_star', 'Hire a star specialist', `Hired ${name}, a star ${role}, at ${biz.name} for ${fmt(S, wage)}/month (starting cost ${fmt(S, wage)}). ${promised}`);
       return { ok: true, msg: `${name} (star ${role}) joined ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.15), costDelta: 0, repeatRateDelta: 0.04, months: 6, starWage: wage, starName: name } };
     }
   },
@@ -1672,9 +1672,9 @@ DEFS.push(
       if (!counterEmpty(S, biz)) return "Put a hand on the floor of this shop.";
       const f = counterFigures(S, biz), w = counterWage(S, biz), pv = counterPreview(S, biz, 'hire');
       const measured = (pv && pv.revenue != null)
-        ? " On the month it would settle it takes about " + fmt(S, pv.revenue) + " and " + (pv.profit >= 0 ? "makes " + fmt(S, pv.profit) : "loses " + fmt(S, -pv.profit)) + "."
+        ? " On the month it would settle it takes about " + aboutMoney(pv.revenue, getBookCurrency() || S.country) + " and " + (pv.profit >= 0 ? "makes about " + aboutMoney(pv.profit, getBookCurrency() || S.country) : "loses about " + aboutMoney(-pv.profit, getBookCurrency() || S.country)) + "."
         : "";
-      return counterSentence(S, biz) + " A " + String(w.role).replace(/_/g, ' ') + " costs about " + fmt(S, w.wage) +
+      return counterSentence(S, biz) + " A " + String(w.role).replace(/_/g, ' ') + " costs about " + aboutMoney(w.wage, getBookCurrency() || S.country) +
         " a month and serves the floor again." + measured + " The trade comes back slowly, because the shop's regulars are down to " +
         Math.round(f.repeat * 100) + " in 100: what a hand brings first is passing trade.";
     },
@@ -1701,7 +1701,7 @@ DEFS.push(
       }
       const pv = counterPreview(S, biz, 'owner');
       const measured = (pv && pv.revenue != null)
-        ? " On the month it would settle it takes about " + fmt(S, pv.revenue) + " and " + (pv.profit >= 0 ? "makes " + fmt(S, pv.profit) : "loses " + fmt(S, -pv.profit)) + "."
+        ? " On the month it would settle it takes about " + aboutMoney(pv.revenue, getBookCurrency() || S.country) + " and " + (pv.profit >= 0 ? "makes about " + aboutMoney(pv.profit, getBookCurrency() || S.country) : "loses about " + aboutMoney(-pv.profit, getBookCurrency() || S.country)) + "."
         : "";
       return counterSentence(S, biz) + " Take the floor yourself: " + hoursNeededForMode('full_time') + " hours a week of your own, no wage at all, and the shop is served again." +
         counterHoursGiver(S, biz) + measured;
@@ -1733,7 +1733,7 @@ DEFS.push(
       const lease = Math.round(Number(biz.premises && biz.premises.leaseMonthsLeft) || 0);
       return counterSentence(S, biz) + " Shut it: the " + fmt(S, f.rent) + " of rent stops" +
         (lease > 0 ? ", the lease has " + lease + " month" + (lease > 1 ? "s" : "") + " to run" : ", the lease has no months left on it") +
-        ", and the fit-out is worth about " + fmt(S, value) + ".";
+        ", and the fit-out is worth about " + aboutMoney(value, getBookCurrency() || S.country) + ".";
     },
     available: (S, biz) => counterEmpty(S, biz) ? { ok: true } : { ok: false, reason: "This shop has somebody on the floor, or it is trading." },
     apply(S, biz) {
@@ -2042,7 +2042,22 @@ export function renderDecisionsHtml(S, biz) {
       ${d.available ? '' : `<div class="muted" style="font-size:12px;">Not available: ${escHtml(d.lockReason)}</div>`}
       <div style="margin-top:4px;">${btn}</div>
     </div>`;
-  }).join('');
+  });
+  /* Batch54 audit: every decision card printed flat, so a restaurant
+     read 625 visible words of choices at once. The first five stay in
+     sight; the rest fold under one tap card whose head carries the
+     count and the cheapest open decision's exact cost — a decision
+     that cannot be bought shows no price, so it never sets the head
+     figure. Every card, effect, lock reason and button stays inside. */
+  const moreDecisions = list.slice(5);
+  const openMore = moreDecisions.filter(d => d.available);
+  const cheapestOpen = openMore.length ? Math.min(...openMore.map(d => Number(d.cost) || 0)) : null;
+  const morePill = cheapestOpen === null ? 'none open yet · tap to open'
+    : cheapestOpen > 0 ? `from ${fmt(S, cheapestOpen)} · tap to open`
+    : 'a free one inside · tap to open';
+  const rowsHtml = rows.slice(0, 5).join('') + (moreDecisions.length
+    ? `<details class="tap-section" data-panel="decisions-more"><summary><span>More decisions (${moreDecisions.length})</span><span class="hud-pill">${escHtml(morePill)}</span></summary>${rows.slice(5).join('')}</details>`
+    : '');
   const verdicts = [];
   if (biz.lastCriticVerdict) verdicts.push(`<div style="margin-top:6px;"><strong>Last critic's verdict (${biz.lastCriticVerdict.month}/${biz.lastCriticVerdict.year}):</strong> ${escHtml(verdictText(S, biz.lastCriticVerdict))}</div>`);
   if (biz.lastCompetitionResult) verdicts.push(`<div style="margin-top:6px;"><strong>Last competition (${biz.lastCompetitionResult.month}/${biz.lastCompetitionResult.year}):</strong> ${escHtml(verdictText(S, biz.lastCompetitionResult))}</div>`);
@@ -2057,11 +2072,14 @@ export function renderDecisionsHtml(S, biz) {
     if ((biz.equityOwned ?? 100) < 100 || biz.cofounder) parts.push(`you own ${Math.round(biz.equityOwned ?? 100)}%${biz.cofounder ? ` · co-founder ${escHtml(biz.cofounder.name)} (${biz.cofounder.equityPct}%)` : ''}`);
     if (parts.length) verdicts.push(`<div style="margin-top:6px;" class="muted">${parts.join(' · ')}.</div>`);
   }
+  /* Batch58 audit: the page is already called Company decisions, so
+     the head repeated it ("Company decisions Decisions, Retail &
+     Trade") and the line under it restated what every card already
+     shows, its cost and its effect. The group name stands alone. */
   return `
   <div class="biz-decisions-section" style="margin-top:10px;">
-    <h4>Decisions, ${escHtml(group)}</h4>
-    <div class="muted" style="margin-bottom:6px;">Each decision states its cost and its effect before you commit.</div>
+    <h4>${escHtml(group)}</h4>
     ${verdicts.join('')}
-    ${rows}
+    ${rowsHtml}
   </div>`;
 }

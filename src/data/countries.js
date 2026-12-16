@@ -835,7 +835,16 @@ export function formatMoney(amount, countryIdOrCurrency, compact = false) {
   const code = moneyCode(countryIdOrCurrency);
 
   if (compact && abs >= 1_000_000) {
-    return `${sign}${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 1 : 2)}M ${code}`;
+    /* Batch47 playtest: a Pagani in Turkey printed 1562500.0M TRY.
+       Compact money steps up to B and T like aboutMoney does. */
+    const scales = [[1_000_000_000_000, 'T'], [1_000_000_000, 'B'], [1_000_000, 'M']];
+    let [div, suffix] = scales.find(([d]) => abs >= d) || scales[2];
+    let shown = (abs / div).toFixed(abs / div >= 10 ? 1 : 2);
+    if (Number(shown) >= 1000 && suffix !== 'T') {
+      div *= 1000; suffix = suffix === 'M' ? 'B' : 'T';
+      shown = (abs / div).toFixed(2);
+    }
+    return `${sign}${shown}${suffix} ${code}`;
   }
   /* v223 - A FRACTIONAL AMOUNT PRINTS TWO DECIMALS, A WHOLE ONE PRINTS NONE. The same screen showed
      "9.7 EGP" beside "9.67 EGP" because toLocaleString drops a trailing zero; the stored value is
@@ -888,8 +897,13 @@ export function aboutMoney(amount, countryIdOrCurrency) {
   const sign = n < 0 ? '\u2212' : '';
   const code = moneyCode(countryIdOrCurrency);
   if (!abs) return `0 ${code}`;
-  const scale = Math.pow(10, Math.floor(Math.log10(abs)) - 2);
-  const rounded = Math.round(abs / scale) * scale;
+  /* Batch31: an about figure is whole money too — 4.53 EGP a year to
+     keep read as an exact bill. Small sums round to whole units,
+     never below 1 while there is a sum at all. */
+  const scale = Math.max(1, Math.pow(10, Math.floor(Math.log10(abs)) - 2));
+  const rounded = Math.max(1, Math.round(abs / scale) * scale);
+  if (rounded >= 1_000_000_000_000) return `${sign}${(rounded / 1_000_000_000_000).toFixed(2).replace(/\.?0+$/, '')}T ${code}`;
+  if (rounded >= 1_000_000_000) return `${sign}${(rounded / 1_000_000_000).toFixed(2).replace(/\.?0+$/, '')}B ${code}`;
   if (rounded >= 1_000_000) return `${sign}${(rounded / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}M ${code}`;
   return `${sign}${rounded.toLocaleString('en-US')} ${code}`;
 }

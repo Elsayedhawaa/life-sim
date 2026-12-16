@@ -1121,7 +1121,7 @@ export const NOTICE_SEVERANCE_RULES = {
   nld: { noticeMonths: 1, severanceMonthsPerYear: 0.33, severanceCapMonths: 12, source: 'law', note: 'Netherlands: transition payment about 1/3 month per year' },
   fra: { noticeMonths: 2, severanceMonthsPerYear: 0.25, severanceCapMonths: 12, source: 'law', note: 'France: 1–2 months notice; leaving pay at least 1/4 month per year' },
   jpn: { noticeMonths: 1, severanceMonthsPerYear: 0.25, severanceCapMonths: 12, source: 'modelled', note: 'Japan: 30 days notice; leaving pay is a typical company package' },
-  ita: { noticeMonths: 2, severanceMonthsPerYear: 0.5, severanceCapMonths: 12, source: 'modelled', note: 'Italy: notice by contract; leaving pay (TFR) accrues separately' },
+  ita: { noticeMonths: 2, severanceMonthsPerYear: 0.5, severanceCapMonths: 12, source: 'modelled', note: 'Italy: notice by contract; leaving pay (TFR) builds up separately' },
   sgp: { noticeMonths: 1, severanceMonthsPerYear: 0.25, severanceCapMonths: 12, source: 'modelled', note: 'Singapore: notice by contract; retrenchment benefit typically 2 weeks–1 month per year' },
   bra: { noticeMonths: 1, severanceMonthsPerYear: 0.5, severanceCapMonths: 12, source: 'law', note: 'Brazil: 30 days notice + FGTS fine; about 0.5 month per year' },
   ind: { noticeMonths: 1, severanceMonthsPerYear: 0.5, severanceCapMonths: 12, source: 'law', note: 'India: 1 month notice; retrenchment about 15 days per year' },

@@ -2204,7 +2204,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               recordJournal(st, `You paid ${formatMoney(fee, st.country)} for ${sibName}'s first term of university fees.`, 'family');
           } },
           { label: 'Say the family will have to find another way', effect: (st) => {
-              if (p.sib) rememberDeed(st, p.sib, 'refused_help', 'Would not help with university fees fees.', { affection: -10, trust: -8, resentment: 10 });
+              if (p.sib) rememberDeed(st, p.sib, 'refused_help', 'Would not help with university fees.', { affection: -10, trust: -8, resentment: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${sibName} needed university fees money and you said the family would have to find another way.`, 'family');
@@ -6747,7 +6747,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         return {
           key: 'ev_friend_business_invest_l2', category: 'friends',
           title: `${frName}'s Business Is Working`,
-          text: `${frName} shows you the books over coffee: the business is working. The customers who were waiting stayed, and more came. Your ${formatMoney(amount, S.country)} share is worth ${formatMoney(buyout, S.country)} now, and ${frName} can buy you out, or you can stay in for the next year.`,
+          text: `${frName} shows you the books over coffee: the business is working. The customers who were waiting stayed, and more came. Your ${formatMoney(amount, S.country)} share is worth about ${aboutMoney(buyout, S.country)} now, and ${frName} can buy you out, or you can stay in for the next year.`,
           choices: [
             { label: `Take the buyout, ${formatMoney(buyout, S.country)}`, effect: (st) => {
                 walletMove(st, buyout, `Buyout of the stake in ${frName}'s business`, 'money');
