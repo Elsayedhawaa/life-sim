@@ -3805,17 +3805,10 @@ function fillMissingFlatRoomCounts(prop) {
     }
     const counts = (u.isPenthouse || u.kind === 'penthouse')
       ? flatRoomCounts(u.areaM2) : specUnitRoomCounts(prop.spec, u.areaM2);
-    /* Stored flat counts are kept exactly (settled rule) while they can
-       fit the unit. Only a copied building mix that cannot fit is
-       repaired, in any unit: 6 bedrooms and 4 bathrooms in a 36 m²
-       flat or house is not a real home. The repair caps at what the
-       unit's own size holds; a possible stored count never moves. */
-    const area = Number(u.areaM2) || 0;
-    if (area > 0 && Number(u.bedrooms) > maxBedroomsForArea(area)) {
-      u.bedrooms = maxBedroomsForArea(area);
-      u.bathrooms = Math.min(Number(u.bathrooms) || 1, counts.bathrooms || 1);
-      u.rooms = Number(u.bedrooms) + Number(u.bathrooms) + 2;
-    }
+    /* Stored flat counts are kept exactly (settled rule): counts are
+       derived only when a flat is created, and migration never
+       overwrites a stored count, even one the bands would not derive
+       for a new flat of this size. Only a missing count is filled. */
     if (!Number.isFinite(Number(u.bedrooms)) || u.bedrooms == null) u.bedrooms = counts.bedrooms;
     if (!Number.isFinite(Number(u.bathrooms)) || u.bathrooms == null) u.bathrooms = counts.bathrooms;
     if (!Number.isFinite(Number(u.rooms)) || u.rooms == null) u.rooms = Number(u.bedrooms) + Number(u.bathrooms) + 2;
