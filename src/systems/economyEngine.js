@@ -32,7 +32,7 @@ import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses
    ========================================================================== */
 
 import { clamp, rand, chance } from '../core/rng.js';
-import { nextId, recordJournal, recordJournalCapped, seedJournalCapFromJournal, walletMove, moveBalance, recordLedgerEntry, runSettlementLedger, settlementCashNet, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
+import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, recordLedgerEntry, runSettlementLedger, settlementCashNet, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
 import { householdSeason } from '../data/seasonCalendar.js';
 import { applyOldRentTenancy } from '../data/egyOldRent.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
@@ -74,7 +74,7 @@ import { tickRemoteBusinesses } from './businessLegacy.js';
 import { tickBusinessPremisesMonth, applyPremisesYearlyDecay } from './businessPremises.js';
 /* v2.15 W1 — landlord: the named tenant pays the rent (or doesn't),
    and the monthly tick runs condition, lease, eviction and damage. */
-import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState, rentLineCurrencyNote, migrateBuildingUnits, syncBuildingTotals, allLettableHomes, propertyChargesForMonth, normalizePropertyInsurance, HOME_COVER, clearLivedInMarks, saleStatePhrase } from './propertyLandlord.js';
+import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState, rentLineCurrencyNote, migrateBuildingUnits, syncBuildingTotals, allLettableHomes, propertyChargesForMonth, normalizePropertyInsurance, HOME_COVER } from './propertyLandlord.js';
 /* v2.15 W4 — era world events: house prices, salary, business revenue and
    the rate shift on savings, loans and mortgages. */
 import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, payMultiplierFor, payPercentFor, crisisExposureNote } from './worldEvents.js';
@@ -177,7 +177,7 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
   if (method === 'card') {
     const card = opts.card;
     if (!card||(S.creditCards||[]).every(c=>c!==card)) return { ok: false, msg: 'Choose a card from your actual wallet.' };
-    if ((card.limit - card.balance) < amt) return { ok: false, msg: 'Not enough room left on the card.' };
+    if ((card.limit - card.balance) < amt) return { ok: false, msg: 'Credit card limit insufficient.' };
     card.balance = Math.round(card.balance + amt);
     recordLedgerEntry(S, amt, `${label} (card: ${card.name})`, opts.category || 'lifestyle', 'card', card.balance);
     const cb = Math.round(amt * (card.cashbackRate || 0.01));
@@ -244,98 +244,26 @@ export function scaleStoredTurkishLira(S, f) {
     for (const couple of S.marriage?.couples || []) for (const key of ['mahrPrompt', 'mahrPromptPaid', 'mahrDeferred', 'mahrDeferredPaid', 'qaimaValueLocal']) if (Number.isFinite(couple.money?.[key])) couple.money[key] = r(couple.money[key]);
     for (const contract of S.marriage?.contracts || []) for (const key of ['mahrPrompt', 'mahrPromptPaid', 'mahrDeferred', 'mahrDeferredPaid', 'qaimaValueLocal']) if (Number.isFinite(contract[key])) contract[key] = r(contract[key]);
   }
-  for (const car of S.cars || []) if ((car.country || S.country) === 'tur' && Number.isFinite(Number(car.nativeValue))) car.nativeValue = r(car.nativeValue);
   for (const loan of S.money.loans || []) if (loan.country === 'tur' || (inTur && !loan.country)) {
     loan.balance = r(loan.balance); loan.monthlyPayment = r(loan.monthlyPayment);
   }
   for (const cd of S.money.certificates || []) if ((cd.country || S.country) === 'tur') cd.principal = r(cd.principal);
   for (const prop of S.housing?.properties || []) if ((prop.country || S.country) === 'tur') {
-    /* Batch41 playtest: only the building record changed unit. Its
-       flats kept old-lira values and rents, the lease kept an
-       old-lira rent, and (for a player in Turkey) the deposit,
-       open damage and room things kept old-lira player-money
-       figures, so a flat sold or a sofa resold after 2005 paid a
-       million times too much. Every stored lira figure on the
-       home and its flats changes unit together. */
-    const scaleHome = h => {
-      h.nativeValue = r(h.nativeValue);
-      h.nativeMonthlyRent = r(h.nativeMonthlyRent);
-      h.nativeInstallmentRemaining = r(h.nativeInstallmentRemaining);
-      h.nativeMonthlyInstallment = r(h.nativeMonthlyInstallment);
-      h.outdoorAnnualNative = r(h.outdoorAnnualNative);
-      const L = h.landlord;
-      if (L?.lease) {
-        if (Number.isFinite(L.lease.rentNative)) L.lease.rentNative = r(L.lease.rentNative);
-        if (Number.isFinite(L.lease.signedRentNative)) L.lease.signedRentNative = r(L.lease.signedRentNative);
-        if (inTur && Number.isFinite(L.lease.signedRentLocal)) L.lease.signedRentLocal = r(L.lease.signedRentLocal);
-      }
-      if (inTur) {
-        if (L?.deposit) for (const key of ['amountLocal', 'rentAtSigningLocal', 'returnedLocal', 'keptLocal'])
-          if (Number.isFinite(L.deposit[key])) L.deposit[key] = r(L.deposit[key]);
-        for (const d of L?.damage || []) if (Number.isFinite(d.costLocal)) d.costLocal = r(d.costLocal);
-        for (const room of Object.values(h.roomItems || {}))
-          for (const rec of Object.values(room?.slots || {}))
-            if (Number.isFinite(rec.priceLocal)) rec.priceLocal = r(rec.priceLocal);
-        if (Number.isFinite(h.gehazInvestedLocal)) h.gehazInvestedLocal = r(h.gehazInvestedLocal);
-      }
-    };
-    scaleHome(prop);
-    for (const u of prop.units || []) scaleHome(u);
+    prop.nativeValue = r(prop.nativeValue);
+    prop.nativeMonthlyRent = r(prop.nativeMonthlyRent);
+    prop.nativeInstallmentRemaining = r(prop.nativeInstallmentRemaining);
+    prop.nativeMonthlyInstallment = r(prop.nativeMonthlyInstallment);
+    prop.outdoorAnnualNative = r(prop.outdoorAnnualNative);
     /* v675 - ONE WRITER. This was a bare conversion of nativeValue: no house-price index, no improvements. */
     setPropertyValueLocal(S, prop);
     prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining || 0, prop.country || S.country, S.country, S.year));
-    for (const u of prop.units || []) {
-      setPropertyValueLocal(S, u);
-      u.installmentRemaining = Math.round(convertCurrency(u.nativeInstallmentRemaining || 0, u.country || prop.country || S.country, S.country, S.year));
-    }
   }
-  if (inTur) for (const st of S.housing?.staff || [])
-    if (Number.isFinite(st.monthlyCostLocal)) st.monthlyCostLocal = r(st.monthlyCostLocal);
   for (const p of Object.values(S.people || {})) {
-    if (!p) continue;
-    /* A recorded home/car keeps the unit it was bought in; a Turkish one
-       changes unit with every other lira amount, wherever its owner lives.
-       Left out, a 2001 home price was inherited in 2029 as billions of new
-       lira (batch21 playtest). */
-    for (const a of [p.assets?.home, p.assets?.car])
-      if (a && (a.country || p.residenceCountry || S.country) === 'tur' && Number.isFinite(a.price)) a.price = r(a.price);
-    for (const b of p.ownedBusinesses || [])
-      if ((b.figuresCurrency || b.country || S.country) === 'tur') { b.debtLocal = r(b.debtLocal); b.retainedCash = r(b.retainedCash); }
-    if (!p.career || (p.residenceCountry || S.country) !== 'tur') continue;
+    if (!p || !p.career || (p.residenceCountry || S.country) !== 'tur') continue;
     p.career.monthlyIncomeNative = r(p.career.monthlyIncomeNative);
     p.career.savingsLocal = r(p.career.savingsLocal);
-    /* Holdings income is lira too. Left in old lira it kept crediting the
-       parent's savings in old lira every year after 2005, and a middle-class
-       Turkish mother left a 37-billion-lira estate (batch21 playtest). */
-    if (Number.isFinite(p.career.holdingsIncomeLocal)) p.career.holdingsIncomeLocal = r(p.career.holdingsIncomeLocal);
-    /* Batch41 playtest: a mother who lost her post in 2003 kept the
-       old-lira pay in formerJob while her current pay (nothing)
-       changed unit at 2005, so being rehired in 2006 restored
-       751,350,098 TRY a month. The remembered post is lira too. */
-    if (p.career.formerJob && Number.isFinite(p.career.formerJob.income))
-      p.career.formerJob.income = r(p.career.formerJob.income);
-    if (Number.isFinite(p.estateDebtLocal)) p.estateDebtLocal = r(p.estateDebtLocal);
     if (Number.isFinite(p.career.previousIncomeLocal)) p.career.previousIncomeLocal = r(p.career.previousIncomeLocal);
   }
-  if (inTur) {
-    /* The family fortune, trust and education reserve are lira containers
-       like the wallet; unscaled, an ultra-rich Turkish life held
-       quadrillions by old age (batch21 playtest). */
-    const f = S.familyFortune;
-    if (f) for (const key of ['netWorthLocal', 'fundLocal', 'otherLocal', 'companyLocal', 'yearlyInflowLocal', 'baseInflowLocal', 'yearDividend', 'yearGifts', 'yearEducation', 'yearUpkeep', 'dividendsPaid'])
-      if (Number.isFinite(f[key])) f[key] = r(f[key]);
-    for (const t of [f?.trust, S.familyTrust]) if (t) {
-      if (Number.isFinite(t.fundedLocal)) t.fundedLocal = r(t.fundedLocal);
-      if (Number.isFinite(t.totalLocal)) t.totalLocal = r(t.totalLocal);
-      if (Number.isFinite(t.releasedTotal)) t.releasedTotal = r(t.releasedTotal);
-    }
-    for (const inv of S.investments || []) if (Number.isFinite(inv.valueLocal)) inv.valueLocal = r(inv.valueLocal);
-    for (const cc of S.creditCards || []) { cc.limit = r(cc.limit); cc.balance = r(cc.balance); }
-    for (const b of S.career?.businesses || [])
-      if ((b.figuresCurrency || b.country || S.country) === 'tur') { b.debtLocal = r(b.debtLocal); b.retainedCash = r(b.retainedCash); }
-  }
-  const reserve = S.education?.familyReserve;
-  if (reserve && (reserve.country || S.country) === 'tur' && Number.isFinite(reserve.local)) reserve.local = r(reserve.local);
 }
 
 /* Load-time migration: saves written before this model stored pre-2005
@@ -354,7 +282,7 @@ export function migrateTurLiraOldUnits(S) {
     || Object.values(S.people || {}).some(p => p && (p.residenceCountry || S.country) === 'tur');
   if (!touchesTur) return;
   scaleStoredTurkishLira(S, 1000000);
-  recordJournal(S, 'Turkish lira: money in Turkey before 2005 is now counted in the old lira of the time (in 2005, 1 new lira replaced 1,000,000 old lira). Your saved Turkish money was changed to old lira; nothing was gained or lost.', 'money');
+  recordJournal(S, 'Turkish lira correction: money in Turkey before 2005 is now counted in the old lira of the time (the 2005 redenomination, 1 new lira = 1,000,000 old lira, is applied). Your saved Turkish balances were re-expressed in old lira; nothing was gained or lost.', 'money');
 }
 
 /* Year-cross: a life that reaches 2005 redenominates every stored lira
@@ -431,21 +359,10 @@ export function monthlyAutoInsurancePremium(S) {
   const driver = autoInsuranceDriverFactor(S);
   let total = 0;
   for (const car of S.cars || []) {
-    if (car.storedAbroad) continue; /* stored abroad: not driven, no premium */
     const classAdj = (CAR_CLASSES[car.class]?.insurance || 0.035) / 0.035;
     total += Math.round((Number(car.valueLocal) || 0) * t.mult * classAdj * driver / 12);
   }
   return total;
-}
-
-/* Phase A: the insurance quote for a car the player does not own yet, so
-   cover can be chosen before the first car is bought. Same tier rate,
-   class risk and driver loading the monthly premium charges. */
-export function carInsuranceQuoteMonthly(S, priceLocal, carClass, tierKey) {
-  const t = CAR_INSURANCE_TIERS[tierKey];
-  if (!t || !t.mult) return 0;
-  const classAdj = (CAR_CLASSES[carClass]?.insurance || 0.035) / 0.035;
-  return Math.round((Number(priceLocal) || 0) * 0.88 * t.mult * classAdj * autoInsuranceDriverFactor(S) / 12);
 }
 
 /* v326 — the car's own catalogue row (mega showroom) when it has one. */
@@ -484,70 +401,12 @@ export function monthlyCarFuelCost(S, car) {
   return Math.max(1, Math.round(kmPerMonth / kmPerL * priceL));
 }
 
-
-/* Phase 4 foreign car law. A licence belongs to a country: an old save
-   with no country on it was issued at home. Modelled registration/tax
-   rates by country group, said plainly, not sourced fees. */
-export function licenceCountryOf(S) {
-  return S.drivingLicence?.country || S.homeCountry || S.country;
-}
-export function licenceValidIn(S, country = S.country) {
-  const lic = S.drivingLicence || {};
-  return !!(lic.valid && lic.expiresYear > S.year && licenceCountryOf(S) === country);
-}
-export function carRegistrationQuote(S, fullPrice) {
-  const pct = { egy: 0.03, sau: 0.01, uae: 0.01, gbr: 0.02, usa: 0.04, deu: 0.02 }[S.country] ?? 0.025;
-  const foreign = !(S.legal.citizenships || []).includes(S.country);
-  /* Phase A: registration and tax are charged to citizens too. They were
-     a foreigner-only surcharge, so a citizen's quote and charge both
-     pretended registering a car was free. Modelled rates, as before. */
-  return { pct, foreign,
-    feeLocal: Math.max(1, Math.round(fullPrice * pct)) };
-}
-export function autoLoanTerms(S) {
-  const byCountry = { egy: { downPct: 0.25, months: 48, markup: 1.24 },
-    sau: { downPct: 0.20, months: 60, markup: 1.18 }, uae: { downPct: 0.20, months: 60, markup: 1.16 },
-    usa: { downPct: 0.10, months: 60, markup: 1.14 }, gbr: { downPct: 0.15, months: 60, markup: 1.15 },
-    deu: { downPct: 0.20, months: 60, markup: 1.12 } };
-  const t = { ...(byCountry[S.country] || { downPct: 0.20, months: 60, markup: 1.18 }) };
-  if (creditScore(S) >= 740) t.markup = Math.max(1.05, t.markup - 0.04);
-  else if (creditScore(S) < 620) t.markup += 0.05;
-  return t;
-}
-export function foreignerOwnershipBlock(S, country, dev = null) {
-  const citizen = (S.legal.citizenships || []).includes(country);
-  if (citizen) return '';
-  if (country === 'sau' && S.legal.residency?.kind !== 'golden_visa')
-    return 'Saudi homes outside the approved zones are for citizens and Premium Residency holders. Nothing was bought.';
-  if (country === 'uae' && dev && dev.freehold === false)
-    return 'Foreign buyers in the UAE can buy in freehold areas only. This place is not freehold. Nothing was bought.';
-  if (country === 'egy') {
-    const owned = (S.housing.properties || []).filter(x => (x.country || S.country) === 'egy').length;
-    if (owned >= 2) return 'Foreign buyers in Egypt may own two homes at most. Nothing was bought.';
-  }
-  return '';
-}
-export function closingCostsQuote(S, nativePrice, country) {
-  const citizen = (S.legal.citizenships || []).includes(country);
-  const pct = { egy: 0.025, sau: 0.05, uae: 0.04, gbr: 0.03, usa: 0.02, deu: 0.065 }[country] ?? 0.03;
-  /* Phase A: closing costs (notary, transfer tax, registration) are paid
-     by citizens too, and every quote that names a first payment includes
-     them, so the button never enables for a player who cannot pay. */
-  return { pct, citizen, native: Math.round(nativePrice * pct) };
-}
-
 /* ONE car-purchase core (D2): both catalogues price the car their own way,
    then finish here — licence gate, cash/loan, record, happiness, journal. */
 export function finalizeCarPurchase(S, car, opts = {}) {
   const hasChauffeur = S.housing.staff.some(s => s.roleKey === 'driver');
-  if (!hasValidResidenceForBanking(S)) {
-    return { ok: false, msg: 'You cannot register a car here without valid residence. Regularise your status first.' };
-  }
-  if (!licenceValidIn(S) && !hasChauffeur) {
-    const lic = S.drivingLicence || {};
-    return { ok: false, msg: lic.valid && lic.expiresYear > S.year
-      ? `Your licence from ${getCountry(licenceCountryOf(S)).name} does not cover driving here. Convert it first, or hire a chauffeur.`
-      : 'Pass your driving test here first, or hire a chauffeur.' };
+  if ((!S.drivingLicence.valid || S.drivingLicence.expiresYear <= S.year) && !hasChauffeur) {
+    return { ok: false, msg: 'Pass/renew your Driving Licence first (or hire a Private Chauffeur)!' };
   }
   /* v325 — where third-party cover is compulsory the sale needs a policy
      first (CAR_INSURANCE_LAW, real statutes per country). */
@@ -557,35 +416,33 @@ export function finalizeCarPurchase(S, car, opts = {}) {
   }
   const fullPrice = Math.round(car.fullPrice || 0);
   const monthlyUpkeep = Math.round(car.monthlyUpkeep || 0);
-  const reg = carRegistrationQuote(S, fullPrice);
   if (opts.useAutoLoan) {
-    if (S.year <= S.money.bankruptUntilYear) return { ok: false, msg: 'The bank will not lend while the debt-relief block stands.' };
-    const terms = autoLoanTerms(S);
-    const down = Math.round(fullPrice * terms.downPct);
+    if (S.year <= S.money.bankruptUntilYear) return { ok: false, msg: 'Auto loans blocked during active not being able to pay debts.' };
+    const down = Math.round(fullPrice * 0.25);
+    const paid = purchase(S, down, `25% Auto Down Payment: ${car.name}`, 'cash', { category: 'lifestyle' });
+    if (!paid.ok) return { ok: false, msg: `Need 25% auto down payment (${formatMoney(down, S.country)}).` };
     const principal = fullPrice - down;
-    const monthlyLoan = Math.round((principal * terms.markup) / terms.months);
-    const approval = bankLoanApproval(S, { monthlyLocal: monthlyLoan, amountLocal: principal });
-    if (!approval.ok) return { ok: false, msg: approval.msg, approval };
-    const paid = purchase(S, down + reg.feeLocal,
-      `${Math.round(terms.downPct * 100)}% down payment: ${car.name}${reg.feeLocal ? ', registration and tax' : ''}`,
-      'cash', { category: 'lifestyle' });
-    if (!paid.ok) return { ok: false, msg: `Need ${formatMoney(down + reg.feeLocal, S.country)} in cash for the down payment${reg.feeLocal ? ' and registration' : ''}.` };
+    // True cost: 24% flat markup over 48 months. The record now carries the
+    // flat markup AND the matching effective APR (~12.9%) — the old record
+    // claimed 11% while charging 1.24x, and the settlement loop then charged
+    // interest on top of the markup as well. flatMarkup loans accrue no
+    // further interest in the monthly loop (see settleHouseholdMonth §14).
+    const monthlyLoan = Math.round((principal * 1.24) / 48);
     S.money.loans.push({
       id: nextId(S, 'carloan'),
       label: `Auto Loan: ${car.name}`,
-      balance: Math.round(principal * terms.markup),
+      balance: Math.round(principal * 1.24),
       monthlyPayment: monthlyLoan,
       annualRate: 0.129,
-      flatMarkup: terms.markup,
-      remainingMonths: terms.months,
+      flatMarkup: 1.24,
+      remainingMonths: 48,
       country: S.country,
       assetKind: 'car',
       missedMonths: 0
     });
   } else {
-    const paid = purchase(S, fullPrice + reg.feeLocal,
-      `Purchased ${car.name}${reg.feeLocal ? ', registration and tax' : ''}`, 'cash', { category: 'lifestyle' });
-    if (!paid.ok) return { ok: false, msg: `Need ${formatMoney(fullPrice + reg.feeLocal, S.country)} cash${reg.feeLocal ? ', including registration and tax' : ''}.` };
+    const paid = purchase(S, fullPrice, `Purchased ${car.name}`, 'cash', { category: 'lifestyle' });
+    if (!paid.ok) return { ok: false, msg: `Need ${formatMoney(fullPrice, S.country)} cash.` };
   }
   /* v493: the car's id is issued first so the plate can be filed from it. Every car therefore carries the plate its
      own id issues, which is the same rule the backfill in ensureExtendedState uses for saves written before plates. */
@@ -608,17 +465,10 @@ export function finalizeCarPurchase(S, car, opts = {}) {
        key off it) and its value is the price paid, already depreciated - the
        0.88 drive-off-the-lot haircut is a NEW car rule. */
     valueLocal: Math.round(opts.usedValue > 0 ? opts.usedValue : fullPrice * 0.88),
-    /* Phase A: the same value in the car's own country's money. A sale
-       converts this figure once; valueLocal is never converted again. */
-    nativeValue: Math.round(convertCurrency(opts.usedValue > 0 ? opts.usedValue : fullPrice * 0.88, S.country, car.country || S.country, S.year)),
     monthlyUpkeep,
     /* v493: the plate is issued once, at first registration, and stored on the car. It travels with the car when it
        is sold on, so the same plate does not land on a second car. */
     country: car.country || S.country,
-    title: { country: car.country || S.country, owner: 'player',
-      registeredYear: S.year, registeredMonth: S.month,
-      registrationTaxPaidLocal: reg.feeLocal },
-    registration: { totalPaid: reg.feeLocal, renewals: 0, paidYear: S.year },
     plate: opts.plate || plateFor(car.country || S.country, carId),
     condition: Number.isFinite(opts.usedCondition) ? clamp(opts.usedCondition, 20, 100) : 100
   };
@@ -637,7 +487,7 @@ export function finalizeCarPurchase(S, car, opts = {}) {
   if (car.tier === 'luxury' || car.tier === 'executive' || ['lux', 'exec', 'sport', 'hyper'].includes(car.class)) {
     emitFact(S, 'LUXURY_PURCHASE', { itemName: owned.name });
   }
-  recordJournal(S, `Picked up the keys to a ${owned.name} (${formatMoney(fullPrice, S.country)}${reg.feeLocal ? `, plus ${formatMoney(reg.feeLocal, S.country)} registration and tax` : ''}). The title is in your name in ${getCountry(owned.country).name}.`, 'lifestyle');
+  recordJournal(S, `Picked up the keys to a ${owned.name} (${formatMoney(fullPrice, S.country)}).`, 'lifestyle');
   return { ok: true, msg: `Bought ${owned.name}!${carDim < 1 ? ` A smaller lift than your first. The garage already had ${nthCar === 1 ? 'a car' : nthCar + ' cars'}.` : ''}`, car: owned };
 }
 
@@ -677,32 +527,10 @@ export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0 } = {}) 
 }
 
 export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
-  /* Phase A: one gate for every house path. A catalogue cash buy had no
-     age or residence check while a compound buy and a car both did, and a
-     builder/developer plan never met the bank. A family gift is exempt:
-     it is not a purchase and signs no debt. Existing plans in old saves
-     are untouched; this judges only a new signature. */
-  if (!opts.gift) {
-    if ((S.player?.age ?? 0) < 18) return { ok: false, msg: 'Must be 18+ to sign property contracts. Nothing was bought.' };
-    const citizenThere = (S.legal?.citizenships || []).includes(spec.country);
-    if (!citizenThere && !hasValidResidenceForBanking(S)) {
-      return { ok: false, msg: 'You cannot buy a home without valid residence. Regularise your status first. Nothing was bought.' };
-    }
-    if (plan && Number(plan.months) > 0) {
-      const monthlyLocal = Math.round(convertCurrency(Number(plan.nativeMonthlyInst) || 0, spec.country, S.country, S.year));
-      const approval = bankLoanApproval(S, { monthlyLocal,
-        amountLocal: Math.round(convertCurrency(Number(plan.nativeRemaining) || 0, spec.country, S.country, S.year)) });
-      if (!approval.ok) return { ok: false, msg: approval.msg, approval };
-      plan = { ...plan, approval };
-    }
-  }
-  const closing = opts.gift ? { native: 0 }
-    : closingCostsQuote(S, Math.round(spec.nativeValue || 0), spec.country);
-  const closingInPlayer = Math.round(convertCurrency(closing.native, spec.country, S.country, S.year));
-  const downInPlayer = Math.round(spec.downInPlayerLocal || 0) + closingInPlayer;
+  const downInPlayer = Math.round(spec.downInPlayerLocal || 0);
   if (plan) {
     if (S.year <= S.money.bankruptUntilYear) {
-      return { ok: false, msg: 'The bank will not lend while the debt-relief block stands. Nothing was signed.' };
+      return { ok: false, msg: 'Cannot sign installment/mortgage contracts during active not being able to pay debts.' };
     }
   }
   /* opts.gift: the family hands over a finished asset (the caller journals it and moved the value out of the estate): no player payment. */
@@ -727,7 +555,6 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     hasGarden: spec.hasGarden === true,
     hasPool: spec.hasPool === true,
     nativeValue: spec.nativeValue,
-    closingCostsNative: closing.native,
     valueInPlayerMoney: Math.round(convertCurrency(spec.nativeValue, spec.country, S.country, S.year)),
     valueYear: S.year, /* v518 - the year this home's money is in, so its value follows the house-price curve from here */
     purchaseYear: opts.gift ? null : S.year, purchaseMonth: opts.gift ? null : S.month, /* stamped once at purchase; revaluation moves valueYear, never this */
@@ -751,15 +578,8 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
       creditAtApproval: plan.approval?.creditScore ?? null } : null
   };
   S.housing.properties.push(prop);
-  /* Buying does not end a lease you signed: with a lease running you
-     move in when it ends (Move in is the explicit act). */
-  const leaseRunning = S.housing.playerLease?.status === 'active'
-    || (S.housing.mode === 'rent' && Number(S.housing.monthlyRent) > 0);
-  const moveNow = opts.moveIn !== false && spec.country === S.country && !leaseRunning;
-  prop.rentedOut = !(moveNow || (opts.moveIn !== false && spec.country === S.country));
-  if (moveNow) {
+  if (opts.moveIn !== false && spec.country === S.country) {
     closePlayerLease(S);
-    clearLivedInMarks(S); S.housing.currentHomeUnitId = null;
     S.housing.mode = 'owned';
     S.housing.currentHomeId = prop.id;
     S.housing.currentHomeName = prop.name;
@@ -773,10 +593,10 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   if (opts.gift) return { ok: true, msg: `Received ${prop.name}.`, prop };
   if (plan) {
     recordJournal(S, `Signed a ${plan.planKind} on ${prop.name}: ${formatMoney(downInPlayer, S.country)} down, ${formatMoney(Math.round(convertCurrency(plan.nativeMonthlyInst, spec.country, S.country, S.year)), S.country)}/mo for ${plan.months} months. The bank holds the title until the last payment. Miss payments and there is a late fee, your credit score falls, and after three missed payments the bank can take and auction the home.`, 'milestone');
-    return { ok: true, msg: `Signed ${plan.planKind} for ${prop.name}!${closingInPlayer ? ` Closing costs were ${formatMoney(closingInPlayer, S.country)}.` : ''}${leaseRunning && spec.country === S.country ? ' Your lease still runs; move in when it ends.' : ''}`, prop };
+    return { ok: true, msg: `Signed ${plan.planKind} for ${prop.name}!`, prop };
   }
-  recordJournal(S, `Purchased ${prop.name} outright for ${formatMoney(downInPlayer, S.country)}${closingInPlayer ? `, including ${formatMoney(closingInPlayer, S.country)} modelled closing costs` : ''}.`, 'milestone');
-  return { ok: true, msg: `Bought ${prop.name}!${closingInPlayer ? ` Closing costs were ${formatMoney(closingInPlayer, S.country)}.` : ''}${leaseRunning && spec.country === S.country ? ' Your lease still runs; move in when it ends.' : ''}`, prop };
+  recordJournal(S, `Purchased ${prop.name} outright for ${formatMoney(downInPlayer, S.country)}.`, 'milestone');
+  return { ok: true, msg: `Bought ${prop.name}!`, prop };
 }
 
 
@@ -830,37 +650,13 @@ export function tickAssetsAnnually(S) {
     const fxMove = pCountry === S.country || !fxBefore ? 0 : fxNow / fxBefore - 1;
     if(prop.ruralCabin){const ratio=eraLocalCost(10000,pCountry,S.year)/eraLocalCost(10000,pCountry,S.year-1);prop.annualTaxNative=Math.round((prop.annualTaxNative||0)*ratio);prop.annualInsuranceNative=Math.round((prop.annualInsuranceNative||0)*ratio);}
     setPropertyValueLocal(S, prop);
-    /* A move of a home's value is said when it is news, in the shape the rent lines use: old figure, new figure,
-       percentage, reason. Said every year it was the same sentence for as long as the home was owned (seventeen
-       times in one Canadian life), and the property card already carries the current value and the year's market
-       line. So: the first revaluation is said, then only a meaningful move — a quarter up or a fifth down since
-       the value last said, or a single year of a tenth either way — at most once in three years and three times
-       for one home's name in a life. The value itself still moves every year; only the saying is rationed. */
+    /* Every move of a home's value is said, in the shape the rent lines use: old figure, new figure, percentage, reason. */
     const newValue = Math.round(Number(prop.valueInPlayerMoney) || 0);
     if (oldValue > 0 && newValue !== oldValue) {
-      const capKey = `property_value:${prop.name}`;
-      const saidBefore = seedJournalCapFromJournal(S, capKey, `${prop.name} is now worth about `);
-      /* An old save has the lines but no baseline: measure from this year, so the
-         next saying needs a real move from here and cannot burst on load. */
-      if (!prop.valueJournal && saidBefore > 0) prop.valueJournal = { year: S.year, value: oldValue };
-      const last = prop.valueJournal;
-      const meaningful = !last || (S.year - last.year >= 3
-        && (newValue / last.value - 1 >= 0.25 || newValue / last.value - 1 <= -0.20
-          || Math.abs(newValue / oldValue - 1) >= 0.10));
-      if (!meaningful) continue;
       const pct = x => `${x >= 0 ? '+' : '-'}${Math.abs(x * 100).toFixed(1)}%`;
-      /* Batch29: the line read "Egypt house prices rose 0.0% in 2026"
-         beside a value up 14.1%. The reason read the market cycle while
-         the value itself rides housePriceFactor (propertyValue.js), two
-         series for one move. The reason now reads the series the value
-         moved on, and a flat year says flat. No figure changes. */
-      const vInf = housePriceFactor(pCountry, S.year) / Math.max(1e-9, housePriceFactor(pCountry, S.year - 1)) - 1;
-      const reasons = [Math.abs(vInf * 100) < 0.05
-        ? `${getCountry(pCountry).name} house prices were flat in ${S.year}`
-        : `${getCountry(pCountry).name} house prices ${vInf > 0 ? 'rose' : 'fell'} ${Math.abs(vInf * 100).toFixed(1)}% in ${S.year}`];
+      const reasons = [`${getCountry(pCountry).name} house prices ${hInf >= 0 ? 'rose' : 'fell'} ${Math.abs(hInf * 100).toFixed(1)}% in ${S.year}`];
       if (Math.abs(fxMove) >= 0.0005) reasons.push(`the exchange rate moved ${pct(fxMove)}`);
-      recordJournalCapped(S, capKey, [`${prop.name} is now worth about ${aboutMoney(newValue, S.country)}, ${newValue > oldValue ? 'up' : 'down'} from about ${aboutMoney(oldValue, S.country)} (${pct(newValue / oldValue - 1)}): ${reasons.join(', ')}.`], 'money', 3);
-      prop.valueJournal = { year: S.year, value: newValue };
+      recordJournal(S, `${prop.name} is now worth ${formatMoney(newValue, S.country)}, ${newValue > oldValue ? 'up' : 'down'} from ${formatMoney(oldValue, S.country)} (${pct(newValue / oldValue - 1)}): ${reasons.join(', ')}.`, 'money');
     }
   }
 
@@ -868,22 +664,15 @@ export function tickAssetsAnnually(S) {
 
   for (const car of S.cars) {
     car.condition = clamp((car.condition ?? 95) - 5, 20, 100);
-    const inf = Math.max(0, inflationRate(car.country || S.country, S.year) / 100);
+    const inf = Math.max(0, inflationRate(S.country, S.year) / 100);
     /* v326 — per-model depreciation: the catalogue's depreciationPct
        replaces the old flat 11% (carDepreciationPct keeps 11% as the
        fallback for pre-catalogue cars). Same nominal high-inflation
        offset as before. */
-    /* Phase A: depreciation moves the native value (the car's own
-       country's money and inflation); valueLocal is re-expressed from
-       it once, so a stored car never gains a second conversion. */
-    const nativeBefore = car.nativeValue == null
-      ? Math.round(convertCurrency(Number(car.valueLocal) || 0, S.country, car.country || S.country, S.year))
-      : Number(car.nativeValue) || 0;
-    car.nativeValue = Math.max(
-      Math.round(eraLocalCost(800, car.country || S.country, S.year)),
-      Math.round(nativeBefore * (1 - carDepreciationPct(car) / 100 + inf * 0.65))
+    car.valueLocal = Math.max(
+      Math.round(eraLocalCost(800, S.country, S.year)),
+      Math.round(car.valueLocal * (1 - carDepreciationPct(car) / 100 + inf * 0.65))
     );
-    car.valueLocal = Math.round(convertCurrency(car.nativeValue, car.country || S.country, S.country, S.year));
   }
 }
 
@@ -1069,18 +858,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     d += nafisTopUp;
   }
 
-  /* Household staff wages. Staff belong to a named home: when that
-     home is sold or pulled down, the job ends and the wage stops. */
-  if (S.housing.staff.length > 0) {
-    const homeIds = new Set((S.housing.properties || []).flatMap(pr => [pr.id, ...(pr.units || []).map(u => u.id)]));
-    /* Batch40 playtest: the wage stopped with no word. Name the role
-       that ended and why, once, when the home goes. */
-    for (const st of S.housing.staff) {
-      if (st.homeId && !homeIds.has(st.homeId))
-        recordJournal(S, `The ${st.name} role${st.personName ? ' (' + st.personName + ')' : ''} at ${st.homeName || 'your old home'} ended: that home is no longer yours, so the ${formatMoney(Number(st.monthlyCostLocal) || 0, S.country)} a month wage stops.`, 'money');
-    }
-    S.housing.staff = S.housing.staff.filter(st => !st.homeId || homeIds.has(st.homeId));
-  }
+  /* Household staff wages */
   if (S.housing.staff.length > 0) {
     const staffBill = S.housing.staff.reduce((sum, st) => sum + (st.monthlyCostLocal || 0), 0);
     summary.housing += staffBill;
@@ -1220,20 +998,6 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     summary.autoIns += fine;
     S.autoInsFined = true;
     recordJournalCapped(S, 'uninsured_fine', [`Traffic checkpoint: fined ${formatMoney(fine, S.country)} for driving uninsured. ${carInsuranceLawSentence(S.country)}`, `Stopped at a checkpoint again, uninsured. Fined ${formatMoney(fine, S.country)}.`, `Another uninsured-driving fine: ${formatMoney(fine, S.country)}. The car is still not covered.`], 'money', 3);
-  }
-  /* Driving your own car with no valid licence carries the same kind of
-     checkpoint risk. A chauffeur driving you is not you driving. The
-     licence record itself (which country issued it) is Phase 4's to
-     build; this only reads the valid/expiry record that exists. */
-  const hasChauffeur = (S.housing.staff || []).some(s => s.roleKey === 'driver');
-  const licenceValid = !!(S.drivingLicence?.valid && (S.drivingLicence.expiresYear == null || S.drivingLicence.expiresYear > S.year));
-  if (!licenceValid && !hasChauffeur && (S.cars || []).some(c => !c.storedAbroad) && S.player.age >= 18 && S.lastUnlicensedFineYear !== S.year && chance(S, 0.04)) {
-    S.lastUnlicensedFineYear = S.year;
-    const fine = Math.max(1, Math.round(eraUsdCost(250, S.country, S.year)));
-    d -= fine;
-    summary.autoIns += fine;
-    S.autoInsFined = true;
-    recordJournalCapped(S, 'unlicensed_fine', [`Traffic checkpoint: fined ${formatMoney(fine, S.country)} for driving with no valid licence. The next step is the licence test: book it, pay the test fee, and pass the road test before driving again.`, `Stopped again with no valid licence. Fined ${formatMoney(fine, S.country)}. The car stays yours; driving it is the offence.`], 'money', 3);
   }
   if (S.pets && S.pets.length > 0) {
     const petCost = S.pets.reduce((sum, pt) => sum + Math.round(convertCurrency(pt.upkeepUsd || 25, 'usa', S.country, S.year)), 0);
@@ -1382,7 +1146,7 @@ export function savingsRateCauseRows(S) {
   rows.push({ label: 'The era', detail: `${S.year}: the savings rate across the country is ${(rates.savings * 100).toFixed(1)}% a year.` });
   rows.push({ label: S.money.bankName || 'Your bank', detail: factor === 1 ? 'Pays the country average. No better, no worse.' : factor > 1 ? `Pays ${Math.round((factor - 1) * 100)}% more than the country average.` : `Pays ${Math.round((1 - factor) * 100)}% less than the country average.` });
   if (wShift) rows.push({ label: 'World events', detail: `${wShift > 0 ? '+' : ''}${(wShift * 100).toFixed(1)} points from what is happening in the world this year.` });
-  rows.push({ label: 'Your rate', detail: `${(apy * 100).toFixed(2)}% a year, paid monthly.${S.money.savings > 0 ? ` On ${formatMoney(S.money.savings, S.country)} saved that is about ${aboutMoney(Math.round(S.money.savings * apy / 12), S.country)} a month.` : ''}` });
+  rows.push({ label: 'Your rate', detail: `${(apy * 100).toFixed(2)}% a year, paid monthly. On ${formatMoney(S.money.savings, S.country)} saved that is about ${aboutMoney(Math.round(S.money.savings * apy / 12), S.country)} a month.` });
   return rows;
 }
 
@@ -1507,7 +1271,7 @@ function settleHouseholdMonthRows(S) {
   const legallyEmployed = canLegallyEarnSalary(S);
   if (!legallyEmployed && (S.career.employed || S.career.business) && !S.money._salaryWithheldNoted) {
     S.money._salaryWithheldNoted = true;
-    recordJournal(S, `With no permission to work in ${cObj.name}, your employer cannot pay you this month. Pay is kept back until your papers are fixed.`, 'visa');
+    recordJournal(S, `With no valid work authorisation in ${cObj.name}, your employer cannot legally pay you this month. Salary is kept back until your status is regularised.`, 'visa');
   }
   if (legallyEmployed) S.money._salaryWithheldNoted = false;
   /* v2.47 — the same rule, said plainly for companies: while undocumented
@@ -1546,54 +1310,14 @@ function settleHouseholdMonthRows(S) {
     const isCit = isCitizenOrPermanentInCurrentCountry(S);
     const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit, egyptHouseholdFor(S));
 
-    /* A sponsor who pays late owes the money; it does not vanish. The
-       missed net pay is kept as wage arrears on the career record and is
-       paid as back-pay in the next month the sponsor does pay, or in the
-       final settlement when the job ends. A paper ("ghost") sponsor with a
-       real employer named on the job is the trap made visible: the permit
-       names one sponsor and the work is for another, so no wage is paid
-       until the sponsor is transferred. */
+    /* Check Exploitative Gulf Sponsor delayed wage risk */
     let paidThisMonth = true;
     if (S.legal.residency.kind === 'gulf_iqama' && S.legal.residency.sponsorArchetype) {
       const arch = GULF_SPONSOR_ARCHETYPES[S.legal.residency.sponsorArchetype];
-      const ghostTrap = S.legal.residency.sponsorArchetype === 'ghost' && S.legal.residency.sponsorName && job.employer !== S.legal.residency.sponsorName;
-      S.career.wageArrears ??= { amount: 0, months: 0, employer: job.employer, country: S.country };
-      /* One missed wage per month, however many times the month is
-         settled or the card is read: the month key makes it idempotent,
-         and a month already recorded as missed stays missed. */
-      const arrearsMonthKey = `${S.year}-${S.month}-${job.employer}`;
-      const alreadyMissed = S.career.wageArrears.lastMonthKey === arrearsMonthKey;
-      if (arch && (alreadyMissed || ghostTrap || rand(S) > arch.paysOnTimeChance)) {
+      if (arch && rand(S) > arch.paysOnTimeChance) {
         paidThisMonth = false;
-        if (!alreadyMissed) {
         S.player.vitals.stress = clamp(S.player.vitals.stress + 7);
-        S.career.wageArrears.lastMonthKey = arrearsMonthKey;
-        S.career.wageArrears.amount += Math.max(0, pay.net);
-        S.career.wageArrears.months += 1;
-        S.career.wageArrears.employer = job.employer;
-        S.career.wageArrears.country = S.country;
-        if (ghostTrap) {
-          recordJournalCapped(S, 'ghost_sponsor_no_pay', [`No wage was paid. Your permit sponsor is ${S.legal.residency.sponsorName}, a paper sponsor, and you work for ${job.employer}. Until the sponsor is transferred to ${job.employer}, the wage stays owed: ${formatMoney(S.career.wageArrears.amount, S.country)} so far.`], 'visa', 1);
-        } else {
-          /* A sponsor who keeps missing pay is a new money fact every
-             month, so the line is never silenced; the saying rotates
-             (and names the month) so a fourth missed wage does not read
-             as the first one copied. Figures stay exact every time. */
-          const owedNow = formatMoney(pay.net, S.country);
-          const owedAll = formatMoney(S.career.wageArrears.amount, S.country);
-          const owedMonths = S.career.wageArrears.months;
-          const monthWord = `${owedMonths} month${owedMonths === 1 ? '' : 's'}`;
-          const monthName = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Math.min(11, Math.max(0, (S.month || 1) - 1))];
-          const said = S.career.wageMissedSayings || 0;
-          S.career.wageMissedSayings = said + 1;
-          recordJournal(S, [
-            `${job.employer} did not pay this month. ${owedNow} is owed to you now, ${owedAll} in all over ${monthWord}. HR promised "next week."`,
-            `Payday came with nothing from ${job.employer}. ${owedNow} is now owed to you; ${owedAll} in all over ${monthWord}. HR said the money is coming.`,
-            `No ${monthName} wage from ${job.employer}. ${owedNow} joins what you are owed: ${owedAll} in all over ${monthWord}.`,
-            `${job.employer} kept this month's wage back again. ${owedNow} is owed to you now, ${owedAll} in all over ${monthWord}.`,
-          ][said % 4], 'money');
-        }
-        }
+        recordJournalCapped(S, 'payroll_delay_again', [`${job.employer} delayed monthly wage bill again: HR promised "next week."`, `Wage bill at ${job.employer} was late again. HR gave no new date.`, `Another late pay run at ${job.employer}. You waited.`], 'money', 3);
       }
     }
 
@@ -1607,23 +1331,6 @@ function settleHouseholdMonthRows(S) {
           : `, pay at ${payPercentFor(S, job)}% while these world events last: ${listPhrase(wEff.activeNames)}${crisisExposureNote(wEff.salary, job.track)}`)
         : '';
       netDelta += addIncome(pay.net, `Pay from ${job.employer}, where you work as ${job.title}${duty.grounded?', on ground duty at half base pay':''}${salaryNote}`);
-      if ((S.career.wageArrears?.amount || 0) > 0 && S.career.wageArrears.employer === job.employer) {
-        const backPay = S.career.wageArrears.amount;
-        const owedMonths = S.career.wageArrears.months;
-        netDelta += addIncome(backPay, `Back-pay from ${job.employer}, wages owed for ${owedMonths} late month${owedMonths === 1 ? '' : 's'}`);
-        /* Same rotation as the missed-wage line above: back-pay is a
-           money fact every time it lands, said a different way. */
-        const backSayings = S.career.wageBackPaySayings || 0;
-        S.career.wageBackPaySayings = backSayings + 1;
-        const backMonthName = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Math.min(11, Math.max(0, (S.month || 1) - 1))];
-        recordJournal(S, [
-          `${job.employer} paid the wages it owed: ${formatMoney(backPay, S.country)} of back-pay for ${owedMonths} late month${owedMonths === 1 ? '' : 's'}, on top of this month's pay.`,
-          `The owed wages from ${job.employer} finally landed: ${formatMoney(backPay, S.country)} of back-pay for ${owedMonths} late month${owedMonths === 1 ? '' : 's'}, on top of this month's pay.`,
-          `${job.employer} cleared what it owed you in ${backMonthName}: ${formatMoney(backPay, S.country)} of back-pay for ${owedMonths} late month${owedMonths === 1 ? '' : 's'}, on top of this month's pay.`,
-          `Back-pay at last from ${job.employer}: ${formatMoney(backPay, S.country)} for ${owedMonths} late month${owedMonths === 1 ? '' : 's'}, paid with this month's wage.`,
-        ][backSayings % 4], 'money');
-        S.career.wageArrears = { amount: 0, months: 0, employer: job.employer, country: S.country };
-      }
       summary.tax += (pay.incomeTax + pay.socialSecurity);
       summary.payrollDeductions += (pay.incomeTax + pay.socialSecurity);
       /* v2.15 W2 — pension: this month's contribution is taken from the
@@ -2164,13 +1871,7 @@ function settleHouseholdMonthRows(S) {
        prices: it is frozen until Law 164 of 2025 re-bases it, and then it rises 15% a year. Everything else keeps the
        yearly review it always had. */
     const oldRentLine = applyOldRentTenancy(S);
-    /* The re-base is said once, in full. The 15% step that follows it every January for up to seven years is the
-       same sentence with new figures, so it is said three times and then the rent figure on the Home tab and in
-       the monthly ledger carries it; the step itself still happens every year. */
-    if (oldRentLine && oldRentLine.startsWith('Old rental contract: the annual 15% rise')) {
-      seedJournalCapFromJournal(S, 'old_rent_annual_step', 'Old rental contract: the annual 15% rise');
-      recordJournalCapped(S, 'old_rent_annual_step', [oldRentLine], 'housing', 3);
-    } else if (oldRentLine) recordJournal(S, oldRentLine, 'housing');
+    if (oldRentLine) recordJournal(S, oldRentLine, 'housing');
     if (!S.housing.oldRent && S.month===1&&S.housing.rentIndexedYear!==S.year){
       const oldRent=S.housing.monthlyRent;
       const ratio=eraLocalCost(10000,S.country,S.year)/eraLocalCost(10000,S.country,S.year-1);
@@ -2280,12 +1981,12 @@ function settleHouseholdMonthRows(S) {
 
   for (const car of S.cars) {
     if (car.ledger) car.ledger.months += 1;
-    { const up = car.storedAbroad ? 0 : Math.round(car.monthlyUpkeep || 0); if (up > 0 && !(car.familyCoversUpkeep && familyPaysCarUpkeep(S, up))) { monthlyLiving += up; if (car.ledger) car.ledger.upkeep += up; } } /* family-covered upkeep comes out of the fund, never from nowhere; a car stored abroad is not driven, so it costs no upkeep */
+    { const up = Math.round(car.monthlyUpkeep || 0); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, up))) { monthlyLiving += up; if (car.ledger) car.ledger.upkeep += up; } } /* family-covered upkeep comes out of the fund, never from nowhere */
     /* v326 — fuel from the car's own mpg (monthlyCarFuelCost). Billed
        through its own bucket (not monthlyLiving) so the recap shows it
        once, matching v324/v325. The family fund covers it under the same
        rule as maintenance upkeep. */
-    { const fuel = car.storedAbroad ? 0 : monthlyCarFuelCost(S, car); if (fuel > 0 && !(car.familyCoversUpkeep && familyPaysCarUpkeep(S, fuel))) { netDelta -= fuel; summary.carFuel += fuel; if (car.ledger) car.ledger.fuel += fuel; } } /* stored abroad: not driven, no fuel */
+    { const fuel = monthlyCarFuelCost(S, car); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, fuel))) { netDelta -= fuel; summary.carFuel += fuel; if (car.ledger) car.ledger.fuel += fuel; } }
   }
 
   // The funding shown before enrollment is the funding used for billing.
@@ -2585,7 +2286,7 @@ function settleHouseholdMonthRows(S) {
         if (creditBlocked) S.money.reliefLimitNoteSpell = S.money.bankruptUntilYear; /* GAME DESIGN: once per relief spell */
         { const _t = creditBlocked
           ? `Your debt relief is still running, so no lender will give you credit until ${S.money.bankruptUntilYear + 1}. Whatever you cannot pay, you go without: skipped meals, unpaid bills, no repairs. Only earning or selling something helps.`
-          : `You are ${formatMoney(cap, S.country)} in debt, the most lenders allow (12 months of living costs). Past that: skipped meals, unpaid bills, no repairs. Debt relief clears it but blocks new credit for seven years.`;
+          : `You are ${formatMoney(cap, S.country)} in debt, the most lenders will allow. Past that you go without: skipped meals, unpaid bills, no repairs. It is wearing you down until you earn or sell something. Cash relief, when it is offered, clears the debt but blocks new credit for seven years; work and sales are in the Career and Finance tabs. The limit is 12 months of living costs.`;
         const _alt = creditBlocked
           ? [`Debt relief is still in force until ${S.money.bankruptUntilYear + 1}, so nobody will lend to you. What you cannot pay, you do without.`, `No credit is open to you until ${S.money.bankruptUntilYear + 1} because of your debt relief. Bills go unpaid and meals are skipped until you earn or sell something.`]
           : [`You are ${formatMoney(cap, S.country)} in debt, which is as far as lenders will go. Anything beyond that you do without.`, `Lenders have stopped at ${formatMoney(cap, S.country)} of debt. Meals, bills and repairs wait until you bring in money.`];
@@ -2795,29 +2496,11 @@ export function childcareMonthlyCost(S) {
 }
 
 export function settleChildAllowanceYear(S) {
-  const monthly0 = childPocketMoneyMonthly(S);
-  /* Family logic + cap: pocket money is spent through the year, not banked
-     untouched to a fortune by 18. If last year's money is still sitting
-     there (three months of allowance in cash), parents hold off — they can see
-     it has not been spent. An old save's existing balance is grandfathered:
-     nothing is clawed back, only future allowance pauses/spends. */
-  if (monthly0 > 0 && (S.money.cash || 0) >= monthly0 * 3) {
-    if (!S.money._allowanceCapExplained) { S.money._allowanceCapExplained = true;
-      recordJournal(S, 'Your parents hold off on pocket money for now: last year\'s is still sitting unspent, and they cover housing, food and school already.', 'money'); }
-    return 0;
-  }
-  const spendShare = S.player.age >= 16 ? 0.85 : S.player.age >= 12 ? 0.75 : 0.6;
-  const spendOf = paid => {
-    const spent = Math.min(Math.max(0, S.money.cash || 0), Math.round(paid * spendShare));
-    if (spent > 0) walletMove(S, -spent, 'Pocket money spent through the year (food out, transport, clothes, phone)', 'allowance');
-    return paid;
-  };
-  if (S && S.player && S.player.age >= 6 && S.player.age < 18 && hasFortune(S)) { const paid = payFamilyAllowanceYear(S); if (paid != null) return spendOf(paid); }
-  const monthly = monthly0;
+  if (S && S.player && S.player.age >= 6 && S.player.age < 18 && hasFortune(S)) { const paid = payFamilyAllowanceYear(S); if (paid != null) return paid; }
+  const monthly = childPocketMoneyMonthly(S);
   if (monthly <= 0) return 0;
   const annual = Math.round(monthly * 12);
   walletMove(S, annual, `Pocket money from your parents (${formatMoney(monthly, S.country)}/month × 12)`, 'allowance');
-  spendOf(annual);
   if (!S.money._allowanceExplained) {
     S.money._allowanceExplained = true;
     const tierLabel = (FAMILY_TIERS[S.familyTier]?.birth || 'your family');
@@ -2904,7 +2587,7 @@ export function buyShopItemForEvent(S, item, { secondHand = false, label = null 
 export function halfDepositAmount(S) { return Math.max(0, Math.floor((Number(S.money.cash) || 0) * 0.5)); }
 export function depositToSavings(S, amount) {
   const amt = Math.floor(Number(amount) || 0);
-  if (amt <= 0 || S.money.cash < amt) return { ok: false, msg: 'Not enough cash.' };
+  if (amt <= 0 || S.money.cash < amt) return { ok: false, msg: 'Insufficient cash.' };
   walletMove(S, -amt, `Deposited into ${S.money.bankName || 'bank'} savings`, 'bank');
   moveBalance(S, 'savings', amt, `Deposited into ${S.money.bankName || 'bank'} savings`, 'bank');
   // v2.7 savings provenance: the Banks tab shows where the balance came from.
@@ -2914,7 +2597,7 @@ export function depositToSavings(S, amount) {
 
 export function withdrawFromSavings(S, amount) {
   const amt = Math.floor(Number(amount) || 0);
-  if (amt <= 0 || S.money.savings < amt) return { ok: false, msg: 'Not enough in savings.' };
+  if (amt <= 0 || S.money.savings < amt) return { ok: false, msg: 'Insufficient savings balance.' };
   moveBalance(S, 'savings', -amt, `Withdrew from ${S.money.bankName || 'bank'} savings`, 'bank');
   walletMove(S, amt, `Withdrew from ${S.money.bankName || 'bank'} savings`, 'bank');
   S.money.savingsWithdrawalsTotal = Math.round(((Number(S.money.savingsWithdrawalsTotal) || 0) + amt) * 100) / 100;
@@ -2925,7 +2608,7 @@ export function buyBankCertificate(S, amount, termYears = 1) {
   const amt = Math.floor(Number(amount) || 0);
   if(!Number.isInteger(termYears)||termYears<1||termYears>10)return{ok:false,msg:'Certificate term must be1to10whole years.'};
   if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'Opening a new bank product requires a valid residence status. Regularise your visa first.' };
-  if (amt <= 0 || S.money.cash < amt) return { ok: false, msg: 'Not enough cash for the certificate.' };
+  if (amt <= 0 || S.money.cash < amt) return { ok: false, msg: 'Insufficient cash for certificate.' };
   const rates = eraDepositRates(S.country, S.year);
   /* v2.15 W4 — a certificate opened while a world event is moving rates
      pays that moved rate for its whole term (the rate is locked at
@@ -3134,7 +2817,7 @@ export function rentalMoveInQuote(S, item) {
 export function rentHousingUnit(S, catalogId) {
   const kind = S.legal.residency.kind;
   if ((kind === 'grace_period' || kind === 'undocumented') && !S.legal.citizenships.includes(S.country)) {
-    return { ok: false, msg: 'Landlords here need a valid residence permit. Yours has run out, so you cannot sign a new lease until it is fixed.' };
+    return { ok: false, msg: 'Landlords here require a valid residence permit. Your status is expired, so no new lease can be signed until it is regularised.' };
   }
   const list = getHousingFor(S.country, S.year);
   const item = list.find(h => h.id === catalogId);
@@ -3150,7 +2833,6 @@ export function rentHousingUnit(S, catalogId) {
   walletMove(S, -moveInFee, `Non-refundable move-in fee for ${item.name}`, 'housing');
   walletMove(S,-deposit,`Refundable rental deposit for ${item.name}`,'housing');
   S.housing.playerLease={id:nextId(S,'lease'),homeId:item.id,name:item.name,country:S.country,deposit,status:'active',startedAt:S.year*12+S.month,landlord:`Landlord of ${item.name}`};
-  clearLivedInMarks(S); S.housing.currentHomeUnitId = null;
   S.housing.mode = 'rent';
   S.housing.currentHomeId = item.id;
   S.housing.currentHomeName = item.name;
@@ -3166,8 +2848,6 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
   const list = getHousingFor(targetCountry, S.year);
   const item = list.find(h => h.id === catalogId);
   if (!item) return { ok: false, msg: 'Property not found.' };
-  const ownBlock = foreignerOwnershipBlock(S, targetCountry, item);
-  if (ownBlock) return { ok: false, msg: ownBlock };
 
   /* v2.45: purchase prices scale with the BIS house-price factor (a 1989 UK
      home was ~20% of its 2026 price, not the CPI-implied ~35%); rents stay
@@ -3245,10 +2925,6 @@ export function moveIntoOwnedProperty(S, propId) {
   const prop = S.housing.properties.find(p => p.id === propId);
   if (prop?.units?.length) return { ok: false, msg: 'That is a building of flats. Open it and move into the flat you want; the others stay yours to let or sell.' };
   if (!prop || prop.country !== S.country) return { ok: false, msg: 'Property is in another country.' };
-  /* Batch56 playtest: a standalone home already sold (or listed)
-     could still be moved into before it closed, though the flat
-     rows refuse both. The sale is the reason named first. */
-  if (prop.salePending) return { ok: false, msg: `${prop.name} ${saleStatePhrase(prop)}.` };
   /* v2.15 W1 — moving in ends the tenancy: the tenant leaves and the
      deposit is settled against any real damage. */
   /* A let home is not ours to enter until the lease ends: moving in used to send the tenant away mid-lease with the deposit
@@ -3261,7 +2937,6 @@ export function moveIntoOwnedProperty(S, propId) {
   if (prop.landlord && prop.landlord.tenant) endTenancy(S, prop, 'you moved in');
   prop.rentedOut = false;
   closePlayerLease(S);
-  clearLivedInMarks(S); S.housing.currentHomeUnitId = null;
   S.housing.mode = 'owned';
   S.housing.currentHomeId = prop.id;
   S.housing.currentHomeName = prop.name;
@@ -3279,18 +2954,6 @@ export function togglePropertyRental(S, propId) {
     return { ok: false, msg: 'Move out first before renting out the home you live in.' };
   }
   if(prop.ruralCabin)return{ok:false,msg:'This rural cabin is for your own use; it cannot be let.'};
-  /* Batch55 playtest: a standalone home already sold took a new
-     tenant who moved in before it closed, and a sold tenanted
-     home had its tenant sent away though the sale said the
-     tenant stays. A listed home takes no new tenant either,
-     as the flat rows already refuse; ending a tenancy while
-     only listed stays open. */
-  if (prop.salePending && (!prop.rentedOut || prop.salePending.accepted)) {
-    const tenant = prop.landlord?.tenant;
-    return { ok: false, msg: prop.salePending.accepted && tenant
-      ? `${prop.name} ${saleStatePhrase(prop)}. ${tenant.name} stays there under the new owner, so the rental contract cannot be ended now. Nothing was changed.`
-      : `${prop.name} ${saleStatePhrase(prop)}. A new tenant cannot move in now. Nothing was changed.` };
-  }
   prop.rentedOut = !prop.rentedOut;
   /* v2.15 W1 — listing it finds a named tenant at once (deposit
      posted now, at the player's own action); taking it off the
@@ -3317,7 +2980,6 @@ export function moveOutAndLeaseProperty(S, propId) {
     return { ok: false, msg: 'You do not live in this home.' };
   }
   if (prop.ruralCabin) return { ok: false, msg: 'This rural cabin is for your own use; it cannot be let.' };
-  if (prop.salePending) return { ok: false, msg: `${prop.name} ${saleStatePhrase(prop)}. Its letting cannot be changed now. Nothing was changed.` };
   const alt = S.housing.properties.find(p => p.id !== prop.id && p.country === S.country && !p.ruralCabin && !p.landlord?.tenant);
   if (!alt) {
     return { ok: false, msg: 'You need somewhere else to live first. Buy or sign a lease on another home, then you can lease this one out.' };
@@ -3364,20 +3026,7 @@ export function buyVehicle(S, carCatalogId, opts = {}) {
 export function repairCar(S, carId, repair) {
   const car = (S.cars || []).find(c => c.id === carId);
   if (!car) return { ok: false, msg: 'Vehicle not found.' };
-  if ((car.country || S.country) !== 'egy') {
-    /* Modelled local price: a share of what the car is worth here. */
-    const share = { brakes: 0.02, tyres: 0.025, battery: 0.012, clutch: 0.045,
-      engine: 0.09, gearbox: 0.08, suspension: 0.04, aircon: 0.03 }[String(repair).toLowerCase()] ?? 0.03;
-    const cost = Math.max(1, Math.round((Number(car.valueLocal) || 0) * share));
-    if ((Number(S.money?.cash) || 0) < cost)
-      return { ok: false, msg: `${repair} on the ${car.name} costs ${formatMoney(cost, S.country)} here.` };
-    walletMove(S, -cost, `${repair}, ${car.name}`, 'lifestyle');
-    car.ledger = car.ledger || { fuel: 0, upkeep: 0, repairs: 0, months: 0, price: 0 };
-    car.ledger.repairs = Math.round((car.ledger.repairs || 0) + cost);
-    car.condition = Math.min(100, Math.round((Number(car.condition) || 0) + 15));
-    recordJournal(S, `${repair} done on your ${car.name} for ${formatMoney(cost, S.country)}.`, 'money');
-    return { ok: true, msg: `${repair} done on the ${car.name}: ${formatMoney(cost, S.country)}.` };
-  }
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Repair prices here are the Egyptian parts sheet only.' };
   const classId = String(car.class || '').toLowerCase();
   const quote = repairQuoteForYear(repairQuoteFor(repair, repairBandFor(classId)), S.country, S.year);
   if (!quote) return { ok: false, msg: `No Egyptian parts row for ${repair} on this class of car, so there is no figure to charge.` };
@@ -3401,7 +3050,8 @@ export function repairCar(S, carId, repair) {
 export function payCarInsurance(S, carId) {
   const car = (S.cars || []).find(c => c.id === carId);
   if (!car) return { ok: false, msg: 'Vehicle not found.' };
-  const value = Math.max(0, Math.round(Number(car.ledger && car.ledger.price) || Number(car.valueLocal) || 0));
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Comprehensive cover here is priced for Egypt only.' };
+  const value = Math.max(0, Math.round(Number(car.ledger && car.ledger.price) || 0));
   if (!value) return { ok: false, msg: `No price recorded for the ${car.name}, so its premium cannot be worked out.` };
   if (Number(car.insurance && car.insurance.paidYear) === Number(S.year)) return { ok: false, msg: `Cover for the ${car.name} is already paid for ${S.year}.` };
   const prem = comprehensivePremiumFor(value);
@@ -3416,18 +3066,7 @@ export function payCarInsurance(S, carId) {
 export function payCarService(S, carId) {
   const car = (S.cars || []).find(c => c.id === carId);
   if (!car) return { ok: false, msg: 'Vehicle not found.' };
-  if ((car.country || S.country) !== 'egy') {
-    if (Number(car.servicedYear) === Number(S.year)) return { ok: false, msg: `The ${car.name} has already been serviced in ${S.year}.` };
-    const cost = Math.max(1, Math.round(eraLocalCost(450, S.country, S.year)));
-    if ((Number(S.money?.cash) || 0) < cost)
-      return { ok: false, msg: `The service on the ${car.name} costs ${formatMoney(cost, S.country)} here.` };
-    walletMove(S, -cost, `Scheduled service, ${car.name}`, 'lifestyle');
-    car.servicedYear = S.year;
-    car.ledger = car.ledger || { fuel: 0, upkeep: 0, repairs: 0, months: 0, price: 0 };
-    car.ledger.servicePaid = Math.round((car.ledger.servicePaid || 0) + cost);
-    recordJournal(S, `Serviced your ${car.name} for ${formatMoney(cost, S.country)}.`, 'money');
-    return { ok: true, msg: `Service done on the ${car.name}: ${formatMoney(cost, S.country)}.` };
-  }
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Service prices here are the Egyptian dealer sheet only.' };
   const svcSheet = serviceCostPerYear(String(car.class || '').toLowerCase());
   if (!svcSheet) return { ok: false, msg: 'No Egyptian service row for this class of car, so there is no figure to charge.' };
   /* v496: the dealer sheet is published in today's pounds; a 1987 service is charged its 1987 equivalent. */
@@ -3447,22 +3086,7 @@ export function payCarService(S, carId) {
 export function renewCarRegistration(S, carId) {
   const car = (S.cars || []).find(c => c.id === carId);
   if (!car) return { ok: false, msg: 'Vehicle not found.' };
-  if ((car.country || S.country) !== 'egy') {
-    /* Yearly registration and road tax where the car lives, modelled
-       as a share of its value. Once a year. */
-    if (Number(car.registration?.paidYear) === Number(S.year))
-      return { ok: false, msg: `Registration on the ${car.name} is already paid for ${S.year}.` };
-    const cost = Math.max(1, Math.round((Number(car.valueLocal) || 0) * 0.012));
-    if ((Number(S.money?.cash) || 0) < cost)
-      return { ok: false, msg: `Renewing registration on the ${car.name} costs ${formatMoney(cost, S.country)} here.` };
-    walletMove(S, -cost, `Registration renewal, ${car.name}`, 'lifestyle');
-    car.registration = car.registration || { totalPaid: 0, renewals: 0 };
-    car.registration.totalPaid = Math.round((car.registration.totalPaid || 0) + cost);
-    car.registration.renewals = (car.registration.renewals || 0) + 1;
-    car.registration.paidYear = S.year;
-    recordJournal(S, `Renewed registration and road tax on your ${car.name} for ${formatMoney(cost, S.country)}.`, 'money');
-    return { ok: true, msg: `Registration renewed on the ${car.name}: ${formatMoney(cost, S.country)}.` };
-  }
+  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Registration charges are only sourced for Egypt.' };
   const ccRow = engineCcForCar(car);
   if (!ccRow) return { ok: false, msg: `No Egyptian engine figure for the ${car.name}, so the registration charge cannot be worked out.` };
   const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year });
@@ -3488,31 +3112,16 @@ export function renewCarRegistration(S, carId) {
 export function sellVehicle(S, carId) {
   const idx = S.cars.findIndex(c => c.id === carId);
   if (idx < 0) return { ok: false, msg: 'Vehicle not found.' };
-  const car = S.cars[idx];
-  const resale = carResaleLocal(S, car);
+  /* v494: the sale pays the published Egyptian asking-price median for the car's model year. Where the curve has no
+     usable cell the car sells for its own book value, which the card labels as a book value and not a market price. */
+  const resale = carResaleLocal(S, S.cars[idx]);
   if (!resale.ok) return { ok: false, msg: resale.msg };
-  /* The price is in the car's country money; you are paid in yours.
-     A loan on this car is settled from the price first: the bank
-     holds the title until it is paid. */
-  const carCountry = car.country || S.country;
-  const proceeds = Math.max(1, Math.round(convertCurrency(resale.value, carCountry, S.country, S.year)));
-  const loans = (S.money.loans || []).filter(l => l.assetKind === 'car' && l.carId === car.id);
-  const owed = loans.reduce((n, l) => n + Math.round(convertCurrency(
-    Number(l.balance) || 0, l.country || S.country, S.country, S.year)), 0);
-  if (owed > proceeds + Math.max(0, Number(S.money.cash) || 0)) {
-    return { ok: false, msg: `The bank holds the title: ${formatMoney(owed, S.country)} is still owed and the car sells for ${formatMoney(proceeds, S.country)}. Pay the loan down first.` };
-  }
-  S.cars.splice(idx, 1);
+  const [car] = S.cars.splice(idx, 1);
+  const proceeds = Math.max(1, Math.round(resale.value));
   walletMove(S, proceeds, `Sold ${car.name}`, 'lifestyle');
-  if (owed > 0) {
-    walletMove(S, -owed, `Settled auto loan on ${car.name}`, 'debt');
-    S.money.loans = S.money.loans.filter(l => !loans.includes(l));
-  }
-  const lg = car.ledger;
-  const fxNote = carCountry !== S.country
-    ? ` Sold in ${getCountry(carCountry).name} for ${formatMoney(Math.round(resale.value), carCountry)}, converted at ${convertCurrency(1, carCountry, S.country, S.year).toFixed(4)} ${getCountry(S.country).currency} per ${getCountry(carCountry).currency}.` : '';
-  recordJournal(S, `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}${owed ? ` and settled its auto loan of ${formatMoney(owed, S.country)}` : ''}.${fxNote}${lg ? ` You paid ${formatMoney(lg.price, S.country)} for it.` : ''}`, 'money');
-  return { ok: true, msg: `Sold ${car.name} for ${formatMoney(proceeds, S.country)}${owed ? `, auto loan settled (${formatMoney(owed, S.country)})` : ''}.`, proceeds, loanSettled: owed };
+  const lg = car.ledger; /* v394: the whole ownership in one line, from the record */
+  recordJournal(S, lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, running costs and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`, 'money');
+  return { ok: true, msg: `Sold ${car.name} for ${formatMoney(proceeds, S.country)}.` };
 }
 
 /* Cleanly convert liquid money when migrating countries while preserving native property holdings! */
@@ -3560,73 +3169,32 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   }
   S.money.certificates = [];
 
-  /* A loan the player chose to keep in its original currency on a move
-     home stays in that currency: the monthly settlement converts each
-     payment into household money at that month's rate, so the balance
-     itself is not rewritten. Every other loan converts once here. */
   for (const loan of S.money.loans) {
-    loan.country = loan.country || fromCountry;
-    if (loan.keepOriginalCurrency) continue;
-    loan.balance = Math.round(convertCurrency(loan.balance, loan.country, toCountry, S.year));
-    loan.monthlyPayment = Math.round(convertCurrency(loan.monthlyPayment, loan.country, toCountry, S.year));
+    loan.balance = Math.round(convertCurrency(loan.balance, fromCountry, toCountry, S.year));
+    loan.monthlyPayment = Math.round(convertCurrency(loan.monthlyPayment, fromCountry, toCountry, S.year));
     loan.country = toCountry;
   }
 
-  /* Cars the player decided about before a move home keep that decision:
-     shipped cars travel, stored cars stay where they are. Only cars with
-     no decision are sold cleanly when moving overseas (except overland
-     Gulf <-> Gulf, where the car drives across). */
+  /* Cars stay behind / sold cleanly when moving overseas (except overland Gulf <-> Gulf) */
   const bothGulf = ['sau', 'uae'].includes(fromCountry) && ['sau', 'uae'].includes(toCountry);
-  const decidedCars = S.cars.filter(car => ['ship', 'store'].includes(car.moveDecision));
-  const undecidedCars = S.cars.filter(car => !decidedCars.includes(car));
-  for (const car of decidedCars) {
-    /* Phase A: a stored car keeps its native value where it sits; only
-       the player's-money copy is re-expressed, once. Converting
-       valueLocal and later converting it again at sale was the money
-       printer. A shipped car is re-based in its new country. */
-    const native = car.nativeValue == null
-      ? Math.round(convertCurrency(Number(car.valueLocal) || 0, fromCountry, car.country || fromCountry, S.year))
-      : Number(car.nativeValue) || 0;
-    car.monthlyUpkeep = Math.round(convertCurrency(car.monthlyUpkeep, fromCountry, toCountry, S.year));
-    if (car.moveDecision === 'ship') {
-      car.valueLocal = Math.round(convertCurrency(native, car.country || fromCountry, toCountry, S.year));
-      car.nativeValue = car.valueLocal;
-      car.country = toCountry; car.storedAbroad = false;
-    }
-    if (car.moveDecision === 'store') {
-      car.nativeValue = native;
-      car.country = fromCountry; car.storedAbroad = true;
-      car.valueLocal = Math.round(convertCurrency(native, fromCountry, toCountry, S.year));
-    }
-  }
-  if (!bothGulf && undecidedCars.length > 0) {
+  if (!bothGulf && S.cars.length > 0) {
     let carSaleNew = 0;
-    for (const car of undecidedCars) {
-      const native = car.nativeValue == null ? Number(car.valueLocal) || 0 : Number(car.nativeValue) || 0;
-      carSaleNew += Math.round(convertCurrency(native, car.country || fromCountry, toCountry, S.year));
+    for (const car of S.cars) {
+      carSaleNew += Math.round(convertCurrency(car.valueLocal, fromCountry, toCountry, S.year));
     }
-    const count = undecidedCars.length;
-    S.cars = decidedCars;
+    const count = S.cars.length;
+    S.cars = [];
     if (carSaleNew > 0) {
+      // v2.9 B9: car-sale proceeds go through walletMove (was: direct cash
+      // assignment + manual ledger line) — same ledger line, minor floor held.
       walletMove(S, carSaleNew, `Sold ${count > 1 ? 'vehicles' : 'car'} before relocating abroad`, 'lifestyle');
       recordJournal(S, `Sold your ${count > 1 ? 'vehicles' : 'car'} before relocating abroad (+${formatMoney(carSaleNew, toCountry)}).`, 'money');
-    } else {
-      /* A gifted or old car can carry no recorded value. It still must
-         not vanish silently: the journal names it and says no money
-         came from it, so the player can see where it went. */
-      recordJournal(S, `Your ${undecidedCars.map(c => c.name).join(' and ')} stayed behind when you moved. No value was recorded for ${count > 1 ? 'them' : 'it'}, so no sale money came from ${count > 1 ? 'them' : 'it'}.`, 'money');
     }
   } else {
-    for (const car of undecidedCars) {
-      const native = car.nativeValue == null
-        ? Math.round(convertCurrency(Number(car.valueLocal) || 0, fromCountry, car.country || fromCountry, S.year))
-        : Number(car.nativeValue) || 0;
-      car.valueLocal = Math.round(convertCurrency(native, car.country || fromCountry, toCountry, S.year));
+    for (const car of S.cars) {
+      car.valueLocal = Math.round(convertCurrency(car.valueLocal, fromCountry, toCountry, S.year));
       car.monthlyUpkeep = Math.round(convertCurrency(car.monthlyUpkeep, fromCountry, toCountry, S.year));
-      if (bothGulf) { car.country = toCountry; car.nativeValue = car.valueLocal; }
-      else car.nativeValue = native;
     }
-    S.cars = [...decidedCars, ...undecidedCars];
   }
 
   /* Update primary bank to a real bank in the destination country */
@@ -3645,8 +3213,8 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   for (const prop of S.housing.properties) {
     setPropertyValueLocal(S, prop);
     prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining || 0, prop.country, toCountry, S.year));
-    if (prop.country !== toCountry && prop.id === S.housing.currentHomeId && !prop.moveDecision) {
-      prop.rentedOut = true; // No decision was made, so the home left behind is let while living abroad.
+    if (prop.country !== toCountry && prop.id === S.housing.currentHomeId) {
+      prop.rentedOut = true; // Automatically rent out your owned home back home while living abroad!
     }
   }
   S.country = playerCountryBeforeMove;
@@ -3689,26 +3257,6 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
     for(const row of S.gamiya.contributionHistory||[])for(const key of ['due','paid'])row[key]=Math.round(convertCurrency(row[key],fromCountry,toCountry,S.year));
     S.gamiya.potTotal = Math.max(50, Math.round(convertCurrency(S.gamiya.potTotal, fromCountry, toCountry, S.year)));
   }
-  /* Phase A: the family fortune and the trust are kept in the player's
-     money, so they convert once here like every other balance. Left
-     alone, the same number was relabelled in the new currency and the
-     parents' hold (converted from the fund) jumped with it. The
-     parents' own savings stay in their residence money and do not move;
-     historical grants and payouts keep the money of their year. */
-  {
-    const fx = v => Math.max(0, Math.round(convertCurrency(Number(v) || 0, fromCountry, toCountry, S.year)));
-    const f = S.familyFortune;
-    if (f) {
-      for (const key of ['fundLocal', 'otherLocal', 'companyLocal', 'yearlyInflowLocal', 'baseInflowLocal', 'yearDividend', 'yearGifts', 'yearEducation', 'yearUpkeep', 'dividendsPaid'])
-        if (Number.isFinite(Number(f[key]))) f[key] = fx(f[key]);
-      f.netWorthLocal = Math.max(0, Math.round((f.companyLocal || 0) + (f.fundLocal || 0) + (f.otherLocal || 0)));
-    }
-    for (const t of [f?.trust, S.familyTrust]) if (t) {
-      if (Number.isFinite(Number(t.fundedLocal))) t.fundedLocal = fx(t.fundedLocal);
-      if (t.totalLocal != null && Number.isFinite(Number(t.totalLocal))) t.totalLocal = fx(t.totalLocal);
-      if (Number.isFinite(Number(t.releasedTotal))) t.releasedTotal = fx(t.releasedTotal);
-    }
-  }
   if (S.creatorChannel && S.creatorChannel.monthlyIncomeLocal > 0) {
     S.creatorChannel.monthlyIncomeLocal = Math.max(5, Math.round(convertCurrency(S.creatorChannel.monthlyIncomeLocal, fromCountry, toCountry, S.year)));
   }
@@ -3728,3 +3276,64 @@ export function buildInsolvencyScene(S){
  return{key:'formal_bankruptcy_filing',category:'money',title:'Cash Shortfall Relief',text:`Cash: ${formatMoney(S.money.cash,S.country)}. Debt relief covers only this negative cash balance, with a seven-year block on new credit. Existing loans, cards, property installments and assets stay as they are.`,choices:[{label:'Use debt relief · seven-year credit block',available:()=>S.money.cash<0&&S.year>S.money.bankruptUntilYear,effect:st=>applyCashShortfallRelief(st)},{label:'Keep debts and sell assets or earn cash',effect:st=>{st.cooldowns.formal_bankruptcy_filing=st.turn+12;recordJournal(st,'Declined debt relief. Existing obligations remain.','money');}}]};
 }
 export function applyCashShortfallRelief(S){if(S.money.cash>=0||S.year<=S.money.bankruptUntilYear)return{ok:false};const amount=-S.money.cash;S.money.bankruptUntilYear=S.year+7;S.money.creditScore=Math.min(S.money.creditScore,410);walletMove(S,amount,'Cash shortfall relief, seven-year new-credit block','bank');S.money.reliefHistory??=[];const receipt={id:nextId(S,'relief'),amount,country:S.country,year:S.year,creditBlockedUntilYear:S.money.bankruptUntilYear};S.money.reliefHistory.push(receipt);const cleared=formatMoney(amount,S.country);recordJournalCapped(S,'debt_relief_note',[`Debt relief covered the ${cleared} negative balance. Your other debts and your assets are as they were.`,`The ${cleared} overdrawn balance was cleared. Nothing else about your debts changed.`,`Relief cleared the ${cleared} overdrawn balance. The loans and the legal limits you had are still there.`],'money',3);return{ok:true,receipt};}
+
+/* Fix-pass exports main.js/completeLifeSystems import; behaviour as in the stack, nothing else from the stack economy. */
+export function carInsuranceQuoteMonthly(S, priceLocal, carClass, tierKey) {
+  const t = CAR_INSURANCE_TIERS[tierKey];
+  if (!t || !t.mult) return 0;
+  const classAdj = (CAR_CLASSES[carClass]?.insurance || 0.035) / 0.035;
+  return Math.round((Number(priceLocal) || 0) * 0.88 * t.mult * classAdj * autoInsuranceDriverFactor(S) / 12);
+}
+
+export function licenceCountryOf(S) {
+  return S.drivingLicence?.country || S.homeCountry || S.country;
+}
+
+export function licenceValidIn(S, country = S.country) {
+  const lic = S.drivingLicence || {};
+  return !!(lic.valid && lic.expiresYear > S.year && licenceCountryOf(S) === country);
+}
+
+export function carRegistrationQuote(S, fullPrice) {
+  const pct = { egy: 0.03, sau: 0.01, uae: 0.01, gbr: 0.02, usa: 0.04, deu: 0.02 }[S.country] ?? 0.025;
+  const foreign = !(S.legal.citizenships || []).includes(S.country);
+  /* Phase A: registration and tax are charged to citizens too. They were
+     a foreigner-only surcharge, so a citizen's quote and charge both
+     pretended registering a car was free. Modelled rates, as before. */
+  return { pct, foreign,
+    feeLocal: Math.max(1, Math.round(fullPrice * pct)) };
+}
+
+export function autoLoanTerms(S) {
+  const byCountry = { egy: { downPct: 0.25, months: 48, markup: 1.24 },
+    sau: { downPct: 0.20, months: 60, markup: 1.18 }, uae: { downPct: 0.20, months: 60, markup: 1.16 },
+    usa: { downPct: 0.10, months: 60, markup: 1.14 }, gbr: { downPct: 0.15, months: 60, markup: 1.15 },
+    deu: { downPct: 0.20, months: 60, markup: 1.12 } };
+  const t = { ...(byCountry[S.country] || { downPct: 0.20, months: 60, markup: 1.18 }) };
+  if (creditScore(S) >= 740) t.markup = Math.max(1.05, t.markup - 0.04);
+  else if (creditScore(S) < 620) t.markup += 0.05;
+  return t;
+}
+
+export function foreignerOwnershipBlock(S, country, dev = null) {
+  const citizen = (S.legal.citizenships || []).includes(country);
+  if (citizen) return '';
+  if (country === 'sau' && S.legal.residency?.kind !== 'golden_visa')
+    return 'Saudi homes outside the approved zones are for citizens and Premium Residency holders. Nothing was bought.';
+  if (country === 'uae' && dev && dev.freehold === false)
+    return 'Foreign buyers in the UAE can buy in freehold areas only. This place is not freehold. Nothing was bought.';
+  if (country === 'egy') {
+    const owned = (S.housing.properties || []).filter(x => (x.country || S.country) === 'egy').length;
+    if (owned >= 2) return 'Foreign buyers in Egypt may own two homes at most. Nothing was bought.';
+  }
+  return '';
+}
+
+export function closingCostsQuote(S, nativePrice, country) {
+  const citizen = (S.legal.citizenships || []).includes(country);
+  const pct = { egy: 0.025, sau: 0.05, uae: 0.04, gbr: 0.03, usa: 0.02, deu: 0.065 }[country] ?? 0.03;
+  /* Phase A: closing costs (notary, transfer tax, registration) are paid
+     by citizens too, and every quote that names a first payment includes
+     them, so the button never enables for a player who cannot pay. */
+  return { pct, citizen, native: Math.round(nativePrice * pct) };
+}

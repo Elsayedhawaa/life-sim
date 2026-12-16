@@ -2111,21 +2111,14 @@ export function tickVisaAndLegalMonthly(S) {
    visa store, owned by the visa engine; the tick above expires them).
    ========================================================================== */
 export const CONSULAR_TOURIST_VISAS = [
-  { id: 'schengen_c', regionLabel: 'Schengen Area (EU)', covers: ['deu', 'fra', 'ita', 'nld', 'che', 'swe'], feeUsd: 98, validYears: 2, minBankUsd: 3200, ruleCode: 'Schengen Art. 32' },
+  { id: 'schengen_c', regionLabel: 'Schengen Area (EU)', covers: ['deu', 'fra', 'ita', 'nld'], feeUsd: 98, validYears: 2, minBankUsd: 3200, ruleCode: 'Schengen Art. 32' },
   { id: 'us_b1b2',    regionLabel: 'USA B1/B2 10-Year',  covers: ['usa'],                     feeUsd: 185, validYears: 10, minBankUsd: 4800, ruleCode: 'INA §214(b)' },
   { id: 'uk_visitor', regionLabel: 'UK Standard Visitor',covers: ['gbr'],                     feeUsd: 145, validYears: 2, minBankUsd: 3800, ruleCode: 'Appendix V 4.2' },
   { id: 'can_trv',    regionLabel: 'Canada Multi-TRV',   covers: ['can'],                     feeUsd: 135, validYears: 5, minBankUsd: 4000, ruleCode: 'IRPR §179(b)' },
   { id: 'jpn_evisa',  regionLabel: 'Japan Tourist eVisa',covers: ['jpn'],                     feeUsd: 45,  validYears: 1, minBankUsd: 2400, ruleCode: 'MOFA Criteria' },
-  { id: 'uae_visit',  regionLabel: 'UAE Visit Visa',     covers: ['uae'],                     feeUsd: 90,  validYears: 1, minBankUsd: 1600, ruleCode: 'UAE ICP visit visa' },
-  { id: 'sau_visit',  regionLabel: 'Saudi Visit Visa',   covers: ['sau'],                     feeUsd: 120, validYears: 1, minBankUsd: 1600, ruleCode: 'Saudi MOFA visit visa' },
-  /* Phase B: AU/SG/TR/BR/IN had no desk at all, so needsTouristVisaFor
-     returned null and every passport entered free. Fees/validity modelled. */
-  { id: 'aus_visitor', regionLabel: 'Australia Visitor Visa', covers: ['aus'], feeUsd: 130, validYears: 1, minBankUsd: 3000, ruleCode: 'Migration Regulations Sch.2 (modelled)' },
-  { id: 'sgp_visit',   regionLabel: 'Singapore Visit Visa',   covers: ['sgp'], feeUsd: 30,  validYears: 1, minBankUsd: 2000, ruleCode: 'ICA visit pass (modelled)' },
-  { id: 'tur_evisa',   regionLabel: 'Türkiye e-Visa',         covers: ['tur'], feeUsd: 50,  validYears: 1, minBankUsd: 1600, ruleCode: 'Türkiye e-Visa (modelled)' },
-  { id: 'bra_visit',   regionLabel: 'Brazil Visit Visa',      covers: ['bra'], feeUsd: 80,  validYears: 5, minBankUsd: 2400, ruleCode: 'Brazil VIVIS (modelled)' },
-  { id: 'ind_evisa',   regionLabel: 'India e-Tourist Visa',   covers: ['ind'], feeUsd: 25,  validYears: 1, minBankUsd: 1600, ruleCode: 'India e-Visa (modelled)' },
-  { id: 'egy_visit',   regionLabel: 'Egypt Visit Visa',       covers: ['egy'], feeUsd: 25,  validYears: 1, minBankUsd: 1200, ruleCode: 'Egypt e-Visa (modelled)' }
+  /* Main's five desks only: the stack's extra desks changed the citizen
+     page count nobody asked to change; needsTouristVisaFor falls back to
+     a generic modelled spec for other destinations. */
 ];
 
 /* v670 - THE FEE, THE VALIDITY AND THE RULE ARE THE YEAR'S, NOT 2026's.
