@@ -2,7 +2,7 @@
    (admission index, English, age, funds), so nothing here promises a place or funding: a choice that cannot go ahead is locked with the quote's own reason. Bachelor study only;
    master's and PhD routes stay in the Passport tab. */
 import { queueScene, recordJournal } from '../core/schema.js';
-import { COUNTRY_IDS, getCountry, formatMoney } from '../data/countries.js';
+import { COUNTRY_IDS, getCountry, formatMoney, aboutMoney } from '../data/countries.js';
 import { studyAbroadQuote, ABROAD_SUBJECTS, abroadUniversities } from './studyAbroadPlanning.js';
 import { applyStudyAbroad, checkCanCrossBorder } from './visaMigrationEngine.js';
 import { presentPostHighSchoolCrossroads } from './careerEducationEngine.js';
@@ -36,7 +36,7 @@ export function presentAbroadSubjects(S, dest, uniId) {
 }
 export function presentAbroadFunding(S, dest, uniId, majorId) {
   const choices = FUNDING.map(([f, label]) => { const x = q(S, dest, { uniId, majorId, funding: f }); return {
-    label: `${label} · about ${formatMoney(x.totalPlayer, S.country)} up front for the first year${x.years > 1 ? ` of ${x.years}` : ''}`, available: st => border(st).ok && q(st, dest, { uniId, majorId, funding: f }).ok, lockReason: (!border(S).ok && border(S).reason) || x.reason || 'Not possible right now.',
+    label: `${label} · about ${aboutMoney(x.totalPlayer, S.country)} up front for the first year${x.years > 1 ? ` of ${x.years}` : ''}`, available: st => border(st).ok && q(st, dest, { uniId, majorId, funding: f }).ok, lockReason: (!border(S).ok && border(S).reason) || x.reason || 'Not possible right now.',
     effect: st => { const r = applyStudyAbroad(st, dest, majorId, { uniId, level: 'bachelor', funding: f }); if (!r.ok) recordJournal(st, r.msg || 'The study move could not go ahead.', 'education'); } }; });
   choices.push({ exit: true, label: 'Choose a different subject', effect: st => presentAbroadSubjects(st, dest, uniId) });
   scene(S, 'fund', 'Study abroad: who pays?', `Nothing is charged until you choose. ${(q(S, dest, { uniId, majorId, funding: 'self' }).blockedDest || 0) > 0 ? 'The first-year amount includes a living-cost money held aside that this country asks for; it is released monthly to cover your living costs.' : 'The first-year amount is university fees and moving costs only. Living costs are charged monthly from the month you arrive, on top of it.'} After the first year, university fees are charged again under the funding you chose.`, choices);

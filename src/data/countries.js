@@ -663,6 +663,16 @@ export const COUNTRIES = {
 };
 
 export const COUNTRY_IDS = Object.keys(COUNTRIES);
+/* City-country truth: a dateline must never pair London with Egypt.
+   Extra cities are university/real cities the short list omits. */
+const EXTRA_CITIES = { deu:['Bochum','Heidelberg','Freiburg','Göttingen','Tübingen'], gbr:['Oxford','Hull','Leeds','Liverpool','Sheffield','Glasgow','Cardiff','Belfast'], egy:['Giza','6 October City','Tanta','Zagazig','Helwan','Menoufia','Port Said','Suez'], usa:['Cambridge','Palo Alto','Ann Arbor','Durham'], can:['Waterloo','Kingston'], aus:['Canberra','Adelaide','Hobart'], nld:['Leiden','Delft','Groningen','Maastricht'], fra:['Strasbourg','Grenoble','Montpellier'], jpn:['Nagoya','Sendai','Sapporo'], ita:['Padua','Pisa','Naples'], bra:['Campinas','Porto Alegre'], ind:['Chennai','Kolkata','Ahmedabad'], che:['St. Gallen'], swe:['Lund','Linköping'], tur:['Eskisehir','Trabzon'], sau:['Dhahran','Tabuk'], uae:['Fujairah','Ras Al Khaimah'] };
+export function cityBelongsToCountry(city, countryId) {
+  if (!city || !countryId) return false;
+  const norm = v => String(v).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const c = COUNTRIES[countryId];
+  if (!c) return false;
+  return [...(c.cities||[]), ...(EXTRA_CITIES[countryId]||[])].some(n => norm(n) === norm(city));
+}
 
 /* The save can carry a city as a display label ("New Cairo") or as a slug ("new_cairo"). Prose reads the label:
    this turns a slug into the country's own label where the country lists one, and title-cases anything else, so a

@@ -27,7 +27,7 @@ import { familyCoversUniversity,chargeFamilyEducation } from './educationFunding
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
 import { isInJail } from './jail.js';
-import { getCountry, countryNameInSentence, formatMoney, cashHoldWords } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords } from '../data/countries.js';
 import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, statutoryWeekFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
 import {
   MAJORS,
@@ -51,6 +51,7 @@ import { ensureTeacherRecord, writeSchoolReview, closeTeacherRecord, schoolRevie
    resolved by the player's choice. The ONLY call the engine makes in. */
 import { maybeAssignCareerWork } from './careerWork.js';
 import { transitionResidency,grantGameGraduatePermit } from './visaMigrationEngine.js';
+import { GULF_SPONSOR_ARCHETYPES } from '../data/visasAndMarriage.js';
 import {
   listAllBusinessVentures,
   createBusiness,
@@ -132,11 +133,11 @@ export function schoolGrowthCauseRows(S) {
   const edu = S.education;
   const school = getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId);
   const rows = [];
-  rows.push({ label: school ? school.name : 'Your school', detail: school
+  rows.push({ label: edu.schoolName || (school ? school.name : 'Your school'), detail: school
     ? `${school.tier === 'state' ? 'State' : school.tier === 'private' ? 'Private' : 'International'} school in ${school.city || 'your city'}, teaching quality ×${Number(school.academicBoost) || 1}. That is +${schoolYearlyBoost(S, school)} a year on its own.`
     : `Tier baseline only: +${schoolYearlyBoost(S, null)} a year.` });
-  rows.push({ label: 'Your effort', detail: edu.studyEffort === 'hard' ? 'Hard study: +3.5 a year, and it trains your mind (+stress too).' : edu.studyEffort === 'normal' ? 'Normal effort: +1.5 a year.' : 'Coasting: −1.0 a year.' });
-  rows.push({ label: 'Tutoring', detail: edu.privateTutoring ? '+2.2 a year while it is paid for.' : 'No tutoring this year.' });
+  rows.push({ label: 'Your effort', detail: edu.studyEffort === 'hard' ? 'Hard study: +2.2 a year before the slow-down near the top, and it trains your mind (+stress too).' : edu.studyEffort === 'normal' ? 'Normal effort: +0.8 a year before the slow-down near the top.' : 'Coasting: −1.6 a year. Marks can fall.' });
+  rows.push({ label: 'Tutoring', detail: edu.privateTutoring ? '+1.2 a year while it is paid for.' : 'No tutoring this year.' });
   rows.push({ label: 'Your natural ability', detail: `Smarts ${Math.round(S.player.vitals.smarts)}/100 moves growth by ${(((S.player.vitals.smarts) - 55) * 0.06).toFixed(2)} a year.` });
   rows.push({ label: 'Where it lands', detail: `Projected leaving-exam score today: ${examProjection(S)}/100 (68% studies, 26% ability, plus effort and tutoring at exam time).` });
   return rows;
@@ -158,14 +159,18 @@ const STAGE_SCHOOL_RE = {
   middle: /preparatory|middle|prep\b/i,
   high: /secondary|high|institute|college|academy|lyc[e\u00e9]e|gymnasium/i,
 };
-function stageSchoolFits(name, stage) {
+export function stageSchoolFits(name, stage) {
   const n = String(name || '');
   if (!n) return false;
   /* A primary-only school cannot hold a middle or high pupil; any school that is not
      primary-only can, so a pupil who is already enrolled stays where he is. */
   const primaryOnly = /primary|elementary/i.test(n) && !LATER_STAGE_RE.test(n);
   if (stage === 'primary') return !LATER_STAGE_RE.test(n) || /primary|elementary/i.test(n);
-  if (stage === 'middle' || stage === 'high') return !primaryOnly;
+  /* A named high school (Bronx High School of Science) is for the last
+     years, not a 12-year-old; a secondary school can start at 12. */
+  if (stage === 'middle') return !primaryOnly
+    && (!/\bhigh school\b|lyc[e\u00e9]e|gymnasium/i.test(n) || /middle|preparatory|prep\b/i.test(n));
+  if (stage === 'high') return !primaryOnly;
   return true;
 }
 function schoolForStage(S, stage) {
@@ -196,12 +201,22 @@ function ensureSchoolLanguage(S, school) {
   if (schoolSystemFor(school, S.country) !== 'french') return;
   if (!edu.languages.some(l => /^French/i.test(l))) edu.languages.push('French (Basic)');
 }
+
+/* A school the card could only name plainly ("the local primary school")
+   stays plain on the record. It does not turn into a named secondary
+   school the family never chose. */
+export function genericSchoolName(tier, stage) {
+  const level = stage === 'primary' ? 'primary' : 'secondary';
+  if (tier === 'international') return `An international ${level} school`;
+  if (tier === 'private') return `A private ${level} school`;
+  return `The local ${level} school`;
+}
 function recordSchoolForStage(S, stage) {
   const sc = schoolForStage(S, stage);
   if (!sc) return null;
   const edu = S.education;
   edu.schoolId = sc.id;
-  edu.schoolName = sc.name;
+  edu.schoolName = edu.schoolNameGeneric ? genericSchoolName(sc.tier, stage) : sc.name;
   edu.schoolTier = sc.tier;
   ensureSchoolLanguage(S, sc);
   return sc;
@@ -233,7 +248,7 @@ export function tickEducationYearly(S) {
     const chosen = schools.find(s => s.id === edu.schoolId) || (edu.schoolId ? null : schoolForStage(S, 'primary'));
     if (chosen) {
       edu.schoolId = chosen.id;
-      edu.schoolName = chosen.name;
+      if (!edu.schoolNameGeneric) edu.schoolName = chosen.name;
       edu.schoolTier = chosen.tier;
     }
     if (chosen && chosen.tier === 'international' && !edu.languages.includes('English (Fluent)')) {
@@ -244,18 +259,38 @@ export function tickEducationYearly(S) {
     recordJournal(S, `Started primary school at ${edu.schoolName}.`, 'milestone');
   }
 
-  /* Age 12: Middle / Prep School, and the school on file moves with him. */
-  if (age === 12 && edu.stage === 'primary') {
+  /* A weak year can mean repeating it. Coasting with low marks holds the
+     stage for a year; the second time through, marks recover some ground.
+     Nobody repeats twice for the same stage. */
+  const repeatHold = (stage, bar) => {
+    if (edu.repeatedStage === stage) return false;
+    if (edu.studyEffort !== 'coasting' || edu.academicSkill >= bar) return false;
+    edu.repeatedStage = stage;
+    edu.repeatedYears = (edu.repeatedYears || 0) + 1;
+    edu.academicSkill = clamp(edu.academicSkill + 4, 25, 99);
+    recordJournal(S, `Your marks were too low to move up, so you repeat the year at ${edu.schoolName || 'school'}. It stings, and the work is easier the second time.`, 'education');
+    return true;
+  };
+  if (age >= 12 && edu.stage === 'primary' && !repeatHold('primary', 42)) {
     edu.stage = 'middle';
     recordSchoolForStage(S, 'middle');
   }
-
-  /* Age 15: Secondary / High School — Offer Study Effort & Private Tutoring (Dorous Khosousia) */
-  if (age === 15 && edu.stage === 'middle') {
+  if (age >= 15 && edu.stage === 'middle' && !repeatHold('middle', 46)) {
     edu.stage = 'high';
     recordSchoolForStage(S, 'high');
     queueScene(S, buildHighSchoolStrategyScene(S));
   }
+
+  /* A named high school recorded for a primary or middle pupil by an
+     older save (Bronx High School of Science at age ten) is replaced by
+     a school that fits, keeping tier and city, before fees or language
+     read it. A secondary/academy name can be an all-through school, so
+     only the high-school-only names are repaired here; the school list
+     locks every misfit row and the fee fallback never picks one. */
+  if (['primary', 'middle'].includes(edu.stage) && edu.schoolName
+      && /\bhigh school\b|lyc[e\u00e9]e|gymnasium/i.test(edu.schoolName)
+      && !/middle|preparatory|prep\b|primary|elementary/i.test(edu.schoolName))
+    recordSchoolForStage(S, edu.stage);
 
   /* v720 the attended school's own language sits on the record, whichever way he got there
      (chosen at five, changed at ten, or moved by a stage). */
@@ -272,12 +307,17 @@ export function tickEducationYearly(S) {
 
   /* Annual Academic Skill growth during K-12 */
   if (['primary', 'middle', 'high'].includes(edu.stage)) {
-    const schoolBoost = schoolYearlyBoost(S, getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId)); /* v2.47.2, the named school's own quality, not a flat tier number */
-    const effortBoost = edu.studyEffort === 'hard' ? 3.5 : edu.studyEffort === 'normal' ? 1.5 : -1.0;
-    const tutorBoost = edu.privateTutoring ? 2.2 : 0;
-    edu.academicSkill = clamp(edu.academicSkill + schoolBoost + effortBoost + tutorBoost + (S.player.vitals.smarts - 55) * 0.06, 25, 99);
+    const schoolBoost = schoolYearlyBoost(S, getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId));
+    const effortBoost = edu.studyEffort === 'hard' ? 2.2 : edu.studyEffort === 'normal' ? 0.8 : -1.6;
+    const tutorBoost = edu.privateTutoring ? 1.2 : 0;
+    /* Marks slow down near the top and can fall when coasting, so a state
+       school pupil who coasts and a tutored pupil who works hard do not
+       both sit at 99 by fourteen. Game design numbers. */
+    const rawGain = schoolBoost + effortBoost + tutorBoost + (S.player.vitals.smarts - 55) * 0.03;
+    const gain = rawGain > 0 ? rawGain * clamp((100 - edu.academicSkill) / 70, 0.2, 1) : rawGain;
+    edu.academicSkill = clamp(edu.academicSkill + gain, 20, 97);
     if (edu.studyEffort === 'hard') {
-      S.player.vitals.smarts = clamp(S.player.vitals.smarts + 2);
+      if (S.player.vitals.smarts < 85) S.player.vitals.smarts = clamp(S.player.vitals.smarts + 1);
       S.player.vitals.stress = clamp(S.player.vitals.stress + 4);
     }
   }
@@ -314,8 +354,9 @@ export function tickEducationYearly(S) {
       pp.issuedYear = issued;
       pp.expiresYear = issued + valid;
     }
-    const rawScore = edu.academicSkill * 0.68 + S.player.vitals.smarts * 0.26 + randInt(S, -4, 6);
-    const finalScore = clamp(Math.round(rawScore), 42, 99);
+    const rawScore = edu.academicSkill * 0.74 + S.player.vitals.smarts * 0.26 + (edu.studyEffort === 'hard' ? 3 : edu.studyEffort === 'coasting' ? -4 : 0) + (edu.privateTutoring ? 2 : 0) + randInt(S, -3, 5);
+    const finalScore = clamp(Math.round(rawScore), 30, 99);
+    edu.examFailed = finalScore < 45;
     edu.highSchoolScore = finalScore;
     edu.stage = 'graduated_high';
     /* The final review above was the last one this teacher signs; graduation
@@ -343,7 +384,9 @@ export function tickEducationYearly(S) {
 
     recordJournal(
       S,
-      `Results day: your admission score is ${finalScore}/100. University and career paths are now open.`,
+      edu.examFailed
+        ? `Results day: your admission score is ${finalScore}/100. Most university courses are shut to you at that score. Work, a trade, or studying and sitting again are the honest routes.`
+        : `Results day: your admission score is ${finalScore}/100. University and career paths are now open.`,
       'milestone'
     );
 
@@ -361,10 +404,21 @@ export function tickEducationYearly(S) {
 const CLINICAL_MAJOR_IDS = new Set(['medicine', 'dentistry', 'pharmacy', 'nursing', 'veterinary', 'physiotherapy']);
 
 export function uniSupportsMajor(uniName, majorId) {
-  // Clinical coverage is intentionally narrow until named course evidence is checked.
   if (CLINICAL_MAJOR_IDS.has(majorId)) {
     const n=String(uniName||'');
-    return (majorId==='medicine' && /^(Cairo University|UCL|NUS|Harvard)$/.test(n)) || (majorId==='dentistry' && n==='NUS');
+    /* Egypt: the public universities run the clinical faculties (medicine,
+       dentistry, pharmacy, nursing, veterinary, physiotherapy) — Cairo was
+       the only one listed, so a Thanaweya score that cleared Mansoura or
+       Alexandria medicine still had nowhere to go. Private clinical
+       faculties are the named ones that run them (MUST and 6 October:
+       medicine/dentistry/pharmacy; MSA: dentistry/pharmacy/physiotherapy;
+       MIU: pharmacy). AUC/GUC/BUE/AASTMT/Nile run no clinical faculty. */
+    if (/^(Cairo University|Alexandria University|Ain Shams University|Mansoura University|Tanta University|Zagazig University|Helwan University|Assiut University|Menoufia University)$/.test(n)) return true;
+    if (/Misr University for Science and Technology|6 October University/.test(n)) return ['medicine','dentistry','pharmacy','physiotherapy'].includes(majorId);
+    if (/Modern Sciences and Arts University/.test(n)) return ['dentistry','pharmacy','physiotherapy'].includes(majorId);
+    if (/Misr International University/.test(n)) return majorId==='pharmacy';
+    return (majorId==='medicine' && /^(UCL|NUS|Harvard)$/.test(n)) || (majorId==='dentistry' && n==='NUS')
+      || (/Karolinska/i.test(n));
   }
   const name=String(uniName||'');
   if (name==='Harvard') return ['engineering','cs','psychology','law'].includes(majorId);
@@ -393,7 +447,7 @@ function hash01(str) {
 
 /* The exam projection: what the player would score IF they sat the national
    secondary exam today. Same shape as the real exam formula at age 18
-   (academicSkill x 0.68 + smarts x 0.26), plus effort and tutoring — but no
+   (academicSkill x 0.74 + smarts x 0.26), plus effort and tutoring — but no
    exam-day luck, because this is a projection, not a result. Studying hard
    raises it, coasting lowers it. */
 export function examProjection(S) {
@@ -402,7 +456,7 @@ export function examProjection(S) {
   const smarts = S.player.vitals.smarts || 55;
   const effortAdj = edu.studyEffort === 'hard' ? 3 : edu.studyEffort === 'coasting' ? -4 : 0;
   const tutorAdj = edu.privateTutoring ? 2 : 0;
-  return clamp(Math.round(skill * 0.68 + smarts * 0.26 + effortAdj + tutorAdj), 42, 99);
+  return clamp(Math.round(skill * 0.74 + smarts * 0.26 + effortAdj + tutorAdj), 30, 99);
 }
 
 export function hasExamResult(S) {
@@ -452,11 +506,14 @@ export function tansikCutoffFor(countryId, uni, majorId, year) {
     }
   }
   let cutoff = base + delta + yearShift;
-  // Ownership does not imply easier admission. Keep selectivity separate.
+  /* Private admission is easier than the public tansik bar — the fees are
+     the barrier, not the score (modelled: 10 points under the public bar
+     in Egypt, 5 on the selectivity index elsewhere). */
+  if (uni.sector === 'private') cutoff -= countryId === 'egy' ? 10 : 5;
   if (countryId !== 'egy') {
     // A labelled game selectivity index, not a percentage from real admissions.
     const offsets={medicine:7,dentistry:6,pharmacy:4,engineering:3,architecture:2,cs:4,psychology:-1,business:0,law:2,media:-4,education:-5};
-    cutoff=(uni.cutoff ?? 70)+(offsets[majorId]??0)+yearShift+(hash01(`${uni.id}|${majorId}`)-.5)*2;
+    cutoff=(uni.cutoff ?? 70)+(offsets[majorId]??0)+yearShift+(hash01(`${uni.id}|${majorId}`)-.5)*2-(uni.sector==='private'?5:0);
   }
   cutoff = clamp(Math.round(cutoff * 10) / 10, 40, 99);
   return { cutoff, modelled: !(countryId === 'egy' && realBase) };
@@ -481,7 +538,7 @@ export function presentPostHighSchoolCrossroads(S) {
     const range=universityBudgetRange(S,uni,majors);
     const aff = universityAffordability(S, uni);
     return {
-      label: `${uni.name}, ${universitySectorLabel(uni)}${range.max > 0 ? ` · ${formatMoney(range.min, S.country)}${range.max!==range.min?` to ${formatMoney(range.max,S.country)}`:''}/yr budget` : ''} · ${majors.length} major${majors.length === 1 ? '' : 's'} open to you (score ${score}%) · ${aff.short}`,
+      label: `${uni.name}, ${universitySectorLabel(uni)}${range.max > 0 ? ` · about ${aboutMoney(range.min, S.country)}${range.max!==range.min?` to ${aboutMoney(range.max,S.country)}`:''} a year` : ''} · ${majors.length} major${majors.length === 1 ? '' : 's'} open to you (score ${score}%) · ${aff.short}`,
       available: st => eligibleMajorsFor(st, uni, score).length > 0,
       lockReason: `No majors meet your current admission score at ${uni.name}.`,
       effect: (st) => {
@@ -493,7 +550,7 @@ export function presentPostHighSchoolCrossroads(S) {
   if (studyAbroadOpen(S)) choices.push({ exit: true, label: 'Study abroad (admission, English and funding rules apply)', effect: st => presentAbroadDestinations(st) });
   choices.push({
     exit: true,
-    label: 'Skip university & enter the workers immediately (check the Education tab anytime)',
+    label: 'Skip university and start work now',
     effect: (st) => {
       st.education.stage = 'completed';
       st.money.parentalAllowanceActive = false;
@@ -520,7 +577,7 @@ export function presentUniversityMajorPicker(S, uni) {
   const aff = universityAffordability(S, uni);
 
   const choices = majors.map(m => ({
-    label: `${m.label} (${m.level}, ${m.years} yrs, ${formatMoney(annualUniversityBudget(S,uni,m.id),S.country)}/yr budget). Entry index ${tansikCutoffFor(S.country, uni, m.id, S.year).cutoff}/100 at ${uni.name}. Your score: ${score}%.`,
+    label: `${m.label} (${m.level}, ${m.years} years, about ${aboutMoney(annualUniversityBudget(S,uni,m.id),S.country)} a year). Entry index ${tansikCutoffFor(S.country, uni, m.id, S.year).cutoff}/100 at ${uni.name}. Your score: ${score}%.`,
     available: st => universityAffordability(st, uni,m.id).status !== 'cannot',
     lockReason: universityAffordability(S, uni, m.id).line + ' Options: a scholarship (Education tab), a cheaper university, or work first.',
     effect: (st) => {
@@ -675,7 +732,14 @@ export function schoolFeePayer(S, school) {
 function cheapestStateSchool(S) {
   const pool = (getSchoolsFor(S.country, S.year) || []).filter(sc => sc.tier === 'state');
   if (!pool.length) return null;
-  return pool.slice().sort((a, b) => schoolAnnualFee(S, a) - schoolAnnualFee(S, b))[0];
+  /* The fallback school must take pupils at this stage: the cheapest
+     state row in New York is a high school, and a seven-year-old whose
+     fees went unpaid was moved into it. */
+  const stage = S.education?.stage;
+  const fitting = ['primary', 'middle', 'high'].includes(stage)
+    ? pool.filter(sc => stageSchoolFits(sc.name, stage)) : pool;
+  return (fitting.length ? fitting : pool).slice()
+    .sort((a, b) => schoolAnnualFee(S, a) - schoolAnnualFee(S, b))[0];
 }
 
 /* The yearly charge, decided by the same helper the card reads. A fee neither pocket can pay moves
@@ -764,7 +828,7 @@ export function internshipLockReason(S, intn) {
   if (!edu.university) return 'Enrol at university first';
   if(intn.country!==S.country)return 'Available in '+getCountry(intn.country).name+' only';
   if((edu.internships||[]).some(x=>x.status==='active'))return 'Finish the active training job first';
-  const auth=canLegallyWorkInCurrentCountry(S);if(!auth.allowed)return 'Valid work authorization required';
+  const auth=canLegallyWorkInCurrentCountry(S);if(!auth.allowed)return 'You need permission to work here';
   if(auth.partTimeOnly&&careerHours(S)+20>20)return 'A student visa allows 20 hours of work a week, and your job already uses them.';
   if(careerHours(S)+20>70)return 'Training job20h plus existing employment exceeds70h model limit';
   if (intn.requiresMajor.length && !intn.requiresMajor.includes(edu.university.majorId)) {
@@ -933,6 +997,8 @@ export function chooseSchool(S, schoolId) {
   }
   const school = getSchoolsFor(S.country, S.year).find(x => x.id === schoolId);
   if (!school) return { ok: false, msg: 'That school is not in this country.' };
+  if (!stageSchoolFits(school.name, 'primary'))
+    return { ok: false, msg: `${school.name} is not a primary school. Pick one for a child starting school.` };
   edu.schoolId = school.id;
   edu.schoolName = school.name;
   edu.schoolTier = school.tier;
@@ -1178,6 +1244,7 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
 export function tickInternshipsMonthly(S){const edu=ensureEduExtras(S),now=S.year*12+S.month;for(const a of edu.internships){if(a.status!=='active'||a.lastMonth===now||now<=a.started)continue;const i=INTERNSHIPS.find(x=>x.id===a.id);a.lastMonth=now;if(!i)continue;if(S.country!==i.country){a.status='withdrawn';a.reason='Moved away from placement';continue;}const auth=canLegallyWorkInCurrentCountry(S);if(!auth.allowed||(auth.partTimeOnly&&careerHours(S)+20>20)||careerHours(S)+20>70){a.paused=true;continue;}a.paused=false;const pay=Math.round(convertCurrency(a.monthlyPay,a.payCountry,S.country,S.year));if(pay)walletMove(S,pay,i.label+' monthly worked pay','career');a.paidTotal+=a.monthlyPay;a.completedMonths++;S.player.vitals.stress=clamp(S.player.vitals.stress+2);if(a.completedMonths>=i.months){a.status='completed';edu.academicSkill=clamp((edu.academicSkill||55)+2);S.player.vitals.happiness=clamp(S.player.vitals.happiness+4);recordJournal(S,'Completed '+i.label+' after '+a.completedMonths+' worked months.','milestone');}}}
 export function tickUniversityAndConscriptionMonthly(S) {
   tickInternshipsMonthly(S);
+  tickMilitaryBoardMonthly(S);
   /* A student deferment lasts only while he is a student. Military and National Service Act 127/1980, art. 8: the
      postponement runs "until they obtain the qualification for which deferment was granted", and the age during the
      deferment may not pass 28. War Resisters' International's Egypt report (last revision 21 July 1998) puts the same
@@ -1303,11 +1370,28 @@ function applyConscriptionExemption(S, reason) {
   );
 }
 
+export function militaryTermMonths(S) {
+  const cObj = getCountry(S.homeCountry);
+  const grad = S.education.degrees.length > 0;
+  /* Era term (modelled): wartime Egypt kept men longer; the modern
+     graduate/non-graduate split is the country's own record. */
+  if (S.homeCountry === 'egy' && S.year < 1979) return grad ? 18 : 36;
+  return grad ? (cObj.conscription.gradMonths || 12) : (cObj.conscription.nonGradMonths || 24);
+}
+
 export function evaluateConscriptionCheck(S) {
   const mil = S.legal.military;
   if (!mil.applicable) return;
   if (mil.status === 'completed' || mil.status === 'exempt' || mil.status === 'active_duty') return;
+  if (S.player.age < 18) return;
   if (S.country !== S.homeCountry) return; // Abroad deferral until return
+  if (S.homeCountry === 'egy' && S.player.age >= 31) {
+    mil.status = 'exempt';
+    mil.exemptionReason = 'Past the age of liability (30)';
+    mil.travelPermitted = true;
+    recordJournal(S, 'You passed the age of military liability. The board closed your file with an exemption for age, and your travel papers are clear.', 'visa');
+    return;
+  }
 
   const cObj = getCountry(S.homeCountry);
   const exemption = conscriptionExemptionFor(S);
@@ -1322,7 +1406,7 @@ export function evaluateConscriptionCheck(S) {
 
   /* Drafted into active service! */
   const hasUniDegree = S.education.degrees.length > 0;
-  const durationMos = hasUniDegree ? (cObj.conscription.gradMonths || 12) : (cObj.conscription.nonGradMonths || 24);
+  const durationMos = militaryTermMonths(S);
 
   mil.status = 'active_duty';
   mil.monthsRemaining = durationMos;
@@ -1336,6 +1420,75 @@ export function evaluateConscriptionCheck(S) {
     `Inducted for ${durationMos} months of mandatory national military service (${hasUniDegree ? 'Graduate Reserve Cohort' : 'Standard Conscript Term'}). Overseas travel permits are paused until discharge.`,
     'visa'
   );
+}
+
+/* The mobilization board as a step the player takes, not a journal line
+   that happens to him. Egypt, male, 18 to 30, at home, not a deferred
+   student: report and the board decides (exemption on the record, the
+   surplus draw, or induction for the era term); put it off and travel
+   papers stay blocked until he reports, with the card back next year.
+   Other conscription countries keep their existing path. An old save
+   already past 30 is closed by the age rule, never drafted late. */
+export function militaryBoardDue(S) {
+  const mil = S.legal?.military;
+  return !!(mil?.applicable && S.homeCountry === 'egy' && S.country === 'egy'
+    && S.player.gender === 'm' && S.player.age >= 18 && S.player.age <= 30
+    && ['deferred_minor', 'liable'].includes(mil.status)
+    && !S.education.university);
+}
+export function buildMilitaryBoardScene(S) {
+  if (!militaryBoardDue(S)) return null;
+  const term = militaryTermMonths(S);
+  const grad = S.education.degrees.length > 0;
+  const parent = [S.relations.motherId, S.relations.fatherId].map(id => S.people[id]).find(x => x && x.alive);
+  return {
+    key: `military_board_${S.year}`,
+    baseId: 'military_board',
+    category: 'visa',
+    maxPerLife: 99,
+    recurring: true,
+    militaryBoardSnapshot: { year: S.year },
+    title: 'The mobilization board',
+    text: `Your name is on the conscription roll. In Egypt a man reports to the mobilization board, is examined, and is either exempted, deferred, or taken for service: ${term} months for a ${grad ? 'graduate' : 'non-graduate'} in ${S.year} (modelled). Until the board closes your file, travel papers and some jobs stay blocked.${parent ? ` ${parent.firstName} has been asking when you will go and finish it.` : ''}`,
+    choices: [
+      { label: 'Report to the board and be examined', effect: st => {
+          st.legal.military.boardAskedYear = st.year;
+          evaluateConscriptionCheck(st);
+          const mil = st.legal.military;
+          if (mil.status === 'active_duty') recordJournal(st, `The board examined you and took you. ${mil.monthsRemaining} months of service start now; your family saw you off.`, 'milestone');
+          else if (mil.status === 'exempt') recordJournal(st, 'The board examined you and closed your file. Your exemption certificate is on record.', 'milestone');
+        } },
+      { label: 'Ask for a student deferment', available: () => !!S.education.university, lockReason: () => 'A deferment needs a university place you are actually studying in.', effect: st => {
+          st.legal.military.status = 'deferred_student';
+          st.legal.military.boardAskedYear = st.year;
+          recordJournal(st, 'The board deferred your service while you are a student. It ends with your degree, or at 28.', 'visa');
+        } },
+      { label: 'Put it off another year', effect: st => {
+          st.legal.military.status = 'liable';
+          st.legal.military.travelPermitted = false;
+          st.legal.military.boardAskedYear = st.year;
+          st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
+          recordJournal(st, 'You did not report to the mobilization board. Your travel papers stay blocked until you do, and the roll keeps your name.', 'visa');
+        } }
+    ]
+  };
+}
+export function restoreMilitaryBoardScene(S, saved) {
+  return saved?.militaryBoardSnapshot ? buildMilitaryBoardScene(S) : null;
+}
+export function tickMilitaryBoardMonthly(S) {
+  const mil = S.legal?.military;
+  if (!mil?.applicable) return;
+  if (S.homeCountry === 'egy' && S.country === 'egy' && S.player.age >= 31
+      && ['deferred_minor', 'liable', 'deferred_student'].includes(mil.status)) {
+    evaluateConscriptionCheck(S);
+    return;
+  }
+  if (!militaryBoardDue(S)) return;
+  if (mil.boardAskedYear === S.year) return;
+  if (S.activeScene?.baseId === 'military_board' || (S.sceneQueue || []).some(x => x?.baseId === 'military_board')) return;
+  const scene = buildMilitaryBoardScene(S);
+  if (scene) queueScene(S, scene, true);
 }
 
 /* ============================================================================
@@ -1457,6 +1610,10 @@ export function getMergedCareerTracks(year = 2026, country = null) {
     const base0 = Math.max(36000, Number(lvls[0].baseSalaryEGP || 84000));
     const isDoctorOrDentist = ['medicine', 'dentistry'].includes(vt.requiresDegree);
     const rawPayMult = Number((base0 / 90000).toFixed(2));
+    /* Pay inversion root was access, not the pay level: senior-priced tech
+       posts were open to a no-degree applicant (SKILL_GATED_TRACKS below
+       now gates them by degree or code-track experience, and a pilot
+       licence gates First Officer). */
     const payMult = isDoctorOrDentist ? Math.max(1.22, rawPayMult) : clamp(rawPayMult, 0.78, vt.id === 'aviation' ? 2.25 : 4.1);
     map[vt.id] = {
       id: vt.id,
@@ -1815,7 +1972,7 @@ export function employerCandidates(country,year,trackId,industry){
  const neutral=ERA_NEUTRAL_EMPLOYER[trackId]||ERA_NEUTRAL_EMPLOYER[sector]; /* era-c1 0033: the track reads first. 'trades' is a track id and never a sector (JOB_EMPLOYER_SECTORS sends it to 'retail'), so its entry was dead and a 1940-1960 uae plumber read "Regional Retail Chain". */
  if(!names.length&&names0pre&&neutral)names=[neutral]; /* v416 DESIGN CALL: when every named firm for a track is too young for the year, offer one plain generic local employer instead of dropping the whole track (a generic label invents no real firm). BPO/call-centre sectors get none: they genuinely did not exist then. */
  names=[...new Set(names.map(n=>employerDisplayName(n,year)))]; /* v416: Meta reads Facebook (Meta) before 2021; era-c1 0019: two spellings of one bank collapse to one name, so a bank is listed once */
- if(['engineering','civil_eng','urban_masterplan','real_estate_dev'].includes(trackId))names=names.filter(n=>/construction|bechtel|contract|hassan|orascom|r[oö]nesans|en.?ka|roshn|vinci|bouygues|skanska|aec|arup|tata projects|larsen|obayashi|shimizu|taisei|hyundai.*construct|samsung.*c.?t/i.test(n));
+ if(['civil_eng','urban_masterplan','real_estate_dev'].includes(trackId)) /* general engineering keeps its industrial employers (Siemens, Bosch); only the building tracks are construction-only */names=names.filter(n=>/construction|bechtel|contract|hassan|orascom|r[oö]nesans|en.?ka|roshn|vinci|bouygues|skanska|aec|arup|tata projects|larsen|obayashi|shimizu|taisei|hyundai.*construct|samsung.*c.?t/i.test(n));
  if(trackId==='prosecutor')names=names.filter(n=>/prosecut|justice|attorney|court/i.test(n));
  names=names.filter(n=>employerCanHold(n,trackId));
  if(trackId==='islamic_finance')names=names.filter(n=>islamicBankingEntry(n).from<=year); /* era-c1: the Islamic operation must exist in the year (estimates are labelled in islamicBankingBasis.js) */
@@ -1852,8 +2009,21 @@ export function getRequiredForeignBoardForJob(S, trackId, reqDegrees = []) {
      accepts engineering is not blocked by an engineer licence. */
   const REGULATED = ['medicine', 'dentistry', 'pharmacy', 'nursing', 'veterinary', 'physiotherapy', 'law'];
   const degree = reqDegrees.length === 1 && REGULATED.includes(reqDegrees[0]) ? reqDegrees[0] : null;
+  /* A flying post needs this country's commercial pilot licence, degree or
+     no degree: First Officer was open to anyone with no licence at all.
+     Grandfather: a pilot already in the job keeps it (old save). */
+  if ((trackId === 'aviation' || trackId === 'aviation_pilot')
+      && !(S.career?.employed && S.career?.job?.track === trackId)) {
+    const lic = licenceById(`lic_pilot_${S.country}`);
+    if (lic && !licenceCountsHere(S, lic)) return missing(lic);
+  }
+  /* Licence-country enforcement: regulated work needs the licence of the
+     country of practice, home-trained included — a degree alone is not a
+     licence, and a licence from another country does not count here.
+     Grandfather: someone already in that job on an old save keeps it;
+     the gate bites on a new application. */
   if (degree && (S.education.degrees || []).includes(degree)
-      && degreeCountryFor(S, degree) !== S.country) {
+      && !(S.career?.employed && S.career?.job?.track === trackId)) {
     if (!(degree === 'medicine' && S.country === 'uae' && uaeTier1Exempt(S))) {
       const lic = practiceLicenceFor(S.country, degree);
       if (lic && !licenceCountsHere(S, lic)) return missing(lic);
@@ -1952,12 +2122,23 @@ export function listAvailableJobs(S) {
      Engineer and Junior Developer, both IBM Egypt), only the core row is listed. Two firms hiring for the same trade stay two
      listings, and the player's own track is always listed, so nobody loses the market for the career they are already on. */
   const employerOf = new Map(jobs.map(j => [j.track, j.employer]));
-  return jobs.filter(j => {
+  const listed = jobs.filter(j => {
     const core = MARKET_ALIAS[j.track];
     /* one trade entered twice (Pilot / Aviation and Commercial Airline Pilot): the twin is hidden whoever the employer is. Other twins (tech and software) differ in pay, so they still need the same employer. */
     if (!core || (sameFirmKey(employerOf.get(core)) !== sameFirmKey(j.employer) && !(j.track === 'aviation_pilot' && employerOf.has(core)))) return true;
     return (S.career?.trackExperience?.[j.track] || 0) > 0;
   });
+  /* The board leads with the work your degree opens: a post that needs
+     the one degree you hold first, then a post that accepts it, then
+     open-entry work, then work you cannot do yet. Pay orders each group.
+     Before this the list was identical with and without a degree. */
+  for (const j of listed) j.degreeFit = recruitFit(S, j);
+  return listed.sort((a, b) =>
+    (b.degreeFit - a.degreeFit)
+    || ((b.qualifiedByDegree ? 1 : 0) - (a.qualifiedByDegree ? 1 : 0))
+    || ((a.missingBoard ? 1 : 0) - (b.missingBoard ? 1 : 0))
+    || (b.monthlyGross - a.monthlyGross)
+    || String(a.title).localeCompare(String(b.title)));
 }
 
 export function canLegallyWorkInCurrentCountry(S) {
@@ -1968,7 +2149,7 @@ export function canLegallyWorkInCurrentCountry(S) {
   if (res === 'student_visa') {
     return { allowed: true, partTimeOnly: true };
   }
-  return { allowed: false, reason: 'No valid work authorization in this country (undocumented / expired status).' };
+  return { allowed: false, reason: 'No permission to work in this country (no papers, or they have run out).' };
 }
 
 /* ============================================================================
@@ -2373,6 +2554,36 @@ function offerGross(S, jobOffer, workAuth) {
    path; extra.exactGross hires at the exact offered gross, so the offer
    letter and the pay match. */
 export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
+  /* Gulf sponsor transfer: the permit names a sponsor. Taking a job with a
+     different employer needs the old sponsor's no-objection (NOC) first,
+     unless the contract year is served or the sponsor is a paper ("ghost")
+     sponsor. A refusal keeps the old job and the old sponsor; a granted
+     transfer writes the new employer onto the permit, so the sponsor on
+     the record is always the employer who pays the wage. */
+  const res0 = S.legal?.residency;
+  if (res0?.kind === 'gulf_iqama' && res0.sponsorName && jobOffer.employer !== res0.sponsorName && !S.legal.citizenships.includes(S.country)) {
+    const arch = GULF_SPONSOR_ARCHETYPES[res0.sponsorArchetype];
+    const servedYear = (S.career.job?.monthsInRole || 0) >= 12 || !S.career.job;
+    const freeToMove = servedYear || ['ghost', 'multinational', 'generous', 'family_sponsor'].includes(res0.sponsorArchetype);
+    if (!freeToMove && arch && !chance(S, arch.grantsTransferNocChance)) {
+      recordJournal(S, `${res0.sponsorName} refused the no-objection letter for a transfer to ${jobOffer.employer}. Your permit still names ${res0.sponsorName}, so the move cannot go ahead yet.`, 'visa');
+      return { ok: false, msg: `${res0.sponsorName} refused the transfer letter. Your sponsor is still ${res0.sponsorName}.` };
+    }
+    const oldSponsor = res0.sponsorName;
+    transitionResidency(S, 'gulf_iqama', { permitName: res0.permitName, sponsorName: jobOffer.employer, sponsorArchetype: 'fair', expiresYear: S.year + 2, expiresMonth: S.month, familySponsored: res0.familySponsored, force: true });
+    if (S.legal.ghostSponsor) S.legal.ghostSponsor = null;
+    recordJournal(S, `Sponsor transfer approved: your permit moved from ${oldSponsor} to ${jobOffer.employer}. ${jobOffer.employer} is now the sponsor who pays your wage.`, 'visa');
+  }
+  /* Phase A: a work-visa sponsor follows the job too. The permit kept
+     naming the old employer after a job change outside the Gulf. */
+  if (res0?.kind === 'work_visa' && res0.sponsorName && jobOffer.employer !== res0.sponsorName
+      && !S.legal.citizenships.includes(S.country)) {
+    const oldSponsor = res0.sponsorName;
+    transitionResidency(S, 'work_visa', { permitName: res0.permitName, sponsorName: jobOffer.employer,
+      sponsorArchetype: res0.sponsorArchetype, expiresYear: res0.expiresYear, expiresMonth: res0.expiresMonth,
+      familySponsored: res0.familySponsored, force: true });
+    recordJournal(S, `Your work permit sponsor moved from ${oldSponsor} to ${jobOffer.employer}, the employer who now pays your wage.`, 'visa');
+  }
   /* Never taken below the legal minimum (jobLegalFloorGross, the same rule the monthly tick repairs to). exactGross is the unfloored door
      (headhunter offers), so it is floored here. */
   const rawGross = extra.exactGross != null ? Math.round(extra.exactGross) : offerGross(S, jobOffer, workAuth);
@@ -2579,7 +2790,16 @@ export function buildJobInterviewScene(S, jobOffer) {
    words. The listing, the "Qualified Only" filter and the Apply button all
    read this — one eligibility rule, not three. */
 const SKILL_GATED_TRACKS = {
-  web_development: { label: 'Can write code', need: 'markup and scripting', degrees: ['cs', 'engineering'], viaTracks: ['software', 'tech', 'qa_engineering', 'legacy_pc_support', 'legacy_mainframe', 'analytics'] }
+  web_development: { label: 'Can write code', need: 'markup and scripting', degrees: ['cs', 'engineering'], viaTracks: ['software', 'tech', 'qa_engineering', 'legacy_pc_support', 'legacy_mainframe', 'analytics'] },
+  /* Phase B pay inversion: senior-priced tech posts (AI automation, mobile,
+     cloud, security, data) were open-entry, so a no-degree applicant
+     outpaid degree entry several times over. They now need the degree or
+     time on a track that writes code — earned, never closed for good. */
+  ai_automation: { label: 'Can build software', need: 'programming and data work', degrees: ['cs', 'engineering'], viaTracks: ['software', 'tech', 'data_science', 'ai_ml', 'analytics', 'data_analyst'] },
+  mobile_app_development: { label: 'Can write code', need: 'programming', degrees: ['cs', 'engineering'], viaTracks: ['software', 'tech', 'web_development', 'qa_engineering'] },
+  cloud_devops_engineer: { label: 'Can run systems', need: 'systems and scripting', degrees: ['cs', 'engineering'], viaTracks: ['software', 'tech', 'legacy_pc_support', 'cybersecurity'] },
+  cybersecurity_analyst: { label: 'Can secure systems', need: 'networks and security', degrees: ['cs', 'engineering'], viaTracks: ['software', 'tech', 'cybersecurity', 'legacy_pc_support'] },
+  data_analyst: { label: 'Can work with data', need: 'statistics and spreadsheets/SQL', degrees: ['cs', 'engineering', 'business'], viaTracks: ['analytics', 'data_science', 'accounting', 'finance'] }
 };
 export function describeJobRequirements(S, job) {
   const rows = [];
@@ -2590,7 +2810,7 @@ export function describeJobRequirements(S, job) {
       label: `Degree in ${degreeList(job.reqDegrees)}`,
       met: !!held,
       reason: held
-        ? `You hold ${held.toUpperCase()}`
+        ? `Your ${degreeLabel(held)} degree covers this`
         : `Needs ${degreeList(job.reqDegrees)}, you hold ${degrees.length ? degreeList(degrees, ', ') : 'no degree yet'}`
     });
     /* A board is only meaningful once the degree is held (same rule the
@@ -2605,6 +2825,9 @@ export function describeJobRequirements(S, job) {
     }
   } else {
     rows.push({ label: 'Degree', met: true, reason: 'No degree needed for this job' });
+    const missingBoard = getRequiredForeignBoardForJob(S, job.track, job.reqDegrees || []);
+    if (missingBoard) rows.push({ label: 'Licence / board', met: false,
+      reason: `Needs ${missingBoard.label}${missingBoard.reason ? '. ' + missingBoard.reason : ''}` });
   }
   /* era-c1: a job that needs a skill asks for it. Webmaster at a web design studio was open to a business graduate who had never
      written a line of markup. The skill is shown as a row like the degree: met by a computing degree, or by time on a track that
@@ -2897,9 +3120,9 @@ export function presentGraduateOrJobSearchOffers(S, customTitle = null, snapshot
   if (altOffer && altOffer.id !== topOffer.id) choices.push(makeChoice(altOffer, true));
 
   choices.push({
-    label: 'Hold out and browse other tracks, visas, or enterprises manually',
+    label: 'Say no and look for work yourself',
     effect: (st) => {
-      recordJournalCapped(st, 'turned_down_recruiters', [`Turned down initial recruitment offers to chart your own career move.`, `You said no to the first recruiters and kept your own plan.`, `Recruiters called and you turned them away to move on your own terms.`], 'career', 3);
+      recordJournalCapped(st, 'turned_down_recruiters', [`Turned down the first job offers and kept looking on your own.`, `You said no to the first recruiters and kept your own plan.`, `Recruiters called and you turned them away to move on your own terms.`], 'career', 3);
     }
   });
 
@@ -2985,7 +3208,7 @@ export function tickCareerMonthly(S) {
   job.standardWeek = stdWeek;
 
   if (job.workMode === 'overtime') {
-    job.performance = clamp(job.performance + 1.5, 0, 100);
+    job.performance = clamp(job.performance + 1.5 * clamp((100 - job.performance) / 40, 0.15, 1), 0, 97);
     S.player.vitals.stress = clamp(S.player.vitals.stress + 3);
     job.performanceParts.quality = clamp(job.performanceParts.quality + 1.5, 0, 100);
     job.performanceParts.attendance = clamp(job.performanceParts.attendance + 0.5, 0, 100);
@@ -2996,8 +3219,10 @@ export function tickCareerMonthly(S) {
     job.performanceParts.quality = clamp(job.performanceParts.quality - 1.2, 0, 100);
     job.performanceParts.managerView = clamp(job.performanceParts.managerView - 0.5, 0, 100);
   } else {
-    job.performance = clamp(job.performance + 0.4, 0, 100);
-    job.performanceParts.quality = clamp(job.performanceParts.quality + 0.4, 0, 100);
+    /* Normal months drift toward a solid rating, not up forever. */
+    const drift = (70 - job.performance) * 0.02;
+    job.performance = clamp(job.performance + drift, 0, 97);
+    job.performanceParts.quality = clamp(job.performanceParts.quality + drift, 0, 100);
   }
 
   /* v3.1 (GAME DESIGN numbers, not medical findings): health feeds back
@@ -3149,11 +3374,11 @@ export function tickCareerMonthly(S) {
         /* The count sits in the first sentence, so a fourth blocked year is not
            read as the first one all over again. */
         const runBit = S.career.rivalNoteRun > 1 ? `, the ${S.career.rivalNoteRun}${S.career.rivalNoteRun === 2 ? 'nd' : S.career.rivalNoteRun === 3 ? 'rd' : 'th'} year running` : '';
-        recordJournal(
-          S,
+        recordJournalCapped(S, 'rival_promotion', [
           `The ${nextRung.title} promotion went to ${rivalPerson ? rivalPerson.firstName : 'your rival'} this year${runBit}. Their performance is higher than yours. Outperform them and the next seat is yours.`,
-          'career'
-        ); }
+          `${rivalPerson ? rivalPerson.firstName : 'Your rival'} got the ${nextRung.title} seat again${runBit}. Your rating has to beat theirs.`,
+          `No ${nextRung.title} promotion this year${runBit}: ${rivalPerson ? rivalPerson.firstName : 'your rival'} rated higher.`
+        ], 'career', 3); }
       }
     }
 
@@ -3213,6 +3438,19 @@ export function requestRaiseOrPromotion(S) {
   }
 }
 
+/* Wages a sponsor paid late are owed money. When the job ends, the final
+   settlement pays them; they never quietly disappear with the job. */
+export function settleWageArrears(S, how = 'final settlement') {
+  const arrears = S.career?.wageArrears;
+  if (!arrears || !(arrears.amount > 0)) return 0;
+  const amount = Math.round(arrears.amount);
+  const employer = arrears.employer || 'your employer';
+  walletMove(S, amount, `Back-pay owed by ${employer}, paid in the ${how}`, 'money');
+  recordJournal(S, `${employer} paid ${formatMoney(amount, S.country)} of owed wages in the ${how}.`, 'money');
+  S.career.wageArrears = { amount: 0, months: 0, employer, country: S.country };
+  return amount;
+}
+
 export function resignCurrentJob(S) {
   if (!S.career.employed || !S.career.job) return { ok: false, msg: 'No active job.' };
   const oldEmp = S.career.job.employer;
@@ -3228,11 +3466,12 @@ export function resignCurrentJob(S) {
       if(loss)loss.evidence={kind:'modeled end-service statement',jobId:S.career.job.id,monthsInRole:S.career.job.monthsInRole,monthlyGross:S.career.job.monthlyGross,model:eos.model};
       gratuityNote = ` Kept back ${formatMoney(rawGratuity,S.country)} under the accrual rule. Dispute recorded under Lifestyle > Courts; no employer assets are identified, so paid review cannot recover cash yet.`;
     } else {
-      walletMove(S, rawGratuity, `End-of-Service End-of-service money (${yrsServed} yrs at ${oldEmp})`, 'money');
+      walletMove(S, rawGratuity, `End-of-service money (${yrsServed} years at ${oldEmp})`, 'money');
       gratuityNote = ` Collected ${formatMoney(rawGratuity, S.country)} under the end-of-service rule.`;
     }
   }
 
+  settleWageArrears(S);
   recordJobEnd(S, 'resigned');
   S.career.employed = false;
   S.career.job = null;
@@ -3321,9 +3560,10 @@ export function buildHealthcareGraduateScene(S,q){
  const register=st=>{
    if(!syndicate)return;
    st.syndicate={registered:true,name:syndicate.name,joinedYear:st.year};
-   if(q.majorId==='medicine'&&!st.credentials.licenses.includes('lic_egy_syndicate_med')){
-     st.credentials.licenses.push('lic_egy_syndicate_med');
-     recordLicenceEarned(st,licenceById('lic_egy_syndicate_med'));
+   const lic=practiceLicenceFor('egy',q.majorId);
+   if(lic&&!st.credentials.licenses.includes(lic.id)){
+     st.credentials.licenses.push(lic.id);
+     recordLicenceEarned(st,lic);
    }
  };
  const scene={

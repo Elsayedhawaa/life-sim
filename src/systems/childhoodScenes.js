@@ -21,7 +21,7 @@
    ========================================================================== */
 import { totalMonthlyIncomeLocal } from './personIncome.js';
 import { getSchoolsFor } from '../data/institutions.js';
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, aboutMoney } from '../data/countries.js';
 import { recordJournal, queueScene, ensureExtendedState } from '../core/schema.js';
 import { clamp } from '../core/rng.js';
 import { schoolAnnualFee, familyCanAffordSchool, schoolSystemFor, ensureEduExtras } from './careerEducationEngine.js';
@@ -76,7 +76,8 @@ function schoolOptions(S) {
      take more than a quarter of what the two parents earn in a year. (Game balance, not a statistic.) */
   const income = educationFamilyPayers(S).reduce((n, p) => n + totalMonthlyIncomeLocal(p) * 12, 0);
   /* The data holds secondary schools under names that would be odd for a five year old; use them only when nothing else is left. */
-  const primaryish = pool.filter(s => !/secondary/i.test(String(s.name)));
+  const primaryish = pool.filter(s => { const n = String(s.name);
+    return /primary|elementary/i.test(n) || !/secondary|high|preparatory|prep\b|institute|college|academy|lyc[e\u00e9]e|gymnasium|universit/i.test(n); });
   const names = primaryish.filter(s => s.tier === 'state').length ? primaryish : pool;
   const rows = names.map(s => {
     const fee = schoolAnnualFee(S, s);
@@ -123,7 +124,7 @@ function displayNameFor(S, school) {
 
 function schoolLine(S, r) {
   const n = r.name || r.s.name;
-  const fee = r.fee > 0 ? `${formatMoney(r.fee, S.country)} a year` : 'No fees';
+  const fee = r.fee > 0 ? `about ${aboutMoney(r.fee, S.country)} a year` : 'No fees';
   if (/azhar/i.test(n)) return `${n}. ${fee}. The religious lessons run beside the ordinary ones, and the day starts early.`;
   if (/experimental language/i.test(n)) return `${n}. ${fee}. A state school with English from the first year, and the places go quickly.`;
   if (/government primary/i.test(n)) return `${n}. ${fee}, big classes, and half of your street goes there.`;
@@ -160,7 +161,8 @@ export function buildFirstSchoolScene(S) {
       effect: st => {
         const edu = ensureEduExtras(st);
         edu.schoolId = r.s.id;
-        edu.schoolName = r.s.name;
+        edu.schoolName = r.name || r.s.name;
+        edu.schoolNameGeneric = (r.name || r.s.name) !== r.s.name;
         edu.schoolTier = r.s.tier;
         edu.firstSchoolChosen = true;
         const m = caregiverOf(st).name;
@@ -230,9 +232,93 @@ function buildGameShopScene(S) {
   };
 }
 
+
+/* ---- ages 1, 2 and 4, every country ------------------------------------
+   Before this, 0-5 held only an Egyptian nursery card at 3 and school
+   at 5: four silent years at the start of every life. These read the
+   record (who is raising you, siblings, era) and move small stats. */
+
+function buildFirstStepsScene(S) {
+  const caregiver = caregiverOf(S);
+  const sib = (S.relations?.siblingIds || []).map(id => S.people?.[id]).find(x => x && x.alive !== false);
+  return {
+    key: 'childhood_first_steps',
+    category: 'life',
+    title: 'First steps',
+    speakerId: caregiver.person ? caregiver.person.id : undefined,
+    text: `You are one, and the room has become a country to cross. ${caregiver.name === 'the family' ? 'The family' : caregiver.name} holds out both hands from the other side of the rug${sib ? `, and ${sib.firstName} is already showing you how it is done` : ''}.`,
+    choices: [
+      { label: 'Straight across, arms out, no stopping.', effect: st => { bumpSkill(st, 'fitness', 3); bumpVital(st, 'happiness', 3); recordJournal(st, 'You walked across the room on your own and fell into waiting arms, laughing.', 'life'); } },
+      { label: 'Along the furniture, hand over hand, careful.', effect: st => { bumpVital(st, 'smarts', 2); bumpSkill(st, 'fitness', 1); recordJournal(st, 'You cruised the furniture for weeks before you trusted the open floor. Then one day you just let go.', 'life'); } },
+      { label: 'Crawl. Faster, and you know it.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'creativity', 2); recordJournal(st, 'You crawled everywhere at speed and saw no reason to change. Walking came when it suited you.', 'life'); } }
+    ]
+  };
+}
+
+function buildFirstWordsScene(S) {
+  const caregiver = caregiverOf(S);
+  const egy = S.country === 'egy';
+  return {
+    key: 'childhood_first_words',
+    category: 'life',
+    title: 'Words, and other children',
+    speakerId: caregiver.person ? caregiver.person.id : undefined,
+    text: egy
+      ? `You are two, and words are arriving faster than anyone can write them down. The neighbours' children play in the stairwell and the street below, and ${caregiver.name === 'the family' ? 'the family' : caregiver.name} is deciding how much of that world is yours yet.`
+      : `You are two, and words are arriving faster than anyone can write them down. There are other children nearby, and ${caregiver.name === 'the family' ? 'the family' : caregiver.name} is deciding how much of that world is yours yet.`,
+    choices: [
+      { label: 'Out with the other children every day.', effect: st => { bumpSkill(st, 'charisma', 3); bumpVital(st, 'happiness', 3); recordJournal(st, 'You learned the names of every child nearby before you learned to say them properly.', 'life'); } },
+      { label: 'Mostly at home, talked to all day.', effect: st => { bumpVital(st, 'smarts', 3); bumpVital(st, 'happiness', 1); recordJournal(st, 'You were talked to like a small adult, and your sentences came early and whole.', 'life'); } },
+      { label: 'A bit of both, as the week allows.', effect: st => { bumpSkill(st, 'charisma', 2); bumpVital(st, 'smarts', 2); recordJournal(st, 'Some days were other children, some days were home. You were easy in both.', 'life'); } }
+    ]
+  };
+}
+
+function buildAgeFourScene(S) {
+  const caregiver = caregiverOf(S);
+  const egy = S.country === 'egy';
+  return {
+    key: 'childhood_age_four',
+    category: 'life',
+    title: egy ? 'Four, and nearly school' : 'Four, and nearly school',
+    speakerId: caregiver.person ? caregiver.person.id : undefined,
+    text: egy
+      ? `You are four. School is next year and the family talks about it the way they talk about weather coming. For now there is the street, the cousins, and being sent on small errands you are very proud of.`
+      : `You are four. School is next year and the family talks about it the way they talk about weather coming. For now there are small errands you are very proud of, and being trusted further from the door than last year.`,
+    choices: [
+      { label: 'Errands and the street. Trusted, and knows it.', effect: st => { bumpSkill(st, 'charisma', 2); bumpSkill(st, 'fitness', 2); bumpVital(st, 'happiness', 3); recordJournal(st, 'You were sent on errands and came back with the right change. The shopkeepers knew your name.', 'life'); } },
+      { label: 'Letters and numbers at the kitchen table.', effect: st => { bumpVital(st, 'smarts', 4); bumpVital(st, 'stress', 1); recordJournal(st, 'By the time school started you could already read a little, and it showed.', 'life'); } },
+      { label: 'Mostly play. School will come soon enough.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'creativity', 2); recordJournal(st, 'Your last year before school was mostly play, and you remember it that way still.', 'life'); } }
+    ]
+  };
+}
+
+function buildNurserySceneGeneral(S) {
+  const caregiver = caregiverOf(S);
+  const mj = caregiver.person?.career;
+  const working = !!(mj && mj.title && !/homemaker|housewife/i.test(mj.title));
+  return {
+    key: 'childhood_nursery',
+    category: 'life',
+    title: 'Nursery, or home?',
+    speakerId: caregiver.person ? caregiver.person.id : undefined,
+    text: working
+      ? `Somebody has to have you now that ${caregiver.name} is back at work. There is a nursery nearby with a yard and other children, and there is family who would take you gladly.`
+      : `You could stay at home with ${caregiver.name}, but children your age nearby have started at nursery, and the family says you will be spoiled if you stay home all day.`,
+    choices: [
+      { label: 'The nursery. A yard, songs, and children your own age.', effect: st => { bumpSkill(st, 'charisma', 3); bumpVital(st, 'smarts', 2); recordJournal(st, 'You started at nursery. The first week you cried at the gate, and by the second you did not want to leave.', 'life'); } },
+      { label: 'Family care. Their cooking, their stories, their rules.', effect: st => { bumpVital(st, 'happiness', 4); bumpVital(st, 'health', 1); recordJournal(st, 'You spent your days with family. They taught you the names of everyone and fed you twice as much as you needed.', 'life'); } },
+      { label: 'Stay at home with the family.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'creativity', 2); recordJournal(st, 'You stayed at home and played among the furniture, and made up your own games.', 'life'); } }
+    ]
+  };
+}
+
 const SCENE_BUILDERS = {
   first_school_choice: buildFirstSchoolScene,
-  childhood_nursery: buildNurseryScene,
+  childhood_first_steps: buildFirstStepsScene,
+  childhood_first_words: buildFirstWordsScene,
+  childhood_age_four: buildAgeFourScene,
+  childhood_nursery: (S) => S.country === 'egy' ? buildNurseryScene(S) : buildNurserySceneGeneral(S),
   childhood_summer: buildSummerScene,
   childhood_game_shop: buildGameShopScene
 };
@@ -258,7 +344,10 @@ export function queueChildhoodDecisions(S) {
       if (i > 0) S.sceneQueue.unshift(S.sceneQueue.splice(i, 1)[0]);
     }
   };
-  if (egy && age === 3) ask('childhood_nursery');
+  if (age === 1) ask('childhood_first_steps');
+  if (age === 2) ask('childhood_first_words');
+  if (age === 3) ask('childhood_nursery');
+  if (age === 4) ask('childhood_age_four');
   if (age === 5 && edu.stage === 'infancy' && !edu.firstSchoolChosen) ask('first_school_choice');
   if (egy && age === 8) ask('childhood_summer');
   if (egy && age === 9 && S.year >= 1992 && S.year <= 2012) ask('childhood_game_shop');

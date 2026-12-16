@@ -16,6 +16,19 @@ const annualUsd={egy:7000,sau:12000,uae:22000,gbr:32000,usa:42000,deu:6000,can:2
 const livingUsd={egy:5000,sau:9000,uae:15000,gbr:17000,usa:19000,deu:13000,can:16000,aus:18000,nld:15000,fra:13000,jpn:12000,ita:11000,sgp:18000,bra:7000,ind:5000,che:24000,swe:14000,tur:7000};
 export function abroadUniversities(S,dest){return getUniversitiesFor(dest,S.year);}
 export function abroadLanguageReady(S){return ['gbr','usa','can','aus'].includes(S.homeCountry)||hasCurrentLanguage(S,/English.*(Fluent|IELTS|TOEFL|C1|C2|B2|advanced)/i);}
+/* City truth: Ruhr University Bochum is in Bochum, not Berlin. The city
+   comes from the university's own name/record, never the capital. */
+export function universityCity(uni){
+ if(!uni)return null;
+ if(uni.city)return uni.city;
+ const n=String(uni.name||'');
+ const known=[[/Ruhr University Bochum/,'Bochum'],[/TU Munich|Technical University of Munich|LMU Munich/,'Munich'],[/Heidelberg University/,'Heidelberg'],[/UCL|King's College London|Imperial|LSE|London School/,'London'],[/ETH Zurich|University of Zurich/,'Zurich'],[/NUS|National University of Singapore|Singapore Management|SMU/,'Singapore'],[/American University in Cairo|German University in Cairo|British University in Egypt|Misr International|Modern Sciences|Misr University|6 October|Arab Academy|Nile University/,'Cairo'],[/Harvard|MIT/,'Cambridge'],[/Oxford/,'Oxford'],[/Cambridge/,'Cambridge']];
+ for(const [re,c] of known)if(re.test(n))return c;
+ const of=n.match(/University of ([A-Z][A-Za-zÀ-ÿ' -]+)$/);if(of)return of[1].trim();
+ const pre=n.match(/^([A-Z][A-Za-zÀ-ÿ' -]+?) University$/);if(pre&&!/^(The|American|German|British|Misr|Modern|Arab|Nile|Ruhr|Heidelberg)/.test(pre[1]))return pre[1].trim();
+ if(/Heidelberg/.test(n))return 'Heidelberg';
+ return null;
+}
 export function studyAwardKey(S,dest,level){return `${S.year}:${dest}:${level}`;}
 export function studyAbroadQuote(S,dest,opts={}){
  const level=opts.level||'bachelor',majorId=opts.majorId||'cs',funding=opts.funding||'self';
@@ -39,11 +52,13 @@ export function studyAbroadQuote(S,dest,opts={}){
  else if(S.legal?.travelBanInCountry===S.country)reason=`Court debt travel ban in ${countryNameInSentence(S.country)} blocks airport departure until late payments are cleared.`;
  else if(level!=='bachelor'&&!S.education.degrees.length)reason="Complete a bachelor's degree first.";
  else if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))reason="Complete a master's degree before PhD study.";
- else if(level!=='bachelor'&&S.postgrad?.completed?.some(p=>p.tier===(level==='phd'?'fellowship_phd':'masters_mba')))reason='You already hold this after your first degree qualification.';
- else if(level==='bachelor'&&S.education.degrees.includes(majorId))reason='You already hold this first-degree qualification.';
- else if(!abroadLanguageReady(S))reason='These routes use English. Obtain a recorded English certificate or fluent English first.';
- else if(level==='bachelor'&&(S.education.highSchoolScore??0)<tansikCutoffFor(dest,uni,majorId,S.year).cutoff)reason='Your secondary score is below this admission index.';
- const years=level==='bachelor'?(degreeProgramFor(dest,majorId,uni,S.year)?.years||3):level==='masters'?2:3;
+ else if(level!=='bachelor'&&S.postgrad?.completed?.some(p=>p.tier===(level==='phd'?'fellowship_phd':'masters_mba')))reason='You already have this qualification.';
+ else if(level==='bachelor'&&S.education.degrees.includes(majorId))reason='You already have a first degree in this subject.';
+ else if(!abroadLanguageReady(S))reason='These courses are taught in English. You need an English certificate on your record, or fluent English, first.';
+ else if(level==='bachelor'&&(S.education.highSchoolScore??0)<tansikCutoffFor(dest,uni,majorId,S.year).cutoff)reason='Your secondary score is below what this course asks for.';
+ const MASTERS_YEARS={gbr:1,nld:1,sgp:1,uae:1}; /* modelled durations: UK taught master's is 12 months, not 24 */
+ const years=level==='bachelor'?(degreeProgramFor(dest,majorId,uni,S.year)?.years||3):level==='masters'?(MASTERS_YEARS[dest]||2):3;
+ const city=universityCity(uni);
  const citizen=!!S.legal?.citizenships?.includes(dest);
  const annualDest=citizen&&uni?annualUniversityBudget({...S,country:dest},uni,majorId):uni?annualInternationalBudget(S,uni,majorId):0;
  const livingDest=Math.round(convertCurrency(eraLocalCost(livingUsd[dest]||12000,'usa',S.year),'usa',dest,S.year));
@@ -61,5 +76,5 @@ export function studyAbroadQuote(S,dest,opts={}){
  const fundRoom=funding==='parents'&&hasFortune(S)&&S.player.age>=17?fortuneEducationRoom(S):0;
  const available=funding==='parents'?Math.max(fundRoom,familyEducationFunds(S)):Math.max(0,S.money.cash)+Math.max(0,S.money.savings);
  if(!reason&&available<Math.max(totalPlayer,proofPlayer))reason=funding==='parents'?'Your family fund and your parents\' savings do not cover sponsorship and the first-year living buffer.':'Cash and savings do not cover the upfront cost plus first-year living buffer.';
- return {ok:!reason,reason,dest,uni,majorId,majorLabel:major?.label||majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:pipe?.visaName||'Student residence permit'};
+ return {ok:!reason,reason,dest,uni,city,durationMonths:Math.round(years*12),maintenanceDest:livingDest,majorId,majorLabel:major?.label||majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:pipe?.visaName||'Student residence permit'};
 }

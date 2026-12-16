@@ -98,7 +98,7 @@ function newTeacherRecord(S, schoolId, stage) {
   const temperament = TEMPERAMENTS[Math.floor(hash01(id + ':t') * TEMPERAMENTS.length)];
   return {
     id,
-    name: `${pickFirstName(S.country, gender, rng('f'))} ${pickFamilyName(S.country, rng('l'))}`,
+    name: (() => { const f = pickFirstName(S.country, gender, rng('f')); let l = pickFamilyName(S.country, rng('l')); if (l === f) l = pickFamilyName(S.country, rng('l2'), [f]); return `${f} ${l}`; })(),
     gender,
     bornYear: S.year - 25 - Math.floor(hash01(id + ':a') * 30),
     temperament,
@@ -133,7 +133,10 @@ export function ensureTeacherRecord(S) {
     return current;
   }
   if (current) {
-    archiveTeacher(S, current, current.schoolId !== edu.schoolId ? 'school move' : 'stage change');
+    /* A stage change often moves school with it (primary school to the
+       secondary down the road); it is still the stage that ended this
+       teacher's time, not a move the family chose. */
+    archiveTeacher(S, current, current.stage !== stage ? 'stage change' : 'school move');
   }
   edu.teacher = newTeacherRecord(S, edu.schoolId, stage);
   return edu.teacher;

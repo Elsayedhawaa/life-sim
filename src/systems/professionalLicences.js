@@ -43,8 +43,20 @@ function eraPick(list, year, fallback) {
 }
 
 export function licenceById(id) {
-  return (PROFESSIONAL_LICENSES || []).find(l => l.id === id) || genericRecognitionLicence(id);
+  return (PROFESSIONAL_LICENSES || []).find(l => l.id === id) || genericRecognitionLicence(id) || pilotLicence(id);
 }
+/* Commercial pilot licence, one per country of practice. No degree is
+   required; the licence itself (training, exams, medical) is the gate,
+   priced modelled. It counts only in its own country. */
+export function pilotLicence(id) {
+  const m = /^lic_pilot_([a-z]{3})$/.exec(String(id || ''));
+  if (!m) return null;
+  return { id, country: m[1], scope: 'country', pilot: true,
+    label: `Commercial pilot licence in ${countryNameInSentence(m[1])}`,
+    reqDegree: null, feeUsd: 45000, feeKind: 'foreign', minSmarts: 62, passBase: 0.7,
+    renewalYears: 1, renewalFeeUsd: 600 };
+}
+export function pilotLicenceFor(country) { return pilotLicence(`lic_pilot_${country}`); }
 export function licenceLabel(lic, S) {
   if (!lic) return '';
   const label = eraPick(lic.eraLabels, S.year, lic.label);
@@ -141,7 +153,7 @@ export function licenceNeedText(S, lic) {
   const scope = lic.scope === 'global' ? 'Works in any country'
     : lic.country === 'local' ? `Only for work in ${countryNameInSentence(S.country)}`
     : `Only for work in ${countryNameInSentence(lic.country)}`;
-  return `Needs ${parts.join(', ')}. ${scope}.${recognitionNeedText(S, lic)}`;
+  return `${parts.length ? `Needs ${parts.join(', ')}. ` : ''}${scope}.${recognitionNeedText(S, lic)}`;
 }
 
 /* The UAE accepts a UK or US medical licence instead of its own exam
@@ -256,7 +268,7 @@ export function associationQuote(S) {
       lock: `Already registered in ${S.syndicate.name}.` };
   }
   if (!deg) {
-    return { ok: false, fee, lock: 'Needs a degree with a professional syndicate: medicine, dentistry, pharmacy, nursing, engineering, architecture, law or business.' };
+    return { ok: false, fee, lock: 'Your degree has no professional association to join.' };
   }
   const row = EGYPT_SYNDICATES[deg];
   if (S.country !== 'egy') {

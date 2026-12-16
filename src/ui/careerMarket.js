@@ -70,7 +70,7 @@ function renderDashboardHtml(S) {
       ${row('boss', 'Your manager', bv.boss ? bv.value : null, bossBody, bv.boss ? bv.lever : '', true)}
       ${row('team', 'Your team', teamHas ? tv.value : null, teamBody, tv.colleagueCount > 0 ? tv.lever : '')}
       ${row('numbers', 'Your numbers', nv.value, `Quality ${nv.quality}%, attendance ${nv.attendance}%.`, nv.lever)}
-      <div style="${sub};font-size:0.78rem;border-top:1px solid rgba(20,20,19,0.14);padding-top:8px">On your record: stepped up ${n(dash.record.steppedUp, 'time', 'times')}, ${n(dash.record.training, 'course', 'courses')}${dash.record.workMode ? `, pace ${esc(dash.record.workMode)}` : ''}.</div>
+      <div style="${sub};font-size:0.78rem;border-top:1px solid rgba(20,20,19,0.14);padding-top:8px">On your record: ${dash.record.steppedUp ? `stepped up ${n(dash.record.steppedUp, 'time', 'times')}` : 'never stepped up yet'}, ${dash.record.training ? n(dash.record.training, 'course', 'courses') : 'no courses yet'}${dash.record.workMode ? `, pace ${esc(dash.record.workMode)}` : ''}.</div>
       ${promoLine ? `<div style="${sub};font-size:0.8rem;line-height:1.4;padding-top:6px">${promoLine.replace(/class="muted"/g, `style="${sub};font-size:0.8rem"`).replace('margin-top:6px', 'margin:0')}</div>` : ''}
     </div>
   `;
@@ -93,16 +93,16 @@ function renderOfferHtml(S) {
         <div><strong>${esc(offer.recruiterName)}</strong>, a recruiter, wants you for <strong>${esc(offer.title)}</strong> at <strong>${esc(offer.employer)}</strong>.</div>
         ${offer.achievementLabel ? `<div style="margin-top:4px">They called because of your <strong>${esc(offer.achievementLabel)}</strong>, visible work brings the calls.</div>` : ''}
         <div style="margin-top:4px">Pay: gross <strong class="figs">${esc(formatMoney(offer.monthlyGross, S.country))}</strong>/mo (${raise > 0 ? `+${esc(formatMoney(raise, S.country))}/mo over your ${esc(formatMoney(job.monthlyGross, S.country))}` : 'no raise'}), net <strong class="figs text-good">${esc(formatMoney(slip.net, S.country))}</strong>/mo after tax and social insurance${currentSlip ? ` (you take home ${esc(formatMoney(currentSlip.net, S.country))} now)` : ''}.</div>
-        ${(() => { /* v396: say why the offer can differ from the listing card for the same title. The offer is built from YOUR pay (the rung step plus a 12 to 30% premium for changing employer); the card shows the market rate for the rung. */ const l = getLadderForJob(S), r = l && l.next && l.next.title === offer.title ? l.next : null; return r && Number.isFinite(r.pay) && Math.round(r.pay) !== Math.round(offer.monthlyGross) ? `<div class="muted" style="margin-top:4px">How this was priced: your pay now, the step up to ${esc(offer.title)}, and a premium for changing employer. The job market lists that title at about ${esc(formatMoney(r.pay, S.country))}/mo gross, so the two can differ.</div>` : ''; })()}
-        <div style="margin-top:4px">The trade-offs, stated plainly:</div>
+        ${(() => { /* v396: say why the offer can differ from the listing card for the same title. The offer is built from YOUR pay (the rung step plus a 12 to 30% premium for changing employer); the card shows the market rate for the rung. */ const l = getLadderForJob(S), r = l && l.next && l.next.title === offer.title ? l.next : null; return r && Number.isFinite(r.pay) && Math.round(r.pay) !== Math.round(offer.monthlyGross) ? `<div class="muted" style="margin-top:4px">How this was priced: your pay now, the step up to ${esc(offer.title)}, and a premium for changing employer. The job market lists that title at about ${esc(aboutMoney(r.pay, S.country))}/mo gross, so the two can differ.</div>` : ''; })()}
+        <div style="margin-top:4px">The good and bad, plainly:</div>
         ${offer.tradeoffs.map(t => `<div class="muted" style="margin-left:12px">• ${esc(t.text)}</div>`).join('')}
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
         <button class="btn btn-primary btn-sm" data-action="cm-offer-accept">Accept, move to ${esc(offer.employer)}</button>
-        <button class="btn btn-sm" data-action="cm-offer-negotiate">Use it to negotiate where you are</button>
+        <button class="btn btn-sm" data-action="cm-offer-negotiate">Ask your job to match it</button>
         <button class="btn btn-sm" data-action="cm-offer-decline">Decline</button>
       </div>
-      <div class="muted" style="margin-top:4px">• <strong>Accept:</strong> you resign from ${esc(job ? job.employer : 'your job')} (end-of-service money and notice as usual) and start at ${esc(offer.employer)} at the offered pay, exactly. ${offer.city !== S.city ? 'You move for the role. ' : ''}${offer.hasNonCompete ? `You sign the 2-year non-compete with ${esc(job ? job.employer : 'your old employer')}.` : ''}<br>• <strong>Negotiate:</strong> you show the offer to your manager. A strong record gets most of it matched; a weak one gets refused, and the offer is spent either way.<br>• <strong>Decline:</strong> the offer goes away, nothing else changes.</div>
+      <div class="muted" style="margin-top:4px">• <strong>Accept:</strong> leave ${esc(job ? job.employer : 'your job')} and start at ${esc(offer.employer)} at this pay. ${offer.city !== S.city ? 'You move for the job. ' : ''}${offer.hasNonCompete ? 'You sign a 2-year promise not to compete. ' : ''}<br>• <strong>Negotiate:</strong> show it to your manager; the offer is used up either way.<br>• <strong>Decline:</strong> nothing changes.</div>
     </div>
   `;
 }
@@ -145,12 +145,12 @@ function renderMentorRivalHtml(S) {
     const mentor = S.people[m.mentor.personId];
     if (mentor && mentor.alive) {
       mentorHtml = `
-        <div style="margin-top:6px"><strong>Your mentor: ${esc(mentor.fullName)}</strong> <span class="muted">Since ${m.mentor.sinceYear}, ${m.mentor.introductions} introduction(s) so far. Their word is worth +12 in a promotion interview and +6 at the yearly review.</span>
+        <div style="margin-top:6px"><strong>Your mentor: ${esc(mentor.fullName)}</strong> <span class="muted">Since ${m.mentor.sinceYear}, ${m.mentor.introductions} introduction${m.mentor.introductions === 1 ? '' : 's'} so far. Their word is worth +12 in a promotion interview and +6 at the yearly review.</span>
           <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
             <button class="btn btn-sm" data-action="cm-mentor-advice">Ask for advice</button>
             <button class="btn btn-sm" data-action="cm-mentor-intro">Ask for an introduction</button>
           </span>
-          <div class="muted" style="margin-top:4px">• <strong>Advice:</strong> they tell you plainly which part of your record is weakest and what to do. That part rises 2 points, performance +1. Once every 3 months.<br>• <strong>Introduction:</strong> they put your name forward with hiring managers they know. A real chance of an offer now, and headhunters call twice as often while they are in your corner. Once every 6 months.</div>
+          <div class="muted" style="margin-top:4px">• <strong>Advice:</strong> weakest part +2, performance +1. Every 3 months.<br>• <strong>Introduction:</strong> a real chance of an offer; recruiters call twice as often. Every 6 months.</div>
         </div>`;
     }
   } else {
@@ -159,11 +159,11 @@ function renderMentorRivalHtml(S) {
     if (senior) {
       const ready = senior.rel.respect >= 60 && senior.rel.trust >= 55;
       mentorHtml = `
-        <div style="margin-top:6px"><strong>No mentor yet.</strong> <span class="muted">, ${esc(senior.fullName)}, a senior colleague (${senior.age}, ${esc(senior.jobTitle || 'senior')}), could mentor you. Their respect for you is ${Math.round(senior.rel.respect)}% (needs 60%) and trust ${Math.round(senior.rel.trust)}% (needs 55%)${ready ? ', they would say yes.' : ', build the relationship first (praise them, help them, ask for their help).'}</span>
+        <div style="margin-top:6px"><strong>No mentor yet.</strong> <span class="muted">${esc(senior.fullName)}, a senior colleague (${senior.age}, ${esc(senior.jobTitle || 'senior')}), could mentor you. Their respect for you is ${Math.round(senior.rel.respect)}% (needs 60%) and trust ${Math.round(senior.rel.trust)}% (needs 55%)${ready ? ', they would say yes.' : '. Get closer first: praise them, help them, ask for their help.'}</span>
           <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
             <button class="btn btn-sm" data-action="cm-mentor-ask" data-pid="${esc(senior.id)}">Ask ${esc(senior.firstName)} to mentor you</button>
           </span>
-          <div class="muted" style="margin-top:4px">A mentor gives real advice, a real introduction to hiring managers, and their word counts in a promotion interview (+12) and at the yearly review (+6).</div>
+          <div class="muted" style="margin-top:4px">A mentor advises you, introduces you to hiring managers, and helps at promotion (+12) and review (+6).</div>
         </div>`;
     }
   }
@@ -173,17 +173,17 @@ function renderMentorRivalHtml(S) {
     if (rival && rival.alive) {
       const ahead = m.rival.performance > (job.performance ?? 0);
       rivalHtml = `
-        <div style="margin-top:8px"><strong>Your rival: ${esc(rival.fullName)}</strong> <span class="muted">, ${m.rival.stance === 'ally' ? 'an ally now, not a rival' : 'after the same next rung as you'} · their performance ${Math.round(m.rival.performance)}% against your ${Math.round(job.performance ?? 0)}% ${ahead ? ', they are ahead of you, and that costs you 10 points in a promotion interview' : ', you are ahead, worth +5 in a promotion interview'}. Relationship: affection ${Math.round(rival.rel.affection)}, respect ${Math.round(rival.rel.respect)}, trust ${Math.round(rival.rel.trust)}.</span>
+        <div style="margin-top:8px"><strong>Your rival: ${esc(rival.fullName)}</strong> <span class="muted">${m.rival.stance === 'ally' ? 'An ally now, not a rival' : 'After the same next job as you'} · their performance ${Math.round(m.rival.performance)}% against your ${Math.round(job.performance ?? 0)}% ${ahead ? ', they are ahead of you, and that costs you 10 points in a promotion interview' : ', you are ahead, worth +5 in a promotion interview'}. Relationship: affection ${Math.round(rival.rel.affection)}, respect ${Math.round(rival.rel.respect)}, trust ${Math.round(rival.rel.trust)}.</span>
           <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
             <button class="btn btn-sm" data-action="cm-rival-collaborate">Work with them</button>
             <button class="btn btn-sm" data-action="cm-rival-compete">Race them, fairly</button>
             <button class="btn btn-sm" data-action="cm-rival-undermine">Hurt their standing</button>
           </span>
-          <div class="muted" style="margin-top:4px">• <strong>Work with them:</strong> trust +8, they become an ally and stop undercutting you; the team rates you better.<br>• <strong>Race them:</strong> your performance +2 and stress +3. But they push back just as hard (+2).<br>• <strong>Hurt their standing:</strong> 1-in-3 your manager hears about it (respect −10, and they know). If it works, their standing slips 5 points and your promotion odds rise.</div>
+          <div class="muted" style="margin-top:4px">• <strong>Work with them:</strong> trust +8; they become an ally.<br>• <strong>Race them:</strong> your performance +2, stress +3; they push back (+2).<br>• <strong>Hurt their standing:</strong> 1 in 3, your manager hears (respect −10). If it works, they slip 5 points.</div>
         </div>`;
     }
   } else {
-    rivalHtml = `<div class="muted" style="margin-top:8px">No rival at work right now. One appears when you are in contention for the next rung (65%+ performance, 6 months in role).</div>`;
+    rivalHtml = `<div class="muted" style="margin-top:8px">No rival at work right now. One can appear near the next job up (65%+ performance, 6 months in the job).</div>`;
   }
   return `
     <div style="margin-top:12px">

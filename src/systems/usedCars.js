@@ -27,7 +27,7 @@
    ========================================================================== */
 import { clamp } from '../core/rng.js';
 import { convertCurrency } from '../data/economy.js';
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, aboutMoney } from '../data/countries.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { CARS_MEGA_CATALOG, carSoldInCountry, carOnShowroomFloor } from '../data/megaCarsAndShop.js';
 import { finalizeCarPurchase, carDepreciationPct } from './economyEngine.js';
@@ -175,7 +175,10 @@ export function usedListings(S) {
    priced" line. Every figure named is the one the code used. */
 export function usedPriceNote(S, li) {
   const dep = carDepreciationPct(li.car);
-  return `${li.age}-year-old ${li.label}: new it ${newPriceLocal(S, li.car).egyList ? 'lists in Egypt at' : 'cost about'} ${formatMoney(newPriceLocal(S, li.car).local, S.country)}${newPriceLocal(S, li.car).egyList ? '' : " in today's money"}. It loses about ${Math.round((1 - usedBookFraction(1, dep)) * 100)}% in its first year, then about ${Math.round((1 - usedBookFraction(2, dep) / usedBookFraction(1, dep)) * 100)}% a year, and this one's condition (${li.condition}/100) ${li.condition >= 65 ? 'lifts it a little above' : 'pulls it below'} that book value.`;
+  const np = newPriceLocal(S, li.car);
+  const newWords = np.egyList ? `lists in Egypt at ${formatMoney(np.local, S.country)}`
+    : `cost about ${aboutMoney(np.local, S.country)} in today's money`;
+  return `${li.age}-year-old ${li.label}: new it ${newWords}. Loses about ${Math.round((1 - usedBookFraction(1, dep)) * 100)}% in year one, then about ${Math.round((1 - usedBookFraction(2, dep) / usedBookFraction(1, dep)) * 100)}% a year; its condition (${li.condition}/100) ${li.condition >= 65 ? 'lifts it a little above' : 'pulls it below'} the usual price.`;
 }
 
 export function buyUsedCar(S, ref) {

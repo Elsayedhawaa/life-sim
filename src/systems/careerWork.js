@@ -310,7 +310,7 @@ function genericTemplate(S) {
     variants: [
       { title: `${/^[aeiou]/i.test(label) ? 'An' : 'A'} ${label} job lands on your desk`, detail: `A real piece of ${label} work. The kind ${/^[aeiou]/i.test(job.title || 'person') ? 'an' : 'a'} ${job.title || 'person in this job'} does every week, with a deadline and a name attached to it. Do it well and it is noticed; let it slip and it is noticed too.`, achievement: `Delivered a difficult piece of ${label} work on time` },
       { title: `A client asks for your ${label} work by name`, detail: `A client has heard of you and wants you on their job, not just anyone in the team. It is a compliment, and a test, because the client will judge you on the result.`, achievement: `Won a client who asked for you by name` },
-      { title: `The ${label} backlog has your name on the hardest item`, detail: `Work nobody wanted has piled up, and your manager has put the hardest piece on your desk. Clearing it is visible; leaving it is visible too.`, achievement: `Cleared the hardest item in the ${label} backlog` },
+      { title: `The piled-up ${label} work has your name on the hardest piece`, detail: `Work nobody wanted has piled up, and your manager has put the hardest piece on your desk. Clearing it is visible; leaving it is visible too.`, achievement: `Cleared the hardest item in the ${label} backlog` },
       { title: `A colleague's ${label} work needs redoing before it goes out`, detail: `Someone else's work is not good enough to send, and there is no time to send it back. Fixing it costs your month; sending it as-is costs the team.`, achievement: `Saved a colleague's ${label} work before it went out` },
       { title: `Your manager wants the ${label} numbers explained`, detail: `The results are in and they need a story that holds up. You have the month to check them properly and say what actually happened.`, achievement: `Explained the ${label} numbers and was believed` },
       { title: `A new starter shadows your ${label} work`, detail: `You are the person they learn from this month. Teaching slows your own work down, and how they turn out reflects on you.`, achievement: `Brought a new starter up to speed in ${label}` }
@@ -326,10 +326,10 @@ function genericTemplate(S) {
    real choices on every piece of work, in the track's own words. */
 export function choicesForWork(work) {
   return [
-    { id: 'hard', label: work.hardLabel, tradeoff: 'Hard work, real deadline: your evenings for the month. Lands well and your boss notices; slips and your record takes the hit.' },
-    { id: 'corner', label: work.cornerLabel, tradeoff: 'Quick gain now: time back and the job looks done. About a 1-in-3 chance someone checks and finds it, and your boss\'s trust takes the hit.' },
-    { id: 'help', label: work.helpLabel, tradeoff: 'Costs you time this month and a little of your own output. But the team remembers, and the favour comes back when you need it.' },
-    { id: 'difficult', label: work.difficultLabel, tradeoff: 'The hardest job going: the biggest upside if it lands, the biggest fall if it does not.' }
+    { id: 'hard', label: work.hardLabel, tradeoff: 'Hard work with a real deadline: your evenings for the month. Do it well and your boss notices; let it slip and your record suffers.' },
+    { id: 'corner', label: work.cornerLabel, tradeoff: 'Quick gain now: you get time back and the job looks done. About a 1-in-3 chance someone checks and finds it, and your boss trusts you less.' },
+    { id: 'help', label: work.helpLabel, tradeoff: 'Costs you time this month and a little of your own work. But the team remembers, and they help you back when you need it.' },
+    { id: 'difficult', label: work.difficultLabel, tradeoff: 'The hardest job going: the most to gain if it goes well, the most to lose if it does not.' }
   ];
 }
 
@@ -796,8 +796,8 @@ export function renderCareerWorkHtml(S) {
         <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
           ${work.choices.map((c) => `
           <button type="button" class="choice-btn" data-action="career-work" data-choice="${esc(c.id)}" style="text-align:left">
-            <span style="display:block;font-size:0.82rem">${esc(c.tradeoff)}</span>
             <strong>${esc(c.label)}</strong>
+            <span style="display:block;font-size:0.82rem">${esc(c.tradeoff)}</span>
           </button>`).join('')}
         </div>` : `
         <div class="muted">No open piece of work right now. The next one arrives with the new month.</div>`}
