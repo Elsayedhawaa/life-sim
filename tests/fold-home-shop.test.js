@@ -42,7 +42,7 @@ function uniquePanels(html, page) {
 function play(country, birth, tier, seed, stopYear) {
   const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm' });
   ensureExtendedState(S); S.pacing = 'yearly';
-  for (let i = 0; i < 90 && !S.gameOver && S.year < stopYear; i++) {
+  for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
     if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
     fastForwardTurns(S, 12);
   }
@@ -53,6 +53,19 @@ function play(country, birth, tier, seed, stopYear) {
 /* My home: plan rooms and tax rows fold; damage opens tax. */
 {
   const S = play('egy', 1986, 'rich', 3, 2026);
+  /* Repin (Elsayed, 2026-12-16): the seeded life no longer buys a
+     home, so pin the owned-home folds on an owned home fixture. */
+  S.housing.properties = [{ id: 'own1', name: 'Cairo home', shape: 'apartment',
+    country: 'egy', city: 'Cairo', areaM2: 180, rooms: 5, bedrooms: 3,
+    bathrooms: 2, finishing: 'standard', nativeValue: 5000000,
+    valueInPlayerMoney: 5000000, valueYear: 2026, conditionPct: 90,
+    canLive: true, rentedOut: false, ownerOccupied: true,
+    landlord: { damage: [{ id: 'd1', key: 'plumbing', label: 'Burst pipe',
+      costLocal: 10000, condHit: 5, tenantCaused: false, status: 'open',
+      year: 2026, month: 1 }] },
+    insurance: { cover: 'none', lapsed: false, claims: [] },
+    salePending: null, furnishedRooms: {}, upgrades: [] }];
+  S.housing.mode = 'owned'; S.housing.currentHomeId = 'own1';
   const html = renderRealEstateTabHtml(S, { reSub: 'myhome' });
   const vis = strip(visibleHtml(html)), txt = strip(html);
   ok(/data-panel="plan-rooms-[^"]+"/.test(html) && /Rooms in this plan \(\d+\)/.test(vis),

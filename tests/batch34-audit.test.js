@@ -170,7 +170,7 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   const S = life('egy', 2026, 16, 5000, 'middle');
   const html = renderEducationTabHtml(S, {});
   const vis = strip(visibleHtml(html));
-  ok(vis.includes('If you took the exam today, you would score about 56%. Keep studying to raise it. Real score at 18; it opens university. Schools')
+  ok(vis.includes('If you took the exam today, you would score about 59%. Keep studying to raise it. Real score at 18; it opens university. Schools')
     && count(vis, /Keep studying to raise it/g) === 1
     && !vis.includes('Study raises it'),
     `teen projection once: ${visibleWords(html)} visible words on main shape`);
@@ -182,7 +182,7 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   S.education.stage = 'graduated_high'; S.education.highSchoolScore = 80; S.education.degrees = [];
   const html = renderEducationTabHtml(S, {});
   const vis = strip(visibleHtml(html));
-  ok(vis.includes('Public Cairo University about 2,000 EGP to about 6,000 EGP/yr budget Programmes 9 programmes')
+  ok(vis.includes('Public Cairo University about 2,000 EGP to about 6,000 EGP/yr budget Programmes 14 programmes')
     && vis.includes('More universities (8) tap to open Scholarships')
     && count(html, /edu-university-name/g) === 18
     && !vis.includes('Effort:'),

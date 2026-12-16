@@ -80,6 +80,16 @@ function play(country, birth, tier, seed, stopYear) {
 }
 
 const S = play('egy', 1986, 'rich', 3, 2026);
+/* Repin (Elsayed, 2026-12-16): seeded life owns no home now; pin the
+   furnish folds on an owned home fixture. */
+S.housing.properties = [{ id: 'own1', name: 'Cairo home', shape: 'apartment',
+  country: 'egy', city: 'Cairo', areaM2: 180, rooms: 5, bedrooms: 3,
+  bathrooms: 2, finishing: 'standard', nativeValue: 5000000,
+  valueInPlayerMoney: 5000000, valueYear: 2026, conditionPct: 90,
+  canLive: true, rentedOut: false, ownerOccupied: true, landlord: null,
+  insurance: { cover: 'none', lapsed: false, claims: [] },
+  salePending: null, furnishedRooms: {}, upgrades: [] }];
+S.housing.mode = 'owned'; S.housing.currentHomeId = 'own1';
 const screens = [
   ['people', renderPeopleTabHtml(S, { peopleSub: 'circle' })],
   ['where to live', renderRealEstateTabHtml(S, { reSub: 'compounds' })],

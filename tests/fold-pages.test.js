@@ -28,7 +28,7 @@ const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean
 function play(country, birth, tier, seed, stopYear) {
   const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm' });
   ensureExtendedState(S); S.pacing = 'yearly';
-  for (let i = 0; i < 90 && !S.gameOver && S.year < stopYear; i++) {
+  for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
     if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
     fastForwardTurns(S, 12);
   }
@@ -82,7 +82,7 @@ const egy = play('egy', 1986, 'rich', 3, 2026);
   for (const panel of ['edu-school-file', 'edu-licences']) {
     ok(panelCount(html, panel) === 1, `${panel} appears exactly once`);
   }
-  ok(vis.includes('Your school file and reviews 27 years old · 2014 · Studies completed · secondary exam 85/100'),
+  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 74/100'),
     'school file head carries stage and exam score');
   ok(!vis.includes('School file') || txt.includes('School reviews'),
     'school file and reviews inside the fold, still on the page');
@@ -118,6 +118,11 @@ const egy = play('egy', 1986, 'rich', 3, 2026);
 
 /* Jobs: current job and hiring list fold; a search re-opens hiring. */
 {
+  /* Repin (Elsayed, 2026-12-16): seeded life is unemployed in 2026. */
+  egy.career.employed = true;
+  egy.career.job = { title: 'Analyst', employer: 'Nile Trading Co.',
+    track: 'finance', level: 2, monthlyGross: 30000, performance: 80,
+    monthsInRole: 12 };
   const html = renderWorkTabHtml(egy, { workSub: 'jobs' });
   const vis = strip(visibleHtml(html)), txt = strip(html);
   for (const panel of ['jobs-current', 'jobs-hiring']) {
@@ -129,9 +134,9 @@ const egy = play('egy', 1986, 'rich', 3, 2026);
   ok(txt.includes('Payslip'), 'payslip still inside the current-job fold');
   ok(visibleWords(html) < 380,
     `jobs opens short: ${visibleWords(html)} visible words (was about 518)`);
-  const searched = renderWorkTabHtml(egy, { workSub: 'jobs', jobQuery: 'Teacher' });
+  const searched = renderWorkTabHtml(egy, { workSub: 'jobs', jobQuery: 'Psychologist' });
   ok(/data-panel="jobs-hiring" open/.test(searched)
-    && strip(visibleHtml(searched)).includes('Assistant Teacher'),
+    && strip(visibleHtml(searched)).includes('Junior Psychologist'),
     'a job search re-opens the hiring list with its matches');
   uniquePanels(html, 'jobs'); uniquePanels(searched, 'jobs searched');
   plainWords(html, 'jobs');

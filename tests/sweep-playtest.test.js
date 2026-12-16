@@ -45,7 +45,7 @@ const strip = h => String(h).replace(/<title[\s\S]*?<\/title>/g, ' ')
 function play(country, birth, tier, seed, stopYear, gender) {
   const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender });
   ensureExtendedState(S); S.pacing = 'yearly';
-  for (let i = 0; i < 100 && !S.gameOver && S.year < stopYear; i++) {
+  for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
     if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
     fastForwardTurns(S, 12);
   }
@@ -121,6 +121,15 @@ for (const [c, birth, tier, seed, stop, gender] of lives) {
   S.relations.colleagueIds = []; S.relations.bossId = null;
   S.relations.inLawIds = []; S.relations.extendedKinIds = [];
   S.cars = S.cars.slice(0, 1);
+  /* Repin (Elsayed, 2026-12-16): seeded life owns no home now. */
+  if (!S.housing.properties.length) S.housing.properties = [{ id: 'own1',
+    name: 'Cairo home', shape: 'apartment', country: 'egy', city: 'Cairo',
+    areaM2: 80, rooms: 5, bedrooms: 2, bathrooms: 1, finishing: 'standard',
+    nativeValue: 500000, valueInPlayerMoney: 500000, conditionPct: 100,
+    canLive: true, rentedOut: false, ownerOccupied: true, landlord: null,
+    insurance: { cover: 'none', lapsed: false, claims: [] },
+    salePending: null, furnishedRooms: {}, upgrades: [] }];
+  S.housing.mode = 'owned'; S.housing.currentHomeId = S.housing.properties[0].id;
   S.housing.properties = S.housing.properties.slice(0, 1);
   const pr = S.housing.properties[0];
   pr.rooms = 1;
