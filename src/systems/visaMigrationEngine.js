@@ -28,6 +28,7 @@ import {
 } from '../data/visasAndMarriage.js';
 export { VISA_FREE_EDGES };
 import { convertFinancesOnCountryMove } from './economyEngine.js';
+import { propertyValueLocal } from './propertyValue.js';
 import { payShape } from './payShape.js';
 import { enrollInUniversity, findRealJobForPerson, employerCandidates, computeEndOfService } from './careerEducationEngine.js';
 import { getBusinesses, buildRelocationBusinessChoices, applyRelocationBusinessDecision, restoreBusinessLocal, convertBusinessFiguresInPlace } from './businessLegacy.js';
@@ -400,13 +401,28 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
 
   /* Set initial rented apartment in new country (unless citizen returning to family/owned property) */
   clearLivedInMarks(S); S.housing.currentHomeUnitId = null;
-  const ownedThere = S.housing.properties.find(p => p.country === destCountry);
+  /* Review B: My Home is the flat lived in. Arrival used to take the
+     first property in the country whole — a building of flats, a
+     shop. Land in a vacant flat inside a building, or an owned
+     home; a let home's tenancy ends with its deposit settled, as
+     before. */
+  let ownedThere = null, ownedUnit = null;
+  for (const p of S.housing.properties.filter(x => x.country === destCountry)) {
+    if (Array.isArray(p.units) && p.units.length) {
+      const unit = p.units.find(u => u && u.kind !== 'shop' && u.kind !== 'office' && !u.landlord?.tenant && !u.rentedOut);
+      if (unit) { ownedThere = p; ownedUnit = unit; break; }
+      continue;
+    }
+    if (['shop', 'office'].includes(p.kind || p.shape)) continue;
+    ownedThere = p; break;
+  }
   if (ownedThere) {
-    if(ownedThere.landlord?.tenant)endTenancy(S,ownedThere,'owner returned from abroad');
+    if (!ownedUnit && ownedThere.landlord?.tenant) endTenancy(S, ownedThere, 'owner returned from abroad');
     ownedThere.rentedOut = false;
+    if (ownedUnit) { ownedUnit.ownerOccupied = true; ownedUnit.rentedOut = false; S.housing.currentHomeUnitId = ownedUnit.id; }
     S.housing.mode = 'owned';
     S.housing.currentHomeId = ownedThere.id;
-    S.housing.currentHomeName = ownedThere.name;
+    S.housing.currentHomeName = ownedUnit ? `${ownedUnit.unitLabel || 'Flat'}, ${ownedThere.name}` : ownedThere.name;
     S.housing.monthlyRent = 0;
   } else if (destCountry === S.homeCountry && S.player.age < 26 && S.relations.spouseIds.length === 0) {
     S.housing.mode = 'parents';
@@ -1622,16 +1638,28 @@ export function moveHomePreview(S) {
     ticket: Math.round(convertCurrency(450, 'usa', from, S.year)),
     fxRate: convertCurrency(1, from, home, S.year),
     cash: Math.round(S.money.cash || 0),
-    cars: (S.cars || []).map(car => ({
+    /* Review B: a car stored in a third country is not in the place
+       being left; it was asked about again at its converted value. */
+    cars: (S.cars || []).filter(car => (car.country || from) === from && car.moveDecision !== 'store').map(car => ({
       id: car.id, name: car.name, value: Math.round(car.valueLocal || 0),
       shipCost: Math.max(Math.round(convertCurrency(900, 'usa', from, S.year)), Math.round((car.valueLocal || 0) * 0.08)),
       loan: Math.round((S.money.loans || []).filter(l => l.carId === car.id).reduce((n, l) => n + (Number(l.balance) || 0), 0))
     })),
-    houses: (S.housing.properties || []).filter(p => p.country === from).map(p => ({
-      id: p.id, name: p.name, valueNative: Math.round(p.nativeValue || 0),
-      installmentNative: Math.round(p.nativeInstallmentRemaining || 0),
-      rentedOut: !!p.rentedOut, tenant: p.landlord?.tenant?.name || null
-    })),
+    /* Review B: the preview priced the home at its purchase-year
+       nativeValue, so a flat bought in 2010 sold in 2026 at the 2010
+       price while every other screen showed today's value. Today's
+       value, in the home's own money, with the 2.5% sale fee and
+       what is owed taken off the net the card names. */
+    houses: (S.housing.properties || []).filter(p => p.country === from).map(p => {
+      const valueNative = Math.round(convertCurrency(propertyValueLocal(S, p), S.country, from, S.year));
+      const installmentNative = Math.round(p.nativeInstallmentRemaining || 0);
+      const feeNative = Math.round(valueNative * 0.025);
+      return {
+        id: p.id, name: p.name, valueNative, installmentNative, feeNative,
+        netNative: Math.max(0, valueNative - feeNative - installmentNative),
+        rentedOut: !!p.rentedOut, tenant: p.landlord?.tenant?.name || null
+      };
+    }),
     loans: (S.money.loans || []).filter(l => !l.carId).map(l => ({
       id: l.id, label: l.label, balance: Math.round(l.balance || 0), country: l.country || from
     })),
@@ -1736,7 +1764,7 @@ export function buildMoveHomeScene(S) {
       { label: 'Keep it and let it out', effect: st => advance(st, d => { d.houses[house.id] = 'let'; }) },
       { label: 'Keep it empty', effect: st => advance(st, d => { d.houses[house.id] = 'empty'; }) },
       { label: 'Leave family living in it', effect: st => advance(st, d => { d.houses[house.id] = 'family'; }) },
-      { label: `Sell it · about ${moneyFrom(Math.max(0, house.valueNative - house.installmentNative))} after what is owed`, effect: st => advance(st, d => { d.houses[house.id] = 'sell'; }) }
+      { label: `Sell it · about ${moneyFrom(house.netNative ?? Math.max(0, house.valueNative - house.installmentNative))} after the sale fee and what is owed`, effect: st => advance(st, d => { d.houses[house.id] = 'sell'; }) }
     ] };
   }
 
@@ -1887,7 +1915,7 @@ function confirmMoveHome(S) {
       prop.familyUse = true;
       recordJournal(S, `Family will live in ${prop.name} in ${fromName}. No rent comes in, and the place stays lived in and looked after.`, 'money');
     } else if (choice === 'sell') {
-      const net = Math.max(0, Math.round((prop.nativeValue || 0) - (prop.nativeInstallmentRemaining || 0)));
+      const net = houseInfo.netNative ?? Math.max(0, Math.round((prop.nativeValue || 0) - (prop.nativeInstallmentRemaining || 0)));
       S.housing.properties = S.housing.properties.filter(p => p.id !== prop.id);
       if (S.housing.currentHomeId === prop.id) S.housing.currentHomeId = null;
       if (net > 0) walletMove(S, net, `Sold ${prop.name} in ${fromName} before moving home`, 'money');
