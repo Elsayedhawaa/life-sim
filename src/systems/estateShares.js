@@ -525,7 +525,13 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     /* Art. 14: 1/6 with a child, and also with two or more brothers and sisters, whether or not they inherit. */
     if (hasChildren) motherLine = fixedPush(mother, 'mother', 1 / 6, '1/6');
     else if (sibs.length >= 2) { motherLine = fixedPush(mother, 'mother', 1 / 6, '1/6'); motherLine.becauseSiblings = true; }
-    else if (spouseLine && father) motherLine = fixedPush(mother, 'mother', (1 - spouseLine.fraction) / 3, '1/3 of what is left after the spouse');
+    else if (spouseLine && father) {
+      /* A third of what is left after the spouse share as a whole: with
+         two wives that is their quarter together, not one wife's half
+         of it, or the mother is overpaid and the father shorted. */
+      const spouseTotal = spouseLines.reduce((n, l) => n + l.fraction, 0);
+      motherLine = fixedPush(mother, 'mother', (1 - spouseTotal) / 3, '1/3 of what is left after the spouse');
+    }
     else motherLine = fixedPush(mother, 'mother', 1 / 3, '1/3');
   }
   if (daughters.length && !sons.length) {

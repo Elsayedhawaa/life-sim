@@ -200,7 +200,7 @@ export function buyUsedCar(S, ref) {
   }, { useAutoLoan: false, usedCondition: li.condition, usedValue: li.priceLocal });
   if (!res.ok) return res;
   usedLotSales(S).refs.push(li.ref);
-  recordJournal(S, `Bought a used ${li.manufYear} ${li.label} for ${formatMoney(li.priceLocal, S.country)} (condition ${li.condition}/100).`, 'lifestyle');
+  recordJournal(S, `Bought a used ${li.manufYear} ${li.label} for ${formatMoney(li.priceLocal, S.country)} plus ${formatMoney(res.registrationFee || 0, S.country)} registration and tax (condition ${li.condition}/100).`, 'lifestyle');
   return { ok: true, msg: `Bought the used ${li.manufYear} ${li.label}!`, car: res.car };
 }
 

@@ -321,6 +321,15 @@ export function setAutoInsuranceTier(S, tier) {
   ensureExtendedState(S);
   if (!CAR_INSURANCE_TIERS[tier]) return { ok: false, msg: 'Unknown cover tier.' };
   if (S.player.age < 18) return { ok: false, msg: 'Adults 18+ only.' };
+  /* Review B: cover chosen to pass the sale gate could be dropped the
+     same day, before any premium was paid, leaving a driven car
+     uninsured where the law requires cover. Compulsory cover cannot
+     be cancelled while a car here is driven; sell or store the car
+     first. Old saves already on 'none' keep the checkpoint fines. */
+  const lawNow = carInsuranceLaw(S.country, S.year);
+  if (tier === 'none' && lawNow.mandatory && (S.cars || []).some(c => c.moveDecision !== 'store' && (c.country || S.country) === S.country)) {
+    return { ok: false, msg: `${carInsuranceLawSentence(S.country)} Cover cannot be cancelled while you keep a car here. Sell the car first, or keep at least third-party cover.` };
+  }
   S.insurance.autoTier = tier;
   S.insurance.auto = tier !== 'none'; /* legacy mirror, see getAutoInsuranceTier */
   const t = CAR_INSURANCE_TIERS[tier];
@@ -423,33 +432,50 @@ export function finalizeCarPurchase(S, car, opts = {}) {
   }
   const fullPrice = Math.round(car.fullPrice || 0);
   const monthlyUpkeep = Math.round(car.monthlyUpkeep || 0);
+  /* Review B: the quote and the charge are one set of figures. The
+     showroom quote already named this country's down payment, markup,
+     months and the registration fee; the charge used Egypt's 25% / 48
+     months / 1.24 everywhere and never took the registration fee, so
+     a UAE card said 16,967 down and 20,199 left the account. Terms,
+     registration and the bank's approval (income, credit, residence,
+     like a mortgage) are read here, in the one buy core, before any
+     money moves. flatMarkup loans accrue no further interest in the
+     monthly loop (see settleHouseholdMonth §14). */
+  const terms = autoLoanTerms(S);
+  const registrationFee = carRegistrationQuote(S, fullPrice).feeLocal;
+  let loanRecord = null;
   if (opts.useAutoLoan) {
     if (S.year <= S.money.bankruptUntilYear) return { ok: false, msg: 'Auto loans blocked during active not being able to pay debts.' };
-    const down = Math.round(fullPrice * 0.25);
-    const paid = purchase(S, down, `25% Auto Down Payment: ${car.name}`, 'cash', { category: 'lifestyle' });
-    if (!paid.ok) return { ok: false, msg: `Need 25% auto down payment (${formatMoney(down, S.country)}).` };
-    const principal = fullPrice - down;
-    // True cost: 24% flat markup over 48 months. The record now carries the
-    // flat markup AND the matching effective APR (~12.9%) — the old record
-    // claimed 11% while charging 1.24x, and the settlement loop then charged
-    // interest on top of the markup as well. flatMarkup loans accrue no
-    // further interest in the monthly loop (see settleHouseholdMonth §14).
-    const monthlyLoan = Math.round((principal * 1.24) / 48);
-    S.money.loans.push({
+    const downBeforeFees = Math.round(fullPrice * terms.downPct);
+    const down = downBeforeFees + registrationFee;
+    const principal = fullPrice - downBeforeFees;
+    const balance = Math.round(principal * terms.markup);
+    const monthlyLoan = Math.round(balance / terms.months);
+    const approval = bankLoanApproval(S, { monthlyLocal: monthlyLoan, amountLocal: principal });
+    if (!approval.ok) return { ok: false, msg: approval.msg, approval };
+    if (S.money.cash < down) return { ok: false, msg: `Need ${formatMoney(down, S.country)} in cash: ${formatMoney(downBeforeFees, S.country)} down payment plus ${formatMoney(registrationFee, S.country)} registration and tax.` };
+    const paid = purchase(S, down, `Auto down payment and registration: ${car.name}`, 'cash', { category: 'lifestyle' });
+    if (!paid.ok) return paid;
+    loanRecord = {
       id: nextId(S, 'carloan'),
       label: `Auto Loan: ${car.name}`,
-      balance: Math.round(principal * 1.24),
+      balance,
       monthlyPayment: monthlyLoan,
-      annualRate: 0.129,
-      flatMarkup: 1.24,
-      remainingMonths: 48,
+      annualRate: Math.round((Math.pow(terms.markup, 12 / terms.months) - 1) * 1000) / 1000,
+      flatMarkup: terms.markup,
+      remainingMonths: terms.months,
       country: S.country,
       assetKind: 'car',
-      missedMonths: 0
-    });
+      missedMonths: 0,
+      incomeAtApprovalLocal: approval.incomeLocal,
+      creditAtApproval: approval.creditScore
+    };
+    S.money.loans.push(loanRecord);
   } else {
-    const paid = purchase(S, fullPrice, `Purchased ${car.name}`, 'cash', { category: 'lifestyle' });
-    if (!paid.ok) return { ok: false, msg: `Need ${formatMoney(fullPrice, S.country)} cash.` };
+    const total = fullPrice + registrationFee;
+    if (S.money.cash < total) return { ok: false, msg: `Need ${formatMoney(total, S.country)} in cash: ${formatMoney(fullPrice, S.country)} price plus ${formatMoney(registrationFee, S.country)} registration and tax.` };
+    const paid = purchase(S, total, `Purchased ${car.name} (price and registration)`, 'cash', { category: 'lifestyle' });
+    if (!paid.ok) return paid;
   }
   /* v493: the car's id is issued first so the plate can be filed from it. Every car therefore carries the plate its
      own id issues, which is the same rule the backfill in ensureExtendedState uses for saves written before plates. */
@@ -494,8 +520,8 @@ export function finalizeCarPurchase(S, car, opts = {}) {
   if (car.tier === 'luxury' || car.tier === 'executive' || ['lux', 'exec', 'sport', 'hyper'].includes(car.class)) {
     emitFact(S, 'LUXURY_PURCHASE', { itemName: owned.name });
   }
-  recordJournal(S, `Picked up the keys to a ${owned.name} (${formatMoney(fullPrice, S.country)}).`, 'lifestyle');
-  return { ok: true, msg: `Bought ${owned.name}!${carDim < 1 ? ` A smaller lift than your first. The garage already had ${nthCar === 1 ? 'a car' : nthCar + ' cars'}.` : ''}`, car: owned };
+  recordJournal(S, `Picked up the keys to a ${owned.name} (${formatMoney(fullPrice, S.country)} plus ${formatMoney(registrationFee, S.country)} registration and tax${loanRecord ? `; the bank lent the rest at ${formatMoney(loanRecord.monthlyPayment, S.country)} a month for ${loanRecord.remainingMonths} months and holds the title until the last payment` : ''}).`, 'lifestyle');
+  return { ok: true, msg: `Bought ${owned.name}!${carDim < 1 ? ` A smaller lift than your first. The garage already had ${nthCar === 1 ? 'a car' : nthCar + ' cars'}.` : ''}`, car: owned, registrationFee, loan: loanRecord };
 }
 
 /* ONE property-purchase core (D1): both catalogues price the home their own
@@ -617,7 +643,8 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   }
   if (opts.gift) return { ok: true, msg: `Received ${prop.name}.`, prop };
   if (plan) {
-    recordJournal(S, `Signed a ${plan.planKind} on ${prop.name}: ${formatMoney(downInPlayer, S.country)} down${closingInPlayer ? ` plus ${formatMoney(closingInPlayer, S.country)} closing costs` : ''}, ${formatMoney(Math.round(convertCurrency(plan.nativeMonthlyInst, spec.country, S.country, S.year)), S.country)}/mo for ${plan.months} months. The bank holds the title until the last payment. Miss payments and there is a late fee, your credit score falls, and after three missed payments the bank can take and auction the home.`, 'milestone');
+    const lenderWords = plan.bankKind === 'developer' ? 'The developer holds the title' : 'The bank holds the title';
+    recordJournal(S, `Signed a ${plan.planKind} on ${prop.name}: ${formatMoney(downInPlayer, S.country)} down${closingInPlayer ? ` plus ${formatMoney(closingInPlayer, S.country)} closing costs` : ''}, ${formatMoney(Math.round(convertCurrency(plan.nativeMonthlyInst, spec.country, S.country, S.year)), S.country)}/mo for ${plan.months} months. ${lenderWords} until the last payment. Miss payments and there is a late fee, your credit score falls, and after three missed payments ${plan.bankKind === 'developer' ? 'the developer' : 'the bank'} can take and auction the home.`, 'milestone');
     return { ok: true, msg: `Signed ${plan.planKind} for ${prop.name}!`, prop, closingCostsLocal: closingInPlayer };
   }
   recordJournal(S, `Purchased ${prop.name} outright for ${formatMoney(downInPlayer, S.country)}${closingInPlayer ? ` plus ${formatMoney(closingInPlayer, S.country)} closing costs` : ''}.`, 'milestone');
@@ -694,10 +721,14 @@ export function tickAssetsAnnually(S) {
        replaces the old flat 11% (carDepreciationPct keeps 11% as the
        fallback for pre-catalogue cars). Same nominal high-inflation
        offset as before. */
-    car.valueLocal = Math.max(
-      Math.round(eraLocalCost(800, S.country, S.year)),
-      Math.round(car.valueLocal * (1 - carDepreciationPct(car) / 100 + inf * 0.65))
+    /* Slice A: depreciate in the car's own country money; valueLocal is only its player-money copy. */
+    const carCountry = car.country || S.country;
+    const nativeInf = Math.max(0, inflationRate(carCountry, S.year) / 100);
+    car.nativeValue = Math.max(
+      Math.round(eraLocalCost(800, carCountry, S.year)),
+      Math.round((Number(car.nativeValue ?? car.valueLocal) || 0) * (1 - carDepreciationPct(car) / 100 + nativeInf * 0.65))
     );
+    car.valueLocal = Math.round(convertCurrency(car.nativeValue, carCountry, S.country, S.year));
   }
 }
 
@@ -2891,6 +2922,13 @@ export function rentHousingUnit(S, catalogId) {
 
 export function buyProperty(S, catalogId, countryId = S.country, useInstallments = false, moveIn = true) {
   const targetCountry = countryId || S.country;
+  /* Review B: this route skipped the gates the compound route
+     enforces — a 12-year-old could buy, and an Egyptian citizen
+     bought a Saudi home the foreigner law reserves. Same gates,
+     every route. */
+  if (S.player.age < 18) return { ok: false, msg: 'Property ownership opens at 18. Nothing was bought and nothing was charged.' };
+  const ownBlock = foreignerOwnershipBlock(S, targetCountry, null);
+  if (ownBlock) return { ok: false, msg: ownBlock };
   const list = getHousingFor(targetCountry, S.year);
   const item = list.find(h => h.id === catalogId);
   if (!item) return { ok: false, msg: 'Property not found.' };
@@ -2948,7 +2986,19 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
   /* No cash-only wall and no free credit either: the bank checks income
      and credit before a mortgage is signed. */
   const monthlyLocal = Math.round(convertCurrency(nativeMonthlyInst, targetCountry, S.country, S.year));
-  const approval = bankLoanApproval(S, { monthlyLocal, amountLocal: Math.round(convertCurrency(nativePrice - nativeDown, targetCountry, S.country, S.year)) });
+  let approval = bankLoanApproval(S, { monthlyLocal, amountLocal: Math.round(convertCurrency(nativePrice - nativeDown, targetCountry, S.country, S.year)) });
+  if (!approval.ok && item.offPlanAvailable) {
+    /* Same builder rule as the compound route: a developer plan is
+       also affordable when money already held covers every remaining
+       instalment after the down payment and closing costs. A bank
+       mortgage keeps the bank's income rule either way. */
+    const remainingInPlayer = Math.round(convertCurrency(nativeRemaining, targetCountry, S.country, S.year));
+    const closingInPlayer = Math.round(convertCurrency(closingCostsQuote(S, nativePrice, targetCountry).native, targetCountry, S.country, S.year));
+    const heldAfterFirst = (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) - downInPlayerLocal - closingInPlayer;
+    if (heldAfterFirst >= remainingInPlayer && S.year > S.money.bankruptUntilYear) {
+      approval = { ...approval, ok: true, msg: `The builder accepted it: the money you hold covers the ${formatMoney(remainingInPlayer, S.country)} of instalments left after the first payment.` };
+    }
+  }
   if (!approval.ok) return { ok: false, msg: approval.msg, approval };
   return finalizePropertyPurchase(S, {
     catalogId: item.id,
@@ -3163,11 +3213,35 @@ export function sellVehicle(S, carId) {
   const resale = carResaleLocal(S, S.cars[idx]);
   if (!resale.ok) return { ok: false, msg: resale.msg };
   const [car] = S.cars.splice(idx, 1);
-  const proceeds = Math.max(1, Math.round(resale.value));
+  const proceeds = Math.max(1, Math.round(convertCurrency(resale.value, car.country || S.country, S.country, S.year))); /* convert once, at sale */
   walletMove(S, proceeds, `Sold ${car.name}`, 'lifestyle');
+  /* Review B: the sale settles the car's loan. Before, the full
+     proceeds landed and the loan stayed whole on a car that no
+     longer existed. The lender is paid from the proceeds first,
+     then cash on hand; a shortfall stays owed and is named. A
+     stored car's loan kept its own currency, so its balance
+     converts once, here, at the same sale. */
+  let loanPaid = 0;
+  for (const loan of (S.money.loans || []).filter(l => l.carId === car.id)) {
+    const loanCountry = loan.keepOriginalCurrency ? (loan.country || car.country || S.country) : S.country;
+    const owedLocal = Math.max(0, Math.round(convertCurrency(Number(loan.balance) || 0, loanCountry, S.country, S.year)));
+    const payLocal = Math.min(owedLocal, Math.max(0, Math.round(S.money.cash || 0)));
+    if (payLocal > 0) {
+      walletMove(S, -payLocal, `Settled the loan on ${car.name} from the sale`, 'debt');
+      loanPaid += payLocal;
+      loan.balance = Math.max(0, Math.round(convertCurrency(owedLocal - payLocal, S.country, loanCountry, S.year)));
+      if (loan.balance === 0) loan.remainingMonths = 0;
+    }
+  }
+  S.money.loans = (S.money.loans || []).filter(l => !(l.carId === car.id && (Number(l.balance) || 0) <= 0));
+  const stillOwedLocal = (S.money.loans || []).filter(l => l.carId === car.id)
+    .reduce((n, l) => n + Math.max(0, Math.round(convertCurrency(Number(l.balance) || 0, l.keepOriginalCurrency ? (l.country || S.country) : S.country, S.country, S.year))), 0);
+  const loanWords = loanPaid > 0
+    ? ` The sale settled ${formatMoney(loanPaid, S.country)} of its loan${stillOwedLocal > 0 ? `, and ${formatMoney(stillOwedLocal, S.country)} of the loan is still owed` : ''}.`
+    : stillOwedLocal > 0 ? ` ${formatMoney(stillOwedLocal, S.country)} of its loan is still owed.` : '';
   const lg = car.ledger; /* v394: the whole ownership in one line, from the record */
-  recordJournal(S, lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, running costs and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`, 'money');
-  return { ok: true, msg: `Sold ${car.name} for ${formatMoney(proceeds, S.country)}.` };
+  recordJournal(S, (lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, running costs and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`) + loanWords, 'money');
+  return { ok: true, msg: `Sold ${car.name} for ${formatMoney(proceeds, S.country)}.${loanWords}`, proceeds, loanPaid, stillOwedLocal };
 }
 
 /* Cleanly convert liquid money when migrating countries while preserving native property holdings! */
@@ -3251,11 +3325,22 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
         car.nativeValue = car.valueLocal;
         kept.push(car);
       } else {
-        carSaleNew += Math.round(convertCurrency(car.valueLocal, fromCountry, toCountry, S.year));
+        /* Review B: a car sold by the move settles its loan from the
+           proceeds, like any sale. The loan was converted above, so
+           both figures are already in the new money. */
+        let proceedsNew = Math.round(convertCurrency(car.valueLocal, fromCountry, toCountry, S.year));
+        for (const loan of (S.money.loans || []).filter(l => l.carId === car.id)) {
+          const pay = Math.min(Math.max(0, Math.round(Number(loan.balance) || 0)), proceedsNew);
+          loan.balance = Math.max(0, Math.round(Number(loan.balance) || 0) - pay);
+          if (loan.balance === 0) loan.remainingMonths = 0;
+          proceedsNew -= pay;
+        }
+        carSaleNew += proceedsNew;
         soldCount++;
       }
     }
     S.cars = kept;
+    S.money.loans = (S.money.loans || []).filter(l => !((l.assetKind === 'car' || l.carId) && (Number(l.balance) || 0) <= 0));
     if (soldCount > 0 && carSaleNew > 0) {
       walletMove(S, carSaleNew, `Sold ${soldCount > 1 ? 'vehicles' : 'car'} before relocating abroad`, 'lifestyle');
       recordJournal(S, `Sold your ${soldCount > 1 ? 'vehicles' : 'car'} before relocating abroad (+${formatMoney(carSaleNew, toCountry)}).`, 'money');

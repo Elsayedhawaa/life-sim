@@ -315,6 +315,16 @@ export function qaimaQuote(S, tierChoice = 'standard', signQaima = true) {
 export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) {
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
   if (!partner || !partner.alive) return { ok: false, msg: 'Meet a partner first.' };
+  /* Already engaged (or married) to this same person: proposing again
+     charged the shabka and the medical fee a second time and presented
+     the gold twice. A new partner on the polygamy path has no such
+     couple record, so she is not touched by this. */
+  const existingCouple = getCoupleForSpouse(S, partner.id);
+  if (existingCouple && (existingCouple.stage === 'engaged' || existingCouple.stage === 'married')) {
+    return { ok: false, msg: existingCouple.stage === 'engaged'
+      ? `You are already engaged to ${partner.firstName}. The shabka is presented and the terms are agreed.`
+      : `You are already married to ${partner.firstName}.` };
+  }
 
   const prof = getMarriageProfile(S.country, S.year);
   const wali = partner.waliId ? S.people[partner.waliId] : null;
@@ -1139,9 +1149,10 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
     'milestone'
   );
 
-  /* Mandatory First-Wife Crisis Scene when entering a Polygamous Marriage! */
-  if (existingFirstWives.length > 0) {
-    const firstWife = existingFirstWives[0];
+  /* Mandatory crisis scene for EVERY existing wife when entering a
+     polygamous marriage: a third marriage used to tell only the first
+     wife, and the second wife never reacted at all. */
+  for (const firstWife of existingFirstWives) {
     rememberDeed(S, firstWife, 'insulted', `Took a second wife (${partner.fullName}).`, {
       affection: -38, trust: -35, resentment: 55, weight: 4
     });
@@ -1160,9 +1171,11 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
           }
         },
         {
-          label: `Guarantee ${firstWife.firstName} an independent household & generous monthly allowance`,
+          /* The price is on the label: two months of standard rent,
+             the same figure the effect charges. */
+          label: `Guarantee ${firstWife.firstName} an independent household & generous monthly allowance · ${formatMoney(Math.round(eraLocalCost(cObj.monthlyBasket2026.rentStandard, S.country, S.year)) * 2, S.country)}`,
           effect: (st) => {
-            const monthlyStip = eraLocalCost(cObj.monthlyBasket2026.rentStandard, st.country, st.year);
+            const monthlyStip = Math.round(eraLocalCost(cObj.monthlyBasket2026.rentStandard, st.country, st.year));
             walletMove(st, -monthlyStip * 2, `Separate household payment for ${firstWife.firstName}`, 'family');
             firstWife.rel.resentment = clamp(firstWife.rel.resentment - 12);
             recordJournal(st, `${firstWife.firstName} remained married for the household's stability after securing separate living guarantees, though deep distance remained.`, 'relationship');
@@ -1544,9 +1557,15 @@ export function enrollChildInProgram(S, childId, kind, progId) {
 
   const act = (V1_CHILD_ACTIVITIES || []).find(a => a.id === progId) || V1_CHILD_ACTIVITIES[0];
   if (ch.age < 4 || ch.age >= 18) return { ok: false, msg: `Enrichment clubs are for children aged 4–17.` };
+  /* One term of the same club a year, like the nursery place above:
+     joining again charged again and raised the same stats again. */
+  if ((ch.clubTerms || []).some(t => t.id === act.id && t.year === S.year))
+    return { ok: false, msg: `${ch.firstName} is already in ${act.label} this year. One term, paid once.` };
   const cost = Math.max(15, Math.round(convertCurrency(((act?.monthlyEGP || 1500) * 6) / 50, 'usa', S.country, S.year)));
   if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${act.label}.` };
   walletMove(S, -cost, `${act.label} term for ${ch.firstName}`, 'family');
+  ch.clubTerms = [...(ch.clubTerms || []).filter(t => t.year >= S.year - 1),
+    { id: act.id, label: act.label, year: S.year, month: S.month, costLocal: cost }];
   ch.vitals.smarts = clamp(ch.vitals.smarts + (act.smarts || 2));
   ch.vitals.health = clamp(ch.vitals.health + (act.health || 3));
   ch.vitals.happiness = clamp(ch.vitals.happiness + (act.happiness || 5));
