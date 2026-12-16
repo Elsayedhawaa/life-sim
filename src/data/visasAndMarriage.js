@@ -10,6 +10,37 @@ import { FULL_MARRIAGE_PROFILES_7875 } from './megaCareerEduMedical.js';
 
 export const GULF_COUNTRIES = ['sau', 'uae'];
 
+/* gaps3-b: the visa-free table and the tourist-foil coverage live in the
+   data file, below every engine, so the funeral card (soulEngine, which
+   the visa engine imports) reads the same truth the visa desk reads.
+   One owner: visaMigrationEngine re-exports VISA_FREE_EDGES and builds
+   its consular rows from TOURIST_VISA_COVERS. Qatar/Kuwait stay out. */
+export const VISA_FREE_EDGES = {
+  uae: ['gbr', 'deu', 'fra', 'ita', 'nld', 'jpn', 'sau', 'che', 'swe', 'sgp', 'bra', 'tur', 'egy'],
+  sau: ['uae', 'tur', 'egy'],
+  deu: ['gbr', 'usa', 'can', 'jpn', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  fra: ['gbr', 'usa', 'can', 'jpn', 'deu', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  ita: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  nld: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  gbr: ['usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  usa: ['gbr', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'tur'],
+  can: ['gbr', 'usa', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'tur'],
+  aus: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'sgp', 'tur'],
+  jpn: ['gbr', 'usa', 'can', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  sgp: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'bra', 'tur', 'ind'],
+  che: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  swe: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'aus', 'sgp', 'bra', 'tur'],
+  tur: ['jpn', 'sgp', 'bra'],
+  bra: ['gbr', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'jpn', 'sgp', 'tur']
+};
+export const TOURIST_VISA_COVERS = {
+  schengen_c: ['deu', 'fra', 'ita', 'nld'],
+  us_b1b2: ['usa'],
+  uk_visitor: ['gbr'],
+  can_trv: ['can'],
+  jpn_evisa: ['jpn']
+};
+
 export const GULF_SPONSOR_ARCHETYPES = {
   multinational: {
     id: 'multinational',

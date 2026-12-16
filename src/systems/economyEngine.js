@@ -406,8 +406,14 @@ export function monthlyCarFuelCost(S, car) {
    then finish here — licence gate, cash/loan, record, happiness, journal. */
 export function finalizeCarPurchase(S, car, opts = {}) {
   const hasChauffeur = S.housing.staff.some(s => s.roleKey === 'driver');
-  if ((!S.drivingLicence.valid || S.drivingLicence.expiresYear <= S.year) && !hasChauffeur) {
-    return { ok: false, msg: 'Pass/renew your Driving Licence first (or hire a Private Chauffeur)!' };
+  /* gaps3-b: unexpired is not enough — the licence must be valid in this
+     country. A foreign licence converts on the Cars screen first. Old
+     saves with no licence country read as the home country, as before. */
+  if (!licenceValidIn(S) && !hasChauffeur) {
+    const lic = S.drivingLicence || {};
+    return { ok: false, msg: lic.valid && lic.expiresYear > S.year
+      ? `Your ${getCountry(licenceCountryOf(S)).name} licence is not valid for driving in ${getCountry(S.country).name}. Convert it on the Cars screen first (or hire a Private Chauffeur).`
+      : 'Pass/renew your Driving Licence first (or hire a Private Chauffeur)!' };
   }
   /* v325 — where third-party cover is compulsory the sale needs a policy
      first (CAR_INSURANCE_LAW, real statutes per country). */
@@ -1010,6 +1016,26 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
      call, keeps the rule readable). */
   const insLaw = carInsuranceLaw(S.country, S.year);
   /* v389a design call: at most one uninsured-driving checkpoint fine per calendar year (was a 4% monthly roll, 25+ per life). */
+  /* gaps3-b: the road checks the licence country too. Driving your own
+     car here on a foreign, expired or missing licence risks a checkpoint
+     fine, at most once a year, the same pace as the uninsured fine. A
+     chauffeur driving you is not you driving, so that exempts. The
+     licence record itself is never wiped: convert or renew and it ends. */
+  if ((S.cars || []).length > 0 && !licenceValidIn(S)
+      && !(S.housing?.staff || []).some(x => x.roleKey === 'driver')
+      && S.lastLicenceFineYear !== S.year && chance(S, 0.04)) {
+    S.lastLicenceFineYear = S.year;
+    const fine = Math.max(1, Math.round(eraUsdCost(150, S.country, S.year)));
+    d -= fine;
+    summary.autoIns += fine;
+    S.autoInsFined = true;
+    const lic = S.drivingLicence || {};
+    const why = lic.valid && lic.expiresYear > S.year
+      ? `your licence is a ${getCountry(licenceCountryOf(S)).name} licence, not valid for driving in ${getCountry(S.country).name}. Convert it on the Cars screen`
+      : lic.valid ? `your licence expired in ${lic.expiresYear}. Renew it on the Cars screen`
+      : 'you hold no driving licence. Pass the test on the Cars screen';
+    recordJournalCapped(S, 'licence_fine', [`Traffic checkpoint: fined ${formatMoney(fine, S.country)} — ${why}.`], 'money', 3);
+  }
   if (insLaw.mandatory && (S.cars || []).length > 0 && getAutoInsuranceTier(S) === 'none' && S.lastUninsuredFineYear !== S.year && chance(S, 0.04)) {
     S.lastUninsuredFineYear = S.year;
     const fine = Math.max(1, Math.round(eraUsdCost(insLaw.fineUsd2026, S.country, S.year)));

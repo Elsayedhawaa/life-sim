@@ -138,8 +138,8 @@ export function schoolGrowthCauseRows(S) {
     : `Tier baseline only: +${schoolYearlyBoost(S, null)} a year.` });
   rows.push({ label: 'Your effort', detail: edu.studyEffort === 'hard' ? 'Hard study: +2.2 a year before the slow-down near the top, and it trains your mind (+stress too).' : edu.studyEffort === 'normal' ? 'Normal effort: +0.8 a year before the slow-down near the top.' : 'Coasting: −1.6 a year. Marks can fall.' });
   rows.push({ label: 'Tutoring', detail: edu.privateTutoring ? '+1.2 a year while it is paid for.' : 'No tutoring this year.' });
-  rows.push({ label: 'Your natural ability', detail: `Smarts ${Math.round(S.player.vitals.smarts)}/100 moves growth by ${(((S.player.vitals.smarts) - 55) * 0.06).toFixed(2)} a year.` });
-  rows.push({ label: 'Where it lands', detail: `Projected leaving-exam score today: ${examProjection(S)}/100 (68% studies, 26% ability, plus effort and tutoring at exam time).` });
+  rows.push({ label: 'Your natural ability', detail: `Smarts ${Math.round(S.player.vitals.smarts)}/100 moves growth by ${(((S.player.vitals.smarts) - 55) * 0.03).toFixed(2)} a year.` });
+  rows.push({ label: 'Where it lands', detail: `Projected leaving-exam score today: ${examProjection(S)}/100 (74% studies, 26% ability, plus effort and tutoring at exam time).` });
   return rows;
 }
 
@@ -310,11 +310,17 @@ export function tickEducationYearly(S) {
     const schoolBoost = schoolYearlyBoost(S, getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId));
     const effortBoost = edu.studyEffort === 'hard' ? 2.2 : edu.studyEffort === 'normal' ? 0.8 : -1.6;
     const tutorBoost = edu.privateTutoring ? 1.2 : 0;
-    /* Marks slow down near the top and can fall when coasting, so a state
-       school pupil who coasts and a tutored pupil who works hard do not
-       both sit at 99 by fourteen. Game design numbers. */
+    /* Marks slow down near the top and can fall when coasting. The slow-down
+       starts late on purpose: with the old curve even a tutored pupil who
+       worked hard at a top school for twelve years scored about 90, under
+       the real public cutoffs for medicine (93.2 in 2024), dentistry,
+       pharmacy and physiotherapy, so those majors were shut to everyone.
+       Now sustained hard study with tutoring at a state school reaches the
+       low nineties, hard study alone the mid eighties, and normal effort
+       the high sixties: clinical majors are hard, not impossible. Game
+       design numbers; the cutoffs themselves are the real ones. */
     const rawGain = schoolBoost + effortBoost + tutorBoost + (S.player.vitals.smarts - 55) * 0.03;
-    const gain = rawGain > 0 ? rawGain * clamp((100 - edu.academicSkill) / 70, 0.2, 1) : rawGain;
+    const gain = rawGain > 0 ? rawGain * clamp((115 - edu.academicSkill) / 60, 0.25, 1) : rawGain;
     edu.academicSkill = clamp(edu.academicSkill + gain, 20, 97);
     if (edu.studyEffort === 'hard') {
       if (S.player.vitals.smarts < 85) S.player.vitals.smarts = clamp(S.player.vitals.smarts + 1);

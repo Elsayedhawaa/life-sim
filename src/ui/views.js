@@ -179,7 +179,7 @@ import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, desc
 import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
-import { permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, overseasScholarshipLock, skilledVisaLock } from '../systems/visaMigrationEngine.js';
+import { permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView } from '../systems/visaMigrationEngine.js';
 import { medicalPeriodLabel, diagnosticLock, diagnosticEraLock, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
@@ -216,6 +216,8 @@ import { businessUsingProperty, renderBusinessPremisesSection, businessLevelCap 
 import { renderLandlordSectionHtml } from './propertyLandlord.js';
 import { homeSaleQuote, saleEstimate, saleRangeWords, roundSaleMoney, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArrearsReceivable, migrateBuildingUnits, buildingMonthlyIncomeLocal, effectiveMonthlyRentLocal, effectiveMonthlyRentNative, holidayGuestsQuote, flatPhrase, shopOfferFor, propertyChargesForMonth, allLettableHomes, insuranceClaimFor, normalizePropertyInsurance, penthouseConversionQuote, coOwnerBlocker, coOwnerConsentQuote } from '../systems/propertyLandlord.js';/* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
+import { driftGapMonths, quietSpan } from '../systems/socialEnergy.js';
+import { licenceValidIn, licenceCountryOf } from '../systems/economyEngine.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, tenantWorkConsentQuote, commercialFitOutQuote } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
@@ -242,6 +244,7 @@ import {
   furnishingOptions,
   roomItemSlots, roomItemOptions, roomItemsOf, roomItemCondition, roomItemResaleLocal, roomItemRunningLocal, roomItemAgeMonths,
   postgradFee,
+  localPostgradQuote,
   postgradParentsCanPay,
   postgradScholarshipAward,
   remittanceChannelsFor,
@@ -2807,7 +2810,17 @@ function renderNpcCardHtml(S, p) {
              twin and are untouched. */ ''}
         ${p.residenceCountry === S.country ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="family_meal">Friday Meal${socialEnergyCostLabel(S, p, 'interact:family_meal')}</button>` : ''}
         ${S.player.age >= 18 ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="financial_support">Send Support${socialEnergyCostLabel(S, p, 'interact:financial_support')}</button>` : ''}
-        ${(S.player.age >= 18 && p.age >= 24 && (p.career?.monthlyIncomeNative || 0) > 0) ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="wasta_referral">Ask for a job referral${socialEnergyCostLabel(S, p, 'interact:wasta_referral')}</button>` : ''}
+        ${(S.player.age >= 18 && p.age >= 24 && (p.career?.monthlyIncomeNative || 0) > 0) ? (() => {
+          /* gaps3-b: the button carries the engine's own checks — a year
+             of silence or weak trust locks it with the reason, instead of
+             a tap that only then refuses. */
+          const gap = p.rel?.lastContactUnknown ? 0 : driftGapMonths(S, p);
+          const lock = !canContactPerson(S, p) ? `${p.firstName} is not accepting contact`
+            : gap >= 12 ? `Not spoken in ${quietSpan(gap)} — call or visit first`
+            : (p.rel.respect + p.rel.trust < 108 || p.rel.resentment >= 35) ? 'Trust and respect are not strong enough yet'
+            : S.cooldowns?.[`wasta_ask_${p.id}_${S.year}`] ? 'Already asked this year' : '';
+          return `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="wasta_referral" ${lock ? 'disabled' : ''}>Ask for a job referral${socialEnergyCostLabel(S, p, 'interact:wasta_referral')}</button>${lock ? lockReason(lock, '') : ''}`;
+        })() : ''}
         ${(p.role === 'child' && p.age >= 5) ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="mentor_child">Mentor Studies${socialEnergyCostLabel(S, p, 'interact:mentor_child')}</button>` : ''}
         ${p.rel.resentment > 10 ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="reconcile">Apologize / Clear Air${socialEnergyCostLabel(S, p, 'interact:reconcile')}</button>` : ''}
         ${/* v2.12 W5: Circle verbs: Call, Visit, Gift, Ask for help, Conversation.
@@ -4012,14 +4025,14 @@ function renderEduAndLicensingHtml(S) {
             ${S.syndicate?.registered ? `✓ ${esc(S.syndicate.name)}` : `Join professional association <span class="ui-nowrap">· ${esc(formatMoney(Math.round(convertCurrency(185,'usa',S.country,S.year)),S.country))}</span>`}
           </button>
           ${!S.syndicate?.registered && S.money.cash<Math.round(convertCurrency(185,'usa',S.country,S.year)) ? lockReason('Not enough cash to join', `Need ${esc(formatMoney(Math.round(convertCurrency(185,'usa',S.country,S.year))-S.money.cash,S.country))} more`) : ''}
-          ${S.postgrad?.active ? `<span class="hud-pill">Studying ${esc(S.postgrad.active.label)} (${S.postgrad.active.monthsLeft}m left)</span>` : `
-            <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="masters_mba" ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') || S.education.university || S.money.cash<Math.round(convertCurrency(6200,'usa',S.country,S.year)) ? 'disabled' : ''}>
-              ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') ? '✓ Holds MSc/MBA' : `2-year master’s · ${esc(formatMoney(Math.round(convertCurrency(6200,'usa',S.country,S.year)),S.country))} upfront`}
+          ${S.postgrad?.active ? `<span class="hud-pill">Studying ${esc(S.postgrad.active.label)}${S.postgrad.active.uniName ? ` at ${esc(S.postgrad.active.uniName)}${S.postgrad.active.city ? `, ${esc(S.postgrad.active.city)}` : ''}` : ''} (${S.postgrad.active.monthsLeft}m left)</span>` : `
+            <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="masters_mba" ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') || S.education.university || S.money.cash<postgradFee(S,'masters_mba') ? 'disabled' : ''}>
+              ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') ? `✓ Holds ${esc(S.postgrad.completed.find(p => p.tier === 'masters_mba').label)}` : esc(localPostgradQuote(S,'masters_mba').feeLine)}
             </button>
-            <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="fellowship_phd" ${S.postgrad?.completed?.some(p => p.tier === 'fellowship_phd') || S.education.university || !S.postgrad?.completed?.some(p=>p.tier==='masters_mba') || S.money.cash<Math.round(convertCurrency(8500,'usa',S.country,S.year)) ? 'disabled' : ''}>
-              ${S.postgrad?.completed?.some(p => p.tier === 'fellowship_phd') ? '✓ Holds Fellowship/PhD' : `3-year doctorate · ${esc(formatMoney(Math.round(convertCurrency(8500,'usa',S.country,S.year)),S.country))} upfront`}
-            </button>${S.postgrad?.completed?.some(p=>p.tier==='masters_mba')?lockReason('Master’s already completed'):S.education.university?lockReason('Finish or withdraw from the current course first'):S.money.cash<Math.round(convertCurrency(6200,'usa',S.country,S.year))?lockReason('Not enough cash for the master’s fees',`Need ${esc(formatMoney(Math.round(convertCurrency(6200,'usa',S.country,S.year))-S.money.cash,S.country))} more`):''}
-            ${S.postgrad?.completed?.some(p=>p.tier==='fellowship_phd')?lockReason('Doctorate already completed'):S.education.university?lockReason('Finish or withdraw from the current course first'):!S.postgrad?.completed?.some(p=>p.tier==='masters_mba')?lockReason('Complete a master’s first'):S.money.cash<Math.round(convertCurrency(8500,'usa',S.country,S.year))?lockReason('Not enough cash for the doctorate fees',`Need ${esc(formatMoney(Math.round(convertCurrency(8500,'usa',S.country,S.year))-S.money.cash,S.country))} more`):''}
+            <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="fellowship_phd" ${S.postgrad?.completed?.some(p => p.tier === 'fellowship_phd') || S.education.university || !S.postgrad?.completed?.some(p=>p.tier==='masters_mba') || S.money.cash<postgradFee(S,'fellowship_phd') ? 'disabled' : ''}>
+              ${S.postgrad?.completed?.some(p => p.tier === 'fellowship_phd') ? `✓ Holds ${esc(S.postgrad.completed.find(p => p.tier === 'fellowship_phd').label)}` : esc(localPostgradQuote(S,'fellowship_phd').feeLine)}
+            </button>${S.postgrad?.completed?.some(p=>p.tier==='masters_mba')?lockReason('Master’s already completed'):S.education.university?lockReason('Finish or withdraw from the current course first'):S.money.cash<postgradFee(S,'masters_mba')?lockReason('Not enough cash for the master’s fees',`Need ${esc(formatMoney(postgradFee(S,'masters_mba')-S.money.cash,S.country))} more`):''}
+            ${S.postgrad?.completed?.some(p=>p.tier==='fellowship_phd')?lockReason('Doctorate already completed'):S.education.university?lockReason('Finish or withdraw from the current course first'):!S.postgrad?.completed?.some(p=>p.tier==='masters_mba')?lockReason('Complete a master’s first'):S.money.cash<postgradFee(S,'fellowship_phd')?lockReason('Not enough cash for the doctorate fees',`Need ${esc(formatMoney(postgradFee(S,'fellowship_phd')-S.money.cash,S.country))} more`):''}
           ${(!S.postgrad?.active&&!S.education.university)?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))&&postgradParentsCanPay(S,tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="family">Parents pay: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))}</button>`).join(''):''}
           ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))} at 6%, 60 payments after you finish</button>`).join(''):''}
           `}
@@ -6931,18 +6944,21 @@ export function renderTheDeskHtml(S) {
    nothing in the record or a source backs them. No licence: the card says so and shows the fee and minimum age. */
 export function renderLicenceCardHtml(S) {
   const L = S.drivingLicence || {};
-  const valid = !!(L.valid && L.expiresYear > S.year);
+  const valid = licenceValidIn(S);
+  const foreign = !!(L.valid && L.expiresYear > S.year && !valid);
   const expired = !!(L.valid && L.expiresYear <= S.year);
   const rule = CAR_LICENCE_RULES[S.country];
-  const cn = getCountry(S.country).name;
+  /* gaps3-b: the card is the issuing country's card, not the country the
+     player happens to stand in. */
+  const cn = getCountry(L.valid ? licenceCountryOf(S) : S.country).name;
   const ageMin = rule?.ageMin?.B ?? 18;
   const fee = rule?.costs?.B ? formatMoney(Math.round(eraLocalCost(rule.costs.B, S.country, S.year)), S.country) : null;
   const ink = 'color:#141413';
   const lab = 'display:block;font-size:0.58rem;font-weight:800;letter-spacing:0.07em;color:#6B6459';
   const val = 'font-size:0.82rem;font-weight:800';
   const name = esc(S.player.fullName || `${S.player.firstName || ''} ${S.player.familyName || ''}`.trim());
-  const status = valid ? 'VALID' : expired ? 'EXPIRED' : 'NOT ISSUED';
-  const stamp = valid ? 'good' : expired ? 'bad' : 'warn';
+  const status = valid ? 'VALID' : foreign ? 'NOT VALID HERE — CONVERT IT' : expired ? 'EXPIRED' : 'NOT ISSUED';
+  const stamp = valid ? 'good' : expired || foreign ? 'bad' : 'warn';
   const tests = L.testsTaken ? `${L.testsTaken}` : (L.valid ? 'not recorded' : 'none');
   /* THE RECORD'S NUMBER OR NOTHING. This fell back to a number hashed from the
      holder's name, birth year and country whenever the record held none, so the
@@ -7510,7 +7526,8 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
   const selColor = CAR_COLORS[colorIdx] || CAR_COLORS[0];
   const selTrim = S.country === 'egy' ? CAR_TRIMS[0] : (CAR_TRIMS.find(t => t.id === uiState.carTrimId) || CAR_TRIMS[0]); /* c34: the percent trims are not Egyptian list trims, so Egypt shows none */
   const previewCar = filtered[0] || eraCars[0] || CARS_MEGA_CATALOG[0];
-  const licValid = S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year;
+  const licValid = licenceValidIn(S); /* gaps3-b: valid here, not just unexpired somewhere */
+  const licForeign = !licValid && S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year;
   /* Batch25: the showroom printed the first 26 cars and stopped, with no
      count — every other car was unreachable except by search, and a class
      pick still cut at 26 in silence. Every car the filter chose is on the
@@ -7567,6 +7584,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
           /* A VALID LICENCE IS A STATUS, NOT A BUTTON. It used to be a button that read "Licence Valid (1999)" and, pressed,
              took the exam fee again and moved the expiry ten years out from today. A status prints and does nothing. */
           ? `<span class="muted mono ui-note-xs">✓ Valid to ${S.drivingLicence.expiresYear}</span>`
+          : licForeign ? `<span class="muted mono ui-note-xs">${esc(getCountry(licenceCountryOf(S)).name)} licence to ${S.drivingLicence.expiresYear} — not valid here, convert it</span><button class="btn btn-sm btn-primary" data-action="get-licence">Convert licence · ${esc(formatMoney(drivingLicenceFee(S).fee, S.country))}</button>`
           : (() => {
             const { fee, renewal } = drivingLicenceFee(S);
             /* Batch12: the button carries the engine's own gates. A child
@@ -7587,7 +7605,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
            page, repeating the fee on the button above it. It folds with
            its state on the head; an expired licence stays open, because
            renewing it is the choice waiting on the player. */
-        `<details class="tap-section" data-panel="cars-licence-card"${S.drivingLicence?.valid && S.drivingLicence.expiresYear <= S.year ? ' open' : ''}><summary><span>Your licence card</span><span class="hud-pill">${licValid ? `Valid to ${S.drivingLicence.expiresYear}` : S.drivingLicence?.valid ? 'Expired · renew inside' : 'No licence yet'}</span></summary>${renderLicenceCardHtml(S)}</details>`}
+        `<details class="tap-section" data-panel="cars-licence-card"${S.drivingLicence?.valid && S.drivingLicence.expiresYear <= S.year ? ' open' : ''}><summary><span>Your licence card</span><span class="hud-pill">${licValid ? `Valid to ${S.drivingLicence.expiresYear}` : licForeign ? `${esc(getCountry(licenceCountryOf(S)).name)} licence · not valid here` : S.drivingLicence?.valid ? 'Expired · renew inside' : 'No licence yet'}</span></summary>${renderLicenceCardHtml(S)}</details>`}
       ${/* Fold-pages: getting around and the garage fold with their
            counts on the head; insurance stays open because the cover
            choice has to stay visible. */''}
@@ -8412,7 +8430,7 @@ export function renderWorldTabHtml(S, uiState = {}) {
         <h2>${icon('passport', 18)} ${S.year >= 2008 ? 'Your passport and visas' : 'Your passport and visas'}</h2>
         ${S.legal.travelBanInCountry ? `<span class="hud-pill text-bad">TRAVEL BAN (${esc(getCountry(S.legal.travelBanInCountry).name)})</span>` : `<span class="hud-pill">${validBooklets} valid passport${validBooklets === 1 ? '' : 's'}</span>`}
       </div>
-      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(countryNameInSentence(S.country))}</strong><br>${S.legal.residency.kind === 'citizen' && S.legal.citizenships.includes(S.country) ? `You are a citizen of ${esc(countryNameInSentence(S.country))}.` : `Citizenship: ${esc(S.legal.citizenships.map(c=>countryNameInSentence(c)).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}`}${S.legal.residency.kind === 'citizen' ? '' : `<br>${esc(S.legal.residency.permitName||'')}`}${S.legal.residency.expiresYear?` · expires ${esc(monthNameOf(S.legal.residency.expiresMonth||12))} ${S.legal.residency.expiresYear}`:''}${(()=>{const r=S.legal.residency;if(!r.expiresYear||!['work_visa','student_visa','gulf_iqama','golden_visa'].includes(r.kind))return '';const monthsLeft=(r.expiresYear*12+(r.expiresMonth||12))-(S.year*12+S.month);if(monthsLeft>2){const opens=r.expiresYear*12+(r.expiresMonth||12)-2;return `<br>Renewal opens ${esc(monthNameOf(((opens-1)%12)+1))} ${Math.floor((opens-1)/12)}, two months before it ends. You cannot renew earlier; letting it end puts you in the 60 days extra time.`;}const q=permitRenewalQuote(S);return q.ok?`<br><strong>Renewal is open now</strong>: ${esc(formatMoney(q.fee,S.country))} ${esc(MODELLED_MARK)} for ${q.years} more year${q.years===1?'':'s'}. If it ends without renewal you get 60 days extra time.`:`<br>This permit is ending now. If it ends without renewal you get 60 days extra time.`;})()}${activeEntryBans(S).map(b=>`<br><strong>Entry ban, ${esc(countryNameInSentence(b.country))}:</strong> you cannot come back until ${b.untilYear}${b.reason?` (${esc(b.reason)})`:''}. Visa desks for ${esc(countryNameInSentence(b.country))} will refuse you until then.`).join('')}<br>Moving does not give you a new citizenship or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid university fees are not refunded.</strong>':''}</div>
+      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(countryNameInSentence(S.country))}</strong><br>${S.legal.residency.kind === 'citizen' && S.legal.citizenships.includes(S.country) ? `You are a citizen of ${esc(countryNameInSentence(S.country))}.` : `Citizenship: ${esc(S.legal.citizenships.map(c=>countryNameInSentence(c)).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}`}${S.legal.residency.kind === 'citizen' ? '' : `<br>${esc(S.legal.residency.permitName||'')}`}${S.legal.residency.expiresYear?` · expires ${esc(monthNameOf(S.legal.residency.expiresMonth||12))} ${S.legal.residency.expiresYear}`:''}${(()=>{const r=S.legal.residency;if(!r.expiresYear||!['work_visa','student_visa','gulf_iqama','golden_visa'].includes(r.kind))return '';const monthsLeft=(r.expiresYear*12+(r.expiresMonth||12))-(S.year*12+S.month);if(monthsLeft>2){const opens=r.expiresYear*12+(r.expiresMonth||12)-2;return `<br>Renewal opens ${esc(monthNameOf(((opens-1)%12)+1))} ${Math.floor((opens-1)/12)}, two months before it ends. You cannot renew earlier; letting it end puts you in the 60 days extra time.`;}const q=permitRenewalQuote(S);return q.ok?`<br><strong>Renewal is open now</strong>: ${esc(formatMoney(q.fee,S.country))} ${esc(MODELLED_MARK)} for ${q.years} more year${q.years===1?'':'s'}. If it ends without renewal you get 60 days extra time.`:`<br>This permit is ending now. If it ends without renewal you get 60 days extra time.`;})()}${activeEntryBans(S).map(b=>`<br><strong>Entry ban, ${esc(countryNameInSentence(b.country))}:</strong> you cannot come back until ${b.untilYear}${b.reason?` (${esc(b.reason)})`:''}. Visa desks for ${esc(countryNameInSentence(b.country))} will refuse you until then.`).join('')}${pendingApplicationsView(S).map(a=>`<br><strong>Waiting:</strong> ${esc(a.label)} — decision due ${esc(a.decisionDate)} (about ${a.monthsLeft} month${a.monthsLeft===1?'':'s'} left${a.interview?', interview first':''}). You do not hold it until the decision lands.`).join('')}<br>Moving does not give you a new citizenship or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid university fees are not refunded.</strong>':''}</div>
       ${/* Batch31 audit: the passport booklet printed open, both pages,
             about 90 words between the status line and the renew button —
             the choice waiting when it has expired. The booklet folds
@@ -8794,6 +8812,10 @@ export function renderNewLifeModalHtml(defaults = {}) {
   const selAmbition = defaults.ambition || 'global_passport';
   const selFirst = defaults.firstName || '';
   const selFamily = defaults.familyName || '';
+  const selCities = COUNTRIES[selCountry]?.cities || [];
+  const selCity = selCities.includes(defaults.city) ? defaults.city : selCities[0];
+  const selFamilyShape = ['both_parents','single_mother','single_father','divorced','orphan'].includes(defaults.familyStructure) ? defaults.familyStructure : 'both_parents';
+  const selRandom = String(defaults.randomizeAll || '') === '1';
   const step = Math.min(3, Math.max(1, Number(defaults.step) || 1));
   const NL_STEPS = ['Where your story begins', 'The family you are born into', 'Your name & your dream'];
 
@@ -8858,6 +8880,19 @@ export function renderNewLifeModalHtml(defaults = {}) {
               </div>
               <span class="muted ui-note-xs">The year you are born sets the world you grow up in. Prices, schools and laws follow that era.</span>
             </div>
+
+            <div class="form-field full">
+              <label for="nl-city">City you are born in</label>
+              <select id="nl-city" name="city">
+                ${selCities.map(c => `<option value="${esc(c)}" ${c === selCity ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+              </select>
+              <span class="muted ui-note-xs">Your family home and first school are in this city.</span>
+            </div>
+
+            <div class="form-field full">
+              <label class="nl-random-row"><input type="checkbox" name="randomizeAll" value="1" ${selRandom ? 'checked' : ''}> <strong>Surprise me</strong></label>
+              <span class="muted ui-note-xs">One tap randomises country, birth year, gender, city, family shape and family wealth. Your name and goal below stay yours.</span>
+            </div>
           </div>
 
           <div class="form-grid nl-step" data-step="2" ${step === 2 ? '' : 'hidden'}>
@@ -8869,6 +8904,23 @@ export function renderNewLifeModalHtml(defaults = {}) {
                     <input type="radio" name="familyTier" value="${k}" ${k === selTier ? 'checked' : ''}>
                     <strong>${esc(v.label)}</strong>
                     <span>${esc(NL_TIER_NOTES[k] || v.note || '')}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="form-field full">
+              <label id="nl-shape-label">Who raises you</label>
+              <div class="nl-tier-grid" role="radiogroup" aria-labelledby="nl-shape-label">
+                ${[['both_parents','Both parents','Your mother and father raise you together.'],
+                   ['single_mother','Mother only','Your father died. Your mother raises you.'],
+                   ['single_father','Father only','Your mother died. Your father raises you.'],
+                   ['divorced','Parents divorced','You live with your mother.'],
+                   ['orphan','No parents','Your parents died. Family raises you.']].map(([k,label,note]) => `
+                  <label class="nl-tier-card ${k === selFamilyShape ? 'selected' : ''}">
+                    <input type="radio" name="familyStructure" value="${k}" ${k === selFamilyShape ? 'checked' : ''}>
+                    <strong>${esc(label)}</strong>
+                    <span>${esc(note)}</span>
                   </label>
                 `).join('')}
               </div>

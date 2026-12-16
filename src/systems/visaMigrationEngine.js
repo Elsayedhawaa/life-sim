@@ -23,8 +23,10 @@ import {
   GULF_SPONSOR_ARCHETYPES,
   GULF_ENTRY_CHANNELS, gulfChannelLabel,
   STUDY_ABROAD_PIPELINES,
-  SKILLED_MIGRATION_RULES
+  SKILLED_MIGRATION_RULES,
+  VISA_FREE_EDGES, TOURIST_VISA_COVERS
 } from '../data/visasAndMarriage.js';
+export { VISA_FREE_EDGES };
 import { convertFinancesOnCountryMove } from './economyEngine.js';
 import { payShape } from './payShape.js';
 import { enrollInUniversity, findRealJobForPerson, employerCandidates, computeEndOfService } from './careerEducationEngine.js';
@@ -135,7 +137,7 @@ export function decisionDateWords(readyMonth) {
 export function pendingApplicationsView(S) {
   return visaApps(S).map(a => ({
     kind: a.kind, key: a.key,
-    label: a.label || ({ tourist: 'Tourist visa', skilled: 'Work visa', gulf: 'Gulf work visa', study: 'Study abroad', sponsorship: 'Employer sponsorship', citizenship: 'Citizenship' }[a.kind] || 'Application'),
+    label: a.label || ({ tourist: 'Tourist visa', skilled: 'Work visa', gulf: 'Gulf work visa', study: 'Study abroad', sponsorship: 'Employer sponsorship', citizenship: 'Citizenship', chancenkarte: 'Germany Chancenkarte', golden: 'Golden / premium residency' }[a.kind] || 'Application'),
     destCountry: a.destCountry || a.study?.dest || null,
     appliedAt: a.appliedAt, readyMonth: a.readyMonth,
     decisionDate: decisionDateWords(a.readyMonth),
@@ -151,6 +153,10 @@ export function visaApplicationBlock(S, key, label) {
   if (until > visaMonthIndex(S)) return `You were refused recently. You can apply again in ${until - visaMonthIndex(S)} month${until - visaMonthIndex(S) === 1 ? '' : 's'}.`;
   return '';
 }
+/* gaps3-b: routes that live in other files (Chancenkarte) lodge through
+   the same waiting record, so the clock on the passport screen and the
+   monthly decision are one system, not a second timer. */
+export function lodgeWaitingApplication(S, app) { return lodgeVisaApplication(S, app); }
 function lodgeVisaApplication(S, app) {
   const weeks = app.weeks || (3 + randInt(S, 0, 5));
   const interview = app.interviewChance != null ? chance(S, app.interviewChance) : false;
@@ -979,6 +985,64 @@ function grantGulfVisa(S, app) {
   if (moved && moved.deferred) return;
   runRelocationContinuation(S, { kind: 'gulf', offer });
 }
+/* gaps3-b: a Chancenkarte or golden/premium residency is decided weeks
+   after the papers go in, like every other route. The fee was taken when
+   the papers were lodged; if the move cannot happen at decision time
+   (already there, border closed), the fee comes back and the journal
+   says why. Old saves with the status already granted are untouched. */
+function refundWaitingFee(S, app, why) {
+  if (app.chargeLocal > 0) {
+    const back = app.fromCountry && app.fromCountry !== S.country
+      ? Math.round(convertCurrency(app.chargeLocal, app.fromCountry, S.country, S.year)) : app.chargeLocal;
+    walletMove(S, back, 'Residency application fee refunded', 'visa');
+  }
+  recordJournal(S, why, 'visa');
+}
+function grantChancenkarte(S, app) {
+  if (S.country === 'deu') { refundWaitingFee(S, app, 'Your Chancenkarte was approved, but you already live in Germany, so the blocked-account money and flight cost came back.'); return; }
+  const border = checkCanCrossBorder(S);
+  if (!border.ok) { refundWaitingFee(S, app, `Your Chancenkarte was approved, but you could not leave: ${border.reason} The blocked-account money and flight cost came back.`); return; }
+  const moved = executeCountryRelocation(S, 'deu', {
+    kind: 'post_study_work',
+    permitName: `German Chancenkarte (${app.pts} pts · 12-Month Job Search)`,
+    sponsorName: null, expiresYear: S.year + 1, expiresMonth: S.month, familySponsored: false
+  }, false, { after: { kind: 'chancenkarte', blockedEur: app.blockedEur, pts: app.pts } });
+  if (moved && moved.deferred) {
+    recordJournal(S, 'Chancenkarte approved. Decide what happens to your business before you move to Germany.', 'visa');
+    return;
+  }
+  runRelocationContinuation(S, { kind: 'chancenkarte', blockedEur: app.blockedEur, pts: app.pts });
+}
+function grantGoldenResidency(S, app) {
+  const dest = app.destCountry, tier = app.tier || 'permanent';
+  const permitLabel = app.permitLabel;
+  if (S.legal.citizenships.includes(dest) || (S.country === dest && S.legal.residency.kind === 'golden_visa')) {
+    refundWaitingFee(S, app, `Your ${permitLabel} papers were approved, but you already hold that status, so the fee came back.`); return;
+  }
+  const expiresYear = dest === 'uae' ? S.year + 10 : tier === 'annual' ? S.year + 1 : null;
+  if (S.country !== dest) {
+    const border = checkCanCrossBorder(S);
+    if (!border.ok) { refundWaitingFee(S, app, `Your ${permitLabel} was approved, but you could not leave: ${border.reason} The fee came back.`); return; }
+    const journalText = dest === 'sau'
+      ? `Granted ${permitLabel}, full freedom to live, own property, run businesses, and sponsor family in Saudi Arabia without a kafeel!`
+      : 'Issued the 10-Year UAE Investor Golden Visa. Self-sponsored residency in Dubai & Abu Dhabi!';
+    const moved = executeCountryRelocation(S, dest, {
+      kind: 'golden_visa', permitName: permitLabel, sponsorName: null,
+      expiresYear, familySponsored: true
+    }, householdMovePolicy('golden'), { after: { kind: 'golden', journalText } });
+    if (moved && moved.deferred) {
+      recordJournal(S, `Your ${permitLabel} is approved. Decide what happens to your business before you move.`, 'visa');
+      return;
+    }
+    recordJournal(S, journalText, 'milestone');
+  } else {
+    transitionResidency(S, 'golden_visa', { permitName: permitLabel, sponsorName: null, sponsorArchetype: null, expiresYear, familySponsored: true, force: true });
+    recordJournal(S, dest === 'sau'
+      ? `Granted ${permitLabel}, full freedom to live, own property, run businesses, and sponsor family in Saudi Arabia without a kafeel!`
+      : 'Issued the 10-Year UAE Investor Golden Visa. Self-sponsored residency in Dubai & Abu Dhabi!', 'milestone');
+  }
+}
+
 /* Decisions land here, in the monthly tick, weeks after the application. */
 export function processPendingVisaApplications(S) {
   const apps = visaApps(S);
@@ -1034,6 +1098,10 @@ export function processPendingVisaApplications(S) {
       transitionResidency(S, kind, { permitName: `${getCountry(S.country).adjective} Sponsored Work Visa`, sponsorName: app.employer, expiresYear: S.year + 3, expiresMonth: S.month, graceMonthsLeft: 0, force: true });
       S.legal.blockedAccount = null;
       recordJournal(S, `${app.employer} sponsored you. Your work visa is approved for three years.`, 'visa');
+    } else if (app.kind === 'chancenkarte') {
+      grantChancenkarte(S, app);
+    } else if (app.kind === 'golden') {
+      grantGoldenResidency(S, app);
     } else if (app.kind === 'citizenship') {
       decideCitizenshipApplication(S, app);
     } else if (app.kind === 'study') {
@@ -1420,74 +1488,25 @@ export function premiumResidencyQuote(S,destCountry=S.country,tier='permanent'){
 }
 export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent') {
   const quote=premiumResidencyQuote(S,destCountry,tier);if(!quote.ok)return quote;if(!quote.eligible)return{ok:false,msg:'Not enough money left after the fees, under the rules used here.'};
-  if (S.year < 2019) return { ok: false, msg: 'Gulf Golden & Premium Residency programs launched in 2019.' };
   if (S.country !== destCountry) {
     const border = checkCanCrossBorder(S);
     if (!border.ok) return { ok: false, msg: border.reason };
   }
-  if (S.legal.citizenships.includes(destCountry)) return { ok: false, msg: 'You are already a citizen!' };
-
-  if (destCountry === 'sau') {
-    const feeSar = eraLocalCost(tier === 'annual' ? 100000 : 800000, 'sau', S.year);
-    const feePlayer = Math.round(convertCurrency(feeSar, 'sau', S.country, S.year));
-    if (S.money.cash < feePlayer) {
-      return { ok: false, msg: `Need ${formatMoney(feePlayer, S.country)} (${formatMoney(feeSar, 'sau')}) for Saudi Iqama Mumayaza.` };
-    }
-    walletMove(S, -feePlayer, `Saudi Premium Residency (${tier === 'annual' ? '1-Yr Renewable' : 'Permanent'})`, 'visa');
-    const permitLabel = tier === 'annual'
-      ? 'Saudi Premium Residency (1-Year Iqama Mumayaza)'
-      : 'Permanent Saudi Premium Residency (Iqama Mumayaza)';
-    if (S.country !== 'sau') {
-      /* v2.11 W4: the journal line below runs only once the move completes
-         (inline now, or from the 'golden' continuation). */
-      const moved = executeCountryRelocation(S, 'sau', {
-        kind: 'golden_visa',
-        permitName: permitLabel,
-        sponsorName: null,
-        expiresYear: tier === 'annual' ? S.year + 1 : null,
-        familySponsored: true
-      }, householdMovePolicy('golden'), {
-        after: { kind: 'golden', journalText: `Granted ${permitLabel}, full freedom to live, own property, run businesses, and sponsor family in Saudi Arabia without a kafeel!` }
-      });
-      if (moved && moved.deferred) {
-        return { ok: true, deferred: true, msg: `Your ${permitLabel} is granted, but first decide what happens to ${businessCountWord(S)} before you move.` };
-      }
-    } else {
-      transitionResidency(S, 'golden_visa', { permitName: permitLabel, sponsorName: null, sponsorArchetype: null, expiresYear: tier === 'annual' ? S.year + 1 : null, familySponsored: true, force: true });
-    }
-    recordJournal(S, `Granted ${permitLabel}, full freedom to live, own property, run businesses, and sponsor family in Saudi Arabia without a kafeel!`, 'milestone');
-    return { ok: true, msg: `Granted ${permitLabel}!` };
-  }
-
-  if (destCountry === 'uae') {
-    const depAed = eraLocalCost(2000000, 'uae', S.year);
-    const depPlayer = Math.round(convertCurrency(depAed, 'uae', S.country, S.year));
-    if ((S.money.cash + S.money.savings) < depPlayer) {
-      return { ok: false, msg: `UAE Investor 10-Year Golden Visa requires ${formatMoney(depPlayer, S.country)} (${formatMoney(depAed, 'uae')}) in bank deposit/capital (or buy 2M AED real estate!).` };
-    }
-    const adminFee = Math.round(convertCurrency(1250, 'usa', S.country, S.year));
-    if (S.money.cash < adminFee) return { ok: false, msg: `Need ${formatMoney(adminFee, S.country)} for ICP Golden Visa issuance fees. ${MODELLED_MARK}` };
-    walletMove(S, -adminFee, 'UAE 10-Year Golden Visa ICP issuance', 'visa');
-    if (S.country !== 'uae') {
-      const moved = executeCountryRelocation(S, 'uae', {
-        kind: 'golden_visa',
-        permitName: '10-Year UAE Investor Golden Visa',
-        sponsorName: null,
-        expiresYear: S.year + 10,
-        familySponsored: true
-      }, householdMovePolicy('golden'), {
-        after: { kind: 'golden', journalText: 'Issued the 10-Year UAE Investor Golden Visa. Self-sponsored residency in Dubai & Abu Dhabi!' }
-      });
-      if (moved && moved.deferred) {
-        return { ok: true, deferred: true, msg: `Your 10-Year UAE Investor Golden Visa is granted. But first decide what happens to ${businessCountWord(S)} before you move.` };
-      }
-    } else {
-      transitionResidency(S, 'golden_visa', { permitName: '10-Year UAE Investor Golden Visa', sponsorName: null, sponsorArchetype: null, expiresYear: S.year + 10, familySponsored: true, force: true });
-    }
-    recordJournal(S, `Issued the 10-Year UAE Investor Golden Visa. Self-sponsored residency in Dubai & Abu Dhabi!`, 'milestone');
-    return { ok: true, msg: 'Granted 10-Year UAE Golden Visa!' };
-  }
-  return { ok: false, msg: 'Unsupported Premium Residency jurisdiction.' };
+  const key = `golden_${destCountry}`;
+  const block = visaApplicationBlock(S, key, destCountry === 'sau' ? 'Saudi premium residency' : 'UAE golden visa');
+  if (block) return { ok: false, msg: block };
+  const permitLabel = destCountry === 'sau'
+    ? (tier === 'annual' ? 'Saudi Premium Residency (1-Year Iqama Mumayaza)' : 'Permanent Saudi Premium Residency (Iqama Mumayaza)')
+    : '10-Year UAE Investor Golden Visa';
+  /* gaps3-b: paying is step one, not the grant. The papers go in, the
+     checks run, and the decision lands weeks later in the monthly tick
+     (grantGoldenResidency). The fee is taken now and comes back if the
+     move cannot happen when the decision lands. */
+  walletMove(S, -quote.fee, destCountry === 'sau' ? `Saudi Premium Residency (${tier === 'annual' ? '1-Yr Renewable' : 'Permanent'}) application` : 'UAE 10-Year Golden Visa ICP application', 'visa');
+  const app = lodgeVisaApplication(S, { key, kind: 'golden', destCountry, tier, permitLabel,
+    label: permitLabel, chargeLocal: quote.fee, fromCountry: S.country, interviewChance: 0.2 });
+  recordJournal(S, `Your ${permitLabel} papers are in. Next steps: the money and record checks${app.interview ? ', an interview,' : ''} then the decision, due in about ${app.weeks} weeks (${decisionDateWords(app.readyMonth)}). You do not hold the status until then.`, 'visa');
+  return { ok: true, pending: true, msg: `Papers sent. The ${permitLabel} decision is due in about ${app.weeks} weeks (${decisionDateWords(app.readyMonth)}).` };
 }
 
 export function sponsorFamilyReunification(S) {
@@ -2231,11 +2250,11 @@ export function tickVisaAndLegalMonthly(S) {
    visa store, owned by the visa engine; the tick above expires them).
    ========================================================================== */
 export const CONSULAR_TOURIST_VISAS = [
-  { id: 'schengen_c', regionLabel: 'Schengen Area (EU)', covers: ['deu', 'fra', 'ita', 'nld'], feeUsd: 98, validYears: 2, minBankUsd: 3200, ruleCode: 'Schengen Art. 32' },
-  { id: 'us_b1b2',    regionLabel: 'USA B1/B2 10-Year',  covers: ['usa'],                     feeUsd: 185, validYears: 10, minBankUsd: 4800, ruleCode: 'INA §214(b)' },
-  { id: 'uk_visitor', regionLabel: 'UK Standard Visitor',covers: ['gbr'],                     feeUsd: 145, validYears: 2, minBankUsd: 3800, ruleCode: 'Appendix V 4.2' },
-  { id: 'can_trv',    regionLabel: 'Canada Multi-TRV',   covers: ['can'],                     feeUsd: 135, validYears: 5, minBankUsd: 4000, ruleCode: 'IRPR §179(b)' },
-  { id: 'jpn_evisa',  regionLabel: 'Japan Tourist eVisa',covers: ['jpn'],                     feeUsd: 45,  validYears: 1, minBankUsd: 2400, ruleCode: 'MOFA Criteria' },
+  { id: 'schengen_c', regionLabel: 'Schengen Area (EU)', covers: TOURIST_VISA_COVERS.schengen_c, feeUsd: 98, validYears: 2, minBankUsd: 3200, ruleCode: 'Schengen Art. 32' },
+  { id: 'us_b1b2',    regionLabel: 'USA B1/B2 10-Year',  covers: TOURIST_VISA_COVERS.us_b1b2,                     feeUsd: 185, validYears: 10, minBankUsd: 4800, ruleCode: 'INA §214(b)' },
+  { id: 'uk_visitor', regionLabel: 'UK Standard Visitor',covers: TOURIST_VISA_COVERS.uk_visitor,                     feeUsd: 145, validYears: 2, minBankUsd: 3800, ruleCode: 'Appendix V 4.2' },
+  { id: 'can_trv',    regionLabel: 'Canada Multi-TRV',   covers: TOURIST_VISA_COVERS.can_trv,                     feeUsd: 135, validYears: 5, minBankUsd: 4000, ruleCode: 'IRPR §179(b)' },
+  { id: 'jpn_evisa',  regionLabel: 'Japan Tourist eVisa',covers: TOURIST_VISA_COVERS.jpn_evisa,                     feeUsd: 45,  validYears: 1, minBankUsd: 2400, ruleCode: 'MOFA Criteria' },
   /* Main's five desks only: the stack's extra desks changed the citizen
      page count nobody asked to change; needsTouristVisaFor falls back to
      a generic modelled spec for other destinations. */
@@ -2415,24 +2434,6 @@ export function bestSponsor(S, spec) {
    passport enters the UK and Schengen with no visa, and still needs a
    US visa. An Egyptian passport needs a visit visa for the UAE and
    Saudi Arabia. GCC citizens enter each other's countries freely. */
-export const VISA_FREE_EDGES = {
-  uae: ['gbr', 'deu', 'fra', 'ita', 'nld', 'jpn', 'sau', 'che', 'swe', 'sgp', 'bra', 'tur', 'egy'],
-  sau: ['uae', 'tur', 'egy'],
-  deu: ['gbr', 'usa', 'can', 'jpn', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
-  fra: ['gbr', 'usa', 'can', 'jpn', 'deu', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
-  ita: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
-  nld: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
-  gbr: ['usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
-  usa: ['gbr', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'tur'],
-  can: ['gbr', 'usa', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'tur'],
-  aus: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'sgp', 'tur'],
-  jpn: ['gbr', 'usa', 'can', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
-  sgp: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'bra', 'tur', 'ind'],
-  che: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'swe', 'aus', 'sgp', 'bra', 'tur'],
-  swe: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'aus', 'sgp', 'bra', 'tur'],
-  tur: ['jpn', 'sgp', 'bra'],
-  bra: ['gbr', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'jpn', 'sgp', 'tur']
-};
 export function visaFreeWithPassport(S, destCountry) {
   return (S.legal.passports || []).some(p =>
     (S.legal.citizenships || []).includes(p.country)

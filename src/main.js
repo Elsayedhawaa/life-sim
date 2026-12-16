@@ -770,6 +770,24 @@ if (typeof document !== 'undefined') {
           const r = card.querySelector('input[type="radio"]');
           card.classList.toggle('selected', !!(r && r.checked));
         });
+        /* The city list belongs to the country: rebuild it from the new
+           country's cities so the choice sent is always a city in it. */
+        const form = t.closest('#new-life-form');
+        const citySel = form && form.querySelector('#nl-city');
+        if (citySel) {
+          const cities = getCountry(t.value).cities || [];
+          citySel.innerHTML = cities.map(c => `<option value="${c}">${c}</option>`).join('');
+          citySel.value = cities[0] || '';
+          uiState.newLifeDraft = { ...uiState.newLifeDraft, country: t.value, city: citySel.value };
+          flushNewLifeDraft();
+        }
+      }
+      if (t && t.type === 'radio' && t.closest('.nl-tier-card')) {
+        const grid = t.closest('.nl-tier-grid');
+        if (grid) grid.querySelectorAll('.nl-tier-card').forEach(card => {
+          const r = card.querySelector('input[type="radio"]');
+          card.classList.toggle('selected', !!(r && r.checked));
+        });
       }
       return;
     }

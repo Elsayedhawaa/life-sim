@@ -1,7 +1,7 @@
 /* "a" or "an" before a job title: "an accountant", "a nurse". */
 export function withArticle(word){const w=String(word||'');return(/^(?:[aeio]|u(?![sn]i))/i.test(w)?'an ':'a ')+w;}
 import { MODELLED_MARK } from '../data/provenance.js';
-import{isFortuneParent,askFortuneParent,foldParentAssets,askParentsHousehold,askPreview,successionPreview,syncParentHoldings,freezeSuccession,payFrozenSuccession}from'./familyFortune.js';
+import{isFortuneParent,askFortuneParent,foldParentAssets,askParentsHousehold,askPreview,successionPreview,syncParentHoldings,freezeSuccession,payFrozenSuccession,buildFortuneHomeScene}from'./familyFortune.js';
 import{givePersonalMoney}from'./personalReceivables.js';
 import{planNpcCompanies,transferProbateCompanies}from './companyEstate.js';
 import{personMind,canContactPerson}from './personMind.js';
@@ -15,7 +15,7 @@ import { rand, randInt, pick, chance, clamp, hashSeed } from '../core/rng.js';
 import { estateSettlement, estateValue, heirsOf } from './estateShares.js';
 import { createPerson, nextId, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple, MONTH_NAMES } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords, COUNTRY_IDS } from '../data/countries.js';
-import { getMarriageProfile } from '../data/visasAndMarriage.js';
+import { getMarriageProfile, VISA_FREE_EDGES, TOURIST_VISA_COVERS, GULF_SPONSOR_ARCHETYPES } from '../data/visasAndMarriage.js';
 import { SHOP_MEGA_CATALOG, shopAvailableIn } from '../data/megaCarsAndShop.js';
 import { indexNpcIncome } from './npcIncomeIndex.js';
 import { eraSalary, eraLocalCost, convertCurrency, goldPricePerGram, computeMonthlyNetPay, egyptHouseholdFor, vacationEntitlementDays } from '../data/economy.js';
@@ -1931,6 +1931,11 @@ export function interactWithPerson(S, personId, action, opts = {}) {
 
   const cObj = getCountry(S.country);
   const sameCountry = p.residenceCountry === S.country;
+  /* gaps3-b: how long the silence was BEFORE this tap. noteSocialContact
+     stamps today over it, so a check inside a branch would always read
+     zero and never see the gap it is meant to check. */
+  const contactGapBefore = p.rel?.lastContactUnknown ? 0 : driftGapMonths(S, p);
+  const contactStampBefore = p.rel ? { turn: p.rel.lastContactTurn, year: p.rel.lastContactYear, month: p.rel.lastContactMonth, unknown: p.rel.lastContactUnknown } : null;
   noteSocialContact(S, p); /* v2.15 W3 — this is a real contact: it stops any drift. */
 
   /* No energy budget: time spent on one person is limited instead by a
@@ -2045,11 +2050,20 @@ export function interactWithPerson(S, personId, action, opts = {}) {
     }
     const cdKey = `wasta_ask_${p.id}_${S.year}`;
     if (S.cooldowns[cdKey]) return { ok: false, msg: `Already asked ${p.firstName} for a career referral this year.` };
-    S.cooldowns[cdKey] = 999999;
-
+    /* gaps3-b: a referral is a favour from a live contact, not a name on
+       an old list. A year of silence means call or visit first; the ask
+       itself does not count as catching up. A refused ask (silence, weak
+       trust) does not burn the year's one ask. */
+    if (contactGapBefore >= 12) {
+      /* The refused ask was not a catch-up: put the silence back, so a
+         second tap does not read as fresh contact. */
+      if (contactStampBefore) { p.rel.lastContactTurn = contactStampBefore.turn; p.rel.lastContactYear = contactStampBefore.year; p.rel.lastContactMonth = contactStampBefore.month; p.rel.lastContactUnknown = contactStampBefore.unknown; }
+      return { ok: false, msg: `You have not spoken to ${p.firstName} in ${quietSpan(contactGapBefore)}. Call or visit first, then ask for a referral.` };
+    }
     if (p.rel.respect + p.rel.trust < 108 || p.rel.resentment >= 35) {
       return { ok: false, msg: `Build stronger trust & respect with ${p.firstName} before asking them to vouch for you professionally.` };
     }
+    S.cooldowns[cdKey] = 999999;
     spendEnergy(); /* v2.15 W3 */
     if (!S.skills) S.skills = { charisma: 45, financialIq: 42, fitness: 50, creativity: 44, wasta: 35 };
     S.skills.wasta = clamp(S.skills.wasta + 10);
@@ -2655,8 +2669,26 @@ export function buildBereavementScene(S, notice) {
      military clearance, court travel ban, entry ban), read off the
      record here because this file sits below the visa engine. A player
      who cannot cross the border cannot fly to the funeral; the stay
-     choices remain. The kafeel exit-permit stall is a departure-time
-     roll in the visa engine and is not pre-judged here. */
+     choices remain. gaps3-b: the entry visa is part of that truth — no
+     live foil, no visa-free passport and no citizenship there means the
+     flight cannot be taken, however sad the reason. The tables are the
+     visa desk's own (data/visasAndMarriage.js). A kafeel who holds the
+     exit permit is named on the card and rolled at departure, the same
+     35% stall the border engine uses; it is never promised away. */
+  const funeralEntryOk = () => {
+    if ((S.legal?.citizenships || []).includes(funeralCountry)) return true;
+    const res = S.legal?.residency;
+    if (res && res.country === funeralCountry && res.kind !== 'undocumented'
+        && (res.expiresYear == null || res.expiresYear > S.year)) return true;
+    if ((S.legal?.passports || []).some(pp => (S.legal?.citizenships || []).includes(pp.country)
+        && pp.expiresYear > S.year && (VISA_FREE_EDGES[pp.country] || []).includes(funeralCountry))) return true;
+    return (S.legal?.touristVisas || []).some(tv => tv.expiresYear > S.year
+      && (tv.id === `visit_${funeralCountry}` || (TOURIST_VISA_COVERS[tv.id] || []).includes(funeralCountry)));
+  };
+  const kafeelExit = () => abroad && liveCountry === 'sau'
+    && S.legal?.residency?.kind === 'gulf_iqama'
+    && GULF_SPONSOR_ARCHETYPES[S.legal.residency.sponsorArchetype]?.withholdsPassport
+    ? (S.legal.residency.sponsorName || 'your kafeel') : '';
   const travelLockNow = () => !abroad ? '' :
     S.pendingRelocation ? 'Finish the existing business relocation decisions before starting another departure.' :
     !(S.legal?.passports || []).some(pp => (S.legal?.citizenships || []).includes(pp.country) && pp.expiresYear > S.year)
@@ -2664,6 +2696,7 @@ export function buildBereavementScene(S, notice) {
     S.legal?.military && !S.legal.military.travelPermitted ? 'Military travel clearance is blocked while on active duty.' :
     S.legal?.travelBanInCountry === liveCountry ? `Court debt travel ban in ${countryNameInSentence(liveCountry)} blocks airport departure until late payments are cleared.` :
     (S.legal?.entryBans?.[funeralCountry] || 0) > S.year ? `${getCountry(funeralCountry).name} will not admit you until ${S.legal.entryBans[funeralCountry]}${S.legal.entryBanReasons?.[funeralCountry] ? ` (${S.legal.entryBanReasons[funeralCountry]})` : ''}.` :
+    !funeralEntryOk() ? `You hold no visa for ${getCountry(funeralCountry).name}: no live visa in your passport, and your passport does not enter visa-free. Apply at the Embassy Visa Desk first; a funeral does not waive the visa.` :
     (() => { const now = S.year * 12 + (S.month || 1); const used = S.travelCalendar?.at === now ? (S.travelCalendar.daysUsed || 0) : 0;
       const calendarDays = new Date(Date.UTC(S.year, S.month || 1, 0)).getUTCDate();
       return used + tripDays > calendarDays ? `Not enough travel days left this month for the ${tripDays}-day trip there and back.` : ''; })();
@@ -2798,6 +2831,13 @@ export function buildBereavementScene(S, notice) {
   const reply = (st, { attend, payShare }) => {
     if (answered(st)) return;
     if (attend && travelLockNow()) return;
+    /* gaps3-b: the kafeel stall the card warned about. Stalled means no
+       flight and no leave are charged, the share choice still stands,
+       and the reply records that you did not attend. */
+    if (attend && kafeelExit() && chance(st, 0.35)) {
+      recordJournal(st, `Your kafeel (${kafeelExit()}) stalled your exit/re-entry permit, and you missed ${p.firstName}'s burial.`, 'family');
+      attend = false;
+    }
     const flight = attend && abroad ? flightCost : 0;
     const lostPay = attend ? leaveQuote(st).lostPay : 0;
     const due = flight + lostPay + (payShare ? feeLive : 0);
@@ -2866,7 +2906,7 @@ export function buildBereavementScene(S, notice) {
     : `Your share of the funeral costs is ${formatMoney(fee, country)}. `;
   const attendQuote = leaveQuote(S);
   const travelLine = abroad
-    ? `You live in ${getCountry(liveCountry).name}. A return flight there costs ${formatMoney(flightCost, liveCountry)} and the trip is ${tripDays} days${S.career?.employed && S.career?.job ? `, and you would have to ask ${S.career.job.employer} for the days${attendQuote.lostPay > 0 ? ` (${attendQuote.unpaidDays} of them unpaid, ${formatMoney(attendQuote.lostPay, liveCountry)} of pay lost)` : ''}` : ''}. ${travelLock ? travelLock + ' ' : ''}`
+    ? `You live in ${getCountry(liveCountry).name}. A return flight there costs ${formatMoney(flightCost, liveCountry)} and the trip is ${tripDays} days${S.career?.employed && S.career?.job ? `, and you would have to ask ${S.career.job.employer} for the days${attendQuote.lostPay > 0 ? ` (${attendQuote.unpaidDays} of them unpaid, ${formatMoney(attendQuote.lostPay, liveCountry)} of pay lost)` : ''}` : ''}. ${kafeelExit() ? `Leaving needs an exit/re-entry permit from your kafeel (${kafeelExit()}); he may stall it, and then you miss the burial. ` : ''}${travelLock ? travelLock + ' ' : ''}`
     : (S.career?.employed && S.career?.job && attendQuote.lostPay > 0
       ? `Going means ${tripDays} days away from ${S.career.job.employer}, ${attendQuote.unpaidDays} of them unpaid (${formatMoney(attendQuote.lostPay, liveCountry)} of pay lost). ` : '');
   /* A child is not asked for funeral money or a flight (phase2 guard,
@@ -2912,13 +2952,26 @@ export function buildBereavementScene(S, notice) {
       ? ` Separately, the family fortune is not in the probate lines above. Its fund and other assets (${formatMoney(fortune.cashAssets, country)}) are ${fortuneLawWords}${fortune.tax > 0 ? ` after estate tax of ${formatMoney(fortune.tax, country)}` : ''}${fortune.charity > 0 ? ` and ${formatMoney(fortune.charity, country)} to charity` : ''} — ${formatMoney(fortune.playerCash, country)} to you in cash${fortune.n > 1 ? ', and the rest to the other heirs by their shares under that law' : ''}${fortune.companyName && fortune.stakeEachPct > 0 ? `, and your share of ${fortune.companyName} rises by ${Math.round(fortune.stakeEachPct * 10) / 10}%` : ''}. That settlement pays once, on its own, with probate in ${MONTH_NAMES[((fortune.dueMonth || 1) - 1) % 12]} ${fortune.dueYear}; it is not paid again here.`
       : ` Separately, the family fortune is not in the probate lines above. When the family accounts close for the year, its fund and other assets (about ${aboutMoney(fortune.cashAssets, country)}) are ${fortuneLawWords}${fortune.tax > 0 ? ' after estate tax' : ''} — about ${aboutMoney(fortune.cashEach, country)} to you in cash${fortune.n > 1 ? ', and the rest to the other heirs by their shares under that law' : ''}${fortune.companyName && fortune.stakeEachPct > 0 ? `, and your share of ${fortune.companyName} rises by about ${Math.round(fortune.stakeEachPct * 10) / 10}%` : ''}. That settlement pays once, on its own; it is not paid again here.`
     : '';
+  /* The fortune home is inside those assets, and what happens to it
+     is a choice with its figures printed here, not a sale by default
+     nobody was told about. The cash figures are the frozen ones
+     probate pays. */
+  const fortuneHomeLine = fortune?.home && fortune.n > 1
+    ? ` Inside the fortune, ${fortune.home.label} is worth ${formatMoney(fortune.home.value, country)}. Keep it with the other heirs and your cash from the fortune is ${formatMoney(fortune.home.keepCashPlayer, country)}. Buy the other heirs out and it is yours alone${fortune.home.buyoutPay > 0 ? `, for ${formatMoney(fortune.home.buyoutPay, country)} of your own money on top of your share` : ', paid from your share alone'}. Sell it and your cash from the fortune is ${formatMoney(fortune.home.sellCash, country)}. If you do not choose, ${fortune.home.defaultChoice === 'keep' ? 'you keep it with the other heirs, because you live there' : 'it is sold and the money is split'}.`
+    : fortune?.home
+      ? ` Inside the fortune, ${fortune.home.label} is worth ${formatMoney(fortune.home.value, country)} and passes to you with it.`
+      : '';
   if (notice.estateBeat) {
     const beatKey = 'estate_beat_' + p.id;
-    const beatAnswered = st => !!st.legal.estateBeatReplies?.[beatKey] || !!st.legal.estateAssetReplies?.['estate_assets_' + p.id];
+    const beatAnswered = st => !!st.legal.estateBeatReplies?.[beatKey] || !!st.legal.estateAssetReplies?.['estate_assets_' + p.id] || !!st.legal.fortuneHomeReply;
     const assetScene = buildEstateAssetScene(S, notice);
+    /* The fortune home choice rides on this card when no other asset
+       choice is on it; otherwise it is delivered in a quiet month
+       before probate pays, and the default above stands until then. */
+    const fortuneHomeScene = !assetScene ? buildFortuneHomeScene(S) : null;
     const beatText = 'The burial is done. Now the family goes through what ' + p.firstName + ' left behind. '
-      + estateSentence(S, p, notice) + fortuneLine + (assetScene ? ' ' + assetScene.text : '');
-    const choices = assetScene ? assetScene.choices : [{
+      + estateSentence(S, p, notice) + fortuneLine + fortuneHomeLine + (assetScene ? ' ' + assetScene.text : '');
+    const choices = assetScene ? assetScene.choices : fortuneHomeScene ? fortuneHomeScene.choices : [{
       label: notice.settlement ? 'Let probate run its course' : 'Accept your share',
       available: () => !beatAnswered(S),
       lockReason: () => 'You have already answered this.',

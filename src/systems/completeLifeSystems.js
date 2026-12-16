@@ -87,7 +87,8 @@ import {
   V1_PARTTIME_JOBS,
   V1_CASH_JOBS
 } from '../data/megaCareerEduMedical.js';
-import { getEmployersFor } from '../data/institutions.js';
+import { getEmployersFor, getUniversitiesFor, universityCity, MAJORS } from '../data/institutions.js';
+import { annualUniversityBudget } from '../data/universityCosts.js';
 import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, syncHealthCover, hasStaffTravel, degreeLabel } from './careerEducationEngine.js';
 import { runBusinessOp } from './businessEngine.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
@@ -100,7 +101,7 @@ import { tickCarBreakdowns } from './carBreakdowns.js';
 import { settleDepositOnSale, handDepositToNewOwner, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, saleLikeWords, makeSaleListing, tickSaleOffers, roundSaleMoney, clearLivedInMarks, saleStatePhrase, soldPlaceRefusal, convertingPlaceRefusal } from './propertyLandlord.js';
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
-import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport } from './visaMigrationEngine.js';
+import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote } from './economyEngine.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
 import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
@@ -2267,6 +2268,9 @@ export function drivingLicenceAgeMin(S) {
 export function drivingLicenceNextStep(S) {
   const lic = S.drivingLicence || {};
   if (lic.valid && (lic.expiresYear == null || lic.expiresYear > S.year)) {
+    /* gaps3-b: a licence is only valid where it was issued. A foreign
+       licence still on record is not "nothing to do" here. */
+    if (!licenceValidIn(S)) return `Your ${getCountry(licenceCountryOf(S)).name} licence runs to ${lic.expiresYear}, but it is not valid for driving in ${getCountry(S.country).name}. Convert it here before you drive; a checkpoint can fine you.`;
     return `Your licence is valid until ${lic.expiresYear}. Nothing to do until renewal.`;
   }
   const ageMin = drivingLicenceAgeMin(S);
@@ -2954,32 +2958,18 @@ export function applyGermanChancenkarte(S) {
     return { ok: false, msg: `Need ${formatMoney(neededLocal, S.country)} for Sperrkonto living proof + flight.` };
   }
 
+  const block = visaApplicationBlock(S, 'chancenkarte_deu', 'Chancenkarte');
+  if (block) return { ok: false, msg: block };
+  /* gaps3-b: the points and the blocked account are step one. The papers
+     go to the embassy, the checks run, and the decision lands weeks
+     later (grantChancenkarte in the visa engine). No move, no permit and
+     no blocked account until then; the money comes back if the move
+     cannot happen when the decision lands. */
   walletMove(S, -neededLocal, 'German Chancenkarte Sperrkonto & Flight', 'visa');
-  /* v2.11 W4: if the player owns a business, the move pauses here for the
-     keep/sell/close decision — the blocked account and journal below run
-     only once the move completes (inline now, or from the 'chancenkarte'
-     continuation in finishPendingRelocation). */
-  const moved = executeCountryRelocation(S, 'deu', {
-    kind: 'post_study_work',
-    permitName: `German Chancenkarte (${pts} pts · 12-Month Job Search)`,
-    sponsorName: null,
-    expiresYear: S.year + 1,
-    expiresMonth: S.month,
-    familySponsored: false
-  }, false, { after: { kind: 'chancenkarte', blockedEur, pts } });
-  if (moved && moved.deferred) {
-    return { ok: true, deferred: true, msg: `Chancenkarte approved (${pts} points)! Decide what happens to your business before you move to Germany.` };
-  }
-
-  S.legal.blockedAccount = {
-    kind: 'Chancenkarte Sperrkonto',
-    country: 'deu',
-    balanceLocal: blockedEur,
-    balanceInPlayerLocal: blockedEur,
-    monthlyReleaseLocal: Math.round(blockedEur / 12)
-  };
-  recordJournal(S, `Approved for Germany’s Chancenkarte (${pts} points)! Arrived in Berlin with 12 months to interview for EU Blue Card roles.`, 'visa');
-  return { ok: true, msg: `Moved to Germany on Chancenkarte (${pts} pts)!` };
+  const app = lodgeWaitingApplication(S, { key: 'chancenkarte_deu', kind: 'chancenkarte', destCountry: 'deu',
+    label: 'Germany Chancenkarte', pts, blockedEur, chargeLocal: neededLocal, fromCountry: S.country, interviewChance: 0.3 });
+  recordJournal(S, `Your Chancenkarte papers are in (${pts} points, blocked account paid). Next steps: the embassy checks the degree and the money${app.interview ? ', calls you to an interview,' : ''} then decides, due in about ${app.weeks} weeks (${decisionDateWords(app.readyMonth)}). You move only if it is approved.`, 'visa');
+  return { ok: true, pending: true, msg: `Papers sent (${pts} points). The Chancenkarte decision is due in about ${app.weeks} weeks (${decisionDateWords(app.readyMonth)}).` };
 }
 
 /* ============================================================================
@@ -3811,7 +3801,7 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
 
   if (gig.requiresCar) {
     const ownsCar = (S.cars || []).length > 0;
-    const licenceOk = !!(S.drivingLicence?.valid && (S.drivingLicence.expiresYear == null || S.drivingLicence.expiresYear > S.year));
+    const licenceOk = licenceValidIn(S); /* gaps3-b: the licence must be valid in this country, not just unexpired somewhere */
     addReq('Own car', ownsCar, ownsCar ? 'You own a car' : 'Needs your own car. You own none');
     addReq('Valid driving licence', licenceOk, licenceOk ? 'Your licence is valid' : 'Needs a valid driving licence');
   }
@@ -4037,8 +4027,45 @@ export function registerProfessionalSyndicate(S) {
   return { ok: true, msg: `Registered in ${quote.name}!` };
 }
 
-/* Postgraduate Degrees: 2-Yr MSc/MBA & 3-Yr Clinical Fellowship / PhD */
-export function postgradFee(S, tier) { return Math.round(convertCurrency(tier === 'fellowship_phd' ? 8500 : 6200, 'usa', S.country, S.year)); }
+/* Local study after a first degree is one named programme, not a generic
+   button: the subject is the degree the player holds, the institution is
+   the university that gave that degree when it is in the country they live
+   in now, else a public university in their city, else the first public
+   university in the country. The city is that institution's real city.
+   Duration follows the country (a taught master's is one year in the UK,
+   Netherlands, Singapore and UAE, two years elsewhere; a doctorate is
+   three). The fee is the institution's own yearly budget for that subject
+   times the years, with a modelled floor: professional programmes after a
+   first degree cost more than a public first degree, so the old flat
+   estimate stays as the least it can cost. It is an estimate, not a fee
+   quote, and the screen says so. Old saves keep the programme they are
+   already on; nothing here rewrites a running or finished record. */
+const LOCAL_MASTERS_YEARS = { gbr: 1, nld: 1, sgp: 1, uae: 1 };
+export function localPostgradQuote(S, tier = 'masters_mba') {
+  const isDoc = tier === 'fellowship_phd';
+  const records = Array.isArray(S?.education?.degreeRecords) ? S.education.degreeRecords : [];
+  const last = [...records].reverse().find(r => r && r.majorId) || null;
+  const majorId = last?.majorId || S?.education?.degrees?.[0] || null;
+  const major = MAJORS.find(m => m.id === majorId) || null;
+  const subject = major ? major.label.replace(/\s*\([^)]*\)\s*$/, '') : null;
+  const unis = getUniversitiesFor(S.country, S.year).filter(u => universityCity(u));
+  const degreeUni = last?.university ? unis.find(u => u.name === last.university) : null;
+  const uni = degreeUni
+    || unis.find(u => u.sector === 'public' && universityCity(u) === S.city)
+    || unis.find(u => u.sector === 'public')
+    || unis[0] || null;
+  const years = isDoc ? 3 : (LOCAL_MASTERS_YEARS[S.country] || 2);
+  const label = isDoc
+    ? (majorId === 'medicine' ? 'Clinical Specialty Fellowship' : subject ? `Doctorate in ${subject}` : 'Doctoral Research Degree (PhD)')
+    : (majorId === 'business' ? 'Executive MBA' : subject ? `Master's in ${subject}` : 'Master of Science (MSc)');
+  const floor = Math.round(convertCurrency(isDoc ? 8500 : 6200, 'usa', S.country, S.year));
+  const budgetFee = uni ? Math.round(annualUniversityBudget(S, uni, majorId) * years) : 0;
+  const fee = Math.max(floor, budgetFee);
+  return { tier, label, subject, majorId, uniId: uni?.id || null, uniName: uni?.name || null,
+    city: uni ? universityCity(uni) : null, years, totalMonths: years * 12, fee,
+    feeLine: `${label}${uni ? ` at ${uni.name}, ${universityCity(uni)}` : ''} · ${years} year${years === 1 ? '' : 's'} · ${formatMoney(fee, S.country)} upfront (estimate, not a fee quote)` };
+}
+export function postgradFee(S, tier) { return localPostgradQuote(S, tier).fee; }
 /* Parents may pay for postgraduate tuition only while the student is still young (30 or under), at home, and their finite family funds cover the fee. */
 export function postgradParentsCanPay(S, tier) {
   if (!S?.player || S.player.age > 30) return false;
@@ -4065,12 +4092,10 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   if(!['masters_mba','fellowship_phd'].includes(tier))return {ok:false,msg:'Unknown after your first degree programme.'};
   const isDoc = tier === 'fellowship_phd';
   if(isDoc&&!S.postgrad.completed.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'Complete the master’s qualification first.'};
-  const label = isDoc
-    ? (S.education.degrees.includes('medicine') ? 'Clinical Specialty Fellowship (MD / Board)' : 'Doctoral Research Degree (PhD)')
-    : (S.education.degrees.includes('business') ? 'Executive MBA' : 'Master of Science (MSc)');
-  const totalMonths = isDoc ? 36 : 24;
-  const usdFee = isDoc ? 8500 : 6200;
-  const feeLocal = Math.round(convertCurrency(usdFee, 'usa', S.country, S.year));
+  const quote = localPostgradQuote(S, tier);
+  const label = quote.label;
+  const totalMonths = quote.totalMonths;
+  const feeLocal = quote.fee;
   let paidBy = 'you';
   let partialRest = 0;
   if (funding === 'scholarship') {
@@ -4100,8 +4125,8 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} upfront university fees for ${label}.` };
     walletMove(S, -feeLocal, `After your first degree signing up: ${label}`, 'career');
   }
-  S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, country:S.country, paidBy };
-  recordJournal(S, `Enrolled in ${label} (${totalMonths / 12}-year evening/research track). University fees ${formatMoney(feeLocal, S.country)} paid by ${paidBy}.`, 'career');
+  S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, country:S.country, paidBy, uniId: quote.uniId, uniName: quote.uniName, city: quote.city, majorId: quote.majorId };
+  recordJournal(S, `Enrolled in ${quote.feeLine}. Fees paid by ${paidBy}.`, 'career');
   return { ok: true, msg: `Enrolled in ${label}${partialRest ? ` (partial award: half the fee is covered, you pay ${formatMoney(partialRest, S.country)})` : ''}!` };
 }
 
@@ -5035,7 +5060,7 @@ export function tickMegaSystemsMonthly(S) {
     if (S.postgrad.active.monthsLeft <= 0) {
       const done = S.postgrad.active;
       S.postgrad.active = null;
-      S.postgrad.completed.push({ tier: done.tier, label: done.label, year: S.year,country:done.country,uniId:done.uniId });
+      S.postgrad.completed.push({ tier: done.tier, label: done.label, year: S.year,country:done.country,uniId:done.uniId,uniName:done.uniName||null,city:done.city||null,majorId:done.majorId||null });
       if(done.international)grantGameGraduatePermit(S,done.tier==='fellowship_phd'?'phd':'masters',done.majorId);
       S.player.vitals.smarts = clamp(S.player.vitals.smarts + (done.tier === 'fellowship_phd' ? 9 : 6));
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 12);

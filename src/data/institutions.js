@@ -11308,6 +11308,50 @@ export function getSchoolsFor(countryId, year) {
   return list.filter(s => (s.founded || 1900) <= year); /* Phase 6: no future-founded fallback */
 }
 
+/* The city each listed university really sits in. University rows carry no
+   city field, so a screen that names a university and its city reads it
+   here, once. usa_state is a generic row, not a real place: it has no city
+   and screens must not invent one for it. */
+export const UNIVERSITY_CITY = {
+  egy_cairo:'Cairo', egy_alex:'Alexandria', egy_ain:'Cairo', egy_auc:'New Cairo', egy_guc:'New Cairo',
+  egy_bue:'El Shorouk', egy_aastmt:'Alexandria', egy_miu:'Obour City', egy_msa:'6 October City',
+  egy_must:'6 October City', egy_october:'6 October City', 'x-uni-mansoura':'Mansoura',
+  'x-uni-tanta':'Tanta', 'x-uni-zagazig':'Zagazig', 'x-uni-helwan':'Cairo', 'x-uni-assiut':'Assiut',
+  'x-uni-menoufia':'Shibin El Kom', 'x-uni-nile':'Sheikh Zayed',
+  sau_kku:'Abha', sau_ksu:'Riyadh', sau_kfupm:'Dhahran', sau_kaust:'Thuwal', 'x-uni-kau':'Jeddah',
+  uae_sharjah:'Sharjah', uae_uaeu:'Al Ain', uae_aus:'Sharjah', uae_nyuad:'Abu Dhabi', uae_khalifa:'Abu Dhabi',
+  gbr_hull:'Hull', gbr_ucl:'London', gbr_imperial:'London', gbr_oxbridge:'Oxford',
+  'x3-uni-st-andrews':'St Andrews', 'x3-uni-warwick':'Coventry', 'x-uni-edinburgh':'Edinburgh',
+  'x-uni-manchester':'Manchester', 'x-uni-kings':'London', 'x-uni-bristol':'Bristol',
+  'x-uni-durham':'Durham', 'x-uni-glasgow':'Glasgow',
+  usa_uc_berkeley:'Berkeley', usa_harvard:'Cambridge', usa_mit:'Cambridge', usa_stanford:'Stanford',
+  'x3-uni-michigan':'Ann Arbor', 'x3-uni-texas-austin':'Austin', 'x-uni-yale':'New Haven',
+  'x-uni-princeton':'Princeton', 'x-uni-columbia':'New York', 'x-uni-ucla':'Los Angeles',
+  'x-uni-nyu':'New York', 'x-uni-chicago':'Chicago',
+  deu_bochum:'Bochum', deu_tum:'Munich', deu_heidelberg:'Heidelberg', deu_lmu:'Munich',
+  'x3-uni-hamburg':'Hamburg', 'x-uni-rwth':'Aachen', 'x-uni-freiburg':'Freiburg', 'x-uni-bonn':'Bonn',
+  can_manitoba:'Winnipeg', can_mcgill:'Montreal', can_ubc:'Vancouver', can_uoft:'Toronto',
+  'x3-uni-queens':'Kingston', 'x-uni-waterloo':'Waterloo', 'x-uni-alberta':'Edmonton', 'x-uni-mcmaster':'Hamilton',
+  aus_wollongong:'Wollongong', aus_unsw:'Sydney', aus_usyd:'Sydney', aus_unimelb:'Melbourne',
+  anu:'Canberra', 'x-uni-queensland':'Brisbane',
+  nld_twente:'Enschede', nld_leiden:'Leiden', nld_amsterdam:'Amsterdam', nld_delft:'Delft', 'x-uni-utrecht':'Utrecht',
+  fra_nantes:'Nantes', fra_sorbonne:'Paris', fra_polytechnique:'Palaiseau', fra_hec:'Jouy-en-Josas',
+  'x3-uni-lyon':'Lyon', 'x-uni-sciences-po':'Paris', 'x-uni-ens':'Paris', 'x-uni-strasbourg':'Strasbourg',
+  jpn_chiba:'Chiba', jpn_tokyo:'Tokyo', jpn_kyoto:'Kyoto', jpn_waseda:'Tokyo', 'x-uni-osaka':'Osaka',
+  ita_catania:'Catania', ita_sapienza:'Rome', ita_polimi:'Milan', ita_bocconi:'Milan',
+  'x-uni-bologna':'Bologna', 'x-uni-milan':'Milan',
+  sgp_suss:'Singapore', sgp_nus:'Singapore', sgp_ntu:'Singapore', sgp_smu:'Singapore',
+  bra_ufc:'Fortaleza', bra_usp:'São Paulo', bra_unicamp:'Campinas', bra_fgv:'São Paulo',
+  ind_iit:'Delhi', ind_nit:'Tiruchirappalli', ind_private_uni:'Manipal',
+  che_fribourg:'Fribourg', che_eth:'Zurich', che_zurich:'Zurich', che_geneva:'Geneva',
+  che_epfl:'Lausanne', che_basel:'Basel', che_bern:'Bern',
+  swe_umea:'Umeå', swe_uppsala:'Uppsala', swe_lund:'Lund', swe_stockholm:'Stockholm',
+  swe_kth:'Stockholm', swe_karolinska:'Stockholm', swe_gothenburg:'Gothenburg', swe_chalmers:'Gothenburg',
+  tur_ataturk:'Erzurum', tur_istanbul:'Istanbul', tur_metu:'Ankara', tur_bogazici:'Istanbul',
+  tur_ankara:'Ankara', tur_itu:'Istanbul', tur_koc:'Istanbul', tur_sabanci:'Istanbul', tur_bilkent:'Ankara'
+};
+export function universityCity(uni) { return (uni && UNIVERSITY_CITY[uni.id]) || null; }
+
 export function getUniversitiesFor(countryId, year) {
   // v2.1: no silent wrong-country fallback (see getSchoolsFor).
   const list = UNIVERSITIES[countryId] || [];

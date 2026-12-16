@@ -375,21 +375,34 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
      can move faster than meeting on your own, but neither is same-day.
      Low affection or trust can mean no, with time before asking again. */
   const coupleBefore = getCoupleForSpouse(S, partner.id);
-  const datingSince = partner.courtship?.startedAt ?? (coupleBefore?.stage === 'dating' && coupleBefore.stageSince ? coupleBefore.stageSince.year * 12 + coupleBefore.stageSince.month : null);
-  if (datingSince != null) {
-    const monthsDating = S.year * 12 + S.month - datingSince;
+  /* No dating record is not a way past this gate. An old save whose
+     partner has no courtship record and no dating couple is read from
+     the oldest memory of them together; with no memory either, the
+     clock starts today and is written down, so the wait and the
+     partner's own answer always happen. */
+  const nowAbs = S.year * 12 + (S.month || 1);
+  let datingSince = partner.courtship?.startedAt ?? (coupleBefore?.stage === 'dating' && coupleBefore.stageSince ? coupleBefore.stageSince.year * 12 + coupleBefore.stageSince.month : null);
+  if (!Number.isFinite(datingSince)) {
+    const memoryMonths = (partner.rel?.memories || [])
+      .filter(m => Number.isFinite(m?.year) && Number.isFinite(m?.month))
+      .map(m => m.year * 12 + m.month);
+    datingSince = memoryMonths.length ? Math.min(...memoryMonths) : nowAbs;
+    partner.courtship = { startedAt: datingSince, lastTimeAt: nowAbs, deferrals: 0, history: [], serial: 0 };
+  }
+  {
+    const monthsDating = nowAbs - datingSince;
     const needMonths = partner.metChannel === 'family_intro' ? 2 : 3;
     if (monthsDating < needMonths) {
       return { ok: false, msg: `You have only been seeing ${partner.firstName} for ${monthsDating} month${monthsDating === 1 ? '' : 's'}. Give it at least ${needMonths} months before proposing.` };
     }
-    if (partner.proposalCooldownUntil && partner.proposalCooldownUntil > S.year * 12 + S.month) {
-      return { ok: false, msg: `${partner.firstName} said not yet. Give it ${partner.proposalCooldownUntil - (S.year * 12 + S.month)} more month${partner.proposalCooldownUntil - (S.year * 12 + S.month) === 1 ? '' : 's'} before asking again.` };
+    if (partner.proposalCooldownUntil && partner.proposalCooldownUntil > nowAbs) {
+      return { ok: false, msg: `${partner.firstName} said not yet. Give it ${partner.proposalCooldownUntil - nowAbs} more month${partner.proposalCooldownUntil - nowAbs === 1 ? '' : 's'} before asking again.` };
     }
     const affection = partner.rel?.affection ?? 55;
     const trust = partner.rel?.trust ?? 55;
     const consentProb = affection >= 68 && trust >= 58 ? 0.97 : affection >= 62 ? 0.85 : affection >= 55 ? 0.6 : 0.3;
     if (!chance(S, consentProb)) {
-      partner.proposalCooldownUntil = S.year * 12 + S.month + 3;
+      partner.proposalCooldownUntil = nowAbs + 3;
       if (partner.rel) partner.rel.affection = clamp(partner.rel.affection - 3);
       recordJournal(S, `You proposed to ${partner.firstName}. ${partner.gender === 'f' ? 'She' : 'He'} said not yet, and asked for more time together first.`, 'relationship');
       return { ok: false, msg: `${partner.firstName} said not yet. Spend time together and ask again in a few months.` };
