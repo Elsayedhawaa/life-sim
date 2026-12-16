@@ -1,7 +1,8 @@
 import { MODELLED_MARK } from '../data/provenance.js';
+import { plateFor } from '../core/carPlate.js';
 import {closePlayerLease} from './playerTenancy.js';
-import {recordJobStart} from './deedRecords.js';
-import {endTenancy} from './propertyLandlord.js';
+import {recordJobStart, recordJobEnd} from './deedRecords.js';
+import {endTenancy, clearLivedInMarks} from './propertyLandlord.js';
 import{recordCivilLoss}from './civilClaims.js';
 import {studyAbroadQuote,studyAwardKey,abroadLanguageReady} from './studyAbroadPlanning.js';
 import {chargeFamilyEducation} from './educationFunding.js';
@@ -14,21 +15,22 @@ import {chargeFamilyEducation} from './educationFunding.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { buildSettleScene } from './commute.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, createPerson, getCoupleForSpouse, ensureExtendedState } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney, unknownCountryStrict, warnUnknownCountryOnce } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, unknownCountryStrict, warnUnknownCountryOnce, aboutMoney } from '../data/countries.js';
 import { convertCurrency, eraSalary, eraLocalCost } from '../data/economy.js';
 import { licenceById, licenceLabel, licenceLock, uaeTier1Exempt } from './professionalLicences.js';
 import { getUniversitiesFor, CAREER_TRACKS } from '../data/institutions.js';
 import {
   GULF_SPONSOR_ARCHETYPES,
-  GULF_ENTRY_CHANNELS,
+  GULF_ENTRY_CHANNELS, gulfChannelLabel,
   STUDY_ABROAD_PIPELINES,
   SKILLED_MIGRATION_RULES
 } from '../data/visasAndMarriage.js';
 import { convertFinancesOnCountryMove } from './economyEngine.js';
 import { payShape } from './payShape.js';
-import { enrollInUniversity, findRealJobForPerson, employerCandidates } from './careerEducationEngine.js';
+import { enrollInUniversity, findRealJobForPerson, employerCandidates, computeEndOfService } from './careerEducationEngine.js';
 import { getBusinesses, buildRelocationBusinessChoices, applyRelocationBusinessDecision, restoreBusinessLocal, convertBusinessFiguresInPlace } from './businessLegacy.js';
 import { emitFact, spawnWorkplaceCast, rememberDeed } from './soulEngine.js';
+import { personMind } from './personMind.js';
 
 export function hasValidPassport(S) {
   /* v411 review: tolerate partial state (fresh or migrated saves without legal yet) instead of
@@ -112,6 +114,66 @@ export function borderLock(S) {
   return '';
 }
 
+
+/* Phase 2 waiting: an application is lodged, then decided weeks later in the
+   monthly tick. One pending application per route, and a refusal closes that
+   route for a few months, so the same button cannot be spammed six times in
+   one month. Processing lengths and interview chances are game design. */
+export function visaMonthIndex(S) { return S.year * 12 + (S.month || 1); }
+function visaApps(S) {
+  S.legal.pendingVisaApplications ??= [];
+  S.legal.visaRefusals ??= {};
+  return S.legal.pendingVisaApplications;
+}
+export function decisionDateWords(readyMonth) {
+  const names = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const y = Math.floor((readyMonth - 1) / 12), m = readyMonth - y * 12;
+  return `${names[m - 1] || ''} ${y}`;
+}
+/* Every waiting application, with its decision date — the World tab clock.
+   Old saves: applications lodged before labels existed still read by kind. */
+export function pendingApplicationsView(S) {
+  return visaApps(S).map(a => ({
+    kind: a.kind, key: a.key,
+    label: a.label || ({ tourist: 'Tourist visa', skilled: 'Work visa', gulf: 'Gulf work visa', study: 'Study abroad', sponsorship: 'Employer sponsorship', citizenship: 'Citizenship' }[a.kind] || 'Application'),
+    destCountry: a.destCountry || a.study?.dest || null,
+    appliedAt: a.appliedAt, readyMonth: a.readyMonth,
+    decisionDate: decisionDateWords(a.readyMonth),
+    monthsLeft: Math.max(0, a.readyMonth - visaMonthIndex(S)),
+    weeks: a.weeks || null, interview: !!a.interview,
+  }));
+}
+export function visaApplicationBlock(S, key, label) {
+  const pending = visaApps(S).find(a => a.key === key);
+  if (pending) return `Your ${label} application is already being processed. A decision is due in ${decisionDateWords(pending.readyMonth)} (about ${Math.max(1, pending.readyMonth - visaMonthIndex(S))} month${pending.readyMonth - visaMonthIndex(S) === 1 ? '' : 's'}).`;
+  const refusal = S.legal.visaRefusals[key];
+  const until = refusal ? refusal.refusedAt + refusal.cooldownMonths : 0;
+  if (until > visaMonthIndex(S)) return `You were refused recently. You can apply again in ${until - visaMonthIndex(S)} month${until - visaMonthIndex(S) === 1 ? '' : 's'}.`;
+  return '';
+}
+function lodgeVisaApplication(S, app) {
+  const weeks = app.weeks || (3 + randInt(S, 0, 5));
+  const interview = app.interviewChance != null ? chance(S, app.interviewChance) : false;
+  const waitMonths = weeks > 6 || interview ? 2 : 1;
+  const record = { ...app, appliedAt: visaMonthIndex(S), readyMonth: visaMonthIndex(S) + waitMonths, weeks, interview };
+  delete record.interviewChance;
+  visaApps(S).push(record);
+  return record;
+}
+function visaCooldown(S, key, months) { visaApps(S); S.legal.visaRefusals[key] = { refusedAt: visaMonthIndex(S), cooldownMonths: months }; }
+export function legalMonthsCounted(S) {
+  const res = S.legal.residency;
+  if (res.legalMonths == null && res.studentMonths == null && res.yearsInCountryLegally) {
+    res.legalMonths = res.yearsInCountryLegally * 12; res.studentMonths = 0;
+  }
+  return { legal: res.legalMonths || 0, student: res.studentMonths || 0, counted: (res.legalMonths || 0) + Math.floor((res.studentMonths || 0) / 2) };
+}
+function syncLegalYears(S) {
+  const { counted } = legalMonthsCounted(S);
+  S.legal.residency.yearsInCountryLegally = Math.floor(counted / 12);
+  return counted;
+}
+
 export function checkCanCrossBorder(S) {
   const lock = borderLock(S);
   if (lock) return { ok: false, reason: lock };
@@ -166,7 +228,7 @@ export function transitionResidency(S, toKind, opts = {}) {
   res.expiresMonth = opts.expiresMonth !== undefined ? opts.expiresMonth : null;
   if (opts.familySponsored !== undefined) res.familySponsored = opts.familySponsored;
   res.graceMonthsLeft = opts.graceMonthsLeft !== undefined ? opts.graceMonthsLeft : 0;
-  if (opts.resetYears) res.yearsInCountryLegally = 0;
+  if (opts.resetYears) { res.yearsInCountryLegally = 0; res.legalMonths = 0; res.studentMonths = 0; }
   res.renewalDue = false;
   // Gulf no-PR note, data-driven: the country's skilled-migration rules
   // exist AND offer no PR route at all (prYears == null), so years here can
@@ -181,6 +243,24 @@ export function transitionResidency(S, toKind, opts = {}) {
     recordJournal(S, `Residency status: ${fromLabel} → ${String(toKind).replace(/_/g, ' ')}${res.permitName ? ` (${res.permitName})` : ''}.`, 'visa');
   }
   return { ok: true, changed: true, from: fromKind, to: toKind };
+}
+
+/* Losing a sponsored job ends the sponsorship the same way however it
+   ends: resigning, being fired and being made redundant all start the
+   same 60-day grace window. The permit does not stay valid for years
+   after the job that sponsored it is gone. */
+export function sponsoredJobEndedGrace(S, employer, how) {
+  const res = S.legal?.residency;
+  if (!res || !['work_visa', 'gulf_iqama'].includes(res.kind) || S.legal.citizenships.includes(S.country)) return false;
+  transitionResidency(S, 'grace_period', {
+    permitName: `60-Day Visa Grace Period (Ex-${employer})`,
+    sponsorName: res.sponsorName,
+    sponsorArchetype: res.sponsorArchetype,
+    graceMonthsLeft: 2,
+    force: true
+  });
+  recordJournal(S, `Your sponsored residency entered a 60-day grace window after ${how} at ${employer}. Secure a new sponsor or return home before it expires.`, 'visa');
+  return true;
 }
 
 /* ONE household-move policy (was: a different boolean at every call site):
@@ -226,7 +306,8 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
          decision card so a forced move never arrives unexplained. */
       reason: opts.reason || null,
       remaining: getBusinesses(S).map(b => b.id),
-      decided: {}
+      decided: {},
+      stayBehindIds: opts.stayBehindIds || []
     };
     queueRelocationBusinessScene(S);
     return { deferred: true };
@@ -255,6 +336,7 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
   S.career.job = null;
 
   /* Set initial rented apartment in new country (unless citizen returning to family/owned property) */
+  clearLivedInMarks(S); S.housing.currentHomeUnitId = null;
   const ownedThere = S.housing.properties.find(p => p.country === destCountry);
   if (ownedThere) {
     if(ownedThere.landlord?.tenant)endTenancy(S,ownedThere,'owner returned from abroad');
@@ -278,6 +360,23 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
     S.housing.monthlyRent = studentShare ? eraLocalCost(destObj.monthlyBasket2026.rentModest * 0.55, destCountry, S.year) : rentModest;
   }
 
+  /* The permit being left is kept on the record, not overwritten and
+     forgotten: what it was, who sponsored it, and how long it ran. */
+  if (S.legal.residency.kind && S.legal.residency.kind !== 'citizen') {
+    S.legal.permitHistory ??= [];
+    S.legal.permitHistory.push({
+      country: oldCountry,
+      kind: S.legal.residency.kind,
+      permitName: S.legal.residency.permitName || null,
+      sponsorName: S.legal.residency.sponsorName || null,
+      sponsorArchetype: S.legal.residency.sponsorArchetype || null,
+      yearsInCountryLegally: S.legal.residency.yearsInCountryLegally || 0,
+      endedYear: S.year,
+      endedMonth: S.month,
+      reason: opts.reason || (destCountry === S.homeCountry ? 'moved home' : 'moved country')
+    });
+  }
+
   /* Residency status — the one state machine (D6) */
   S.legal.residency.country = destCountry;
   if (S.legal.citizenships.includes(destCountry)) {
@@ -292,7 +391,8 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
   const livingSpouses = S.relations.spouseIds.map(id => S.people[id]).filter(p => p && p.alive);
   if (livingSpouses.length > 0) {
     if (moveHousehold) {
-      for (const sp of livingSpouses) {
+      const stayBehind = new Set(opts.stayBehindIds || []);
+      for (const sp of livingSpouses.filter(sp => !stayBehind.has(sp.id))) {
         sp.residenceCountry = destCountry;
         sp.city = S.city;
         /* A moved spouse gets a REAL job in her field at a real company in
@@ -312,7 +412,7 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
       }
       for (const cid of S.relations.childIds) {
         const ch = S.people[cid];
-        if (ch && ch.alive && ch.age < 19) {
+        if (ch && ch.alive && ch.age < 19 && !stayBehind.has(cid)) {
           ch.residenceCountry = destCountry;
           ch.city = S.city;
         }
@@ -370,8 +470,8 @@ function buildRelocationBusinessScene(S, choice) {
   const remaining = pending.remaining.length;
   const total = Object.keys(pending.decided).length + remaining;
   const profitLine = choice.monthlyProfit >= 0
-    ? `It makes about ${formatMoney(choice.monthlyProfit, choice.currency)} a month after costs.`
-    : `It currently LOSES about ${formatMoney(-choice.monthlyProfit, choice.currency)} a month.`;
+    ? `It makes about ${aboutMoney(choice.monthlyProfit, choice.currency)} a month after costs.`
+    : `It currently LOSES about ${aboutMoney(-choice.monthlyProfit, choice.currency)} a month.`;
   return {
     key: `biz_relocate_${choice.bizId}_${S.year}_${S.month}`,
     baseId: `biz_relocate_${choice.bizId}`,
@@ -386,7 +486,7 @@ function buildRelocationBusinessScene(S, choice) {
         effect: (st) => { recordRelocationBusinessDecision(st, choice.bizId, 'keep'); }
       },
       {
-        label: `Sell ${choice.name} for about ${formatMoney(choice.valuation, choice.currency)}`,
+        label: `Sell ${choice.name} for about ${aboutMoney(choice.valuation, choice.currency)}`,
         effect: (st) => { recordRelocationBusinessDecision(st, choice.bizId, 'sell'); }
       },
       {
@@ -518,7 +618,7 @@ export function finishPendingRelocation(S) {
   const pending = S.pendingRelocation;
   if (!pending) return { ok: false, msg: 'No move is waiting.' };
   S.pendingRelocation = null;
-  executeCountryRelocation(S, pending.destCountry, pending.residencyObj, pending.moveHousehold, { businessDecisionsDone: true });
+  executeCountryRelocation(S, pending.destCountry, pending.residencyObj, pending.moveHousehold, { businessDecisionsDone: true, stayBehindIds: pending.stayBehindIds || [] });
   /* v2.11 W4 — a kept business's books are re-denominated into the new
      player currency (its home stays the origin country); a business in
      the destination country stops being remote — the owner is home. */
@@ -541,37 +641,7 @@ export function runRelocationContinuation(S, after) {
   if (after.kind === 'study') {
     finishStudyAbroad(S,after);
   } else if (after.kind === 'gulf') {
-    if (after.sponsorArchId !== 'ghost') {
-      const track = CAREER_TRACKS[after.trackId];
-      S.career.employed = true;
-      S.career.job = {
-        employer: after.sponsorEmployer,
-        title: (track.rungs[Math.min(3, Math.floor((S.career.yearsExperience || 0) / 3))] || track.rungs[0]).title,
-        track: after.trackId,
-        level: (track.rungs[Math.min(3, Math.floor((S.career.yearsExperience || 0) / 3))] || track.rungs[0]).level,
-        monthlyGross: after.monthlyGross,
-        startYear: S.year,
-        monthsInRole: 0,
-        performance: 70,
-        workMode: 'normal',
-        bossId: null
-      };
-      recordJobStart(S, S.career.job);
-      const { boss } = spawnWorkplaceCast(S, after.sponsorEmployer, after.trackId, after.monthlyGross);
-      S.career.job.bossId = boss.id;
-      emitFact(S, 'INCOME_SURGE', { employer: after.sponsorEmployer, monthlyGross: after.monthlyGross });
-      recordJournal(
-        S,
-        `Landed in ${S.city}, ${getCountry(after.destCountry).name} sponsored by ${after.sponsorEmployer} (${GULF_SPONSOR_ARCHETYPES[after.sponsorArchId].label}) as ${S.career.job.title} at ${formatMoney(after.monthlyGross, after.destCountry)}/mo tax-free!`,
-        'visa'
-      );
-    } else {
-      recordJournal(
-        S,
-        `Arrived in ${S.city}, ${getCountry(after.destCountry).name} on a "Free Visa" under ${after.sponsorEmployer}. No guaranteed salary, find a real legal employer quickly before labour inspections catch up!`,
-        'visa'
-      );
-    }
+    if (after.offer) finishGulfArrival(S, after.offer);
   } else if (after.kind === 'skilled') {
     const track = CAREER_TRACKS[after.trackId];
     S.career.employed = true;
@@ -638,7 +708,7 @@ export function overseasScholarshipLock(S,dest,level='bachelor'){
   if(!['graduated_high','completed'].includes(S.education.stage))return 'Finish school first: the award reads your secondary marks.';
   if(level!=='bachelor'&&!S.education.degrees.length)return 'A first degree is required for this level.';
   if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))return 'A master’s qualification is required for a doctorate award.';
-  if(!abroadLanguageReady(S))return 'A recorded English certificate is required.';
+  if(!abroadLanguageReady(S))return 'You need an English certificate on your record for this award.';
   const marks=S.education.highSchoolScore??0, smarts=Math.round(S.player.vitals.smarts||0);
   if(marks<85||smarts<75)return `Award requires 85+ secondary marks (yours ${marks}) and 75+ smarts (yours ${smarts}).`;
   if(S.education.studyAwards?.[studyAwardKey(S,dest,level)])return 'Already reviewed this country/level award this year.';
@@ -660,7 +730,7 @@ function finishStudyAbroad(S,q){
     enrollInUniversity(S,uni,q.majorId||'cs',q.scholarshipPct||0);
     if(S.education.university)Object.assign(S.education.university,{prepaidMonths:6,international:true,elapsedMonths:0,fundingSource:'self'});
     if(q.blockedDest>0)S.legal.blockedAccount={kind:q.blockedKind||'Legacy study money held aside',country:q.destCountry,balanceLocal:q.blockedDest,balanceInPlayerLocal:q.blockedDest,monthlyReleaseLocal:Math.round(q.blockedDest/12)};
-    recordJournal(S,'Completed a previously funded study move from an older save. Its original deposit is credited for6months; new international budgets apply to new applications only.','education');return;
+    recordJournal(S,'Completed a previously funded study move from an older save. Its original deposit is credited for 6 months; new international budgets apply to new applications only.','education');return;
   }
   if(q.blockedDest>0)S.legal.blockedAccount={kind:'Study living-cost money held aside',country:q.dest,balanceLocal:q.blockedDest,balanceInPlayerLocal:q.blockedDest,monthlyReleaseLocal:Math.round(q.blockedDest/12)};
   if(q.level==='bachelor'){
@@ -671,25 +741,56 @@ function finishStudyAbroad(S,q){
     S.postgrad??={active:null,completed:[]};
     S.postgrad.active={tier:q.level==='phd'?'fellowship_phd':'masters_mba',label:`${q.level==='phd'?'PhD':"Master's"} in ${q.majorLabel} · ${q.uniName}`,monthsLeft:q.years*12,totalMonths:q.years*12,feePaid:q.tuitionDest,country:q.dest,international:true,uniId:q.uniId,majorId:q.majorId};
   }
-  recordJournal(S,`Started overseas ${q.level} study at ${q.uniName}. International university fees funded via ${q.funding}; no money to live on. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
+  S.city=q.city || getCountry(q.dest).cities[0]; /* city truth: never keep the old country's city */
+  recordJournal(S,`Started overseas ${q.level} study at ${q.uniName}${q.city?` in ${q.city}`:''}. International university fees funded via ${q.funding}${q.blockedDest>0?'; living-cost money held aside is released monthly':'; living costs are yours to cover'}. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
+}
+/* Study abroad waits like every other route: the university issues its
+   confirmation first (UK: CAS; Germany: admission + Sperrkonto proof;
+   USA: I-20; Canada: letter of acceptance + GIC), then the student visa
+   is decided weeks later. Money is reserved at application and refunded
+   if the decision cannot go ahead. Citizens of the destination skip the
+   visa wait — there is no visa to wait for. */
+export function studyConfirmationName(destCountry){
+  return {gbr:'CAS (Confirmation of Acceptance for Studies)',deu:'admission letter and Sperrkonto proof',usa:'I-20',can:'letter of acceptance and GIC proof',aus:'Confirmation of Enrolment (CoE)'}[destCountry]||'university confirmation of acceptance';
 }
 export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
   const q=studyAbroadQuote(S,destCountry,{...opts,majorId});
   if(!q.ok)return {ok:false,msg:q.reason};
   const border=checkCanCrossBorder(S);if(!border.ok)return {ok:false,msg:border.reason};
+  const block=visaApplicationBlock(S,'study_abroad','study abroad');
+  if(block)return {ok:false,msg:block};
   if(q.funding==='parents'){
     if(!chargeFamilyEducation(S,q.totalPlayer))return {ok:false,msg:'Parent savings changed.'};
   }else{
     const pull=Math.max(0,q.totalPlayer-S.money.cash);
     if(pull){moveBalance(S,'savings',-pull,'Study abroad savings withdrawal','bank');walletMove(S,pull,'Study abroad savings withdrawal','bank');}
-    walletMove(S,-q.totalPlayer,'International university fees, living-cost money held aside and estimated relocation budget','education');
+    walletMove(S,-q.totalPlayer,'International university fees, living-cost money held aside and estimated relocation budget (reserved while the student visa is decided)','education');
   }
   const after={kind:'study',...q,uniId:q.uni.id,uniName:q.uni.name};delete after.uni;
+  if(q.citizen){
+    const months=q.years*12+3,expiry=S.year*12+S.month-1+months;
+    const moved=executeCountryRelocation(S,destCountry,{kind:'citizen',permitName:'Citizenship · no student visa',sponsorName:q.uni.name,expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,familySponsored:false},householdMovePolicy('study'),{after});
+    if(moved?.deferred)return {ok:true,deferred:true,msg:'Student route accepted. Resolve your business move before departure; university fees and relocation funds are reserved.'};
+    finishStudyAbroad(S,after);
+    return {ok:true,msg:`Moved to ${countryNameInSentence(destCountry)} for ${q.level} study. University fees paid ${q.level==='bachelor'?'for 12 months':'for the full course'}; living costs continue monthly.`};
+  }
+  const app=lodgeVisaApplication(S,{key:'study_abroad',kind:'study',label:`Study abroad: ${q.uni.name}`,destCountry,study:after,reservedPlayer:q.totalPlayer,funding:q.funding,interviewChance:destCountry==='usa'?0.6:0.2});
+  recordJournal(S,`Applied to study at ${q.uni.name}${q.city?` in ${q.city}`:''}. The university issues its ${studyConfirmationName(destCountry)} first, then the ${q.visaName} is decided. A decision is due in ${decisionDateWords(app.readyMonth)} (about ${app.weeks} weeks). Fees are reserved, not spent, until then.`,'education');
+  return {ok:true,pending:true,msg:`Application sent to ${q.uni.name}. ${studyConfirmationName(destCountry)} first, then the student visa decision in ${decisionDateWords(app.readyMonth)} (about ${app.weeks} weeks). You stay here until it lands.`};
+}
+function decideStudyAbroad(S,app){
+  const q=app.study;
+  const border=checkCanCrossBorder(S);
+  if(!border.ok||S.country===q.dest){
+    if(app.reservedPlayer>0)walletMove(S,app.reservedPlayer,'Study abroad reservation refunded: the move could not go ahead','education');
+    recordJournal(S,`Your study move to ${q.uniName} could not go ahead (${border.ok?'you already live there':border.reason}). The reserved money is refunded.`,'education');
+    return;
+  }
+  recordJournal(S,`Your ${q.visaName} was approved. The ${studyConfirmationName(q.dest)} is on record; you travel this month.`,'visa');
   const months=q.years*12+3,expiry=S.year*12+S.month-1+months;
-  const moved=executeCountryRelocation(S,destCountry,{kind:q.citizen?'citizen':'student_visa',permitName:q.citizen?'Citizenship · no student visa':q.visaName,sponsorName:q.uni.name,expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,familySponsored:false},householdMovePolicy('study'),{after});
-  if(moved?.deferred)return {ok:true,deferred:true,msg:'Student route accepted. Resolve your business move before departure; university fees and relocation funds are reserved.'};
-  finishStudyAbroad(S,after);
-  return {ok:true,msg:`Moved to ${countryNameInSentence(destCountry)} for ${q.level} study. University fees paid ${q.level==='bachelor'?'for12months':'for the full course'}; living costs continue monthly. This is simplified, not a real visa decision.`};
+  const moved=executeCountryRelocation(S,q.dest,{kind:'student_visa',permitName:q.visaName,sponsorName:q.uniName,expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,familySponsored:false},householdMovePolicy('study'),{after:q});
+  if(moved?.deferred){recordJournal(S,'Student visa approved. Resolve your business move before departure; university fees and relocation funds stay reserved.','education');return;}
+  finishStudyAbroad(S,q);
 }
 
 /* ============================================================================
@@ -698,15 +799,15 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
 export function gulfChannelLock(S, destCountry, channelId) {
   const border = borderLock(S);
   if (border) return border;
-  if (!['sau', 'uae'].includes(destCountry)) return 'Invalid Gulf destination.';
+  if (!['sau', 'uae'].includes(destCountry)) return 'Gulf work in this game is Saudi Arabia and the UAE only. Qatar and Kuwait are not in the game.';
   if (destCountry === S.country) return 'You already live here. Pick the other Gulf country above.';
   const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
   if (!ch) return 'Channel not found.';
   if (ch.reqDegree && S.education.degrees.length === 0) {
-    return `${ch.label} requires a university degree. You have none yet.`;
+    return `${gulfChannelLabel(ch, S.year)} requires a university degree. You have none yet.`;
   }
   if (ch.reqEmployed && !S.career.employed) {
-    return `${ch.label} requires active employment. You have no job right now.`;
+    return `${gulfChannelLabel(ch, S.year)} requires active employment. You have no job right now.`;
   }
   if ((S.career.yearsExperience || 0) < (ch.minExpYears || 0)) {
     return `Requires at least ${ch.minExpYears} year${ch.minExpYears === 1 ? '' : 's'} of work experience. You have ${(S.career.yearsExperience || 0) ? `${S.career.yearsExperience} year${S.career.yearsExperience === 1 ? '' : 's'}` : 'none yet'}.`;
@@ -732,87 +833,209 @@ export function gulfChannelLock(S, destCountry, channelId) {
   return '';
 }
 
-export function applyGulfWorkChannel(S, destCountry, channelId) {
-  const border = checkCanCrossBorder(S);
-  if (!border.ok) return { ok: false, msg: border.reason };
-  const lock = gulfChannelLock(S, destCountry, channelId);
-  if (lock) return { ok: false, msg: lock };
-  const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
-  const feeLocal = Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year));
-  const flightLocal = Math.round(convertCurrency(480, 'usa', S.country, S.year));
 
-  if (feeLocal > 0) {
-    walletMove(S, -feeLocal, `${ch.label} fee (${getCountry(destCountry).name})`, 'visa');
+function grantSkilledVisa(S, app) {
+  const rules = SKILLED_MIGRATION_RULES[app.destCountry];
+  const moved = executeCountryRelocation(S, app.destCountry, {
+    kind: 'work_visa', permitName: rules.workVisaName, sponsorName: app.sponsorEmployer,
+    sponsorArchetype: null, expiresYear: S.year + 3, expiresMonth: S.month, familySponsored: true
+  }, householdMovePolicy('skilled'), { after: { kind: 'skilled', destCountry: app.destCountry, sponsorEmployer: app.sponsorEmployer, trackId: app.trackId, monthlyGross: app.monthlyGross, workVisaName: rules.workVisaName } });
+  if (moved && moved.deferred) return;
+  runRelocationContinuation(S, { kind: 'skilled', destCountry: app.destCountry, sponsorEmployer: app.sponsorEmployer, trackId: app.trackId, monthlyGross: app.monthlyGross, workVisaName: rules.workVisaName });
+}
+function grantGulfVisa(S, app) {
+  /* Old pending applications carry no offer bundle. Build the one offer
+     they were promised, at the pay they were promised, so arrival still
+     sets up the job. New applications go through the offer scene. */
+  if (app.flightLocal > 0) walletMove(S, -app.flightLocal, `One-way flight & medical attestation to ${countryNameInSentence(app.destCountry)}`, 'visa');
+  const moveFamilyNow = S.relations.spouseIds.length > 0 && householdMovePolicy('gulf', app.sponsorArchId);
+  const offer = {
+    destCountry: app.destCountry, channelId: app.channelId, sponsorArchId: app.sponsorArchId,
+    sponsorEmployer: app.sponsorEmployer, trackId: app.trackId,
+    rungIndex: Math.min(3, Math.floor((S.career.yearsExperience || 0) / 3)),
+    baseGross: app.monthlyGross, nationalityFactor: 1, monthlyGross: app.monthlyGross,
+    contract: gulfContractFor(app.sponsorArchId, app.monthlyGross),
+    moveFamilyNow, familyStayedReason: null, year: S.year, month: S.month
+  };
+  const moved = executeCountryRelocation(S, app.destCountry, {
+    kind: 'gulf_iqama', permitName: app.destCountry === 'sau' ? 'Saudi Work Iqama' : 'UAE Employment Residence Visa',
+    sponsorName: app.sponsorEmployer, sponsorArchetype: app.sponsorArchId,
+    expiresYear: S.year + 2, expiresMonth: S.month, familySponsored: moveFamilyNow
+  }, moveFamilyNow, { after: { kind: 'gulf', offer } });
+  if (moved && moved.deferred) return;
+  runRelocationContinuation(S, { kind: 'gulf', offer });
+}
+/* Decisions land here, in the monthly tick, weeks after the application. */
+export function processPendingVisaApplications(S) {
+  const apps = visaApps(S);
+  const due = apps.filter(a => a.readyMonth <= visaMonthIndex(S));
+  for (const app of due) {
+    S.legal.pendingVisaApplications = S.legal.pendingVisaApplications.filter(a => a !== app);
+    if (app.kind === 'tourist') {
+      const spec = CONSULAR_TOURIST_VISAS.find(v => v.id === app.visaId);
+      if (!spec) continue;
+      const era = consularVisaFor(spec, S.year);
+      if (app.refusal) {
+        S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
+        recordJournal(S, `Embassy refusal for ${era.label} under ${era.ruleCode} (${app.refusal}; ${formatMoney(app.feeLocal, S.country)} fee forfeited).`, 'visa');
+        visaCooldown(S, app.key, 3);
+      } else if (app.borderline && chance(S, 0.15)) {
+        S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
+        recordJournal(S, `Embassy refusal for ${era.label} under ${era.ruleCode}: the officer was not persuaded you would return. The fee is forfeited.`, 'visa');
+        visaCooldown(S, app.key, 3);
+      } else {
+        S.legal.touristVisas.push({ id: spec.id, regionLabel: era.label, issuedYear: S.year, expiresYear: S.year + era.validYears, sponsor: app.sponsorRecord || null });
+        try { ensurePassportBeforeVisas(S); } catch (e) {}
+        recordJournal(S, `Passport stamped! Granted ${era.validYears}-year ${era.label} visa${app.interview ? ' after your interview' : ''}.`, 'visa');
+      }
+    } else if (app.kind === 'skilled') {
+      if (S.country === app.destCountry) continue;
+      walletMove(S, -app.chargeLocal, `Visa & international relocation to ${countryNameInSentence(app.destCountry)}`, 'visa');
+      recordJournal(S, `Your ${getCountry(app.destCountry).name} work visa was approved${app.interview ? ' after an interview' : ''}. You move this month.`, 'visa');
+      grantSkilledVisa(S, app);
+    } else if (app.kind === 'gulf') {
+      const ch = GULF_ENTRY_CHANNELS.find(c => c.id === app.channelId);
+      if (ch && ch.scamRisk > 0 && app.feeLocal > 0 && chance(S, ch.scamRisk)) { /* no fee paid, no commission to lose (phase1 guard, at phase2 decision time) */
+        recordCivilLoss(S, 'broker_fraud', app.feeLocal, 'visa broker', { traceable: true, defendantName: gulfChannelLabel(ch, S.year) });
+        S.player.vitals.stress = clamp(S.player.vitals.stress + 18);
+        S.player.vitals.happiness = clamp(S.player.vitals.happiness - 14);
+        recordJournal(S, `The ${gulfChannelLabel(ch, S.year).toLowerCase()} disappeared with your ${formatMoney(app.feeLocal, S.country)} commission. The promised visa number never existed${S.year >= 2000 ? ' in the ministry portal' : ' on the ministry books'}.`, 'visa');
+        visaCooldown(S, app.key, 3);
+      } else if (!chance(S, app.successProb)) {
+        recordJournal(S, `Your ${getCountry(app.destCountry).name} application via ${app.channelLabel} didn’t result in a contract offer this round.`, 'career');
+        visaCooldown(S, app.key, 3);
+      } else if (app.bundle) {
+        /* The offers came back. Accepting one is the player's choice;
+           the flight is paid then, not now. */
+        S.legal.gulfOffer = app.bundle;
+        recordJournal(S, `${app.bundle.options.length} contract offer${app.bundle.options.length === 1 ? '' : 's'} came back from ${getCountry(app.destCountry).name}. Read them and accept one or refuse.`, 'visa');
+        const scene = buildGulfOfferScene(S, app.bundle);
+        if (scene) { if (!S.activeScene) S.activeScene = scene; else queueScene(S, scene, true); }
+      } else {
+        recordJournal(S, `Your ${getCountry(app.destCountry).name} contract and visa came through. You travel this month.`, 'visa');
+        grantGulfVisa(S, app);
+      }
+    } else if (app.kind === 'sponsorship') {
+      const kind = (S.country === 'sau' || S.country === 'uae') ? 'gulf_iqama' : 'work_visa';
+      transitionResidency(S, kind, { permitName: `${getCountry(S.country).adjective} Sponsored Work Visa`, sponsorName: app.employer, expiresYear: S.year + 3, expiresMonth: S.month, graceMonthsLeft: 0, force: true });
+      S.legal.blockedAccount = null;
+      recordJournal(S, `${app.employer} sponsored you. Your work visa is approved for three years.`, 'visa');
+    } else if (app.kind === 'citizenship') {
+      decideCitizenshipApplication(S, app);
+    } else if (app.kind === 'study') {
+      decideStudyAbroad(S, app);
+    }
   }
+  return due.length;
+}
 
-  /* Agency / Free-Visa Broker Scam Realism! */
-  if (ch.scamRisk > 0 && chance(S, ch.scamRisk)) {
-    recordCivilLoss(S,'broker_fraud',feeLocal,'visa broker',{traceable:true,defendantName:ch.label});
-    S.player.vitals.stress = clamp(S.player.vitals.stress + 18);
-    S.player.vitals.happiness = clamp(S.player.vitals.happiness - 14);
-    recordJournal(
-      S,
-      `The ${ch.label.toLowerCase()} disappeared with your ${formatMoney(feeLocal, S.country)} commission. The promised visa number never existed in the ministry portal.`,
-      'visa'
-    );
-    return { ok: false, msg: `Broker scam! Lost ${formatMoney(feeLocal, S.country)} commission.` };
+
+export function sponsorshipThreshold(S) {
+  const job = S.career.job;
+  if (S.country === 'gbr' && S.year >= 2024) {
+    const discounted = S.player.age < 26 || ['medicine', 'nursing', 'teaching'].includes(job?.track);
+    return { annual: eraSalary(discounted ? 30960 : (S.year >= 2025 ? 41700 : 38700), 'gbr', S.year), modelled: false };
   }
-
-  const skillBonus = (S.education.degrees.length ? 0.12 : 0) + Math.min(0.18, (S.career.yearsExperience || 0) * 0.03);
-  if (!chance(S, Math.min(0.92, ch.baseSuccess + skillBonus))) {
-    recordJournal(S, `Your ${getCountry(destCountry).name} application via ${ch.label} didn’t result in a contract offer this round.`, 'career');
-    return { ok: false, msg: 'No contract offer secured this time.' };
+  return { annual: eraSalary(getCountry(S.country).annualSalaryTiers2026.mid, S.country, S.year), modelled: true };
+}
+export function askEmployerSponsorship(S) {
+  if (!['post_study_work', 'grace_period'].includes(S.legal.residency.kind) || S.legal.citizenships.includes(S.country))
+    return { ok: false, msg: 'Employer sponsorship is for post-study and grace-period permits.' };
+  const job = S.career.job;
+  if (!S.career.employed || !job) return { ok: false, msg: 'You need a job first. Ask that employer to sponsor you.' };
+  const block = visaApplicationBlock(S, 'sponsorship', 'sponsorship');
+  if (block) return { ok: false, msg: block };
+  const { annual, modelled } = sponsorshipThreshold(S);
+  const yours = (job.monthlyGross || 0) * 12;
+  if (yours < annual)
+    return { ok: false, msg: `${job.employer} cannot sponsor this post: it pays ${formatMoney(yours, S.country)} a year, below the ${formatMoney(annual, S.country)} sponsorship threshold${modelled ? ' (modelled)' : ''}. A better-paid post is needed.` };
+  const familyPost = job.id === 'family_company_post';
+  const refuseProb = familyPost ? 0.1 : clamp(0.55 - (job.performance || 60) / 200, 0.15, 0.5);
+  if (chance(S, refuseProb)) {
+    visaCooldown(S, 'sponsorship', 3);
+    recordJournal(S, `You asked ${job.employer} to sponsor your work visa. They said no. You can ask again in three months.`, 'visa');
+    return { ok: false, msg: `${job.employer} refused to sponsor you. Ask again in three months, or find another employer.` };
   }
+  const app = lodgeVisaApplication(S, { key: 'sponsorship', kind: 'sponsorship', employer: job.employer, interviewChance: 0.2 });
+  recordJournal(S, `${job.employer} agreed to sponsor you. The application is in; a decision takes about ${app.weeks} weeks.`, 'visa');
+  return { ok: true, pending: true, msg: `Application sent. A decision is due in about ${app.weeks} weeks.` };
+}
 
-  walletMove(S, -flightLocal, `One-way flight & medical attestation to ${countryNameInSentence(destCountry)}`, 'visa');
+/* The passport is in the pay formula, with named numbers on the offer:
+   the same job pays a national of the destination most, a Western
+   passport next, and an Egyptian or South Asian passport less. These are
+   modelled game figures, said plainly on the card, not a sourced table. */
+export function gulfNationalityPayFactor(S, destCountry) {
+  const held = S.legal?.citizenships || [S.homeCountry];
+  if (held.includes(destCountry)) return 1.3;
+  if (held.some(c => ['gbr', 'usa', 'deu', 'can', 'aus', 'nld', 'fra', 'ita', 'che', 'swe', 'jpn', 'sgp'].includes(c))) return 1.22;
+  if (held.some(c => ['egy', 'tur', 'bra'].includes(c))) return 0.84;
+  if (held.includes('ind')) return 0.74;
+  return 0.9;
+}
 
-  const sponsorArchId = pick(S, ch.sponsors);
-  const destObj = getCountry(destCountry);
+/* A degree names the track; without one, the career the player actually
+   has names it. Fifteen years in a bank does not become trades work
+   because there is no degree certificate. */
+export function gulfTrackFor(S) {
   const deg = S.education.degrees[0];
-  const trackId = deg === 'medicine' ? 'medicine' : deg === 'engineering' ? 'engineering' : deg === 'cs' ? 'software' : deg === 'business' ? 'finance' : deg === 'pharmacy' ? 'pharma' : 'trades';
-  const track = CAREER_TRACKS[trackId];
-  const employers = employerCandidates(destCountry, S.year, trackId, track.industry); /* Phase 6 era-gated sponsor */
-  const sponsorEmployer = sponsorArchId === 'ghost' ? 'Al-Noor Paper Trading Est.' : (pick(S, employers) || 'Local sponsor employer');
+  const byDegree = { medicine: 'medicine', engineering: 'engineering', cs: 'software', business: 'finance', pharmacy: 'pharma', law: 'law', education: 'teaching' };
+  if (byDegree[deg]) return byDegree[deg];
+  if (S.career.job?.track && CAREER_TRACKS[S.career.job.track]) return S.career.job.track;
+  const experienced = Object.entries(S.career.trackExperience || {})
+    .filter(([track, years]) => CAREER_TRACKS[track] && years >= 1)
+    .sort((a, b) => b[1] - a[1])[0];
+  if (experienced) return experienced[0];
+  return 'trades';
+}
 
-  /* Decide whether married household moves immediately or stays until settled */
-  const hasSpouse = S.relations.spouseIds.length > 0;
-  const moveFamilyNow = hasSpouse && householdMovePolicy('gulf', sponsorArchId);
+/* The contract that comes with the sponsor kind: housing, flights,
+   insurance, hours and leave, written down before the player accepts. */
+export function gulfContractFor(archetypeId, monthlyGross) {
+  const terms = {
+    multinational: { housing: 'housing allowance', housingPct: 0.25, annualFlight: 'one flight home a year', insurance: 'medical insurance for you and your family', hoursPerWeek: 40, leaveDays: 30 },
+    generous: { housing: 'housing allowance', housingPct: 0.2, annualFlight: 'one flight home a year', insurance: 'medical insurance for you and your family', hoursPerWeek: 42, leaveDays: 25 },
+    fair: { housing: 'housing allowance', housingPct: 0.15, annualFlight: 'a flight home every second year', insurance: 'medical insurance for you only', hoursPerWeek: 45, leaveDays: 21 },
+    strict: { housing: 'a shared room the company provides', housingPct: 0, annualFlight: 'no flight home', insurance: 'medical insurance for you only', hoursPerWeek: 48, leaveDays: 21 },
+    exploitative: { housing: 'a bed in shared company housing', housingPct: 0, annualFlight: 'no flight home', insurance: 'no medical insurance', hoursPerWeek: 54, leaveDays: 15 },
+    family_sponsor: { housing: 'a flat through the family', housingPct: 0, annualFlight: 'no flight home', insurance: 'medical insurance for you only', hoursPerWeek: 45, leaveDays: 21 },
+    ghost: { housing: 'no housing', housingPct: 0, annualFlight: 'no flight home', insurance: 'no medical insurance', hoursPerWeek: 0, leaveDays: 0 }
+  }[archetypeId] || {};
+  return { ...terms, housingAllowance: terms.housingPct ? Math.round(monthlyGross * terms.housingPct) : 0 };
+}
 
-  /* v2.11 W4: pay is computed BEFORE the move so the 'gulf' continuation
-     can set up the same job after a deferred move. */
-  const gulfExpLvl = Math.min(3, Math.floor((S.career.yearsExperience || 0) / 3));
-  const gulfRung = track.rungs[gulfExpLvl] || track.rungs[0];
-  const gulfBaseEntry = eraSalary(destObj.annualSalaryTiers2026.entry / 12, destCountry, S.year);
-  const gulfMonthlyGross = Math.round(gulfBaseEntry * payShape(destCountry, trackId, track.payMult, gulfRung.mult) * ch.salaryMult);
+export function gulfFamilyThreshold(S, destCountry) {
+  if (destCountry === 'sau') return eraSalary(6000, 'sau', S.year);
+  if (destCountry === 'uae') return eraSalary(4000, 'uae', S.year);
+  return 0;
+}
 
-  const moved = executeCountryRelocation(S, destCountry, {
-    kind: 'gulf_iqama',
-    permitName: destCountry === 'sau' ? 'Saudi Work Iqama' : 'UAE Employment Residence Visa',
-    sponsorName: sponsorEmployer,
-    sponsorArchetype: sponsorArchId,
-    expiresYear: S.year + 2,
-    expiresMonth: S.month,
-    familySponsored: moveFamilyNow
-  }, moveFamilyNow, {
-    after: { kind: 'gulf', destCountry, sponsorArchId, sponsorEmployer, trackId, monthlyGross: gulfMonthlyGross }
-  });
-  if (moved && moved.deferred) {
-    return { ok: true, deferred: true, msg: `Your ${getCountry(destCountry).name} contract is ready, but first decide what happens to ${businessCountWord(S)} before you move.` };
-  }
+function gulfEmployerFor(S, destCountry, trackId, track, archetypeId) {
+  /* The sponsor is the employer, and the kind of sponsor matches the kind
+     of firm: a big-name employer does not come with an exploitative
+     paper sponsor rolled separately. */
+  if (archetypeId === 'ghost') return 'Al-Noor Paper Trading Est.';
+  if (archetypeId === 'exploitative') return pick(S, ['Al Safa Contracting Co.', 'Desert Gate Manpower', 'Falcon Labour Supply']);
+  if (archetypeId === 'strict') return pick(S, ['Al Baraka Trading Est.', 'Noor Al Khaleej Contracting', 'Sahara General Trading']);
+  if (archetypeId === 'family_sponsor') return pick(S, employerCandidates(destCountry, S.year, trackId, track.industry)) || 'A relative\u2019s establishment';
+  return pick(S, employerCandidates(destCountry, S.year, trackId, track.industry)) || 'Local sponsor employer';
+}
 
-  if (sponsorArchId !== 'ghost') {
-    const expLvl = gulfExpLvl;
-    const rung = gulfRung;
-    const baseEntry = gulfBaseEntry;
-    const monthlyGross = gulfMonthlyGross;
-
+function finishGulfArrival(S, offer) {
+  const destObj = getCountry(offer.destCountry);
+  if (offer.sponsorArchId !== 'ghost') {
+    const track = CAREER_TRACKS[offer.trackId];
+    const rung = track.rungs[offer.rungIndex] || track.rungs[0];
     S.career.employed = true;
     S.career.job = {
-      employer: sponsorEmployer,
+      employer: offer.sponsorEmployer,
       title: rung.title,
-      track: trackId,
+      track: offer.trackId,
       level: rung.level,
-      monthlyGross,
+      monthlyGross: offer.monthlyGross,
+      weeklyHours: offer.contract.hoursPerWeek || 40,
+      contract: offer.contract,
+      nationalityPay: { factor: offer.nationalityFactor, baseGross: offer.baseGross, nationality: S.homeCountry },
       startYear: S.year,
       monthsInRole: 0,
       performance: 70,
@@ -820,28 +1043,166 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
       bossId: null
     };
     recordJobStart(S, S.career.job);
-    const { boss } = spawnWorkplaceCast(S, sponsorEmployer, trackId, monthlyGross);
+    const { boss } = spawnWorkplaceCast(S, offer.sponsorEmployer, offer.trackId, offer.monthlyGross);
     S.career.job.bossId = boss.id;
-    emitFact(S, 'INCOME_SURGE', { employer: sponsorEmployer, monthlyGross });
-    recordJournal(
-      S,
-      `Landed in ${S.city}, ${destObj.name} sponsored by ${sponsorEmployer} (${GULF_SPONSOR_ARCHETYPES[sponsorArchId].label}) as ${rung.title} at ${formatMoney(monthlyGross, destCountry)}/mo tax-free!`,
-      'visa'
-    );
+    emitFact(S, 'INCOME_SURGE', { employer: offer.sponsorEmployer, monthlyGross: offer.monthlyGross });
+    recordJournal(S, `Landed in ${S.city}, ${destObj.name}. Your sponsor and employer are the same firm: ${offer.sponsorEmployer} (${GULF_SPONSOR_ARCHETYPES[offer.sponsorArchId].label}). You start as ${rung.title} at ${formatMoney(offer.monthlyGross, offer.destCountry)}/mo tax-free, ${offer.contract.housing}${offer.contract.housingAllowance ? ' of ' + formatMoney(offer.contract.housingAllowance, offer.destCountry) + '/mo' : ''}, ${offer.contract.annualFlight}, ${offer.contract.insurance}, ${offer.contract.hoursPerWeek} hours a week, ${offer.contract.leaveDays} leave days a year.`, 'visa');
   } else {
-    recordJournal(
-      S,
-      `Arrived in ${S.city}, ${destObj.name} on a "Free Visa" under ${sponsorEmployer}. No guaranteed salary, find a real legal employer quickly before labour inspections catch up!`,
-      'visa'
-    );
+    S.legal.ghostSponsor = { sponsorName: offer.sponsorEmployer, country: offer.destCountry, sinceYear: S.year, sinceMonth: S.month };
+    recordJournal(S, `Arrived in ${S.city}, ${destObj.name} on a "free visa". Your permit sponsor is ${offer.sponsorEmployer}, a paper sponsor: it pays no wage and gives no housing or insurance. The trap is on your record where you can see it. Find a real employer and transfer the sponsor to them, or the wage stays at nothing.`, 'visa');
   }
-
-  return { ok: true, msg: `Relocated to ${destObj.name}!` };
+  if (offer.familyStayedReason) recordJournal(S, offer.familyStayedReason, 'visa');
 }
 
-/* ============================================================================
+export function buildGulfOfferScene(S, bundle) {
+  if (!bundle || S.legal.gulfOffer?.id !== bundle.id || !bundle.options?.length) return null;
+  const destObj = getCountry(bundle.destCountry);
+  const describe = (offer, i) => {
+    const arch = GULF_SPONSOR_ARCHETYPES[offer.sponsorArchId];
+    const track = CAREER_TRACKS[offer.trackId];
+    const rung = track.rungs[offer.rungIndex] || track.rungs[0];
+    if (offer.sponsorArchId === 'ghost') {
+      return `Offer ${i + 1}: ${offer.sponsorEmployer}, a paper sponsor. There is no salary, no housing and no insurance. The permit is real, the job is not. You would look for freelance work yourself, under inspection risk, and no wage is paid until a real employer takes over the sponsor.`;
+    }
+    return `Offer ${i + 1}: ${offer.sponsorEmployer} (${arch.label}), work as ${rung.title}, ${formatMoney(offer.monthlyGross, offer.destCountry)}/mo tax-free. The same job at the full rate is ${formatMoney(offer.baseGross, offer.destCountry)}/mo; your passport brings it to ${Math.round(offer.nationalityFactor * 100)}% of that, and a ${destObj.adjective} national in the same seat would get about ${aboutMoney(Math.round(offer.baseGross * 1.3), offer.destCountry)}/mo. Contract: ${offer.contract.housing}${offer.contract.housingAllowance ? ' of ' + formatMoney(offer.contract.housingAllowance, offer.destCountry) + '/mo' : ''}, ${offer.contract.annualFlight}, ${offer.contract.insurance}, ${offer.contract.hoursPerWeek} hours a week, ${offer.contract.leaveDays} leave days a year.${offer.familyStayedReason ? ' ' + offer.familyStayedReason : ''}`;
+  };
+  const text = `Gulf work here is Saudi Arabia and the UAE only; Qatar and Kuwait are not in the game. ${bundle.options.length === 1 ? 'One offer' : bundle.options.length + ' offers'} came back from ${destObj.name}. In each, the firm is your employer and your sponsor at once. ${bundle.options.map(describe).join(' ')} The passport gap in the pay is modelled. Accepting one costs the flight, ${formatMoney(bundle.flightLocal, S.country)}. Refusing loses the fee already paid.`;
+  const accept = offer => st => {
+    if (st.legal.gulfOffer?.id !== bundle.id) return;
+    if (st.money.cash < bundle.flightLocal) return;
+    walletMove(st, -bundle.flightLocal, `One-way flight and medical attestation to ${countryNameInSentence(offer.destCountry)}`, 'visa');
+    st.legal.gulfOffer = null;
+    const moved = executeCountryRelocation(st, offer.destCountry, {
+      kind: 'gulf_iqama',
+      permitName: offer.destCountry === 'sau' ? 'Saudi Work Iqama' : 'UAE Employment Residence Visa',
+      sponsorName: offer.sponsorEmployer,
+      sponsorArchetype: offer.sponsorArchId,
+      expiresYear: st.year + 2,
+      expiresMonth: st.month,
+      familySponsored: offer.moveFamilyNow
+    }, offer.moveFamilyNow, { after: { kind: 'gulf', offer } });
+    if (moved && moved.deferred) {
+      recordJournal(st, `You accepted the ${destObj.name} contract with ${offer.sponsorEmployer}. First decide what happens to ${businessCountWord(st)} before you move.`, 'visa');
+      return;
+    }
+    finishGulfArrival(st, offer);
+  };
+  const choices = bundle.options.map((offer, i) => ({
+    label: offer.sponsorArchId === 'ghost'
+      ? `Take the paper visa from ${offer.sponsorEmployer} and fly · ${formatMoney(bundle.flightLocal, S.country)}`
+      : `Accept offer ${i + 1}: ${offer.sponsorEmployer}, ${formatMoney(offer.monthlyGross, offer.destCountry)}/mo`,
+    available: () => S.money.cash >= bundle.flightLocal,
+    lockReason: () => `The flight is ${formatMoney(bundle.flightLocal, S.country)} and you hold ${formatMoney(S.money.cash, S.country)} in cash.`,
+    effect: accept(offer)
+  }));
+  choices.push({ label: 'Refuse every offer and stay', effect: st => {
+    if (st.legal.gulfOffer?.id !== bundle.id) return;
+    st.legal.gulfOffer = null;
+    recordJournal(st, `You refused the ${destObj.name} contract offers and stayed where you are. The fee already paid is gone.`, 'visa');
+  } });
+  return { key: `gulf_offer_${bundle.id}`, baseId: 'gulf_offer', category: 'visa', maxPerLife: 99, recurring: true, gulfOfferSnapshot: bundle, title: `Contract offers from ${destObj.name}`, text, choices };
+}
+export function restoreGulfOfferScene(S, saved) {
+  const offer = S.legal?.gulfOffer;
+  if (!offer || saved?.gulfOfferSnapshot?.id !== offer.id) return null;
+  return buildGulfOfferScene(S, offer);
+}
+
+/* Transfer the permit to a real employer, in plain sight. This is the way
+   out of a paper sponsor, and the same letter a job change needs. */
+export function requestSponsorTransfer(S, newEmployer) {
+  const res = S.legal?.residency;
+  if (!res || res.kind !== 'gulf_iqama') return { ok: false, msg: 'You hold no Gulf sponsor permit to transfer.' };
+  if (!newEmployer || newEmployer === res.sponsorName) return { ok: false, msg: 'Name the new employer who will sponsor you.' };
+  const arch = GULF_SPONSOR_ARCHETYPES[res.sponsorArchetype];
+  const servedYear = (S.career.job?.monthsInRole || 0) >= 12 || !S.career.job;
+  const freeToMove = servedYear || ['ghost', 'multinational', 'generous', 'family_sponsor'].includes(res.sponsorArchetype);
+  if (!freeToMove && arch && !chance(S, arch.grantsTransferNocChance)) {
+    recordJournal(S, `${res.sponsorName} refused the no-objection letter for a transfer to ${newEmployer}. Your sponsor is still ${res.sponsorName}.`, 'visa');
+    return { ok: false, msg: `${res.sponsorName} refused the transfer letter.` };
+  }
+  const oldSponsor = res.sponsorName;
+  transitionResidency(S, 'gulf_iqama', { permitName: res.permitName, sponsorName: newEmployer, sponsorArchetype: 'fair', expiresYear: S.year + 2, expiresMonth: S.month, familySponsored: res.familySponsored, force: true });
+  if (S.legal.ghostSponsor) S.legal.ghostSponsor = null;
+  recordJournal(S, `Sponsor transfer approved: your permit moved from ${oldSponsor} to ${newEmployer}. ${newEmployer} now sponsors you and pays your wage.`, 'visa');
+  return { ok: true, msg: `Your sponsor is now ${newEmployer}.` };
+}
+
+export function applyGulfWorkChannel(S, destCountry, channelId) {
+  const border = checkCanCrossBorder(S);
+  if (!border.ok) return { ok: false, msg: border.reason };
+  const lock = gulfChannelLock(S, destCountry, channelId);
+  if (lock) return { ok: false, msg: lock };
+  const key = `gulf_${destCountry}`;
+  const block = visaApplicationBlock(S, key, getCountry(destCountry).name);
+  if (block) return { ok: false, msg: block };
+  if (S.legal.gulfOffer) return { ok: false, msg: 'You already hold a Gulf contract offer. Accept or refuse it first.' };
+  const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
+  const feeLocal = Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year));
+  const flightLocal = Math.round(convertCurrency(480, 'usa', S.country, S.year));
+  if (feeLocal > 0) walletMove(S, -feeLocal, `${gulfChannelLabel(ch, S.year)} fee (${getCountry(destCountry).name})`, 'visa');
+  const skillBonus = (S.education.degrees.length ? 0.12 : 0) + Math.min(0.18, (S.career.yearsExperience || 0) * 0.03);
+  /* Two or three offers at most, from the sponsor kinds this channel
+     actually reaches. The nationality factor is applied once, here at
+     the offer, and the figure on the card is the figure on the job. */
+  const destObj = getCountry(destCountry);
+  const trackId = gulfTrackFor(S);
+  const track = CAREER_TRACKS[trackId];
+  const rungIndex = Math.min(3, Math.floor((S.career.yearsExperience || 0) / 3));
+  const rung = track.rungs[rungIndex] || track.rungs[0];
+  const baseEntry = eraSalary(destObj.annualSalaryTiers2026.entry / 12, destCountry, S.year);
+  const threshold = gulfFamilyThreshold(S, destCountry);
+  const hasSpouse = S.relations.spouseIds.length > 0;
+  const sponsorKinds = [...new Set(ch.sponsors)].slice(0, 3);
+  const options = sponsorKinds.map((sponsorArchId, i) => {
+    const sponsorEmployer = gulfEmployerFor(S, destCountry, trackId, track, sponsorArchId);
+    const variation = [1, 0.95, 1.05][i] || 1;
+    const baseGross = Math.round(baseEntry * payShape(destCountry, trackId, track.payMult, rung.mult) * ch.salaryMult * variation);
+    const nationalityFactor = sponsorArchId === 'ghost' ? 0 : gulfNationalityPayFactor(S, destCountry);
+    const monthlyGross = Math.round(baseGross * nationalityFactor);
+    const contract = gulfContractFor(sponsorArchId, monthlyGross);
+    const moveFamilyNow = hasSpouse && householdMovePolicy('gulf', sponsorArchId) && monthlyGross >= threshold;
+    let familyStayedReason = null;
+    if (hasSpouse && !moveFamilyNow) {
+      familyStayedReason = monthlyGross < threshold
+        ? `Your family cannot come on this contract yet: bringing a family to ${destObj.name} needs pay of at least ${formatMoney(threshold, destCountry)}/mo, and it pays ${formatMoney(monthlyGross, destCountry)}/mo.`
+        : `Your family does not move on this contract. They can join you later once the family visa is approved.`;
+    }
+    return {
+      destCountry, channelId, sponsorArchId, sponsorEmployer, trackId, rungIndex,
+      baseGross, nationalityFactor, monthlyGross, contract,
+      moveFamilyNow, familyStayedReason, year: S.year, month: S.month
+    };
+  });
+  const bundle = {
+    id: `${destCountry}_${S.year}_${S.month}_${channelId}`,
+    destCountry, channelId, flightLocal, options, year: S.year, month: S.month
+  };
+  /* Phase2 waiting, phase3 choice: the application is lodged and the
+     offers are held on it. The decision (scam, refusal, or offers) lands
+     weeks later in processPendingVisaApplications; nobody moves, and no
+     offer is shown, before then. */
+  const app = lodgeVisaApplication(S, { key, kind: 'gulf', destCountry, channelId, channelLabel: gulfChannelLabel(ch, S.year), feeLocal, flightLocal, bundle, successProb: Math.min(0.92, ch.baseSuccess + skillBonus), interviewChance: 0.3 });
+  recordJournal(S, `Applied for work in ${destObj.name} through ${gulfChannelLabel(ch, S.year)}. Papers and medical checks take about ${app.weeks} weeks${app.interview ? ', and they want an interview' : ''}.`, 'visa');
+  return { ok: true, pending: true, msg: `Application sent. A decision is due in about ${app.weeks} weeks.` };
+}
+
+/* =+
    3. DIRECT SKILLED WORK VISA TO WESTERN / GLOBAL HUBS & RETURN HOME
    ========================================================================== */
+/* The sponsor track a degree leads to. A law degree leads to legal work
+   and an education degree to teaching; neither is quietly sent to a
+   pharmacy. A degree with no track here has no skilled sponsor route
+   recorded, and the lock says that plainly. */
+export const DEGREE_SPONSOR_TRACK = {
+  medicine: 'medicine', engineering: 'engineering', architecture: 'engineering',
+  cs: 'software', business: 'finance', pharmacy: 'pharma',
+  law: 'law', education: 'teaching', vocational: 'trades'
+};
+export function sponsorTrackForDegree(deg) {
+  return DEGREE_SPONSOR_TRACK[deg] || null;
+}
+
 export function skilledVisaLock(S, destCountry) {
   const border = borderLock(S);
   if (border) return border;
@@ -857,8 +1218,13 @@ export function skilledVisaLock(S, destCountry) {
     return `Need ${formatMoney(feePlayer + relocationReserve, S.country)} for visa fees, flight & initial deposit, ${formatMoney(Math.round(feePlayer + relocationReserve - S.money.cash), S.country)} more than your cash. ${MODELLED_MARK}`;
   }
   const deg = S.education.degrees[0];
-  const trackId = deg === 'medicine' ? 'medicine' : deg === 'engineering' ? 'engineering' : deg === 'cs' ? 'software' : deg === 'business' ? 'finance' : 'pharma';
+  const trackId = sponsorTrackForDegree(deg);
+  if (!trackId) return 'No skilled sponsor route is recorded for a ' + deg + ' degree. A different degree, or study abroad, is the way in.';
   const track = CAREER_TRACKS[trackId];
+  /* The desk does not say OPEN when nobody there hires in your field. */
+  if (!employerCandidates(destCountry, S.year, trackId, track.industry).length) {
+    return 'No sponsor in ' + countryNameInSentence(destCountry) + ' is hiring in your field in ' + S.year + '.';
+  }
   if (trackId === 'medicine') {
     const lics = S.credentials?.licenses || [];
     const byCountry = { gbr: 'lic_uk_plab', usa: 'lic_us_usmle', deu: 'lic_deu_approbation' };
@@ -895,73 +1261,30 @@ export function applyDirectSkilledVisa(S, destCountry) {
   const feePlayer = Math.round(convertCurrency(1400, 'usa', S.country, S.year));
   const relocationReserve = Math.round(convertCurrency(3500, 'usa', S.country, S.year));
   const deg = S.education.degrees[0];
-  const trackId = deg === 'medicine' ? 'medicine' : deg === 'engineering' ? 'engineering' : deg === 'cs' ? 'software' : deg === 'business' ? 'finance' : 'pharma';
+  const trackId = sponsorTrackForDegree(deg);
   const track = CAREER_TRACKS[trackId];
 
+  const key = `skilled_${destCountry}`;
+  const block = visaApplicationBlock(S, key, getCountry(destCountry).name);
+  if (block) return { ok: false, msg: block };
   const successProb = Math.min(0.78, 0.18 + track.visaDemand * 0.35 + Math.min(0.2, S.career.yearsExperience * 0.03));
-
   if (!chance(S, successProb)) {
+    visaCooldown(S, key, 3);
     recordJournal(S, `Applied to overseas sponsors in ${countryNameInSentence(destCountry)}, but employers favored local candidates this cycle.`, 'career');
-    return { ok: false, msg: `No overseas visa sponsor matched this month. Try again or build seniority.` };
+    return { ok: false, msg: `No overseas visa sponsor matched this month. You can apply again in 3 months.` };
   }
-
   const destObj = getCountry(destCountry);
   const rules = SKILLED_MIGRATION_RULES[destCountry];
-  const employers = employerCandidates(destCountry, S.year, trackId, track.industry); /* Phase 6 era-gated sponsor */
-  if (!employers.length) return { ok: false, msg: `No sponsor in ${countryNameInSentence(destCountry)} is hiring in your field in ${S.year}.` };
+  const employers = employerCandidates(destCountry, S.year, trackId, track.industry);
+  if (!employers.length) { visaCooldown(S, key, 3); return { ok: false, msg: `No sponsor in ${countryNameInSentence(destCountry)} is hiring in your field in ${S.year}.` }; }
   const sponsorEmployer = pick(S, employers);
-  walletMove(S, -(feePlayer + Math.round(relocationReserve * 0.45)), `Visa & international relocation to ${countryNameInSentence(destCountry)}`, 'visa');
-
-  /* v2.11 W4: pay is computed BEFORE the move so the 'skilled'
-     continuation can set up the same job after a deferred move. */
   const skilledExpLvl = Math.min(2, Math.floor((S.career.yearsExperience || 0) / 3));
   const skilledRung = track.rungs[skilledExpLvl] || track.rungs[0];
   const skilledBaseEntry = eraSalary(destObj.annualSalaryTiers2026.entry / 12, destCountry, S.year);
   const skilledMonthlyGross = Math.round(skilledBaseEntry * payShape(destCountry, trackId, track.payMult, skilledRung.mult));
-
-  const moved = executeCountryRelocation(S, destCountry, {
-    kind: 'work_visa',
-    permitName: rules.workVisaName,
-    sponsorName: sponsorEmployer,
-    sponsorArchetype: null,
-    expiresYear: S.year + 3,
-    expiresMonth: S.month,
-    familySponsored: true
-  }, householdMovePolicy('skilled'), {
-    after: { kind: 'skilled', destCountry, sponsorEmployer, trackId, monthlyGross: skilledMonthlyGross, workVisaName: rules.workVisaName }
-  });
-  if (moved && moved.deferred) {
-    return { ok: true, deferred: true, msg: `Your ${getCountry(destCountry).name} sponsorship is ready, but first decide what happens to ${businessCountWord(S)} before you move.` };
-  }
-
-  const expLvl = skilledExpLvl;
-  const rung = skilledRung;
-  const baseEntry = skilledBaseEntry;
-  const monthlyGross = skilledMonthlyGross;
-
-  S.career.employed = true;
-  S.career.job = {
-    employer: sponsorEmployer,
-    title: rung.title,
-    track: trackId,
-    level: rung.level,
-    monthlyGross,
-    startYear: S.year,
-    monthsInRole: 0,
-    performance: 72,
-    workMode: 'normal',
-    bossId: null
-  };
-  recordJobStart(S, S.career.job);
-  const { boss } = spawnWorkplaceCast(S, sponsorEmployer, trackId, monthlyGross);
-  S.career.job.bossId = boss.id;
-
-  recordJournal(
-    S,
-    `Sponsored by ${sponsorEmployer} on a ${rules.workVisaName}! Relocated to ${S.city}, ${destObj.name} earning ${formatMoney(monthlyGross, destCountry)}/mo gross.`,
-    'visa'
-  );
-  return { ok: true, msg: `Moved to ${destObj.name} with ${sponsorEmployer}!` };
+  const app = lodgeVisaApplication(S, { key, kind: 'skilled', destCountry, sponsorEmployer, trackId, monthlyGross: skilledMonthlyGross, chargeLocal: feePlayer + Math.round(relocationReserve * 0.45), interviewChance: 0.45 });
+  recordJournal(S, `${sponsorEmployer} offered to sponsor you in ${destObj.name}. The visa application is in; a decision takes about ${app.weeks} weeks${app.interview ? ', with an interview first' : ''}.`, 'visa');
+  return { ok: true, pending: true, msg: `Sponsor found. The visa decision is due in about ${app.weeks} weeks.` };
 }
 
 /* 4. DIRECT SAUDI IQAMA MUMAYAZA (800k / 100k SAR) & UAE 2M AED INVESTOR GOLDEN VISA */
@@ -973,7 +1296,7 @@ export function premiumResidencyQuote(S,destCountry=S.country,tier='permanent'){
  return{ok:true,fee,capital,eligible:S.money.cash>=fee&&S.money.cash+S.money.savings-fee>=capital,destCountry,tier};
 }
 export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent') {
-  const quote=premiumResidencyQuote(S,destCountry,tier);if(!quote.ok)return quote;if(!quote.eligible)return{ok:false,msg:'Insufficient fee/capital after fees under the rules used here.'};
+  const quote=premiumResidencyQuote(S,destCountry,tier);if(!quote.ok)return quote;if(!quote.eligible)return{ok:false,msg:'Not enough money left after the fees, under the rules used here.'};
   if (S.year < 2019) return { ok: false, msg: 'Gulf Golden & Premium Residency programs launched in 2019.' };
   if (S.country !== destCountry) {
     const border = checkCanCrossBorder(S);
@@ -1045,19 +1368,35 @@ export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent'
 }
 
 export function sponsorFamilyReunification(S) {
-  if (S.relations.spouseIds.length === 0) return { ok: false, msg: 'You have no spouse living abroad.' };
   const abroadSpouses = S.relations.spouseIds.map(id => S.people[id]).filter(sp => sp && sp.alive && sp.residenceCountry !== S.country);
-  if (!abroadSpouses.length) return { ok: false, msg: 'Your household already lives with you.' };
+  /* Children abroad can join even when the spouse already lives here;
+     that used to be a dead end with no route at all. */
+  const abroadKids = S.relations.childIds.map(id => S.people[id]).filter(ch => ch && ch.alive && ch.age < 19 && ch.residenceCountry !== S.country);
+  if (!abroadSpouses.length && !abroadKids.length) return { ok: false, msg: 'Your household already lives with you.' };
 
   const cObj = getCountry(S.country);
-  if (S.country === 'sau' && (S.career.job?.monthlyGross || 0) < eraSalary(6000, 'sau', S.year)) {
-    return { ok: false, msg: 'Saudi Family Iqama sponsorship requires higher documented monthly salary + Ejar housing.' };
+  /* The family thresholds are enforced in both Gulf states, with both
+     numbers named. Saudi also needs a registered home (Ejar): a rented
+     or owned home here, not a bedspace. */
+  const pay = S.career.job?.monthlyGross || 0;
+  if (['sau', 'uae'].includes(S.country)) {
+    const threshold = gulfFamilyThreshold(S, S.country);
+    if (pay < threshold) {
+      return { ok: false, msg: `Bringing your family to ${cObj.name} needs pay of at least ${formatMoney(threshold, S.country)}/mo. Your pay is ${formatMoney(pay, S.country)}/mo, so the family visa is refused until the pay clears it.` };
+    }
+    if (S.country === 'sau') {
+      const hasRegisteredHome = S.housing.mode === 'owned'
+        || (S.housing.mode === 'rent' && (S.housing.monthlyRent || 0) > 0 && !/bedspace|shared/i.test(S.housing.currentHomeName || ''));
+      if (!hasRegisteredHome) {
+        return { ok: false, msg: 'Saudi family sponsorship also needs a registered home lease (Ejar) in your name. A bedspace or shared room does not count. Rent a home of your own first.' };
+      }
+    }
   }
   const visaCost = Math.round(convertCurrency(950, 'usa', S.country, S.year));
   // ONE shared spouse-relocation plan on the couple record: the fee is
   // charged once, ever, for this plan — re-running reunification never
   // re-charges. The plan is also what executeCountryRelocation updates.
-  const couple = getCoupleForSpouse(S, abroadSpouses[0].id);
+  const couple = abroadSpouses.length ? getCoupleForSpouse(S, abroadSpouses[0].id) : null;
   const plan = couple
     ? (couple.geography.plan || (couple.geography.plan = { liveCountry: S.country, liveCity: S.city, whoMoves: 'spouse', when: 'now', status: 'planned', route: 'family_reunification', documents: [], visa: { kind: S.legal.residency.kind, feeCharged: false, granted: false }, feeCharged: false, feeAmount: 0, reason: '' }))
     : null;
@@ -1096,41 +1435,425 @@ export function sponsorFamilyReunification(S) {
   return { ok: true, msg: 'Household reunited!' };
 }
 
+/* Moving home is a decision, not a teleport. The preview names the car,
+   the job, the end-of-service money and the permit being given up; each
+   asset gets its own choice, like businesses already had; nothing is
+   applied and no money moves until the final confirmation, and cancelling
+   at any step leaves the life exactly as it was. Currency converts once,
+   at confirmation, at the rate the preview showed. Loans keep the
+   currency they were taken in unless converting them is chosen. */
+/* A spouse's stance on moving home, read from the record: the bond,
+   whether home is also their country, a job they would have to leave,
+   and how independent they are. Consent is earned, not assumed. */
+export function moveHomeSpouseStance(S, sp) {
+  const mind = personMind(S, sp);
+  let score = (sp.rel?.affection ?? 50) + (sp.rel?.trust ?? 50);
+  if ((sp.nationality || sp.residenceCountry) === S.homeCountry) score += 20;
+  if (sp.career?.employed || sp.career?.monthlyIncomeNative > 0) score -= 25;
+  if (mind.independence > 65) score -= 15;
+  if (sp.relationshipProgress?.stage === 'separated') score -= 60;
+  return score >= 85 ? 'consent' : score >= 60 ? 'reluctant' : 'refuse';
+}
+
+export function moveHomePreview(S) {
+  const from = S.country;
+  const home = S.homeCountry;
+  const eos = computeEndOfService(S);
+  const res = S.legal.residency || {};
+  return {
+    from, home,
+    ticket: Math.round(convertCurrency(450, 'usa', from, S.year)),
+    fxRate: convertCurrency(1, from, home, S.year),
+    cash: Math.round(S.money.cash || 0),
+    cars: (S.cars || []).map(car => ({
+      id: car.id, name: car.name, value: Math.round(car.valueLocal || 0),
+      shipCost: Math.max(Math.round(convertCurrency(900, 'usa', from, S.year)), Math.round((car.valueLocal || 0) * 0.08)),
+      loan: Math.round((S.money.loans || []).filter(l => l.carId === car.id).reduce((n, l) => n + (Number(l.balance) || 0), 0))
+    })),
+    houses: (S.housing.properties || []).filter(p => p.country === from).map(p => ({
+      id: p.id, name: p.name, valueNative: Math.round(p.nativeValue || 0),
+      installmentNative: Math.round(p.nativeInstallmentRemaining || 0),
+      rentedOut: !!p.rentedOut, tenant: p.landlord?.tenant?.name || null
+    })),
+    loans: (S.money.loans || []).filter(l => !l.carId).map(l => ({
+      id: l.id, label: l.label, balance: Math.round(l.balance || 0), country: l.country || from
+    })),
+    job: S.career.employed && S.career.job ? {
+      employer: S.career.job.employer, title: S.career.job.title,
+      monthlyGross: S.career.job.monthlyGross, monthsInRole: S.career.job.monthsInRole || 0
+    } : null,
+    gratuity: eos.eligible ? eos.amount : 0,
+    gratuityYears: eos.eligible ? eos.yrsServed : 0,
+    arrears: Math.round(S.career.wageArrears?.amount || 0),
+    permit: {
+      kind: res.kind || 'unknown', permitName: res.permitName || 'not recorded',
+      sponsorName: res.sponsorName || null,
+      expiresYear: res.expiresYear ?? null,
+      yearsInCountryLegally: res.yearsInCountryLegally ?? null
+    },
+    spouses: S.relations.spouseIds.map(id => S.people[id]).filter(p => p && p.alive).map(p => ({ id: p.id, name: p.firstName, stance: moveHomeSpouseStance(S, p), employed: !!(p.career?.employed || p.career?.monthlyIncomeNative > 0) })),
+    friends: (S.relations.friendIds || []).map(id => S.people[id]).filter(p => p && p.alive && p.residenceCountry === from).map(p => ({ id: p.id, name: p.firstName })),
+    kids: S.relations.childIds.map(id => S.people[id]).filter(p => p && p.alive && p.age < 19).map(p => ({ id: p.id, name: p.firstName, age: p.age })),
+    adultKids: S.relations.childIds.map(id => S.people[id]).filter(p => p && p.alive && p.age >= 19).map(p => ({ id: p.id, name: p.firstName })),
+    businesses: getBusinesses(S).length
+  };
+}
+
+function moveHomeSteps(preview) {
+  return [
+    { kind: 'preview' },
+    ...preview.cars.map(car => ({ kind: 'car', id: car.id })),
+    ...preview.houses.map(house => ({ kind: 'house', id: house.id })),
+    ...(preview.loans.length ? [{ kind: 'loans' }] : []),
+    ...(preview.job ? [{ kind: 'job' }] : []),
+    ...(preview.spouses.length || preview.kids.length ? [{ kind: 'family' }] : []),
+    { kind: 'confirm' }
+  ];
+}
+
+function queueMoveHomeScene(S) {
+  const scene = buildMoveHomeScene(S);
+  if (!scene) return false;
+  if (!S.activeScene) { S.activeScene = scene; return true; }
+  return queueScene(S, scene, true);
+}
+
+export function buildMoveHomeScene(S) {
+  const pending = S.pendingMoveHome;
+  if (!pending) return null;
+  const preview = pending.preview;
+  /* Old saves: a preview written before the family talk has no stance
+     or friends on it. Read both from the record now, once. */
+  for (const sp of preview.spouses || []) if (!sp.stance && S.people[sp.id]) sp.stance = moveHomeSpouseStance(S, S.people[sp.id]);
+  pending.decisions.family ??= {};
+  const steps = moveHomeSteps(preview);
+  const step = steps[pending.step];
+  if (!step) return null;
+  const fromName = getCountry(preview.from).name;
+  const homeName = getCountry(preview.home).name;
+  const moneyFrom = v => formatMoney(v, preview.from);
+  const advance = (st, apply) => {
+    if (!st.pendingMoveHome) return;
+    apply?.(st.pendingMoveHome.decisions);
+    st.pendingMoveHome.step += 1;
+    queueMoveHomeScene(st);
+  };
+  const cancel = st => {
+    if (!st.pendingMoveHome) return;
+    st.pendingMoveHome = null;
+    recordJournal(st, `You looked at moving back to ${homeName} and decided to stay in ${fromName} for now. Nothing was sold, ended or converted.`, 'visa');
+  };
+  const base = { key: `move_home_${preview.from}_${pending.step}`, baseId: 'move_home', category: 'visa', maxPerLife: 99, recurring: true, moveHomeSnapshot: { from: preview.from, home: preview.home } };
+
+  if (step.kind === 'preview') {
+    const lines = [
+      `Before anything happens, here is what moving back to ${homeName} means. Nothing changes until you confirm at the end, and you can stop at any step.`,
+      `The flight is ${moneyFrom(preview.ticket)}${preview.cash < preview.ticket ? ', more than your cash: the embassy would lend it and you would owe it back' : ''}.`,
+      preview.cars.length ? `Car: ${preview.cars.map(c => `${c.name}, ${c.value > 0 ? 'worth about ' + aboutMoney(c.value, preview.from) : 'with no value recorded for it, so selling it may bring little or nothing'}${c.loan ? `, with ${moneyFrom(c.loan)} still owed on it` : ''}`).join('; ')}. You will choose to ship it, store it there, or sell it and settle its loan. It will not just disappear.` : 'You have no car there to decide about.',
+      preview.houses.length ? `Home there: ${preview.houses.map(h => `${h.name}, worth about ${moneyFrom(h.valueNative)}${h.installmentNative ? ` with ${moneyFrom(h.installmentNative)} of instalments left` : ''}${h.tenant ? `, let to ${h.tenant}` : ''}`).join('; ')}. You will choose to let it, keep it empty, sell it, or leave family in it.` : 'You own no home there.',
+      preview.job ? `Job: ${preview.job.title} at ${preview.job.employer}, ${moneyFrom(preview.job.monthlyGross)}/mo. Leaving ends it. End-of-service money due: ${preview.gratuity ? moneyFrom(preview.gratuity) + ` for ${preview.gratuityYears} years` : 'none recorded'}${preview.arrears ? `, plus ${moneyFrom(preview.arrears)} of owed wages` : ''}.` : 'You have no job there to end.',
+      `Permit: you give up your ${preview.permit.permitName}${preview.permit.sponsorName ? ` sponsored by ${preview.permit.sponsorName}` : ''}. The record of it is kept${preview.permit.yearsInCountryLegally == null ? '; the years on it are not recorded, so none are claimed' : `, with ${preview.permit.yearsInCountryLegally} legal years on it`}.`,
+      preview.spouses.length || preview.kids.length ? `${[...preview.spouses, ...preview.kids].map(p => p.name).join(' and ')} ${preview.spouses.length ? 'have not agreed to anything yet: whether they move is talked through before you confirm' : 'would move with you'}.` : 'Nobody moves with you.',
+      preview.adultKids.length ? `${preview.adultKids.map(p => p.name).join(' and ')} ${preview.adultKids.length === 1 ? 'is' : 'are'} grown and would stay in ${fromName}.` : '',
+      preview.businesses ? `Your ${preview.businesses === 1 ? 'business' : preview.businesses + ' businesses'} will ask for keep, sell or close decisions after this.` : '',
+      `Money converts once, when you confirm: 1 ${getCountry(preview.from).currency} becomes ${preview.fxRate.toFixed(4)} ${getCountry(preview.home).currency}, so your ${moneyFrom(preview.cash)} cash becomes about ${aboutMoney(Math.round(preview.cash * preview.fxRate), preview.home)}. Loans keep the currency they were taken in unless you choose to convert them.`
+    ].filter(Boolean).join(' ');
+    return { ...base, title: `Moving back to ${homeName}: read this first`, text: lines, choices: [
+      { label: 'Decide about each thing, one by one', effect: st => advance(st) },
+      { label: 'Not yet. Stay where I am', effect: cancel }
+    ] };
+  }
+
+  if (step.kind === 'car') {
+    const car = preview.cars.find(c => c.id === step.id);
+    return { ...base, title: `Your car: ${car.name}`, text: `${car.name} ${car.value > 0 ? 'is worth about ' + aboutMoney(car.value, preview.from) + ' in ' + fromName : 'has no value recorded in ' + fromName + ', so selling it may bring little or nothing'}${car.loan ? ` and ${moneyFrom(car.loan)} is still owed on it` : ''}. Shipping it home costs ${moneyFrom(car.shipCost)}. Storing it leaves it in ${fromName}, not driven and costing no upkeep, for a later trip or sale. Selling it settles its loan from the money first, and the sale is written down either way.`, choices: [
+      { label: `Ship it home · ${moneyFrom(car.shipCost)}`, available: () => S.money.cash >= car.shipCost, lockReason: () => `Shipping is ${moneyFrom(car.shipCost)} and you hold ${moneyFrom(S.money.cash)} in cash.`, effect: st => advance(st, d => { d.cars[car.id] = 'ship'; }) },
+      { label: `Keep it stored in ${fromName}`, effect: st => advance(st, d => { d.cars[car.id] = 'store'; }) },
+      { label: car.value > 0 ? `Sell it${car.loan ? ' and settle its loan' : ''} · about ${aboutMoney(car.value, preview.from)}` : `Sell or give it away${car.loan ? ' and settle its loan' : ''} · no value recorded`, effect: st => advance(st, d => { d.cars[car.id] = 'sell'; }) }
+    ] };
+  }
+
+  if (step.kind === 'house') {
+    const house = preview.houses.find(h => h.id === step.id);
+    return { ...base, title: `Your home there: ${house.name}`, text: `${house.name} in ${fromName} is worth about ${moneyFrom(house.valueNative)}${house.installmentNative ? ` with ${moneyFrom(house.installmentNative)} of instalments still to pay` : ''}${house.tenant ? ` and is let to ${house.tenant}` : ''}. Letting it keeps rent coming in from abroad. Keeping it empty costs upkeep and earns nothing. Selling it pays off what is left on it first. Family living there pays no rent and keeps the place lived in.`, choices: [
+      { label: 'Keep it and let it out', effect: st => advance(st, d => { d.houses[house.id] = 'let'; }) },
+      { label: 'Keep it empty', effect: st => advance(st, d => { d.houses[house.id] = 'empty'; }) },
+      { label: 'Leave family living in it', effect: st => advance(st, d => { d.houses[house.id] = 'family'; }) },
+      { label: `Sell it · about ${moneyFrom(Math.max(0, house.valueNative - house.installmentNative))} after what is owed`, effect: st => advance(st, d => { d.houses[house.id] = 'sell'; }) }
+    ] };
+  }
+
+  if (step.kind === 'loans') {
+    const total = preview.loans.reduce((n, l) => n + l.balance, 0);
+    return { ...base, title: 'Your loans', text: `You owe ${preview.loans.map(l => `${moneyFrom(l.balance)} on ${l.label}`).join(', ')}. Kept as they are, the loans stay in ${getCountry(preview.from).currency} and each payment converts at that month's rate. Converted at confirmation, ${moneyFrom(total)} becomes about ${aboutMoney(Math.round(total * preview.fxRate), preview.home)} owed in ${getCountry(preview.home).currency}, once, at the rate shown.`, choices: [
+      { label: `Keep the loans in ${getCountry(preview.from).currency}`, effect: st => advance(st, d => { d.loans = 'keep'; }) },
+      { label: `Convert the loans to ${getCountry(preview.home).currency} at ${preview.fxRate.toFixed(4)}`, effect: st => advance(st, d => { d.loans = 'convert'; }) }
+    ] };
+  }
+
+  if (step.kind === 'job') {
+    return { ...base, title: `Your job at ${preview.job.employer}`, text: `You work as ${preview.job.title} at ${preview.job.employer} for ${moneyFrom(preview.job.monthlyGross)}/mo. Moving home ends the job either way. End-of-service money due is ${preview.gratuity ? moneyFrom(preview.gratuity) : 'none recorded'}${preview.arrears ? ` and ${moneyFrom(preview.arrears)} of wages are owed to you` : ''}; both are paid in the final settlement. Serving notice leaves a good reference. Walking out leaves a poor one.`, choices: [
+      { label: 'Serve notice, collect what is owed, leave well', effect: st => advance(st, d => { d.job = 'notice'; }) },
+      { label: 'Leave now without notice', effect: st => advance(st, d => { d.job = 'walkout'; }) }
+    ] };
+  }
+
+  if (step.kind === 'family') {
+    const talked = !!pending.decisions.familyTalked;
+    const lines = preview.spouses.map(sp => {
+      const person = S.people[sp.id];
+      const stance = talked && sp.stance === 'reluctant' && (person?.rel?.affection ?? 0) >= 50 ? 'consent' : sp.stance;
+      if (stance === 'consent') return talked && sp.stance === 'reluctant'
+        ? `${sp.name} listened, asked hard questions about money and work, and agreed to move to ${homeName} together. It was not an easy yes.`
+        : `${sp.name} is willing to move to ${homeName} together${sp.employed ? ', even though it means leaving a job here' : ''}.`;
+      if (stance === 'reluctant') return `${sp.name} is not sure. ${homeName} is your home${sp.employed ? `, but ${sp.name} has work in ${fromName}` : ''}, and the life you built in ${fromName} is real too.`;
+      return `${sp.name} does not want to move to ${homeName}${sp.employed ? ` and will not leave the job in ${fromName} for it` : ''}. Moving anyway means moving without ${sp.name}.`;
+    });
+    for (const kid of preview.kids) {
+      lines.push(kid.age >= 12
+        ? `${kid.name} is ${kid.age} and has friends and school in ${fromName}. Leaving them behind is the part ${kid.name} keeps coming back to.`
+        : `${kid.name} is ${kid.age}. A move is mostly new rooms and new faces, and ${kid.name} will take cues from the adults.`);
+    }
+    if (preview.friends?.length) lines.push(`Friends in ${fromName} (${preview.friends.map(x => x.name).join(' and ')}) stay behind either way.`);
+    const unsure = preview.spouses.filter(sp => sp.stance !== 'consent');
+    const choices = [];
+    if (!unsure.length || (talked && unsure.every(sp => sp.stance === 'reluctant' && (S.people[sp.id]?.rel?.affection ?? 0) >= 50))) {
+      choices.push({ label: 'We talked it through. We move together', effect: st => advance(st, d => { d.family = Object.fromEntries(preview.spouses.map(sp => [sp.id, 'together'])); }) });
+    } else if (!talked) {
+      choices.push({ label: 'Sit down and talk it through tonight', effect: st => {
+        if (!st.pendingMoveHome) return;
+        st.pendingMoveHome.decisions.familyTalked = true;
+        queueMoveHomeScene(st);
+      } });
+    }
+    if (unsure.length) {
+      choices.push({ label: `Move without ${unsure.map(sp => sp.name).join(' and ')}`, effect: st => advance(st, d => {
+        d.family = Object.fromEntries(preview.spouses.map(sp => [sp.id, sp.stance === 'consent' ? 'together' : 'stay']));
+      }) });
+    }
+    choices.push({ label: 'Stay where we are', effect: cancel });
+    return { ...base, title: 'Talking it through with family', text: lines.join(' '), choices };
+  }
+
+  /* confirm */
+  const d = pending.decisions;
+  const summary = [
+    preview.cars.map(c => `${c.name}: ${{ ship: 'shipped home', store: `stored in ${fromName}`, sell: 'sold, loan settled' }[d.cars[c.id]] || 'no decision'}`).join('; '),
+    preview.houses.map(h => `${h.name}: ${{ let: 'kept and let', empty: 'kept empty', family: 'family living there', sell: 'sold' }[d.houses[h.id]] || 'no decision'}`).join('; '),
+    preview.loans.length ? `Loans: ${d.loans === 'convert' ? 'converted once at ' + preview.fxRate.toFixed(4) : 'kept in ' + getCountry(preview.from).currency}` : '',
+    preview.job ? `Job at ${preview.job.employer}: ${d.job === 'walkout' ? 'left without notice' : 'notice served'}, end-of-service ${preview.gratuity ? moneyFrom(preview.gratuity) : 'none'} paid` : '',
+    `Permit given up: ${preview.permit.permitName}, record kept.`,
+    preview.spouses.length ? preview.spouses.map(sp => d.family?.[sp.id] === 'stay' ? `${sp.name} stays in ${fromName}` : `${sp.name} moves with you`).join('; ') + (preview.kids.length ? `. ${preview.kids.map(p => p.name).join(' and ')} ${preview.spouses.some(sp => d.family?.[sp.id] === 'stay') ? `stay in ${fromName} with family` : 'move with you'}` : '') + '.' : preview.kids.length ? `${preview.kids.map(p => p.name).join(' and ')} move with you.` : '',
+    preview.adultKids.length ? `${preview.adultKids.map(p => p.name).join(' and ')} stay${preview.adultKids.length === 1 ? 's' : ''} in ${fromName}.` : '',
+    `Flight ${moneyFrom(preview.ticket)}${preview.cash < preview.ticket ? ', lent by the embassy and owed back' : ''}. Cash converts once at 1 ${getCountry(preview.from).currency} = ${preview.fxRate.toFixed(4)} ${getCountry(preview.home).currency}.`
+  ].filter(Boolean).join(' ');
+  return { ...base, title: `Confirm: move back to ${homeName} for good`, text: summary + ' This is the point where things actually happen. Until now, nothing has changed.', choices: [
+    { label: `Yes. Move back to ${homeName}`, effect: st => confirmMoveHome(st) },
+    { label: 'No. Stay where I am', effect: cancel }
+  ] };
+}
+export function restoreMoveHomeScene(S, saved) {
+  if (!saved?.moveHomeSnapshot || !S.pendingMoveHome) return null;
+  return buildMoveHomeScene(S);
+}
+
+function confirmMoveHome(S) {
+  const pending = S.pendingMoveHome;
+  if (!pending) return;
+  const preview = pending.preview;
+  const d = pending.decisions;
+  S.pendingMoveHome = null;
+  const fromName = getCountry(preview.from).name;
+  const homeName = getCountry(preview.home).name;
+
+  /* Flight: paid, or an embassy loan that is owed back. No quiet grant. */
+  if (S.money.cash >= preview.ticket) {
+    walletMove(S, -preview.ticket, `Return flight to ${homeName}`, 'visa');
+  } else {
+    S.money.loans.push({ id: `embassy_${S.year}_${S.month}`, label: `Embassy loan for the flight home from ${fromName}`, balance: preview.ticket, monthlyPayment: Math.max(1, Math.ceil(preview.ticket / 12)), annualRate: 0, remainingMonths: 12, country: preview.from, missedMonths: 0, purpose: 'repatriation' });
+    S.player.vitals.stress = clamp(S.player.vitals.stress + 8);
+    recordJournal(S, `You could not pay the ${formatMoney(preview.ticket, preview.from)} flight home. The embassy lent it, and the loan is on your record to pay back. It was not a gift, and the family will hear how you came home.`, 'visa');
+  }
+
+  /* Cars, in the money of the place they are. */
+  for (const carInfo of preview.cars) {
+    const car = (S.cars || []).find(c => c.id === carInfo.id);
+    if (!car) continue;
+    const choice = d.cars[car.id];
+    if (choice === 'ship') {
+      walletMove(S, -carInfo.shipCost, `Shipping ${car.name} home to ${homeName}`, 'lifestyle');
+      car.moveDecision = 'ship';
+      car.plate = plateFor(preview.home, car.id);
+      recordJournal(S, `${car.name} was shipped home to ${homeName} for ${formatMoney(carInfo.shipCost, preview.from)} and put on home plates.`, 'money');
+    } else if (choice === 'store') {
+      car.moveDecision = 'store';
+      recordJournal(S, `${car.name} stays stored in ${fromName}. It is still yours, not driven, and costs no upkeep while it sits there.`, 'money');
+    } else if (choice === 'sell') {
+      const proceeds = Math.round(car.valueLocal || 0);
+      const carLoans = (S.money.loans || []).filter(l => l.carId === car.id);
+      let loanPaid = 0;
+      for (const loan of carLoans) {
+        const pay = Math.min(loan.balance, Math.max(0, proceeds + S.money.cash - loanPaid));
+        loan.balance -= pay;
+        loanPaid += pay;
+      }
+      S.money.loans = (S.money.loans || []).filter(l => l.balance > 0);
+      if (proceeds > 0) walletMove(S, proceeds, `Sold ${car.name} in ${fromName} before moving home`, 'lifestyle');
+      if (loanPaid > 0) walletMove(S, -loanPaid, `Settled the loan on ${car.name} from the sale`, 'debt');
+      S.cars = S.cars.filter(c => c.id !== car.id);
+      const stillOwed = carLoans.reduce((n, l) => n + Math.max(0, l.balance), 0);
+      recordJournal(S, `Sold ${car.name} in ${fromName} for ${formatMoney(proceeds, preview.from)}${loanPaid ? ` and settled ${formatMoney(loanPaid, preview.from)} of its loan` : ''}${stillOwed ? `. ${formatMoney(stillOwed, preview.from)} of the loan is still owed and stays on your record` : ''}.`, 'money');
+    }
+  }
+
+  /* Homes there. */
+  for (const houseInfo of preview.houses) {
+    const prop = (S.housing.properties || []).find(p => p.id === houseInfo.id);
+    if (!prop) continue;
+    const choice = d.houses[prop.id];
+    prop.moveDecision = choice;
+    if (choice === 'let') {
+      prop.rentedOut = true;
+      prop.ownerOccupied = false;
+      recordJournal(S, `${prop.name} in ${fromName} stays yours and is let out. Rent comes in from abroad, and a tenant is found through the usual letting, not invented on moving day.`, 'money');
+    } else if (choice === 'empty') {
+      if (prop.landlord?.tenant) endTenancy(S, prop, 'owner kept the home empty on moving home');
+      prop.rentedOut = false;
+      prop.ownerOccupied = false;
+      recordJournal(S, `${prop.name} in ${fromName} stays yours and empty. It earns nothing and still costs upkeep.`, 'money');
+    } else if (choice === 'family') {
+      if (prop.landlord?.tenant) endTenancy(S, prop, 'family moved in when the owner moved home');
+      prop.rentedOut = false;
+      prop.familyUse = true;
+      recordJournal(S, `Family will live in ${prop.name} in ${fromName}. No rent comes in, and the place stays lived in and looked after.`, 'money');
+    } else if (choice === 'sell') {
+      const net = Math.max(0, Math.round((prop.nativeValue || 0) - (prop.nativeInstallmentRemaining || 0)));
+      S.housing.properties = S.housing.properties.filter(p => p.id !== prop.id);
+      if (S.housing.currentHomeId === prop.id) S.housing.currentHomeId = null;
+      if (net > 0) walletMove(S, net, `Sold ${prop.name} in ${fromName} before moving home`, 'money');
+      recordJournal(S, `Sold ${prop.name} in ${fromName}. After what was left on it, ${formatMoney(net, preview.from)} came to you before the move.`, 'money');
+    }
+  }
+
+  /* Loans keep their original currency unless converting was chosen. */
+  for (const loan of S.money.loans || []) {
+    if (loan.carId) continue;
+    if (d.loans === 'convert') delete loan.keepOriginalCurrency;
+    else loan.keepOriginalCurrency = true;
+  }
+
+  /* Job: notice or walk out, end-of-service and owed wages paid either way. */
+  if (preview.job && S.career.job) {
+    const employer = S.career.job.employer;
+    if (preview.gratuity > 0) walletMove(S, preview.gratuity, `End-of-service money (${preview.gratuityYears} years at ${employer})`, 'money');
+    if ((S.career.wageArrears?.amount || 0) > 0) {
+      walletMove(S, S.career.wageArrears.amount, `Owed wages paid by ${employer} in the final settlement`, 'money');
+      S.career.wageArrears = { amount: 0, months: 0, employer, country: preview.from };
+    }
+    const boss = S.career.job.bossId ? S.people[S.career.job.bossId] : null;
+    S.career.lastReference = d.job === 'walkout'
+      ? { kind: 'poor', from: boss ? boss.fullName : 'Management', note: 'Left without serving notice to move home.' }
+      : { kind: 'good', from: boss ? boss.fullName : 'Management', note: 'Served notice and left in good standing to move home.' };
+    recordJobEnd(S, d.job === 'walkout' ? 'walked_out_move_home' : 'notice_served_move_home');
+    recordJournal(S, d.job === 'walkout'
+      ? `You left ${employer} without notice to move home. End-of-service money of ${formatMoney(preview.gratuity, preview.from)} was still paid. Your reference will say you walked out.`
+      : `You served notice at ${employer} and collected ${formatMoney(preview.gratuity, preview.from)} of end-of-service money before moving home.`, 'career');
+    S.career.employed = false;
+    S.career.job = null;
+  }
+
+  /* Family reactions, from the talk that actually happened: a willing
+     spouse, a reluctant one who agreed, and one who refused and stays
+     are three different moves. */
+  const stayBehindIds = [];
+  for (const sp of preview.spouses) {
+    const person = S.people[sp.id];
+    if (!person) continue;
+    if (d.family?.[sp.id] === 'stay') {
+      stayBehindIds.push(sp.id);
+      person.relationshipProgress ??= { stage: 'together' };
+      person.relationshipProgress.stage = 'separated';
+      person.relationshipProgress.separatedBy = 'move';
+      person.relationshipProgress.separatedAt = S.year * 12 + S.month;
+      person.householdWith = sp.id;
+      rememberDeed(S, person, 'moved_away', `Would not move back to ${homeName}; you went without ${sp.name}.`, { affection: -10, trust: -8, resentment: 18 });
+      recordJournal(S, `${sp.name} stayed in ${fromName}. You moved home without ${sp.name}, and the marriage is separated by the move.`, 'family');
+    } else if (sp.stance === 'reluctant') {
+      rememberDeed(S, person, 'moved_away', `Agreed, after a hard talk, to move back to ${homeName} together.`, { affection: -2, trust: 2, resentment: 6 });
+    } else {
+      rememberDeed(S, person, 'moved_away', `Moved back to ${homeName} together, after talking it through.`, { affection: 4, trust: 4, resentment: -4 });
+    }
+  }
+  if (stayBehindIds.length) for (const kid of preview.kids) stayBehindIds.push(kid.id);
+  for (const kid of preview.kids) {
+    const person = S.people[kid.id];
+    if (!person) continue;
+    if (stayBehindIds.includes(kid.id)) recordJournal(S, `${kid.name} stayed in ${fromName} with family. The goodbye was its own conversation, not a line in a move.`, 'family');
+    else if (kid.age >= 12) { rememberDeed(S, person, 'moved_away', `Moved to ${homeName}, leaving friends and school in ${fromName}.`, { affection: -4, resentment: 8 }); recordJournal(S, `${kid.name} said goodbye to friends in ${fromName}. Starting again at ${kid.age} is not nothing, and ${kid.name} said so.`, 'family'); }
+    else recordJournal(S, `${kid.name} travelled with you to ${homeName}, mostly excited about the plane.`, 'family');
+  }
+  for (const fr of preview.friends || []) {
+    const person = S.people[fr.id];
+    if (person) rememberDeed(S, person, 'moved_away', `You moved back to ${homeName}; ${fr.name} stayed in ${fromName}.`, { affection: -3, resentment: 3 });
+  }
+  if (preview.friends?.length) recordJournal(S, `You said goodbye to ${preview.friends.map(x => x.name).join(' and ')} in ${fromName}. Some friendships survive the distance. Some become a name you used to know.`, 'family');
+  for (const kid of preview.adultKids) {
+    const person = S.people[kid.id];
+    if (person) rememberDeed(S, person, 'moved_away', `Parent moved back to ${homeName}; ${kid.name} stayed in ${fromName}.`, { affection: -4, resentment: 6 });
+    recordJournal(S, `${kid.name} is grown and stays in ${fromName}. The goodbye was its own conversation, not a line in a move.`, 'family');
+  }
+
+  const moved = executeCountryRelocation(S, preview.home, { kind: 'citizen' }, householdMovePolicy('return'), { after: { kind: 'return_home' }, reason: 'moved home', stayBehindIds });
+  if (moved && moved.deferred) {
+    recordJournal(S, `The move home is confirmed. First decide what happens to ${businessCountWord(S)} before you fly.`, 'visa');
+    return;
+  }
+  evaluateReturnHomeGreeting(S);
+}
+
 export function returnToHomeCountry(S) {
-  if(S.pendingRelocation)return {ok:false,msg:'Finish your pending move first.'};
+  if (S.pendingRelocation) return { ok: false, msg: 'Finish your pending move first.' };
+  if (S.pendingMoveHome) return { ok: false, msg: 'You are already deciding about moving home. Finish that card first.' };
   if (S.country === S.homeCountry) return { ok: false, msg: 'You are already in your home country.' };
   if (S.legal.travelBanInCountry === S.country) {
     return { ok: false, msg: `Debt travel ban in ${countryNameInSentence(S.country)} prevents departure until debts are settled.` };
   }
-  const ticket = Math.round(convertCurrency(450, 'usa', S.country, S.year));
-  if (S.money.cash >= ticket) {
-    walletMove(S, -ticket, `Return flight to ${countryNameInSentence(S.homeCountry)}`, 'visa');
-  } else {
-    S.legal.returnTravelAid={year:S.year,month:S.month,country:S.country,amount:ticket,kind:'emergency repatriation grant'};
-    recordJournal(S,'Emergency repatriation travel covered by an aid grant. No ticket was charged.','visa');
-  }
-  /* v2.11 W4: the homecoming greeting below runs only once the move
-     completes (inline now, or from the 'return_home' continuation). */
-  const moved = executeCountryRelocation(S, S.homeCountry, { kind: 'citizen' }, householdMovePolicy('return'), { after: { kind: 'return_home' } });
-  if (moved && moved.deferred) {
-    return { ok: true, deferred: true, msg: `Your flight home is booked, but first decide what happens to ${businessCountWord(S)} before you move.` };
-  }
-  evaluateReturnHomeGreeting(S);
-  return { ok: true, msg: `Returned home to ${countryNameInSentence(S.homeCountry)}!` };
+  S.pendingMoveHome = { preview: moveHomePreview(S), step: 0, decisions: { cars: {}, houses: {}, loans: 'keep', job: 'notice', family: {} } };
+  queueMoveHomeScene(S);
+  return { ok: true, deferred: true, msg: `Read the move-home card first. Nothing changes until you confirm.` };
 }
 
 function evaluateReturnHomeGreeting(S) {
   const livingParents = [S.relations.fatherId, S.relations.motherId].map(id => id && S.people[id]).filter(p => p && p.alive);
+  const basket = getCountry(S.homeCountry).monthlyBasket2026;
+  const cameBackThin = (S.money.cash || 0) < eraLocalCost(basket.rentStandard * 3, S.homeCountry, S.year) && !S.career.employed;
   for (const p of livingParents) {
-    rememberDeed(S, p, 'visited', `Came back home to ${countryNameInSentence(S.homeCountry)}.`, { affection: 12, resentment: -10 });
+    rememberDeed(S, p, 'visited', `Came back home to ${countryNameInSentence(S.homeCountry)}.`, cameBackThin ? { affection: 6, resentment: -4 } : { affection: 12, resentment: -10 });
   }
-  recordJournal(S, `Returned permanently to ${S.city}, ${getCountry(S.homeCountry).name}.`, 'milestone');
-  /* Check deferred military service if returning young to Egypt */
+  if (livingParents.length) recordJournal(S, cameBackThin
+    ? `${livingParents.map(p => p.firstName).join(' and ')} ${livingParents.length === 1 ? 'was' : 'were'} glad to see you, and worried in the same breath: no job yet, and not much money behind you.`
+    : `${livingParents.map(p => p.firstName).join(' and ')} ${livingParents.length === 1 ? 'was' : 'were'} proud to have you back home for good.`, 'family');
+  const cameWith = [
+    ...S.relations.spouseIds.map(id => S.people[id]).filter(p => p && p.alive && p.residenceCountry === S.country).map(p => p.firstName),
+    ...S.relations.childIds.map(id => S.people[id]).filter(p => p && p.alive && p.age < 19 && p.residenceCountry === S.country).map(p => p.firstName)
+  ];
+  recordJournal(S, `Returned for good to ${S.city}, ${getCountry(S.homeCountry).name}${cameWith.length ? `, with ${cameWith.join(' and ')}` : ''}.`, 'milestone');
+  /* Coming home is its own shock: prices, habits and family questions all
+     read differently after years away, and the family reads the return
+     by what you came back with. */
+  S.player.vitals.stress = clamp(S.player.vitals.stress + 4);
+  const annualMid = eraSalary(getCountry(S.homeCountry).annualSalaryTiers2026.mid, S.homeCountry, S.year);
+  if ((S.money.cash || 0) + (S.money.savings || 0) >= annualMid) {
+    recordJournal(S, `Home reads the return kindly: you came back with money put by, and the family says the years away paid off. Still, the place feels smaller and louder than you remembered, and your habits from abroad show.`, 'family');
+    S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
+  } else {
+    recordJournal(S, `Home reads the return hard: the family asks, kindly and not kindly, whether the years away failed. Prices and habits feel foreign in your own streets, and you have to build the life again from here.`, 'family');
+    S.player.vitals.happiness = clamp(S.player.vitals.happiness - 4);
+  }
   if (S.legal.military.applicable && ['deferred_minor', 'deferred_student'].includes(S.legal.military.status) && S.player.age < 30) {
     S.education.stage = 'completed';
   }
 }
-
 
 /* Active entry bans from the record, for the passport desk and for any
    desk that would otherwise sell a visa into a banned country. */
@@ -1153,6 +1876,53 @@ export function permitRenewalQuote(S){
  const years=kind==='student_visa'?1:/10-Year/.test(r.permitName||'')?10:/1-Year|Annual/.test(r.permitName||'')?1:kind==='golden_visa'?5:2;
  return{ok:true,kind,permitName:r.permitName,years,fee:Math.round(convertCurrency(250,'usa',S.country,S.year))};
 }
+export function buildSponsorExitScene(S, exitCase) {
+  if (!exitCase || S.legal.sponsorExitCase?.sponsorName !== exitCase.sponsorName) return null;
+  const eos = computeEndOfService(S);
+  const arrears = S.career.wageArrears?.amount || 0;
+  const owedLine = [
+    eos.eligible ? `end-of-service money of ${formatMoney(eos.amount, S.country)} for ${eos.yrsServed} years` : 'no end-of-service money yet',
+    arrears > 0 ? `${formatMoney(arrears, S.country)} of owed wages` : ''
+  ].filter(Boolean).join(' and ');
+  const settleExit = st => {
+    if (!st.legal.sponsorExitCase) return;
+    st.legal.sponsorExitCase = null;
+    const due = computeEndOfService(st);
+    if (due.eligible && due.amount > 0) walletMove(st, due.amount, `End-of-service money from ${exitCase.sponsorName}`, 'money');
+    if ((st.career.wageArrears?.amount || 0) > 0) {
+      walletMove(st, st.career.wageArrears.amount, `Owed wages paid by ${exitCase.sponsorName} on final exit`, 'money');
+      st.career.wageArrears = { amount: 0, months: 0, employer: exitCase.sponsorName, country: st.country };
+    }
+    if (st.career.job) recordJobEnd(st, 'sponsor_refused_renewal');
+    st.career.employed = false;
+    st.career.job = null;
+    st.legal.permitHistory ??= [];
+    st.legal.permitHistory.push({ country: exitCase.country, kind: 'gulf_iqama', permitName: 'Work Iqama', sponsorName: exitCase.sponsorName, endedYear: st.year, endedMonth: st.month, reason: 'sponsor refused renewal, final exit' });
+    recordJournal(st, `You claimed what ${exitCase.sponsorName} owed and took the final-exit papers. The job is ended, the permit record is kept, and the 60-day grace window is your time to leave or find a new sponsor.`, 'visa');
+  };
+  return {
+    key: `sponsor_exit_${exitCase.country}_${exitCase.year}_${exitCase.month}`,
+    baseId: 'sponsor_exit',
+    category: 'visa',
+    maxPerLife: 99,
+    recurring: true,
+    sponsorExitSnapshot: exitCase,
+    title: 'Your sponsor will not renew you',
+    text: `${exitCase.sponsorName} refused to renew your Iqama in ${getCountry(exitCase.country).name}. You have 60 days of grace. What is owed to you: ${owedLine}. Claim it and take the final-exit papers, or stay in the grace window and look for a new sponsor while the job record stays open.`,
+    choices: [
+      { label: 'Claim what is owed and take final-exit papers', effect: settleExit },
+      { label: 'Stay in the grace window and look for a new sponsor', effect: st => {
+        if (!st.legal.sponsorExitCase) return;
+        st.legal.sponsorExitCase = null;
+        recordJournal(st, `You stayed in the 60-day grace window after ${exitCase.sponsorName} refused renewal, to look for a new sponsor.`, 'visa');
+      } }
+    ]
+  };
+}
+export function restoreSponsorExitScene(S, saved) {
+  return saved?.sponsorExitSnapshot ? buildSponsorExitScene(S, saved.sponsorExitSnapshot) : null;
+}
+
 export function renewCurrentPermit(st){
  const q=permitRenewalQuote(st);if(!q.ok)return q;
  const r2 = st.legal.residency;
@@ -1175,7 +1945,14 @@ export function renewCurrentPermit(st){
    const arch = GULF_SPONSOR_ARCHETYPES[r2.sponsorArchetype];
    if (arch && !chance(st, arch.renewsPermitChance)) {
      recordJournal(st, `Your sponsor ${r2.sponsorName || ''} refused to renew your Iqama. You fall into the 60-day grace period.`, 'visa');
-     transitionResidency(st, 'grace_period', { permitName: `${q.permitName}: Sponsor Refused Renewal (60-Day Grace)`, graceMonthsLeft: 2 });
+     transitionResidency(st, 'grace_period', { permitName: `${q.permitName}: Sponsor Refused Renewal (60-Day Grace)`, sponsorName: r2.sponsorName, sponsorArchetype: r2.sponsorArchetype, graceMonthsLeft: 2, force: true });
+     /* The refusal is not one card home: the player chooses between
+        claiming the end-of-service money and final-exit papers, or
+        using the grace window to find a new sponsor. */
+     const exitCase = { sponsorName: r2.sponsorName, country: st.country, year: st.year, month: st.month };
+     st.legal.sponsorExitCase = exitCase;
+     const scene = buildSponsorExitScene(st, exitCase);
+     if (scene) { if (!st.activeScene) st.activeScene = scene; else queueScene(st, scene, true); }
      return {ok:false,refused:true};
    }
  }
@@ -1189,6 +1966,10 @@ export function tickVisaAndLegalMonthly(S) {
   /* v624 - the booklet is dated before any foil it carries before the foils are pruned, so an old save is corrected the
      first month that runs and no stamp is ever dropped on its way out of a book that postdates it. */
   try { ensurePassportBeforeVisas(S); } catch (e) {}
+  processPendingVisaApplications(S);
+  if (S.legal.citizenshipCeremony && S.legal.citizenshipCeremony.at <= visaMonthIndex(S) && !(S.activeScene?.key || '').startsWith('citizenship_ceremony') && !(S.sceneQueue || []).some(x => (x.key || '').startsWith('citizenship_ceremony'))) {
+    queueScene(S, buildMonthlyResidencyScene(S, { type: 'ceremony', country: S.legal.citizenshipCeremony.country, year: S.year, month: S.month }), true);
+  }
   const res = S.legal.residency;
   if (S.legal.citizenships.includes(S.country)) {
     if (res.kind !== 'citizen') {
@@ -1204,6 +1985,15 @@ export function tickVisaAndLegalMonthly(S) {
      visa for this country" tests expiresYear > S.year instead of asking whether the array is non-empty. That is why his 1994
      UK foil (expired 1996) is still inside a booklet issued 1993: the foil is kept on purpose, and anything keyed on the
      booklet rather than on the foil's own expiresYear will keep it forever. That is the intent, not a bug. */
+  /* A paper sponsor is visible on the record every month it lasts, with
+     the way out named, instead of a silent zero wage. */
+  if (res.kind === 'gulf_iqama' && res.sponsorArchetype === 'ghost') {
+    S.legal.ghostSponsor ??= { sponsorName: res.sponsorName, country: S.country, sinceYear: S.year, sinceMonth: S.month };
+    recordJournalCapped(S, 'ghost_sponsor_visible', [`Your permit sponsor is ${res.sponsorName}, a paper sponsor. It pays no wage. A real employer taking over the sponsor is the way out.`], 'visa', 1);
+  } else if (S.legal.ghostSponsor && res.sponsorArchetype !== 'ghost') {
+    S.legal.ghostSponsor = null;
+  }
+
   /* Grace Period Countdown */
   if (res.kind === 'grace_period') {
     res.graceMonthsLeft -= 1;
@@ -1221,6 +2011,15 @@ export function tickVisaAndLegalMonthly(S) {
      move' bug) and offers realistic outs; a deferred business card then
      carries the same reason. */
   if (res.kind === 'undocumented') {
+    if (S.career.employed && S.career.job) {
+      recordJournal(S, `${S.career.job.employer} checked your right to work and ended your job. Legal work cannot continue without status.`, 'visa');
+      S.career.employed = false; S.career.job = null;
+    }
+    if (!res.overstayFrictionDone) {
+      res.overstayFrictionDone = true;
+      S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
+      recordJournal(S, 'Without status, the bank and your landlord both want papers you do not have. Ordinary life gets harder.', 'visa');
+    }
     const hustlePay = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest * 0.85, S.country, S.year);
     walletMove(S, hustlePay, 'Undocumented informal cash work', 'money');
     if (!S.legal.deportationCase && chance(S, 0.09)) {
@@ -1232,6 +2031,15 @@ export function tickVisaAndLegalMonthly(S) {
     return;
   }
 
+  /* Warn six months before a permit expires, once per expiry date. */
+  if (res.expiresYear != null && ['work_visa', 'student_visa', 'gulf_iqama', 'golden_visa', 'post_study_work'].includes(res.kind)) {
+    const monthsLeft = (res.expiresYear * 12 + (res.expiresMonth || 12)) - visaMonthIndex(S);
+    const warnKey = `${res.kind}_${res.expiresYear}_${res.expiresMonth || 12}`;
+    if (monthsLeft <= 6 && monthsLeft > 0 && res.expiryWarnedFor !== warnKey) {
+      res.expiryWarnedFor = warnKey;
+      recordJournal(S, `Your ${res.permitName} expires in ${monthsLeft} month${monthsLeft === 1 ? '' : 's'}. Plan renewal, sponsorship, or leaving before then.`, 'visa');
+    }
+  }
   /* Expiry enforced for ALL visa kinds with an expiry (was: only
      post_study_work was ever checked). First month past expiry the player
      gets ONE renewal scene (res.renewalDue); ignore it a month and the
@@ -1266,34 +2074,35 @@ export function tickVisaAndLegalMonthly(S) {
     }
   }
 
-  /* Annual legal residency counter for PR & Naturalization */
-  if (S.month === 12 && ['work_visa', 'post_study_work', 'permanent_resident', 'gulf_iqama', 'golden_visa'].includes(res.kind)) {
-    res.yearsInCountryLegally = (res.yearsInCountryLegally || 0) + 1;
-    const rules = SKILLED_MIGRATION_RULES[S.country];
-
-    /* Gulf no-PR note, said plainly once: years here never convert. */
-    if (rules && rules.prYears == null && !res._prBlockedNoted) {
-      res._prBlockedNoted = true;
-      recordJournal(S, `Year ${res.yearsInCountryLegally} of legal residence in ${countryNameInSentence(S.country)}, but there is no permanent residency route for expats here, so these years will never convert to PR or citizenship.`, 'visa');
-    }
-
-    if (rules && rules.prYears && res.kind === 'work_visa' && res.yearsInCountryLegally >= rules.prYears && S.career.employed) {
-      transitionResidency(S, 'permanent_resident', { permitName: `${getCountry(S.country).adjective} Permanent Residency`, expiresYear: null, force: true });
-      S.player.vitals.happiness = clamp(S.player.vitals.happiness + 12);
-      recordJournal(S, `Granted ${res.permitName} after ${res.yearsInCountryLegally} years of legal skilled residence!`, 'milestone');
-    } else if (
-      rules &&
-      rules.citizenshipNaturalization &&
-      res.kind === 'permanent_resident' &&
-      res.yearsInCountryLegally >= (rules.citizenshipYears || 6)
-    ) {
-      /* Citizenship is an APPLICATION the player chooses (was: auto-granted
-         silently in December). Germany requires renouncing prior
-         citizenships; children gain the new citizenship with the player. */
-      const cObj = getCountry(S.country);
-      const citFee = Math.round(convertCurrency(1000, 'usa', S.country, S.year));
-      queueScene(S,buildMonthlyResidencyScene(S,{type:'citizenship',country:S.country,year:S.year,fee:citFee,legalYears:res.yearsInCountryLegally}),true);
-    }
+  /* Legal time counts by months lived, not by Decembers seen. Work and
+     permanent-resident months count in full. Student months count half
+     toward citizenship and not toward the work route to permanent
+     residence. The citizenship card says the same. */
+  legalMonthsCounted(S); /* old saves: seed months from recorded years once */
+  if (['work_visa', 'post_study_work', 'permanent_resident', 'gulf_iqama', 'golden_visa'].includes(res.kind)) res.legalMonths = (res.legalMonths || 0) + 1;
+  else if (res.kind === 'student_visa') res.studentMonths = (res.studentMonths || 0) + 1;
+  else return;
+  const countedMonths = syncLegalYears(S);
+  const rules = SKILLED_MIGRATION_RULES[S.country];
+  if (rules && rules.prYears == null && res.legalMonths >= 12 && !res._prBlockedNoted) {
+    res._prBlockedNoted = true;
+    recordJournal(S, `A year of legal residence in ${countryNameInSentence(S.country)}, but there is no permanent residency route for expats here, so these years will never convert to PR or citizenship.`, 'visa');
+  }
+  if (rules && rules.prYears && res.kind === 'work_visa' && (res.legalMonths || 0) >= rules.prYears * 12 && S.career.employed) {
+    transitionResidency(S, 'permanent_resident', { permitName: `${getCountry(S.country).adjective} Permanent Residency`, expiresYear: null, force: true });
+    S.player.vitals.happiness = clamp(S.player.vitals.happiness + 12);
+    recordJournal(S, `Granted ${res.permitName} after ${rules.prYears} years of legal skilled residence!`, 'milestone');
+  } else if (
+    rules && rules.citizenshipNaturalization && res.kind === 'permanent_resident' &&
+    countedMonths >= (rules.citizenshipYears || 6) * 12 &&
+    res.citizenshipOfferYear !== S.year &&
+    !visaApps(S).some(a => a.kind === 'citizenship') &&
+    (!S.legal.visaRefusals?.citizenship || S.legal.visaRefusals.citizenship.refusedAt + S.legal.visaRefusals.citizenship.cooldownMonths <= visaMonthIndex(S)) &&
+    !S.legal.citizenshipCeremony
+  ) {
+    res.citizenshipOfferYear = S.year;
+    const citFee = Math.round(convertCurrency(1000, 'usa', S.country, S.year));
+    queueScene(S, buildMonthlyResidencyScene(S, { type: 'citizenship', country: S.country, year: S.year, fee: citFee, legalYears: Math.floor(countedMonths / 12), countedMonths, studentMonths: res.studentMonths || 0 }), true);
   }
 }
 
@@ -1302,11 +2111,21 @@ export function tickVisaAndLegalMonthly(S) {
    visa store, owned by the visa engine; the tick above expires them).
    ========================================================================== */
 export const CONSULAR_TOURIST_VISAS = [
-  { id: 'schengen_c', regionLabel: 'Schengen Area (EU)', covers: ['deu', 'fra', 'ita', 'nld'], feeUsd: 98, validYears: 2, minBankUsd: 3200, ruleCode: 'Schengen Art. 32' },
+  { id: 'schengen_c', regionLabel: 'Schengen Area (EU)', covers: ['deu', 'fra', 'ita', 'nld', 'che', 'swe'], feeUsd: 98, validYears: 2, minBankUsd: 3200, ruleCode: 'Schengen Art. 32' },
   { id: 'us_b1b2',    regionLabel: 'USA B1/B2 10-Year',  covers: ['usa'],                     feeUsd: 185, validYears: 10, minBankUsd: 4800, ruleCode: 'INA §214(b)' },
   { id: 'uk_visitor', regionLabel: 'UK Standard Visitor',covers: ['gbr'],                     feeUsd: 145, validYears: 2, minBankUsd: 3800, ruleCode: 'Appendix V 4.2' },
   { id: 'can_trv',    regionLabel: 'Canada Multi-TRV',   covers: ['can'],                     feeUsd: 135, validYears: 5, minBankUsd: 4000, ruleCode: 'IRPR §179(b)' },
-  { id: 'jpn_evisa',  regionLabel: 'Japan Tourist eVisa',covers: ['jpn'],                     feeUsd: 45,  validYears: 1, minBankUsd: 2400, ruleCode: 'MOFA Criteria' }
+  { id: 'jpn_evisa',  regionLabel: 'Japan Tourist eVisa',covers: ['jpn'],                     feeUsd: 45,  validYears: 1, minBankUsd: 2400, ruleCode: 'MOFA Criteria' },
+  { id: 'uae_visit',  regionLabel: 'UAE Visit Visa',     covers: ['uae'],                     feeUsd: 90,  validYears: 1, minBankUsd: 1600, ruleCode: 'UAE ICP visit visa' },
+  { id: 'sau_visit',  regionLabel: 'Saudi Visit Visa',   covers: ['sau'],                     feeUsd: 120, validYears: 1, minBankUsd: 1600, ruleCode: 'Saudi MOFA visit visa' },
+  /* Phase B: AU/SG/TR/BR/IN had no desk at all, so needsTouristVisaFor
+     returned null and every passport entered free. Fees/validity modelled. */
+  { id: 'aus_visitor', regionLabel: 'Australia Visitor Visa', covers: ['aus'], feeUsd: 130, validYears: 1, minBankUsd: 3000, ruleCode: 'Migration Regulations Sch.2 (modelled)' },
+  { id: 'sgp_visit',   regionLabel: 'Singapore Visit Visa',   covers: ['sgp'], feeUsd: 30,  validYears: 1, minBankUsd: 2000, ruleCode: 'ICA visit pass (modelled)' },
+  { id: 'tur_evisa',   regionLabel: 'Türkiye e-Visa',         covers: ['tur'], feeUsd: 50,  validYears: 1, minBankUsd: 1600, ruleCode: 'Türkiye e-Visa (modelled)' },
+  { id: 'bra_visit',   regionLabel: 'Brazil Visit Visa',      covers: ['bra'], feeUsd: 80,  validYears: 5, minBankUsd: 2400, ruleCode: 'Brazil VIVIS (modelled)' },
+  { id: 'ind_evisa',   regionLabel: 'India e-Tourist Visa',   covers: ['ind'], feeUsd: 25,  validYears: 1, minBankUsd: 1600, ruleCode: 'India e-Visa (modelled)' },
+  { id: 'egy_visit',   regionLabel: 'Egypt Visit Visa',       covers: ['egy'], feeUsd: 25,  validYears: 1, minBankUsd: 1200, ruleCode: 'Egypt e-Visa (modelled)' }
 ];
 
 /* v670 - THE FEE, THE VALIDITY AND THE RULE ARE THE YEAR'S, NOT 2026's.
@@ -1384,7 +2203,7 @@ export function consularTripFunds(S, spec) {
 /* What a sponsor's letter has to say, so a refusal reads as the applicant's fault and not the game's. */
 export function sponsorLetterAsk(spec) {
   if (!SPONSOR_ROUTES.has(spec.id)) return null;
-  return 'a sponsor letter naming who they are, how they are related to you, that they will put you up and cover your costs, and their own income or bank statement';
+  return 'a sponsor letter: who they are, how you know them, that you can stay with them and they cover your costs, plus their pay or bank statement';
 }
 
 /* v670 - THE SPONSOR IS A RECORD, NOT AN INFERENCE. A long-route visa needs a named person's letter, and a refusal has to
@@ -1478,28 +2297,66 @@ export function bestSponsor(S, spec) {
   return valued[0];
 }
 
-const HIGH_MOBILITY_PASSPORTS = new Set(['uae', 'deu', 'fra', 'ita', 'nld', 'gbr', 'usa', 'can', 'aus', 'jpn', 'sgp']);
+/* Which passport enters which country with no tourist visa. One edge at
+   a time, because a strong passport is not strong everywhere: a UAE
+   passport enters the UK and Schengen with no visa, and still needs a
+   US visa. An Egyptian passport needs a visit visa for the UAE and
+   Saudi Arabia. GCC citizens enter each other's countries freely. */
+export const VISA_FREE_EDGES = {
+  uae: ['gbr', 'deu', 'fra', 'ita', 'nld', 'jpn', 'sau', 'che', 'swe', 'sgp', 'bra', 'tur', 'egy'],
+  sau: ['uae', 'tur', 'egy'],
+  deu: ['gbr', 'usa', 'can', 'jpn', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  fra: ['gbr', 'usa', 'can', 'jpn', 'deu', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  ita: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  nld: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  gbr: ['usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  usa: ['gbr', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'tur'],
+  can: ['gbr', 'usa', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'tur'],
+  aus: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'sgp', 'tur'],
+  jpn: ['gbr', 'usa', 'can', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  sgp: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'aus', 'bra', 'tur', 'ind'],
+  che: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'swe', 'aus', 'sgp', 'bra', 'tur'],
+  swe: ['gbr', 'usa', 'can', 'jpn', 'deu', 'fra', 'ita', 'nld', 'che', 'aus', 'sgp', 'bra', 'tur'],
+  tur: ['jpn', 'sgp', 'bra'],
+  bra: ['gbr', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'jpn', 'sgp', 'tur']
+};
+export function visaFreeWithPassport(S, destCountry) {
+  return (S.legal.passports || []).some(p =>
+    (S.legal.citizenships || []).includes(p.country)
+    && p.expiresYear > S.year
+    && (VISA_FREE_EDGES[p.country] || []).includes(destCountry));
+}
+export function visaFreeForSpec(S, spec) {
+  return (spec?.covers || []).some(c => (S.legal.citizenships || []).includes(c) || visaFreeWithPassport(S, c));
+}
 
 export function needsTouristVisaFor(S, destCountry) {
   if (!destCountry || destCountry === S.country) return null;
   if (S.legal.citizenships.includes(destCountry)) return null;
-  if (S.legal.passports.some(p=>S.legal.citizenships.includes(p.country)&&p.expiresYear>S.year&&HIGH_MOBILITY_PASSPORTS.has(p.country))) return null;
-  // Permanent residents / EU / Gulf Golden Visa holders get streamlined regional access, except US/UK/Schengen still require consular foils for EGY/IND passports unless already holding visa
+  if (visaFreeWithPassport(S, destCountry)) return null;
   const reqSpec = CONSULAR_TOURIST_VISAS.find(v => v.covers.includes(destCountry));
-  if (!reqSpec) return null;
+  if (!reqSpec) return { id: `visit_${destCountry}`, regionLabel: `${getCountry(destCountry)?.name || destCountry} Visit Visa`, covers: [destCountry], feeUsd: 60, validYears: 1, minBankUsd: 2000, ruleCode: 'Visit visa (modelled)' };
   const active = (S.legal.touristVisas || []).find(tv => tv.id === reqSpec.id && tv.expiresYear > S.year);
   return active ? null : reqSpec;
 }
 
+
+function lodgeTourist(S, spec, era, feeLocal, key, refusal, sponsorRecord, borderline) {
+  const interviewChance = { us_b1b2: 0.7, uk_visitor: 0.35, schengen_c: 0.3, can_trv: 0.35, jpn_evisa: 0.1 }[spec.id] ?? 0.3;
+  const app = lodgeVisaApplication(S, { key, kind: 'tourist', visaId: spec.id, feeLocal, refusal, sponsorRecord, borderline, interviewChance });
+  recordJournal(S, `Applied for the ${era.label}. ${app.interview ? 'The embassy wants an interview. ' : ''}A decision takes about ${app.weeks} weeks.`, 'visa');
+  return { ok: true, pending: true, msg: `Application sent. ${app.interview ? 'Interview first. ' : ''}A decision is due in about ${app.weeks} weeks.` };
+}
 export function applyConsularTouristVisa(S, visaId) {
   ensureExtendedState(S);
   const spec = CONSULAR_TOURIST_VISAS.find(v => v.id === visaId);
   if (!spec) return { ok: false, msg: 'Visa category not found.' };
+  if (visaFreeForSpec(S, spec)) return { ok: false, msg: 'Your passport enters with no tourist visa. No fee is due.' };
 
   const border = checkCanCrossBorder(S);
   if (!border.ok) return { ok: false, msg: border.reason };
   if (S.legal.criminalRecord) {
-    return { ok: false, msg: `Refused (${era.ruleCode}): Criminal record inadmissibility.` };
+    return { ok: false, msg: `Refused (${consularVisaFor(spec, S.year).ruleCode}): Criminal record inadmissibility.` };
   }
 
   const ban = activeEntryBans(S).find(b => spec.covers.includes(b.country));
@@ -1510,6 +2367,9 @@ export function applyConsularTouristVisa(S, visaId) {
   if (existing) {
     return { ok: false, msg: `Already stamped in passport (valid until ${existing.expiresYear}).` };
   }
+  const appKey = `tourist_${spec.id}`;
+  const appBlock = visaApplicationBlock(S, appKey, consularVisaFor(spec, S.year).label);
+  if (appBlock) return { ok: false, msg: appBlock };
 
   /* v670 - the year's fee, in the year's currency: a 1997 US application is $45 and a 1997 UK visit visa is GBP 33, not the
      2026 sheet. If the fee currency has no rate in this year the engine falls back to the dollar figure rather than inventing one. */
@@ -1542,20 +2402,17 @@ export function applyConsularTouristVisa(S, visaId) {
   if (SPONSOR_ROUTES.has(spec.id) && shortOfTrip > 0) {
     const cands = sponsorCandidates(S, spec);
     if (!cands.length) {
-      S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
       const why = `the trip needs ${formatMoney(reqBankLocal, S.country)} and you hold ${formatMoney(liquidTotal, S.country)}, so ${formatMoney(shortOfTrip, S.country)} is missing. This route takes a sponsor's letter for that, and nobody on your record is an adult with an income who could sign one`;
-      recordJournal(S, `Embassy refusal for ${era.label}: no sponsor letter. ${why} (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
-      return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}.` };
+      return lodgeTourist(S, spec, era, feeLocal, appKey, why, null, false);
     }
     const valued = cands.map(sp => ({ sp, ...sponsorCoverIn(S, sp, trip) })).sort((a, b) => (b.ok ? b.amount : -1) - (a.ok ? a.amount : -1));
     const top = valued[0];
     if (!top.ok) {
-      S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
       let fromName = String(top.from);
       try { fromName = getCountry(top.from)?.name || fromName; } catch (e) {}
       const why = `${top.sp.name}'s letter is in ${fromName} money and the desk has no rate to value it against this trip, so it cannot be counted. ${formatMoney(shortOfTrip, S.country)} is missing`;
-      recordJournal(S, `Embassy refusal for ${era.label} under ${era.ruleCode}: ${why} (${formatMoney(feeLocal, S.country)} fee forfeited).`, 'visa');
-      return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}.` };
+      S.legal.visaSponsor = { name: top.sp.name, relationship: top.sp.relationship, incomeLocal: top.sp.incomeLocal, savingsLocal: top.sp.savingsLocal, currency: top.from, coversLocal: 0, year: S.year, visaId: spec.id, statement: 'will put you up and cover your costs during the stay' };
+      return lodgeTourist(S, spec, era, feeLocal, appKey, why, S.legal.visaSponsor, false);
     }
     sponsorCover = top.amount;
     sponsorRecord = {
@@ -1569,36 +2426,13 @@ export function applyConsularTouristVisa(S, visaId) {
 
   const fundsSeen = liquidTotal + sponsorCover;
   if (fundsSeen < reqBankLocal || (!hasHomeTies && S.player.age >= 22)) {
-    S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
     const why = fundsSeen < reqBankLocal
       ? `the trip needs ${formatMoney(reqBankLocal, S.country)} the desk can see - a return fare and ${trip.days} days at the destination's daily rate. You hold ${formatMoney(liquidTotal, S.country)}${sponsorCover ? ` and ${sponsorRecord.name}'s letter covers ${formatMoney(sponsorCover, S.country)}` : ''}, so ${formatMoney(Math.max(0, reqBankLocal - fundsSeen), S.country)} is missing`
       : `nothing in ${countryNameInSentence(S.country)} to come back to. The desk looks for a job, a university place, property, a business or a spouse there`;
-    recordJournal(
-      S,
-      `Embassy refusal for ${era.label} under ${era.ruleCode} (${why}; ${formatMoney(feeLocal, S.country)} fee forfeited).`,
-      'visa'
-    );
-    return { ok: false, msg: `Visa Refused (${era.ruleCode}): ${why}!` };
+    return lodgeTourist(S, spec, era, feeLocal, appKey, why, sponsorRecord, false);
   }
 
-  /* v624 - A NEW FOIL DOES NOT ERASE THE OLD ONE. This filtered the array by id first, so a second UK visa silently deleted
-     the first one's stamp: a passport that forgets every visa it ever held is the same loss as a record that never held it.
-     The new foil is pushed alongside; every reader picks the live one by its own expiresYear. */
-  S.legal.touristVisas.push({
-    id: spec.id,
-    regionLabel: era.label,
-    issuedYear: S.year,
-    expiresYear: S.year + era.validYears,
-    sponsor: sponsorRecord
-  });
-  /* v624 - the foil just stamped is inside a book dated before it */
-  try { ensurePassportBeforeVisas(S); } catch (e) {}
-  recordJournal(
-    S,
-    `Passport stamped! Granted ${era.validYears}-year ${era.label} visa after passing embassy bank-statement and home-ties vetting.`,
-    'visa'
-  );
-  return { ok: true, msg: `Approved! ${era.label} foil stamped in passport (→ ${S.year + era.validYears}).` };
+  return lodgeTourist(S, spec, era, feeLocal, appKey, null, sponsorRecord, fundsSeen < reqBankLocal * 1.2);
 }
 
 function buildMonthlyGrace(S,q){const res=S.legal.residency;return {
@@ -1646,36 +2480,77 @@ function buildMonthlyRenewal(S,q){const res=S.legal.residency,kindNow=q.kind,per
             }
           ]
         };}
+
+function grantCitizenship(S, country) {
+  const cObj = getCountry(country);
+  if (country === 'deu' && (S.year < 2024 || (S.year === 2024 && S.month < 7))) {
+    const renounced = S.legal.citizenships.filter(c => c !== 'deu');
+    S.legal.citizenships = ['deu'];
+    S.legal.passports = S.legal.passports.filter(p => p.country === 'deu');
+    if (renounced.length) recordJournal(S, `You gave up ${renounced.map(c => getCountry(c).adjective).join(', ')} citizenship, as this route required before July 2024.`, 'visa');
+  } else if (!S.legal.citizenships.includes(country)) {
+    S.legal.citizenships.push(country);
+  }
+  const passport = S.legal.passports.find(p => p.country === country);
+  if (passport) Object.assign(passport, { issuedYear: S.year, expiresYear: S.year + 10 });
+  else S.legal.passports.push({ country, issuedYear: S.year, expiresYear: S.year + 10 });
+  transitionResidency(S, 'citizen', { permitName: `${cObj.adjective} Citizenship`, force: true });
+  S.player.vitals.happiness = clamp(S.player.vitals.happiness + 16);
+  for (const cid of S.relations.childIds) {
+    const ch = S.people[cid];
+    if (ch && ch.alive && ch.age < 18 && ch.residenceCountry === country && !(ch.citizenships || []).includes(country)) {
+      ch.citizenships ??= [];
+      ch.citizenships.push(country);
+    }
+  }
+  delete S.legal.citizenshipCeremony;
+  recordJournal(S, `You took the oath at the citizenship ceremony and received your ${cObj.adjective} passport.`, 'milestone');
+}
+function decideCitizenshipApplication(S, app) {
+  const cObj = getCountry(app.destCountry);
+  const smarts = S.player.smarts ?? 50;
+  const passProb = Math.min(0.92, 0.45 + smarts / 200);
+  if (!chance(S, passProb)) {
+    S.player.vitals.stress = clamp(S.player.vitals.stress + 8);
+    recordJournal(S, `Your ${cObj.adjective} citizenship application was refused: you did not pass the test. You can apply again in 6 months.`, 'visa');
+    visaCooldown(S, 'citizenship', 6);
+    return;
+  }
+  S.legal.citizenshipCeremony = { country: app.destCountry, at: visaMonthIndex(S) + 1 };
+  recordJournal(S, `You passed the ${cObj.adjective} citizenship test. Your ceremony is next month.`, 'visa');
+}
+function buildCitizenshipCeremony(S, q) {
+  const cObj = getCountry(q.country);
+  return {
+    key: `citizenship_ceremony_${q.country}`,
+    category: 'visa',
+    title: `${cObj.adjective} Citizenship Ceremony`,
+    text: `Your ceremony is today. You take the oath in front of the other new citizens, and your ${cObj.adjective} passport is issued.`,
+    choices: [
+      { label: 'Attend the ceremony and take the oath', effect: (st) => grantCitizenship(st, q.country) },
+      { label: 'Ask for a later date', effect: (st) => {
+          if (st.legal.citizenshipCeremony) st.legal.citizenshipCeremony.at = visaMonthIndex(st) + 2;
+          recordJournal(st, 'You asked for a later citizenship ceremony date.', 'visa');
+        } }
+    ]
+  };
+}
+
 function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountry(q.country),citFee=q.fee;return {
         key: `citizenship_offer_${q.year}`,
         category: 'visa',
         title: `Apply for ${cObj.adjective} Citizenship? (${q.year})`,
-        text: `After ${res.yearsInCountryLegally} years of legal residence you qualify for this citizenship route. The application fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}.${S.country === 'deu' ? (S.year>2024||(S.year===2024&&S.month>=7)?' This post-June2024game route retains held citizenships; other nationality rules are not fully covered.':' This pre-July 2024 route requires renunciation of previous citizenships, with legal exceptions not covered.') : ''} Co-resident minor children would gain ${cObj.adjective} citizenship with you.`,
+        text: `You have ${Math.floor((q.countedMonths ?? legalMonthsCounted(S).counted) / 12)} counted years of legal residence${(q.studentMonths ?? res.studentMonths) ? ' (student time counts half)' : ''}, so you can apply. The fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}. You sit a test, wait about two months for the decision, and attend a ceremony if you pass. You can be refused.${S.country === 'deu' ? (S.year > 2024 || (S.year === 2024 && S.month >= 7) ? ' Since July 2024 you can keep your other citizenships.' : ' Before July 2024 you must give up your other citizenships, with some legal exceptions.') : ''} Children under 18 who live with you would gain ${cObj.adjective} citizenship with you.`,
         choices: [
           {
             label: `Apply now (${formatMoney(citFee, S.country)} ${MODELLED_MARK})`,
             available: st => st.money.cash >= citFee,
             effect: (st) => {
+              const block = visaApplicationBlock(st, 'citizenship', cObj.name);
+              if (block) { recordJournal(st, block, 'visa'); return; }
               walletMove(st, -citFee, `Naturalisation application (${cObj.name})`, 'visa');
-              if (st.country === 'deu' && (st.year<2024||(st.year===2024&&st.month<7))) {
-                const renounced = st.legal.citizenships.filter(c => c !== 'deu');
-                st.legal.citizenships = ['deu'];
-                st.legal.passports = st.legal.passports.filter(p => p.country === 'deu');
-                if (renounced.length) recordJournal(st, `Renounced ${renounced.map(c => getCountry(c).adjective).join(', ')} citizenship under this historical route.`, 'visa');
-              } else if (!st.legal.citizenships.includes(st.country)) {
-                st.legal.citizenships.push(st.country);
-              }
-              const passport=st.legal.passports.find(p=>p.country===st.country);if(passport)Object.assign(passport,{issuedYear:st.year,expiresYear:st.year+10});else st.legal.passports.push({ country: st.country, issuedYear: st.year, expiresYear: st.year + 10 });
-              transitionResidency(st, 'citizen', { permitName: `${cObj.adjective} Citizenship`, force: true });
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 16);
-              for (const cid of st.relations.childIds) {
-                const ch = st.people[cid];
-                if (ch && ch.alive && ch.age < 18 && ch.residenceCountry===st.country && !(ch.citizenships||[]).includes(st.country)) {
-                  ch.citizenships??=[];
-                  ch.citizenships.push(st.country);
-                }
-              }
-              recordJournal(st, `Sworn in as a naturalized ${cObj.adjective} citizen and received your ${cObj.adjective} passport!`, 'milestone');
+              lodgeVisaApplication(st, { key: 'citizenship', kind: 'citizenship', destCountry: q.country, weeks: 8, waitMonths: 2 });
+              recordJournal(st, `You applied for ${cObj.adjective} citizenship and sat the test. The decision takes about two months.`, 'visa');
             }
           },
           {
@@ -1690,9 +2565,10 @@ export function buildMonthlyResidencyScene(S,q){
  const valid=st=>{const r=st.legal.residency;if(st.country!==q.country)return false;
  if(q.type==='grace')return r.kind==='undocumented'&&st.homeCountry===q.homeCountry;
  if(q.type==='renewal')return r.kind===q.kind&&r.expiresYear===q.expiresYear&&r.expiresMonth===q.expiresMonth&&permitRenewalQuote(st).ok&&permitRenewalQuote(st).fee===q.fee;
- const rules=SKILLED_MIGRATION_RULES[q.country];return r.kind==='permanent_resident'&&rules?.citizenshipNaturalization&&r.yearsInCountryLegally>=(rules.citizenshipYears||6)&&st.year===q.year&&!st.legal.citizenships.includes(q.country);};
+ if(q.type==='ceremony')return !!st.legal.citizenshipCeremony&&st.legal.citizenshipCeremony.country===q.country&&!st.legal.citizenships.includes(q.country);
+ const rules=SKILLED_MIGRATION_RULES[q.country];return r.kind==='permanent_resident'&&rules?.citizenshipNaturalization&&legalMonthsCounted(st).counted>=(rules.citizenshipYears||6)*12&&st.year===q.year&&!st.legal.citizenships.includes(q.country)&&!visaApps(st).some(a=>a.kind==='citizenship');};
  if(!valid(S))return null;
- const scene=q.type==='grace'?buildMonthlyGrace(S,q):q.type==='renewal'?buildMonthlyRenewal(S,q):buildMonthlyCitizenship(S,q);
+ const scene=q.type==='grace'?buildMonthlyGrace(S,q):q.type==='renewal'?buildMonthlyRenewal(S,q):q.type==='ceremony'?buildCitizenshipCeremony(S,q):buildMonthlyCitizenship(S,q);
  scene.monthlyResidencySnapshot=q;
  scene.choices=scene.choices.map(c=>({...c,available:st=>valid(st)&&(!c.available||c.available(st)),effect:st=>{if(!valid(st)||c.available&&!c.available(st))return;st.legal.residencyReplies??={};if(st.legal.residencyReplies[scene.key])return;const result=c.effect?.(st);if(result?.ok===false&&!result.refused)return result;st.legal.residencyReplies[scene.key]=true;return result;}}));
  return scene;

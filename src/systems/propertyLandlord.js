@@ -49,11 +49,12 @@ import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExte
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, missingCountry } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor, eraBuildCostPerM2 } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
-import { pickFirstName, pickFamilyName } from '../data/names.js';
+import { employerFoundedYear } from '../data/employerFounded.js';
+import { pickFirstName, pickFamilyName, pickFullName } from '../data/names.js';
 import { TITLE_TO_BOARD, boardWageFor, boardWageForRung } from './personIncome.js';
 /* v676ci - a tenant who works at one of his shops: the job ends when the tenancy does. */
 import { releaseTenantShopJob } from './tenantShopHiring.js';
-import { specType, specHouseholds, SHOP_TRADES, districtStanding, PERMIT_MODEL, flatRoomCounts, specUnitRoomCounts } from './landSpec.js';
+import { specType, specHouseholds, SHOP_TRADES, districtStanding, PERMIT_MODEL, flatRoomCounts, specUnitRoomCounts, maxBedroomsForArea } from './landSpec.js';
 import { setPropertyValueLocal } from './propertyValue.js';
 import { closePlayerLease } from './playerTenancy.js';
 import {
@@ -151,6 +152,11 @@ function homeValueNative(S, prop) {
 }
 /* This month's tax and premium for one owned home/unit, in the
    player's money. Pure read apart from normalising the record. */
+export function isShopOrOffice(prop) {
+  return !!prop && (prop.kind === 'shop' || prop.kind === 'office'
+    || prop.shape === 'shop' || prop.shape === 'office'
+    || prop.spec?.typeId === 'office_building');
+}
 export function propertyChargesForMonth(S, prop) {
   const ins = normalizePropertyInsurance(S, prop);
   const cid = prop.country || S.country;
@@ -160,12 +166,18 @@ export function propertyChargesForMonth(S, prop) {
   const taxLocal = Math.round(convertCurrency(valueNative * taxRate * era / 12, cid, S.country, S.year));
   const cover = HOME_COVER[ins.cover];
   let premiumLocal = 0;
-  if (cover.rate > 0) {
+  /* Home cover never pays on a shop or office, so it is never charged there. */
+  if (cover.rate > 0 && !isShopOrOffice(prop)) {
     const cond = Number(prop.conditionPct ?? 100);
     const condRisk = cond < 40 ? 1.6 : cond < 60 ? 1.3 : 1;
     const tenantRisk = (prop.rentedOut && !prop.ownerOccupied) ? 1.15 : 1;
     const annual = valueNative * cover.rate * (HOME_RISK[cid] ?? 1) * condRisk * tenantRisk * era;
     premiumLocal = Math.round(convertCurrency(annual / 12, cid, S.country, S.year));
+    /* Batch31: in 1975 money basic and full both rounded to
+       1 EGP/mo — more cover for the same price is no choice.
+       Cover always costs something, and full always costs more
+       than basic, by at least one whole unit a month. */
+    premiumLocal = Math.max(ins.cover === 'full' ? 2 : 1, premiumLocal);
   }
   return { taxLocal, premiumLocal, cover: ins.cover, taxRate };
 }
@@ -173,19 +185,64 @@ export function setPropertyInsurance(S, propId, cover) {
   ensureExtendedState(S);
   const prop = findPropertyOrUnit(S, propId);
   if (!prop) return { ok: false, msg: 'Property not found.' };
+  /* Batch38 playtest: cover on the building record was sold with a
+     monthly price, but the month charges per flat and a claim reads
+     the flat's cover — the building policy was never charged and
+     never paid. Cover is chosen per flat, as the card already says. */
+  if (Array.isArray(prop.units) && prop.units.length) {
+    /* Batch52 playtest: a terrace row and an office block were told
+       cover is chosen per flat. The units name what cover is chosen
+       per; a building of only shops/offices has no home cover. */
+    const homes = prop.units.filter(u => u.kind !== 'shop' && u.kind !== 'office');
+    if (!homes.length)
+      return { ok: false, msg: `Home insurance does not cover ${prop.units.some(u => u.kind === 'office') ? 'an office' : 'a shop'}. No cover was sold and no premium is charged.` };
+    const noun = homeNoun(homes[0]);
+    return { ok: false, msg: `Cover on ${prop.name} is chosen per ${noun}. Open a ${noun}'s tax and insurance row and choose its cover there. Nothing was sold and no premium is charged.` };
+  }
   if (prop.ruralCabin) return { ok: false, msg: 'The cabin already carries its own tax and insurance each month.' };
-  if (prop.kind === 'shop' || prop.shape === 'shop') return { ok: false, msg: 'Home insurance does not cover a shop. A shop needs its own cover.' };
-  if (prop.kind === 'office' || prop.shape === 'office') return { ok: false, msg: 'Home insurance does not cover an office. An office needs its own cover.' };
+  if (isShopOrOffice(prop) && cover !== 'none') return { ok: false, msg: `Home insurance does not cover ${prop.kind === 'office' || prop.shape === 'office' || prop.spec?.typeId === 'office_building' ? 'an office' : 'a shop'}. ${prop.kind === 'office' || prop.shape === 'office' || prop.spec?.typeId === 'office_building' ? 'An office' : 'A shop'} needs its own cover. No cover was sold and no premium is charged.` };
   if (!HOME_COVER[cover]) return { ok: false, msg: 'Unknown cover level.' };
+  /* Batch54 playtest: new cover was sold on a flat already sold to a
+     buyer, premium and all, for the month until it closes. The deal
+     is agreed; cancelling cover stays open, buying more does not.
+     Batch55 playtest: the same cover was still sold on a flat in a
+     building already sold whole, and lowering full cover to basic
+     was refused as if it were buying more. More cover than held is
+     refused, on the flat or its building; less stays open. */
+  const coverRank = { none: 0, basic: 1, full: 2 };
+  if (coverRank[cover] > (coverRank[prop.insurance?.cover] ?? 0)) {
+    const soldRec = agreedSaleOf(S, prop);
+    if (soldRec) return acceptedSaleRefusal(S, soldRec, soldRec.salePending);
+    /* Batch57 playtest: new cover was also sold on a flat being made
+       into a penthouse, premium and all, for a flat that stops
+       existing when the top floor joins. Less cover stays open. */
+    const converting = convertingPlaceRefusal(S, prop);
+    if (converting) return converting;
+  }
   const ins = normalizePropertyInsurance(S, prop);
   if (ins.cover === cover) return { ok: false, msg: `${prop.name} already has ${HOME_COVER[cover].label.toLowerCase()}.` };
   ins.cover = cover;
   ins.sinceYear = S.year; ins.sinceMonth = S.month; ins.lapsed = false;
   ins.migratedFromFlat = false;
   const q = propertyChargesForMonth(S, prop);
+  /* Batch39 playtest: two same flats, full cover 54 and 62 GBP —
+     the rented one costs more and nothing said why. */
+  const riskNote = cover !== 'none' && prop.rentedOut && !prop.ownerOccupied
+    ? ' A tenant lives there, so the premium is higher.'
+    : cover !== 'none' && Number(prop.conditionPct ?? 100) < 60
+      ? ' The home is in poor shape, so the premium is higher.' : '';
+  /* Batch41 playtest: cancelling or lowering cover after damage said
+     the bill was now yours alone, but the claim is settled by the
+     cover held when the damage happened (batch37) and still paid.
+     The words name the open damage that keeps its old cover. */
+  const openCovered = (prop.landlord?.damage || []).filter(d =>
+    d && d.status === 'open' && HOME_COVER[d.coverAtDamage]?.paysShare && !d.tenantCaused);
+  const openNote = openCovered.length
+    ? ` Damage already open there keeps the cover it happened under: ${openCovered.map(d => insuranceClaimWords(S, prop, d)).filter(Boolean).join(' ')}`
+    : '';
   const msg = cover === 'none'
-    ? `Insurance cancelled on ${prop.name}. Damage there is now your bill alone.`
-    : `${HOME_COVER[cover].label} on ${prop.name}: ${formatMoney(q.premiumLocal, S.country)} a month. It pays ${Math.round(HOME_COVER[cover].paysShare * 100)}% of a proper repair when something breaks (not damage your tenant caused).`;
+    ? `Insurance cancelled on ${prop.name}. New damage there is now your bill alone.${openNote}`
+    : `${HOME_COVER[cover].label} on ${prop.name}: ${formatMoney(q.premiumLocal, S.country)} a month. It pays ${Math.round(HOME_COVER[cover].paysShare * 100)}% of a proper repair when something breaks (not damage your tenant caused).${riskNote}${openNote}`;
   recordJournal(S, msg, 'housing');
   return { ok: true, msg };
 }
@@ -200,20 +257,28 @@ export function setPropertyInsurance(S, propId, cover) {
    share (basic 70%, full 90%) of what is left. */
 export function insuranceClaimBreakdown(S, prop, dmg) {
   const ins = normalizePropertyInsurance(S, prop);
-  const cover = HOME_COVER[ins.cover];
+  /* Batch37 playtest: the claim is settled by the cover held when the
+     damage happened, stamped on the damage record. Buying, upgrading
+     or cancelling cover afterwards — even in the same month — cannot
+     rewrite it. Old saves carry no stamp, so they keep the month
+     check below. */
+  const coverKey = HOME_COVER[dmg?.coverAtDamage] ? dmg.coverAtDamage : ins.cover;
+  const cover = HOME_COVER[coverKey];
   const costLocal = Math.max(0, Number(dmg?.costLocal) || 0);
   const none = { claimLocal: 0, excessLocal: 0, sharePct: 0,
-    yourShareLocal: costLocal, cover: ins.cover, coverLabel: cover.label };
+    yourShareLocal: costLocal, cover: coverKey, coverLabel: cover.label };
   if (!cover.paysShare || !dmg || dmg.tenantCaused) return none;
   const dmgIdx = (Number(dmg.year) || 0) * 12 + (Number(dmg.month) || 0);
-  const sinceIdx = (Number(ins.sinceYear) || 0) * 12 + (Number(ins.sinceMonth) || 0);
-  if (dmgIdx > 0 && sinceIdx > dmgIdx) return none; /* cover started after the damage */
+  if (!HOME_COVER[dmg.coverAtDamage]) {
+    const sinceIdx = (Number(ins.sinceYear) || 0) * 12 + (Number(ins.sinceMonth) || 0);
+    if (dmgIdx > 0 && sinceIdx > dmgIdx) return none; /* cover started after the damage */
+  }
   if (ins.lapsed && Number(ins.paidThroughIdx) < dmgIdx) return none; /* premium not paid for that month */
-  const excessLocal = Math.round((Number(prop.valueInPlayerMoney) || 0) * (ins.cover === 'full' ? 0.0005 : 0.001));
+  const excessLocal = Math.round((Number(prop.valueInPlayerMoney) || 0) * (coverKey === 'full' ? 0.0005 : 0.001));
   const claimLocal = Math.max(0, Math.min(costLocal,
     Math.round((costLocal - excessLocal) * cover.paysShare)));
   return { claimLocal, excessLocal, sharePct: Math.round(cover.paysShare * 100),
-    yourShareLocal: costLocal - claimLocal, cover: ins.cover, coverLabel: cover.label };
+    yourShareLocal: costLocal - claimLocal, cover: coverKey, coverLabel: cover.label };
 }
 export function insuranceClaimFor(S, prop, dmg) {
   return insuranceClaimBreakdown(S, prop, dmg).claimLocal;
@@ -319,6 +384,7 @@ export function recordHomeAccident(S, prop, key) {
   const dmg = {
     id: nextId(S, 'dmg'), key: spec.key, label: spec.label, costLocal,
     condHit: spec.condHit, tenantCaused: spec.tenantCaused, accident: true,
+    coverAtDamage: normalizePropertyInsurance(S, prop).cover,
     status: 'open', year: S.year, month: S.month
   };
   L.damage.push(dmg);
@@ -500,7 +566,19 @@ export function countryTenantLadder(S, countryId) {
     const a = TITLE_TO_BOARD[title.toLowerCase()];
     if (!a) continue;
     const wage = boardWageForRung(countryId, S.year, a[0], Math.min(a[1] + lvl, 4));
-    if (wage > 0) ladder.push({ title, lvl, wage });
+    /* Batch46 playtest: the ladder paid two rungs above the title it
+       named — a Senior Consultant on the Partner rung's 45,135 a
+       month, journalled as earning 56,538 with the premium. The
+       seniority word is the board's own step (Senior +1, Lead +2 in
+       personIncome), so the title on the record is the rung paid. */
+    /* Batch47 playtest: a base title that already says Senior made
+       "Senior Senior Consultant" at the next rung. That rung is the
+       Lead Consultant / Lead Banker (aliases in personIncome pay the
+       same board rung); the top rung keeps its Lead Senior name. */
+    const named = lvl === 1
+      ? (/^Senior /.test(title) ? `Lead ${title.slice(7)}` : `Senior ${title}`)
+      : lvl === 2 ? `Lead ${title}` : title;
+    if (wage > 0) ladder.push({ title: named, baseTitle: title, lvl, wage });
   }
   LADDER_CACHE.set(key, ladder);
   return ladder;
@@ -584,7 +662,7 @@ export function holidayGuestsQuote(S, prop, longMonthlyNative) {
   return { tourist, occupancy, bookedNights, emptyNights: 30 - bookedNights, nightlyNative,
     grossNative, platformNative, platformPct, cleaningNative, taxNative, taxPct, wearNative,
     netNative, longMonthlyNative, ruleNote, furnishedRooms,
-    line: `About ${bookedNights}/30 nights booked, ${30 - bookedNights} empty · net about ${aboutMoney(netNative, country)}/month after costs and tax, against about ${aboutMoney(longMonthlyNative, country)} long rent (estimate).` };
+    line: `About ${bookedNights}/30 nights booked, ${30 - bookedNights} empty · net about ${aboutMoney(Math.round(netNative/100)*100, country)}/month after costs and tax, against about ${aboutMoney(Math.round(longMonthlyNative/100)*100, country)} long rent (estimate).` };
 }
 
 export function marketMonthlyRentNative(S, prop) {
@@ -852,15 +930,29 @@ export function voidMonthCostLocal(S, prop) {
 /* ------------------------------------------------------------------ *
    Tenants — real person records, from the employer pool.
    ------------------------------------------------------------------ */
-export function tenantEmployersFor(countryId, onlySector) {
+export function tenantEmployersFor(countryId, onlySector, year) {
   const byCountry = EMPLOYERS[countryId] || {};
   const names = [];
   for (const [key, sector] of Object.entries(byCountry)) {
     if (onlySector && key !== onlySector) continue;
     if (Array.isArray(sector)) for (const n of sector) if (n) names.push(n);
   }
-  return names;
+  /* Batch31 playtest: a 1990 tenant was a consultant at Revolut
+     (2015), a 1975 tenant a chef at a call centre founded in 2007.
+     The job market already gates employers by founding year; the
+     tenant pool now reads the same record. No year given, no gate
+     (old callers and pins keep the full pool). */
+  if (!year) return names;
+  return names.filter(n => { const y = employerFoundedYear(n); return y == null || y <= year; });
 }
+/* Batch31: service titles worked at call centres and banks because
+   their sector pool was the call-centre list. A chef works in a
+   kitchen, a shop assistant in a shop — plain words, any era. */
+export const TENANT_PLAIN_WORKPLACE = {
+  'Chef': 'a local restaurant', 'Shop Assistant': 'a local shop',
+  'Sales Assistant': 'a local shop', 'Office Manager': 'a local office',
+  'Receptionist': 'a local office', 'Business Owner': 'their own company'
+};
 /* Which employer sector in the employer list fits each tenant job title. Titles with no matching sector (shop, kitchen, driving, desk work) use the services sector. */
 export const TENANT_TITLE_SECTOR = {
   'Teacher': 'teaching', 'Nurse': 'medicine', 'Accountant': 'finance', 'Engineer': 'engineering', 'Bank Clerk': 'finance', 'Pharmacist': 'pharma',
@@ -1002,9 +1094,13 @@ export function tenantCandidateList(S, prop, n = 3) {
     const firstName = pickFirstName(countryId, gender, rng, taken);
     taken.push(firstName);
     const familyName = pickFamilyName(countryId, rng);
-    const sectorList = tenantEmployersFor(countryId, TENANT_TITLE_SECTOR[c.title]);
-    const pool = sectorList.length ? sectorList : tenantEmployersFor(countryId);
-    const employer = pool[Math.floor(rng() * pool.length)] || 'Local employer';
+    const sectorList = tenantEmployersFor(countryId, TENANT_TITLE_SECTOR[c.baseTitle || c.title], S.year);
+    /* Batch46: no consulting employers on the UK list meant the pool
+       fell back to every sector, so the consultant worked at a
+       hospital. No employer in the job's own sector: plain words. */
+    const plain = TENANT_PLAIN_WORKPLACE[c.baseTitle || c.title];
+    const employer = plain || sectorList[Math.floor(rng() * Math.max(1, sectorList.length))]
+      || 'a local employer';
     /* v676y - TWO ACCOUNTANTS AT TWO BANKS ARE NOT THE SAME SALARY. The board wage is the rung's floor; the employer and the person
        each carry a premium on it, so the same title at two employers differs and the list stops reading as one number copied out.
        The premium is never negative, so a rung that clears the 40% line still clears it after the draw. */
@@ -1034,13 +1130,31 @@ export function tenantSearchFor(S, prop) {
   if (!st || st.year !== S.year || st.month !== S.month) return null;
   return Array.isArray(st.list) && st.list.length ? st : null;
 }
+/* Batch58 playtest: the tenant routes did not read the sale state
+   the flat and shop rows already refuse on. Candidates asked about
+   an empty villa, the villa was then listed and sold, and signing
+   a candidate still moved a tenant in and took the deposit before
+   it closed — a tenant the buyer never agreed to. The monthly
+   search signed one into a listed or sold empty home the same
+   way. One refusal, read by the search and by the signing writer
+   every route goes through; calling the sale off opens it again. */
+function newTenantRefusal(S, prop) {
+  const building = prop?.isUnit ? buildingOfUnit(S, prop) : null;
+  const converting = convertingBlocker(S, prop, building);
+  if (converting) return { ok: false, msg: converting };
+  if (prop?.salePending) return { ok: false, msg: `${prop.unitLabel || prop.name} ${saleStatePhrase(prop)}. A new tenant cannot sign now. Nothing was signed.` };
+  if (building?.salePending) return { ok: false, msg: `The whole building ${saleStatePhrase(building)}. A new tenant cannot sign now. Nothing was signed.` };
+  return null;
+}
 export function openTenantSearch(S, prop) {
   ensureExtendedState(S);
   if (!prop) return { ok: false, msg: 'Property not found.' };
   const L = normalizeLandlordState(S, prop);
   if (L.tenant) return { ok: false, msg: `${prop.name} already has a tenant (${L.tenant.name}).` };
+  const saleRefusal = newTenantRefusal(S, prop);
+  if (saleRefusal) return saleRefusal;
   if (L.depositSettlement?.status === 'pending') return { ok: false, msg: 'Settle the previous deposit before finding a new tenant.' };
-  if (prop.tenantMode === 'short_term') return { ok: false, msg: 'Rent to holiday guests take short stays, not a named long-term tenant. Switch to a long-term lease first.' };
+  if (prop.tenantMode === 'short_term') return { ok: false, msg: 'Holiday guests take short stays, not a named long-term tenant. Switch to a long-term lease first.' };
   const afford = rentAffordability(S, prop);
   if (!afford.affordable) {
     return { ok: false, msg: `No tenant in ${countryNameInSentence(afford.countryName)} can pay ${formatMoney(afford.rentLocal, S.country)} a month for ${prop.name}: the home is priced above the local market.` };
@@ -1069,6 +1183,8 @@ export function signTenant(S, prop, cand, opts = {}) {
   ensureExtendedState(S);
   const L = normalizeLandlordState(S, prop);
   if (L.tenant) return { ok: false, msg: `${prop.name} already has a tenant (${L.tenant.name}).` };
+  const saleRefusal = newTenantRefusal(S, prop);
+  if (saleRefusal) return saleRefusal;
   const countryId = prop.country || S.country;
   const rentNative = effectiveMonthlyRentNative(S, prop);
   const need = rentNative / TENANT_MAX_RENT_SHARE;
@@ -1148,10 +1264,17 @@ export function signTenant(S, prop, cand, opts = {}) {
     /* P4 item 4 - A HELD DEPOSIT IS NOT INCOME. */
     L.pendingMoves.push({ amount: depositLocal, label: depositLabel, bucket: 'deposit' });
   }
-  recordJournal(S, `${person.fullName} moved into ${prop.name} as your tenant, ${jobTitle} at ${employer}, earning ${formatMoney(incomeLocal, S.country)}/month. They paid ${formatMoney(depositLocal, S.country)} deposit (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent) and the lease runs 12 months at ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
+  /* Batch45 playtest: an office tenant "moved in" like a home tenant.
+     Nobody lives in an office; they take it to work from. */
+  const office = prop.kind === 'office' || prop.shape === 'office';
+  recordJournal(S, office
+    ? `${person.fullName} took ${prop.name} on a lease as your office tenant, ${jobTitle} at ${employer}, earning ${formatMoney(incomeLocal, S.country)}/month. They paid ${formatMoney(depositLocal, S.country)} deposit (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent) and the lease runs 12 months at ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`
+    : `${person.fullName} moved into ${prop.name} as your tenant, ${jobTitle} at ${employer}, earning ${formatMoney(incomeLocal, S.country)}/month. They paid ${formatMoney(depositLocal, S.country)} deposit (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent) and the lease runs 12 months at ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
   return {
     ok: true,
-    msg: `${person.fullName} moved in, ${jobTitle} at ${employer}. Deposit ${formatMoney(depositLocal, S.country)} held.`,
+    msg: office
+      ? `${person.fullName} took the office, ${jobTitle} at ${employer}. Deposit ${formatMoney(depositLocal, S.country)} held.`
+      : `${person.fullName} moved in, ${jobTitle} at ${employer}. Deposit ${formatMoney(depositLocal, S.country)} held.`,
     tenant: L.tenant, depositLocal
   };
 }
@@ -1174,7 +1297,7 @@ export function findTenant(S, prop, opts = {}) {
   if (L.tenant) return { ok: false, msg: `${prop.name} already has a tenant (${L.tenant.name}).` };
   if (L.depositSettlement?.status === 'pending') return { ok: false, msg: 'Settle the previous deposit before finding a new tenant.' };
   if (prop.tenantMode === 'short_term') {
-    return { ok: false, msg: 'Rent to holiday guests take short stays, not a named long-term tenant. Switch to a long-term lease first.' };
+    return { ok: false, msg: 'Holiday guests take short stays, not a named long-term tenant. Switch to a long-term lease first.' };
   }
   const countryId = prop.country || S.country;
   const afford = rentAffordability(S, prop);
@@ -1229,12 +1352,12 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     L.conditionLowNoted = true;
     const rentNow = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
     const saleShare = Math.round((0.72 + (prop.conditionPct / 100) * 0.28) * 100);
-    recordJournal(S, `${prop.name} has slipped under ${CONDITION_CUE_PCT}% condition, the point where a home starts to cost you. At this shape it lets for about ${formatMoney(rentNow, S.country)} a month and sells for about ${saleShare}% of its value, and repairs come more often. Maintain it from the Real Estate tab.`, 'housing');
+    recordJournal(S, `${prop.name} has slipped under ${CONDITION_CUE_PCT}% condition, the point where a home starts to cost you. At this shape it lets for about ${aboutMoney(rentNow, S.country)} a month and sells for about ${saleShare}% of its worth. Repairs come more often. Keep it in good shape from the Real Estate tab.`, 'housing');
   }
   if (condBefore > CONDITION_FLOOR_PCT && prop.conditionPct <= CONDITION_FLOOR_PCT && !L.conditionFloorNoted) {
     L.conditionFloorNoted = true;
     const rentFloor = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
-    recordJournal(S, `${prop.name} is down to ${CONDITION_FLOOR_PCT}% condition and will not fall further on its own. At the floor it lets for about ${formatMoney(rentFloor, S.country)} a month and sells for about 79% of its value; it stays there until you repair it.`, 'housing');
+    recordJournal(S, `${prop.name} is down to ${CONDITION_FLOOR_PCT}% condition and will not fall further on its own. At the lowest it lets for about ${aboutMoney(rentFloor, S.country)} a month and sells for about 79% of its worth. It stays there until you repair it.`, 'housing');
   }
 
   /* v518 - the value of a home is money from the year it was bought, and only the market cycle moved it, so a home
@@ -1363,7 +1486,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     t.graceMonthsLeft = 0;
     const person = S.people?.[t.personId];
     if (person) person.career.monthlyIncomeNative = 0;
-    recordJournal(S, `${t.name}, your tenant at ${prop.name}, lost their job at ${t.employer}. They cannot pay the full rent now. Give them time to find work, or start an forcing out.`, 'money');
+    recordJournal(S, `${t.name}, your tenant at ${prop.name}, lost their job at ${t.employer}. They cannot pay the full rent now. Give them time to find work, or start forcing them out.`, 'money');
     queueScene(S, decorateLandlordScene(S, {
       key: `tenant_job_${prop.id}_${S.year}_${S.month}`,
       category: 'money',
@@ -1380,7 +1503,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
   if (t.jobLost && !t.eviction) {
     const givenTime = t.graceMonthsLeft > 0;
     if (rand(S) < RETURN_TO_WORK_MONTHLY) {
-      const employers = tenantEmployersFor(prop.country || S.country);
+      const employers = tenantEmployersFor(prop.country || S.country, null, S.year);
       const newEmployer = employers.length ? employers[Math.floor(rand(S) * employers.length)] : t.employer;
       const incomeNative = Math.round(boardWageFor(prop.country || S.country, S.year, t.jobTitle) || (S.people?.[t.personId]?.career?.previousIncomeNative) || 0);
       t.jobLost = false;
@@ -1419,7 +1542,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       t.graceMonthsLeft -= 1;
       if (t.graceMonthsLeft === 0) {
         if (L.lease) L.lease.renewalFresh = true; /* v676ck - the month the grace runs out starts a fresh deadline, it does not end the tenancy */
-        recordJournal(S, `${t.name} still has no job after the 3 months you gave them at ${prop.name}. The late payments stand at ${formatMoney(tenantArrearsLocal(S, prop, t), S.country)}, give them more time, or start an forcing out.`, 'money');
+        recordJournal(S, `${t.name} still has no job after the 3 months you gave them at ${prop.name}. The late payments stand at ${formatMoney(tenantArrearsLocal(S, prop, t), S.country)}, give them more time, or start forcing them out.`, 'money');
       }
     }
   }
@@ -1474,6 +1597,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       costLocal,
       condHit: spec.condHit,
       tenantCaused: spec.tenantCaused,
+      coverAtDamage: normalizePropertyInsurance(S, prop).cover,
       status: 'open',
       year: S.year,
       month: S.month
@@ -1592,7 +1716,11 @@ export function rentAffordabilityClause(S, prop, t) {
   if (!r.known && r.why === 'no-rate') return 'there is no rate between their pay and this rent, so the share cannot be worked out';
   if (!r.known) return 'their pay is not on file, so the rent cannot be measured against it';
   if (r.why === 'no-pay') return 'they have no pay this month, so the rent cannot be measured against it';
-  const line = r.times > 1 ? `the rent is ${timesWord(r.times)} times their pay` : `the rent takes ${r.pct}% of their pay`;
+  /* A multiple that rounds to one reads as its share instead, never
+     "1 times their pay". */
+  const line = r.times > 1 && Number(timesWord(r.times)) > 1
+    ? `the rent is ${timesWord(r.times)} times their pay`
+    : `the rent takes ${r.pct}% of their pay`;
   /* v676as - A NUMBER THAT READS AS A BUG NEEDS A WORD. His villa's tenant is a nurse on 406 EGP a month against a
      9,250 EGP rent, and the card said "the rent is 23 times their pay" with nothing beside it: arithmetically right,
      and it reads as a broken game rather than as the tenancy it is. The 40% line gates new tenancies only, so a
@@ -2128,8 +2256,20 @@ export function landlordRentForMonth(S, prop) {
   { const pull = arrearsPull(S, prop, t, rentLocal); t.relationship = clamp(t.relationship + (pull ? -pull : 1)); }
   noteStandingCue(S, prop, t, standingBefore, 'the late payments still standing against them');
   t.paidOnTimeLastMonth = true;
+  /* Batch27: a rent break promised for work inside the home comes
+     off the next rent the tenant actually pays, once, and the line
+     says so. It waits through a missed or out-of-work month. */
+  let breakNote = '';
+  if (L.rentBreak && L.rentBreak.tenantName && L.rentBreak.tenantName !== t.name) delete L.rentBreak;
+  if (L.rentBreak && Number(L.rentBreak.amountLocal) > 0 && paid > 0) {
+    const cut = Math.min(paid, Math.round(Number(L.rentBreak.amountLocal)));
+    paid -= cut;
+    breakNote = `, less about ${aboutMoney(cut, S.country)} rent break agreed for work inside`;
+    recordJournal(S, `${t.name} paid the rent on ${prop.name} with about ${aboutMoney(cut, S.country)} off, the rent break agreed for work inside the home.`, 'money');
+    delete L.rentBreak;
+  }
   result.amount = paid;
-  result.label = `Rent from ${prop.name}, paid by ${t.name}${rentLineCurrencyNote(S, prop, paid)}`;
+  result.label = `Rent from ${prop.name}, paid by ${t.name}${breakNote}${rentLineCurrencyNote(S, prop, paid)}`;
   return result;
 }
 
@@ -2152,6 +2292,8 @@ export function writeOffArrears(S, propId) {
   const L = prop && normalizeLandlordState(S, prop);
   const t = L && L.tenant;
   if (!t) return { ok: false, msg: 'There is no tenant at this property.' };
+  const soldRefusal = soldTenantRefusal(S, prop, 'they cannot be asked to leave over the late payments');
+  if (soldRefusal) return soldRefusal;
   const lost = tenantArrearsLocal(S, prop, t);
   const name = t.name;
   const rec = tenancyArrearsReceivable(S, prop, t);
@@ -2199,6 +2341,8 @@ export function giveTenantTime(S, propId) {
   const L = normalizeLandlordState(S, prop);
   if (!L.tenant) return { ok: false, msg: 'There is no tenant at this property.' };
   if (!L.tenant.jobLost) return { ok: false, msg: `${L.tenant.name} has a job. There is nothing to give them time for.` };
+  const soldRefusal = soldTenantRefusal(S, prop, 'you cannot promise to cover their rent');
+  if (soldRefusal) return soldRefusal;
   /* v676cn - THE GRANT IS STORED ONCE AND NEVER DECREMENTED. The card printed graceMonthsLeft as if it were what the player gave,
      so a grace two months in read "You gave them 1 month". The count that runs down and the count that was granted are two facts. */
   L.tenant.graceMonthsLeft = 3;
@@ -2219,6 +2363,8 @@ export function startEviction(S, propId) {
   if (!prop) return { ok: false, msg: 'Property not found.' };
   const L = normalizeLandlordState(S, prop);
   if (!L.tenant) return { ok: false, msg: 'There is no tenant at this property.' };
+  const soldRefusal = soldTenantRefusal(S, prop, 'forcing out cannot be started');
+  if (soldRefusal) return soldRefusal;
   if (L.tenant.eviction) return { ok: false, msg: `Forcing out of ${L.tenant.name} is already running at ${prop.name}.` };
   const law = evictionLawFor(prop.country || S.country);
   const months = law.noticeMonths + law.courtMonths;
@@ -2238,7 +2384,20 @@ export function startEviction(S, propId) {
    Ending a tenancy and settling the deposit against real damage.
    ------------------------------------------------------------------ */
 /* v645 - ONE NOUN FOR A LET PROPERTY, CHOSEN BY THE PROPERTY: a flat is a flat, anything else is a home. */
-export function homeNoun(prop) { if (prop?.kind === 'shop') return 'shop'; return /apart|flat|studio/i.test(String(prop?.shape || '')) ? 'flat' : 'home'; }
+export function homeNoun(prop) {
+  /* Batch52 playtest: an old-save shop or office on its own carries
+     the shape but no kind, so lease and damage sentences called it
+     a home. The shape names it too. */
+  if (prop?.kind === 'shop' || prop?.shape === 'shop') return 'shop';
+  if (prop?.kind === 'office' || prop?.shape === 'office') return 'office';
+  /* Batch51 playtest: a house, a half and a penthouse are units with
+     an apartment shape, so every sentence called them a flat. The
+     unit's own label names what it is. */
+  if (prop?.isPenthouse || prop?.kind === 'penthouse') return 'penthouse';
+  if (/^House \d/.test(String(prop?.unitLabel || ''))) return 'house';
+  if (/^Half \d/.test(String(prop?.unitLabel || ''))) return 'half';
+  return /apart|flat|studio/i.test(String(prop?.shape || '')) ? 'flat' : 'home';
+}
 /* v676t - THE RENEWAL IS A DECISION LIKE ANY OTHER, AND IT SAYS WHEN IT IS DUE.
 
    A renewal used to live on the property card alone. queueScene could refuse it (the per-life and per-title anti-spam caps),
@@ -2329,7 +2488,7 @@ export function leaseRenewalScene(S, prop) {
     category: 'money',
     recurring: true,
     title: `Lease ending, ${prop.name}`,
-    text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} has been there ${t.monthsHere} months.${staleLine} Renew at ${correctedHere ? 'the corrected rent' : `the same rent`}, raise it 5% to ${formatMoney(raiseLocal, S.country)} (they may accept, ask to meet you halfway, or leave), or sell the ${homeNoun(prop)} with ${t.name} still in it (a buyer pays about 10% less for a tenanted ${homeNoun(prop)}).${due ? ` ${due.text}` : ''}`,
+    text: `${t.name}'s 12-month lease on ${prop.name} is up. The rent is ${formatMoney(rentLocal, S.country)}/month and ${t.name} has been there ${t.monthsHere} months.${staleLine} Renew at ${correctedHere ? 'the corrected rent' : `the same rent`}, raise it 5% to ${formatMoney(raiseLocal, S.country)} (they may accept, ask to meet you halfway, or leave), or sell the ${homeNoun(prop)} with ${t.name} still in it (a buyer pays about 10% less with a tenant in it).${due ? ` ${due.text}` : ''}`,
     choices: [
       { label: `Renew at ${correctedHere ? 'the corrected rent' : 'the same rent'} (${formatMoney(renewLocal, S.country)}/month)`, effect: () => renewLease(S, prop.id, 'same') },
       { label: `Raise the rent 5% to ${formatMoney(raiseLocal, S.country)}/month (they may refuse)`, effect: () => renewLease(S, prop.id, 'raise', 5) },
@@ -2381,6 +2540,15 @@ export function reconcileLeaseRenewalScenes(S) {
 
 export function endTenancy(S, prop, reason = 'left') {
   if (!prop) return { ok: false, msg: 'Property not found.' };
+  /* Batch55 playtest: the card said the tenant stays and keeps
+     renting from the new owner, yet the owner could end that
+     rental contract before the agreed sale closed and the tenant
+     left with the deposit. An agreed sale keeps its tenant; a
+     tenant leaving on their own still leaves. */
+  if (String(reason).startsWith('you ') && prop.landlord?.tenant) {
+    const soldRec = agreedSaleOf(S, prop);
+    if (soldRec) return { ok: false, msg: `${prop.unitLabel || prop.name} ${saleStatePhrase(soldRec)}. ${prop.landlord.tenant.name} stays there under the new owner, so the rental contract cannot be ended now. Nothing was changed.` };
+  }
   const L = normalizeLandlordState(S, prop);
   if (!L.tenant) return { ok: false, msg: 'There is no tenant at this property.' };
   const t = L.tenant;
@@ -2491,13 +2659,25 @@ export function fixDamage(S, propId, damageId, mode) {
   const L = normalizeLandlordState(S, prop);
   const d = (L.damage || []).find(x => x.id === damageId);
   if (!d) return { ok: false, msg: 'That damage is no longer on the list.' };
-  if (d.status !== 'open') return { ok: false, msg: `That damage is already ${d.status === 'ignored' ? 'being ignored' : 'fixed'}.` };
+  if (d.status !== 'open' && d.status !== 'ignored') return { ok: false, msg: 'That damage is already fixed.' };
+  if (d.status === 'ignored' && mode === 'ignore') return { ok: false, msg: 'That damage is already left unfixed. Fix it properly or cheaply when you are ready.' };
   const t = L.tenant;
   if (mode === 'full') {
     if ((Number(S.money?.cash) || 0) < d.costLocal) {
       return { ok: false, msg: `A proper fix costs ${formatMoney(d.costLocal, S.country)}, not enough cash.` };
     }
     walletMove(S, -d.costLocal, `Repair: ${d.label} at ${prop.name}`, 'housing');
+    /* Batch47 playtest: tenant damage "comes from the deposit" in
+       every sentence, but fixing it now charged the owner in full
+       and the tenant later got the whole deposit back. The deposit
+       held pays first; only the rest is the owner's money, and the
+       deposit left to return falls by what it paid. */
+    const depositPaid = d.tenantCaused && L.deposit.held
+      ? Math.min(d.costLocal, Math.max(0, Math.round(Number(L.deposit.amountLocal) || 0))) : 0;
+    if (depositPaid > 0) {
+      L.deposit.amountLocal -= depositPaid;
+      d.depositPaidLocal = depositPaid;
+    }
     /* Batch13: the policy pays its share of a proper fix back at once,
        on its own ledger line and on the home's insurance record. */
     const claim = insuranceClaimFor(S, prop, d);
@@ -2515,10 +2695,12 @@ export function fixDamage(S, propId, damageId, mode) {
     if (t) t.relationship = clamp(t.relationship + 3);
     /* v676b - MAINTENANCE ON A BUILDING IS NOT A MOMENT IN HIS LIFE (parent ruling, 5 Dec 2026): it says its piece in the
        repair log, where it can be read, and it is not a page with Cherish, Proud and Regret under it. */
-    noteRepair(S, `Fixed ${d.label.toLowerCase()} at ${prop.name} properly (${formatMoney(d.costLocal, S.country)}).`, 'fixed-properly:' + prop.name);
+    noteRepair(S, `Fixed ${d.label.toLowerCase()} at ${prop.name} properly (${formatMoney(d.costLocal, S.country)}${depositPaid > 0 ? `, the tenant's deposit paid ${formatMoney(depositPaid, S.country)} of it` : ''}).`, 'fixed-properly:' + prop.name);
     return { ok: true, msg: claim > 0
       ? `Fixed properly for ${formatMoney(d.costLocal, S.country)}. Insurance paid ${formatMoney(claim, S.country)} of it back, so you paid ${formatMoney(d.costLocal - claim, S.country)}.`
-      : `Fixed properly for ${formatMoney(d.costLocal, S.country)}.` };
+      : depositPaid > 0
+        ? `Fixed properly for ${formatMoney(d.costLocal, S.country)}. The tenant's deposit paid ${formatMoney(depositPaid, S.country)} of it, so you paid ${formatMoney(d.costLocal - depositPaid, S.country)}.`
+        : `Fixed properly for ${formatMoney(d.costLocal, S.country)}.` };
   }
   if (mode === 'cheap') {
     const cheapCost = Math.round(d.costLocal * 0.4);
@@ -2526,11 +2708,19 @@ export function fixDamage(S, propId, damageId, mode) {
       return { ok: false, msg: `Even a cheap fix costs ${formatMoney(cheapCost, S.country)}, not enough cash.` };
     }
     walletMove(S, -cheapCost, `Cheap repair: ${d.label} at ${prop.name}`, 'housing');
+    const depositPaidCheap = d.tenantCaused && L.deposit.held
+      ? Math.min(cheapCost, Math.max(0, Math.round(Number(L.deposit.amountLocal) || 0))) : 0;
+    if (depositPaidCheap > 0) {
+      L.deposit.amountLocal -= depositPaidCheap;
+      d.depositPaidLocal = depositPaidCheap;
+    }
     d.status = 'cheap-fixed';
     prop.conditionPct = clamp((prop.conditionPct ?? 100) + 1, 0, 100);
     /* the cheap fix is the same bill in a quieter voice: repair log, never the month feed. */
     noteRepair(S, `Patched ${d.label.toLowerCase()} at ${prop.name} cheaply (${formatMoney(cheapCost, S.country)}). It may break again.`, 'patched-cheaply:' + prop.name);
-    return { ok: true, msg: `Patched cheaply for ${formatMoney(cheapCost, S.country)}. It may break again.` };
+    return { ok: true, msg: depositPaidCheap > 0
+      ? `Patched cheaply for ${formatMoney(cheapCost, S.country)}. The tenant's deposit paid ${formatMoney(depositPaidCheap, S.country)} of it, so you paid ${formatMoney(cheapCost - depositPaidCheap, S.country)}. It may break again.`
+      : `Patched cheaply for ${formatMoney(cheapCost, S.country)}. It may break again.` };
   }
   /* ignore */
   d.status = 'ignored';
@@ -2583,6 +2773,8 @@ export function renewLease(S, propId, choice, raisePct = 5) {
   if (!prop) return { ok: false, msg: 'Property not found.' };
   const L = normalizeLandlordState(S, prop);
   if (!L.tenant) return { ok: false, msg: 'There is no tenant to renew with at this property.' };
+  const soldRefusal = soldTenantRefusal(S, prop, 'the lease cannot be renewed or changed');
+  if (soldRefusal) return soldRefusal;
   const t = L.tenant;
   const market = marketStateFor(S, prop.country || S.country);
   /* the corrected value is applied once, before the choice, so every way of renewing starts from a rent the game believes */
@@ -2689,7 +2881,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     const payNative = Number(S?.people?.[t?.personId]?.career?.monthlyIncomeNative) || 0;
     recordJournal(S, `${t.name} renewed the lease on ${prop.name} at ${formatMoney(carryLocal, S.country)}/month, the most their ${formatMoney(Math.round(convertCurrency(payNative, prop.country || S.country, S.country, S.year)), S.country)} pay can carry (${Math.round(TENANT_MAX_RENT_SHARE * 100)}% of it), for another 12 months. The ${homeNoun(prop)} would otherwise let for ${formatMoney(marketLocal, S.country)} a month, so you are ${formatMoney(Math.max(0, marketLocal - carryLocal), S.country)} a month below the market to keep them.`, 'money');
     stampSignedRent(S, prop);
-    return { ok: true, outcome: 'carried', carryLocal, marketLocal, msg: `Renewed at ${formatMoney(carryLocal, S.country)}/month, ${formatMoney(Math.max(0, marketLocal - carryLocal), S.country)} below the market rent.` };
+    return { ok: true, outcome: 'carried', carryLocal, marketLocal, msg: `Renewed at ${formatMoney(carryLocal, S.country)}/month, about ${aboutMoney(Math.max(0, marketLocal - carryLocal), S.country)} below the market rent.` };
   }
   if (choice === 'sell') {
     return sellWithTenant(S, prop);
@@ -2799,20 +2991,46 @@ export function saleEstimate(S,prop,printedGross){
   const offerHighFactor=1.04;
   const low=roundSaleMoneyDown(market*offerLowFactor), high=roundSaleMoneyUp(market*offerHighFactor);
   const feeAt=n=>Math.round(n*0.025);
+  /* Batch40 playtest: the occupancy factor said "empty, buyers can
+     move in" for the home you live in, a holiday-let flat and an
+     empty shop, and "tenant stays, about 10% less" for a whole
+     building with one rented flat. The words follow who is there. */
+  const units=prop.units||[];
+  const tenantCount=units.length?units.filter(u=>u.landlord?.tenant).length:(prop.landlord?.tenant?1:0);
+  const lived=!!prop.ownerOccupied||S.housing?.currentHomeUnitId===prop.id
+    ||(!units.length&&S.housing?.currentHomeId===prop.id)
+    ||units.some(u=>u.ownerOccupied||u.id===S.housing?.currentHomeUnitId);
+  const holiday=units.length?units.some(u=>u.rentedOut&&u.tenantMode==='short_term')
+    :(prop.rentedOut&&prop.tenantMode==='short_term');
+  const commercial=['shop','office'].includes(prop.kind||prop.shape)
+    ||(units.length&&units.every(u=>u.kind==='shop'||u.kind==='office'));
+  const occupancy=tenantCount?(units.length
+      ?`${tenantCount} tenant${tenantCount===1?'':'s'} stay${tenantCount===1?'s':''} in ${tenantCount===1?'their unit':'their units'}`
+      :'tenant stays, about 10% less')
+    :lived?'you live here, you move out when it closes'
+    :holiday?'holiday guests book it now, bookings stop when it closes'
+    :commercial?'empty, a buyer can use it at once'
+    :'empty, buyers can move in';
   return {market,low,high,offerLowFactor,offerHighFactor,demand,standing:standing.label,tenant,conditionPct:Math.round(cond),
     feeLow:feeAt(low),feeHigh:feeAt(high),debtPayoff:q.debtPayoff,
     netLow:low-feeAt(low)-q.debtPayoff,netHigh:high-feeAt(high)-q.debtPayoff,
-    factors:[`condition ${Math.round(cond)}%`,`${standing.label} area`,tenant?'tenant stays, about 10% less':'empty, buyers can move in',
+    factors:[`condition ${Math.round(cond)}%`,`${standing.label} area`,occupancy,
       season>1?'spring/summer, more buyers':season<1?'winter, fewer buyers':'ordinary season',
       S.year<1980?'older era, thinner buyer pool':'modern buyer pool']};
 }
-export function saleRangeWords(S,est){return `about ${formatMoney(est.low,S.country)} to ${formatMoney(est.high,S.country)}`;}
+export function saleRangeWords(S,est){return `about ${aboutMoney(est.low, S.country)} to ${aboutMoney(est.high, S.country)}`;}
 /* What this sale is compared with, in its own words: a shop is not a
    flat and an office building is not a home. */
 export function saleLikeWords(prop){
   const kind=prop?.kind||prop?.shape;
   if(kind==='shop')return 'Shops like it';
   if(kind==='office')return 'Offices like it';
+  if(kind==='penthouse'||prop?.isPenthouse)return 'Penthouses like it';
+  /* Batch51 playtest: a townhouse-row house and a twin-house half
+     listed for sale said "Flats like it", the penthouse fault one
+     kind over. The unit's own label names what it is. */
+  if(/^House \d/.test(String(prop?.unitLabel||'')))return 'Houses like it';
+  if(/^Half \d/.test(String(prop?.unitLabel||'')))return 'Halves like it';
   if(prop?.isUnit)return 'Flats like it';
   const units=prop?.units||[];
   if(units.length&&units.every(u=>u.kind==='shop'||u.kind==='office'))return 'Buildings like it';
@@ -2824,7 +3042,11 @@ export function makeSaleListing(S,prop,asking,printedGross){
      to an 815,000 asking price; the printed figure is carried instead. An
      accepted buyer offer later replaces it as the agreed price. */
   const est=saleEstimate(S,prop,printedGross);
-  const ask=roundSaleMoney(Number(asking)>0?Number(asking):est.market);
+  /* Batch41 playtest: an asking of 1 rounded to about 0 and the flat
+     listed at nothing. An asking that rounds to nothing is no asking
+     price, so the market figure stands, as with no asking given. */
+  const given=roundSaleMoney(Number(asking)>0?Number(asking):0);
+  const ask=given>0?given:roundSaleMoney(est.market);
   return {listedAt:S.year*12+S.month,dueAt:S.year*12+S.month+999,asking:ask,estimateLow:est.low,estimateHigh:est.high,
     marketAtListing:est.market,printedGrossSale:est.market,offers:[],bestOffer:null,accepted:false,grossSale:0,monthsListed:0};
 }
@@ -2832,31 +3054,106 @@ function saleTargets(S){const out=[];for(const pr of S.housing?.properties||[]){
 export function tickSaleOffers(S){
   for(const prop of saleTargets(S)){
     const L=prop.salePending; if(!L||L.accepted||L.grossSale>0)continue;
-    if(L.asking==null){L.asking=roundSaleMoney(L.grossSale||saleEstimate(S,prop).market);L.offers=L.offers||[];}
+    if(L.asking==null){L.asking=roundSaleMoney(L.grossSale||saleEstimate(S,prop,L.printedGrossSale||L.marketAtListing).market);L.offers=L.offers||[];}
     L.monthsListed=(L.monthsListed||0)+1;
     const est=saleEstimate(S,prop,L.printedGrossSale||L.marketAtListing); const ratio=L.asking/Math.max(1,est.market);
     let p=ratio<=0.95?0.85:ratio<=1?0.62:ratio<=1.05?0.42:ratio<=1.1?0.24:ratio<=1.2?0.1:0.04;
     p*=Math.min(1.25,Math.max(0.55,est.demand));
     if(L.monthsListed>4)p*=0.8; /* stale listing */
-    if(rand(S)>p){recordJournal(S,`No buyer offer for ${prop.name||prop.unitLabel} this month. Asking about ${formatMoney(L.asking,S.country)}; ${saleLikeWords(prop).toLowerCase()} sell for ${saleRangeWords(S,est)}. ${ratio>1.05?'The asking price is above the market, so buyers are waiting.':'Buyers are looking, none has offered yet.'}`,'housing');continue;}
+    if(rand(S)>p){recordJournal(S,`No buyer offer for ${prop.name||prop.unitLabel} this month. Asking about ${aboutMoney(L.asking, S.country)}; ${saleLikeWords(prop).toLowerCase()} sell for ${saleRangeWords(S,est)}. ${ratio>1.05?'The asking price is above the market, so buyers are waiting.':'Buyers are looking, none has offered yet.'}`,'housing');continue;}
     const strength=est.offerLowFactor+rand(S)*0.14+(ratio<0.97?0.03:0);
     let offer=roundSaleMoney(est.market*Math.min(est.offerHighFactor,strength));
-    if(ratio<=1)offer=Math.min(offer,Math.max(est.low,roundSaleMoney(L.asking*1.02)));
-    offer=Math.max(est.low,Math.min(est.high,offer));
-    const buyer=`${pickFirstName(S.country,rand(S)<0.5?'male':'female',()=>rand(S),[])} ${pickFamilyName(S.country,()=>rand(S))}`;
+    /* Batch38 playtest: strength starts at 0.88 of market while the
+       printed range starts at 0.93 for a sound home, so a buyer
+       offered 175,000 under a printed 185,000 to 210,000 range.
+       An offer lands inside the range the player was shown; priced
+       under the range, buyers bid up to its foot. Batch45 playtest:
+       priced far under the range (asking 1,000 on a 250,000 flat),
+       that foot became an offer 230 times the asking. A buyer pays
+       about the asking when the asking is far under the range, and
+       bids up to the foot only near it. */
+    offer=Math.min(est.high,Math.max(est.low,offer));
+    /* Near the range the printed floor stands (an asking at 0.8 of
+       market still draws an offer inside the range); far under it,
+       a buyer pays about the asking, not the range foot. */
+    if(ratio<=1&&L.asking<est.low/2)offer=Math.min(offer,Math.max(roundSaleMoney(L.asking),roundSaleMoney(L.asking*1.02)));
+    const buyer=pickFullName(S.country,rand(S)<0.5?'male':'female',()=>rand(S));
     L.bestOffer={amount:offer,buyer,at:S.year*12+S.month};
     L.offers=[...(L.offers||[]),L.bestOffer].slice(-6);
-    recordJournal(S,`Buyer offer for ${prop.name||prop.unitLabel}: ${buyer} offers about ${formatMoney(offer,S.country)} (asking about ${formatMoney(L.asking,S.country)}). Accept, ask for more, or wait for another buyer.`,'housing');
+    recordJournal(S,`Buyer offer for ${prop.name||prop.unitLabel}: ${buyer} offers about ${aboutMoney(offer, S.country)} (asking about ${aboutMoney(L.asking, S.country)}). Accept, ask for more, or wait for another buyer.`,'housing');
   }
 }
 function findSaleTarget(S,id){return saleTargets(S).find(p=>p.id===id)||null;}
 /* Once a deal is agreed it is agreed: accepting again must not push the
    closing month back, asking for more must not reopen it, and waiting
    must not turn the agreed buyer down. */
+/* Batch55 playtest: once a buyer is agreed, refusals still said
+   "listed for sale" and told the player to call the sale off,
+   which an agreed sale cannot be. One phrase for the state, read
+   by every refusal that names it. */
+export function saleStatePhrase(rec){
+  return rec?.salePending?.accepted
+    ? 'is already sold and closes next month' : 'is listed for sale';
+}
+export function agreedSaleOf(S,prop){
+  if(prop?.salePending?.accepted)return prop;
+  const b=prop?.isUnit?buildingOfUnit(S,prop):null;
+  return b?.salePending?.accepted?b:null;
+}
+/* Batch56 playtest: an agreed sale was still not read by the work
+   and money actions. A sold flat could be furnished, renovated,
+   maintained and stripped of its sofa, a sold shop fitted out, a
+   sold villa given a +19% wing — all after the buyer agreed the
+   price, and a building with one flat sold could be renovated
+   whole, lifting the sold flat with the rest. Changing, improving
+   or stripping a place that closes next month is refused in one
+   place; making good (fixing damage, repairing a thing) stays
+   open, and a place only listed is still the player's to improve
+   for the sale. */
+export function soldPlaceRefusal(S,prop){
+  const sold=agreedSaleOf(S,prop);
+  if(sold)return{ok:false,msg:sold===prop
+    ?`${prop.unitLabel||prop.name} is already sold and closes next month. Nothing was changed and nothing was charged.`
+    :'The whole building is already sold and closes next month. Nothing was changed and nothing was charged.'};
+  const soldUnit=(prop?.units||[]).find(u=>u.salePending?.accepted);
+  if(soldUnit)return{ok:false,msg:`${soldUnit.unitLabel} is already sold on its own and closes next month. Nothing was changed and nothing was charged.`};
+  return null;
+}
+/* Batch57 playtest: the top flats being made into a penthouse stand
+   empty until the work is done, but the work and money actions did
+   not read that state: a converting flat could be furnished,
+   renovated, given a spa and stripped of its sofa (the second top
+   flat's things then vanished when the flats joined), and the whole
+   building could be renovated over the work. Changing, improving or
+   stripping a converting flat — or the building over it — is
+   refused in one place, like a sold place; making good and the
+   flats below stay open. */
+export function convertingPlaceRefusal(S,prop){
+  const building=prop?.isUnit?buildingOfUnit(S,prop):prop;
+  const conv=building?.penthouseConversion;
+  if(prop?.convertingToPenthouse&&!conv)
+    return{ok:false,msg:`${prop.unitLabel||prop.name} is part of the top floor being made into a penthouse. Nothing was changed and nothing was charged.`};
+  if(!conv)return null;
+  if(prop!==building&&(prop.convertingToPenthouse||(conv.topUnitIds||[]).includes(prop.id)))
+    return{ok:false,msg:`${prop.unitLabel||prop.name} is part of the top floor being made into a penthouse. Nothing was changed and nothing was charged.`};
+  if(prop===building)
+    return{ok:false,msg:`The top floor of ${prop.name} is being made into a penthouse. Nothing was changed and nothing was charged.`};
+  return null;
+}
+/* The tenant an agreed sale says stays under the new owner cannot
+   be forced out, asked to leave over late payments, or signed to
+   a new lease by the seller who is leaving (batch56 playtest:
+   eviction, arrears write-off and a rent rise all went through
+   on a sold tenanted flat). */
+function soldTenantRefusal(S,prop,what){
+  const sold=agreedSaleOf(S,prop);
+  if(!sold||!prop.landlord?.tenant)return null;
+  return{ok:false,msg:`${prop.unitLabel||prop.name} ${saleStatePhrase(sold)}. ${prop.landlord.tenant.name} stays there under the new owner, so ${what} now. Nothing was changed.`};
+}
 function acceptedSaleRefusal(S,prop,L){
   if(!L?.accepted)return null;
   const buyer=L.bestOffer?.buyer;
-  return{ok:false,msg:`${prop.name||prop.unitLabel} is already sold${buyer?` to ${buyer}`:''} for about ${aboutMoney(L.grossSale||L.bestOffer?.amount||0,S.country)}. It closes next month. Nothing was changed.`};
+  return{ok:false,msg:`${prop.name||prop.unitLabel} is already sold${buyer?` to ${buyer}`:''} for ${formatMoney(L.grossSale||L.bestOffer?.amount||0,S.country)}. It closes next month. Nothing was changed.`};
 }
 export function acceptSaleOffer(S,id){
   const prop=findSaleTarget(S,id); const L=prop?.salePending;
@@ -2864,25 +3161,50 @@ export function acceptSaleOffer(S,id){
   if(!prop||!L?.bestOffer)return{ok:false,msg:'There is no buyer offer to accept yet. Wait for a buyer, or lower the asking price.'};
   L.accepted=true;L.grossSale=L.bestOffer.amount;L.dueAt=S.year*12+S.month+1;
   const fee=Math.round(L.grossSale*0.025);
-  const msg=`Accepted ${L.bestOffer.buyer}'s offer of about ${formatMoney(L.grossSale,S.country)} for ${prop.name||prop.unitLabel}. Closing fee and seller taxes about ${formatMoney(fee,S.country)} (2.5%). It closes next month.`;
+  const msg=`Accepted ${L.bestOffer.buyer}'s offer of ${formatMoney(L.grossSale, S.country)} for ${prop.name||prop.unitLabel}. Closing fee and seller taxes ${formatMoney(fee,S.country)} (2.5%). It closes next month.`;
   recordJournal(S,msg,'housing');return{ok:true,msg};
 }
 export function counterSaleOffer(S,id){
   const prop=findSaleTarget(S,id); const L=prop?.salePending;
   const agreed=prop&&acceptedSaleRefusal(S,prop,L); if(agreed)return agreed;
   if(!prop||!L?.bestOffer)return{ok:false,msg:'There is no buyer offer to answer yet.'};
-  const counter=roundSaleMoney((L.bestOffer.amount+L.asking)/2);
+  /* Batch32: asking for more must ask for more. An offer can land
+     above the asking price; halfway back to asking is then less
+     than the offer, and the buyer "accepted" a lower counter, or
+     "raised" the offer down. The counter sits above the offer. */
+  /* Batch45 playtest: asking for more again and again walked the
+     price past the printed range top, and a far-over asking pulled
+     the counter halfway to it (a 250,000 flat countered at 50M).
+     No buyer pays above the top of the range they were shown. */
+  const est=saleEstimate(S,prop,L.printedGrossSale||L.marketAtListing);
+  let counter=Math.min(est.high,Math.max(roundSaleMoney((L.bestOffer.amount+L.asking)/2),
+    roundSaleMoney(L.bestOffer.amount*1.02)));
+  if(counter<=L.bestOffer.amount){
+    if(L.bestOffer.amount>=est.high)return{ok:false,msg:`${L.bestOffer.buyer} already offers about ${aboutMoney(L.bestOffer.amount, S.country)}, the top of what ${saleLikeWords(prop).toLowerCase()} sell for (${saleRangeWords(S,est)}). Accept it, or wait for another buyer. The offer stands.`};
+    counter=Math.min(est.high,L.bestOffer.amount
+    +(L.bestOffer.amount>=1000000?50000:L.bestOffer.amount>=100000?5000
+      :L.bestOffer.amount>=10000?1000:L.bestOffer.amount>=1000?100:10));
+  }
   const gap=(counter-L.bestOffer.amount)/Math.max(1,L.bestOffer.amount);
   if(rand(S)<Math.max(0.15,0.75-gap*4)){
     L.bestOffer={...L.bestOffer,amount:counter};L.accepted=true;L.grossSale=counter;L.dueAt=S.year*12+S.month+1;
-    const msg=`${L.bestOffer.buyer} accepted your counter of about ${formatMoney(counter,S.country)} for ${prop.name||prop.unitLabel}. It closes next month, less the 2.5% closing fee and seller taxes.`;
+    const msg=`${L.bestOffer.buyer} accepted your counter of ${formatMoney(counter, S.country)} for ${prop.name||prop.unitLabel}. It closes next month, less the 2.5% closing fee and seller taxes.`;
     recordJournal(S,msg,'housing');return{ok:true,msg};
   }
-  if(rand(S)<0.55){const est=saleEstimate(S,prop,L.printedGrossSale||L.marketAtListing);L.bestOffer={...L.bestOffer,amount:Math.min(est.high,roundSaleMoney((L.bestOffer.amount+counter)/2))};
-    const msg=`${L.bestOffer.buyer} would not meet about ${formatMoney(counter,S.country)}, but raised the offer to about ${formatMoney(L.bestOffer.amount,S.country)}. Accept it, ask again, or wait.`;
+  if(rand(S)<0.55){L.bestOffer={...L.bestOffer,amount:Math.min(est.high,roundSaleMoney((L.bestOffer.amount+counter)/2))};
+    /* Batch53 playtest: a small raise rounded to the same
+       about-figure as the counter — "would not meet about
+       250,000, but raised the offer to about 250,000". When the
+       two round the same, the counter figure is not printed. */
+    const raisedWords=aboutMoney(L.bestOffer.amount, S.country);
+    const msg=aboutMoney(counter, S.country)===raisedWords
+      ? `${L.bestOffer.buyer} would not meet your counter, but raised the offer to about ${raisedWords}. Accept it, ask again, or wait.`
+      : `${L.bestOffer.buyer} would not meet about ${aboutMoney(counter, S.country)}, but raised the offer to about ${raisedWords}. Accept it, ask again, or wait.`;
     recordJournal(S,msg,'housing');return{ok:true,msg};}
   const buyer=L.bestOffer.buyer;L.bestOffer=null;
-  const msg=`${buyer} walked away rather than pay about ${formatMoney(counter,S.country)}. ${prop.name||prop.unitLabel} stays listed at about ${formatMoney(L.asking,S.country)}.`;
+  /* An unaccepted counter is an offer, not an agreed price: about-
+     money, like every other offer figure. */
+  const msg=`${buyer} walked away rather than pay about ${aboutMoney(counter, S.country)}. ${prop.name||prop.unitLabel} stays listed at about ${aboutMoney(L.asking, S.country)}.`;
   recordJournal(S,msg,'housing');return{ok:true,msg};
 }
 export function waitSaleOffer(S,id){
@@ -2890,29 +3212,45 @@ export function waitSaleOffer(S,id){
   const agreed=prop&&acceptedSaleRefusal(S,prop,L); if(agreed)return agreed;
   if(!prop||!L)return{ok:false,msg:'That home is not listed for sale.'};
   const had=L.bestOffer;L.bestOffer=null;
-  const msg=had?`You turned down about ${formatMoney(had.amount,S.country)} and keep waiting. Asking stays about ${formatMoney(L.asking,S.country)}; a better buyer may come, or may not.`:`Still waiting for a buyer at about ${formatMoney(L.asking,S.country)}.`;
+  const msg=had?`You turned down about ${aboutMoney(had.amount, S.country)} and keep waiting. Asking stays about ${aboutMoney(L.asking, S.country)}; a better buyer may come, or may not.`:`Still waiting for a buyer at about ${aboutMoney(L.asking, S.country)}.`;
   recordJournal(S,msg,'housing');return{ok:true,msg};
 }
 export function setSaleAsking(S,id,asking){
   const prop=findSaleTarget(S,id); const L=prop?.salePending;
   if(!prop||!L||L.accepted)return{ok:false,msg:'That sale cannot be repriced now.'};
-  L.asking=roundSaleMoney(asking);L.monthsListed=0;
+  /* Batch41 playtest: repricing to 1, 0 or less set the asking to
+     about 0. Nothing is repriced; the old asking stands. */
+  const next=roundSaleMoney(asking);
+  if(!(next>0))return{ok:false,msg:`An asking price above nothing is needed. ${prop.name||prop.unitLabel} stays listed at about ${aboutMoney(L.asking, S.country)}.`};
+  L.asking=next;L.monthsListed=0;
   const est=saleEstimate(S,prop,L.printedGrossSale||L.marketAtListing);
-  const msg=`Asking price for ${prop.name||prop.unitLabel} is now about ${formatMoney(L.asking,S.country)}. ${saleLikeWords(prop)} sell for ${saleRangeWords(S,est)}.`;
+  const msg=`Asking price for ${prop.name||prop.unitLabel} is now about ${aboutMoney(L.asking, S.country)}. ${saleLikeWords(prop)} sell for ${saleRangeWords(S,est)}.`;
+  recordJournal(S,msg,'housing');return{ok:true,msg};
+}
+/* Batch40 playtest: a listing could never be called off, though the
+   demolish and penthouse blockers told the player to call it off.
+   Before an offer is accepted the sale is the player's to stop;
+   once accepted it is agreed and closes. */
+export function withdrawSaleListing(S,id){
+  const prop=findSaleTarget(S,id); const L=prop?.salePending;
+  const agreed=prop&&acceptedSaleRefusal(S,prop,L); if(agreed)return agreed;
+  if(!prop||!L)return{ok:false,msg:'That home is not listed for sale.'};
+  prop.salePending=null;
+  const msg=`You called off the sale of ${prop.name||prop.unitLabel}. It is yours again to live in, rent out or list later.`;
   recordJournal(S,msg,'housing');return{ok:true,msg};
 }
 
 export function sellWithTenant(S, prop) {
   if (!prop) return { ok: false, msg: 'Property not found.' };
-  if (prop.salePending) return { ok: false, msg: `${prop.name} is already listed for sale. It cannot be sold twice.` };
+  if (prop.salePending) return { ok: false, msg: prop.salePending.accepted ? `${prop.name} is already sold and closes next month. It cannot be sold twice.` : `${prop.name} is already listed for sale. It cannot be sold twice.` };
   const parent = prop.isUnit ? buildingOfUnit(S, prop) : null;
-  if (parent?.salePending) return { ok: false, msg: 'The whole building is already listed for sale. This flat cannot be sold on its own as well.' };
+  if (parent?.salePending) return { ok: false, msg: parent.salePending.accepted ? 'The whole building is already sold and closes next month. This flat cannot be sold on its own as well.' : 'The whole building is already listed for sale. This flat cannot be sold on its own as well.' };
   const L = normalizeLandlordState(S, prop);
   const t = L.tenant;
   const name = t ? t.name : null;
   const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop, { withTenant: true });
   if (netProceeds < 0 && (Number(S.money?.cash) || 0) + netProceeds < 0) {
-    return { ok: false, msg: 'What is still owed on this property is more than a tenanted sale would bring in.' };
+    return { ok: false, msg: 'What is still owed on this home is more than a sale with the tenant in it would bring in.' };
   }
   /* The tenant stays, so every held deposit goes to the new owner. */
   let handed = 0;
@@ -2929,7 +3267,7 @@ export function sellWithTenant(S, prop) {
     S.housing.currentShape = 'apartment';
     S.housing.monthlyRent = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year);
   }
-  walletMove(S, netProceeds, `Sold ${prop.name} with ${name ? `${name} in place` : 'tenant in place'} (10% tenanted discount)`, 'housing');
+  walletMove(S, netProceeds, `Sold ${prop.name} with ${name ? `${name} in place` : 'tenant in place'} (10% less, tenant in place)`, 'housing');
   const depNote = handed > 0 ? ` The ${formatMoney(handed, S.country)} deposit was handed to the new owner.` : '';
   recordJournal(S, `Sold ${prop.name} with ${name ? `${name} still living there` : 'the tenant still living there'} for ${formatMoney(netProceeds, S.country)} after fees, about 10% less than an empty sale, and the new owner takes over the rental contract.${depNote}`, 'money');
   return { ok: true, outcome: 'sold', msg: `Sold with the tenant in place for ${formatMoney(netProceeds, S.country)} after fees.${depNote}`, netProceeds, depositHanded: handed };
@@ -2944,6 +3282,8 @@ export function maintainProperty(S, propId) {
   ensureExtendedState(S);
   const prop = findPropertyOrUnit(S, propId);
   if (!prop) return { ok: false, msg: 'Property not found.' };
+  const soldRefusal = soldPlaceRefusal(S, prop) || convertingPlaceRefusal(S, prop);
+  if (soldRefusal) return soldRefusal;
   const L = normalizeLandlordState(S, prop);
   const conditionPct = prop.conditionPct ?? 100;
   if (conditionPct >= 98) return { ok: false, msg: `${prop.name} is in good shape. Nothing to maintain yet.` };
@@ -2974,7 +3314,7 @@ export function landlordSummary(S, prop) {
     })(),
     depositSettlement: L.depositSettlement,
     lease: L.lease,
-    damage: (L.damage || []).filter(d => d.status === 'open' || d.status === 'cheap-fixed'),
+    damage: (L.damage || []).filter(d => d.status === 'open' || d.status === 'ignored' || d.status === 'cheap-fixed'),
     voidMonths: L.voidMonths,
     conditionPct: prop.conditionPct ?? 100,
     rentLocal: effectiveMonthlyRentLocal(S, prop),
@@ -3022,7 +3362,14 @@ export function buildingHouseholds(prop) {
   if (prop.spec && prop.spec.typeId) {
     try {
       const n = specHouseholds({ ...prop.spec, floors: prop.spec.floors || prop.floors });
-      if (Number.isFinite(n) && n > 1) return Math.round(n);
+      /* Batch51 playtest: a flats type can hold exactly one home —
+         shops below and a penthouse over them, or a one-floor
+         penthouse. That count of 1 was ignored and the area guess
+         below invented flats over the roof. A flats type derives
+         its count from its floors, so 1 is a real answer there;
+         a units type with no units stored still falls through. */
+      if (Number.isFinite(n) && (n > 1 || specType(prop.spec.typeId).flatsPerFloor))
+        return Math.max(1, Math.round(n));
     } catch (_) { /* fall through */ }
   }
   if (Number(prop.serviceHouseholds) > 1) return Math.round(Number(prop.serviceHouseholds));
@@ -3042,11 +3389,26 @@ export function buildingHouseholds(prop) {
      buttons in play) is named for what it is: that name is building
      evidence on its own, whatever the area threshold says. */
   const customBlock = /^custom-built\b/i.test(String(prop.name || '')) && namedBlock;
-  if (prop.shape === 'apartment' && !singleHome
+  /* Batch46 playtest: an old-save office block (shape office, no
+     spec, 3 floors, a shop) split into one liveable "House 1" and
+     the shop. Offices are one a floor, like a spec office building. */
+  if (prop.shape === 'office' && (floors >= 2 || namedBlock || area >= 240))
+    return Math.max(1, Math.min(24, floors || Math.round(area / 200) || 1));
+  /* Batch47 playtest: an old-save tower (shape tower, 10 floors, shops)
+     split into one 1,910 m2 "House 1" plus the shops. A tower is a
+     building of flats, same evidence as an apartment block. */
+  if ((prop.shape === 'apartment' || prop.shape === 'tower') && !singleHome
     && (customBlock || (namedBlock && area >= 240) || (floors >= 2 && area >= 350))) {
     const byArea = Math.max(2, Math.round(area / 110) || 2);
-    if (customBlock && floors >= 2) return Math.max(2, Math.min(24, floors * 2));
-    return Math.max(2, Math.min(24, floors >= 2 ? Math.min(byArea, floors * 2) : byArea));
+    /* Batch49 playtest: ground-floor shops take a floor, so a big
+       old block split into flats above its own top floor (a
+       10-floor block with shops got Flat 11A and Flat 11B). The
+       flats fill the floors over the shops, like a mixed-use
+       building; value and area still split whole. */
+    const shops = Math.max(0, Math.round(Number(prop.shops) || 0));
+    const homeFloors = shops > 0 && floors >= 2 ? floors - 1 : floors;
+    if (customBlock && floors >= 2) return Math.max(2, Math.min(24, homeFloors * 2));
+    return Math.max(2, Math.min(24, floors >= 2 ? Math.min(byArea, homeFloors * 2) : byArea));
   }
   return 1;
 }
@@ -3125,7 +3487,7 @@ export function coOwnerConsentQuote(S, prop, action = 'sell', offerPlayer = null
   const fairTotalPlayer = rows.reduce((n, r) => n + r.fairPlayer, 0);
   return { action: act.id, actionLabel: act.label, playerSharePct, others: rows, valuePlayer,
     fairTotalPlayer, offerPlayer: offerPlayer == null ? null : Math.max(0, Math.round(offerPlayer)),
-    line: rows.length ? `You own ${Math.round(playerSharePct)}%. ${rows.map(r => `${r.name} owns ${Math.round(r.sharePct)}%, worth about ${formatMoney(r.fairPlayer, S.country)}`).join('; ')}. Buying them all out at full price costs ${formatMoney(fairTotalPlayer, S.country)}.` : '' };
+    line: rows.length ? `You own ${Math.round(playerSharePct)}%. ${rows.map(r => `${r.name} owns ${Math.round(r.sharePct)}%, worth about ${aboutMoney(r.fairPlayer, S.country)}`).join('; ')}. Buying them all out at full price costs about ${aboutMoney(fairTotalPlayer, S.country)}.` : '' };
 }
 /* A consented sale pays each owner their share; the player never
    pockets a co-owner's part. */
@@ -3140,6 +3502,21 @@ function findOwnedRecord(S, id) {
   return (S.housing.properties || []).find(p => p && p.id === id)
     || (S.housing.lands || []).find(l => l && l.id === id) || null;
 }
+/* Batch57 playtest: co-owners could be asked to pull down or build
+   on a place already sold, and their shares could be bought out
+   after the buyer agreed the price — 200,000 GBP paid for a share
+   of a villa that closes next month, changing who the closing
+   money is split between. Once a sale is agreed, asking and buying
+   out are refused; a place only listed can still be bought out
+   before any buyer is agreed. */
+function soldCoOwnerRefusal(prop) {
+  if (prop.salePending?.accepted)
+    return { ok: false, msg: `${prop.name} is already sold and closes next month. Nothing was changed and nothing was paid.` };
+  const soldUnit = (prop.units || []).find(u => u.salePending?.accepted);
+  if (soldUnit)
+    return { ok: false, msg: `${soldUnit.unitLabel} is already sold on its own and closes next month. Nothing was changed and nothing was paid.` };
+  return null;
+}
 /* Ask. Each answer is worked out from the record, not rolled blind:
    closeness, share size, the offer against the fair price, whether
    they live there, and how hard the thing asked is. A refusal always
@@ -3148,6 +3525,8 @@ export function askCoOwners(S, propId, action = 'sell', { offerPlayer = null } =
   ensureExtendedState(S);
   const prop = findOwnedRecord(S, propId);
   if (!prop) return { ok: false, msg: 'That home or plot is not yours.' };
+  const soldRefusal = soldCoOwnerRefusal(prop);
+  if (soldRefusal) return soldRefusal;
   const q = coOwnerConsentQuote(S, prop, action, offerPlayer);
   if (!q.others.length) return { ok: true, granted: true, msg: `You own all of ${prop.name}. Nobody else has to agree.`, quote: q };
   if (coOwnerConsentGranted(prop, action)) return { ok: true, granted: true, msg: `Your co-owners already agreed to ${q.actionLabel}.`, quote: q };
@@ -3162,12 +3541,12 @@ export function askCoOwners(S, propId, action = 'sell', { offerPlayer = null } =
     const yes = score >= 50;
     let reason;
     if (yes) reason = offerRatio != null && offerRatio >= 0.95
-      ? `the money is fair: ${formatMoney(offerShare, S.country)} for a share worth about ${formatMoney(r.fairPlayer, S.country)}`
+      ? `the money is fair: ${formatMoney(offerShare, S.country)} for a share worth about ${aboutMoney(r.fairPlayer, S.country)}`
       : r.standing >= 70 ? 'you are close and they trust you with it'
       : action === 'build' ? 'building makes their share worth more and costs them nothing'
       : 'the price and the timing suit them';
     else if (r.livesHere && action !== 'build') reason = `they live in ${prop.name} and will not lose their home`;
-    else if (offerRatio != null && offerRatio < 0.8) reason = `the offer is too low: ${formatMoney(offerShare, S.country)} for a share worth about ${formatMoney(r.fairPlayer, S.country)}`;
+    else if (offerRatio != null && offerRatio < 0.8) reason = `the offer is too low: ${formatMoney(offerShare, S.country)} for a share worth about ${aboutMoney(r.fairPlayer, S.country)}`;
     else if (action === 'demolish') reason = 'they will not see the family house pulled down';
     else if (r.standing < 45) reason = 'you are not close, and they do not trust this plan';
     else reason = `they want to keep their ${Math.round(r.sharePct)}% share`;
@@ -3189,13 +3568,15 @@ export function buyOutCoOwners(S, propId, { offerPlayer = null } = {}) {
   ensureExtendedState(S);
   const prop = findOwnedRecord(S, propId);
   if (!prop) return { ok: false, msg: 'That home or plot is not yours.' };
+  const soldRefusal = soldCoOwnerRefusal(prop);
+  if (soldRefusal) return soldRefusal;
   const q = coOwnerConsentQuote(S, prop, 'sell', offerPlayer);
   if (!q.others.length) return { ok: false, msg: `You already own all of ${prop.name}.` };
   const price = offerPlayer == null ? q.fairTotalPlayer : Math.max(0, Math.round(offerPlayer));
   const ratio = q.fairTotalPlayer ? price / q.fairTotalPlayer : 1;
   const cold = q.others.filter(r => ratio < 0.95 && !(ratio >= 0.8 && r.standing >= 70));
   if (cold.length) {
-    return { ok: false, quote: q, msg: `${cold.map(r => r.name).join(' and ')} will not sell that cheap. Their shares together are worth about ${formatMoney(q.fairTotalPlayer, S.country)}; you offered ${formatMoney(price, S.country)}. Nothing was paid.` };
+    return { ok: false, quote: q, msg: `${cold.map(r => r.name).join(' and ')} will not sell that cheap. Their shares together are worth about ${aboutMoney(q.fairTotalPlayer, S.country)}. You offered ${formatMoney(price, S.country)}. Nothing was paid.` };
   }
   if (S.money.cash < price) return { ok: false, quote: q, msg: `Buying out ${q.others.map(r => r.name).join(' and ')} costs ${formatMoney(price, S.country)}. You have ${formatMoney(Math.round(S.money.cash), S.country)}. Nothing was paid.` };
   walletMove(S, -price, `Bought out co-owners of ${prop.name}: ${q.others.map(r => `${r.name} ${Math.round(r.sharePct)}%`).join(', ')}`, 'housing');
@@ -3384,6 +3765,9 @@ function flatLayout(prop, households, flatsPerFloor, firstFloor) {
 /* One phrase per flat, built from the same floor and position that set the
    price, so the words and the money cannot disagree. */
 export function flatPhrase(unit, building) {
+  if (['townhouse_row', 'twin_house'].includes(building?.spec?.typeId)) {
+    return `Own door, ${Math.round(Number(unit.areaM2) || 0)} m²`;
+  }
   const flats = (building?.units || []).filter(u => u.kind !== 'shop');
   const firstFloor = Number(unit.firstFloor) || Math.min(...flats.map(u => Number(u.floor) || 1), Number(unit.floor) || 1);
   const topFloor = Number(unit.topFloor) || Math.max(...flats.map(u => Number(u.floor) || 1), Number(unit.floor) || 1);
@@ -3421,6 +3805,17 @@ function fillMissingFlatRoomCounts(prop) {
     }
     const counts = (u.isPenthouse || u.kind === 'penthouse')
       ? flatRoomCounts(u.areaM2) : specUnitRoomCounts(prop.spec, u.areaM2);
+    /* Stored flat counts are kept exactly (settled rule) while they can
+       fit the unit. Only a copied building mix that cannot fit is
+       repaired, in any unit: 6 bedrooms and 4 bathrooms in a 36 m²
+       flat or house is not a real home. The repair caps at what the
+       unit's own size holds; a possible stored count never moves. */
+    const area = Number(u.areaM2) || 0;
+    if (area > 0 && Number(u.bedrooms) > maxBedroomsForArea(area)) {
+      u.bedrooms = maxBedroomsForArea(area);
+      u.bathrooms = Math.min(Number(u.bathrooms) || 1, counts.bathrooms || 1);
+      u.rooms = Number(u.bedrooms) + Number(u.bathrooms) + 2;
+    }
     if (!Number.isFinite(Number(u.bedrooms)) || u.bedrooms == null) u.bedrooms = counts.bedrooms;
     if (!Number.isFinite(Number(u.bathrooms)) || u.bathrooms == null) u.bathrooms = counts.bathrooms;
     if (!Number.isFinite(Number(u.rooms)) || u.rooms == null) u.rooms = Number(u.bedrooms) + Number(u.bathrooms) + 2;
@@ -3464,14 +3859,61 @@ function resplitExistingFlats(S, prop) {
    floors x per-floor, name them Flat/Office <floor><letter>, and make
    offices offices (no bedrooms, cannot live there). Money, tenants and
    a flat's stored bedroom/bathroom counts are never touched. */
+function normalizeCommercialUnits(prop) {
+  let shopNo = 0;
+  for (const u of (prop.units || [])) {
+    if (u.kind === 'shop' || u.shape === 'shop') {
+      shopNo += 1;
+      u.kind = 'shop'; u.shape = 'shop'; u.floor = 0; u.unitNo = shopNo;
+      u.unitLabel = `Shop ${shopNo}`; u.name = `Shop ${shopNo}, ${prop.name}`;
+      u.canLive = false; u.bedrooms = 0; u.bathrooms = 1; u.rooms = 1;
+      if (u.ownerOccupied) u.ownerOccupied = false;
+    } else if (u.kind === 'office' || u.shape === 'office') {
+      u.kind = 'office'; u.shape = 'office'; u.canLive = false; u.bedrooms = 0;
+      if (u.ownerOccupied) u.ownerOccupied = false;
+    }
+  }
+}
 function repairUnitFloors(prop) {
+  normalizeCommercialUnits(prop);
   const units = (prop.units || []).filter(u => u.kind !== 'shop');
   if (!units.length) return;
-  const isOfficeBuilding = prop.spec?.typeId === 'office_building';
+  /* Attached homes stand side by side, each with its own door. They are
+     houses, not flats stacked by floor. Batch52 playtest: a villa or
+     chalet home over shops, and a legacy house over a shop, were
+     renamed Flat 1A here on every render, so the card counted a flat
+     where the split had made a house. Batch53 gate: a villa or chalet
+     is one home (units [1] in the type table), so that branch holds
+     only for the one house over its shops. A record carrying several
+     stacked flats keeps its flats and their floors, whatever a stray
+     villa spec on it says — flattening them to House 1..n on floor 1
+     destroyed the floor count the penthouse refusal reads. */
+  const attachedHomes = ['townhouse_row', 'twin_house'].includes(prop.spec?.typeId);
+  const singleHouse = units.length === 1
+    && (['detached_villa', 'chalet'].includes(prop.spec?.typeId)
+      || (!prop.spec?.typeId && ['villa', 'house', 'chalet'].includes(prop.shape)));
+  if ((attachedHomes || singleHouse)
+    && units.every(u => u.kind !== 'office' && u.shape !== 'office')) {
+    const word = prop.spec?.typeId === 'twin_house' ? 'Half' : 'House';
+    units.forEach((u, i) => {
+      u.floor = 1; u.unitNo = i + 1; u.flatsPerFloor = 0;
+      u.unitLabel = `${word} ${i + 1}`; u.name = `${u.unitLabel}, ${prop.name}`;
+    });
+    return;
+  }
+  /* An old save can name it commercial_building: that is the office
+     building, so its units are offices by floor, never liveable flats. */
+  const isOfficeBuilding = specType(prop.spec?.typeId).id === 'office_building' && !!prop.spec?.typeId;
   const floors = Math.max(1, Math.round(Number(prop.spec?.floors || prop.floors) || 1));
   const perFloor = isOfficeBuilding ? 1
     : Math.max(1, Math.round(Number(prop.spec?.flatsPerFloor) || 0) || Math.ceil(units.length / floors));
-  const firstFloor = prop.spec?.typeId === 'mixed_use_building' ? 2 : 1;
+  /* Elsayed's ruling: a flat above a shop is on floor 2 — shops take
+     the ground floor, even in a one-floor old block. A save split
+     while the flat stood beside the shop (batch50) moves up. */
+  const shopsBelow = !isOfficeBuilding
+    && (prop.spec?.typeId === 'mixed_use_building'
+      || (!prop.spec?.typeId && (prop.units || []).some(u => u.kind === 'shop')));
+  const firstFloor = shopsBelow ? 2 : 1;
   const allGround = units.length > 1 && floors > 1 && units.every(u => (Number(u.floor) || 0) <= firstFloor);
   units.forEach((u, i) => {
     if (isOfficeBuilding) {
@@ -3485,6 +3927,11 @@ function repairUnitFloors(prop) {
       u.unitNo = (i % perFloor) + 1;
       u.flatsPerFloor = perFloor; u.firstFloor = firstFloor;
       u.topFloor = firstFloor + Math.ceil(units.length / perFloor) - 1;
+    } else if (shopsBelow && (Number(u.floor) || 1) < 2
+      && !units.some(x => x !== u && Number(x.floor) === 2
+        && (Number(x.unitNo) || 1) === (Number(u.unitNo) || 1))) {
+      u.floor = 2; u.firstFloor = 2;
+      u.topFloor = Math.max(2, Number(u.topFloor) || 2);
     }
     const word = isOfficeBuilding || u.kind === 'office' ? 'Office' : 'Flat';
     if (/^(Flat|House|Office|Half)\b/.test(String(u.unitLabel || '')) && !u.isPenthouse) {
@@ -3495,8 +3942,10 @@ function repairUnitFloors(prop) {
 }
 export function ensureBuildingUnits(S, prop) {
   if (!prop || typeof prop !== 'object') return null;
+  if (prop.spec?.typeId === 'commercial_building') prop.spec.typeId = 'office_building';
   const shopCount = Math.max(0, Math.round(Number(prop.spec?.shops ?? prop.shops) || 0) - Math.round(Number(prop.shopsSold) || 0)); /* sold shops never come back */
   if (Array.isArray(prop.units) && prop.units.length) {
+    normalizeCommercialUnits(prop); /* shape-only shops count, so none are added twice */
     if (shopCount > 0 && !prop.units.some(u => u.kind === 'shop')) addShopUnits(S, prop, shopCount);
     repairUnitFloors(prop); resplitExistingFlats(S, prop); fillMissingFlatRoomCounts(prop);    /* An old save can hold the tenant on the building and flats under it.
        The tenant, lease and deposit move onto the first empty flat, so
@@ -3512,26 +3961,69 @@ export function ensureBuildingUnits(S, prop) {
         prop.landlord = null; normalizeLandlordState(S, prop); prop.tenantMode = null;
         normalizeLandlordState(S, u); writeStoredRent(S, u);
       }
-    }    syncBuildingTotals(S, prop); return prop.units;
+    }
+    /* Batch48: a save already split by the old shop-only fault holds
+       an invented "House 1" beside the shop. Fold it back into the
+       shop — value, area and any tenant move, nothing is lost. */
+    if (!prop.spec?.typeId && prop.shape === 'shop'
+      && Math.max(1, Math.round(Number(prop.floors) || 1)) < 2) {
+      const homes = prop.units.filter(u => u.kind !== 'shop');
+      const shops = prop.units.filter(u => u.kind === 'shop');
+      if (homes.length === 1 && shops.length) {
+        const [house] = homes, shop = shops[0];
+        shop.nativeValue = (Number(shop.nativeValue) || 0) + (Number(house.nativeValue) || 0);
+        shop.valueInPlayerMoney = (Number(shop.valueInPlayerMoney) || 0) + (Number(house.valueInPlayerMoney) || 0);
+        shop.improvementNative = (Number(shop.improvementNative) || 0) + (Number(house.improvementNative) || 0);
+        shop.areaM2 = (Number(shop.areaM2) || 0) + (Number(house.areaM2) || 0);
+        shop.indoorM2 = shop.areaM2;
+        if (house.landlord?.tenant && !shop.landlord?.tenant) {
+          shop.landlord = house.landlord; shop.rentedOut = true;
+          shop.nativeMonthlyRent = Number(house.nativeMonthlyRent) || 0;
+        }
+        if (S?.housing?.currentHomeUnitId === house.id) S.housing.currentHomeUnitId = null;
+        prop.units = shops;
+      }
+    }
+    syncBuildingTotals(S, prop); return prop.units;
   }
-  const households = buildingHouseholds(prop);
-  if (households <= 1 && shopCount === 0) return null;
   const spec = prop.spec || {};
   const type = spec.typeId ? specType(spec.typeId) : null;
+  /* Batch48 playtest: an old-save shop on its own (shape shop, one
+     floor, one shop) split into an invented liveable "House 1" plus
+     the shop. A shop record with no home over it is shops only; a
+     shop shape over two floors keeps its flat over the shop. */
+  const shopOnly = !type && prop.shape === 'shop' && shopCount > 0
+    && Math.max(1, Math.round(Number(prop.floors) || 1)) < 2;
+  const households = shopOnly ? 0 : buildingHouseholds(prop);
+  if (households <= 1 && shopCount === 0) return null;
   const floors = Math.max(1, Math.round(Number(spec.floors || prop.floors) || 1));
-  const isOfficeBuilding = type?.id === 'office_building';
+  const isOfficeBuilding = type?.id === 'office_building'
+    || (!type && prop.shape === 'office'); /* batch46: legacy office block, no spec */
   const flatsPerFloor = isOfficeBuilding ? 1 /* one office a floor */
     : type?.flatsPerFloor ? Math.max(1, Math.round(Number(spec.flatsPerFloor) || 2))
-    : (!type && households > 1 ? 2 : null); /* legacy block: two flats a floor */
-  const firstResidentialFloor = (type?.id === 'mixed_use_building' || (!type && shopCount > 0)) ? 2 : 1;
+    : (!type && households > 1 ? 2
+      /* Batch47: one flat over a shop is Flat 2A, not "House 1"
+         while the home header called it Flat 1A. */
+      : !type && shopCount > 0 && ['apartment', 'tower', 'shop'].includes(prop.shape) ? 1 : null);
+  /* Batch46: a legacy office block's offices start on floor 1 like a
+     spec office building, not above the shop on floors 2-4 of 3. */
+  /* Elsayed's ruling: a flat above a shop is on floor 2. Shops take
+     the ground floor even in a one-floor old block, so its flat is
+     Flat 2A over the shop, never beside it on floor 1. */
+  const firstResidentialFloor = (type?.id === 'mixed_use_building'
+    || (!type && !isOfficeBuilding && shopCount > 0)) ? 2 : 1;
   const footprint = Number(prop.footprintM2) > 0 ? Number(prop.footprintM2)
     : Math.round((Number(prop.areaM2) || households * 90) / Math.max(1, floors));
   const shopAreaEarly = Math.max(15, Math.round((Number(spec.shopFrontage) || 5) * (Number(spec.shopDepth) || 9)));
-  const unitArea = type && flatsPerFloor ? Math.max(25, Math.round(footprint / flatsPerFloor))
+  const unitArea = households < 1 ? 0
+    : type && flatsPerFloor ? Math.max(25, Math.round(footprint / flatsPerFloor))
     : Math.max(25, Math.round(Math.max(0, (Number(prop.areaM2) || households * 90) - shopCount * shopAreaEarly) / households));
   /* Value split by size, shops worth more per metre: the total is the same
-     before and after, so migration never creates or loses money. */
-  const shopArea = Math.max(15, Math.round((Number(spec.shopFrontage) || 5) * (Number(spec.shopDepth) || 9)));
+     before and after, so migration never creates or loses money. A
+     shop on its own keeps its own area, not a standard 45 m² frontage. */
+  const shopArea = shopOnly && Number(prop.areaM2) > 0
+    ? Math.max(15, Math.round(Number(prop.areaM2) / shopCount))
+    : Math.max(15, Math.round((Number(spec.shopFrontage) || 5) * (Number(spec.shopDepth) || 9)));
   const layout = flatLayout(prop, households, flatsPerFloor, firstResidentialFloor);
   const flatAreas = allocateExact(unitArea * households, layout.map(l => l.areaFactor));
   /* Penthouse: whole top floor, worth more per metre, total unchanged. */
@@ -3546,7 +4038,11 @@ export function ensureBuildingUnits(S, prop) {
   for (let i = 0; i < households; i += 1) {
     const isPenthouse = hasPenthouse && i === households - 1;
     const { onFloor } = layout[i];
-    const floor = isPenthouse ? firstResidentialFloor + floors - 1 : layout[i].floor;
+    /* Batch50 playtest: in a shops-and-flats building the flats start
+       on floor 2, so first floor + floors put the penthouse a floor
+       over the roof (floor 4 of 3), sharing the top floor with a flat.
+       The layout already knows the top floor. */
+    const floor = isPenthouse ? layout[i].topFloor : layout[i].floor;
     const label = isPenthouse ? 'Penthouse'
       : isOfficeBuilding ? `Office ${floor}${'ABCDEFGH'[onFloor - 1] || onFloor}`
       : flatsPerFloor ? `Flat ${floor}${'ABCDEFGH'[onFloor - 1] || onFloor}`
@@ -3588,14 +4084,14 @@ export function ensureBuildingUnits(S, prop) {
      in the building moves into the top flat; the rest become lettable. */
   const oldLandlord = prop.landlord && (prop.landlord.tenant || prop.landlord.deposit?.held || prop.landlord.depositSettlement?.status === 'pending')
     ? prop.landlord : null;
-  if (oldLandlord || prop.rentedOut) {
+  if ((oldLandlord || prop.rentedOut) && units.length) {
     const u = units[0];
     u.landlord = oldLandlord || prop.landlord || null;
     u.rentedOut = true;
     u.tenantMode = prop.tenantMode === 'short_term' ? 'short_term' : 'long_term';
     u.nativeMonthlyRent = Number(prop.nativeMonthlyRent) || 0;
   }
-  if (livedHere && !isOfficeBuilding) {
+  if (livedHere && !isOfficeBuilding && units.length) {
     const u = units[units.length - 1];
     if (!u.rentedOut) { u.ownerOccupied = true; S.housing.currentHomeUnitId = u.id; S.housing.currentHomeName = u.name; }
   }
@@ -3618,21 +4114,93 @@ export function ensureBuildingUnits(S, prop) {
       nativeInstallmentRemaining: 0, installmentRemaining: 0, nativeMonthlyInstallment: 0, monthsLeft: 0
     });
   }
+  /* A let shop on its own: its tenant, lease and deposit land on the
+     shop unit, the only unit there is. */
+  if (shopOnly && (oldLandlord || prop.rentedOut) && units.length) {
+    const u = units[0];
+    u.landlord = oldLandlord || prop.landlord || null;
+    u.rentedOut = true;
+    u.tenantMode = 'long_term';
+    u.nativeMonthlyRent = Number(oldLandlord?.lease?.rentNative)
+      || Number(prop.nativeMonthlyRent) || 0;
+  }
+  /* Batch38 playtest: an old save can hold the cover, an open repair
+     bill and the furnished rooms on the building record. Splitting
+     into flats stranded all three there — cover the player paid for
+     read as no cover on every flat, the burst-pipe bill vanished,
+     and the flat he lives in stood empty. They move onto the flats:
+     cover onto each home (never a shop), the bill and the rooms
+     onto the flat lived in, else the let flat, else the first flat.
+     The building record then holds none of them, so nothing is
+     charged or counted twice. */
+  {
+    const homes = units.filter(u => u.kind !== 'shop' && u.kind !== 'office');
+    const home = homes.find(u => u.ownerOccupied) || homes.find(u => u.rentedOut) || homes[0];
+    const cover = prop.insurance && HOME_COVER[prop.insurance.cover] ? prop.insurance : null;
+    if (cover && cover.cover !== 'none') {
+      for (const u of homes) u.insurance = { cover: cover.cover,
+        sinceYear: cover.sinceYear ?? null, sinceMonth: cover.sinceMonth ?? null,
+        claims: [], premiumsPaidLocal: 0,
+        paidThroughIdx: Number(cover.paidThroughIdx) || 0,
+        lastChargedIdx: Number(cover.lastChargedIdx) || 0,
+        lapsed: !!cover.lapsed, migratedFromFlat: false };
+      prop.insurance = { ...cover, cover: 'none', claims: [], premiumsPaidLocal: 0 };
+    }
+    if (home && !oldLandlord && Array.isArray(prop.landlord?.damage) && prop.landlord.damage.length) {
+      home.landlord = { ...(home.landlord || {}), damage: prop.landlord.damage };
+    }
+    if (home && prop.furnishedRooms && Object.keys(prop.furnishedRooms).length
+        && !Object.keys(home.furnishedRooms || {}).length) {
+      home.furnishedRooms = prop.furnishedRooms; prop.furnishedRooms = {};
+      if (prop.furnishingUpkeepByRoom) {
+        home.furnishingUpkeepByRoom = prop.furnishingUpkeepByRoom;
+        home.furnishingUpkeepPerYear = prop.furnishingUpkeepPerYear || 0;
+        prop.furnishingUpkeepByRoom = {}; prop.furnishingUpkeepPerYear = 0;
+      }
+      if (prop.gehazInvestedLocal) {
+        home.gehazInvestedLocal = (home.gehazInvestedLocal || 0) + prop.gehazInvestedLocal;
+        prop.gehazInvestedLocal = 0;
+      }
+    }
+  }
   prop.units = units; prop.flatVariation = 2;
   prop.landlord = null; normalizeLandlordState(S, prop);
   prop.tenantMode = null;
   for (const u of units) { normalizeLandlordState(S, u); writeStoredRent(S, u); }
-  if (oldLandlord?.tenant && Number(oldLandlord.lease?.rentNative) > 0) {
+  if (oldLandlord?.tenant && Number(oldLandlord.lease?.rentNative) > 0 && units.length) {
     units[0].nativeMonthlyRent = Math.round(Number(oldLandlord.lease.rentNative));
   }
   syncBuildingTotals(S, prop);
   return units;
+}
+/* Batch43 playtest: you live in one home. Moving into a flat in
+   another building (or a standalone home, or a rental) left the old
+   flat marked owner-occupied for good: it could never be let or
+   sold, and the refusal said "You live in Flat 1A" while you lived
+   across town. One lived-in mark, kept only on the home named. */
+export function clearLivedInMarks(S, keepId = null) {
+  for (const prop of (S?.housing?.properties || [])) {
+    if (!prop) continue;
+    if (prop.ownerOccupied && prop.id !== keepId) prop.ownerOccupied = false;
+    for (const u of (prop.units || []))
+      if (u.ownerOccupied && u.id !== keepId) { u.ownerOccupied = false; u.status = unitStatusOf(u); }
+  }
 }
 export function migrateBuildingUnits(S) {
   let n = 0;
   for (const prop of (S?.housing?.properties || [])) {
     if (prop && (isMultiUnitBuilding(prop) || Math.round(Number(prop.spec?.shops ?? prop.shops) || 0) > 0) && !prop.units?.length) { ensureBuildingUnits(S, prop); n += 1; }
     else if (prop?.units?.length) ensureBuildingUnits(S, prop); /* shops added back, stranded tenant moved, totals synced */
+  }
+  /* Heal saves already stuck with two lived-in flats, and name
+     building staff at the flat lived in after an old building
+     splits (they were hired at the whole building's name). */
+  if (S?.housing?.currentHomeUnitId) clearLivedInMarks(S, S.housing.currentHomeUnitId);
+  for (const prop of (S?.housing?.properties || [])) {
+    const lived = (prop?.units || []).find(u => u.ownerOccupied);
+    if (!lived) continue;
+    for (const st of (S.housing?.staff || []))
+      if (st.homeId === prop.id && st.homeName === prop.name) st.homeName = lived.name;
   }
   return n;
 }
@@ -3756,11 +4324,21 @@ export function shopOfferFor(S, unit) {
   if (offer.year !== S.year || offer.month !== S.month) return null;
   return offer;
 }
+/* Batch44 playtest: after saying no (or a counter the business could
+   not pay), the shop card still said "Empty shop room. Rent it out"
+   with a live Rent button whose only answer was a refusal — the
+   person had gone and nobody else asks this month. The card reads
+   the same record the refusal reads. */
+export function shopDeclinedThisMonth(S, unit) {
+  const last = unit?.landlord?.shopLastDeclined;
+  if (!last || last.year !== S.year || last.month !== S.month) return null;
+  return last;
+}
 function shopOfferWords(S, unit, offer) {
   const rentLocal = shopLocal(S, unit, offer.offerNative);
   const marketLocal = shopLocal(S, unit, offer.marketNative);
   const years = Math.round(offer.termMonths / 12);
-  return `${offer.fullName} wants to open a ${String(offer.tradeLabel).toLowerCase()} in ${unit.unitLabel} - their business, their choice. They offer ${formatMoney(rentLocal, S.country)} a month for ${years} year${years === 1 ? '' : 's'}. Shops like this here let for about ${formatMoney(marketLocal, S.country)} a month. Accept, ask for more, or say no. Nothing is signed yet.`;
+  return `${offer.fullName} wants to open ${/^[aeiou]/i.test(offer.tradeLabel) ? 'an' : 'a'} ${String(offer.tradeLabel).toLowerCase()} in ${unit.unitLabel} - their business, their choice. They offer ${formatMoney(rentLocal, S.country)} a month for ${years} year${years === 1 ? '' : 's'}. Shops like this here let for about ${aboutMoney(marketLocal, S.country)} a month. Accept, ask for more, or say no. Nothing is signed yet.`;
 }
 /* Ask who wants the shell. This never signs anything: it brings one
    person's offer to the owner. Asking again in the same month brings the
@@ -3783,7 +4361,7 @@ export function openShopTenantNegotiation(S, unit) {
   if (cand.maxRentNative < cand.marketNative * 0.6) {
     L.shopLastDeclined = { name: cand.fullName, offerNative: cand.offerNative, year: S.year, month: S.month, why: 'could not pay the rent here' };
     L.shopOfferRound = round + 1;
-    return { ok: false, msg: `Nobody who wants ${unit.unitLabel} can pay about ${formatMoney(shopLocal(S, unit, cand.marketNative), S.country)} a month for it this month. It stays empty. Ask again next month.` };
+    return { ok: false, msg: `Nobody who wants ${unit.unitLabel} can pay about ${aboutMoney(shopLocal(S, unit, cand.marketNative), S.country)} a month for it this month. It stays empty. Ask again next month.` };
   }
   L.shopOffer = { ...cand, round, year: S.year, month: S.month, status: 'offered', counterNative: 0, history: [{ who: 'tenant', rentNative: cand.offerNative }] };
   return { ok: true, msg: shopOfferWords(S, unit, L.shopOffer), offer: L.shopOffer };
@@ -3813,8 +4391,8 @@ export function declineShopOffer(S, unitId) {
 function signShopTenant(S, unit, offer, rentNative) {
   const building = buildingOfUnit(S, unit);
   if (unit.landlord?.tenant) return { ok: false, msg: `${unit.unitLabel} already has a tenant (${unit.landlord.tenant.name}). Nothing is signed.` };
-  if (unit.salePending) return { ok: false, msg: `${unit.unitLabel} is listed for sale. A new tenant cannot sign now.` };
-  if (building?.salePending) return { ok: false, msg: 'The whole building is listed for sale. A new shop tenant cannot sign now.' };
+  if (unit.salePending) return { ok: false, msg: `${unit.unitLabel} ${saleStatePhrase(unit)}. A new tenant cannot sign now.` };
+  if (building?.salePending) return { ok: false, msg: `The whole building ${saleStatePhrase(building)}. A new shop tenant cannot sign now.` };
   const countryId = unit.country || S.country;
   const trade = SHOP_TRADES.find(x => x.id === offer.trade);
   if (!trade || S.year < (trade.from || 1960)) {
@@ -3861,9 +4439,9 @@ function signShopTenant(S, unit, offer, rentNative) {
   writeRentInForce(S, unit, Math.round(rentNative));
   walletMove(S, depositLocal, `Deposit from ${person.fullName}, ${unit.name} (2 months' rent, held)`, 'housing');
   const years = Math.round(offer.termMonths / 12);
-  recordJournal(S, `${person.fullName} rented ${unit.unitLabel} in ${building?.name || 'your building'} and chose to open a ${trade.label.toLowerCase()} there - their business, their choice. Rent ${formatMoney(rentLocal, S.country)} a month for ${years} year${years === 1 ? '' : 's'}, deposit ${formatMoney(depositLocal, S.country)} held.`, 'money');
+  recordJournal(S, `${person.fullName} rented ${unit.unitLabel} in ${building?.name || 'your building'} and chose to open ${/^[aeiou]/i.test(trade.label) ? 'an' : 'a'} ${trade.label.toLowerCase()} there - their business, their choice. Rent ${formatMoney(rentLocal, S.country)} a month for ${years} year${years === 1 ? '' : 's'}, deposit ${formatMoney(depositLocal, S.country)} held.`, 'money');
   if (building) syncBuildingTotals(S, building);
-  return { ok: true, msg: `${unit.unitLabel} rented to ${person.fullName}. They will open a ${trade.label.toLowerCase()} - they choose the business. Rent ${formatMoney(rentLocal, S.country)} a month, deposit ${formatMoney(depositLocal, S.country)} held.`, unit, person };
+  return { ok: true, msg: `${unit.unitLabel} rented to ${person.fullName}. They will open ${/^[aeiou]/i.test(trade.label) ? 'an' : 'a'} ${trade.label.toLowerCase()} - they choose the business. Rent ${formatMoney(rentLocal, S.country)} a month, deposit ${formatMoney(depositLocal, S.country)} held.`, unit, person };
 }
 /* The owner accepts the rent on the table: the tenant's offer, or the
    tenant's last counter. An offer from last month has ended. */
@@ -3873,9 +4451,9 @@ export function acceptShopOffer(S, unitId) {
   if (!unit || unit.kind !== 'shop') return { ok: false, msg: 'That shop is not in your building.' };
   const L = normalizeLandlordState(S, unit);
   if (L.tenant) return { ok: false, msg: `${unit.unitLabel} already has a tenant (${L.tenant.name}).` };
-  if (unit.salePending) return { ok: false, msg: `${unit.unitLabel} is listed for sale.` };
+  if (unit.salePending) return { ok: false, msg: `${unit.unitLabel} ${saleStatePhrase(unit)}.` };
   const building = buildingOfUnit(S, unit);
-  if (building?.salePending) return { ok: false, msg: 'The whole building is listed for sale. A new shop tenant cannot sign now.' };
+  if (building?.salePending) return { ok: false, msg: `The whole building ${saleStatePhrase(building)}. A new shop tenant cannot sign now.` };
   const offer = shopOfferFor(S, unit);
   if (!offer) {
     if (L.shopOffer) L.shopOffer = null;
@@ -3897,8 +4475,8 @@ export function counterShopOffer(S, unitId, counterNative) {
   const building = buildingOfUnit(S, unit);
   if (unit.salePending || building?.salePending) {
     return { ok: false, msg: unit.salePending
-      ? `${unit.unitLabel} is listed for sale. A new tenant cannot sign now.`
-      : 'The whole building is listed for sale. A new shop tenant cannot sign now.' };
+      ? `${unit.unitLabel} ${saleStatePhrase(unit)}. A new tenant cannot sign now.`
+      : `The whole building ${saleStatePhrase(building)}. A new shop tenant cannot sign now.` };
   }
   const ask = Math.round(Number(counterNative) || 0);
   if (!(ask > offer.offerNative)) {
@@ -3931,14 +4509,14 @@ export function rentOutUnit(S, unitId, mode = 'long_term') {
   if (!unit) return { ok: false, msg: 'That flat is not in your building.' };
   const converting = convertingBlocker(S, unit, building);
   if (converting) return { ok: false, msg: converting };
-  if (building?.salePending) return { ok: false, msg: 'The whole building is listed for sale. A new tenant cannot move in until that sale closes or is called off.' };
+  if (building?.salePending) return { ok: false, msg: building.salePending.accepted ? 'The whole building is already sold and closes next month. A new tenant cannot move in now.' : 'The whole building is listed for sale. A new tenant cannot move in until that sale closes or is called off.' };
   if (unit.ownerOccupied) return { ok: false, msg: `You live in ${unit.unitLabel}. Move into another flat first, then let this one.` };
-  if (unit.salePending) return { ok: false, msg: `${unit.unitLabel} is listed for sale.` };
+  if (unit.salePending) return { ok: false, msg: `${unit.unitLabel} ${saleStatePhrase(unit)}.` };
   if (unit.rentedOut && unit.tenantMode === mode) return { ok: false, msg: `${unit.unitLabel} is already ${mode === 'short_term' ? 'on rent to holiday guests' : 'let'}.` };
   if (unit.landlord?.tenant || unit.landlord?.deposit?.held) return { ok: false, msg: `End the rental contract in ${unit.unitLabel} and settle its deposit before changing how it is let.` };
-  if (unit.kind === 'office' && mode === 'short_term') return { ok: false, msg: 'An office is not a rent to holiday guests. Rent it to a business, or sell it.' };
+  if (unit.kind === 'office' && mode === 'short_term') return { ok: false, msg: 'An office cannot be let to holiday guests. Rent it to a business, or sell it.' };
   if (unit.kind === 'shop') {
-    if (mode === 'short_term') return { ok: false, msg: 'A shop is not a rent to holiday guests. Rent it to a business, or sell it.' };
+    if (mode === 'short_term') return { ok: false, msg: 'A shop cannot be let to holiday guests. Rent it to a business, or sell it.' };
     /* batch11 - asking who wants the shell signs nothing. A named person
        offers; the owner accepts, asks for more, or says no. */
     const opened = openShopTenantNegotiation(S, unit);
@@ -3948,14 +4526,29 @@ export function rentOutUnit(S, unitId, mode = 'long_term') {
   unit.rentedOut = true;
   writeStoredRent(S, unit);
   let msg = mode === 'short_term'
-    ? `${unit.unitLabel} is on rent to holiday guests at about ${formatMoney(effectiveMonthlyRentLocal(S, unit), S.country)} a month.`
-    : `${unit.unitLabel} is listed for a tenant at about ${formatMoney(effectiveMonthlyRentLocal(S, unit), S.country)} a month.`;
+    ? `${unit.unitLabel} is on rent to holiday guests. ${holidayGuestsQuote(S, unit, marketMonthlyRentNative(S, { ...unit, tenantMode: 'long_term' })).line}`
+    : `${unit.unitLabel} is listed for a tenant at about ${aboutMoney(effectiveMonthlyRentLocal(S, unit), S.country)} a month.`;
+  let tenantSigned = false;
   if (unit.tenantMode === 'long_term') {
     const found = findTenant(S, unit, { postNow: true });
+    tenantSigned = !!found?.ok;
     if (found?.msg) msg += ` ${found.msg}`;
+    /* Batch41 playtest: a cleaner hired for the holiday-let flat
+       kept that flat's name after it went to a long-term tenant,
+       reading as staff in the tenant's home. Building staff are
+       named at the flat you live in, or the building itself. */
+    if (building) {
+      const lived = (building.units || []).find(u => u.ownerOccupied
+        || u.id === S.housing?.currentHomeUnitId);
+      for (const st of (S.housing?.staff || []))
+        if (st.homeId === building.id && st.homeName === unit.name)
+          st.homeName = lived ? lived.name : building.name;
+    }
   }
   if (building) syncBuildingTotals(S, building);
-  recordJournal(S, msg, 'housing');
+  /* Batch46: signTenant already journalled the tenancy in full;
+     journalling the listing line too wrote the same move-in twice. */
+  if (!tenantSigned) recordJournal(S, msg, 'housing');
   return { ok: true, msg, unit };
 }
 export function stopUnitLease(S, unitId) {
@@ -3964,6 +4557,14 @@ export function stopUnitLease(S, unitId) {
   if (!unit) return { ok: false, msg: 'That flat is not in your building.' };
   const converting = convertingBlocker(S, unit, building);
   if (converting) return { ok: false, msg: converting };
+  /* Batch55 playtest: stopping the lease in a sold flat or shop
+     sent away the tenant the card and the sale toast said stays
+     under the new owner. Holiday guests have no such contract
+     and can still be stopped. */
+  if (unit.landlord?.tenant) {
+    const soldRec = agreedSaleOf(S, unit);
+    if (soldRec) return { ok: false, msg: `${unit.unitLabel} ${saleStatePhrase(soldRec)}. ${unit.landlord.tenant.name} stays there under the new owner, so the rental contract cannot be ended now. Nothing was changed.` };
+  }
   if (!unit.rentedOut) {
     const offer = unit.kind === 'shop' ? shopOfferFor(S, unit) : null;
     return { ok: false, msg: offer
@@ -3979,7 +4580,9 @@ export function stopUnitLease(S, unitId) {
   writeStoredRent(S, unit);
   if (building) syncBuildingTotals(S, building);
   const msg = `${unit.unitLabel} is off the rental market.${note}`;
-  recordJournal(S, msg, 'housing');
+  /* Batch46: endTenancy journalled the leaving and the deposit;
+     the summary line here wrote the same leaving a second time. */
+  if (!note) recordJournal(S, msg, 'housing');
   return { ok: true, msg, unit };
 }
 export function moveIntoUnit(S, unitId) {
@@ -3992,17 +4595,30 @@ export function moveIntoUnit(S, unitId) {
   if (unit.kind === 'office' || unit.canLive === false) return { ok: false, msg: 'You cannot live in an office. Rent it to a business, or sell it.' };
   if (unit.country !== S.country) return { ok: false, msg: 'That flat is in another country.' };
   if (unit.ownerOccupied && S.housing.currentHomeId === building?.id) return { ok: false, msg: `You already live in ${unit.unitLabel}.` };
+  /* Batch55 playtest: moving into a sold tenanted flat was refused
+     with the lease months and "stop that lease first", a lease the
+     agreed sale no longer lets the owner stop. The sale is the
+     reason named first. */
+  if (unit.salePending) return { ok: false, msg: `${unit.unitLabel} ${saleStatePhrase(unit)}.` };
+  if (building?.salePending) return { ok: false, msg: `The whole building ${saleStatePhrase(building)}, so moving in now would mean moving straight back out. Wait for the sale to close.` };
   const let_ = unit.landlord?.tenant ? unit.landlord : null;
   if (let_ && Number(let_.lease?.monthsLeft) > 0) {
     const n = Math.round(Number(let_.lease.monthsLeft));
     return { ok: false, msg: `${let_.tenant.name} has ${n} month${n === 1 ? '' : 's'} left on the lease in ${unit.unitLabel}. Move in when it ends, or stop that lease first. The other flats stay as they are.` };
   }
-  if (unit.salePending) return { ok: false, msg: `${unit.unitLabel} is listed for sale.` };
-  if (building?.salePending) return { ok: false, msg: 'The whole building is listed for sale, so moving in now would mean moving straight back out. Wait for the sale to close.' };
   if (unit.landlord?.tenant) endTenancy(S, unit, 'you moved in');
-  /* the flat you leave in this building becomes vacant and lettable */
-  for (const u of (building?.units || [])) if (u.ownerOccupied && u.id !== unit.id) u.ownerOccupied = false;
+  /* Batch42 playtest: moving into your holiday-let flat ended the
+     holiday rent in silence — the words never said the guests stop. */
+  const wasHoliday = unit.rentedOut && unit.tenantMode === 'short_term';
+  /* the flat you leave, in this building or another, becomes
+     vacant and lettable again */
+  clearLivedInMarks(S, unit.id);
   unit.rentedOut = false; unit.tenantMode = 'long_term'; unit.ownerOccupied = true;
+  /* Batch39 playtest: staff hired at Flat 1A kept that name after
+     moving to Flat 1B and letting 1A — the cleaner read as working
+     in the tenant's flat. Building staff follow the lived flat. */
+  if (building) for (const st of (S.housing?.staff || []))
+    if (st.homeId === building.id) st.homeName = unit.name;
   closePlayerLease(S);
   S.housing.mode = 'owned';
   S.housing.currentHomeId = building ? building.id : unit.id;
@@ -4013,12 +4629,15 @@ export function moveIntoUnit(S, unitId) {
   if (building) syncBuildingTotals(S, building);
   const others = (building?.units || []).filter(u => u.id !== unit.id);
   const letCount = others.filter(u => u.rentedOut).length;
-  const otherFlats = others.filter(u => u.kind !== 'shop').length;
-  const otherShops = others.length - otherFlats;
+  const otherFlats = others.filter(u => u.kind !== 'shop' && u.kind !== 'office').length;
+  const otherShops = others.filter(u => u.kind === 'shop').length;
+  const otherOffices = others.filter(u => u.kind === 'office').length;
   const othersWords = [otherFlats ? `${otherFlats} other flat${otherFlats === 1 ? '' : 's'}` : '',
-    otherShops ? `${otherShops} shop${otherShops === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
-  const msg = `Now living in ${unit.unitLabel}. ${othersWords ? (letCount ? `Of the ${othersWords}, ${letCount} stay rented out; the rest can be rented out or sold.` : `The ${othersWords} can each be rented out or sold.`) : 'There are no other flats or shops in this building.'}`;
-  recordJournal(S, `Moved into ${unit.name}. The other flats in the building stay yours to let or sell.`, 'life');
+    otherShops ? `${otherShops} shop${otherShops === 1 ? '' : 's'}` : '',
+    otherOffices ? `${otherOffices} office${otherOffices === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
+  const holidayNote = wasHoliday ? ` The holiday guests stop: ${unit.unitLabel} is your home now, not a holiday let.` : '';
+  const msg = `Now living in ${unit.unitLabel}.${holidayNote} ${othersWords ? (letCount ? `Of the ${othersWords}, ${letCount} ${letCount === 1 ? 'stays' : 'stay'} rented out; the rest can be rented out or sold.` : `The ${othersWords} can ${others.length === 1 ? 'be' : 'each be'} rented out or sold.`) : 'There are no other flats, shops or offices in this building.'}`;
+  recordJournal(S, `Moved into ${unit.name}.${holidayNote}${othersWords ? ` The ${othersWords} ${others.length === 1 ? 'stays' : 'stay'} yours to let or sell.` : ''}`, 'life');
   return { ok: true, msg, unit };
 }
 export function listUnitForSale(S, unitId, {asking}={}) {
@@ -4027,8 +4646,8 @@ export function listUnitForSale(S, unitId, {asking}={}) {
   if (!unit) return { ok: false, msg: 'That flat is not in your building.' };
   const converting = convertingBlocker(S, unit, building);
   if (converting) return { ok: false, msg: converting };
-  if (unit.salePending) return { ok: false, msg: `${unit.unitLabel} is already listed for sale.` };
-  if (building?.salePending) return { ok: false, msg: 'The whole building is already listed for sale, so this flat cannot be sold on its own as well.' };
+  if (unit.salePending) return { ok: false, msg: unit.salePending.accepted ? `${unit.unitLabel} is already sold and closes next month.` : `${unit.unitLabel} is already listed for sale.` };
+  if (building?.salePending) return { ok: false, msg: building.salePending.accepted ? `The whole building is already sold and closes next month, so this ${homeNoun(unit)} cannot be sold on its own as well.` : `The whole building is already listed for sale, so this ${homeNoun(unit)} cannot be sold on its own as well.` };
   if (unit.ownerOccupied) return { ok: false, msg: `You live in ${unit.unitLabel}. Move into another flat or another home before selling it.` };
   const coBlock = coOwnerBlocker(building, 'sell') || coOwnerBlocker(unit, 'sell');
   if (coBlock) return { ok: false, msg: coBlock };
@@ -4043,8 +4662,8 @@ export function listUnitForSale(S, unitId, {asking}={}) {
     : unit.rentedOut && unit.tenantMode === 'short_term'
       ? ' Holiday guests keep paying until the sale closes, then the holiday rent stops.'
       : '';
-  const offerNote = cancelledOffer ? ` ${cancelledOffer.fullName} wanted to rent it and open a ${String(cancelledOffer.tradeLabel || 'business').toLowerCase()}; that offer is ended, nothing was signed.` : '';
-  const est = saleEstimate(S, unit, q.grossSale); const msg = `${unit.unitLabel} listed for sale, asking about ${formatMoney(unit.salePending.asking, S.country)}. ${saleLikeWords(unit)} sell for ${saleRangeWords(S, est)}; after the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${formatMoney(roundSaleMoney(est.netLow), S.country)} to ${formatMoney(roundSaleMoney(est.netHigh), S.country)}. Buyers offer over the coming months; you accept, ask for more, or wait.${tenantNote}${offerNote} The rest of the building stays yours.`;
+  const offerNote = cancelledOffer ? ` ${cancelledOffer.fullName} wanted to rent it and open ${/^[aeiou]/i.test(cancelledOffer.tradeLabel || 'business') ? 'an' : 'a'} ${String(cancelledOffer.tradeLabel || 'business').toLowerCase()}; that offer is ended, nothing was signed.` : '';
+  const est = saleEstimate(S, unit, q.grossSale); const msg = `${unit.unitLabel} listed for sale, asking about ${aboutMoney(unit.salePending.asking, S.country)}. ${saleLikeWords(unit)} sell for ${saleRangeWords(S, est)}; after the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${aboutMoney(roundSaleMoney(est.netLow), S.country)} to ${aboutMoney(roundSaleMoney(est.netHigh), S.country)}. Buyers offer over the coming months; you accept, ask for more, or wait.${tenantNote}${offerNote} The rest of the building stays yours.`;
   recordJournal(S, msg, 'housing');
   return { ok: true, msg, unit, quote: q };
 }
@@ -4079,11 +4698,27 @@ export function completeUnitSale(S, unitId) {
     building.salePending.grossSale = Math.max(0, Math.round(building.salePending.grossSale) - q.grossSale);
   }
   removePropertyOrUnit(S, unit);
+  /* Batch41 playtest: building staff hired from the sold flat's card
+     kept that flat's name for good, so the cleaner read as working
+     in a home that is no longer yours while the wage ran on. Staff
+     belong to the building; their named home becomes the flat you
+     live in there, or the building itself. */
+  if (building) {
+    const lived = (building.units || []).find(u => u.ownerOccupied
+      || u.id === S.housing?.currentHomeUnitId);
+    for (const st of (S.housing?.staff || []))
+      if (st.homeId === building.id && st.homeName === name)
+        st.homeName = lived ? lived.name : building.name;
+  }
   const split = coOwnerSaleSplit(building || unit, q.netProceeds);
   walletMove(S, split.playerNet, `Sold ${name}`, 'housing');
   const splitNote = split.others.length ? ` Your ${Math.round(split.playerSharePct)}% share is ${formatMoney(split.playerNet, S.country)}; ${split.others.map(o => `${o.name} got ${formatMoney(o.amount, S.country)} for their ${Math.round(o.sharePct)}%`).join(', ')}.` : '';
   recordJournal(S, `Closed the sale of ${name} at ${formatMoney(q.grossSale, S.country)}, netting ${formatMoney(q.netProceeds, S.country)} after the 2.5% fee${depNote}.${splitNote} The rest of the building stays yours.`, 'milestone');
-  return { ok: true, msg: `Sold ${label}! Netted ${formatMoney(split.playerNet, S.country)}.${splitNote}`, netProceeds: split.playerNet, building };
+  /* Batch54 playtest: a tenanted flat's toast said only "Netted X"
+     while the cash rose by X less the deposit handed to the new
+     owner, and never named the tenant staying. The toast carries
+     the same deposit words the journal already had. */
+  return { ok: true, msg: `Sold ${label}! Netted ${formatMoney(split.playerNet, S.country)}${depNote}.${splitNote}`, netProceeds: split.playerNet, building };
 }
 
 /* ==========================================================================
@@ -4179,9 +4814,9 @@ export function penthouseConversionQuote(S, propId) {
     blockers.push(`The top floor of ${prop.name} is only ${areaM2} m² in all. A penthouse needs at least 50 m² to be one real home with a terrace.`);
   }
   const coBlock = coOwnerBlocker(prop); if (coBlock) blockers.push(coBlock);
-  if (prop.salePending) blockers.push(`${prop.name} is listed for sale. Let that sale close, or call it off, before making a penthouse.`);
+  if (prop.salePending) blockers.push(prop.salePending.accepted ? `${prop.name} is already sold and closes next month. Let that sale close before making a penthouse.` : `${prop.name} is listed for sale. Let that sale close, or call it off, before making a penthouse.`);
   const listedTop = topUnits.find(u => u.salePending);
-  if (listedTop) blockers.push(`${listedTop.unitLabel} on the top floor is listed for sale on its own. Let that sale close first.`);
+  if (listedTop) blockers.push(listedTop.salePending.accepted ? `${listedTop.unitLabel} on the top floor is already sold on its own and closes next month. Let that sale close first.` : `${listedTop.unitLabel} on the top floor is listed for sale on its own. Let that sale close first.`);
   const livedTop = topUnits.find(u => u.ownerOccupied || u.id === S.housing.currentHomeUnitId);
   if (livedTop) blockers.push(`You live in ${livedTop.unitLabel} on the top floor. Move into another flat first, then the top floor can be emptied and made into a penthouse.`);
   const biz = [...(S.career?.businesses || []), S.career?.business].filter(Boolean)
@@ -4234,10 +4869,10 @@ export function convertTopFloorToPenthouse(S, propId, { settleTenants = false } 
   const prop = q.prop;
   if (q.tenants.length && !settleTenants) {
     const names = q.tenants.map(x => `${x.name} (${x.label}, ${x.monthsLeft} month${x.monthsLeft === 1 ? '' : 's'} left)`).join(', ');
-    return { ok: false, quote: q, msg: `${q.tenants.length} tenant${q.tenants.length === 1 ? '' : 's'} still live${q.tenants.length === 1 ? 's' : ''} on the top floor: ${names}. Settling ${q.tenants.length === 1 ? 'them' : 'them all'} costs about ${formatMoney(q.tenantCost, S.country)} (deposits back, plus up to six months of rent left). Nothing was started.` };
+    return { ok: false, quote: q, msg: `${q.tenants.length} tenant${q.tenants.length === 1 ? '' : 's'} still live${q.tenants.length === 1 ? 's' : ''} on the top floor: ${names}. Settling ${q.tenants.length === 1 ? 'them' : 'them all'} costs about ${aboutMoney(q.tenantCost, S.country)} (deposits back, plus up to six months of rent left). Nothing was started.` };
   }
   if (S.money.cash < q.totalPlayer) {
-    return { ok: false, quote: q, msg: `Making the top floor of ${prop.name} into a penthouse costs ${formatMoney(q.totalPlayer, S.country)} in all (${formatMoney(q.workPlayer, S.country)} work, ${formatMoney(q.permitFeePlayer, S.country)} permit fee${q.tenantCost ? `, ${formatMoney(q.tenantCost, S.country)} to settle tenants` : ''}). You have ${formatMoney(Math.round(S.money.cash), S.country)}. Nothing was started.` };
+    return { ok: false, quote: q, msg: `Making the top floor of ${prop.name} into a penthouse costs about ${aboutMoney(q.totalPlayer, S.country)} in all (${formatMoney(q.workPlayer, S.country)} work, ${formatMoney(q.permitFeePlayer, S.country)} permit fee${q.tenantCost ? `, ${formatMoney(q.tenantCost, S.country)} to settle tenants` : ''}). You have ${formatMoney(Math.round(S.money.cash), S.country)}. Nothing was started.` };
   }
   /* Settle in the open: tenants first, then the permit fee and the work. */
   for (const x of q.tenants) {
@@ -4271,8 +4906,8 @@ export function convertTopFloorToPenthouse(S, propId, { settleTenants = false } 
   const joined = q.topUnits.length > 1
     ? `Its ${q.topUnits.length} flats (${q.topUnits.map(u => u.unitLabel).join(', ')}) join into one home`
     : `Its one top flat (${q.topUnits[0].unitLabel}) becomes the whole floor's one home`;
-  const msg = `Making the top floor of ${prop.name} into a penthouse: permit about ${q.permitMonths} months, then work about ${q.workMonths} months, ${formatMoney(q.totalPlayer, S.country)} in all. ${joined} of ${q.areaM2} m² with a ${q.terraceM2} m² terrace. The top floor stands empty until it is done; the rest of the building stays as it is.`;
-  recordJournal(S, `${msg} When it is finished the building should be worth about ${formatMoney(q.valueAfter, S.country)}, up from ${formatMoney(q.valueBefore, S.country)}, and the penthouse should rent for about ${formatMoney(q.rentAfterLocal, S.country)} a month against about ${formatMoney(q.rentBeforeLocal, S.country)} for the top flats (estimate).`, 'housing');
+  const msg = `Making the top floor of ${prop.name} into a penthouse: permit about ${q.permitMonths} months, then work about ${q.workMonths} months, about ${aboutMoney(q.totalPlayer, S.country)} in all. ${joined} of ${q.areaM2} m² with a ${q.terraceM2} m² terrace. The top floor stands empty until it is done; the rest of the building stays as it is.`;
+  recordJournal(S, `${msg} When it is finished the building should be worth about ${aboutMoney(q.valueAfter, S.country)}, up from about ${aboutMoney(q.valueBefore, S.country)}. The penthouse should rent for about ${aboutMoney(q.rentAfterLocal, S.country)} a month, against about ${aboutMoney(q.rentBeforeLocal, S.country)} for the top flats (estimate).`, 'housing');
   return { ok: true, msg, quote: q, prop };
 }
 
@@ -4316,7 +4951,7 @@ function finishPenthouseConversion(S, prop) {
   writeStoredRent(S, penthouse);
   syncBuildingTotals(S, prop);
   const rentLocal = effectiveMonthlyRentLocal(S, penthouse);
-  recordJournal(S, `The penthouse at ${prop.name} is finished: the whole of floor ${penthouse.floor}, ${areaM2} m² with a ${penthouse.terraceM2} m² terrace, ${bedrooms} bedroom${bedrooms===1?'':'s'} and ${bathrooms} bathroom${bathrooms===1?'':'s'}. It is worth ${formatMoney(penthouse.valueInPlayerMoney, S.country)} and would rent for about ${formatMoney(rentLocal, S.country)} a month. Rent it out, live in it, or sell it on its own - the rest of the building stays yours.`, 'milestone');
+  recordJournal(S, `The penthouse at ${prop.name} is finished: the whole of floor ${penthouse.floor}, ${areaM2} m² with a ${penthouse.terraceM2} m² terrace, ${bedrooms} bedroom${bedrooms===1?'':'s'} and ${bathrooms} bathroom${bathrooms===1?'':'s'}. It is worth about ${aboutMoney(penthouse.valueInPlayerMoney, S.country)} and would rent for about ${aboutMoney(rentLocal, S.country)} a month. Rent it out, live in it, or sell it on its own - the rest of the building stays yours.`, 'milestone');
   return penthouse;
 }
 

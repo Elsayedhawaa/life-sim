@@ -1,6 +1,7 @@
 import {noteSocialContact} from './socialEnergy.js';
 import {courtshipState,tickCourtship} from './courtshipLife.js';
 import{tickSpouseAutonomy,spouseMind}from './spouseAutonomy.js';
+import{ensureTryingBySpouse,tryingWithSpouse,setTryingWithSpouse,clearAllTrying}from './personMind.js';
 import{fileFamilyCase,tickRelationshipProgression}from './relationshipProgression.js';
 import {recordMarriageAssets,settleGameDivorce,divorceChildren,divorceBuyoutRequired} from './divorceModel.js';
 /* ============================================================================
@@ -22,6 +23,8 @@ import { payWeddingHelp, weddingHelpQuote } from './familyFortune.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { V1_CHILD_NURSERIES, V1_CHILD_ACTIVITIES } from '../data/megaCareerEduMedical.js';
 import { rememberDeed, emitFact, closeMarriageWithoutCouple } from './soulEngine.js';
+import { pickFirstName } from '../data/names.js';
+import { tickChildSchooling } from './educationFunding.js';
 
 /* v2.12 — ONE place that decides whether meeting someone new would open
    an additional-spouse path. Read entirely from the country's own marriage
@@ -37,6 +40,15 @@ export function additionalSpousePath(S, prof) {
   if (spouses.length === 0) return { married: false, allowed: false, spouses, firstSpouse: null };
   const allowed = !!(prof.polygamyAllowedForMuslimMen && S.player.gender === 'm' && S.player.religion === 'muslim' && spouses.length < 4);
   return { married: true, allowed, spouses, firstSpouse: spouses[0] };
+}
+
+export function partnerJobTitles(year) {
+  const base = ['Pharmacist', 'Architect', 'Teacher', 'Accountant', 'Nurse', 'Civil Engineer',
+    'Bank Clerk', 'Lawyer', 'Dentist', 'Sales Manager', 'Journalist', 'Electrician',
+    'Physiotherapist', 'Translator', 'Shop Manager', 'Social Worker', 'Surveyor', 'Chef'];
+  if (year >= 1980) base.push('Software Designer', 'Financial Analyst', 'Marketing Manager');
+  if (year >= 2000) base.push('Data Analyst', 'Product Manager', 'UX Designer');
+  return base;
 }
 
 export function introducePartnerProspect(S, channel = 'social') {
@@ -79,7 +91,7 @@ export function introducePartnerProspect(S, channel = 'social') {
     city: S.city,
     excludeNames: used,
     traits: channel === 'family_intro' ? { traditionalism: randInt(S, 62, 92) } : undefined,
-    jobTitle: partnerWorks ? pick(S, ['Pharmacist', 'Architect', 'Teacher', 'Financial Analyst', 'Software Designer', 'Physician']) : 'Graduate',
+    jobTitle: partnerWorks ? pick(S, partnerJobTitles(S.year)) : 'Graduate',
     monthlyIncomeNative: partnerWorks ? Math.round(basePay * (0.9 + rand(S) * 0.7)) : 0,
     savingsLocal: Math.round(basePay * randInt(S, 2, 10)),
     affection: channel === 'family_intro' ? 58 : 70,
@@ -101,8 +113,10 @@ export function introducePartnerProspect(S, channel = 'social') {
   S.marriage.couples.push(couple);
   syncCoupleToLegacy(S, couple);
 
-  /* Also create Partner's Father (Wali / Father-in-law) so negotiations feel like talking to a real person! */
-  const wali = createPerson(S, {
+  /* A wali exists where the custom has one, not for a London partner. */
+  const guardianCustom = ['egy', 'sau', 'uae'].includes(S.country)
+    || ['egy', 'sau', 'uae'].includes(partnerCountry);
+  const wali = guardianCustom ? createPerson(S, {
     gender: 'm',
     familyName: partner.familyName,
     age: partner.age + randInt(S, 26, 35),
@@ -116,15 +130,18 @@ export function introducePartnerProspect(S, channel = 'social') {
     affection: 52,
     respect: S.career.employed ? 64 : 42,
     trust: 55
-  });
-  partner.waliId = wali.id;
-  S.people[wali.id] = wali;
-  if (!S.relations.inLawIds.includes(wali.id)) S.relations.inLawIds.push(wali.id);
+  }) : null;
+  if (wali) {
+    partner.waliId = wali.id;
+    S.people[wali.id] = wali;
+    if (!S.relations.inLawIds.includes(wali.id)) S.relations.inLawIds.push(wali.id);
+  }
 
   const introText = channel === 'family_intro'
-    ? `Through family introductions, you met ${partner.fullName} (age ${partner.age}, ${partner.career.title.toLowerCase()}) alongside ${partner.gender === 'f' ? 'her' : 'his'} father ${wali.fullName} (${wali.traitTags.join(' · ')}).`
+    ? `Through family introductions, you met ${partner.fullName} (age ${partner.age}, ${partner.career.title.toLowerCase()})${wali ? ` alongside ${partner.gender === 'f' ? 'her' : 'his'} father ${wali.fullName}` : ''}.`
     : `You hit it off with ${partner.fullName} (age ${partner.age}, ${partner.career.title.toLowerCase()}, ${partner.traitTags.join(' · ')}) in ${S.city}.`;
 
+  partner.metChannel = channel;
   courtshipState(S, partner);
   recordJournal(S, introText, 'relationship');
   return { ok: true, msg: `Met ${partner.fullName}!`, partner };
@@ -170,7 +187,11 @@ export function marriageSteadyStanding(S) {
 export function marriageMilitaryStanding(S) {
   const mil = S.legal.military || {};
   const relevant = S.country === 'egy' && !!mil.applicable;
-  const status = studentDefermentLapsed(S) ? (mil.exemptionReason ? 'exempt' : 'liable') : mil.status;
+  /* Batch18: "deferred as a minor" cannot be true of a man past 18; on load he
+     reads liable, like the lapsed student deferment. At 18 itself the family
+     still asks for it settled first (w372). Stored state untouched. */
+  const minorLapsed = mil.status === 'deferred_minor' && (S.player?.age || 0) > 18;
+  const status = (studentDefermentLapsed(S) || minorLapsed) ? (mil.exemptionReason ? 'exempt' : 'liable') : mil.status;
   return {
     relevant,
     ok: !['deferred_minor', 'active_duty'].includes(status),
@@ -196,23 +217,23 @@ export function marriageReadinessChecks(S, prof) {
   const steadyFrom = {
     job: `Your post as ${S.career.job?.title || 'an employee'}`,
     business: 'Your own business',
-    deed: 'A home deed in your name',
-    cash: 'Savings above the bar'
+    deed: 'A home in your name',
+    cash: 'Enough cash saved'
   }[steady.from];
   checks.push({
     id: 'steady',
-    label: 'Steady work, a business, or a home deed',
+    label: 'Steady work, a business, or a home in your name',
     ok: steady.ok,
     detail: steady.ok
       ? steadyFrom
-      : `None yet, the family falls back on cash, and the bar is ${formatMoney(steady.bar, S.country)}`
+      : `None yet. The family then looks at your cash, and the bar is ${formatMoney(steady.bar, S.country)} in cash`
   });
 
   const military = marriageMilitaryStanding(S);
   if (military.relevant) {
     const label = {
-      deferred_minor: 'Deferred as a minor',
-      deferred_student: 'Deferred as a student',
+      deferred_minor: 'Put off while you are under 18',
+      deferred_student: 'Put off while you study',
       liable: 'Liable for service, not yet called up',
       active_duty: `Serving now, ${military.monthsRemaining} month${military.monthsRemaining === 1 ? '' : 's'} left`,
       completed: 'Service completed',
@@ -231,7 +252,7 @@ export function marriageReadinessChecks(S, prof) {
     id: 'integrity',
     label: 'How the neighbourhood talks about you',
     ok: integrity.ok,
-    detail: `Integrity ${integrity.value} of 100`
+    detail: `Good name ${integrity.value} of 100`
   });
 
   return checks;
@@ -350,6 +371,46 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
     }
   }
 
+  /* Dating takes time, and the partner has a say. A family introduction
+     can move faster than meeting on your own, but neither is same-day.
+     Low affection or trust can mean no, with time before asking again. */
+  const coupleBefore = getCoupleForSpouse(S, partner.id);
+  const datingSince = partner.courtship?.startedAt ?? (coupleBefore?.stage === 'dating' && coupleBefore.stageSince ? coupleBefore.stageSince.year * 12 + coupleBefore.stageSince.month : null);
+  if (datingSince != null) {
+    const monthsDating = S.year * 12 + S.month - datingSince;
+    const needMonths = partner.metChannel === 'family_intro' ? 2 : 3;
+    if (monthsDating < needMonths) {
+      return { ok: false, msg: `You have only been seeing ${partner.firstName} for ${monthsDating} month${monthsDating === 1 ? '' : 's'}. Give it at least ${needMonths} months before proposing.` };
+    }
+    if (partner.proposalCooldownUntil && partner.proposalCooldownUntil > S.year * 12 + S.month) {
+      return { ok: false, msg: `${partner.firstName} said not yet. Give it ${partner.proposalCooldownUntil - (S.year * 12 + S.month)} more month${partner.proposalCooldownUntil - (S.year * 12 + S.month) === 1 ? '' : 's'} before asking again.` };
+    }
+    const affection = partner.rel?.affection ?? 55;
+    const trust = partner.rel?.trust ?? 55;
+    const consentProb = affection >= 68 && trust >= 58 ? 0.97 : affection >= 62 ? 0.85 : affection >= 55 ? 0.6 : 0.3;
+    if (!chance(S, consentProb)) {
+      partner.proposalCooldownUntil = S.year * 12 + S.month + 3;
+      if (partner.rel) partner.rel.affection = clamp(partner.rel.affection - 3);
+      recordJournal(S, `You proposed to ${partner.firstName}. ${partner.gender === 'f' ? 'She' : 'He'} said not yet, and asked for more time together first.`, 'relationship');
+      return { ok: false, msg: `${partner.firstName} said not yet. Spend time together and ask again in a few months.` };
+    }
+  }
+  /* Haggling is real: a modest first offer to a traditional father
+     gets a counter-offer, not a silent yes. Offer standard, or walk
+     away; nothing is charged for the counter. */
+  if (['egy', 'sau', 'uae'].includes(S.country) && S.player.gender === 'm'
+      && wali && wali.alive && tierChoice === 'modest'
+      && (wali.traits?.traditionalism ?? 50) >= 80
+      && !partner.engagementCounterMade) {
+    partner.engagementCounterMade = true;
+    const std = engagementQuote(S, 'standard');
+    partner.engagementCounter = { shabkaGrams: std.shabkaGrams,
+      mahrPrompt: std.mahrPrompt, mahrDeferred: std.mahrDeferred };
+    recordJournal(S, `${wali.firstName} countered: ${std.shabkaGrams}g of shabka and a prompt mahr of ${formatMoney(std.mahrPrompt, S.country)}, not the modest offer.`, 'relationship');
+    return { ok: false, counter: true,
+      msg: `${wali.firstName} countered: ${std.shabkaGrams}g shabka and ${formatMoney(std.mahrPrompt, S.country)} prompt mahr. Offer the standard terms to accept, or leave it.` };
+  }
+
   /* 3. Calculate Shabka (Gold) + Prompt/Deferred Mahr Costs */
   const tierKey = ['modest', 'standard', 'generous'].includes(tierChoice) ? tierChoice : 'standard';
   const groomPaysCustom = S.player.gender === 'm';
@@ -415,6 +476,13 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
   setCoupleStage(S, couple, 'engaged');
   syncCoupleToLegacy(S, couple);
 
+  if (prof.hasShabkaGold && shabkaGrams > 0) {
+    if (S.player.gender === 'f') {
+      S.money.goldGrams21k = Math.round(((S.money.goldGrams21k || 0) + shabkaGrams) * 10) / 10;
+    } else {
+      partner.goldGrams21k = Math.round(((partner.goldGrams21k || 0) + shabkaGrams) * 10) / 10;
+    }
+  }
   partner.relationLabel = 'Fiancé(e)';
   rememberDeed(S, partner, 'proud_moment', `Celebrated engagement (${tierKey} tier).`, {
     affection: tierKey === 'generous' ? 14 : 9,
@@ -715,6 +783,12 @@ export function toggleEngagementPrenup(S) {
   if (!S.marriage.engagement) return { ok: false, msg: 'Must be engaged first.' };
   const consent = tickEngagementConsent(S, { erode: false });
   if (consent?.cancelled) return { ok: false, msg: consent.line };
+  const engCouple = getCoupleForSpouse(S, partner.id);
+  const engSince = engCouple?.engagementStartedAt || (engCouple?.stage === 'engaged' ? engCouple.stageSince : null);
+  if (engSince) {
+    const engMonths = S.year * 12 + S.month - (engSince.year * 12 + engSince.month);
+    if (engMonths < 2) return { ok: false, msg: `You only got engaged ${engMonths} month${engMonths === 1 ? '' : 's'} ago. A wedding needs at least two months of engagement to plan.` };
+  }
   const prof = getMarriageProfile(S.country, S.year);
   if (prof.hasMahr) return { ok: false, msg: 'In Sharia marriage contracts, financial terms are governed by Mahr & separate-property law rather than Western prenups.' };
 
@@ -799,24 +873,29 @@ function motherOfCouple(S, spouse) {
 }
 
 /* Household settings the UI used to write directly — now engine functions. */
-export function setTryingForBaby(S, value) {
+export function setTryingForBaby(S, value, spouseId = null) {
+  ensureTryingBySpouse(S);
   if (value) {
     if (S.marriage.pregnancy) return { ok: false, msg: 'Already expecting a baby.' };
     if (S.player.age < 18) return { ok: false, msg: 'Trying for a baby opens at 18.' };
-    const sp = S.relations.spouseIds.map(id => S.people[id]).find(p => p?.alive && p.relationshipProgress?.stage !== 'separated' && p.residenceCountry === S.country && p.gender !== S.player.gender && p.age >= 18);
+    const eligible = S.relations.spouseIds.map(id => S.people[id]).filter(p => p?.alive && p.relationshipProgress?.stage !== 'separated' && p.residenceCountry === S.country && p.gender !== S.player.gender && p.age >= 18);
+    /* Per spouse: the named spouse, else the first who wants children.
+       A first wife who does not want children no longer blocks a
+       second wife who does. */
+    const sp = spouseId ? eligible.find(p => p.id === spouseId) : (eligible.find(p => spouseMind(S, p).wantsChildren) || eligible[0]);
     if (!sp) return { ok: false, msg: 'No partner ready for family planning.' };
     if (!spouseMind(S, sp).wantsChildren) return { ok: false, msg: sp.firstName + ' does not want children.' };
     const mother = motherOfCouple(S, sp);
     if (mother.person.age >= 46) return { ok: false, msg: 'From 46, no baby with her own eggs. The switch stays off.' };
-    S.marriage.tryingForBaby = true;
+    setTryingWithSpouse(S, sp.id, true);
     const left = motherRecoveryMonthsLeft(S, mother.id);
     if (left > 0) {
       const who = mother.id === 'player' ? 'You are' : `${sp.firstName} is`;
       return { ok: true, msg: `Trying is on. ${who} still recovering from the last birth, so the chance starts again in ${left} month${left === 1 ? '' : 's'}.` };
     }
-    return { ok: true, msg: 'Now trying for a baby!' };
+    return { ok: true, msg: `Now trying for a baby with ${sp.firstName}!` };
   }
-  S.marriage.tryingForBaby = false;
+  if (spouseId) setTryingWithSpouse(S, spouseId, false); else clearAllTrying(S);
   return { ok: true, msg: 'Paused family planning.' };
 }
 
@@ -899,7 +978,7 @@ export function weddingCostQuote(S, venueId = null) {
   const venue = prof.venues2026.find(v => v.id === venueId) || prof.venues2026[0];
   const venueCost = eraLocalCost(venue.cost, S.country, S.year);
   const mahrPromptDue = S.player.gender === 'm' ? (eng.mahrPrompt || 0) : 0;
-  const rawFurnishNeed = S.housing.mode !== 'parents'
+  const rawFurnishNeed = (S.housing.mode !== 'parents' && prof.hasQaimaList)
     ? Math.round(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2.5, S.country, S.year) * (1 - (prof.gehazBrideSharePct || 0.3)))
     : 0;
   /* Causal Gehaz Chain: rooms already furnished on your 3D Home Blueprint reduce remaining setup cost! */
@@ -939,6 +1018,12 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
      cancelling here charges no venue, Mahr or home setup. */
   const consent = tickEngagementConsent(S, { erode: false });
   if (consent?.cancelled) return { ok: false, msg: consent.line };
+  const engCouple = getCoupleForSpouse(S, partner.id);
+  const engSince = engCouple?.engagementStartedAt || (engCouple?.stage === 'engaged' ? engCouple.stageSince : null);
+  if (engSince) {
+    const engMonths = S.year * 12 + S.month - (engSince.year * 12 + engSince.month);
+    if (engMonths < 2) return { ok: false, msg: `You only got engaged ${engMonths} month${engMonths === 1 ? '' : 's'} ago. A wedding needs at least two months of engagement to plan.` };
+  }
 
   const prof = getMarriageProfile(S.country, S.year);
   const cObj = getCountry(S.country);
@@ -1082,21 +1167,48 @@ export function tickMarriageAndFamilyMonthly(S) {
   tickEngagementConsent(S);
   tickCourtship(S);
   tickSpouseAutonomy(S);
+  tickChildSchooling(S);
+  tickAdultChildDisagreement(S);
   for(const c of tickRelationshipProgression(S)){if(S.people[c.spouseId]?.relationshipProgress?.courtCase)delete S.people[c.spouseId].relationshipProgress.courtCase;const result=initiateDivorce(S,c.spouseId,c.mode,c.options);if(!result.ok)recordJournal(S,'Court settlement postponed: '+result.msg,'family');}
 
   const livingSpouses = S.relations.spouseIds.map(id => S.people[id]).filter(p => p && p.alive);
 
   /* 1. Active 9-Month Pregnancy Countdown */
   if(S.marriage.pregnancy&&S.marriage.pregnancy.motherId!=='player'&&!S.people[S.marriage.pregnancy.motherId]?.alive){
-    S.marriage.pregnancy=null;S.marriage.tryingForBaby=false;
+    setTryingWithSpouse(S,S.marriage.pregnancy.motherId,false);S.marriage.pregnancy=null;
     recordJournal(S,'The pregnancy ended after the mother died. The family needs time to grieve.','health');
   }
   if (S.marriage.pregnancy) {
+    const pregNow = S.marriage.pregnancy;
+    pregNow.checkupsDone ??= [];
+    const monthOfPregnancy = 9 - pregNow.dueMonths + 1;
+    if ([2, 4, 6, 8].includes(monthOfPregnancy) && !pregNow.checkupsDone.includes(monthOfPregnancy)) {
+      pregNow.checkupsDone.push(monthOfPregnancy);
+      const motherName = pregNow.motherId === 'player' ? 'You' : (S.people[pregNow.motherId]?.firstName || 'She');
+      const cObjP = getCountry(S.country);
+      const checkupCost = Math.round(eraLocalCost(cObjP.healthcare.checkup2026, S.country, S.year) * (1 - cObjP.healthcare.publicCoveragePct * 0.6));
+      if (S.money.cash >= checkupCost && checkupCost > 0) {
+        walletMove(S, -checkupCost, `Pregnancy checkup, month ${monthOfPregnancy}`, 'medical');
+        recordJournal(S, `${motherName} went for the month ${monthOfPregnancy} pregnancy checkup (${formatMoney(checkupCost, S.country)}). The baby is growing as expected.`, 'health');
+      } else {
+        recordJournal(S, `${motherName} went to the public clinic for the month ${monthOfPregnancy} pregnancy checkup. The baby is growing as expected.`, 'health');
+      }
+      if (monthOfPregnancy === 4) {
+        const parent = [S.relations.motherId, S.relations.fatherId].map(id => S.people[id]).find(x => x && x.alive);
+        if (parent) recordJournal(S, `${parent.firstName} heard the baby news and has already started giving advice nobody asked for.`, 'family');
+        const spouseP = livingSpouses[0];
+        if (spouseP && pregNow.motherId === 'player') recordJournal(S, `${spouseP.firstName} came to the checkup and held your hand through the scan.`, 'family');
+      }
+      if (monthOfPregnancy === 8) recordJournal(S, `The hospital bag is packed. Names are still being argued about at home.`, 'family');
+    }
     S.marriage.pregnancy.dueMonths -= 1;
     if (S.marriage.pregnancy.dueMonths <= 0) {
       const preg = S.marriage.pregnancy;
       S.marriage.pregnancy = null;
-      S.marriage.tryingForBaby = false;
+      /* Only this couple pauses after the birth; another wife who was
+         trying keeps her own switch. */
+      if (preg.motherId !== 'player') setTryingWithSpouse(S, preg.motherId, false);
+      else { const father = livingSpouses.find(sp => tryingWithSpouse(S, sp.id)); if (father) setTryingWithSpouse(S, father.id, false); }
       /* The other parent is the spouse, never the mother twice: a female
          player's baby used to record parentIds ['player', 'player']. */
       const otherParent = preg.motherId === 'player'
@@ -1104,9 +1216,14 @@ export function tickMarriageAndFamilyMonthly(S) {
         : S.people[preg.motherId];
       deliverNewbornChild(S, otherParent, preg.babyCount || 1, preg.motherId);
     }
-  } else if (S.marriage.tryingForBaby && livingSpouses.length > 0) {
-    const coResSpouse = livingSpouses.find(sp => sp.residenceCountry === S.country && sp.relationshipProgress?.stage!=='separated' && sp.gender!==S.player.gender && sp.age>=18&&spouseMind(S,sp).wantsChildren);
-    if (coResSpouse && S.player.age>=18) {
+  } else if (livingSpouses.length > 0) {
+    ensureTryingBySpouse(S);
+    /* Each wife who is trying gets her own monthly chance; a wife who
+       said no is never rolled for, and never blocks the other. A female
+       player rolls once, with the first husband she is trying with. */
+    const trying = livingSpouses.filter(sp => tryingWithSpouse(S, sp.id) && sp.residenceCountry === S.country && sp.relationshipProgress?.stage!=='separated' && sp.gender!==S.player.gender && sp.age>=18&&spouseMind(S,sp).wantsChildren);
+    for (const coResSpouse of (S.player.gender === 'f' ? trying.slice(0, 1) : trying)) {
+      if (S.player.age < 18 || S.marriage.pregnancy) break;
       const mother = motherOfCouple(S, coResSpouse);
       const monthlyChance = conceptionChanceMonthly(S, mother.person, mother.father);
       if (monthlyChance > 0 && chance(S, monthlyChance)) {
@@ -1165,6 +1282,35 @@ export function tickMarriageAndFamilyMonthly(S) {
       }
     }
   }
+}
+
+
+export function buildBabyNamingScene(S, q) {
+  const babies = (q?.babyIds || []).map(id => S.people[id]).filter(Boolean);
+  if (!babies.length || babies.some(b => b.namedByPlayer)) return null;
+  return {
+    key: `baby_name_${babies.map(b => b.id).join('_')}`,
+    category: 'family',
+    babyNamingSnapshot: q,
+    title: babies.length > 1 ? 'Name the Twins' : 'Name the Baby',
+    text: `The birth is registered with a name you choose. Pick one${babies.length > 1 ? ' pair' : ''}:`,
+    choices: q.options.map((names, i) => ({
+      label: names.join(' and '),
+      effect: (st) => {
+        babies.forEach((b, j) => {
+          const baby = st.people[b.id];
+          if (!baby || baby.namedByPlayer) return;
+          baby.firstName = names[j] || names[0];
+          baby.fullName = `${baby.firstName} ${baby.familyName}`;
+          baby.namedByPlayer = true;
+        });
+        recordJournal(st, `You named ${babies.length > 1 ? 'the twins' : 'the baby'} ${names.join(' and ')}.`, 'milestone');
+      }
+    }))
+  };
+}
+export function restoreBabyNamingScene(S, saved) {
+  return saved?.babyNamingSnapshot ? buildBabyNamingScene(S, saved.babyNamingSnapshot) : null;
 }
 
 function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null) {
@@ -1227,7 +1373,9 @@ function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null) {
 
   const privDeliveryCost = Math.round(eraLocalCost(cObj.healthcare.checkup2026 * 5, S.country, S.year) * (1 - cObj.healthcare.publicCoveragePct * 0.6));
   if (S.money.cash >= privDeliveryCost) {
-    walletMove(S, -privDeliveryCost, `Maternity & hospital delivery for ${babies.map(b => b.firstName).join(' and ')}`, 'medical');
+    walletMove(S, -privDeliveryCost, 'Maternity and hospital delivery', 'medical');
+  } else {
+    recordJournal(S, 'The birth was at the public hospital, because private care was out of reach.', 'health');
   }
 
   /* The spacing record, and a body that has just given birth. Modelled:
@@ -1246,16 +1394,24 @@ function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null) {
   for (const b of babies) emitFact(S, 'NEW_BABY', { childName: b.fullName });
 
   const jusSoliNote = (S.country === 'usa' || S.country === 'can') && !S.legal.citizenships.includes(S.country)
-    ? ` Born in ${cObj.name}, ${babies.map(b => b.firstName).join(' and ')} automatically acquired birthright ${cObj.adjective} citizenship!`
+    ? ` Born in ${cObj.name}, the ${count === 1 ? 'baby' : 'babies'} automatically acquired birthright ${cObj.adjective} citizenship!`
     : '';
 
   recordJournal(
     S,
     count === 1
-      ? `Your ${baby.relationLabel.toLowerCase()} ${baby.fullName} was born healthy in ${S.city}!${jusSoliNote}`
+      ? `Your ${baby.relationLabel.toLowerCase()} was born healthy in ${S.city}!${jusSoliNote}`
       : `Your twins ${babies.map(b => b.fullName).join(' and ')} were born healthy in ${S.city}!${jusSoliNote}`,
     'milestone'
   );
+  const usedNames = Object.values(S.people).filter(x => x && x.alive !== false && !babies.includes(x)).map(x => x.firstName);
+  const options = [];
+  for (let i = 0; i < 3; i++) {
+    const names = babies.map((b, j) => i === 0 ? b.firstName : pickFirstName(S.country, b.gender, () => rand(S), [...usedNames, ...options.flat(), ...babies.map(x => x.firstName)]));
+    if (!options.some(o => o.join() === names.join())) options.push(names);
+  }
+  const naming = buildBabyNamingScene(S, { babyIds: babies.map(b => b.id), options });
+  if (naming) queueScene(S, naming, true);
   return baby;
 }
 
@@ -1267,7 +1423,7 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   if(options.assetMode==='buyout'&&S.money.cash+S.money.savings<divorceBuyoutRequired(S,targetId))return{ok:false,msg:'Not enough liquid cash for the asset buyout and settlement. Save more or choose sale.'};
   if(!options.confirmed){
     const children=divorceChildren(S,targetId);
-    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:'Simplified; not local family law. Without a prenup, post-wedding properties (including foreign homes), cars and liquid gains are split 50/50 after debts; Choose sale, or negotiate keeping home/car titles through a funded buyout. 50/50 is an agreement, not the law everywhere. Recorded premarital assets remain separate. Old marriages without an inventory treat existing property/cars as shared. Legal fees apply. Investment gains, new business your share and funded private-pension growth are split in kind. Company your share follows each mutually accepted agreement, baseline protection by default. Public pension rights are not divided; mixed funds and detailed tax/court orders remain unmodelled. Existing mahr obligations are settled separately. Child support lasts to the age limit in the table for that country (in the UK, past 16 only while the child is in qualifying education), while unpaid late payments remain owed, where the children live does not delete a parent or child. Infidelity is not a financial penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
+    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:'This agreement, not law everywhere. No prenup: homes bought after the wedding (even abroad), cars and cash gains split 50/50 after debts. Sell, or agree a paid buyout to keep a home or car. Things owned before the wedding stay separate; old marriages with no list count homes and cars as shared. Legal fees apply. Investment gains, your share of a new business and paid-in private pension growth split as they are. Your company share follows any agreement you both accepted, baseline protection if none. State pension is not split. Mahr still owed is settled on its own. Child support runs to the age limit for that country (UK: past 16 only in qualifying education); late payments stay owed. Cheating adds no money penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
     return {ok:true,msg:'Review the agreement and where the children live.'};
   }
 
@@ -1355,10 +1511,17 @@ export function enrollChildInProgram(S, childId, kind, progId) {
 
   if (kind === 'nursery') {
     if (ch.age > 5) return { ok: false, msg: `${ch.firstName} is past nursery age (${ch.age}). Choose an enrichment club instead!` };
+    if (ch.nursery && ch.nursery.year === S.year)
+      return { ok: false, msg: `${ch.firstName} is already in ${ch.nursery.label} this year. One nursery place, paid once.` };
     const nurs = (V1_CHILD_NURSERIES || []).find(n => n.id === progId) || V1_CHILD_NURSERIES[0];
-    const cost = Math.max(25, Math.round(convertCurrency((nurs?.costEGP || 15000) / 50, 'usa', S.country, S.year)));
+    /* Priced where you live: months of local rent by tier, in era money. */
+    const tierMonths = { minimal: 1, standard: 2.5, premium: 6, luxury: 14, organic: 24 }[nurs.id] ?? 2.5;
+    const cost = Math.max(25, Math.round(eraLocalCost(
+      getCountry(S.country).monthlyBasket2026.rentStandard * tierMonths, S.country, S.year)));
     if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${nurs.label}.` };
-    walletMove(S, -cost, `${nurs.label} university fees for ${ch.firstName}`, 'family');
+    walletMove(S, -cost, `Nursery fees for ${ch.firstName} (${nurs.label})`, 'family');
+    ch.nursery = { id: nurs.id, label: nurs.label, year: S.year, month: S.month,
+      country: S.country, costLocal: cost };
     ch.vitals.smarts = clamp(ch.vitals.smarts + 4);
     ch.vitals.happiness = clamp(ch.vitals.happiness + 5);
     ch.rel.affection = clamp(ch.rel.affection + 5);
@@ -1489,4 +1652,53 @@ export function supportChildAfterSeparation(S,childId,kind){
     recordJournal(S,`Added ${formatMoney(cost,S.country)} to ${ch.firstName}'s separate education fund. It is the child's asset, not your spendable cash. Future university withdrawals are not covered yet.`,'family');
   }else{if(kind==='visit')noteSocialContact(S,ch);ch.rel.affection=clamp(ch.rel.affection+4);ch.vitals.happiness=clamp(ch.vitals.happiness+5);recordJournal(S,kind==='visit'?`Spent time with ${ch.firstName}.`:`Bought ${ch.firstName} a gift for ${formatMoney(cost,S.country)}. This does not replace child support.`,'family');}
   return{ok:true,msg:kind==='education'?`Education fund increased by ${formatMoney(cost,S.country)}.`:kind==='visit'?`Visited ${ch.firstName}.`:`Gift delivered to ${ch.firstName}; support order unchanged.`};
+}
+
+/* Adult children disagree like adults: about university, a partner,
+   moving out, or the life you expected for them. Once a year at most,
+   from the record, with a real choice and a real cost either way. */
+const ADULT_CHILD_TOPICS = [
+  { id: 'university', text: (ch) => `${ch.firstName} wants a different university course than the one you had in mind, and says the choice is theirs.` },
+  { id: 'partner', text: (ch) => `${ch.firstName} is serious about someone you do not approve of, and will not end it because you said so.` },
+  { id: 'move_out', text: (ch) => `${ch.firstName} wants to move out now. You think it is too soon and too dear.` },
+  { id: 'work', text: (ch) => `${ch.firstName} turned down the safe job you found them. They want work that is theirs.` }
+];
+export function buildAdultChildDisagreementScene(S, childId, topicId, at) {
+  const ch = S.people?.[childId];
+  const topic = ADULT_CHILD_TOPICS.find(t => t.id === topicId);
+  if (!ch || !ch.alive || !topic) return null;
+  const snap = { adultChildDisagreement: { childId, topicId, at } };
+  return { key: `adult_child_${childId}_${at}`, baseId: `adult_child_${childId}`,
+    ...snap, category: 'family', speakerId: childId,
+    title: `${ch.firstName} Disagrees With You`,
+    text: topic.text(ch),
+    choices: [
+      { label: 'Back their choice, even where you disagree',
+        effect: (st) => { const c = st.people[childId]; if (!c) return;
+          c.rel.affection = clamp(c.rel.affection + 6); c.rel.trust = clamp(c.rel.trust + 6);
+          c.rel.resentment = clamp((c.rel.resentment || 0) - 8);
+          recordJournal(st, `You backed ${c.firstName}'s choice. It was not yours, and they know it.`, 'family'); } },
+      { label: 'Hold your line',
+        effect: (st) => { const c = st.people[childId]; if (!c) return;
+          c.rel.affection = clamp(c.rel.affection - 6); c.rel.trust = clamp(c.rel.trust - 4);
+          c.rel.resentment = clamp((c.rel.resentment || 0) + 10);
+          recordJournal(st, `You held your line with ${c.firstName}. The argument ended; the distance did not.`, 'family'); } }
+    ] };
+}
+export function restoreAdultChildDisagreementScene(S, saved) {
+  const d = saved?.adultChildDisagreement;
+  return d ? buildAdultChildDisagreementScene(S, d.childId, d.topicId, d.at) : null;
+}
+export function tickAdultChildDisagreement(S) {
+  const now = S.year * 12 + S.month;
+  if (S.adultChildDisagreementAt != null && now - S.adultChildDisagreementAt < 12) return;
+  for (const id of S.relations?.childIds || []) {
+    const ch = S.people?.[id];
+    if (!ch?.alive || ch.age < 18 || ch.age > 32) continue;
+    const hash = Math.abs(((S.seed || 0) * 31 + id.length * 17 + S.year * 7) | 0);
+    if (hash % 4 !== 0) continue;
+    const topic = ADULT_CHILD_TOPICS[hash % ADULT_CHILD_TOPICS.length];
+    const scene = buildAdultChildDisagreementScene(S, id, topic.id, now);
+    if (scene && queueScene(S, scene)) { S.adultChildDisagreementAt = now; return; }
+  }
 }

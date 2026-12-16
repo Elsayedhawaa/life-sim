@@ -13,7 +13,7 @@ import { businessValuation, companyBookValue } from '../data/businessValuation.j
 
 import { hashSeed, rand, randInt, pick, clamp } from './rng.js';
 import { getCountry, formatMoney, COUNTRIES, missingCountry } from '../data/countries.js';
-import { pickFirstName, pickFamilyName } from '../data/names.js';
+import { pickFirstName, pickFamilyName, NAME_POOLS } from '../data/names.js';
 import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry } from '../data/economy.js';
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
 import { shapeForKind } from '../data/propertyShape.js';
@@ -55,8 +55,28 @@ export function createPerson(S, opts = {}) {
   const countryId = opts.nationality || S.country || missingCountry();
   const cObj = getCountry(countryId);
   const gender = opts.gender || (rand(S) < 0.5 ? 'm' : 'f');
-  const firstName = opts.firstName || pickFirstName(countryId, gender, () => rand(S), opts.excludeNames || Object.values(S.people || {}).filter(x => x && x.alive !== false).map(x => x.firstName)); /* a new person does not share a first name with someone alive in this life */
-  const familyName = opts.familyName || pickFamilyName(countryId, () => rand(S));
+  let firstName = opts.firstName || pickFirstName(countryId, gender, () => rand(S), opts.excludeNames || Object.values(S.people || {}).filter(x => x && x.alive !== false).map(x => x.firstName)); /* a new person does not share a first name with someone alive in this life */
+  let familyName = opts.familyName || pickFamilyName(countryId, () => rand(S));
+  /* One person, one name (batch23 Genesis dedupe). The two draws above are
+     independent, so a generated person could be "Morgan Morgan", and once
+     a country's first-name pool is used up by people still alive the pick
+     falls back to a name already in the life, which could land on the very
+     same full name as someone else. Only the generated side is redrawn,
+     and only when it actually collides, so a life with no collision keeps
+     the exact same random stream. A name the caller supplied on both
+     sides is a recorded name and stands. */
+  {
+    const alive = Object.values(S.people || {}).filter(x => x && x.alive !== false);
+    const fullTaken = (f, l) => alive.some(x => String(x.firstName).toLowerCase() === f.toLowerCase() && String(x.familyName).toLowerCase() === l.toLowerCase());
+    const doubled = (f, l) => f.toLowerCase() === l.toLowerCase();
+    if (!opts.familyName && (doubled(firstName, familyName) || fullTaken(firstName, familyName))) {
+      familyName = pickFamilyName(countryId, () => rand(S),
+        [firstName, ...alive.filter(x => x.firstName === firstName).map(x => x.familyName)]);
+    } else if (!opts.firstName && opts.familyName && (doubled(firstName, familyName) || fullTaken(firstName, familyName))) {
+      firstName = pickFirstName(countryId, gender, () => rand(S),
+        [familyName, ...alive.map(x => x.firstName)]);
+    }
+  }
   const age = Math.max(0, Number(opts.age ?? 25));
   const birthYear = opts.birthYear ?? (S.year - age);
 
@@ -97,7 +117,7 @@ export function createPerson(S, opts = {}) {
     relationLabel: opts.relationLabel || 'Acquaintance',
     waliId: opts.waliId || null,          // father/guardian Person id for a partner (set by the marriage engine)
     nationality: countryId,
-    citizenships: Array.isArray(opts.citizenships) ? opts.citizenships.slice() : [countryId],
+    citizenships: Array.isArray(opts.citizenships) ? [...new Set(opts.citizenships)] : [countryId], /* one passport per country, never the same citizenship twice */
     residenceCountry: opts.residenceCountry || S.country || countryId,
     city: opts.city || S.city || cObj.cities[0],
     religion,
@@ -200,15 +220,37 @@ export function ensureWealthClass(S) {
 }
 
 export const LIFE_AMBITIONS = {
-  balanced:        { id: 'balanced',        label: 'A Full, Respected Life',     desc: 'Build strong family roots, financial security, and a name people trust.' },
-  global_passport: { id: 'global_passport', label: 'Cross Borders & Rise Abroad', desc: 'Master exams, navigate visas or Gulf offers, and build an international life.' },
-  career_wealth:   { id: 'career_wealth',   label: 'Reach the Top of Your Field', desc: 'Climb to executive or specialist ranks and build serious real-estate & gold wealth.' },
-  entrepreneur:    { id: 'entrepreneur',    label: 'Build Your Own Enterprise',   desc: 'Save capital, take calculated risks, and grow a thriving independent company.' },
+  balanced:        { id: 'balanced',        label: 'A full, respected life',     desc: 'Build strong family roots, financial security, and a name people trust.' },
+  global_passport: { id: 'global_passport', label: 'Cross borders and rise abroad', desc: 'Master exams, navigate visas or Gulf offers, and build an international life.' },
+  career_wealth:   { id: 'career_wealth',   label: 'Reach the top of your field', desc: 'Climb to executive or specialist ranks and build serious real-estate & gold wealth.' },
+  entrepreneur:    { id: 'entrepreneur',    label: 'Build your own enterprise',   desc: 'Save capital, take calculated risks, and grow a thriving independent company.' },
   family_dynasty:  { id: 'family_dynasty',  label: 'Build a family that lasts',  desc: 'Honour parents, build a lasting marriage, and pass real assets to your children.' }
 };
 
+/* Phase 4 start variety: one tap can randomise the whole start, and a
+   chosen city / family shape is honoured. Draws here are hashes of the
+   seed, so they take nothing from the life's random stream. */
+const startHash = (seed, salt) => hashSeed(`${seed}|start|${salt}`) >>> 0;
+export const FAMILY_STRUCTURES = ['both_parents', 'single_mother', 'single_father', 'divorced', 'orphan'];
+export function randomStartOptions(seed) {
+  const countries = Object.keys(COUNTRIES);
+  const country = countries[startHash(seed, 'country') % countries.length];
+  const cities = getCountry(country).cities || [];
+  const roll = startHash(seed, 'family') % 100;
+  return {
+    country,
+    birthYear: 1965 + (startHash(seed, 'year') % 44),
+    gender: startHash(seed, 'gender') % 2 ? 'f' : 'm',
+    wealthClass: ['poor', 'middle', 'middle', 'rich', 'ultra_rich'][startHash(seed, 'wealth') % 5],
+    city: cities[startHash(seed, 'city') % Math.max(1, cities.length)],
+    familyStructure: roll < 68 ? 'both_parents' : roll < 79 ? 'single_mother'
+      : roll < 86 ? 'single_father' : roll < 96 ? 'divorced' : 'orphan'
+  };
+}
+
 export function createNewLifeState(opts = {}) {
   const seedInput = opts.seed ?? 20261118;
+  if (opts.randomizeAll) opts = { ...opts, ...randomStartOptions(seedInput), randomizeAll: false };
   const countryId = opts.country || 'egy';
   const cObj = getCountry(countryId);
   const birthYear = clamp(Number(opts.birthYear || 1998), 1960, 2015);
@@ -218,6 +260,9 @@ export function createNewLifeState(opts = {}) {
   const familyTierId = FAMILY_TIERS[opts.familyTier] ? opts.familyTier : WEALTH_CLASSES[wealthClassId].tier;
   const tier = FAMILY_TIERS[familyTierId];
   const gender = opts.gender === 'f' ? 'f' : 'm';
+  const familyStructure = FAMILY_STRUCTURES.includes(opts.familyStructure)
+    ? opts.familyStructure : 'both_parents';
+  const startCity = (cObj.cities || []).includes(opts.city) ? opts.city : cObj.cities[0];
   const ambition = LIFE_AMBITIONS[opts.ambition] ? opts.ambition : 'balanced';
 
   const S = {
@@ -237,8 +282,9 @@ export function createNewLifeState(opts = {}) {
 
     country: countryId,
     homeCountry: countryId,
-    city: opts.city || cObj.cities[0],
-    homeCity: opts.city || cObj.cities[0],
+    city: startCity,
+    homeCity: startCity,
+    familyStructure,
     familyTier: familyTierId,
     wealthClass: wealthClassId,
     ambition,
@@ -302,6 +348,9 @@ export function createNewLifeState(opts = {}) {
       landlordStrictness: 50,
       properties: [],       // { id, catalogId, name, shape, finishing, furnishedRooms:{}, upgrades:[], country, city, rooms, areaM2, nativeValue, valueInPlayerMoney, rentedOut, nativeMonthlyRent, installmentRemaining, nativeInstallmentRemaining, nativeMonthlyInstallment, monthsLeft }
       lands: [],            // { id, catalogId, name, country, city, areaM2, nativeValue, buildProject: null | { typeId, label, shape, finishId, monthsLeft, totalMonths, progressPct } }
+      settlement: (() => { const h = ((Number(seedInput) || 0) * 2654435761 >>> 0) % 100;
+        return countryId === 'sgp' ? (h < 40 ? 'city_centre' : 'suburb')
+          : h < 25 ? 'city_centre' : h < 60 ? 'suburb' : h < 85 ? 'small_town' : 'village'; })(),
       staff: []             // { id, roleKey, name, monthlyCostLocal }
     },
 
@@ -338,7 +387,16 @@ export function createNewLifeState(opts = {}) {
       university: null,     // { id, name, country, majorId, majorLabel, yearInProgram, totalYears, annualTuition, scholarshipPct }
       degrees: [],          // ['cs', 'medicine', ...]
       degreeRecords: [],    // { majorId, majorLabel, university, country, year, month } at graduation
-      languages: [countryId === 'egy' || countryId === 'sau' || countryId === 'uae' ? 'Arabic' : 'Native', 'English (Basic)']
+      /* The home language has its real name, and English is not listed
+         twice: a child born in London used to read "Native · English
+         (Basic)", the same language as two rows. One named home language
+         per country is a design call (Canada, Switzerland, India and
+         Singapore have more than one); English (Basic) is added only
+         where English is not already the home language. */
+      languages: (() => {
+        const home = { egy: 'Arabic', sau: 'Arabic', uae: 'Arabic', gbr: 'English', usa: 'English', can: 'English', aus: 'English', sgp: 'English', deu: 'German', che: 'German', nld: 'Dutch', fra: 'French', jpn: 'Japanese', ita: 'Italian', bra: 'Portuguese', ind: 'Hindi', swe: 'Swedish', tur: 'Turkish' }[countryId] || 'Native';
+        return home === 'English' ? ['English'] : [home, 'English (Basic)'];
+      })()
     },
 
     career: {
@@ -380,6 +438,8 @@ export function createNewLifeState(opts = {}) {
         expiresMonth: null,
         graceMonthsLeft: 0,
         yearsInCountryLegally: 0,
+        legalMonths: 0,
+        studentMonths: 0,
         familySponsored: false
       },
       blockedAccount: null, // { kind: 'Sperrkonto'|'GIC', country, balanceLocal, monthlyReleaseLocal }
@@ -399,6 +459,7 @@ export function createNewLifeState(opts = {}) {
                             // by syncCoupleToLegacy() for older UI/tests — never written directly.
       householdSplit: 'traditional_provider', // traditional_provider | shared_50_50 | proportional
       tryingForBaby: false,
+      tryingBySpouse: {},
       pregnancy: null,      // { motherId, conceptionTurn, dueMonths, babyCount }
       lastBirthByMother: {} // motherId -> year*12+month of her last birth; spacing/recovery reads this
     },
@@ -421,9 +482,17 @@ export function createNewLifeState(opts = {}) {
     goals: []
   };
 
-  /* Create family name + player + parents + siblings */
-  const familySurname = opts.familyName || pickFamilyName(countryId, () => rand(S));
-  const playerFirst = opts.firstName || pickFirstName(countryId, gender, () => rand(S));
+  /* Create family name + player + parents + siblings. The surname and the
+     first name are separate draws, so a generated life could open as
+     "Mitchell Mitchell" or "Hassan Hassan". The generated side is redrawn
+     only when the two collide, so every other seeded life is unchanged;
+     a name the player typed on both sides is their choice and stands. */
+  let familySurname = opts.familyName || pickFamilyName(countryId, () => rand(S));
+  let playerFirst = opts.firstName || pickFirstName(countryId, gender, () => rand(S));
+  if (playerFirst.toLowerCase() === familySurname.toLowerCase()) {
+    if (!opts.familyName) familySurname = pickFamilyName(countryId, () => rand(S), [playerFirst]);
+    else if (!opts.firstName) playerFirst = pickFirstName(countryId, gender, () => rand(S), [familySurname]);
+  }
 
   const player = createPerson(S, {
     id: 'player',
@@ -465,12 +534,41 @@ export function createNewLifeState(opts = {}) {
   const momAge = randInt(S, minMomAge, minMomAge + 9);
   const dadAge = momAge + randInt(S, 1, 6);
   const baseMidSalary = eraSalary(cObj.annualSalaryTiers2026.mid / 12, countryId, birthYear);
+  /* Parents are people, not one fixed pair: job and pay vary by seed
+     (hash draws, so the life's random stream does not shift). */
+  const dadJobs = (familyTierId === 'wealthy' || familyTierId === 'very_wealthy')
+    ? ['Company Director', 'Factory Owner', 'Property Developer', 'Bank Director', 'Shipping Merchant']
+    : familyTierId === 'upper_middle'
+    ? ['Senior Consultant', 'Hospital Consultant', 'Bank Manager', 'Civil Engineer', 'University Lecturer']
+    : familyTierId === 'middle'
+    ? ['Accountant', 'School Teacher', 'Bank Clerk', 'Pharmacist', 'Civil Servant', 'Sales Manager', 'Electrician', 'Nurse']
+    : ['Technician', 'Bus Driver', 'Shop Assistant', 'Factory Worker', 'Plumber', 'Security Guard', 'Taxi Driver'];
+  const momJobs = (familyTierId === 'upper_middle' || familyTierId === 'wealthy' || familyTierId === 'very_wealthy')
+    ? ['Specialist Physician', 'University Lecturer', 'Bank Manager', 'Architect', 'School Director']
+    : ['School Teacher', 'Nurse', 'Bank Clerk', 'Pharmacist', 'Secretary', 'Shop Assistant', 'Civil Servant'];
+  const dadJob = dadJobs[startHash(seedInput, 'dadjob') % dadJobs.length];
+  const momJob = momJobs[startHash(seedInput, 'momjob') % momJobs.length];
   const dadMonthly = Math.round(baseMidSalary * tier.salaryMult);
   const momWorks = rand(S) < (countryId === 'sau' && birthYear < 2017 ? 0.25 : 0.58);
   const momMonthly = momWorks ? Math.round(baseMidSalary * tier.salaryMult * 0.72) : 0;
 
+  /* Father, mother and siblings are named before they enter S.people, so
+     createPerson's own alive-name guard cannot see them; each generated
+     name is checked here against the names already chosen for this
+     family. Redraws happen only on a collision: the father's first name
+     must not be the family surname ("Hassan Hassan"), the mother must
+     not share the father's first name (Deniz is a name for both in
+     Turkey, so mother and father could both be Deniz), her own family
+     name must not repeat her first name ("Morgan Morgan"), and a
+     sibling's first name must not be the surname either. The mother
+     sharing the family surname is not a collision: it is a married name
+     in some countries and a common-name coincidence in others. */
+  let fatherFirst = pickFirstName(countryId, 'm', () => rand(S), [playerFirst]);
+  if (fatherFirst.toLowerCase() === familySurname.toLowerCase()) {
+    fatherFirst = pickFirstName(countryId, 'm', () => rand(S), [playerFirst, familySurname]);
+  }
   const father = createPerson(S, {
-    firstName: pickFirstName(countryId, 'm', () => rand(S), [playerFirst]),
+    firstName: fatherFirst,
     familyName: familySurname,
     gender: 'm',
     age: dadAge,
@@ -481,7 +579,7 @@ export function createNewLifeState(opts = {}) {
     residenceCountry: countryId,
     city: S.city,
     skinToneIdx: player.appearance.skinToneIdx,
-    jobTitle: (familyTierId === 'wealthy' || familyTierId === 'very_wealthy') ? 'Company Director' : familyTierId === 'upper_middle' ? 'Senior Consultant' : familyTierId === 'middle' ? 'Accountant' : 'Technician',
+    jobTitle: dadJob,
     monthlyIncomeNative: dadMonthly,
     savingsLocal: Math.round((dadMonthly + momMonthly) * tier.savingsMonths),
     affection: randInt(S, 72, 95),
@@ -489,9 +587,17 @@ export function createNewLifeState(opts = {}) {
     trust: 80
   });
 
+  let motherFirst = pickFirstName(countryId, 'f', () => rand(S), [playerFirst]);
+  if (motherFirst.toLowerCase() === fatherFirst.toLowerCase()) {
+    motherFirst = pickFirstName(countryId, 'f', () => rand(S), [playerFirst, fatherFirst]);
+  }
+  let motherFamily = pickFamilyName(countryId, () => rand(S));
+  if (motherFamily.toLowerCase() === motherFirst.toLowerCase()) {
+    motherFamily = pickFamilyName(countryId, () => rand(S), [motherFirst]);
+  }
   const mother = createPerson(S, {
-    firstName: pickFirstName(countryId, 'f', () => rand(S), [playerFirst]),
-    familyName: pickFamilyName(countryId, () => rand(S)),
+    firstName: motherFirst,
+    familyName: motherFamily,
     gender: 'f',
     age: momAge,
     birthYear: birthYear - momAge,
@@ -501,7 +607,7 @@ export function createNewLifeState(opts = {}) {
     residenceCountry: countryId,
     city: S.city,
     skinToneIdx: player.appearance.skinToneIdx,
-    jobTitle: momWorks ? (familyTierId === 'upper_middle' || familyTierId === 'wealthy' || familyTierId === 'very_wealthy' ? 'Specialist Physician' : 'School Teacher') : 'Homemaker',
+    jobTitle: momWorks ? momJob : 'Homemaker',
     monthlyIncomeNative: momMonthly,
     savingsLocal: Math.round(dadMonthly * (tier.savingsMonths * 0.4)),
     traits: { warmth: randInt(S, 68, 96) },
@@ -514,10 +620,24 @@ export function createNewLifeState(opts = {}) {
   S.people[mother.id] = mother;
   S.relations.fatherId = father.id;
   S.relations.motherId = mother.id;
+  if (familyStructure === 'single_mother' || familyStructure === 'orphan') {
+    father.alive = false; father.deathYear = birthYear; father.career.monthlyIncomeNative = 0;
+  }
+  if (familyStructure === 'single_father' || familyStructure === 'orphan') {
+    mother.alive = false; mother.deathYear = birthYear; mother.career.monthlyIncomeNative = 0;
+  }
+  if (familyStructure === 'divorced') {
+    father.householdWith = father.id; mother.householdWith = 'player';
+    father.divorcedFromMother = true; mother.divorcedFromFather = true;
+  }
+  if (familyStructure === 'orphan') S.housing.currentHomeName = 'Family home';
 
   const usedNames = [playerFirst, father.firstName, mother.firstName];
   for (const sp of sibSpecs) {
-    const sFirst = pickFirstName(countryId, sp.sGen, () => rand(S), usedNames);
+    let sFirst = pickFirstName(countryId, sp.sGen, () => rand(S), usedNames);
+    if (sFirst.toLowerCase() === familySurname.toLowerCase()) {
+      sFirst = pickFirstName(countryId, sp.sGen, () => rand(S), [...usedNames, familySurname]);
+    }
     usedNames.push(sFirst);
     const sib = createPerson(S, {
       firstName: sFirst,
@@ -563,10 +683,15 @@ export function createNewLifeState(opts = {}) {
     const schools = getSchoolsFor(countryId, birthYear + 6);
     const localSchools = schools.filter(s => String(s.city || '').toLowerCase() === String(S.city || '').toLowerCase());
     const schoolPool = localSchools.length ? localSchools : schools;
-    const chosenSchool = schoolPool.find(s => s.tier === tier.schoolPref) || schoolPool[0];
+    const primaryPool = schoolPool.filter(s => /primary|elementary/i.test(s.name)
+      || !/secondary|high|preparatory|prep\b|institute|college|academy|lyc[e\u00e9]e|gymnasium|universit/i.test(s.name));
+    const chosenSchool = primaryPool.find(s => s.tier === tier.schoolPref) || primaryPool[0]
+      || schoolPool.find(s => s.tier === tier.schoolPref) || schoolPool[0];
     if (chosenSchool) {
       S.education.schoolId = chosenSchool.id;
-      S.education.schoolName = chosenSchool.name;
+      const primaryishName = /primary|elementary/i.test(chosenSchool.name) || !/secondary|high|preparatory|prep\b|institute|college|academy|lyc[e\u00e9]e|gymnasium|universit/i.test(chosenSchool.name);
+      S.education.schoolNameGeneric = !primaryishName;
+      S.education.schoolName = primaryishName ? chosenSchool.name : (chosenSchool.tier === 'international' ? 'An international primary school' : chosenSchool.tier === 'private' ? 'A private primary school' : 'The local primary school');
       S.education.schoolTier = chosenSchool.tier;
     }
   }
@@ -579,9 +704,20 @@ export function createNewLifeState(opts = {}) {
     ? 'an only child'
     : `with ${sibCount === 1 ? `your older ${S.people[S.relations.siblingIds[0]].relationLabel.toLowerCase()} ${S.people[S.relations.siblingIds[0]].firstName}` : `${sibCount} older siblings`}`;
 
+  const bornWhere = S.housing.settlement === 'small_town' ? `a small town near ${S.city}`
+    : S.housing.settlement === 'village' ? `a village near ${S.city}` : S.city;
+  const parentsLine = familyStructure === 'orphan'
+    ? 'Your parents had died, and family raised you'
+    : familyStructure === 'single_mother'
+    ? `Your mother ${mother.firstName} (${mother.career.title.toLowerCase()}) raised you; your father had died`
+    : familyStructure === 'single_father'
+    ? `Your father ${father.firstName} (${father.career.title.toLowerCase()}) raised you; your mother had died`
+    : familyStructure === 'divorced'
+    ? `${father.firstName} (${father.career.title.toLowerCase()}) and ${mother.firstName} (${mother.career.title.toLowerCase()}) had divorced, and you lived with your mother`
+    : `${father.firstName} (${father.career.title.toLowerCase()}) and ${mother.firstName} (${mother.career.title.toLowerCase()})`;
   recordJournal(
     S,
-    `Born in ${S.city}, ${cObj.name} in ${birthYear} into ${tier.birth || 'a ' + tier.label.toLowerCase()}. ${father.firstName} (${father.career.title.toLowerCase()}) and ${mother.firstName} (${mother.career.title.toLowerCase()}), ${sibLine}.`,
+    `Born in ${bornWhere}, ${cObj.name} in ${birthYear} into ${tier.birth || 'a ' + tier.label.toLowerCase()}. ${parentsLine}, ${sibLine}.`,
     'milestone'
   );
 
@@ -590,7 +726,16 @@ export function createNewLifeState(opts = {}) {
     walletMove(S, opts.inheritedCash, 'Generational family inheritance', 'inheritance');
   }
   if (Array.isArray(opts.inheritedProperties) && opts.inheritedProperties.length) {
-    S.housing.properties.push(...opts.inheritedProperties);
+    /* One deed per property: the same inherited home handed over twice
+       is one home, not two with the same id. */
+    const seenDeeds = new Set();
+    for (const prop of opts.inheritedProperties) {
+      if (prop && prop.id) {
+        if (seenDeeds.has(prop.id)) continue;
+        seenDeeds.add(prop.id);
+      }
+      S.housing.properties.push(prop);
+    }
   }
   // v2.45: brand-new lives are priced on the house-price curve from the start,
   // so they must skip the one-time v2.45 house-value re-base migration.
@@ -646,7 +791,7 @@ export function ambitionProgress(S,rankPct=null){
  /* A REACHED GOAL IS ONE THE SAVE STILL HOLDS, not a tick stamped once. The rule lives in goalFacts; this asks it, so
     the balanced ambition cannot read 4/4 on a life that no longer holds the home or the work it counted. */
  const ids=['g_grad','g_income','g_home','g_family'],done=ids.filter(id=>{const g=(S.goals||[]).find(x=>x.id===id);return !!g&&goalIsComplete(S,g);}).length;
- return{pct:done*25,complete:done===4,reason:`${done}/4 goals reached: education, work, home and a trusted circle. These big moments do not measure a full life.`};
+ return{pct:done*25,complete:done===4,reason:`${done}/4 goals: education, work, home, close people.`};
  }
  const target=Math.max(1,eraSalary(getCountry(S.country).annualSalaryTiers2026.mid,S.country,S.year)*6),worth=computeNetWorthLocal(S);
  const worthPct=Math.max(0,Math.min(100,Math.round(worth/target*100)));
@@ -835,6 +980,23 @@ export function recordJournalCapped(S, key, variants, category = 'life', max = 3
   if (n >= max) { S.__quietChoice = true; return; } /* a choice that is skipped here must not get the generic "you chose" line */
   S.journalCaps[key] = n + 1;
   recordJournal(S, variants[n % variants.length], category);
+}
+/* Grandfathering a cap a writer did not always have: a save written before the cap
+   carries no counter, but its journal already holds the lines that were said. The
+   first time the capped writer runs, the counter starts at how many of those lines
+   are already in the journal (never above the cap), so an old life does not get a
+   fresh three sayings of a line it has already heard for years, and nothing is
+   said retroactively for the years before the cap existed. `match` is a text
+   prefix, a list of prefixes (rotating wordings), or a predicate on the line. */
+export function seedJournalCapFromJournal(S, key, match, max = 3) {
+  if (!S) return 0;
+  S.journalCaps ??= {};
+  if (S.journalCaps[key] == null) {
+    const test = typeof match === 'function' ? match
+      : (text) => (Array.isArray(match) ? match : [match]).some(p => text.startsWith(p));
+    S.journalCaps[key] = Math.min(max, (S.journal || []).filter(e => e && typeof e.text === 'string' && test(e.text)).length);
+  }
+  return S.journalCaps[key];
 }
 /* v627 - THE SAVE BOUNDARY IS WHERE A COUNTRY CODE IS CHECKED, NOT THE SETTLEMENT.
    convertCurrency now refuses a country it cannot price, and there are hundreds of callers, so a
@@ -1897,6 +2059,8 @@ export function closeCouple(S, couple, endedReason) {
     spouse.role = endedReason === 'widowed' ? 'widowed_spouse' : 'ex_spouse';
     spouse.relationLabel = endedReason === 'widowed' ? 'Late Spouse' : 'Ex-Spouse';
   }
+  if (S.marriage.tryingBySpouse) delete S.marriage.tryingBySpouse[spouseId];
+  S.marriage.tryingForBaby = !!(S.marriage.tryingBySpouse && Object.values(S.marriage.tryingBySpouse).some(Boolean));
   if (S.relations.spouseIds.length === 0) {
     S.marriage.status = endedReason === 'widowed' ? 'widowed' : 'divorced';
     S.marriage.tryingForBaby = false;
@@ -2282,6 +2446,46 @@ export function announcePropertyReprice(S) {
    still in his journal). Hunting migrations one sentence at a time leaves the next one to be found by the player, so the load
    itself is the boundary: while ensureExtendedState runs, recordJournal sends its words to the repair log instead of the month
    feed. A month that happened is written by the settlement, never by a load. */
+/* A NAME DOES NOT REPEAT ITS FIRST WORD(S). Cars and shop items bought
+   before the catalogue strip carry "Genesis Genesis GV80" / "Nokia Nokia
+   3310" in the save, and a senior colleague could be titled "Senior
+   Senior Analyst". The stored name/title is repaired once on load, and
+   journal lines quoting the old spelling move with it. Idempotent. */
+export function normaliseDoubledNames(S) {
+  if (!S) return 0;
+  let changed = 0;
+  const dedupe = (name) => {
+    const words = String(name || '').split(' ');
+    for (const k of [2, 1]) {
+      if (words.length > k * 2 - 1 && words.slice(0, k).join(' ').toLowerCase() === words.slice(k, k * 2).join(' ').toLowerCase())
+        return words.slice(k).join(' ');
+    }
+    return name;
+  };
+  const fix = (obj, key) => {
+    if (!obj || typeof obj[key] !== 'string') return;
+    const next = dedupe(obj[key]);
+    if (next === obj[key]) return;
+    const old = obj[key];
+    obj[key] = next;
+    changed++;
+    for (const e of (S.journal || [])) if (e && e.text && String(e.text).includes(old)) e.text = String(e.text).split(old).join(next);
+  };
+  for (const c of (S.cars || [])) fix(c, 'name');
+  for (const it of (S.inventory || [])) fix(it, 'name');
+  for (const it of (S.shopWishlist || [])) fix(it, 'name');
+  for (const person of Object.values(S.people || {})) if (person && person.career) fix(person.career, 'title');
+  for (const person of Object.values(S.people || {})) {
+    if (!person || !person.firstName || person.firstName !== person.familyName) continue;
+    const pool = (NAME_POOLS[person.nationality] || NAME_POOLS[S.country] || {}).family || [];
+    const next = pool.find(n => n !== person.firstName);
+    if (!next) continue;
+    const old = `${person.firstName} ${person.familyName}`;
+    person.familyName = next; changed++;
+    for (const e of (S.journal || [])) if (e && e.text && String(e.text).includes(old)) e.text = String(e.text).split(old).join(`${person.firstName} ${next}`);
+  }
+  return changed;
+}
 export function ensureExtendedState(S, opts) {
   if (!S) return S;
   sweepRepairEntries(S);
@@ -2294,6 +2498,7 @@ export function ensureExtendedState(S, opts) {
     normaliseBusinessNameSeparators(S);
     normalisePropertyNameSeparators(S);
     normaliseOtherNameSeparators(S);
+    normaliseDoubledNames(S);
     normaliseJournalDashes(S);
     renameBranchesInJournal(S);
     dropCountryFromMoveLines(S);
@@ -2442,12 +2647,30 @@ function ensureExtendedStateInner(S, opts) {
     S.player.birthDay = 1 + (bd % 28);
   }
   if (!S.drivingLicence) S.drivingLicence = { valid: false, issuedYear: null, expiresYear: null };
+  /* Old saves: a licence with no country was issued where the life
+     began. Existing cars and homes are grandfathered: no backdated
+     registration, tax or closing-cost debt is invented for them. */
+  if (S.drivingLicence.valid && !S.drivingLicence.country)
+    S.drivingLicence.country = S.homeCountry || S.country;
+  for (const car of (S.cars || [])) {
+    if (!car.title) car.title = { country: car.country || S.country, owner: 'player',
+      registeredYear: car.boughtYear || S.year, registrationTaxPaidLocal: 0, grandfathered: true };
+    if (!car.registration) car.registration = { totalPaid: 0, renewals: 0, paidYear: S.year };
+  }
   /* v493: every owned car carries the plate it was registered with and the country it was registered in. Cars from
      saves written before the plate existed are filed once here, from the car's own id, so the plate stays the same
      on every later render and moves with the car when it is sold. */
   for (const car of (S.cars || [])) {
     if (!car.country) car.country = S.country;
     if (!car.plate) car.plate = plateFor(car.country, car.id);
+    /* Phase A: a car's nativeValue is its value in its own country's money;
+       valueLocal is that value in the player's money. An old save has only
+       valueLocal (already in the player's money, even for a car stored
+       abroad), so the native figure is derived from it once, here. Nothing
+       is clawed back and no later sale can convert the same money twice. */
+    if (car.nativeValue == null || !Number.isFinite(Number(car.nativeValue))) {
+      car.nativeValue = Math.max(0, Math.round(convertCurrency(Number(car.valueLocal) || 0, S.country, car.country, S.year)));
+    }
   }
   if (!S.inventory) S.inventory = [];
   if (!S.bnplPlans) S.bnplPlans = [];
@@ -2458,6 +2681,20 @@ function ensureExtendedStateInner(S, opts) {
   if (!S.creditCards) S.creditCards = [];
   if (!S.investments) S.investments = [];
   if (!S.credentials) S.credentials = { licenses: [], languageCerts: [], hajjCompleted: false, umrahCount: 0, zakatLastYearPaid: 0 };
+  /* IELTS/language certs dedupe (old saves could hold the same exam twice):
+     one record per exam id, the latest expiry wins. Languages dedupe too. */
+  if (Array.isArray(S.credentials.languageCerts)) {
+    const byId = new Map();
+    for (const c of S.credentials.languageCerts) {
+      if (!c) continue;
+      const k = c.id || c.lang || JSON.stringify(c);
+      const prev = byId.get(k);
+      if (!prev || (c.expiresYear || 0) > (prev.expiresYear || 0)) byId.set(k, c);
+    }
+    S.credentials.languageCerts = [...byId.values()];
+  }
+  if (Array.isArray(S.credentials.licenses)) S.credentials.licenses = [...new Set(S.credentials.licenses)];
+  if (Array.isArray(S.education?.languages)) S.education.languages = [...new Set(S.education.languages)];
   /* v2.6 mortality model: derived records only — no new tracked habits.
      lastCheckupYear feeds cancer staging; agingDebt accumulates fractional
      fitness-slowed decline; cancerHistory tracks remissions (recurrence). */
