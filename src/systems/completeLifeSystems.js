@@ -4027,21 +4027,26 @@ export function registerProfessionalSyndicate(S) {
   return { ok: true, msg: `Registered in ${quote.name}!` };
 }
 
-/* Local study after a first degree is one named programme, not a generic
-   button: the subject is the degree the player holds, the institution is
-   the university that gave that degree when it is in the country they live
-   in now, else a public university in their city, else the first public
-   university in the country. The city is that institution's real city.
-   Duration follows the country (a taught master's is one year in the UK,
-   Netherlands, Singapore and UAE, two years elsewhere; a doctorate is
-   three). The fee is the institution's own yearly budget for that subject
-   times the years, with a modelled floor: professional programmes after a
-   first degree cost more than a public first degree, so the old flat
-   estimate stays as the least it can cost. It is an estimate, not a fee
-   quote, and the screen says so. Old saves keep the programme they are
-   already on; nothing here rewrites a running or finished record. */
+/* Local study after a first degree is one named programme at one named
+   institution the player picks, not a generic button: the subject is the
+   degree the player holds; the institution is the one they chose in the
+   picker, and with no choice (including every old save) it stays the
+   university that gave that degree when it is in the country they live in
+   now, else a public university in their city, else the first public
+   university in the country. A picked id that is not a local institution
+   in this era falls back to that same default, never a refusal. The city
+   is that institution's real city. Duration follows the country (a taught
+   master's is one year in the UK, Netherlands, Singapore and UAE, two
+   years elsewhere; a doctorate is three). The fee is the institution's
+   own yearly study budget for that subject times the years, with a
+   modelled minimum: study after a first degree costs more than a public
+   first degree, so the fee never goes below that minimum. The quote
+   names which of the two set the fee (feeSource/feeNote); either way it
+   is modelled, not a fee the institution published, and the screen says
+   so once. Old saves keep the programme they are already on; nothing
+   here rewrites a running or finished record. */
 const LOCAL_MASTERS_YEARS = { gbr: 1, nld: 1, sgp: 1, uae: 1 };
-export function localPostgradQuote(S, tier = 'masters_mba') {
+export function localPostgradQuote(S, tier = 'masters_mba', uniId = null) {
   const isDoc = tier === 'fellowship_phd';
   const records = Array.isArray(S?.education?.degreeRecords) ? S.education.degreeRecords : [];
   const last = [...records].reverse().find(r => r && r.majorId) || null;
@@ -4050,10 +4055,11 @@ export function localPostgradQuote(S, tier = 'masters_mba') {
   const subject = major ? major.label.replace(/\s*\([^)]*\)\s*$/, '') : null;
   const unis = getUniversitiesFor(S.country, S.year).filter(u => universityCity(u));
   const degreeUni = last?.university ? unis.find(u => u.name === last.university) : null;
-  const uni = degreeUni
+  const defaultUni = degreeUni
     || unis.find(u => u.sector === 'public' && universityCity(u) === S.city)
     || unis.find(u => u.sector === 'public')
     || unis[0] || null;
+  const uni = (uniId ? unis.find(u => u.id === uniId) : null) || defaultUni;
   const years = isDoc ? 3 : (LOCAL_MASTERS_YEARS[S.country] || 2);
   const label = isDoc
     ? (majorId === 'medicine' ? 'Clinical Specialty Fellowship' : subject ? `Doctorate in ${subject}` : 'Doctoral Research Degree (PhD)')
@@ -4061,15 +4067,29 @@ export function localPostgradQuote(S, tier = 'masters_mba') {
   const floor = Math.round(convertCurrency(isDoc ? 8500 : 6200, 'usa', S.country, S.year));
   const budgetFee = uni ? Math.round(annualUniversityBudget(S, uni, majorId) * years) : 0;
   const fee = Math.max(floor, budgetFee);
+  const feeSource = budgetFee > floor ? 'budget' : 'minimum';
+  const feeNote = feeSource === 'budget'
+    ? `Modelled fee: ${uni.name}'s yearly study budget for ${years} year${years === 1 ? '' : 's'}. It is not a fee ${uni.name} published.`
+    : `Modelled minimum fee: study after a first degree costs more than a first degree, so the fee does not go below this.${uni ? ` It is not a fee ${uni.name} published.` : ''}`;
   return { tier, label, subject, majorId, uniId: uni?.id || null, uniName: uni?.name || null,
-    city: uni ? universityCity(uni) : null, years, totalMonths: years * 12, fee,
-    feeLine: `${label}${uni ? ` at ${uni.name}, ${universityCity(uni)}` : ''} · ${years} year${years === 1 ? '' : 's'} · ${formatMoney(fee, S.country)} upfront (estimate, not a fee quote)` };
+    sector: uni?.sector || null, isDefault: !!uni && uni.id === defaultUni?.id,
+    city: uni ? universityCity(uni) : null, years, totalMonths: years * 12, fee, feeSource, feeNote,
+    feeLine: `${label}${uni ? ` at ${uni.name}, ${universityCity(uni)}` : ''} · ${years} year${years === 1 ? '' : 's'} · ${formatMoney(fee, S.country)} upfront (modelled estimate, not a fee quote)` };
 }
-export function postgradFee(S, tier) { return localPostgradQuote(S, tier).fee; }
-/* Parents may pay for postgraduate tuition only while the student is still young (30 or under), at home, and their finite family funds cover the fee. */
-export function postgradParentsCanPay(S, tier) {
+/* Every local institution the picker can offer for this tier, as quotes:
+   the default first, then cheapest first. One quote owner, so a fee on a
+   picker card is the fee enrolment charges at that institution. */
+export function localPostgradOptions(S, tier = 'masters_mba') {
+  return getUniversitiesFor(S.country, S.year)
+    .filter(u => universityCity(u))
+    .map(u => localPostgradQuote(S, tier, u.id))
+    .sort((a, b) => (b.isDefault - a.isDefault) || (a.fee - b.fee) || a.uniName.localeCompare(b.uniName));
+}
+export function postgradFee(S, tier, uniId = null) { return localPostgradQuote(S, tier, uniId).fee; }
+/* Parents may pay for postgraduate tuition only while the student is still young (30 or under), at home, and their finite family funds cover the fee at the picked institution. */
+export function postgradParentsCanPay(S, tier, uniId = null) {
   if (!S?.player || S.player.age > 30) return false;
-  return familyCoversTuition(S, postgradFee(S, tier), S.country);
+  return familyCoversTuition(S, postgradFee(S, tier, uniId), S.country);
 }
 /* A won postgraduate (or any-stage) award pays the postgrad fee in full.
    One award, one programme: it is spent on enrolment. */
@@ -4081,7 +4101,7 @@ export function postgradScholarshipAward(S) {
   if (sch.country !== 'eu' && sch.country !== S.country) return null;
   return sch;
 }
-export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'cash') {
+export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'cash', uniId = null) {
   ensureExtendedState(S);
   if(S.pendingRelocation)return {ok:false,msg:'Finish your pending move first.'};
   if (S.education.degrees.length === 0) return { ok: false, msg: 'Complete a bachelor’s degree before enrolling in after your first degree study.' };
@@ -4092,7 +4112,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   if(!['masters_mba','fellowship_phd'].includes(tier))return {ok:false,msg:'Unknown after your first degree programme.'};
   const isDoc = tier === 'fellowship_phd';
   if(isDoc&&!S.postgrad.completed.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'Complete the master’s qualification first.'};
-  const quote = localPostgradQuote(S, tier);
+  const quote = localPostgradQuote(S, tier, uniId);
   const label = quote.label;
   const totalMonths = quote.totalMonths;
   const feeLocal = quote.fee;
@@ -4110,7 +4130,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     } else paidBy = scholarshipName(award, S.year);
     S.education.awardedScholarship = null;
   } else if (funding === 'family') {
-    if (!postgradParentsCanPay(S, tier)) return { ok: false, msg: S.player.age > 30 ? 'Your parents no longer pay for study after age 30.' : 'Your parents cannot cover this university fees from their funds.' };
+    if (!postgradParentsCanPay(S, tier, quote.uniId)) return { ok: false, msg: S.player.age > 30 ? 'Your parents no longer pay for study after age 30.' : 'Your parents cannot cover this university fees from their funds.' };
     if (!chargeLivingParents(S, feeLocal)) return { ok: false, msg: 'Your parents cannot cover this university fees from their funds.' };
     paidBy = 'your parents';
   } else if (funding === 'loan') {
@@ -4125,7 +4145,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} upfront university fees for ${label}.` };
     walletMove(S, -feeLocal, `After your first degree signing up: ${label}`, 'career');
   }
-  S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, country:S.country, paidBy, uniId: quote.uniId, uniName: quote.uniName, city: quote.city, majorId: quote.majorId };
+  S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, feeSource: quote.feeSource, country:S.country, paidBy, uniId: quote.uniId, uniName: quote.uniName, city: quote.city, majorId: quote.majorId };
   recordJournal(S, `Enrolled in ${quote.feeLine}. Fees paid by ${paidBy}.`, 'career');
   return { ok: true, msg: `Enrolled in ${label}${partialRest ? ` (partial award: half the fee is covered, you pay ${formatMoney(partialRest, S.country)})` : ''}!` };
 }

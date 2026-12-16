@@ -1720,8 +1720,14 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'pick-postgrad-uni') {
+      uiState.postgradUni = { ...(uiState.postgradUni || {}), [btn.dataset.tier || 'masters_mba']: btn.dataset.uid || null };
+      renderApp();
+      return;
+    }
+
     if (action === 'enroll-postgrad') {
-      handleActionResult(enrollPostgraduateProgram(S, btn.dataset.tier || 'masters_mba', btn.dataset.funding || 'cash'));
+      handleActionResult(enrollPostgraduateProgram(S, btn.dataset.tier || 'masters_mba', btn.dataset.funding || 'cash', btn.dataset.uid || null));
       return;
     }
 

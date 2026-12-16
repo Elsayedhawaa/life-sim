@@ -243,8 +243,8 @@ import {
   ROOM_SPECIALTY_REMODELS,
   furnishingOptions,
   roomItemSlots, roomItemOptions, roomItemsOf, roomItemCondition, roomItemResaleLocal, roomItemRunningLocal, roomItemAgeMonths,
-  postgradFee,
   localPostgradQuote,
+  localPostgradOptions,
   postgradParentsCanPay,
   postgradScholarshipAward,
   remittanceChannelsFor,
@@ -3291,7 +3291,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       </div>
     </div>
 
-    ${S.postgrad?.active?`<div class="card"><h3>Study after your first degree</h3><p>${esc(S.postgrad.active.label)}</p><div class="edu-programme-top"><strong>${Math.max(0,S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft)} / ${S.postgrad.active.totalMonths} months</strong><span>${Math.round(100*(1-S.postgrad.active.monthsLeft/S.postgrad.active.totalMonths))}%</span></div><progress max="${S.postgrad.active.totalMonths}" value="${S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft}" style="width:100%;accent-color:#285b50;height:12px;margin:12px 0"></progress><p class="muted">University fees paid upfront${S.postgrad.active.paidBy==="your parents"?" by your parents":S.postgrad.active.paidBy==="a student loan"?" by a student loan (6% a year, payments and interest wait until you finish)":""}${S.postgrad.active.feePaid!=null?`: ${esc(formatMoney(S.postgrad.active.feePaid,S.country))}`:''}. No money to live on.</p><p class="muted">Outcome: ${S.postgrad.active.tier==='fellowship_phd'?'research qualification, +9 smarts and a 42% pay bonus':'master’s qualification, +6 smarts and a 26% pay bonus'}.</p></div>`:''}
+    ${S.postgrad?.active?`<div class="card"><h3>Study after your first degree</h3><p>${esc(S.postgrad.active.label)}</p><div class="edu-programme-top"><strong>${Math.max(0,S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft)} / ${S.postgrad.active.totalMonths} months</strong><span>${Math.round(100*(1-S.postgrad.active.monthsLeft/S.postgrad.active.totalMonths))}%</span></div><progress max="${S.postgrad.active.totalMonths}" value="${S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft}" style="width:100%;accent-color:#285b50;height:12px;margin:12px 0"></progress><p class="muted">University fees paid upfront${S.postgrad.active.paidBy==="your parents"?" by your parents":S.postgrad.active.paidBy==="a student loan"?" by a student loan (6% a year, payments and interest wait until you finish)":""}${S.postgrad.active.feePaid!=null?`: ${esc(formatMoney(S.postgrad.active.feePaid,S.country))} (modelled)`:''}. No money to live on.</p><p class="muted">Outcome: ${S.postgrad.active.tier==='fellowship_phd'?'research qualification, +9 smarts and a 42% pay bonus':'master’s qualification, +6 smarts and a 26% pay bonus'}.</p></div>`:''}
     ${(S.player.age>=18&&!edu.university&&!S.postgrad?.active&&(inSchool===false))?`<div class="card"><h3>Study abroad</h3><p class="muted">Bachelor, master's and PhD places in other countries, paid from your own money, your parents' savings, or a university fees award. </p><button class="btn btn-sm" data-action="open-study-abroad">Open study abroad (Passport)</button></div>`:''}
     ${edu.university?`<div class="card"><h3>Current degree</h3><p>${esc(edu.university.majorLabel)} at ${esc(edu.university.name)}</p><p>Year ${edu.university.yearInProgram} of ${edu.university.totalYears} · ${edu.university.elapsedMonths??((edu.university.yearInProgram-1)*12)} / ${edu.university.totalYears*12} months</p><details><summary>Leave this degree</summary><p>All progress is lost. Paid university fees are not refunded. Applying again starts from year one.</p><button class="btn" data-action="education-withdraw-confirm">Yes, leave this degree</button></details></div>`:''}
     ${edu.university||edu.degrees.length>0?`<details class="card edu-section"><summary>Education history</summary><p>${esc(edu.schoolName||'Secondary school')} · Secondary complete${edu.highSchoolScore!=null?` · Score ${edu.highSchoolScore}/100`:``}</p>${(edu.history||[]).map(h=>`<p>${esc(h.majorLabel)} at ${esc(h.name)} · Left in ${h.year}</p>`).join('')}${(S.postgrad?.completed||[]).map(p=>`<p>${esc(p.label)} · ${p.year}</p>`).join('')}</details>`:hasResult ? `
@@ -3349,7 +3349,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
       ${internshipRows}
     </details>`:''}
 
-    <details class="card edu-section tap-section" data-panel="edu-licences"><summary><span>${edu.degrees.length?'After your first degree study, languages &amp; licences':'Languages &amp; professional licences'}</span><span class="hud-pill">tap to open</span></summary>${renderEduAndLicensingHtml(S)}</details>
+    <details class="card edu-section tap-section" data-panel="edu-licences"><summary><span>${edu.degrees.length?'After your first degree study, languages &amp; licences':'Languages &amp; professional licences'}</span><span class="hud-pill">tap to open</span></summary>${renderEduAndLicensingHtml(S, uiState)}</details>
     </div>
   `;
 }
@@ -3989,10 +3989,31 @@ export function renderWorkTabHtml(S, uiState = {}) {
   `;
 }
 
-function renderEduAndLicensingHtml(S) {
+function renderEduAndLicensingHtml(S, uiState = {}) {
   const cObj = getCountry(S.country);
   const edu = S.education;
   const mil = S.legal.military;
+  /* Institution picker for local master's/doctorate: the pick lives in
+     uiState (like the home-style pick), never in the save, so an old save
+     with no pick quotes the same default institution as before. Every
+     fee below comes from the picked institution's one quote. */
+  const pgPick = uiState.postgradUni || {};
+  const pgQuote = tr => localPostgradQuote(S, tr, pgPick[tr] || null);
+  const pgDone = tr => !!S.postgrad?.completed?.some(p => p.tier === tr);
+  const pgOpen = tr => !S.postgrad?.active && !edu.university && !pgDone(tr)
+    && (tr === 'masters_mba' || pgDone('masters_mba'));
+  const pgPicker = tr => {
+    if (!pgOpen(tr)) return '';
+    const opts = localPostgradOptions(S, tr);
+    const sel = pgQuote(tr);
+    if (opts.length < 2) return `<p class="muted" style="width:100%">${esc(sel.feeNote)}</p>`;
+    return `<details class="tap-section" data-panel="postgrad-uni-${tr}" style="width:100%">
+      <summary><span>${tr === 'masters_mba' ? 'Master’s' : 'Doctorate'}: choose university</span><span class="hud-pill">${esc(sel.uniName || '')}</span></summary>
+      <p class="muted">Pick a university. The fees below are for the one you pick.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${opts.map(o => `<button type="button" class="btn btn-sm" data-action="pick-postgrad-uni" data-tier="${tr}" data-uid="${esc(o.uniId)}" aria-pressed="${o.uniId === sel.uniId}" style="text-align:left;white-space:normal;border:${o.uniId === sel.uniId ? '2px solid #285b50' : '1px solid rgba(20,20,19,0.28)'}"><strong>${esc(o.uniName)}</strong><br>${esc(o.city)} · ${o.sector === 'public' ? 'Public' : 'Private'}<br>${esc(formatMoney(o.fee, S.country))} upfront (modelled)${o.uniId === sel.uniId ? ' · ✓ picked' : ''}</button>`).join('')}</div>
+      <p class="muted">${esc(sel.feeNote)}</p>
+    </details>`;
+  };
 
   return `
     <div class="card card-elevated">
@@ -4026,17 +4047,18 @@ function renderEduAndLicensingHtml(S) {
           </button>
           ${!S.syndicate?.registered && S.money.cash<Math.round(convertCurrency(185,'usa',S.country,S.year)) ? lockReason('Not enough cash to join', `Need ${esc(formatMoney(Math.round(convertCurrency(185,'usa',S.country,S.year))-S.money.cash,S.country))} more`) : ''}
           ${S.postgrad?.active ? `<span class="hud-pill">Studying ${esc(S.postgrad.active.label)}${S.postgrad.active.uniName ? ` at ${esc(S.postgrad.active.uniName)}${S.postgrad.active.city ? `, ${esc(S.postgrad.active.city)}` : ''}` : ''} (${S.postgrad.active.monthsLeft}m left)</span>` : `
-            <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="masters_mba" ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') || S.education.university || S.money.cash<postgradFee(S,'masters_mba') ? 'disabled' : ''}>
-              ${S.postgrad?.completed?.some(p => p.tier === 'masters_mba') ? `✓ Holds ${esc(S.postgrad.completed.find(p => p.tier === 'masters_mba').label)}` : esc(localPostgradQuote(S,'masters_mba').feeLine)}
-            </button>
-            <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="fellowship_phd" ${S.postgrad?.completed?.some(p => p.tier === 'fellowship_phd') || S.education.university || !S.postgrad?.completed?.some(p=>p.tier==='masters_mba') || S.money.cash<postgradFee(S,'fellowship_phd') ? 'disabled' : ''}>
-              ${S.postgrad?.completed?.some(p => p.tier === 'fellowship_phd') ? `✓ Holds ${esc(S.postgrad.completed.find(p => p.tier === 'fellowship_phd').label)}` : esc(localPostgradQuote(S,'fellowship_phd').feeLine)}
-            </button>${S.postgrad?.completed?.some(p=>p.tier==='masters_mba')?lockReason('Master’s already completed'):S.education.university?lockReason('Finish or withdraw from the current course first'):S.money.cash<postgradFee(S,'masters_mba')?lockReason('Not enough cash for the master’s fees',`Need ${esc(formatMoney(postgradFee(S,'masters_mba')-S.money.cash,S.country))} more`):''}
-            ${S.postgrad?.completed?.some(p=>p.tier==='fellowship_phd')?lockReason('Doctorate already completed'):S.education.university?lockReason('Finish or withdraw from the current course first'):!S.postgrad?.completed?.some(p=>p.tier==='masters_mba')?lockReason('Complete a master’s first'):S.money.cash<postgradFee(S,'fellowship_phd')?lockReason('Not enough cash for the doctorate fees',`Need ${esc(formatMoney(postgradFee(S,'fellowship_phd')-S.money.cash,S.country))} more`):''}
-          ${(!S.postgrad?.active&&!S.education.university)?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))&&postgradParentsCanPay(S,tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="family">Parents pay: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))}</button>`).join(''):''}
-          ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(postgradFee(S,tr),S.country))} at 6%, 60 payments after you finish</button>`).join(''):''}
+            ${pgPicker('masters_mba')}
+            <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="masters_mba" data-uid="${esc(pgQuote('masters_mba').uniId || '')}" ${pgDone('masters_mba') || S.education.university || S.money.cash<pgQuote('masters_mba').fee ? 'disabled' : ''}>
+              ${pgDone('masters_mba') ? `✓ Holds ${esc(S.postgrad.completed.find(p => p.tier === 'masters_mba').label)}` : esc(pgQuote('masters_mba').feeLine)}
+            </button>${pgDone('masters_mba')?lockReason('Master’s already completed'):S.education.university?lockReason('Finish or withdraw from the current course first'):S.money.cash<pgQuote('masters_mba').fee?lockReason('Not enough cash for the master’s fees',`Need ${esc(formatMoney(pgQuote('masters_mba').fee-S.money.cash,S.country))} more`):''}
+            ${pgPicker('fellowship_phd')}
+            <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="fellowship_phd" data-uid="${esc(pgQuote('fellowship_phd').uniId || '')}" ${pgDone('fellowship_phd') || S.education.university || !pgDone('masters_mba') || S.money.cash<pgQuote('fellowship_phd').fee ? 'disabled' : ''}>
+              ${pgDone('fellowship_phd') ? `✓ Holds ${esc(S.postgrad.completed.find(p => p.tier === 'fellowship_phd').label)}` : esc(pgQuote('fellowship_phd').feeLine)}
+            </button>${pgDone('fellowship_phd')?lockReason('Doctorate already completed'):S.education.university?lockReason('Finish or withdraw from the current course first'):!pgDone('masters_mba')?lockReason('Complete a master’s first'):S.money.cash<pgQuote('fellowship_phd').fee?lockReason('Not enough cash for the doctorate fees',`Need ${esc(formatMoney(pgQuote('fellowship_phd').fee-S.money.cash,S.country))} more`):''}
+          ${(!S.postgrad?.active&&!S.education.university)?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)&&postgradParentsCanPay(S,tr,pgQuote(tr).uniId)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="family" data-uid="${esc(pgQuote(tr).uniId || '')}">Parents pay: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(pgQuote(tr).fee,S.country))}</button>`).join(''):''}
+          ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan" data-uid="${esc(pgQuote(tr).uniId || '')}">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(pgQuote(tr).fee,S.country))} at 6%, 60 payments after you finish</button>`).join(''):''}
           `}
-          ${(!S.postgrad?.active&&!S.education.university&&postgradScholarshipAward(S))?['masters_mba','fellowship_phd'].filter(tr=>!S.postgrad?.completed?.some(p=>p.tier===tr)&&(tr==='masters_mba'||S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))).map(tr=>`<button class="btn btn-sm btn-primary" data-action="enroll-postgrad" data-tier="${tr}" data-funding="scholarship">${esc(postgradScholarshipAward(S).name)} pays: ${tr==='masters_mba'?'master’s':'doctorate'}</button>`).join(''):''}
+          ${(!S.postgrad?.active&&!S.education.university&&postgradScholarshipAward(S))?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)).map(tr=>`<button class="btn btn-sm btn-primary" data-action="enroll-postgrad" data-tier="${tr}" data-funding="scholarship" data-uid="${esc(pgQuote(tr).uniId || '')}">${esc(postgradScholarshipAward(S).name)} pays: ${tr==='masters_mba'?'master’s':'doctorate'}</button>`).join(''):''}
           <p class="muted">University fees are paid once, by you or your parents. Completing gives a pay bonus.</p>
         </div>
       ` : ''}

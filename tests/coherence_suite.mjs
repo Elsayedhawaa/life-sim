@@ -10,7 +10,7 @@ import { advanceSingleTurn, resolveActiveSceneChoice } from '../src/core/gameLoo
 import { listAvailableJobs, applyForJob, uniSupportsMajor } from '../src/systems/careerEducationEngine.js';
 import { introducePartnerProspect, proposeEngagement, celebrateWedding } from '../src/systems/marriageFamilyEngine.js';
 import { rentHousingUnit, buyGold21k, setAutoInsuranceTier } from '../src/systems/economyEngine.js';
-import { applyGulfWorkChannel, applyStudyAbroad, hasValidPassport, renewPassport } from '../src/systems/visaMigrationEngine.js';
+import { applyGulfWorkChannel, applyStudyAbroad, hasValidPassport, renewPassport, processPendingVisaApplications } from '../src/systems/visaMigrationEngine.js';
 import { getHousingFor } from '../src/data/institutions.js';
 import { interactWithPerson } from '../src/systems/soulEngine.js';
 import { buildLegacySummary, continueAsChild, triggerPlayerDeath } from '../src/systems/healthDirectorEngine.js';
@@ -103,9 +103,9 @@ if (runSimpleLife(7) !== runSimpleLife(7)) {
 const ALL_SHAPES = ['studio', 'apartment', 'duplex', 'penthouse', 'townhouse', 'twin_house', 'villa', 'chalet', 'mansion', 'commercial', 'land'];
 const cadTitles = new Set();
 for (const sh of ALL_SHAPES) {
-  const facesRoof = buildHome3DSceneFaces({ shape: sh, finishing: 'super_lux', viewMode: 'elevation', timeOfDay: 'sunset', furnishedRooms: { living: 'Lux', bedroom: 'Lux', kitchen: 'Lux' }, hasPool: true, hasSolar: true, parkedCarColor: '#C84B31' });
-  const facesCut = buildHome3DSceneFaces({ shape: sh, finishing: 'super_lux', viewMode: 'cutaway', furnishedRooms: { living: 'Lux', bedroom: 'Lux', kitchen: 'Lux' } });
-  const facesExp = buildHome3DSceneFaces({ shape: sh, finishing: 'super_lux', viewMode: 'exploded', furnishedRooms: { living: 'Lux', bedroom: 'Lux', kitchen: 'Lux' } });
+  const facesRoof = buildHome3DSceneFaces({ country: 'egy', shape: sh, finishing: 'super_lux', viewMode: 'elevation', timeOfDay: 'sunset', furnishedRooms: { living: 'Lux', bedroom: 'Lux', kitchen: 'Lux' }, hasPool: true, hasSolar: true, parkedCarColor: '#C84B31' });
+  const facesCut = buildHome3DSceneFaces({ country: 'egy', shape: sh, finishing: 'super_lux', viewMode: 'cutaway', furnishedRooms: { living: 'Lux', bedroom: 'Lux', kitchen: 'Lux' } });
+  const facesExp = buildHome3DSceneFaces({ country: 'egy', shape: sh, finishing: 'super_lux', viewMode: 'exploded', furnishedRooms: { living: 'Lux', bedroom: 'Lux', kitchen: 'Lux' } });
   if (facesRoof.length < 5 || facesCut.length < 5 || facesExp.length < 5) throw new Error('3D geometry empty for ' + sh);
   const cadSvg = renderArchitecturalFloorplanSvg(sh, 'super_lux', { living: 'Italian Sofa', bedroom: 'King Suite' }, 220, 0, 'prop_x', { cyanotype: true, showMep: true });
   if (/undefined|NaN/.test(cadSvg)) throw new Error('CAD floorplan leak on ' + sh);
@@ -215,6 +215,9 @@ if (uniSupportsMajor('American University in Cairo', 'medicine')) throw new Erro
   if (!hasValidPassport(S)) renewPassport(S);
   const schengenRes = applyConsularTouristVisa(S, 'schengen_c');
   if (!schengenRes.ok) throw new Error('Consular Schengen visa failed: ' + schengenRes.msg);
+  // Visas wait for their decision; the stamp lands when it is granted.
+  S.month += 3; if (S.month > 12) { S.month -= 12; S.year += 1; }
+  processPendingVisaApplications(S);
   const passHtml = renderPassportDocumentHtml(S);
   if (!passHtml.includes('P&lt;EGY') || !passHtml.includes('GLOBAL MOBILITY') || !passHtml.includes('SCHENGEN')) {
     throw new Error('ICAO Doc 9303 MRZ or Schengen stamp missing on passport!');
@@ -301,7 +304,11 @@ if (uniSupportsMajor('American University in Cairo', 'medicine')) throw new Erro
   sitExamOrLicensingBoard(S, 'board', 'lic_uk_plab');
   if (!S.credentials.licenses.includes('lic_uk_plab')) throw new Error('PLAB board failed');
   const ckRes = applyGermanChancenkarte(S);
-  if (!ckRes.ok || S.country !== 'deu') throw new Error('Chancenkarte failed: ' + ckRes.msg);
+  // Repinned (Elsayed ruling): the Chancenkarte waits for its decision.
+  if (!ckRes.ok || !ckRes.pending || S.country === 'deu') throw new Error('Chancenkarte should lodge and wait: ' + ckRes.msg);
+  S.month += 3; if (S.month > 12) { S.month -= 12; S.year += 1; }
+  processPendingVisaApplications(S);
+  if (S.country !== 'deu') throw new Error('Chancenkarte move did not land at the decision');
   if (S.investments.length && S.investments[0].valueLocal > 15000) {
     throw new Error('Cross-border FX bug: 100k EGP stock stayed un-converted in EUR (' + S.investments[0].valueLocal + ')!');
   }
