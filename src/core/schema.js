@@ -20,6 +20,7 @@ import { shapeForKind } from '../data/propertyShape.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
+import { carValueInPlayerMoney } from '../systems/carResale.js';
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -1632,7 +1633,7 @@ export function netWorthLines(S) {
   /* ONE LINE PER CAR, keyed 'car:<id>' like 'home:<id>' and 'land:<id>', each rounded once. A single 'cars' line rounded the
      sum of every car, so a reader that selects a car by id (the death page estate) could not, and would have had to value the
      cars itself. A car's id is its own; a duplicate id (two gifts in one year share 'car_gift_<year>') takes its position. */
-  { const seenCar = new Set(); (S.cars || []).forEach((car, i) => { let id = 'car:' + (car.id != null ? car.id : i); if (seenCar.has(id)) id += '#' + i; seenCar.add(id); put(id, car.name || 'A car', Math.max(0, Number(car.valueLocal) || 0)); }); }
+  { const seenCar = new Set(); (S.cars || []).forEach((car, i) => { let id = 'car:' + (car.id != null ? car.id : i); if (seenCar.has(id)) id += '#' + i; seenCar.add(id); put(id, car.name || 'A car', carValueInPlayerMoney(S, car)); }); }
   put('collectibles', 'Collectibles', (S.inventory || []).reduce((n, item) => n + (item.appreciates ? Math.max(0, Number(item.valueLocal) || 0) : 0), 0));
   /* P4 item 4 - MONEY HELD FOR A TENANT IS NOT THE PLAYER'S. The deposit sits in cash, so without this line net worth counted it as
      his own; the liability makes the cash and the debt cancel, and it leaves when the deposit is returned or kept. */
@@ -2663,11 +2664,11 @@ function ensureExtendedStateInner(S, opts) {
   for (const car of (S.cars || [])) {
     if (!car.country) car.country = S.country;
     if (!car.plate) car.plate = plateFor(car.country, car.id);
-    /* Phase A: a car's nativeValue is its value in its own country's money;
-       valueLocal is that value in the player's money. An old save has only
-       valueLocal (already in the player's money, even for a car stored
-       abroad), so the native figure is derived from it once, here. Nothing
-       is clawed back and no later sale can convert the same money twice. */
+    /* A car's nativeValue is its value in its own country's money. For a
+       stored car valueLocal is that same own-country figure, converted at
+       read time wherever it is shown or spent as the player's money; for a
+       driven car valueLocal is already the player's money. An old save has
+       only valueLocal, so the native figure is derived from it once, here. */
     if (car.nativeValue == null || !Number.isFinite(Number(car.nativeValue))) {
       car.nativeValue = Math.max(0, Math.round(convertCurrency(Number(car.valueLocal) || 0, S.country, car.country, S.year)));
     }

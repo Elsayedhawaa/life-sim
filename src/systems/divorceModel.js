@@ -5,6 +5,7 @@ import{maritalCompanyValue,companyMaritalShare}from'./companyMarital.js';
 import {nextId,recordJournal,walletMove,moveBalance,getCoupleForSpouse} from '../core/schema.js';
 import {getCountry,formatMoney} from '../data/countries.js';
 import {eraLocalCost,convertCurrency} from '../data/economy.js';
+import {carValueInPlayerMoney} from './carResale.js';
 import {childSupportQuote,supportEligible,supportDurationText} from '../data/childSupportTables.js';
 export function recordMarriageAssets(S,couple){
   couple.assetBaseline={year:S.year,country:S.country,liquid:S.money.cash+S.money.savings,
@@ -38,9 +39,10 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
     S.cars=(S.cars||[]).filter(car=>{
       if(baseline?.carIds?.includes(car.id))return true;
       const loans=S.money.loans.filter(l=>l.carId===car.id);const debt=loans.reduce((n,l)=>n+(Number(l.balance)||0),0);
-      if(assetMode==='buyout'){buyoutEquity+=Math.max(0,(Number(car.valueLocal)||0)-debt);kept.push({id:car.id,name:car.name,country:S.country,value:car.valueLocal||0,debt,kind:'car'});return true;}
-      S.money.loans=S.money.loans.filter(l=>l.carId!==car.id);assetProceeds+=(Number(car.valueLocal)||0)-debt;
-      sold.push({id:car.id,name:car.name,kind:'car',country:S.country,value:Number(car.valueLocal)||0,debt});return false;
+      const carValue=carValueInPlayerMoney(S,car);
+      if(assetMode==='buyout'){buyoutEquity+=Math.max(0,carValue-debt);kept.push({id:car.id,name:car.name,country:S.country,value:carValue,debt,kind:'car'});return true;}
+      S.money.loans=S.money.loans.filter(l=>l.carId!==car.id);assetProceeds+=carValue-debt;
+      sold.push({id:car.id,name:car.name,kind:'car',country:S.country,value:carValue,debt});return false;
     });
     if(assetProceeds>=0)walletMove(S,assetProceeds,'Marital assets sold, debts cleared (settlement)','family');else payCost(S,-assetProceeds,'Marital asset sale debt shortfall');
   }
@@ -130,7 +132,7 @@ export function divorceBuyoutRequired(S,spouseId){
  const couple=getCoupleForSpouse(S,spouseId);
  const base=couple?.assetBaseline;
  const homes=(S.housing.properties||[]).filter(p=>!base?.propertyIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,(p.valueInPlayerMoney||0)-(p.installmentRemaining||0)),0);
- const cars=(S.cars||[]).filter(p=>!base?.carIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,(p.valueLocal||0)-(S.money.loans||[]).filter(l=>l.carId===p.id).reduce((a,l)=>a+(l.balance||0),0)),0);
+ const cars=(S.cars||[]).filter(p=>!base?.carIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,carValueInPlayerMoney(S,p)-(S.money.loans||[]).filter(l=>l.carId===p.id).reduce((a,l)=>a+(l.balance||0),0)),0);
  const liquid=Math.max(0,S.money.cash+S.money.savings-(base?convertCurrency(base.liquid,base.country,S.country,S.year):0));
  return Math.ceil((homes+cars+liquid)*.5)+eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest,S.country,S.year);
 }

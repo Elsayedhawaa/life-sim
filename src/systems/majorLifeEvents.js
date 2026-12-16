@@ -6,6 +6,7 @@
    change: if the state did not change, nothing is announced. */
 import { chance, randInt } from '../core/rng.js';
 import { getAutoInsuranceTier, carCatalogRow } from './economyEngine.js';
+import { carValueInPlayerMoney } from './carResale.js';
 import { clamp } from '../core/rng.js';
 import { queueScene, recordJournal, walletMove } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
@@ -197,10 +198,12 @@ export function tickCarCrashes(S) {
   let p = 0.0025;
   if (S.player.age < 25) p *= 1.5;
   if (!chance(S, p)) return;
-  const car = cars[randInt(S, 0, cars.length - 1)];
+  const driven = cars.filter(c => c.moveDecision !== 'store'); /* a stored car abroad is not driven, so it cannot crash here */
+  if (!driven.length) return;
+  const car = driven[randInt(S, 0, driven.length - 1)];
   const severity = chance(S, 0.15) ? 'serious' : chance(S, 0.5) ? 'moderate' : 'minor';
   const share = severity === 'serious' ? 0.25 : severity === 'moderate' ? 0.12 : 0.05;
-  const repair = Math.max(1, Math.round((car.valueLocal || 0) * share));
+  const repair = Math.max(1, Math.round(carValueInPlayerMoney(S, car) * share));
   /* v325 — tier-aware claims: comprehensive tiers cover own damage (15%
      deductible, unchanged from the old binary model); third-party tiers
      pay the OTHER party, so your own repair is full price; no policy =

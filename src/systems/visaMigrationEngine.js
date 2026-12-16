@@ -1,5 +1,6 @@
 import { MODELLED_MARK } from '../data/provenance.js';
 import { plateFor } from '../core/carPlate.js';
+import { carValueInPlayerMoney } from './carResale.js';
 import {closePlayerLease} from './playerTenancy.js';
 import {recordJobStart, recordJobEnd} from './deedRecords.js';
 import {endTenancy, clearLivedInMarks} from './propertyLandlord.js';
@@ -28,7 +29,6 @@ import {
 } from '../data/visasAndMarriage.js';
 export { VISA_FREE_EDGES };
 import { convertFinancesOnCountryMove } from './economyEngine.js';
-import { propertyValueLocal } from './propertyValue.js';
 import { payShape } from './payShape.js';
 import { enrollInUniversity, findRealJobForPerson, employerCandidates, computeEndOfService } from './careerEducationEngine.js';
 import { getBusinesses, buildRelocationBusinessChoices, applyRelocationBusinessDecision, restoreBusinessLocal, convertBusinessFiguresInPlace } from './businessLegacy.js';
@@ -159,13 +159,9 @@ export function visaApplicationBlock(S, key, label) {
    monthly decision are one system, not a second timer. */
 export function lodgeWaitingApplication(S, app) { return lodgeVisaApplication(S, app); }
 function lodgeVisaApplication(S, app) {
+  const weeks = app.weeks || (3 + randInt(S, 0, 5));
   const interview = app.interviewChance != null ? chance(S, app.interviewChance) : false;
-  /* An interview adds about a month, and the printed weeks must say so:
-     before this, a January application could read "due in about 4 weeks
-     (March 2026)" because the interview silently pushed the decision a
-     month past the weeks on the card. One clock, one number. */
-  const weeks = (app.weeks || (3 + randInt(S, 0, 5))) + (interview ? 4 : 0);
-  const waitMonths = weeks > 6 ? 2 : 1;
+  const waitMonths = weeks > 6 || interview ? 2 : 1;
   const record = { ...app, appliedAt: visaMonthIndex(S), readyMonth: visaMonthIndex(S) + waitMonths, weeks, interview };
   delete record.interviewChance;
   visaApps(S).push(record);
@@ -401,28 +397,13 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
 
   /* Set initial rented apartment in new country (unless citizen returning to family/owned property) */
   clearLivedInMarks(S); S.housing.currentHomeUnitId = null;
-  /* Review B: My Home is the flat lived in. Arrival used to take the
-     first property in the country whole — a building of flats, a
-     shop. Land in a vacant flat inside a building, or an owned
-     home; a let home's tenancy ends with its deposit settled, as
-     before. */
-  let ownedThere = null, ownedUnit = null;
-  for (const p of S.housing.properties.filter(x => x.country === destCountry)) {
-    if (Array.isArray(p.units) && p.units.length) {
-      const unit = p.units.find(u => u && u.kind !== 'shop' && u.kind !== 'office' && !u.landlord?.tenant && !u.rentedOut);
-      if (unit) { ownedThere = p; ownedUnit = unit; break; }
-      continue;
-    }
-    if (['shop', 'office'].includes(p.kind || p.shape)) continue;
-    ownedThere = p; break;
-  }
+  const ownedThere = S.housing.properties.find(p => p.country === destCountry);
   if (ownedThere) {
-    if (!ownedUnit && ownedThere.landlord?.tenant) endTenancy(S, ownedThere, 'owner returned from abroad');
+    if(ownedThere.landlord?.tenant)endTenancy(S,ownedThere,'owner returned from abroad');
     ownedThere.rentedOut = false;
-    if (ownedUnit) { ownedUnit.ownerOccupied = true; ownedUnit.rentedOut = false; S.housing.currentHomeUnitId = ownedUnit.id; }
     S.housing.mode = 'owned';
     S.housing.currentHomeId = ownedThere.id;
-    S.housing.currentHomeName = ownedUnit ? `${ownedUnit.unitLabel || 'Flat'}, ${ownedThere.name}` : ownedThere.name;
+    S.housing.currentHomeName = ownedThere.name;
     S.housing.monthlyRent = 0;
   } else if (destCountry === S.homeCountry && S.player.age < 26 && S.relations.spouseIds.length === 0) {
     S.housing.mode = 'parents';
@@ -936,15 +917,6 @@ function decideStudyAbroad(S,app){
 /* ============================================================================
    2. GULF KAFALA / SPONSORSHIP WORK MIGRATION (SAUDI & UAE)
    ========================================================================== */
-/* The wasta channel is a person, not a button: a friend or relative who
-   already lives in the destination and can put your name in. The data
-   always said reqExpatContact; nothing checked it, so the best channel
-   (no fee, highest success) was open to a player who knew nobody there. */
-export function gulfWastaContact(S, destCountry) {
-  const ids = [...(S.relations?.friendIds || []), ...(S.relations?.extendedKinIds || []),
-    ...(S.relations?.siblingIds || []), ...(S.relations?.spouseIds || [])];
-  return ids.map(id => S.people?.[id]).find(p => p && p.alive && p.residenceCountry === destCountry) || null;
-}
 export function gulfChannelLock(S, destCountry, channelId) {
   const border = borderLock(S);
   if (border) return border;
@@ -954,9 +926,6 @@ export function gulfChannelLock(S, destCountry, channelId) {
   if (!ch) return 'Channel not found.';
   if (ch.reqDegree && S.education.degrees.length === 0) {
     return `${gulfChannelLabel(ch, S.year)} requires a university degree. You have none yet.`;
-  }
-  if (ch.reqExpatContact && !gulfWastaContact(S, destCountry)) {
-    return `${gulfChannelLabel(ch, S.year)} needs a friend or relative already living in ${getCountry(destCountry).name} who can put your name in. You know nobody there yet.`;
   }
   if (ch.reqEmployed && !S.career.employed) {
     return `${gulfChannelLabel(ch, S.year)} requires active employment. You have no job right now.`;
@@ -1350,11 +1319,6 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
   const key = `gulf_${destCountry}`;
   const block = visaApplicationBlock(S, key, getCountry(destCountry).name);
   if (block) return { ok: false, msg: block };
-  /* One Gulf route at a time: Saudi and UAE applications lodged together
-     both came back, the second offer overwrote the first on the record,
-     and the first contract card's buttons then did nothing at all. */
-  const otherGulf = visaApps(S).find(a => a.kind === 'gulf');
-  if (otherGulf) return { ok: false, msg: `Your ${getCountry(otherGulf.destCountry).name} application is already being processed. A decision is due in ${decisionDateWords(otherGulf.readyMonth)}; wait for it before applying to the other Gulf country.` };
   if (S.legal.gulfOffer) return { ok: false, msg: 'You already hold a Gulf contract offer. Accept or refuse it first.' };
   const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
   const feeLocal = Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year));
@@ -1638,28 +1602,16 @@ export function moveHomePreview(S) {
     ticket: Math.round(convertCurrency(450, 'usa', from, S.year)),
     fxRate: convertCurrency(1, from, home, S.year),
     cash: Math.round(S.money.cash || 0),
-    /* Review B: a car stored in a third country is not in the place
-       being left; it was asked about again at its converted value. */
-    cars: (S.cars || []).filter(car => (car.country || from) === from && car.moveDecision !== 'store').map(car => ({
-      id: car.id, name: car.name, value: Math.round(car.valueLocal || 0),
-      shipCost: Math.max(Math.round(convertCurrency(900, 'usa', from, S.year)), Math.round((car.valueLocal || 0) * 0.08)),
+    cars: (S.cars || []).map(car => ({
+      id: car.id, name: car.name, value: carValueInPlayerMoney(S, car),
+      shipCost: Math.max(Math.round(convertCurrency(900, 'usa', from, S.year)), Math.round(carValueInPlayerMoney(S, car) * 0.08)),
       loan: Math.round((S.money.loans || []).filter(l => l.carId === car.id).reduce((n, l) => n + (Number(l.balance) || 0), 0))
     })),
-    /* Review B: the preview priced the home at its purchase-year
-       nativeValue, so a flat bought in 2010 sold in 2026 at the 2010
-       price while every other screen showed today's value. Today's
-       value, in the home's own money, with the 2.5% sale fee and
-       what is owed taken off the net the card names. */
-    houses: (S.housing.properties || []).filter(p => p.country === from).map(p => {
-      const valueNative = Math.round(convertCurrency(propertyValueLocal(S, p), S.country, from, S.year));
-      const installmentNative = Math.round(p.nativeInstallmentRemaining || 0);
-      const feeNative = Math.round(valueNative * 0.025);
-      return {
-        id: p.id, name: p.name, valueNative, installmentNative, feeNative,
-        netNative: Math.max(0, valueNative - feeNative - installmentNative),
-        rentedOut: !!p.rentedOut, tenant: p.landlord?.tenant?.name || null
-      };
-    }),
+    houses: (S.housing.properties || []).filter(p => p.country === from).map(p => ({
+      id: p.id, name: p.name, valueNative: Math.round(p.nativeValue || 0),
+      installmentNative: Math.round(p.nativeInstallmentRemaining || 0),
+      rentedOut: !!p.rentedOut, tenant: p.landlord?.tenant?.name || null
+    })),
     loans: (S.money.loans || []).filter(l => !l.carId).map(l => ({
       id: l.id, label: l.label, balance: Math.round(l.balance || 0), country: l.country || from
     })),
@@ -1764,7 +1716,7 @@ export function buildMoveHomeScene(S) {
       { label: 'Keep it and let it out', effect: st => advance(st, d => { d.houses[house.id] = 'let'; }) },
       { label: 'Keep it empty', effect: st => advance(st, d => { d.houses[house.id] = 'empty'; }) },
       { label: 'Leave family living in it', effect: st => advance(st, d => { d.houses[house.id] = 'family'; }) },
-      { label: `Sell it · about ${moneyFrom(house.netNative ?? Math.max(0, house.valueNative - house.installmentNative))} after the sale fee and what is owed`, effect: st => advance(st, d => { d.houses[house.id] = 'sell'; }) }
+      { label: `Sell it · about ${moneyFrom(Math.max(0, house.valueNative - house.installmentNative))} after what is owed`, effect: st => advance(st, d => { d.houses[house.id] = 'sell'; }) }
     ] };
   }
 
@@ -1915,7 +1867,7 @@ function confirmMoveHome(S) {
       prop.familyUse = true;
       recordJournal(S, `Family will live in ${prop.name} in ${fromName}. No rent comes in, and the place stays lived in and looked after.`, 'money');
     } else if (choice === 'sell') {
-      const net = houseInfo.netNative ?? Math.max(0, Math.round((prop.nativeValue || 0) - (prop.nativeInstallmentRemaining || 0)));
+      const net = Math.max(0, Math.round((prop.nativeValue || 0) - (prop.nativeInstallmentRemaining || 0)));
       S.housing.properties = S.housing.properties.filter(p => p.id !== prop.id);
       if (S.housing.currentHomeId === prop.id) S.housing.currentHomeId = null;
       if (net > 0) walletMove(S, net, `Sold ${prop.name} in ${fromName} before moving home`, 'money');
