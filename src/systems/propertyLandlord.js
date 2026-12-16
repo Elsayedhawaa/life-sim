@@ -3867,7 +3867,7 @@ function normalizeCommercialUnits(prop) {
     }
   }
 }
-function repairUnitFloors(prop) {
+function repairUnitFloors(prop, S = null) {
   normalizeCommercialUnits(prop);
   const units = (prop.units || []).filter(u => u.kind !== 'shop');
   if (!units.length) return;
@@ -3897,40 +3897,61 @@ function repairUnitFloors(prop) {
   /* An old save can name it commercial_building: that is the office
      building, so its units are offices by floor, never liveable flats. */
   const isOfficeBuilding = specType(prop.spec?.typeId).id === 'office_building' && !!prop.spec?.typeId;
-  const floors = Math.max(1, Math.round(Number(prop.spec?.floors || prop.floors) || 1));
+  const floors = Math.max(1, Math.round(Number(prop.spec?.floors) || 0),
+    Math.round(Number(prop.floors) || 0));
   const perFloor = isOfficeBuilding ? 1
     : Math.max(1, Math.round(Number(prop.spec?.flatsPerFloor) || 0) || Math.ceil(units.length / floors));
   /* Elsayed's ruling: a flat above a shop is on floor 2 — shops take
      the ground floor, even in a one-floor old block. A save split
      while the flat stood beside the shop (batch50) moves up. */
+  /* Shops take the ground floor in every spec type that can carry
+     them, not only a shops-and-flats building: a spec block of flats
+     or a tower with ground shops has its flats above, never beside
+     the shops on floor 1. */
   const shopsBelow = !isOfficeBuilding
-    && (prop.spec?.typeId === 'mixed_use_building'
-      || (!prop.spec?.typeId && (prop.units || []).some(u => u.kind === 'shop')));
+    && ((prop.units || []).some(u => u.kind === 'shop')
+      || Math.round(Number(prop.spec?.shops ?? prop.shops) || 0) > 0);
   const firstFloor = shopsBelow ? 2 : 1;
+  const topFloor = Math.max(floors, firstFloor);
+  const penthouse = units.find(u => u.isPenthouse || u.kind === 'penthouse');
+  const stacked = penthouse ? units.filter(u => u !== penthouse) : units;
+  const flatTop = penthouse && topFloor > firstFloor ? topFloor - 1 : topFloor;
+  /* An already-split save can hold flats beside the ground shops or
+     above the building's own top floor. Those flats are put back
+     inside the building, in their old order, over the floors that
+     are really there. Money, tenants and stored room counts are
+     never touched; only floor, place on the floor and the label. */
   const allGround = units.length > 1 && floors > 1 && units.every(u => (Number(u.floor) || 0) <= firstFloor);
-  units.forEach((u, i) => {
+  const outside = stacked.some(u => (Number(u.floor) || 0) < firstFloor || (Number(u.floor) || 0) > flatTop);
+  const refloor = allGround || outside;
+  const availFloors = Math.max(1, flatTop - firstFloor + 1);
+  const fitPerFloor = refloor
+    ? Math.max(isOfficeBuilding ? 1 : perFloor, Math.ceil(stacked.length / availFloors)) : perFloor;
+  const ordered = [...stacked].sort((a, b) => (Number(a.floor) || 0) - (Number(b.floor) || 0)
+    || (Number(a.unitNo) || 1) - (Number(b.unitNo) || 1));
+  if (penthouse && refloor) { penthouse.floor = topFloor; penthouse.firstFloor = firstFloor; penthouse.topFloor = topFloor; }
+  units.forEach((u) => {
     if (isOfficeBuilding) {
       u.kind = 'office'; u.shape = 'office'; u.canLive = false;
       u.bedrooms = 0; u.bathrooms = Math.max(1, Number(u.bathrooms) || 1);
       u.rooms = Math.max(1, Math.ceil((Number(u.areaM2) || 50) / 25));
       if (u.ownerOccupied) u.ownerOccupied = false;
     }
-    if (allGround) {
-      u.floor = firstFloor + Math.floor(i / perFloor);
-      u.unitNo = (i % perFloor) + 1;
-      u.flatsPerFloor = perFloor; u.firstFloor = firstFloor;
-      u.topFloor = firstFloor + Math.ceil(units.length / perFloor) - 1;
-    } else if (shopsBelow && (Number(u.floor) || 1) < 2
-      && !units.some(x => x !== u && Number(x.floor) === 2
-        && (Number(x.unitNo) || 1) === (Number(u.unitNo) || 1))) {
-      u.floor = 2; u.firstFloor = 2;
-      u.topFloor = Math.max(2, Number(u.topFloor) || 2);
+    const oldName = u.name;
+    if (refloor && u !== penthouse) {
+      const i = ordered.indexOf(u);
+      u.floor = firstFloor + Math.floor(i / fitPerFloor);
+      u.unitNo = (i % fitPerFloor) + 1;
+      u.flatsPerFloor = fitPerFloor; u.firstFloor = firstFloor; u.topFloor = topFloor;
     }
     const word = isOfficeBuilding || u.kind === 'office' ? 'Office' : 'Flat';
     if (/^(Flat|House|Office|Half)\b/.test(String(u.unitLabel || '')) && !u.isPenthouse) {
       u.unitLabel = `${word} ${Number(u.floor) || 1}${'ABCDEFGH'[(Number(u.unitNo) || 1) - 1] || u.unitNo}`;
       u.name = `${u.unitLabel}, ${prop.name}`;
     }
+    if (S && oldName && u.name !== oldName)
+      for (const st of (S.housing?.staff || []))
+        if (st.homeId === u.id && st.homeName === oldName) st.homeName = u.name;
   });
 }
 export function ensureBuildingUnits(S, prop) {
@@ -3940,7 +3961,7 @@ export function ensureBuildingUnits(S, prop) {
   if (Array.isArray(prop.units) && prop.units.length) {
     normalizeCommercialUnits(prop); /* shape-only shops count, so none are added twice */
     if (shopCount > 0 && !prop.units.some(u => u.kind === 'shop')) addShopUnits(S, prop, shopCount);
-    repairUnitFloors(prop); resplitExistingFlats(S, prop); fillMissingFlatRoomCounts(prop);    /* An old save can hold the tenant on the building and flats under it.
+    repairUnitFloors(prop, S); resplitExistingFlats(S, prop); fillMissingFlatRoomCounts(prop);    /* An old save can hold the tenant on the building and flats under it.
        The tenant, lease and deposit move onto the first empty flat, so
        rent and the deposit are never stranded on the building record. */
     const old = prop.landlord;
@@ -4003,8 +4024,8 @@ export function ensureBuildingUnits(S, prop) {
   /* Elsayed's ruling: a flat above a shop is on floor 2. Shops take
      the ground floor even in a one-floor old block, so its flat is
      Flat 2A over the shop, never beside it on floor 1. */
-  const firstResidentialFloor = (type?.id === 'mixed_use_building'
-    || (!type && !isOfficeBuilding && shopCount > 0)) ? 2 : 1;
+  const firstResidentialFloor = (!isOfficeBuilding && shopCount > 0
+    && (type?.flatsPerFloor || !type)) ? 2 : 1;
   const footprint = Number(prop.footprintM2) > 0 ? Number(prop.footprintM2)
     : Math.round((Number(prop.areaM2) || households * 90) / Math.max(1, floors));
   const shopAreaEarly = Math.max(15, Math.round((Number(spec.shopFrontage) || 5) * (Number(spec.shopDepth) || 9)));
@@ -4533,9 +4554,13 @@ export function rentOutUnit(S, unitId, mode = 'long_term') {
     if (building) {
       const lived = (building.units || []).find(u => u.ownerOccupied
         || u.id === S.housing?.currentHomeUnitId);
-      for (const st of (S.housing?.staff || []))
-        if (st.homeId === building.id && st.homeName === unit.name)
+      for (const st of [...(S.housing?.staff || [])]) {
+        if (st.homeId === unit.id) {
+          S.housing.staff = S.housing.staff.filter(x => x !== st);
+          recordJournal(S, `The ${st.name || 'staff'} role${st.personName ? ` (${st.personName})` : ''} at ${unit.name} ended: a tenant lives there now, so the ${formatMoney(st.monthlyCostLocal || 0, S.country)} a month wage stops.`, 'housing');
+        } else if (st.homeId === building.id && st.homeName === unit.name)
           st.homeName = lived ? lived.name : building.name;
+      }
     }
   }
   if (building) syncBuildingTotals(S, building);
@@ -4610,8 +4635,14 @@ export function moveIntoUnit(S, unitId) {
   /* Batch39 playtest: staff hired at Flat 1A kept that name after
      moving to Flat 1B and letting 1A — the cleaner read as working
      in the tenant's flat. Building staff follow the lived flat. */
-  if (building) for (const st of (S.housing?.staff || []))
-    if (st.homeId === building.id) st.homeName = unit.name;
+  if (building) for (const st of (S.housing?.staff || [])) {
+    if (st.homeId === building.id) { st.homeId = unit.id; st.homeName = unit.name; }
+    else if (['cook','chef','driver','chauffeur','assistant','personal_assistant'].includes(st.roleKey)
+      && (building.units || []).some(u => u.id === st.homeId) && st.homeId !== unit.id
+      && !(S.housing.staff || []).some(x => x !== st && x.homeId === unit.id && x.roleKey === st.roleKey)) {
+      st.homeId = unit.id; st.homeName = unit.name;
+    }
+  }
   closePlayerLease(S);
   S.housing.mode = 'owned';
   S.housing.currentHomeId = building ? building.id : unit.id;
@@ -4699,9 +4730,13 @@ export function completeUnitSale(S, unitId) {
   if (building) {
     const lived = (building.units || []).find(u => u.ownerOccupied
       || u.id === S.housing?.currentHomeUnitId);
-    for (const st of (S.housing?.staff || []))
-      if (st.homeId === building.id && st.homeName === name)
+    for (const st of [...(S.housing?.staff || [])]) {
+      if (st.homeId === unit.id) {
+        S.housing.staff = S.housing.staff.filter(x => x !== st);
+        recordJournal(S, `The ${st.name || 'staff'} role${st.personName ? ` (${st.personName})` : ''} at ${name} ended: that flat was sold, so the ${formatMoney(st.monthlyCostLocal || 0, S.country)} a month wage stops.`, 'housing');
+      } else if (st.homeId === building.id && st.homeName === name)
         st.homeName = lived ? lived.name : building.name;
+    }
   }
   const split = coOwnerSaleSplit(building || unit, q.netProceeds);
   walletMove(S, split.playerNet, `Sold ${name}`, 'housing');

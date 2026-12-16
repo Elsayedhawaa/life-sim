@@ -1,6 +1,7 @@
 import { MODELLED_MARK } from '../data/provenance.js';
 import{registerEstateReview}from'./companyEstateReview.js';
-import{estateChargePlan,remapInheritedCompany,inheritedCompanyValue}from './companyEstate.js';
+import{remapInheritedCompany,buildPlayerEstateRecord}from './companyEstate.js';
+export { buildPlayerEstateRecord };
 /* ============================================================================
    World Life 2.0 — Medical Care, Mortality, Legacy & Human Story Director
    Zero minor-billing leaks (D1/D11), real extreme-stat crises (D6), accurate
@@ -11,8 +12,7 @@ import { closeBondCount } from './closeBond.js';
 import { completedGoalCount } from './goalFacts.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
-import { estateSettlement, deferredMahrDebt } from './estateShares.js';
-import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, netWorthLines, newCoupleRecord, syncCoupleToLegacy, MONTH_NAMES, nextId } from '../core/schema.js';
+import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy, MONTH_NAMES, nextId } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { scalePropertyValue } from './propertyValue.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
@@ -21,7 +21,7 @@ import { MEDICAL_CONDITIONS, getHospitalsFor } from '../data/institutions.js';
 import { V1_MED_TESTS, V1_MED_MEDICATIONS } from '../data/megaCareerEduMedical.js';
 import { buyGold21k, buyBankCertificate } from './economyEngine.js';
 import { staffTreatmentEligible } from './careerEducationEngine.js';
-import { transferBusinessesOnDeath, deliverInheritedBusinesses, describeBusinessDeathOutcome, convertBusinessFiguresInPlace, resolveBusinessHeir, getBusinesses } from './businessLegacy.js';
+import { transferBusinessesOnDeath, deliverInheritedBusinesses, describeBusinessDeathOutcome, convertBusinessFiguresInPlace } from './businessLegacy.js';
 import { rememberDeed } from './soulEngine.js';
 import { collectExtendedLifeScenes } from './storyLibrary.js';
 import { collectDeedCallbacks } from './deedCallbacks.js';
@@ -578,81 +578,6 @@ export function legacyScoreReasons(S) {
   ];
   reasons.sort((a, b) => b.points - a.points);
   return reasons;
-}
-
-/* ONE PLAYER ESTATE RECORD. The death page prints it and continueAsChild
-   pays it: same gross (cash estate + sold companies + family stake +
-   named companies), charity and UK tax struck once on that gross after
-   the deferred mahr, named companies as in-kind lines net of their
-   charge, cash lines from the one share engine. Frozen at the death. */
-export function buildPlayerEstateRecord(S) {
-  if (S.playerEstateRecord && S.playerEstateRecord.deathYear === S.year) return S.playerEstateRecord;
-  const named = [], sold = [];
-  for (const biz of getBusinesses(S)) {
-    if (!biz || biz.dead) continue;
-    const trustBeneficiary = biz.trustPlan?.beneficiaries?.find(x => S.people[x.personId]?.alive);
-    if (trustBeneficiary) {
-      named.push({ biz, heir: S.people[trustBeneficiary.personId], trust: true, value: inheritedCompanyValue(S, biz) });
-      continue;
-    }
-    const { heir } = resolveBusinessHeir(S, biz);
-    if (heir) named.push({ biz, heir, value: inheritedCompanyValue(S, biz) });
-    else sold.push({ biz, value: inheritedCompanyValue(S, biz) });
-  }
-  const f = S.familyFortune;
-  const stakeValue = f?.own && f.company && !f.company.sold
-    ? Math.max(0, Math.round((Number(f.companyLocal) || 0) * (Number(f.own.player) || 0) / 100)) : 0;
-  const baseLines = netWorthLines(S).filter(l => !String(l.id).startsWith('company:') && l.id !== 'familyStake');
-  const base = baseLines.reduce((n, l) => n + l.value, 0);
-  const soldValue = sold.reduce((n, x) => n + x.value, 0);
-  const namedValue = named.reduce((n, x) => n + x.value, 0);
-  const cashGross = base + soldValue + stakeValue;
-  const gross = Math.max(0, cashGross + namedValue);
-  const mahr = deferredMahrDebt(S, 'player');
-  const mahrPaid = Math.min(mahr.owed || 0, gross);
-  const charityPct = Math.max(0, Math.min(33, Number(S.willPlan?.charityPct) || 0));
-  const charity = Math.round(Math.max(0, gross - mahrPaid) * charityPct / 100);
-  const tax = S.country === 'gbr'
-    ? Math.round(Math.max(0, gross - mahrPaid - charity - eraLocalCost(325000, 'gbr', S.year)) * 0.40) : 0;
-  const charges = charity + tax;
-  const rate = gross > 0 ? charges / gross : 0;
-  let assigned = 0, seen = 0;
-  for (const x of named) { seen += x.value; const target = Math.round(seen * rate); x.charge = target - assigned; assigned = target; }
-  const cashCharge = Math.max(0, charges - assigned);
-  const distributableCash = Math.max(0, cashGross - mahrPaid - cashCharge);
-  const split = estateSettlement(S, 'player', { pool: distributableCash, chargesApplied: true, mahrApplied: true });
-  const cashLines = split.ok ? split.lines.map(l => ({ ...l, kind: 'cash' })) : [];
-  const companyLines = named.map(x => ({
-    id: x.heir.id, name: x.heir.fullName || x.heir.firstName, relation: x.biz.name + ' (company, in kind)',
-    kind: 'company', bizId: x.biz.id, value: x.value, charge: x.charge,
-    amount: x.value - x.charge, fraction: gross > 0 ? (x.value - x.charge) / gross : 0
-  }));
-  const parts = baseLines.map(l => ({ label: l.id === 'cash' ? 'cash in hand' : l.label.toLowerCase(), amount: l.value }));
-  for (const x of sold) parts.push({ label: 'the sale of ' + x.biz.name, amount: x.value });
-  if (stakeValue > 0) parts.push({ label: 'your stake in ' + f.company.name + ', sold', amount: stakeValue });
-  for (const x of named) parts.push({ label: x.biz.name + ', passing to ' + (x.heir.fullName || x.heir.firstName), amount: x.value });
-  if (tax > 0) parts.push({ label: 'inheritance tax paid', amount: -tax });
-  const wifeLines = cashLines.filter(l => l.relation === 'wife'); /* Phase A: both wives count */
-  const settlement = {
-    ok: !!split.ok, reason: split.ok ? null : (split.reason || null),
-    law: split.law || null, lawLabel: split.lawLabel || null,
-    estate: { total: gross - tax, gross, parts, debts: 0, net: gross - tax, country: S.country },
-    charity, charityPct, charityBase: Math.max(0, gross - mahrPaid), tax, estateTax: tax,
-    distributable: cashLines.reduce((n, l) => n + l.amount, 0) + companyLines.reduce((n, l) => n + l.amount, 0),
-    distributableCash, lines: [...cashLines, ...companyLines], cashLines, companyLines,
-    mahr: { ...mahr, owed: mahrPaid, owedFull: mahr.owed || 0, unpaid: Math.max(0, (mahr.owed || 0) - mahrPaid) },
-    widowTotal: mahrPaid + wifeLines.reduce((n, l) => n + l.amount, 0),
-    primaryHeirName: split.primaryHeirName || null,
-    lifeInterest: split.lifeInterest || null
-  };
-  const record = {
-    deathYear: S.year, deathMonth: S.month, country: S.country,
-    gross, cashGross, namedValue, soldValue, stakeValue, charity, charityPct, tax,
-    cashCharge, distributableCash, named, sold, settlement,
-    companies: named.map(x => ({ id: x.biz.id, name: x.biz.name, heirId: x.heir.id, heirName: x.heir.fullName || x.heir.firstName, equity: x.biz.equityOwned ?? 100, value: x.value, charge: x.charge }))
-  };
-  if (S.gameOver || S.player.alive === false) S.playerEstateRecord = record;
-  return record;
 }
 
 export function buildLegacySummary(S) {

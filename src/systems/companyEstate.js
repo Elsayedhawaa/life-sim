@@ -1,15 +1,15 @@
 import{cloneWorld}from'../core/cloneWorld.js';
 import{employeePerson}from'./businessPeople.js';
 import{registerEstateReview}from'./companyEstateReview.js';
-import{walletMove,nextId,recordJournal}from'../core/schema.js';
+import{walletMove,nextId,recordJournal,netWorthLines}from'../core/schema.js';
 import{activateCompanyTrust}from'./companyTrust.js';
 import{ownedCompanyNetValue}from'./companyLiability.js';
-import{convertBusinessFiguresInPlace}from './businessLegacy.js';
+import{convertBusinessFiguresInPlace,getBusinesses,resolveBusinessHeir}from './businessLegacy.js';
 import{computeBusinessMonthFull}from './businessMonthly.js';
 import{migrateBusinesses}from './businessEngine.js';
 import{businessValuation}from'../data/businessValuation.js';
 import{convertCurrency,eraLocalCost}from'../data/economy.js';
-import{estateSettlement}from'./estateShares.js';
+import{estateSettlement,deferredMahrDebt}from'./estateShares.js';
 import{formatMoney,aboutMoney}from'../data/countries.js';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function inheritedCompanyValue(S,b){return Math.max(0,Math.round(convertCurrency(Math.max(0,ownedCompanyNetValue(b,businessValuation({...b,equityOwned:100}))),b.figuresCurrency||b.country||S.country,S.country,S.year)));}
@@ -87,6 +87,16 @@ export function transferProbateCompanies(S,owner,record){
   const plan=record?.companyPlan||{gross:record?.estate?.grossWithCompany||0,charity:record?.charity||0,tax:record?.tax||0,cashCharge:0,cashPool:0};
   const heirOf=id=>id==='player'?{id:'player',fullName:S.player.firstName,residenceCountry:S.country}:S.people[id];
   const named=[];
+  /* An old record with companies on the dead record but no company
+     list printed: the shares are planned now, in the law shares, with
+     no second charge (the cash lines already bore the charges that
+     record printed). The companies are never deleted untransferred. */
+  if(!(record?.companies||[]).length){
+    const planned=planNpcCompanies(S,owner);
+    for(const e of planned.entries)named.push({biz:e.biz,heir:e.heir,trust:e.trust||null,shareFraction:e.shareFraction,equity:e.equity,value:e.value,charge:0});
+    for(const b of planned.unallocated)named.push({biz:b,heir:{id:'charity_state',fullName:'charity and the state'},shareFraction:1,equity:b.equityOwned??100,value:inheritedCompanyValue(planned.shadow,b),charge:0,soldForCharity:true,deadHeirName:null});
+    return executeCompanyTransfer(S,owner,country,{...plan,cashCharge:0},named,{precomputed:true,probate:true});
+  }
   for(const c of record?.companies||[]){
     const biz=businesses.find(b=>b.id===c.id);if(!biz)continue;
     const trust=(c.trust||biz.trustPlan)?activateCompanyTrust(S,biz):null;
@@ -128,7 +138,7 @@ for(const entry of named){if(entry.trust||entry.soldForCharity)continue;const cu
   if(!cur||entry.heir.id==='player'||(cur.heir.id!=='player'&&(entry.shareFraction??1)>(cur.shareFraction??1)))holderOf[entry.biz.id]=entry;}
 for(const entry of named){const b=entry.biz,id=entry.heir.id,charge=entry.charge,holder=holderOf[b.id]===entry;
 record.companies.push({id:b.id,name:b.name,heirId:id,heirName:entry.heir.fullName||entry.heir.firstName,value:entry.value,charge,equity:entry.equity??b.equityOwned??100});
-if(entry.soldForCharity){if(probate)recordJournal(S,`Probate finished on ${owner.fullName||owner.firstName}\u2019s estate. ${entry.equity}% of ${b.name} was sold for charity and the state, because ${entry.deadHeirName||'the heir'} died before probate paid and left no heir recorded.`,'inheritance');continue;}
+if(entry.soldForCharity){if(probate)recordJournal(S,`Probate finished on ${owner.fullName||owner.firstName}\u2019s estate. ${entry.equity}% of ${b.name} was sold for charity and the state, ${entry.deadHeirName?`because ${entry.deadHeirName} died before probate paid and left no heir recorded`:'because no heir is recorded'}.`,'inheritance');continue;}
 if(entry.trust){const t=entry.trust;if(probate)recordJournal(S,`Probate finished on ${owner.fullName||owner.firstName}\u2019s estate. ${b.name} passed into its trust for ${t.beneficiaries.map(x=>x.personId==='player'?S.player.firstName:(S.people[x.personId]?.fullName||x.personId)).join(' and ')}.`,'inheritance');t.estateDebt=Math.round(convertCurrency(charge,country,t.currency,S.year));S.companyTrusts??=[];if(!S.companyTrusts.some(x=>x.id===t.id))S.companyTrusts.push(t);continue;}
 if(probate)recordJournal(S,`Probate finished on ${owner.fullName||owner.firstName}\u2019s estate. ${entry.equity}% of ${b.name} passed to ${entry.heir.id==='player'?S.player.firstName:(entry.heir.fullName||entry.heir.firstName)}.`,'inheritance');
 if(holder){
@@ -148,3 +158,92 @@ else{const person=S.people[id];if(!person)continue;
   const due=Math.round(convertCurrency(charge,country,person.residenceCountry||S.country,S.year));person.career??={};const paid=Math.min(Math.max(0,person.career.savingsLocal||0),due);person.career.savingsLocal=(person.career.savingsLocal||0)-paid;person.estateDebtLocal=(person.estateDebtLocal||0)+due-paid;}}
 owner.ownedBusinesses=[];owner.companyEstateSettlement=record;S.npcCompanyEstates??=[];S.npcCompanyEstates.unshift(record);S.npcCompanyEstates=S.npcCompanyEstates.slice(0,24);return record;}
 export function renderNpcCompanyEstates(S){return(S.npcCompanyEstates||[]).map(e=>`<details class="npc-company-estate"><summary>${esc(e.name)} company estate · ${e.year}</summary><p>Cash and company together ${formatMoney(e.gross,e.country)}<br>Tax ${formatMoney(e.tax,e.country)} · charity ${formatMoney(e.charity,e.country)}<br>Charge on the cash ${formatMoney(e.cashCharge,e.country)}</p>${e.companies.map(c=>`<p>${esc(c.name)} → ${esc(c.heirId==='player'?S.player.firstName:S.people[c.heirId]?.fullName||c.heirId)}<br>${c.equity}% · share worth about ${aboutMoney(c.value,e.country)}<br>Their share of the charge ${formatMoney(c.charge,e.country)}</p>`).join('')}<p class="muted">Same simple charge. Pay from cash, or over 24 months at 0% interest. Company debt and other owners stay.</p></details>`).join('');}
+
+/* ONE PLAYER ESTATE RECORD. The will panel while the player is alive,
+   the death page and the hand-over all read this one record, so the
+   printed preview is the payout: same gross (cash estate + sold
+   companies + family stake + named companies), charity and UK tax
+   struck once on that gross after the deferred mahr, named companies
+   as in-kind lines net of their charge, cash lines from the one share
+   engine. While the player lives nothing is frozen; at the death the
+   record is frozen on the save. An old save whose frozen record is
+   missing the fields the hand-over pays from is rebuilt from the
+   death state it was loaded in, rather than crashing the hand-over. */
+export function buildPlayerEstateRecord(S) {
+  const frozen = S.playerEstateRecord;
+  if (frozen && frozen.deathYear === S.year && frozen.settlement
+    && Array.isArray(frozen.settlement.cashLines) && Array.isArray(frozen.named)
+    && Array.isArray(frozen.sold) && Array.isArray(frozen.companies)) return frozen;
+  const named = [], sold = [];
+  for (const biz of getBusinesses(S)) {
+    if (!biz || biz.dead) continue;
+    const trustBeneficiary = biz.trustPlan?.beneficiaries?.find(x => S.people[x.personId]?.alive);
+    if (trustBeneficiary) {
+      named.push({ biz, heir: S.people[trustBeneficiary.personId], trust: true, value: inheritedCompanyValue(S, biz) });
+      continue;
+    }
+    const { heir } = resolveBusinessHeir(S, biz);
+    if (heir) named.push({ biz, heir, value: inheritedCompanyValue(S, biz) });
+    else sold.push({ biz, value: inheritedCompanyValue(S, biz) });
+  }
+  const f = S.familyFortune;
+  const stakeValue = f?.own && f.company && !f.company.sold
+    ? Math.max(0, Math.round((Number(f.companyLocal) || 0) * (Number(f.own.player) || 0) / 100)) : 0;
+  const baseLines = netWorthLines(S).filter(l => !String(l.id).startsWith('company:') && l.id !== 'familyStake');
+  const base = baseLines.reduce((n, l) => n + l.value, 0);
+  const soldValue = sold.reduce((n, x) => n + x.value, 0);
+  const namedValue = named.reduce((n, x) => n + x.value, 0);
+  const cashGross = base + soldValue + stakeValue;
+  const gross = Math.max(0, cashGross + namedValue);
+  const mahr = deferredMahrDebt(S, 'player');
+  const mahrPaid = Math.min(mahr.owed || 0, gross);
+  const charityPct = Math.max(0, Math.min(33, Number(S.willPlan?.charityPct) || 0));
+  const charity = Math.round(Math.max(0, gross - mahrPaid) * charityPct / 100);
+  const tax = S.country === 'gbr'
+    ? Math.round(Math.max(0, gross - mahrPaid - charity - eraLocalCost(325000, 'gbr', S.year)) * 0.40) : 0;
+  const charges = charity + tax;
+  const rate = gross > 0 ? charges / gross : 0;
+  let assigned = 0, seen = 0;
+  for (const x of named) { seen += x.value; const target = Math.round(seen * rate); x.charge = target - assigned; assigned = target; }
+  const cashCharge = Math.max(0, charges - assigned);
+  const distributableCash = Math.max(0, cashGross - mahrPaid - cashCharge);
+  const split = estateSettlement(S, 'player', { pool: distributableCash, chargesApplied: true, mahrApplied: true });
+  const cashLines = split.ok ? split.lines.map(l => ({ ...l, kind: 'cash' })) : [];
+  const companyLines = named.map(x => ({
+    id: x.heir.id, name: x.heir.fullName || x.heir.firstName, relation: x.biz.name + ' (company, in kind)',
+    kind: 'company', bizId: x.biz.id, value: x.value, charge: x.charge,
+    amount: x.value - x.charge, fraction: 0
+  }));
+  const distributable = cashLines.reduce((n, l) => n + l.amount, 0) + companyLines.reduce((n, l) => n + l.amount, 0);
+  /* One base for every printed percentage: the whole amount divided,
+     including capital held for a life interest. Cash lines used to be
+     percentages of the cash pool and company lines percentages of the
+     gross, so the column added to more than the whole. */
+  const held = split.lifeInterest?.amount || 0;
+  for (const l of [...cashLines, ...companyLines]) l.fraction = (distributable + held) > 0 ? l.amount / (distributable + held) : 0;
+  const parts = baseLines.map(l => ({ label: l.id === 'cash' ? 'cash in hand' : l.label.toLowerCase(), amount: l.value }));
+  for (const x of sold) parts.push({ label: 'the sale of ' + x.biz.name, amount: x.value });
+  if (stakeValue > 0) parts.push({ label: 'your stake in ' + f.company.name + ', sold', amount: stakeValue });
+  for (const x of named) parts.push({ label: x.biz.name + ', passing to ' + (x.heir.fullName || x.heir.firstName), amount: x.value });
+  if (tax > 0) parts.push({ label: 'inheritance tax paid', amount: -tax });
+  const wifeLines = cashLines.filter(l => l.relation === 'wife'); /* Phase A: both wives count */
+  const settlement = {
+    ok: !!split.ok, reason: split.ok ? null : (split.reason || null),
+    law: split.law || null, lawLabel: split.lawLabel || null,
+    estate: { total: gross - tax, gross, parts, debts: 0, net: gross - tax, country: S.country },
+    charity, charityPct, charityBase: Math.max(0, gross - mahrPaid), tax, estateTax: tax,
+    distributable, distributableCash, lines: [...cashLines, ...companyLines], cashLines, companyLines,
+    mahr: { ...mahr, owed: mahrPaid, owedFull: mahr.owed || 0, unpaid: Math.max(0, (mahr.owed || 0) - mahrPaid) },
+    widowTotal: mahrPaid + wifeLines.reduce((n, l) => n + l.amount, 0),
+    primaryHeirName: split.primaryHeirName || null,
+    lifeInterest: split.lifeInterest || null
+  };
+  const record = {
+    deathYear: S.year, deathMonth: S.month, country: S.country,
+    gross, cashGross, namedValue, soldValue, stakeValue, charity, charityPct, tax,
+    cashCharge, distributableCash, named, sold, settlement,
+    companies: named.map(x => ({ id: x.biz.id, name: x.biz.name, heirId: x.heir.id, heirName: x.heir.fullName || x.heir.firstName, equity: x.biz.equityOwned ?? 100, value: x.value, charge: x.charge }))
+  };
+  if (S.gameOver || S.player.alive === false) S.playerEstateRecord = record;
+  return record;
+}

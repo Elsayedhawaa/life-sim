@@ -228,9 +228,10 @@ for (const [type, floors] of [['apartment_building', 4], ['residential_tower', 1
   const tower = S.housing.properties.find(p => p.spec?.typeId === 'residential_tower');
   ok(!!tower && tower.plotM2 === 400 && tower.footprintM2 === 340,
     'tower finished on the villa plot, 340 m² footprint');
-  ok(tower.units?.filter(u => u.kind !== 'shop').length === 20
-    && tower.units?.filter(u => u.kind === 'shop').length === 2,
-    'tower arrives as 20 flats and 2 shops, each on its own');
+  ok(tower.units?.filter(u => u.kind !== 'shop').length === 18
+    && tower.units?.filter(u => u.kind === 'shop').length === 2
+    && Math.min(...tower.units.filter(u => u.kind !== 'shop').map(u => u.floor)) === 2,
+    'tower arrives as 18 flats above the 2 ground shops, each on its own');
   ok(rentOutUnit(S, tower.units.find(u => u.kind === 'shop').id).ok,
     'rent a tower shop: tenant chooses the business');
 }

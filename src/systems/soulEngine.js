@@ -1588,15 +1588,21 @@ export function buildEstateRecord(S, person) {
   /* Fortune settles only when this death leaves both parents gone. */
   const isParent = person.role === 'father' || person.role === 'mother';
   const otherParent = isParent ? S.people[person.role === 'father' ? S.relations.motherId : S.relations.fatherId] : null;
-  const fortuneSettles = isParent && !otherParent?.alive && S.familyFortune && !S.familyFortune.inherited
-    && S.familyFortune.inherited !== undefined;
+  /* An old save that never wrote the inherited flag still settles the
+     fortune when this death is the one that leaves both parents gone;
+     grandfathering is only for a death already over at load. */
+  const fortuneSettles = isParent && !otherParent?.alive && S.familyFortune && !S.familyFortune.inherited;
   let fortuneGross = 0, fortunePreview = null;
   if (fortuneSettles) {
     fortunePreview = successionPreview(S, { deceasedId: person.id });
     if (fortunePreview) {
       const f = S.familyFortune;
       const passing = f.company ? (f.own?.parents || 0) + (f.own?.heirs || 0) + (f.own?.pool || 0) : 0;
-      fortuneGross = fortunePreview.cashAssets + Math.round((f.companyLocal || 0) * passing / 100);
+      /* The fortune is kept in the player's money; the estate headline
+         is in the dead person's money, so it is converted once here
+         and the allocated charges are converted back for the freeze. */
+      const fortuneGrossPlayer = fortunePreview.cashAssets + Math.round((f.companyLocal || 0) * passing / 100);
+      fortuneGross = Math.round(convertCurrency(fortuneGrossPlayer, S.country, estateCountry, S.year));
     }
   }
   const totalGross = pcGross + fortuneGross;
@@ -1612,17 +1618,25 @@ export function buildEstateRecord(S, person) {
   if (fortuneGross > 0) wholeParts.push({ kind: 'fortune', label: 'the family fortune', amount: fortuneGross });
   if (homeToSpouseValue > 0) wholeParts.push({ kind: 'homeToSpouse', label: ev.homeToSpouse.label + ', kept by ' + ev.homeToSpouse.spouseName, amount: homeToSpouseValue });
   const charityPct = Math.max(0, Math.min(33, Number(person.willPlan?.charityPct) || 0));
-  const charity = Math.round(Math.max(0, pcGross - debtsPaid) * charityPct / 100);
+  /* Charity is struck on the whole gross, fortune included, like the
+     tax. It used to stop at the personal and company pools, so a
+     fortune escaped the will's charity share entirely. */
+  const charity = Math.round(Math.max(0, totalGross - debtsPaid) * charityPct / 100);
   const spouseAlive = !!heirsOf(S, person.id)?.spouse;
   let tax = 0;
   if (estateCountry === 'gbr' && (company.entries.length || fortuneGross > 0 || !spouseAlive)) {
     const nilBand = Math.round(eraLocalCost(325000, 'gbr', S.year));
     tax = Math.round(Math.max(0, totalGross - debtsPaid - charity - nilBand) * 0.40);
   }
+  const fortuneCashEstate = fortunePreview
+    ? Math.round(convertCurrency(fortunePreview.cashAssets || 0, S.country, estateCountry, S.year)) : 0;
   const fortuneTax = fortuneGross > 0 && totalGross > 0
-    ? Math.min(fortunePreview?.cashAssets || 0, Math.round(tax * fortuneGross / totalGross)) : 0;
+    ? Math.min(fortuneCashEstate, Math.round(tax * fortuneGross / totalGross)) : 0;
+  const fortuneCharity = fortuneGross > 0 && totalGross > 0
+    ? Math.min(Math.max(0, fortuneCashEstate - fortuneTax), Math.round(charity * fortuneGross / totalGross)) : 0;
   const taxPC = tax - fortuneTax;
-  const chargesPC = charity + taxPC;
+  const charityPC = charity - fortuneCharity;
+  const chargesPC = charityPC + taxPC;
   /* Allocate the personal+company charges the way the company plan always
      has: cumulative rounding by value, the cash bearing the rest. */
   const rate = pcGross > 0 ? chargesPC / pcGross : 0;
@@ -1636,7 +1650,10 @@ export function buildEstateRecord(S, person) {
   const cashCharge = Math.max(0, chargesPC - assigned);
   const distributable = Math.max(0, cashGross - debtsPaid - cashCharge);
   const split = estateSettlement(S, person.id, { pool: distributable, chargesApplied: true });
-  const fortune = fortuneSettles ? freezeSuccession(S, { tax: fortuneTax, dueYear, dueMonth, deceasedId: person.id }) : null;
+  const fortune = fortuneSettles ? freezeSuccession(S, {
+    tax: Math.round(convertCurrency(fortuneTax, estateCountry, S.country, S.year)),
+    charity: Math.round(convertCurrency(fortuneCharity, estateCountry, S.country, S.year)),
+    dueYear, dueMonth, deceasedId: person.id }) : null;
   const record = {
     ok: !!split.ok, reason: split.ok ? null : (split.reason || null),
     law: split.law || null, lawLabel: split.lawLabel || null,
@@ -1646,10 +1663,10 @@ export function buildEstateRecord(S, person) {
       net: distributable, parts, homeToSpouse: ev.homeToSpouse || null,
       country: estateCountry, personalSavings: ev.personalSavings || 0
     },
-    charity, charityPct, estateTax: tax, tax, fortuneTax,
+    charity, charityPct, estateTax: tax, tax, fortuneTax, fortuneCharity,
     distributable: split.ok ? distributable : 0,
     lines: split.ok ? split.lines : [],
-    companies, companyPlan: { gross: pcGross, charity, tax: taxPC, cashCharge, cashPool: Math.max(0, cashGross - cashCharge), charges: companies.map(c => c.charge) },
+    companies, companyPlan: { gross: pcGross, charity: charityPC, tax: taxPC, cashCharge, cashPool: Math.max(0, cashGross - cashCharge), charges: companies.map(c => c.charge) },
     fortune: fortune || null,
     disposition: split.ok ? 0 : distributable,
     dueYear, dueMonth, probateMonths: 2, deathYear: S.year, deathMonth: S.month
@@ -1770,7 +1787,7 @@ export function handleNpcDeath(S, person) {
       probateMonths: 2,
       speakerId: speaker?.id || null,
       childhood: S.player.age < 18,
-      fortuneSuccession: split?.fortune || successionPreview(S)
+      fortuneSuccession: split?.fortune || successionPreview(S, { deceasedId: person.id })
     }), true);
   } else {
     /* v388 (design call, mine): a sentence, not a label in brackets. "Recruiter, X" reads "your recruiter at X".
@@ -2543,10 +2560,15 @@ function estateAssetParts(notice) {
 function startProbate(st, notice, assetChoice) {
   st.money.pendingEstates ??= [];
   st.money.estateReceipts ??= [];
-  const key = e => e.personId === notice.personId && (e.supplementalFrom || null) === (notice.supplementalFrom || null);
+  /* The tag keeps two redirects to the same dead heir from the same
+     estate apart: a cash share and the home kept for a spouse are two
+     probates, not one. Old entries and receipts carry no tag. */
+  const key = e => e.personId === notice.personId && (e.supplementalFrom || null) === (notice.supplementalFrom || null)
+    && (e.supplementalTag || null) === (notice.supplementalTag || null);
   const existing = st.money.pendingEstates.find(key);
   if (existing) { if (assetChoice) existing.assetChoice = assetChoice; return existing; }
-  if (st.money.estateReceipts.some(r => r.personId === notice.personId && (r.supplementalFrom || null) === (notice.supplementalFrom || null))) return null;
+  if (st.money.estateReceipts.some(r => r.personId === notice.personId && (r.supplementalFrom || null) === (notice.supplementalFrom || null)
+    && (r.supplementalTag || null) === (notice.supplementalTag || null))) return null;
   if (!notice.supplementalFrom && (st.money.parentEstateReceipts || []).some(r => r.personId === notice.personId)) return null;
   let dueYear = notice.dueYear || notice.settlement?.dueYear, dueMonth = notice.dueMonth || notice.settlement?.dueMonth;
   if (!dueYear) {
@@ -2555,7 +2577,7 @@ function startProbate(st, notice, assetChoice) {
   }
   const entry = {
     personId: notice.personId, estateCountry: notice.estateCountry,
-    dueYear, dueMonth, supplementalFrom: notice.supplementalFrom || null,
+    dueYear, dueMonth, supplementalFrom: notice.supplementalFrom || null, supplementalTag: notice.supplementalTag || null,
     settlement: notice.settlement, assetChoice: assetChoice || 'sell', status: 'pending'
   };
   st.money.pendingEstates.push(entry);
@@ -2741,6 +2763,38 @@ export function buildBereavementScene(S, notice) {
     recordJournal(st, `${bossName} at ${job.employer} gave you ${paidWords} after your ${p.role} died. ${Math.max(0, quote.left - quote.paidDays)} leave days are left this year.`, 'career');
     return quote;
   };
+  /* The funeral bill the card names is really paid, by somebody: a
+     refused share, a brother or sister who could pay only part of
+     theirs, and a child's share are covered by the family who are
+     there, out of their own savings, the surviving parent first.
+     What nobody can cover is named as unpaid, never silently dropped,
+     and the covered and unpaid figures are recorded on the reply. */
+  const siblingShortfallNative = (notice.payers || [])
+    .reduce((n, x) => n + Math.max(0, (Number(x.shareNative) || 0) - (Number(x.paidNative) || 0)), 0);
+  const playerShareNative = notice.funeralShareNative
+    ?? Math.round(convertCurrency(fee || 0, country, funeralCountry, S.year));
+  const coverFuneral = (st, leftNativeIn, adultsOnly) => {
+    let leftNative = Math.max(0, Math.round(leftNativeIn));
+    let funeralCovered = 0; const funeralCoverers = []; const coverers = [];
+    const kin = [...familyThere]
+      .filter(k => k.alive && (!adultsOnly || (Number(k.age) || 0) >= 18))
+      .sort((a, b) => (a.role === 'father' || a.role === 'mother' ? 0 : 1) - (b.role === 'father' || b.role === 'mother' ? 0 : 1));
+    for (const person of kin) {
+      if (leftNative <= 0) break;
+      person.career ??= {};
+      const kinCountry = person.residenceCountry || funeralCountry;
+      const kinSavingsNative = Math.round(convertCurrency(Math.max(0, Number(person.career.savingsLocal) || 0), kinCountry, funeralCountry, st.year));
+      const payNative = Math.min(leftNative, kinSavingsNative);
+      if (payNative > 0) {
+        person.career.savingsLocal = Math.max(0, (Number(person.career.savingsLocal) || 0) - convertCurrency(payNative, funeralCountry, kinCountry, st.year));
+        leftNative -= payNative; funeralCovered += payNative; coverers.push(person.firstName);
+        funeralCoverers.push({ id: person.id, name: person.firstName, amountNative: payNative });
+      }
+    }
+    if (funeralCovered > 0) recordJournal(st, coverers.join(' and ') + ' covered ' + formatMoney(funeralCovered, funeralCountry) + ' of the funeral costs that were still unpaid.', 'family');
+    if (leftNative > 0) recordJournal(st, formatMoney(leftNative, funeralCountry) + ' of the funeral costs could not be covered by the family and is left unpaid.', 'family');
+    return { funeralCovered, funeralCoverers, funeralUnpaid: leftNative };
+  };
   const reply = (st, { attend, payShare }) => {
     if (answered(st)) return;
     if (attend && travelLockNow()) return;
@@ -2759,28 +2813,8 @@ export function buildBereavementScene(S, notice) {
     }
     if (flight > 0) moneyEvent(st, -flight, { line: m => `You paid ${m} for the return flight to ${getCountry(funeralCountry).name} for ${p.fullName}'s funeral.`, label: 'Return flight for a funeral', category: 'family' });
     if (payShare && feeLive > 0) moneyEvent(st, -feeLive, { line: m => `You paid ${m} as your share of ${p.fullName}'s funeral costs in ${getCountry(funeralCountry).name}.`, label: 'Funeral share for ' + p.firstName, category: 'family' });
-    /* A refused share is covered by the family who are there, out of
-       their own savings, so the bill the card names is really paid.
-       What nobody can cover is named as unpaid, never silently dropped. */
-    let funeralCovered = 0, funeralUnpaid = 0; const funeralCoverers = [];
-    if (!payShare && feeLive > 0) {
-      let leftNative = notice.funeralShareNative ?? Math.round(convertCurrency(fee, country, funeralCountry, st.year));
-      const coverers = [];
-      for (const kin of [...familyThere].sort((a, b) => (a.role === 'father' || a.role === 'mother' ? 0 : 1) - (b.role === 'father' || b.role === 'mother' ? 0 : 1))) {
-        if (leftNative <= 0) break;
-        kin.career ??= {};
-        const kinCountry = kin.residenceCountry || funeralCountry;
-        const kinSavingsNative = Math.round(convertCurrency(Math.max(0, Number(kin.career.savingsLocal) || 0), kinCountry, funeralCountry, st.year));
-        const payNative = Math.min(leftNative, kinSavingsNative);
-        if (payNative > 0) {
-          kin.career.savingsLocal = Math.max(0, (Number(kin.career.savingsLocal) || 0) - convertCurrency(payNative, funeralCountry, kinCountry, st.year));
-          leftNative -= payNative; funeralCovered += payNative; coverers.push(kin.firstName); funeralCoverers.push({ id: kin.id, name: kin.firstName, amountNative: payNative });
-        }
-      }
-      funeralUnpaid = leftNative;
-      if (funeralCovered > 0) recordJournal(st, coverers.join(' and ') + ' covered your ' + formatMoney(funeralCovered, funeralCountry) + ' share of the funeral costs.', 'family');
-      if (funeralUnpaid > 0) recordJournal(st, formatMoney(funeralUnpaid, funeralCountry) + ' of the funeral costs could not be covered by the family and is left unpaid.', 'family');
-    }
+    const { funeralCovered, funeralCoverers, funeralUnpaid } = coverFuneral(st,
+      siblingShortfallNative + (!payShare ? playerShareNative : 0), false);
     const relWord = p.role === 'father' ? 'father' : 'mother';
     if (attend && payShare) {
       for (const kin of familyThere) rememberDeed(st, kin, 'visited', `Came for the funeral and paid a share of the costs.`, { affection: 10, trust: 8, resentment: -8 });
@@ -2858,8 +2892,9 @@ export function buildBereavementScene(S, notice) {
         st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
         recordJournal(st, `You kept something of your ${relWord}'s and said little. The grief went quiet, not away.`, 'family');
       }
+      const covered = coverFuneral(st, siblingShortfallNative + playerShareNative, true);
       st.legal.bereavementReplies ??= {};
-      st.legal.bereavementReplies[key] = { year: st.year, month: st.month, contribution: 0, flightPaid: 0, attended: true, childhood: true, how, country, funeralCountry };
+      st.legal.bereavementReplies[key] = { year: st.year, month: st.month, contribution: 0, flightPaid: 0, attended: true, childhood: true, how, country, funeralCountry, ...covered };
       finishEstate(st, true);
     };
     return { key, category: 'family', maxPerLife: 99, recurring: true, speakerId: notice.speakerId, bereavementSnapshot: notice, title: 'Remembering ' + p.firstName, text: childText, choices: [
@@ -2874,7 +2909,7 @@ export function buildBereavementScene(S, notice) {
     : `split equally between ${fortune?.n === 1 ? 'you alone' : (fortune?.n || 0) + ' of you'}`;
   const fortuneLine = fortune
     ? fortune.frozen
-      ? ` Separately, the family fortune is not in the probate lines above. Its fund and other assets (${formatMoney(fortune.cashAssets, country)}) are ${fortuneLawWords}${fortune.tax > 0 ? ` after estate tax of ${formatMoney(fortune.tax, country)}` : ''} — ${formatMoney(fortune.playerCash, country)} to you in cash${fortune.n > 1 ? ', and the rest to the other heirs by their shares under that law' : ''}${fortune.companyName && fortune.stakeEachPct > 0 ? `, and your share of ${fortune.companyName} rises by ${Math.round(fortune.stakeEachPct * 10) / 10}%` : ''}. That settlement pays once, on its own, with probate in ${MONTH_NAMES[((fortune.dueMonth || 1) - 1) % 12]} ${fortune.dueYear}; it is not paid again here.`
+      ? ` Separately, the family fortune is not in the probate lines above. Its fund and other assets (${formatMoney(fortune.cashAssets, country)}) are ${fortuneLawWords}${fortune.tax > 0 ? ` after estate tax of ${formatMoney(fortune.tax, country)}` : ''}${fortune.charity > 0 ? ` and ${formatMoney(fortune.charity, country)} to charity` : ''} — ${formatMoney(fortune.playerCash, country)} to you in cash${fortune.n > 1 ? ', and the rest to the other heirs by their shares under that law' : ''}${fortune.companyName && fortune.stakeEachPct > 0 ? `, and your share of ${fortune.companyName} rises by ${Math.round(fortune.stakeEachPct * 10) / 10}%` : ''}. That settlement pays once, on its own, with probate in ${MONTH_NAMES[((fortune.dueMonth || 1) - 1) % 12]} ${fortune.dueYear}; it is not paid again here.`
       : ` Separately, the family fortune is not in the probate lines above. When the family accounts close for the year, its fund and other assets (about ${aboutMoney(fortune.cashAssets, country)}) are ${fortuneLawWords}${fortune.tax > 0 ? ' after estate tax' : ''} — about ${aboutMoney(fortune.cashEach, country)} to you in cash${fortune.n > 1 ? ', and the rest to the other heirs by their shares under that law' : ''}${fortune.companyName && fortune.stakeEachPct > 0 ? `, and your share of ${fortune.companyName} rises by about ${Math.round(fortune.stakeEachPct * 10) / 10}%` : ''}. That settlement pays once, on its own; it is not paid again here.`
     : '';
   if (notice.estateBeat) {
@@ -2925,6 +2960,10 @@ export function tickPendingEstates(S) {
   const now = S.year * 12 + (S.month || 1);
   let paidCount = 0;
   for (const entry of [...pending]) {
+    if (!entry || typeof entry !== 'object') continue;
+    /* An old entry with no due date is due now: the old promise is
+       paid once, not left pending for ever. */
+    if (!entry.dueYear || !entry.dueMonth) { entry.dueYear = S.year; entry.dueMonth = S.month || 1; }
     const due = entry.dueYear * 12 + entry.dueMonth;
     if (now < due || entry.status === 'blocked') continue;
     /* Pay first, remove after: an unpayable estate is kept and marked,
@@ -2945,10 +2984,13 @@ export function tickPendingEstates(S) {
 function payPendingEstate(S, entry) {
   const p = S.people[entry.personId];
   const split = entry.settlement;
-  if (!p || !split) return false;
+  /* An old or damaged record with no estate or no lines is kept and
+     marked blocked by the caller, never crashed on and never paid. */
+  if (!p || !split || !split.estate || !Array.isArray(split.lines)) return false;
   S.money.estateReceipts ??= [];
   S.money.parentEstateReceipts ??= [];
-  const sameEntry = r => r.personId === p.id && (r.supplementalFrom || null) === (entry.supplementalFrom || null);
+  const sameEntry = r => r.personId === p.id && (r.supplementalFrom || null) === (entry.supplementalFrom || null)
+    && (r.supplementalTag || null) === (entry.supplementalTag || null);
   if (S.money.estateReceipts.some(sameEntry)) return 'already';
   if (!entry.supplementalFrom && S.money.parentEstateReceipts.some(r => r.personId === p.id)
     && (p.role === 'father' || p.role === 'mother') && !split.fortune) return 'already';
@@ -2972,6 +3014,26 @@ function payPendingEstate(S, entry) {
   };
   const receipts = [];
   const journalBits = [];
+  /* A share whose heir died during the wait goes to that heir's own
+     estate and heirs, on a supplemental probate two months on. One
+     builder for the cash, fortune and home redirects, so the three
+     cannot drift apart. A missing heir record settles to charity and
+     the state, named, instead of vanishing. */
+  const supplemental = (heirId, amountNative, country, from, tag) => {
+    const heir = S.people[heirId];
+    const sub = heir ? estateSettlement(S, heirId, { pool: amountNative, chargesApplied: true }) : null;
+    const dueAbs = S.year * 12 + (S.month || 1) + 2;
+    return startProbate(S, {
+      personId: heirId, estateCountry: country, supplementalFrom: from, supplementalTag: tag || null,
+      dueYear: Math.floor((dueAbs - 1) / 12), dueMonth: ((dueAbs - 1) % 12) + 1,
+      settlement: {
+        ok: !!sub?.ok, reason: sub?.reason || null, law: sub?.law || null, lawLabel: sub?.lawLabel || null,
+        estate: { total: amountNative, debts: 0, debtsPaid: 0, debtsUnpaid: 0, net: amountNative, parts: [{ kind: 'savings', label: 'savings', amount: amountNative }], homeToSpouse: null, country },
+        charity: 0, charityPct: 0, estateTax: 0, tax: 0, distributable: sub?.ok ? amountNative : 0,
+        lines: sub?.ok ? sub.lines : [], companies: [], fortune: null, disposition: sub?.ok ? 0 : amountNative
+      }
+    }, 'sell');
+  };
   for (const line of split.lines) {
     const cashNative = cashOf(line);
     if (line.id === 'player') {
@@ -2990,42 +3052,48 @@ function payPendingEstate(S, entry) {
       S.money.parentEstateReceipts.push({ personId: p.id, amount: cashPlayer, country: S.country, year: S.year });
     } else {
       const heir = S.people[line.id];
-      if (heir && !heir.alive && cashNative > 0) {
-        /* An heir who died during the wait: their share goes to their own
-           estate and heirs, on a supplemental probate, not into a dead
-           record where it would strand. */
-        const sub = estateSettlement(S, heir.id, { pool: cashNative, chargesApplied: true });
-        const dueAbs = S.year * 12 + (S.month || 1) + 2;
-        startProbate(S, {
-          personId: heir.id, estateCountry, supplementalFrom: p.id,
-          dueYear: Math.floor((dueAbs - 1) / 12), dueMonth: ((dueAbs - 1) % 12) + 1,
-          settlement: {
-            ok: !!sub.ok, reason: sub.reason || null, law: sub.law || null, lawLabel: sub.lawLabel || null,
-            estate: { total: cashNative, debts: 0, debtsPaid: 0, debtsUnpaid: 0, net: cashNative, parts: [{ kind: 'savings', label: 'savings', amount: cashNative }], homeToSpouse: null, country: estateCountry },
-            charity: 0, charityPct: 0, estateTax: 0, tax: 0, distributable: sub.ok ? cashNative : 0,
-            lines: sub.ok ? sub.lines : [], companies: [], fortune: null, disposition: sub.ok ? 0 : cashNative
-          }
-        }, 'sell');
+      if (!heir && cashNative > 0) {
+        /* No person record is left to probate, so the share settles
+           here, to charity and the state, with its own receipt. */
+        receipts.push({ personId: p.id, heirId: 'charity_state', amountNative: cashNative, cashNative, estateCountry, supplementalFrom: entry.supplementalFrom || null, supplementalTag: entry.supplementalTag || null, year: S.year, month: S.month });
+        journalBits.push(line.name + '\u2019s ' + money(cashNative) + ' went to charity and the state, because no heir record is left in this save');
+      } else if (heir && !heir.alive && cashNative > 0) {
+        supplemental(line.id, cashNative, estateCountry, p.id, null);
         journalBits.push(line.name + '\u2019s ' + money(cashNative) + ' went to their own estate, because they died before probate paid');
+      } else if (heir && !heir.alive && cashNative < 0) {
+        /* A dead heir whose co-owned home share costs more than their
+           cash share owes the difference; it is recorded as estate
+           debt on their record, not credited as negative savings. */
+        heir.estateDebtLocal = (Number(heir.estateDebtLocal) || 0)
+          + Math.round(convertCurrency(-cashNative, estateCountry, heir.residenceCountry || estateCountry, S.year));
+        journalBits.push(line.name + ' owed ' + money(-cashNative) + ' for their share of the home, recorded against their estate');
       } else if (heir && cashNative !== 0) {
         heir.career ??= {};
         const heirCountry = heir.residenceCountry || estateCountry;
-        heir.career.savingsLocal = (Number(heir.career.savingsLocal) || 0)
-          + Math.round(convertCurrency(cashNative, estateCountry, heirCountry, S.year));
-        if ((Number(heir.age) || 0) < 18) heir.career.estateHeldFrom = { fromId: p.id, year: S.year, untilAge: 18 };
-        journalBits.push(line.name + ' received ' + money(cashNative) + ' in cash' + ((Number(heir.age) || 0) < 18 ? ', held in their own savings until 18 because there is no trustee' : ''));
-      } else {
+        const converted = Math.round(convertCurrency(cashNative, estateCountry, heirCountry, S.year));
+        const next = (Number(heir.career.savingsLocal) || 0) + converted;
+        if (next < 0) {
+          /* What their savings cannot cover is estate debt, paid over
+             time like a company charge, not a negative savings figure. */
+          heir.estateDebtLocal = (Number(heir.estateDebtLocal) || 0) - next;
+          heir.career.savingsLocal = 0;
+        } else heir.career.savingsLocal = next;
+        if ((Number(heir.age) || 0) < 18 && cashNative > 0) heir.career.estateHeldFrom = { fromId: p.id, year: S.year, untilAge: 18 };
+        journalBits.push(cashNative > 0
+          ? line.name + ' received ' + money(cashNative) + ' in cash' + ((Number(heir.age) || 0) < 18 ? ', held in their own savings until 18 because there is no trustee' : '')
+          : line.name + ' paid ' + money(-cashNative) + ' for their share of the home');
+      } else if (cashNative !== 0) {
         journalBits.push(line.name + ' received ' + money(cashNative) + ' in cash');
       }
     }
-    receipts.push({ personId: p.id, heirId: line.id, amountNative: line.amount, cashNative, estateCountry, supplementalFrom: entry.supplementalFrom || null, year: S.year, month: S.month });
+    receipts.push({ personId: p.id, heirId: line.id, amountNative: line.amount, cashNative, estateCountry, supplementalFrom: entry.supplementalFrom || null, supplementalTag: entry.supplementalTag || null, year: S.year, month: S.month });
   }
   if (split.charity > 0) {
-    receipts.push({ personId: p.id, heirId: 'charity', amountNative: split.charity, cashNative: split.charity, estateCountry, supplementalFrom: entry.supplementalFrom || null, year: S.year, month: S.month });
+    receipts.push({ personId: p.id, heirId: 'charity', amountNative: split.charity, cashNative: split.charity, estateCountry, supplementalFrom: entry.supplementalFrom || null, supplementalTag: entry.supplementalTag || null, year: S.year, month: S.month });
     journalBits.push('charity received ' + money(split.charity));
   }
   if (split.disposition > 0) {
-    receipts.push({ personId: p.id, heirId: 'charity_state', amountNative: split.disposition, cashNative: split.disposition, estateCountry, supplementalFrom: entry.supplementalFrom || null, year: S.year, month: S.month });
+    receipts.push({ personId: p.id, heirId: 'charity_state', amountNative: split.disposition, cashNative: split.disposition, estateCountry, supplementalFrom: entry.supplementalFrom || null, supplementalTag: entry.supplementalTag || null, year: S.year, month: S.month });
     journalBits.push(money(split.disposition) + ' went to charity and the state, because no heir is recorded');
   }
   if (split.estate.debts > 0) journalBits.push(split.estate.debtsUnpaid > 0
@@ -3098,20 +3166,9 @@ function payPendingEstate(S, entry) {
     fortunePaid = !!paid;
     for (const r of paid?.redirected || []) {
       const heir = S.people[r.id];
-      if (!heir || !(r.amountNative > 0)) continue;
-      const sub = estateSettlement(S, heir.id, { pool: r.amountNative, chargesApplied: true });
-      const dueAbs = S.year * 12 + (S.month || 1) + 2;
-      startProbate(S, {
-        personId: heir.id, estateCountry: S.country, supplementalFrom: 'family_fortune_' + p.id,
-        dueYear: Math.floor((dueAbs - 1) / 12), dueMonth: ((dueAbs - 1) % 12) + 1,
-        settlement: {
-          ok: !!sub.ok, reason: sub.reason || null, law: sub.law || null, lawLabel: sub.lawLabel || null,
-          estate: { total: r.amountNative, debts: 0, debtsPaid: 0, debtsUnpaid: 0, net: r.amountNative, parts: [{ kind: 'savings', label: 'savings', amount: r.amountNative }], homeToSpouse: null, country: S.country },
-          charity: 0, charityPct: 0, estateTax: 0, tax: 0, distributable: sub.ok ? r.amountNative : 0,
-          lines: sub.ok ? sub.lines : [], companies: [], fortune: null, disposition: sub.ok ? 0 : r.amountNative
-        }
-      }, 'sell');
-      recordJournal(S, heir.fullName + '\u2019s share of the family fortune, ' + formatMoney(r.amountNative, S.country) + ', went to their own estate, because they died before it was paid.', 'inheritance');
+      if (!(r.amountNative > 0)) continue;
+      supplemental(r.id, r.amountNative, S.country, 'family_fortune_' + p.id, null);
+      recordJournal(S, (heir?.fullName || 'An heir') + '\u2019s share of the family fortune, ' + formatMoney(r.amountNative, S.country) + ', went to their own estate, because they died before it was paid.', 'inheritance');
     }
   }
   /* A home left to the surviving spouse is theirs, never deleted: if it
@@ -3128,6 +3185,12 @@ function payPendingEstate(S, entry) {
       spouse.career.savingsLocal = (Number(spouse.career.savingsLocal) || 0)
         + Math.round(convertCurrency(hts.amount, estateCountry, spouse.residenceCountry || estateCountry, S.year));
       recordJournal(S, hts.label + ' was sold and ' + money(hts.amount) + ' went to ' + spouse.fullName + ', who already has a home.', 'inheritance');
+    } else if (hts.amount > 0) {
+      /* The spouse died during the wait: the home was kept out of the
+         divided pool for them, so its value goes to their own estate
+         on its own supplemental probate, not deleted with the record. */
+      supplemental(hts.spouseId, hts.amount, estateCountry, p.id, 'home_to_spouse');
+      recordJournal(S, hts.label + ' was sold and ' + money(hts.amount) + ' went to ' + hts.spouseName + '\u2019s own estate, because they died before probate paid.', 'inheritance');
     }
     delete p.assets.home;
   }

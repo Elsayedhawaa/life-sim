@@ -520,13 +520,25 @@ export function renderLandlordSectionHtml(S) {
   const chargesHtml = renderChargesCardHtml(S);
   if (!props.length && !marketHtml && !chargesHtml) return '';
   if (!props.length) return chargesHtml + marketHtml;
+  /* An aged portfolio can hold dozens of tenancies; every card open
+     made the page endless. Past six, each tenancy folds to its name,
+     tenant and rent, and opens on tap. Nothing is hidden from the
+     search or the buttons inside. */
+  const fold = props.length > 6;
+  const card = (p) => {
+    const html = renderTenantCardHtml(S, p);
+    if (!fold) return html;
+    const t = p.landlord?.tenant;
+    const head = `${esc(p.name)} · ${t ? `rented to ${esc(t.name)}` : 'no tenant right now'} · ${esc(formatMoney(effectiveMonthlyRentLocal(S, p), S.country))} a month`;
+    return `<details class="landlord-fold"><summary><strong>${head}</strong> <span class="muted">tap to open</span></summary>${html}</details>`;
+  };
   return `
     <div class="card">
       <div class="section-head">
         <h3>Being a Landlord</h3>
-        <span class="muted">Rent, deposits and damage</span>
+        <span class="muted">${props.length} ${props.length === 1 ? 'tenancy' : 'tenancies'} · rent, deposits and damage</span>
       </div>
-      ${props.map(p => renderTenantCardHtml(S, p)).join('')}
+      ${props.map(card).join('')}
     </div>
     ${chargesHtml}
     ${marketHtml}`;

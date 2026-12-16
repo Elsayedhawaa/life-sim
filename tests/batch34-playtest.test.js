@@ -90,9 +90,9 @@ const life = (country, year, age, cash = 5000000, tier = 'middle') => {
   const S = life('usa', 2026, 45, 100000);
   S.money.savings = 50000; S.money.goldGrams21k = 100;
   const txt = strip(renderFinanceTabHtml(S, { finSub: 'cashflow' }));
-  ok(txt.includes('11,282 USD in the rest of what you own: cars, the home, gold, pension, business stakes).')
+  ok(txt.includes('If you died today: the estate is 161,282 USD (100,000 USD in cash in hand, 50,000 USD in savings, 11,282 USD in gold). 161,282 USD is divided.')
     && !txt.includes('stakes))'),
-    'will card: the rest of what you own, one closing bracket');
+    'will card: estate parts named once, one closing bracket');
   const sg = ALL_SURGERIES.find(x => x.recoveryMonths === 1 && !x.cures?.length);
   const P = life('egy', 2026, 40, 5000000);
   const cash0 = P.money.cash;

@@ -1663,7 +1663,8 @@ function staffPersonName(S,role,home){
   if(family===first)family=pool.family.find(n=>n!==first)||family;
   return `${first} ${family}`;
  };
- const taken=new Set(householdStaffForHome(S,home?.id||null)
+ const buildingIds=new Set([home?.id,home?._building?.id,...((home?._building||home)?.units||[]).map(u=>u.id)].filter(Boolean));
+ const taken=new Set((S.housing?.staff||[]).filter(x=>buildingIds.has(x.homeId))
   .filter(x=>staffRoleKey(x.roleKey)!==role).map(x=>x.personName).filter(Boolean));
  /* Assign in fixed role order so every role's offered person is
     distinct, whichever order they are hired in. */
@@ -1738,18 +1739,22 @@ export function householdStaffQuote(S,roleKey,homeId){
  const home=staffHome(S,homeId),country=home?.country||S.country;
  const cat=HOUSEHOLD_STAFF_CATALOG[spec?spec.catalog:roleKey],variant=cat.variants?.[0];
  const base2026=variant?.cost?.[country]??convertCurrency(variant?.cost?.usa||280,'usa',country,2026);
- const livedUnit=home?.units?.find(u=>u.ownerOccupied||u.id===S.housing?.currentHomeUnitId);
- const area=Number(livedUnit?.areaM2||home?.areaM2)||100,garden=Number(home?.gardenM2)||0;
+ const livedUnit=(home?._building||home)?.units?.find(u=>u.ownerOccupied||u.id===S.housing?.currentHomeUnitId);
+ /* Staff are per named home or flat, not one set per building: a
+    cleaner or guard hired on Flat 2B works at Flat 2B, and Flat 2A
+    can hire its own. A cook, driver or assistant serves where you
+    live, so that role belongs to the lived-in flat whichever flat
+    card it was hired from. A building card with no flat lived in
+    names the building itself. */
+ const targetUnit=['cook','driver','assistant'].includes(roleKey)&&livedUnit?livedUnit
+  :home?._unit||(!home?._unit&&livedUnit?livedUnit:null);
+ const targetId=targetUnit?.id||home?.id||null;
+ const targetName=targetUnit?`${targetUnit.unitLabel}, ${(home?._building||home).name}`:(home?.name||'your home');
+ const area=Number(targetUnit?.areaM2||home?.areaM2)||100,garden=Number(home?.gardenM2)||0;
  const sizeFactor=roleKey==='gardener'?Math.min(2.2,Math.max(.7,Math.sqrt((garden||area*.3)/60))):Math.min(2.2,Math.max(.7,Math.sqrt(area/100)));
  const monthlyNative=eraLocalCost(Math.round(base2026*sizeFactor),country,S.year);
  const monthlyLocal=Math.round(convertCurrency(monthlyNative,country,S.country,S.year));
- /* Batch32: staff belong to the home card the player sees. A flat's
-    staff are the building's staff — one set for one home — so the
-    record carries the building id, never the flat id the card
-    cannot find again. Batch35: a cook, driver or assistant works
-    where you live, so hiring one from another flat's card names the
-    flat you live in, not the empty flat the tap came from. */
- return{ok:true,roleKey,label:spec?spec.label:(variant?.name||cat.label),catalogLabel:spec?spec.label:cat.label,does:spec?.does||'',homeId:home?._building?.id||home?.id||null,homeName:(()=>{const b=home?._building;const lived=b?.units?.find(u=>u.ownerOccupied||u.id===S.housing?.currentHomeUnitId);return ['cook','driver','assistant'].includes(roleKey)&&lived?`${lived.unitLabel}, ${b.name}`:livedUnit?`${livedUnit.unitLabel}, ${home.name}`:(home?.name||'your home');})(),personName:staffPersonName(S,roleKey,home),monthlyLocal,monthlyNative,country,sizeFactor};
+ return{ok:true,roleKey,label:spec?spec.label:(variant?.name||cat.label),catalogLabel:spec?spec.label:cat.label,does:spec?.does||'',homeId:targetId,homeName:targetName,personName:staffPersonName(S,roleKey,home),monthlyLocal,monthlyNative,country,sizeFactor};
 }
 /* Can this role be hired now? The hire buttons lock on this, so a wage
    the cash cannot cover is never a live button refused after the tap. */
@@ -1765,7 +1770,7 @@ export function hireHouseholdStaff(S,roles,homeId){
  /* Batch40 playtest: an unknown or sold home id fell through to the
     first property, so staff were hired at the wrong home. */
  if(homeId&&!home&&homeId!==S.housing?.currentHomeId)return{ok:false,msg:'That home is not yours any more, so nobody can be hired there.'};
- const fresh=unique.filter(role=>!householdStaffForHome(S,home?.id).some(x=>staffRoleKey(x.roleKey)===role));
+ const fresh=unique.filter(role=>{const q=householdStaffQuote(S,role,home?.id);return !q.ok||!householdStaffForHome(S,q.homeId).some(x=>staffRoleKey(x.roleKey)===role);});
  /* Batch48 playtest: ticking cleaner, cook and childcare together
     hired nobody — the one blocked role refused the whole list and
     the message never said the other two had not started. Roles
@@ -1790,7 +1795,9 @@ export function hireHouseholdStaff(S,roles,homeId){
 export function toggleHouseholdStaff(S,roleKey,homeId){
  ensureExtendedState(S);roleKey=staffRoleKey(roleKey);const home=staffHome(S,homeId);
  if(homeId&&!home&&homeId!==S.housing?.currentHomeId)return{ok:false,msg:'That home is not yours any more, so nobody can be hired there.'};
- const on=householdStaffForHome(S,home?.id).find(x=>staffRoleKey(x.roleKey)===roleKey);
+ const q0=householdStaffQuote(S,roleKey,home?.id);
+ const on=householdStaffForHome(S,q0.ok?q0.homeId:home?.id).find(x=>staffRoleKey(x.roleKey)===roleKey)
+  ||householdStaffForHome(S,home?.id).find(x=>staffRoleKey(x.roleKey)===roleKey);
  const idx=on?S.housing.staff.indexOf(on):-1;
  if(idx>=0){const[removed]=S.housing.staff.splice(idx,1);
   recordJournal(S,`You ended the ${removed.name} role${removed.personName?' ('+removed.personName+')':''} at ${removed.homeName||home?.name||'your home'}, and its ${formatMoney(Number(removed.monthlyCostLocal)||0,S.country)} a month wage stops from next month.`,'money');
@@ -1801,19 +1808,20 @@ export function toggleHouseholdStaff(S,roleKey,homeId){
  const q=householdStaffQuote(S,roleKey,home?.id);if(!q.ok)return q;
  return hireHouseholdStaff(S,[roleKey],home?.id);
 }
-/* Batch32: a building and its flats are one home for staff. Older
-   saves can hold staff on a flat id; the building card must still
-   see them, name them and be able to end the role, or it hires a
-   second cleaner and pays both. */
+/* Staff belong to one named home or flat. An older save can hold a
+   flat's staff on the building id with the flat named in homeName;
+   that flat still sees them and can end the role, and no other flat
+   in the building counts them as its own. */
 export function householdStaffForHome(S,homeId){
  const staff=S.housing?.staff||[];
  if(!homeId)return staff.filter(x=>(x.homeId||null)===null);
- const ids=new Set([homeId]);
  for(const pr of S.housing?.properties||[]){
-  if(pr.id===homeId)for(const u of pr.units||[])ids.add(u.id);
-  else if((pr.units||[]).some(u=>u.id===homeId)){ids.add(pr.id);for(const u of pr.units||[])ids.add(u.id);}
+  const u=(pr.units||[]).find(x=>x.id===homeId);
+  if(u)return staff.filter(x=>x.homeId===homeId||(x.homeId===pr.id&&x.homeName===u.name));
+  if(pr.id===homeId)return staff.filter(x=>x.homeId===homeId
+   &&!(pr.units||[]).some(u2=>x.homeName===u2.name));
  }
- return staff.filter(x=>ids.has(x.homeId||null));
+ return staff.filter(x=>x.homeId===homeId);
 }
 
 /* Buy Land Plot & Custom-Build Your Own Villa / Apartment Block Month-by-Month! */
@@ -4309,7 +4317,7 @@ export function setEstateWillPlan(S, charityPct = 0) {
   const pct = clamp(Number(charityPct) || 0, 0, 33); // Sharia Wasiyyah cap 1/3 (33%)!
   /* GAME DESIGN (mine, unsourced) v2.27: Wasiyyah/Sadaqah wording only for Muslim
      players in countries whose estate explainer uses Sharia Al-Fara'id. */
-  const shariaEstate = ['egy', 'sau', 'uae', 'tur', 'mys'].includes(S.country) && S.player.religion === 'muslim';
+  const shariaEstate = ['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim'; /* Turkey divides by civil law */
   S.willPlan.charityPct = pct;
   S.willPlan.draftedYear = S.year;
   if(!S.willPlan.reputationAwarded){
@@ -4464,6 +4472,10 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
     depNote += `. ${stayingTenants.join(', ')} stay${stayingTenants.length===1?'s':''} there under the new owner${depositHanded>0?`, and ${formatMoney(depositHanded,S.country)} in deposits was handed to the new owner`:''}`;
   }
 
+  { const gone=new Set([prop.id,...(prop.units||[]).map(u=>u.id)]);
+    for(const st of [...(S.housing.staff||[])])if(gone.has(st.homeId)){
+      S.housing.staff=S.housing.staff.filter(x=>x!==st);
+      recordJournal(S,`The ${st.name||'staff'} role${st.personName?` (${st.personName})`:''} at ${st.homeName||prop.name} ended: that home was sold, so the ${formatMoney(st.monthlyCostLocal||0,S.country)} a month wage stops.`,'housing');} }
   S.housing.properties.splice(idx, 1);
   if ((prop.units||[]).some(u=>u.id===S.housing.currentHomeUnitId)) S.housing.currentHomeUnitId=null;
   if (S.housing.currentHomeId === prop.id) {
@@ -4977,8 +4989,11 @@ export function tickMegaSystemsMonthly(S) {
   tickCarBreakdowns(S);
   migrateBuildingUnits(S);
   tickSaleOffers(S);
-  for(const prop of [...(S.housing.properties||[])])for(const u of [...(prop.units||[])])if(u.salePending&&S.year*12+S.month>=u.salePending.dueAt){const res=completeUnitSale(S,u.id);if(!res.ok){u.salePending.dueAt++;recordJournal(S,`Sale of ${u.unitLabel} delayed: ${res.msg}`,'housing');}}
-  for(const prop of [...(S.housing.properties||[])])if(prop.salePending&&S.year*12+S.month>=prop.salePending.dueAt){const res=sellOwnedProperty(S,prop.id,{complete:true});if(!res.ok){prop.salePending.dueAt++;recordJournal(S,`Sale of ${prop.name} delayed: ${res.msg}`,'housing');}}
+  /* A sale closes only on an accepted offer. An old save can carry a
+     closing month with no offer accepted; that date is not a buyer,
+     so the listing waits for one instead of closing on its own. */
+  for(const prop of [...(S.housing.properties||[])])for(const u of [...(prop.units||[])])if(u.salePending&&S.year*12+S.month>=u.salePending.dueAt){if(!u.salePending.accepted){u.salePending.dueAt=S.year*12+S.month+999;continue;}const res=completeUnitSale(S,u.id);if(!res.ok){u.salePending.dueAt++;recordJournal(S,`Sale of ${u.unitLabel} delayed: ${res.msg}`,'housing');}}
+  for(const prop of [...(S.housing.properties||[])])if(prop.salePending&&S.year*12+S.month>=prop.salePending.dueAt){if(!prop.salePending.accepted){prop.salePending.dueAt=S.year*12+S.month+999;continue;}const res=sellOwnedProperty(S,prop.id,{complete:true});if(!res.ok){prop.salePending.dueAt++;recordJournal(S,`Sale of ${prop.name} delayed: ${res.msg}`,'housing');}}
 
   ensureExtendedState(S);
   tickRoomItemsMonthly(S);

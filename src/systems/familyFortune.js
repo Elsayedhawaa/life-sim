@@ -660,9 +660,13 @@ export function payDividends(S, swing) {
    what was printed. The fortune follows the same inheritance law as
    the rest of the estate (Elsayed ruling, relayed 2026-12-16), not an
    equal split; the rounding remainder goes to the player, named. */
-export function fortuneGrandfatherCheck(S) {
+export function fortuneGrandfatherCheck(S, opts = {}) {
   const f = S?.familyFortune;
   if (!f || f.inherited !== undefined) return false;
+  /* A parent dying now, in this session, settles the fortune at probate
+     even on an old save that never wrote the flag. Grandfathering is
+     only for a death that was already over when the save was loaded. */
+  if (opts.deceasedId) { f.inherited = false; return false; }
   const alive = id => !!id && !!S.people?.[id]?.alive;
   const pending = (S.money?.pendingEstates || []).some(e => e.settlement?.fortune || e.fortune);
   if (!alive(S.relations?.motherId) && !alive(S.relations?.fatherId)
@@ -715,7 +719,7 @@ export function freezeSuccession(S, opts = {}) {
   const f = S.familyFortune;
   if (!f || f.inherited) return null;
   if (f.successionFrozen && !f.successionFrozen.paid) return f.successionFrozen;
-  fortuneGrandfatherCheck(S);
+  fortuneGrandfatherCheck(S, opts);
   if (f.inherited) return null;
   const alive = id => !!id && !!S.people?.[id]?.alive;
   if (alive(S.relations?.motherId) || alive(S.relations?.fatherId)) return null;
@@ -731,13 +735,17 @@ export function freezeSuccession(S, opts = {}) {
     tax = Math.min(plan.tax || 0, cashAssets);
   }
   tax = Math.max(0, Math.min(Math.round(tax), cashAssets));
-  const payable = cashAssets - tax;
+  /* The charity share of the whole estate reaches the fortune too: the
+     estate record allocates it here and it leaves the cash before the
+     shares, like the tax. */
+  const charity = Math.max(0, Math.min(Math.round(Number(opts.charity) || 0), cashAssets - tax));
+  const payable = cashAssets - tax - charity;
   const lawShares = fortuneLawShares(S, opts, payable, passing, stakeValueAll);
   const heirShares = lawShares.shares;
   const mine = heirShares.find(x => x.id === 'player') || { cash: 0, stakePct: 0 };
   const each = Math.floor(payable / n);
   const frozen = {
-    frozen: true, paid: false, n: heirShares.length, cashAssets, tax, payable, each, remainder: 0,
+    frozen: true, paid: false, n: heirShares.length, cashAssets, tax, charity, payable, each, remainder: 0,
     remainderTo: 'player', playerCash: mine.cash,
     heirs: heirShares.map(x => x.id), heirShares, law: lawShares.law, lawLabel: lawShares.lawLabel,
     stakePassingPct: passing, stakeEachPct: f.company ? mine.stakePct : 0,
@@ -754,7 +762,7 @@ export function successionPreview(S, opts = {}) {
   const f = S.familyFortune;
   if (!f || f.inherited) return null;
   if (f.successionFrozen && !f.successionFrozen.paid) return f.successionFrozen;
-  fortuneGrandfatherCheck(S);
+  fortuneGrandfatherCheck(S, opts);
   if (f.inherited) return null;
   const alive = id => !!id && !!S.people?.[id]?.alive;
   if (alive(S.relations?.motherId) || alive(S.relations?.fatherId)) return null;
@@ -772,7 +780,7 @@ export function successionPreview(S, opts = {}) {
   const heirShares = lawShares.shares;
   const mine = heirShares.find(x => x.id === 'player') || { cash: 0, stakePct: 0 };
   return {
-    n: heirShares.length, cashAssets, tax, payable, each: Math.floor(payable / n), remainder: 0, remainderTo: 'player',
+    n: heirShares.length, cashAssets, tax, charity: 0, payable, each: Math.floor(payable / n), remainder: 0, remainderTo: 'player',
     playerCash: mine.cash, cashEach: mine.cash, heirShares, law: lawShares.law, lawLabel: lawShares.lawLabel,
     stakeEachPct: f.company ? mine.stakePct : 0,
     companyName: f.company?.name || null
@@ -795,24 +803,15 @@ export function payFrozenSuccession(S, frozenArg) {
   const n = shares.length;
   const before = { nw: f.netWorthLocal, company: f.companyLocal, other: f.otherLocal, fund: f.fundLocal, own: ownSum(f) };
   const redirected = [];
-  /* An heir who died during the wait: their cash and company share go to
-     the living heirs in proportion to their own shares, named in the
-     journal, never into a dead record. */
+  /* An heir who died during the wait keeps their printed share, and it
+     goes to their own heirs, like every other probate pool: the cash is
+     returned in `redirected` for a supplemental probate on their own
+     estate, and their company stake is divided among their own heirs
+     below. It is not also handed to the living heirs; that paid the
+     same cash twice. */
   const living = shares.filter(x => x.id === 'player' || S.people?.[x.id]?.alive);
   const dead = shares.filter(x => !living.includes(x));
-  if (dead.length && living.length) {
-    const deadCash = dead.reduce((a, x) => a + x.cash, 0);
-    const deadStake = dead.reduce((a, x) => a + (x.stakePct || 0), 0);
-    const weight = living.reduce((a, x) => a + (x.fraction || 0), 0) || living.length;
-    for (const x of living) {
-      const w = weight ? (x.fraction || 0) / weight : 1 / living.length;
-      x.cash += Math.round(deadCash * w); x.stakePct = (x.stakePct || 0) + deadStake * w;
-    }
-    const mine0 = living.find(x => x.id === 'player') || living[0];
-    mine0.cash += (frozen.payable ?? shares.reduce((a, x) => a + x.cash, 0)) - living.reduce((a, x) => a + x.cash, 0);
-    for (const x of dead) redirected.push({ id: x.id, amountNative: x.cash, country: S.country });
-    recordJournal(S, `The share meant for ${dead.map(x => S.people[x.id]?.firstName || x.name || 'an heir').join(' and ')} went to the living heirs instead, because they died before the estate was paid.`, 'family');
-  }
+  for (const x of dead) if (x.cash > 0) redirected.push({ id: x.id, amountNative: x.cash, country: S.country });
   const mine = living.find(x => x.id === 'player') || { cash: 0, stakePct: 0 };
   const stakeEach = r6(mine.stakePct || 0);
   if (f.company) {
@@ -821,15 +820,46 @@ export function payFrozenSuccession(S, frozenArg) {
     /* A non-sibling heir's stake is held by that heir, by name — not
        folded into an anonymous aggregate nobody is paid from. */
     f.own.heirStakes = {};
-    for (const x of otherHeirs) f.own.heirStakes[x.id] = r6((f.own.heirStakes[x.id] || 0) + x.stakePct);
-    syncHeirAggregate(f);
+    const holdStake = (id, pct) => {
+      if (!(pct > 0)) return;
+      if (id === 'player') f.own.player = r6(f.own.player + pct);
+      else if ((S.relations?.siblingIds || []).includes(id)) f.own.siblings[id] = r6((f.own.siblings[id] || 0) + pct);
+      else f.own.heirStakes[id] = r6((f.own.heirStakes[id] || 0) + pct);
+    };
+    for (const x of otherHeirs) holdStake(x.id, x.stakePct);
     f.own.player = r6(f.own.player + stakeEach);
-    for (const x of living) if (sibs.includes(x.id)) f.own.siblings[x.id] = r6((f.own.siblings[x.id] || 0) + (x.stakePct || 0));
+    for (const x of living) if (sibs.includes(x.id)) holdStake(x.id, x.stakePct || 0);
     for (const x of otherHeirs) recordJournal(S, `${S.people[x.id]?.fullName || x.name || 'An heir'} holds ${Math.round(x.stakePct * 10) / 10}% of ${f.company.name} by the same inheritance law.`, 'family');
+    /* A dead heir's stake, divided by their own law among their own
+       heirs, held by name. With no heir recorded it passes to the
+       living fortune heirs in their shares, named, never stranded. */
+    const allocateDeadStake = (deadId, pct, depth) => {
+      if (!(pct > 0)) return;
+      const sub = depth < 4 && S.people?.[deadId]
+        ? estateSettlement(S, deadId, { pool: 1000000, chargesApplied: true, mahrApplied: true }) : null;
+      const lines = sub?.ok ? sub.lines.filter(l => l.amount > 0) : [];
+      const deadName = S.people?.[deadId]?.fullName || 'An heir';
+      if (!lines.length) {
+        const targets = living.length ? living : [{ id: 'player', fraction: 1 }];
+        const weight = targets.reduce((a, x) => a + (x.fraction || 0), 0);
+        for (const x of targets) holdStake(x.id, pct * (weight > 0 ? (x.fraction || 0) / weight : 1 / targets.length));
+        recordJournal(S, `${deadName}\u2019s ${Math.round(pct * 10) / 10}% of ${f.company.name} went to the living heirs, because they died before it was paid and left no heir recorded.`, 'family');
+        return;
+      }
+      for (const l of lines) {
+        const part = pct * l.amount / 1000000;
+        if (l.id === 'player' || S.people?.[l.id]?.alive) holdStake(l.id, part);
+        else allocateDeadStake(l.id, part, depth + 1);
+      }
+      recordJournal(S, `${deadName}\u2019s ${Math.round(pct * 10) / 10}% of ${f.company.name} went to their own heirs, because they died before it was paid.`, 'family');
+    };
+    for (const x of dead) allocateDeadStake(x.id, x.stakePct || 0, 0);
+    syncHeirAggregate(f);
     f.own.player = r6(f.own.player + (100 - ownSum(f))); /* rounding remainder goes to you, never lost */
     f.shares = { pct: f.own.player, since: f.shares?.since || S.year };
   }
   const { cashAssets, tax } = frozen;
+  const charity = Math.max(0, Number(frozen.charity) || 0);
   const out = living.reduce((a, x) => a + x.cash, 0);
   f.fundLocal = 0; f.otherLocal = 0; sync(f);
   f.taxPaid = tax;
@@ -846,8 +876,8 @@ export function payFrozenSuccession(S, frozenArg) {
   if (playerCash > 0) walletMove(S, playerCash, 'Inheritance from your parents', 'family');
   const stakeValue = Math.round(companyValue(f) * stakeEach / 100);
   addGrant(f, S, 'inheritance', playerCash + stakeValue, `divided by ${frozen.lawLabel || 'the inheritance law of the estate'} with ${n - 1} other heir${n - 1 === 1 ? '' : 's'}`);
-  f.lastSuccession = { before, after: { nw: f.netWorthLocal, company: f.companyLocal, own: ownSum(f) }, cashAssets, tax, payout: out, cashOut: out, toSiblings: per, redirected, n, stakeEach, heirShares: living, law: frozen.law || null, lawLabel: frozen.lawLabel || null, remainder: 0, remainderTo: 'player', remainderPaid: 0 };
-  recordJournal(S, `Your parents' estate was settled by the same inheritance law as the rest of the estate${frozen.lawLabel ? ` (${frozen.lawLabel})` : ''}, between ${n === 1 ? 'you alone' : n + ' heirs'}. Properties and investments were sold. Your part: ${formatMoney(playerCash, S.country)} in cash${f.company && stakeEach > 0 ? ` and ${Math.round(stakeEach * 10) / 10}% of ${f.company.name}, worth about ${aboutMoney(stakeValue, S.country)}` : ''}.${tax > 0 ? ` Estate tax of ${formatMoney(tax, S.country)} was paid first (simplified; real estate-tax rules vary).` : ''}`, 'family');
+  f.lastSuccession = { before, after: { nw: f.netWorthLocal, company: f.companyLocal, own: ownSum(f) }, cashAssets, tax, payout: out, cashOut: out + redirected.reduce((a, x) => a + x.amountNative, 0), charity, toSiblings: per, redirected, n, stakeEach, heirShares: living, law: frozen.law || null, lawLabel: frozen.lawLabel || null, remainder: 0, remainderTo: 'player', remainderPaid: 0 };
+  recordJournal(S, `Your parents' estate was settled by the same inheritance law as the rest of the estate${frozen.lawLabel ? ` (${frozen.lawLabel})` : ''}, between ${n === 1 ? 'you alone' : n + ' heirs'}. Properties and investments were sold. Your part: ${formatMoney(playerCash, S.country)} in cash${f.company && stakeEach > 0 ? ` and ${Math.round(stakeEach * 10) / 10}% of ${f.company.name}, worth about ${aboutMoney(stakeValue, S.country)}` : ''}.${tax > 0 ? ` Estate tax of ${formatMoney(tax, S.country)} was paid first (simplified; real estate-tax rules vary).` : ''}${charity > 0 ? ` ${formatMoney(charity, S.country)} went to charity.` : ''}`, 'family');
   /* The fortune home was sold with the other assets. Living in it rent
      free as your parents' home cannot continue past the sale. */
   if (frozen.hadFortuneHome && S.housing?.mode === 'parents'
@@ -2219,7 +2249,9 @@ function askCapacity(S, hh) {
   }
   return { capacity: Math.floor(savings * (hh.wealthClass === 'poor' ? 0.10 : 0.35)), holdings: savings, savings, fortune: null };
 }
-const plainAmount = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+/* Ask amounts carry their money, like every other money line: a bare
+   100,000 does not say 100,000 of what. */
+const askMoney = (S, n) => formatMoney(Math.round(Number(n) || 0), S.country);
 function parentWord(S, hh, p) {
   const speaker = hh.parents.includes(p) ? p : (hh.dad?.alive ? hh.dad : hh.mom);
   const mother = speaker?.id === S.relations?.motherId;
@@ -2228,8 +2260,8 @@ function parentWord(S, hh, p) {
 function writeAskDeed(S, hh, kind, amount, purpose, impact, remember) {
   const month = MONTH_NAMES[(S.month || 1) - 1] || '';
   const summary = kind === 'helped_money'
-    ? `Gave you ${plainAmount(amount)} in ${month} for ${purpose}.`
-    : `Refused to give you ${plainAmount(amount)} in ${month} for ${purpose}.`;
+    ? `Gave you ${askMoney(S, amount)} in ${month} for ${purpose}.`
+    : `Refused to give you ${askMoney(S, amount)} in ${month} for ${purpose}.`;
   for (const parent of hh.parents) {
     if (!parent.rel) continue;
     if (typeof remember === 'function') {
@@ -2340,13 +2372,13 @@ export function askParentsHousehold(S, p, options = {}) {
       const deed = rememberedHelp(S, hh);
       if (deed) {
         const deedWho = parentWord(S, hh, deed.parent);
-        msg = `Your ${deedWho.noun} said no. ${deedWho.subject === 'she' ? 'She' : 'He'} has not forgotten the ${plainAmount(deed.mem.amountLocal)} ${deedWho.subject} gave you in ${MONTH_NAMES[(Number(deed.mem.month) || 1) - 1]}, and ${deedWho.subject} is not doing it again this year.`;
+        msg = `Your ${deedWho.noun} said no. ${deedWho.subject === 'she' ? 'She' : 'He'} has not forgotten the ${askMoney(S, deed.mem.amountLocal)} ${deedWho.subject} gave you in ${MONTH_NAMES[(Number(deed.mem.month) || 1) - 1]}, and ${deedWho.subject} is not doing it again this year.`;
       }
     }
     decide(false, 0, msg);
     writeAskDeed(S, hh, 'refused_help', amount, purpose,
       band.name === 'large' ? { respect: -6, resentment: 3 } : { respect: -4, resentment: 2 }, opts.rememberDeed);
-    recordJournal(S, `You asked your parents for ${plainAmount(amount)}. ${msg}`, 'relationship');
+    recordJournal(S, `You asked your parents for ${askMoney(S, amount)}. ${msg}`, 'relationship');
     return { ok: false, amount: 0, askedAmount: amount, band: band.name, standing: hh.standing, msg, reason: msg };
   };
 
@@ -2360,7 +2392,7 @@ export function askParentsHousehold(S, p, options = {}) {
   if (cap.fortune?.inherited) {
     return refuse("Your parents' money has already been shared out. What you got from them replaces asking.", true);  }
   if (!hh.ultra && amount > cap.capacity) {
-    return refuse(`Your ${who.noun} said no. Together your parents hold about ${plainAmount(cap.holdings)} and you asked for ${plainAmount(amount)}. There is nothing spare to send.`);
+    return refuse(`Your ${who.noun} said no. Together your parents hold about ${askMoney(S, cap.holdings)} and you asked for ${askMoney(S, amount)}. There is nothing spare to send.`);
   }
 
   /* 3. The size of the ask against standing. */
@@ -2368,7 +2400,7 @@ export function askParentsHousehold(S, p, options = {}) {
     const couldHave = hh.standing >= 80 ? cap.capacity
       : hh.standing >= 55 ? Math.min(Math.round(rent * 6), cap.capacity)
       : hh.standing >= 30 ? Math.min(Math.round(rent * 1.5), cap.capacity) : 0;
-    return refuse(`Your ${who.noun} said no. You asked for ${plainAmount(amount)} and the two of you are not close enough for that. ${who.subject === 'she' ? 'She' : 'He'} would have given ${plainAmount(couldHave)}.`);
+    return refuse(`Your ${who.noun} said no. You asked for ${askMoney(S, amount)} and the two of you are not close enough for that. ${who.subject === 'she' ? 'She' : 'He'} would have given ${askMoney(S, couldHave)}.`);
   }
 
   /* The existing ordinary refusal reasons, unchanged. A remembered grant
@@ -2417,12 +2449,12 @@ export function askParentsHousehold(S, p, options = {}) {
   const names = hh.parents.map(x => x.firstName).join(' and ');
   walletMove(S, amount, names ? `Help from your parents (${names})` : 'Help from the family trust', 'family');
   const msg = !names
-    ? `The family trust paid you ${plainAmount(amount)}. Your parents set it up so it still helps after them.`
+    ? `The family trust paid you ${askMoney(S, amount)}. Your parents set it up so it still helps after them.`
     : band.name === 'small'
-    ? `Your ${who.noun} gave you ${plainAmount(amount)}. It was a small ask and ${who.subject} did not think twice.`
+    ? `Your ${who.noun} gave you ${askMoney(S, amount)}. It was a small ask and ${who.subject} did not think twice.`
     : band.name === 'large'
-      ? `Your ${who.noun} gave you ${plainAmount(amount)}. It is a big ask, and ${who.subject} said yes because of how things stand between you.`
-      : `Your ${who.noun} gave you ${plainAmount(amount)}. It was a medium ask, and ${who.subject} said yes because of how things stand between you.`;
+      ? `Your ${who.noun} gave you ${askMoney(S, amount)}. It is a big ask, and ${who.subject} said yes because of how things stand between you.`
+      : `Your ${who.noun} gave you ${askMoney(S, amount)}. It was a medium ask, and ${who.subject} said yes because of how things stand between you.`;
   const partialNote = !asked && amount < Math.round(rent * 1.5)
     ? ` That is part of a fair ask: it is what they can spare right now, not a refusal.` : '';
   recordJournal(S, `${msg}${partialNote} The money came ${source}. Asking either parent gets the same answer.`, 'relationship');

@@ -2,7 +2,7 @@ import { getBusinesses, findBusiness } from '../core/businessRecord.js';
 export { getBusinesses, findBusiness };
 import{activateCompanyTrust,renderTrustPlan}from'./companyTrust.js';
 import { businessSalvage } from '../data/businessValuation.js';
-import { estateSettlement } from './estateShares.js';
+import { buildPlayerEstateRecord } from './companyEstate.js';
 /* ============================================================================
    World Life 2.11 (W4) — Business Legacy: relocation keep/sell/close,
    remote management, inheritance on death, and the will / heir choice.
@@ -637,26 +637,40 @@ function estateRulesHtml() {
    buttons — coordinator wires it in). Same biz-set-heir action, without
    data-biz, so it sets the will's primary heir. */
 
-/* v704 - the will screen and the death card print the same shares, because
-   both read estateSettlement(). One legal rule, one owner. */
+/* The will screen while the player is alive and the death page print
+   the same record: buildPlayerEstateRecord is the one settlement, with
+   named companies in kind, charity and UK tax struck once. The old
+   preview divided net worth as cash and hid the tax, so its lines
+   were not the lines probate paid. */
 function willSharesHtml(S) {
-  const st = estateSettlement(S, 'player');
+  const record = buildPlayerEstateRecord(S);
+  const st = record.settlement;
   const money = (v) => formatMoney(v, S.country);
-  if (!st.ok) return `<div class="muted"><strong>If you died today:</strong> your estate is ${esc(money(st.estate?.total || 0))}. ${esc(st.reason || '')} The shares cannot be divided until the save holds the heirs.</div>`;
-  const parts = st.estate.parts.map(x => `${esc(money(x.amount))} in ${esc(x.label)}`).join(', ');
-  /* every figure follows from the one above it: the estate, the deferred mahr paid first (a debt owed to the wife), what is left,
-     the charity share of what is left, and what is divided. The settlement already takes them in that order. */
+  if (!st.ok) return `<div class="muted"><strong>If you died today:</strong> your estate is ${esc(money(record.gross || 0))}. ${esc(st.reason || '')} The shares cannot be divided until the save holds the heirs.</div>`;
+  const parts = st.estate.parts.filter(x => x.label !== 'inheritance tax paid')
+    .map(x => `${esc(money(x.amount))} in ${esc(x.label)}`).join(', ');
+  /* Every figure follows from the one above it: the estate, the deferred
+     mahr paid first, the charity share of what is left, the tax, and
+     what is divided. The record already takes them in that order. */
   const owed = Number(st.mahr && st.mahr.owed) || 0;
   const wife = owed > 0 && st.mahr.wifeId ? S.people[st.mahr.wifeId] : null;
   const mahrRow = owed > 0
-    ? `<div class="muted">Deferred mahr${wife ? ` owed to ${esc(wife.fullName || wife.firstName)}` : ''}, paid first: ${esc(money(owed))}. That leaves ${esc(money(Math.max(0, st.estate.total - owed)))}.</div>`
+    ? `<div class="muted">Deferred mahr${wife ? ` owed to ${esc(wife.fullName || wife.firstName)}` : ''}, paid first: ${esc(money(owed))}. That leaves ${esc(money(Math.max(0, record.gross - owed)))}.${st.mahr.unpaid > 0 ? ` The estate cannot pay the last ${esc(money(st.mahr.unpaid))} of the mahr.` : ''}</div>`
     : '';
+  const held = st.lifeInterest?.amount || 0;
+  const divided = st.distributable + held;
   const charity = st.charity > 0
-    ? `<div class="muted">Your will leaves ${esc(String(st.charityPct))}% of ${owed > 0 ? 'that' : 'it'} (${esc(money(st.charity))}) to charity, so ${esc(money(st.distributable))} is divided.</div>`
+    ? `<div class="muted">Your will leaves ${esc(String(st.charityPct))}% of ${owed > 0 ? 'that' : 'it'} (${esc(money(st.charity))}) to charity${st.tax > 0 ? '.' : `, so ${esc(money(divided))} is divided.`}</div>`
     : '';
-  return `<div class="muted" style="margin-bottom:6px"><strong>If you died today:</strong> the estate is ${esc(money(st.estate.total))}${parts ? ` (${parts})` : ''}.</div>
-        ${mahrRow}${charity}
-        <ul class="trc-lines">${st.lines.map(l => `<li><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)</span><span class="figs">${esc(money(l.amount))}</span></li>`).join('')}</ul>
+  const taxRow = st.tax > 0
+    ? `<div class="muted">Inheritance tax of ${esc(money(st.tax))} comes off, so ${esc(money(divided))} is divided.</div>`
+    : (st.charity > 0 ? '' : `<div class="muted">${esc(money(divided))} is divided.</div>`);
+  const lifeRow = held > 0
+    ? `<li><span>Held for the children, the income of it to the survivor for life; the capital is not paid now</span><span class="figs">${esc(money(held))}</span></li>`
+    : '';
+  return `<div class="muted" style="margin-bottom:6px"><strong>If you died today:</strong> the estate is ${esc(money(record.gross))}${parts ? ` (${parts})` : ''}.</div>
+        ${mahrRow}${charity}${taxRow}
+        <ul class="trc-lines">${st.lines.map(l => `<li><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)${l.charge > 0 ? `, after an estate charge of ${esc(money(l.charge))}` : ''}</span><span class="figs">${esc(money(l.amount))}</span></li>`).join('')}${lifeRow}</ul>
 `;
 }
 

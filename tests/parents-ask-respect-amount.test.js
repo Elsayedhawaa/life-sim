@@ -36,7 +36,7 @@ const rels = ({ father, mother }) => [father, mother].map(p => ({ ...p.rel }));
   const weak = life();
   const before = rels(weak);
   const r = askParentsHousehold(weak.S, weak.father, { amountLocal: 100000 });
-  ok(!r.ok && r.msg === 'Your father said no. You asked for 100,000 and the two of you are not close enough for that. He would have given 16,500.',
+  ok(!r.ok && r.msg === 'Your father said no. You asked for 100,000 EGP and the two of you are not close enough for that. He would have given 16,500 EGP.',
     'large weak size line: ' + r.msg);
   ok(weak.father.rel.respect === before[0].respect - 6 && weak.father.rel.resentment === before[0].resentment + 3,
     'large refusal costs 6 respect and 3 resentment');
@@ -52,19 +52,20 @@ const rels = ({ father, mother }) => [father, mother].map(p => ({ ...p.rel }));
   const before = rels(strong);
   const r = askParentsHousehold(strong.S, strong.father, { amountLocal: 100000 });
   ok(r.ok && r.amount === 100000, 'large strong granted exact amount');
-  ok(r.msg === 'Your father gave you 100,000. It is a big ask, and he said yes because of how things stand between you.',
+  ok(r.msg === 'Your father gave you 100,000 EGP. It is a big ask, and he said yes because of how things stand between you.',
     'large grant line: ' + r.msg);
   ok(strong.father.rel.respect === before[0].respect - 1 && strong.father.rel.affection === before[0].affection,
     'grant costs 1 respect, no affection');
   ok(strong.father.rel.memories[0].kind === 'helped_money' && strong.father.rel.memories[0].amountLocal === 100000
-    && /June/.test(strong.father.rel.memories[0].summary), 'grant writes helped_money with amount and month');
+    && strong.father.rel.memories[0].summary === 'Gave you 100,000 EGP in June for the money you asked for.',
+    'grant deed names the money: ' + strong.father.rel.memories[0].summary);
 }
 
 /* Named amount, not old ceiling; small grant line and ordinary refusal cost. */
 {
   const x = life({ affection: 90, trust: 90, respect: 90 });
   const r = askParentsHousehold(x.S, x.father, { amountLocal: 4500 });
-  ok(r.ok && r.amount === 4500 && r.msg === 'Your father gave you 4,500. It was a small ask and he did not think twice.',
+  ok(r.ok && r.amount === 4500 && r.msg === 'Your father gave you 4,500 EGP. It was a small ask and he did not think twice.',
     'small grant exact named amount: ' + r.msg);
 }
 {
@@ -79,7 +80,7 @@ const rels = ({ father, mother }) => [father, mother].map(p => ({ ...p.rel }));
 {
   const x = life({ affection: 90, trust: 90, respect: 90, savingsEach: 9000 });
   const r = askParentsHousehold(x.S, x.father, { amountLocal: 40000 });
-  ok(!r.ok && r.msg === 'Your father said no. Together your parents hold about 18,000 and you asked for 40,000. There is nothing spare to send.',
+  ok(!r.ok && r.msg === 'Your father said no. Together your parents hold about 18,000 EGP and you asked for 40,000 EGP. There is nothing spare to send.',
     'capacity line: ' + r.msg);
 }
 {
@@ -96,7 +97,7 @@ for (const withDeed of [true, false]) {
   if (withDeed) x.father.rel.memories.unshift({ id: 'mem_test', year: 2026, month: 3, turn: 1,
     kind: 'helped_money', summary: 'Gave you 12,000 in March for the money you asked for.', weight: 1, amountLocal: 12000 });
   const r = askParentsHousehold(x.S, x.father, { amountLocal: 40000 });
-  if (withDeed) ok(!r.ok && r.msg === 'Your father said no. He has not forgotten the 12,000 he gave you in March, and he is not doing it again this year.',
+  if (withDeed) ok(!r.ok && r.msg === 'Your father said no. He has not forgotten the 12,000 EGP he gave you in March, and he is not doing it again this year.',
     'deed line: ' + r.msg);
   else ok(!r.ok && /already asked 0 times this year/.test(r.msg), 'ordinary line without deed: ' + r.msg);
 }

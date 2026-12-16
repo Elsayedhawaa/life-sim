@@ -95,8 +95,10 @@ function building(country = 'gbr', year = 2026) {
   const cleaner = hireHouseholdStaff(S, ['cleaner'], lived.id);
   ok(cleaner.ok && cleaner.msg.includes(`at ${lived.unitLabel}, My building`),
     'cleaner names the home: ' + cleaner.msg);
-  ok(hireHouseholdStaff(S, ['cleaner'], b.units[2].id).msg === 'Already hired for that home.',
-    'one set of staff for the building, no second cleaner');
+  const secondCleaner = hireHouseholdStaff(S, ['cleaner'], b.units[2].id);
+  ok(secondCleaner.ok && secondCleaner.msg.includes(`at ${b.units[2].unitLabel}, My building`)
+    && hireHouseholdStaff(S, ['cleaner'], b.units[2].id).msg === 'Already hired for that home.',
+    'staff are per flat: another flat hires its own cleaner, the same flat does not hire twice');
   const html = renderRealEstateTabHtml(S, { reSub: 'myhome' });
   ok((html.match(/demolish-menu/g) || []).length === 1, 'one demolish menu for the building');
   const est = saleEstimate(S, lived);

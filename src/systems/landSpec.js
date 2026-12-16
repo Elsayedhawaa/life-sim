@@ -249,7 +249,10 @@ export function specHouseholds(s){
      type's smallest floor count, never NaN - NaN here hid every flat. */
   const perFloor=Math.max(1,Math.round(Number(s.flatsPerFloor)||2));
   const allFloors=Math.max(1,Math.round(Number(s.floors)||t.floors[0]||1));
-  const floors=t.id==='mixed_use_building'?Math.max(1,allFloors-1):allFloors;
+  /* Ground shops take the ground floor in any type that can carry
+     them, so the flats fill the floors above, never beside them. */
+  const floors=(t.id==='mixed_use_building'||Math.round(Number(s.shops)||0)>0)
+    ?Math.max(1,allFloors-1):allFloors;
   /* the penthouse takes the whole top floor: one home instead of that
      floor's flats. A shops-and-flats building cannot be built with one,
      but making its top floor into a penthouse later writes penthouse
@@ -761,7 +764,7 @@ export function specQuote(spec,plotM2,rates){
   const win=WINDOWS.find(w=>w.id===s.windows),fac=FACADES.find(f=>f.id===s.facade),
         park=PARKING.find(p=>p.id===s.parking),gard=GARDEN_LEVELS.find(g=>g.id===s.garden),
         pool=POOL_SIZES.find(p=>p.id===s.poolSize);
-  const units=t.flatsPerFloor?s.flatsPerFloor*(t.id==='mixed_use_building'?Math.max(1,s.floors-1):s.floors):s.units;
+  const units=t.flatsPerFloor?specHouseholds(s):s.units;
   const spaces=parkingSpaces(s,builtArea,units);
   const style=DESIGN_STYLES.find(x=>x.id===s.styleId)||DESIGN_STYLES[2];
   const struct=STRUCTURES.find(x=>x.id===s.structure),ceil=CEILINGS.find(x=>x.id===s.ceiling);
