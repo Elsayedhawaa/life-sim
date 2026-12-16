@@ -353,6 +353,9 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
   }
 
   const age = S.player.age;
+  /* No age gate written means an adult card: a child only gets cards that
+     say they are for a child. */
+  if (age < 18 && g.minAge === undefined) return false;
   if (g.minAge !== undefined && age < g.minAge) return false;
   if (g.maxAge !== undefined && age > g.maxAge) return false;
 

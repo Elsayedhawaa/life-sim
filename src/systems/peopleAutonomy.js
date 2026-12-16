@@ -31,9 +31,14 @@ function recentMoneyAnswer(S,p,now){
  return (m.history||[]).find(h=>h.kind==='money'&&now-h.at<12)||null;
 }
 export function tickPeopleAutonomy(S){
- const now=S.year*12+S.month;let slots=2-Object.values(S.people).filter(p=>p?.mind?.pending&&p.role!=='spouse').length;
+ const now=S.year*12+S.month;let slots=2-Object.values(S.people).filter(p=>p?.mind?.pending&&p.role!=='spouse'&&p.role!=='boss').length;
  for(const p of Object.values(S.people)){
-  if(!p?.alive||p.id==='player')continue;const m=personMind(S,p);if(p.role==='spouse'||S.relations.spouseIds.includes(p.id)||p.age<4)continue;
+  if(!p?.alive||p.id==='player')continue;const m=personMind(S,p);
+  /* A boss is a work relationship, handled by career scenes; the people
+     circle does not render a boss card, so a personal ask put here was
+     invisible and expired unseen. Clear any old one with no penalty. */
+  if(p.role==='boss'){if(m.pending)m.pending=null;continue;}
+  if(p.role==='spouse'||S.relations.spouseIds.includes(p.id)||p.age<4)continue;
   if(m.pending){if(now-m.pending.at>=3){p.rel.affection=clamp(p.rel.affection-3);rememberChoice(S,p,m.pending.kind,'unanswered');m.pending=null;}continue;}
   if(m.noContactUntil&&now<m.noContactUntil)continue;
   if(m.lastDecision!=null&&now-m.lastDecision<6)continue;
