@@ -428,6 +428,7 @@ export const FINISHING_TIERS = [
   },
   {
     "id": "royal_smart",
+    "availableFrom": 2010,
     "label": "Smart-home finish with Italian marble",
     "costMult": 1.65,
     "hap": 13,
@@ -7186,98 +7187,98 @@ export function landValueNow(S, land) {
 export const PAYMENT_PLANS = [
   {
     "id": "cash",
-    "label": "Upfront Cash (15% Discount)",
+    "label": "Pay all cash now (15% off)",
     "downPct": 1,
     "years": 0,
     "totalMarkup": 0.85
   },
   {
     "id": "cash_10",
-    "label": "Cash w/ 10% Discount",
+    "label": "Pay all cash (10% off)",
     "downPct": 1,
     "years": 0,
     "totalMarkup": 0.9
   },
   {
     "id": "cash_5",
-    "label": "Cash w/ 5% Discount",
+    "label": "Pay all cash (5% off)",
     "downPct": 1,
     "years": 0,
     "totalMarkup": 0.95
   },
   {
     "id": "p2_equal",
-    "label": "2-Year Equal Installments",
+    "label": "Pay monthly for 2 years",
     "downPct": 0.2,
     "years": 2,
     "totalMarkup": 1
   },
   {
     "id": "p3_equal",
-    "label": "3-Year Equal Installments",
+    "label": "Pay monthly for 3 years",
     "downPct": 0.15,
     "years": 3,
     "totalMarkup": 1
   },
   {
     "id": "p4_equal",
-    "label": "4-Year Developer Plan",
+    "label": "Pay the builder monthly for 4 years",
     "downPct": 0.15,
     "years": 4,
     "totalMarkup": 1.02
   },
   {
     "id": "p5_equal",
-    "label": "5-Year Developer Plan",
+    "label": "Pay the builder monthly for 5 years",
     "downPct": 0.1,
     "years": 5,
     "totalMarkup": 1.05
   },
   {
     "id": "p6_equal",
-    "label": "6-Year Developer Plan",
+    "label": "Pay the builder monthly for 6 years",
     "downPct": 0.1,
     "years": 6,
     "totalMarkup": 1.12
   },
   {
     "id": "p7_equal",
-    "label": "7-Year Developer Plan",
+    "label": "Pay the builder monthly for 7 years",
     "downPct": 0.1,
     "years": 7,
     "totalMarkup": 1.18
   },
   {
     "id": "p8_equal",
-    "label": "8-Year Flexible Plan (5% Down)",
+    "label": "Pay monthly for 8 years (5% first)",
     "downPct": 0.05,
     "years": 8,
     "totalMarkup": 1.28
   },
   {
     "id": "p9_equal",
-    "label": "9-Year Developer Plan",
+    "label": "Pay the builder monthly for 9 years",
     "downPct": 0.05,
     "years": 9,
     "totalMarkup": 1.36
   },
   {
     "id": "p10_equal",
-    "label": "10-Year Long Plan",
+    "label": "Pay monthly for 10 years",
     "downPct": 0.05,
     "years": 10,
     "totalMarkup": 1.45
   },
   {
     "id": "p12_equal",
-    "label": "12-Year Extended Plan",
+    "label": "Pay monthly for 12 years",
     "downPct": 0.05,
     "years": 12,
     "totalMarkup": 1.6
   },
   {
     "id": "mortgage_bank_15",
-    "label": "15-Year Bank Mortgage",
+    "label": "Bank loan for a home, 15 years",
     "downPct": 0.2,
     "years": 15,
     "totalMarkup": 1,
@@ -7285,7 +7286,7 @@ export const PAYMENT_PLANS = [
   },
   {
     "id": "mortgage_bank",
-    "label": "20-Year Bank Mortgage",
+    "label": "Bank loan for a home, 20 years",
     "downPct": 0.2,
     "years": 20,
     "totalMarkup": 1,
@@ -7293,7 +7294,7 @@ export const PAYMENT_PLANS = [
   },
   {
     "id": "mortgage_bank_25",
-    "label": "25-Year Bank Mortgage",
+    "label": "Bank loan for a home, 25 years",
     "downPct": 0.15,
     "years": 25,
     "totalMarkup": 1,

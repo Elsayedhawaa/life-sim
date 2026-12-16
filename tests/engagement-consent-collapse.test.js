@@ -23,7 +23,25 @@ function engaged(country = 'egy', gender = 'm') {
   S.activeScene = null; S.sceneQueue = [];
   const intro = introducePartnerProspect(S, 'family_intro');
   assert.ok(intro.ok, country + ' intro: ' + intro.msg);
-  const r = proposeEngagement(S, 'modest', true);
+  /* The proposal needs a courtship minimum now: two months for a family
+     introduction, three otherwise (marriageFamilyEngine, the datingSince
+     check). This couple has been seeing each other since the October before,
+     so the proposal lands on the same date as before and every figure in
+     this file stays exactly as it was. */
+  (intro.partner.courtship ||= {}).startedAt = 2025 * 12 + 10;
+  /* The partner has a say now (marriageFamilyEngine): a proposal can come
+     back "said not yet" with a cooldown, and a traditional father answers a
+     modest first offer with a counter. This couple has been together long
+     enough to want it, so the bond is warm, and the ask is repeated at the
+     same date until it is accepted; a counter is taken at standard terms.
+     The engagement that results is the one every assertion below describes. */
+  intro.partner.rel.affection = 90;
+  intro.partner.rel.trust = 90;
+  let r = proposeEngagement(S, 'modest', true);
+  for (let asks = 0; !r.ok && asks < 50; asks++) {
+    if (r.counter) r = proposeEngagement(S, 'standard', true);
+    else { intro.partner.proposalCooldownUntil = 0; r = proposeEngagement(S, 'modest', true); }
+  }
   assert.ok(r.ok, country + ' propose: ' + r.msg);
   return [S, intro.partner, S.marriage.couples.find(c => c.stage === 'engaged')];
 }

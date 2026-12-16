@@ -3276,3 +3276,64 @@ export function buildInsolvencyScene(S){
  return{key:'formal_bankruptcy_filing',category:'money',title:'Cash Shortfall Relief',text:`Cash: ${formatMoney(S.money.cash,S.country)}. Debt relief covers only this negative cash balance, with a seven-year block on new credit. Existing loans, cards, property installments and assets stay as they are.`,choices:[{label:'Use debt relief · seven-year credit block',available:()=>S.money.cash<0&&S.year>S.money.bankruptUntilYear,effect:st=>applyCashShortfallRelief(st)},{label:'Keep debts and sell assets or earn cash',effect:st=>{st.cooldowns.formal_bankruptcy_filing=st.turn+12;recordJournal(st,'Declined debt relief. Existing obligations remain.','money');}}]};
 }
 export function applyCashShortfallRelief(S){if(S.money.cash>=0||S.year<=S.money.bankruptUntilYear)return{ok:false};const amount=-S.money.cash;S.money.bankruptUntilYear=S.year+7;S.money.creditScore=Math.min(S.money.creditScore,410);walletMove(S,amount,'Cash shortfall relief, seven-year new-credit block','bank');S.money.reliefHistory??=[];const receipt={id:nextId(S,'relief'),amount,country:S.country,year:S.year,creditBlockedUntilYear:S.money.bankruptUntilYear};S.money.reliefHistory.push(receipt);const cleared=formatMoney(amount,S.country);recordJournalCapped(S,'debt_relief_note',[`Debt relief covered the ${cleared} negative balance. Your other debts and your assets are as they were.`,`The ${cleared} overdrawn balance was cleared. Nothing else about your debts changed.`,`Relief cleared the ${cleared} overdrawn balance. The loans and the legal limits you had are still there.`],'money',3);return{ok:true,receipt};}
+
+/* Fix-pass exports main.js/completeLifeSystems import; behaviour as in the stack, nothing else from the stack economy. */
+export function carInsuranceQuoteMonthly(S, priceLocal, carClass, tierKey) {
+  const t = CAR_INSURANCE_TIERS[tierKey];
+  if (!t || !t.mult) return 0;
+  const classAdj = (CAR_CLASSES[carClass]?.insurance || 0.035) / 0.035;
+  return Math.round((Number(priceLocal) || 0) * 0.88 * t.mult * classAdj * autoInsuranceDriverFactor(S) / 12);
+}
+
+export function licenceCountryOf(S) {
+  return S.drivingLicence?.country || S.homeCountry || S.country;
+}
+
+export function licenceValidIn(S, country = S.country) {
+  const lic = S.drivingLicence || {};
+  return !!(lic.valid && lic.expiresYear > S.year && licenceCountryOf(S) === country);
+}
+
+export function carRegistrationQuote(S, fullPrice) {
+  const pct = { egy: 0.03, sau: 0.01, uae: 0.01, gbr: 0.02, usa: 0.04, deu: 0.02 }[S.country] ?? 0.025;
+  const foreign = !(S.legal.citizenships || []).includes(S.country);
+  /* Phase A: registration and tax are charged to citizens too. They were
+     a foreigner-only surcharge, so a citizen's quote and charge both
+     pretended registering a car was free. Modelled rates, as before. */
+  return { pct, foreign,
+    feeLocal: Math.max(1, Math.round(fullPrice * pct)) };
+}
+
+export function autoLoanTerms(S) {
+  const byCountry = { egy: { downPct: 0.25, months: 48, markup: 1.24 },
+    sau: { downPct: 0.20, months: 60, markup: 1.18 }, uae: { downPct: 0.20, months: 60, markup: 1.16 },
+    usa: { downPct: 0.10, months: 60, markup: 1.14 }, gbr: { downPct: 0.15, months: 60, markup: 1.15 },
+    deu: { downPct: 0.20, months: 60, markup: 1.12 } };
+  const t = { ...(byCountry[S.country] || { downPct: 0.20, months: 60, markup: 1.18 }) };
+  if (creditScore(S) >= 740) t.markup = Math.max(1.05, t.markup - 0.04);
+  else if (creditScore(S) < 620) t.markup += 0.05;
+  return t;
+}
+
+export function foreignerOwnershipBlock(S, country, dev = null) {
+  const citizen = (S.legal.citizenships || []).includes(country);
+  if (citizen) return '';
+  if (country === 'sau' && S.legal.residency?.kind !== 'golden_visa')
+    return 'Saudi homes outside the approved zones are for citizens and Premium Residency holders. Nothing was bought.';
+  if (country === 'uae' && dev && dev.freehold === false)
+    return 'Foreign buyers in the UAE can buy in freehold areas only. This place is not freehold. Nothing was bought.';
+  if (country === 'egy') {
+    const owned = (S.housing.properties || []).filter(x => (x.country || S.country) === 'egy').length;
+    if (owned >= 2) return 'Foreign buyers in Egypt may own two homes at most. Nothing was bought.';
+  }
+  return '';
+}
+
+export function closingCostsQuote(S, nativePrice, country) {
+  const citizen = (S.legal.citizenships || []).includes(country);
+  const pct = { egy: 0.025, sau: 0.05, uae: 0.04, gbr: 0.03, usa: 0.02, deu: 0.065 }[country] ?? 0.03;
+  /* Phase A: closing costs (notary, transfer tax, registration) are paid
+     by citizens too, and every quote that names a first payment includes
+     them, so the button never enables for a player who cannot pay. */
+  return { pct, citizen, native: Math.round(nativePrice * pct) };
+}
