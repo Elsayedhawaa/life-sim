@@ -117,6 +117,10 @@ for (const [c, birth, tier, seed, stop, gender] of lives) {
   const S = play('egy', 1986, 'rich', 3, 2026, 'm');
   const mother = S.people[S.relations.motherId];
   mother.alive = false; mother.deathYear = S.year - 1;
+  /* Repin (Elsayed, 2026-12-16): seeded father dies in 2018 now;
+     keep him alive so one person / one remembered still holds. */
+  const father = S.people[S.relations.fatherId];
+  father.alive = true; delete father.deathYear;
   S.relations.siblingIds = []; S.relations.friendIds = [];
   S.relations.colleagueIds = []; S.relations.bossId = null;
   S.relations.inLawIds = []; S.relations.extendedKinIds = [];
@@ -141,7 +145,7 @@ for (const [c, birth, tier, seed, stop, gender] of lives) {
     rentedOut: false, ownerOccupied: false, landlord: null,
     nativeMonthlyRent: 0, salePending: null, furnishedRooms: {}, upgrades: [] }];
   const onePages = [...pages(S),
-    ['work/jobs searched', renderWorkTabHtml(S, { workSub: 'jobs', jobQuery: 'teacher' })],
+    ['work/jobs searched', renderWorkTabHtml(S, { workSub: 'jobs', jobQuery: 'sales' })],
     ['lifestyle/shop searched', renderLifestyleTabHtml(S, { lifeSub: 'shop', shopQuery: 'rice' })]];
   const seen = {};
   for (const [name, html] of onePages) {

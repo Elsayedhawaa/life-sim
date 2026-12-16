@@ -116,6 +116,13 @@ function grad(country, majorId, university) {
   assert.ok(picked.includes(auc.feeLine), 'enrol button shows the picked institution’s fee line');
   assert.ok(picked.includes('✓ picked'), 'the picked card is marked');
 
+  /* The pick saved on the life survives reload: no uiState, same pick. */
+  egy.education.postgradUniPick = { masters_mba: auc.uniId };
+  const reloaded = renderEducationTabHtml(egy, {});
+  assert.ok(reloaded.includes(`data-action="enroll-postgrad" data-tier="masters_mba" data-uid="${auc.uniId}"`),
+    'saved pick still quoted after reload, no session state');
+  assert.ok(reloaded.includes('✓ picked'), 'saved pick is marked after reload');
+
   egy.postgrad.completed = [{ tier: 'masters_mba', label: 'Executive MBA', year: 2025 }];
   const docHtml = renderEducationTabHtml(egy, {});
   assert.ok(docHtml.includes('Doctorate: choose university'), 'doctorate picker opens after a master’s');

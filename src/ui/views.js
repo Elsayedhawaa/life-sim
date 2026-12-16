@@ -3993,11 +3993,12 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
   const cObj = getCountry(S.country);
   const edu = S.education;
   const mil = S.legal.military;
-  /* Institution picker for local master's/doctorate: the pick lives in
-     uiState (like the home-style pick), never in the save, so an old save
-     with no pick quotes the same default institution as before. Every
-     fee below comes from the picked institution's one quote. */
-  const pgPick = uiState.postgradUni || {};
+  /* Institution picker for local master's/doctorate: the pick is saved
+     on the life (education.postgradUniPick) so it survives reload;
+     uiState still wins for the current session, and an old save with
+     no pick quotes the same default institution as before. Every fee
+     below comes from the picked institution's one quote. */
+  const pgPick = { ...(edu.postgradUniPick || {}), ...(uiState.postgradUni || {}) };
   const pgQuote = tr => localPostgradQuote(S, tr, pgPick[tr] || null);
   const pgDone = tr => !!S.postgrad?.completed?.some(p => p.tier === tr);
   const pgOpen = tr => !S.postgrad?.active && !edu.university && !pgDone(tr)

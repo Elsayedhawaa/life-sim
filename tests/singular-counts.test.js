@@ -32,6 +32,10 @@ ok(/\d+ people · tap to open/.test(many) && !many.includes('1 people'),
 
 const mother = S.people[S.relations.motherId];
 mother.alive = false; mother.deathYear = S.year - 1;
+/* Repin (Elsayed, 2026-12-16): seeded father dies in 2018 now;
+   keep him alive so one person / one remembered still holds. */
+const father = S.people[S.relations.fatherId];
+father.alive = true; delete father.deathYear;
 S.relations.siblingIds = []; S.relations.friendIds = [];
 S.relations.colleagueIds = []; S.relations.bossId = null;
 S.relations.inLawIds = []; S.relations.extendedKinIds = [];
@@ -68,7 +72,7 @@ ok(home.includes('1 home · tap to open') && home.includes('1 flat')
 const cars = strip(renderLifestyleTabHtml(S, { lifeSub: 'cars' }));
 ok(cars.includes('Getting around 1 car') && cars.includes('The Garage 1 car'),
   'cars heads 1 car');
-const jobs = strip(renderWorkTabHtml(S, { workSub: 'jobs', jobQuery: 'teacher' }));
+const jobs = strip(renderWorkTabHtml(S, { workSub: 'jobs', jobQuery: 'sales' }));
 ok(jobs.includes('See the 1 job listed'), 'jobs head 1 job listed');
 const edu = strip(renderEducationTabHtml(S, {}));
 ok(!/\b1 years old\b/.test(edu), 'education head years agree');

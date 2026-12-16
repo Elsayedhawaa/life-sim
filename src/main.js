@@ -1721,7 +1721,11 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'pick-postgrad-uni') {
-      uiState.postgradUni = { ...(uiState.postgradUni || {}), [btn.dataset.tier || 'masters_mba']: btn.dataset.uid || null };
+      const tier = btn.dataset.tier || 'masters_mba';
+      uiState.postgradUni = { ...(uiState.postgradUni || {}), [tier]: btn.dataset.uid || null };
+      /* The pick belongs to the life, not the session: save it so a
+         reload quotes the same institution the player picked. */
+      S.education.postgradUniPick = { ...(S.education.postgradUniPick || {}), [tier]: btn.dataset.uid || null };
       renderApp();
       return;
     }

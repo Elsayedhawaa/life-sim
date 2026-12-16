@@ -82,7 +82,8 @@ const egy = play('egy', 1986, 'rich', 3, 2026);
   for (const panel of ['edu-school-file', 'edu-licences']) {
     ok(panelCount(html, panel) === 1, `${panel} appears exactly once`);
   }
-  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 74/100'),
+  /* Repin (Elsayed, 2026-12-16): Thanaweya rescale, seeded score 80. */
+  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 80/100'),
     'school file head carries stage and exam score');
   ok(!vis.includes('School file') || txt.includes('School reviews'),
     'school file and reviews inside the fold, still on the page');
@@ -134,9 +135,11 @@ const egy = play('egy', 1986, 'rich', 3, 2026);
   ok(txt.includes('Payslip'), 'payslip still inside the current-job fold');
   ok(visibleWords(html) < 380,
     `jobs opens short: ${visibleWords(html)} visible words (was about 518)`);
-  const searched = renderWorkTabHtml(egy, { workSub: 'jobs', jobQuery: 'Psychologist' });
+  /* Repin (Elsayed, 2026-12-16): seeded life has no degree now,
+     so the one-match search is Sales Associate, not Psychologist. */
+  const searched = renderWorkTabHtml(egy, { workSub: 'jobs', jobQuery: 'sales' });
   ok(/data-panel="jobs-hiring" open/.test(searched)
-    && strip(visibleHtml(searched)).includes('Junior Psychologist'),
+    && strip(visibleHtml(searched)).includes('Sales Associate'),
     'a job search re-opens the hiring list with its matches');
   uniquePanels(html, 'jobs'); uniquePanels(searched, 'jobs searched');
   plainWords(html, 'jobs');

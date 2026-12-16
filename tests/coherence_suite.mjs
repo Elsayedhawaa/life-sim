@@ -54,6 +54,11 @@ import { renderPortraitSvg } from '../src/ui/portraits.js';
 /* The player can only press an available choice, so the harness does the same.
    (Index 0 can be unavailable, for example when cash is short.) */
 const isNavigationScene = (sig) => /^(post_highschool_choice|pick_major_)/.test(sig);
+/* Repeatable life scenes: a new job asks the commute again, a move asks
+   where to live again, a car can break twice in a year, and a lease
+   renewal returns after time given. Twice in one year is the game
+   working, not a duplicate; D3 still counts life-long spam. */
+const isRepeatableScene = (sig) => /^(settle_choice|commute_choice|car_breakdown|lease_renew_)/.test(sig);
 /* The repeat rules in one place so the self-test below exercises the same code
    the lives use. Returns what a shown scene adds to D3 (4+ in a life) and D4
    (twice in one year). Explicit back-navigation is exempt. */
@@ -62,7 +67,7 @@ function makeRepeatTracker() {
   return (sig, yr) => {
     life[sig] = (life[sig] || 0) + 1; const yk = `${yr}::${sig}`; year[yk] = (year[yk] || 0) + 1;
     if (isNavigationScene(sig)) return { d3: 0, d4: 0 };
-    return { d3: life[sig] >= 4 ? 1 : 0, d4: year[yk] >= 2 ? 1 : 0 };
+    return { d3: life[sig] >= 4 ? 1 : 0, d4: !isRepeatableScene(sig) && year[yk] >= 2 ? 1 : 0 };
   };
 }
 { /* Self-test: the exemption must not swallow real duplicates. */
@@ -70,6 +75,7 @@ function makeRepeatTracker() {
   if (out[0].d4 !== 0 || out[1].d4 !== 1 || out[3].d3 !== 1) throw new Error('Repeat rule must flag a repeated non-navigation key');
   const n = makeRepeatTracker(); for (let i = 0; i < 6; i++) { const r = n('pick_major_x_2030', 2030); if (r.d3 || r.d4) throw new Error('Navigation scenes are exempt'); }
   const m = makeRepeatTracker(); const first = m('courtship_p_1_1', 2030), second = m('courtship_p_1_2', 2030); if (first.d4 || second.d4) throw new Error('Distinct keys are not duplicates');
+  const r = makeRepeatTracker(); r('commute_choice', 2030); if (r('commute_choice', 2030).d4) throw new Error('Repeatable scenes are not duplicates');
 }
 function firstAvailableChoice(S) {
   const ch = S.activeScene?.choices || [];
@@ -228,7 +234,9 @@ if (uniSupportsMajor('American University in Cairo', 'medicine')) throw new Erro
   /* Land Purchase -> Custom Villa Construction -> Month-by-Month Completion -> +28% Equity Property! */
   const landRes = purchaseLandPlot(S, 'land_nc_5th');
   if (!landRes.ok) throw new Error('Land purchase failed: ' + landRes.msg);
-  const buildRes = startCustomConstructionOnLand(S, S.housing.lands[0].id, 'villa', 'super_lux');
+  const buildRes = startCustomConstructionOnLand(S, S.housing.lands[0].id,
+    { typeId: 'detached_villa', fresh: true, catalogueYear: S.year, floors: 2, coverage: 40,
+      bedrooms: 4, bathrooms: 3, finishId: 'super_lux', contractorId: 'standard' });
   if (!buildRes.ok) throw new Error('Land custom construction failed: ' + buildRes.msg);
   const propsBefore = S.housing.properties.length;
   for (let m = 0; m < 14; m++) {
@@ -286,8 +294,23 @@ if (uniSupportsMajor('American University in Cairo', 'medicine')) throw new Erro
      that all three ACTIVATE. */
   if (!S.insurance.health) toggleInsurancePolicy(S, 'health');
   if (!S.insurance.auto) toggleInsurancePolicy(S, 'auto');
-  if (!S.insurance.home) toggleInsurancePolicy(S, 'home');
-  if (!S.insurance.health || !S.insurance.auto || !S.insurance.home) throw new Error('Insurance toggle failed');
+  /* Home cover is per home for an owner (batch13); the flat policy is
+     only for a player who owns no home. */
+  let homeCovered = !!S.insurance.home;
+  if (!homeCovered && !(S.housing.properties || []).length) {
+    toggleInsurancePolicy(S, 'home'); homeCovered = !!S.insurance.home;
+  }
+  if (!homeCovered) {
+    const { setPropertyInsurance } = await import('../src/systems/propertyLandlord.js');
+    for (const p of S.housing.properties || []) {
+      const targets = (p.units && p.units.length) ? p.units : [p];
+      for (const t of targets) {
+        if (setPropertyInsurance(S, t.id, 'basic').ok) { homeCovered = true; break; }
+      }
+      if (homeCovered) break;
+    }
+  }
+  if (!S.insurance.health || !S.insurance.auto || !homeCovered) throw new Error('Insurance toggle failed');
   const willRes = setEstateWillPlan(S, 25);
   if (!willRes.ok || S.willPlan.charityPct !== 25) throw new Error('Will Wasiyyah failed: ' + willRes.msg);
 
@@ -301,8 +324,13 @@ if (uniSupportsMajor('American University in Cairo', 'medicine')) throw new Erro
   }
 
   sitExamOrLicensingBoard(S, 'language', 'ielts_academic');
-  sitExamOrLicensingBoard(S, 'board', 'lic_uk_plab');
-  if (!S.credentials.licenses.includes('lic_uk_plab')) throw new Error('PLAB board failed');
+  /* PLAB is a recognition route now: papers, exam, supervised practice
+     in the UK. One click lodges the papers; it does not license. */
+  const plabRes = sitExamOrLicensingBoard(S, 'board', 'lic_uk_plab');
+  if (!plabRes.ok || plabRes.stage !== 'papers'
+    || S.credentials.licenses.includes('lic_uk_plab')) {
+    throw new Error('PLAB route should lodge papers first: ' + plabRes.msg);
+  }
   const ckRes = applyGermanChancenkarte(S);
   // Repinned (Elsayed ruling): the Chancenkarte waits for its decision.
   if (!ckRes.ok || !ckRes.pending || S.country === 'deu') throw new Error('Chancenkarte should lodge and wait: ' + ckRes.msg);
@@ -388,6 +416,7 @@ for (let i = 0; i < 30; i++) {
       const yrSig = `${S.year}::${sig}`;
       seenTitleInYear[yrSig] = (seenTitleInYear[yrSig] || 0) + 1;
       const rep = repeatTracker(sig, S.year); defects.D3_eventSpam3Plus += rep.d3; defects.D4_duplicateSceneSameYear += rep.d4;
+      if (rep.d4) console.log(`D4 duplicate: life ${i} ${country} ${S.year} age ${S.player.age} key=${sig} title=${S.activeScene.title}`);
 
       if (S.activeScene.key === 'formal_bankruptcy_filing' && S.year <= S.money.bankruptUntilYear) {
         defects.D5_repeatBankruptcyDuringWindow++;
