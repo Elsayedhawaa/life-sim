@@ -34,7 +34,7 @@ for (let seed = 1; seed <= LIVES; seed++) {
 }
 assert.equal(deaths, withCause, 'every young death has a recorded cause');
 // minors untouched
-{ const s = life(5, 20); const kid = createPerson(s, { role: 'child', age: 10, nationality: 'gbr', residenceCountry: 'gbr' }); s.people[kid.id] = kid; s.relations.childIds.push(kid.id); for (let y = 0; y < 300; y++) { s.year++; tickNpcHealthLife(s, D); } assert(kid.alive && !kid.illness && !kid.accident, 'minor relatives are out of scope'); }
+{ const s = life(5, 20); const kid = createPerson(s, { role: 'child', age: 10, nationality: 'gbr', residenceCountry: 'gbr' }); s.people[kid.id] = kid; s.relations.childIds.push(kid.id); for (let y = 0; y < 300; y++) { s.year++; tickNpcHealthLife(s, D); } assert(kid.alive && !kid.illness && kid.accident?.severity !== 'fatal', 'minor child: no illness or death, only a non-fatal accident bill card (gaps/money)'); }
 // elderly untouched by this module
 { const s = life(6, 70); for (const id of [s.relations.motherId, s.relations.fatherId]) if (s.people[id]) s.people[id].age = 70; for (let y = 0; y < 200; y++) { s.year++; tickNpcHealthLife(s, D); } const m = s.people[s.relations.motherId]; assert(m.alive && !m.illness); }
 // old saves: missing vitals/fields tolerated

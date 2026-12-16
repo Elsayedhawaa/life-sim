@@ -11,7 +11,7 @@ import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, sibl
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
-import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel}from'../systems/economyEngine.js';
+import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote}from'../systems/economyEngine.js';
 import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
 import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
@@ -5018,17 +5018,23 @@ function compoundListingPrice(S, propMarket, dev, selUnit, selFinish, selPlan) {
   const basePpm = eraLocalHouseCost(dev.ppm2026 || 35000, propMarket, S.year);
   const rawNative = Math.round(basePpm * pricedPropertyArea(selUnit) * selUnit.priceMult * selFinish.costMult * (selPlan.totalMarkup || 1.0));
   const downPct = planDownPct(selPlan);
-  const downPlayer = Math.round(convertCurrency(rawNative * downPct, propMarket, S.country, S.year));
+  /* Closing costs are charged on the home's cash price (the plan
+     mark-up removed, as the purchase core values it) and are part of
+     the first payment, so the deposit this card prints, counts and
+     gates the button on is the money signing actually takes. */
+  const marketNative = (selPlan.totalMarkup || 1) > 1 ? Math.round(rawNative / selPlan.totalMarkup) : rawNative;
+  const closingPlayer = Math.round(convertCurrency(closingCostsQuote(S, marketNative, propMarket).native, propMarket, S.country, S.year));
+  const downPlayer = Math.round(convertCurrency(rawNative * downPct, propMarket, S.country, S.year)) + closingPlayer;
   const fullPlayer = Math.round(convertCurrency(rawNative, propMarket, S.country, S.year));
   /* v2.45: bank-mortgage plans (aprModel) amortise at the era's real
      mortgage rate instead of the old 0%-interest flat division. */
-  let monthlyPlayer = selPlan.years > 0 ? Math.round((fullPlayer - downPlayer) / (selPlan.years * 12)) : 0;
+  let monthlyPlayer = selPlan.years > 0 ? Math.round((fullPlayer - (downPlayer - closingPlayer)) / (selPlan.years * 12)) : 0;
   if (selPlan.years > 0 && selPlan.aprModel) {
     const rate = eraMortgageApr(propMarket, S.year, selPlan);
     const nativeMonthly = monthlyMortgagePayment(rawNative - Math.round(rawNative * downPct), selPlan.years, rate);
     monthlyPlayer = Math.round(convertCurrency(nativeMonthly, propMarket, S.country, S.year));
   }
-  return { fullPlayer, downPlayer, monthlyPlayer, areaM2: selUnit.area };
+  return { fullPlayer, downPlayer, closingPlayer, monthlyPlayer, areaM2: selUnit.area };
 }
 
 /* v2.45: the APR a bank-mortgage plan charges in this country and year:
@@ -5197,7 +5203,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
      under one head), cheapest first inside and between heads, like the
      shop shelves. Every place stays on the page; a search is not folded,
      so what was asked for is in sight. */
-  const foldPlaces = !q && shownDevs.length > 25;
+  const foldPlaces = !q && shownDevs.length > 12;
   const placeGroups = [];
   if (foldPlaces) {
     for (const dev of shownDevs) {
@@ -5217,7 +5223,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
 
   return `
     ${renderEditorialBannerHtml(selUnit.shape === 'chalet' ? 'coastal_summer_chalet_ink.jpg' : pickDynamicBanner(S, 'realestate', 'compounds'), 'Homes to rent or buy')}
-    ${propMarket==='usa'?`<div class="card"><img decoding="async" src="assets/homes/usa-woodland-cabin.jpg" alt="Woodland Cabin exterior" style="width:100%;max-height:260px;object-fit:contain"><h3>Woodland Cabin <span title="Pennsylvania example; prices and costs are estimates." aria-label="Information">ⓘ</span></h3><p>109 m² · 2 bedrooms · Rural getaway</p><strong>${esc(formatMoney(eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),S.country))}</strong><p>Tax ${esc(formatMoney(eraLocalCost(576,'usa',S.year),'usa'))}/yr · Insurance ${esc(formatMoney(eraLocalCost(420,'usa',S.year),'usa'))}/yr<br>Maintenance 3%/yr · Personal use</p><button class="btn" data-action="buy-rural-cabin" ${S.country==='usa'&&S.money.cash>=eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year)?'':'disabled'}>Buy cabin</button></div>`:''}
+    ${propMarket==='usa'?`<div class="card"><img decoding="async" src="assets/homes/usa-woodland-cabin.jpg" alt="Woodland Cabin exterior" style="width:100%;max-height:260px;object-fit:contain"><h3>Woodland Cabin <span title="Pennsylvania example; prices and costs are estimates." aria-label="Information">ⓘ</span></h3><p>109 m² · 2 bedrooms · Rural getaway</p><strong>${esc(formatMoney(eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),S.country))} + ${esc(formatMoney(closingCostsQuote(S,eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),'usa').native,S.country))} closing costs</strong><p>Tax ${esc(formatMoney(eraLocalCost(576,'usa',S.year),'usa'))}/yr · Insurance ${esc(formatMoney(eraLocalCost(420,'usa',S.year),'usa'))}/yr<br>Maintenance 3%/yr · Personal use</p><button class="btn" data-action="buy-rural-cabin" ${S.country==='usa'&&S.money.cash>=eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year)+closingCostsQuote(S,eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),'usa').native?'':'disabled'}>Buy cabin</button></div>`:''}
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('realestate', 18)} Where to live (${esc(mktCountryObj.name)})</h2>
@@ -5272,7 +5278,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
             deposits within funding range" and the list stopped at 28, so the count named deposits that were not on the page
             and 75 of them could not be reached at all. Every listing is printed now, so the count and the cards are one list. */''}
       ${orderedDevs.map(dev => {
-        const { fullPlayer, downPlayer, monthlyPlayer } = priceOf(dev);
+        const { fullPlayer, downPlayer, closingPlayer, monthlyPlayer } = priceOf(dev);
         const programBlock = compoundProgramBlock(S, dev, propMarket); /* v676m - the same predicate the engine refuses with */
         const canSign = S.player.age >= 18 && S.money.cash >= downPlayer && !programBlock;
         const compareKey = `compound:${dev.id}`;
@@ -5285,7 +5291,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
               ${renderHomeTypeArt(selUnit.shape, propMarket, 88, selUnit.styleId || selUnit.id)}
               <div class="item-row-main">
                 <strong>${esc(dev.name)} ${dev.developer && dev.developer !== dev.name ? `· ${esc(dev.developer)}` : ''} (${esc(mktCountryObj.name)})</strong>
-                <span>Total: <strong class="figs">${esc(formatMoney(fullPlayer, S.country, true))}</strong> · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : 'Full Cash'} ${programWord(dev, propMarket) ? `· ${esc(programWord(dev, propMarket))}` : ''}</span>
+                <span>Total: <strong class="figs">${esc(formatMoney(fullPlayer, S.country, true))}</strong> · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : `Full Cash + ${esc(formatMoney(closingPlayer, S.country, true))} closing costs`} ${programWord(dev, propMarket) ? `· ${esc(programWord(dev, propMarket))}` : ''}</span>
                 ${(() => { const up = Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)); return `<span>${esc(outdoorAreaSummary(selUnit))}${up > 0 ? ` · Garden cost about ${esc(aboutMoney(up,S.country))} a year` : ''}</span>`; })()}
                 ${saving ? `<span class="text-good">You are saving for this. See Life Goals on the Timeline tab.</span>` : ''}
                 ${propertyPaymentBudgetHtml(S,monthlyPlayer)}
@@ -6989,7 +6995,7 @@ export function renderGettingAroundHtml(S) {
   const unit = esc(String(getCountry(S.country).currency));
   const basket = Number(getCountry(S.country)?.monthlyBasket2026?.transport) || 0;
   const noCar = Math.round(eraLocalCost(basket, S.country, S.year));
-  const cars = S.cars || [];
+  const cars = (S.cars || []).filter(c => c.moveDecision !== 'store'); /* a stored car abroad is not driven here and costs no upkeep */
   const ink = 'color:#141413', sub = 'color:#524C43';
   const row = (l, v, nowrap = true) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><span style="${sub}">${l}</span><strong class="figs" style="${ink};${nowrap ? 'white-space:nowrap' : 'white-space:normal;text-align:right'}">${v}</strong></div>`;
   let left = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">WITHOUT A CAR · ${unit}</div><div style="padding:4px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><div style="${sub}">Buses, trains, taxis</div><strong class="figs" style="${ink};font-size:0.82rem">${num(noCar)} a month</strong></div><div style="font-size:0.78rem;${sub};margin-top:6px">The country's usual monthly transport spend, adjusted to ${S.year}.</div></div>`;

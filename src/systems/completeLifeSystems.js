@@ -206,12 +206,27 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     ? Math.min(0.9, Math.max(0, (nativeRem - (rawNativePrice - nativeDown)) / nativeRem))
     : 0;
 
-  /* The reachable mortgage asks the bank first, like every other loan. */
+  /* Every instalment plan asks first, like every other loan: a bank
+     mortgage and a developer/builder plan alike are checked against
+     income, payments already owed, credit score and residence, so a
+     builder plan is no way round affordability. */
   let approval = null;
-  if (months > 0 && plan.aprModel) {
+  if (months > 0) {
     approval = bankLoanApproval(S, {
       monthlyLocal: Math.round(convertCurrency(nativeMonthlyInst, targetCountry, S.country, S.year)),
       amountLocal: Math.round(convertCurrency(rawNativePrice - nativeDown, targetCountry, S.country, S.year)) });
+    if (!approval.ok && !plan.aprModel) {
+      /* A developer/builder plan is also affordable when the money
+         already held covers every remaining instalment after the
+         first payment: the builder is secured by the title, and a
+         cash-rich buyer with no wage is not a credit risk. A bank
+         mortgage keeps the bank's income rule either way. */
+      const remainingInPlayer = Math.round(convertCurrency(nativeRem, targetCountry, S.country, S.year));
+      const heldAfterFirst = (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) - downInPlayer;
+      if (heldAfterFirst >= remainingInPlayer && S.year > S.money.bankruptUntilYear) {
+        approval = { ...approval, ok: true, msg: `The builder accepted it: the money you hold covers the ${formatMoney(remainingInPlayer, S.country)} of instalments left after the first payment.` };
+      }
+    }
     if (!approval.ok) return { ok: false, msg: approval.msg, approval };
   }
   // Pricing and state grants stay here; the purchase itself goes through the
@@ -252,7 +267,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     `Acquired ${prop.name} (${unit.area} m², ${finish.label})${stateGrantNote} under ${plan.label}.`,
     'milestone'
   );
-  return { ok: true, msg: `Acquired ${prop.name}!`, prop };
+  return { ok: true, msg: `Acquired ${prop.name}!`, prop, closingCostsLocal: res.closingCostsLocal };
 }
 
 /* v675 - exported so the thresholds can be tested directly against a home's grown value. */

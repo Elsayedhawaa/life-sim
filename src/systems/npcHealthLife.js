@@ -6,8 +6,11 @@
    record), never a label invented at the moment of death.
 
    Scope, stated plainly: relatives are parents, siblings, spouses and
-   children who are 18 to 57. Minors are deliberately excluded (a design
-   choice, not a gap to hide). Friends, partners, bosses and everyone
+   children who are 18 to 57. A minor child gets no illness and no
+   fatal accident from this file; the one thing a minor child does get
+   is a non-fatal accident with a hospital bill the parent can pay,
+   because that bill is the parent's and the age gate used to leave it
+   with no card at all. Friends, partners, bosses and everyone
    58 and over get no NEW illness or accident from this file. An illness
    this file recorded keeps being ticked here after 58 (recovery or death
    by its own rates), alongside the older elderly branch in soulEngine,
@@ -26,6 +29,7 @@ import { hashSeed, clamp } from '../core/rng.js';
 import { recordJournal, queueScene, walletMove } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
 import { treatmentCostLocal } from './mortalityModel.js';
+import { convertCurrency } from '../data/economy.js';
 import { recordMemory } from './npcMemory.js';
 
 export const NPC_HEALTH_MIN_AGE = 18;
@@ -99,7 +103,44 @@ export function tickNpcHealthLife(S, { die } = {}) {
   if (!S?.people || typeof die !== 'function') return [];
   const events = [];
   for (const [person, role] of relatives(S)) {
-    if (!person.alive || person.age < NPC_HEALTH_MIN_AGE) continue;
+    if (!person.alive) continue;
+    if (person.age < NPC_HEALTH_MIN_AGE) {
+      /* Minor child: accident bill only. No illness onset, no death
+         roll, and a fatal severity is read down to moderate. */
+      if (role !== 'child') continue;
+      person.vitals ??= { health: 70 };
+      const y = S.year;
+      if (person.healthTickYear === y) continue;
+      person.healthTickYear = y;
+      if (person.accident && person.accident.severity !== 'fatal' && !person.accident.recoveredYear && person.accident.year < y) {
+        person.accident.recoveredYear = y;
+        if (person.accident.severity === 'moderate') healthCard(S, person, role, 'relative_injury_recovered', `${person.firstName} Has Recovered`, `${cap(who(person, role))} has recovered from the accident.`, {});
+      }
+      if (roll(S, person, y, 'accident') < ACCIDENT_YEARLY) {
+        const sevRoll = roll(S, person, y, 'severity');
+        const sev = sevRoll < 0.70 ? 'minor' : 'moderate';
+        person.accident = { year: y, severity: sev };
+        person.vitals.health = clamp(person.vitals.health - (sev === 'moderate' ? 15 : 5));
+        if (sev === 'minor') recordJournal(S, `${cap(who(person, role))} had a minor accident.`, 'family');
+        else {
+          const cause = person.age < 6 ? `fell at home in ${person.city || 'their city'} and broke a bone`
+            : `was hurt at school in ${person.city || 'their city'}`;
+          /* treatmentCostLocal is 0 for a minor PLAYER; the bill here is
+             the parent's, so price it the same way with cover applied. */
+          const bill = treatmentCostLocal(S, { treatmentUsd2026: 6000 }, 'private')
+            || Math.round(convertCurrency(6000 * (S.insurance?.health ? 0.25 : S.medical?.healthInsurance ? 0.55 : 1), 'usa', S.country, S.year));
+          person.accident = { ...person.accident, cause, bill };
+          const text = `${cap(who(person, role))} was hurt in an accident. ${person.firstName} ${cause}. Treatment costs ${formatMoney(bill, S.country)}${S.medical?.healthInsurance || S.insurance?.health ? ' after cover' : ', with no cover to soften it'}.`;
+          healthCard(S, person, role, 'relative_injury', `${person.firstName} Was Hurt`, text, { severity: sev, cause, bill, choices: [
+            { label: `Pay the treatment bill (${formatMoney(bill, S.country)})`, effect: (st) => { walletMove(st, -bill, `Treatment for ${person.firstName}`, 'family'); recordMemory(st, person, 'helped_money', `You paid ${formatMoney(bill, st.country)} for treatment after the accident.`, { affection: 10, trust: 8 }); recordJournal(st, text + ` You paid the bill.`, 'family'); } },
+            { label: 'Visit and help in person', effect: (st) => { recordMemory(st, person, 'visited', `You visited and helped after the accident.`, { affection: 8, trust: 6 }); recordJournal(st, text + ` You visited and helped.`, 'family'); } },
+            { label: 'Arrange care and check in daily', effect: (st) => { recordMemory(st, person, 'supported_crisis', `You arranged care after the accident.`, { affection: 6, trust: 6 }); recordJournal(st, text + ` You arranged care.`, 'family'); } },
+          ] });
+        }
+        events.push({ kind: 'accident_injury', id: person.id, role, severity: sev });
+      }
+      continue;
+    }
     const elderly = person.age > NPC_HEALTH_MAX_AGE;
     if (elderly && !(person.illness && person.illness.src === 'young')) continue;
     person.vitals ??= { health: 70 };

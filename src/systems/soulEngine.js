@@ -3,7 +3,7 @@ export function withArticle(word){const w=String(word||'');return(/^(?:[aeio]|u(
 import { MODELLED_MARK } from '../data/provenance.js';
 import{isFortuneParent,askFortuneParent,foldParentAssets,askParentsHousehold,askPreview,successionPreview,syncParentHoldings,freezeSuccession,payFrozenSuccession}from'./familyFortune.js';
 import{givePersonalMoney}from'./personalReceivables.js';
-import{inheritNpcCompanies,planNpcCompanies}from './companyEstate.js';
+import{planNpcCompanies,transferProbateCompanies}from './companyEstate.js';
 import{personMind,canContactPerson}from './personMind.js';
 /* ============================================================================
    World Life 2.0 — Causal Soul, Memory, Promise & Domino Reaction Engine
@@ -18,7 +18,7 @@ import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWor
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { SHOP_MEGA_CATALOG, shopAvailableIn } from '../data/megaCarsAndShop.js';
 import { indexNpcIncome } from './npcIncomeIndex.js';
-import { eraSalary, eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
+import { eraSalary, eraLocalCost, convertCurrency, goldPricePerGram, computeMonthlyNetPay, egyptHouseholdFor, vacationEntitlementDays } from '../data/economy.js';
 /* v2.15 W3 — social energy + friendship decay (src/systems/socialEnergy.js).
    This file charges the energy and stamps the contact; the budget and the
    drift rules live there, so the number on the button and the number
@@ -1631,7 +1631,7 @@ export function buildEstateRecord(S, person) {
     seen += x.value;
     const target = Math.round(seen * rate);
     const charge = target - assigned; assigned = target;
-    return { id: x.biz.id, name: x.biz.name, heirId: x.heir.id, heirName: x.heir.fullName || x.heir.firstName, value: x.value, charge, equity: x.equity ?? x.biz.equityOwned ?? 100 };
+    return { id: x.biz.id, name: x.biz.name, heirId: x.heir.id, heirName: x.heir.fullName || x.heir.firstName, value: x.value, charge, equity: x.equity ?? x.biz.equityOwned ?? 100, shareFraction: x.shareFraction ?? 1, trust: !!x.trust };
   });
   const cashCharge = Math.max(0, chargesPC - assigned);
   const distributable = Math.max(0, cashGross - debtsPaid - cashCharge);
@@ -1670,14 +1670,19 @@ export function handleNpcDeath(S, person) {
   if (estateRecord) {
     person.estateRecord = estateRecord;
     if ((estateRecord.estate.parts || []).some(x => x.kind === 'home' || x.kind === 'car') || estateRecord.estate.homeToSpouse) person.estateHeld = true;
-    /* Companies transfer now, named on the card with their charge; the
-       charge was struck once in the record, not again here. */
-    if (estateRecord.companies.length || (person.ownedBusinesses || []).some(b => !b.dead)) {
-      inheritNpcCompanies(S, person, estateRecord.companyPlan);
-    }
+    /* Companies do NOT transfer at the death: the record names the
+       shares and their charges, the companies stay on the dead record
+       through the wait, and probate transfers them on the due date
+       printed on the card, with the cash and the fortune. */
     /* Probate starts at the death, not when the card is answered: the
        due date printed on the card is the date it pays. */
-    startProbate(S, { personId: person.id, estateCountry: estateRecord.estate.country, settlement: estateRecord, probateMonths: 2, dueYear: estateRecord.dueYear, dueMonth: estateRecord.dueMonth }, 'sell');
+    const pendingProbate = startProbate(S, { personId: person.id, estateCountry: estateRecord.estate.country, settlement: estateRecord, probateMonths: 2, dueYear: estateRecord.dueYear, dueMonth: estateRecord.dueMonth }, 'sell');
+    /* No pending probate can only mean this estate was already settled
+       on an old record; transfer now rather than strand the companies
+       on a dead record with no probate left to pay them. */
+    if (!pendingProbate && (estateRecord.companies.length || (person.ownedBusinesses || []).some(b => !b.dead))) {
+      transferProbateCompanies(S, person, estateRecord);
+    }
     /* The fortune hold was display only; it leaves the dead record so it
        cannot be counted again. The survivor's hold is re-synced whole. */
     if (person.fortuneHoldLocal) {
@@ -1779,7 +1784,7 @@ export function handleNpcDeath(S, person) {
       if (estateRecord.estate.debtsPaid > 0) bits.push('debts of ' + money(estateRecord.estate.debtsPaid) + ' are paid first');
       if (estateRecord.charity > 0) bits.push(money(estateRecord.charity) + ' goes to charity');
       if (estateRecord.tax > 0) bits.push('inheritance tax of ' + money(estateRecord.tax) + ' comes off');
-      for (const c of estateRecord.companies) bits.push((c.equity < 100 ? Math.round(c.equity * 10) / 10 + '% of ' + c.name : c.name) + ' passes to ' + c.heirName + ', worth about ' + aboutMoney(c.value, ec) + ', with an estate charge of ' + money(c.charge));
+      for (const c of estateRecord.companies) bits.push((c.equity < 100 ? Math.round(c.equity * 10) / 10 + '% of ' + c.name : c.name) + ' passes to ' + c.heirName + ' at probate, worth about ' + aboutMoney(c.value, ec) + ', with an estate charge of ' + money(c.charge));
       if (estateRecord.ok && estateRecord.lines.length) bits.push('divided: ' + estateRecord.lines.map(l => l.name + ' ' + money(l.amount)).join(', '));
       if (!estateRecord.ok && estateRecord.disposition > 0) bits.push('no heir is recorded, so ' + money(estateRecord.disposition) + ' goes to charity and the state');
       bits.push('probate pays in ' + MONTH_NAMES[(estateRecord.dueMonth - 1) % 12] + ' ' + estateRecord.dueYear);
@@ -2511,7 +2516,7 @@ function estateSentence(S, p, notice) {
   if (split.charity > 0) text += ' Their will leaves ' + split.charityPct + '% (' + money(split.charity) + ') to charity.';
   if (split.estateTax > 0) text += ' Inheritance tax of ' + money(split.estateTax) + ' comes off once, on the whole estate.';
   for (const c of split.companies || []) {
-    text += ' ' + (c.equity < 100 ? Math.round(c.equity * 10) / 10 + '% of ' + c.name : c.name) + ' passes to ' + c.heirName + ', worth about ' + aboutMoney(c.value, estateCountry) + ', with an estate charge of ' + money(c.charge) + ' to pay in cash or over 24 months.';
+    text += ' ' + (c.equity < 100 ? Math.round(c.equity * 10) / 10 + '% of ' + c.name : c.name) + ' passes to ' + c.heirName + ' at probate, worth about ' + aboutMoney(c.value, estateCountry) + ', with an estate charge of ' + money(c.charge) + ' to pay in cash or over 24 months.';
   }
   if (split.estate.homeToSpouse) text += ' ' + split.estate.homeToSpouse.spouseName + ' keeps living in ' + split.estate.homeToSpouse.label + '; it is not sold or divided.';
   if (split.lines?.length) {
@@ -2609,11 +2614,38 @@ export function buildBereavementScene(S, notice) {
   const p = S.people[notice?.personId];
   if (!p || p.alive) return null;
   if (notice.assetScene) return buildEstateAssetScene(S, notice);
-  const country = notice.country; /* the player's country and money */
-  const fee = notice.funeralShare; /* the player's share, in the player's money */
+  const country = notice.country; /* the player's country and money when the call came */
+  const fee = notice.funeralShare; /* the player's share, in that money */
   const funeralCountry = notice.funeralCountry || notice.estateCountry || country;
-  const abroad = notice.abroad ?? (funeralCountry !== country);
-  const flightCost = abroad ? (notice.flightCost || Math.round(convertCurrency(650, 'usa', country, S.year))) : 0;
+  /* Where the player lives NOW decides the trip, not where they lived
+     when the call came: a card answered after a move must not charge a
+     flight to a country the player already lives in, and the fare and
+     share are taken in the money the player holds now. */
+  const liveCountry = S.country || country;
+  const abroad = funeralCountry !== liveCountry;
+  const inLiveMoney = v => liveCountry === country ? v : Math.round(convertCurrency(v, country, liveCountry, S.year));
+  const feeLive = inLiveMoney(fee);
+  /* The fare is a return fare: attending is a trip there and back, never
+     a move. The player's country, city, home and job stay where they are. */
+  const flightCost = abroad ? inLiveMoney(notice.flightCost || Math.round(convertCurrency(650, 'usa', country, S.year))) : 0;
+  const tripDays = abroad ? 5 : 3; /* burial, the days after, and the way back */
+  /* The same deterministic border facts borderLock reads (passport,
+     military clearance, court travel ban, entry ban), read off the
+     record here because this file sits below the visa engine. A player
+     who cannot cross the border cannot fly to the funeral; the stay
+     choices remain. The kafeel exit-permit stall is a departure-time
+     roll in the visa engine and is not pre-judged here. */
+  const travelLockNow = () => !abroad ? '' :
+    S.pendingRelocation ? 'Finish the existing business relocation decisions before starting another departure.' :
+    !(S.legal?.passports || []).some(pp => (S.legal?.citizenships || []).includes(pp.country) && pp.expiresYear > S.year)
+      ? 'Your passport is expired. Renew it on the Passport & World screen first.' :
+    S.legal?.military && !S.legal.military.travelPermitted ? 'Military travel clearance is blocked while on active duty.' :
+    S.legal?.travelBanInCountry === liveCountry ? `Court debt travel ban in ${countryNameInSentence(liveCountry)} blocks airport departure until late payments are cleared.` :
+    (S.legal?.entryBans?.[funeralCountry] || 0) > S.year ? `${getCountry(funeralCountry).name} will not admit you until ${S.legal.entryBans[funeralCountry]}${S.legal.entryBanReasons?.[funeralCountry] ? ` (${S.legal.entryBanReasons[funeralCountry]})` : ''}.` :
+    (() => { const now = S.year * 12 + (S.month || 1); const used = S.travelCalendar?.at === now ? (S.travelCalendar.daysUsed || 0) : 0;
+      const calendarDays = new Date(Date.UTC(S.year, S.month || 1, 0)).getUTCDate();
+      return used + tripDays > calendarDays ? `Not enough travel days left this month for the ${tripDays}-day trip there and back.` : ''; })();
+  const travelLock = travelLockNow();
   const estateCountry = notice.estateCountry || p.residenceCountry || country;
   const key = 'bereavement_' + p.id;
   const speaker = notice.speakerId ? S.people[notice.speakerId] : null;
@@ -2666,41 +2698,72 @@ export function buildBereavementScene(S, notice) {
       startProbate(st, { ...notice, dueYear: notice.dueYear || notice.settlement?.dueYear || Math.floor((dueAbs - 1) / 12), dueMonth: notice.dueMonth || notice.settlement?.dueMonth || ((dueAbs - 1) % 12) + 1 }, 'sell');
     }
   };
-  /* Asking work for time: five days from the real leave balance when there
-     are days to spend; a manager who will not spare you says so, and going
-     anyway costs standing at work. No job, no leave to ask for. */
+  /* Asking work for time: the trip's days come from the real leave
+     balance; days the balance cannot cover are unpaid and the lost pay
+     is part of what attending costs, named on the card before the tap.
+     A manager who will not spare you (poor standing) refuses the leave,
+     and going anyway means every day is unpaid and remembered at work.
+     No job, no leave to ask for. The quote is pure, so the button, the
+     lock reason and the charge are one set of numbers. */
+  const leaveQuote = st => {
+    const job = st.career?.job;
+    if (!st.career?.employed || !job) return { kind: 'none', paidDays: 0, unpaidDays: 0, lostPay: 0 };
+    const annual = job.leave?.year === st.year ? (job.leave.annualDays || 0)
+      : vacationEntitlementDays(st.country, Math.floor((job.monthsInRole || 0) / 12));
+    const used = job.leave?.year === st.year ? (job.leave.usedDays || 0) : 0;
+    const left = Math.max(0, annual - used);
+    const refused = (job.performance ?? 70) < 45;
+    const paidDays = refused ? 0 : Math.min(tripDays, left);
+    const unpaidDays = tripDays - paidDays;
+    const lostPay = unpaidDays > 0
+      ? Math.round(computeMonthlyNetPay(job.monthlyGross || 0, st.country, st.year, true, egyptHouseholdFor(st)).net / 30 * unpaidDays) : 0;
+    return { kind: refused ? 'refused-went' : 'approved', paidDays, unpaidDays, lostPay, left };
+  };
   const askLeave = st => {
     const job = st.career?.job;
-    if (!st.career?.employed || !job) return 'none';
-    job.leave ??= { annualDays: 21, usedDays: 0, year: st.year, extraDays: 0 };
-    if (job.leave.year !== st.year) { job.leave.year = st.year; job.leave.usedDays = 0; }
-    const left = Math.max(0, (job.leave.annualDays || 0) - (job.leave.usedDays || 0));
+    const quote = leaveQuote(st);
+    if (quote.kind === 'none') return quote;
+    if (!job.leave || job.leave.year !== st.year) {
+      job.leave = { annualDays: vacationEntitlementDays(st.country, Math.floor((job.monthsInRole || 0) / 12)), usedDays: 0, year: st.year, extraDays: 0 };
+    }
     const boss = job.bossId ? st.people[job.bossId] : null;
-    if ((job.performance ?? 70) < 45) {
+    const bossName = boss ? boss.firstName : 'Your manager';
+    if (quote.kind === 'refused-went') {
       if (boss) rememberDeed(st, boss, 'leave_refused', 'You asked for time after a parent died and went anyway.', { resentment: 6, respect: -4 });
       job.performance = clamp((job.performance ?? 70) - 5, 0, 100);
-      recordJournal(st, `${boss ? boss.firstName : 'Your manager'} at ${job.employer} would not spare you this week. You went anyway, and it will be remembered at work.`, 'career');
-      return 'refused-went';
+      recordJournal(st, `${bossName} at ${job.employer} would not spare you this week. You went anyway${quote.lostPay > 0 ? `, and the ${tripDays} days are unpaid (${formatMoney(quote.lostPay, st.country)} of pay lost)` : ''}, and it will be remembered at work.`, 'career');
+      return quote;
     }
-    const days = Math.min(5, left);
-    job.leave.usedDays = (job.leave.usedDays || 0) + days;
-    recordJournal(st, `${boss ? boss.firstName : 'Your manager'} at ${job.employer} gave you ${days === 5 ? 'five days' : days + ' days of leave and the rest unpaid'} after your ${p.role} died. ${Math.max(0, left - days)} leave days are left this year.`, 'career');
-    return 'approved';
+    job.leave.usedDays = (job.leave.usedDays || 0) + quote.paidDays;
+    const paidWords = quote.paidDays === tripDays ? `${tripDays} days of leave`
+      : quote.paidDays > 0 ? `${quote.paidDays} day${quote.paidDays === 1 ? '' : 's'} of leave and the other ${quote.unpaidDays} unpaid${quote.lostPay > 0 ? ` (${formatMoney(quote.lostPay, st.country)} of pay lost)` : ''}`
+      : `no paid leave left, so the ${tripDays} days are unpaid${quote.lostPay > 0 ? ` (${formatMoney(quote.lostPay, st.country)} of pay lost)` : ''}`;
+    recordJournal(st, `${bossName} at ${job.employer} gave you ${paidWords} after your ${p.role} died. ${Math.max(0, quote.left - quote.paidDays)} leave days are left this year.`, 'career');
+    return quote;
   };
   const reply = (st, { attend, payShare }) => {
     if (answered(st)) return;
+    if (attend && travelLockNow()) return;
     const flight = attend && abroad ? flightCost : 0;
-    const due = flight + (payShare ? fee : 0);
+    const lostPay = attend ? leaveQuote(st).lostPay : 0;
+    const due = flight + lostPay + (payShare ? feeLive : 0);
     if (due > 0 && st.money.cash < due) return;
     let leave = 'none';
-    if (attend) leave = askLeave(st);
-    if (flight > 0) moneyEvent(st, -flight, { line: m => `You paid ${m} for the flight to ${getCountry(funeralCountry).name} for ${p.fullName}'s funeral.`, label: 'Flight home for a funeral', category: 'family' });
-    if (payShare && fee > 0) moneyEvent(st, -fee, { line: m => `You paid ${m} as your share of ${p.fullName}'s funeral costs in ${getCountry(funeralCountry).name}.`, label: 'Funeral share for ' + p.firstName, category: 'family' });
+    if (attend) {
+      leave = askLeave(st).kind;
+      if (abroad) {
+        const now = st.year * 12 + (st.month || 1);
+        st.travelCalendar = { at: now, daysUsed: (st.travelCalendar?.at === now ? (st.travelCalendar.daysUsed || 0) : 0) + tripDays };
+      }
+      if (lostPay > 0) moneyEvent(st, -lostPay, { line: m => `You lost ${m} of pay for the unpaid days away for ${p.fullName}'s funeral.`, label: 'Unpaid leave for a funeral', category: 'career' });
+    }
+    if (flight > 0) moneyEvent(st, -flight, { line: m => `You paid ${m} for the return flight to ${getCountry(funeralCountry).name} for ${p.fullName}'s funeral.`, label: 'Return flight for a funeral', category: 'family' });
+    if (payShare && feeLive > 0) moneyEvent(st, -feeLive, { line: m => `You paid ${m} as your share of ${p.fullName}'s funeral costs in ${getCountry(funeralCountry).name}.`, label: 'Funeral share for ' + p.firstName, category: 'family' });
     /* A refused share is covered by the family who are there, out of
        their own savings, so the bill the card names is really paid.
        What nobody can cover is named as unpaid, never silently dropped. */
     let funeralCovered = 0, funeralUnpaid = 0; const funeralCoverers = [];
-    if (!payShare && fee > 0) {
+    if (!payShare && feeLive > 0) {
       let leftNative = notice.funeralShareNative ?? Math.round(convertCurrency(fee, country, funeralCountry, st.year));
       const coverers = [];
       for (const kin of [...familyThere].sort((a, b) => (a.role === 'father' || a.role === 'mother' ? 0 : 1) - (b.role === 'father' || b.role === 'mother' ? 0 : 1))) {
@@ -2737,8 +2800,13 @@ export function buildBereavementScene(S, notice) {
       st.player.vitals.happiness = clamp(st.player.vitals.happiness - 7);
       recordJournal(st, `You did not go to your ${relWord}'s funeral and sent no share of the costs. ${familyThere.length ? familyThere.map(k => k.firstName).join(' and ') + ' had to carry both the day and the bill.' : 'Nobody from your side carried the day for you.'}`, 'family');
     }
+    /* The way back is part of attending: the trip ends at home, in the
+       same country and city the player left, with the job and home
+       untouched. Nothing about the player has moved for good. */
+    if (attend && abroad) recordJournal(st, `After the burial and the days after, you flew back to ${st.city}, ${getCountry(liveCountry).name}. The trip was ${tripDays} days; home and work are where you left them.`, 'family');
     st.legal.bereavementReplies ??= {};
-    st.legal.bereavementReplies[key] = { year: st.year, month: st.month, contribution: payShare ? fee : 0, funeralCovered, funeralCoverers, funeralUnpaid, flightPaid: flight, attended: !!attend, leave, country, funeralCountry };
+    st.legal.bereavementReplies[key] = { year: st.year, month: st.month, contribution: payShare ? feeLive : 0, funeralCovered, funeralCoverers, funeralUnpaid, flightPaid: flight, attended: !!attend, leave, country, funeralCountry,
+      ...(attend ? { travel: { fromCountry: liveCountry, toCountry: funeralCountry, days: tripDays, lostPay, returnedTo: abroad ? `${st.city}, ${getCountry(liveCountry).name}` : null } } : {}) };
     /* Two beats, in human order: the call and the funeral first, the
        estate after. Probate already runs from the death, so the wait
        does not move; only the reading order does. */
@@ -2762,9 +2830,11 @@ export function buildBereavementScene(S, notice) {
         : `${x.name} could pay ${formatMoney(x.paidNative, funeralCountry)} of a ${formatMoney(x.shareNative, funeralCountry)} share.`).join(' ') + ' ' : '')
       + `Your share is ${formatMoney(notice.funeralShareNative ?? fee, funeralCountry)}${funeralCountry !== country ? `, which is ${formatMoney(fee, country)} in your money` : ''}. `
     : `Your share of the funeral costs is ${formatMoney(fee, country)}. `;
+  const attendQuote = leaveQuote(S);
   const travelLine = abroad
-    ? `You live in ${getCountry(country).name}. A flight there costs ${formatMoney(flightCost, country)}${S.career?.employed && S.career?.job ? `, and you would have to ask ${S.career.job.employer} for the days` : ''}. `
-    : '';
+    ? `You live in ${getCountry(liveCountry).name}. A return flight there costs ${formatMoney(flightCost, liveCountry)} and the trip is ${tripDays} days${S.career?.employed && S.career?.job ? `, and you would have to ask ${S.career.job.employer} for the days${attendQuote.lostPay > 0 ? ` (${attendQuote.unpaidDays} of them unpaid, ${formatMoney(attendQuote.lostPay, liveCountry)} of pay lost)` : ''}` : ''}. ${travelLock ? travelLock + ' ' : ''}`
+    : (S.career?.employed && S.career?.job && attendQuote.lostPay > 0
+      ? `Going means ${tripDays} days away from ${S.career.job.employer}, ${attendQuote.unpaidDays} of them unpaid (${formatMoney(attendQuote.lostPay, liveCountry)} of pay lost). ` : '');
   /* A child is not asked for funeral money or a flight (phase2 guard,
      phase3 card). The adults settle the estate and the funeral bill;
      probate still records the child's share. */
@@ -2829,16 +2899,18 @@ export function buildBereavementScene(S, notice) {
   const text = call + deathSentence(p, p.relationLabel || p.role) + ' ' + timing + ' ' + splitLine + travelLine
     + 'What ' + p.firstName + ' left behind is gone through after the burial, not on this call. '
     + 'The funeral share is a family matter, and your family will remember what you did.';
-  const lockFor = due => () => answered(S) ? 'You have already answered this.' : cashShortReason(S, due, country);
+  const lockFor = due => () => answered(S) ? 'You have already answered this.' : cashShortReason(S, due, liveCountry);
+  const attendDue = share => flightCost + leaveQuote(S).lostPay + (share ? feeLive : 0);
+  const attendLockFor = share => () => answered(S) ? 'You have already answered this.' : travelLockNow() || cashShortReason(S, attendDue(share), liveCountry);
   const choices = abroad ? [
-    { label: `Ask work for days, fly there and pay your share · ${formatMoney(flightCost + fee, country)}`, available: () => !answered(S) && S.money.cash >= flightCost + fee, lockReason: lockFor(flightCost + fee), effect: st => reply(st, { attend: true, payShare: true }) },
-    { label: `Fly there, but do not pay your share · flight ${formatMoney(flightCost, country)}`, available: () => !answered(S) && S.money.cash >= flightCost, lockReason: lockFor(flightCost), effect: st => reply(st, { attend: true, payShare: false }) },
-    { label: `Stay where you are and send your share · ${formatMoney(fee, country)}`, available: () => !answered(S) && S.money.cash >= fee, lockReason: lockFor(fee), effect: st => reply(st, { attend: false, payShare: true }) },
+    { label: `Ask work for days, fly there and back and pay your share · ${formatMoney(attendDue(true), liveCountry)}`, available: () => !answered(S) && !travelLockNow() && S.money.cash >= attendDue(true), lockReason: attendLockFor(true), effect: st => reply(st, { attend: true, payShare: true }) },
+    { label: `Fly there and back, but do not pay your share · ${formatMoney(attendDue(false), liveCountry)}`, available: () => !answered(S) && !travelLockNow() && S.money.cash >= attendDue(false), lockReason: attendLockFor(false), effect: st => reply(st, { attend: true, payShare: false }) },
+    { label: `Stay where you are and send your share · ${formatMoney(feeLive, liveCountry)}`, available: () => !answered(S) && S.money.cash >= feeLive, lockReason: lockFor(feeLive), effect: st => reply(st, { attend: false, payShare: true }) },
     { label: 'Stay and send nothing', effect: st => reply(st, { attend: false, payShare: false }) }
   ] : [
-    { label: `Go to the burial and pay your share · ${formatMoney(fee, country)}`, available: () => !answered(S) && S.money.cash >= fee, lockReason: lockFor(fee), effect: st => reply(st, { attend: true, payShare: true }) },
-    { label: 'Go, but do not pay your share', effect: st => reply(st, { attend: true, payShare: false }) },
-    { label: `Stay away and send your share · ${formatMoney(fee, country)}`, available: () => !answered(S) && S.money.cash >= fee, lockReason: lockFor(fee), effect: st => reply(st, { attend: false, payShare: true }) },
+    { label: `Go to the burial and pay your share · ${formatMoney(attendDue(true), liveCountry)}`, available: () => !answered(S) && S.money.cash >= attendDue(true), lockReason: lockFor(attendDue(true)), effect: st => reply(st, { attend: true, payShare: true }) },
+    { label: attendQuote.lostPay > 0 ? `Go, but do not pay your share · ${formatMoney(attendDue(false), liveCountry)} of lost pay` : 'Go, but do not pay your share', available: () => !answered(S) && S.money.cash >= attendDue(false), lockReason: lockFor(attendDue(false)), effect: st => reply(st, { attend: true, payShare: false }) },
+    { label: `Stay away and send your share · ${formatMoney(feeLive, liveCountry)}`, available: () => !answered(S) && S.money.cash >= feeLive, lockReason: lockFor(feeLive), effect: st => reply(st, { attend: false, payShare: true }) },
     { label: 'Stay away and send nothing', effect: st => reply(st, { attend: false, payShare: false }) }
   ];
   return { key, category: 'family', maxPerLife: 99, recurring: true, speakerId: notice.speakerId, bereavementSnapshot: notice, title: 'Remembering ' + p.firstName, text, choices };
@@ -3058,6 +3130,14 @@ function payPendingEstate(S, entry) {
       recordJournal(S, hts.label + ' was sold and ' + money(hts.amount) + ' went to ' + spouse.fullName + ', who already has a home.', 'inheritance');
     }
     delete p.assets.home;
+  }
+  /* The companies transfer now, on the probate date, by the shares
+     and charges printed on the death record — not at the death. The
+     charge is paid from what probate has just paid each heir. A
+     supplemental cash probate never touches companies: the dead
+     heir's own estate record handles theirs. */
+  if (!entry.supplementalFrom && (split.companies?.length || split.companyPlan)) {
+    transferProbateCompanies(S, p, split);
   }
   /* What is left on the dead person's record: the savings part was spent
      on debts, tax, charity and the cash shares, with sold things paying

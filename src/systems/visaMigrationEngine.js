@@ -272,12 +272,64 @@ export function householdMovePolicy(routeKind, sponsorArchetype = null) {
   return true; // skilled, golden, return
 }
 
+/* A spouse's stance on moving to a country, read from the record: the
+   bond, whether the destination is also their country, a job they would
+   have to leave, and how independent they are. Consent is earned, not
+   assumed — for every move, not only the move home, which is where this
+   reading started (moveHomeSpouseStance below is this, aimed home). */
+export function spouseMoveStance(S, sp, destCountry) {
+  const mind = personMind(S, sp);
+  let score = (sp.rel?.affection ?? 50) + (sp.rel?.trust ?? 50);
+  if ((sp.nationality || sp.residenceCountry) === destCountry) score += 20;
+  if (sp.career?.employed || sp.career?.monthlyIncomeNative > 0) score -= 25;
+  if (mind.independence > 65) score -= 15;
+  if (sp.relationshipProgress?.stage === 'separated') score -= 60;
+  return score >= 85 ? 'consent' : score >= 60 ? 'reluctant' : 'refuse';
+}
+/* Reluctant is not a no: talked through, a spouse who still feels close
+   agrees, the same rule the move-home family talk uses. A refusal, or
+   reluctance without the bond, means they do not move. */
+export function spouseAgreesToMove(S, sp, destCountry) {
+  const stance = spouseMoveStance(S, sp, destCountry);
+  return stance === 'consent' || (stance === 'reluctant' && (sp.rel?.affection ?? 0) >= 50);
+}
+
+/* Who actually moves, decided once, before any business deferral, and
+   carried as plain data through it. A caller that already talked it
+   through (the move-home steps) passes familyConsentDone with its own
+   stay-behind list and is never second-guessed. Otherwise each spouse
+   living in the country being left is asked by the record: consenting
+   spouses move, refusing spouses stay, and children under 19 living
+   there stay with a staying spouse instead of being moved away from
+   both parents' home by a route decision. */
+function planFamilyMove(S, oldCountry, destCountry, moveHousehold, opts) {
+  if (!moveHousehold) return { evaluated: false, stayBehindIds: [], spouseStances: {} };
+  if (opts.familyMovePlan) return opts.familyMovePlan;
+  if (opts.familyConsentDone) return { evaluated: false, stayBehindIds: opts.stayBehindIds || [], spouseStances: {} };
+  const spouseStances = {};
+  const stayBehindIds = [];
+  for (const sp of (S.relations.spouseIds || []).map(id => S.people[id]).filter(p => p && p.alive && p.residenceCountry === oldCountry)) {
+    const stance = spouseMoveStance(S, sp, destCountry);
+    const agreed = stance === 'consent' || (stance === 'reluctant' && (sp.rel?.affection ?? 0) >= 50);
+    spouseStances[sp.id] = agreed && stance === 'reluctant' ? 'reluctant-agreed' : stance;
+    if (!agreed) stayBehindIds.push(sp.id);
+  }
+  if (stayBehindIds.length) {
+    for (const cid of S.relations.childIds || []) {
+      const ch = S.people[cid];
+      if (ch && ch.alive && ch.age < 19 && ch.residenceCountry === oldCountry) stayBehindIds.push(cid);
+    }
+  }
+  return { evaluated: true, stayBehindIds, spouseStances };
+}
+
 /* Execute an authentic international move (converting wallet, housing, job, and household) */
 export function executeCountryRelocation(S, destCountry, residencyObj, moveHousehold = true, opts = {}) {
   const oldCountry = S.country;
   if (oldCountry === destCountry) return;
 
   const destObj = getCountry(destCountry);
+  const familyPlan = planFamilyMove(S, oldCountry, destCountry, moveHousehold, opts);
 
   /* v2.11 W4 — a move NEVER force-liquidates a business any more (the old
      block below sold it for 1.12x capital + 6 months' profit with no
@@ -307,7 +359,8 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
       reason: opts.reason || null,
       remaining: getBusinesses(S).map(b => b.id),
       decided: {},
-      stayBehindIds: opts.stayBehindIds || []
+      stayBehindIds: familyPlan.stayBehindIds,
+      familyMovePlan: familyPlan
     };
     queueRelocationBusinessScene(S);
     return { deferred: true };
@@ -387,42 +440,96 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
     transitionResidency(S, residencyObj.kind, { ...residencyObj, resetYears: true, silent: true, force: true });
   }
 
-  /* Spouse & Children Relocation Logic (No silent teleportation without agreement!) */
-  const livingSpouses = S.relations.spouseIds.map(id => S.people[id]).filter(p => p && p.alive);
-  if (livingSpouses.length > 0) {
-    if (moveHousehold) {
-      const stayBehind = new Set(opts.stayBehindIds || []);
-      for (const sp of livingSpouses.filter(sp => !stayBehind.has(sp.id))) {
-        sp.residenceCountry = destCountry;
-        sp.city = S.city;
-        /* A moved spouse gets a REAL job in her field at a real company in
-           the new country — never a converted figure (v86.62 correction). */
-        if (sp.career.monthlyIncomeNative > 0 || sp.career.employed) {
-          findRealJobForPerson(S, sp, destCountry);
+  /* Spouse & Children Relocation Logic (No silent teleportation without agreement!)
+     Only family actually living in the country being left can move with
+     the player: a spouse already in the destination stays there, a
+     spouse in a third country is not teleported across the world, and a
+     spouse who did not agree to this move stays behind with the
+     children, separated by the move. Children move with the player when
+     no parent stays behind — including a single parent's children, who
+     used to be left behind silently because this block only ran when a
+     spouse existed. */
+  const livingSpouses = (S.relations.spouseIds || []).map(id => S.people[id]).filter(p => p && p.alive);
+  const stayBehind = new Set(familyPlan.stayBehindIds || []);
+  const kidsHere = (S.relations.childIds || []).map(id => S.people[id])
+    .filter(ch => ch && ch.alive && ch.age < 19 && ch.residenceCountry === oldCountry);
+  if (moveHousehold) {
+    let anyFamilyMoved = false, anyFamilyStayed = false;
+    for (const sp of livingSpouses) {
+      if (sp.residenceCountry === destCountry) continue; /* already there */
+      if (sp.residenceCountry !== oldCountry) {
+        anyFamilyStayed = true;
+        if (familyPlan.evaluated) recordJournal(S, `${sp.firstName} stayed in ${countryNameInSentence(sp.residenceCountry)}; this move did not move ${sp.firstName} to ${destObj.name}.`, 'family');
+        continue;
+      }
+      if (stayBehind.has(sp.id)) {
+        anyFamilyStayed = true;
+        if (familyPlan.evaluated) {
+          sp.relationshipProgress ??= { stage: 'together' };
+          if (sp.relationshipProgress.stage !== 'separated') {
+            sp.relationshipProgress.stage = 'separated';
+            sp.relationshipProgress.separatedBy = 'move';
+            sp.relationshipProgress.separatedAt = S.year * 12 + S.month;
+          }
+          sp.householdWith = sp.id;
+          const couple = getCoupleForSpouse(S, sp.id);
+          if (couple?.geography?.plan?.status === 'planned') couple.geography.plan.status = 'separated';
+          rememberDeed(S, sp, 'moved_away', `Would not move to ${destObj.name}; you went without ${sp.firstName}.`, { affection: -10, trust: -8, resentment: 18 });
+          recordJournal(S, `${sp.firstName} did not agree to move to ${destObj.name} and stayed in ${countryNameInSentence(oldCountry)}. You moved without ${sp.firstName}, and the marriage is separated by the move.`, 'family');
         }
-        // The couple's shared relocation plan records the arrival.
-        const couple = getCoupleForSpouse(S, sp.id);
-        if (couple && couple.geography.plan && couple.geography.plan.status === 'planned') {
-          couple.geography.plan.status = 'arrived';
-          couple.geography.plan.arrivalYear = S.year;
-          couple.geography.plan.arrivalMonth = S.month;
-          couple.geography.a = S.country;
-          couple.geography.b = S.country;
+        continue;
+      }
+      sp.residenceCountry = destCountry;
+      sp.city = S.city;
+      anyFamilyMoved = true;
+      /* A moved spouse gets a REAL job in her field at a real company in
+         the new country — never a converted figure (v86.62 correction).
+         A staying spouse keeps the job they would not leave. */
+      if (sp.career.monthlyIncomeNative > 0 || sp.career.employed) {
+        findRealJobForPerson(S, sp, destCountry);
+      }
+      // The couple's shared relocation plan records the arrival.
+      const couple = getCoupleForSpouse(S, sp.id);
+      if (couple && couple.geography.plan && couple.geography.plan.status === 'planned') {
+        couple.geography.plan.status = 'arrived';
+        couple.geography.plan.arrivalYear = S.year;
+        couple.geography.plan.arrivalMonth = S.month;
+        couple.geography.a = S.country;
+        couple.geography.b = S.country;
+      }
+      if (familyPlan.evaluated) {
+        const reluctant = familyPlan.spouseStances?.[sp.id] === 'reluctant-agreed';
+        rememberDeed(S, sp, 'moved_away', reluctant
+          ? `Agreed, after a hard talk, to move to ${destObj.name} together.`
+          : `Moved to ${destObj.name} together, after talking it through.`,
+          reluctant ? { affection: -2, trust: 2, resentment: 6 } : { affection: 4, trust: 4, resentment: -4 });
+      }
+    }
+    for (const ch of kidsHere) {
+      if (stayBehind.has(ch.id)) {
+        anyFamilyStayed = true;
+        if (familyPlan.evaluated) recordJournal(S, `${ch.firstName} stayed in ${countryNameInSentence(oldCountry)} with family. The goodbye was its own conversation, not a line in a move.`, 'family');
+      } else {
+        ch.residenceCountry = destCountry;
+        ch.city = S.city;
+        anyFamilyMoved = true;
+        if (familyPlan.evaluated && !livingSpouses.some(sp => sp.residenceCountry === destCountry && sp.id !== ch.id)) {
+          recordJournal(S, `${ch.firstName} moved with you to ${destObj.name}.`, 'family');
         }
       }
-      for (const cid of S.relations.childIds) {
-        const ch = S.people[cid];
-        if (ch && ch.alive && ch.age < 19 && !stayBehind.has(cid)) {
-          ch.residenceCountry = destCountry;
-          ch.city = S.city;
-        }
-      }
-    } else {
-      for (const sp of livingSpouses) {
-        rememberDeed(S, sp, 'moved_away', `Relocated to ${countryNameInSentence(destObj.name)} solo while household stayed in ${countryNameInSentence(sp.residenceCountry)}.`, {
-          affection: -4, resentment: 8
-        });
-      }
+    }
+    /* The permit record must not claim a sponsored family that did not
+       come: if everyone stayed, nobody was family-sponsored. */
+    if (anyFamilyStayed && !anyFamilyMoved && S.legal.residency) S.legal.residency.familySponsored = false;
+  } else {
+    for (const sp of livingSpouses.filter(sp => sp.residenceCountry === oldCountry)) {
+      rememberDeed(S, sp, 'moved_away', `Relocated to ${countryNameInSentence(destObj.name)} solo while household stayed in ${countryNameInSentence(sp.residenceCountry)}.`, {
+        affection: -4, resentment: 8
+      });
+    }
+    if (kidsHere.length) {
+      const withWhom = livingSpouses.find(sp => sp.residenceCountry === oldCountry);
+      recordJournal(S, `${kidsHere.map(ch => ch.firstName).join(' and ')} stayed in ${countryNameInSentence(oldCountry)}${withWhom ? ` with ${withWhom.firstName}` : ' with family'} while you moved to ${destObj.name}.`, 'family');
     }
   }
 
@@ -618,7 +725,14 @@ export function finishPendingRelocation(S) {
   const pending = S.pendingRelocation;
   if (!pending) return { ok: false, msg: 'No move is waiting.' };
   S.pendingRelocation = null;
-  executeCountryRelocation(S, pending.destCountry, pending.residencyObj, pending.moveHousehold, { businessDecisionsDone: true, stayBehindIds: pending.stayBehindIds || [] });
+  executeCountryRelocation(S, pending.destCountry, pending.residencyObj, pending.moveHousehold, {
+    businessDecisionsDone: true,
+    stayBehindIds: pending.stayBehindIds || [],
+    familyMovePlan: pending.familyMovePlan || null,
+    /* A pending move saved before family plans existed, with a
+       stay-behind list already on it, had its talk already. */
+    familyConsentDone: !pending.familyMovePlan && (pending.stayBehindIds || []).length > 0
+  });
   /* v2.11 W4 — a kept business's books are re-denominated into the new
      player currency (its home stays the origin country); a business in
      the destination country stops being remote — the owner is home. */
@@ -1161,9 +1275,18 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
     const nationalityFactor = sponsorArchId === 'ghost' ? 0 : gulfNationalityPayFactor(S, destCountry);
     const monthlyGross = Math.round(baseGross * nationalityFactor);
     const contract = gulfContractFor(sponsorArchId, monthlyGross);
-    const moveFamilyNow = hasSpouse && householdMovePolicy('gulf', sponsorArchId) && monthlyGross >= threshold;
+    let moveFamilyNow = hasSpouse && householdMovePolicy('gulf', sponsorArchId) && monthlyGross >= threshold;
     let familyStayedReason = null;
-    if (hasSpouse && !moveFamilyNow) {
+    /* The offer card must not promise a family move the family has not
+       agreed to: a spouse who would not move is named here, before the
+       contract is accepted, and the family stays on this contract. */
+    const refusingSpouse = moveFamilyNow
+      ? S.relations.spouseIds.map(id => S.people[id]).find(sp => sp && sp.alive && sp.residenceCountry === S.country && !spouseAgreesToMove(S, sp, destCountry))
+      : null;
+    if (refusingSpouse) {
+      moveFamilyNow = false;
+      familyStayedReason = `${refusingSpouse.firstName} does not want to move to ${destObj.name}. Taking this contract means going without ${refusingSpouse.firstName}; the family stays where it is.`;
+    } else if (hasSpouse && !moveFamilyNow) {
       familyStayedReason = monthlyGross < threshold
         ? `Your family cannot come on this contract yet: bringing a family to ${destObj.name} needs pay of at least ${formatMoney(threshold, destCountry)}/mo, and it pays ${formatMoney(monthlyGross, destCountry)}/mo.`
         : `Your family does not move on this contract. They can join you later once the family visa is approved.`;
@@ -1446,13 +1569,7 @@ export function sponsorFamilyReunification(S) {
    whether home is also their country, a job they would have to leave,
    and how independent they are. Consent is earned, not assumed. */
 export function moveHomeSpouseStance(S, sp) {
-  const mind = personMind(S, sp);
-  let score = (sp.rel?.affection ?? 50) + (sp.rel?.trust ?? 50);
-  if ((sp.nationality || sp.residenceCountry) === S.homeCountry) score += 20;
-  if (sp.career?.employed || sp.career?.monthlyIncomeNative > 0) score -= 25;
-  if (mind.independence > 65) score -= 15;
-  if (sp.relationshipProgress?.stage === 'separated') score -= 60;
-  return score >= 85 ? 'consent' : score >= 60 ? 'reluctant' : 'refuse';
+  return spouseMoveStance(S, sp, S.homeCountry);
 }
 
 export function moveHomePreview(S) {
@@ -1687,6 +1804,9 @@ function confirmMoveHome(S) {
       recordJournal(S, `${car.name} was shipped home to ${homeName} for ${formatMoney(carInfo.shipCost, preview.from)} and put on home plates.`, 'money');
     } else if (choice === 'store') {
       car.moveDecision = 'store';
+      car.country = preview.from;
+      car.storedIn = preview.from;
+      if (car.nativeValue == null) car.nativeValue = Math.round(car.valueLocal || 0);
       recordJournal(S, `${car.name} stays stored in ${fromName}. It is still yours, not driven, and costs no upkeep while it sits there.`, 'money');
     } else if (choice === 'sell') {
       const proceeds = Math.round(car.valueLocal || 0);
@@ -1803,7 +1923,7 @@ function confirmMoveHome(S) {
     recordJournal(S, `${kid.name} is grown and stays in ${fromName}. The goodbye was its own conversation, not a line in a move.`, 'family');
   }
 
-  const moved = executeCountryRelocation(S, preview.home, { kind: 'citizen' }, householdMovePolicy('return'), { after: { kind: 'return_home' }, reason: 'moved home', stayBehindIds });
+  const moved = executeCountryRelocation(S, preview.home, { kind: 'citizen' }, householdMovePolicy('return'), { after: { kind: 'return_home' }, reason: 'moved home', stayBehindIds, familyConsentDone: true });
   if (moved && moved.deferred) {
     recordJournal(S, `The move home is confirmed. First decide what happens to ${businessCountWord(S)} before you fly.`, 'visa');
     return;

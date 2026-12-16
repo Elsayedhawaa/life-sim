@@ -3,7 +3,7 @@ import { createNewLifeState, ensureExtendedState, createPerson } from '../src/co
 import { advanceSingleTurn } from '../src/core/gameLoop.js';
 import { snapshotMajor, announceMajorChanges } from '../src/systems/majorLifeEvents.js';
 import { tickNpcHealthLife } from '../src/systems/npcHealthLife.js';
-import { handleNpcDeath } from '../src/systems/soulEngine.js';
+import { handleNpcDeath, tickPendingEstates } from '../src/systems/soulEngine.js';
 const D = { die: handleNpcDeath };
 const add = (s, role, age, list) => { const p = createPerson(s, { role, age, nationality: 'gbr', residenceCountry: 'gbr' }); s.people[p.id] = p; list.push(p.id); return p; };
 function fresh(seed) { const s = createNewLifeState({ country: 'gbr', seed }); ensureExtendedState(s); add(s, 'sibling', s.player.age + 2, s.relations.siblingIds); return s; }
@@ -72,7 +72,7 @@ function married(seed, spouseAge = 36) { const s = createNewLifeState({ country:
   return { s, w, c, kid, grown }; }
 { let widowed = 0, adultChildLost = 0, followUps = 0;
   for (let seed = 1; seed <= 400; seed++) { const { s, w, kid, grown } = married(seed);
-    for (let y = 0; y < 30; y++) { const b = snapshotMajor(s); s.year++; for (const p of Object.values(s.people)) if (p.alive && p.id !== 'player') p.age++; const minorNow = kid.alive && kid.age < 18; tickNpcAutonomyYearly(s); if (minorNow) assert(kid.alive && !kid.illness && !kid.accident, 'a minor child is never touched'); announceMajorChanges(s, b); if (!w.alive || !grown.alive) break; }
+    for (let y = 0; y < 30; y++) { const b = snapshotMajor(s); s.year++; for (const p of Object.values(s.people)) if (p.alive && p.id !== 'player') p.age++; const minorNow = kid.alive && kid.age < 18; tickNpcAutonomyYearly(s); if (minorNow) assert(kid.alive && !kid.illness && kid.accident?.severity !== 'fatal', 'a minor child gets no illness or death, only a non-fatal accident bill card (gaps/money)'); announceMajorChanges(s, b); if (!w.alive || !grown.alive) break; }
         if (!w.alive && w.age <= 57) { widowed++; assert(w.deathCause && (w.illness || w.accident)); assert(!s.relations.spouseIds.includes(w.id), 'widowed spouse leaves the spouse list');
       assert(s.majorEvents.some(e => e.kind === 'death' && e.personId === w.id && e.facts.role === 'spouse' && e.facts.cause === w.deathCause), 'announcement carries the recorded cause');
       s.month += 2; if (P(G('ev_major_child_after_spouse_death'), s)) followUps++; }
@@ -104,7 +104,7 @@ function married(seed, spouseAge = 36) { const s = createNewLifeState({ country:
   for (let seed = 1; seed <= 600 && settled < 3; seed++) { const { s, w } = married(seed, 40);
     w.ownedBusinesses = [{ id: 'Spouse Co', name: 'Spouse Co', typeId: 'kiosk', country: 'usa', figuresCurrency: 'usa', capitalInvested: 50000, equityOwned: 100, heirId: 'player', debtLocal: 0, staff: [], monthlyRev: 5000, monthlyCost: 1000, lastPL: { net: 0 }, history: [] }];
     for (let y = 0; y < 30 && w.alive; y++) { s.year++; for (const p of Object.values(s.people)) if (p.alive && p.id !== 'player') p.age++; tickNpcAutonomyYearly(s); }
-    if (!w.alive && w.age <= 57) { settled++; assert(w.deathCause && (w.illness || w.accident)); assert(w.companyEstateSettlement && w.ownedBusinesses.length === 0, 'estate settled and holdings moved');
+    if (!w.alive && w.age <= 57) { settled++; assert(w.deathCause && (w.illness || w.accident)); assert(!w.companyEstateSettlement && w.ownedBusinesses.length === 1, 'company stays on the dead record until probate'); s.month += 2; if (s.month > 12) { s.month -= 12; s.year++; } tickPendingEstates(s); assert(w.companyEstateSettlement && w.ownedBusinesses.length === 0, 'estate settled at probate and holdings moved');
       assert.equal(s.npcCompanyEstates.filter(e => e.ownerId === w.id).length, 1, 'settled once'); assert(s.career.businesses.some(b => b.name === 'Spouse Co'), 'player received the named company');
       const snap = JSON.stringify(s); tickNpcAutonomyYearly(s); assert.equal(s.npcCompanyEstates.filter(e => e.ownerId === w.id).length, 1, 'still once after more ticks'); } }
   assert(settled > 0); console.log(`company-owning spouse: ${settled} young deaths settled once with recorded cause`); }

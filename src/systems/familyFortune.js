@@ -159,6 +159,31 @@ export function protectParentAssets(S) {
   return n;
 }
 function ownSum(f) { return Math.round(((f.own.outside || 0) + (f.own.parents || 0) + (f.own.pool || 0) + (f.own.player || 0) + (f.own.heirs || 0) + Object.values(f.own.siblings || {}).reduce((a, b) => a + b, 0)) * 1e6) / 1e6; }
+/* A fortune heir who is not a sibling (a grandfather under fara'id, a
+   named heir under a will) holds their company stake by name in
+   own.heirStakes; own.heirs stays the aggregate ownSum counts, kept
+   equal to the map. An older save settled into the aggregate alone:
+   the holders are rebuilt once from the succession record it kept,
+   scaled to the aggregate still held, so their stake is theirs again
+   for dividends, a sale, or their own death. */
+function heirStakesOf(S, f) {
+  if (!f?.own) return {};
+  f.own.heirStakes ??= {};
+  if (!Object.keys(f.own.heirStakes).length && (f.own.heirs || 0) > 0 && f.lastSuccession?.heirShares?.length) {
+    const sibs = S.relations?.siblingIds || [];
+    const rows = f.lastSuccession.heirShares.filter(x => x.id !== 'player' && !sibs.includes(x.id) && (x.stakePct || 0) > 0);
+    const total = rows.reduce((a, x) => a + x.stakePct, 0);
+    if (total > 0) {
+      let left = f.own.heirs;
+      rows.forEach((x, i) => {
+        const pct = i === rows.length - 1 ? Math.round(left * 1e6) / 1e6 : Math.round(f.own.heirs * x.stakePct / total * 1e6) / 1e6;
+        f.own.heirStakes[x.id] = pct; left -= pct;
+      });
+    }
+  }
+  return f.own.heirStakes;
+}
+function syncHeirAggregate(f) { f.own.heirs = Math.round(Object.values(f.own.heirStakes || {}).reduce((a, b) => a + b, 0) * 1e6) / 1e6; }
 
 /* v495 PARENTS HOLD MORE THAN THE CHILD. A child's trust is carved out of the same estate, but the estate's headline
    net worth is a dynasty anchor while the parents' recorded savings come from their own income, career and age. Taken
@@ -598,6 +623,7 @@ export function payDividends(S, swing) {
   const holders = [];
   if (f.own.player > 0) holders.push({ id: 'player', pct: f.own.player });
   for (const id of Object.keys(f.own.siblings || {})) if ((f.own.siblings[id] || 0) > 0 && S.people?.[id]?.alive) holders.push({ id, pct: f.own.siblings[id] });
+  for (const [id, pct] of Object.entries(heirStakesOf(S, f))) if (pct > 0 && S.people?.[id]?.alive) holders.push({ id, pct });
   if (!holders.length) return 0;
   const good = swing >= 0 ? 1 : Math.max(0, 1 + swing * 2);
   const cap = Math.round(f.yearlyInflowLocal * DIALS.dividendCapPctOfInflow);
@@ -790,13 +816,16 @@ export function payFrozenSuccession(S, frozenArg) {
   const mine = living.find(x => x.id === 'player') || { cash: 0, stakePct: 0 };
   const stakeEach = r6(mine.stakePct || 0);
   if (f.company) {
-    const otherHeirStake = living.filter(x => x.id !== 'player' && !sibs.includes(x.id))
-      .reduce((a, x) => a + (x.stakePct || 0), 0);
+    const otherHeirs = living.filter(x => x.id !== 'player' && !sibs.includes(x.id) && (x.stakePct || 0) > 0);
     f.own.parents = 0; f.own.pool = 0;
-    f.own.heirs = r6(otherHeirStake); /* a grandparent heir's stake is held in the heirs' share, named below */
+    /* A non-sibling heir's stake is held by that heir, by name — not
+       folded into an anonymous aggregate nobody is paid from. */
+    f.own.heirStakes = {};
+    for (const x of otherHeirs) f.own.heirStakes[x.id] = r6((f.own.heirStakes[x.id] || 0) + x.stakePct);
+    syncHeirAggregate(f);
     f.own.player = r6(f.own.player + stakeEach);
     for (const x of living) if (sibs.includes(x.id)) f.own.siblings[x.id] = r6((f.own.siblings[x.id] || 0) + (x.stakePct || 0));
-    if (otherHeirStake > 0) recordJournal(S, `${Math.round(otherHeirStake * 10) / 10}% of ${f.company.name} passes to the other heirs by the same inheritance law, held in the heirs' share of the company.`, 'family');
+    for (const x of otherHeirs) recordJournal(S, `${S.people[x.id]?.fullName || x.name || 'An heir'} holds ${Math.round(x.stakePct * 10) / 10}% of ${f.company.name} by the same inheritance law.`, 'family');
     f.own.player = r6(f.own.player + (100 - ownSum(f))); /* rounding remainder goes to you, never lost */
     f.shares = { pct: f.own.player, since: f.shares?.since || S.year };
   }
@@ -1244,36 +1273,52 @@ export function deliverSuccessionTalk(S, f) {
 /* A holder who has died (a sibling) is settled once, in the monthly tick or whenever the talk is built, using the game's NPC heir rule (companyEstate.inheritNpcCompanies):
    their living children (people whose parentIds include them) inherit the stake in equal parts and hold it as owners (dividends, buyout and sale all reach them). With no living child it passes to the other living owners in equal parts, as civil probate does for siblings. Idempotent: a settled holder has 0%. */
 export function deadHolderPct(S, f) {
-  return r6(Object.keys(f?.own?.siblings || {}).filter(id => !S.people?.[id]?.alive).reduce((a, id) => a + (f.own.siblings[id] || 0), 0));
+  if (!f?.own) return 0;
+  return r6(Object.keys(f.own.siblings || {}).filter(id => !S.people?.[id]?.alive).reduce((a, id) => a + (f.own.siblings[id] || 0), 0)
+    + Object.entries(heirStakesOf(S, f)).filter(([id]) => !S.people?.[id]?.alive).reduce((a, [, pct]) => a + pct, 0));
 }
 export function redistributeDeadStakes(S, f) {
   if (!f?.own || !f.company || f.company.sold) return 0;
   let moved = 0;
-  for (const id of Object.keys(f.own.siblings)) {
-    const pct = f.own.siblings[id] || 0;
-    if (pct <= 0 || S.people?.[id]?.alive) continue;
-    const heirs = Object.values(S.people || {}).filter(q => q && q.alive && (q.parentIds || []).includes(id)).map(q => q.id);
-    f.own.siblings[id] = 0;
-    if (heirs.length) {
-      const each = r6(pct / heirs.length);
-      for (const h of heirs) f.own.siblings[h] = r6((f.own.siblings[h] || 0) + each);
-      f.own.siblings[heirs[0]] = r6(f.own.siblings[heirs[0]] + (pct - each * heirs.length));
-      recordJournal(S, `The ${pct}% of ${f.company.name} held by ${S.people[id]?.firstName || 'a sibling'} who has died passed to ${heirs.length === 1 ? 'their child' : 'their children'}.`, 'family');
-    } else {
-      const living = Object.keys(f.own.siblings).filter(k => S.people?.[k]?.alive);
-      const each = r6(pct / (1 + living.length));
-      f.own.player = r6(f.own.player + each + (pct - each * (1 + living.length)));
-      for (const l of living) f.own.siblings[l] = r6(f.own.siblings[l] + each);
-      recordJournal(S, `${S.people[id]?.firstName || 'A sibling'} left no children, so their ${pct}% of ${f.company.name}, worth about ${aboutMoney(Math.round(companyValue(f) * pct / 100), S.country)}, passed in equal parts to you and the other living owners.`, 'family');
+  const heirStakes = heirStakesOf(S, f);
+  /* Both holder maps settle the same way: a dead sibling holder and a
+     dead non-sibling heir holder alike. Children hold in the map the
+     stake came from (a sibling's child in siblings, an heir's child in
+     heirStakes), unless they are the player or a sibling themselves. */
+  for (const [map, isHeirMap] of [[f.own.siblings, false], [heirStakes, true]]) {
+    for (const id of Object.keys(map)) {
+      const pct = map[id] || 0;
+      if (pct <= 0 || S.people?.[id]?.alive) continue;
+      const heirs = Object.values(S.people || {}).filter(q => q && q.alive && (q.parentIds || []).includes(id)).map(q => q.id);
+      map[id] = 0;
+      const first = S.people[id]?.firstName || (isHeirMap ? 'an heir' : 'a sibling');
+      if (heirs.length) {
+        const each = r6(pct / heirs.length);
+        heirs.forEach((h, i) => {
+          const amt = each + (i === 0 ? pct - each * heirs.length : 0);
+          if (h === 'player') f.own.player = r6(f.own.player + amt);
+          else if (!isHeirMap || (S.relations?.siblingIds || []).includes(h)) f.own.siblings[h] = r6((f.own.siblings[h] || 0) + amt);
+          else heirStakes[h] = r6((heirStakes[h] || 0) + amt);
+        });
+        recordJournal(S, `The ${pct}% of ${f.company.name} held by ${first} who has died passed to ${heirs.length === 1 ? 'their child' : 'their children'}.`, 'family');
+      } else {
+        const livingSibs = Object.keys(f.own.siblings).filter(k => (f.own.siblings[k] || 0) > 0 && S.people?.[k]?.alive);
+        const livingHeirs = Object.keys(heirStakes).filter(k => (heirStakes[k] || 0) > 0 && S.people?.[k]?.alive);
+        const each = r6(pct / (1 + livingSibs.length + livingHeirs.length));
+        f.own.player = r6(f.own.player + each + (pct - each * (1 + livingSibs.length + livingHeirs.length)));
+        for (const l of livingSibs) f.own.siblings[l] = r6(f.own.siblings[l] + each);
+        for (const l of livingHeirs) heirStakes[l] = r6(heirStakes[l] + each);
+        recordJournal(S, `${S.people[id]?.firstName || (isHeirMap ? 'An heir' : 'A sibling')} left no children, so their ${pct}% of ${f.company.name}, worth about ${aboutMoney(Math.round(companyValue(f) * pct / 100), S.country)}, passed in equal parts to you and the other living owners.`, 'family');
+      }
+      moved += pct;
     }
-    moved += pct;
   }
-  if (moved > 0) f.shares = { pct: f.own.player, since: f.shares?.since || S.year };
+  if (moved > 0) { syncHeirAggregate(f); f.shares = { pct: f.own.player, since: f.shares?.since || S.year }; }
   return moved;
 }
 function sibWilling(p) { const r = p.rel || {}; return (r.affection || 0) * 0.5 + (r.trust || 0) * 0.4 - (r.resentment || 0) * 0.6 >= 40; }
 function talkSibs(S, f) { return Object.keys(f.own.siblings || {}).filter(id => (f.own.siblings[id] || 0) > 0 && S.people?.[id]?.alive); }
-function equalParts(S, f) { const v = [f.own.player, ...talkSibs(S, f).map(id => f.own.siblings[id])]; return deadHolderPct(S, f) === 0 && Math.max(...v) - Math.min(...v) < 0.01; }
+function equalParts(S, f) { const v = [f.own.player, ...talkSibs(S, f).map(id => f.own.siblings[id]), ...Object.entries(heirStakesOf(S, f)).filter(([id, pct]) => pct > 0 && S.people?.[id]?.alive).map(([, pct]) => pct)]; return deadHolderPct(S, f) === 0 && Math.max(...v) - Math.min(...v) < 0.01; }
 export function buyoutCost(S) {
   const f = S.familyFortune; if (!f?.own) return 0;
   return Math.round(talkSibs(S, f).reduce((a, id) => a + companyValue(f) * f.own.siblings[id] / 100, 0));
@@ -1285,7 +1330,7 @@ export function buildSuccessionScene(S) {
   const n = talkSibs(S, f).length;
   return {
     key: 'family_succession', category: 'family', title: `The future of ${f.company.name}`,
-    text: `With your parents gone, ${f.company.name} belongs to you and ${n === 1 ? 'your sibling' : 'your ' + n + ' siblings'}${equalParts(S, f) ? ' in equal parts' : `: you hold ${f.own.player}%, worth about ${aboutMoney(Math.round(companyValue(f) * f.own.player / 100), S.country)}, and your siblings hold ${r6(talkSibs(S, f).reduce((a, id) => a + f.own.siblings[id], 0))}%, worth about ${aboutMoney(Math.round(companyValue(f) * r6(talkSibs(S, f).reduce((a, id) => a + f.own.siblings[id], 0)) / 100), S.country)}, between them${deadHolderPct(S, f) > 0 ? `, and ${deadHolderPct(S, f)}% stays with the family of a sibling who has died` : ''}`}. You sit down together to decide what comes next. Keeping it as it is changes nothing. Leading it alone means buying them out, about ${aboutMoney(buyoutCost(S), S.country)} in cash if everyone agrees. Selling it and splitting the money costs ${Math.round(SALE_COST * 100)}% in fees and needs every one of you to agree.`,
+    text: `With your parents gone, ${f.company.name} belongs to you and ${n === 1 ? 'your sibling' : 'your ' + n + ' siblings'}${equalParts(S, f) ? ' in equal parts' : `: you hold ${f.own.player}%, worth about ${aboutMoney(Math.round(companyValue(f) * f.own.player / 100), S.country)}, and your siblings hold ${r6(talkSibs(S, f).reduce((a, id) => a + f.own.siblings[id], 0))}%, worth about ${aboutMoney(Math.round(companyValue(f) * r6(talkSibs(S, f).reduce((a, id) => a + f.own.siblings[id], 0)) / 100), S.country)}, between them${deadHolderPct(S, f) > 0 ? `, and ${deadHolderPct(S, f)}% stays with the family of a sibling who has died` : ''}${(() => { const hs = Object.entries(heirStakesOf(S, f)).filter(([id, pct]) => pct > 0 && S.people?.[id]?.alive); return hs.length ? `, and ${hs.map(([id, pct]) => `${S.people[id].fullName || S.people[id].firstName} holds ${r6(pct)}%`).join(' and ')} by the inheritance law` : ''; })()}`}. You sit down together to decide what comes next. Keeping it as it is changes nothing. Leading it alone means buying them out, about ${aboutMoney(buyoutCost(S), S.country)} in cash if everyone agrees. Selling it and splitting the money costs ${Math.round(SALE_COST * 100)}% in fees and needs every one of you to agree.`,
     choices: [
       { label: 'Keep it together as it is', effect: st => resolveSuccessionTalk(st, 'keep') },
       { label: `Offer to buy your siblings out (${formatMoney(buyoutCost(S), S.country)})`, effect: st => resolveSuccessionTalk(st, 'lead') },
@@ -1324,8 +1369,22 @@ export function resolveSuccessionTalk(S, how) {
   const value = companyValue(f), net = Math.round(value * (1 - SALE_COST));
   let mine = 0;
   for (const id of sibIds) { const q = S.people[id]; const amt = Math.round(net * f.own.siblings[id] / 100); q.career = q.career || {}; q.career.savingsLocal = (Number(q.career.savingsLocal) || 0) + Math.round(convertCurrency(amt, S.country, q.residenceCountry || S.country, S.year)); f.own.siblings[id] = 0; }
+  /* A non-sibling heir holder is paid their share of the sale like
+     every other owner; only a holder who is not alive, or an old
+     aggregate with no holder recorded, is stray. */
+  const heirStakes = heirStakesOf(S, f);
+  const unidentifiedHeirPct = Math.max(0, (f.own.heirs || 0) - Object.values(heirStakes).reduce((a, b) => a + b, 0));
+  for (const [id, pct] of Object.entries(heirStakes)) {
+    if (!(pct > 0) || !S.people?.[id]?.alive) continue;
+    const q = S.people[id]; const amt = Math.round(net * pct / 100);
+    q.career = q.career || {}; q.career.savingsLocal = (Number(q.career.savingsLocal) || 0) + Math.round(convertCurrency(amt, S.country, q.residenceCountry || S.country, S.year));
+    heirStakes[id] = 0;
+    recordJournal(S, `${q.fullName || q.firstName} received ${formatMoney(amt, S.country)} for their ${r6(pct)}% of ${name} in the sale.`, 'family');
+  }
   let stray = 0; /* safety: any holder left who is not alive (settlement normally clears them) goes to you, never deleted */
   for (const id of Object.keys(f.own.siblings || {})) { if (sibIds.includes(id)) continue; stray += f.own.siblings[id] || 0; f.own.siblings[id] = 0; }
+  for (const id of Object.keys(heirStakes)) { stray += heirStakes[id] || 0; heirStakes[id] = 0; }
+  stray += unidentifiedHeirPct;
   f.own.player = r6((f.own.player || 0) + stray);
   mine = Math.round(net * f.own.player / 100);
   f.own.player = 0; f.own.pool = 0; f.own.parents = 0; f.own.heirs = 0; f.own.outside = 0; f.companyLocal = 0; f.company.sold = true; f.company.soldYear = S.year; f.yearlyInflowLocal = 0; f.baseInflowLocal = 0; f.yearDividend = 0; f.yearState = null; f.shares = { pct: 0, since: S.year }; sync(f); syncSiblingStanding(S, f);

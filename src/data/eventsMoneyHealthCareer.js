@@ -3719,7 +3719,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_health_child_fever',
     category: 'health',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'child'],"minAge": 25, "hasChildren": true, people: { child: { minAge: 0, maxAge: 17, sameCountry: true } } },
+    gates: { requiredPeople: ['mom', 'child'],"minAge": 18, "hasChildren": true, people: { child: { minAge: 0, maxAge: 17, sameCountry: true } } },
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';

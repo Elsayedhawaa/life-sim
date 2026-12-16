@@ -105,7 +105,7 @@ export function livingBasketParts(S, mode) {
   const adults = 1 + coResidentSpouses.length + residentAdultChildren(S).length;
   const food2026 = parentsFree ? 0 : cObj.monthlyBasket2026.foodAdult * adults + cObj.monthlyBasket2026.foodChild * childFoodEquivalent(S);
   const util2026 = parentsFree ? 0 : (S.housing?.mode === 'parents' ? cObj.monthlyBasket2026.utilities * 0.5 : cObj.monthlyBasket2026.utilities);
-  const trans2026 = (S.cars || []).length > 0 ? 0 : cObj.monthlyBasket2026.transport;
+  const trans2026 = (S.cars || []).some(car => car.moveDecision !== 'store') ? 0 : cObj.monthlyBasket2026.transport; /* a stored car abroad is not transport here */
   const phone2026 = cObj.monthlyBasket2026.phoneInternet;
   /* v670 - THE FLAT BASKET IS STILL THE ONE THE SCREEN ALREADY PRINTS. The four parts are
      split out of that same figure and scaled back onto it, so adding them up returns the
@@ -359,6 +359,7 @@ export function monthlyAutoInsurancePremium(S) {
   const driver = autoInsuranceDriverFactor(S);
   let total = 0;
   for (const car of S.cars || []) {
+    if (car.moveDecision === 'store') continue; /* stored abroad, not driven: no premium, as the move-home card promised no upkeep */
     const classAdj = (CAR_CLASSES[car.class]?.insurance || 0.035) / 0.035;
     total += Math.round((Number(car.valueLocal) || 0) * t.mult * classAdj * driver / 12);
   }
@@ -533,9 +534,26 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
       return { ok: false, msg: 'Cannot sign installment/mortgage contracts during active not being able to pay debts.' };
     }
   }
+  /* Closing costs (notary, transfer tax, registration) are part of the
+     first payment, charged here in the one purchase core so every
+     route pays them and every quote that names a first payment can
+     include the same figure. A gift pays none: the family handed over
+     a finished asset. Cash must cover down payment and closing costs
+     together, checked before either is taken. */
+  const closing = opts.gift ? { native: 0, pct: 0 } : closingCostsQuote(S, spec.nativeValue, spec.country);
+  const closingInPlayer = Math.round(convertCurrency(closing.native, spec.country, S.country, S.year));
+  if (!opts.gift && S.money.cash < downInPlayer + closingInPlayer) {
+    return { ok: false, msg: `Need ${formatMoney(downInPlayer + closingInPlayer, S.country)} in cash: ${formatMoney(downInPlayer, S.country)} ${plan ? 'down payment' : 'price'} plus ${formatMoney(closingInPlayer, S.country)} closing costs (notary, transfer tax and registration).` };
+  }
   /* opts.gift: the family hands over a finished asset (the caller journals it and moved the value out of the estate): no player payment. */
-  const paid = opts.gift ? { ok: true } : purchase(S, downInPlayer, plan ? `Down payment on ${spec.name}` : `Purchased ${spec.name} outright`, 'cash', { category: 'housing' });
+  const paid = opts.gift ? { ok: true } : (downInPlayer > 0
+    ? purchase(S, downInPlayer, plan ? `Down payment on ${spec.name}` : `Purchased ${spec.name} outright`, 'cash', { category: 'housing' })
+    : { ok: true });
   if (!paid.ok) return paid;
+  if (closingInPlayer > 0) {
+    const closingPaid = purchase(S, closingInPlayer, `Closing costs on ${spec.name} (notary, transfer tax, registration)`, 'cash', { category: 'housing' });
+    if (!closingPaid.ok) return closingPaid;
+  }
   const prop = {
     id: nextId(S, 'prop'),
     catalogId: spec.catalogId,
@@ -560,6 +578,7 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     purchaseYear: opts.gift ? null : S.year, purchaseMonth: opts.gift ? null : S.month, /* stamped once at purchase; revaluation moves valueYear, never this */
     boughtYear: opts.gift ? null : S.year, boughtMonth: opts.gift ? null : S.month,
     nativeMonthlyRent: spec.nativeMonthlyRent || 0,
+    closingCostsNative: closing.native, closingCostsPaidLocal: closingInPlayer,
     rentedOut: !(opts.moveIn !== false && spec.country === S.country),
     nativeInstallmentRemaining: plan ? plan.nativeRemaining : 0,
     installmentRemaining: plan ? Math.round(convertCurrency(plan.nativeRemaining, spec.country, S.country, S.year)) : 0,
@@ -592,11 +611,11 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   }
   if (opts.gift) return { ok: true, msg: `Received ${prop.name}.`, prop };
   if (plan) {
-    recordJournal(S, `Signed a ${plan.planKind} on ${prop.name}: ${formatMoney(downInPlayer, S.country)} down, ${formatMoney(Math.round(convertCurrency(plan.nativeMonthlyInst, spec.country, S.country, S.year)), S.country)}/mo for ${plan.months} months. The bank holds the title until the last payment. Miss payments and there is a late fee, your credit score falls, and after three missed payments the bank can take and auction the home.`, 'milestone');
-    return { ok: true, msg: `Signed ${plan.planKind} for ${prop.name}!`, prop };
+    recordJournal(S, `Signed a ${plan.planKind} on ${prop.name}: ${formatMoney(downInPlayer, S.country)} down${closingInPlayer ? ` plus ${formatMoney(closingInPlayer, S.country)} closing costs` : ''}, ${formatMoney(Math.round(convertCurrency(plan.nativeMonthlyInst, spec.country, S.country, S.year)), S.country)}/mo for ${plan.months} months. The bank holds the title until the last payment. Miss payments and there is a late fee, your credit score falls, and after three missed payments the bank can take and auction the home.`, 'milestone');
+    return { ok: true, msg: `Signed ${plan.planKind} for ${prop.name}!`, prop, closingCostsLocal: closingInPlayer };
   }
-  recordJournal(S, `Purchased ${prop.name} outright for ${formatMoney(downInPlayer, S.country)}.`, 'milestone');
-  return { ok: true, msg: `Bought ${prop.name}!`, prop };
+  recordJournal(S, `Purchased ${prop.name} outright for ${formatMoney(downInPlayer, S.country)}${closingInPlayer ? ` plus ${formatMoney(closingInPlayer, S.country)} closing costs` : ''}.`, 'milestone');
+  return { ok: true, msg: `Bought ${prop.name}!`, prop, closingCostsLocal: closingInPlayer };
 }
 
 
@@ -1980,6 +1999,7 @@ function settleHouseholdMonthRows(S) {
   summary.basketMonthDelta = basket.delta;
 
   for (const car of S.cars) {
+    if (car.moveDecision === 'store') continue; /* stored abroad: no upkeep and no fuel while it sits there */
     if (car.ledger) car.ledger.months += 1;
     { const up = Math.round(car.monthlyUpkeep || 0); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, up))) { monthlyLiving += up; if (car.ledger) car.ledger.upkeep += up; } } /* family-covered upkeep comes out of the fund, never from nowhere */
     /* v326 — fuel from the car's own mpg (monthlyCarFuelCost). Billed
@@ -3169,31 +3189,50 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   }
   S.money.certificates = [];
 
+  /* A car the player chose to store abroad keeps its loan in that
+     country's money too; every other loan converts with the wallet. */
+  const storedCarIds = new Set((S.cars || []).filter(car => car.moveDecision === 'store').map(car => car.id));
   for (const loan of S.money.loans) {
+    if (loan.carId && storedCarIds.has(loan.carId)) { loan.country = loan.country || fromCountry; loan.keepOriginalCurrency = true; continue; }
     loan.balance = Math.round(convertCurrency(loan.balance, fromCountry, toCountry, S.year));
     loan.monthlyPayment = Math.round(convertCurrency(loan.monthlyPayment, fromCountry, toCountry, S.year));
     loan.country = toCountry;
   }
 
-  /* Cars stay behind / sold cleanly when moving overseas (except overland Gulf <-> Gulf) */
+  /* Cars on a move: a ship/store decision already made (move home) is
+     the player's, and this conversion must not override it by
+     force-selling the car. Shipped cars travel and convert; stored
+     cars stay where they are, in that country's money, not driven.
+     Only a car with no decision is sold cleanly on an overseas move
+     (except overland Gulf <-> Gulf, where it drives across). */
   const bothGulf = ['sau', 'uae'].includes(fromCountry) && ['sau', 'uae'].includes(toCountry);
-  if (!bothGulf && S.cars.length > 0) {
-    let carSaleNew = 0;
-    for (const car of S.cars) {
-      carSaleNew += Math.round(convertCurrency(car.valueLocal, fromCountry, toCountry, S.year));
+  {
+    const kept = [];
+    let carSaleNew = 0, soldCount = 0;
+    for (const car of S.cars || []) {
+      if (car.moveDecision === 'store') {
+        car.country = car.country || fromCountry;
+        car.storedIn = car.country;
+        if (car.nativeValue == null) car.nativeValue = Math.round(car.valueLocal || 0);
+        car.valueLocal = Math.round(convertCurrency(car.nativeValue, car.country, toCountry, S.year));
+        kept.push(car);
+      } else if (car.moveDecision === 'ship' || bothGulf) {
+        car.country = toCountry;
+        delete car.storedIn;
+        if (car.moveDecision === 'ship') car.moveDecision = null;
+        car.valueLocal = Math.round(convertCurrency(car.valueLocal, fromCountry, toCountry, S.year));
+        car.monthlyUpkeep = Math.round(convertCurrency(car.monthlyUpkeep, fromCountry, toCountry, S.year));
+        car.nativeValue = car.valueLocal;
+        kept.push(car);
+      } else {
+        carSaleNew += Math.round(convertCurrency(car.valueLocal, fromCountry, toCountry, S.year));
+        soldCount++;
+      }
     }
-    const count = S.cars.length;
-    S.cars = [];
-    if (carSaleNew > 0) {
-      // v2.9 B9: car-sale proceeds go through walletMove (was: direct cash
-      // assignment + manual ledger line) — same ledger line, minor floor held.
-      walletMove(S, carSaleNew, `Sold ${count > 1 ? 'vehicles' : 'car'} before relocating abroad`, 'lifestyle');
-      recordJournal(S, `Sold your ${count > 1 ? 'vehicles' : 'car'} before relocating abroad (+${formatMoney(carSaleNew, toCountry)}).`, 'money');
-    }
-  } else {
-    for (const car of S.cars) {
-      car.valueLocal = Math.round(convertCurrency(car.valueLocal, fromCountry, toCountry, S.year));
-      car.monthlyUpkeep = Math.round(convertCurrency(car.monthlyUpkeep, fromCountry, toCountry, S.year));
+    S.cars = kept;
+    if (soldCount > 0 && carSaleNew > 0) {
+      walletMove(S, carSaleNew, `Sold ${soldCount > 1 ? 'vehicles' : 'car'} before relocating abroad`, 'lifestyle');
+      recordJournal(S, `Sold your ${soldCount > 1 ? 'vehicles' : 'car'} before relocating abroad (+${formatMoney(carSaleNew, toCountry)}).`, 'money');
     }
   }
 

@@ -1,7 +1,7 @@
 import{cloneWorld}from'../core/cloneWorld.js';
 import{employeePerson}from'./businessPeople.js';
 import{registerEstateReview}from'./companyEstateReview.js';
-import{walletMove,nextId}from'../core/schema.js';
+import{walletMove,nextId,recordJournal}from'../core/schema.js';
 import{activateCompanyTrust}from'./companyTrust.js';
 import{ownedCompanyNetValue}from'./companyLiability.js';
 import{convertBusinessFiguresInPlace}from './businessLegacy.js';
@@ -63,24 +63,76 @@ export function planNpcCompanies(S,owner){
    from the one estate record. Without it (a direct call) the old plan is
    struck here, on personal cash only: a fortune hold inside the recorded
    savings is not the owner's cash and never joins the charge base. */
-export function inheritNpcCompanies(S,owner,precomputed=null){if(owner.companyEstateSettlement)return owner.companyEstateSettlement;const companies=(owner.ownedBusinesses||[]).filter(b=>!b.dead);if(!companies.length)return null;const planned=planNpcCompanies(S,owner),country=planned.country,entries=planned.entries,unallocated=planned.unallocated,sold=planned.soldValue;
+export function inheritNpcCompanies(S,owner,precomputed=null){if(owner.companyEstateSettlement)return owner.companyEstateSettlement;const companies=(owner.ownedBusinesses||[]).filter(b=>!b.dead);if(!companies.length)return null;const planned=planNpcCompanies(S,owner),country=planned.country,entries=planned.entries,sold=planned.soldValue;
 const personalCash=Math.max(0,(owner.career?.savingsLocal||0)-Math.max(0,owner.fortuneHoldLocal||0));
 const plan=precomputed||estateChargePlan(planned.shadow,personalCash+sold,entries);
 const named=entries.map((x,i)=>({...x,charge:precomputed?(precomputed.charges?.[i]||0):plan.named[i].charge}));
-owner.career??={};owner.career.savingsLocal=precomputed?Math.max(0,personalCash-plan.cashCharge):plan.cashPool;owner.companyEstateCashAfterCharges=true;
+return executeCompanyTransfer(S,owner,country,plan,named,{precomputed:!!precomputed});}
+/* Probate transfer: the death record printed the company shares and
+   their charges, so probate executes THAT record on the due date; it
+   does not re-plan against whoever is alive then. A named heir who
+   died during the wait passes their share in kind to their own heirs
+   in their law shares (the cash share already goes to their estate);
+   with no heir of their own the share is sold for charity and the
+   state, named, never stranded on a dead record. A trust is activated
+   now, for its living beneficiaries. Companies with no named heir
+   were sold into the cash pool on the record and leave with the rest.
+   An old save whose company already transferred at the death carries
+   companyEstateSettlement and is never charged or moved twice. */
+export function transferProbateCompanies(S,owner,record){
+  if(!owner||owner.companyEstateSettlement)return owner?.companyEstateSettlement||null;
+  const businesses=(owner.ownedBusinesses||[]).filter(b=>!b.dead);
+  if(!businesses.length)return null;
+  const country=record?.estate?.country||owner.residenceCountry||S.country;
+  const plan=record?.companyPlan||{gross:record?.estate?.grossWithCompany||0,charity:record?.charity||0,tax:record?.tax||0,cashCharge:0,cashPool:0};
+  const heirOf=id=>id==='player'?{id:'player',fullName:S.player.firstName,residenceCountry:S.country}:S.people[id];
+  const named=[];
+  for(const c of record?.companies||[]){
+    const biz=businesses.find(b=>b.id===c.id);if(!biz)continue;
+    const trust=(c.trust||biz.trustPlan)?activateCompanyTrust(S,biz):null;
+    if(trust){named.push({biz,heir:heirOf(trust.beneficiaries[0].personId),trust,shareFraction:1,equity:c.equity,value:c.value,charge:c.charge});continue;}
+    const heir=heirOf(c.heirId);
+    if(c.heirId==='player'||heir?.alive){named.push({biz,heir,shareFraction:c.shareFraction??((c.equity??100)/Math.max(1,biz.equityOwned??100)),equity:c.equity,value:c.value,charge:c.charge});continue;}
+    const sub=estateSettlement(S,c.heirId,{pool:Math.max(1,c.value||0),chargesApplied:true,mahrApplied:true});
+    const lines=sub?.ok?sub.lines.filter(l=>l.amount>0):[];
+    if(!lines.length){named.push({biz,heir:{id:'charity_state',fullName:'charity and the state'},shareFraction:c.shareFraction??1,equity:c.equity,value:c.value,charge:c.charge,soldForCharity:true,deadHeirName:c.heirName});continue;}
+    let valueLeft=c.value||0,chargeLeft=c.charge||0,equityLeft=c.equity||0;
+    lines.forEach((l,i)=>{
+      const last=i===lines.length-1,fraction=l.amount/Math.max(1,c.value||0);
+      const value=last?valueLeft:Math.round((c.value||0)*fraction);
+      const charge=last?chargeLeft:Math.round((c.charge||0)*fraction);
+      const equity=last?Math.round(equityLeft*100)/100:Math.round((c.equity||0)*fraction*100)/100;
+      valueLeft-=value;chargeLeft-=charge;equityLeft-=equity;
+      named.push({biz,heir:heirOf(l.id),shareFraction:(c.shareFraction??1)*fraction,equity,value,charge,deadHeirName:c.heirName});
+    });
+    recordJournal(S,`${c.heirName}\u2019s share of ${c.name} went to their own heirs, because they died before probate paid.`,'inheritance');
+  }
+  return executeCompanyTransfer(S,owner,country,plan,named,{precomputed:true,probate:true});
+}
+function executeCompanyTransfer(S,owner,country,plan,namedIn,{precomputed=false,probate=false}={}){
+/* One heir can reach the same company twice (their own share plus a
+   dead heir's redirected share): merge before choosing the holder, so
+   the holder's equity is their whole holding, not one piece of it. */
+const named=[];for(const x of namedIn){const prev=!x.trust&&!x.soldForCharity?named.find(y=>y.biz.id===x.biz.id&&y.heir.id===x.heir.id&&!y.trust&&!y.soldForCharity):null;
+  if(prev){prev.equity=Math.round(((prev.equity||0)+(x.equity||0))*100)/100;prev.value=(prev.value||0)+(x.value||0);prev.charge=(prev.charge||0)+(x.charge||0);prev.shareFraction=(prev.shareFraction??1)+(x.shareFraction??1);}
+  else named.push({...x});}
+const personalCash=Math.max(0,(owner.career?.savingsLocal||0)-Math.max(0,owner.fortuneHoldLocal||0));
+owner.career??={};owner.career.savingsLocal=precomputed?Math.max(0,personalCash-(plan.cashCharge||0)):plan.cashPool;owner.companyEstateCashAfterCharges=true;
 const record={ownerId:owner.id,name:owner.fullName||owner.firstName,year:S.year,month:S.month,country,gross:plan.gross,charity:plan.charity,tax:plan.tax,cashCharge:plan.cashCharge,cashPool:plan.cashPool,companies:[]};
 /* One holder keeps the company record; every other heir's share is a
    family co-ownership stake that pays them their part of the profit.
    The holder is the player where the player is an heir, else the
    largest shareholder. Each heir pays their own share of the charge. */
 const holderOf={};
-for(const entry of named){const cur=holderOf[entry.biz.id];
+for(const entry of named){if(entry.trust||entry.soldForCharity)continue;const cur=holderOf[entry.biz.id];
   if(!cur||entry.heir.id==='player'||(cur.heir.id!=='player'&&(entry.shareFraction??1)>(cur.shareFraction??1)))holderOf[entry.biz.id]=entry;}
 for(const entry of named){const b=entry.biz,id=entry.heir.id,charge=entry.charge,holder=holderOf[b.id]===entry;
 record.companies.push({id:b.id,name:b.name,heirId:id,heirName:entry.heir.fullName||entry.heir.firstName,value:entry.value,charge,equity:entry.equity??b.equityOwned??100});
-if(entry.trust){const t=entry.trust;t.estateDebt=Math.round(convertCurrency(charge,country,t.currency,S.year));S.companyTrusts??=[];if(!S.companyTrusts.some(x=>x.id===t.id))S.companyTrusts.push(t);continue;}
+if(entry.soldForCharity){if(probate)recordJournal(S,`Probate finished on ${owner.fullName||owner.firstName}\u2019s estate. ${entry.equity}% of ${b.name} was sold for charity and the state, because ${entry.deadHeirName||'the heir'} died before probate paid and left no heir recorded.`,'inheritance');continue;}
+if(entry.trust){const t=entry.trust;if(probate)recordJournal(S,`Probate finished on ${owner.fullName||owner.firstName}\u2019s estate. ${b.name} passed into its trust for ${t.beneficiaries.map(x=>x.personId==='player'?S.player.firstName:(S.people[x.personId]?.fullName||x.personId)).join(' and ')}.`,'inheritance');t.estateDebt=Math.round(convertCurrency(charge,country,t.currency,S.year));S.companyTrusts??=[];if(!S.companyTrusts.some(x=>x.id===t.id))S.companyTrusts.push(t);continue;}
+if(probate)recordJournal(S,`Probate finished on ${owner.fullName||owner.firstName}\u2019s estate. ${entry.equity}% of ${b.name} passed to ${entry.heir.id==='player'?S.player.firstName:(entry.heir.fullName||entry.heir.firstName)}.`,'inheritance');
 if(holder){
-  const others=named.filter(x=>x.biz.id===b.id&&x!==entry&&!x.trust);
+  const others=named.filter(x=>x.biz.id===b.id&&x!==entry&&!x.trust&&!x.soldForCharity);
   if(others.length){
     b.familyCoOwners=[...(b.familyCoOwners||[]).filter(c=>!others.some(x=>x.heir.id===c.personId)),
       ...others.map(x=>({personId:x.heir.id,equityPercent:x.equity??0}))];
