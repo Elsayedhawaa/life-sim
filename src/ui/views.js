@@ -11,7 +11,7 @@ import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, sibl
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
-import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote}from'../systems/economyEngine.js';
+import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote,autoLoanTerms,carRegistrationQuote}from'../systems/economyEngine.js';
 import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
 import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
@@ -7125,18 +7125,19 @@ export function renderUsedCarsHtml(S) {
     <div style="font-size:0.78rem;${sub};margin:2px 0 10px">Cheaper than the showroom, with miles on the clock. Condition is what the breakdown odds read: a worn car fails more often. The lot changes month to month.</div>
     ${lot.map(li => {
       const seats = Number(li.car.seats) || null;
-      const afford = !li.sold && S.player.age >= 18 && S.money.cash >= li.priceLocal;
+      const totalLocal = li.priceLocal + carRegistrationQuote(S, li.priceLocal).feeLocal;
+      const afford = !li.sold && S.player.age >= 18 && S.money.cash >= totalLocal;
       return `<div class="item-row" style="border-bottom:1px solid rgba(20,20,19,0.12)">
         <div class="car-row-flex">
           <div class="item-row-main">
           <strong style="${ink}">${esc(li.manufYear + ' ' + li.label)} <span style="font-weight:600;font-size:0.78rem;${sub}">(${li.age} yr old · condition ${li.condition}/100)</span></strong>
-          <span style="${sub}"><span class="figs ui-nowrap">${esc(formatMoney(li.priceLocal, S.country, true))}</span> cash · running cost about <span class="figs ui-nowrap">${esc(formatMoney(li.upkeepLocal, S.country))}</span>/mo${seats ? ` · seats ${seats}${riders > seats ? ' (your household is ' + riders + ')' : ''}` : ''}</span>
+          <span style="${sub}"><span class="figs ui-nowrap">${esc(formatMoney(totalLocal, S.country, true))}</span> cash with registration · running cost about <span class="figs ui-nowrap">${esc(formatMoney(li.upkeepLocal, S.country))}</span>/mo${seats ? ` · seats ${seats}${riders > seats ? ' (your household is ' + riders + ')' : ''}` : ''}</span>
           <details style="margin-top:2px"><summary style="font-size:0.74rem;${sub};cursor:pointer">How this was priced</summary><div style="font-size:0.78rem;${sub};padding-top:2px">${esc(usedPriceNote(S, li))}</div></details>
           </div>
         </div>
         <div style="display:flex;gap:5px;align-items:center">
           ${li.sold ? `<span class="doc-stamp doc-stamp-bad" style="font-size:0.7rem">SOLD</span>` : `<button class="btn btn-sm btn-primary" data-action="buy-used-car" data-ref="${esc(li.ref)}" ${afford ? '' : 'disabled'}>Buy</button>
-          ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : (S.money.cash < li.priceLocal ? lockReason('Not enough cash for this car', `Need ${esc(formatMoney(Math.round(li.priceLocal - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : '')}`}
+          ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : (S.money.cash < totalLocal ? lockReason('Not enough cash for this car and registration', `Need ${esc(formatMoney(Math.round(totalLocal - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : '')}`}
         </div>
       </div>`;
     }).join('')}
@@ -7670,13 +7671,18 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
            so on the row. The class-based customs multiplier is gone and is not replaced by another one. */
         const egyRow = S.country === 'egy' ? egyPriceForYear(car.id, S.year) : null;
         const pLocal = carPriceLocal(car);
-        const down25 = Math.round(pLocal * 0.25);
+        /* Review B: the row prints what the buy core charges — this
+           country's down payment and the registration fee included. */
+        const _terms = autoLoanTerms(S);
+        const _reg = carRegistrationQuote(S, pLocal).feeLocal;
+        const cashTotal = pLocal + _reg;
+        const down25 = Math.round(pLocal * _terms.downPct) + _reg;
         return carHeadHtml(car) + `
           <div class="item-row" data-panel="car-${esc(car.id)}">
             <div class="car-row-flex">
               <div class="item-row-main">
               <strong>${esc(car.brandName)} ${esc(car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
-              <span>Cash: <strong class="figs ui-nowrap">${esc(formatMoney(pLocal, S.country, true))}</strong> · 25% Auto Loan Down: <span class="figs ui-nowrap">${esc(formatMoney(down25, S.country, true))}</span>${S.country === 'egy' ? ' · ' + esc(egyPriceLabel(egyRow)) : ''}${S.country === 'egy' && !egyRow ? ' · availability unconfirmed' : ''}${S.country === 'egy' && egyRow && egyRow.baseTrimPriced ? " · priced from its base model's entry trim" : ''}</span>
+              <span>Cash with registration: <strong class="figs ui-nowrap">${esc(formatMoney(cashTotal, S.country, true))}</strong> · ${Math.round(_terms.downPct * 100)}% Auto Loan Down with registration: <span class="figs ui-nowrap">${esc(formatMoney(down25, S.country, true))}</span> · ${_terms.months} payments if the bank approves${S.country === 'egy' ? ' · ' + esc(egyPriceLabel(egyRow)) : ''}${S.country === 'egy' && !egyRow ? ' · availability unconfirmed' : ''}${S.country === 'egy' && egyRow && egyRow.baseTrimPriced ? " · priced from its base model's entry trim" : ''}</span>
               ${(() => {
                 /* a trim removed from this country's showroom must not survive as a variant of a base that stayed */
                 const vs = variantsForBase(car.id).filter((v) => S.country !== 'egy' || ((S.year < EGY_CURRENT_LIST_YEAR || !((egyAvailabilityFor(v.row.brandName, v.row.model) || {}).status === 'not_sold')) && egyPriceCurrent(S, v.id)));
@@ -7686,16 +7692,17 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
                   const vEgp = egyPriceEgp(vRow);
                   const vLocal = vEgp != null ? vEgp : Math.round(convertCurrency(v.priceUsd2026, 'usa', S.country, S.year));
                   const vKind = S.country === 'egy' ? (vEgp != null ? 'Egyptian list price' : 'converted price') : '';
-                  return `${esc(v.label)} <strong class="figs">${esc(formatMoney(vLocal, S.country, true))}</strong> <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${v.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= vLocal) ? '' : 'disabled'}>Buy</button>${vKind ? ' <span class="muted">' + esc(vKind) + '</span>' : ''}${v.suspectPrice ? ' <span class="muted">price unconfirmed</span>' : ''}`;
+                  const vTotal = vLocal + carRegistrationQuote(S, vLocal).feeLocal;
+                  return `${esc(v.label)} <strong class="figs">${esc(formatMoney(vTotal, S.country, true))}</strong> with registration <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${v.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= vTotal) ? '' : 'disabled'}>Buy</button>${vKind ? ' <span class="muted">' + esc(vKind) + '</span>' : ''}${v.suspectPrice ? ' <span class="muted">price unconfirmed</span>' : ''}`;
                 }).join(' · ')}</span>`;
               })()}
               </div>
             </div>
             <div class="ui-cluster ui-cluster-tight">
-              <button class="btn btn-sm btn-primary" data-action="buy-showroom-car" data-id="${car.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= pLocal) ? '' : 'disabled'}>Cash</button>
-              ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < pLocal ? lockReason('Not enough cash for this car', `Need ${esc(formatMoney(Math.round(pLocal - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : ''}
+              <button class="btn btn-sm btn-primary" data-action="buy-showroom-car" data-id="${car.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= cashTotal) ? '' : 'disabled'}>Cash</button>
+              ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < cashTotal ? lockReason('Not enough cash for this car and registration', `Need ${esc(formatMoney(Math.round(cashTotal - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : ''}
               <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${car.id}" data-loan="1" ${(S.player.age >= 18 && S.money.cash >= down25) ? '' : 'disabled'}>Auto Loan</button>
-              ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < down25 ? lockReason('Not enough cash for the 25% down payment', `Need ${esc(formatMoney(Math.round(down25 - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : ''}
+              ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < down25 ? lockReason('Not enough cash for the down payment and registration', `Need ${esc(formatMoney(Math.round(down25 - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : ''}
             </div>
           </div>
         ` + carTailHtml(car);

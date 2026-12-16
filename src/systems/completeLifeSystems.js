@@ -102,7 +102,7 @@ import { settleDepositOnSale, handDepositToNewOwner, coOwnerBlocker, homeSaleQuo
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote } from './economyEngine.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
 import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
 import { adjustCreditScore } from './creditScoreScale.js';
@@ -223,7 +223,8 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
          cash-rich buyer with no wage is not a credit risk. A bank
          mortgage keeps the bank's income rule either way. */
       const remainingInPlayer = Math.round(convertCurrency(nativeRem, targetCountry, S.country, S.year));
-      const heldAfterFirst = (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) - downInPlayer;
+      const closingInPlayer = Math.round(convertCurrency(closingCostsQuote(S, marketNative, targetCountry).native, targetCountry, S.country, S.year));
+      const heldAfterFirst = (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) - downInPlayer - closingInPlayer;
       if (heldAfterFirst >= remainingInPlayer && S.year > S.money.bankruptUntilYear) {
         approval = { ...approval, ok: true, msg: `The builder accepted it: the money you hold covers the ${formatMoney(remainingInPlayer, S.country)} of instalments left after the first payment.` };
       }
@@ -2344,7 +2345,7 @@ export function showroomCarQuote(S,carId,trimId='base'){
  /* Phase A: the quote names registration and tax too, so the first
     payment on the card is the money that actually leaves the account. */
  const registrationFee=carRegistrationQuote(S,fullPrice).feeLocal;
- return{ok:true,car,trim,fullPrice,registrationFee,cashTotal:fullPrice+registrationFee,down:down+registrationFee,downBeforeFees:down,balance,monthlyPayment:Math.round(principal*terms.markup/terms.months),monthlyUpkeep};
+ return{ok:true,car,trim,fullPrice,registrationFee,cashTotal:fullPrice+registrationFee,down:down+registrationFee,downBeforeFees:down,balance,monthlyPayment:Math.round(balance/terms.months),monthlyUpkeep,downPct:terms.downPct,months:terms.months,markup:terms.markup};
 }
 export function buyShowroomCar(S,carId,trimId='base',colorIdx=0,useAutoLoan=false){
  ensureExtendedState(S);if(S.player.age<18)return{ok:false,msg:'Must be 18+ to register a vehicle.'};
