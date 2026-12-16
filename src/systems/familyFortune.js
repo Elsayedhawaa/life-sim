@@ -8,12 +8,13 @@
    defaults (see DIALS), not constants of the game.
    Tiers: upper_middle, wealthy, very_wealthy. Every other tier is untouched.
    ========================================================================== */
-import { recordJournal, walletMove, queueScene, wealthClassOf, ensureWealthClass, nextId, MONTH_NAMES } from '../core/schema.js';
+import { recordJournal, recordJournalCapped, seedJournalCapFromJournal, walletMove, queueScene, wealthClassOf, ensureWealthClass, nextId, MONTH_NAMES } from '../core/schema.js';
 import { pruneMemories } from './npcMemory.js';
 import { eraLocalCost, eraLocalHouseCost, eraUsdCost, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
 import { estateChargePlan } from './companyEstate.js';
-import { formatMoney, getCountry } from '../data/countries.js';
+import { estateSettlement } from './estateShares.js';
+import { formatMoney, getCountry, aboutMoney } from '../data/countries.js';
 import { CARS_MEGA_CATALOG, CAR_COLORS, carSoldInCountry, carOnShowroomFloor } from '../data/megaCarsAndShop.js';
 import { propertyMarketYear } from './propertyMarketRisk.js';
 import { getHousingFor, getCarsForYear } from '../data/institutions.js';
@@ -25,6 +26,16 @@ import { syncSiblingCompanies } from './siblingCompanies.js';
 import { accrueParentalSavings } from './educationFunding.js';
 
 export const FORTUNE_TIERS = ['upper_middle', 'wealthy', 'very_wealthy'];
+
+/* The fortune's yearly lines (a record year, a tight year, a dividend, service shares) are the same
+   sentence with new figures for as long as the company stands. Each kind is said three times for one
+   company and then stops; the money, the state and the ledger rows behind it keep happening every year,
+   and the family card carries the current year. Old saves seed the counter from the lines already said. */
+function fortuneYearLine(S, kind, companyName, text, match, category = 'money') {
+  const key = `fortune_${kind}:${companyName}`;
+  seedJournalCapFromJournal(S, key, match);
+  recordJournalCapped(S, key, [text], category, 3);
+}
 
 /* Anchors are 2026 USD, scaled to the player's country and year. */
 const ANCHORS = {
@@ -140,7 +151,8 @@ export function protectParentAssets(S) {
       const v = assetIn(holder.assets.home, R, S.year), budget = v - d;
       const opt = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, R, S.year)) })).filter(x => x.price > 0 && x.price <= budget && x.price < v).sort((x, y) => y.price - x.price)[0];
       if (opt) { holder.assets.home = { id: opt.h.id, kind: opt.h.kind, tier: opt.h.tier, price: opt.price, country: R, year: S.year, estate: true }; recordJournal(S, `Your parents sold the family home and moved to a smaller one, to cover the family's costs.`, 'family'); }
-      else { delete holder.assets.home; recordJournal(S, `Your parents sold the family home to cover the family's costs and now rent.`, 'family'); }
+      else { delete holder.assets.home; recordJournal(S, `Your parents sold the family home to cover the family's costs and now rent.`, 'family');
+        if (S.housing?.mode === 'parents') { S.housing.mode = 'rent'; S.housing.currentHomeId = null; S.housing.currentHomeName = 'Rented home'; S.housing.monthlyRent = Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year)); recordJournal(S, 'You were living in that home. You rent from now, at ' + formatMoney(S.housing.monthlyRent, S.country) + ' a month.', 'family'); } }
       n++;
     }
   }
@@ -154,6 +166,15 @@ function ownSum(f) { return Math.round(((f.own.outside || 0) + (f.own.parents ||
    is therefore never more than a fifth of what his parents actually hold, so the ordering can never invert. */
 export function parentsHoldLocal(S) {
   const ids = [S.relations?.fatherId, S.relations?.motherId].filter(Boolean);
+  /* What the parents hold of the family fund, in the player's money. The
+     hold is display only; their personal savings are a separate pool. */
+  if (ids.some(id => S.people?.[id]?.fortuneHoldLocal != null)) {
+    return Math.round(ids.reduce((t, id) => {
+      const par = S.people?.[id];
+      if (!par?.alive) return t;
+      return t + convertCurrency(Math.max(0, Number(par.fortuneHoldLocal) || 0), par.residenceCountry || S.country, S.country, S.year);
+    }, 0));
+  }
   return ids.reduce((t, id) => t + Math.max(0, Number(S.people?.[id]?.savingsLocal) || 0), 0);
 }
 
@@ -161,30 +182,40 @@ export function parentsHoldLocal(S) {
    with both parents shown holding nothing is the same inconsistency seen from the other side: the home, the cars and
    the fund are theirs, so what they hold comes from that fund and not from a birth-year salary formula alone. */
 export function syncParentHoldings(S, f) {
-  const fund = Math.max(0, Math.round(Number(f?.fundLocal) || 0));
-  if (!S?.people || fund <= 0) return 0;
+  if (!S?.people || !f) return 0;
+  const fund = Math.max(0, Math.round(Number(f.fundLocal) || 0));
   const dad = S.people[S.relations?.fatherId], mom = S.people[S.relations?.motherId];
   const dadAlive = !!(dad && dad.alive), momAlive = !!(mom && mom.alive);
   if (!dadAlive && !momAlive) return 0;
   const dadShare = dadAlive && momAlive ? 0.6 : dadAlive ? 1 : 0;
-  /* ORDERING (game design, disclosed): a family that has handed a child his trust and his pocket money still holds more
-     than he does. The liquid fund and the money already given to the player come from two different pools (the estate and
-     the yearly inflow), so without this the two can cross and a student with no job is shown richer than his father.
-     The parents' recorded holdings are therefore never less than three times what the player actually holds. */
+  /* ORDERING (game design, disclosed): the parents' recorded hold is never
+     less than three times what the player holds. That floor is a display
+     hold only: it is tagged fortuneHoldLocal and taken out again before
+     probate, so it invents no estate money. */
   const floor = Math.round((Math.max(0, Number(S.money?.cash) || 0) + Math.max(0, Number(S.money?.savings) || 0)) * 3);
   const held = Math.max(fund, floor);
-  /* The People card reads the NPC's own savings (career.savingsLocal); the family record reads savingsLocal. Both are
-     the same money, so both carry the fund's share and neither can drift below it. */
-  /* v496: what the parents hold follows the fund in both directions. It used to only ever rise, so a bad year that cut the
-     fund to a tenth left them holding the old figure and the family card contradicted its own estate. */
-  const setHold = (p, v) => {
-    const val = Math.max(0, Math.round(v));
-    p.savingsLocal = val;
-    p.career = p.career || {};
-    p.career.savingsLocal = val;
+  /* The hold sits inside the recorded savings so the People card shows one
+     figure, but it is tagged, in the parent's own residence money, and
+     their personal savings underneath it are preserved: a survivor taking
+     the whole hold no longer wipes money that was really theirs. An old
+     save with no tag had its savings overwritten by the old hold, so the
+     first sync treats the old share as the tag and personal as the rest. */
+  const setHold = (par, share) => {
+    const residence = par.residenceCountry || S.country;
+    const hold = Math.round(convertCurrency(held * share, S.country, residence, S.year));
+    par.career = par.career || {};
+    const recorded = Math.max(0, Number(par.career.savingsLocal) || 0);
+    const oldHold = par.fortuneHoldLocal != null
+      ? Math.max(0, Number(par.fortuneHoldLocal) || 0)
+      : Math.min(recorded, hold);
+    const personal = Math.max(0, recorded - oldHold);
+    par.fortuneHoldLocal = hold;
+    par.fortuneHoldCountry = residence;
+    par.savingsLocal = personal + hold;
+    par.career.savingsLocal = personal + hold;
   };
-  if (dadAlive) setHold(dad, held * dadShare);
-  if (momAlive) setHold(mom, held * (1 - dadShare));
+  if (dadAlive) setHold(dad, dadShare);
+  if (momAlive) setHold(mom, 1 - dadShare);
   return parentsHoldLocal(S);
 }
 
@@ -220,6 +251,7 @@ export function ensureFamilyFortune(S) {
   if (!hasFortune(S)) return null;
   if (S.familyFortune && S.familyFortune.schemaVersion === 1) {
     const f = upgradeEstate(S, S.familyFortune);
+    fortuneGrandfatherCheck(S);
     /* A rich/ultra-rich life must actually have the trust fund: an older save
        whose trust was never funded gets it seeded once from the estate,
        unless trust money was already paid out. Adults only: a child's trust
@@ -232,7 +264,7 @@ export function ensureFamilyFortune(S) {
       if (full > 0) {
         f.trust.fundedLocal = full; f.trust.totalLocal = full;
         f.trust.payouts = Array.isArray(f.trust.payouts) ? f.trust.payouts : [];
-        f.trust.conditions = f.trust.conditions || 'Set aside in childhood. 25% releases at 18, 25% at 21, the rest at 25. No other condition: it is yours at those ages.';
+        f.trust.conditions = f.trust.conditions || 'Pays 25% at 18, 25% at 21, the rest at 25.';
         takeFromEstate(f, full, S);
         const age = S.player?.age ?? 0;
         for (const [releaseAge, share] of DIALS.trustRelease) if (age >= releaseAge && !f.trust.released['at' + releaseAge]) releaseTrust(S, f, 'at' + releaseAge, share);
@@ -258,7 +290,7 @@ export function ensureFamilyFortune(S) {
     yearlyInflowLocal: Math.round(fortuneLocal(S, a.inflow * jitter, year)),
     baseInflowLocal: Math.round(fortuneLocal(S, a.inflow * jitter, year)),
     company: tier === 'upper_middle' ? null : { name: `${surname} ${tier === 'very_wealthy' ? 'Group' : 'Trading'}`, sector, sites, holdingGroup: tier === 'very_wealthy' },
-    trust: { fundedLocal: 0, totalLocal: null, releasedTotal: 0, released: { at18: false, at21: false, at25: false }, payouts: [], conditions: 'Set aside in childhood. 25% releases at 18, 25% at 21, the rest at 25. No other condition: it is yours at those ages.' },
+    trust: { fundedLocal: 0, totalLocal: null, releasedTotal: 0, released: { at18: false, at21: false, at25: false }, payouts: [], conditions: 'Pays 25% at 18, 25% at 21, the rest at 25.' },
     childrenPoolPct: 20,
     own: { parents: tier === 'upper_middle' ? 100 : 80, pool: tier === 'upper_middle' ? 0 : 20, player: 0, siblings: {}, heirs: 0 },
     grants: [],
@@ -312,7 +344,7 @@ function releaseTrust(S, f, key, share) {
   f.trust.releasedTotal = (f.trust.releasedTotal || 0) + amount;
   f.trust.payouts = Array.isArray(f.trust.payouts) ? f.trust.payouts : [];
   f.trust.payouts.push({ age: Number(key.replace('at', '')) || null, amountLocal: amount, year: S.year, month: S.month });
-  f.trust.conditions = f.trust.conditions || 'Set aside in childhood. 25% releases at 18, 25% at 21, the rest at 25. No other condition: it is yours at those ages.';
+  f.trust.conditions = f.trust.conditions || 'Pays 25% at 18, 25% at 21, the rest at 25.';
   walletMove(S, amount, 'Family trust release', 'family');
   addGrant(f, S, 'trust', amount, `${key.replace('at', 'At ')} release`);
   recordJournal(S, `A family trust set aside for you released ${formatMoney(amount, S.country)}. It was funded by the family over your childhood and is paid out in stages.`, 'money');
@@ -384,25 +416,25 @@ export function tickFamilyFortuneYearly(S) {
       const roll = hash01(S, S.year * 5 + 9);
       const kind = roll < 0.4 ? 'allowance' : roll < 0.75 ? 'gift' : 'property';
       f.yearState = { year: S.year, kind: 'record', outcome: kind };
-      recordJournal(S, `${f.company.name} had a record year. The fund is fuller.`, 'money');
+      fortuneYearLine(S, 'record_year', f.company.name, `${f.company.name} had a record year. The fund is fuller.`, `${f.company.name} had a record year.`);
       if (kind === 'gift' && age >= 18) {
         const amt = Math.min(Math.round(f.fundLocal * 0.004), Math.round(giftRoom(f, S)));
-        if (amt > 0) { spend(f, amt); f.yearGifts += amt; walletMove(S, amt, 'Record-year gift from your family', 'family'); addGrant(f, S, 'gift', amt, `${f.company.name} record year`); recordJournal(S, `Because of the record year your family sent you a one-time gift of ${formatMoney(amt, S.country)}.`, 'money'); }
+        if (amt > 0) { spend(f, amt); f.yearGifts += amt; walletMove(S, amt, 'Record-year gift from your family', 'family'); addGrant(f, S, 'gift', amt, `${f.company.name} record year`); fortuneYearLine(S, 'record_gift', f.company.name, `Because of the record year your family sent you a one-time gift of ${formatMoney(amt, S.country)}.`, 'Because of the record year your family sent you a one-time gift of '); }
         else f.yearState.outcome = 'allowance';
       } else if (kind === 'gift') f.yearState.outcome = 'allowance';
       if (kind === 'property') {
         const buy = Math.round(f.fundLocal * 0.08); f.fundLocal -= buy; f.otherLocal += buy; sync(f);
-        recordJournal(S, `The family put ${formatMoney(buy, S.country)} of the record-year profit into property. It stays in the family estate.`, 'money');
+        fortuneYearLine(S, 'record_property', f.company.name, `The family put ${formatMoney(buy, S.country)} of the record-year profit into property. It stays in the family estate.`, t => t.startsWith('The family put ') && t.includes('of the record-year profit into property'));
       }
       /* v676 - THE ALLOWANCE ENDS AT 18 (familyAllowanceMonthly). A record year cannot raise something that is not being paid, so for an adult the
          outcome is the fuller fund the line above already says, and no journal line or ledger sentence claims a higher allowance. */
       if (f.yearState.outcome === 'allowance' && age >= 18) f.yearState.outcome = 'fund';
-      if (f.yearState.outcome === 'allowance') recordJournal(S, 'Because of the record year the family allowance is higher this year.', 'money');
+      if (f.yearState.outcome === 'allowance') fortuneYearLine(S, 'record_allowance', f.company.name, 'Because of the record year the family allowance is higher this year.', 'Because of the record year the family allowance is higher');
     } else if (swing < -0.15) {
       f.yearState = { year: S.year, kind: 'tight' };
-      recordJournal(S, f.tier === 'very_wealthy'
+      fortuneYearLine(S, 'tight_year', f.company.name, f.tier === 'very_wealthy'
         ? `${f.company.name} had a tight year. The family fortune is still far more than a fair ask, so your allowance and asks do not change.`
-        : age >= 18 ? `${f.company.name} had a tight year. This year asks are capped at half the usual amount and planned gifts wait until it recovers.` : `${f.company.name} had a tight year. This year the allowance is cut, asks are capped at half the usual amount and planned gifts wait until it recovers.`, 'money');
+        : age >= 18 ? `${f.company.name} had a tight year. This year asks are capped at half the usual amount and planned gifts wait until it recovers.` : `${f.company.name} had a tight year. This year the allowance is cut, asks are capped at half the usual amount and planned gifts wait until it recovers.`, `${f.company.name} had a tight year.`);
     }
   }
   payDividends(S, swing);
@@ -461,7 +493,7 @@ export function stintSummerCost(S, f) {
   if (w.costAbs === key) return 0;
   w.costAbs = key;
   if (S.player?.vitals) S.player.vitals.happiness = Math.max(0, Math.min(100, S.player.vitals.happiness - 1));
-  if (S.month === 6) recordJournal(S, `Your summer at ${f.company.name} begins. It takes your free time until the end of August.`, 'family');
+  if (S.month === 6) fortuneYearLine(S, 'summer', f.company.name, `Your summer at ${f.company.name} begins. It takes your free time until the end of August.`, `Your summer at ${f.company.name} begins.`, 'family');
   return 1;
 }
 export function checkWorkQuit(S, f) {
@@ -485,7 +517,7 @@ export function checkWorkQuit(S, f) {
   }
   w.vestedThroughAbs = nowAbs - 1;
   w.fullSince = null; w.hiredAbs = null; w.quitYear = S.year; w.askedFull = Math.min(w.askedFull || 0, 1); w.lastAskYear = S.year;
-  recordJournal(S, `You left ${f.company.name}.${vested > 0 ? ` The service you had completed was vested once: ${vested}% of the company, worth ${formatMoney(vestedWorth, S.country)}.` : ''} Service shares stop from here, and the door stays open: your family may offer a place again.`, 'family');
+  recordJournal(S, `You left ${f.company.name}.${vested > 0 ? ` The service you had completed was vested once: ${vested}% of the company, worth about ${aboutMoney(vestedWorth, S.country)}.` : ''} Service shares stop from here, and the door stays open: your family may offer a place again.`, 'family');
 }
 const r6 = x => Math.round(x * 1e6) / 1e6;
 export function grantServiceShares(S) {
@@ -537,7 +569,7 @@ export function grantServiceShares(S) {
       if (hr?.vestMonths) f.work.vestedThroughAbs = Math.max(f.work.vestedThroughAbs ?? 0, (S.year - 1) * 12 + 12);
       if (hr?.stintSummer) f.work.stintVestedYear = hr.stintSummer;
       f.workYears = (f.workYears || 0) + 1;
-      if (r.each > 0) { const worth = Math.round(companyValue(f) * r.each / 100); addGrant(f, S, 'shares', worth, `${r.each}% of ${f.company.name}`); recordJournal(S, `A year of work earned you ${r.each}% of ${f.company.name}, worth ${formatMoney(worth, S.country)}. The family gives service shares to children who work, up to ${DIALS.sharesPerChildCapPct}% each.`, 'family'); granted = f.own.player; }
+      if (r.each > 0) { const worth = Math.round(companyValue(f) * r.each / 100); addGrant(f, S, 'shares', worth, `${r.each}% of ${f.company.name}`); fortuneYearLine(S, 'service_shares', f.company.name, `A year of work earned you ${r.each}% of ${f.company.name}, worth about ${aboutMoney(worth, S.country)}. The family gives service shares to children who work, up to ${DIALS.sharesPerChildCapPct}% each.`, 'A year of work earned you ', 'family'); granted = f.own.player; }
     }
   }
   /* Cash bonuses for the shortfall: the same rule for every child, from the fund, scaled equally if the fund cannot cover them all. */
@@ -550,7 +582,7 @@ export function grantServiceShares(S) {
       const bonus = Math.floor(r.cash * k);
       if (bonus <= 0) continue;
       spend(f, bonus);
-      if (r.id === 'player') { walletMove(S, bonus, `Cash bonus from ${f.company.name}`, 'family'); addGrant(f, S, 'bonus', bonus, 'the share pool was used up'); recordJournal(S, `The shares set aside for the children are used up, so ${f.company.name} paid you a cash bonus of ${formatMoney(bonus, S.country)} instead.`, 'money'); }
+      if (r.id === 'player') { walletMove(S, bonus, `Cash bonus from ${f.company.name}`, 'family'); addGrant(f, S, 'bonus', bonus, 'the share pool was used up'); fortuneYearLine(S, 'share_bonus', f.company.name, `The shares set aside for the children are used up, so ${f.company.name} paid you a cash bonus of ${formatMoney(bonus, S.country)} instead.`, 'The shares set aside for the children are used up, so '); }
       else { const p = S.people[r.id]; p.career = p.career || {}; p.career.savingsLocal = (Number(p.career.savingsLocal) || 0) + Math.round(convertCurrency(bonus, S.country, p.residenceCountry || S.country, S.year)); }
       f.bonusesPaid[r.id] = (f.bonusesPaid[r.id] || 0) + bonus;
     }
@@ -586,7 +618,7 @@ export function payDividends(S, swing) {
   if (mine > 0) {
     f.dividendsPaid = (f.dividendsPaid || 0) + mine; f.yearDividend = mine;
     addGrant(f, S, 'dividend', mine, f.company.name);
-    recordJournal(S, [`${f.company.name} paid you a share of profit paid to owners of ${formatMoney(mine, S.country)}.`,`Your share of profit paid to owners from ${f.company.name} came to ${formatMoney(mine, S.country)}.`,`${formatMoney(mine, S.country)} arrived from ${f.company.name} as your share of profit.`][Math.abs(S.year) % 3], 'money'); /* v385 ROTATION (design call, mine) */
+    fortuneYearLine(S, 'dividend', f.company.name, [`${f.company.name} paid you a share of profit paid to owners of ${formatMoney(mine, S.country)}.`,`Your share of profit paid to owners from ${f.company.name} came to ${formatMoney(mine, S.country)}.`,`${formatMoney(mine, S.country)} arrived from ${f.company.name} as your share of profit.`][Math.abs(S.year) % 3], t => t.startsWith(`${f.company.name} paid you a share of profit`) || t.startsWith(`Your share of profit paid to owners from ${f.company.name}`) || t.includes(` arrived from ${f.company.name} as your share of profit.`)); /* v385 ROTATION, now also capped: three wordings in turn still repeat in a long ownership */
   }
   return mine;
 }
@@ -595,45 +627,219 @@ export function payDividends(S, swing) {
    - the company stake moves as ownership, the company value is untouched;
    - the cash fund and the other assets (properties, investments) are valued, the game's estate tax rule is applied to the whole estate (the same rule the player's own estate uses; only some countries levy it), the tax is paid out of the cash and assets, and the rest is paid out equally. You get your part as cash; each sibling's part is added to their own savings.
    What is left in the family afterwards is the company, owned by the children. */
-export function settleSuccession(S) {
+/* The succession is frozen into the death record when the second parent
+   dies: amounts, heirs, stake, tax share and due date are fixed then, the
+   card prints them exactly, and probate pays them on that date. Nothing
+   is re-read at payment, so the fund moving in between cannot change
+   what was printed. The fortune follows the same inheritance law as
+   the rest of the estate (Elsayed ruling, relayed 2026-12-16), not an
+   equal split; the rounding remainder goes to the player, named. */
+export function fortuneGrandfatherCheck(S) {
+  const f = S?.familyFortune;
+  if (!f || f.inherited !== undefined) return false;
+  const alive = id => !!id && !!S.people?.[id]?.alive;
+  const pending = (S.money?.pendingEstates || []).some(e => e.settlement?.fortune || e.fortune);
+  if (!alive(S.relations?.motherId) && !alive(S.relations?.fatherId)
+    && (S.relations?.motherId || S.relations?.fatherId) && !pending && !f.successionFrozen) {
+    /* An old save: both parents already dead and no inherited flag was
+       ever written. That death was settled in its own time; marking it
+       settled now pays nothing retroactively. */
+    f.inherited = true; f.grandfathered = true;
+    return true;
+  }
+  f.inherited = false;
+  return false;
+}
+/* Ruling (Elsayed, relayed 2026-12-16): the family fortune follows the
+   SAME inheritance law as the rest of the estate, not an equal split.
+   The shares are read from estateSettlement for the parent whose death
+   settles the fortune, so fara'id, England and Wales, Turkish civil and
+   will shares divide the fortune exactly as they divide the probate
+   pool. Equal split remains only as the fallback where the save holds
+   no law lines at all. */
+function fortuneLawShares(S, opts, payable, passing, stakeValueAll) {
+  const sibs = aliveSiblings(S);
+  let deceasedId = opts?.deceasedId || null;
+  if (!deceasedId) {
+    const parents = [S.relations?.fatherId, S.relations?.motherId].filter(id => id && S.people?.[id]);
+    parents.sort((a, b) => (S.people[b].deathYear || 0) - (S.people[a].deathYear || 0));
+    deceasedId = parents[0] || null;
+  }
+  const pool = payable > 0 ? payable : Math.max(1, stakeValueAll);
+  const st = deceasedId ? estateSettlement(S, deceasedId, { pool, chargesApplied: true, mahrApplied: true }) : null;
+  let shares = null, law = null, lawLabel = null;
+  if (st?.ok && st.lines?.length) {
+    law = st.law; lawLabel = st.lawLabel;
+    shares = st.lines.map(l => ({ id: l.id, name: l.name, relation: l.relation,
+      fraction: pool ? l.amount / pool : 0,
+      cash: payable > 0 ? l.amount : 0,
+      stakePct: passing * (pool ? l.amount / pool : 0) }));
+  } else {
+    const ids = ['player', ...sibs];
+    shares = ids.map(id => ({ id, name: id === 'player' ? S.player.firstName : (S.people[id]?.firstName || id),
+      relation: id === 'player' ? 'child' : 'sibling', fraction: 1 / ids.length,
+      cash: Math.floor(payable / ids.length), stakePct: passing / ids.length }));
+  }
+  const paid = shares.reduce((n, x) => n + x.cash, 0);
+  const mine = shares.find(x => x.id === 'player') || shares[0];
+  if (mine) mine.cash += payable - paid; /* rounding remainder to the player, named on the card */
+  return { shares, law, lawLabel, deceasedId, sibs };
+}
+export function freezeSuccession(S, opts = {}) {
   const f = S.familyFortune;
   if (!f || f.inherited) return null;
+  if (f.successionFrozen && !f.successionFrozen.paid) return f.successionFrozen;
+  fortuneGrandfatherCheck(S);
+  if (f.inherited) return null;
   const alive = id => !!id && !!S.people?.[id]?.alive;
   if (alive(S.relations?.motherId) || alive(S.relations?.fatherId)) return null;
   if (!S.relations?.motherId && !S.relations?.fatherId) return null;
-  f.inherited = true;
   const sibs = aliveSiblings(S);
   const n = 1 + sibs.length;
-  const before = { nw: f.netWorthLocal, company: f.companyLocal, other: f.otherLocal, fund: f.fundLocal, own: ownSum(f) };
-  const passing = f.own.parents + f.own.heirs;
-  const stakeEach = r6(passing / n);
+  const cashAssets = Math.max(0, Math.round((f.fundLocal || 0) + (f.otherLocal || 0)));
+  const passing = f.company ? (f.own?.parents || 0) + (f.own?.heirs || 0) + (f.own?.pool || 0) : 0;
   const stakeValueAll = Math.round(companyValue(f) * passing / 100);
-  if (f.company) {
-    f.own.parents = 0; f.own.heirs = 0;
-    f.own.player = r6(f.own.player + stakeEach);
-    for (const id of sibs) f.own.siblings[id] = r6((f.own.siblings[id] || 0) + stakeEach);
-    f.own.player = r6(f.own.player + (100 - ownSum(f))); /* rounding remainder goes to you, never lost */
-    /* what is left in the children's pool is shared equally too */
-    if (f.own.pool > 0) { const each = r6(f.own.pool / n); f.own.pool = 0; f.own.player = r6(f.own.player + each); for (const id of sibs) f.own.siblings[id] = r6((f.own.siblings[id] || 0) + each); f.own.player = r6(f.own.player + (100 - ownSum(f))); }
-    f.shares = { pct: f.own.player, since: f.shares?.since || S.year };
+  let tax = opts.tax;
+  if (tax == null) {
+    const plan = estateChargePlan({ ...S, willPlan: { charityPct: 0 } }, cashAssets + stakeValueAll, []);
+    tax = Math.min(plan.tax || 0, cashAssets);
   }
-  const cashAssets = Math.max(0, Math.round(f.fundLocal + f.otherLocal));
+  tax = Math.max(0, Math.min(Math.round(tax), cashAssets));
+  const payable = cashAssets - tax;
+  const lawShares = fortuneLawShares(S, opts, payable, passing, stakeValueAll);
+  const heirShares = lawShares.shares;
+  const mine = heirShares.find(x => x.id === 'player') || { cash: 0, stakePct: 0 };
+  const each = Math.floor(payable / n);
+  const frozen = {
+    frozen: true, paid: false, n: heirShares.length, cashAssets, tax, payable, each, remainder: 0,
+    remainderTo: 'player', playerCash: mine.cash,
+    heirs: heirShares.map(x => x.id), heirShares, law: lawShares.law, lawLabel: lawShares.lawLabel,
+    stakePassingPct: passing, stakeEachPct: f.company ? mine.stakePct : 0,
+    stakeValueEach: Math.round(companyValue(f) * mine.stakePct / 100),
+    companyName: f.company?.name || null,
+    dueYear: opts.dueYear ?? null, dueMonth: opts.dueMonth ?? null,
+    hadFortuneHome: [S.relations?.fatherId, S.relations?.motherId].some(id => S.people?.[id]?.assets?.home?.estate),
+    country: S.country, year: S.year, month: S.month
+  };
+  f.successionFrozen = frozen;
+  return frozen;
+}
+export function successionPreview(S, opts = {}) {
+  const f = S.familyFortune;
+  if (!f || f.inherited) return null;
+  if (f.successionFrozen && !f.successionFrozen.paid) return f.successionFrozen;
+  fortuneGrandfatherCheck(S);
+  if (f.inherited) return null;
+  const alive = id => !!id && !!S.people?.[id]?.alive;
+  if (alive(S.relations?.motherId) || alive(S.relations?.fatherId)) return null;
+  if (!S.relations?.motherId && !S.relations?.fatherId) return null;
+  const sibs = aliveSiblings(S);
+  const n = 1 + sibs.length;
+  const cashAssets = Math.max(0, Math.round((f.fundLocal || 0) + (f.otherLocal || 0)));
+  const passing = f.company ? (f.own?.parents || 0) + (f.own?.heirs || 0) + (f.own?.pool || 0) : 0;
+  if (cashAssets <= 0 && passing <= 0) return null;
+  const stakeValueAll = Math.round(companyValue(f) * passing / 100);
   const plan = estateChargePlan({ ...S, willPlan: { charityPct: 0 } }, cashAssets + stakeValueAll, []);
   const tax = Math.min(plan.tax || 0, cashAssets);
   const payable = cashAssets - tax;
-  const each = Math.floor(payable / n);
-  const out = each * n;
+  const lawShares = fortuneLawShares(S, opts, payable, passing, stakeValueAll);
+  const heirShares = lawShares.shares;
+  const mine = heirShares.find(x => x.id === 'player') || { cash: 0, stakePct: 0 };
+  return {
+    n: heirShares.length, cashAssets, tax, payable, each: Math.floor(payable / n), remainder: 0, remainderTo: 'player',
+    playerCash: mine.cash, cashEach: mine.cash, heirShares, law: lawShares.law, lawLabel: lawShares.lawLabel,
+    stakeEachPct: f.company ? mine.stakePct : 0,
+    companyName: f.company?.name || null
+  };
+}
+export function payFrozenSuccession(S, frozenArg) {
+  const f = S.familyFortune;
+  if (!f || f.inherited) return null;
+  const frozen = frozenArg || f.successionFrozen;
+  if (!frozen || frozen.paid) return null;
+  f.inherited = true;
+  frozen.paid = true;
+  /* Law shares frozen at the death; old saves frozen before the ruling
+     carry only the equal figures, and those pay as printed. */
+  const shares = (frozen.heirShares?.length ? frozen.heirShares
+    : (frozen.heirs || ['player']).map(id => ({ id, relation: id === 'player' ? 'child' : 'sibling',
+        fraction: 1 / (frozen.n || 1), cash: id === 'player' ? (frozen.each || 0) + (frozen.remainder || 0) : (frozen.each || 0),
+        stakePct: frozen.stakeEachPct || 0 }))).map(x => ({ ...x }));
+  const sibs = shares.map(x => x.id).filter(id => id !== 'player' && (S.relations?.siblingIds || []).includes(id));
+  const n = shares.length;
+  const before = { nw: f.netWorthLocal, company: f.companyLocal, other: f.otherLocal, fund: f.fundLocal, own: ownSum(f) };
+  const redirected = [];
+  /* An heir who died during the wait: their cash and company share go to
+     the living heirs in proportion to their own shares, named in the
+     journal, never into a dead record. */
+  const living = shares.filter(x => x.id === 'player' || S.people?.[x.id]?.alive);
+  const dead = shares.filter(x => !living.includes(x));
+  if (dead.length && living.length) {
+    const deadCash = dead.reduce((a, x) => a + x.cash, 0);
+    const deadStake = dead.reduce((a, x) => a + (x.stakePct || 0), 0);
+    const weight = living.reduce((a, x) => a + (x.fraction || 0), 0) || living.length;
+    for (const x of living) {
+      const w = weight ? (x.fraction || 0) / weight : 1 / living.length;
+      x.cash += Math.round(deadCash * w); x.stakePct = (x.stakePct || 0) + deadStake * w;
+    }
+    const mine0 = living.find(x => x.id === 'player') || living[0];
+    mine0.cash += (frozen.payable ?? shares.reduce((a, x) => a + x.cash, 0)) - living.reduce((a, x) => a + x.cash, 0);
+    for (const x of dead) redirected.push({ id: x.id, amountNative: x.cash, country: S.country });
+    recordJournal(S, `The share meant for ${dead.map(x => S.people[x.id]?.firstName || x.name || 'an heir').join(' and ')} went to the living heirs instead, because they died before the estate was paid.`, 'family');
+  }
+  const mine = living.find(x => x.id === 'player') || { cash: 0, stakePct: 0 };
+  const stakeEach = r6(mine.stakePct || 0);
+  if (f.company) {
+    const otherHeirStake = living.filter(x => x.id !== 'player' && !sibs.includes(x.id))
+      .reduce((a, x) => a + (x.stakePct || 0), 0);
+    f.own.parents = 0; f.own.pool = 0;
+    f.own.heirs = r6(otherHeirStake); /* a grandparent heir's stake is held in the heirs' share, named below */
+    f.own.player = r6(f.own.player + stakeEach);
+    for (const x of living) if (sibs.includes(x.id)) f.own.siblings[x.id] = r6((f.own.siblings[x.id] || 0) + (x.stakePct || 0));
+    if (otherHeirStake > 0) recordJournal(S, `${Math.round(otherHeirStake * 10) / 10}% of ${f.company.name} passes to the other heirs by the same inheritance law, held in the heirs' share of the company.`, 'family');
+    f.own.player = r6(f.own.player + (100 - ownSum(f))); /* rounding remainder goes to you, never lost */
+    f.shares = { pct: f.own.player, since: f.shares?.since || S.year };
+  }
+  const { cashAssets, tax } = frozen;
+  const out = living.reduce((a, x) => a + x.cash, 0);
   f.fundLocal = 0; f.otherLocal = 0; sync(f);
   f.taxPaid = tax;
   const per = [];
-  for (const id of sibs) { const p = S.people[id]; p.career = p.career || {}; const cur = p.residenceCountry || S.country; const amt = Math.round(convertCurrency(each, S.country, cur, S.year)); p.career.savingsLocal = (Number(p.career.savingsLocal) || 0) + amt; per.push({ id, amount: amt }); }
-  if (each > 0) walletMove(S, each, 'Inheritance from your parents', 'family');
+  for (const x of living) {
+    if (x.id === 'player') continue;
+    const person = S.people[x.id]; if (!person) continue;
+    person.career = person.career || {}; const cur = person.residenceCountry || S.country;
+    const amt = Math.round(convertCurrency(x.cash, S.country, cur, S.year));
+    person.career.savingsLocal = (Number(person.career.savingsLocal) || 0) + amt; per.push({ id: x.id, amount: amt });
+    if ((Number(person.age) || 0) < 18) person.career.estateHeldFrom = { fromId: 'family_fortune', year: S.year, untilAge: 18 };
+  }
+  const playerCash = mine.cash;
+  if (playerCash > 0) walletMove(S, playerCash, 'Inheritance from your parents', 'family');
   const stakeValue = Math.round(companyValue(f) * stakeEach / 100);
-  addGrant(f, S, 'inheritance', each + stakeValue, `split with ${sibs.length} sibling${sibs.length === 1 ? '' : 's'}`);
-  f.lastSuccession = { before, after: { nw: f.netWorthLocal, company: f.companyLocal, own: ownSum(f) }, cashAssets, tax, payout: out, cashOut: out, toSiblings: per, n, stakeEach, remainder: payable - out };
-  recordJournal(S, `Your parents' estate was settled between ${n === 1 ? 'you' : n + ' of you'}. Properties and investments were sold. Your part: ${formatMoney(each, S.country)} in cash${f.company ? ` and ${Math.round(stakeEach * 10) / 10}% of ${f.company.name}, worth ${formatMoney(stakeValue, S.country)}` : ''}.${tax > 0 ? ` Estate tax of ${formatMoney(tax, S.country)} was paid first (simplified; real estate-tax rules vary).` : ''}`, 'family');
+  addGrant(f, S, 'inheritance', playerCash + stakeValue, `divided by ${frozen.lawLabel || 'the inheritance law of the estate'} with ${n - 1} other heir${n - 1 === 1 ? '' : 's'}`);
+  f.lastSuccession = { before, after: { nw: f.netWorthLocal, company: f.companyLocal, own: ownSum(f) }, cashAssets, tax, payout: out, cashOut: out, toSiblings: per, redirected, n, stakeEach, heirShares: living, law: frozen.law || null, lawLabel: frozen.lawLabel || null, remainder: 0, remainderTo: 'player', remainderPaid: 0 };
+  recordJournal(S, `Your parents' estate was settled by the same inheritance law as the rest of the estate${frozen.lawLabel ? ` (${frozen.lawLabel})` : ''}, between ${n === 1 ? 'you alone' : n + ' heirs'}. Properties and investments were sold. Your part: ${formatMoney(playerCash, S.country)} in cash${f.company && stakeEach > 0 ? ` and ${Math.round(stakeEach * 10) / 10}% of ${f.company.name}, worth about ${aboutMoney(stakeValue, S.country)}` : ''}.${tax > 0 ? ` Estate tax of ${formatMoney(tax, S.country)} was paid first (simplified; real estate-tax rules vary).` : ''}`, 'family');
+  /* The fortune home was sold with the other assets. Living in it rent
+     free as your parents' home cannot continue past the sale. */
+  if (frozen.hadFortuneHome && S.housing?.mode === 'parents'
+    && ![S.relations?.fatherId, S.relations?.motherId].some(id => S.people?.[id]?.alive)) {
+    S.housing.mode = 'rent'; S.housing.currentHomeId = null;
+    S.housing.currentHomeName = 'Rented home';
+    S.housing.monthlyRent = Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year));
+    recordJournal(S, 'The family home was sold with the rest of the estate. You rent from now, at ' + formatMoney(S.housing.monthlyRent, S.country) + ' a month.', 'inheritance');
+  }
   if (f.company && sibs.length && !f.successionTalkDone) { f.successionTalk = { year: S.year }; redistributeDeadStakes(S, f); deliverSuccessionTalk(S, f); }
-  return { share: each + stakeValue, cash: each, stakePct: stakeEach };
+  return { share: playerCash + stakeValue, cash: playerCash, stakePct: stakeEach, redirected };
+}
+export function settleSuccession(S) {
+  const f = S.familyFortune;
+  if (!f || f.inherited) return null;
+  if (f.successionFrozen && !f.successionFrozen.paid) return null; /* probate pays it on the printed date */
+  fortuneGrandfatherCheck(S);
+  if (f.inherited) return null;
+  const frozen = freezeSuccession(S);
+  if (!frozen) return null;
+  return payFrozenSuccession(S, frozen);
 }
 
 /* v2.45: a gifted home is valued as area x district per-m2 price on the
@@ -702,7 +908,7 @@ export function buildHomeScene(S) {
   if (!h) return null;
   return {
     key: 'family_home', category: 'family', title: 'A home of your own',
-    text: `Your family has bought you ${h.name} (${formatMoney(o.price, S.country)}) and is putting it in your name. It comes out of the family estate, free and clear. You can move in, or keep living where you are and rent it out.`,
+    text: `Your family has bought you ${h.name} (worth about ${aboutMoney(o.price, S.country)}) and is putting it in your name. It comes out of the family estate, free and clear. You can move in, or keep living where you are and rent it out.`,
     choices: [
       { label: 'Move in', effect: st => resolveHome(st, 'live') },
       { label: 'Keep it as a rental', effect: st => resolveHome(st, 'rent') }
@@ -813,9 +1019,9 @@ export function buildSeedScene(S) {
   if (!o) return null;
   return {
     key: 'family_seed', category: 'family', title: 'Your own door',
-    text: `You have started a company of your own. Your family hears about it and offers to back you with ${formatMoney(o.amount, S.country)} in seed money, a one-time gift from the family fund. It is yours, with no strings. Taking your own path changes nothing between you and them.`,
+    text: `You have started a company of your own. Your family hears about it and offers you ${formatMoney(o.amount, S.country)} to help your company start, a one-time gift from the family fund. It is yours, with no strings. Taking your own path changes nothing between you and them.`,
     choices: [
-      { label: `Accept ${formatMoney(o.amount, S.country)} as seed money`, effect: st => resolveSeed(st, true) },
+      { label: `Accept ${formatMoney(o.amount, S.country)} to start`, effect: st => resolveSeed(st, true) },
       { label: 'Thank them and do it on your own', effect: st => resolveSeed(st, false) }
     ]
   };
@@ -832,7 +1038,7 @@ export function resolveSeed(S, take) {
   f.seedDone = true;
   spend(f, amt); f.yearGifts += amt;
   walletMove(S, amt, 'Seed gift from your family', 'family');
-  addGrant(f, S, 'seed', amt, 'seed money for your own company');
+  addGrant(f, S, 'seed', amt, 'starting money for your own company');
   recordJournal(S, `Your family put ${formatMoney(amt, S.country)} behind your own company. It is a gift, not a loan.`, 'family');
   return { ok: true, taken: true, amount: amt };
 }
@@ -861,7 +1067,7 @@ export function buildDepositScene(S) {
   if (!o) return null;
   return {
     key: 'family_deposit', category: 'family', title: 'Help with a deposit',
-    text: `Your parents know a first home is a big step. They offer ${formatMoney(o.amount, S.country)} toward the deposit, about ${o.pct}% of what a deposit would be on an entry-level home (around ${formatMoney(o.entryPrice, S.country)}). It is a gift from the family fund. You decide when and what to buy.`,
+    text: `Your parents know a first home is a big step. They offer ${formatMoney(o.amount, S.country)} toward the deposit, about ${o.pct}% of what a deposit would be on an entry-level home (around ${aboutMoney(o.entryPrice, S.country)}). It is a gift from the family fund. You decide when and what to buy.`,
     choices: [
       { label: `Accept ${formatMoney(o.amount, S.country)} for a deposit`, effect: st => resolveDeposit(st, true) },
       { label: 'Not now, thank them', effect: st => resolveDeposit(st, false) }
@@ -922,12 +1128,12 @@ export function buildBigAskScene(S) {
   const f = S.familyFortune, o = f?.bigAskOffer;
   if (!o) return null;
   const par = bigAskParent(S);
-  const what = o.kind === 'house' ? `a house of your own. About ${formatMoney(o.want, S.country)} would make a real difference` : `a business of your own. About ${formatMoney(o.want, S.country)} would get it started`;
+  const what = o.kind === 'house' ? `a house of your own. About ${aboutMoney(o.want, S.country)} would make a real difference` : `a business of your own. About ${aboutMoney(o.want, S.country)} would get it started`;
   return {
     key: 'family_bigask', category: 'family', title: 'A big question',
     text: `You have been thinking about ${what}. ${par ? par.firstName : 'Your parent'} would be the one to ask. It is a real question: the answer depends on what the family can spare this year and how ${par ? par.firstName : 'they'} feel${par ? 's' : ''} about it. Asking will not change how they see you.`,
     choices: [
-      { label: `Ask for about ${formatMoney(o.want, S.country)}`, effect: st => resolveBigAsk(st, true) },
+      { label: `Ask for about ${aboutMoney(o.want, S.country)}`, effect: st => resolveBigAsk(st, true) },
       { label: 'Not now', effect: st => resolveBigAsk(st, false) }
     ]
   };
@@ -989,7 +1195,7 @@ export function buildVentureScene(S) {
   if (!sib) return null;
   return {
     key: 'family_venture', category: 'family', title: `${sib.firstName}'s venture`,
-    text: `${sib.firstName} is putting a venture together and asks you to put in ${formatMoney(o.stake, S.country)} of your own money. It would be locked for three years and the result is shared: you could get back as little as half or as much as double. Either way you would have worked on something together. If you pass, nothing changes between you.`,
+    text: `${sib.firstName} is starting a project and asks you to put in ${formatMoney(o.stake, S.country)} of your own money. It would be locked for three years and the result is shared: you could get back as little as half or as much as double. Either way you would have worked on something together. If you pass, nothing changes between you.`,
     choices: [
       { label: `Put in ${formatMoney(o.stake, S.country)}`, effect: st => resolveVenture(st, true) },
       { label: 'Pass, wish them well', effect: st => resolveVenture(st, false) }
@@ -1058,7 +1264,7 @@ export function redistributeDeadStakes(S, f) {
       const each = r6(pct / (1 + living.length));
       f.own.player = r6(f.own.player + each + (pct - each * (1 + living.length)));
       for (const l of living) f.own.siblings[l] = r6(f.own.siblings[l] + each);
-      recordJournal(S, `${S.people[id]?.firstName || 'A sibling'} left no children, so their ${pct}% of ${f.company.name}, worth ${formatMoney(Math.round(companyValue(f) * pct / 100), S.country)}, passed in equal parts to you and the other living owners.`, 'family');
+      recordJournal(S, `${S.people[id]?.firstName || 'A sibling'} left no children, so their ${pct}% of ${f.company.name}, worth about ${aboutMoney(Math.round(companyValue(f) * pct / 100), S.country)}, passed in equal parts to you and the other living owners.`, 'family');
     }
     moved += pct;
   }
@@ -1079,7 +1285,7 @@ export function buildSuccessionScene(S) {
   const n = talkSibs(S, f).length;
   return {
     key: 'family_succession', category: 'family', title: `The future of ${f.company.name}`,
-    text: `With your parents gone, ${f.company.name} belongs to you and ${n === 1 ? 'your sibling' : 'your ' + n + ' siblings'}${equalParts(S, f) ? ' in equal parts' : `: you hold ${f.own.player}%, worth ${formatMoney(Math.round(companyValue(f) * f.own.player / 100), S.country)}, and your siblings hold ${r6(talkSibs(S, f).reduce((a, id) => a + f.own.siblings[id], 0))}%, worth ${formatMoney(Math.round(companyValue(f) * r6(talkSibs(S, f).reduce((a, id) => a + f.own.siblings[id], 0)) / 100), S.country)}, between them${deadHolderPct(S, f) > 0 ? `, and ${deadHolderPct(S, f)}% stays with the family of a sibling who has died` : ''}`}. You sit down together to decide what comes next. Keeping it as it is changes nothing. Leading it alone means buying them out, about ${formatMoney(buyoutCost(S), S.country)} in cash if everyone agrees. Selling it and splitting the money costs ${Math.round(SALE_COST * 100)}% in fees and needs every one of you to agree.`,
+    text: `With your parents gone, ${f.company.name} belongs to you and ${n === 1 ? 'your sibling' : 'your ' + n + ' siblings'}${equalParts(S, f) ? ' in equal parts' : `: you hold ${f.own.player}%, worth about ${aboutMoney(Math.round(companyValue(f) * f.own.player / 100), S.country)}, and your siblings hold ${r6(talkSibs(S, f).reduce((a, id) => a + f.own.siblings[id], 0))}%, worth about ${aboutMoney(Math.round(companyValue(f) * r6(talkSibs(S, f).reduce((a, id) => a + f.own.siblings[id], 0)) / 100), S.country)}, between them${deadHolderPct(S, f) > 0 ? `, and ${deadHolderPct(S, f)}% stays with the family of a sibling who has died` : ''}`}. You sit down together to decide what comes next. Keeping it as it is changes nothing. Leading it alone means buying them out, about ${aboutMoney(buyoutCost(S), S.country)} in cash if everyone agrees. Selling it and splitting the money costs ${Math.round(SALE_COST * 100)}% in fees and needs every one of you to agree.`,
     choices: [
       { label: 'Keep it together as it is', effect: st => resolveSuccessionTalk(st, 'keep') },
       { label: `Offer to buy your siblings out (${formatMoney(buyoutCost(S), S.country)})`, effect: st => resolveSuccessionTalk(st, 'lead') },
@@ -1095,7 +1301,7 @@ export function resolveSuccessionTalk(S, how) {
   const name = f.company?.name || 'the company';
   const sibIds = talkSibs(S, f);
   const press = (ids) => { for (const id of ids) { const q = S.people[id]; q.rel = q.rel || {}; q.rel.affection = Math.max(0, (q.rel.affection || 0) - 4); } };
-  if (how === 'keep' || !sibIds.length) { recordJournal(S, equalParts(S, f) ? `You agreed with your siblings to keep ${name} together, in equal parts.` : `You agreed with your siblings to keep ${name} together as it is: you hold ${f.own.player}%, worth ${formatMoney(Math.round(companyValue(f) * f.own.player / 100), S.country)}.`, 'family'); return { ok: true, how: 'keep' }; }
+  if (how === 'keep' || !sibIds.length) { recordJournal(S, equalParts(S, f) ? `You agreed with your siblings to keep ${name} together, in equal parts.` : `You agreed with your siblings to keep ${name} together as it is: you hold ${f.own.player}%, worth about ${aboutMoney(Math.round(companyValue(f) * f.own.player / 100), S.country)}.`, 'family'); return { ok: true, how: 'keep' }; }
   const no = sibIds.filter(id => !sibWilling(S.people[id]));
   if (how === 'lead') {
     const yes = sibIds.filter(id => !no.includes(id));
@@ -1221,14 +1427,47 @@ export function resolveWeddingHelp(S, yes) {
   recordJournal(S, `Your family will cover ${Math.round(o.share * 100)}% of the wedding venue.`, 'family');
   return { ok: true, taken: true };
 }
+/* Ordinary parents help too, from their own savings: a share of the
+   venue, capped at a fifth of what they hold. One family, one answer. */
+function parentsWeddingHelp(S, venueCost) {
+  const parents = [S.relations?.fatherId, S.relations?.motherId]
+    .map(id => S.people?.[id]).filter(x => x && x.alive);
+  if (!parents.length) return { amount: 0, parents };
+  const held = parents.reduce((n, x) => n + Math.max(0, convertCurrency(
+    Number(x.career?.savingsLocal) || 0, x.residenceCountry || S.country, S.country, S.year)), 0);
+  const share = { poor: 0.1, middle: 0.3, rich: 0.5, ultra_rich: 0.75 }[wealthClassOf(S)] ?? 0.3;
+  return { amount: Math.max(0, Math.min(Math.round(venueCost * share), Math.round(held * 0.2))), parents, held };
+}
 /* What the family would pay right now for this venue, without paying it: the same cap and fund checks as the payment. */
 export function weddingHelpQuote(S, venueCost, partnerId) {
-  const f = S.familyFortune, pl = f?.weddingPledge; if (!pl || pl.partnerId !== partnerId) return 0;
-  return Math.max(0, Math.min(Math.round(venueCost * pl.share), Math.round(f.fundLocal), Math.round(giftRoom(f, S))));
+  const f = S.familyFortune, pl = f?.weddingPledge;
+  if (pl && pl.partnerId === partnerId)
+    return Math.max(0, Math.min(Math.round(venueCost * pl.share), Math.round(f.fundLocal), Math.round(giftRoom(f, S))));
+  if (f?.weddingDoneFor && f.weddingDoneFor === partnerId) return 0;
+  return parentsWeddingHelp(S, venueCost).amount;
 }
 /* Called by the wedding itself, before the venue is charged, so the family portion settles directly. Returns what the family really paid. */
 export function payWeddingHelp(S, venueCost, partnerId) {
-  const f = S.familyFortune, pl = f?.weddingPledge; if (!pl) return 0;
+  const f = S.familyFortune, pl = f?.weddingPledge;
+  if (!pl || pl.partnerId !== partnerId) {
+    if (f?.weddingDoneFor === partnerId) return 0;
+    const help = parentsWeddingHelp(S, venueCost);
+    if (!(help.amount > 0)) return 0;
+    let left = help.amount;
+    for (const parent of help.parents) {
+      const heldLocal = Math.max(0, convertCurrency(Number(parent.career?.savingsLocal) || 0,
+        parent.residenceCountry || S.country, S.country, S.year));
+      const part = help.held > 0 ? Math.min(left, Math.round(help.amount * heldLocal / help.held)) : 0;
+      if (part > 0) {
+        parent.career.savingsLocal = Math.max(0, (Number(parent.career.savingsLocal) || 0)
+          - convertCurrency(part, S.country, parent.residenceCountry || S.country, S.year));
+        left -= part;
+      }
+    }
+    walletMove(S, help.amount, 'Parents help with the wedding venue', 'family');
+    recordJournal(S, `Your parents paid ${formatMoney(help.amount, S.country)} toward the wedding venue, from their savings.`, 'family');
+    return help.amount;
+  }
   f.weddingPledge = null;
   if (pl.partnerId !== partnerId) return 0;
   f.weddingDoneFor = partnerId;
@@ -1315,7 +1554,7 @@ export function syncSiblingAssets(S) {
 export function siblingAssetsLine(S, id) {
   const p = S.people?.[id]; const a = p?.assets; if (!p?.alive || !a || (!a.home && !a.car)) return '';
   const R = p.residenceCountry || S.country; const bits = [];
-  if (a.home) { const d = `${a.home.tier ? a.home.tier + ' ' : ''}${String(a.home.kind || 'home').replace(/_/g, ' ')}`; bits.push(`${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d} worth ${formatMoney(a.home.price, a.home.country || R)}`); }
+  if (a.home) { const d = `${a.home.tier ? a.home.tier + ' ' : ''}${String(a.home.kind || 'home').replace(/_/g, ' ')}`; bits.push(`${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d} worth about ${aboutMoney(a.home.price, a.home.country || R)}`); }
   if (a.car) bits.push(`drives a ${a.car.name}`);
   return `Owns ${bits.join(' and ')}.`;
 }
@@ -1338,6 +1577,19 @@ export function foldParentAssets(S, p) {
   if (!parentIds(S).includes(p.id)) return 0; /* only the player's own parents: siblings keep their own asset flow */
   const R = p.residenceCountry || S.country; let n = 0;
   const back = x => { if (x.estate) return; p.career = p.career || {}; p.career.savingsLocal = (Number(p.career.savingsLocal) || 0) + assetIn(x, R, S.year); };
+  /* An asset held for probate stays a thing until the heirs choose to
+     sell, keep or co-own it. Only a home the surviving parent lives in
+     moves now, to that parent. */
+  if (p.estateHeld) {
+    if (a.home && !a.home.estate) {
+      const heir = parentIds(S).map(id => S.people?.[id]).find(q => q && q.alive && q.id !== p.id);
+      /* Only a home the survivor will live in moves now. If they already
+         have a home, this one is a probate part and stays until probate
+         pays it; deleting it here would lose its value. */
+      if (heir && !heir.assets?.home) { heir.assets = heir.assets || {}; heir.assets.home = a.home; delete a.home; n++; }
+    }
+    return n;
+  }
   if (a.car) { back(a.car); delete a.car; n++; }
   if (a.home) {
     const heir = parentIds(S).map(id => S.people?.[id]).find(q => q && q.alive && q.id !== p.id);
@@ -1384,7 +1636,7 @@ export function syncParentAssets(S) {
       const curCat = p.assets.home?.id ? getHousingFor(R, S.year).find(h => h.id === p.assets.home.id) : null;
       if (local.length || (curCat && curCat.city === famCity)) up.splice(0, up.length, ...local);
       if (up.length) { const t = up[0]; if (!est) p.career.savingsLocal = base - t.price; const had = !!p.assets.home; p.assets.home = { id: t.h.id, kind: t.h.kind, tier: t.h.tier, price: t.price, country: R, year: S.year, estate: est };
-        n++; if (seeded) { const d = `${t.h.tier ? t.h.tier + ' ' : ''}${String(t.h.kind || 'home').replace(/_/g, ' ')}`; recordJournal(S, `${word} ${had ? 'moved the family into a better home' : 'bought a home'}: ${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d}${elsewhere ? ` in ${t.h.city}` : ''} worth ${formatMoney(t.price, R)}${est ? ' (part of the family estate, no cash paid out)' : ''}.`, 'family'); } }
+        n++; if (seeded) { const d = `${t.h.tier ? t.h.tier + ' ' : ''}${String(t.h.kind || 'home').replace(/_/g, ' ')}`; recordJournal(S, `${word} ${had ? 'moved the family into a better home' : 'bought a home'}: ${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d}${elsewhere ? ` in ${t.h.city}` : ''} worth about ${aboutMoney(t.price, R)}${est ? ' (part of the family estate, no cash paid out)' : ''}.`, 'family'); } }
     }
     if (mism(p.assets.car)) continue;
     const curC = assetIn(p.assets.car, R, S.year), baseC = pool() + (est ? 0 : curC);
@@ -1456,7 +1708,7 @@ export function revalueParentAssets(S) {
 export function parentAssetsLine(S, id) {
   const p = S.people?.[id]; if (!p?.alive || (p.role !== 'father' && p.role !== 'mother')) return '';
   const R = p.residenceCountry || S.country, a = p.assets || {}, bits = [];
-  if (a.home) { const d = `${a.home.tier ? a.home.tier + ' ' : ''}${String(a.home.kind || 'home').replace(/_/g, ' ')}`; bits.push(`the family home, ${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d} worth about ${formatMoney(assetIn(a.home, R, S.year), R)}`); }
+  if (a.home) { const d = `${a.home.tier ? a.home.tier + ' ' : ''}${String(a.home.kind || 'home').replace(/_/g, ' ')}`; bits.push(`the family home, ${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d} worth about ${aboutMoney(assetIn(a.home, R, S.year), R)}`); }
   else { const k = homeKeeper(S); const h = k && S.people[k]?.assets?.home; if (h && k !== id) bits.push('the family home they share'); }
   if (a.car) bits.push(`drives a ${a.car.name}`);
   return bits.length ? `Lives in ${bits.join(' and ')}.`.replace('Lives in drives', 'Drives').replace(/ and drives/, ', drives') : '';
@@ -1468,7 +1720,7 @@ export function siblingEmployerLine(S, id) {
 export function siblingStakeLine(S, id) {
   const f = S.familyFortune; const pct = f?.own?.siblings?.[id] || 0;
   if (!f?.company || f.company.sold || pct <= 0) return '';
-  return `Owns ${Math.round(pct * 100) / 100}% of ${f.company.name}, about ${formatMoney(Math.round(companyValue(f) * pct / 100), S.country)} of its value.`;
+  return `Owns ${Math.round(pct * 100) / 100}% of ${f.company.name}, about ${aboutMoney(Math.round(companyValue(f) * pct / 100), S.country)} of its value.`;
 }
 
 /* --- The connected internship (17-23): a paid summer at a partner company -------------------
@@ -1649,7 +1901,7 @@ export function resolveKeys(S, how) {
   const owned = {
     id: 'car_gift_' + S.year, catalogId: chosen.id, name: `${chosen.brandName} ${chosen.model}`, tier: chosen.tier, class: chosen.class, body: chosen.body,
     colorHex: color.hex || '#1D3557', colorName: color.label || color.name || 'Metallic', trimLabel: trim, mods: [],
-    boughtYear: S.year, valueLocal: Math.round(price * 0.88), monthlyUpkeep: upkeep, condition: 100,
+    boughtYear: S.year, country: S.country, valueLocal: Math.round(price * 0.88), nativeValue: Math.round(price * 0.88), monthlyUpkeep: upkeep, condition: 100,
     gifted: true, familyCoversUpkeep: covered
   };
   S.cars.push(owned);
@@ -1695,7 +1947,7 @@ export function buildFamilyDismissalScene(S) {
     : `The family has talked it over: they want you to build your own path, not coast on the family name at ${co}.`;
   return {
     key: 'family_dismissal', category: 'family', title: 'A hard conversation',
-    text: `${parent.firstName} asks you to sit down after work. ${reason} Your post ends this month. The service shares you have already earned stay yours; no new ones accrue. ${parent.firstName} is clear that this is business, not family: nothing changes between you at home. You can accept it and leave with your head up, or ask for one more chance. But if the answer is no, the conversation is harder next time at the dinner table.`,
+    text: `${parent.firstName} asks you to sit down after work. ${reason} Your post ends this month. The service shares you have already earned stay yours; no new ones build up. ${parent.firstName} is clear that this is business, not family: nothing changes between you at home. You can accept it and leave with your head up, or ask for one more chance. But if the answer is no, the conversation is harder next time at the dinner table.`,
     choices: [
       { label: 'Accept it and clear your desk', effect: st => resolveFamilyDismissal(st, false) },
       { label: 'Ask for one more chance', effect: st => resolveFamilyDismissal(st, true) }
@@ -2064,10 +2316,10 @@ export function askParentsHousehold(S, p, options = {}) {
      replaces their wording, not the decision rules above. */
   const asksThisYear = hh.rec.asksByYear[S.year] || 0;
   if (!hh.ultra && hh.rec.misuse) {
-    return refuse(`Your parents said no because you have already asked ${asksThisYear} times this year and they have given ${formatMoney(hh.rec.grantedByYear[S.year] || 0, S.country)}. They want to see the money you have stretch first.`, true);
+    return refuse(`Your parents said no because you have already asked ${asksThisYear} ${asksThisYear === 1 ? 'time' : 'times'} this year and they have given ${formatMoney(hh.rec.grantedByYear[S.year] || 0, S.country)}. They want to see the money you have stretch first.`, true);
   }
   if (repeatedAsksRefused(S, hh)) {
-    return refuse(`Your parents said no because they have already helped you ${asksThisYear} times this year and given ${formatMoney(hh.rec.grantedByYear[S.year] || 0, S.country)}. They want to see the money you have stretch first. You can ask again next year.`, true);
+    return refuse(`Your parents said no because they have already helped you ${asksThisYear} ${asksThisYear === 1 ? 'time' : 'times'} this year and given ${formatMoney(hh.rec.grantedByYear[S.year] || 0, S.country)}. They want to see the money you have stretch first. You can ask again next year.`, true);
   }
   if (hh.parents.length && !hh.rich && hh.standing < 25) {
     return refuse(`Your parents said no because things between you are strained right now. Clear the air with them first; the money itself is not the whole story.`, true);
@@ -2076,7 +2328,7 @@ export function askParentsHousehold(S, p, options = {}) {
     const own = (Number(S.money?.cash) || 0) + (Number(S.money?.savings) || 0);
     const target = Math.round(rent * 1.5);
     if (S.player.age >= 35 && own > target * 12) {
-      return refuse(`Your parents said no because you can cover this yourself: you hold ${formatMoney(Math.round(own), S.country)} and the ask is about ${formatMoney(amount, S.country)}. They are keeping their savings for their own old age.`, true);
+      return refuse(`Your parents said no because you can cover this yourself: you hold ${formatMoney(Math.round(own), S.country)} and the ask is about ${aboutMoney(amount, S.country)}. They are keeping their savings for their own old age.`, true);
     }
   }
   /* 4. Grant exactly the amount named. */
@@ -2139,12 +2391,16 @@ export function familyTrustRecord(S) {
       payouts: f.trust.payouts || [], released: f.trust.released };
   }
   if (cls !== 'middle') return { cls, kind: 'none', fundedLocal: 0, payouts: [],
-    conditions: 'No trust fund: your parents have no spare money to set aside. They help only from what they truly have spare.' };
+    conditions: 'No trust fund: no spare money to set aside.' };
   if (!S.familyTrust || typeof S.familyTrust !== 'object') {
     S.familyTrust = { fundedLocal: 0, totalLocal: null, releasedTotal: 0,
       released: { at18: false, at21: false, at25: false }, payouts: [],
-      conditions: 'Your parents set this aside from their savings. 25% at 18, 25% at 21, the rest at 25. It is small, because that is what a middle family can spare.' };
+      conditions: "Small fund from your parents' savings. Pays 25% at 18, 25% at 21, the rest at 25." };
   }
+  /* Batch20 cut this to the payout line alone, losing the real limit a
+     middle trust carries; a save written then gets the limit back. */
+  if (S.familyTrust.conditions === 'Pays 25% at 18, 25% at 21, the rest at 25.')
+    S.familyTrust.conditions = "Small fund from your parents' savings. Pays 25% at 18, 25% at 21, the rest at 25.";
   return { cls, kind: 'middle', trust: S.familyTrust, fundedLocal: S.familyTrust.fundedLocal || 0,
     conditions: S.familyTrust.conditions, payouts: S.familyTrust.payouts || [], released: S.familyTrust.released };
 }

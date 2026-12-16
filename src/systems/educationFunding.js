@@ -3,7 +3,7 @@ import {convertCurrency,eraLocalCost} from '../data/economy.js';
 import {indexNpcIncome} from './npcIncomeIndex.js';
 import {recordJournal,walletMove,queueScene,nextId} from '../core/schema.js';
 import {formatMoney,COUNTRY_IDS} from '../data/countries.js';
-import {getUniversitiesFor} from '../data/institutions.js';
+import {getUniversitiesFor,getSchoolsFor} from '../data/institutions.js';
 import {hasFortune,fortuneEducationRoom,fortuneChargeEducation} from './familyFortune.js';
 import {narrativeLoanQuote} from './narrativeLoans.js';
 import {SCHOOL_INTAKE_MONTH,nextIntake,schoolPlaceOpensNow} from './schoolCalendar.js';
@@ -73,6 +73,13 @@ export function familyCoversUniversity(S,annualTuition,country=S.country){
  if(hasFortune(S)&&S.player.age>=17&&fortuneEducationRoom(S)>=annualTuition)return true; /* the family fund also pays admitted study abroad or private */
  return country===S.homeCountry&&country===S.country&&familyEducationFunds(S)>=annualTuition;
 }
+/* The charge below, asked without charging: a screen locks a button the
+   parents cannot pay for instead of refusing after the tap. */
+export function familyCanCover(S,amount){
+ if(amount<=0)return true;
+ if(hasFortune(S)&&fortuneEducationRoom(S)>=amount)return true;
+ return familyEducationFunds(S)+.01>=amount;
+}
 export function chargeFamilyEducation(S,amount){
  if(amount<=0)return true;
  if(hasFortune(S)&&fortuneChargeEducation(S,amount))return true;
@@ -129,10 +136,18 @@ export function monthlyUniversityTuition(S){
 
 /* Opt-in fictional four-year local course. Not every adult child attends.
    Fund is restricted education money, not a gift back to the parent. */
+const CHILD_DEGREES=['BSc Computer Science','BEng Civil Engineering','MBBS Medicine',
+ 'BCom Accounting','BA Law','BSc Pharmacy','BEd Education','BA Business Administration',
+ 'BSc Nursing','BA Architecture'];
 export function childCourseQuote(S,childId){
  const ch=S.people[childId];if(!ch?.alive||!S.relations.childIds.includes(childId)||ch.age<18||ch.age>30)return null;
- const annual=convertCurrency(6000,'usa',ch.residenceCountry||S.country,S.year);
- return{annual:Math.round(annual),monthly:Math.round(annual/12),country:ch.residenceCountry||S.country};
+ const country=ch.residenceCountry||S.country;
+ const annual=convertCurrency(6000,'usa',country,S.year);
+ const unis=getUniversitiesFor(country,S.year);
+ const uni=unis.length?unis[Math.abs((S.seed||0)+childId.length)%unis.length]:null;
+ const degree=CHILD_DEGREES[Math.abs((S.seed||0)*7+childId.length*13)%CHILD_DEGREES.length];
+ return{annual:Math.round(annual),monthly:Math.round(annual/12),country,
+  degree,university:uni?uni.name:null};
 }
 export function enrollChildCourse(S,childId){
  const ch=S.people[childId],q=childCourseQuote(S,childId);if(!q)return{ok:false,msg:'This course is available for your living children aged 18 to 30.'};
@@ -140,7 +155,7 @@ export function enrollChildCourse(S,childId){
  const fund=convertCurrency(ch.educationFund?.balance||0,ch.educationFund?.country||q.country,S.country,S.year);
  const bill=convertCurrency(q.monthly,q.country,S.country,S.year);
  if(fund+Math.max(0,S.money.cash)<bill)return{ok:false,msg:'The education fund and cash cannot cover the first month.'};
- ch.parentFundedCourse={monthsRemaining:48,monthlyTuition:q.monthly,country:q.country,paid:0,paused:false};return{ok:true,msg:'Enrolled in the four-year course. Education fund pays first, then your cash; unpaid university fees pauses study.'};
+ ch.parentFundedCourse={monthsRemaining:48,monthlyTuition:q.monthly,country:q.country,paid:0,paused:false,degree:q.degree,university:q.university};return{ok:true,msg:`Enrolled for ${q.degree}${q.university?' at '+q.university:''}. The education fund pays first, then your cash; unpaid fees pause study.`};
 }
 export function settleChildCourses(S){
  let cashCost=0;
@@ -148,7 +163,7 @@ export function settleChildCourses(S){
  const due=convertCurrency(c.monthlyTuition,c.country,S.country,S.year);const fund=ch.educationFund;const fundCountry=fund?.country||S.country;const available=convertCurrency(fund?.balance||0,fundCountry,S.country,S.year);const fromFund=Math.min(due,available);const fromCash=due-fromFund;
  if(Math.max(0,S.money.cash-cashCost)<fromCash){c.paused=true;continue;}
  if(fund)fund.balance=Math.max(0,fund.balance-convertCurrency(fromFund,S.country,fundCountry,S.year));cashCost+=fromCash;c.paused=false;c.monthsRemaining--;c.paid+=c.monthlyTuition;
- if(c.monthsRemaining===0){c.completed=true;ch.education??={};ch.education.degree='First-degree course';recordJournal(S,`${ch.firstName} completed the funded four-year course. University fees came from their education fund and your actual cash.`,'family');}
+ if(c.monthsRemaining===0){c.completed=true;ch.education??={};ch.education.degree=c.degree||'BSc General Studies';ch.education.university=c.university||null;recordJournal(S,`${ch.firstName} finished ${ch.education.degree}${c.university?' at '+c.university:''}.`,'family');}
  }
  return Math.round(cashCost);
 }
@@ -164,7 +179,18 @@ export function childSchoolQuote(S,childId,tier='standard'){
     stay eligible up to two months longer. That was measured and ruled intended; do not shorten this date to end
     support earlier, and do not change the support rule to match a shorter date. */
  const intake=nextIntake(S),start=intake.year*12+SCHOOL_INTAKE_MONTH;
- return{childId,tier,country,annual,cost:Math.round(convertCurrency(annual,country,S.country,S.year)),from:start,until:start+12,intakeMonth:intake.monthName,intakeYear:intake.year};
+ const systemLabel=tier==='international'?'International school'
+  :{egy:'Egyptian national school',gbr:'State school',usa:'Public school',deu:'Staatliche Schule',
+    sau:'Saudi national school',uae:'UAE national school'}[country]||'Local school';
+ const schools=getSchoolsFor(country,S.year).filter(x=>tier==='international'
+   ?/international/i.test(x.name+x.tier):x.tier!=='international');
+ const citySchools=schools.filter(x=>String(x.city||'').toLowerCase()===String(ch.city||S.city||'').toLowerCase());
+ const school=(citySchools.length?citySchools:schools)[0]||null;
+ const examLabel=ch.age>=16?({egy:'Thanaweya Amma',gbr:'A-levels',usa:'High-school diploma',
+   deu:'Abitur',fra:'Baccalauréat'}[country]||'Final school exams')
+  :ch.age>=14?({egy:'Preparatory certificate',gbr:'GCSEs'}[country]||'School exams'):'School exams';
+ return{childId,tier,country,annual,cost:Math.round(convertCurrency(annual,country,S.country,S.year)),from:start,until:start+12,intakeMonth:intake.monthName,intakeYear:intake.year,
+  systemLabel,schoolName:school?school.name:null,examLabel};
 }
 /* THE WAITING LIST (Muse's agenda item 5, second half, relayed 12 Dec 2026). A school place is arranged for the
    intake, and a parent who decides in January should be able to say so and be told when the place comes up, rather
@@ -202,11 +228,37 @@ export function enrollChildSchoolYear(S,childId,tier='standard'){
     mid-term is told the date to come back rather than refused without a reason. */
  if(!schoolPlaceOpensNow(S)){const n=nextIntake(S);return{ok:false,msg:'School places are arranged for the '+n.monthName+' intake, and the next one is '+n.monthsUntil+' months away. A child joins at the intake, not mid-term.'};}
  if(ch.schoolEnrollment?.until>q.from)return{ok:false,msg:'This school year is already paid; no extra charge.'};
- if(S.money.cash<q.cost)return{ok:false,msg:'Not enough cash for the prepaid school year.'};
+ if(S.money.cash<q.cost)return{ok:false,msg:'Not enough cash to pay the school year ahead.'};
  walletMove(S,-q.cost,'Prepaid '+tier+' school year for '+ch.firstName,'education');
- ch.schoolEnrollment={...q,paidLocal:q.cost,paymentCountry:S.country,status:'prepaid',label:tier==='international'?'International school':'Local school'};
+ ch.schoolEnrollment={...q,paidLocal:q.cost,paymentCountry:S.country,status:'prepaid',label:q.systemLabel};
  ch.schoolHistory??=[];ch.schoolHistory.push({...ch.schoolEnrollment});
  delete ch.schoolWaitingList;
- recordJournal(S,'Prepaid 12 months at '+ch.schoolEnrollment.label+' for '+ch.firstName+' from the '+q.intakeMonth+' '+q.intakeYear+' intake. No employer subsidy or automatic renewal.','family');
- return{ok:true,msg:'School year prepaid.'};
+ recordJournal(S,'Paid a school year for '+ch.firstName+' at '+(q.schoolName||q.systemLabel)+' ('+q.systemLabel+'), from '+q.intakeMonth+' '+q.intakeYear+'. Exams ahead: '+q.examLabel+'.','family');
+ return{ok:true,msg:'School year paid ahead.'};
+}
+
+/* A child whose paid place is not renewed does not vanish from school
+   and does not keep the paid place free: they move to the free local
+   school, named, and their exam standing takes the hit once a year. */
+export function tickChildSchooling(S){
+ const now=S.year*12+(S.month||1);
+ for(const id of S.relations?.childIds||[]){const ch=S.people?.[id];
+  if(!ch?.alive||ch.age<6||ch.age>=18)continue;
+  const paid=ch.schoolEnrollment&&ch.schoolEnrollment.until>now;
+  if(paid){ch.schooling={status:'paid',schoolName:ch.schoolEnrollment.schoolName||null,
+    systemLabel:ch.schoolEnrollment.systemLabel||null,examLabel:ch.schoolEnrollment.examLabel||null};continue;}
+  if(ch.schooling?.checkedYear===S.year)continue;
+  const country=ch.residenceCountry||S.country;
+  const schools=getSchoolsFor(country,S.year).filter(x=>x.tier==='state'||x.tier==='public');
+  const school=schools[0]||getSchoolsFor(country,S.year)[0]||null;
+  const lapsed=!!ch.schoolEnrollment;
+  ch.schooling={status:'free_local',checkedYear:S.year,
+    schoolName:school?school.name:null,systemLabel:'Free local school',
+    examLabel:ch.age>=16?'Final school exams':'School exams'};
+  ch.schoolExamStanding=Math.max(20,(ch.schoolExamStanding??70)-(lapsed?8:3));
+  if(ch.vitals)ch.vitals.smarts=Math.max(0,(ch.vitals.smarts||50)-(lapsed?2:1));
+  recordJournal(S,lapsed
+    ?`${ch.firstName}'s paid school place was not renewed, so they moved to ${school?school.name:'the free local school'}. Their exam standing slipped.`
+    :`${ch.firstName} goes to ${school?school.name:'the free local school'}.`,'family');
+ }
 }

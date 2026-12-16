@@ -129,38 +129,49 @@ function getFaceContourPath(shapeIdx, gender, isBaby, isChild) {
   return 'M30.2,42 C30.2,21.5 69.8,21.5 69.8,42 C69.8,55 64.5,66.5 55,71.5 Q50,73 45,71.5 C35.5,66.5 30.2,55 30.2,42 Z';
 }
 
+/* Batch18: each drawing says who it can be. A 10-year-old boy is not offered
+   "Young mother with baby" or "Grandfather"; bands are wide so a grown player
+   still has real choice. 'auto' fits everyone. */
 export const INK_PORTRAIT_ARCHETYPES = [
   { id: 'auto',                label: 'Match my age' },
-  { id: 'p_young_man',         label: 'Young man' },
-  { id: 'p_ym_curly_scholar',  label: 'Curly hair and glasses' },
-  { id: 'p_ym_beard_exec',     label: 'Beard and blazer' },
-  { id: 'p_ym_creative_linen', label: 'Olive linen jacket' },
-  { id: 'p_ym_western',        label: 'Tweed jacket' },
-  { id: 'p_ym_east_asian',     label: 'Glasses, plain shirt' },
-  { id: 'p_man_shemagh',       label: 'Red shemagh and agal' },
-  { id: 'p_man_ghutra',        label: 'White ghutra and kandura' },
-  { id: 'p_gulf_businessman',  label: 'Thobe and ghutra' },
-  { id: 'p_doctor_coat',       label: 'Doctor with stethoscope' },
-  { id: 'p_young_woman',       label: 'Young woman' },
-  { id: 'p_young_mother_baby', label: 'Young mother with baby' },
-  { id: 'p_yw_curly_artist',   label: 'Curly hair' },
-  { id: 'p_yw_western',        label: 'Camel coat' },
-  { id: 'p_european_student',  label: 'Student' },
-  { id: 'p_yw_east_asian',     label: 'Terracotta cardigan' },
-  { id: 'p_woman_hijab',       label: 'Green hijab' },
-  { id: 'p_yw_hijab_ochre',    label: 'Gold hijab and blazer' },
-  { id: 'p_female_doctor',     label: 'Doctor with stethoscope' },
-  { id: 'p_teen_boy',          label: 'Teenage boy' },
-  { id: 'p_teen_girl',         label: 'Teenage girl' },
-  { id: 'p_mature_man',        label: 'Older man in a suit' },
-  { id: 'p_mm_wali_mustache',  label: 'Older man with moustache' },
-  { id: 'p_mature_woman',      label: 'Older woman' },
-  { id: 'p_mw_hijab_mother',   label: 'Mother in a silk hijab' },
-  { id: 'p_elder_sage',        label: 'Older man, grey beard' },
-  { id: 'p_elder_grandfather', label: 'Grandfather in galabeya' },
-  { id: 'p_elder_woman',       label: 'Grandmother' },
-  { id: 'p_turkish_grandmother', label: 'Grandmother in a headscarf' }
+  { id: 'p_young_man',         label: 'Young man', gender: 'm', minAge: 18, maxAge: 54 },
+  { id: 'p_ym_curly_scholar',  label: 'Curly hair and glasses', gender: 'm', minAge: 16, maxAge: 54 },
+  { id: 'p_ym_beard_exec',     label: 'Beard and blazer', gender: 'm', minAge: 25, maxAge: 64 },
+  { id: 'p_ym_creative_linen', label: 'Olive linen jacket', gender: 'm', minAge: 18, maxAge: 64 },
+  { id: 'p_ym_western',        label: 'Tweed jacket', gender: 'm', minAge: 25, maxAge: 74 },
+  { id: 'p_ym_east_asian',     label: 'Glasses, plain shirt', gender: 'm', minAge: 16, maxAge: 54 },
+  { id: 'p_man_shemagh',       label: 'Red shemagh and agal', gender: 'm', minAge: 16 },
+  { id: 'p_man_ghutra',        label: 'White ghutra and kandura', gender: 'm', minAge: 16 },
+  { id: 'p_gulf_businessman',  label: 'Thobe and ghutra', gender: 'm', minAge: 21 },
+  { id: 'p_doctor_coat',       label: 'Doctor with stethoscope', gender: 'm', minAge: 23 },
+  { id: 'p_young_woman',       label: 'Young woman', gender: 'f', minAge: 18, maxAge: 54 },
+  { id: 'p_young_mother_baby', label: 'Young mother with baby', gender: 'f', minAge: 18, maxAge: 49 },
+  { id: 'p_yw_curly_artist',   label: 'Curly hair', gender: 'f', minAge: 16, maxAge: 54 },
+  { id: 'p_yw_western',        label: 'Camel coat', gender: 'f', minAge: 18, maxAge: 64 },
+  { id: 'p_european_student',  label: 'Student', minAge: 13, maxAge: 35 },
+  { id: 'p_yw_east_asian',     label: 'Terracotta cardigan', gender: 'f', minAge: 16, maxAge: 54 },
+  { id: 'p_woman_hijab',       label: 'Green hijab', gender: 'f', minAge: 13 },
+  { id: 'p_yw_hijab_ochre',    label: 'Gold hijab and blazer', gender: 'f', minAge: 21, maxAge: 64 },
+  { id: 'p_female_doctor',     label: 'Doctor with stethoscope', gender: 'f', minAge: 23 },
+  { id: 'p_teen_boy',          label: 'Teenage boy', gender: 'm', minAge: 10, maxAge: 19 },
+  { id: 'p_teen_girl',         label: 'Teenage girl', gender: 'f', minAge: 10, maxAge: 19 },
+  { id: 'p_mature_man',        label: 'Older man in a suit', gender: 'm', minAge: 45 },
+  { id: 'p_mm_wali_mustache',  label: 'Older man with moustache', gender: 'm', minAge: 45 },
+  { id: 'p_mature_woman',      label: 'Older woman', gender: 'f', minAge: 45 },
+  { id: 'p_mw_hijab_mother',   label: 'Mother in a silk hijab', gender: 'f', minAge: 35 },
+  { id: 'p_elder_sage',        label: 'Older man, grey beard', gender: 'm', minAge: 60 },
+  { id: 'p_elder_grandfather', label: 'Grandfather in galabeya', gender: 'm', minAge: 60 },
+  { id: 'p_elder_woman',       label: 'Grandmother', gender: 'f', minAge: 60 },
+  { id: 'p_turkish_grandmother', label: 'Grandmother in a headscarf', gender: 'f', minAge: 60 }
 ];
+export function inkArchetypeFits(ia, person) {
+  if (!ia || ia.id === 'auto') return true;
+  const age = Number(person?.age) || 0;
+  if (ia.gender && person?.gender && ia.gender !== person.gender) return false;
+  if (ia.minAge != null && age < ia.minAge) return false;
+  if (ia.maxAge != null && age > ia.maxAge) return false;
+  return true;
+}
 
 function hashPersonIdentity(person) {
   const raw = `${person?.id || ''}|${person?.firstName || ''}|${person?.lastName || ''}|${person?.role || ''}|${person?.appearance?.seed ?? 17}`;
