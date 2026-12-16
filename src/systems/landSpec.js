@@ -31,6 +31,7 @@ export function flatRoomCounts(areaM2){
   return {bedrooms,bathrooms,rooms:bedrooms+bathrooms+2};
 }
 
+
 const range=(a,b,s=1)=>{const o=[];for(let n=a;n<=b;n+=s)o.push(n);return o;};
 export const ZONING_LABELS={residential:'homes',single_family:'homes',rural:'homes',residential_villas:'villa land',villa:'villa land',apartment_block:'buildings of flats',commercial:'shops and offices',mixed_use:'shops and homes together',resort_chalet:'resort land'};
 const HOMES=['residential','single_family','rural'],VILLA=['residential_villas','villa'],APT=['apartment_block'],SHOP=['commercial'],MIX=['mixed_use'];
@@ -238,15 +239,22 @@ export function maxElevatorsFor(typeId,floors){
 export function specHouseholds(s){
   const t=specType(s.typeId);
   if(t.id==='office_building')return Math.max(1,Math.round(Number(s.floors)||t.floors[0]||1)); /* one office a floor */
-  if(!t.flatsPerFloor)return Math.max(1,Math.round(Number(s.units)||1));
+  /* Batch52 playtest: a twin-house or townhouse-row spec from before
+     units was stored counted one home, so the twin never split into
+     its two halves. The type's own smallest count is the default,
+     the same one normaliseSpec snaps to. */
+  if(!t.flatsPerFloor)return Math.max(1,Math.round(Number(s.units)||t.units[0]||1));
   /* A save from before flatsPerFloor was stored still describes a block
      of flats: default two a floor (the normaliseSpec default) and the
      type's smallest floor count, never NaN - NaN here hid every flat. */
   const perFloor=Math.max(1,Math.round(Number(s.flatsPerFloor)||2));
   const allFloors=Math.max(1,Math.round(Number(s.floors)||t.floors[0]||1));
   const floors=t.id==='mixed_use_building'?Math.max(1,allFloors-1):allFloors;
-  /* the penthouse takes the whole top floor: one home instead of that floor's flats */
-  return s.penthouse&&PENTHOUSE_TYPES.includes(t.id)
+  /* the penthouse takes the whole top floor: one home instead of that
+     floor's flats. A shops-and-flats building cannot be built with one,
+     but making its top floor into a penthouse later writes penthouse
+     on the spec, and the count must still drop that floor's flats. */
+  return s.penthouse&&[...PENTHOUSE_TYPES,'mixed_use_building'].includes(t.id)
     ? perFloor*(floors-1)+1 : perFloor*floors;
 }
 /* How many lifts the building's people actually need before the rent stops noticing:
@@ -716,7 +724,7 @@ export function specRefusal(s,plotM2,dimensions){
     if(maxLift===0)
       return `${/^[aeiou]/i.test(t.label)?'An':'A'} ${t.label.toLowerCase()} takes no lift: ${t.id==='chalet'?`it is ${s.floors} floors of holiday house, and the stair is the way up`:`its ${households} homes each have their own door and stair, so one shared lift would serve neither home's rooms`}. Set lifts to 0.`;
     if(askedLifts>maxLift)
-      return `${askedLifts} lifts for ${t.id==='office_building'?`${s.floors} office floors`:`${households} ${households===1?'household':'homes'}`} is more lift than building: at most ${maxLift} fit${maxLift===1?'s':''} a ${t.label.toLowerCase()} of ${s.floors} floors. Try ${maxLift}.`;
+      return `${askedLifts} lifts for ${t.id==='office_building'?`${s.floors} office floors`:`${households} ${households===1?'household':'homes'}`} is more lift than building: at most ${maxLift} fit${maxLift===1?'s':''} ${/^[aeiou]/i.test(t.label)?'an':'a'} ${t.label.toLowerCase()} of ${s.floors} floors. Try ${maxLift}.`;
     if(t.id==='detached_villa'&&s.liftCapacity>4)
       return `An ${s.liftCapacity}-person lift in a one-household villa is a building lift in a house; a home lift carries 4. Choose 4 persons, or no lift.`;
     const model=elevatorModel(s.elevatorModel),year=s.catalogueYear;
@@ -745,7 +753,7 @@ export function specQuote(spec,plotM2,rates){
   const geo=gardenGeometry(s,plotM2,rates?.dimensions);
   const refusal=specRefusal(s,plotM2,rates?.dimensions);
   if(refusal)return{spec:s,type:t,refused:true,refusal,plotM2,footprintM2:geo.footprintM2,askedFootprintM2:geo.askedFootprintM2,
-    builtArea:null,gardenM2:geo.gardenM2,usableGardenM2:geo.usableGardenM2,geometry:geo,askedFootprintM2:geo.askedFootprintM2,farCap:farCap(t.id),
+    builtArea:null,gardenM2:geo.gardenM2,usableGardenM2:geo.usableGardenM2,geometry:geo,farCap:farCap(t.id),
     total:null,upfront:null,monthly:null,months:null,serviceMonthly:null,serviceMonthlyNative:null,totalLine:null,canLive:false};
   const footprintM2=geo.footprintM2,builtArea=footprintM2*s.floors,gardenM2=geo.gardenM2;
   const far=plotM2?builtArea/plotM2:0;

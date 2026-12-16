@@ -130,6 +130,11 @@ export function announceMajorChanges(S, before) {
         personId: id, facts: { role: b.role, age: p.age || null, cause: p.deathCause || null },
         /* the record already has this death, from soulEngine's own line */
         journalCapKey: `death_${id}`,
+        /* A parent's death already opens the bereavement card, which says
+           who died and asks what the player will do. A second card opening
+           with the same sentence and one Continue button says nothing new,
+           so the record is kept and the duplicate card is held back. */
+        noScene: [S.activeScene, ...(S.sceneQueue || [])].some(sc => sc && sc.key === `bereavement_${id}`),
       }));
     }
   }

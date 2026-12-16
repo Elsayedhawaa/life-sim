@@ -5,13 +5,18 @@
    they review the rent once a year inside the country's rent regime, they
    age (S1), and when they die the building passes to a named heir who sets
    their own terms. The player always hears it in a scene that names both
-   people, and every rent change writes a journal line with its reason.
+   people, and a rent change writes a journal line with its reason until the
+   same landlord on the same home has said it three times (see below).
 
    DESIGN CALLS (disclosed, not real-world law):
    - Rent review: once a year at most, 40% of years, by at most this year's
      CPI capped at 8% — except Egypt, capped at 2%, standing in for the
      old-law rent freeze that held most Egyptian rents for decades. The
-     journal line always names the landlord and the inflation reason.
+     journal line names the landlord, the year and the inflation reason, and
+     is said for the first three raises by one landlord on one home; after
+     that the same sentence would only repeat, so later raises are carried
+     by the yearly rent-review record, which prints the rent figure every
+     January. The raise itself still happens.
    - Mortality: from 65, a small monthly chance that grows with age. When
      the landlord dies, one heir (a child) inherits; the heir's first act is
      the +10% reset heirs are known for, presented as a real choice: accept,
@@ -21,7 +26,7 @@
    - The heir is generated (disclosed); the bond is to the building, so the
      heir keeps the same home key.
    ========================================================================== */
-import { recordJournal, queueScene } from '../core/schema.js';
+import { recordJournal, recordJournalCapped, seedJournalCapFromJournal, queueScene } from '../core/schema.js';
 import { rand } from '../core/rng.js';
 import { inflationRate } from '../data/economy.js';
 import { pickFirstName, pickFamilyName } from '../data/names.js';
@@ -58,7 +63,10 @@ export function tickHomeLandlord(S) {
         const old = S.housing.monthlyRent;
         const next = Math.max(old + 1, Math.round(old * (1 + pct / 100)));
         S.housing.monthlyRent = next;
-        recordJournal(S, `Your landlord ${e.name} raised the rent on ${S.housing.currentHomeName || 'your home'} from ${formatMoney(old, S.country)} to ${formatMoney(next, S.country)} a month, prices rose about ${pct.toFixed(0)}% this year.`, 'money');
+        const homeName = S.housing.currentHomeName || 'your home';
+        const capKey = `landlord_rent_raise:${e.name}:${homeName}`;
+        seedJournalCapFromJournal(S, capKey, `Your landlord ${e.name} raised the rent on ${homeName} from `);
+        recordJournalCapped(S, capKey, [`Your landlord ${e.name} raised the rent on ${homeName} from ${formatMoney(old, S.country)} to ${formatMoney(next, S.country)} a month; prices rose about ${pct.toFixed(0)}% in ${S.year}.`], 'money', 3);
       }
     }
   }

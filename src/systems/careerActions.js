@@ -35,9 +35,10 @@ import {
   getJobContract,
   jobEmploymentFraction,
   requestRaiseOrPromotion,
-  resignCurrentJob
+  resignCurrentJob,
+  settleWageArrears
 } from './careerEducationEngine.js';
-import { applyDirectSkilledVisa } from './visaMigrationEngine.js';
+import { applyDirectSkilledVisa, sponsoredJobEndedGrace } from './visaMigrationEngine.js';
 import { rememberDeed, spawnManager } from './soulEngine.js';
 import { sitExamOrLicensingBoard } from './completeLifeSystems.js';
 import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceRenewalFeeLocal, licenceRenewalLapsed, licencesForTrackHere, recordLicenceEarned, recognitionState, recognitionPapersFeeLocal } from './professionalLicences.js';
@@ -163,8 +164,8 @@ export function vacationBalance(S) {
 /* ------------------------------------------------------------------ */
 
 export const WORK_MODES = {
-  normal: { label: 'Balanced Pace', hoursPerWeek: 40, stressPerMonth: 0, healthPerMonth: 0, perfPerMonth: 0.4 },
-  hard: { label: 'Work Hard', hoursPerWeek: 50, stressPerMonth: 2, healthPerMonth: -1, perfPerMonth: 1.2 },
+  normal: { label: 'Balanced pace', hoursPerWeek: 40, stressPerMonth: 0, healthPerMonth: 0, perfPerMonth: 0.4 },
+  hard: { label: 'Work hard', hoursPerWeek: 50, stressPerMonth: 2, healthPerMonth: -1, perfPerMonth: 1.2 },
   overtime: { label: 'Overtime', hoursPerWeek: 60, stressPerMonth: 3, healthPerMonth: -1, perfPerMonth: 1.5 },
   coast: { label: 'Coast', hoursPerWeek: 32, stressPerMonth: -2, healthPerMonth: 1, perfPerMonth: -1.2 }
 };
@@ -597,7 +598,7 @@ export function buildCareerMobilityScene(S,snapshot){
  const q=snapshot||{employer:job.employer,title:job.title,track:job.track,country:S.country,year:S.year};
  const valid=st=>st.career.employed&&st.career.job?.employer===q.employer&&st.career.job?.title===q.title&&st.career.job?.track===q.track&&st.country===q.country;
  if(!valid(S))return null;
- return{key:'transfer_'+q.year,baseId:'job_transfer',category:'career',careerMobilitySnapshot:q,title:'Look for work abroad with a visa sponsor',text:'A new-employer search, not an internal transfer from '+q.employer+'. Passport eligibility, fees and relocation checks apply. A match may require a household and business move decision.',choices:TRANSFER_DESTINATIONS.filter(d=>d!==q.country).map(d=>({label:getCountry(d).name+' · search',available:valid,effect:st=>{if(valid(st))doTransfer(st,d);}})).concat([{label:'Stay where I am',effect:st=>recordJournal(st,'Kept the current job and location.','career')}])};
+ return{key:'transfer_'+q.year,baseId:'job_transfer',category:'career',careerMobilitySnapshot:q,title:'Look for work abroad with a visa sponsor',text:'A new-employer search, not an internal transfer from '+q.employer+'. Visa rules, fees and moving checks apply. A match may mean moving your family and sorting out any business.',choices:TRANSFER_DESTINATIONS.filter(d=>d!==q.country).map(d=>({label:getCountry(d).name+' · search',available:valid,effect:st=>{if(valid(st))doTransfer(st,d);}})).concat([{label:'Stay where I am',effect:st=>recordJournal(st,'Kept the current job and location.','career')}])};
 }
 export function restoreCareerMobilityScene(S,saved){return saved?.careerMobilitySnapshot?buildCareerMobilityScene(S,saved.careerMobilitySnapshot):null;}
 
@@ -618,6 +619,7 @@ function doTransfer(S, destCountry) {
     recordJournal(S, `Your transfer to ${destName} fell through: ${res.msg}`, 'career');
     return;
   }
+  if(res.pending){recordJournal(S,`Your sponsored-work application for ${destName} is in. The decision takes weeks, and the family has not moved yet.`,'career');return;}
   if(res.deferred){recordJournal(S,'Sponsored-work match awaits the separate business and relocation decision. No completed move is claimed.','career');return;}
   /* The visa system moved the household. The spouse's old job does not
      survive the move — that is a real consequence, on their own record. */
@@ -1080,6 +1082,8 @@ export function dismissForCause(S) {
   if (noticePay > 0) {
     walletMove(S, noticePay, `Notice pay in lieu after being fired. ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   }
+  settleWageArrears(S);
+  sponsoredJobEndedGrace(S, employer, 'being fired');
   recordJournal(S, `Dismissed from ${employer} after three formal warnings, ${[severance > 0 ? `${formatMoney(severance, S.country)} leaving pay` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no leaving pay or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'usual practice'}). Your reference will say you were dismissed.`, 'career');
 }
 
@@ -1096,7 +1100,7 @@ function queueReviewScene(S) {
     : perf >= 72 ? 'strong'
     : perf >= 60 ? 'solid but unremarkable'
     : perf >= 45 ? 'below where it needs to be' : 'poor';
-  const steppedUp = ensureJobActionState(S).steppedUp.length;
+  const steppedUp = ensureJobActionState(S).steppedUp.filter(x => x.year === S.year).length;
   queueScene(S,buildCareerReviewScene(S,{year:S.year,bossId:boss.id,bossName:boss.firstName,employer:job.employer,jobId:job.id,perf,band,steppedUp}));
 }
 
@@ -1125,7 +1129,7 @@ export function tickCareerActionsMonthly(S) {
 
   /* Work-hard effects (the base tick only handles overtime/coast). */
   if (job.workMode === 'hard') {
-    job.performance = clamp(job.performance + 0.8, 0, 100);
+    job.performance = clamp(job.performance + 0.8 * clamp((100 - job.performance) / 40, 0.15, 1), 0, 97);
     S.player.vitals.stress = clamp(S.player.vitals.stress + 2);
     const boss = bossOf(S);
     if (boss) boss.rel.respect = clamp(boss.rel.respect + 1);
@@ -1244,7 +1248,7 @@ export function buildCareerReviewScene(S,snapshot){
     recurring: true, /* the review is yearly for the whole career; the anti-spam caps dropped every one after the third */
     title: `Your annual review with ${boss.firstName}`,
     category: 'career',
-    text: `${employer} · ${year}. ${bossName} rates you ${perf}% (${band}). Times you took on extra work for the team: ${steppedUp}. Ask for feedback, check current promotion requirements, or contest the rating.`,
+    text: `${employer} · ${year}. ${bossName} rates you ${perf}% (${band}). Times you took on extra work this year: ${steppedUp}. Ask for feedback, check current promotion requirements, or contest the rating.`,
     careerReviewSnapshot:snapshot,
     choices: [
       {
@@ -1255,13 +1259,14 @@ export function buildCareerReviewScene(S,snapshot){
           stt.career.reviewReplies??={};const replyKey=(snapshot.warnings!==undefined?'warning_'+warnings+(snapshot.seq?'#'+snapshot.seq:''):'review')+'_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
           const b = stt.people[bossId];
           if (b) rememberDeed(stt, b, 'review_good', 'You took the review well and asked how to improve.', { affection: 3, respect: 4 });
-          if (stt.career.job) stt.career.job.performance = clamp(stt.career.job.performance + 2, 0, 100);
+          const gain = stt.career.job.performance < 70 ? 2 : stt.career.job.performance < 85 ? 1 : 0;
+          if (stt.career.job) stt.career.job.performance = clamp(stt.career.job.performance + gain, 0, 95);
           /* v386 LEDGER CAP (design call, mine, parent's decision): the review line is journaled only when the rating moved 10 points or more since the last journaled review, or every 3rd year. The +2 performance and the boss's memory still apply every year. */
           const lastRev = stt.career.lastReviewJournal || null;
           const noteworthy = !lastRev || Math.abs(perf - lastRev.perf) >= 10 || year - lastRev.year >= 3;
           const revN = (stt.career.reviewJournalCount || 0); if (noteworthy) { stt.career.lastReviewJournal = { perf, year }; stt.career.reviewJournalCount = revN + 1; }
           if (!noteworthy) stt.__quietChoice = true;
-          if (noteworthy) recordJournal(stt, [`Your annual review with ${boss.firstName}: ${perf}%. You thanked them and asked what to improve. Performance +2.`,`Annual review, ${boss.firstName} rated you ${perf}%. You took the feedback and asked what to work on. Performance +2.`,`${boss.firstName} gave you ${perf}% at review. You thanked them and asked where you can grow. Performance +2.`,`${boss.firstName} went over your ${perf}% rating with you. You listened and asked what would move it. Performance +2.`,`Review done: ${perf}% from ${boss.firstName}. You asked for specifics on what to do better. Performance +2.`][revN % 5], 'career');
+          if (noteworthy) recordJournal(stt, [`Your annual review with ${boss.firstName}: ${perf}%. You thanked them and asked what to improve. Performance +${gain}.`,`Annual review, ${boss.firstName} rated you ${perf}%. You took the feedback and asked what to work on. Performance +${gain}.`,`${boss.firstName} gave you ${perf}% at review. You thanked them and asked where you can grow. Performance +${gain}.`,`${boss.firstName} went over your ${perf}% rating with you. You listened and asked what would move it. Performance +${gain}.`,`Review done: ${perf}% from ${boss.firstName}. You asked for specifics on what to do better. Performance +${gain}.`][revN % 5], 'career');
         }
       },
       {
@@ -1282,11 +1287,13 @@ export function buildCareerReviewScene(S,snapshot){
           const b = stt.people[bossId];
           if (!b) return;
           if (chance(stt, 0.4)) {
+            stt.career.job.performance = clamp(stt.career.job.performance + 4, 0, 95);
             rememberDeed(stt, b, 'review_pushback', 'You pushed back on your review rating and made a fair case.', { respect: 2 });
-            recordJournalCapped(stt, 'review_pushback_good', [`You pushed back on your review rating, and ${boss.firstName} admitted the year had been harder than the file showed.`, `${boss.firstName} listened to your case on the review rating and agreed the year had been harder than the file said.`, `Your argument about the rating held up. ${boss.firstName} accepted the year was tougher than it looked on paper.`], 'career', 3);
+            recordJournalCapped(stt, 'review_pushback_good', [`You pushed back on your review rating, and ${boss.firstName} admitted the year had been harder than the file showed. Your rating went up.`, `${boss.firstName} listened to your case on the review rating and agreed the year had been harder than the file said.`, `Your argument about the rating held up. ${boss.firstName} accepted the year was tougher than it looked on paper.`], 'career', 3);
           } else {
+            stt.career.job.performance = clamp(stt.career.job.performance - 3, 0, 100);
             rememberDeed(stt, b, 'review_pushback_bad', 'You pushed back on your review rating and it went badly.', { respect: -5, resentment: 6 });
-            recordJournalCapped(stt, 'review_pushback_bad', [`You pushed back on your review rating and ${boss.firstName} did not take it well. You could tell it had cost you something with them.`, `${boss.firstName} did not like being challenged on the rating. You could tell it had cost you something with them.`, `Arguing the rating went badly with ${boss.firstName}, and ${boss.firstName} thinks a little less of you now.`], 'career', 3);
+            recordJournalCapped(stt, 'review_pushback_bad', [`You pushed back on your review rating and ${boss.firstName} did not take it well. Your rating went down.`, `${boss.firstName} did not like being challenged on the rating. You could tell it had cost you something with them.`, `Arguing the rating went badly with ${boss.firstName}, and ${boss.firstName} thinks a little less of you now.`], 'career', 3);
           }
         }
       }
@@ -1314,7 +1321,8 @@ export function buildCareerWarningScene(S,snapshot){
           stt.career.reviewReplies??={};const replyKey=(snapshot.warnings!==undefined?'warning_'+warnings+(snapshot.seq?'#'+snapshot.seq:''):'review')+'_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
           const b = stt.people[bossId];
           if (b) rememberDeed(stt, b, 'warning_accepted', 'You accepted a formal warning and committed to improving.', { respect: 2 });
-          if (stt.career.job) stt.career.job.performance = clamp(stt.career.job.performance + 2, 0, 100);
+          const gain = stt.career.job.performance < 70 ? 2 : stt.career.job.performance < 85 ? 1 : 0;
+          if (stt.career.job) stt.career.job.performance = clamp(stt.career.job.performance + gain, 0, 95);
           recordJournal(stt, `You accepted the formal warning from ${boss.firstName} and committed to improving.`, 'career');
         }
       },

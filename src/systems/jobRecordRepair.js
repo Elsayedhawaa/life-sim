@@ -39,7 +39,7 @@ function pickScene(S) {
     j.track = c.id; j.level = 0; j.title = c.title; j.monthsInRole = j.monthsInRole || 0;
     if (fr) j.employer = `Employer not recorded (you were referred by ${fr[1]})`;
     st.jobRecordRepair = { answered: 'chose', track: c.id, year: st.year }; st.jobRecordRepair.pending = false;
-    recordJournal(st, `You told us what this job is: ${c.title} (${c.label}). Your pay, start date and contract stay as recorded. The placeholder employer name was replaced with \"not recorded\", because the record does not say who it was (was: ${before}).`, 'career');
+    recordJournal(st, `You told us what this job is: ${c.title} (${c.label}). Your pay, start date and contract stay as recorded. The made-up employer name became \"not recorded\" (was: ${before}).`, 'career');
   } }));
   choices.push({ label: 'Back', exit: true, effect: st => { const sc = buildScene(st, 'back'); if (sc) queueScene(st, sc, true); } });
   return { key: 'job_record_repair_pick', baseId: 'job_record_repair_pick', category: 'career', navigation: true, title: 'What kind of work is this job?', text: `Recorded: ${describe(S)}. Pick the kind of work it really is. Only jobs you could actually be hired into are listed. Your pay, start date and contract stay exactly as recorded. The made-up employer name is replaced with \"not recorded\", not with a guessed company.`, choices };

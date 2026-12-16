@@ -59,6 +59,8 @@ import { listPhrase } from '../core/listPhrase.js';
 import { activeWorldEvents, worldEventEffects, payPercentFor } from './worldEvents.js';
 import { spouseOf } from './businessFate.js';
 import { firmTenureMonths, firmYearsService } from './careerSchedule.js';
+import { sponsoredJobEndedGrace } from './visaMigrationEngine.js';
+import { settleWageArrears } from './careerEducationEngine.js';
 
 /* ------------------------------------------------------------------ */
 /* Own RNG stream (see header).                                        */
@@ -280,6 +282,7 @@ export function redundancyChance(S, info) {
 }
 
 export function makeRedundant(S, opts = {}) {
+  ensureCareerConsequenceState(S);
   const job = S?.career?.job;
   if (!S?.career?.employed || !job) return { ok: false, msg: 'You are not employed.' };
   /* v2.45.x — the family company post is never cut by the generic crisis
@@ -306,7 +309,7 @@ export function makeRedundant(S, opts = {}) {
   S.career.employed = false;
   S.career.job = null;
   S.career.unemployedMonths = 0;
-  if (severance > 0) walletMove(S, severance, `Leaving pay after losing your job, ${employer} (${severanceMonths} month${severanceMonths === 1 ? '' : 's'}' pay, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
+  if (severance > 0) walletMove(S, severance, `Leaving pay after losing your job, ${employer} (${severanceMonths} month${severanceMonths === 1 ? "'s" : "s'"} pay, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   if (noticePay > 0) walletMove(S, noticePay, `Notice pay in lieu. ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   /* v2.38 — unemployment insurance starts after an involuntary loss with
      >=12 months in the role (see UNEMPLOYMENT_BENEFIT in data/economy.js).
@@ -324,8 +327,10 @@ export function makeRedundant(S, opts = {}) {
       recordJournal(S, `Pay while you have no job starts: ${formatMoney(monthlyBenefit, S.country)}/month for up to ${ubRule.months} months while you are out of work.`, 'career');
     }
   }
+  settleWageArrears(S);
+  sponsoredJobEndedGrace(S, employer, 'being made redundant');
   shiftVitals(S, { stress: 10, happiness: -8 });
-  recordJournal(S, `Made redundant from ${employer} (${title}) in the crisis, ${[severance > 0 ? `${formatMoney(severance, S.country)} leaving pay (${severanceMonths} month${severanceMonths === 1 ? '' : 's'}' pay)` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no leaving pay or notice pay is owed under local rules'} paid.${redundancyBurdens(S)}`, 'career');
+  recordJournal(S, `Made redundant from ${employer} (${title}) in the crisis, ${[severance > 0 ? `${formatMoney(severance, S.country)} leaving pay (${severanceMonths} month${severanceMonths === 1 ? "'s" : "s'"} pay)` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no leaving pay or notice pay is owed under local rules'} paid.${redundancyBurdens(S)}`, 'career');
   const scene=buildRedundancyScene(S,{employer,title,severance,severanceMonths,noticePay,noticeMonths,country:S.country,year:S.year,month:S.month});
   /* Same employer, same year, second redundancy: the scene has a
      fixed title ("Made Redundant at X"), so a second queue would
@@ -418,6 +423,7 @@ function buildSpouseScene(S, lossKey, spouse, lastJob) {
   return {
     key: `jobloss_spouse_${lossKey}`,
     baseId: 'jobloss_spouse',
+    speakerId: spouse.id,
     maxPerLife: 3,
     category: 'relationship',
     title: `${first} Hears You Lost Your Job`,
@@ -491,7 +497,7 @@ function buildVisaScene(S, lossKey) {
     maxPerLife: 3,
     category: 'visa',
     title: `Your Visa Depends on That Job`,
-    text: `Job loss may affect your recorded ${res.permitName||res.kind} in ${cObj.name}. Expiry: ${res.expiresMonth||'?'}/${res.expiresYear||'?'}. Check Passport for current status and work authorization. No grace extension or sponsor agreement is granted here.`,
+    text: `Job loss may affect your recorded ${res.permitName||res.kind} in ${cObj.name}. Expiry: ${res.expiresMonth||'?'}/${res.expiresYear||'?'}. Check Passport for your status and permission to work. Nothing here extends it.`,
     choices: [
       {
         label: 'Start looking for eligible work',
@@ -684,7 +690,7 @@ export function buildRedundancyScene(S,q){
     maxPerLife: 3,
     category: 'career',
     title: `Made Redundant at ${employer}`,
-    text: `${employer} called you in today. The crisis has cut their work, and your role is gone, ${title}, finished at the end of the month. ${[severance > 0 ? `They pay ${formatMoney(severance, country)} leaving pay (${severanceMonths} month${severanceMonths === 1 ? '' : 's'}' pay).` : '', noticePay > 0 ? `${severance > 0 ? 'Plus' : 'They pay'} ${formatMoney(noticePay, country)} notice pay in lieu (${noticeMonths || 0} month${noticeMonths === 1 ? '' : 's'}).` : ''].filter(Boolean).join(' ') || 'There is no leaving pay under local rules.'} The pay cheques stop now, but the mortgage, the family and the visa do not.`,
+    text: `${employer} called you in today. The crisis has cut their work, and your role is gone, ${title}, finished at the end of the month. ${[severance > 0 ? `They pay ${formatMoney(severance, country)} leaving pay (${severanceMonths} month${severanceMonths === 1 ? "'s" : "s'"} pay).` : '', noticePay > 0 ? `${severance > 0 ? 'Plus' : 'They pay'} ${formatMoney(noticePay, country)} notice pay in lieu (${noticeMonths || 0} month${noticeMonths === 1 ? '' : 's'}).` : ''].filter(Boolean).join(' ') || 'There is no leaving pay under local rules.'} The pay cheques stop now, but the mortgage, the family and the visa do not.`,
     redundancySnapshot:q,
     choices: [
       {

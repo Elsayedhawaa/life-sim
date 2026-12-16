@@ -52,7 +52,7 @@ export function renderWorldMarketPanelHtml(S) {
   const history = st.history || [];
 
   const activeHtml = active.length === 0
-    ? `<p class="muted">No world event is touching ${esc(cObj.name)} this month.</p>`
+    ? `<p class="muted">None this month in ${esc(cObj.name)}.</p>`
     : active.map((e) => {
       const ev = WORLD_EVENTS.find((w) => w.id === e.id);
       return `
@@ -66,7 +66,7 @@ export function renderWorldMarketPanelHtml(S) {
     }).join('');
 
   const historyHtml = history.length === 0
-    ? `<p class="muted">No world event has touched your life yet. The first one arrives when the calendar reaches it.</p>`
+    ? `<p class="muted">None yet.</p>`
     : `<div style="display:flex;flex-wrap:wrap;gap:6px">${history.map((h) => `
         <span class="hud-pill" title="${esc(h.name)}, house prices ${pct(h.housePrice)}, businesses ${pct(h.businessRevenue)}">${esc(h.name)} (${h.startYear}–${h.endYear})</span>
       `).join('')}</div>`;
@@ -74,14 +74,14 @@ export function renderWorldMarketPanelHtml(S) {
   return `
     <details class="card tap-section" data-panel="fin-world" data-world-market-panel="1">
       ${/* Batch25: a tap card. The state still prints once, inside. */''}
-      <summary><span>The World &amp; Your Money (${esc(cObj.name)}, ${S.year})</span><span class="hud-pill">Tap to open</span></summary>
+      <summary><span>The world and your money (${esc(cObj.name)}, ${S.year})</span><span class="hud-pill">House prices ${esc(st.state.toLowerCase())}</span></summary>
       ${/* v380 - DESIGN CALL (mine, parent-approved): in a quiet world the summary sentence only repeats the badge, the headline and the rate row below, so it is dropped; with an active event it stays because it names the event. */''}${st.activeEvents.length ? `<p class="muted" style="margin-bottom:8px">${esc(worldSummaryLine(S, S.country))}</p>` : ''}
       <div class="item-row">
         <div class="item-row-main">
           <strong>House prices: ${esc(stateWord)}</strong>
           <span>World events: house prices ${pct(st.housePriceMult)} vs their era price · businesses ${pct(st.businessRevenueMult)} · pay ${pct(st.salaryMult)}</span>
-          <span class="muted" style="display:block;margin-top:2px">This is the world's push on house prices. Rents move on their own cycle, which the Rental Market card on Real Estate shows.</span>
-          <span class="muted" style="display:block;margin-top:2px">Central bank rate: <strong class="figs">${(st.policyRate * 100).toFixed(1)}%</strong> · A mortgage here now costs about <strong class="figs">${(st.mortgageRate * 100).toFixed(1)}%/yr</strong> · Savings earn <strong class="figs">${(playerSavingsRate(S) * 100).toFixed(2)}%/yr</strong>${st.rateShift ? ` · World events are moving rates by ${st.rateShift > 0 ? '+' : ''}${(st.rateShift * 100).toFixed(0)} points right now` : ''}</span>
+          <span class="muted" style="display:block;margin-top:2px">House prices only. Rents move on their own cycle, which the Rental Market card on Real Estate shows.</span>
+          <span class="muted" style="display:block;margin-top:2px">Central bank rate: <strong class="figs">${(st.policyRate * 100).toFixed(1)}%</strong> · A mortgage here now costs about <strong class="figs">${(st.mortgageRate * 100).toFixed(1)}%/yr</strong> · Savings earn <strong class="figs">${(playerSavingsRate(S) * 100).toFixed(2)}%/yr</strong>${st.rateShift ? ` · World events have pushed rates ${Math.abs(Math.round(st.rateShift * 100))} point${Math.abs(Math.round(st.rateShift * 100)) === 1 ? '' : 's'} ${st.rateShift > 0 ? 'higher' : 'lower'} for now` : ''}</span>
         </div>
       </div>
       ${activeHtml}

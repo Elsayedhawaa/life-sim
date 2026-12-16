@@ -45,7 +45,7 @@ export { businessValuation } from '../data/businessValuation.js';
 import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm, companyStakeWorth } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice, REFERENCE_YEAR } from '../data/economy.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
 import { V1_BUSINESS_TYPES, EXTRA_BUSINESSES } from '../data/megaCareerEduMedical.js';
@@ -696,10 +696,10 @@ function evaluateBusinessLaunchUncached(S, bp, mode = null) {
     : selfRunPartTimeOk
       ? `You run this yourself: 18h/week part-time, a full-time business needs 40h/week, and you have ${ownerHoursFree}h/week free.`
       : '';
-  const managerNote = `Needs a manager: managers for a business this size ask about ${formatMoney(managerWageRangeLocal.low, S.country)}–${formatMoney(managerWageRangeLocal.high, S.country)}/month (skill ${managerWageRangeLocal.lowSkill}–${managerWageRangeLocal.highSkill}).`;
+  const managerNote = `Needs a manager: managers for a business this size ask about ${aboutMoney(managerWageRangeLocal.low, S.country)}–${aboutMoney(managerWageRangeLocal.high, S.country)}/month (skill ${managerWageRangeLocal.lowSkill}–${managerWageRangeLocal.highSkill}).`;
   const constraintNote = needsManager
     ? `${managerNote} You have ${ownerHoursFree}h/week free, not enough to run it yourself, even part-time.`
-    : `${selfRunNote} Or hire a manager instead: managers for a business this size ask about ${formatMoney(managerWageRangeLocal.low, S.country)}–${formatMoney(managerWageRangeLocal.high, S.country)}/month, and it costs none of your hours.`;
+    : `${selfRunNote} Or hire a manager instead: managers for a business this size ask about ${aboutMoney(managerWageRangeLocal.low, S.country)}–${aboutMoney(managerWageRangeLocal.high, S.country)}/month, and it costs none of your hours.`;
   /* When the caller knows the mode (the launch screen does), report
      the constraint for that mode specifically. */
   const modeHours = mode === 'full_time' ? BUSINESS_FULL_TIME_HOURS
@@ -967,7 +967,7 @@ export function ventureConversionCapNoteHtml(S, bp) {
   const band = FOOTFALL_BAND.high_street.day;
   const share = band > 0 ? (CONVERSION.base * anchorFootfallDay) / band : CONVERSION.base;
   if (!(share > CONVERSION.max)) return '';
-  return `<div class="bd-note">This trade needs more people coming in than a shop can serve: on a high street its own filed month works out at ${Math.round(share * 100)} in every 100 passers-by, and no shopfront serves more than ${Math.round(CONVERSION.max * 100)}. It will be capped every month unless it is bought in a bigger format.</div>`;
+  return `<div class="bd-note">This trade needs more customers than a shop can serve: on a high street it needs ${Math.round(share * 100)} in every 100 passers-by, and no shopfront serves more than ${Math.round(CONVERSION.max * 100)}. It stays capped unless bought bigger.</div>`;
 }
 /* v2.21 GAME DESIGN: a business's loss is paid from the owner's own cash and savings, and a loss they cannot cover becomes a missed bill (three of them close it). So the launch screen compares what the owner would have left after the startup capital with three months of a bad month. A bad month is the game's own severe-month rule: sales at half of expected, costs as usual. Costs are the manager-run scenario's, the dearer of the two. The three-month buffer is mine, not sourced. */
 export function ventureLowCashNoteHtml(S, bp, ev = null) {
@@ -985,7 +985,7 @@ export function ventureLowCashNoteHtml(S, bp, ev = null) {
   const left = Math.max(0, (Number(S.money?.cash) || 0) - (Number(e.capitalLocal) || 0)) + Math.max(0, Number(S.money?.savings) || 0);
   if (left >= 3 * worst) return '';
   const fmt = (n) => formatMoney(Math.round(n), S.country);
-  return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Low cash buffer</strong> · After the ${fmt(e.capitalLocal || 0)} startup capital you would have about ${fmt(left)} of cash and savings. A bad month (sales at half of expected) would cost about ${fmt(worst)}, so that covers ${worst > 0 ? Math.floor(left / worst * 10) / 10 : 0} such months. A loss you cannot cover becomes a missed bill, and three missed bills close the business.</div>`;
+  return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Low cash buffer</strong> · After ${fmt(e.capitalLocal || 0)} startup capital you would have about ${aboutMoney(left, S.country)} in cash and savings. A bad month (half the expected sales) costs about ${aboutMoney(worst, S.country)}, so that covers ${worst > 0 ? Math.floor(left / worst * 10) / 10 : 0} such months. An uncovered loss is a missed bill; three close the business.</div>`;
 }
 function ventureViabilityNotesHtml(S, bp, ev = null) {
   const base = ventureViabilityBaseHtml(S, bp, ev);
@@ -1017,7 +1017,7 @@ function ventureViabilityNotesHtml(S, bp, ev = null) {
      month that EARNS, and both fired on shops that settle at a comfortable profit (car_wash earns 14,514 a month with a manager
      and its wage share is 27 per cent; bookstore earns 418 and its margin is 0.9 per cent). A screen that tells him he will lose
      money on a shop that then earns is worse than no warning, and "thin" is not a loss. */
-  if (pmCost > 0 && pmRev > 0 && pmCost > pmRev) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loses money if a manager runs it</strong> · With a manager, expected full-time sales of ${fmt(pmRev)}/mo leave a gap of ${fmt(pmCost - pmRev)} after about ${fmt(pmCost)}/mo of costs. Run it yourself to cover the gap, or do not hand it to a manager.</div>`;
+  if (pmCost > 0 && pmRev > 0 && pmCost > pmRev) return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loses money if a manager runs it</strong> · With a manager, expected full-time sales of about ${aboutMoney(pmRev, S.country)}/mo leave a gap of about ${aboutMoney(pmCost - pmRev, S.country)} after about ${aboutMoney(pmCost, S.country)}/mo of costs. Run it yourself to cover the gap, or do not hand it to a manager.</div>`;
   /* v876 - THE CARD CARRIES TWO MONTHS, SO THE LOSS QUESTION IS ASKED OF BOTH. v790 asked only the first month the press
      settles, and on a footfall shop that month carries opening trade: measured on the cafe, Egypt 2025, the first month takes
      195,575 against 158,089 of costs while the steady month the same card prints takes 133,929 against 136,979. The card showed
@@ -1026,7 +1026,7 @@ function ventureViabilityNotesHtml(S, bp, ev = null) {
      trade is opening trade, it does not last, and the steady month is what the shop settles into. */
   const smM = e.monthQuote && e.monthQuote.steadyManager ? e.monthQuote.steadyManager : null;
   if (smM && Number(smM.revenue) > 0 && Number(smM.costs) > 0 && Number(smM.costs) > Number(smM.revenue)) {
-    return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loses money if a manager runs it</strong> · The first month takes ${fmt(pmRev)} against ${fmt(pmCost)} of costs, but that is opening trade and it does not last. Once it settles, expected full-time sales of ${fmt(smM.revenue)}/mo leave a gap of ${fmt(smM.costs - smM.revenue)} after about ${fmt(smM.costs)}/mo of costs. Run it yourself to cover the gap, or do not hand it to a manager.</div>`;
+    return base + `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loses money if a manager runs it</strong> · Month one takes ${fmt(pmRev)} against ${fmt(pmCost)} of costs, but opening trade does not last. Settled full-time sales of about ${aboutMoney(smM.revenue, S.country)}/mo leave a gap of about ${aboutMoney(smM.costs - smM.revenue, S.country)} after about ${aboutMoney(smM.costs, S.country)}/mo of costs. Run it yourself, or do not hand it to a manager.</div>`;
   }
   return base;
 }
@@ -1055,17 +1055,17 @@ function ventureViabilityBaseHtml(S, bp, ev = null) {
   const mgrPT = (Number(e.monthlyCostPartTimeHomeManagerRun) || 0);
   if(bp&&bp.id.startsWith('enterprise_')){
     const mgrCost=Math.round(Number(e.monthlyCostPartTimeHomeManagerRun)||0),selfCost=Math.round(Number(e.monthlyCostPartTimeHomeSelf)||0);
-    return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">No sales at launch</strong> · A company earns nothing until you choose a market, finish preparation and open it, and some need suitable premises first. Opening does not guarantee customers, and demand usually takes a year or two to build, so early losses are normal. Estimated recurring costs from launch, part-time: about ${fmt(selfCost)}/mo running it yourself, about ${fmt(mgrCost)}/mo with a paid manager (the manager's wage plus those costs; estimates; the recorded costs appear after the first month settles). Any gap comes out of your cash or salary.</div>`;
+    return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">No sales at launch</strong> · Nothing is earned until you pick a market, finish setting up and open; some companies need premises first. Opening does not guarantee customers, and demand usually takes a year or two to build, so early losses are normal. Costs from launch, part-time: about ${aboutMoney(selfCost, S.country)}/mo run by you, about ${aboutMoney(mgrCost, S.country)}/mo with a paid manager. Estimates; real costs show after month one. Any gap comes from your cash or pay.</div>`;
   }
   if(bp&&bp.id==='tech_founder'){
     const mgrCost=Math.round(Number(e.monthlyCostPartTimeHomeManagerRun)||0),selfCost=Math.round(Number(e.monthlyCostPartTimeHomeSelf)||0);
-    return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">No sales at launch</strong> · A tech startup earns nothing until you choose a product, finish the prototype and beta, and release it. Release does not guarantee paying users. Estimated recurring costs from launch, part-time: about ${fmt(selfCost)}/mo running it yourself, about ${fmt(mgrCost)}/mo with a paid manager (the manager's wage plus those costs; full-time runs higher costs, as the operating estimate above shows; estimates; the recorded costs appear after the first month settles). Any gap comes out of your cash or salary.</div>`;
+    return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">No sales at launch</strong> · Nothing is earned until you pick a product, finish the prototype and beta, and release it. Release does not guarantee paying users. Costs from launch, part-time: about ${aboutMoney(selfCost, S.country)}/mo run by you, about ${aboutMoney(mgrCost, S.country)}/mo with a paid manager; full-time costs more. Estimates; real costs show after month one. Any gap comes from your cash or pay.</div>`;
   }
   const warn=(mode,sc,manager=false)=>{
     const takings=Number(sc.revenue)||0, cost=Number(sc.costs)||0;
     const lw = sc.wages != null ? Number(sc.wages)||0 : wages;
     const lo = sc.other != null ? Number(sc.other)||0 : (mode==='Part-time'?otherPT:other);
-    return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loss risk</strong> · ${mode}${manager?' + manager':''} · Scenario check: if sales match the assumed ${fmt(takings)}/mo, costs run about ${fmt(cost-takings)}/mo higher. Real months vary, and sales may come in higher or lower than this estimate. Profit is unknown until the first month settles. <span title="Assumption, not a prediction. Real money taken in varies and a loss reduces your cash." aria-label="Information">ⓘ</span><details><summary>Assumptions and costs</summary>Assumed sales ${fmt(takings)}/mo<br>Wages ${fmt(lw)}/mo · Other ${fmt(lo)}/mo${manager?` · Manager ${fmt(managerWage)}/mo`:''}</details></div>`;
+    return `<div class="muted" style="margin:6px 0"><strong style="color:var(--brand-crimson)">Loss risk</strong> · ${mode}${manager?' + manager':''} · Scenario check: if sales match the assumed takings of about ${aboutMoney(takings, S.country)}/mo, costs run about ${aboutMoney(cost-takings, S.country)}/mo higher, and sales may come in higher or lower than this estimate. Profit unknown until month one settles. <span title="Assumption, not a prediction. Real money taken in varies and a loss reduces your cash." aria-label="Information">ⓘ</span><details><summary>Assumptions and costs</summary>Assumed sales about ${aboutMoney(takings, S.country)}/mo<br>Wages about ${aboutMoney(lw, S.country)}/mo · Other about ${aboutMoney(lo, S.country)}/mo${manager?` · Manager about ${aboutMoney(managerWage, S.country)}/mo`:''}</details></div>`;
   };
   /* v813 - THE OWNER-RUN LINES READ THE ESTIMATE, NOT THE PREVIEW BUILD'S MONTH. They used to read the quoted month, which sounds
      safer and is not: the preview build charges about a third more than the shop the press creates (dental clinic, USA 2025,
@@ -1309,7 +1309,7 @@ export function migrateShelfRestatementV486(S) {
     if (!(worth > 0)) continue;
     biz.shelfNoteV660 = true;
     biz.shelfRestatedV486 = { units: gone, worth, months, month: (Number(S.year) || 0) * 12 + (Number(S.month) || 0) };
-    recordJournal(S, `${biz.name}: the shelf has sat unsold for ${months} month${months === 1 ? '' : 's'}. ${gone.toLocaleString('en-US')} units of stock on it had gone off and could not be sold, and they are written off now, worth ${formatMoney(worth, biz.figuresCurrency || biz.country || S.country)}. The shelf holds only what can still be sold, and from this month the shop's orders have to cover what spoils.`, 'money');
+    recordJournal(S, `${biz.name}: the shelf has sat unsold for ${months} month${months === 1 ? '' : 's'}. ${gone.toLocaleString('en-US')} units of stock on it had gone off and could not be sold, and they are written off now, worth about ${aboutMoney(worth, biz.figuresCurrency || biz.country || S.country)}. The shelf holds only what can still be sold, and from this month the shop's orders have to cover what spoils.`, 'money');
     restated++;
   }
   return restated;
@@ -2065,7 +2065,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      what the refusal names. */
   if (!preview && !managerOpt && mode === 'full_time' && S.career.employed && S.career.job) {
     const employer = S.career.job.employer || 'your employer';
-    return { ok: false, msg: `Running this full-time yourself means leaving your job at ${employer}. Either hire a manager to run it for ~${formatMoney(ev.managerWageEstimateLocal, S.country)}/month and keep your job, or resign from ${employer} first and then launch.` };
+    return { ok: false, msg: `Running this full-time yourself means leaving your job at ${employer}. Either hire a manager to run it for about ${aboutMoney(ev.managerWageEstimateLocal, S.country)}/month and keep your job, or resign from ${employer} first and then launch.` };
   }
   if (!preview && opts.runBy === 'manager' && !managerOpt) {
     return { ok: false, msg: 'This launch needs a manager to run it. Hire a manager from the shortlist first.' };
@@ -2073,7 +2073,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   if (!preview && opts.runBy === 'self' && !managerOpt) {
     const free = managementCapacityInfo(S).ownerHoursFree;
     if (free < modeHours) {
-      return { ok: false, msg: `You have ${free}h/week free, not enough to run this yourself (${modeHours}h/week ${mode === 'full_time' ? 'full-time' : 'part-time'}). Hire a manager to run it (managers for a business this size ask about ${formatMoney(ev.managerWageRangeLocal.low, S.country)}–${formatMoney(ev.managerWageRangeLocal.high, S.country)}/month), or free up hours first.` };
+      return { ok: false, msg: `You have ${free}h/week free, not enough to run this yourself (${modeHours}h/week ${mode === 'full_time' ? 'full-time' : 'part-time'}). Hire a manager to run it (managers for a business this size ask about ${aboutMoney(ev.managerWageRangeLocal.low, S.country)}–${aboutMoney(ev.managerWageRangeLocal.high, S.country)}/month), or free up hours first.` };
     }
   }
   /* v2.20 I1 — one launch, one record: a live business of the same
@@ -2494,7 +2494,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   if (!managerOpt && !businessIsManaged(S, biz)) {
     recordJournal(S, `${name} has nobody with hours to run it. You have no free hours left for it. It will sit unmanaged until you hire a manager or free up time, and money taken in and staff morale will slip each month it stays unmanaged.`, 'money');
   }
-  if (frontedBy) recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name, your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed. You hold ${Math.round(biz.equityOwned)}% of it, worth ${formatMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, 'business');
+  if (frontedBy) recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name, your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed. You hold ${Math.round(biz.equityOwned)}% of it, worth about ${aboutMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, 'business');
   const launched = { ok: true, msg: `Launched ${name} (${hoursNote})!`, biz };
   /* v857 - THE LAUNCH SAYS WHICH SHELF IT BOUGHT. The card has to print the plan the button buys, and the only place that plan
      exists is here, after the measurement and the caller's own plan have been resolved. Returning it on every launch (not only

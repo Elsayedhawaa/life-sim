@@ -281,10 +281,10 @@ export function buildWorldEventScene(S, ev, effect) {
     maxPerLife: 1,
     category: 'world',
     title: ev.name,
-    text: `${eventHeadline(ev, S.country)} ${eventMeaning(ev, S.country)} ${meansLine}`,
+    text: `${eventHeadline(ev, S.country)} ${meansLine}`,
     choices: [
       {
-        label: 'Note it and change nothing',
+        label: 'Carry on',
         effect: (st) => {
           recordJournal(st, `${ev.name}: you changed no plans.`, 'world');
         },
@@ -342,7 +342,8 @@ export function tickWorldEvents(S) {
        the meaning travels with the line. The month is the month the event
        happened, not null: an October earthquake is not a bare "1992". */
     const childLine = S.pacing === 'yearly';
-    recordJournal(S, childLine
+    const headlineSaidIt = !!(S.cooldowns && S.cooldowns[`hist_${S.country}_${S.year}`]);
+    if ((S.player?.age || 0) >= 10 && !headlineSaidIt) recordJournal(S, childLine
       ? `${S.year}, ${ev.name}: ${eventHeadline(ev, S.country)} ${eventMeaning(ev, S.country)}`
       : `${S.year}, ${ev.name}: ${eventHeadline(ev, S.country)}`, 'world', { month: Number(ev.startMonth) || null });
     if (S.player && S.player.age >= 14) {

@@ -70,12 +70,9 @@ export function pruneMemories(person) {
     if (idx === -1) break; // every memory left is defining: keep them all
     dropped.push(mems.splice(idx, 1)[0]);
   }
-  if (dropped.length) {
-    const forgotten = person.rel.memoriesForgotten || { count: 0, lastSummary: '' };
-    forgotten.count += dropped.length;
-    forgotten.lastSummary = dropped[dropped.length - 1].summary || '';
-    person.rel.memoriesForgotten = forgotten;
-  }
+  /* Small moments fade quietly. No count is kept or printed:
+     memory internals are not emotion. */
+  if (person.rel.memoriesForgotten) delete person.rel.memoriesForgotten;
   return dropped;
 }
 

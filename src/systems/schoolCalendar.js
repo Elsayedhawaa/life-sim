@@ -40,7 +40,7 @@ export function schoolYearLine(S) {
   const when = n.isIntakeNow
     ? `This is the intake month, so a place can start now.`
     : `The next intake is ${n.monthName} ${n.year}, ${n.monthsUntil} month${n.monthsUntil === 1 ? '' : 's'} away; a child joins at the intake, not mid-term.`;
-  return `The school year starts in ${MONTH_NAMES[SCHOOL_INTAKE_MONTH - 1]} and runs ${SCHOOL_TERMS_PER_YEAR} terms. ${when}`;
+  return `School starts in ${MONTH_NAMES[SCHOOL_INTAKE_MONTH - 1]} and runs ${SCHOOL_TERMS_PER_YEAR} terms. ${when}`;
 }
 
 /* Whether a school place can start this month: true in the intake month and in the two months before

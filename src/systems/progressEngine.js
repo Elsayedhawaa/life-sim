@@ -185,7 +185,7 @@ export function achievementDescFor(S, id) {
       const egp = id === 'first_million' ? 1_000_000 : 10_000_000;
       if (c === 'egy') return `Saved ${egp.toLocaleString('en-US')} EGP.`;
       const local = Math.round(wealthMilestoneThresholdLocal(S, egp));
-      return `Net worth passed ${formatMoney(local, c)}. The local purchasing-power equivalent of ${egp / 1_000_000}M EGP.`;
+      return `Net worth passed about ${aboutMoney(local, c)}. The local purchasing-power equivalent of ${egp / 1_000_000}M EGP.`;
     }
     if (id === 'goal_completed') {
       /* opening pass: the line named no goal. It now names the most recent one that counts. */
@@ -689,7 +689,7 @@ export function computeStakes(S) {
           ? `No checkup since you turned 18 (${gap} years ago)`
           : `No checkup in ${gap} years (last one ${last})`,
         detail: 'Routine checkups are how illness gets found early.',
-        consequence: 'Illness found late is harder and more expensive to treat. A checkup is how it is found early.'
+        consequence: 'Found late, illness costs more to treat. A checkup finds it early.'
       });
     }
   }

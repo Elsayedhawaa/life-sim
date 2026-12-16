@@ -35,7 +35,7 @@ import { liveEmployerNames } from './npcCompanies.js';
 import { payRatio } from './payShape.js';
 import { payFreezeSentence } from './moneyTruth.js';
 import { randInt, clamp, hashSeed } from '../core/rng.js';
-import { recordJournal, walletMove, moveBalance, ensureExtendedState, createPerson } from '../core/schema.js';
+import { recordJournal, recordJournalCapped, walletMove, moveBalance, ensureExtendedState, createPerson } from '../core/schema.js';
 import { getCountry, formatMoney, unknownCountryStrict, warnUnknownCountryOnce } from '../data/countries.js';
 import { computeMonthlyNetPay, pensionShareFor, EMPLOYER_PENSION_PCT } from '../data/economy.js';
 import { getEmployersFor } from '../data/institutions.js';
@@ -479,7 +479,7 @@ export function getPerformanceDashboard(S) {
     ? 'You are coasting, quality falls 1.2% a month. Switch your pace to Normal or Overtime and it climbs again.'
     : job.workMode === 'overtime'
     ? 'Overtime is lifting your quality 1.5% a month, at +3 stress a month. A course (+3 performance) would lift it faster.'
-    : `Steady routine lifts quality 0.4% a month. A course (+3 performance) or overtime (+1.5% a month) would lift it faster. You have done ${training.length === 1 ? '1 course' : training.length + ' courses'} so far.`;
+    : 'Steady routine lifts quality 0.4% a month. A course (+3 performance) or overtime (+1.5% a month) would lift it faster.'; /* course count is on the record line below, said once */
 
   return {
     overall: parts.overall,
@@ -548,7 +548,7 @@ export function headhunterEligible(S) {
     return { ok: false, reason: 'a recruiter only just called. They will not call again so soon' };
   }
   const auth = canLegallyWorkInCurrentCountry(S);
-  if (!auth.allowed || auth.partTimeOnly) return { ok: false, reason: 'your work authorisation does not cover a full-time move right now' };
+  if (!auth.allowed || auth.partTimeOnly) return { ok: false, reason: 'your permission to work does not cover a full-time move right now' };
   return { ok: true };
 }
 
@@ -669,7 +669,7 @@ export function maybeHeadhunterApproach(S, opts = {}) {
   m.lastApproachTurn = S.turn;
   recordJournal(
     S,
-    `${offer.recruiterName}, a recruiter, called about a ${offer.title} role at ${offer.employer}, ${formatMoney(offer.monthlyGross, S.country)}/month gross, against your ${formatMoney(S.career.job.monthlyGross, S.country)} now.${offer.achievementLabel ? ` They called because of your ${offer.achievementLabel}.` : ''} The offer is on your Career tab.`,
+    `${offer.recruiterName}, a recruiter, called about ${/^[aeiou]/i.test(offer.title || '') ? 'an' : 'a'} ${offer.title} role at ${offer.employer}, ${formatMoney(offer.monthlyGross, S.country)}/month gross, against your ${formatMoney(S.career.job.monthlyGross, S.country)} now.${offer.achievementLabel ? ` They called because of your ${offer.achievementLabel}.` : ''} The offer is on your Career tab.`,
     'career'
   );
   return { ok: true, offer };
@@ -692,7 +692,7 @@ export function acceptHeadhunterOffer(S) {
   if (staleOffer(S, m)) { m.offer = null; return { ok: false, msg: 'That offer has lapsed: it was made for your previous job, or its window has closed.' }; }
   const auth = canLegallyWorkInCurrentCountry(S);
   if (!auth.allowed || auth.partTimeOnly) {
-    return { ok: false, msg: 'Your work authorisation does not cover this move right now. The offer lapses.' };
+    return { ok: false, msg: 'Your permission to work does not cover this move right now. The offer ends.' };
   }
   const oldEmployer = job.employer;
   const oldGross = job.monthlyGross;
@@ -818,7 +818,11 @@ export function ensureSeniorColleague(S) {
     relationLabel: `Senior colleague at ${job.employer}`,
     residenceCountry: S.country,
     city: S.city,
-    jobTitle: `Senior ${job.title}`,
+    /* A senior colleague sits one rank above you, never "Senior Senior":
+       your own rank word is stepped up or kept, not prefixed again. */
+    jobTitle: /^Senior /.test(job.title) ? `Lead ${job.title.slice(7)}`
+      : /^(Lead|Principal|Director|Manager|Chief|Head) /.test(job.title) ? job.title
+      : `Senior ${job.title.replace(/^(Apprentice \/|Apprentice|Junior|Trainee|Assistant|Graduate) /, '')}`,
     employer: job.employer,
     track: job.track,
     monthlyIncomeNative: Math.round(job.monthlyGross * 1.6),
@@ -1028,6 +1032,10 @@ export function tickCareerMarketMonth(S) {
   if (m.mentor && !liveMentor(S)) m.mentor = null;
   ensurePension(S);
   /* An open offer expires after 3 months — they hire someone else. */
+  if (m.offer && !m.offer.warned && S.turn >= m.offer.expiresTurn - 1) {
+    m.offer.warned = true;
+    recordJournalCapped(S, 'offer_expiry_warning', [`The offer from ${m.offer.employer} runs out next month. Answer it or lose it.`, `One month left on the ${m.offer.employer} offer. Decide soon.`, `${m.offer.employer} will not wait much longer. The offer ends next month.`], 'career', 3);
+  }
   if (m.offer && S.turn >= m.offer.expiresTurn) {
     const o = m.offer;
     m.offer = null;

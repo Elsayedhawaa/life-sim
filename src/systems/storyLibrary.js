@@ -11,7 +11,7 @@ import{buildWaterDamageScene}from'./homeWaterDamage.js';
 
 import { chance, clamp, pick, randInt } from '../core/rng.js';
 import { recordJournal, noteRepair, ambitionProgress, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, LIFE_AMBITIONS } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
 import { rememberDeed, introduceNpcPartner, npcPartnerRecordOf, firstGrandchildOf, recordFirstGrandchild } from './soulEngine.js';
 import { getAutoInsuranceTier } from './economyEngine.js';
@@ -490,7 +490,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
               effect: (st) => {
                 const cashSettle = Math.round(fixCost * 0.35);
                 walletMove(st, cashSettle, 'Roadside bumper settlement', 'money');
-                car.valueLocal = Math.round(car.valueLocal * 0.94);
+                car.valueLocal = Math.round(car.valueLocal * 0.94); if (car.nativeValue != null) car.nativeValue = Math.round(car.nativeValue * 0.94);
                 recordJournal(st, `Settled the traffic scrape on the spot for ${formatMoney(cashSettle, st.country)} rather than spending hours at the station.`, 'life');
               }
             }
@@ -538,7 +538,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
           text: `Your annual tax assessment is due. Itemising deductions takes an evening and may return more; the standard form takes minutes.`,
           choices: [
             {
-              label: `Itemize every legal deduction carefully (about ${formatMoney(rebate, S.country)} back)`,
+              label: `Itemize every legal deduction carefully (about ${aboutMoney(rebate, S.country)} back)`,
               effect: (st) => {
                 walletMove(st, rebate, 'Annual income tax refund', 'money');
                 st.skills.financialIq = clamp(st.skills.financialIq + 6);
@@ -997,7 +997,6 @@ function chapterBeats(S, id) {
     else if (hasBusiness) done('Running your own business');
     else open(hasWorkHistory(S)?'Find your next job':'Find your first job');
     if((Number(S.money?.savings)||0)>0)done('Savings of your own recorded');else open('Build savings of your own');
-    if (openGoals.length) open(`Next goal: ${openGoals[0]}`);
     return beats;
   }
   if (id === 'building') {

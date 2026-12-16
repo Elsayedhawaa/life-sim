@@ -51,7 +51,11 @@ export function commuteMinutes(S, mode, job = S.career?.job) {
   if (base == null) return null;
   return Math.max(5, Math.round(base * spread(S, mode, job) * eraTraffic(S, mode)));
 }
-export function licenceOk(S) { return !!(S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year); }
+export function licenceOk(S) {
+  const lic = S.drivingLicence || {};
+  return !!(lic.valid && lic.expiresYear > S.year
+    && (lic.country || S.homeCountry || S.country) === S.country);
+}
 export function commuteModes(S) {
   const out = [];
   for (const m of ['walk', 'bus', 'car', 'taxi']) {
@@ -78,7 +82,7 @@ export function buildCommuteScene(S) {
   };
   return {
     key: 'commute_choice', baseId: 'commute_choice', maxPerLife: 12, category: 'career', title: 'Getting to Work',
-    text: `You live ${where}, and the job is not next door. Every morning and evening, the way you get there takes a slice of your day. The times below are rough. They hold until you change jobs or move, and you will feel them in how tired you are.`,
+    text: `You live ${where}; the job is not next door. Getting there takes part of every day. Times below are rough, hold until you change jobs or move, and add to how tired you are.`,
     choices: modes.map(m => ({ label: line(m)[0].toUpperCase() + line(m).slice(1), effect: choose(m) })),
   };
 }

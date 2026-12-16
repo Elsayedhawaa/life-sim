@@ -14,7 +14,7 @@
    All chances and pay-outs are modelled. */
 import { hashSeed } from '../core/rng.js';
 import { recordJournal, walletMove } from '../core/schema.js';
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, aboutMoney } from '../data/countries.js';
 import { districtStanding } from './landSpec.js';
 
 const NAME_POOLS = {
@@ -92,7 +92,7 @@ export function neighbourWorksQuote(S, rec, { kind = 'build', months = 1, plan =
     courtCompensationPlayer: compensationPlayer * 3,
     modelled: true,
     line: neighbours.length
-      ? `${neighbours.map(n => `${n.name} (${n.side}, ${n.years} years on this ${standing.label} street)`).join(' and ')} will hear noise and dust for about ${worksMonths} month${worksMonths === 1 ? '' : 's'}. ${p.label}. Complaint chance about ${Math.round(chanceMonthly * 100)}% a month (estimate); paying a complaint costs about ${formatMoney(compensationPlayer, S.country)}, court about ${formatMoney(compensationPlayer * 3, S.country)}.`
+      ? `${neighbours.map(n => `${n.name} (${n.side}, ${n.years} years on this ${standing.label} street)`).join(' and ')} will hear noise and dust for about ${worksMonths} month${worksMonths === 1 ? '' : 's'}. ${p.label}. Complaint chance about ${Math.round(chanceMonthly * 100)}% a month (estimate); paying a complaint costs about ${aboutMoney(compensationPlayer, S.country)}, court about ${aboutMoney(compensationPlayer * 3, S.country)}.`
       : '',
   };
 }
@@ -118,7 +118,7 @@ export function startNeighbourWorks(S, land, quote, { journal = true } = {}) {
 
 function openCourt(S, land, rec, why) {
   rec.court = { monthsLeft: 3, compensationPlayer: rec.compensationPlayer * 3, why };
-  recordJournal(S, `${rec.pending ? rec.pending.name : 'A neighbour'} took the ${rec.kind === 'demolition' ? 'demolition' : 'building work'} at ${land.name} to court: ${why}. About 3 months, and losing costs about ${formatMoney(rec.court.compensationPlayer, S.country)} (estimate).`, 'housing');
+  recordJournal(S, `${rec.pending ? rec.pending.name : 'A neighbour'} took the ${rec.kind === 'demolition' ? 'demolition' : 'building work'} at ${land.name} to court: ${why}. About 3 months, and losing costs about ${aboutMoney(rec.court.compensationPlayer, S.country)} (estimate).`, 'housing');
 }
 
 /* The player answers a complaint: pay it, fix it cheaply, or refuse. */
@@ -142,7 +142,7 @@ export function resolveNeighbourComplaint(S, landId, route) {
     const why = 'you refused to pay for the noise and dust';
     rec.pending = { ...rec.pending, refused: true };
     openCourt(S, land, rec, why);
-    return { ok: true, msg: `${name} is taking it to court. About 3 months; losing costs about ${formatMoney(rec.court.compensationPlayer, S.country)}.` };
+    return { ok: true, msg: `${name} is taking it to court. About 3 months; losing costs about ${aboutMoney(rec.court.compensationPlayer, S.country)}.` };
   }
   return { ok: false, msg: 'That does not answer the complaint.' };
 }
@@ -191,6 +191,6 @@ export function tickNeighbourWorks(S, land, { force = null } = {}) {
   const n = rec.neighbours[rec.complaints % Math.max(1, rec.neighbours.length)] || { name: 'A neighbour' };
   rec.complaints += 1;
   rec.pending = { name: n.name, monthsWaiting: 0, year: S.year, month: S.month };
-  recordJournal(S, `${n.name} complained about the ${rec.kind === 'demolition' ? 'demolition' : 'building work'} at ${land.name}: ${rec.hours === 'long' ? 'noise from early morning to night' : 'dust over everything'}. Pay ${formatMoney(rec.compensationPlayer, S.country)}, fix it for ${formatMoney(Math.round(rec.compensationPlayer / 2), S.country)}, or refuse and risk court at about ${formatMoney(rec.compensationPlayer * 3, S.country)}.`, 'housing');
+  recordJournal(S, `${n.name} complained about the ${rec.kind === 'demolition' ? 'demolition' : 'building work'} at ${land.name}: ${rec.hours === 'long' ? 'noise from early morning to night' : 'dust over everything'}. Pay ${formatMoney(rec.compensationPlayer, S.country)}, fix it for ${formatMoney(Math.round(rec.compensationPlayer / 2), S.country)}, or refuse and risk court at about ${aboutMoney(rec.compensationPlayer * 3, S.country)}.`, 'housing');
   return { complaint: n.name };
 }

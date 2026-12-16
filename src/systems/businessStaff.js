@@ -334,7 +334,8 @@ export function makeEmployee(S, biz, role) {
   const countryId = biz.country || S.country;
   const gender = rand(S) < 0.5 ? 'm' : 'f';
   const first = pickFirstName(countryId, gender, () => rand(S));
-  const last = pickFamilyName(countryId, () => rand(S));
+  let last = pickFamilyName(countryId, () => rand(S));
+  if (last === first) last = pickFamilyName(countryId, () => rand(S), [first]);
   const fitRoll = rand(S);
   const fit = fitRoll < 0.5 ? 'good' : fitRoll < 0.85 ? 'average' : 'poor';
   const morale = clamp(Math.round(55 + rand(S) * 25 + (fit === 'good' ? 10 : fit === 'poor' ? -10 : 0)), 5, 95);
@@ -583,13 +584,13 @@ export function hireBusinessEmployee(S, biz, roleId, tierId) {
   const wage = hireWageFor(S, biz, roleId, tier?.wage || 1);
   const charge=Math.round(convertCurrency(wage,bookCountry,S.country,S.year));
   if ((Number(S.money.cash) || 0) < charge) {
-    return { ok: false, msg: `Onboarding costs one month's wage (${formatMoney(wage, bookCountry)}), not enough cash.` };
+    return { ok: false, msg: `Starting cost is one month's wage (${formatMoney(wage, bookCountry)}). Not enough cash.` };
   }
   const emp = makeEmployee(S, biz, roleId);
   if(tier){emp.tier=tierId;emp.skill=tier.skill;}emp.wageLocal=wage;emp.hiredYear=S.year;emp.hiredMonth=S.month;
   staff.push(emp);
   biz.employees = staff.length;
-  walletMove(S, -charge, `Onboarding, ${emp.name} (${roleId})`, 'business');
+  walletMove(S, -charge, `Starting cost, ${emp.name} (${roleId})`, 'business');
   recordJournal(S, `Hired ${emp.name} as ${roleId} at ${biz.name} (${formatMoney(wage, bookCountry)}/month).`, 'career');
   stampMonthEffects(S, biz);
   return { ok: true, msg: `Hired ${emp.name} (${roleId}) for ${formatMoney(wage, bookCountry)}/month. ${roleHireBlurb(roleId)}, skill ${Math.round(emp.skill)}.`, employee: emp };
@@ -764,7 +765,7 @@ export function renderBusinessStaffSection(S, biz) {
       </div>`).join('');
   const hireBtns = roles.map(role => {
     const wage = Math.round(convertCurrency(roleWageLocal(S,role,biz.country||S.country,biz),biz.country||S.country,countryId,S.year));
-    return `<button class="btn btn-sm" data-action="biz-hire" data-biz="${escHtml(biz.id)}" data-role="${escHtml(role)}" title="${escHtml(roleHireBlurb(role))}, onboarding costs one month's wage">Hire ${escHtml(role)} (${formatMoney(wage, countryId)}/mo), ${escHtml(roleHireBlurb(role).split(', ')[1] || '')}</button>`;
+    return `<button class="btn btn-sm" data-action="biz-hire" data-biz="${escHtml(biz.id)}" data-role="${escHtml(role)}" title="${escHtml(roleHireBlurb(role))}, starting cost is one month's wage">Hire ${escHtml(role)} (${formatMoney(wage, countryId)}/mo), ${escHtml(roleHireBlurb(role).split(', ')[1] || '')}</button>`;
   }).join(' ');
   return `
   <div class="biz-staff-section" style="margin-top:10px;">

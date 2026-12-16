@@ -11,10 +11,10 @@ export function shopDemand({ typeId, district = null, year = 2026, country = nul
   /* The census is Egypt's: an omitted country is Egypt only where the named
      district is a census row, derived from the row; otherwise no figure. */
   if (!country && district && DISTRICT_CENSUS[district]) country = 'egy';
-  if (country !== 'egy') return { ok: false, kind: 'country', typeId, refusal: 'The demand figures are Egyptian (CAPMAS), so there is no district figure for this country.' };
-  if (!district) return { ok: false, kind: 'nodistrict', typeId, refusal: 'No district chosen for this shop yet, so it trades on the general business chain alone.' };
+  if (country !== 'egy') return { ok: false, kind: 'country', typeId, refusal: 'The district figures are for Egypt only, so there is no district figure for this country.' };
+  if (!district) return { ok: false, kind: 'nodistrict', typeId, refusal: 'No district chosen for this shop yet.' };
   const row = DISTRICT_CENSUS[district];
-  if (!row) return { ok: false, kind: 'nopop', typeId, district, refusal: `No population figure for ${district}, so it trades on the general business chain alone.` };
+  if (!row) return { ok: false, kind: 'nopop', typeId, district, refusal: `No people count for ${district}, so there is no district figure for it.` };
   const y = Number(year) || 2026;
   const growth = populationFactor(y);
   const pop = row.pop * growth;

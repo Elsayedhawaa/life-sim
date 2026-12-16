@@ -1,14 +1,40 @@
 import {clamp,hashSeed} from '../core/rng.js';
 import {recordJournal,walletMove,queueScene,MONTH_NAMES} from '../core/schema.js';
 import {eraSalary,eraLocalCost} from '../data/economy.js';
-import {getCountry} from '../data/countries.js';
-import {personMind,rememberChoice} from './personMind.js';
+import {getCountry,formatMoney} from '../data/countries.js';
+import {personMind,rememberChoice,tryingWithSpouse,setTryingWithSpouse} from './personMind.js';
 import {checkSocialEnergy,spendSocialEnergy,noteSocialContact,monthsSinceContact} from './socialEnergy.js';
 import {moveIntoOwnedProperty} from './economyEngine.js';
 export const spouseMind=personMind;
 export const SPOUSE_DECISIONS={career:'I accepted a job. Can we share the bills?',kids:'I would like a child. Are you ready?',no_kids:'I do not want a child.',budget:'Can we cut our household spending?',move:'Can we move into our other home?',spending:'Can we buy something for the house?',boundary:'I need us to spend time together.',reconcile:'I would like to try again.'};
 export function spouseRequestCost(S,kind){return kind==='spending'?Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult*.5,S.country,S.year)):0;}
+/* A spouse is a person with the shared account: now and then they buy
+   something without asking first. It lands in the ledger, named, so
+   you see it there and can talk about it. At most once a year, only
+   when the money is truly spare and no debt is in trouble. */
+export function tickSpouseUntoldSpending(S){
+ const now=S.year*12+S.month;
+ for(const id of S.relations.spouseIds||[]){const sp=S.people[id];
+  if(!sp?.alive||sp.residenceCountry!==S.country)continue;
+  const m=personMind(S,sp);
+  if(m.thrift>=55)continue;
+  if(sp.untoldSpendingAt!=null&&now-sp.untoldSpendingAt<12)continue;
+  if((S.money.loans||[]).some(l=>l.inCollections||l.missedMonths>0))continue;
+  const hash=hashSeed(`${S.seed}|${sp.id}|untold|${S.year}`);
+  if(hash%3!==0)continue;
+  const basket=getCountry(S.country).monthlyBasket2026;
+  const cost=Math.round(eraLocalCost(basket.foodAdult*(1+(hash%3)),S.country,S.year));
+  if(!(S.money.cash>cost*6))continue;
+  const things=['a new sofa','a washing machine','a weekend trip deposit','new clothes for the family','a television'];
+  const thing=things[hash%things.length];
+  walletMove(S,-cost,`${sp.firstName} bought ${thing}`, 'family');
+  sp.untoldSpendingAt=now;
+  sp.untoldSpending=[...(sp.untoldSpending||[]),{year:S.year,month:S.month,thing,costLocal:cost}];
+  recordJournal(S,`You saw it in the ledger: ${sp.firstName} bought ${thing} for ${formatMoney(cost,S.country)} without asking first.`,'family');
+ }
+}
 export function tickSpouseAutonomy(S){
+ tickSpouseUntoldSpending(S);
  const now=S.year*12+S.month;
  for(const id of S.relations.spouseIds||[]){const sp=S.people[id];if(!sp?.alive)continue;const m=personMind(S,sp),r=sp.relationshipProgress??={stage:'together'};
  if(m.pending?.kind==='boundary'&&m.pending.reason==='distance'&&monthsSinceContact(S,sp)<3){m.pending=null;continue;}
@@ -21,10 +47,10 @@ export function tickSpouseAutonomy(S){
   if(!r.courtCase&&sp.rel.trust>=65&&sp.rel.affection>=60){m.pending={kind:'reconcile',at:now};m.goal='reconcile';m.lastDecision=now;}
   continue;
  }
- if(sp.rel.trust<25&&sp.rel.affection<30&&m.independence>55){r.stage='separated';r.separatedBy='spouse';r.separatedAt=now;sp.householdWith=sp.id;S.marriage.tryingForBaby=false;rememberChoice(S,sp,'leave','moved out');recordJournal(S,`${sp.firstName} moved out. Trust had broken down.`,'family');continue;}
+ if(sp.rel.trust<25&&sp.rel.affection<30&&m.independence>55){r.stage='separated';r.separatedBy='spouse';r.separatedAt=now;sp.householdWith=sp.id;setTryingWithSpouse(S,sp.id,false);if(m.pending&&['kids','no_kids','boundary'].includes(m.pending.kind))m.pending=null;rememberChoice(S,sp,'leave','moved out');recordJournal(S,`${sp.firstName} moved out. Trust had broken down.`,'family');continue;}
  let kind;
  if(sp.rel.trust<45||sp.rel.respect<35)kind='boundary';
- else if(!m.wantsChildren&&S.marriage.tryingForBaby){S.marriage.tryingForBaby=false;kind='no_kids';}
+ else if(!m.wantsChildren&&tryingWithSpouse(S,sp.id)){setTryingWithSpouse(S,sp.id,false);kind='no_kids';}
  else {
   const options=[];
   if(monthsSinceContact(S,sp)>=3)options.push('boundary');
@@ -36,7 +62,7 @@ export function tickSpouseAutonomy(S){
      player can still turn trying on together after that. Modelled. */
   const livingKids=(S.relations.childIds||[]).filter(id=>S.people[id]?.alive).length;
   const wantedKids=m.family>70?4:m.family>55?3:2;
-  if(m.wantsChildren&&m.family>55&&livingKids<wantedKids&&femaleAge>=18&&femaleAge<43&&S.player.age>=18&&sp.age>=18&&youngest>=2&&sp.gender!==S.player.gender&&sp.residenceCountry===S.country&&!S.marriage.pregnancy&&!S.marriage.tryingForBaby)options.push('kids');
+  if(m.wantsChildren&&m.family>55&&livingKids<wantedKids&&femaleAge>=18&&femaleAge<43&&S.player.age>=18&&sp.age>=18&&youngest>=2&&sp.gender!==S.player.gender&&sp.residenceCountry===S.country&&!S.marriage.pregnancy&&!tryingWithSpouse(S,sp.id))options.push('kids');
   if(m.thrift>65&&S.money.lifestyleMode!=='frugal')options.push('budget');
   const target=(S.housing.properties||[]).find(p=>p.id!==S.housing.currentHomeId&&p.country===S.country&&!p.pendingSale&&!p.rentedOut);
   if(m.adventure>65&&target)options.push('move');
@@ -57,8 +83,8 @@ export function answerSpouseDecision(S,id,accept){
   const e=checkSocialEnergy(S,3);if(!e.ok)return e;spendSocialEnergy(S,3);noteSocialContact(S,sp);
  }
  if(accept&&kind==='spending'){const cost=spouseRequestCost(S,kind);if(S.money.cash<cost)return{ok:false,msg:'Not enough shared cash.'};walletMove(S,-cost,'Agreed household purchase','family');sp.vitals.happiness=clamp(sp.vitals.happiness+5);S.player.vitals.happiness=clamp(S.player.vitals.happiness+2);}
- if(accept&&kind==='kids'){if(!m.wantsChildren||sp.relationshipProgress?.stage==='separated'||S.marriage.pregnancy)return{ok:false,msg:'Family planning unavailable.'};S.marriage.tryingForBaby=true;}
- if(kind==='no_kids')S.marriage.tryingForBaby=false;
+ if(accept&&kind==='kids'){if(!m.wantsChildren||sp.relationshipProgress?.stage==='separated'||S.marriage.pregnancy)return{ok:false,msg:'Family planning unavailable.'};setTryingWithSpouse(S,id,true);}
+ if(kind==='no_kids')setTryingWithSpouse(S,id,false);
  if(accept&&kind==='budget')S.money.lifestyleMode='frugal';
  if(accept&&kind==='career')S.marriage.householdSplit='proportional';
  if(accept&&kind==='boundary')sp.rel.respect=clamp(sp.rel.respect+6);
@@ -75,7 +101,10 @@ export function spouseConversationCurrent(S,scene){
 export function buildSpouseConversation(S,id,at){
  const p=S.people[id],snapshot={spouseConversation:{id,at}};if(!spouseConversationCurrent(S,snapshot))return null;
  const trust=p.mind.pending.reason==='trust';
- return{key:`spouse_talk_${id}_${at}`,baseId:`spouse_talk_${id}_${at}`,spouseConversation:{id,at},category:'relationship',title:`${p.firstName} Wants to Talk · ${MONTH_NAMES[at%12===0?11:at%12-1].slice(0,3)} ${Math.floor((at-1)/12)}`,text:trust?`${p.firstName}: "Can we talk about what has been happening between us?"`:`${p.firstName}: "We keep putting off time together. Can we keep an evening free this month?"`,choices:[
+ const variant=hashSeed(`${S.seed}|${id}|talk|${at}`)%3;
+ const trustLines=[`${p.firstName}: "Can we talk about what has been happening between us?"`,`${p.firstName} waited until the house was quiet. "Something is wrong between us, and pretending otherwise is making it worse."`,`${p.firstName}: "I do not want another month of us being polite and distant. Talk to me."`];
+ const timeLines=[`${p.firstName}: "We keep putting off time together. Can we keep an evening free this month?"`,`${p.firstName}: "When did we last do anything that was just us? This month, please."`,`${p.firstName} put a date on the calendar and circled it. "That evening is ours. No phones."`];
+ return{key:`spouse_talk_${id}_${at}`,baseId:`spouse_talk_${id}_${at}`,spouseConversation:{id,at},category:'relationship',title:`${p.firstName} Wants to Talk · ${MONTH_NAMES[at%12===0?11:at%12-1].slice(0,3)} ${Math.floor((at-1)/12)}`,text:trust?trustLines[variant]:timeLines[variant],choices:[
  {label:'Make time to talk',available:()=>checkSocialEnergy(S,3).ok,effect:st=>{if(spouseConversationCurrent(st,snapshot))answerSpouseDecision(st,id,true);}},
  {label:'Not this month',effect:st=>{if(spouseConversationCurrent(st,snapshot))answerSpouseDecision(st,id,false);}}
  ]};

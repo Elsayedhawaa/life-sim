@@ -1,6 +1,6 @@
 import { MODELLED_MARK } from '../data/provenance.js';
 import{registerEstateReview}from'./companyEstateReview.js';
-import{estateChargePlan,remapInheritedCompany}from './companyEstate.js';
+import{estateChargePlan,remapInheritedCompany,inheritedCompanyValue}from './companyEstate.js';
 /* ============================================================================
    World Life 2.0 — Medical Care, Mortality, Legacy & Human Story Director
    Zero minor-billing leaks (D1/D11), real extreme-stat crises (D6), accurate
@@ -11,9 +11,9 @@ import { closeBondCount } from './closeBond.js';
 import { completedGoalCount } from './goalFacts.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
-import { estateSettlement } from './estateShares.js';
-import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy, MONTH_NAMES, nextId } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
+import { estateSettlement, deferredMahrDebt } from './estateShares.js';
+import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, netWorthLines, newCoupleRecord, syncCoupleToLegacy, MONTH_NAMES, nextId } from '../core/schema.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { scalePropertyValue } from './propertyValue.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
 import { consultationFeeLocal, publicConsultationFeeLocal } from '../data/consultationFees.js';
@@ -21,7 +21,7 @@ import { MEDICAL_CONDITIONS, getHospitalsFor } from '../data/institutions.js';
 import { V1_MED_TESTS, V1_MED_MEDICATIONS } from '../data/megaCareerEduMedical.js';
 import { buyGold21k, buyBankCertificate } from './economyEngine.js';
 import { staffTreatmentEligible } from './careerEducationEngine.js';
-import { transferBusinessesOnDeath, deliverInheritedBusinesses, describeBusinessDeathOutcome, convertBusinessFiguresInPlace } from './businessLegacy.js';
+import { transferBusinessesOnDeath, deliverInheritedBusinesses, describeBusinessDeathOutcome, convertBusinessFiguresInPlace, resolveBusinessHeir, getBusinesses } from './businessLegacy.js';
 import { rememberDeed } from './soulEngine.js';
 import { collectExtendedLifeScenes } from './storyLibrary.js';
 import { collectDeedCallbacks } from './deedCallbacks.js';
@@ -40,6 +40,20 @@ import { adjustCreditScore } from './creditScoreScale.js';
    1. HEALTH, HOSPITALS, EXTREME-STAT CRISES & MORTALITY
    ========================================================================== */
 
+/* Batch18: one owner for the visit price, so the Medical button can print
+   it and lock when cash is short instead of refusing after the tap. The
+   formula is the v670 one below, moved unchanged. */
+export function hospitalVisitCost(S, sector = 'public') {
+  if (S.player.age < 18) return 0;
+  const cObj = getCountry(S.country);
+  const consultFee = consultationFeeLocal(S.country, S.year);
+  const publicFee = publicConsultationFeeLocal(S.country, S.year);
+  const baseFee = consultFee != null ? consultFee : eraLocalCost(cObj.healthcare.checkup2026, S.country, S.year);
+  return sector === 'public'
+    ? (publicFee != null ? Math.round(publicFee) : Math.round(baseFee * (1 - cObj.healthcare.publicCoveragePct)))
+    : (consultFee != null ? Math.round(baseFee) : Math.round(baseFee * 1.65));
+}
+
 export function visitHospitalCheckup(S, sector = 'public') {
   if(!['public','private'].includes(sector))return {ok:false,msg:'Care type unavailable.'};
   const period=S.year*12+S.month;
@@ -54,17 +68,8 @@ export function visitHospitalCheckup(S, sector = 'public') {
      against a real 10-15, and a 2026 one 2,970 against a real 500-1,000. The tests are their own line items in the
      panel, so the visit that decides whether you need them is now priced from the sourced consultation anchors in
      src/data/consultationFees.js. A country with no anchors keeps the old path exactly. */
-  const consultFee = consultationFeeLocal(S.country, S.year);
-  const publicFee = publicConsultationFeeLocal(S.country, S.year);
-  const baseFee = consultFee != null ? consultFee : eraLocalCost(cObj.healthcare.checkup2026, S.country, S.year);
-  /* v670 - A PUBLIC FEE IS NOT A PERCENTAGE OF A PRIVATE ONE. The state's ticket has its own sourced anchors (1 EGP
-     in 1997, 15 in 2024); applying the coverage percentage to a private fee produced 275 where a state hospital
-     charged 15. Where no public anchor exists the old coverage formula stays, untouched. */
-  const cost = isMinor
-    ? 0
-    : (sector === 'public'
-      ? (publicFee != null ? Math.round(publicFee) : Math.round(baseFee * (1 - cObj.healthcare.publicCoveragePct)))
-      : (consultFee != null ? Math.round(baseFee) : Math.round(baseFee * 1.65)));
+  /* v670 - A PUBLIC FEE IS NOT A PERCENTAGE OF A PRIVATE ONE (see hospitalVisitCost). */
+  const cost = hospitalVisitCost(S, sector);
 
   if (!isMinor && S.money.cash < cost) {
     return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${hosp.name}.` };
@@ -274,6 +279,12 @@ export function diagnosticEraLock(S, item) {
   const firstYear = item && MED_TEST_FIRST_YEAR[item.id];
   return firstYear && S.year < firstYear
     ? `Not in ${S.year}: ${item.label} reaches clinics from ${firstYear}` : '';
+}
+export function diagnosticHidden(S, item) {
+  return !!(item && item.forGender && S.player.gender !== item.forGender);
+}
+export function diagnosticOptions(S, items) {
+  return (items || []).filter(item => !diagnosticHidden(S, item));
 }
 export function diagnosticLock(S, item) {
   if (!item) return 'Medical option unavailable.';
@@ -522,6 +533,7 @@ export function triggerPlayerDeath(S, causeText = 'peacefully of natural causes'
   for (const outcome of describeBusinessDeathOutcome(S)) {
     recordJournal(S, outcome.text, 'milestone');
   }
+  buildPlayerEstateRecord(S); /* frozen: the death page and the hand-over read this one record */
 }
 
 /* v2.9 — the Legacy Score, callable DURING life (not only at death).
@@ -568,8 +580,84 @@ export function legacyScoreReasons(S) {
   return reasons;
 }
 
+/* ONE PLAYER ESTATE RECORD. The death page prints it and continueAsChild
+   pays it: same gross (cash estate + sold companies + family stake +
+   named companies), charity and UK tax struck once on that gross after
+   the deferred mahr, named companies as in-kind lines net of their
+   charge, cash lines from the one share engine. Frozen at the death. */
+export function buildPlayerEstateRecord(S) {
+  if (S.playerEstateRecord && S.playerEstateRecord.deathYear === S.year) return S.playerEstateRecord;
+  const named = [], sold = [];
+  for (const biz of getBusinesses(S)) {
+    if (!biz || biz.dead) continue;
+    const trustBeneficiary = biz.trustPlan?.beneficiaries?.find(x => S.people[x.personId]?.alive);
+    if (trustBeneficiary) {
+      named.push({ biz, heir: S.people[trustBeneficiary.personId], trust: true, value: inheritedCompanyValue(S, biz) });
+      continue;
+    }
+    const { heir } = resolveBusinessHeir(S, biz);
+    if (heir) named.push({ biz, heir, value: inheritedCompanyValue(S, biz) });
+    else sold.push({ biz, value: inheritedCompanyValue(S, biz) });
+  }
+  const f = S.familyFortune;
+  const stakeValue = f?.own && f.company && !f.company.sold
+    ? Math.max(0, Math.round((Number(f.companyLocal) || 0) * (Number(f.own.player) || 0) / 100)) : 0;
+  const baseLines = netWorthLines(S).filter(l => !String(l.id).startsWith('company:') && l.id !== 'familyStake');
+  const base = baseLines.reduce((n, l) => n + l.value, 0);
+  const soldValue = sold.reduce((n, x) => n + x.value, 0);
+  const namedValue = named.reduce((n, x) => n + x.value, 0);
+  const cashGross = base + soldValue + stakeValue;
+  const gross = Math.max(0, cashGross + namedValue);
+  const mahr = deferredMahrDebt(S, 'player');
+  const mahrPaid = Math.min(mahr.owed || 0, gross);
+  const charityPct = Math.max(0, Math.min(33, Number(S.willPlan?.charityPct) || 0));
+  const charity = Math.round(Math.max(0, gross - mahrPaid) * charityPct / 100);
+  const tax = S.country === 'gbr'
+    ? Math.round(Math.max(0, gross - mahrPaid - charity - eraLocalCost(325000, 'gbr', S.year)) * 0.40) : 0;
+  const charges = charity + tax;
+  const rate = gross > 0 ? charges / gross : 0;
+  let assigned = 0, seen = 0;
+  for (const x of named) { seen += x.value; const target = Math.round(seen * rate); x.charge = target - assigned; assigned = target; }
+  const cashCharge = Math.max(0, charges - assigned);
+  const distributableCash = Math.max(0, cashGross - mahrPaid - cashCharge);
+  const split = estateSettlement(S, 'player', { pool: distributableCash, chargesApplied: true, mahrApplied: true });
+  const cashLines = split.ok ? split.lines.map(l => ({ ...l, kind: 'cash' })) : [];
+  const companyLines = named.map(x => ({
+    id: x.heir.id, name: x.heir.fullName || x.heir.firstName, relation: x.biz.name + ' (company, in kind)',
+    kind: 'company', bizId: x.biz.id, value: x.value, charge: x.charge,
+    amount: x.value - x.charge, fraction: gross > 0 ? (x.value - x.charge) / gross : 0
+  }));
+  const parts = baseLines.map(l => ({ label: l.id === 'cash' ? 'cash in hand' : l.label.toLowerCase(), amount: l.value }));
+  for (const x of sold) parts.push({ label: 'the sale of ' + x.biz.name, amount: x.value });
+  if (stakeValue > 0) parts.push({ label: 'your stake in ' + f.company.name + ', sold', amount: stakeValue });
+  for (const x of named) parts.push({ label: x.biz.name + ', passing to ' + (x.heir.fullName || x.heir.firstName), amount: x.value });
+  if (tax > 0) parts.push({ label: 'inheritance tax paid', amount: -tax });
+  const wifeLines = cashLines.filter(l => l.relation === 'wife'); /* Phase A: both wives count */
+  const settlement = {
+    ok: !!split.ok, reason: split.ok ? null : (split.reason || null),
+    law: split.law || null, lawLabel: split.lawLabel || null,
+    estate: { total: gross - tax, gross, parts, debts: 0, net: gross - tax, country: S.country },
+    charity, charityPct, charityBase: Math.max(0, gross - mahrPaid), tax, estateTax: tax,
+    distributable: cashLines.reduce((n, l) => n + l.amount, 0) + companyLines.reduce((n, l) => n + l.amount, 0),
+    distributableCash, lines: [...cashLines, ...companyLines], cashLines, companyLines,
+    mahr: { ...mahr, owed: mahrPaid, owedFull: mahr.owed || 0, unpaid: Math.max(0, (mahr.owed || 0) - mahrPaid) },
+    widowTotal: mahrPaid + wifeLines.reduce((n, l) => n + l.amount, 0),
+    primaryHeirName: split.primaryHeirName || null,
+    lifeInterest: split.lifeInterest || null
+  };
+  const record = {
+    deathYear: S.year, deathMonth: S.month, country: S.country,
+    gross, cashGross, namedValue, soldValue, stakeValue, charity, charityPct, tax,
+    cashCharge, distributableCash, named, sold, settlement,
+    companies: named.map(x => ({ id: x.biz.id, name: x.biz.name, heirId: x.heir.id, heirName: x.heir.fullName || x.heir.firstName, equity: x.biz.equityOwned ?? 100, value: x.value, charge: x.charge }))
+  };
+  if (S.gameOver || S.player.alive === false) S.playerEstateRecord = record;
+  return record;
+}
+
 export function buildLegacySummary(S) {
-  const netWorth = computeNetWorthLocal(S);
+  const record = buildPlayerEstateRecord(S);
+  const netWorth = record.gross;
   const livingKids = S.relations.childIds.map(id => S.people[id]).filter(c => c && c.alive);
   const completedGoals = completedGoalCount(S);
 
@@ -585,7 +673,7 @@ export function buildLegacySummary(S) {
     netWorthRaw: netWorth,
     /* v705 - the last page prints the estate the will system divides: the
        shares, the charity taken off the top, and a column that adds up. */
-    estate: estateSettlement(S, 'player', { pool: netWorth }),
+    estate: record.settlement,
     completedGoals,
     totalGoals: S.goals.length,
     livingChildren: livingKids,
@@ -604,50 +692,41 @@ export function continueAsChild(S, childId) {
      could be divided at all, so a refusal came after the state had already
      moved and could not be retried. The settlement is asked first, and a life
      it cannot settle keeps its businesses, its flags and its death page. */
-  const gate = estateSettlement(S, 'player');
+  const record = buildPlayerEstateRecord(S);
+  const gate = record.settlement;
   if (!gate.ok) {
     recordJournal(S, gate.reason, 'money');
     return null;
   }
 
-  /* v2.11 W4 — businesses are settled FIRST, before the estate is valued:
-     a business with no living heir is sold at its real valuation and the
-     proceeds land in the estate cash below; a business with a living
-     named heir is taken out of this life and held in bizDeath.inherited
-     for delivery into the continuing child's life further down. */
+  /* Businesses transfer/sell and the family stake liquidates, but the
+     money paid is the frozen record the death page printed. A sale that
+     lands above or below the frozen value is journalled as the estate's
+     difference, never quietly re-shared. */
   S.legacyContinued=true;
   const bizDeath = transferBusinessesOnDeath(S, childId);
-  liquidateFamilyStakeOnDeath(S);
-
+  const stakeCash = liquidateFamilyStakeOnDeath(S);
+  const soldActual = (bizDeath.soldToEstate || []).reduce((n, x) => n + (x.amount || 0), 0);
+  if (soldActual !== record.soldValue && record.sold.length) {
+    recordJournal(S, `The company sale brought ${formatMoney(soldActual, S.country)} against the ${formatMoney(record.soldValue, S.country)} on the estate record; the shares paid are the printed ones.`, 'money');
+  }
+  if (stakeCash !== record.stakeValue && record.stakeValue > 0) {
+    recordJournal(S, `The family stake sale brought ${formatMoney(stakeCash, S.country)} against the ${formatMoney(record.stakeValue, S.country)} on the estate record; the shares paid are the printed ones.`, 'money');
+  }
   const livingKids = S.relations.childIds.map(id => S.people[id]).filter(c => c && c.alive);
-  const cashEstate=Math.max(0,computeNetWorthLocal(S));
-  const estate=estateChargePlan(S,cashEstate,bizDeath.inherited);
-  const grossEstate=estate.gross;
-  let distributable=estate.cashPool;
-  S.estateSettlement={year:S.year,country:S.country,gross:estate.gross,charity:estate.charity,tax:estate.tax,companies:estate.named.map(x=>({id:x.biz.id,name:x.biz.name,heirId:x.heir.id,heirName:x.heir.fullName||x.heir.firstName,equity:x.biz.equityOwned??100,value:x.value,charge:x.charge}))};
-
-  /* The shares come from the one owner of the fara'id rule, the same
-     settlement the will screen and the death card print, so the hand-over
-     cannot drift from what the player was shown. The estate charge plan has
-     already taken the charity bequest and tax out, hence chargesApplied. */
-  /* EVERY RECIPIENT IS PAID FROM THE SETTLEMENT, AND NOTHING ELSE PAYS. The
-     continuing child used to be paid by the fara'id lines while the other
-     children were paid from a pool and the whole remainder went to the
-     spouses, so the page could promise one split and the money leave by
-     another. The lines below are the same ones the will panel and the death
-     card print; each heir is credited once, by their own line. */
-  /* The pool handed to the settlement is the one the charge plan started from
-     (cash pool plus the charity it took), so the settlement strikes the same
-     charity the page printed - on what is left after the mahr, not before it.
-     Passing the post-charity pool with chargesApplied would take the charity
-     off the gross and quietly pay the heirs a different share than the will
-     panel and the death card showed. */
-  const settlement = estateSettlement(S, 'player', { pool: distributable + estate.charity });
-  /* The journal names the law that divided this estate, so the page can say
-     "divided by your will" instead of pretending it was fara'id. */
-  const lawName = { faraid: "Sharia Al-Fara'id", england_wales: 'the law of England and Wales', will: 'your will' }[settlement.law];
+  /* Named entries from the record, matched to the transferred businesses
+     (trust entries carry the trust object the transfer created). */
+  const named = record.named.map(x => {
+    const transferred = bizDeath.inherited.find(y => y.biz.id === x.biz.id);
+    return { biz: transferred?.biz || x.biz, heir: transferred?.heir || x.heir, trust: transferred?.trust || null, value: x.value, charge: x.charge };
+  });
+  const estate = { gross: record.gross, charity: record.charity, tax: record.tax, named, cashPool: record.distributableCash };
+  const grossEstate = record.gross;
+  S.estateSettlement={year:S.year,country:S.country,gross:record.gross,charity:record.charity,tax:record.tax,companies:record.companies};
+  const settlement = record.settlement;
+  const lawName = { faraid: "Sharia Al-Fara'id", england_wales: 'the law of England and Wales', turkey_civil: 'Turkish civil law', will: 'your will' }[settlement.law];
   if (lawName) recordJournal(S, `The estate was divided by ${lawName}.`, 'money');
-  const settlementLines = settlement.ok ? settlement.lines : [];
+  const settlementLines = settlement.ok ? settlement.cashLines : [];
   const perChildCashShare = (settlementLines.find(l => l.id === childId) || { amount: 0 }).amount;
   const netWorth = grossEstate;
   const childCashInDest = Math.round(convertCurrency(perChildCashShare, S.country, child.residenceCountry, S.year));
@@ -715,6 +794,10 @@ export function continueAsChild(S, childId) {
     if(p.alive){const couple=newCoupleRecord(nextS,'player',key,{stage:'married',country:nextS.country});nextS.marriage.couples.push(couple);syncCoupleToLegacy(nextS,couple);}
     else nextS.relations.widowedSpouseIds.push(key);
   }
+  /* One entry per person in the new life's family lists: a list carried
+     over with the same id twice would show the same sibling, child or
+     spouse as two people. */
+  for(const key of ['siblingIds','childIds','spouseIds'])nextS.relations[key]=[...new Set(nextS.relations[key]||[])];
   nextS.player.spouseIds=[...nextS.relations.spouseIds];
   /* A pre-marriage partner on the child's record continues as the new
      player's partner, not as a family acquaintance with the link cut. */
@@ -823,7 +906,7 @@ export function continueAsChild(S, childId) {
         + convertCurrency(settlement.mahr.owed, S.country, widow.residenceCountry || nextS.country, S.year);
     }
     const couple = (S.marriage?.couples || []).find(c => c.id === settlement.mahr.coupleId);
-    if (couple) couple.money.mahrDeferredPaid = couple.money.mahrDeferred;
+    if (couple) couple.money.mahrDeferredPaid = Math.min(couple.money.mahrDeferred, (couple.money.mahrDeferredPaid || 0) + settlement.mahr.owed);
   }
 
   /* Each heir's own line, credited once. The continuing child's share arrives
@@ -1217,7 +1300,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
               label: 'Use the offer calmly to negotiate a counter-offer where you are',
               effect: (st) => {
                 if (st.career.job) st.career.job.monthlyGross = Math.round(curGross * 1.14);
-                recordJournal(st, `Leveraged a competing offer into an immediate 14% keeping people counter-offer.`, 'career');
+                recordJournal(st, `You used the rival offer to get a 14% pay rise where you are.`, 'career');
               }
             }
           ]
@@ -1424,29 +1507,31 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
     }
 
     /* Off-Plan Compound Delivery Delay -> Legal Penalty or Finishing Credit Chain */
-    const offPlanProp = (S.housing.properties || []).find(p => (p.monthsLeft || 0) >= 12);
+    const offPlanProp = (S.housing.properties || []).find(p => p.bankLoan?.kind === 'developer' && (p.monthsLeft || 0) >= 12); /* a developer delay needs a developer plan, not any mortgage */
     if (offPlanProp) {
       addOnce('ad_offplan_delay', () => {
         const compCredit = Math.max(500, Math.round((offPlanProp.valueInPlayerMoney || 50000) * 0.04));
         return {
           key: 'ad_offplan_delay',
           category: 'money',
-          title: `Developer Handover Delay Notice`,
-          text: `The developer behind ${offPlanProp.name} sends an engineering notice pushing handover back 8 months due to imported material bottlenecks.`,
+          title: 'Your new home is late',
+          text: `The builder of ${offPlanProp.name} says the home will be ready 8 months late. Materials from abroad are stuck. Your monthly payments run 8 months longer either way; the contract says the builder owes you for the wait.`,
           choices: [
             {
-              label: `Invoke contract penalty clause for ${formatMoney(compCredit, S.country)} cashback / finishing credit`,
+              label: `Take ${formatMoney(compCredit, S.country)} cash for the wait`,
               effect: (st) => {
-                walletMove(st, compCredit, `Developer delay penalty rebate (${offPlanProp.name})`, 'housing');
-                recordJournal(st, `Enforced the delay-penalty clause on ${offPlanProp.name}, collecting ${formatMoney(compCredit, st.country)}.`, 'money');
+                offPlanProp.monthsLeft = (offPlanProp.monthsLeft || 0) + 8;
+                walletMove(st, compCredit, `Builder paid for the late home (${offPlanProp.name})`, 'housing');
+                recordJournal(st, `${offPlanProp.name} will be ready 8 months late. The builder paid you ${formatMoney(compCredit, st.country)} for the wait.`, 'money');
               }
             },
             {
-              label: 'Accept a complimentary finishing-tier upgrade in exchange for waiving penalties',
+              label: 'Take the best finish free instead of the cash',
               effect: (st) => {
+                offPlanProp.monthsLeft = (offPlanProp.monthsLeft || 0) + 8;
                 offPlanProp.finishing = 'super_lux';
                 const up = scalePropertyValue(st, offPlanProp, 1.09);
-                recordJournal(st, `Negotiated a free upgrade to the top finish on ${offPlanProp.name} in lieu of handover delay penalties. It is now worth ${formatMoney(up.after, st.country)}, up from ${formatMoney(up.before, st.country)} (+9%).`, 'money');
+                recordJournal(st, `${offPlanProp.name} will be ready 8 months late. Instead of cash, the builder gave you the best finish free. It is now worth about ${aboutMoney(up.after, st.country)}, up from about ${aboutMoney(up.before, st.country)}.`, 'money');
               }
             }
           ]
@@ -1459,22 +1544,22 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
       addOnce('ad_bnpl_stack', () => ({
         key: 'ad_bnpl_stack',
         category: 'money',
-        title: 'Stacked Split-Payment Alerts',
-        text: `Three separate Buy-Now-Pay-Later notifications buzz on your phone in the same morning. Small monthly splits have quietly snowballed into a serious drag on your paycheck.`,
+        title: 'Too many split payments',
+        text: 'Three buy-now-pay-later bills land on your phone in one morning. Small monthly payments have added up, and they eat into your pay.',
         choices: [
           {
-            label: 'Freeze new impulse splits until current plans clear',
+            label: 'Stop new split payments until these are paid',
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress - 8);
               adjustCreditScore(st, 10);
-              recordJournal(st, `Put a strict freeze on new BNPL split purchases and regained control of your monthly money in and out.`, 'money');
+              recordJournal(st, 'Stopped new split payments until the old ones are paid off.', 'money');
             }
           },
           {
             label: 'Shrug it off, you only live once',
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 6);
-              recordJournal(st, `Ignored the stacked installment alerts and kept swiping.`, 'money');
+              recordJournal(st, 'Ignored the split-payment bills and kept spending.', 'money');
             }
           }
         ]
@@ -1490,16 +1575,16 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
         text: `At ${age}, a quiet evening brings the years back. You weigh what deserves the best of your remaining energy.`,
         choices: [
           {
-            label: 'Prioritize health, peace of mind, and the people who truly love you',
+            label: 'Put health, calm and the people you love first',
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + 6);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 12);
-              recordJournal(st, `At ${age}, you consciously slowed the pace to protect your health and closest relationships.`, 'milestone');
+              recordJournal(st, `At ${age}, you slowed down to protect your health and the people closest to you.`, 'milestone');
             }
           },
           {
-            label: 'Double down on building lasting wealth and generational assets',
+            label: 'Work harder and build money to leave behind',
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               if (st.career.job) st.career.job.performance = clamp(st.career.job.performance + 8);
@@ -1574,13 +1659,15 @@ export function buildDiagnosisScene(S,snapshot){
  const current=st=>st.country===q.country&&st.medical.conditions.find(c=>c.id===q.conditionId&&c.sinceYear===q.sinceYear);
  const answered=st=>st.medical.diagnosisReplies?.[key];
  const record=st=>{st.medical.diagnosisReplies??={};st.medical.diagnosisReplies[key]=true;};
- const choices=['private','public'].map(care=>({label:(care==='private'?'Private':'Public')+' treatment · '+formatMoney(q.costs[care],q.country),available:st=>{const c=current(st);return !!c&&!answered(st)&&(!c.managed||serious)&&c.treatmentStatus!=='treated'&&c.lastTreatmentPeriod!==st.year*12+st.month&&st.money.cash>=q.costs[care]&&treatmentCostLocal(st,c,care)===q.costs[care];},effect:st=>{const c=current(st);if(!c||answered(st)||c.managed&&!serious||c.treatmentStatus==='treated'||c.lastTreatmentPeriod===st.year*12+st.month||st.money.cash<q.costs[care]||treatmentCostLocal(st,c,care)!==q.costs[care])return;
+ const minor=(S.player?.age??18)<18;
+ if(minor)q.costs={private:0,public:0};
+ const choices=['private','public'].map(care=>({label:minor?((care==='private'?'Private':'Public')+' treatment · covered by your parents, no bill for you'):((care==='private'?'Private':'Public')+' treatment · '+formatMoney(q.costs[care],q.country)),available:st=>{const c=current(st);return !!c&&!answered(st)&&(!c.managed||serious)&&c.treatmentStatus!=='treated'&&c.lastTreatmentPeriod!==st.year*12+st.month&&st.money.cash>=q.costs[care]&&treatmentCostLocal(st,c,care)===q.costs[care];},effect:st=>{const c=current(st);if(!c||answered(st)||c.managed&&!serious||c.treatmentStatus==='treated'||c.lastTreatmentPeriod===st.year*12+st.month||st.money.cash<q.costs[care]||treatmentCostLocal(st,c,care)!==q.costs[care])return;
  if(serious){const r=runDiseaseTreatment(st,c.id,care);if(r.ok)record(st);return;}
  moneyEvent(st,-q.costs[care],{line:m=>'Completed '+care+' care for '+c.label+': '+m+'.',label:'Treatment: '+c.label+' at '+q.hospitals[care],category:'medical',journalCategory:'health'});c.lastTreatmentPeriod=st.year*12+st.month;
  if(c.chronic||care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}
  record(st);}}));
  choices.push({label:'Leave it for now',effect:st=>{if(answered(st))return;record(st);recordJournal(st,'You left the '+picked.label.toLowerCase()+' untreated for now. It stays on your medical record.','health');}});
- return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical What the doctor found: '+picked.label,category:'health',title:'What the doctor found: '+picked.label,diagnosisSnapshot:q,text:q.text||('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+entry.stage+')':'')+'. Pay for treatment now, or leave it and use the Medical tab later. Your family and your university do not pay for this.'),choices};
+ return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical What the doctor found: '+picked.label,category:'health',title:'What the doctor found: '+picked.label,diagnosisSnapshot:q,text:minor?('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+entry.stage+')':'')+'. Your parents cover the treatment; no hospital bill is yours to pay while you are under 18.'):(q.text||('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+entry.stage+')':'')+'. Pay for treatment now, or leave it and use the Medical tab later. Your family and your university do not pay for this.')),choices};
 }
 export function restoreDiagnosisScene(S,saved){
  if(saved?.diagnosisSnapshot)return buildDiagnosisScene(S,saved.diagnosisSnapshot);

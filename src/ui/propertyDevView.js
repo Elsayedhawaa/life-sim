@@ -1,7 +1,7 @@
 /* v492 Phase A slice: the Real Estate tab's Develop section.
    Buy a plot, start one apartment block, watch the months and the instalments, and rent or sell the finished units.
    Read-only render: no button here moves money until it is pressed. */
-import { getCountry, countryNameInSentence, formatMoney, missingCountry } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney, missingCountry } from '../data/countries.js';
 import { MONTH_NAMES } from '../core/schema.js';
 
 /* v523 - a month number (year*12+month) in player words, for the month a replacement lands. */
@@ -33,6 +33,7 @@ function esc(str) {
 }
 
 const money = (S, v) => (typeof v === 'number' ? formatMoney(v, S.country) : '—');
+const about = (S, v) => (typeof v === 'number' ? aboutMoney(v, S.country) : '—');
 
 /* The one sentence that quotes a price for the plot the form currently describes. The form and the buy action both
    read it, so the number on screen is the number that will leave the account. */
@@ -66,7 +67,7 @@ function onlineBlock(S, u, biz) {
   if ((u.country || S.country) !== 'egy') return '';
   const share = onlineShareFor(S.year);
   if (share == null) return ``;
-  if ((Number(biz.level) || 1) < ONLINE_FROM_LEVEL && !biz.online) return `<p class="muted" style="margin:4px 0">Online orders: a ${esc(String(biz.floorSqm || u.sizeSqm))} m² floor is a small shop. The ordering app opens at the supermarket rung, 800 m² with departments behind counters. A design choice: the apps in the Cairo study are all supermarket chains'.</p>`;
+  if ((Number(biz.level) || 1) < ONLINE_FROM_LEVEL && !biz.online) return `<p class="muted" style="margin:4px 0">Online orders open at 800 m², the supermarket size; a ${esc(String(biz.floorSqm || u.sizeSqm))} m² floor is a small shop. In the Cairo study the apps are all supermarket chains'.</p>`;
   const f = onlineMoneyFactor(S, u);
   const proj = onlineProjection(S, u, biz);
   const full = ONLINE_APP.tiers.find(t => t.fits);
@@ -74,7 +75,7 @@ function onlineBlock(S, u, biz) {
   const on = biz.online;
   const face = on
     ? `Online: ${on.last ? (on.last.capped ? `${on.last.orders} orders last month: no cash for a courier's motorbike, so orders waited` : `${on.last.orders} orders, ${on.last.couriers} courier${on.last.couriers === 1 ? '' : 's'}, ${bare(on.last.net)} last month`) : `live, first month not run yet`} <span class="muted">(an estimate)</span>`
-    : `Online: ordering app ${bare(appCost)}, about ${bare(Math.round(proj.net))} a month once couriers are paid <span class="muted">(an estimate)</span>`;
+    : `Online: ordering app ${bare(appCost)}, about ${aboutMoney(Math.round(proj.net), S.country).replace(/\s+[A-Z]{3}$/, '')} a month once couriers are paid <span class="muted">(an estimate)</span>`;
   const detail = ``;
   return `<div style="margin:4px 0">
     <div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><span>${face}</span>${on ? `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-offline-super" data-id="${esc(u.id)}">Take it down · no cost, nothing refunded</button>` : `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-online-super" data-id="${esc(u.id)}">Build the app · ${bare(appCost)}</button>`}</div>
@@ -90,10 +91,10 @@ function adsBlock(S, u, biz) {
   const m = adsProjection(S, u, biz, cur);
   const f = onlineMoneyFactor(S, u);
   const face = cur === 'off'
-    ? `Advertising: off. The norm would cost ${bare(Math.round(adsProjection(S, u, biz, 'norm').spend))} a month <span class="muted">(an estimate)</span>`
-    : `Advertising: ${esc(m.level.label.toLowerCase())}, ${bare(Math.round(m.spend))} a month for about ${bare(Math.round(m.extraMargin))} more profit left, ${bare(Math.round(m.net))} net${biz.ads.last ? `, last month ${bare(biz.ads.last.net)}` : ''} <span class="muted">(an estimate)</span>`;
+    ? `Advertising: off. The norm would cost about ${aboutMoney(Math.round(adsProjection(S, u, biz, 'norm').spend), S.country).replace(/\s+[A-Z]{3}$/, '')} a month <span class="muted">(an estimate)</span>`
+    : `Advertising: ${esc(m.level.label.toLowerCase())}, about ${aboutMoney(Math.round(m.spend), S.country).replace(/\s+[A-Z]{3}$/, '')} a month for about ${aboutMoney(Math.round(m.extraMargin), S.country).replace(/\s+[A-Z]{3}$/, '')} more profit left, about ${aboutMoney(Math.round(m.net), S.country).replace(/\s+[A-Z]{3}$/, '')} net${biz.ads.last ? `, last month ${bare(biz.ads.last.net)}` : ''} <span class="muted">(an estimate)</span>`;
   const btns = AD_LEVELS.map(l => `<button class="btn btn-sm${l.id === cur ? ' active' : ''}" ${l.id === cur ? 'disabled' : ''} data-action="dev-ads-super" data-id="${esc(u.id)}" data-level="${l.id}">${esc(l.label)}</button>`).join(' ');
-  const rows = AD_LEVELS.filter(l => l.mult > 0).map(l => { const a = adsProjection(S, u, biz, l.id); return `${esc(l.label)}: ${bare(Math.round(a.spend))} buys ${Math.round(a.views / 1000).toLocaleString('en-US')}k views, +${(a.uplift * 100).toFixed(1)}% sales, net ${bare(Math.round(a.net))}`; }).join('<br>');
+  const rows = AD_LEVELS.filter(l => l.mult > 0).map(l => { const a = adsProjection(S, u, biz, l.id); return `${esc(l.label)}: about ${aboutMoney(Math.round(a.spend), S.country).replace(/\s+[A-Z]{3}$/, '')} buys ${Math.round(a.views / 1000).toLocaleString('en-US')}k views, +${(a.uplift * 100).toFixed(1)}% sales, net about ${aboutMoney(Math.round(a.net), S.country).replace(/\s+[A-Z]{3}$/, '')}`; }).join('<br>');
   const detail = ``;
   return `<div style="margin:4px 0"><div>${face}</div><div style="margin:3px 0">${btns}</div>${detail}</div>`;
 }
@@ -110,10 +111,10 @@ function scoBlock(S, u, biz) {
   const m = scoProjection(S, u, biz, lanes);
   const m1 = scoProjection(S, u, biz, lanes + 1);
   const d1 = can ? Math.round(scoMonthDelta(S, u, biz, lanes + 1)) : 0;
-  const sign = n => (n > 0 ? '+' : n < 0 ? '-' : '') + bare(Math.abs(n));
+  const sign = n => (n > 0 ? '+' : n < 0 ? '-' : '') + aboutMoney(Math.abs(n), S.country).replace(/\s+[A-Z]{3}$/, '');
   const face = lanes === 0
-    ? (d1 === -Math.round(m1.loss) ? `Self-checkout: a lane is ${bare(price)} and takes ${bare(Math.round(m1.loss))} off the floor's month in losses, with no wage saved <span class="muted">(an estimate)</span>` : `Self-checkout: a lane is ${bare(price)} and moves the floor's month by ${sign(d1)}, which is its losses of ${bare(Math.round(m1.loss))} against the wages it saves <span class="muted">(an estimate)</span>`)
-    : `Self-checkout: ${lanes} lane${lanes === 1 ? '' : 's'}, ${cov.attendants} attendant${cov.attendants === 1 ? '' : 's'}, losses ${bare(Math.round(m.loss))} a month${can ? `; the next lane moves the month by ${sign(d1)}` : ''} <span class="muted">(an estimate)</span>`;
+    ? (d1 === -Math.round(m1.loss) ? `Self-checkout: a lane is ${bare(price)} and takes about ${aboutMoney(Math.round(m1.loss), S.country).replace(/\s+[A-Z]{3}$/, '')} off the floor's month in losses, with no wage saved <span class="muted">(an estimate)</span>` : `Self-checkout: a lane is ${bare(price)} and moves the floor's month by ${sign(d1)}, which is its losses of about ${aboutMoney(Math.round(m1.loss), S.country).replace(/\s+[A-Z]{3}$/, '')} against the wages it saves <span class="muted">(an estimate)</span>`)
+    : `Self-checkout: ${lanes} lane${lanes === 1 ? '' : 's'}, ${cov.attendants} attendant${cov.attendants === 1 ? '' : 's'}, losses about ${aboutMoney(Math.round(m.loss), S.country).replace(/\s+[A-Z]{3}$/, '')} a month${can ? `; the next lane moves the month by ${sign(d1)}` : ''} <span class="muted">(an estimate)</span>`;
   const detail = ``;
   return `<div style="margin:4px 0">
     <div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><span>${face}</span>${can ? `<button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-sco-super" data-id="${esc(u.id)}">Add a lane · ${bare(price)}</button>` : ''}</div>
@@ -137,7 +138,7 @@ function growBlock(S, u, biz) {
   if (!c.length) return '';
   const pvs = c.slice(0, 3).map(n => ({ n, pv: growPreview(S, u, n) }));
   const rows = pvs.map(({ n, pv }) => `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin:3px 0"><span>Unit ${esc(String(n.number))}, ${n.sizeSqm} m² empty, makes <span style="white-space:nowrap">${pv.area} m²</span></span><button class="btn btn-sm" style="white-space:nowrap;flex:none" data-action="dev-grow-super" data-id="${esc(u.id)}" data-with="${esc(n.id)}">Take it in · gear ${bare(pv.gearCost)}</button></div>`).join('');
-  const figs = pvs.map(({ n, pv }) => `<p class="muted" style="margin:2px 0">Unit ${esc(String(n.number))}: rent given up +${bare(pv.rentAdded)}, gear ${bare(pv.gearCost)}, work schedule ${pv.extraStaff >= 0 ? '+' : ''}${pv.extraStaff} people (an estimate)</p>`).join('');
+  const figs = pvs.map(({ n, pv }) => `<p class="muted" style="margin:2px 0">Unit ${esc(String(n.number))}: rent given up about +${aboutMoney(pv.rentAdded, S.country).replace(/\s+[A-Z]{3}$/, '')}, gear ${bare(pv.gearCost)}, work schedule ${pv.extraStaff >= 0 ? '+' : ''}${pv.extraStaff} people (an estimate)</p>`).join('');
   return `<div style="margin:4px 0">${rows}
     </div>`;
 }
@@ -148,16 +149,16 @@ function holdBackHtml(S, u, biz) {
   const hb = floorHoldBack(S, u, biz);
   const t = hb && hb.top;
   if (!t) return '';
-  const lost = money(S, t.lostMonthly);
+  const lost = aboutMoney(t.lostMonthly, S.country);
   if (t.kind === 'hire') return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}, about ${lost} a month. Hiring ${t.people} costs ${money(S, t.costMonthly)} up front (one month's wage each, on the buttons above), then the same each month.</p>`;
   if (t.kind === 'gear') return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${esc(t.text)}, about ${lost} a month. Service or replace it, below.</p>`;
   const share = `${esc(t.text)}: ${(t.shareNow * 100).toFixed(1)}% now, ${(t.shareAfter * 100).toFixed(1)}% on ${t.area} m².`;
   /* the gain is the month once the bigger floor has its full rota; the people it needs are their own line by the button */
-  const fig = `Takings +${money(S, t.takingsAddMonthly)} a month, and ${money(S, t.lostMonthly)} a month more after the extra rent (${money(S, t.rentAdded)}) and wages, with every post you can fill filled (an estimate: the share rests on an assumed 30 m² of competing supermarket per 1,000 people, which no source gives; the tap below says more).`;
+  const fig = `Takings about +${aboutMoney(t.takingsAddMonthly, S.country)} a month, about ${aboutMoney(t.lostMonthly, S.country)} a month more after extra rent (about ${aboutMoney(t.rentAdded, S.country)}) and wages, with every post filled. An estimate: it assumes 30 m² of rival supermarket per 1,000 people, which no source gives.`;
   const staffLine = t.hireN > 0
-    ? `<p style="margin:2px 0"><strong>It needs ${t.hireN} more ${t.hireN === 1 ? 'person' : 'people'} than you have:</strong> ${money(S, t.hireUpfront)} up front (one month's wage each), then ${money(S, t.hireWages)} a month. Until they are hired the month is ${money(S, Math.abs(t.untilHired))} ${t.untilHired < 0 ? 'lower than today, because the new tills sit shut' : 'higher than today, not yet the full gain'}.</p>`
+    ? `<p style="margin:2px 0"><strong>It needs ${t.hireN} more ${t.hireN === 1 ? 'person' : 'people'} than you have:</strong> ${money(S, t.hireUpfront)} up front (one month's wage each), then ${money(S, t.hireWages)} a month. Until they are hired the month is about ${aboutMoney(Math.abs(t.untilHired), S.country)} ${t.untilHired < 0 ? 'lower than today, because the new tills sit shut' : 'higher than today, not yet the full gain'}.</p>`
     : `<p style="margin:2px 0">You already have every person the bigger floor can be staffed with.</p>`;
-  const noFill = t.unfillable && t.unfillable.length ? `<p class="muted" style="margin:2px 0">Cannot be filled: ${t.unfillable.map(x => x.count + ' ' + esc(x.role) + (x.count === 1 ? ' post' : ' posts')).join(', ')}. A floor with it filled would make about ${money(S, t.unfillableCost)} a month more.</p>` : '';
+  const noFill = t.unfillable && t.unfillable.length ? `<p class="muted" style="margin:2px 0">Cannot be filled: ${t.unfillable.map(x => x.count + ' ' + esc(x.role) + (x.count === 1 ? ' post' : ' posts')).join(', ')}. A floor with it filled would make about ${aboutMoney(t.unfillableCost, S.country)} a month more.</p>` : '';
   if (t.neighbourId) return `<p style="margin:2px 0"><strong>Holding the floor back:</strong> ${share} ${fig} Take the empty floor next door in: gear ${money(S, t.gearCost)}, back in about ${t.paybackMonths} months (Take it in, below).</p>${staffLine}${noFill}`;
   const nf = t.newFloor;
   if (nf && nf.ok) return `<div style="margin:2px 0"><p style="margin:2px 0"><strong>Holding the floor back:</strong> ${share} ${fig} No neighbouring floor is empty, so build one: ${nf.plate} m² at ${money(S, nf.perSqm)} a m² is ${money(S, nf.buildCost)}, plus gear ${money(S, nf.gearCost)}, back in about ${t.paybackMonths} months.</p>${staffLine}${noFill}<button class="btn btn-sm" style="white-space:nowrap" data-action="dev-newfloor-super" data-id="${esc(u.id)}">Build a floor · ${money(S, nf.total)}</button></div>`;
@@ -188,7 +189,7 @@ function demandFaceHtml(S, econ) {
   const rentNow = econ.rentMonthly;
   const full = econ.preRentOperatingMonthly;
   return `<p class="muted" style="margin:2px 0">Takings the district gives this floor: ${money(S, Math.round(d.soldYear / 12))} a month</p>`
-    + (d.walkOutMonthly > 0 ? `<p style="margin:2px 0"><strong>Full:</strong> about ${money(S, Math.round(d.walkOutMonthly))} a month is walking out the door.</p>` : '')
+    + (d.walkOutMonthly > 0 ? `<p style="margin:2px 0"><strong>Full:</strong> about ${aboutMoney(Math.round(d.walkOutMonthly), S.country)} a month is walking out the door.</p>` : '')
     + (full < rentNow ? `<p style="margin:2px 0"><strong>Losing money:</strong> the district's demand leaves ${money(S, Math.round(full))} a month before rent against ${money(S, Math.round(rentNow))} of rent given up, even fully staffed.</p>` : '');
 }
 /* v527 — THE DISTRICT BEHIND A FLOOR, read by the land card and the shop card from one function (districtFacts), so the
@@ -272,7 +273,7 @@ function supermarketRunBlock(S, u, biz) {
     const serviceLine = [
       svc
         ? svcWorn
-          ? `<p class="text-bad" style="margin:2px 0">Service takes the ${esc(r.short)} out for next month${svcLost > 0 ? `: that month would pay about ${money(S, svcLost)} less than with them working (an estimate from this floor's own monthly figures).` : `. The floor already trades at ${Math.round(gear.factor * 100)}% for another reason, so next month's figure does not change.`} Back at 85% or better the month after.</p>`
+          ? `<p class="text-bad" style="margin:2px 0">Service takes the ${esc(r.short)} out for next month${svcLost > 0 ? `: that month would pay about ${aboutMoney(svcLost, S.country)} less than with them working (an estimate from this floor's own monthly figures).` : `. The floor already trades at ${Math.round(gear.factor * 100)}% for another reason, so next month's figure does not change.`} Back at 85% or better the month after.</p>`
           : `<p class="muted" style="margin:2px 0">Service brings the ${esc(r.short)} back at 85% or better when the next month turns, so no further month is lost.</p>`
         : '',
       booked.length
@@ -332,7 +333,7 @@ function supermarketRunBlock(S, u, biz) {
         const gk = gearShortKinds(biz, S.year * 12 + S.month + 1);
         const parts = gk.kinds.map(k => `${esc(k.label)}: ${k.working} of ${k.needed} working (${k.sharePct}%), ${esc(k.reason)}${k.inService ? '. It is in for service: out for next month, back the month after' : k.onOrder ? '. A new one is on order' : ''}.`).join(' ');
         const needFix = gk.kinds.some(k => !k.inService && !k.onOrder);
-        return `<p class="text-bad" style="margin:4px 0"><strong>Equipment is down.</strong> ${parts} The floor trades ${gk.overallPct}% of what it would: the kind with the least working sets that share, they do not add up. ${gl.lost > 0 ? `That is costing about ${esc(money(S, gl.lost))} a month (an estimate from this floor's own monthly figures).` : ''} ${needFix ? 'Service it (back next month) or replace it, below.' : ''}</p>`;
+        return `<p class="text-bad" style="margin:4px 0"><strong>Equipment is down.</strong> ${parts} The floor trades ${gk.overallPct}% of what it would: the kind with the least working sets that share, they do not add up. ${gl.lost > 0 ? `That is costing about ${esc(aboutMoney(gl.lost, S.country))} a month (an estimate from this floor's own monthly figures).` : ''} ${needFix ? 'Service it (back next month) or replace it, below.' : ''}</p>`;
       }
       const booked = gear.rows.reduce((n, r) => n + r.lots.filter(l => l.repairDue || l.replacement).length, 0);
       if (booked && !worn.length) return `<p class="muted" style="margin:4px 0">${booked} lot${booked === 1 ? ' is' : 's are'} booked in for service or on order. A failed lot that is serviced is back when the next month turns, and an old lot keeps working until its replacement lands, so next month trades in full.</p>`;
@@ -411,24 +412,24 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
        district list instead of refusing. */
     const cheap = plotChoices().filter(c => { const cf = cityForDistrict(c.district || String(c.place).split(',')[0].trim(), S.country || missingCountry(), S.year); return cf && cityId(cf) === cityId(city); }).slice(0, 4).map(c => {
       const l = landFor(c.district || String(c.place).split(',')[0].trim(), S.country || missingCountry(), S.year);
-      return l ? `<li>${esc(c.district || c.place)}: <strong>${esc(money(S, l.perPlotSqm * 600))}</strong> for a 600 m² plot (${esc(money(S, l.perPlotSqm))} a plot m², ${esc(l.basis)}, ${esc(l.source)})</li>` : '';
+      return l ? `<li>${esc(c.district || c.place)}: about <strong>${esc(about(S, l.perPlotSqm * 600))}</strong> for a 600 m² plot (about ${esc(about(S, l.perPlotSqm))} a m²)</li>` : '';
     }).join('');
     /* v525e — THE INTRO NEVER PROMISES A FIGURE THE CARD THEN REFUSES. A city with no priced plot of its own gets the
        refusal as the intro, not a sentence about district prices followed by a refusal of them. */
     buy = `<div class="card"><h3>Buy a plot in ${esc(cityLabel(city))}</h3>
         ${cheap
-          ? `<p class="muted">Land is priced by district, in ${esc(S.year)} money: the 2026 asking prices scaled by the same general price index that sets every other price in this year.</p>
+          ? `<p class="muted">Land prices by district, in ${esc(S.year)} money (estimate).</p>
         <ul class="muted" style="margin:6px 0 6px 16px;padding:0">${cheap}</ul>`
           : `<p class="muted"><strong>No plot for sale in ${esc(cityLabel(city))}.</strong></p>`}
-        <p class="muted">The plot list and the build choice are on the Land and builds card in your construction company, where a plot is bought and built on in one place.</p>
+        <p class="muted">To buy and build in one place, open your construction company on the Property companies page.</p>
       </div>`;
   } else if (market && !construction) {
-    buy = `<div class="card"><h3>Build in ${esc(cityLabel(city))}</h3><p class="muted">No construction cost for ${esc(cityLabel(city))} yet, so a build cannot be priced here. The country figure does not stand in for a city that has none.</p></div>`;
+    buy = `<div class="card"><h3>Build in ${esc(cityLabel(city))}</h3><p class="muted">No building cost for ${esc(cityLabel(city))} yet, so a build cannot be priced here.</p></div>`;
   } else if (market && pickD) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(cityLabel(city))}</h3>
-        <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => { const dqq = developDistrictQuote(S, d.district, size, floors); return `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}${dqq && dqq.blocker ? '' : ' · ' + esc(String(d.perPlotSqm)) + '/m²'}</option>`; }).join('')}</select></label>
-        <p class="muted"><span id="dev-quote">${esc(devQuoteText(S, market, size, floors, pickD.district))}</span></p>
+        <label class="muted">District <select id="dev-district" style="max-width:100%;background:var(--bg-canvas);color:var(--ink-main);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:4px 6px">${districts.map(d => { const dqq = developDistrictQuote(S, d.district, size, floors); return `<option value="${esc(d.district)}"${d.district === pickD.district ? ' selected' : ''}>${esc(d.district)}${dqq && dqq.blocker ? ' · no flats here' : ' · about ' + esc(about(S, d.perPlotSqm)) + ' a m²'}</option>`; }).join('')}</select></label>
+        <p class="muted"><span id="dev-quote">${esc(devQuoteText(S, market, size, floors, pickD.district))}</span></p><p class="muted" id="dev-blocker"${dq && dq.blocker ? '' : ' style="display:none"'}>${dq && dq.blocker ? `You cannot build flats in ${esc(pickD.district)} at this size. Pick another district, or change the floors.` : ''}</p>
         <div id="dev-district-facts">${dq && dq.blocker ? '' : districtFactsHtml(S, pickD.district, size, 'land', null, 'Supermarket floor in ' + pickD.district)}</div>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
@@ -441,13 +442,13 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
   } else if (market) {
     buy = `<div class="card">
         <h3>Buy a plot in ${esc(cityLabel(city))}</h3>
-        <p class="muted">Land is charged per plot sqm, once, whatever is built on it: at ${money(S, landPricePerSqm(market))} a plot sqm. <span id="dev-quote">${devQuoteText(S, market, size, floors)}</span></p>
+        <p class="muted">Land is about ${about(S, landPricePerSqm(market))} a m². <span id="dev-quote">${devQuoteText(S, market, size, floors)}</span></p>
         <div class="prod-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label class="muted">Plot m² <input type="number" id="dev-size" value="${size}" min="100" step="50" style="width:90px"></label>
           <label class="muted">Floors <input type="number" id="dev-floors" value="${floors}" min="1" max="40" style="width:70px"></label>
           <button class="btn btn-primary btn-sm" data-action="dev-buy-plot">Buy plot</button>
         </div>
-        <p class="muted" style="margin-top:6px">A build takes ${buildMonths(floors)} months (six plus one per floor, an estimate). Construction is ${money(S, build)} at ${money(S, construction.perSqm)} per sqm${construction.range ? ` (band ${money(S, construction.range.low)} to ${money(S, construction.range.high)})` : ''}, paid 10% on start and the rest in monthly instalments. This is a ${esc(String(construction.grade || 'mid') === 'mid' ? 'middle' : String(construction.grade || 'mid'))} finish, the one the building price list uses${construction.source ? ` (${esc(construction.source)})` : ''}; the custom-build screen prices the finish you pick there, so a different finish shows a different figure for the same square metre.</p><p class="muted">Profit left: pick a district, it is not shown on a city-wide plot.</p>
+        <p class="muted" style="margin-top:6px">A build takes about ${buildMonths(floors)} months. You pay 10% to start, then monthly. Price is for a ${esc(String(construction.grade || 'mid') === 'mid' ? 'middle' : String(construction.grade || 'mid'))} finish.</p>
         
       </div>`;
   } else {
@@ -497,7 +498,7 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
           const planYear = Number(p.startYear) || Number(p.era) || S.year;
           const now = Math.round(Number(p.softTotal) * projectIndex(S, p));
           const differs = Math.abs(now - Number(p.softTotal)) >= 1;
-          return `<p class="muted">Fees and papers at handover: ${money(S, p.softTotal)} in ${planYear} money${differs ? `, about ${money(S, now)} at today's prices` : ''}.</p>`;
+          return `<p class="muted">Fees and papers at handover: ${money(S, p.softTotal)} in ${planYear} money${differs ? `, about ${aboutMoney(now, S.country)} at today's prices` : ''}.</p>`;
         })() : ''}
         ${p.companyId ? `<p class="muted">Built by ${esc(p.companyName || 'your company')}${p.crewName ? ` · ${esc(p.crewName)} on site` : ' · no crew on site'}${p.supplierId ? ` · materials from ${esc(p.supplierId === 'bulk' ? 'the bulk yard' : p.supplierId === 'specialist' ? 'the specialist supplier' : "the builders' merchant")}` : ''}</p>` : ''}
         ${stall}
@@ -533,7 +534,7 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
       <div style="display:flex;gap:8px;align-items:center;padding:0 0 6px;flex-wrap:wrap">
         <span style="flex:0 0 54px">${renderHomeTypeArt(unitShape(u, topFloor), u.country || S.country, 54, u.id)}</span>
         <button class="btn btn-sm" data-action="dev-rent" data-id="${esc(u.id)}" ${u.rented || biz || heldBy || !(unitRentNow(S, u) > 0) ? 'disabled' : ''}>Rent this one · ${money(S, unitRentNow(S, u))}/mo</button>
-        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}" ${biz || heldBy || !(unitSaleNow(S, u) > 0) ? 'disabled' : ''}>Sell this one · ${money(S, unitSaleNow(S, u))}</button>
+        <button class="btn btn-sm" data-action="dev-sell" data-id="${esc(u.id)}" ${biz || heldBy || !(unitSaleNow(S, u) > 0) ? 'disabled' : ''}>Sell this one · about ${about(S, unitSaleNow(S, u))}</button>
         ${u.kind === 'supermarket' && !biz ? `<button class="btn btn-sm" data-action="dev-run-super" data-id="${esc(u.id)}" ${u.rented || u.sold ? 'disabled' : ''}>Run this floor myself</button>` : ''}
       </div>
       ${biz ? `<p class="muted" style="margin:0 0 4px">Rent and sell are shut while you run this floor: needs a empty floor, this one is run by you.</p>${supermarketRunBlock(S, u, biz)}` : ''}
@@ -578,7 +579,7 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
       const shopU = group.filter(u => u.commercial);
       const shopWorth = shopU.reduce((n, u) => n + unitSaleNow(S, u), 0);
       const flatPct = (worth - shopWorth) > 0 ? Math.round(((worth - shopWorth - spent) / (worth - shopWorth)) * 1000) / 10 : 0;
-      return `<p class="muted">Realised: paid ${money(S, spent)} in all, worth ${money(S, worth)} at today's asking prices: a ${pct}% profit left, counted the way the card counts it (profit over sale price).${shopU.length ? ` ${shopU.length} shops are ${money(S, shopWorth)} of that, on the city shop price; the flats alone give ${flatPct}%.` : ''}</p>`;
+      return `<p class="muted">Paid ${money(S, spent)} in all. Worth about ${about(S, worth)} at today's asking prices (${pct}% profit).${shopU.length ? ` Shops are about ${about(S, shopWorth)} of that; flats alone ${flatPct}%.` : ''}</p>`;
     })();
     const allRent = group.reduce((n, u) => n + unitRentNow(S, u), 0);
     const annualRent = allRent * 12;
@@ -623,44 +624,41 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
       </div>
       <p class="muted" style="margin:4px 0 8px">${group.length} unit${group.length === 1 ? '' : 's'} · ${letUnits.length} let · ${money(S, income)} a month coming in · ${group.length - letUnits.length - runUnits.length - heldUnits.length} empty${runUnits.length ? ` · ${runUnits.length} you run` : ''}${heldUnits.length ? ` · ${heldUnits.length} used by your shop${heldUnits.length === 1 ? '' : 's'}` : ''} · ${esc(mix)}</p>
       ${runUnits.length ? `<p style="margin:0 0 4px"><span style="white-space:nowrap"><strong>Run ${runUnits.length === 1 ? 'floor ' + esc(runUnits[0].number) : 'the ' + runUnits.length + ' you staff'}</strong> ${money(S, runMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Let ${runUnits.length === 1 ? 'it' : 'them'}</strong> ${money(S, runRentGivenUp).replace(/\s+[A-Z]{3}$/, '')}</span></p>
-      ${runHealthy > runMonthly ? `<p class="text-bad" style="margin:0 0 4px">Gear down: ${money(S, runHealthy - runMonthly)} a month less than the ${money(S, runHealthy)} this floor makes with all its gear working.</p>` : ''}
+      ${runHealthy > runMonthly ? `<p class="text-bad" style="margin:0 0 4px">Broken equipment costs ${money(S, runHealthy - runMonthly)} a month: with it all working, this floor makes ${money(S, runHealthy)}.</p>` : ''}
       <p class="muted" style="margin:0 0 4px">${esc(runCoverage)} · work schedule ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffHave, 0)} of ${runUnits.reduce((n, u) => n + supermarketCoverage(u.business).staffNeeded, 0)}</p>
       <p class="muted" style="margin:0 0 8px">${esc(runUnits.map(u => gearLine(u.business)).filter(Boolean).join(' · '))}</p>`
-      : superEcon ? `<p style="margin:0 0 8px"><span style="white-space:nowrap"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Run it</strong> ${superEcon.demandRefusal ? 'no figure: no census population' : money(S, superEcon.tradingMonthly) + ' a month'}</span></p>` : ''}
+      : superEcon ? `<p style="margin:0 0 8px"><span style="white-space:nowrap"><strong>Let it</strong> ${money(S, superEcon.lettingMonthly)} a month</span> · <span style="white-space:nowrap"><strong>Run it</strong> ${superEcon.demandRefusal ? 'no figure yet for this area' : money(S, superEcon.tradingMonthly) + ' a month'}</span></p>` : ''}
       ${realized}
       ${vacant.length ? `<details class="why" style="margin-bottom:8px">
         <summary style="cursor:pointer">Rent the ${vacant.length} empty · ${money(S, rentTotal)} a month</summary>
         <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-rent-vacant" data-project="${esc(pn)}">Yes, let ${vacant.length} for ${money(S, rentTotal)} a month</button>
       </details>
       ${supermarkets && allIn > 0 && saleTotal / allIn - 1 > 0.4 ? `` : `<details class="why" style="margin-bottom:8px">
-        <summary style="cursor:pointer">Sell the ${vacant.length} empty · ${money(S, saleTotal)} total</summary>
-        <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-sell-vacant" data-project="${esc(pn)}">Yes, sell ${vacant.length} for ${money(S, saleTotal)}</button>
-      </details>`}` : `<p class="muted" style="margin:0 0 8px">Nothing here is empty, so there is nothing to rent or sell.</p>`}
+        <summary style="cursor:pointer">Sell the ${vacant.length} empty · about ${about(S, saleTotal)} in all</summary>
+        <button class="btn btn-sm btn-primary" style="margin-top:6px" data-action="dev-sell-vacant" data-project="${esc(pn)}">Yes, sell ${vacant.length} for about ${about(S, saleTotal)}</button>
+      </details>`}` : `<p class="muted" style="margin:0 0 8px">Nothing is empty to rent or sell.</p>`}
       
       ${superEcon ? `` : ''}
       ${/* v564 - ONE UNIT AT A TIME. The per-unit rows (rent this one, sell this one, both prices on the row) were written
            and never mounted: unitLine was dead code, so the only way to let or sell was the bulk pair, which lets or sells
            all sixteen and leaves no way to sell a single flat once it is let. The rows are behind a tap on the building
            they belong to, so the card still reads as one card. */''}
-      <details class="why" style="margin-top:4px"><summary style="cursor:pointer;padding:4px 0">Every unit, one at a time</summary>
+      <details class="why" style="margin-top:4px"><summary style="cursor:pointer;padding:4px 0">Every unit, one at a time (${group.length})</summary>
         ${group.map(u => unitLine(u, topFloor)).join('')}
       </details>
     </div>`;
   }).join('');
 
   const unitList = units.length ? `<div><h3>Your buildings (${[...new Set(units.map(u => u.projectName || ''))].length})</h3>
-    <p class="muted">${summary.rented} let, ${money(S, summary.monthlyRent)} a month coming in. Rent is on the resale market; the sale price is the new-build price for the district. That sheet is a 2026 asking price, scaled to this year by the general price index, the same way the land rows are.</p>
+    <p class="muted">${summary.rented} let, ${money(S, summary.monthlyRent)} a month coming in. Sale prices: asking prices, ${esc(S.year)} money (estimate).</p>
     ${buildingCards}
     
   </div>` : '';
 
   return `
     <div class="card">
-      <h3>Develop</h3>
-      <p class="muted">Buy land, choose what goes on it, then rent or sell what you built. ${districts.length
-        ? (land ? 'Land and prices are the sourced figures for ' + esc(cityLabel(city)) + ' in ' + esc(S.year) + '.'
-          : '')
-        : 'No plot is offered in ' + esc(cityLabel(city)) + ' for ' + esc(S.year) + ': the card below says what is missing.'}</p>
+      <h3>Build and rent out</h3>
+      <p class="muted">Buy land, choose what goes on it, then rent or sell what you built. ${districts.length && land ? 'Land and prices are the sourced figures for ' + esc(cityLabel(city)) + ' in ' + esc(S.year) + '.' : ''}</p>
     </div>
     ${buy}${plotList}${buildingList}${unitList}
     ${!plots.length && !building.length && !units.length ? '<div class="card"><p class="muted">Nothing built yet.</p></div>' : ''}

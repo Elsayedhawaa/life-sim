@@ -18,7 +18,10 @@ export function carModelName(car) {
   return String(car?.name || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-const bookValue = (car) => Math.max(0, Math.round(Number(car?.valueLocal) || 0));
+/* Phase A: book value is in the car's own country's money (nativeValue).
+   valueLocal is the player's-money copy and must never be converted
+   again at sale. Old saves are backfilled in ensureExtendedState. */
+const bookValue = (car) => Math.max(0, Math.round(Number(car?.nativeValue ?? car?.valueLocal) || 0));
 
 /* Why there is no market figure, in the few words the card can carry next to the number. */
 function noMarketWords(reason) {

@@ -18,6 +18,7 @@ import { recordJournalCapped, recordJournal, walletMove, moneyEvent, moveBalance
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { eraUsdCost } from '../data/economy.js';
 import { rememberDeed } from '../systems/soulEngine.js';
+import { setTryingWithSpouse } from '../systems/personMind.js';
 import { usdMonthlyPayToLocal } from '../systems/careerEducationEngine.js';
 /* v2.7 — event purchases go through the real shop catalogue (see
    buyShopItemForEvent in economyEngine.js): real item, real price, charged
@@ -3950,7 +3951,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         text: `One evening, out of nowhere, ${spName} says it: "I think I want a baby. Not someday, soon." They watch your face carefully. It is the biggest question in a marriage, asked in the smallest voice.`,
         choices: [
           { label: 'Say yes, let us try', effect: (st) => {
-              st.marriage.tryingForBaby = true;
+              if (p.spouse) setTryingWithSpouse(st, p.spouse.id, true);
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to try for a baby.', { affection: 12, trust: 10 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
               recordJournal(st, `${spName} asked about having a baby, and you said yes, let us try.`, 'marriage');
@@ -3978,7 +3979,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         text: `A year has passed since ${spName} first asked about a baby, and they are asking again. More directly this time. "I meant it last year," they say. "I still mean it. I need to know where you stand."`,
         choices: [
           { label: 'Say yes this time, let us try', effect: (st) => {
-              st.marriage.tryingForBaby = true;
+              if (p.spouse) setTryingWithSpouse(st, p.spouse.id, true);
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to try for a baby, a year later.', { affection: 10, trust: 9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
               recordJournal(st, `${spName} asked about a baby again, a year later, and this time you said yes.`, 'marriage');
