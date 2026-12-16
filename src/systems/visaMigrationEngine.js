@@ -158,9 +158,13 @@ export function visaApplicationBlock(S, key, label) {
    monthly decision are one system, not a second timer. */
 export function lodgeWaitingApplication(S, app) { return lodgeVisaApplication(S, app); }
 function lodgeVisaApplication(S, app) {
-  const weeks = app.weeks || (3 + randInt(S, 0, 5));
   const interview = app.interviewChance != null ? chance(S, app.interviewChance) : false;
-  const waitMonths = weeks > 6 || interview ? 2 : 1;
+  /* An interview adds about a month, and the printed weeks must say so:
+     before this, a January application could read "due in about 4 weeks
+     (March 2026)" because the interview silently pushed the decision a
+     month past the weeks on the card. One clock, one number. */
+  const weeks = (app.weeks || (3 + randInt(S, 0, 5))) + (interview ? 4 : 0);
+  const waitMonths = weeks > 6 ? 2 : 1;
   const record = { ...app, appliedAt: visaMonthIndex(S), readyMonth: visaMonthIndex(S) + waitMonths, weeks, interview };
   delete record.interviewChance;
   visaApps(S).push(record);
@@ -916,6 +920,15 @@ function decideStudyAbroad(S,app){
 /* ============================================================================
    2. GULF KAFALA / SPONSORSHIP WORK MIGRATION (SAUDI & UAE)
    ========================================================================== */
+/* The wasta channel is a person, not a button: a friend or relative who
+   already lives in the destination and can put your name in. The data
+   always said reqExpatContact; nothing checked it, so the best channel
+   (no fee, highest success) was open to a player who knew nobody there. */
+export function gulfWastaContact(S, destCountry) {
+  const ids = [...(S.relations?.friendIds || []), ...(S.relations?.extendedKinIds || []),
+    ...(S.relations?.siblingIds || []), ...(S.relations?.spouseIds || [])];
+  return ids.map(id => S.people?.[id]).find(p => p && p.alive && p.residenceCountry === destCountry) || null;
+}
 export function gulfChannelLock(S, destCountry, channelId) {
   const border = borderLock(S);
   if (border) return border;
@@ -925,6 +938,9 @@ export function gulfChannelLock(S, destCountry, channelId) {
   if (!ch) return 'Channel not found.';
   if (ch.reqDegree && S.education.degrees.length === 0) {
     return `${gulfChannelLabel(ch, S.year)} requires a university degree. You have none yet.`;
+  }
+  if (ch.reqExpatContact && !gulfWastaContact(S, destCountry)) {
+    return `${gulfChannelLabel(ch, S.year)} needs a friend or relative already living in ${getCountry(destCountry).name} who can put your name in. You know nobody there yet.`;
   }
   if (ch.reqEmployed && !S.career.employed) {
     return `${gulfChannelLabel(ch, S.year)} requires active employment. You have no job right now.`;
@@ -1318,6 +1334,11 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
   const key = `gulf_${destCountry}`;
   const block = visaApplicationBlock(S, key, getCountry(destCountry).name);
   if (block) return { ok: false, msg: block };
+  /* One Gulf route at a time: Saudi and UAE applications lodged together
+     both came back, the second offer overwrote the first on the record,
+     and the first contract card's buttons then did nothing at all. */
+  const otherGulf = visaApps(S).find(a => a.kind === 'gulf');
+  if (otherGulf) return { ok: false, msg: `Your ${getCountry(otherGulf.destCountry).name} application is already being processed. A decision is due in ${decisionDateWords(otherGulf.readyMonth)}; wait for it before applying to the other Gulf country.` };
   if (S.legal.gulfOffer) return { ok: false, msg: 'You already hold a Gulf contract offer. Accept or refuse it first.' };
   const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
   const feeLocal = Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year));

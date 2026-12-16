@@ -61,7 +61,10 @@ export function studyAbroadQuote(S,dest,opts={}){
  const city=universityCity(uni);
  const citizen=!!S.legal?.citizenships?.includes(dest);
  const annualDest=citizen&&uni?annualUniversityBudget({...S,country:dest},uni,majorId):uni?annualInternationalBudget(S,uni,majorId):0;
- const livingDest=Math.round(convertCurrency(eraLocalCost(livingUsd[dest]||12000,'usa',S.year),'usa',dest,S.year));
+ /* Living costs follow the city, not only the country: London rent is
+    not Hull rent. Modelled city factors on the country budget. */
+ const cityFactor={'London':1.35,'New York':1.35,'Zurich':1.3,'Singapore':1.2,'Sydney':1.15,'Munich':1.15,'Paris':1.2,'Tokyo':1.15,'Toronto':1.1,'Amsterdam':1.15}[city]||1;
+ const livingDest=Math.round(convertCurrency(eraLocalCost(Math.round((livingUsd[dest]||12000)*cityFactor),'usa',S.year),'usa',dest,S.year));
  const award=S.education.studyAwards?.[studyAwardKey(S,dest,level)];
  const scholarshipPct=funding==='scholarship'&&award?.awarded?1:0;
  if(!reason&&funding==='scholarship'&&!scholarshipPct)reason='Win the overseas university fees award for this country and level first.';

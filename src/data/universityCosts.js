@@ -27,7 +27,15 @@ export function isCalibratedEgyPublic(S, uni) { return !!(uni && uni.country ===
 export function annualInternationalBudget(S,uni,majorId){
  const dest=uni.country||S.country;
  const factor={engineering:1.15,architecture:1.15,cs:1.1,media:.9,education:.85}[majorId]||1;
- const usd=Math.round(Math.max(internationalUsd[dest]||10000,convertCurrency(uni.annualTuition2026||0,dest,'usa',2026))*factor);
+ /* The institution must matter abroad: a flat country budget priced a
+    Hull master's, UCL and Imperial at exactly the same fee, so picking
+    the university changed nothing. Modelled prestige scaling, not a
+    published fee: a lower-ranked university costs less than the country
+    budget, a famous one more. */
+ const prestigeFactor={5:0.6,6:0.8,7:1,8:1.15,9:1.35,10:1.5}[uni.prestige]??1;
+ /* Prestige scales the country budget only; an institution whose own
+    budget already sits above it (Harvard, AUC) is not scaled twice. */
+ const usd=Math.round(Math.max((internationalUsd[dest]||10000)*prestigeFactor,convertCurrency(uni.annualTuition2026||0,dest,'usa',2026))*factor);
  return Math.round(convertCurrency(eraLocalCost(usd,'usa',S.year),'usa',dest,S.year));
 }
 export function annualUniversityBudget(S,uni,majorId=null){
