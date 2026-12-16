@@ -230,14 +230,13 @@ export function companyCauseRows(S, c) {
   const active = (wEff.activeNames || []);
   if (active.length && Math.abs((wEff.businessRevenue || 1) - 1) > 0.001) {
     for (const n of active) {
-      rows.push({ label: n, detail: `Business conditions ×${Number(wEff.businessRevenue).toFixed(2)} while it lasts. The same event moves your pay and any business you own.` });
+      rows.push({ label: n, detail: Number(wEff.businessRevenue) < 1 ? 'Trade is down while it lasts.' : 'Trade is up while it lasts.' });
     }
   } else if (active.length) {
     for (const n of active) rows.push({ label: n, detail: 'Active in the news; it does not touch business conditions.' });
   } else {
     rows.push({ label: 'The world around it', detail: 'No world event is moving business conditions right now.' });
   }
-  rows.push({ label: 'Direction of travel', detail: `Each month the firm's standing moves about 15% of the way toward what current conditions support. Today it is ${companyStatusLabel(c.health).toLowerCase()}.` });
   /* v396: say plainly what the firm's condition does to the player's own job (the rules in tickCompaniesMonthly below). */
   if (!c.dead) {
     const h = c.health;
@@ -304,8 +303,9 @@ export function tickCompaniesMonthly(S) {
   }
 }
 
-/* A sector record id in plain words: emerging_pc_support reads
-   "computer support", never the id itself. */
+/* Batch29 playtest: the sector is a record id, never player words.
+   Print it plain, in both places it shows: emerging_pc_support
+   reads "computer support", never the id itself. */
 export function sectorWords(sector) {
   const words = String(sector || 'business').replace(/^(emerging|legacy)_/, '').replace(/_/g, ' ')
     .replace(/\bpc\b/g, 'computer').replace(/\bai\b/g, 'AI').replace(/\bev\b/g, 'electric car');
@@ -326,7 +326,7 @@ export function renderEmployerCompanyHtml(S) {
       <span><strong>${esc(c.name)}</strong> · ${esc(sectorWords(c.sector))}</span>
       <details class="company-cause"><summary>What is behind this</summary>
         ${rows.map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}
-        <p class="muted">The firm's standing is an estimate: seeded per firm, moved by the same world events that move your pay and any business you own. Not a real company's finances.</p>
+        <p class="muted">This is an estimate, not the real firm's money.</p>
       </details>
     </div>
   </div>`;

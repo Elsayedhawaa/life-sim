@@ -157,7 +157,8 @@ export function syncWorld(S) {
       const gender = hash01(id + ':g') < 0.45 ? 'f' : 'm';
       const rng = salt => () => hash01(id + ':' + salt);
       const first = pickFirstName(S.country, gender, rng('f'));
-      const family = pickFamilyName(S.country, rng('l'));
+      let family = pickFamilyName(S.country, rng('l'));
+      if (family === first) family = pickFamilyName(S.country, rng('l2'), [first]);
       putEntity(world, id, {
         kind: 'person', standalone: true,
         name: `${first} ${family}`,
@@ -183,7 +184,7 @@ export function syncWorld(S) {
       const rng = salt => () => hash01(id + ':' + salt);
       putEntity(world, id, {
         kind: 'person', standalone: true, generated: true,
-        name: `${pickFirstName(S.country, gender, rng('f'))} ${pickFamilyName(S.country, rng('l'))}`,
+        name: (() => { const f = pickFirstName(S.country, gender, rng('f')); let l = pickFamilyName(S.country, rng('l')); if (l === f) l = pickFamilyName(S.country, rng('l2'), [f]); return `${f} ${l}`; })(),
         gender, country: S.country,
         bornYear: S.year - 30 - Math.floor(hash01(id + ':a') * 30),
         alive: true,

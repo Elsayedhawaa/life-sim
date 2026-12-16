@@ -185,6 +185,8 @@ export function renderWorldMapHtml(S) {
     return `<div style="display:flex;gap:6px;align-items:baseline"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${MAP_STATUS[st].color};flex-shrink:0;transform:translateY(1px)"></span><span><strong>${esc(MAP_STATUS[st].label)}</strong>${ids.length ? `, ${esc(nameList(ids))}` : ', none yet'}</span></div>`;
   };
 
+  /* Batch29: the map and legend printed straight on Passports; tap
+     card with the visited count on the head, map unchanged inside. */
   return `
     <details class="tap-section wl-world-map-wrap" style="margin-bottom:14px" data-map="world" data-panel="world-map">
       <summary><span>Where you have been, drawn map</span><span class="hud-pill">${byStatus.visited.length} visited · ${byStatus.none.length} not yet · tap to open</span></summary>

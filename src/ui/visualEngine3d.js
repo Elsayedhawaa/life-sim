@@ -6,6 +6,7 @@ import {illustratedPlanSvg} from './illustratedPlan.js';
 import {renderHomeTypeArt} from './homeTypeArt.js';
 import {propertyOutdoorFeatures} from './propertyOutdoor.js';
 import {regionalRoomName, homeStyleNote, roomBelongsToHome, flatPlanRooms} from './homeRegionalStyle.js';
+import {layoutRoomsForHome} from './planRoomLookup.js';
 /* ============================================================================
    World Life — Sheet A-101 Floor Plan & Drafting Engine (v2.3)
    - Zero cheap 3-box clip-art floorplans; zero pointless spin buttons.
@@ -1392,7 +1393,7 @@ export function renderArchitecturalFloorplanSvg(
           <line x1="28" y1="${ry + 7}" x2="892" y2="${ry + 7}" stroke="${gridCol}" stroke-width="0.8"/>
         `;
       }).join('')}
-      <text x="28" y="${footY}" font-family="DM Sans, sans-serif" font-size="8.5" fill="${inkSub}">Drawings are layout diagrams, not to scale. Room sizes are simulated allocations of the property area.</text>
+      <text x="28" y="${footY}" font-family="DM Sans, sans-serif" font-size="8.5" fill="${inkSub}">Drawings are not to scale. Room sizes are worked out from the home's area.</text>
     </svg>
   `;
 }
@@ -1531,9 +1532,12 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
     parkedCarColor: opts.parkedCarColor || null
   }));
 
-  // Furnished rooms: count the real rooms of THIS home's own plans.
-  const furnishableKeys = ['living', 'kitchen', 'bedroom', 'bathroom', 'kids', 'office'];
-  const allHomeRooms = floors.flatMap(f => f.rooms).filter(r => furnishableKeys.includes(r.key));
+  /* Furnished rooms: count the same room list the furnish menu below
+     offers for this home. Counting the drawn plan instead disagreed
+     with that menu on one screen (plan 0 of 5, menu 0 of 6 for a
+     two-bathroom apartment: the plan draws one bathroom, the menu
+     furnishes both). One list, one count. */
+  const allHomeRooms = layoutRoomsForHome(home, opts.country || home?.country || '');
   const furnishedCount = allHomeRooms.filter(r => isRoomFurnished(furnishedRooms, r)).length;
   const totalFurnishable = allHomeRooms.length;
   const style = propertyStyle(home?.ruralCabin||home?.shape==='cabin'?'usa_rural_cabin':home?.styleId || home?.unitId || home?.id);
